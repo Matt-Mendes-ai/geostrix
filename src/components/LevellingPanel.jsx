@@ -19,6 +19,7 @@ import StepDialog from "./StepDialog.jsx";
 import { StepNumbers } from "./StepPane.jsx";
 import MoreFold from "./MoreFold.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
+import { useMcpLevelling } from "./useMcpLevelling.js"; // TASKS.csv #4093 (batch 5): level_surveys
 
 const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
@@ -63,6 +64,8 @@ export default function LevellingPanel({ onClose }) {
     setSurfaceElements(r.elements);
     setMsg(tr("\"{col}\" written: {levelled} levelled and {reference} reference samples in {medium}.", { col: levelledSymbol(symbol), levelled: r.written.levelled, reference: r.written.reference, medium }));
   };
+  // TASKS.csv #4093 (batch 5): level_surveys runs this dialog's own method rules and Write, with the choices the call names (components/useMcpLevelling.js)
+  useMcpLevelling(() => ({ surfaceSamples, surfaceElements, elements, media, medium, setMedium, symbol, setSymbol, columns, column, setColumn, surveys, reference, survey, setRefPick, setSurPick, setRadiusM, fit, method, setMethodPick, canTies, canStat, canHuber, preview, write, setMsg, onClose, levelledSymbol, MIN_TIES, MIN_STAT }));
   const pick = (set) => (e) => { set(e.target.value); setMsg(null); };
   const sel2 = { ...sel, display: "block", marginTop: 4 };
   const surveyOption = (s) => <option key={s.key} value={s.key}>{s.key} ({s.count})</option>;

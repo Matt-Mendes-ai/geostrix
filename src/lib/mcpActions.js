@@ -92,6 +92,17 @@ export const ACTIONS = {
     return { ok: true, tracked: surface, data: rest, say: tr("added the score column '{name}'", { name }),
       revert: (st) => { if (surface) { st.setSurfaceSamples((p) => strip(p)); st.setSurfaceElements((p) => (p || []).filter((e) => e.symbol !== name)); } else { st.setAssays((p) => strip(p)); st.setAssayElements((p) => (p || []).filter((e) => e.symbol !== name)); } } };
   },
+  // TASKS.csv #4093 (batch 5, piece D) — the Level surveys dialog's own method rules and Write: one survey's surface samples levelled to another's as ONE new element column (Cu -> Cu_lev, with a basis column saying
+  // how each value got there; the source values stay); tie samples first, Huber or quantile matching only when asked (quantile is labelled statistical). A levelled column already there is never replaced. No network.
+  // The surface columns are in the undo history (Ctrl+Z too); the toast's Undo takes the column out.
+  async level_surveys(a, s) {
+    const r = await viaModule(s, "geochem", "mcp-level-surveys", { medium: a.medium, element: a.element, column: a.column, reference: a.reference, survey: a.survey, radius_m: a.radius_m, method: a.method }, MODEL_WAIT_MS);
+    if (!r.ok) return r;
+    const { ok, ...rest } = r, name = r.name, basis = `${name}_basis`, medium = r.medium;
+    const strip = (rows) => (rows || []).map((x) => { if (x?.medium !== medium || !(x.values && name in x.values) && !(x.attrs && basis in x.attrs)) return x; const { [name]: _v, ...values } = x.values || {}, { [basis]: _a, ...attrs } = x.attrs || {}; const next = { ...x, values, attrs }; if (x.bdl) next.bdl = x.bdl.filter((k) => k !== name); if (x.nd) next.nd = x.nd.filter((k) => k !== name); return next; });
+    return { ok: true, tracked: true, data: rest, say: tr("added the levelled column '{name}'", { name }),
+      revert: (st) => { st.setSurfaceSamples((p) => strip(p)); st.setSurfaceElements((p) => (p || []).filter((e) => e.symbol !== name)); } };
+  },
   // TASKS.csv #4093 (batch 5, piece A) — saves one of suggest_thresholds' rules as an element's anomaly threshold (the Thresholds pane's own record); refuses to replace a saved one
   async set_threshold(a, s) { return (await import("./mcpGeo.js")).setThreshold(a, s); },
   // a new section: two points in the project's coordinates, or through a hole in its own plane (as the hole's 'Section through' does); never replaces one
@@ -159,7 +170,7 @@ export const ACTIONS = {
   async colour_holes(a, s) {
     const r = await viaModule(s, "viewer", "mcp-view", { op: "colour", by: a.by, name: a.name });
     if (!r.ok) return r;
-    const say = a.by === "none" ? tr("drew the holes in one colour") : a.by === "field" ? tr("coloured the holes by {field}", { field: r.name }) : a.by === "element" ? tr("showed the {symbol} grades along the holes", { symbol: r.name }) : tr("showed the {layer} log", { layer: r.name });
+    const say = a.by === "none" ? tr("drew holes in one colour") : a.by === "field" ? tr("coloured holes by {field}", { field: r.name }) : a.by === "element" ? tr("showed the {symbol} grades along the holes", { symbol: r.name }) : tr("showed {layer} log", { layer: r.name });
     return { ok: true, tracked: false, data: { changed: r.changed, name: r.name }, say, revert: r.revert };
   },
   async show_layers(a, s) {
@@ -243,7 +254,7 @@ export const ACTIONS = {
     const r = await viaModule(s, "viewer", "mcp-model", { op: "map_model", map: a.map, order_from: a.order_from, relation: a.relation, faults: a.faults }, MODEL_WAIT_MS);
     if (!r.ok) return r;
     const { ok, revert, ...rest } = r;
-    return { ok: true, tracked: false, data: rest, say: tr("built the model from the map '{name}'", { name: r.map || a.map || "" }), revert };
+    return { ok: true, tracked: false, data: rest, say: tr("built the model from map '{name}'", { name: r.map || a.map || "" }), revert };
   },
   // the guided Veins and dykes card, and the Alteration halo (guided/guidedTools.js VEINS, ALTERATION), with their verdicts
   async build_vein(a, s) {

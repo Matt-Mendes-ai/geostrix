@@ -1110,5 +1110,60 @@
     "_meta": {
       "geostrix/long": true
     }
+  },
+  {
+    "name": "level_surveys",
+    "description": "Makes a change in GeoStrix: levels one survey's surface samples to another's with the Level surveys dialog opened in GeoStrix, and writes the result as one new element column (for example Cu becomes Cu_lev) with a basis column saying how each value got there; the source values stay as they are. Tie samples come first: sites both surveys sampled (the same sample type, within 'radius_m') give one level factor, the median ratio, with its spread. 'huber' fits a line on the same ties; 'quantile' matching is the statistical fallback for surveys with no shared sites, labelled as such: it assumes both surveys sampled the same population and can erase real differences. The dialog's own refusals (too few shared sites, only one survey under the column) are the answer. A levelled column already there is never replaced. It runs in GeoStrix with no network use. One Undo in GeoStrix takes the column out.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "element": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "The surface element's symbol to level. Without it the dialog's own (the project's lead commodity)."
+        },
+        "medium": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "The sample type (soil, stream...): levelling is within one. Without it the dialog's own."
+        },
+        "column": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "The column that tells surveys apart: source (the default; public imports carry it), or a year, lab or batch column."
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "The survey the other is levelled to. Without it the project's own samples, else the largest."
+        },
+        "survey": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "The survey to adjust. Without it the first other one."
+        },
+        "radius_m": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Two samples within this many metres (the same sample type) are the same site. Default 25; a larger distance finds more shared sites."
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "ties",
+            "huber",
+            "quantile"
+          ],
+          "description": "ties (the default), huber (a line on the ties) or quantile (statistical: no shared sites needed)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   }
 ]

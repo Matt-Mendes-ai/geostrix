@@ -13648,8 +13648,6 @@
   "QC samples (standards, blanks, duplicates) are excluded.": "تُستبعد عينات ضبط الجودة (المعايير والفراغات والمكررات).",
   "added the satellite image '{name}'": "أضاف صورة القمر الصناعي '{name}'",
   "added the terrain '{name}'": "أضاف التضاريس '{name}'",
-  "drew the holes in one colour": "رسم الثقوب بلون واحد",
-  "coloured the holes by {field}": "لوّن الثقوب حسب {field}",
   "showed the {symbol} grades along the holes": "أظهر محتوى {symbol} على طول الثقوب",
   "showed {layers}": "أظهر {layers}",
   "hid {layers}": "أخفى {layers}",
@@ -15244,7 +15242,6 @@
   "Average the thermal bands 3 × 3 (about 270 m): their speckle is as wide as an index of a few per cent. Scan-line stripes and pixels colder than 0 °C are always taken out.": "حساب متوسط النطاقات الحرارية 3 × 3 (نحو 270 م): تنقيطها بعرض مؤشر من بضعة بالمئة. تُزال دائماً خطوط المسح والبكسلات الأبرد من 0 °م.",
   "built the fault '{name}'": "بنى الصدع '{name}'",
   "built the fault '{name}' as {n} sheets": "بنى الصدع '{name}' في {n} ألواح",
-  "built the model from the map '{name}'": "بنى النموذج من الخريطة '{name}'",
   "a downhole configuration (CONFIG:{v})": "إعداد داخل الحفرة (CONFIG:{v})",
   "IP phase (mrad, optional)": "طور IP (ميلي راديان، اختياري)",
   "IP phase ± %, floor mrad": "طور IP ± ٪، الحد الأدنى بالميلي راديان",
@@ -15886,7 +15883,6 @@
   "{n} pierce point(s), {z} of them holes with no intercept (read as 0).": "{n} نقطة اختراق، منها {z} ثقوب بلا تقاطع (تُقرأ 0).",
   "{vertices} vertices under the brush.": "{vertices} رأسًا تحت الفرشاة.",
   "saved {symbol}'s {rule} threshold": "حفظ عتبة {rule} للعنصر {symbol}",
-  "showed the {layer} log": "أظهر سجل {layer}",
   "added the raster '{name}'": "أضاف الشبكة النقطية '{name}'",
   "fitted the view": "ضبط العرض",
   "opened section '{name}'": "فتح المقطع '{name}'",
@@ -16011,5 +16007,10 @@
   "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "الموصل بالأحمر والمقاوم بالأزرق؛ تحت خط عمق الاستكشاف المتقطع تخمين. النموذج أحادي البعد خاطئ تحت موصل ثلاثي الأبعاد.",
   "Add the file's NOISE to each reading's uncertainty: late gates below it count for little": "إضافة NOISE الخاص بالملف إلى عدم يقين كل قراءة: البوابات المتأخرة تحته تُحتسب قليلًا",
   "Each survey is coloured on its own 2–98 percentile range until its legend below is edited.": "يُلوَّن كل مسح على مدى المئينين 2–98 الخاص به حتى يُحرَّر مفتاحه أدناه.",
-  "Not inverted: no normalization in the file. Invert the .PEM.": "لم يُعكس: لا يذكر الملف طريقة تطبيعه. اعكس ملف .PEM."
+  "Not inverted: no normalization in the file. Invert the .PEM.": "لم يُعكس: لا يذكر الملف طريقة تطبيعه. اعكس ملف .PEM.",
+  "added the levelled column '{name}'": "أضاف العمود المعادَل '{name}'",
+  "drew holes in one colour": "رسم الثقوب بلون واحد",
+  "coloured holes by {field}": "لوّن الثقوب حسب {field}",
+  "built the model from map '{name}'": "بنى النموذج من الخريطة '{name}'",
+  "showed {layer} log": "أظهر سجل {layer}"
 }
