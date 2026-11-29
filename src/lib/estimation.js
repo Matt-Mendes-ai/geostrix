@@ -177,6 +177,18 @@ export function reachProgress(mask, nx, ny, nz) {
   return out;
 }
 
+// TASKS.csv #4112 — the kriging counts, one shape for the block model (estimateBlockModel) and the Grade shell's grid (estimateDenseGrid): the
+// shell path returned none, so a shell kriged with negative weights, clamps or IDW fallbacks said none of it. clampedLow: #4110 (was
+// clampedNegative, #1412: the floor is now the poorest sample used, not zero); clampedHigh: #4108; beyondRange: #1027
+export const newOkCounts = () => ({ kriged: 0, exact: 0, negativeWeights: 0, fallbackIdw: 0, beyondRange: 0, clampedLow: 0, clampedHigh: 0 });
+export function countOk(okCounts, r) {
+  if (!okCounts || !r?.okMode) return;
+  okCounts[r.okMode]++;
+  if (r.okNeg) okCounts.negativeWeights++;
+  if (r.okFar) okCounts.beyondRange++;
+  if (r.okLow) okCounts.clampedLow++;
+  if (r.okHigh) okCounts.clampedHigh++;
+}
 export function estimateBlockModel(samplePoints, opts) {
   const { bounds, cellSize, method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts; // noCodeAsDomain: #2541
   // TASKS.csv #1416 — the blocks any composite can reach (lib/blockReach.js): the budget counts them, the loop skips the rest
@@ -275,7 +287,7 @@ export function estimateBlockModel(samplePoints, opts) {
   let singleHoleCells = 0; // TASKS.csv #258 — surfaced in the run summary
   let dominatedCells = 0; // TASKS.csv #676 — 2+ holes, but one carries >= 95 % of the weight
   const mlsCounts = { full: 0, reduced: 0, idw: 0 }; // TASKS.csv #516
-  const okCounts = { kriged: 0, exact: 0, negativeWeights: 0, fallbackIdw: 0, beyondRange: 0, clampedNegative: 0, clampedHigh: 0 }; // TASKS.csv #709; beyondRange: #1027; clampedNegative: #1412; clampedHigh: #4108
+  const okCounts = newOkCounts(); // TASKS.csv #709; its keys: newOkCounts (#4112)
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0, searchLimited: 0, oneSided: 0 }; // oneSided: #3275
 
   for (let iz = 0; iz < nz; iz++) {
@@ -292,7 +304,7 @@ export function estimateBlockModel(samplePoints, opts) {
         if (r.nHoles === 1) singleHoleCells++;
         else if (method !== "nn" && r.domShare >= DOMINANT_SHARE) dominatedCells++; // #676; #1423 — not for NN, one sample always carries it all
         if (r.mlsMode) mlsCounts[r.mlsMode]++; // #516
-        if (r.okMode) { okCounts[r.okMode]++; if (r.okNeg) okCounts.negativeWeights++; if (r.okFar) okCounts.beyondRange++; if (r.okClamp) okCounts.clampedNegative++; if (r.okHigh) okCounts.clampedHigh++; } // #709; #1027; #1412; #4108
+        countOk(okCounts, r); // #709; #1027; #4110; #4108
         if (r.support) {
           supportCounts[r.support.cls]++;
           if (r.support.cls === SUPPORT_EXTRAPOLATED && r.support.dataBracketed) supportCounts.searchLimited++;
@@ -705,14 +717,14 @@ function makeCellEstimator(samplePoints, opts = {}) {
         // TASKS.csv #709 — a singular system (two composites at one position with no nugget) falls back to IDW2, counted
         const k = okEstimate(used, cx, cy, cz, opts.variogram);
         if (k) { value = k.value; okRes = k; } else { value = idwValue(used, 2); okRes = { fallback: true }; }
-        // TASKS.csv #1412 (review #1352) — negative weights let a kriged grade fall below zero (-0.0016 % Zn on Silvertip): a grade is
-        // never negative, so it is set to 0 and counted (as samplePointsFromIntervals does for samples, #270)
-        if (value < 0 && opts.nonNegative !== false) { value = 0; okRes = { ...okRes, clampedNegative: true }; }
-        // TASKS.csv #4108 — likewise above: strong negative weights (a Gaussian variogram with a small nugget) kriged blocks at over twice the
-        // highest sample on synthetic holes; a kriged grade is never more than the richest sample it was made from, so it is set to that, counted
-        if (okRes && !okRes.fallback && opts.nonNegative !== false) {
-          let top = -Infinity; for (const u of used) if (u.value > top) top = u.value;
-          if (value > top) { value = top; okRes = { ...okRes, clampedHigh: true }; }
+        // TASKS.csv #1412 (review #1352) — negative weights let a kriged grade fall below zero (-0.0016 % Zn on Silvertip). TASKS.csv #4110 —
+        // and below the poorest sample it was made from (zero was the floor: 875 synthetic blocks read under their lowest sample). A kriged
+        // grade lies within the samples it was made from: below the poorest it is set to that one, above the richest (#4108: a Gaussian
+        // variogram with a small nugget kriged over twice the highest sample) to that one, each counted
+        { // no option turns it off: the old `nonNegative` was never passed, and a signed variable (a log below zero) is held within its own samples, not at 0
+          let low = Infinity, top = -Infinity; for (const u of used) { if (u.value < low) low = u.value; if (u.value > top) top = u.value; }
+          if (value < low) { value = low; okRes = { ...okRes, clampedLow: true }; }
+          else if (okRes && !okRes.fallback && value > top) { value = top; okRes = { ...okRes, clampedHigh: true }; }
         }
       } else {
         value = idwValue(used, power);
@@ -757,7 +769,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
       if (!okRes) { out.okMode = "exact"; out.kv = 0; }
       else if (okRes.fallback) out.okMode = "fallbackIdw";
       else {
-        out.okMode = "kriged"; out.kv = okRes.kv; if (okRes.negative) out.okNeg = true; if (okRes.clampedNegative) out.okClamp = true; if (okRes.clampedHigh) out.okHigh = true;
+        out.okMode = "kriged"; out.kv = okRes.kv; if (okRes.negative) out.okNeg = true; if (okRes.clampedLow) out.okLow = true; if (okRes.clampedHigh) out.okHigh = true;
         // #1027 — the nearest composite beyond the range: every covariance to the block is 0, so the "kriged" value is a
         // redundancy-weighted mean of the neighbours
         let m2 = Infinity; for (const u of used) if (u.d2 < m2) m2 = u.d2;
@@ -1415,6 +1427,7 @@ export function estimateDenseGrid(samplePoints, opts) {
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0, searchLimited: 0, oneSided: 0 }; // oneSided: #3275
   let estimated = 0;
   let singleHoleCells = 0, dominatedCells = 0; // dominatedCells: #676
+  const okCounts = method === "ok" ? newOkCounts() : null; // TASKS.csv #4112
   for (let iz = 0; iz < nz; iz++) {
     const cz = origin.z + iz * dz;
     for (let iy = 0; iy < ny; iy++) {
@@ -1436,6 +1449,7 @@ export function estimateDenseGrid(samplePoints, opts) {
         if (r.nHoles === 1) singleHoleCells++;
         else if (method !== "nn" && r.domShare >= DOMINANT_SHARE) dominatedCells++; // #676; #1423 — not for NN, one sample always carries it all
         values[rowBase + ix] = r.value;
+        countOk(okCounts, r); // #4112
         estimated++;
       }
     }
@@ -1445,6 +1459,7 @@ export function estimateDenseGrid(samplePoints, opts) {
   out.skipped = totalBlocks - estimated;
   out.singleHoleCells = singleHoleCells;
   out.dominatedCells = dominatedCells; // #676
+  if (okCounts) out.okCounts = okCounts; // #4112 — absent for the other methods, as before
   out.supportCode = supportCode;
   out.supportIndex = supportIdx;
   out.supportCounts = wantSupport ? supportCounts : null;
