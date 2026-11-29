@@ -16004,5 +16004,9 @@
   "Unseen holes usually score lower: tick the held-back score to measure it.": "Furos não vistos costumam pontuar menos: marque a pontuação nos reservados para medir.",
   "{n} blocks over {range} m from any sample left out.": "{n} blocos a mais de {range} m de qualquer amostra excluídos.",
   "Under half are inside: check the cut-off.": "Menos da metade está dentro: verifique o teor de corte.",
-  "{n} negative lab codes read as unassayed.": "{n} códigos negativos de laboratório lidos como não analisados."
+  "{n} negative lab codes read as unassayed.": "{n} códigos negativos de laboratório lidos como não analisados.",
+  "Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).": "Terreno de {n} elevações de estações: {w} × {h} nós a {cell} m, em branco além de {blank} m ({zmin} a {zmax} m).",
+  "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} estação(ões) a mais de {m} m da elevação das vizinhas (até {max} m): fora do terreno.",
+  "Inverted {n} stations in {s} s; misfit (chi) median {c}, depth of investigation median {d} m.": "{n} estações invertidas em {s} s; desajuste (chi) mediano {c}, profundidade de investigação mediana {d} m.",
+  "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "Condutor em vermelho, resistivo em azul; abaixo da linha tracejada da profundidade de investigação, uma suposição. Um modelo 1D é errado sob um condutor 3D."
 }

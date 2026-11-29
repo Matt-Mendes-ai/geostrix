@@ -165,6 +165,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     lateral: Number(st.lateral) || 0, // #3486
     prior: priorParsed.rows, free: { height: st.freeH ? Number(st.hSd) : null, rz: st.freeRz && st.geom !== "loop" ? Number(st.rzSd) : null }, // #1987
     timeZero: st.timeZero, unit: st.unit, every: st.every,
+    loopCentre: fsg.centre, // #4140 — each receiver at its own distance from a fixed loop's centre
     momentPerAmp: (st.geom === "loop" ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : 0) * fsg.turns, // #4132 — a B-field reading per amp
  heightsCol: st.heightsCol || null, rxCol: st.rzCol || null, tilt: st.useTilt && (tiltc.pitch || tiltc.roll) ? tiltc : null,
     noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats },
@@ -206,7 +207,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       const med = (a) => { const v = a.filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
       const hMsg = Array.isArray(res.data.heightM) ? " " + tr("Height solved: median change {d} m from the file's (median uncertainty ±{s} m).", { d: fmt(med(res.data.heightM.map((h, j) => h - (b.request.heights?.[j] ?? b.request.system.h)))), s: fmt(med(res.data.heightSdM || [])) }) : "";
       const placed = placeModels({ ...res.data, partial: false }, b.pick); // #4132 — the models land in 3D without another button
-      setMsg({ info: !placed.error, text: tr("Inverted {n} stations in {s} s; misfit (chi) median {c}.", { n: b.pick.length.toLocaleString(), s: secs.toLocaleString(), c: chi.length ? chi[Math.floor(chi.length / 2)].toFixed(2) : "–" }) + hMsg + (b.dropped ? " " + tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: b.dropped }) : "") + (b.widthsMismatch?.length ? " " + tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: b.widthsMismatch.join(", ") }) : "") + (res.data.leftOut ? " " + tr("{k} reading(s) at or below zero were left out.", { k: res.data.leftOut }) : "") + " " + placed.text });
+      setMsg({ info: !placed.error, text: tr("Inverted {n} stations in {s} s; misfit (chi) median {c}, depth of investigation median {d} m.", { n: b.pick.length.toLocaleString(), s: secs.toLocaleString(), c: chi.length ? chi[Math.floor(chi.length / 2)].toFixed(2) : "–", d: fmt(med(res.data.doi || [])) }) /* doi: #4140 */ + hMsg + (b.dropped ? " " + tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: b.dropped }) : "") + (b.widthsMismatch?.length ? " " + tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: b.widthsMismatch.join(", ") }) : "") + (res.data.leftOut ? " " + tr("{k} reading(s) at or below zero were left out.", { k: res.data.leftOut }) : "") + " " + placed.text });
       return;
     }
     if (res.cancelled && gathered && gathered.condMs.size) {
@@ -413,7 +414,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
             {[0.1, 0.2, 0.3, 0.5].map((v) => <option key={v} value={v}>{tr("{v} decades", { v })}</option>)}
           </select>
         </div>}
-        <div style={{ ...note, margin: "3px 0 6px" }}>{tr("Red conductive, blue resistive; below the dashed depth of investigation the model is a guess, not data. 1D is wrong under a 3D conductor.")}</div>
+        <div style={{ ...note, margin: "3px 0 6px" }}>{tr("Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.")}</div>
         {fit && <>
           <div style={{ fontSize: "var(--font-size-sm)", marginBottom: 4 }}>{tr("Station {i}: misfit (chi) {c}, depth of investigation {d} m", { i: fit.station + 1, c: fmt(R.chi[sel]), d: fmt(R.doi[sel]) })}</div>
           {stationExtra && <div style={{ ...note, marginBottom: 4 }}>{stationExtra}</div>}

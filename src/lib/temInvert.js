@@ -96,7 +96,11 @@ export function fileSystemGuess(data) {
   const bfield = !!bUnit || /^(yes|y|true|1)$/i.test(String(H.BFIELD || "").trim());
   const area = num("TXAREA") > 0 ? num("TXAREA") : num("LSIDE") > 0 && num("LSIDEACROSS") > 0 ? num("LSIDE") * num("LSIDEACROSS") : null;
   const loopR = loopEquivalentRadius(data?.loop) || (area ? Math.sqrt(area / Math.PI) : null);
-  return {
+  // TASKS.csv #4140 — a fixed loop's centre (its corners' mean, in the file's coordinates), when the file gives the corners: each receiver
+  // is then modelled at its own distance from it (an in-loop survey's receivers are not at the centre)
+  const lp = Array.isArray(data?.loop) && data.loop.length >= 3 ? data.loop.filter((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y)) : [];
+  const centre = lp.length >= 3 ? { x: lp.reduce((t, q) => t + q.x, 0) / lp.length, y: lp.reduce((t, q) => t + q.y, 0) / lp.length } : null;
+  return { centre,
     ground: !!(data?.components || loopR), bfield, unit: bfield ? bUnit || "pT/A" : null, loopR, turns: num("TXTURNS") > 0 ? num("TXTURNS") : 1,
     onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
   };
@@ -151,7 +155,8 @@ export function heightColumn(columns) {
 // the prior sd in metres, or null): the height and the receiver's rz solved for, the file's values as their prior means.
 // TASKS.csv #4132 — unit "pT/A" | "nT/A": B-field readings per amp, divided by momentPerAmp (the loop's area x turns, m^2) to pT / (A m^2);
 // the system then reads B (quantity "B") and only gates after the turn-off are kept (the engine does not model B inside it).
-export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "pV", momentPerAmp = null, noise = null, every = 1, heightsCol = null, rxCol = null, tilt = null, system, layers, errRel = 0.05, lateral = 0, prior = null, free = null }) {
+// TASKS.csv #4140 — loopCentre { x, y }: with a ground loop (geom "loop"), each station's distance from it goes as rxOffset.
+export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "pV", momentPerAmp = null, loopCentre = null, noise = null, every = 1, heightsCol = null, rxCol = null, tilt = null, system, layers, errRel = 0.05, lateral = 0, prior = null, free = null }) {
   const bField = isBUnit(unit);
   if (bField && !(momentPerAmp > 0)) throw new Error("A B-field reading per amp needs the loop's size (its area and turns).");
   const scale = bField ? B_UNITS[unit] / momentPerAmp : unit === "SI" ? 1e12 : 1;
@@ -204,6 +209,7 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
     line: pick.map((i) => String(data.line[i])), x: pick.map((i) => data.x[i]), y: pick.map((i) => data.y[i]),
   };
   if (!request.heights) delete request.heights;
+  if (loopCentre && system?.geom === "loop") request.rxOffset = pick.map((i) => +Math.hypot(data.x[i] - loopCentre.x, data.y[i] - loopCentre.y).toFixed(2)); // #4140
   // TASKS.csv #3486 — the neighbour tie (the engine's second pass) skips a neighbour farther than gapM along the line: 100 m by default. Three
   // times the picked stations' median spacing instead, at most 500 m: measured on the USGS 2016 SkyTEM file, a tie across 727 m (every 20th
   // station) made the fit worse (chi 0.98 -> 3.22, models within x2 of the USGS's 92 -> 74 %), so a sparse first look ties nothing; at 146 m

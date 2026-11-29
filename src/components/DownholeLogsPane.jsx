@@ -7,7 +7,7 @@ import { Activity } from "./icons.js";
 import { numericSourceChoices, sourceAssays } from "../lib/numericSources.js";
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // foldDomainRows: TASKS.csv #2790
 import { LAYER_META } from "../lib/layers.js";
-import { groupLogByCode, rankLogGroups, shortenCode, shortCodes /* #3442 */, codeTable, ratioComparable, assayIndex, logVsAssayIndexed, logVsModel, NOT_LOGGED, strideSample, SCATTER_MAX, allAboveZero, countAtOrBelowZero, sig3, orderLogSources, logScaleFor, withEvaluatedLogs /* #3813 */ } from "../lib/downholeLogs.js"; // logVsModel: #1595; strideSample: #2331; logScaleSuits...: #2558; groupLogByCode / rankLogGroups: #2948
+import { groupLogByCode, rankLogGroups, shortenCode, shortCodes /* #3442 */, codeTable, ratioComparable, assayIndex, logVsAssayIndexed, logVsModel, NOT_LOGGED, strideSample, SCATTER_MAX, allAboveZero, countAtOrBelowZero, sig3, orderLogSources, logScaleFor, withEvaluatedLogs /* #3813 */, logMenu, logMenuKeyOf /* #4133 */ } from "../lib/downholeLogs.js"; // logVsModel: #1595; strideSample: #2331; logScaleSuits...: #2558; groupLogByCode / rankLogGroups: #2948
 import { BoxPlots } from "./GradeStatistics.jsx";
 import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr, fmtNum } from "../lib/i18n.js";
@@ -189,6 +189,10 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
   const keptScope = scopeOf(useStore().getProjectToken());
   const [sourceKey, setSourceKey] = useKeptState(keptScope, "dhlogs.source", "");
   const source = sources.find((s) => s.key === sourceKey) || sources[0] || null;
+  // TASKS.csv #4133 — a layer with many columns (a borehole EM layer's channels) is one entry of the Log menu, its columns in a second menu
+  const menu = useMemo(() => logMenu(sources, (id) => customLayers.find((c) => c.id === id)?.name), [sources, customLayers]);
+  const menuKey = logMenuKeyOf(menu, source);
+  const menuEntry = menu.find((m) => m.key === menuKey) || null;
   const dataAll = useMemo(() => (source ? sourceAssays(source, { layers, customLayers }) : null), [source, layers, customLayers]);
   // TASKS.csv #3132 — the readings kept to the holes checked in the 3D View or to the collars inside an area (lib/logHoleFilter.js); everything
   // below (classes, box plots, pairings) reads `data`, the kept readings
@@ -295,12 +299,18 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
           <div style={note}>{tr("Petrophysics from the holes: a log by logged code, or against an assay element, reading by reading.")}</div>
           {source?.evaluated && <div style={note}>{tr("\"{name}\" is a block model evaluated onto the holes, read here as a log.", { name: source.label })}</div>}{/* TASKS.csv #3813 */}
           <label style={row}>{tr("Log")}
-            <select value={source?.key || ""} onChange={(e) => setSourceKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Downhole log")}>
-              {sources.map((s) => <option key={s.key} value={s.key}>{s.label} ({fmtNum(s.n)})</option>)}
+            <select value={menuKey || ""} onChange={(e) => { const m = menu.find((x) => x.key === e.target.value); setSourceKey(m?.columns ? m.columns[0].key : e.target.value); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Downhole log")}>
+              {menu.map((m) => <option key={m.key} value={m.key}>{m.source ? `${m.source.label} (${fmtNum(m.source.n)})` : `${m.name} › …`}</option>)}
             </select></label>
+          {menuEntry?.columns && ( /* TASKS.csv #4133 — a many-column layer's columns (an EM layer's channels) in their own menu */
+            <label style={row}>{tr("Channel")}
+              <select value={source?.key || ""} onChange={(e) => setSourceKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} /* named by its label (#4133) */>
+                {menuEntry.columns.map((s) => <option key={s.key} value={s.key}>{s.field === "value" ? s.label : s.field} ({fmtNum(s.n)})</option>)}
+              </select></label>
+          )}
           {holeChoices.length > 1 && ( /* TASKS.csv #3132 */
             <label style={row}>{tr("Holes")}
-              <select value={holeChoice.key} onChange={(e) => setHoleKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Holes to read")}>
+              <select value={holeChoice.key} onChange={(e) => setHoleKey(e.target.value)} style={{ ...smallSel, maxWidth: 190 }} /* named by its label "Holes" (#4133: words) */>
                 {holeChoices.map((c) => <option key={c.key} value={c.key}>{c.kind === "all" ? tr("All holes") : c.kind === "checked" ? tr("Holes checked in StrixViewer") : tr("Collars inside \"{name}\"", { name: c.name })}</option>)}
               </select></label>
           )}

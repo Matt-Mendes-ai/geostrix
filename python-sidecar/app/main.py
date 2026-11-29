@@ -605,6 +605,11 @@ def _validate_tem1d(req):
     # TASKS.csv #4132 — what the receiver reads: dB/dt (a coil) or B (a fluxgate / SQUID, read after the turn-off only)
     if sysm.get("quantity", "dBdt") not in ("dBdt", "B"):
         raise HTTPException(422, "system quantity must be 'dBdt' or 'B'.")
+    # TASKS.csv #4140 — a fixed loop's receivers each at their own distance from its centre (m), one a station
+    rxo = req.get("rxOffset")
+    if rxo is not None and (sysm.get("geom") != "loop" or not isinstance(rxo, list) or len(rxo) != len(req.get("data") or [])
+                            or any(v is not None and (not isinstance(v, (int, float)) or not (0 <= v <= 5000)) for v in rxo)):
+        raise HTTPException(422, "rxOffset needs geom 'loop' and one distance (0-5,000 m, or null) a station.")
     # TASKS.csv #3485 — the receiver above the transmitter (m), and the receiver's low-pass filters (cut-offs, Hz)
     try:
         rz = float(sysm.get("rz", 0.0))
