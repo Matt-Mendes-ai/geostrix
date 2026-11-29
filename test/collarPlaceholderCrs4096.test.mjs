@@ -39,7 +39,7 @@ test("a layer in degrees gives an unset project the metric CRS of its place, onl
   const src = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   // only a project whose CRS was never set; a project the user set to a geographic CRS keeps it
   assert.match(src, /const metric = live\.project\?\.crsSet === false && live\.setEpsg \? metricCrsForExtent\(declared, box\) : null;/);
-  assert.match(src, /await adoptCrsIfEmpty\(guessEpsgFromPrjWkt\(parsed\.prjWkt\), file\.name, partsBox\(/); // the map layer passes its extent
+  assert.match(src, /await adoptCrsIfEmpty\(declared, file\.name, partsBox\(/); // the map layer passes its extent (#4107: declared = the file's own CRS for a KML / GPX / GeoJSON, else its .prj)
 });
 
 test("the collar import adopts the declared code and reprojects only into a chosen CRS", () => {
