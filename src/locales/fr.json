@@ -16008,5 +16008,6 @@
   "Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).": "Sol issu de {n} altitudes de stations : {w} × {h} nœuds à {cell} m, vide au-delà de {blank} m ({zmin} à {zmax} m).",
   "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} station(s) à plus de {m} m de l'altitude de leurs voisines (jusqu'à {max} m) : hors du sol.",
   "Inverted {n} stations in {s} s; misfit (chi) median {c}, depth of investigation median {d} m.": "{n} stations inversées en {s} s; écart (chi) médian {c}, profondeur d'investigation médiane {d} m.",
-  "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "Conducteur en rouge, résistant en bleu; sous la profondeur d'investigation en tirets, une supposition. Un modèle 1D est faux sous un conducteur 3D."
+  "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "Conducteur en rouge, résistant en bleu; sous la profondeur d'investigation en tirets, une supposition. Un modèle 1D est faux sous un conducteur 3D.",
+  "Add the file's NOISE to each reading's uncertainty: late gates below it count for little": "Ajouter le NOISE du fichier à l'incertitude de chaque lecture : les fenêtres tardives sous lui comptent peu"
 }

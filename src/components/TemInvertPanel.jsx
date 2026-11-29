@@ -119,6 +119,9 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   const key = `${data.name}|${groups.map((g) => g.prefix).join("+")}`;
   const mats = useMemo(() => groups.map((g) => channelMatrix(data, g)), [data, groups]);
   const noiseMats = useMemo(() => groups.map((g) => { const n = noiseGroupFor(data.groups, g); return n ? channelMatrix(data, n) : null; }), [data, groups]);
+  // TASKS.csv #4142 — a receiver file's NOISE per station (Maxwell / SMARTem), each reading's uncertainty floor by default
+  const floors = useMemo(() => groups.map((g) => (data.noiseFloor ? data.noiseFloor(g) : null)), [data, groups]);
+  const hasFloor = !noiseMats.every(Boolean) && floors.some(Boolean);
   const tz = useMemo(() => timeZeroGuess(data, groups[0]), [data, groups]);
   const ug = useMemo(() => unitGuess(mats[0]), [mats]);
   const hc = useMemo(() => heightColumn(data.columns), [data]);
@@ -168,7 +171,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     loopCentre: fsg.centre, // #4140 — each receiver at its own distance from a fixed loop's centre
     momentPerAmp: (st.geom === "loop" ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : 0) * fsg.turns, // #4132 — a B-field reading per amp
  heightsCol: st.heightsCol || null, rxCol: st.rzCol || null, tilt: st.useTilt && (tiltc.pitch || tiltc.roll) ? tiltc : null,
-    noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats },
+    noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats, useFloor: st.useFloor !== false, floors }, // floors: #4142
     system: st.geom === "loop" ? { geom: "loop", a: Number(st.a) || 20, h: Math.max(0.01, Number(st.h) || 0) /* #4132 — on the ground: the engine needs the receiver above it */, filters: filters || [] }
       : { ...(st.geom === "cloop" ? { geom: "cloop", a: Math.sqrt((Number(st.area) || 314) / Math.PI) } : { geom: "vmd" }), r: Number(st.r) || 13, h: Number(st.h) || 30, rz: Number(st.rz) || 0, filters: filters || [] },
     layers: { n: Number(st.layers.n) || 20, first: Number(st.layers.first) || 3, bottom: Number(st.layers.bottom) || 300 }, errRel: (Number(st.errRel) || 5) / 100,
@@ -375,6 +378,9 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
             : <span>{tr("Uncertainty (%)")}</span>}
           {(!st.useStd || !noiseMats.every(Boolean)) && <NumberInput allowEmpty min={0.1} max={100} value={st.errRel} onChange={(v) => set({ errRel: (v == null ? "" : String(v)) })} style={num} aria-label={tr("Uncertainty of every reading (%)")} />}
         </div>
+        {hasFloor && <label style={{ ...rowS, justifyContent: "flex-start", gap: 4, fontSize: "var(--font-size-xs)" }}>{/* #4142 */}
+          <input type="checkbox" checked={st.useFloor !== false} onChange={(e) => set({ useFloor: e.target.checked })} />{tr("Add the file's NOISE to each reading's uncertainty: late gates below it count for little")}
+        </label>}
         <div style={rowS}><span>{tr("Layers")}</span>
           <span style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)" }}>
             <NumberInput allowEmpty min={2} max={40} step={1} value={st.layers.n} onChange={(v) => set({ layers: { ...st.layers, n: (v == null ? "" : String(v)) } })} style={{ ...num, width: 44 }} aria-label={tr("Number of layers")} />

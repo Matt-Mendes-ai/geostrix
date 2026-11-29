@@ -103,7 +103,7 @@ export function parseTemReceiver(text, opts = {}) {
       if (columnHeader(toks)) {
         cols = toks.map((t) => t.toUpperCase());
         const at = (names) => cols.findIndex((c) => names.includes(c));
-        ci = { stn: at(STN_NAMES), comp: at(COMP_NAMES), east: cols.indexOf("EAST"), north: cols.indexOf("NORTH"), elev: at(["ELEV", "RL"]), units: cols.indexOf("UNITS"), line: cols.indexOf("LINE"), adc: cols.indexOf("ADC") };
+        ci = { stn: at(STN_NAMES), comp: at(COMP_NAMES), east: cols.indexOf("EAST"), north: cols.indexOf("NORTH"), elev: at(["ELEV", "RL"]), units: cols.indexOf("UNITS"), line: cols.indexOf("LINE"), adc: cols.indexOf("ADC"), noise: cols.indexOf("NOISE") /* #4142 */ };
         defLine = opts.lineDefault ? opts.lineDefault(header) : header.LINE;
         continue;
       }
@@ -130,6 +130,9 @@ export function parseTemReceiver(text, opts = {}) {
     if (!compOrder.includes(comp)) compOrder.push(comp);
     const a = s.acc[comp] || (s.acc[comp] = { sum: null, n: null });
     s.reads[comp] = (s.reads[comp] || 0) + 1;
+    // TASKS.csv #4142 — a row's NOISE (the reading's noise level, in the data's unit: Maxwell / SMARTem), averaged over a station's repeats
+    // as its readings are: the TEM 1D inversion takes it as each reading's uncertainty floor
+    if (ci.noise >= 0) { const nv = num(t[ci.noise]); if (Number.isFinite(nv) && nv >= 0) { const q = (s.noiseAcc || (s.noiseAcc = {}))[comp] || (s.noiseAcc[comp] = [0, 0]); q[0] += nv; q[1]++; } }
     let g = 0;
     for (let i = 0; i < cols.length; i++) {
       if (!GATE.test(cols[i])) continue;
@@ -144,6 +147,7 @@ export function parseTemReceiver(text, opts = {}) {
   if (!cols) throw new Error("No column header line (EAST or STN first, then CH1 … CHn) found in this TEM file.");
   if (!stations.length) throw new Error("No data rows found in this TEM file.");
   for (const s of stations) { s.comps = {}; for (const [c, a] of Object.entries(s.acc)) s.comps[c] = Float64Array.from(a.sum, (v, i) => (a.n[i] ? v / a.n[i] : NaN)); delete s.acc; }
+  for (const s of stations) { if (s.noiseAcc) { s.noise = {}; for (const [c, [sum, n]] of Object.entries(s.noiseAcc)) s.noise[c] = n ? sum / n : NaN; delete s.noiseAcc; } } // #4142
   const gates = cols.filter((c) => GATE.test(c));
   let units = null;
   if (ci.units >= 0) for (const raw of lines) { const t = raw.trim().split(/\s+/); if (t.length === cols.length && t[ci.comp] && /^[XYZ]$/i.test(t[ci.comp])) { units = t[ci.units]; break; } }

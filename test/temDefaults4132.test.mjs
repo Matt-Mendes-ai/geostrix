@@ -79,3 +79,26 @@ test("#4140: a fixed loop's corners give its centre, and each station's distance
   assert.equal(buildTemRequest(d, { ...opts, system: { geom: "loop", a: g.loopR, h: 0.01 } }).request.rxOffset, undefined, "no centre: the receiver at the centre");
   assert.equal(fileSystemGuess(readTemText(maxwellText(), "a.tem")).centre, null, "no corners: no centre");
 });
+
+// TASKS.csv #4142 — Carbo Creek's TEM 1D fit sat at chi 6.5-9.8: the late gates sit far below the file's NOISE, and with 5 % alone they
+// held the misfit up. A receiver file's NOISE (per station, averaged over repeats; 0 or none: the file's median) is each reading's floor.
+test("#4142: a Maxwell file's NOISE becomes each reading's uncertainty floor", () => {
+  const txt = maxwellText().split("\n");
+  const hdr = txt.findIndex((l) => l.startsWith("EAST"));
+  txt[hdr] = txt[hdr].replace("CURRENT", "CURRENT  NOISE");
+  let r = 0;
+  for (let i = hdr + 1; i < txt.length; i++) { const t = txt[i].split("  "); t.splice(8, 0, String(Math.floor(r / 3) === 2 ? 0 : 2 + (r % 3 === 0 ? 0 : 50))); txt[i] = t.join("  "); r++; }
+  const d = readTemText(txt.join("\n"), "noise.tem");
+  const z = d.groups.find((g) => g.component === "Z");
+  const f = d.noiseFloor(z);
+  assert.equal(f.length, d.n);
+  assert.equal(f[0], 2, "the Z row's own NOISE");
+  assert.equal(f[2], 2, "a NOISE of 0: the file's median");
+  const opts = { moments: [{ group: z, times: d.gateTimes(z), waveform: null, rampUs: 0 }], layers: { n: 10, first: 3, bottom: 200 }, unit: "pT/A", momentPerAmp: 1000, system: { geom: "loop", a: 50, h: 0.01 }, errRel: 0.05 };
+  const b = buildTemRequest(d, { ...opts, noise: { use: false, mats: [null], useFloor: true, floors: [f] } });
+  const v0 = 3000 * Math.exp(-0.05 / 2), vl = 3000 * Math.exp(-6.4 / 2);
+  assert.ok(Math.abs(b.request.std[0][0] - Math.sqrt(0.05 ** 2 + (2 / v0) ** 2)) < 1e-6, "an early gate: about the 5 %");
+  assert.ok(Math.abs(b.request.std[0][7] - Math.sqrt(0.05 ** 2 + (2 / vl) ** 2)) < 1e-4 && b.request.std[0][7] > 0.05, "a late gate: the floor counts");
+  assert.equal(buildTemRequest(d, { ...opts, noise: { use: false, mats: [null], useFloor: false, floors: [f] } }).request.std, undefined, "the box cleared: one percentage");
+  assert.equal(readTemText(maxwellText(), "a.tem").noiseFloor(z), null, "no NOISE column: no floor");
+});

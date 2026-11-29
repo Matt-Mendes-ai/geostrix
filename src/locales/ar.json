@@ -16008,5 +16008,6 @@
   "Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).": "سطح من {n} ارتفاع محطة: {w} × {h} عقدة بتباعد {cell} م، فارغ أبعد من {blank} م (من {zmin} إلى {zmax} م).",
   "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} محطة تبتعد أكثر من {m} م عن ارتفاع جاراتها (حتى {max} م): استُبعدت من السطح.",
   "Inverted {n} stations in {s} s; misfit (chi) median {c}, depth of investigation median {d} m.": "تم عكس {n} محطة في {s} ث؛ وسيط عدم المطابقة (chi) {c}، ووسيط عمق الاستكشاف {d} م.",
-  "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "الموصل بالأحمر والمقاوم بالأزرق؛ تحت خط عمق الاستكشاف المتقطع تخمين. النموذج أحادي البعد خاطئ تحت موصل ثلاثي الأبعاد."
+  "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "الموصل بالأحمر والمقاوم بالأزرق؛ تحت خط عمق الاستكشاف المتقطع تخمين. النموذج أحادي البعد خاطئ تحت موصل ثلاثي الأبعاد.",
+  "Add the file's NOISE to each reading's uncertainty: late gates below it count for little": "إضافة NOISE الخاص بالملف إلى عدم يقين كل قراءة: البوابات المتأخرة تحته تُحتسب قليلًا"
 }
