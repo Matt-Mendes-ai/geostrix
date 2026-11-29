@@ -32,5 +32,5 @@ test("#1151 a method from the value column's header", () => {
 
 test("#1151 the CSV value column keeps a readable name for the new units", () => {
   assert.equal(surveyExportRows([{ x: 1, y: 2, z: 3, value: 4 }], { method: "em_cond", units: "mS/m" }).valueName, "em_cond_mSm");
-  assert.equal(surveyExportRows([{ x: 1, y: 2, z: 3, value: 4 }], { method: "grav_gzz", units: "Eö" }).valueName, "grav_gzz_E");
+  assert.equal(surveyExportRows([{ x: 1, y: 2, z: 3, value: 4 }], { method: "grav_gzz", units: "E" /* #4134 */ }).valueName, "grav_gzz_E");
 });

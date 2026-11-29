@@ -2428,7 +2428,15 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   </div>
                   {/* TASKS.csv #1152 — interpretation lines over this survey, drawn in the 3D view */}
                   <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => { goToModule("viewer"); requestModuleAction("interpret-lines", { survey: sv.key }); }} title={tr("Draw faults, contacts and lineaments over this survey in the 3D view; they become a map layer")}>{tr("Draw interpretation lines…")}</button>
-                  <MoreFold summary={!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")} data-fine-tune="survey" style={{ marginTop: 5, marginBottom: 0 }}>{/* TASKS.csv #4102 — the method, units, z meaning, equivalent sources, gravity reduction and heights: one fold on the card */}
+                  {/* TASKS.csv #4135 — on the card, not behind its Fine-tune fold (#4102 had put them there, out of sight): a gravity or magnetic survey's next steps */}
+                  {!noValue && <>
+                  {(eqsApplies(meta.method) === "ok" || eqsApplies(meta.method) === "assume") /* derived points at depth (Euler, Niblett-Bostick, lidar, FDEM models): no button, as before */ && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setEqsFor(eqsFor === sv.key ? null : sv.key)}>{tr("Grid with equivalent sources…")}</button>}
+                  {eqsFor === sv.key && <Suspense fallback={null}><EqsGridBox survey={sv.key} rows={rows} units={meta.units || ""} method={meta.method || null} /* #2639 */ addRaster={addRaster} defaultElevation={defaultElevation} numInput={numInput} /></Suspense>}
+                  {/* TASKS.csv #1985 — free-air and Bouguer anomalies of a gravity survey (or of values that look like absolute gravity) */}
+                  {(["grav", "grav_fa"].includes(meta.method) || (Number.isFinite(sv.min) && sv.min > 900000)) && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setGravFor(gravFor === sv.key ? null : sv.key)}><Scale size={14} />{tr("Gravity reductions…")}</button>}
+                  {gravFor === sv.key && <Suspense fallback={null}><GravityReductionBox survey={sv.key} method={meta.method || null} /* #2841 */ rows={rows} epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} numInput={numInput} /></Suspense>}
+                  </>}
+                  <MoreFold summary={!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")} data-fine-tune="survey" style={{ marginTop: 5, marginBottom: 0 }}>{/* TASKS.csv #4102 — the method, units, z meaning and heights: one fold on the card (#4135: equivalent sources and gravity reduction above it) */}
                   {!noValue && <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
                     <select value={meta.method || ""} aria-label={tr("Method of \"{key}\"", { key: sv.key })} style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}
                       onChange={(e) => updateGeophysSurvey(sv.key, { method: e.target.value, unitsGuessed: false /* #3739 — the geologist chose */, ...unitsForMethod(meta, e.target.value) })}>
@@ -2446,11 +2454,6 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   {/* TASKS.csv #1985 — gridded on one level with equivalent sources (Harmonica, in the Python engine) */}
                   {/* TASKS.csv #3321 — not for a survey that is not a potential field (IP, resistivity, EM, radiometrics ...): said in one line */}
                   {eqsApplies(meta.method) === "no" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 5, lineHeight: 1.4 }}>{tr("Equivalent sources: for magnetic and gravity surveys only (a field measured on or above the ground); this survey is {label}.", { label: tr(SURVEY_METHODS[meta.method]?.label || meta.method) })}</div>}
-                  {(eqsApplies(meta.method) === "ok" || eqsApplies(meta.method) === "assume") /* derived points at depth (Euler, Niblett-Bostick, lidar, FDEM models): no button, as before */ && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setEqsFor(eqsFor === sv.key ? null : sv.key)} title={tr("Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward")}>{tr("Grid with equivalent sources…")}</button>}
-                  {eqsFor === sv.key && <Suspense fallback={null}><EqsGridBox survey={sv.key} rows={rows} units={meta.units || ""} method={meta.method || null} /* #2639 */ addRaster={addRaster} defaultElevation={defaultElevation} numInput={numInput} /></Suspense>}
-                  {/* TASKS.csv #1985 — free-air and Bouguer anomalies of a gravity survey (or of values that look like absolute gravity) */}
-                  {(["grav", "grav_fa"].includes(meta.method) || (Number.isFinite(sv.min) && sv.min > 900000)) && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setGravFor(gravFor === sv.key ? null : sv.key)} title={tr("Free-air anomaly (observed less normal gravity) and Bouguer anomaly (less the Bouguer plate or the terrain's gravity), in the Python engine")}><Scale size={14} />{tr("Gravity reductions…")}</button>}
-                  {gravFor === sv.key && <Suspense fallback={null}><GravityReductionBox survey={sv.key} method={meta.method || null} /* #2841 */ rows={rows} epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} numInput={numInput} /></Suspense>}
                   </>}
                   {(meta.zMeaning === "agl") && (
                     <button className="gs-btn gs-btn--block" style={{ marginTop: 5 }} type="button" disabled={!terrain} onClick={() => convertAgl(sv.key)}
@@ -2590,7 +2593,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                 </select>
               </div>
             )}
-            {manySurveys && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", marginBottom: 4, lineHeight: 1.4 }}>{tr("Each survey is coloured on its own 2–98 percentile range until its legend is edited here; the legend below is this survey's.")}</div>}
+            {manySurveys && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", marginBottom: 4, lineHeight: 1.4 }}>{tr("Each survey is coloured on its own 2–98 percentile range until its legend below is edited.")}</div>}
             {(manySurveys ? legendRange.min : min) !== null && (
               <div style={{ color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("Value range: {min} – {max}", { min: (manySurveys ? legendRange.min : min).toLocaleString(), max: (manySurveys ? legendRange.max : max).toLocaleString() })}{manySurveys && geophysSurveys[legendKey]?.units ? ` ${geophysSurveys[legendKey].units}` : ""}</div>
             )}

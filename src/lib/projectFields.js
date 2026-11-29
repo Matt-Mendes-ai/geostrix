@@ -46,6 +46,7 @@ const customLayersSave = (list) => compactCustomLayers(Array.isArray(list) && li
 const customLayersLoad = (list) => (TABLE_FIELDS.has("customLayers") && tableOps.tableFromCompact && Array.isArray(list) && list.some((l) => l?.rows?.__compactTable)
   ? list.map((l) => (l?.rows?.__compactTable ? { ...l, rows: tableOps.tableFromCompact(l.rows) } : l)) : expandCustomLayers(list));
 import { DEFAULT_DESURVEY_METHOD, normalizeDesurveyMethod } from "./desurvey.js";
+import { surveysFromFile } from "./geophysSurveys.js"; // TASKS.csv #4134
 import { poolLayoutImages, expandLayoutImages } from "./layoutImagePool.js"; // TASKS.csv #1631
 import { emptyStack, stackFromFile, stackIsEmpty } from "./stratStack.js";
 import { emptyGuide, guideFromFile, guideIsEmpty } from "./modelGuide.js"; // TASKS.csv #4032 // TASKS.csv #4025
@@ -353,6 +354,7 @@ export function fieldsFromPayload(data, name, dropped = []) {
     out[f.key] = f.load ? f.load(data, name) : raw || f.empty();
   }
   out.activeLayoutPageId = resolveActivePage(out.layoutPages, data.activeLayoutPageId);
+  out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   return out;
 }
 

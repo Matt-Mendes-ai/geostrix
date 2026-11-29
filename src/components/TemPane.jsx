@@ -22,7 +22,10 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' an
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 // TASKS.csv #4079 — a Crone .STP is a step response (nT): the profile and decay plots stay, the decay constant and the 1D inversion (dB/dt arithmetic) are not offered, and this says why where their buttons were
-const STEP_REASON = () => tr("Step response (nT): tau and the 1D inversion need dB/dt.");
+// TASKS.csv #4141 — a Crone .STP's step response: neither the file (its <UNI>, <CUR>, the records' primary field) nor Crone's published notes say
+// how its values are normalized (Crone's own examples show it as a share of the primary field, %TP; the reader calls it nT), and the inversion
+// needs the field per unit moment: it is not inverted, and the message says why. The decay constant does not depend on the scale: offered.
+const STEP_REASON = () => tr("Not inverted: no normalization in the file. Invert the .PEM.");
 const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
 // early gates purple, late gates yellow (viridis anchors)
 const VIR = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
@@ -92,7 +95,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   const fileRef = useRef(null);
   const save = (next) => { LAST = next; setSt(next); };
   const data = st?.data;
-  const stepResp = !!data?.stepResponse; // TASKS.csv #4079 — a Crone .STP is the step response (nT): a decay constant and a 1D inversion are dB/dt arithmetic, so they are not offered for it
+  const stepResp = !!data?.stepResponse; // TASKS.csv #4079 — a Crone .STP is the step response; #4141: tau offered (scale-free), the 1D inversion not (no normalization)
   const needsTie = !!data?.localGrid && !data.placed; // TASKS.csv #4058 — a local-grid file stays off the map until it is tied
   // TASKS.csv #3441 — a two-moment file whose header states both moments' gate times can be read as ONE decay (the gates of both, by time)
   const joinable = useMemo(() => {
@@ -126,7 +129,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   const sel = st?.sel ?? line?.idx[0] ?? null;
   const vals = useMemo(() => (mat && sel != null ? Array.from(mat.v.subarray(sel * mat.m, sel * mat.m + mat.m)) : null), [mat, sel]);
   const masked = useMemo(() => (noiseOpts && vals ? maskNoisy(vals, noiseMat ? noiseMat.v.subarray(sel * noiseMat.m, sel * noiseMat.m + noiseMat.m) : null, noiseOpts) : null), [noiseOpts, vals, noiseMat, sel]);
-  const fit = useMemo(() => (!stepResp && times && vals ? decayTau(times, masked ? masked.values : vals) : null), [times, vals, masked, stepResp]);
+  const fit = useMemo(() => (times && vals ? decayTau(times, masked ? masked.values : vals) : null), [times, vals, masked]); // #4141: a step response too (an exponential decay has one tau in B and dB/dt)
 
   const open = async (file) => {
     if (!file) return;
@@ -237,9 +240,9 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         {sel != null && vals && (<>
           <div style={{ fontSize: "var(--font-size-sm)", marginBottom: 4 }}>{tr("Station {i}: {x} E, {y} N", { i: sel + 1, x: fmt(data.x[sel]), y: fmt(data.y[sel]) })}</div>
           {times ? <Decay times={times} vals={vals} fit={fit} /> : <div style={note}>{tr("Type the gate times to draw the decay.")}</div>}
-          {times && !stepResp && <div style={{ ...note, marginTop: 3 }}>{fit ? tr("Decay constant tau = {tau} ms, from gates {a} to {b} ({t0} to {t1} ms, r² {r2}).", { tau: fmt(fit.tau), a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) }) : tr("No decay constant: fewer than three positive late readings that fall.")}{masked?.dropped ? " " + tr("{n} reading(s) in the noise were left out.", { n: masked.dropped }) : ""}</div>}
+          {times && <div style={{ ...note, marginTop: 3 }}>{fit ? tr("Decay constant tau = {tau} ms, from gates {a} to {b} ({t0} to {t1} ms, r² {r2}).", { tau: fmt(fit.tau), a: fit.from + 1, b: fit.to + 1, t0: fmt(times[fit.from]), t1: fmt(times[fit.to]), r2: fit.r2.toFixed(3) }) : tr("No decay constant: fewer than three positive late readings that fall.")}{masked?.dropped ? " " + tr("{n} reading(s) in the noise were left out.", { n: masked.dropped }) : ""}</div>}
         </>)}
-        {stepResp ? <div role="note" style={{ ...note, marginTop: 8 }}>{STEP_REASON()}</div> : <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginTop: 8 }} type="button" disabled={!times || needsTie} onClick={mapTau} title={needsTie ? tr("Tie the grid first.") : times ? undefined : tr("Type the gate times first")}>{tr("Map the decay constant (tau)")}</button>}
+        <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center", marginTop: 8 }} type="button" disabled={!times || needsTie} onClick={mapTau} title={needsTie ? tr("Tie the grid first.") : times ? undefined : tr("Type the gate times first")}>{tr("Map the decay constant (tau)")}</button>{/* #4141: a step response's too */}
         <div style={rowS}>
           <select value={st.gate ?? ""} onChange={(e) => save({ ...st, gate: e.target.value === "" ? null : Number(e.target.value) })} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Gate to add as a point survey")}>
             <option value="">{tr("Add one gate as a point survey…")}</option>
