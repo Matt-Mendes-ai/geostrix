@@ -9,9 +9,10 @@ import { readTemText } from "../src/lib/temLines.js";
 import { fileSystemGuess, buildTemRequest, isBUnit } from "../src/lib/temInvert.js";
 
 const GATES = [0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4];
-function maxwellText({ units = "pT/A", bfield = "YES" } = {}) {
+function maxwellText({ units = "pT/A", bfield = "YES", loop = false } = {}) {
   const head = [
     "TEM File Created by MAXWELL",
+    ...(loop ? ["LV1X:499900.000 LV1Y:5999900.000 LV2X:500300.000 LV2Y:5999900.000 LV3X:500300.000 LV3Y:6000100.000 LV4X:499900.000 LV4Y:6000100.000 &"] : []), // #4140: a 400 x 200 m loop
     "LINE:100 DATATYPE:TEM CONFIG:INLOOP BFREQ:5.000 TXAREA:10000.000 LSIDE:100.000 LSIDEACROSS:100.000 OFFTIME:50.000 &",
     `ONTIME:50.000 DUTYCYCLE:50.000 TURNON:0.000 TURNOFF:0.250 TXTURNS:2.000 BFIELD:${bfield} RXDIPOLE:YES TXDIPOLE:NO &`,
     "PROSPECT:Example COMMENT1: ",
@@ -62,4 +63,19 @@ test("#4132: a B-field reading per amp is sent as B per unit moment, gates insid
   const dbdt = buildTemRequest(d, { ...opts, unit: "pV" });
   assert.equal(dbdt.request.system.quantity, undefined);
   assert.throws(() => buildTemRequest(d, { ...opts, unit: "pT/A", momentPerAmp: 0 }), /loop's size/);
+});
+
+// TASKS.csv #4140 — with the loop's corners in the file, each receiver goes to the engine at its own distance from the loop's centre (an
+// in-loop survey's receivers are not at the centre); the engine's side is python-sidecar/tests/test_tem1d.py check_rx_offset_4140
+test("#4140: a fixed loop's corners give its centre, and each station's distance from it is sent", () => {
+  const d = readTemText(maxwellText({ loop: true }), "line100_bfield.tem");
+  const g = fileSystemGuess(d);
+  assert.deepEqual(g.centre, { x: 500100, y: 6000000 });
+  assert.ok(Math.abs(g.loopR - Math.sqrt(80000 / Math.PI)) < 1e-6, "the corners' area, not TXAREA");
+  const z = d.groups.find((gr) => gr.component === "Z");
+  const opts = { moments: [{ group: z, times: d.gateTimes(z), waveform: [[-0.05025, 0], [-0.05, 1], [-0.00025, 1], [0, 0]], rampUs: 250 }], layers: { n: 10, first: 3, bottom: 200 }, unit: "pT/A", momentPerAmp: 1000 };
+  const b = buildTemRequest(d, { ...opts, system: { geom: "loop", a: g.loopR, h: 0.01 }, loopCentre: g.centre });
+  assert.deepEqual(b.request.rxOffset, [100, 50, 0, 50, 100, 150], "stations 50 m apart along the loop's long axis");
+  assert.equal(buildTemRequest(d, { ...opts, system: { geom: "loop", a: g.loopR, h: 0.01 } }).request.rxOffset, undefined, "no centre: the receiver at the centre");
+  assert.equal(fileSystemGuess(readTemText(maxwellText(), "a.tem")).centre, null, "no corners: no centre");
 });

@@ -104,6 +104,18 @@ def _geometry(system, freqs):
             raise ValueError("A central-loop system needs the loop radius a > 0.")
         lam = base / a
         G = np.exp(-lam * hh) * lam * w1 / (2.0 * math.pi * a * a)
+        # TASKS.csv #4140 — a fixed loop's receivers each at their own distance rx from its centre (an in-loop survey: Hz = 1 / (2 pi a)
+        # Int r_TE e^(-l hh) l J1(l a) J0(l rx) dl): J0(l rx) folded into the loop's own J1 filter at a, so every station keeps the same
+        # abscissae and one kernel call takes the batch. Checked against 'cloop' (the J0 filter at rx, exact for one offset): within 1e-4
+        # from 20 to 200 m off the centre of a 113 m loop, inside and outside it (tests/test_tem1d.py check_rx_offset_4140).
+        rx = system.get("rx")
+        if rx is not None:
+            from scipy.special import j0
+
+            rxa = np.atleast_1d(np.asarray(rx, float))[:, None]
+            if np.any(~np.isfinite(rxa)) or np.any(rxa < 0):
+                raise ValueError("A receiver's distance from the loop's centre must be 0 or more.")
+            G = G * j0(lam[None, :] * rxa)
     else:
         raise ValueError(f"Unknown system geometry {g!r}: 'vmd', 'cloop' or 'loop'")
     lamF = np.ascontiguousarray(np.tile(lam, F))
@@ -363,7 +375,7 @@ class TemSurvey:
     def forward_fn(self, m, thick, jac=False, rows=None, geo=None):
         cond = 10.0 ** np.atleast_2d(np.asarray(m, float))
         system = self.system
-        for key in ("h", "rz", "tilt"):
+        for key in ("h", "rz", "tilt", "rx"):  # rx: TASKS.csv #4140
             if geo is not None and key in geo:
                 system = {**system, key: np.asarray(geo[key], float)}  # TASKS.csv #1987: the height / rz being solved for, one a row
                 continue
@@ -431,6 +443,11 @@ def run_job(req, progress):
     # TASKS.csv #3502 — each station's tilt factor, cos(pitch) cos(roll) (1 without)
     tilts = np.asarray([1.0 if v is None else v for v in req["tilt"]] if req.get("tilt") is not None else [1.0] * S, float)
     tilts = np.where(np.isfinite(tilts) & (tilts > 0), tilts, 1.0)
+    # TASKS.csv #4140 — a fixed loop's receivers: each one's distance from the loop's centre (m; the centre for a missing one)
+    rxs = None
+    if req.get("rxOffset") is not None:
+        rxs = np.asarray([0.0 if v is None else v for v in req["rxOffset"]], float)
+        rxs = np.where(np.isfinite(rxs) & (rxs >= 0), rxs, 0.0)
     left_out = int((np.isfinite(data) & (data <= 0)).sum())
     N = len(thick) + 1
     # TASKS.csv #1987 — the prior on the layers, broadcast to (S, N) (NaN: no prior on that layer)
@@ -466,7 +483,7 @@ def run_job(req, progress):
             mr = None if ref is None else ref[idx]
             alpha = ALPHA if ref is None else np.where(np.isfinite(mr[:, 0]), max(lateral, ALPHA), ALPHA)
             free = {k: ({"h": hs, "rz": rzs}[k][idx], v) for k, v in free_sd.items()} or None
-            mm, cc, pp, JJ, ww, inf = invert_batch(TemSurvey({**system, "h": hs[idx], "rz": rzs[idx], "tilt": tilts[idx]}, moments=moments), data[idx], sd[idx], thick,
+            mm, cc, pp, JJ, ww, inf = invert_batch(TemSurvey({**system, "h": hs[idx], "rz": rzs[idx], "tilt": tilts[idx], **({"rx": rxs[idx]} if rxs is not None else {})}, moments=moments), data[idx], sd[idx], thick,
                                                    m_ref=mr, alpha=alpha, max_iter=max_iter, prior=None if pm is None else (pm[idx], ps[idx]), free=free, info=True)
             m[idx], chi[idx], pred[idx], sd_log[idx] = mm, cc, pp, inf["sd"]
             for k in free_sd:

@@ -15991,5 +15991,7 @@
   "A B-field reading per amp needs the loop's size (its area and turns).": "Une lecture du champ B par ampère a besoin de la taille de la boucle (son aire et ses spires).",
   "The models cannot be placed in 3D: no elevation in the file or terrain.": "Les modèles ne peuvent pas être placés en 3D : aucune élévation dans le fichier ni de terrain.",
   "Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).": "Sol issu de {n} altitudes de stations : {w} × {h} nœuds à {cell} m, vide au-delà de {blank} m ({zmin} à {zmax} m).",
-  "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} station(s) à plus de {m} m de l'altitude de leurs voisines (jusqu'à {max} m) : hors du sol."
+  "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} station(s) à plus de {m} m de l'altitude de leurs voisines (jusqu'à {max} m) : hors du sol.",
+  "Inverted {n} stations in {s} s; misfit (chi) median {c}, depth of investigation median {d} m.": "{n} stations inversées en {s} s; écart (chi) médian {c}, profondeur d'investigation médiane {d} m.",
+  "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "Conducteur en rouge, résistant en bleu; sous la profondeur d'investigation en tirets, une supposition. Un modèle 1D est faux sous un conducteur 3D."
 }

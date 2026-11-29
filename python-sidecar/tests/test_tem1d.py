@@ -557,7 +557,82 @@ def check_bfield_4132():
     assert bad["chi"][0] > 5
 
 
+def check_rx_offset_4140():
+    """TASKS.csv #4140 — a fixed loop's receivers each at their own distance from its centre (geom 'loop' with rx): against 'cloop' (the J0
+    filter at that one offset), one call with an offset a station against one call each, the Jacobian, the request validation, and a
+    synthetic in-loop B-field survey inverted with and without the offsets. Synthetic only."""
+    a, h = 112.8, 0.05
+    cond, thick = [[0.01, 0.2, 0.005]], [20.0, 40.0]
+    gates = np.logspace(-4, math.log10(5e-2), 15)
+    wf = [[-0.0204 - 1e-6, 0.0], [-0.0204, 1.0], [-0.0004, 1.0], [0.0, 0.0]]
+    worst = 0.0
+    # 'cloop' samples J1(l a) on the J0 filter at r, so it loses accuracy near the centre (7 % at 2 m, 0.3 % at 20 m off a 113 m loop's
+    # centre, the latest gate): compared from 60 m out, and near the centre the offset's effect must grow as r^2, as a loop's field does
+    for q in ("dBdt", "B"):
+        for r in (60.0, 100.0, 130.0):
+            ours = tem1d.forward(cond, thick, {"geom": "loop", "a": a, "h": h, "rx": r, "quantity": q}, gates, waveform=wf)[0]
+            ref = tem1d.forward(cond, thick, {"geom": "cloop", "a": a, "r": r, "h": h, "quantity": q}, gates, waveform=wf)[0]
+            worst = max(worst, float(np.max(np.abs(ours / ref - 1))))
+    print(f"loop with the receiver off its centre (60-130 m, a 113 m loop) against 'cloop': worst {worst:.1e}")
+    assert worst < 5e-4
+    late = gates[-1:]
+    c0 = tem1d.forward(cond, thick, {"geom": "loop", "a": a, "h": h}, late, waveform=wf)[0][0]
+    dev = {r: tem1d.forward(cond, thick, {"geom": "loop", "a": a, "h": h, "rx": r}, late, waveform=wf)[0][0] / c0 - 1 for r in (5.0, 10.0, 20.0)}
+    print(f"  near the centre: the change at 10 / 5 m is {dev[10.0] / dev[5.0]:.3f}, at 20 / 10 m {dev[20.0] / dev[10.0]:.3f} (r^2: 4)")
+    assert abs(dev[10.0] / dev[5.0] - 4) < 0.1 and abs(dev[20.0] / dev[10.0] - 4) < 0.2
+    rs = np.array([0.0, 40.0, 90.0])
+    batch = tem1d.forward(np.repeat(cond, 3, axis=0), thick, {"geom": "loop", "a": a, "h": h, "rx": rs, "quantity": "B"}, gates, waveform=wf)
+    one = np.array([tem1d.forward(cond, thick, {"geom": "loop", "a": a, "h": h, "rx": float(r), "quantity": "B"}, gates, waveform=wf)[0] for r in rs])
+    assert np.allclose(batch, one, rtol=1e-10)
+    assert np.allclose(one[0], tem1d.forward(cond, thick, {"geom": "loop", "a": a, "h": h, "quantity": "B"}, gates, waveform=wf)[0], rtol=1e-12), "rx 0 is the central loop"
+    d, J = tem1d.forward(cond, thick, {"geom": "loop", "a": a, "h": h, "rx": 70.0, "quantity": "B"}, gates, waveform=wf, jac=True)
+    m0, eps, wj = np.log10(cond[0]), 1e-4, 0.0
+    for k in range(3):
+        mp, mm = m0.copy(), m0.copy()
+        mp[k] += eps
+        mm[k] -= eps
+        sysk = {"geom": "loop", "a": a, "h": h, "rx": 70.0, "quantity": "B"}
+        fd = (tem1d.forward([10 ** mp], thick, sysk, gates, waveform=wf)[0] - tem1d.forward([10 ** mm], thick, sysk, gates, waveform=wf)[0]) / (2 * eps)
+        wj = max(wj, float(np.max(np.abs(J[0, :, k] - fd) / (np.abs(d[0]) + 1e-30))))
+    print(f"  its Jacobian vs central differences: worst {wj:.1e} of the reading")
+    assert wj < 1e-4
+    # a synthetic in-loop survey: four receivers 0-95 m off the centre, inverted with their offsets and as if each were at the centre
+    true_c, true_t = [0.01, 0.3, 0.005], [30.0, 30.0]
+    offs = [0.0, 45.0, 75.0, 95.0]
+    bsys = {"geom": "loop", "a": a, "h": h, "quantity": "B"}
+    obs = np.array([tem1d.forward([true_c], true_t, {**bsys, "rx": r}, gates, waveform=wf)[0] * tem1d.PV for r in offs])
+    noisy = obs * (1 + 0.03 * np.random.default_rng(3).standard_normal(obs.shape))
+    job = {"system": bsys, "gates": gates.tolist(), "waveform": wf, "data": noisy.tolist(), "errRel": 0.03, "maxIter": 15}
+    with_rx = tem1d.run_job({**job, "rxOffset": offs}, lambda ev: None)
+    central = tem1d.run_job(job, lambda ev: None)
+    th_ = np.asarray(with_rx["thick"])
+    mids = np.r_[0.0, np.cumsum(th_)][:-1] + th_ / 2
+    band = (mids > 15) & (mids < 80)
+    cs = lambda out: [round(float((np.asarray(row[:-1]) / 1000.0 * th_)[band].sum()), 1) for row in out["condMs"]]
+    print(f"  in-loop survey, receivers 0-95 m off the centre: chi with the offsets {np.round(with_rx['chi'], 2).tolist()}, at the centre "
+          f"{np.round(central['chi'], 2).tolist()}; conductance 15-80 m (true 9 S) {cs(with_rx)} against {cs(central)}")
+    # the offset matters most for the receiver nearest the wire: 95 m off a 113 m loop's centre
+    assert max(with_rx["chi"]) < 1.6 and central["chi"][-1] > 1.5 * with_rx["chi"][-1]
+    assert all(0.7 * 9 < c < 1.3 * 9 for c in cs(with_rx))
+    try:
+        from fastapi import HTTPException
+        from app.main import _validate_tem1d
+    except Exception as e:  # noqa: BLE001
+        print(f"  request validation: not checked ({e})")
+        return
+    good = {"system": bsys, "gates": gates.tolist(), "data": noisy.tolist(), "errRel": 0.05, "rxOffset": offs}
+    _validate_tem1d(good)
+    for bad in ({**good, "rxOffset": offs[:2]}, {**good, "rxOffset": [-1.0, 0, 0, 0]}, {**good, "system": {"geom": "vmd", "r": 13.0, "h": 30.0}}):
+        try:
+            _validate_tem1d(bad)
+        except HTTPException:
+            continue
+        raise AssertionError("a bad rxOffset was accepted")
+    print("  request validation: rxOffset with geom 'loop' passes; a short, a negative and a non-loop one are refused")
+
+
 if __name__ == "__main__":
+    check_rx_offset_4140()
     check_bfield_4132()
     check_half_space()
     check_against_empymod()
