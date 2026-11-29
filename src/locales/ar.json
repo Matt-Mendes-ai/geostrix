@@ -15990,5 +15990,10 @@
   "Import a geological map (unit polygons) and outcrop measurements in the Geological Mapping tab first.": "استورد أولًا خريطة جيولوجية (مضلعات بسمة وحدة) وقياسات المكاشف في تبويب رسم الخرائط الجيولوجية.",
   "Once a geological map is loaded, the {n} drillhole(s) with a lithology log (of {m}) can be matched to its units here. Explicit surface can also fit map contacts to hole picks.": "بعد تحميل خريطة جيولوجية، يمكن هنا مطابقة {n} ثقبًا لها سجل صخري (من {m}) مع وحداتها. قسم «من الخريطة الجيولوجية» في السطح الصريح يطابق أيضًا تماسات الخريطة مع نقاط الثقوب.",
   "No hole column: these read as outcrop structures.": "لا يوجد عمود للثقب: تُقرأ هذه على أنها بنى مكاشف.",
-  "Add to Outcrop structures": "إضافة إلى بنى المكاشف"
+  "Add to Outcrop structures": "إضافة إلى بنى المكاشف",
+  "pT/A (B-field)": "pT/A (المجال B)",
+  "nT/A (B-field)": "nT/A (المجال B)",
+  "B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).": "المجال B: يُعكس على أنه B، وتُقسم كل قراءة على عزم الحلقة لكل أمبير ({m} م²).",
+  "A B-field reading per amp needs the loop's size (its area and turns).": "تحتاج قراءة المجال B لكل أمبير إلى حجم الحلقة (مساحتها وعدد لفاتها).",
+  "The models cannot be placed in 3D: no elevation in the file or terrain.": "لا يمكن وضع النماذج في العرض ثلاثي الأبعاد: لا ارتفاع في الملف ولا تضاريس."
 }

@@ -3,6 +3,7 @@
 // preset (approximate: the real numbers are in the survey's logistics report); the job request (lib: python-sidecar/app/geophys/tem1d.py
 // run_job); and the finished stations gathered from the progress events, so a cancelled run keeps them.
 import { channelMatrix } from "./temLines.js";
+import { loopEquivalentRadius } from "./cronePem.js"; // TASKS.csv #4132
 
 // The current waveform per moment: a long on-time (a sharp switch-on, then flat), a linear ramp-off ending at t = 0. Approximate shapes for a
 // first model, NOT a system's real waveform (SkyTEM / VTEM / a ground transmitter each have their own; the report gives them).
@@ -75,6 +76,32 @@ export function unitGuess(mat) {
   return { unit: "pV", reason: "No early readings to judge by: taken as pV/(A·m⁴).", early: null };
 }
 
+// TASKS.csv #4132 — a B-field reading (a fluxgate or SQUID receiver: Bz, not dB/dt) per amp of transmitter current, as ground receiver files
+// give it (Maxwell's SMARTem files: UNITS pT/A, BFIELD:YES): the unit's factor to pT. The engine models Bz per unit moment, so a reading
+// per amp is divided by the loop's moment per amp (area x turns).
+export const B_UNITS = { "pT/A": 1, "nT/A": 1000 };
+export const isBUnit = (unit) => Object.prototype.hasOwnProperty.call(B_UNITS, unit);
+
+// TASKS.csv #4132 — the system from the file itself. The pane took every file as airborne (30 m up, the high moment's 4 ms on-time and 40 us
+// ramp) and every reading as dB/dt: a Maxwell ground B-field file in pT/A (its header: CONFIG:INLOOP, TXAREA, TURNOFF 0.4 ms, BFREQ, BFIELD:YES)
+// was inverted as an airborne dB/dt survey. A receiver file (one row a component: Maxwell, Crone, SMARTem) is a ground survey; its header's
+// loop area (TXAREA, or LSIDE x LSIDEACROSS; a Crone file's loop corners) gives the central loop's radius, TXTURNS the turns, TURNOFF (ms) the
+// ramp-off, ONTIME (ms) the on-time and BFREQ (Hz) the base frequency; BFIELD or the units say B-field.
+// -> { ground, bfield, unit ("pT/A" | "nT/A" | null), loopR (m) | null, turns, onMs | null, rampUs | null, baseFreq | null }
+export function fileSystemGuess(data) {
+  const H = data?.header || {};
+  const num = (k) => { const v = Number(String(H[k] ?? "").trim()); return String(H[k] ?? "").trim() !== "" && Number.isFinite(v) ? v : null; };
+  const u = String(data?.units || "").replace(/\s+/g, "");
+  const bUnit = /^nT\/A$/i.test(u) ? "nT/A" : /^pT\/A$/i.test(u) ? "pT/A" : null;
+  const bfield = !!bUnit || /^(yes|y|true|1)$/i.test(String(H.BFIELD || "").trim());
+  const area = num("TXAREA") > 0 ? num("TXAREA") : num("LSIDE") > 0 && num("LSIDEACROSS") > 0 ? num("LSIDE") * num("LSIDEACROSS") : null;
+  const loopR = loopEquivalentRadius(data?.loop) || (area ? Math.sqrt(area / Math.PI) : null);
+  return {
+    ground: !!(data?.components || loopR), bfield, unit: bfield ? bUnit || "pT/A" : null, loopR, turns: num("TXTURNS") > 0 ? num("TXTURNS") : 1,
+    onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
+  };
+}
+
 // TASKS.csv #3485 — a column of the receiver's height above the ground (SkyTEM: RX_ALTITUDE, the Z coil), else null
 export function rxColumn(columns) {
   return (columns || []).find((c) => /^rx_?alt(itude)?$/i.test(String(c))) || null;
@@ -122,8 +149,12 @@ export function heightColumn(columns) {
 // TX_ALTITUDE follows it to 3 cm, median).
 // TASKS.csv #1987 — prior: rows from parsePriorTable (a reference model with its uncertainty), put on the layers; free: { height, rz } (each
 // the prior sd in metres, or null): the height and the receiver's rz solved for, the file's values as their prior means.
-export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "pV", noise = null, every = 1, heightsCol = null, rxCol = null, tilt = null, system, layers, errRel = 0.05, lateral = 0, prior = null, free = null }) {
-  const scale = unit === "SI" ? 1e12 : 1;
+// TASKS.csv #4132 — unit "pT/A" | "nT/A": B-field readings per amp, divided by momentPerAmp (the loop's area x turns, m^2) to pT / (A m^2);
+// the system then reads B (quantity "B") and only gates after the turn-off are kept (the engine does not model B inside it).
+export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "pV", momentPerAmp = null, noise = null, every = 1, heightsCol = null, rxCol = null, tilt = null, system, layers, errRel = 0.05, lateral = 0, prior = null, free = null }) {
+  const bField = isBUnit(unit);
+  if (bField && !(momentPerAmp > 0)) throw new Error("A B-field reading per amp needs the loop's size (its area and turns).");
+  const scale = bField ? B_UNITS[unit] / momentPerAmp : unit === "SI" ? 1e12 : 1;
   const widthsMismatch = [];
   const ms = moments.map((mo) => {
     const shift = timeZero === "rampStart" ? (Number(mo.rampUs) || 0) * 1e-6 : 0;
@@ -134,7 +165,8 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
     mo.times.forEach((t, k) => {
       const own = t / 1000 + dt; // the file's time, corrected, in its own reference
       const g = own - shift;
-      const ok = front == null ? g > 1e-7 : own >= front - 1e-12 && g > start + 1e-9;
+      const half = bField && Array.isArray(mo.widthsUs) && mo.widthsUs.length === mo.times.length ? (Number(mo.widthsUs[k]) || 0) * 0.5e-6 : 0;
+      const ok = bField ? g - half > 1e-7 && (front == null || own >= front - 1e-12) : front == null ? g > 1e-7 : own >= front - 1e-12 && g > start + 1e-9; // #4132
       if (ok) { keep.push(k); gates.push(+g.toPrecision(8)); }
     });
     let widths = null;
@@ -166,7 +198,7 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
   const hcol = heightsCol ? data.get(heightsCol) : null;
   const rxc = rxCol && hcol ? data.get(rxCol) : null;
   const request = {
-    system, moments: ms.map((mo) => ({ gates: mo.gates, waveform: mo.waveform || null, ...(mo.widths ? { widths: mo.widths } : {}), ...(Number(mo.baseFreq) > 0 ? { baseFreq: Number(mo.baseFreq) } : {}) })),
+    system: bField ? { ...system, quantity: "B" } : system, moments: ms.map((mo) => ({ gates: mo.gates, waveform: mo.waveform || null, ...(mo.widths ? { widths: mo.widths } : {}), ...(Number(mo.baseFreq) > 0 ? { baseFreq: Number(mo.baseFreq) } : {}) })),
     data: dataRows, ...(std ? { std } : {}), errRel, layers, lateral,
     heights: hcol ? pick.map((i) => (Number.isFinite(hcol[i]) && hcol[i] >= 0 && hcol[i] <= 300 ? +hcol[i].toFixed(2) : null)) : undefined,
     line: pick.map((i) => String(data.line[i])), x: pick.map((i) => data.x[i]), y: pick.map((i) => data.y[i]),

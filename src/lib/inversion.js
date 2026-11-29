@@ -44,6 +44,22 @@ export function terrainPoints(terrain, box, maxPoints = 40000) {
   return { points: out, skipped, spacing: Math.max((xmax - xmin) / (gridW - 1), (ymax - ymin) / (gridH - 1)) * step, covers: box[0] >= xmin && box[2] <= xmax && box[1] >= ymin && box[3] <= ymax };
 }
 
+// TASKS.csv #4131 — a ground built from the stations' own elevations (terrainFromSurveyElevations) is sent decimated (terrainPoints' stride),
+// and the engine interpolates it linearly between the nodes it gets: on Blake River 170 of 504 stations came out up to 37.6 m below "their"
+// ground and the inversion was refused, with the advice to build the ground from the stations (already done). A few stations' elevations also
+// disagree with their neighbours' (two readings at one spot 315 m apart, one at 0.3 m among 300 m), so no smooth ground passes through them all.
+// Each station's own ground ([x, y, z]) is added to the terrain points as an exact vertex, the lowest where several share a spot (to 0.1 m),
+// so no station can come out below the ground it was built from.
+export function withStationGround(topoPoints, ground) {
+  const best = new Map();
+  for (const p of ground || []) {
+    if (!p || !p.every(Number.isFinite)) continue;
+    const k = `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`, b = best.get(k);
+    if (!b || p[2] < b[2]) best.set(k, [p[0], p[1], p[2]]);
+  }
+  return [...(topoPoints || []), ...best.values()];
+}
+
 // ---------- stations ----------
 // Keep one station per cell of a `spacing` grid (the one nearest the cell centre). Airborne data sampled
 // every few metres along lines carries far more rows than an inversion can use — each row costs a full

@@ -627,6 +627,23 @@ def test_plan_ground_survey_clearance_2556():
     assert r and "its own ground" in r[0] and "up to 3.0 m" in r[0]
 
 
+def test_plan_station_ground_vertices_4131():
+    # TASKS.csv #4131 — a ground from the stations reaches the engine decimated, so between its nodes the linear surface can sit above a
+    # station in a hollow (Blake River: 170 of 504 refused, up to 37.6 m). The panel now adds each station's own ground as an exact point
+    # (lib/inversion.js withStationGround); the engine's interpolation must then put every station at its entered height. Synthetic only.
+    st = _grid_stations(5, 50.0, 1000.5)
+    st[[3, 7, 12], 2] -= 30.0  # three stations in hollows the coarse nodes do not see
+    topo = _grid_stations(6, 80.0, 1000.0)
+    base = {"kind": "inversion", "method": "grav", "stationsOnGround": True, "sensorHeight": 0.5, "mesh": {"coreCell": 25.0, "depth": 200.0}}
+    clear = lambda p: [r for r in p["reasons"] if "terrain" in r and "outside" not in r]
+    r = clear(P.plan(dict(base, stations=st.tolist(), topo=topo.tolist()), int(1.5e9)))
+    assert r and r[0].startswith("3 station(s) come out below the terrain"), r
+    own = st.copy(); own[:, 2] -= 0.5  # each station's own ground
+    p = P.plan(dict(base, stations=st.tolist(), topo=np.vstack([topo, own]).tolist()), int(1.5e9))
+    print("plan (station ground as vertices):", clear(p), p["clearance"])
+    assert not clear(p) and abs(p["clearance"]["min"] - 0.5) < 1e-6
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
