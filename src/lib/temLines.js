@@ -152,6 +152,15 @@ function readTemTextCore(text, name) {
     components: maxwell ? maxwell.components : null, units: maxwell?.units || null, loop: maxwell?.loop || null, stepResponse: !!maxwell?.stepResponse /* #4079 */,
     notes: maxwell ? receiverNotes(maxwell) : [],
     get,
+    // TASKS.csv #4142 — a receiver file's NOISE per station for a component's channel set (the data's unit), or null: each reading's uncertainty floor
+    // A NOISE of 0 or none is not a noise level (on a Carbo Creek file one station's 0 kept it at chi 21.7): the file's median is used there
+    noiseFloor: (g) => {
+      if (!maxwell || !g?.component) return null;
+      const own = maxwell.stations.map((s) => s.noise?.[g.component]), ok = own.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+      if (!ok.length) return null;
+      const med = ok[ok.length >> 1];
+      return Float64Array.from(own, (v) => (Number.isFinite(v) && v > 0 ? v : med));
+    },
     gateTimes: (g) => (maxwell && g.component && maxwell.times) || gateTimesFromText(text, g.cols.length, header, channelNumber(g.prefix)) || gateTimesFromColumns(groups, g, get),
   };
 }

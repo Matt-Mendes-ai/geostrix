@@ -28,6 +28,7 @@ import {
   fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, simpegMagFloorHint, sequentialStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
   forwardMapValues, residualScale, // TASKS.csv #537
   withStationGround, // TASKS.csv #4131
+  surveyNameForGround, // TASKS.csv #4138
 } from "../lib/inversion.js";
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { orientationAt } from "../lib/mapLayers.js";
@@ -189,7 +190,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     try {
       const sh = zMode === "ground" ? 0 : num(sensorHeight) > 0 ? num(sensorHeight) : 0;
       const t = terrainFromSurveyElevations(rows, { sensorHeight: sh });
-      const name = tr("Ground from the {survey} stations", { survey: activeSurvey || tr("survey") });
+      // TASKS.csv #4138 — a survey named "... stations" read "Ground from the Blake River gravity stations stations": its own last word dropped
+      const name = tr("Ground from the {survey} stations", { survey: surveyNameForGround(activeSurvey) || tr("survey") });
       // #2638 — this run's ground; the project's terrain is left as it is
       setRunGround({ survey: activeSurvey, t: { name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask, source: { kind: "survey station elevations", survey: activeSurvey, ...t.stats } }, stats: t.stats });
       setGroundNote(tr("Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).", { n: t.stats.stations.toLocaleString(), w: t.gridW, h: t.gridH, cell: +t.stats.cellM.toFixed(1), blank: Number.isFinite(t.stats.blankM) ? Math.round(t.stats.blankM) : "—", zmin: Math.round(t.stats.zmin), zmax: Math.round(t.stats.zmax) })

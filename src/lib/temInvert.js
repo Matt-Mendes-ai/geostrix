@@ -199,6 +199,16 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
       if (!Number.isFinite(sd) || !Number.isFinite(v) || v === 0) return null;
       return +(noise.kind === "absolute" ? Math.abs(sd / v) : Math.abs(sd)).toPrecision(5); // the job takes relative uncertainties
     })));
+  } else if (noise?.useFloor && noise.floors?.length === ms.length && noise.floors.some(Boolean)) {
+    // TASKS.csv #4142 — a receiver file's NOISE (one a station, the data's unit) as each reading's floor: sqrt((errRel x reading)^2 + NOISE^2).
+    // On Carbo Creek the late gates sit far below the noise (NOISE 70 to 3,000 times the last gate): with 5 % alone they held the misfit at
+    // chi 6.5, the early and middle gates fitted to 9 %; with the floor chi 0.9 and those gates to 1.4 and 2.6 %. The gate times' start and
+    // widths, the base frequency and the waveform each moved chi by under 0.3.
+    std = pick.map((i) => ms.flatMap((mo, j) => mo.keep.map((k) => {
+      const f = noise.floors[j]?.[i], v = mo.mat.v[i * mo.mat.m + k];
+      if (!Number.isFinite(f) || !Number.isFinite(v) || v === 0) return null;
+      return +Math.sqrt(errRel * errRel + (f / v) ** 2).toPrecision(5);
+    })));
   }
   const hcol = heightsCol ? data.get(heightsCol) : null;
   const rxc = rxCol && hcol ? data.get(rxCol) : null;
