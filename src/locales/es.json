@@ -15984,5 +15984,10 @@
   "Trained again: the add-on had been freed.": "Entrenado de nuevo: el complemento se había liberado.",
   "{n} surveys": "{n} levantamientos",
   "{n} EM layers": "{n} capas EM",
-  "{n} plates": "{n} placas"
+  "{n} plates": "{n} placas",
+  "pT/A (B-field)": "pT/A (campo B)",
+  "nT/A (B-field)": "nT/A (campo B)",
+  "B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).": "Campo B: se invierte como B, cada lectura dividida por el momento del lazo por amperio ({m} m²).",
+  "A B-field reading per amp needs the loop's size (its area and turns).": "Una lectura de campo B por amperio necesita el tamaño del lazo (su área y sus vueltas).",
+  "The models cannot be placed in 3D: no elevation in the file or terrain.": "Los modelos no se pueden ubicar en 3D: no hay elevación en el archivo ni terreno."
 }

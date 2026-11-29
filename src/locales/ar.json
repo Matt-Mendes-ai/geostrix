@@ -15984,5 +15984,10 @@
   "Trained again: the add-on had been freed.": "أُعيد التدريب: كانت الإضافة قد حُرّرت.",
   "{n} surveys": "{n} مسوح",
   "{n} EM layers": "{n} طبقات EM",
-  "{n} plates": "{n} صفائح"
+  "{n} plates": "{n} صفائح",
+  "pT/A (B-field)": "pT/A (المجال B)",
+  "nT/A (B-field)": "nT/A (المجال B)",
+  "B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).": "المجال B: يُعكس على أنه B، وتُقسم كل قراءة على عزم الحلقة لكل أمبير ({m} م²).",
+  "A B-field reading per amp needs the loop's size (its area and turns).": "تحتاج قراءة المجال B لكل أمبير إلى حجم الحلقة (مساحتها وعدد لفاتها).",
+  "The models cannot be placed in 3D: no elevation in the file or terrain.": "لا يمكن وضع النماذج في العرض ثلاثي الأبعاد: لا ارتفاع في الملف ولا تضاريس."
 }

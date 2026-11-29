@@ -602,6 +602,9 @@ def _validate_tem1d(req):
             raise ValueError
     except (KeyError, TypeError, ValueError, AttributeError):
         raise HTTPException(422, "system needs geom 'vmd' with an offset r (0-200 m), 'cloop' with a radius a (0-100 m) and an offset r, or 'loop' with a radius a (0-500 m), and a height h (0-200 m).")
+    # TASKS.csv #4132 — what the receiver reads: dB/dt (a coil) or B (a fluxgate / SQUID, read after the turn-off only)
+    if sysm.get("quantity", "dBdt") not in ("dBdt", "B"):
+        raise HTTPException(422, "system quantity must be 'dBdt' or 'B'.")
     # TASKS.csv #3485 — the receiver above the transmitter (m), and the receiver's low-pass filters (cut-offs, Hz)
     try:
         rz = float(sysm.get("rz", 0.0))

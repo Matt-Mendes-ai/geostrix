@@ -5,13 +5,14 @@
 // station's data against its model's response, the models in 3D.
 import React, { useMemo, useRef, useState } from "react";
 import { channelMatrix, noiseGroupFor, stdKindGuess } from "../lib/temLines.js";
-import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable } from "../lib/temInvert.js";
+import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
 import { modelPoints } from "../lib/fdem.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { runTem1dJob, saveFile } from "../lib/desktop.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js";
-import { loopEquivalentRadius } from "../lib/cronePem.js"; // TASKS.csv #4079 — a fixed loop in the file sets the ground loop's radius
+import { useStore } from "../lib/store.jsx"; // TASKS.csv #4132 — the project terrain, for stations the file gives no elevation
+import { terrainElevationAt } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the settings with a filled-in answer
@@ -124,12 +125,19 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   const rxc = useMemo(() => rxColumn(data.columns), [data]);
   const tiltc = useMemo(() => tiltColumns(data.columns), [data]); // #3502
   const stdGuess = useMemo(() => (noiseMats[0] ? stdKindGuess(noiseMats[0]) : "relative"), [noiseMats]);
-  const loopA = useMemo(() => { const r = loopEquivalentRadius(data.loop); return r ? Math.round(r * 10) / 10 : null; }, [data]); // #4079 — a surface PEM file's loop: the ground central loop of its own size
+  // TASKS.csv #4132 — the system from the file: a receiver file (Maxwell, Crone, SMARTem) is a ground loop on the ground (it was given 30 m and
+  // the airborne high moment's waveform), its header's loop area, on-time, ramp-off and base frequency, and a B-field file read as B
+  const fsg = useMemo(() => fileSystemGuess(data), [data]);
+  const loopA = fsg.loopR ? Math.round(fsg.loopR * 10) / 10 : null; // #4079 — a surface PEM file's loop: the ground central loop of its own size
+  const { terrain } = useStore();
   const fresh = () => ({
-    key, geom: loopA ? "loop" : "vmd", r: 13, a: loopA || 20, area: 314, h: 30, rz: 0, rzCol: rxc && hc ? rxc : "", filters: "", coil2: true, lateral: 0, useTilt: !!(tiltc.pitch || tiltc.roll), heightsCol: hc || "", timeZero: tz.zero, unit: ug.unit, useStd: noiseMats.every(Boolean), stdKind: stdGuess, errRel: 5, every: 1,
+    key, geom: fsg.ground ? "loop" : "vmd", r: 13, a: loopA || 20, area: 314, h: fsg.ground ? 0 : 30, rz: 0, rzCol: rxc && hc ? rxc : "", filters: "", coil2: true, lateral: 0, useTilt: !!(tiltc.pitch || tiltc.roll), heightsCol: hc || "", timeZero: tz.zero, unit: fsg.unit || ug.unit, useStd: noiseMats.every(Boolean), stdKind: stdGuess, errRel: 5, every: 1,
     layers: { n: 20, first: 3, bottom: 300 },
     priorText: "", freeH: false, hSd: 1, freeRz: false, rzSd: 0.5, // TASKS.csv #1987 (1 m: on the USGS SkyTEM file 3 m let the height take up a 4 m bias)
-    wave: groups.map((g, k) => { const p = loopA ? "ground" : groups.length > 1 ? (k === 0 ? "airLow" : "airHigh") : "airHigh"; return { preset: p, onMs: WAVEFORM_PRESETS[p].onMs, rampUs: WAVEFORM_PRESETS[p].rampUs, table: "", baseFreq: "", shiftUs: "", frontUs: "", widthsUs: "" }; }),
+    wave: groups.map((g, k) => {
+      const p = fsg.ground ? "ground" : groups.length > 1 ? (k === 0 ? "airLow" : "airHigh") : "airHigh";
+      return { preset: p, onMs: (fsg.ground && fsg.onMs) || WAVEFORM_PRESETS[p].onMs, rampUs: fsg.ground && fsg.rampUs != null ? fsg.rampUs : WAVEFORM_PRESETS[p].rampUs, table: "", baseFreq: fsg.ground && fsg.baseFreq ? String(fsg.baseFreq) : "", shiftUs: "", frontUs: "", widthsUs: "" };
+    }),
     result: null, pick: null, sel: null,
   });
   const [st, setSt] = useState(() => (LAST && LAST.key === key ? LAST : fresh()));
@@ -156,9 +164,11 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       widthsUs: String(st.wave[k].widthsUs || "").trim() ? numList(st.wave[k].widthsUs) : null })),
     lateral: Number(st.lateral) || 0, // #3486
     prior: priorParsed.rows, free: { height: st.freeH ? Number(st.hSd) : null, rz: st.freeRz && st.geom !== "loop" ? Number(st.rzSd) : null }, // #1987
-    timeZero: st.timeZero, unit: st.unit, every: st.every, heightsCol: st.heightsCol || null, rxCol: st.rzCol || null, tilt: st.useTilt && (tiltc.pitch || tiltc.roll) ? tiltc : null,
+    timeZero: st.timeZero, unit: st.unit, every: st.every,
+    momentPerAmp: (st.geom === "loop" ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : 0) * fsg.turns, // #4132 — a B-field reading per amp
+ heightsCol: st.heightsCol || null, rxCol: st.rzCol || null, tilt: st.useTilt && (tiltc.pitch || tiltc.roll) ? tiltc : null,
     noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats },
-    system: st.geom === "loop" ? { geom: "loop", a: Number(st.a) || 20, h: Number(st.h) || 0, filters: filters || [] }
+    system: st.geom === "loop" ? { geom: "loop", a: Number(st.a) || 20, h: Math.max(0.01, Number(st.h) || 0) /* #4132 — on the ground: the engine needs the receiver above it */, filters: filters || [] }
       : { ...(st.geom === "cloop" ? { geom: "cloop", a: Math.sqrt((Number(st.area) || 314) / Math.PI) } : { geom: "vmd" }), r: Number(st.r) || 13, h: Number(st.h) || 30, rz: Number(st.rz) || 0, filters: filters || [] },
     layers: { n: Number(st.layers.n) || 20, first: Number(st.layers.first) || 3, bottom: Number(st.layers.bottom) || 300 }, errRel: (Number(st.errRel) || 5) / 100,
   });
@@ -172,7 +182,8 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   };
   const run = async () => {
     if (sysErr) { setMsg({ text: tr(sysErr) }); return; }
-    const b = build();
+    let b;
+    try { b = build(); } catch (e) { setMsg({ text: tr(e.message) }); return; } // #4132 — a B-field reading per amp without the loop's size
     if (!b.request.data.length) { setMsg({ text: tr("No stations to invert.") }); return; }
     const thick = layerThicknesses(b.request.layers.n, b.request.layers.first, b.request.layers.bottom);
     const abort = new AbortController();
@@ -194,12 +205,15 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       // TASKS.csv #1987 — the solved heights against the file's, in one line
       const med = (a) => { const v = a.filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
       const hMsg = Array.isArray(res.data.heightM) ? " " + tr("Height solved: median change {d} m from the file's (median uncertainty ±{s} m).", { d: fmt(med(res.data.heightM.map((h, j) => h - (b.request.heights?.[j] ?? b.request.system.h)))), s: fmt(med(res.data.heightSdM || [])) }) : "";
-      setMsg({ info: true, text: tr("Inverted {n} stations in {s} s; misfit (chi) median {c}.", { n: b.pick.length.toLocaleString(), s: secs.toLocaleString(), c: chi.length ? chi[Math.floor(chi.length / 2)].toFixed(2) : "–" }) + hMsg + (b.dropped ? " " + tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: b.dropped }) : "") + (b.widthsMismatch?.length ? " " + tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: b.widthsMismatch.join(", ") }) : "") + (res.data.leftOut ? " " + tr("{k} reading(s) at or below zero were left out.", { k: res.data.leftOut }) : "") });
+      const placed = placeModels({ ...res.data, partial: false }, b.pick); // #4132 — the models land in 3D without another button
+      setMsg({ info: !placed.error, text: tr("Inverted {n} stations in {s} s; misfit (chi) median {c}.", { n: b.pick.length.toLocaleString(), s: secs.toLocaleString(), c: chi.length ? chi[Math.floor(chi.length / 2)].toFixed(2) : "–" }) + hMsg + (b.dropped ? " " + tr("{k} gate(s) before the front gate (or the end of the turn-off) were left out.", { k: b.dropped }) : "") + (b.widthsMismatch?.length ? " " + tr("The gate widths of {m} do not match its gates (one a gate): they were not used.", { m: b.widthsMismatch.join(", ") }) : "") + (res.data.leftOut ? " " + tr("{k} reading(s) at or below zero were left out.", { k: res.data.leftOut }) : "") + " " + placed.text });
       return;
     }
     if (res.cancelled && gathered && gathered.condMs.size) {
-      save({ ...st, result: partialResult(gathered, b.pick.length, thick), pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, fileH: b.request.heights || null, sel: null });
-      setMsg({ info: true, text: gathered.condMs.size === 1 ? tr("Cancelled: the one station already finished (of {n}) is kept.", { n: b.pick.length.toLocaleString() }) : tr("Cancelled: the {k} of {n} stations already finished are kept.", { k: gathered.condMs.size.toLocaleString(), n: b.pick.length.toLocaleString() }) });
+      const partial = partialResult(gathered, b.pick.length, thick);
+      save({ ...st, result: partial, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, fileH: b.request.heights || null, sel: null });
+      const placed = placeModels(partial, b.pick); // #4132
+      setMsg({ info: !placed.error, text: (gathered.condMs.size === 1 ? tr("Cancelled: the one station already finished (of {n}) is kept.", { n: b.pick.length.toLocaleString() }) : tr("Cancelled: the {k} of {n} stations already finished are kept.", { k: gathered.condMs.size.toLocaleString(), n: b.pick.length.toLocaleString() })) + " " + placed.text });
       return;
     }
     setMsg({ text: res.cancelled ? tr("Cancelled.") : tr("The inversion failed: {v}", { v: res.error || "" }) });
@@ -241,15 +255,16 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     if (res?.ok) setMsg({ info: true, text: tr("Exported {n} rows (one a station and layer).", { n: rows.toLocaleString() }) });
     else if (res && !res.cancelled && res.error) setMsg({ text: tr("The export failed: {v}", { v: res.error }) });
   };
-  const add3d = () => {
-    if (!R) return;
+  // TASKS.csv #4132 — the models in 3D as soon as a run ends (they waited for a button below the plots); a station the file gives no elevation
+  // (Maxwell writes ELEV 0.000 when the surveyor gave none) stands on the project's terrain. -> { text, error }
+  const placeModels = (result, pick) => {
     const name = `${data.name} · TEM 1D model`;
-    const z = data.z || new Float64Array(data.n).fill(NaN);
-    const { rows, noZ, every } = modelPoints({ x: data.x, y: data.y, z }, R, { pick: st.pick, src: name });
-    if (!rows.length) { setMsg({ text: tr("The models cannot be placed in 3D: the file has no ground elevation column.") }); return; }
+    const z = Float64Array.from({ length: data.n }, (_, i) => (data.z && Number.isFinite(data.z[i]) ? data.z[i] : terrain ? terrainElevationAt(terrain, data.x[i], data.y[i]) : NaN));
+    const { rows, noZ, every } = modelPoints({ x: data.x, y: data.y, z }, result, { pick, src: name });
+    if (!rows.length) return { error: true, text: tr("The models cannot be placed in 3D: no elevation in the file or terrain.") };
     setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((r) => surveyKey(r) !== name), ...rows] }));
     updateGeophysSurvey(name, { method: "tem1d_cond", units: SURVEY_METHODS.tem1d_cond.units });
-    setMsg({ info: true, text: (every > 1 ? tr("Added \"{name}\": {n} points (log₁₀ mS/m) under every {k}th station, above each one's depth of investigation.", { name, n: rows.length.toLocaleString(), k: every }) : tr("Added \"{name}\": {n} points (log₁₀ mS/m) under the stations, above each one's depth of investigation.", { name, n: rows.length.toLocaleString() })) + (noZ ? " " + tr("{k} station(s) without a ground elevation were left out.", { k: noZ }) : "") });
+    return { text: (every > 1 ? tr("Added \"{name}\": {n} points (log₁₀ mS/m) under every {k}th station, above each one's depth of investigation.", { name, n: rows.length.toLocaleString(), k: every }) : tr("Added \"{name}\": {n} points (log₁₀ mS/m) under the stations, above each one's depth of investigation.", { name, n: rows.length.toLocaleString() })) + (noZ ? " " + tr("{k} station(s) without a ground elevation were left out.", { k: noZ }) : "") };
   };
 
   const set = (patch) => save({ ...st, ...patch });
@@ -350,9 +365,10 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
         <div style={rowS}><span>{tr("Data unit")}</span>
           <select value={st.unit} onChange={(e) => set({ unit: e.target.value })} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("Unit of the readings")}>
             <option value="SI">{tr("V/(A·m⁴) (SI)")}</option><option value="pV">{tr("pV/(A·m⁴)")}</option>
+            <option value="pT/A">{tr("pT/A (B-field)")}</option><option value="nT/A">{tr("nT/A (B-field)")}</option>{/* #4132 */}
           </select>
         </div>
-        <div style={{ ...note, marginBottom: 6 }}>{tr("Guess: {v}", { v: tr(ug.reason, { v: sci(ug.early) }) })}</div>
+        <div style={{ ...note, marginBottom: 6 }}>{isBUnit(st.unit) ? tr("B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).", { m: fmt((st.geom === "loop" ? Math.PI * (Number(st.a) || 20) ** 2 : st.geom === "cloop" ? Number(st.area) || 314 : NaN) * fsg.turns) }) : tr("Guess: {v}", { v: tr(ug.reason, { v: sci(ug.early) }) })}</div>
         <div style={rowS}>
           {noiseMats.every(Boolean) ? <label style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={!!st.useStd} onChange={(e) => set({ useStd: e.target.checked })} />{tr("Weigh by the file's STD columns")}</label>
             : <span>{tr("Uncertainty (%)")}</span>}
@@ -403,8 +419,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
           {stationExtra && <div style={{ ...note, marginBottom: 4 }}>{stationExtra}</div>}
           <Fit times={fit.times} obs={fit.obs} pred={fit.pred} />
         </>}
-        <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginTop: 8 }} type="button" onClick={add3d}>{tr("Add the models to the 3D view")}</button>
-        <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginTop: 6 }} type="button" onClick={exportCsv}>{tr("Export the models (CSV)")}</button>
+        <button className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginTop: 8 }} type="button" onClick={exportCsv}>{tr("Export the models (CSV)")}</button>
       </>)}
       {R && !lineStations.length && <div style={note}>{tr("No model on this line: pick another line, or run with every station.")}</div>}
     </div>

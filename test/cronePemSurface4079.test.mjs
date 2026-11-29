@@ -115,10 +115,14 @@ test("the loop is used: its equivalent radius sets the 1D inversion's ground loo
   assert.equal(loopEquivalentRadius(null), null); assert.equal(loopEquivalentRadius(sq(100).slice(0, 2)), null);
   const r = parseCronePemSurface(surface(), "1000EAv.pem");
   assert.ok(Math.abs(loopEquivalentRadius(r.loop) - 200 / Math.sqrt(Math.PI)) < 0.01, "the synthetic loop is a 200 x 200 m square: the circle of its area");
+  // TASKS.csv #4132 — the loop now reaches the panel through fileSystemGuess (with the header's TXAREA and the other receiver files)
+  const { fileSystemGuess } = await import("../src/lib/temInvert.js");
+  const g = fileSystemGuess({ loop: r.loop, header: {} });
+  assert.ok(g.ground && Math.abs(g.loopR - 200 / Math.sqrt(Math.PI)) < 0.01, "a file's loop: a ground central loop of its area");
   const inv = readFileSync(new URL("../src/components/TemInvertPanel.jsx", import.meta.url), "utf8");
-  assert.match(inv, /const loopA = useMemo\(\(\) => \{ const r = loopEquivalentRadius\(data\.loop\);/);
-  assert.match(inv, /geom: loopA \? "loop" : "vmd", r: 13, a: loopA \|\| 20,/);
-  assert.match(inv, /const p = loopA \? "ground" :/);
+  assert.match(inv, /const loopA = fsg\.loopR \? Math\.round\(fsg\.loopR \* 10\) \/ 10 : null;/);
+  assert.match(inv, /geom: fsg\.ground \? "loop" : "vmd", r: 13, a: loopA \|\| 20,/);
+  assert.match(inv, /const p = fsg\.ground \? "ground" :/);
   const pane = readFileSync(new URL("../src/components/TemPane.jsx", import.meta.url), "utf8");
   assert.match(pane, /\{data\.loop && addBoundary && !data\.localGrid && <button[^\n]*addBoundary\(\{ name: tr\("Loop: \{name\}"/);
   assert.match(pane, /polylines: \[data\.loop\.map\(\(p\) => \(\{ x: p\.x, y: p\.y \}\)\)\], closedFlags: \[true\]/);

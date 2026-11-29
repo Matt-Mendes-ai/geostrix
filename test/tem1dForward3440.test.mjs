@@ -11,7 +11,7 @@ test("#3440 the forward model: the FDEM kernel, empymod's lagged-convolution sin
   assert.match(py, /empymod\.utils\.check_time\(t, -1, "dlf", \{"dlf": filt, "pts_per_dec": -1\}, 0\)/); // the filter by height: step 3
   assert.match(py, /def forward\(cond, thick, system, gates, widths=None, waveform=None, jac=False, base_freq=None\):/);
   // #3485: the gates as one fixed map of the frequencies a moment (the waveform, the half-periods and the transform folded in once)
-  assert.match(py, /freq, Cre, Cim, delta = _operator\(gates, widths, waveform, base_freq, _filter_for\(system\)\)/);
+  assert.match(py, /freq, Cre, Cim, delta = _operator\(gates, widths, waveform, base_freq, _filter_for\(system\), q\)/); // q: #4132, dB/dt or B
   assert.match(py, /res = -np\.real\(np\.asarray\(tEM\)\)\.reshape\(T, S\)\.T  # positive for a normal decay/);
 });
 

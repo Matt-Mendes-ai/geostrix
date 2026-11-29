@@ -126,15 +126,28 @@ def fd_hz(cond, thick, freqs, system, jac=False):
     return (v, J) if jac else v
 
 
+# TASKS.csv #4132 — what the receiver reads: "dBdt" (an induction coil: -dBz/dt, V / (A m^4)) or "B" (a fluxgate or SQUID, the ground B-field
+# receivers such as SMARTem's: Bz, T / (A m^2), per unit transmitter moment). Both are the same step-off transform of the secondary field; B
+# leaves out the i omega of the time derivative, and its sign: both are positive for a normal decay (the transform's result is negated for
+# -dB/dt, so B's factor is -mu0). Checked (tests/test_tem1d.py): a central loop's B over a half-space against Ward & Hohmann's closed form
+# (eq. 4.97), and B at t against the dB/dt decay integrated from t on.
+def _input_factor(system, freq):
+    """the frequency-domain factor of the read quantity: i omega mu0 (dB/dt) or -mu0 (B)"""
+    if (system.get("quantity") or "dBdt") == "B":
+        return np.full(len(freq), -MU0, np.complex128)
+    return 2j * math.pi * np.asarray(freq, float) * MU0
+
+
 def step_off(cond, thick, system, times, jac=False):
-    """-dBz/dt after an ideal step turn-off (V / (A m^4)), at times (s): (S, T) [and its Jacobian (S, T, N) d / d log10(cond)]"""
+    """-dBz/dt (V / (A m^4)), or with system quantity "B" Bz (T / (A m^2)), after an ideal step turn-off, at times (s): (S, T) [and its
+    Jacobian (S, T, N) d / d log10(cond)]"""
     import empymod
 
     time, freq, ft, ftarg = _fourier(times, _filter_for(system))
     out = fd_hz(cond, thick, freq, system, jac=jac)
     v, J = out if jac else (out, None)
     S, T = v.shape[0], len(time)
-    iwmu = 2j * math.pi * freq * MU0
+    iwmu = _input_factor(system, freq)
     # B = mu0 H; the step-off of B from the frequency-domain H, then d/dt by the iw factor (empymod: signal -1 of iw mu0 H). Every station in
     # one transform (step 3: one call, the stations as its columns, instead of one call a station)
     fEM = iwmu[:, None] * v.T  # (F, S)
@@ -241,21 +254,24 @@ def _time_weights(gates, widths, waveform, base_freq):
 _OPS = {}
 
 
-def _operator(gates, widths, waveform, base_freq, filt):
+def _operator(gates, widths, waveform, base_freq, filt, quantity="dBdt"):
     """The gates as a linear map of the secondary field at a set of frequencies, for this moment: the gate averaging, the waveform's
     convolution, the earlier half-periods and the Fourier transform folded into two (G, F) matrices, once a moment (TASKS.csv #3485).
     gate = Re(Hs) . Cre + Im(Hs) . Cim (+ delta . (-mu0 Hs_inf)), Hs the secondary Hz per unit moment (with the receiver's filters applied).
-    An inversion's every step is then a small product instead of a time transform. -> (freq, Cre, Cim, delta)"""
+    An inversion's every step is then a small product instead of a time transform. quantity "B" (TASKS.csv #4132): Bz instead of -dBz/dt,
+    read after the turn-off only (inside it the field that follows the current is not modelled). -> (freq, Cre, Cim, delta)"""
     import empymod
 
     key = (np.asarray(gates, float).tobytes(), None if widths is None else np.asarray(widths, float).tobytes(),
-           None if waveform is None else np.asarray(waveform, float).tobytes(), float(base_freq or 0.0), filt)
+           None if waveform is None else np.asarray(waveform, float).tobytes(), float(base_freq or 0.0), filt, quantity)
     if key in _OPS:
         return _OPS[key]
+    if quantity == "B" and np.any(np.asarray(gates, float) - (0.0 if widths is None else 0.5 * np.asarray(widths, float)) <= 0):
+        raise ValueError("A B-field gate must be read after the turn-off (t > 0).")
     ts, gi, ww, delta = _time_weights(gates, widths, waveform, base_freq)
     time, freq, ft, ftarg = _fourier(ts, filt)
     F, G = len(freq), len(np.asarray(gates))
-    iwmu = 2j * math.pi * freq * MU0
+    iwmu = _input_factor({"quantity": quantity}, freq)
     C = {}
     for part, unit in (("re", 1.0), ("im", 1j)):
         Cp = np.zeros((G, F))
@@ -295,8 +311,10 @@ def forward(cond, thick, system, gates, widths=None, waveform=None, jac=False, b
     I = 0) or None for an ideal step-off, base_freq (Hz) for a bipolar waveform repeated in its steady state.
     system: geom 'vmd' (r) | 'cloop' (a, r) | 'loop' (a), h (m, or one a station), rz (the receiver above the transmitter, m, or one a
     station), filters (low-pass cut-offs, Hz).
-    -> -dBz/dt (S, G) in V / (A m^4) [and its Jacobian (S, G, N) d / d log10(cond)]"""
-    freq, Cre, Cim, delta = _operator(gates, widths, waveform, base_freq, _filter_for(system))
+    quantity (TASKS.csv #4132): "dBdt" (the default) or "B".
+    -> -dBz/dt (S, G) in V / (A m^4), or Bz in T / (A m^2) [and its Jacobian (S, G, N) d / d log10(cond)]"""
+    q = system.get("quantity") or "dBdt"
+    freq, Cre, Cim, delta = _operator(gates, widths, waveform, base_freq, _filter_for(system), q)
     out = fd_hz(cond, thick, freq, system, jac=jac)
     v, J = out if jac else (out, None)
     H = _filters(system, freq)

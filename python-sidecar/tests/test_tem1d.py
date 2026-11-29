@@ -502,7 +502,63 @@ def check_prior_geometry_1987():
     print("#1987 validation: a prior (a row, or one a station) and a freed height / rz pass; five bad requests are refused")
 
 
+def check_bfield_4132():
+    """TASKS.csv #4132 — a B-field receiver (fluxgate / SQUID: Bz, not dB/dt): a central loop's B over a half-space against Ward & Hohmann's
+    closed form (eq. 4.97, the step-off H at the loop's centre), B at t against the dB/dt decay integrated from t on, gates inside the turn-off
+    refused, the Jacobian, and a synthetic ground loop's B-field data inverted back to its conductor. Synthetic only."""
+    a, sig = 50.0, 0.01
+    th = np.sqrt(MU0 * sig / (4 * T))
+    hz = (1 / (2 * a)) * (3 / (math.sqrt(math.pi) * th * a) * np.exp(-(th * a) ** 2) + (1 - 3 / (2 * (th * a) ** 2)) * erf(th * a))  # per unit current
+    ours = tem1d.step_off([[sig]], [], {"geom": "loop", "a": a, "h": 0.01, "quantity": "B"}, T)[0] * math.pi * a * a
+    q = ours / (MU0 * hz)
+    print(f"B-field, central loop (50 m) on a half-space: ours / Ward & Hohmann 4.97 = {q.min():.5f} to {q.max():.5f}")
+    assert np.all(np.abs(q - 1) < 2e-3)
+    cond, thick, system = [[0.01, 0.1, 0.005]], [30.0, 40.0], {"geom": "loop", "a": 100.0, "h": 0.05}
+    s = np.logspace(-6, 1, 20000)
+    y = tem1d.step_off(cond, thick, system, s)[0]
+    for t in (1e-4, 1e-3):
+        b = tem1d.step_off(cond, thick, {**system, "quantity": "B"}, [t])[0][0]
+        m = s >= t
+        ref = float(np.trapezoid(y[m], s[m]))
+        print(f"B at {t * 1000:g} ms against the dB/dt decay integrated from then on: ratio {b / ref:.4f}")
+        assert abs(b / ref - 1) < 1e-2
+    wf = [[-0.0204 - 1e-6, 0.0], [-0.0204, 1.0], [-0.0004, 1.0], [0.0, 0.0]]
+    try:
+        tem1d.forward(cond, thick, {**system, "quantity": "B"}, np.array([-1e-4, 1e-3, 1e-2]), waveform=wf)
+        raise AssertionError("a B-field gate inside the turn-off was accepted")
+    except ValueError:
+        pass
+    gates = np.logspace(-4, math.log10(5e-2), 20)
+    bsys = {"geom": "loop", "a": 112.8, "h": 0.05, "quantity": "B"}
+    d, J = tem1d.forward(cond, thick, bsys, gates, waveform=wf, jac=True)
+    m0, eps, worst = np.log10(cond[0]), 1e-4, 0.0
+    for k in range(3):
+        mp, mm = m0.copy(), m0.copy()
+        mp[k] += eps
+        mm[k] -= eps
+        fd = (tem1d.forward([10 ** mp], thick, bsys, gates, waveform=wf)[0] - tem1d.forward([10 ** mm], thick, bsys, gates, waveform=wf)[0]) / (2 * eps)
+        worst = max(worst, float(np.max(np.abs(J[0, :, k] - fd) / (np.abs(d[0]) + 1e-30))))
+    print(f"B-field Jacobian vs central differences: worst difference {worst:.1e} of the reading")
+    assert worst < 1e-4 and np.all(d > 0)
+    true_c, true_t = [0.01, 0.3, 0.005], [30.0, 30.0]
+    obs = tem1d.forward([true_c], true_t, bsys, gates, waveform=wf)[0] * tem1d.PV  # pT / (A m^2)
+    noisy = obs * (1 + 0.03 * np.random.default_rng(2).standard_normal(obs.size))
+    out = tem1d.run_job({"system": bsys, "gates": gates.tolist(), "waveform": wf, "data": [noisy.tolist()], "errRel": 0.03, "maxIter": 15}, lambda ev: None)
+    th_ = np.asarray(out["thick"])
+    mids = np.r_[0.0, np.cumsum(th_)][:-1] + th_ / 2
+    c = np.asarray(out["condMs"][0][:-1]) / 1000.0
+    band = (mids > 15) & (mids < 80)
+    conductance = float((c * th_)[band].sum())
+    print(f"B-field inversion (ground loop, 3 % noise): chi {out['chi'][0]:.2f}, peak at {mids[int(np.argmax(c))]:.0f} m, conductance 15-80 m {conductance:.1f} S (true 9)")
+    assert 0.4 < out["chi"][0] < 1.6 and 0.6 * 9 < conductance < 1.4 * 9
+    # the same data read as dB/dt: no model fits it (what the pane did before)
+    bad = tem1d.run_job({"system": {k: v for k, v in bsys.items() if k != "quantity"}, "gates": gates.tolist(), "waveform": wf, "data": [noisy.tolist()], "errRel": 0.03, "maxIter": 15}, lambda ev: None)
+    print(f"  the same readings inverted as dB/dt: chi {bad['chi'][0]:.1f}")
+    assert bad["chi"][0] > 5
+
+
 if __name__ == "__main__":
+    check_bfield_4132()
     check_half_space()
     check_against_empymod()
     check_against_simpeg()
