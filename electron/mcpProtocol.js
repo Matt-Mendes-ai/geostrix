@@ -3,7 +3,20 @@
 // MCP over stdio is newline-delimited JSON-RPC 2.0; this answers initialize, ping, tools/list and tools/call (the only capability offered is tools). It is the second place the
 // guards are enforced: the arguments are checked against the tool's own schema and refused when they look like a file path or a credential, the number of calls a minute and the size of a
 // reply are capped, and what the project's side sends back is scrubbed of credential-like fields and absolute paths before it leaves. The tools themselves (src/lib/mcpTools.js) check the same again.
-const TOOLS = require("./mcpToolDefs.json");
+// TASKS.csv #4092 — the tool list is a JSON file beside this one, and package.json ALSO copies it to resources/ (the PowerShell bridge serves it from there). The first Linux CI run
+// showed electron-builder then leaves it OUT of app.asar, so the require threw ("Cannot find module './mcpToolDefs.json'") and AI App Access failed in a packaged build. Now: beside this
+// file when it is there (development, and any build that keeps it), else the copy in resources/: process.resourcesPath (an installed copy), or the folder holding app.asar when this
+// file is inside one (the CI smoke tests run the packaged app.asar with the plain Electron binary, whose own resourcesPath is Electron's).
+function loadToolDefs(load = () => require("./mcpToolDefs.json"), dirs = [process.resourcesPath, /\.asar[\\/]electron$/i.test(__dirname) ? require("path").dirname(require("path").dirname(__dirname)) : ""], readFile = require("fs").readFileSync) {
+  try { return load(); } catch (err) {
+    for (const dir of dirs) {
+      if (!dir) continue;
+      try { return JSON.parse(readFile(require("path").join(dir, "mcpToolDefs.json"), "utf8")); } catch { /* not there: next, then the first error */ }
+    }
+    throw err;
+  }
+}
+const TOOLS = loadToolDefs();
 
 const SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const LIMITS = { maxArgBytes: 4000, maxResultBytes: 100000, callsPerMinute: 60, changesPerMinute: 10, changeWaitMs: 30000,
@@ -244,4 +257,4 @@ function createSession({ callTool, askAllow, changesAllowed = () => false, chang
   return { handleLine, get client() { return client; }, close: () => { closed = true; } };
 }
 
-module.exports = { createJobs, TOOLS, SUPPORTED, LIMITS, CREDENTIAL_KEY, PATH_LIKE, CHANGES_OFF, isChangeTool, isNetworkTool, isLongTool, refuseArgs, scrub, capText, createSession, createChangeLock, cleanClientName, toolDef };
+module.exports = { createJobs, TOOLS, SUPPORTED, LIMITS, CREDENTIAL_KEY, PATH_LIKE, CHANGES_OFF, isChangeTool, isNetworkTool, isLongTool, refuseArgs, scrub, capText, createSession, createChangeLock, cleanClientName, toolDef, loadToolDefs };
