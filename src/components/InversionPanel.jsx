@@ -27,6 +27,7 @@ import {
   gridDeclination, terrainElevationAt, terrainPoints, thinStationIndices, crsProblem, formatBytes,
   fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, simpegMagFloorHint, sequentialStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
   forwardMapValues, residualScale, // TASKS.csv #537
+  withStationGround, // TASKS.csv #4131
 } from "../lib/inversion.js";
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { orientationAt } from "../lib/mapLayers.js";
@@ -274,6 +275,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     }
     let dropped = 0;
     const stations = [], observed = [];
+    const ownGround = runGround && runGround.survey === activeSurvey && terrain === runGround.t && !planned.on ? [] : null; // TASKS.csv #4131
     // TASKS.csv #1591 — 'Subtract the IGRF field': the field computed below as a plane over the survey (three IGRF-14 evaluations; it
     // changes ~9 nT over 3 km at Lawyers), taken from every reading before the remaining mean is removed
     const P = method === "mag" && baseLevel === "igrf" && field.igrfPlane ? field.igrfPlane : null;
@@ -284,6 +286,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       const z = zModeEff === "sensor" ? r.z : zModeEff === "ground" ? r.z + num(sensorHeight) /* #1969 — a ground survey's z is the ground */ : terrainElevationAt(terrain, r.x, r.y) + num(sensorHeight);
       if (!Number.isFinite(z)) { dropped++; return; }
       stations.push([r.x, r.y, z]);
+      // #4131 — with this run's ground from the stations, each station's own ground goes to the engine as an exact point (below)
+      if (ownGround) ownGround.push([r.x, r.y, zModeEff === "sensor" ? r.z - (runGround.stats.sensorHeight || 0) : zModeEff === "ground" ? r.z : z - num(sensorHeight)]);
       if (P) { const g = igrfAt(r.x, r.y); observed.push(r.value - g); igrfSub = igrfSub ? { lo: Math.min(igrfSub.lo, g), hi: Math.max(igrfSub.hi, g) } : { lo: g, hi: g }; } else observed.push(r.value);
     });
     if (!stations.length) return { problems: [tr("No usable stations (none inside the terrain surface?).")] };
@@ -301,7 +305,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const request = {
       method, kind, stations, stationsDraped: zModeEff === "drape", // #1173
       ...(zModeEff === "ground" ? { stationsOnGround: true, sensorHeight: num(sensorHeight) } : {}), // #2556 — the clearance is the entered height
-      ...(topo ? { topo: topo.points } : {}),
+      ...(topo ? { topo: ownGround ? withStationGround(topo.points, ownGround) : topo.points } : {}), // #4131
       ...(method === "mag" ? { field: { strength: num(field.strength), inclination: num(field.inclination), declination: decl.grid } } : {}),
       mesh: { coreCell: cell, depth: num(mesh.depth), padCells: 6, padFactor: 1.3, ...(kind === "inversion" ? { type: mesh.type, ...(mesh.type === "octree" ? { octree: octreeSettings } : {}) } : {}) }, // #324 — the forward tool stays tensor
     };
