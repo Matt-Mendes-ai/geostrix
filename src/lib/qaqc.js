@@ -29,8 +29,8 @@ export const DEFAULT_QAQC_PATTERNS = {
 
 // TASKS.csv #400 / #601 — the sample-type rules and the registered collar ids live in qaqcCore.js, which the store and the 3D view
 // load at startup; the rest of this file (control charts, duplicates, exclusion) loads with the panels that use it (#1345: 18 kB).
-import { sampleTypeClass, knownHoleIds, isPxrfRow } from "./qaqcCore.js";
-export { setKnownHoleIds, isMarkedQcRow, sampleTypeClass, isPxrfRow } from "./qaqcCore.js"; // isPxrfRow: #3159
+import { sampleTypeClass, knownHoleIds, isPxrfRow, qcByNameOn, qcNameVersion } from "./qaqcCore.js";
+export { setKnownHoleIds, isMarkedQcRow, sampleTypeClass, isPxrfRow, setQcByName, qcByNameOn } from "./qaqcCore.js"; // isPxrfRow: #3159; the name rule's switch: #4115
 
 // Order matters: blank and duplicate markers are checked before standard, since they're the more
 // specific/unambiguous signals — a hole_id can't simultaneously BE a blank and a standard, but
@@ -40,12 +40,32 @@ export function classifyQAQCRow(rowOrId, patterns = DEFAULT_QAQC_PATTERNS, known
   const row = rowOrId && typeof rowOrId === "object" ? rowOrId : { hole_id: rowOrId };
   const byType = sampleTypeClass(row.sample_type);
   if (byType) return byType;
+  if (!qcByNameOn()) return "regular"; // TASKS.csv #4115 — the project turned the name rule off: only a sample-type column marks QC
+  return classByName(row, patterns, knownHoles);
+}
+// the name rule alone (TASKS.csv #4115: also what the QAQC dialog counts to say how many rows it would take for QC)
+function classByName(row, patterns, knownHoles) {
   if (knownHoles && knownHoles.has(row.hole_id)) return "regular";
   const id = (row.hole_id || "").toLowerCase();
   if (patterns.blank.some((p) => id.includes(p))) return "blank";
   if (patterns.duplicate.some((p) => id.includes(p))) return "duplicate";
   if (patterns.standard.some((p) => id.includes(p))) return "standard";
   return "regular";
+}
+// TASKS.csv #4115 — the rows with no sample-type mark whose NAME says QC, whether or not the rule is on: { n, ids: [{ id, rows, cls }] }.
+// A hole in the collars never counts (as in classifyQAQCRow).
+export function nameMatchedQc(assays, patterns = DEFAULT_QAQC_PATTERNS, knownHoles = knownHoleIds()) {
+  const by = new Map();
+  let n = 0;
+  for (const a of assays || []) {
+    if (sampleTypeClass(a.sample_type)) continue;
+    const cls = classByName(a, patterns, knownHoles);
+    if (cls === "regular") continue;
+    n++;
+    const k = a.hole_id || "(no id)", e = by.get(k) || { id: k, rows: 0, cls };
+    e.rows++; by.set(k, e);
+  }
+  return { n, ids: [...by.values()] };
 }
 
 // Sample statistics for a standard's own repeat measurements — same n-1 convention as
@@ -78,9 +98,10 @@ export const labAssays = (assays) => {
 };
 export function excludeQAQC(assays, patterns = DEFAULT_QAQC_PATTERNS) {
   const cache = patterns === DEFAULT_QAQC_PATTERNS ? regularCache : null;
-  let r = cache?.get(assays);
-  if (!r) { r = assays.filter((a) => !isPxrfRow(a) && a.excluded !== "total" && classifyQAQCRow(a, patterns) === "regular"); cache?.set(assays, r); } // excluded: #2506 (QAQC > Totals)
-  return r;
+  const v = qcNameVersion(); // #4115 — a list cached before the name rule was switched is not the answer now
+  let hit = cache?.get(assays);
+  if (!hit || hit.v !== v) { hit = { v, r: assays.filter((a) => !isPxrfRow(a) && a.excluded !== "total" && classifyQAQCRow(a, patterns) === "regular") }; cache?.set(assays, hit); } // excluded: #2506 (QAQC > Totals)
+  return hit.r;
 }
 
 // TASKS.csv #400 — what is being left out, and why, so an exclusion is never silent: distinct ids per class.

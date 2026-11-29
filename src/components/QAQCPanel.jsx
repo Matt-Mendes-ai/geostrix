@@ -10,7 +10,7 @@ import { StepNumbers } from "./StepPane.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { saveFile } from "../lib/desktop.js";
 import { methodPairs, labAssays } from "../lib/qaqc.js"; // TASKS.csv #2629; labAssays: #2354
-import { classifyQAQCRow, excludedQAQCIds, standardGroups, standardSeries, blankRows, duplicatePairs, duplicateSummary, DUP_RPD_LIMITS, DUP_KIND_LABELS, suggestDetectionLimit, methodDetectionLimits /* #2732 */, methodBlankLimits /* #2772 */, orderForControlChart, DEFAULT_QAQC_PATTERNS } from "../lib/qaqc.js"; import { formatLimit, limitLooksConverted } from "../lib/qaqc.js";
+import { nameMatchedQc /* #4115 */, classifyQAQCRow, excludedQAQCIds, standardGroups, standardSeries, blankRows, duplicatePairs, duplicateSummary, DUP_RPD_LIMITS, DUP_KIND_LABELS, suggestDetectionLimit, methodDetectionLimits /* #2732 */, methodBlankLimits /* #2772 */, orderForControlChart, DEFAULT_QAQC_PATTERNS } from "../lib/qaqc.js"; import { formatLimit, limitLooksConverted } from "../lib/qaqc.js";
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #534 — stamped exports
 import { version as APP_VERSION } from "../../package.json";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #400 — certified values live in the project
@@ -37,7 +37,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
   const [at, setAt] = useState(0);
   const [blankThreshold, setBlankThreshold] = useState(null); // TASKS.csv #2733 — no 0.1 pre-fill: a number in no unit that read as a rule; blanks are listed, not judged, until one is set
   const [selectedStdId, setSelectedStdId] = useState(null);
-  const { crmCertificates = {}, setCrmCertificate, setAssayElements, project, setAssays } = useStore() || {}; // #400; setAssays: #2506
+  const { crmCertificates = {}, setCrmCertificate, setAssayElements, project, setAssays, setProjectQcByName } = useStore() || {}; // #400; setAssays: #2506
   const majors = useMemo(() => majorOxides(assayElements), [assayElements]); // #2506 — the oxide-total check needs six majors
   const [dupMin, setDupMin] = useState(""); // #400 — ignore pairs whose mean is below this (~10x detection limit)
   const [reviewOpen, setReviewOpen] = useState(false), [reviewNote, setReviewNote] = useState(""); // #3549
@@ -68,6 +68,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
 
   const groups = useMemo(() => standardGroups(assays), [assays]);
   const excludedIds = useMemo(() => excludedQAQCIds(assays), [assays]); // TASKS.csv #400
+  const nameOn = project?.qcByName !== false, nameHits = useMemo(() => nameMatchedQc(assays), [assays]); // TASKS.csv #4115 — rows with no sample-type mark whose NAME says QC, counted whether or not the rule is on
   const activeGroup = groups.find((g) => g.id === selectedStdId) || groups[0] || null;
   const cert = activeGroup ? crmCertificates[activeGroup.id]?.[symbol] : null;
   // #534 — chart in sample-id order (the order the lab received them) when every insertion has an id
@@ -117,7 +118,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
       tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${series.limits?.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
       tab === "blanks" ? (blankByMethod ? `Blank limit per method column: ${blankMult} x each method's detection limit (${methodLimits.map((m) => `${m.method ?? "main column"} ${m.limit == null ? `none, ${blankLimit ?? "not judged"}` : `${m.limit} -> ${Number((blankMult * m.limit).toPrecision(6))}`} ${unit}`).join("; ")})` /* #2772 */ : `Blank limit: ${dl ? `${blankMult} x DL = ${blankLimit} ${unit}` : (blankThreshold == null ? "none set (no detection limit, no manual threshold): blanks not judged" : `${blankThreshold} ${unit} (manual; no detection limit set)`)}`) : "",
       tab === "duplicates" ? `RPD limits by duplicate type: field ${DUP_RPD_LIMITS.field}%, coarse reject ${DUP_RPD_LIMITS.coarse}%, pulp ${DUP_RPD_LIMITS.pulp}%, type not stated ${DUP_RPD_LIMITS.unknown}% | pairs with a mean below ${pairFloor} ${unit} not counted` : "",
-      `QC recognized from a sample-type column when present, else hole_id patterns: ${Object.entries(DEFAULT_QAQC_PATTERNS || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : v}`).join("; ")}`,
+      nameOn ? `QC recognized from a sample-type column when present, else hole_id patterns (${nameHits.n} row(s) by name): ${Object.entries(DEFAULT_QAQC_PATTERNS || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : v}`).join("; ")}` : `QC recognized from the sample-type column only: the project turned off recognizing QC by sample name (${nameHits.n} row(s) named like QC are counted as samples)`, // #4115
     ] });
     saveFile({ suggestedName: name, filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(rows), stamp) });
   };
@@ -135,9 +136,15 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           {tab === "data" && (<>
             <StepNumbers rows={[{ label: tr("Intervals"), value: assays.length.toLocaleString() }, { label: tr("Standards"), value: counts.standard }, { label: tr("Blanks"), value: counts.blank }, { label: tr("Duplicates"), value: counts.duplicate }]} />
               {typesSeen.length > 0 && <div style={{ marginTop: 2 }}>{tr("Sample types in the file: {list}.", { list: typesSeen.map(([t, n]) => `${t} ${n.toLocaleString()}`).join(", ") })}</div>}{/* #1675 — 'no QC here' told from 'QC not recognised' */}
+              {nameHits.n > 0 && setProjectQcByName && ( // TASKS.csv #4115 — the name rule is a guess: said once here, and the project can turn it off
+                <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2 }} title={nameHits.ids.slice(0, 6).map((e) => e.id).join(", ")}>
+                  <input type="checkbox" checked={nameOn} onChange={(e) => setProjectQcByName(e.target.checked)} />
+                  {tr("Count QC by name: {n}", { n: nameHits.n.toLocaleString() })}
+                </label>
+              )}
               {(counts.standard + counts.blank + counts.duplicate) > 0 && (
                 <details style={{ marginTop: 4 }}>
-                  <summary style={{ cursor: "pointer" }}>{tr("Left out of the grade tools: list the ids")}</summary>
+                  <summary style={{ cursor: "pointer" }}>{tr("Left out: list the ids")}</summary>
                   {["standard", "blank", "duplicate"].map((c) => excludedIds[c].length > 0 && (
                     <div key={c} style={{ marginTop: 3 }}><b>{c}s:</b> {excludedIds[c].map((e) => `${e.id} (${e.rows}${e.why === "name" ? ", by name" : ""})`).join(", ")}</div>
                   ))}

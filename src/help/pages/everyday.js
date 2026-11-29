@@ -156,7 +156,7 @@ export default [
     keys: ["Domain", "Cut-off", "CV%"],
     strip: ["Pick Zn", "Tick Log scale", "Set a cut-off"],
     summary: "An element's grade distribution per domain: length-weighted statistics, the share above a cut-off, a histogram and a probability plot.",
-    more: "Count, mean, median, SD, CV, minimum and maximum; length-weighted on the assay intervals (an overlapping interval counted once), so a 0.3 m sample counts less than a 3 m one. Surface samples have no length, so no weighting.",
+    more: "Count, mean, median, SD, CV, minimum and maximum; length-weighted on the assay intervals (an overlapping interval counted once), so a 0.3 m sample counts less than a 3 m one. Surface samples have no length, so no weighting. Percentiles are not one thing: here they are the spreadsheet percentile of the grades, Thresholds ranks the samples by length (a plotting position), and the cap audit takes the first grade where the cumulative length reaches the share, so the same population can read slightly differently in each.",
     notFor: [
       "It does not choose a cap: it shows where the high tail bends on the probability plot.",
       "Standards, blanks and duplicates are left out unless ticked; pXRF readings always.",

@@ -11,7 +11,7 @@ import { pagePx, pageFormatOf } from "./pageFormats.js"; // TASKS.csv #2740 — 
 let layoutKit = null;
 const loadLayoutKit = () => (layoutKit ? Promise.resolve(layoutKit)
   : Promise.all([import("./layoutGeometry.js"), import("./layoutLinks.js"), import("./layoutPlace.js")]).then(([g, l, p]) => (layoutKit = { ...g, ...l, ...p })));
-import { setKnownHoleIds } from "./qaqcCore.js"; // TASKS.csv #400; qaqcCore: #1345
+import { setKnownHoleIds, setQcByName } from "./qaqcCore.js"; // TASKS.csv #400; qaqcCore: #1345
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import * as holeEditLib from "./holeEdit.js"; // TASKS.csv #3681
@@ -628,6 +628,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #400 — collar hole ids are real drillholes: the QAQC classifier must never read one as a QC
   // insert because of its name ("BLK-22-01").
   useEffect(() => { setKnownHoleIds(new Set((collars || []).map((c) => c.hole_id))); }, [collars]);
+  setQcByName(project?.qcByName !== false); // TASKS.csv #4115 — during render, not in an effect: the memos of this render read it (idempotent: a module flag set to the same value)
   // Perf fix (user report: importing a real ~200,000-cell OMF block model froze the 3D view for a long
   // time). A 0.85 default opacity forces THREE's `transparent: true` blending path on the whole
   // InstancedMesh — every semi-transparent instance needs depth-sorted alpha blending instead of the
@@ -1175,6 +1176,9 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3409 — the QC links a link table gave (sample id -> parent sample id / QC category), kept with the project so assays imported later pair up; null / empty removes them
   const setProjectQcLinks = useCallback((qcLinks) => setProject((p) => { const { qcLinks: _old, ...rest } = p; return qcLinks && (Array.isArray(qcLinks) ? qcLinks.length : qcLinks.ids?.length) ? { ...rest, qcLinks } : rest; }), []); // the packed shape of lib/qcLinks.js packLinks: parallel arrays
   // TASKS.csv #3588 (6) — the north a file's azimuths were measured from, kept with the project ({ ref, date } per target; lib/azimuthNorthText.js)
+  // TASKS.csv #4115 — the QC-by-name rule (qaqcCore.js): on unless the project says project.qcByName === false. The assay list gets a new identity so
+  // every result cached or memoized per list (Geochem's QC counts, the grade tools' exclusions) is worked out again under the new rule.
+  const setProjectQcByName = useCallback((on) => { setQcByName(on); setProject((p) => { const { qcByName: _old, ...rest } = p; return on === false ? { ...rest, qcByName: false } : rest; }); setAssays((a) => a.slice()); }, []);
   const setProjectAzimuthNorth = useCallback((target, ref, date) => setProject((p) => ({ ...p, azimuthNorth: { ...(p.azimuthNorth || {}), [target]: { ref, ...(date ? { date } : {}) } } })), []);
   // TASKS.csv #3587 (store grant, Main 2026-11-15) — the plausible density range in t/m³ { min, max } a user can raise (default 1-6, lib/densityRange.js), kept with the project: Data QC flags by it
   // and the tonnage tools leave a value outside it out of the density mean; null / the default removes it
@@ -2090,7 +2094,7 @@ export function StoreProvider({ children }) {
   });
 
   const value = {
-    project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
+    project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
     sampleRequest, requestSampleProject, clearSampleRequest, // TASKS.csv #1120
     projectIsEmpty: !hasWork, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
     desurveyMethod, setDesurveyMethod, // TASKS.csv #135
