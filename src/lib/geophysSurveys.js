@@ -18,7 +18,8 @@ export const SURVEY_METHODS = {
   mag_vg: { label: "Magnetics: measured vertical gradient", units: "nT/m", group: "mag" },
   grav: { label: "Gravity (Bouguer)", units: "mGal", group: "grav" },
   grav_fa: { label: "Gravity: free air", units: "mGal", group: "grav" },
-  grav_gzz: { label: "Gravity gradient (Gzz)", units: "Eö", group: "grav" },
+  // TASKS.csv #4134 — Eötvös as "E", the unit filterOutputUnits gives a derivative in Eötvös (gridFilters.js); it read "Eö" here
+  grav_gzz: { label: "Gravity gradient (Gzz)", units: "E", group: "grav" },
   rad_k: { label: "Radiometrics: K", units: "%", group: "rad" },
   rad_th: { label: "Radiometrics: eTh", units: "ppm", group: "rad" },
   rad_u: { label: "Radiometrics: eU", units: "ppm", group: "rad" },
@@ -113,3 +114,14 @@ export function makeSurveyColorer(rows, opts = {}, surveys = null) {
   };
 }
 
+
+// TASKS.csv #4134 — a project saved with the old Gzz unit "Eö" reads "E", the one label for Eötvös
+export function surveysFromFile(surveys) {
+  if (!surveys || typeof surveys !== "object") return {};
+  let changed = false;
+  const out = {};
+  for (const [k, v] of Object.entries(surveys)) {
+    if (v && v.units === "Eö") { out[k] = { ...v, units: "E" }; changed = true; } else out[k] = v;
+  }
+  return changed ? out : surveys;
+}
