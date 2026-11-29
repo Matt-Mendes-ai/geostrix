@@ -14,6 +14,7 @@ import { stackOrder } from "../lib/stackOrder.js"; // TASKS.csv #873
 import { blockSourceKey } from "../lib/explicitLog.js"; // TASKS.csv #878
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1550
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #4123
 
 const zStats = (pos) => {
   const zs = [];
@@ -24,7 +25,7 @@ const zStats = (pos) => {
 
 // surfaces: the Generated surfaces list; worldMesh(id) -> { positions (E, N, Z), indices, color } | null;
 // origin: the scene origin (the block is built in that offset frame, as GemPy's is); onBuilt(lastModel, summary)
-export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldMesh, origin, terrain, sampleGround, onBuilt, onError, onClose, pBtn, smallSel, numInput, inline = false }) {
+export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldMesh, origin, terrain, sampleGround, collars = null, survey = null /* #4123 */, onBuilt, onError, onClose, pBtn, smallSel, numInput, inline = false }) {
   const runLabels = useMemo(() => surfaceOptionLabels(surfaces), [surfaces]); // #1550 — repeated runs carry their time, as in every dropdown
   // geometry and a default role for each surface, once per panel opening
   const items = useMemo(() => (surfaces || []).map((s) => {
@@ -55,7 +56,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
     // surface 'Top of X' bounds the unit X (it named the unit 'Top of V-Vcl-Intermed')
     const notATop = /^structure:/i.test(s.name || "") || ["dyke", "breccia_body", "alteration_envelope", "mineralization_envelope"].includes(s.type);
     const unitName = String(s.name || "").replace(/^top of\s+/i, "");
-    return { broken, defects, dip, steep, leaning, id: s.id, name: s.name, unit: d ? layerLabel(d) : unitName, baseUnit: d ? unitOf(d) : unitName, mesh: m, closed, xy: [xmin, xmax, ymin, ymax], z: zStats(m.positions), defaultRole: s.type === "unit_volume" ? "none" : closed ? "solid" : d ? (contactOf(d) === "lower" ? "base" : "top") : (s.type === "fault" || s.type === "vein_hangingwall" || s.type === "vein_footwall" || SOLID_SURFACE_TYPES.has(s.type) || notATop) ? "none" : "top" }; // unit volumes are this tool's own output; faults / vein walls are steep, not unit tops; an OPEN body (#804) has no inside and is no top either
+    return { unitAbove: s.params?.unitAbove || null /* #4123 */, broken, defects, dip, steep, leaning, id: s.id, name: s.name, unit: d ? layerLabel(d) : unitName, baseUnit: d ? unitOf(d) : unitName, mesh: m, closed, xy: [xmin, xmax, ymin, ymax], z: zStats(m.positions), defaultRole: s.type === "unit_volume" ? "none" : closed ? "solid" : d ? (contactOf(d) === "lower" ? "base" : "top") : (s.type === "fault" || s.type === "vein_hangingwall" || s.type === "vein_footwall" || SOLID_SURFACE_TYPES.has(s.type) || notATop) ? "none" : "top" }; // unit volumes are this tool's own output; faults / vein walls are steep, not unit tops; an OPEN body (#804) has no inside and is no top either
   }).filter(Boolean).map((it, k, all) => { // #1544 — an earlier run of a surface that was modelled again is not used by default
     const key = it.name.trim().toLowerCase(), older = all.slice(k + 1).some((o) => o.name.trim().toLowerCase() === key);
     return older ? { ...it, older, defaultRole: "none" } : it;
@@ -88,10 +89,23 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
   const [baseIn, setBaseIn] = useState("");
   const [cutGround, setCutGround] = useState(!!terrain);
   const [extend, setExtend] = useState(true); // TASKS.csv #1138 — continue each contact to the box, so units end where contacts meet
+  // TASKS.csv #4123 (#4107 sweep) — a stack's youngest unit has no top of its own, so it got no blocks and no volume (2 units in, 1 out). When the
+  // highest top in use came from such a stack, that unit fills up to the ground: the terrain, or with none loaded the ground through the
+  // collars, as Grade estimation uses (said in the result)
+  const topUnit = tops.length && roleOf(tops[0]) === "top" && tops[0].unitAbove && !tops.some((t) => t.unit === tops[0].unitAbove) ? tops[0].unitAbove : null;
+  const collarG = useMemo(() => (topUnit && !terrain && collars?.length ? collarGround(collars, survey) : null), [topUnit, terrain, collars, survey]);
+  const worldGround = cutGround && terrain ? sampleGround : !terrain && topUnit && collarG ? collarG : null;
+  const groundTop = useMemo(() => { // the box reaches the highest ground over it, so the unit is not cut at the highest contact
+    if (!topUnit || !worldGround || !auto) return null;
+    const [x0, x1, y0, y1] = auto.extent; let hi = -Infinity;
+    for (let a = 0; a <= 20; a++) for (let c = 0; c <= 20; c++) { const g = worldGround(x0 + ((x1 - x0) * a) / 20, y0 + ((y1 - y0) * c) / 20); if (Number.isFinite(g) && g > hi) hi = g; }
+    return Number.isFinite(hi) ? hi : null;
+  }, [topUnit, worldGround, auto]);
   const cell = Number(cellIn) > 0 ? Number(cellIn) : auto?.cell;
   const cellZ = Number(cellZIn) > 0 ? Number(cellZIn) : null, cz = cellZ || cell; // blank: cubes, as before
   const base = baseIn !== "" && Number.isFinite(Number(baseIn)) ? Number(baseIn) : auto?.extent[4];
-  const box = auto && [auto.extent[0], auto.extent[1], auto.extent[2], auto.extent[3], Math.min(base, auto.extent[5] - (cz || 1)), auto.extent[5] + (cz || 0)];
+  const zTop = Math.max(auto?.extent[5] ?? -Infinity, groundTop ?? -Infinity); // #4123
+  const box = auto && [auto.extent[0], auto.extent[1], auto.extent[2], auto.extent[3], Math.min(base, zTop - (cz || 1)), zTop + (cz || 0)];
   const nCells = box && cell ? Math.round((box[1] - box[0]) / cell) * Math.round((box[3] - box[2]) / cell) * Math.round((box[5] - box[4]) / cz) : 0;
   // TASKS.csv #2762 — the thinnest closed solid in use, and the block size that puts three blocks across it (offered, not imposed: the box can be large)
   const thinnest = useMemo(() => { let best = null; for (const it of solids) { const t = solidThickness(it.mesh.positions, it.mesh.indices); if (t > 0 && (!best || t < best.t)) best = { name: it.name, t }; } return best; }, [solids]);
@@ -103,12 +117,12 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
       const o = origin;
       const toApi = (it) => { const p = it.mesh.positions, q = new Float64Array(p.length); for (let i = 0; i < p.length; i += 3) { q[i] = p[i] - o.x; q[i + 1] = p[i + 1] - o.y; q[i + 2] = p[i + 2] - o.z; } return { name: it.name, unit: it.unit, role: roleOf(it) === "base" ? "base" : "top", positions: q, indices: it.mesh.indices }; };
       const extent = [box[0] - o.x, box[1] - o.x, box[2] - o.y, box[3] - o.y, box[4] - o.z, box[5] - o.z];
-      const ground = cutGround && terrain ? (x, y) => { const g = sampleGround(x + o.x, y + o.y); return Number.isFinite(g) ? g - o.z : NaN; } : null;
-      const r = surfacesToBlock({ tops: tops.map(toApi), solids: solids.map(toApi), extent, cell, cellZ, ground, extend }); // cellZ: #2922
+      const ground = worldGround ? (x, y) => { const g = worldGround(x + o.x, y + o.y); return Number.isFinite(g) ? g - o.z : NaN; } : null; // #4123: or the collars' ground
+      const r = surfacesToBlock({ tops: tops.map(toApi), solids: solids.map(toApi), extent, cell, cellZ, ground, extend, topUnit }); // cellZ: #2922
       // a surface's own colour, unless an earlier unit already has it (imported solids all share one default): then
       // null, and the pane colours the unit by its name like a logged code. #830 / #832: one entry per unit (several
       // contacts can bound one), and the layers of one unit (Basalt A, Basalt B) may share a colour
-      const seen = new Map(), done = new Set(), units = [];
+      const seen = new Map(), done = new Set(), units = r.block.labels[0] ? [{ name: r.block.labels[0], label: r.block.labels[0], color: null }] : []; // #4123: the unit above the tops
       for (const it of [...tops.map((t) => ({ ...t, label: t.unit })), ...solids.map((t) => ({ ...t, label: t.name, baseUnit: t.name }))]) {
         if (done.has(it.label)) continue;
         done.add(it.label);
@@ -124,7 +138,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
       // in the message list
       setResult(onBuilt({ block: r.block, units, origin: { ...o }, when: new Date().toLocaleTimeString(), builtAtIso: new Date().toISOString(), title, matchedPct: null, fromSurfaces: true,
         source: { recipe, ids: sourceIds, key: blockSourceKey(recipe, sourceIds, surfaces) } },
-        { counts: r.counts, notExtended: r.notExtended, coverage: r.coverage, cellVolume: r.cellVolume, resolution: r.block.resolution, inverted: r.inverted, extended: extend }) || null); // inverted: #860; extended: #1138
+        { ...(r.block.labels[0] ? { topUnit: { unit: r.block.labels[0], ground: terrain ? "terrain" : "collars" } } : {}) /* #4123 */, counts: r.counts, notExtended: r.notExtended, coverage: r.coverage, cellVolume: r.cellVolume, resolution: r.block.resolution, inverted: r.inverted, extended: extend }) || null); // inverted: #860; extended: #1138
     } catch (e) { onError(e); }
   };
 

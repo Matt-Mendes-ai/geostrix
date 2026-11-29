@@ -44,7 +44,7 @@ test("sendVariogramToEstimation: the next dialog opens on kriging with the model
 
 test("wiring: the dialog asks, the Variogram tool sends, semivariances with their unit, the trend's anisotropy said; keys", () => {
   const m = src("components/GradeEstimationModal.jsx");
-  assert.match(m, /import \{ lastEstimateSettings, estimateSettingsKey \} from "\.\.\/lib\/estimateMemory\.js";/);
+  assert.match(m, /import \{ lastEstimateSettings, estimateSettingsKey, onVariogramHandoff, storeEstimateSettings \} from "\.\.\/lib\/estimateMemory\.js";/);
   assert.ok(!/const lastEstimateSettings = new Map\(\)/.test(m));
   assert.match(m, /\.\.\.\(method === "ok" && !weakFitAccepted\.current \? \{ askOnWeakFit: true \} : \{\}\)/);
   assert.match(m, /if \(e\.weakFit\) setWeakFitAsk\(e\.weakFit\);/);

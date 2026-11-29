@@ -78,7 +78,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
   const [leaveOut, setLeaveOut] = useState(new Set(["OB", "OVB", "CAS", "CASING"]));
   const [unitName, setUnitName] = useState("");
   const [deep, setDeep] = useState(false);
-  const [quality, setQuality] = useState("standard");
+  const [quality, setQuality] = useState("fast"); // TASKS.csv #4125 — as the note and Help say: start with Fast (was Standard)
   // TASKS.csv #4054 — the block sizes the person typed (rock units, grade), kept on this computer; null = the quality's (halved for closed solids). #4019's
   // 'smaller blocks' fix after a run fills the rock-unit one
   const blockSizes = useGeomlBlockSize();
@@ -339,8 +339,8 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
           if (far) shellParts.push(far);
         }
       }
-      R.line(tr("{n} blocks of {c} m", { n: cells.length.toLocaleString(), c: b.cell }) + `, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt}`); shellParts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028
-      return `${cells.length.toLocaleString()} blocks of ${b.cell} m from ${res.composites.toLocaleString()} composites of ${samples.length.toLocaleString()} sample intervals${cleaned ? ` (${cleaned})` : ""}${clipNote(r, range, !!res.range?.trained)}, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt} (showing the top quarter, ≥ ${p75.toPrecision(3)}); P90 − P10 from ${nsim} simulations added (hidden).${res.data_warnings?.length ? ` geoML reported: ${res.data_warnings.join("; ")}.` : ""}${shellParts.length ? ` ${shellParts.join("; ")}.` : ""} Not a Mineral Resource estimate.`;
+      R.line(tr("{n} blocks of {c} m", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1) /* #4125: was 48.828125 */ }) + `, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt}`); shellParts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028
+      return `${cells.length.toLocaleString()} blocks of ${+Number(b.cell).toFixed(1)} m from ${res.composites.toLocaleString()} composites of ${samples.length.toLocaleString()} sample intervals${cleaned ? ` (${cleaned})` : ""}${clipNote(r, range, !!res.range?.trained)}, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt} (showing the top quarter, ≥ ${p75.toPrecision(3)}); P90 − P10 from ${nsim} simulations added (hidden).${res.data_warnings?.length ? ` geoML reported: ${res.data_warnings.join("; ")}.` : ""}${shellParts.length ? ` ${shellParts.join("; ")}.` : ""} Not a Mineral Resource estimate.`;
     });
   };
 

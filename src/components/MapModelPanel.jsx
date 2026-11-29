@@ -78,7 +78,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
     return (x, y) => terrainGroundAt(terrain, x, y); // TASKS.csv #927
   }, [terrain]);
   // TASKS.csv #3369 — on the nearest-hole outlines: no order votes from their borders, and each code starts on the role the logs give it
-  const { modellingCodes: mcodes } = useStore();
+  const { modellingCodes: mcodes, goToModule } = useStore(); // goToModule: #4125
   const logRoleOf = useMemo(() => { if (!nearestHole) return null; const r = roleWithCodes(mcodes); return (u) => mapRoleFromLog(r(u)); }, [nearestHole, mcodes]);
   // TASKS.csv #3391 — on the outlines the units ARE the logged codes: their contacts down the holes (shallower = younger) give the order
   const loggedContacts = useMemo(() => (nearestHole && lithoRows?.length ? holeContacts(lithoRows, Object.fromEntries(loggedCodes(lithoRows).map((c) => [c.code, String(c.code)]))).contacts : null), [nearestHole, lithoRows]);
@@ -242,16 +242,17 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   const orderCheck = useMemo(() => (holePreview?.contacts?.length ? contactsAgainstOrder(holePreview.contacts, order) : null), [holePreview, order]); // #2408
   // TASKS.csv #1718 (review #1645, Copley) — on a drilled prospect, say that the holes are not used here and where they are
   const holesNote = holeCount > 0 ? <div className="ge-holes-note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 8, lineHeight: 1.4 }}>{loggedHoles > 0 /* TASKS.csv #2053 (review #2013): 'the 544 drillhole(s) are not used' while #1718 matches the logged holes to map units */
-    ? tr("Once a geological map is loaded, the {n} drillhole(s) with a lithology log (of {m}) can be matched to its units here. Explicit surface's \"From the geological map\" section also fits map contacts to hole picks.", { n: loggedHoles, m: holeCount })
+    ? tr("Once a geological map is loaded, the {n} drillhole(s) with a lithology log (of {m}) can be matched to its units here. Explicit surface can also fit map contacts to hole picks.", { n: loggedHoles, m: holeCount })
     : tr("None of the {m} drillhole(s) has a lithology log, so this tool builds from the map and the outcrop measurements only.", { m: holeCount })}</div> : null;
   // TASKS.csv #4053 — the pane's own words for what stops a run, said in the pane and (the same strings) to an AI app's model_from_map (components/useMcpMapModel.js)
-  const noMapMsg = allRows.length ? tr("Import a geological map with a unit attribute, or draw its units (Unit polygons), in the Geological Mapping tab first: {n} outcrop measurement(s) are already loaded.", { n: allRows.length.toLocaleString() }) : tr("Import a geological map (polygons with a unit attribute) and the outcrop measurements in the Geological Mapping tab first.");
+  const noMapMsg = allRows.length ? tr("Import a geological map with a unit attribute, or draw its units (Unit polygons), in the Geological Mapping tab first: {n} outcrop measurement(s) are already loaded.", { n: allRows.length.toLocaleString() }) : tr("Import a geological map (unit polygons) and outcrop measurements in the Geological Mapping tab first.") /* #4125: shorter, the button beside it goes there */;
   const noTerrainMsg = tr("Make a terrain in Maps > Terrain (fetch one, import a DEM, or build one offline from points, from the project's samples and collars, or from a block model's top): the model cannot run without one.");
   const fewUnitsMsg = order.length === 1 ? tr("Only one unit ({unit}) is in the stratigraphic role: a model needs at least two. Set another unit's role to stratigraphic above, or build the unit as an intrusion body below.", { unit: order[0] }) : tr("No unit is in the stratigraphic role: a model needs at least two units in order. Set their roles above.");
   const noOrientMsg = allRows.length ? tr("No orientation to build from: none of the {n} outcrop measurement(s) is in a ticked 'Orientations from' class ({other} are classed Other), and no contact dip could be fitted. Tick a class above, or classify the type codes in Geological Mapping.", { n: allRows.length.toLocaleString(), other: allRows.filter((r) => r.cls === "other").length.toLocaleString() }) /* #2266 */ : tr("No orientation to build from: no outcrop measurements, and no contact dip could be fitted on this terrain (a trace needs enough relief). Import bedding or contact measurements in Geological Mapping.");
   useMcpMapModel(() => ({ polys, lines, layer, unitField, setLayerId, setFaultLayerId, faultLayer, faults, faultPlan, faultPick, takeFaults, plan, ageSug, byAge, orderFrom, setOrderFrom, order, relation, setRelation, groundAt: !!groundAt, noOrient: !!noOrient, busy, fit, noMapMsg, noTerrainMsg, fewUnitsMsg, noOrientMsg })); // TASKS.csv #4053 — an AI app's model_from_map drives this pane
   // #1447 — only what is missing: Silvertip's 51 outcrop measurements were loaded and the message still asked for them
-  if (!polys.length) return <>{holesNote}<div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{noMapMsg}</div></>;
+  // TASKS.csv #4125 (#4107 sweep) — the message sent the user to another tab with no way there: a dead end
+  if (!polys.length) return <>{holesNote}<div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{noMapMsg}</div>{goToModule && <button type="button" data-open-mapping="" className="gs-btn" style={{ marginTop: 6 }} onClick={() => goToModule("surface")}>{tr("Open Geological Mapping")}</button>}</>;
   return (
     <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
       {holeCount > 0 && !codes.length && holesNote}

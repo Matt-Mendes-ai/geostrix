@@ -12,7 +12,7 @@ import { t as tr } from "../../../lib/i18n.js";
 import { isCrossCuttingRole } from "../../../lib/layers.js";
 import { runResult } from "../../../lib/paneSteps.js";
 
-export default function ImplicitPane({ clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
+export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
   return (<>
 {toolPane === "implicit" && (<>
         {paneHeader("Implicit surface", Mountain, "model", true /* #4070 */)}
@@ -55,7 +55,7 @@ export default function ImplicitPane({ clusterNote, implicitSurfaces, collars, e
         {leftOutNote}
                 </>) },
               ]}
-              action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: () => runImplicitModel(implicitTarget), disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
+              action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: clusterGuard(() => runImplicitModel(implicitTarget)) /* #4122 */, disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
                 title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : !implicitTarget ? tr("Choose a unit first.") : null) }}
               result={{ key: ir?.runId ?? null, body: ir && <StepNumbers rows={[
                 { label: tr("Surfaces"), value: ir.n.toLocaleString(), title: ir.names.join(", ") },

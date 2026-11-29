@@ -36,7 +36,7 @@ test("#4029 the wiring: the grade run asks the finer blocks only with the shells
   assert.match(p, /run\(gradeLabel, "grade", gradeParams, async/);
   assert.match(p, /const gradeParams = \{ \.\.\.holes\(\), samples, element, \.\.\.QUALITY\[quality\]\.grade, composite: gq\.composite \};/, "the quality's own settings are the base: the tick off sends exactly what was sent before");
   assert.match(p, /extra=\{gradeBlocks \? extraTime\(gradeExtraSeconds\(gradeBlocks\.blocks, gradeBlocks\.baseBlocks\)\) : ""\}/);
-  assert.equal((read("src/components/GeomlBlockSize.jsx").match(/tr\("\{c\} m blocks \(about \{n\}, not \{n0\}\): about \{t\} more after training\."/g) || []).length, 1, "one sentence for the unit's body and the grade's shells, in the Block size box (#4054)");
+  assert.equal((read("src/components/GeomlBlockSize.jsx").match(/tr\("\{c\} m blocks, about \{n\}: \{t\} more after training\."/g) /* #4125: "(about N, not M)" was unclear */ || []).length, 1, "one sentence for the unit's body and the grade's shells, in the Block size box (#4054)");
   assert.doesNotMatch(p, /blocks for a body \(about/);
-  for (const lang of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${lang}.json`)); assert.ok(d["{c} m blocks (about {n}, not {n0}): about {t} more after training."], lang); assert.equal(d["{c} m blocks for a body (about {n}, not {n0}): about {t} more after training."], undefined, lang); }
+  for (const lang of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${lang}.json`)); assert.ok(d["{c} m blocks, about {n}: {t} more after training."], lang); /* #4125 */ assert.equal(d["{c} m blocks for a body (about {n}, not {n0}): about {t} more after training."], undefined, lang); }
 });

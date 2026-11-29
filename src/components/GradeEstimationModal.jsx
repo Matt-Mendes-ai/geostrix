@@ -69,7 +69,7 @@ const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx")); //
 // TASKS.csv #1580 (review #1497, Lawyers) — the dialog's settings come back when it is reopened in the session, per project: a reopen
 // started again on IDW, no cap, 50 m radius and an automatic cell. A value that no longer applies (an element, domain, volume or block
 // model not in the project, a cap kept for another element) starts at its default.
-import { lastEstimateSettings, estimateSettingsKey } from "../lib/estimateMemory.js"; // TASKS.csv #3273 — shared with the Variogram tool
+import { lastEstimateSettings, estimateSettingsKey, onVariogramHandoff, storeEstimateSettings } from "../lib/estimateMemory.js"; // TASKS.csv #3273 — shared with the Variogram tool
 import { CAP_WARN_PCT } from "../lib/capWarning.js"; // TASKS.csv #3783
 import { floorElements, applyFloorModes } from "../lib/floorShare.js"; // TASKS.csv #3788
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -290,8 +290,17 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [error, setError] = useState("");
   // TASKS.csv #3273 — a weak automatic variogram fit stops the run and asks: inverse distance, or krige with it anyway
   const [weakFitAsk, setWeakFitAsk] = useState(null), weakFitAccepted = useRef(false), [rerun, setRerun] = useState(0);
-  const vgFrom = sameElement ? keep("vgFrom", "") : ""; // the Variogram tool's 'Use this model in Estimation'
-  const vgFromSaved = vgFrom && saved && saved.vgNugget === vgNugget && saved.vgSill === vgSill && saved.vgRange === vgRange && saved.vgModel === vgModel;
+  // the Variogram tool's 'Use this model in Estimation': what it sent, while the fields still hold it. TASKS.csv #4120 — state, so a model sent
+  // while this dialog is open lands in it (it was read once from the stored settings, and the dialog's own close then overwrote the hand-off)
+  const [vgSent, setVgSent] = useState(() => (sameElement && saved.vgFrom ? { from: saved.vgFrom, model: saved.vgModel, nugget: saved.vgNugget, sill: saved.vgSill, range: saved.vgRange } : null));
+  const handoffTaken = useRef(saved?.handoffSeq || 0);
+  const vgFromSaved = !!vgSent && vgSent.nugget === vgNugget && vgSent.sill === vgSill && vgSent.range === vgRange && vgSent.model === vgModel, vgFrom = vgFromSaved ? vgSent.from : "";
+  useEffect(() => onVariogramHandoff((key, h) => {
+    if (key !== estimateSettingsKey(project) || sourceKey !== "assay" || h.symbol !== symbol) return; // another element: kept for the next dialog on close
+    handoffTaken.current = h.handoffSeq;
+    setMethod("ok"); setVgModel(h.vgModel); setVgNugget(h.vgNugget); setVgSill(h.vgSill); setVgRange(h.vgRange);
+    setVgSent({ from: h.vgFrom, model: h.vgModel, nugget: h.vgNugget, sill: h.vgSill, range: h.vgRange });
+  }), [project, sourceKey, symbol]);
   const [running, setRunning] = useState(false);
 
   const qaqcExcludedCount = useMemo(() => assays.length - excludeQAQC(assays).length, [assays]);
@@ -496,9 +505,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
 
   // #1580 — what to restore next time: kept current every render, stored when the dialog closes
   const remember = useRef(null);
-  remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */ };
+  remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
   const settingsKey = estimateSettingsKey(project);
-  useEffect(() => () => { lastEstimateSettings.set(settingsKey, remember.current); }, [settingsKey]);
+  useEffect(() => () => { storeEstimateSettings(settingsKey, remember.current); }, [settingsKey]); // #4120: keeps a hand-off this dialog did not take
   // TASKS.csv #520 — the estimate runs in a worker: the window keeps repainting, shows progress and can be cancelled
   const [progress, setProgress] = useState(null); // 0..1 while running
   const runStartedAt = useRef(0); // TASKS.csv #3256 — the time left, from the run's own progress
@@ -1185,7 +1194,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 <option value="data">{tr("Fit to the drilling")}</option>
                 {checkedHoleIds && checkedCount < collars.length && checkedCount > 0 && <option value="checked">{tr("Fit to the checked holes ({n} of {total})", { n: checkedCount, total: collars.length })}</option>}{/* #1570 */}
                 {(areaStrings || []).map((s) => <option key={s.id} value={`string:${s.id}`}>{tr("Inside the string \"{name}\"", { name: s.name })}</option>)}
-                {latticeModels.map(({ m, L }) => <option key={m.id} value={`model:${m.id}`}>{tr("Match {name} ({dx} × {dy} × {dz} m)", { name: m.name, dx: L.dx, dy: L.dy, dz: L.dz })}</option>)}
+                {latticeModels.map(({ m, L }) => <option key={m.id} value={`model:${m.id}`}>{tr("Match {name} ({dx} × {dy} × {dz} m)", { name: m.name, dx: +L.dx.toFixed(2), dy: +L.dy.toFixed(2), dz: +L.dz.toFixed(2) }) /* #4125 */}</option>)}
                 <option value="origin">{tr("Origin (E, N, RL)…")}</option>
               </select>
             </label>

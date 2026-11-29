@@ -198,6 +198,9 @@ const ModellingPanes = React.lazy(() => import("./viewer/ModellingPanes.jsx"));
 const MapModelPanel = React.lazy(() => import("../components/MapModelPanel.jsx")); // TASKS.csv #817
 const SurfaceMappingPanel = React.lazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
 const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */]);
+// TASKS.csv #4121 (#4107 sweep) — the unit model's Result block showed under every pane (Alteration, Veins, Faults, geoML, Estimation...), and under
+// geoML it stacked with geoML's own: each now shows in the panes that make its kind of result, and with no pane open
+const LITH_RESULT_PANES = new Set(["settings", "implicit", "stack", "mapmodel", "explicit", "structural"]);
 // TASKS.csv #793 — a model's rectilinear grid (or null) depends only on its cell list: built once per list
 const voxelGridCache = new WeakMap();
 const voxelGridOf = (model) => { let G = voxelGridCache.get(model.cells); if (G === undefined) { G = rectilinearGrid(model.cells); voxelGridCache.set(model.cells, G); } return G; };
@@ -3304,6 +3307,7 @@ ${describeTrend(t)}` };
         + (q?.box.includes("base") ? ` ${tr("(to the box base at {z} m)", { z: zb })}` : "") + (q?.box.includes("sides") ? ` ${tr("(cut at the box sides)")}` : "");
     }).join(", ") + (Object.keys(sum.counts).length ? ` — ${tr("± is the most a count of {b} m blocks can be off by (half a block at every contact)", { b: bs.blockM.map((v) => +v.toFixed(1)).join(" × ") })}` : "");
     const out = [], say = (n) => { out.push(n.text); setNotices((p) => [...p, n]); };
+    if (sum.topUnit?.ground === "collars") say(notice("{unit} reaches up to the ground through the collars: no terrain is loaded.", { unit: sum.topUnit.unit })); // #4123
     if (sum.notExtended?.length) say(notice("Not extended: {names}. A contact under 5% of the box stays as drawn; others reach at most three times their own radius.", { names: sum.notExtended.join(", ") })); // #1194
     const partial = Object.entries(sum.coverage).filter(([, f]) => f < 0.999).map(([u, f]) => tr("{unit} covers {pct}% of the box", { unit: u, pct: Math.round(100 * f) }));
     say(notice("Built {n} blocks ({nx} × {ny} × {nz}) from the surfaces: {units}. Use \"Add unit volumes (closed)\" or \"Add as block model\" in the Result block at the top of the panel.{v}", { n: sum.resolution.reduce((a, b) => a * b, 1).toLocaleString(), nx: sum.resolution[0], ny: sum.resolution[1], nz: sum.resolution[2], units: units || tr("no unit cells"), v: (partial.length ? (sum.extended /* #1138 */ ? tr(" Contacts were extended past their own edges until they meet ({list} as drawn).", { list: partial.join("; ") }) : tr(" Beyond a top's footprint the unit above it continues down: {list}.", { list: partial.join("; ") })) : "")
@@ -6401,11 +6405,11 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         {/* TASKS.csv #356 — the last run's lithology block, on request (not added automatically: every run
             would otherwise leave another block model and layer behind). */}
-        <GeomlResultBlock addSurface={addWorldMeshSurface} addVoxelModel={addVoxelModel} removeSurface={removeImplicitSurface} removeVoxelModel={removeVoxelModel} sticky={!(lastLithBlock || surfaceSolidsOpen)} pBtn={pBtn} />{/* TASKS.csv #4028 — a geoML run's result: nothing is in the project until a button adds it */}
-        {(lastLithBlock || surfaceSolidsOpen) && (/* TASKS.csv #3988 — the Result block: the last model, Build the blocks and the Add buttons together, pinned */
+        {(!toolPane || toolPane === "geoml") && <GeomlResultBlock addSurface={addWorldMeshSurface} addVoxelModel={addVoxelModel} removeSurface={removeImplicitSurface} removeVoxelModel={removeVoxelModel} sticky={!(surfaceSolidsOpen || (lastLithBlock && !toolPane))} pBtn={pBtn} />}{/* #4121: the geoML pane's (or none open); TASKS.csv #4028 — a geoML run's result: nothing is in the project until a button adds it */}
+        {(surfaceSolidsOpen || (lastLithBlock && (!toolPane || LITH_RESULT_PANES.has(toolPane)))) && (/* #4121; TASKS.csv #3988 — the Result block: the last model, Build the blocks and the Add buttons together, pinned */
           <ModelResultBlock last={lastLithBlock} stale={!!lastLithBlock && isStaleStamp(lastLithBlock.lithoStamp, lithoNow)} onClose={() => setSurfaceSolidsOpen(false)} pBtn={pBtn}
             onUnitVolumes={addUnitVolumes} onBlockModel={addLithBlockModel} onModelledLayer={addModelledLayer}
-            buildPanel={implicitSurfaces.length ? <Suspense fallback={null}><SurfaceSolidsPanel inline surfaces={implicitSurfaces} explicitDefs={explicitSurfaces || []} /* #830 */ worldMesh={surfaceWorldMesh} origin={originRef.current} terrain={terrain} sampleGround={(x, y) => terrainGroundAt(terrain, x, y)} onBuilt={surfaceSolidsBuilt} onError={(e) => setNotices((p) => [...p, e])} pBtn={pBtn} smallSel={smallSel} numInput={smallSel} /></Suspense> : null} />
+            buildPanel={implicitSurfaces.length ? <Suspense fallback={null}><SurfaceSolidsPanel inline surfaces={implicitSurfaces} explicitDefs={explicitSurfaces || []} /* #830 */ worldMesh={surfaceWorldMesh} origin={originRef.current} terrain={terrain} sampleGround={(x, y) => terrainGroundAt(terrain, x, y)} collars={collars} survey={survey} /* #4123 */ onBuilt={surfaceSolidsBuilt} onError={(e) => setNotices((p) => [...p, e])} pBtn={pBtn} smallSel={smallSel} numInput={smallSel} /></Suspense> : null} />
         )}
         <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Generated surfaces")}</div>
         {/* TASKS.csv #146 — query the generated surfaces rather than only look at them: how far is each

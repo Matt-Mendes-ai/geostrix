@@ -117,7 +117,9 @@ export function extendColumns(z, nx, ny, r = 5, maxCols = Infinity) {
 }
 
 // cellZ: TASKS.csv #2966 — an optional block height (flat blocks for a flat body); blank, cubes of `cell` as before
-export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = null, ground = null, maxCells = 2_000_000, extend = true }) {
+// topUnit: TASKS.csv #4123 — the unit above the highest top (a stack's youngest unit, which needs no top of its own): with a ground, the cells
+// between the highest top and the ground are that unit; without one (or where the ground is unknown) they stay unmodelled, as before
+export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = null, ground = null, maxCells = 2_000_000, extend = true, topUnit = null }) {
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent;
   if (!(cell > 0) || !(xmax > xmin && ymax > ymin && zmax > zmin)) throw new Error(tr("The model box is empty or the block size is zero.")); // tr: TASKS.csv #898
   const cz = cellZ > 0 ? cellZ : cell;
@@ -154,13 +156,16 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
   const unitOf = tops.map((m) => m.unit || m.name), isBase = tops.map((m) => m.role === "base");
   const units = [...new Set(unitOf)], uid = unitOf.map((u) => 2 + units.indexOf(u));
   const anyBase = isBase.some(Boolean), tol = dz / 2;
-  const labels = [null, ...units, ...solids.map((m) => m.name)];
+  const aboveTops = topUnit && ground && !anyBase && !units.includes(topUnit) ? topUnit : null; // #4123 (with lower contacts, cell 1 is not only "above every top")
+  const labels = [aboveTops, ...units, ...solids.map((m) => m.name)];
   const ids = new (labels.length < 255 ? Uint8Array : Uint16Array)(nx * ny * nz);
   for (let i = 0; i < nx; i++) {
     const x = xmin + (i + 0.5) * dx;
     for (let j = 0; j < ny; j++) {
       const y = ymin + (j + 0.5) * dy, col = i * ny + j;
       const g = ground ? ground(x, y) : NaN;
+      // #4123 — the unit above the tops only where a top crosses this column (elsewhere nothing says where it ends) and the ground is known
+      const noTopUnit = !aboveTops || g !== g || !topZ.some((zs) => zs[col] === zs[col]);
       for (let k = 0; k < nz; k++) {
         const z = zmin + (k + 0.5) * dz, at = i * ny * nz + j * nz + k;
         if (g === g && z > g) { ids[at] = 0; continue; } // above the terrain: outside the model
@@ -190,7 +195,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
           for (let q = l.length - 1; q >= 0 && l[q] > z; q--) above++;
           if (above % 2 === 1) id = 2 + tops.length + s;
         }
-        ids[at] = id;
+        ids[at] = id === 1 && aboveTops && noTopUnit ? 0 : id; // #4123: not the unit above here, and not 'unmodelled' under its label
       }
     }
   }

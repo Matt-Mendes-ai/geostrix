@@ -24,7 +24,7 @@ test("#3988 ViewerModule: the old Last model card and the in-place build panel a
   const v = read("modules/ViewerModule.jsx");
   assert.doesNotMatch(v, /margin: "8px 0 4px", padding: "8px 10px"[^\n]*\n\s*<div style=\{\{ color: "var\(--color-text\)", marginBottom: 6, opacity: isStaleStamp/, "the old card");
   assert.equal((v.match(/<SurfaceSolidsPanel/g) || []).length, 1, "the build panel is mounted once, in the block");
-  assert.match(v, /\{\(lastLithBlock \|\| surfaceSolidsOpen\) && \(/);
+  assert.match(v, /\{\(surfaceSolidsOpen \|\| \(lastLithBlock && \(!toolPane \|\| LITH_RESULT_PANES\.has\(toolPane\)\)\)\) && \(/); // #4121: in the panes that make a unit model
   assert.match(v, /<ModelResultBlock last=\{lastLithBlock\}/);
   assert.match(v, /buildPanel=\{implicitSurfaces\.length \? <Suspense fallback=\{null\}><SurfaceSolidsPanel inline /);
   for (const [prop, fn] of [["onUnitVolumes", "addUnitVolumes"], ["onBlockModel", "addLithBlockModel"], ["onModelledLayer", "addModelledLayer"]]) assert.ok(v.includes(`${prop}={${fn}}`), fn);
