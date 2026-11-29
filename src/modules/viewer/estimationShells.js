@@ -8,6 +8,15 @@ import { SOLID_SURFACE_TYPES } from "../../lib/viewer/modelHelpers.js";
 
 const cache = new WeakMap(); // geometry -> { sf, ox, oy, oz, version, out }
 
+// TASKS.csv #4107 — params.blockSizeM is [dx, dy, dz] on a unit volume, ONE number on a geoML grade shell and an "a × b × c" string on a
+// design-string solid: spreading the number threw, and opening Grade estimation closed the 3D view once a geoML shell was added
+export function largestBlockSide(b) {
+  const v = Array.isArray(b) ? b : typeof b === "number" ? [b] : typeof b === "string" ? b.match(/\d+(?:\.\d+)?/g) || [] : [];
+  let m = 0;
+  for (const x of v) { const n = Number(x); if (Number.isFinite(n) && n > m) m = n; }
+  return m || null;
+}
+
 function worldShell(sf, mesh, o) {
   const geom = mesh.geometry, attr = geom.attributes.position, pos = attr.array;
   const c = cache.get(geom);
@@ -17,7 +26,7 @@ function worldShell(sf, mesh, o) {
   for (let i = 0; i < n; i++) { w[i * 3] = pos[i * 3] + o.x; w[i * 3 + 1] = o.y - pos[i * 3 + 2]; w[i * 3 + 2] = pos[i * 3 + 1] + o.z; }
   const idx = geom.index ? geom.index.array : Uint32Array.from({ length: n }, (_, i) => i);
   // TASKS.csv #896 — a unit volume says the block size it was counted at (#877; before that only the cell volume)
-  const bs = sf.params?.blockSizeM ? Math.max(...sf.params.blockSizeM) : sf.params?.cellVolumeM3 ? Math.cbrt(sf.params.cellVolumeM3) : null;
+  const bs = largestBlockSide(sf.params?.blockSizeM) || (sf.params?.cellVolumeM3 ? Math.cbrt(sf.params.cellVolumeM3) : null);
   const out = { id: sf.id, name: sf.name, positions: w, indices: idx, type: sf.type, params: sf.params || null, ...(sf.type === "unit_volume" && bs ? { blockSizeM: +bs.toFixed(2) } : {}) }; // type / params: #1725
   cache.set(geom, { sf, ox: o.x, oy: o.y, oz: o.z, version: attr.version, pos, out });
   return out;
