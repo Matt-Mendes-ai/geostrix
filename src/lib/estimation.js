@@ -123,12 +123,16 @@ function trendFrame(trend, center) {
 // TASKS.csv #3273 (Galore Creek review) — the run-time fit kriged 11,308 blocks on 'r² 0.17' and said 'weak' only afterwards. Under this
 // r² (the Variogram tool's own 'Weak fit' threshold, #1742) a run that passes askOnWeakFit stops before kriging, with the fit on the error.
 export const WEAK_FIT_R2 = 0.5;
+// TASKS.csv #4111 — a Gaussian variogram with no nugget makes the kriging system singular (every block fell back to IDW² on synthetic holes:
+// another method, said only as a count) and with a tiny one gives strong negative weights (#4109): its nugget is at least this share of the sill
+export const GAUSSIAN_MIN_NUGGET = 0.01;
+const gaussianFloor = (vg) => (vg.model === "gaussian" && !(vg.nugget >= GAUSSIAN_MIN_NUGGET * vg.sill) ? { ...vg, nugget: GAUSSIAN_MIN_NUGGET * vg.sill, nuggetRaisedFrom: vg.nugget } : vg);
 function resolveVariogram(pts, given, cellSize) {
   const v = given || {};
   const model = v.model || "spherical";
   const between = suggestBetweenHoleLag(pts);
   const betweenHoleM = between != null ? +between.toFixed(1) : null;
-  if ([v.nugget, v.sill, v.range].every((x) => Number.isFinite(x)) && v.sill > 0 && v.range > 0) return { model, nugget: Math.min(Math.max(0, v.nugget), v.sill), sill: v.sill, range: v.range, fitted: false, betweenHoleM };
+  if ([v.nugget, v.sill, v.range].every((x) => Number.isFinite(x)) && v.sill > 0 && v.range > 0) return gaussianFloor({ model, nugget: Math.min(Math.max(0, v.nugget), v.sill), sill: v.sill, range: v.range, fitted: false, betweenHoleM }); // #4111
   const lag = (between ? between / 4 : suggestLagDistance(pts)) || cellSize?.dx || 10;
   const ev = experimentalVariogram(pts, { lagDistance: lag, nLags: between ? 24 : 12 });
   const fit = fitVariogramModel(ev.bins, { model });
@@ -146,7 +150,7 @@ function resolveVariogram(pts, given, cellSize) {
   }
   const st = variogramStationarity(ev, fit); // #1576 — no sill, or a range past the measured lags
   // TASKS.csv #1742 (review #1645, Copley) — the auto fit's quality goes with it: Cu spherical 886 m at 51 % nugget, Au pure nugget, and no r² said
-  return { model, nugget, sill: fit.sill, range: fit.range, fitted: true, rSquared: Number.isFinite(fit.rSquared) ? +fit.rSquared.toFixed(3) : null, lagM: +lag.toFixed(2), betweenHoleM, nuggetFrom, stationarity: { noSill: st.noSill, rising: st.rising, endRatio: st.endRatio != null ? +st.endRatio.toFixed(2) : null, rangeBeyond: st.rangeBeyond, reliableLagM: st.reliableLagM != null ? +st.reliableLagM.toFixed(1) : null } };
+  return gaussianFloor({ model, nugget, sill: fit.sill, range: fit.range, fitted: true, rSquared: Number.isFinite(fit.rSquared) ? +fit.rSquared.toFixed(3) : null, lagM: +lag.toFixed(2), betweenHoleM, nuggetFrom, stationarity: { noSill: st.noSill, rising: st.rising, endRatio: st.endRatio != null ? +st.endRatio.toFixed(2) : null, rangeBeyond: st.rangeBeyond, reliableLagM: st.reliableLagM != null ? +st.reliableLagM.toFixed(1) : null } }); // #4111
 }
 
 function withTrend(samplePoints, opts) {
@@ -271,7 +275,7 @@ export function estimateBlockModel(samplePoints, opts) {
   let singleHoleCells = 0; // TASKS.csv #258 — surfaced in the run summary
   let dominatedCells = 0; // TASKS.csv #676 — 2+ holes, but one carries >= 95 % of the weight
   const mlsCounts = { full: 0, reduced: 0, idw: 0 }; // TASKS.csv #516
-  const okCounts = { kriged: 0, exact: 0, negativeWeights: 0, fallbackIdw: 0, beyondRange: 0, clampedNegative: 0 }; // TASKS.csv #709; beyondRange: #1027; clampedNegative: #1412
+  const okCounts = { kriged: 0, exact: 0, negativeWeights: 0, fallbackIdw: 0, beyondRange: 0, clampedNegative: 0, clampedHigh: 0 }; // TASKS.csv #709; beyondRange: #1027; clampedNegative: #1412; clampedHigh: #4108
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0, searchLimited: 0, oneSided: 0 }; // oneSided: #3275
 
   for (let iz = 0; iz < nz; iz++) {
@@ -288,7 +292,7 @@ export function estimateBlockModel(samplePoints, opts) {
         if (r.nHoles === 1) singleHoleCells++;
         else if (method !== "nn" && r.domShare >= DOMINANT_SHARE) dominatedCells++; // #676; #1423 — not for NN, one sample always carries it all
         if (r.mlsMode) mlsCounts[r.mlsMode]++; // #516
-        if (r.okMode) { okCounts[r.okMode]++; if (r.okNeg) okCounts.negativeWeights++; if (r.okFar) okCounts.beyondRange++; if (r.okClamp) okCounts.clampedNegative++; } // #709; #1027; #1412
+        if (r.okMode) { okCounts[r.okMode]++; if (r.okNeg) okCounts.negativeWeights++; if (r.okFar) okCounts.beyondRange++; if (r.okClamp) okCounts.clampedNegative++; if (r.okHigh) okCounts.clampedHigh++; } // #709; #1027; #1412; #4108
         if (r.support) {
           supportCounts[r.support.cls]++;
           if (r.support.cls === SUPPORT_EXTRAPOLATED && r.support.dataBracketed) supportCounts.searchLimited++;
@@ -704,6 +708,12 @@ function makeCellEstimator(samplePoints, opts = {}) {
         // TASKS.csv #1412 (review #1352) — negative weights let a kriged grade fall below zero (-0.0016 % Zn on Silvertip): a grade is
         // never negative, so it is set to 0 and counted (as samplePointsFromIntervals does for samples, #270)
         if (value < 0 && opts.nonNegative !== false) { value = 0; okRes = { ...okRes, clampedNegative: true }; }
+        // TASKS.csv #4108 — likewise above: strong negative weights (a Gaussian variogram with a small nugget) kriged blocks at over twice the
+        // highest sample on synthetic holes; a kriged grade is never more than the richest sample it was made from, so it is set to that, counted
+        if (okRes && !okRes.fallback && opts.nonNegative !== false) {
+          let top = -Infinity; for (const u of used) if (u.value > top) top = u.value;
+          if (value > top) { value = top; okRes = { ...okRes, clampedHigh: true }; }
+        }
       } else {
         value = idwValue(used, power);
       }
@@ -747,7 +757,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
       if (!okRes) { out.okMode = "exact"; out.kv = 0; }
       else if (okRes.fallback) out.okMode = "fallbackIdw";
       else {
-        out.okMode = "kriged"; out.kv = okRes.kv; if (okRes.negative) out.okNeg = true; if (okRes.clampedNegative) out.okClamp = true;
+        out.okMode = "kriged"; out.kv = okRes.kv; if (okRes.negative) out.okNeg = true; if (okRes.clampedNegative) out.okClamp = true; if (okRes.clampedHigh) out.okHigh = true;
         // #1027 — the nearest composite beyond the range: every covariance to the block is 0, so the "kriged" value is a
         // redundancy-weighted mean of the neighbours
         let m2 = Infinity; for (const u of used) if (u.d2 < m2) m2 = u.d2;

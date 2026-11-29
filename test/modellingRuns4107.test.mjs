@@ -1,0 +1,115 @@
+// TASKS.csv #4107 / #4108 — the 3D Modelling runs that need no Python (Grade shell, Alteration halo, Vein) driven through the real run code
+// (modules/viewer/modellingRuns.js, what the panes' Build buttons call) with a stand-in for the viewer's context, on synthetic holes. #4107: each
+// run must ADD its surfaces (a run that finishes and adds nothing is how the Faults pane's Build failed from v0.2.9 to v0.2.15, #4103, with every
+// unit test green). #4108: what it adds must be right: the shell and the halo hold the samples they were built from, the vein has the dip and the
+// true thickness built into the data. Synthetic data only (made-up hole ids).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildSync } from "esbuild";
+import { desurveyHole } from "../src/lib/desurvey.js";
+import { buildMeshQuery, isPointInsideMesh } from "../src/lib/meshQuery.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
+fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
+const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-runs4107-")), out = path.join(dir, "runs.mjs");
+process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
+fs.writeFileSync(out, buildSync({ entryPoints: [path.join(root, "src/modules/viewer/modellingRuns.js")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
+  external: ["react", "react-dom", "three"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" }).outputFiles[0].text);
+const { createModellingRuns } = await import(pathToFileURL(out).href);
+
+// 16 vertical holes 50 m apart, 120 m deep, 2 m samples. Cu: 2 % from 40 to 80 m in the four holes of a 50 m square, 0.05 % elsewhere;
+// alteration SER over 30-90 m in the same four holes, CHL elsewhere; a 1.5 m vein QV deepening 0.1 m per metre east (dip atan 0.1 = 5.71 degrees)
+const BOX = (x, y) => x >= 1050 && x <= 1100 && y >= 2050 && y <= 2100, TOP = 500;
+const collars = [], survey = [], assays = [], alt = [], vein = [];
+for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+  const id = `DH-${i}${j}`, x = 1000 + i * 50, y = 2000 + j * 50;
+  collars.push({ hole_id: id, x, y, z: TOP, azimuth: 0, dip: 90, length: 120 });
+  survey.push({ hole_id: id, depth: 0, azimuth: 0, dip: 90 }, { hole_id: id, depth: 120, azimuth: 0, dip: 90 });
+  for (let d = 0; d < 120; d += 2) assays.push({ hole_id: id, from: d, to: d + 2, values: { Cu: BOX(x, y) && d >= 40 && d < 80 ? 2 : 0.05 } });
+  alt.push({ hole_id: id, from: 0, to: 30, value: "CHL" }, { hole_id: id, from: 30, to: 90, value: BOX(x, y) ? "SER" : "CHL" }, { hole_id: id, from: 90, to: 120, value: "CHL" });
+  const top = 60 + 0.1 * (x - 1000); vein.push({ hole_id: id, from: top, to: top + 1.5, value: "QV" });
+}
+// the traces the 3D view builds (drillholeScene.js): scene frame x east, y up, z = -north (origin at 0), and the world coordinates beside them
+const traces = collars.map((c) => {
+  const raw = desurveyHole(c, survey.filter((s) => s.hole_id === c.hole_id), "minimumCurvature");
+  return { hole_id: c.hole_id, pts: raw.map((p) => ({ md: p.md, x: p.x, y: p.z, z: -p.y })), wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z) };
+});
+
+// the viewer's context: the data and the settings these runs read (the app's own defaults), recorders for what they add; any other setter is a no-op
+function harness() {
+  const got = { notices: [], surfaces: [], meshes: [], voxels: [] };
+  const base = {
+    collars, survey, assays, assayElements: [{ symbol: "Cu", unit: "%" }], layers: { litho: [], alt, vein }, customLayers: [], explicitSurfaces: [], domains: [], lithoGroups: [], modellingCodes: null,
+    tracesRef: { current: traces }, excludedIntercepts: [], interceptInActiveSet: () => true, fitBox: () => {}, desurveyMethod: "minimumCurvature",
+    setNotices: (f) => { got.notices = typeof f === "function" ? f(got.notices) : f; },
+    setImplicitSurfaces: (f) => { got.surfaces = typeof f === "function" ? f(got.surfaces) : f; },
+    addVoxelModel: (m) => { got.voxels.push(m); return `v${got.voxels.length}`; },
+    implicitGroupRef: { current: { add: (m) => { got.meshes.push(m); }, remove: () => {}, children: [] } }, implicitMeshesRef: { current: [] },
+    apiToScene: (v) => ({ x: v[0], y: v[2], z: -v[1] }), sceneToApi: (p) => ({ x: p.x, y: -p.z, z: p.y }), originRef: { current: { x: 0, y: 0, z: 0 } },
+    trendWarp: () => ({ enabled: false }), isSameProject: () => true, getProjectToken: () => 1, modelArea: "all", visibleHoles: Object.fromEntries(collars.map((c) => [c.hole_id, true])),
+    numericSymbol: "Cu", numericCutoff: 1, numericCellSize: 10, numericSearchRadius: 80, numericFlatReach: "", numericCellHeight: "", numericMethod: "idw2", numericCloseShell: false,
+    numericMinHoles: 2, numericIncludeQAQC: false, numericPadding: 25, numericUseComposites: true, numericCompositeLength: 2, numericMinCoverage: 0.5, numericMaxBlocks: 200000,
+    alterationCellSize: 10, alterationSearchRadius: 60, veinDip: "", veinDipDir: "", veinCellSize: 0, veinSearchRadius: 0,
+  };
+  const ctx = new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? () => {} : typeof k === "string" && /Ref$/.test(k) ? { current: null } : undefined), has: () => true });
+  return { got, runs: createModellingRuns(ctx, { current: {} }) };
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function drive(h, call) {
+  const n0 = h.got.surfaces.length, m0 = h.got.meshes.length, k0 = h.got.notices.length;
+  call();
+  for (let i = 0; i < 120 && h.got.surfaces.length === n0 && !h.got.notices.slice(k0).some((q) => /failed/i.test(String(q.text || q.message || q))); i++) await wait(100);
+  await wait(200);
+  const failed = h.got.notices.slice(k0).map((q) => String(q.text || q.message || q)).filter((t) => /failed/i.test(t));
+  return { surfaces: h.got.surfaces.slice(n0), meshes: h.got.meshes.slice(m0), failed };
+}
+// a scene mesh -> a query in world coordinates
+const worldQuery = (mesh) => {
+  const p = mesh.geometry.attributes.position.array, w = new Float64Array(p.length);
+  for (let i = 0; i < p.length; i += 3) { w[i] = p[i]; w[i + 1] = -p[i + 2]; w[i + 2] = p[i + 1]; }
+  return buildMeshQuery(w, mesh.geometry.index.array);
+};
+const at = (c, d) => ({ x: c.x, y: c.y, z: TOP - d });
+
+const h = harness();
+const shell = await drive(h, () => h.runs.runNumericModel({}));
+const halo = await drive(h, () => h.runs.runAlterationModel("SER", {}, null));
+const veinRun = await drive(h, () => h.runs.runVeinModel("QV"));
+
+test("#4107 the Grade shell, Alteration halo and Vein runs each add their surfaces, with geometry, and report no failure", () => {
+  for (const [name, r, types] of [["Grade shell", shell, ["mineralization_envelope"]], ["Alteration halo", halo, ["alteration_envelope"]], ["Vein", veinRun, ["vein_footwall", "vein_hangingwall", "vein_solid"]]]) {
+    assert.deepEqual(r.failed, [], `${name}: ${r.failed.join(" | ")}`);
+    assert.deepEqual(r.surfaces.map((s) => s.type).sort(), [...types].sort(), `${name} added ${JSON.stringify(r.surfaces.map((s) => s.type))}`);
+    assert.ok(r.surfaces.every((s) => s.vertexCount > 0 && s.faceCount > 0), `${name}: an empty surface`);
+    assert.equal(r.meshes.length, types.length, `${name}: ${r.meshes.length} mesh(es) put in the 3D view`);
+  }
+});
+
+test("#4108 the grade shell holds the samples at or above its cut-off and leaves the low holes out", () => {
+  const q = worldQuery(shell.meshes[0]);
+  const rich = assays.filter((r) => r.values.Cu >= 1), low = assays.filter((r) => r.values.Cu < 1 && (r.from + r.to) / 2 > 45 && (r.from + r.to) / 2 < 75);
+  const inside = (r) => isPointInsideMesh(q, at(collars.find((c) => c.hole_id === r.hole_id), (r.from + r.to) / 2));
+  const share = rich.filter(inside).length / rich.length, lowIn = low.filter(inside).length / low.length;
+  assert.ok(share >= 0.8, `${(share * 100).toFixed(0)} % of the ${rich.length} samples at or above 1 % inside the shell`);
+  assert.ok(lowIn < 0.1, `${(lowIn * 100).toFixed(0)} % of the low samples beside the body inside the shell`);
+});
+
+test("#4108 the alteration halo holds every SER interval and none of the holes logged CHL only", () => {
+  const q = worldQuery(halo.meshes[0]);
+  const ser = alt.filter((r) => r.value === "SER"), chl = alt.filter((r) => r.value === "CHL" && r.from === 30);
+  const mids = (r) => [r.from + 5, (r.from + r.to) / 2, r.to - 5].map((d) => at(collars.find((c) => c.hole_id === r.hole_id), d));
+  assert.ok(ser.every((r) => mids(r).every((p) => isPointInsideMesh(q, p))), "a SER interval outside its halo");
+  assert.ok(chl.every((r) => mids(r).every((p) => !isPointInsideMesh(q, p))), "a CHL-only hole inside the SER halo");
+});
+
+test("#4108 the vein has the dip and the true thickness built into the data", () => {
+  const p = veinRun.surfaces.find((s) => s.type === "vein_solid").params;
+  const dip = (Math.atan(0.1) * 180) / Math.PI;
+  assert.ok(Math.abs(p.dip - dip) < 0.05, `dip ${p.dip} (built ${dip.toFixed(2)})`);
+  assert.equal(p.dipDir, 90); // deepening to the east
+  assert.ok(Math.abs(p.trueThicknessMeanM - 1.5 * Math.cos(Math.atan(0.1))) < 0.005, `true thickness ${p.trueThicknessMeanM}`);
+  assert.equal(p.intercepts, 16);
+});

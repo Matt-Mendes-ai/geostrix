@@ -173,7 +173,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 4, cursor: "pointer" }} title={tr("Searches each drilled area along the plane of its composites at or above the cut-off, so the shell follows them instead of swelling round single holes. Areas with under 30 such composites or 4 holes keep the sphere.")}>
                   <input type="checkbox" checked={shellPlaneSearch} onChange={(e) => setShellPlaneSearch(e.target.checked)} style={{ marginTop: 2 }} />{tr("Search along the composites' plane")}
                 </label>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{shellPlaneSearch ? tr("The plane is fitted at each run to the composites at or above the cut-off; the result gives its attitude. A trend chosen for grade shells (Model settings › Structural trends › Used by) replaces it.") : tr("Isotropic: the search is a sphere, no structural trend is chosen for grade shells (Model settings › Structural trends › Used by).")}</div>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{shellPlaneSearch ? tr("The plane is fitted at each run to the composites at or above the cut-off. A grade-shell trend (Model settings › Structural trends) replaces it.") : tr("Isotropic: the search is a sphere, no structural trend is chosen for grade shells (Model settings › Structural trends › Used by).")}</div>
               </>}{/* TASKS.csv #3593 */}{/* #3272 — as Estimation's (#2420) */}
               {(() => { /* TASKS.csv #3062 — a flat, thin body (a seam, a palaeochannel, a laterite): the cell height on its own and a flat search, as Estimation's (#2418); a structural trend shapes both instead */
                 const gt = trendFor("gradeShell"), reach = Number(numericFlatReach), flat = !gt && reach > 0 && numericSearchRadius > 0 && reach < numericSearchRadius;
@@ -207,8 +207,8 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
                 </label>
               </div>
               {numericMethod === "ok" && ( /* TASKS.csv #1015 — the block model modal's variogram inputs, here too */
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 6 }} title={tr("Leave nugget, sill and range blank to fit a variogram to the composites at run time (with a trend, range is along its major axis). The Variogram tool shows the experimental points.")}>
-                  <label style={{ ...miniField }}>{tr("Variogram model")}<select value={numericVariogram.model} onChange={(e) => setNumericVariogram((v) => ({ ...v, model: e.target.value }))} style={{ ...smallSel, width: "100%" }} aria-label={tr("Variogram model")}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 6 }} title={tr("Leave nugget, sill and range blank to fit them at run time; the Variogram tool shows the points.")}>
+                  <label style={{ ...miniField }}>{tr("Variogram model")}<select value={numericVariogram.model} onChange={(e) => setNumericVariogram((v) => ({ ...v, model: e.target.value }))} style={{ ...smallSel, width: "100%" }} aria-label={tr("Variogram model")} title={numericVariogram.model === "gaussian" ? tr("Gaussian: nugget at least 1% of the sill.") : undefined /* TASKS.csv #4111 */}>
                       <option value="spherical">{tr("Spherical")}</option><option value="exponential">{tr("Exponential")}</option><option value="gaussian">{tr("Gaussian")}</option>
                     </select>
                   </label>
