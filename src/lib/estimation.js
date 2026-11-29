@@ -123,12 +123,16 @@ function trendFrame(trend, center) {
 // TASKS.csv #3273 (Galore Creek review) — the run-time fit kriged 11,308 blocks on 'r² 0.17' and said 'weak' only afterwards. Under this
 // r² (the Variogram tool's own 'Weak fit' threshold, #1742) a run that passes askOnWeakFit stops before kriging, with the fit on the error.
 export const WEAK_FIT_R2 = 0.5;
+// TASKS.csv #4111 — a Gaussian variogram with no nugget makes the kriging system singular (every block fell back to IDW² on synthetic holes:
+// another method, said only as a count) and with a tiny one gives strong negative weights (#4109): its nugget is at least this share of the sill
+export const GAUSSIAN_MIN_NUGGET = 0.01;
+const gaussianFloor = (vg) => (vg.model === "gaussian" && !(vg.nugget >= GAUSSIAN_MIN_NUGGET * vg.sill) ? { ...vg, nugget: GAUSSIAN_MIN_NUGGET * vg.sill, nuggetRaisedFrom: vg.nugget } : vg);
 function resolveVariogram(pts, given, cellSize) {
   const v = given || {};
   const model = v.model || "spherical";
   const between = suggestBetweenHoleLag(pts);
   const betweenHoleM = between != null ? +between.toFixed(1) : null;
-  if ([v.nugget, v.sill, v.range].every((x) => Number.isFinite(x)) && v.sill > 0 && v.range > 0) return { model, nugget: Math.min(Math.max(0, v.nugget), v.sill), sill: v.sill, range: v.range, fitted: false, betweenHoleM };
+  if ([v.nugget, v.sill, v.range].every((x) => Number.isFinite(x)) && v.sill > 0 && v.range > 0) return gaussianFloor({ model, nugget: Math.min(Math.max(0, v.nugget), v.sill), sill: v.sill, range: v.range, fitted: false, betweenHoleM }); // #4111
   const lag = (between ? between / 4 : suggestLagDistance(pts)) || cellSize?.dx || 10;
   const ev = experimentalVariogram(pts, { lagDistance: lag, nLags: between ? 24 : 12 });
   const fit = fitVariogramModel(ev.bins, { model });
@@ -146,7 +150,7 @@ function resolveVariogram(pts, given, cellSize) {
   }
   const st = variogramStationarity(ev, fit); // #1576 — no sill, or a range past the measured lags
   // TASKS.csv #1742 (review #1645, Copley) — the auto fit's quality goes with it: Cu spherical 886 m at 51 % nugget, Au pure nugget, and no r² said
-  return { model, nugget, sill: fit.sill, range: fit.range, fitted: true, rSquared: Number.isFinite(fit.rSquared) ? +fit.rSquared.toFixed(3) : null, lagM: +lag.toFixed(2), betweenHoleM, nuggetFrom, stationarity: { noSill: st.noSill, rising: st.rising, endRatio: st.endRatio != null ? +st.endRatio.toFixed(2) : null, rangeBeyond: st.rangeBeyond, reliableLagM: st.reliableLagM != null ? +st.reliableLagM.toFixed(1) : null } };
+  return gaussianFloor({ model, nugget, sill: fit.sill, range: fit.range, fitted: true, rSquared: Number.isFinite(fit.rSquared) ? +fit.rSquared.toFixed(3) : null, lagM: +lag.toFixed(2), betweenHoleM, nuggetFrom, stationarity: { noSill: st.noSill, rising: st.rising, endRatio: st.endRatio != null ? +st.endRatio.toFixed(2) : null, rangeBeyond: st.rangeBeyond, reliableLagM: st.reliableLagM != null ? +st.reliableLagM.toFixed(1) : null } }); // #4111
 }
 
 function withTrend(samplePoints, opts) {

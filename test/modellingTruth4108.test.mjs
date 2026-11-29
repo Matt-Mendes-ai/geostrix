@@ -33,15 +33,18 @@ test("#4108 every estimation method keeps each block within the range of the sam
   }
 });
 
-test("#4108 kriging with strong negative weights never puts a block above the richest sample it used, and says how many it held down", () => {
-  // a Gaussian variogram with a tiny nugget: the kriging weights swing far negative and, unchecked, blocks came out at over twice the highest sample
-  const pts = skewedHoles(), hi = Math.max(...pts.map((p) => p.value));
-  const r = estimateBlockModel(pts, { ...BOX, method: "ok", variogram: { model: "gaussian", nugget: 0.001, sill: 1, range: 150 } });
+test("#4108 kriging never puts a block above the richest sample it used, and says how many it held down", () => {
+  // three holes in a row, poor / middling / rich, and blocks past the rich one: a smooth (Gaussian) variogram carries the rise on past the
+  // richest value through negative weights (unchecked, blocks came out above every sample; #4109)
+  const pts = [];
+  for (const [x, v] of [[0, 1], [20, 5], [40, 10]]) for (let md = 1; md < 60; md += 2) pts.push({ x, y: 0, z: 100 - md, value: v, hole_id: `DH-${x}`, length: 2 });
+  const r = estimateBlockModel(pts, { bounds: { xmin: -10, xmax: 70, ymin: -10, ymax: 10, zmin: 40, zmax: 100 }, cellSize: { dx: 5, dy: 20, dz: 10 }, searchRadius: 80, minSamples: 1, maxSamples: 40, minHoles: 1,
+    method: "ok", variogram: { model: "gaussian", nugget: 0.01, sill: 1, range: 60 } });
   let top = -Infinity; for (const c of r.cells) top = Math.max(top, c.value);
-  assert.ok(top <= hi + 1e-9, `a kriged block at ${top}, the highest sample ${hi}`);
+  assert.ok(top <= 10 + 1e-9, `a kriged block at ${top}, the richest sample 10`);
   assert.ok(r.okCounts.clampedHigh > 0 && r.okCounts.negativeWeights > 0, JSON.stringify(r.okCounts));
-  // an ordinary variogram needs no such clamp on the same data
-  const ok = estimateBlockModel(pts, { ...BOX, method: "ok", variogram: { model: "spherical", nugget: 0.1, sill: 1, range: 80 } });
+  // an ordinary variogram on the skewed holes needs no such clamp
+  const ok = estimateBlockModel(skewedHoles(), { ...BOX, method: "ok", variogram: { model: "spherical", nugget: 0.1, sill: 1, range: 80 } });
   assert.equal(ok.okCounts.clampedHigh, 0);
 });
 
@@ -112,4 +115,17 @@ test("#4108 the variogram of a field with a known spherical model gives that mod
   assert.ok(med("range") > 45 && med("range") < 80, `range ${med("range")} (true 60)`);
   assert.ok(med("sill") > 0.8 && med("sill") < 1.25, `sill ${med("sill")} (true 1)`);
   assert.ok(med("nugget") >= 0 && med("nugget") < 0.25, `nugget ${med("nugget")} (true 0.1)`);
+});
+
+test("#4111 a Gaussian variogram gets a nugget of at least 1 % of the sill: it kriges instead of falling back to IDW for every block, and says so", async () => {
+  const pts = skewedHoles();
+  const r = estimateBlockModel(pts, { ...BOX, method: "ok", variogram: { model: "gaussian", nugget: 0, sill: 1, range: 80 } });
+  assert.equal(r.okCounts.fallbackIdw, 0, JSON.stringify(r.okCounts)); assert.ok(r.okCounts.kriged > 1000);
+  const { readFileSync } = await import("node:fs");
+  const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.match(src("src/lib/estimation.js"), /export const GAUSSIAN_MIN_NUGGET = 0\.01;/);
+  const note = 'tr("Gaussian: nugget at least 1% of the sill.")';
+  // said where the model is chosen (the select's tooltip when Gaussian is picked)
+  assert.ok(src("src/components/GradeEstimationModal.jsx").includes(`title={vgModel === "gaussian" ? ${note} : undefined`));
+  assert.ok(src("src/modules/viewer/panes/GradeShellPane.jsx").includes(`title={numericVariogram.model === "gaussian" ? ${note} : undefined`));
 });

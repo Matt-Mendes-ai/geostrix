@@ -1085,8 +1085,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             </label>
             {method === "ok" && (
               <div style={{ flex: "1 1 100%", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}
-                title={tr("The variogram kriging weights the composites by. Leave nugget, sill and range blank to fit one at run time (omnidirectional, or in a trend's frame along its major axis). To pick values yourself, see the points in the Variogram tool.")}>
-                <label style={fieldLabel}>{tr("Variogram model")}<select value={vgModel} onChange={(e) => setVgModel(e.target.value)} style={inp} aria-label={tr("Variogram model")}>
+                title={tr("Leave nugget, sill and range blank to fit them at run time; the Variogram tool shows the points.")}>
+                <label style={fieldLabel}>{tr("Variogram model")}<select value={vgModel} onChange={(e) => setVgModel(e.target.value)} style={inp} aria-label={tr("Variogram model")} title={vgModel === "gaussian" ? tr("Gaussian: nugget at least 1% of the sill.") : undefined /* TASKS.csv #4111 */}>
                     <option value="spherical">{tr("Spherical")}</option><option value="exponential">{tr("Exponential")}</option><option value="gaussian">{tr("Gaussian")}</option>
                   </select>
                 </label>
