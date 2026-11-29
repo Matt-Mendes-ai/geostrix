@@ -27,6 +27,10 @@ export function naturalNeighbourGrid(points, { xmin, ymax, cell, nx, ny }, { act
   if (!S.length) return { values, work: 0 };
   const del = Delaunay.from(S, (p) => p.x, (p) => p.y);
   const near = new Int32Array(N).fill(-1), rCells = new Float32Array(N);
+  // TASKS.csv #4118: a node as far from two or more samples as from its nearest (on a Voronoi edge or vertex, which a symmetric layout
+  // puts on nodes) belongs equally to each of those cells, so it gives the mean of their values. Taking whichever find() returned made
+  // the grid depend on scan order and the hint, and a mirrored layout gave a mirrored grid only up to those ties.
+  const tieValue = new Map(), tieTol = 1e-6 * cell, nbrs = new Array(S.length);
   let hint = 0, work = 0;
   for (let j = 0; j < ny; j++) {
     const y = ymax - (j + 0.5) * cell;
@@ -37,9 +41,27 @@ export function naturalNeighbourGrid(points, { xmin, ymax, cell, nx, ny }, { act
       const s = S.length === 1 ? 0 : del.find(x, y, hint);
       hint = s;
       near[k] = s;
-      const r = Math.hypot(S[s].x - x, S[s].y - y) / cell;
-      rCells[k] = r;
-      work += Math.PI * r * r + 1;
+      const d = Math.hypot(S[s].x - x, S[s].y - y);
+      rCells[k] = d / cell;
+      work += Math.PI * (d / cell) * (d / cell) + 1;
+      if (S.length > 1 && d > 0) {
+        // walk the Delaunay neighbours that are as near (tied sites are Voronoi-adjacent; four cocircular sites need the second step)
+        const lim = (d + tieTol) * (d + tieTol);
+        let seen = null, sum = S[s].v, n = 1;
+        const stack = [s];
+        while (stack.length) {
+          const c = stack.pop(), nb = nbrs[c] || (nbrs[c] = Array.from(del.neighbors(c)));
+          for (let q = 0; q < nb.length; q++) {
+            const t = nb[q];
+            if (t === s || (seen && seen.has(t))) continue;
+            const dx = S[t].x - x, dy = S[t].y - y;
+            if (dx * dx + dy * dy > lim) continue;
+            (seen || (seen = new Set())).add(t);
+            sum += S[t].v; n++; stack.push(t);
+          }
+        }
+        if (n > 1) tieValue.set(k, sum / n);
+      }
     }
   }
   if (work > NATNEIGH_MAX_WORK) return { error: "work", work };
@@ -47,7 +69,8 @@ export function naturalNeighbourGrid(points, { xmin, ymax, cell, nx, ny }, { act
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = i + nx * j, s = near[k];
     if (s < 0) continue;
-    const r = rCells[k], v = S[s].v, r2 = r * r + 1e-9, kr = Math.floor(r);
+    // the disc edge is tolerant of the float32 r (a node exactly on the edge is in, for every mirrored node alike)
+    const r = rCells[k], v = tieValue.has(k) ? tieValue.get(k) : S[s].v, r2 = r * r * (1 + 4e-7) + 1e-9, kr = Math.floor(Math.sqrt(r2));
     for (let dj = -kr; dj <= kr; dj++) {
       const jj = j + dj;
       if (jj < 0 || jj >= ny) continue;
