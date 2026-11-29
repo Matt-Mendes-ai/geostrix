@@ -1248,6 +1248,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [modelArea, setModelArea] = useState("all");
   const [fenceArea, setFenceArea] = useState(null); // TASKS.csv #3971 — the fence series' area: null (all the drilling) | { kind: "box", box } | { kind: "boundary", id } (lib/fenceBox.js)
   // TASKS.csv #4004 — the Maps plan draws and edits the same box: it sends the change here, and reads the azimuth from fenceShare
+  useModuleAction(["structures-drop"], () => setToolPane("sgStructs")); // TASKS.csv #4128 — a table of outcrop measurements handed over by the import dialog: the Outcrop structures pane takes it (SurfaceMappingPanel)
   useModuleAction(["fence-area"], (a, area) => setFenceArea(area || null));
   const { unitLayers, unitField, setUnitField, unitFields } = useUnitSource(layers, customLayers); // #2378, #2529 — which Lithology field is the unit
   // TASKS.csv #3266 — the interval angles with a beta (a fault-zone layer, the Veins layer) oriented as the structure picks are: they join the
@@ -5766,10 +5767,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   useEffect(() => { lastActivityRef.current = Date.now(); });
 
   // TASKS.csv #1152 / #1439 — the interpretation-lines or unit-polygon pane, on the 3D View and the Surface Geology sidebars
-  const toggleIdentify = () => { if (identify.on) { identify.stop(); return; } setRectZoomMode(false); setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setMeasureMode(null); setMeasurePts([]); identify.setOn(true); };
+  const toggleIdentify = () => { if (identify.on) { identify.stop(); return; } setRectZoomMode(false); setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setMeasureMode(null); setMeasurePts([]); identify.setOn(true); if (interpret.on) stopInterpret(); /* TASKS.csv #4129 — one tool at a time: Identify and a line / polygon being drawn took the same clicks */ };
   const openInterpret = (kind) => { if (interpretOpen) stopInterpret(); setInterpretOpen((v) => (v === kind ? false : kind)); };
   const interpretPane = interpretOpen && (<Suspense fallback={null}>{React.createElement(interpretOpen === "polygon" ? UnitPolygonPane : InterpretPane, { drawing: interpret, presetSurvey: interpret.survey,
-    onStart: () => { setRectZoomMode(false); setSectionMode(false); setMeasureMode(null); setMeasurePts([]); setPickHoleMode(false); setInterpret((s) => ({ ...s, on: true, points: [], ring: interpretOpen === "polygon" /* #2682 */ })); },
+    onStart: () => { setRectZoomMode(false); setSectionMode(false); setMeasureMode(null); setMeasurePts([]); setPickHoleMode(false); if (identify.on) identify.stop(); /* #4129 */ setInterpret((s) => ({ ...s, on: true, points: [], ring: interpretOpen === "polygon" /* #2682 */ })); },
     onUndo: () => setInterpret((s) => ({ ...s, points: s.points.slice(0, -1) })), onSnap: (v) => setInterpret((s) => ({ ...s, snap: v })) /* #2630 */, onLevel: (v) => setInterpret((s) => ({ ...s, level: Number.isFinite(v) ? v : null })), sliceRL: slice3d.on && slice3d.mode === "horizontal" && sliceExtent ? sliceExtent.y0 + slice3d.pos * (sliceExtent.y1 - sliceExtent.y0) + originRef.current.z : null /* #3972 */, view: { scene: sceneRef, camera: cameraRef, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef }, snapCtx: () => ({ traces: tracesRef.current, layers, visible: layerVisible }) /* #2767 */, onCancel: stopInterpret, onDone: stopInterpret, onClose: () => { setInterpretOpen(false); stopInterpret(); } })}</Suspense>);
   const assayChipCounts = useMemo(() => assayValueCounts(assays), [assays]); // #2374
   // TASKS.csv #3908 — the api the guided card (Model > Start here) gets; #3932 batch 2: an AI app's build_surface / build_grade_shell use it

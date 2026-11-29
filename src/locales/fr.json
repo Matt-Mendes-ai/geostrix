@@ -15983,5 +15983,7 @@
   "Trained again: the add-on had been freed.": "Réentraîné : l'extension avait été libérée.",
   "{n} surveys": "{n} levés",
   "{n} EM layers": "{n} couches EM",
-  "{n} plates": "{n} plaques"
+  "{n} plates": "{n} plaques",
+  "No hole column: these read as outcrop structures.": "Sans colonne de sondage : ceci se lit comme des structures d'affleurement.",
+  "Add to Outcrop structures": "Ajouter aux Structures d'affleurement"
 }

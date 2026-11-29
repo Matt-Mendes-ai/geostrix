@@ -63,10 +63,11 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
     return [...s].sort();
   }, [mapLayers, layers?.litho, modellingCodes]);
 
+  const nameUnitText = tr("Name the unit before finishing the polygon."); // one string for the line under the Finish button and the double-click close (#4129; no new words)
   const finish = (closedOnFirst = false) => {
     const corners = closedOnFirst ? pts.slice(0, -1) : pts; // #2414 — the click that closed the ring is not a corner
     if (corners.length < 3) { setMsg(tr("A polygon needs at least three points.")); return; }
-    if (!unit.trim()) { setMsg(tr("Name the unit before finishing the polygon.")); return; }
+    if (!unit.trim()) { setMsg(nameUnitText); return; }
     let target = layer, id = layerId;
     if (!target && copySrc) { // #2682 — the copy, never the imported layer itself
       target = drawnCopyOf(copySrc, mapLayers);
@@ -116,6 +117,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
         {drawing.on && (
           <div style={{ border: "1px solid var(--color-accent)", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>{n ? tr("{n} corner(s). Click to add a corner; double-click or Finish to close the polygon.", { n }) : tr("Click the first corner of the unit.")}</div>
+            {n >= 3 && !unit.trim() && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{nameUnitText}</div>}
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" onClick={onUndo} disabled={!n} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, opacity: n ? 1 : 0.5 }}>{tr("Undo point")}</button>
               <button type="button" onClick={onCancel} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0 }}>{tr("Cancel")}</button>
@@ -124,7 +126,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
         )}
             </>) },
           ]}
-          action={drawing.on ? { label: tr("Finish"), onClick: () => finish() /* #2682 (found live): handing finish itself to onClick passed the click event as closedOnFirst, which dropped the last corner */, disabled: n < 3 } : { label: tr("Draw a polygon"), onClick: onStart }}
+          action={drawing.on ? { label: tr("Finish"), onClick: () => finish() /* #2682 (found live): handing finish itself to onClick passed the click event as closedOnFirst, which dropped the last corner */, disabled: n < 3 || !unit.trim() /* TASKS.csv #4129 — Finish waits for the unit's name, said in the box above */ } : { label: tr("Draw a polygon"), onClick: onStart }}
           result={{ key: polyKey, label: tr("Polygons"), offTitle: tr("After the first polygon"), body: layer && layer.features.length > 0 && (
           <div>
             <div className="ge-section-label" style={{ marginTop: 6 }}>{tr("Polygons in \"{layer}\"", { layer: layer.name })}</div>

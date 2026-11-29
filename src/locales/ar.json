@@ -15983,5 +15983,7 @@
   "Trained again: the add-on had been freed.": "أُعيد التدريب: كانت الإضافة قد حُرّرت.",
   "{n} surveys": "{n} مسوح",
   "{n} EM layers": "{n} طبقات EM",
-  "{n} plates": "{n} صفائح"
+  "{n} plates": "{n} صفائح",
+  "No hole column: these read as outcrop structures.": "لا يوجد عمود للثقب: تُقرأ هذه على أنها بنى مكاشف.",
+  "Add to Outcrop structures": "إضافة إلى بنى المكاشف"
 }

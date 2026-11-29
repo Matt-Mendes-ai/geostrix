@@ -31,6 +31,7 @@ import { mineralPlan } from "../lib/perMineralColumns.js"; // TASKS.csv #3205
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2330 — only rows where a column is some values (a Superseded flag pre-set)
 import { surveyIdsWithoutCollar, idList } from "../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { looksLikeStationTable } from "../lib/geophysColumns.js"; // TASKS.csv #2848
+import { looksLikeSurfaceStructures } from "../lib/mapStructures.js"; // TASKS.csv #4128
 import { perHoleJoinOf } from "../lib/perHoleJoin.js"; // TASKS.csv #2659
 import { requestModuleAction } from "../lib/menuRequests.js"; // #2848
 import { applyRowFilter, defaultRowFilter } from "../lib/importRowFilter.js"; // TASKS.csv #2330 — the button counts the rows the filter keeps
@@ -249,7 +250,14 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                   <button type="button" onClick={() => { const file = modal.file; onCancel(); requestModuleAction("import-as-map-layer", { file }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Add to Map layers")}</button>
                 </div>
               )}
-              {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && looksLikeStationTable(modal.headers) && (
+              {/* TASKS.csv #4128 — easting / northing with a strike and a dip and no hole column: outcrop measurements, which Geological Mapping > Outcrop structures reads (it was offered only as a hole table, Import disabled) */}
+              {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && looksLikeSurfaceStructures(modal.headers) && (
+                <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+                  <span style={{ flex: 1 }}>{tr("No hole column: these read as outcrop structures.")}</span>
+                  <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("surface"); requestModuleAction("structures-drop", { files: [file] }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Add to Outcrop structures")}</button>
+                </div>
+              )}
+              {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && !looksLikeSurfaceStructures(modal.headers) && looksLikeStationTable(modal.headers) && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
                   <span style={{ flex: 1 }}>{tr("No hole column: if these are survey stations (X, Y and a measurement), import them under Geophysics > Point survey.")}</span>
                   <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: [file] }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Import as survey stations")}</button>

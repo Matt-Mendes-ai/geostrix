@@ -46,8 +46,19 @@ test("the file-name helpers", () => {
 
 test("the pipeline's importAsMapLayer reaches it, and sendToMapLayers takes the file's own CRS where a shapefile has a .prj", () => {
   const pipe = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(pipe, /if \(LONLAT_MAP_FILE\.test\(file\.name\)\) \{ lonLatMapLayers\(file\)\.then\(async \(layers\) => \{[\s\S]*?for \(const l of layers\) await sendToMapLayers\(file, l\);/);
+  assert.match(pipe, /if \(LONLAT_MAP_FILE\.test\(file\.name\)\) \{ addLonLatFile\(file\); return; \}/);
+  assert.match(pipe, /const addLonLatFile = \(file\) => lonLatMapLayers\(file\)\.then\(async \(layers\) => \{[\s\S]*?for \(const l of layers\) await sendToMapLayers\(file, l\);/);
   assert.doesNotMatch(pipe, /tr\("no points, lines or polygons in this file"\)/, "no new words in the notices (the word ceiling, #3899): the existing 'no usable line / polygon features' notice is reused");
   assert.match(pipe, /const declared = parsed\.declaredEpsg \?\? guessEpsgFromPrjWkt\(parsed\.prjWkt\);/);
   assert.match(pipe, /buildLayer\(\{ \.\.\.parsed, epsg: declared \}/);
+});
+
+// TASKS.csv #4127 — a .gpx / .geojson dropped on the 3D View went to "Not imported from this drop"; it goes to Map layers like a KML
+test("a dropped .gpx / .geojson is read as map layers and counted as handled (not skipped, no refusal notice)", () => {
+  const pipe = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
+  assert.match(pipe, /const lonLatFiles = grouped\.files\.filter\(\(f\) => \/\\.\(gpx\|geojson\)\$\/i\.test\(f\.name\)\);/, "a .json is not taken for GeoJSON");
+  assert.match(pipe, /for \(const f of lonLatFiles\) await addLonLatFile\(f\);/);
+  assert.match(pipe, /- lonLatFiles\.length \/\* #4127 \*\//, "not counted among the skipped");
+  assert.match(pipe, /lonLatFiles\.includes\(f\)/, "not named as unrecognized");
+  assert.match(pipe, /!omfFiles\.length && !lonLatFiles\.length\) setNotices/, "no 'Not imported' notice for a drop that was read");
 });

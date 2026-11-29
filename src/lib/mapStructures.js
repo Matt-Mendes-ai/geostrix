@@ -6,6 +6,9 @@ const norm = (h) => String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Guesses which CSV columns hold what. Order matters: "dip direction" must be claimed before "dip", and
 // "Structure Type" (exact) before "Symbology Structure Type" (the sample file has both).
+// TASKS.csv #4128 — a table of outcrop measurements: an easting and a northing, a dip, and a strike or a dip direction (the hole-table check is the caller's)
+export const looksLikeSurfaceStructures = (headers) => { const c = guessStructureColumns(headers || []); return !!(c.x && c.y && c.dip && (c.strike || c.dipDir)); };
+
 export function guessStructureColumns(headers) {
   const hs = headers.map((h) => ({ h, n: norm(h) }));
   const take = (tests, exclude = []) => {

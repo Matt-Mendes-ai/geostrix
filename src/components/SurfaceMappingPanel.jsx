@@ -18,6 +18,7 @@ import { parseShapefileZip, parseShapefileParts, listZipNames, readZipEntries } 
 import { parseGeoPackage } from "../lib/gpkg.js";
 import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
+import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #4128
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
 import { askAdoptCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ } from "../lib/mapLayers.js";
@@ -84,6 +85,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null }) { /
   const qmlInput = useRef(null);
   const qmlTargetRef = useRef(null);
   const structInput = useRef(null);
+  useModuleAction(["structures-drop"], (_a, p) => { if (p?.files?.length) readStructCsv(p.files); }); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
   const sampleStructs = useMemo(() => structureRowsFromSamples(surfaceSamples), [surfaceSamples]); // TASKS.csv #3842
   const [mapMsg, setMapMsg] = useState(null);
   const [structMsg, setStructMsg] = useState(null);
