@@ -124,7 +124,7 @@ test("wiring: the stack run builds a layer-cake in place of the GemPy solve, wit
   assert.match(r, /tool: cakeRun \? "stratigraphic stack \(layer-cake\)"/);
   const p = modellingPanesSource();
   // TASKS.csv #4070 — the stack as steps: the Run is the pane's action, the method a choice of the Method step (its full name in the tooltip)
-  assert.match(p, /onClick: \(\) => runStackModel\(stackUnits, \{ method: stackMethod \}\)/);
+  assert.match(p, /onClick: clusterGuard\(\(\) => runStackModel\(stackUnits, \{ method: stackMethod \}\)\)/ /* clusterGuard: #4122 */);
   assert.match(p, /\{ value: "layercake", label: tr\("Flat-lying"\), title: `\$\{tr\("Layer-cake \(flat-lying\) — tops as elevation grids, kept in order"\)\}/);
 });
 

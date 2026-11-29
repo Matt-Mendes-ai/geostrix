@@ -16,6 +16,7 @@ import { setMembersOf } from "../lib/estimateSet.js";
 import { budgetPause } from "../lib/compactTable.js";
 import { gradeStops } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
+import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #4125
 
 const keyOf = (m) => String(m.id ?? m.name);
 const fmt = (v) => (Number.isFinite(v) ? (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+v.toPrecision(4))) : "—");
@@ -110,7 +111,7 @@ export default function BlockCalculatorModal({ onClose }) {
                     <input value={x.var} onChange={(e) => { const v = e.target.value; setInputs((cur) => cur.map((y) => (y.key === x.key ? { ...y, var: v } : y))); changed(); }} aria-label={tr("Name in the formula for {model}", { model: x.model.name })} style={{ ...sel, width: 120, fontFamily: "monospace" }} />
                     {varError(x, i) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)" }}>{varError(x, i)}</div>}
                   </td>
-                  <td style={{ padding: "3px 8px", color: "var(--color-text)" }}>{x.model.name}{x.model.params?.unit ? ` (${x.model.params.unit})` : ""}{i === 0 && <span style={{ ...small, marginInlineStart: 6 }}>{tr("(sets the blocks)")}</span>}</td>
+                  <td style={{ padding: "3px 8px", color: "var(--color-text)" }}>{x.model.name}{x.model.params?.unit ? ` (${gradeUnitLabel(x.model.params.element || x.model.params.symbol || "", x.model.params.unit)})` : ""}{/* #4125: g/t, not ppm, for Au */}{i === 0 && <span style={{ ...small, marginInlineStart: 6 }}>{tr("(sets the blocks)")}</span>}</td>
                   <td style={{ padding: "3px 0", textAlign: "end" }}><button data-btn-own="" type="button" onClick={() => { setInputs((cur) => cur.filter((y) => y.key !== x.key)); changed(); }} aria-label={tr("Remove {model}", { model: x.model.name })} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-secondary)" }}><X size={14} /></button></td>
                 </tr>
               ))}

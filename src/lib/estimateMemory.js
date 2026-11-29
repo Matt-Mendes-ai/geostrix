@@ -7,10 +7,31 @@ export const estimateSettingsKey = (project) => String(project?.id ?? project?.n
 // the next Estimation dialog of the project opens on ordinary kriging for `symbol` with this model. A cap (and per-domain caps) kept for
 // another element is dropped, as the dialog itself does when the element changes (#1736). `from` says where the model came from.
 export function sendVariogramToEstimation(project, { symbol, model, nugget, sill, range, from = "" }) {
-  const key = estimateSettingsKey(project), prev = lastEstimateSettings.get(key) || {};
-  const next = { ...prev, sourceKey: "assay", symbol, method: "ok", vgModel: model || "spherical",
-    vgNugget: String(+Number(nugget).toPrecision(4)), vgSill: String(+Number(sill).toPrecision(4)), vgRange: String(+Number(range).toPrecision(4)), vgFrom: from };
-  if (prev.symbol !== symbol) { delete next.capValue; delete next.capByDomain; }
+  const key = estimateSettingsKey(project);
+  const next = withHandoff(lastEstimateSettings.get(key) || {}, { symbol, vgModel: model || "spherical",
+    vgNugget: String(+Number(nugget).toPrecision(4)), vgSill: String(+Number(sill).toPrecision(4)), vgRange: String(+Number(range).toPrecision(4)), vgFrom: from, handoffSeq: ++handoffSeq });
+  lastEstimateSettings.set(key, next);
+  for (const fn of handoffListeners) fn(key, next); // #4120: an Estimation dialog open at the time takes it now
+  return next;
+}
+
+// TASKS.csv #4120 (#4107 sweep) — the hand-off was lost when the Estimation dialog was OPEN as the model was sent: the dialog stores what it shows
+// when it closes, and that overwrote the hand-off. An open dialog on the same element now takes the model at once (onVariogramHandoff), and one
+// on another element keeps the hand-off when it closes (storeEstimateSettings), so the next dialog still opens on it.
+let handoffSeq = 0;
+const handoffListeners = new Set();
+const HANDOFF_KEYS = ["symbol", "vgModel", "vgNugget", "vgSill", "vgRange", "vgFrom", "handoffSeq"];
+function withHandoff(prev, h) {
+  const next = { ...prev, sourceKey: "assay", method: "ok" };
+  for (const k of HANDOFF_KEYS) next[k] = h[k];
+  if (prev.symbol !== h.symbol) { delete next.capValue; delete next.capByDomain; }
+  return next;
+}
+export function onVariogramHandoff(fn) { handoffListeners.add(fn); return () => { handoffListeners.delete(fn); }; }
+// the dialog's settings as it closes (`mine`, with the handoffSeq it last took): a hand-off sent since then is kept over them
+export function storeEstimateSettings(key, mine) {
+  const cur = lastEstimateSettings.get(key);
+  const next = cur && cur.handoffSeq > (mine.handoffSeq || 0) ? withHandoff(mine, cur) : mine;
   lastEstimateSettings.set(key, next);
   return next;
 }

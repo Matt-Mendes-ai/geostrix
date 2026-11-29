@@ -15,7 +15,7 @@ import RemoveAllUnits from "../RemoveAllUnits.jsx";
 import SortByHoles from "../SortByHoles.jsx";
 import { Fragment } from "react";
 
-export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUnit, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
+export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
   return (<>
 {toolPane === "stack" && (<>
         {paneHeader("Stratigraphic stack", Layers, "model", true /* #4070 */)}
@@ -161,7 +161,7 @@ export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUn
                   </>)}
                 </>) },
               ]}
-              action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: () => runStackModel(stackUnits, { method: stackMethod }),
+              action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: clusterGuard(() => runStackModel(stackUnits, { method: stackMethod })) /* #4122 */,
                 disabled: stackUnits.length < 2 || implicitBusy, icon: <Layers3 size={14} />, title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : stackUnits.length < 2 ? tr("Choose at least two units for the stack first.") : null) }}
               result={{ key: sr?.runId ?? null, body: sr && <StepNumbers rows={[
                 { label: tr("Surfaces"), value: sr.n.toLocaleString(), title: sr.names.join(", ") },

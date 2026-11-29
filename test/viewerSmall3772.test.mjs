@@ -29,7 +29,7 @@ test("#3772 the Hole labels select offers the toe and both ends", () => {
 test("#3775 (2) the hover tip is cleared when the camera moves; (4) the cluster button clears the filter box", () => {
   assert.match(vm, /if \(sig !== tipSigRef\.current\) \{ tipSigRef\.current = sig; setTooltip\(null\); \}/);
   assert.match(vm, /<ModellingPanes \{\.\.\.\{ setStackUnits, visibleHoles, setVisibleHoles, setHoleFilter,/);
-  assert.match(modellingPanesSource(), /setModelArea\("checked"\); setHoleFilter\?\.\(""\); \}\}/);
+  assert.match(modellingPanesSource(), /setModelArea\("checked"\); setHoleFilter\?\.\(""\); (setClusterAsk\(null\); )?\}\}/ /* #4122 */);
 });
 
 test("#3779 (1) the volumes in the notices are rounded as the surface card rounds them (three figures)", () => {

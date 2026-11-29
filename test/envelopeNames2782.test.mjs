@@ -4,6 +4,7 @@
 // differ between them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+const T = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); // TASKS.csv #4125 — the clock the app shows (locale), not a fixed 24-hour form
 import { readFileSync } from "node:fs";
 import { surfaceOptionLabels } from "../src/lib/viewer/surfaceLabels.js";
 
@@ -34,8 +35,8 @@ test("two of three runs share their settings: those two add their times (WA uran
     { id: "b", name: "Envelope: SAN", params: { ...p, generatedAt: "2026-11-12T09:18:00" } },
     { id: "c", name: "Envelope: SAN", params: { ...p, sourceLayer: "Modelling codes", searchRadiusM: 423.6, cellSizeM: "282.4 × 282.4 × 1.5", generatedAt: "2026-11-12T09:20:00" } },
   ]);
-  assert.equal(L.get("a"), "Envelope: SAN (from Lithology, 86.5 m search, 57.7 m cells, 09:16)");
-  assert.equal(L.get("b"), "Envelope: SAN (from Lithology, 86.5 m search, 57.7 m cells, 09:18)");
+  assert.equal(L.get("a"), `Envelope: SAN (from Lithology, 86.5 m search, 57.7 m cells, ${T("2026-11-12T09:16:00")})`);
+  assert.equal(L.get("b"), `Envelope: SAN (from Lithology, 86.5 m search, 57.7 m cells, ${T("2026-11-12T09:18:00")})`);
   assert.equal(L.get("c"), "Envelope: SAN (from Modelling codes, 423.6 m search, 282.4 × 282.4 × 1.5 m cells)");
 });
 
@@ -45,11 +46,11 @@ test("the same settings twice: the time, as before (#1192); an older run without
     { id: "a", name: "Envelope: P", params: { ...p, generatedAt: "2026-11-12T09:16:00" } },
     { id: "b", name: "Envelope: P", params: { ...p, generatedAt: "2026-11-12T10:20:00" } },
   ]);
-  assert.match(L.get("a"), /^Envelope: P \(09:16\)$/);
-  assert.match(L.get("b"), /^Envelope: P \(10:20\)$/);
+  assert.equal(L.get("a"), `Envelope: P (${T("2026-11-12T09:16:00")})`);
+  assert.equal(L.get("b"), `Envelope: P (${T("2026-11-12T10:20:00")})`);
   const M = surfaceOptionLabels([
     { id: "a", name: "Top of X", params: { generatedAt: "2026-11-12T09:16:00" } },
     { id: "b", name: "Top of X", params: { searchRadiusM: 50, generatedAt: "2026-11-12T10:20:00" } },
   ]);
-  assert.match(M.get("a"), /\(09:16\)$/, "the first run saved no search radius: the time");
+  assert.ok(M.get("a").endsWith(`(${T("2026-11-12T09:16:00")})`), "the first run saved no search radius: the time");
 });

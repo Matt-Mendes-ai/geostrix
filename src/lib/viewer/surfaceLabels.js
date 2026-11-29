@@ -6,7 +6,8 @@ import { t as tr } from "../i18n.js";
 
 const stamp = (iso) => {
   const d = new Date(iso);
-  return Number.isFinite(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
+  // TASKS.csv #4125 — the clock the rest of the app shows (toLocaleTimeString: "8:07 PM" here), not a 24-hour "20:07" beside "8:07:39 PM"
+  return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 };
 const metres = (v) => (Number.isFinite(Number(v)) ? String(Math.round(Number(v) * 10) / 10) : String(v));
 

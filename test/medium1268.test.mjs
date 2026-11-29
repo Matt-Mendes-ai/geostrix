@@ -1,6 +1,7 @@
 // TASKS.csv #1268 import checks; #1179 a logged structure's reach; #1234 calculator picks kept; #1192 repeated surface names
 import test from "node:test";
 import assert from "node:assert/strict";
+const T = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); // TASKS.csv #4125 — the clock the app shows (locale), not a fixed 24-hour form
 import fs from "node:fs";
 import { importCheckSummary } from "../src/lib/dataQC.js";
 import { replaceRowsByHole, keepDerivedPicks } from "../src/lib/layersImport.js"; // TASKS.csv #3590
@@ -46,9 +47,9 @@ test("#1192 repeated surface names carry their run's time; unique names stay as 
     { id: 5, name: "Top of VANSS" }, { id: 6, name: "Top of VANSS" },
   ]);
   assert.equal(l.get(1), "Top of OB");
-  assert.equal(l.get(2), "Top of IMMOQ (09:05)");
-  assert.equal(l.get(3), "Top of IMMOQ (14:32)");
-  assert.equal(l.get(4), "Top of IMMOQ (14:32 #2)");
+  assert.equal(l.get(2), `Top of IMMOQ (${T(t(9, 5))})`);
+  assert.equal(l.get(3), `Top of IMMOQ (${T(t(14, 32))})`);
+  assert.equal(l.get(4), `Top of IMMOQ (${T(t(14, 32))} #2)`);
   assert.equal(l.get(5), "Top of VANSS (#1)");
   assert.equal(new Set(l.values()).size, l.size, "no two alike");
 });

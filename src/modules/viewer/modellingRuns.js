@@ -752,6 +752,7 @@ export function createModellingRuns(ctx, mcRef) {
         tool: cakeRun ? "stratigraphic stack (layer-cake)" /* #2905 */ : specs.length > 1 ? "stratigraphic stack (GemPy)" : "implicit surface (GemPy)",
         surface: spec.meshName, sourcePoints: spec.points.length, orientations: spec.orientations.length,
         relation, resolution, blockCellM: blockCellsM(extent, resolution).map((v) => Math.round(v * 10) / 10), // #2624 — per axis, from the box's shape
+        ...(stackOpts.unitAbove && spec.type !== "fault" ? { unitAbove: stackOpts.unitAbove } : {}), // #4123 — the stack's youngest unit (no top of its own) lies above this contact
         ...(unitField ? { unitsFrom: unitField } : {}), // #2378 — the Lithology field the units were read from
         lithoStamp: layerStamp(importStateRef.current.layers?.litho ?? layers.litho), // #2388 — the log: 'source changed' when it is replaced or edited. #3265 — the project's whole log, as the badge compares with: `layers` here is the Model area's rows (and the unit field's values, #2378), whose stamp never matched
         surfaceDetail: cakeRun ? null : res.surfaceDetail ?? 4, ...(res.cake ? { cakeGridCellM: Math.round(res.cake.grid.cell * 10) / 10 } : {}), // #766; #2905 — GemPy's octree level for the mesh (4 = its floor)
@@ -1849,7 +1850,7 @@ export function createModellingRuns(ctx, mcRef) {
         }
       }
     }
-    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }) }); // TASKS.csv #271; #1309; #2905
+    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }) }); // TASKS.csv #271; #1309; #2905
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
   };
 

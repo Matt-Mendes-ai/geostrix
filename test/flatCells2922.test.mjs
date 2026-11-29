@@ -32,7 +32,7 @@ test("(b) a typed block height gives flat blocks: the same plan, nz from the hei
   assert.deepEqual(flat.block.resolution, [10, 10, 30]);
   const p = readFileSync(new URL("../src/components/SurfaceSolidsPanel.jsx", import.meta.url), "utf8");
   assert.match(p, /const cellZ = Number\(cellZIn\) > 0 \? Number\(cellZIn\) : null, cz = cellZ \|\| cell;/);
-  assert.match(p, /surfacesToBlock\(\{ tops: tops\.map\(toApi\), solids: solids\.map\(toApi\), extent, cell, cellZ, ground, extend \}\)/);
+  assert.match(p, /surfacesToBlock\(\{ tops: tops\.map\(toApi\), solids: solids\.map\(toApi\), extent, cell, cellZ, ground, extend(, topUnit)? \}\)/ /* topUnit: #4123 */);
   assert.match(p, /\.\.\.\(cellZ \? \{ cellZ \} : \{\}\)/, "absent from the recipe when blank: the source key as before");
   assert.match(p, /aria-label=\{tr\("Block height \(m\)"\)\}/);
 });

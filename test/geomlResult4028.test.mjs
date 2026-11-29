@@ -88,7 +88,7 @@ test("#4028 the wiring: the panel builds a result instead of adding, the viewer 
   assert.equal((p.match(/setResult\(R\.done\(\)\)/g) || []).length, 2, "a unit run and a grade run each leave a result");
   assert.match(p, /\$\{tr\("Nothing is added yet: use the Result block\."\)\}/);
   const v = read("src/modules/ViewerModule.jsx");
-  assert.match(v, /<GeomlResultBlock addSurface=\{addWorldMeshSurface\} addVoxelModel=\{addVoxelModel\} removeSurface=\{removeImplicitSurface\} removeVoxelModel=\{removeVoxelModel\} sticky=\{!\(lastLithBlock \|\| surfaceSolidsOpen\)\} pBtn=\{pBtn\} \/>/);
+  assert.match(v, /<GeomlResultBlock addSurface=\{addWorldMeshSurface\} addVoxelModel=\{addVoxelModel\} removeSurface=\{removeImplicitSurface\} removeVoxelModel=\{removeVoxelModel\} sticky=\{!\(surfaceSolidsOpen \|\| \(lastLithBlock && !toolPane\)\)\} pBtn=\{pBtn\} \/>\}/ /* #4121: only in the geoML pane or with none open; sticky unless the unit model's block sits above it */);
   assert.match(v, /useGeomlResultScope\(viewerUiStateSeq\);/);
   const h = read("src/modules/viewer/useGeomlResultScope.js");
   assert.match(h, /if \(res\.seq == null\) stampResult\(viewerUiStateSeq\);\n\s+else if \(res\.seq !== viewerUiStateSeq\) clearResult\(\);/);

@@ -24,10 +24,10 @@ export default function GeomlBlockSize({ size, plan, typed, onChange, extra, sma
       </label>
       <div style={note}>{size.source === "user" ? tr("Yours; the default is {m} m.", { m: size.defaultM }) : size.source === "halved" ? tr("Default: {m} m, half the quality's {q} m (closed solids).", { m: size.defaultM, q: size.qualityM }) : tr("Default: {m} m, from the quality.", { m: size.defaultM })}</div>
       {plan && (plan.more > 0
-        ? <div style={note}>{tr("{c} m blocks (about {n}, not {n0}): about {t} more after training.", { c: plan.cell, n: plan.blocks.toLocaleString(), c0: plan.baseCell, n0: plan.baseBlocks.toLocaleString(), t: extra })}</div>
-        : <div style={note}>{tr("{c} m blocks, about {n}.", { c: plan.cell, n: plan.blocks.toLocaleString() })}</div>)}
+        ? <div style={note}>{tr("{c} m blocks, about {n}: {t} more after training.", { c: +Number(plan.cell).toFixed(1), n: plan.blocks.toLocaleString(), t: extra }) /* #4125: "(about N, not M)" was unclear */}</div>
+        : <div style={note}>{tr("{c} m blocks, about {n}.", { c: +Number(plan.cell).toFixed(1), n: plan.blocks.toLocaleString() })}</div>)}
       {plan?.over && <div role="status" style={warn}>{tr("Over {w} blocks: slow on a modest computer.", { w: BLOCK_WARN.toLocaleString() })}</div>}
-      {plan?.capped && <div role="status" style={warn}>{tr("The add-on keeps at most {max} blocks, so it grows them to {c} m.", { max: BLOCK_CAP.toLocaleString(), c: plan.cell })}</div>}
+      {plan?.capped && <div role="status" style={warn}>{tr("The add-on keeps at most {max} blocks, so it grows them to {c} m.", { max: BLOCK_CAP.toLocaleString(), c: +Number(plan.cell).toFixed(1) })}</div>}
     </div>
   );
 }
