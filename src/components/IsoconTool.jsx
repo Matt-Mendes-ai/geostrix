@@ -11,7 +11,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1521 — the logs, for "add by filter"
 import { labAssays } from "../lib/qaqc.js"; // TASKS.csv #2348 — lab grades only (#1673)
-import { sharedImmobile, groupMeans, MIN_GROUP_N, codeGroups, switchCode } from "../lib/isoconGroups.js"; // TASKS.csv #2348
+import { sharedImmobile, groupMeans, MIN_GROUP_N, codeGroups, switchCode, isoconBalance } from "../lib/isoconGroups.js"; // TASKS.csv #2348
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // #1521; foldDomainRows: #2787
 import { codeIndex, codeAt } from "../lib/sampleLithology.js"; // TASKS.csv #2766 — the shared rule for a sample's code
 import { holesMatching } from "../lib/holeFilter.js"; // #1521
@@ -120,26 +120,7 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
   const precursor = useMemo(() => means(precursorIds), [precursorIds, assays, elementUnits, commonOnly, imm]);
   const altered = useMemo(() => means(alteredIds), [alteredIds, assays, elementUnits, commonOnly, imm]);
 
-  const result = useMemo(() => {
-    if (!precursor || !altered) return null;
-    const immobileList = concSymbols.filter((s) => immobile.has(s) && precursor.values[s] != null && altered.values[s] != null && precursor.values[s] > 0);
-    if (!immobileList.length) return { error: "Pick at least one immobile element that has data in both groups." };
-    const ratios = immobileList.map((s) => altered.values[s] / precursor.values[s]);
-    const slope = ratios.reduce((s, r) => s + r, 0) / ratios.length;
-    // spread across the immobile set is the honesty check — if "immobile" elements disagree a lot,
-    // either the pairing is wrong or one of them wasn't actually immobile in this alteration system
-    const spread = ratios.length > 1 ? Math.sqrt(ratios.reduce((s, r) => s + (r - slope) ** 2, 0) / ratios.length) / slope : 0;
-    const bulkMassChangePct = (1 / slope - 1) * 100;
-    const table = concSymbols // #1521 — no mass change for an index
-      .filter((s) => precursor.values[s] != null && altered.values[s] != null && precursor.values[s] > 0)
-      .map((s) => {
-        const ratio = altered.values[s] / precursor.values[s];
-        const pct = 100 * (ratio / slope - 1);
-        return { symbol: s, precursor: precursor.values[s], altered: altered.values[s], ratio, pct, isImmobile: immobile.has(s), precursorN: precursor.ns[s], alteredN: altered.ns[s], precursorLt: precursor.lts?.[s] || 0, alteredLt: altered.lts?.[s] || 0 }; // n: #2348; lt: #2505
-      })
-      .sort((a, b) => a.pct - b.pct);
-    return { slope, spread, bulkMassChangePct, table, immobileList };
-  }, [precursor, altered, immobile, concSymbols]);
+  const result = useMemo(() => (precursor && altered ? isoconBalance(precursor, altered, concSymbols, immobile) : null), [precursor, altered, immobile, concSymbols]); // lib/isoconGroups.js (#4108: tested against a hand-worked mass balance)
 
   const exportCSV = () => {
     if (!result || result.error) return;

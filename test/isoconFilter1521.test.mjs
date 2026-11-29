@@ -19,7 +19,8 @@ test("add by filter: a log code at the midpoint, an element range, holes and a d
 test("a calculated element is left out of the immobile list and the mass-balance table, and named under it", () => {
   assert.match(src, /const calcSymbols = useMemo\(\(\) => assayElements\.filter\(\(e\) => e\.calculated\)\.map\(\(e\) => e\.symbol\)/);
   assert.match(src, /useState\(new Set\(concSymbols\.filter\(\(s\) => DEFAULT_IMMOBILE\.includes\(s\)\)\)\)/);
-  assert.match(src, /const table = concSymbols/);
+  assert.match(src, /isoconBalance\(precursor, altered, concSymbols, immobile\)/); // #4108: the table is built in lib/isoconGroups.js from concSymbols
+  assert.match(readFileSync(new URL("../src/lib/isoconGroups.js", import.meta.url), "utf8"), /const table = concSymbols/);
   assert.match(src, /\{concSymbols\.map\(\(s\) => \(/);
   assert.match(src, /Left out: \{list\} \(calculated, not concentrations\)\./);
 });

@@ -66,13 +66,20 @@ const withValues = (elements, rows) => elements.filter((e) => rows.some((r) => r
 
 // assays.csv (hole_id, from, to, sample_id, <El>_ppm | <El>_pct | <Oxide>_pct | LOI_pct ...) -> Geochem rows + element list
 // TASKS.csv #3649 — the rows of a parsed table are built by assayRowsOf, which waAssays does in one go and waAssaysSliced in slices.
+// TASKS.csv #4107 — a table's own QC marks (the GSQ samples' sample_type: Standard / Duplicate, and a generic "QC" for lab duplicates or standards inserted with a depth) are kept, as the assay import keeps
+// them: the row is a QC record (not a drill sample in grades, intercepts and compositing), a duplicate names its original (duplicate_of -> parent_id) and a standard its certified one (standard_id -> qc_code);
+// a marked row needs no depth (from / to null, as the import has it). Without this a sample's duplicates sat on their originals' intervals as drill samples and its standards were dropped.
+const QC_SAMPLE_TYPE = { standard: "standard", duplicate: "duplicate", blank: "blank", qc: "standard" };
 function assayRowsOf(data, elements, srcFile, rows, a, b, zl = null) {
   for (let i = a; i < b; i++) {
     const r = data[i];
-    const from = Number(r.from), to = Number(r.to), hole = String(r.hole_id || "").trim();
-    if (!hole || !Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) continue;
+    let from = Number(r.from), to = Number(r.to);
+    const hole = String(r.hole_id || "").trim(), qc = QC_SAMPLE_TYPE[String(r.sample_type ?? "").trim().toLowerCase()] || null;
+    if (!hole) continue;
+    if (!Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) { if (!qc) continue; from = null; to = null; }
     const { values, qualifiers } = valuesOf(r, elements, zl);
-    rows.push({ hole_id: hole, from, to, values, source: "assay", srcFile, ...(Object.keys(qualifiers).length ? { qualifiers } : {}), ...(r.sample_id ? { sample_id: String(r.sample_id).trim() } : {}) });
+    rows.push({ hole_id: hole, from, to, values, source: "assay", srcFile, ...(Object.keys(qualifiers).length ? { qualifiers } : {}), ...(r.sample_id ? { sample_id: String(r.sample_id).trim() } : {}),
+      ...(qc ? { sample_type: qc, ...(qc === "duplicate" && r.duplicate_of ? { parent_id: String(r.duplicate_of).trim() } : {}), ...(qc === "standard" && r.standard_id ? { qc_code: String(r.standard_id).trim() } : {}) } : {}) });
   }
 }
 export function waAssays(text, srcFile = "assays.csv") {

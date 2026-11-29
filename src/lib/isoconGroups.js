@@ -44,3 +44,26 @@ export function switchCode(ids, mine, other) {
   for (const id of ids) { if (all) m.delete(id); else { m.add(id); o.delete(id); } }
   return { mine: m, other: o };
 }
+
+// TASKS.csv #4108 — the mass balance of two groups' means (Grant 1986, the closed form): the isocon slope is the mean of altered / precursor over the immobile elements that have data in both groups,
+// %change(i) = 100 * (ratio_i / slope - 1), the bulk mass change (1 / slope - 1) * 100, and the spread of the immobile ratios (their SD about the slope, as a fraction of it) the honesty check.
+// precursor / altered: groupMeans() results; concSymbols: the elements that are concentrations; immobile: a Set of the ticked ones. -> { error } | { slope, spread, bulkMassChangePct, table, immobileList }
+export function isoconBalance(precursor, altered, concSymbols, immobile) {
+  const immobileList = concSymbols.filter((s) => immobile.has(s) && precursor.values[s] != null && altered.values[s] != null && precursor.values[s] > 0);
+  if (!immobileList.length) return { error: "Pick at least one immobile element that has data in both groups." };
+  const ratios = immobileList.map((s) => altered.values[s] / precursor.values[s]);
+  const slope = ratios.reduce((s, r) => s + r, 0) / ratios.length;
+  // spread across the immobile set is the honesty check — if "immobile" elements disagree a lot,
+  // either the pairing is wrong or one of them wasn't actually immobile in this alteration system
+  const spread = ratios.length > 1 ? Math.sqrt(ratios.reduce((s, r) => s + (r - slope) ** 2, 0) / ratios.length) / slope : 0;
+  const bulkMassChangePct = (1 / slope - 1) * 100;
+  const table = concSymbols // #1521 — no mass change for an index
+    .filter((s) => precursor.values[s] != null && altered.values[s] != null && precursor.values[s] > 0)
+    .map((s) => {
+      const ratio = altered.values[s] / precursor.values[s];
+      const pct = 100 * (ratio / slope - 1);
+      return { symbol: s, precursor: precursor.values[s], altered: altered.values[s], ratio, pct, isImmobile: immobile.has(s), precursorN: precursor.ns[s], alteredN: altered.ns[s], precursorLt: precursor.lts?.[s] || 0, alteredLt: altered.lts?.[s] || 0 }; // n: #2348; lt: #2505
+    })
+    .sort((a, b) => a.pct - b.pct);
+  return { slope, spread, bulkMassChangePct, table, immobileList };
+}
