@@ -11,6 +11,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { packageProblems } from "./asar-contents.mjs"; // TASKS.csv #4092
 
 const exe = process.argv[2];
 const port = Number(process.argv[3] || 9339);
@@ -19,6 +21,12 @@ if (!exe) { console.error("usage: node scripts/smoke-electron.mjs <exe> [port]")
 const profile = mkdtempSync(path.join(os.tmpdir(), "geostrix-smoke-"));
 const appAsar = path.join(path.dirname(exe), "resources", "app.asar");
 const electronBin = createRequire(import.meta.url)("electron"); // the npm package exports the path of its binary
+// TASKS.csv #4092 — before anything starts: every file the main process loads from electron/ is in the package (app.asar, or resources/ for the ones package.json copies there)
+{
+  const problems = packageProblems({ asarPath: appAsar, resourcesDir: path.dirname(appAsar), repoDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") });
+  if (problems.length) { console.error(`SMOKE FAIL: the package is missing files:\n  ${problems.join("\n  ")}`); process.exit(1); }
+  console.log("SMOKE OK: the package holds every file the main process loads.");
+}
 const childEnv = { ...process.env };
 delete childEnv.NODE_ENV; delete childEnv.ELECTRON_RUN_AS_NODE; // "development" would load the Vite server instead of the packaged files
 // TASKS.csv #1344 — an installed copy lives under %LOCALAPPDATA%, which the file guard protects; from v0.1.87 to v0.1.93 no sample opened and this
@@ -88,7 +96,11 @@ else {
     console.log("sample:", sample);
     const samplesOk = /^ok [1-9]/.test(String(sample));
     if (samplesOk) console.log("SMOKE OK: the bundled samples read from inside a protected folder.");
+    // TASKS.csv #4092 — AI App Access's status call loads the MCP protocol module and its tool list; a package missing that file answered every start with an error
+    const mcp = await evaluate(page.webSocketDebuggerUrl, `window.desktop.mcpStatus().then(() => "ok", (e) => String(e && e.message || e))`).catch((e) => String(e));
+    console.log("mcp status:", mcp);
     if (!samplesOk) fail(`a bundled sample cannot be read: ${sample}`);
+    else if (mcp !== "ok") fail(`AI App Access cannot start in the package: ${mcp}`);
     else if (!process.env.CI) finish(0);
     else {
       // never outside CI: with no profile switch allowed, this would open the real profile of whoever ran it
