@@ -58,3 +58,13 @@ test("#4131: withStationGround keeps the lowest ground where stations share a sp
   const out = withStationGround([[0, 0, 5]], [[10, 10, 300], [10.02, 10.01, 0.3], [20, 20, NaN], [30, 30, 7]]);
   assert.deepEqual(out, [[0, 0, 5], [10.02, 10.01, 0.3], [30, 30, 7]]);
 });
+
+test("#4138: a survey named '... stations' is not doubled in the ground's name", async () => {
+  const { surveyNameForGround } = await import("../src/lib/inversion.js");
+  assert.equal(surveyNameForGround("Example gravity stations"), "Example gravity");
+  assert.equal(surveyNameForGround("Line 3 Station"), "Line 3");
+  assert.equal(surveyNameForGround("TMI survey 2024"), "TMI survey 2024");
+  assert.equal(surveyNameForGround(""), "");
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8"), /tr\("Ground from the \{survey\} stations", \{ survey: surveyNameForGround\(activeSurvey\) \|\| tr\("survey"\) \}\)/);
+});

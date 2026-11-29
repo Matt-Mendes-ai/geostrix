@@ -50,6 +50,9 @@ export function terrainPoints(terrain, box, maxPoints = 40000) {
 // disagree with their neighbours' (two readings at one spot 315 m apart, one at 0.3 m among 300 m), so no smooth ground passes through them all.
 // Each station's own ground ([x, y, z]) is added to the terrain points as an exact vertex, the lowest where several share a spot (to 0.1 m),
 // so no station can come out below the ground it was built from.
+// TASKS.csv #4138 — the survey's name inside "Ground from the {survey} stations", without a last word that already says stations
+export const surveyNameForGround = (name) => String(name || "").replace(/\s+stations?\s*$/i, "").trim();
+
 export function withStationGround(topoPoints, ground) {
   const best = new Map();
   for (const p of ground || []) {
