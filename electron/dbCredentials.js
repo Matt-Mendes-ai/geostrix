@@ -21,7 +21,16 @@ function createDbCredentialStore({ safeStorage, dir }) {
     fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
     fs.renameSync(tmp, file);
   };
-  const available = () => { try { return !!safeStorage?.isEncryptionAvailable(); } catch { return false; } };
+  // TASKS.csv #4092 — on Linux Electron can say "available" while using its "basic_text" backend (no secret service running: a fixed built-in key, which
+  // is plain text in all but name), and "unknown" before it has chosen one. Neither counts: nothing is saved, as with no key store at all. Windows and macOS
+  // have no getSelectedStorageBackend (or answer something else), so they are unchanged.
+  const available = () => {
+    try {
+      if (!safeStorage?.isEncryptionAvailable()) return false;
+      const backend = typeof safeStorage.getSelectedStorageBackend === "function" ? safeStorage.getSelectedStorageBackend() : null;
+      return backend !== "basic_text" && backend !== "unknown";
+    } catch { return false; }
+  };
   return {
     available,
     has: (c) => Object.prototype.hasOwnProperty.call(read(), keyOf(c)),

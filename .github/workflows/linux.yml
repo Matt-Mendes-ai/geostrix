@@ -1,0 +1,185 @@
+name: Linux (beta build)
+
+# TASKS.csv #4092 — a Linux version of GeoStrix, phase 1: build it on GitHub and prove it starts. Matt's decisions (2026-11-29): built and tested on CI first (no
+# WSL on his PC); later shipped as a beta asset, "GeoStrix-x.AppImage (Linux beta)"; built in PARALLEL with the Windows release, never inside it, so the Windows
+# release is not slowed; no Linux auto-update and no geoML add-on at first.
+#
+# Runs ONLY on a push to a branch named linux-* (a test branch: never master, never a tag), so neither release.yml nor build.yml sees it and nothing here can
+# publish. It makes no release: the AppImage and the logs are workflow artifacts, kept a week.
+#
+#   engine        freeze the Python engine (python-sidecar) with PyInstaller on Linux, exactly as release.yml does on Windows (requirements + constraints)
+#   engine-smoke  run the FROZEN engine: one small job of every kind (tests/smoke_jobs.py) and the live API checks (tests/test_jobs_api.py), as release.yml does
+#   app           build the web bundle and the AppImage with that engine inside, then, under xvfb: (1) drive the packaged app over the DevTools protocol
+#                 (scripts/smoke-linux.mjs: window loads, tabs listed and opened, 0 errors, the engine starts on first use, /health answers, one engine job
+#                 returns, the app quits and takes the engine with it), and (2) start the AppImage itself as a user would and check it stays up
+#
+# ubuntu-22.04, not ubuntu-latest: a program built on a newer glibc will not start on an older distribution, and the AppImage and the frozen engine both need the
+# glibc of the machine that built them. 22.04's (2.35) is the floor for Ubuntu 22.04+, Debian 12+, Fedora 36+. One word to change if that floor is not wanted.
+on:
+  push:
+    branches: ["linux-*"]
+
+permissions:
+  contents: read
+
+# a newer push to the same test branch replaces a run that is still going
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+# TASKS.csv #352 — actions pinned to full commit SHAs (the same ones release.yml and build.yml use; bump together).
+jobs:
+  engine:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # #472 — install scripts never see a token
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.14" # the same as the Windows release (#4049)
+      - name: Install the pinned engine dependencies
+        working-directory: python-sidecar
+        run: |
+          python -m venv venv
+          venv/bin/python -m pip install --upgrade pip
+          venv/bin/python -m pip install -r requirements.txt -c constraints.txt
+      - name: Install PyInstaller
+        working-directory: python-sidecar
+        run: venv/bin/python -m pip install pyinstaller -c constraints.txt
+      # build_sidecar.js refuses to build in CI with PyInstaller's PREBUILT bootloader (#456): that rule answers Windows antivirus false positives, which Linux
+      # has no equivalent of. CI is blanked for this one step so the script only warns, and python-sidecar/ stays untouched (a change there makes the next
+      # Windows release run the engine's own tests).
+      - name: Freeze the Python engine
+        env:
+          CI: ""
+        run: npm run build:sidecar
+      - name: Pack it (a tar keeps the execute bits that an artifact zip would drop)
+        run: |
+          tar -C python-sidecar/dist -czf "$RUNNER_TEMP/engine-linux.tgz" geostrix-sidecar
+          ls -la "$RUNNER_TEMP/engine-linux.tgz"
+          du -sh python-sidecar/dist/geostrix-sidecar
+          ls python-sidecar/dist/geostrix-sidecar | head -20
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: engine-linux
+          path: ${{ runner.temp }}/engine-linux.tgz
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  engine-smoke:
+    needs: engine
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.14"
+      - name: Install what the test scripts import (the engine itself is the frozen one)
+        run: python -m pip install numpy==2.4.6 -c python-sidecar/constraints.txt
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: engine-linux
+          path: ${{ runner.temp }}/engine
+      - name: Unpack the frozen engine
+        run: |
+          tar -xzf "$RUNNER_TEMP/engine/engine-linux.tgz" -C "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/geostrix-sidecar/geostrix-sidecar"
+      # the same two scripts release.yml runs against the frozen exe: port 8765 is the engine's own default, a per-run token in GEOSTRIX_SIDECAR_TOKEN
+      - name: Smoke-test the frozen Python engine
+        run: |
+          export GEOSTRIX_SIDECAR_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(16))')"
+          "$RUNNER_TEMP/geostrix-sidecar/geostrix-sidecar" > "$RUNNER_TEMP/engine.out" 2> "$RUNNER_TEMP/engine.err" &
+          ENGINE=$!
+          failed=0
+          python python-sidecar/tests/smoke_jobs.py 8765 "$GEOSTRIX_SIDECAR_TOKEN" || failed=1
+          if [ "$failed" = 0 ]; then python python-sidecar/tests/test_jobs_api.py 8765 "$GEOSTRIX_SIDECAR_TOKEN" || failed=1; fi
+          kill "$ENGINE" 2>/dev/null || true
+          sleep 2
+          pkill -f "$RUNNER_TEMP/geostrix-sidecar/geostrix-sidecar" 2>/dev/null || true
+          echo "--- frozen engine log (tail) ---"
+          tail -n 40 "$RUNNER_TEMP/engine.err" "$RUNNER_TEMP/engine.out" || true
+          if [ "$failed" != 0 ]; then echo "The frozen Python engine failed its smoke test on Linux."; exit 1; fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: engine-smoke-logs
+          path: |
+            ${{ runner.temp }}/engine.out
+            ${{ runner.temp }}/engine.err
+          if-no-files-found: ignore
+          retention-days: 7
+
+  app:
+    needs: engine
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: engine-linux
+          path: ${{ runner.temp }}/engine
+      - name: Put the frozen engine where electron-builder packages it from
+        run: |
+          mkdir -p python-sidecar/dist
+          tar -xzf "$RUNNER_TEMP/engine/engine-linux.tgz" -C python-sidecar/dist
+          test -x python-sidecar/dist/geostrix-sidecar/geostrix-sidecar
+      - run: npm run build:web
+      # the AppImage (release/GeoStrix-<version>.AppImage) and its unpacked folder (release/linux-unpacked), which scripts/smoke-linux.mjs drives. Nothing is published.
+      - name: Build the AppImage
+        run: npx electron-builder --linux AppImage --publish never
+      - name: What was built
+        run: |
+          ls -la release
+          ls release/linux-unpacked | head -40
+          du -sh release/linux-unpacked release/*.AppImage
+          sha256sum release/*.AppImage | tee release/SHA256SUMS.txt
+      # Electron's runtime libraries and a virtual display. Each is tried on its own: a name that does not exist on this image is skipped, not fatal.
+      - name: Install the runtime libraries and xvfb
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update -q || true
+          for p in xvfb libgbm1 libnss3 libxss1 libxtst6 libdrm2 libxkbcommon0 libasound2 libgtk-3-0 libatk-bridge2.0-0 libatk1.0-0 libcups2 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libx11-xcb1; do
+            sudo apt-get install -y --no-install-recommends "$p" > /dev/null 2>&1 || echo "skipped $p"
+          done
+          echo "--- libraries the packaged program cannot find (none is the goal) ---"
+          (ldd release/linux-unpacked/geostrix 2>&1 | grep "not found" || echo "none missing") || true
+      - name: Drive the packaged app (window, tabs, errors, the engine)
+        run: xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs release/linux-unpacked smoke-out
+      - name: Start the AppImage itself, as a user would
+        if: ${{ !cancelled() }}
+        run: xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay "$(ls release/*.AppImage | head -1)" 25 smoke-out
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-smoke-logs
+          path: |
+            smoke-out/
+            release/builder-debug.yml
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: GeoStrix-linux-appimage
+          path: |
+            release/*.AppImage
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

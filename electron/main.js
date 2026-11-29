@@ -72,6 +72,7 @@ const PY_SIDECAR_PORT = 8765;
 // tells its window which port that is (the "sidecar-port" IPC below).
 let sidecarPort = PY_SIDECAR_PORT;
 const { pickSidecarPort: pickFreePort } = require("./sidecarPort.js");
+const { frozenSidecarPath, driveRoots, mcpConfigEntry } = require("./platformPaths.js"); // TASKS.csv #4092 — the Linux build's platform choices, testable on any machine
 const pickSidecarPort = () => pickFreePort(PY_SIDECAR_PORT, 40);
 let sidecarStarting = null; // one start at a time (the port check is asynchronous)
 
@@ -179,11 +180,10 @@ async function startPythonSidecar() {
 }
 function startPythonSidecarOn() {
   if (pySidecar) return false;
-  const frozenName = process.platform === "win32" ? "geostrix-sidecar.exe" : "geostrix-sidecar";
   // TASKS.csv #321 — the sidecar is now a --onedir build (see python-sidecar/build_sidecar.js): its exe
-  // lives in its own folder beside _internal/.
-  const frozenPath = path.join(process.resourcesPath || "", "python-sidecar", "geostrix-sidecar", frozenName);
-  const useFrozen = app.isPackaged && fs.existsSync(frozenPath);
+  // lives in its own folder beside _internal/. TASKS.csv #4092 — the name per platform, and GEOSTRIX_FROZEN_SIDECAR (development runs only) for the Linux CI,
+  // which drives the packaged app's files with the plain Electron binary (an installed copy refuses a DevTools port) and still needs the frozen engine
+  const { path: frozenPath, use: useFrozen } = frozenSidecarPath({ platform: process.platform, resourcesPath: process.resourcesPath, packaged: app.isPackaged, override: process.env.GEOSTRIX_FROZEN_SIDECAR || "", exists: fs.existsSync });
 
   const cwd = path.join(__dirname, "../python-sidecar");
   const [cmd, args] = useFrozen
@@ -1553,15 +1553,11 @@ ipcMain.handle("sample-download", async (e, id) => {
 });
 ipcMain.handle("sample-download-cancel", async () => { if (!sampleJob) return false; sampleJob.ctrl.abort(); sampleJob.worker?.terminate(); return true; });
 
-// Drive roots (Windows: C:\, D:\, ... ; macOS/Linux: just / — the Browser panel's tree root(s)).
+// Drive roots (Windows: C:\, D:\, ... ; Linux: the home folder, /, and what is mounted for the user; elsewhere: just / — the Browser panel's tree root(s)).
+// TASKS.csv #4092 — electron/platformPaths.js driveRoots; Windows unchanged.
 ipcMain.handle("fs-list-drives", async () => {
-  if (process.platform !== "win32") return { ok: true, drives: ["/"] };
-  const drives = [];
-  for (const code of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
-    const drive = `${code}:\\`;
-    try { if (fs.existsSync(drive)) drives.push(drive); } catch (_) {}
-  }
-  return { ok: true, drives: drives.length ? drives : ["C:\\"] };
+  let user = ""; try { user = require("os").userInfo().username; } catch (_) { /* no passwd entry */ }
+  return { ok: true, drives: driveRoots({ platform: process.platform, exists: fs.existsSync, readdir: fs.readdirSync, home: app.getPath("home"), user }) };
 });
 
 // TASKS.csv #786 / #788 — the native menu in the interface language (the renderer tells it which: set-language). Role items
@@ -1863,13 +1859,11 @@ ipcMain.handle("mcp-config", (e) => { // the entry an AI app's config takes (Cla
   // TASKS.csv #3925 — on Windows the bridge is the bundled resources\mcp-bridge.ps1 run by Windows PowerShell: the entry used to run this executable as Node
   // (ELECTRON_RUN_AS_NODE), and the packaged build's RunAsNode fuse is OFF (kept off, package.json electronFuses), so the exe booted as a second GUI app and
   // never spoke MCP. The script relays stdin / stdout to the running app's pipe (endpoint.json), byte for byte, and never starts GeoStrix.
-  if (process.platform === "win32") {
-    const script = app.isPackaged ? path.join(process.resourcesPath, "mcp-bridge.ps1") : path.join(app.getAppPath(), "electron", "mcp-bridge.ps1");
-    const command = "powershell.exe", args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], env = { GEOSTRIX_USER_DATA: app.getPath("userData") };
-    return { command, args, env, text: JSON.stringify({ mcpServers: { geostrix: { command, args, env } } }, null, 2) };
-  }
-  const args = [path.join(app.getAppPath(), "electron", "mcpBridgeCli.js")], env = { ELECTRON_RUN_AS_NODE: "1", GEOSTRIX_USER_DATA: app.getPath("userData") }; // elsewhere: as before (no Windows fuse build ships there)
-  return { command: process.execPath, args, env, text: JSON.stringify({ mcpServers: { geostrix: { command: process.execPath, args, env } } }, null, 2) };
+  // TASKS.csv #4092 — an installed LINUX copy has the same fuse off, so it gets the plain-Node bridge from a stable folder (electron/platformPaths.js mcpConfigEntry);
+  // Windows and a development run are exactly as before
+  const { command, args, env, copy } = mcpConfigEntry({ platform: process.platform, packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath(), userData: app.getPath("userData"), execPath: process.execPath });
+  for (const [from, to] of copy) { try { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); } catch (err) { console.error("[mcp] could not place the bridge:", err.message); } }
+  return { command, args, env, text: JSON.stringify({ mcpServers: { geostrix: { command, args, env } } }, null, 2) };
 });
 
 // TASKS.csv #589 — Electron grants every web permission by default (camera, microphone, screen capture,

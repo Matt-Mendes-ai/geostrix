@@ -129,8 +129,17 @@
       "icon": "build/icon.icns"
     },
     "linux": {
-      "target": "AppImage",
-      "icon": "build/icon.png"
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "executableName": "geostrix",
+      "category": "Science"
     },
     "nsis": {
       "oneClick": false,
