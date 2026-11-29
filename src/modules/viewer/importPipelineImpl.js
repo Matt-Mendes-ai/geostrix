@@ -40,6 +40,7 @@ import { loadSampleFiles, readSiblingFiles, sampleStatus } from "../../lib/deskt
 import { sampleLithOnly, hasLithology } from "../../lib/sampleLithOnly.js"; // TASKS.csv #4039 — a sample with a lithology log opens showing Lithology only
 const isXlsxName = (name) => /\.xlsx$/i.test(String(name || "")); // TASKS.csv #605 (same test as xlsx.js; the reader itself loads on demand, #552)
 import { buildLayer, sameMapLayer } from "../../lib/mapLayerBuild.js"; // TASKS.csv #609; sameMapLayer: #2019
+import { LONLAT_MAP_FILE, lonLatSourceName, lonLatMapLayers } from "../../lib/lonLatMapFile.js"; // TASKS.csv #4107 — a KML / GPX / GeoJSON as map layers
 import { askAdoptCrs, metricCrsForExtent } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
 import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster; #4066 — an ER Mapper header's data file
 import { ersDataName } from "../../lib/erMapper.js";
@@ -194,10 +195,11 @@ export function makeImportPipeline(ctx, h) {
   };
 
   const sendToMapLayers = async (file, parsed) => { // async: the CRS question may be asked first (#3957)
-    await adoptCrsIfEmpty(guessEpsgFromPrjWkt(parsed.prjWkt), file.name, partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []])))); // #607; the box: #4096
+    const declared = parsed.declaredEpsg ?? guessEpsgFromPrjWkt(parsed.prjWkt); // declaredEpsg: a KML / GPX / GeoJSON's own CRS, in place of a .prj (#4107)
+    await adoptCrsIfEmpty(declared, file.name, partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []])))); // #607; the box: #4096
     const live = importStateRef.current;
-    const sourceName = file.name.replace(/\.(shp|zip)$/i, "");
-    let layer = buildLayer({ ...parsed, epsg: guessEpsgFromPrjWkt(parsed.prjWkt) }, { sourceName, projectEpsg: projectTargetEpsg(live.project), tie: tieOf(live.project) /* #2320 */, mineGrid: mineGridOf(live.project), collars: live.collars /* #2586 */, qml: null, sourceOverride: null });
+    const sourceName = lonLatSourceName(file.name);
+    let layer = buildLayer({ ...parsed, epsg: declared }, { sourceName, projectEpsg: projectTargetEpsg(live.project), tie: tieOf(live.project) /* #2320 */, mineGrid: mineGridOf(live.project), collars: live.collars /* #2586 */, qml: null, sourceOverride: null });
     if (!layer) { setNotices((p) => [...p, notice("{name}: no usable line / polygon features.", { name: file.name })]); return; }
     // TASKS.csv #3043 (from #2970) — a unit named like a logged lithology code takes the logs' colour for it (their legend's own, if it was
     // changed), as the Surface Geology import does: a map dropped here drew its units in a palette by file order
@@ -217,6 +219,8 @@ export function makeImportPipeline(ctx, h) {
   // Point survey, which reads no shapefile, so nothing happened. It goes to Map layers as points, as Geological Mapping imports it.
   const importAsMapLayer = (file) => parseVectorFile(file, (data, err, meta) => {
     if (meta?.vector) { sendToMapLayers(file, meta.vector); return; }
+    // TASKS.csv #4107 — a KML / KMZ / GPX / GeoJSON is a map file too (the dialog's "Add to Map layers" said "no rows found" for a KML it had just read)
+    if (LONLAT_MAP_FILE.test(file.name)) { lonLatMapLayers(file).then(async (layers) => { if (!layers.length) { setNotices((p) => [...p, notice("{name}: no usable line / polygon features.", { name: file.name })]); return; } for (const l of layers) await sendToMapLayers(file, l); }).catch((e) => setNotices((p) => [...p, unreadNotice(file, e?.message)])); return; }
     setNotices((p) => [...p, unreadNotice(file, err)]);
   });
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
