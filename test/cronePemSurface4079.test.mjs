@@ -95,16 +95,19 @@ test("a step-response STP is never given dB/dt arithmetic: no decay constant, no
   const { readFileSync } = await import("node:fs");
   const pane = readFileSync(new URL("../src/components/TemPane.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(pane, /const stepResp = !!data\?\.stepResponse;/);
-  assert.match(pane, /const fit = useMemo\(\(\) => \(!stepResp && times && vals \? decayTau\(/, "no decay constant fitted to a step response");
-  assert.match(pane, /\{times && !stepResp && <div style=\{\{ \.\.\.note, marginTop: 3 \}\}>\{fit \?/, "its sentence is not shown");
-  assert.match(pane, /\{stepResp \? <div role="note" style=\{\{ \.\.\.note, marginTop: 8 \}\}>\{STEP_REASON\(\)\}<\/div> : <button[^\n]*onClick=\{mapTau\}/, "the tau map button gives way to the reason");
+  // TASKS.csv #4141 — tau does not depend on the step response's scale: fitted and mapped for an STP too; the 1D inversion still refused,
+  // now saying why (the file gives no normalization)
+  assert.match(pane, /const fit = useMemo\(\(\) => \(times && vals \? decayTau\(/, "a decay constant for a step response too");
+  assert.match(pane, /\{times && <div style=\{\{ \.\.\.note, marginTop: 3 \}\}>\{fit \?/, "its sentence is shown");
+  assert.doesNotMatch(pane, /\{stepResp \? <div role="note" style=\{\{ \.\.\.note, marginTop: 8 \}\}>\{STEP_REASON\(\)\}<\/div> : <button[^\n]*onClick=\{mapTau\}/, "the tau map button is offered");
+  assert.match(pane, /<button className="gs-btn gs-btn--primary gs-btn--block"[^\n]*onClick=\{mapTau\}/);
   assert.match(pane, /body: stepResp \? <div role="note" style=\{note\}>\{STEP_REASON\(\)\}<\/div> : \(<>\n\s*<TemInvertPanel/, "the inversion step says why instead of offering the inversion");
-  assert.match(pane, /tr\("Step response \(nT\): tau and the 1D inversion need dB\/dt\."\)/);
+  assert.match(pane, /tr\("Not inverted: no normalization in the file\. Invert the \.PEM\."\)/);
   assert.match(pane, /<Decay times=\{times\} vals=\{vals\} fit=\{fit\} \/>/, "the decay plot stays");
   assert.match(pane, /<Profiles line=\{line\} mat=\{mat\}/, "the profile plot stays");
   assert.equal(readTemText(surface({ fmt: 230 }), "1000E.STP").stepResponse, true);
   assert.equal(readTemText(surface({ fmt: 210 }), "1000E.pem").stepResponse, false, "a PEM (dB/dt) keeps tau and the inversion");
-  for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"))["Step response (nT): tau and the 1D inversion need dB/dt."], lang);
+  for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"))["Not inverted: no normalization in the file. Invert the .PEM."], lang);
 });
 
 test("the loop is used: its equivalent radius sets the 1D inversion's ground loop, and Draw the loop adds it as a boundary line", async () => {
@@ -132,4 +135,15 @@ test("the loop is used: its equivalent radius sets the 1D inversion's ground loo
 test("the file pickers offer .pem and .stp", async () => {
   const { readFileSync } = await import("node:fs");
   for (const f of ["../src/components/TemPane.jsx", "../src/components/BoreholeEmPane.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /\.pem,\.stp/, f);
+});
+
+test("#4141: an STP's decay constant is fitted, and it does not depend on how the file is normalized", async () => {
+  const { decayTau, channelMatrix } = await import("../src/lib/temLines.js");
+  const d = readTemText(surface({ fmt: 230 }), "1000E.STP");
+  const z = d.groups.find((g) => g.component === "Z");
+  const t = d.gateTimes(z), m = channelMatrix(d, z);
+  const vals = Array.from({ length: m.m }, (_, k) => m.v[k]);
+  const a = decayTau(t, vals), b = decayTau(t, vals.map((v) => v * 1000)); // the same decay in another unit (per amp, or a share of the primary field)
+  assert.ok(a && a.tau > 0, "a decay constant");
+  assert.ok(Math.abs(a.tau - b.tau) < 1e-9 * a.tau, "the same tau at any scale");
 });
