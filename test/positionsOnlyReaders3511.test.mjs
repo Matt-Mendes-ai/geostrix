@@ -28,7 +28,7 @@ test("a positions-only survey's card keeps its name, show / hide, rename, export
   assert.match(g, /const meta = geophysSurveys\[sv\.key\] \|\| \{\}, noValue = !!meta\.positionsOnly;/);
   assert.match(g, /\{!noValue && <div style=\{\{ display: "flex", gap: 6, marginTop: 5 \}\}>\n\s+<select value=\{meta\.method \|\| ""\}/, "the method / units row");
   assert.match(g, /placeholder=\{tr\("units"\)\}[^\n]*\n\s+<\/div>\}/);
-  assert.match(g, /\{!noValue && <>\n\s+\{\/\* TASKS\.csv #1985 — gridded on one level with equivalent sources[\s\S]*?GravityReductionBox[^\n]*\n\s+<\/>\}/, "equivalent sources and gravity reduction");
+  assert.match(g, /\{!noValue && <>\n\s+\{\(eqsApplies\(meta\.method\) === "ok"[\s\S]*?GravityReductionBox[^\n]*\n\s+<\/>\}/, "equivalent sources and gravity reduction (on the card since #4135)");
   assert.match(g, /\{\/\* TASKS\.csv #1152 — interpretation lines over this survey/, "drawing interpretation lines over the electrodes stays");
 });
 

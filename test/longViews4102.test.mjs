@@ -75,7 +75,9 @@ test("#4102 the survey card: the details are one Fine-tune fold; the name, hide,
   assert.ok(at > 0 && end > at);
   for (const k of ["setRenamingSurvey(sv.key)", "exportSurvey(sv.key)", "Remove survey", "meta.hidden", 'tr("Draw interpretation lines…")']) assert.ok(card.includes(k), `in view: ${k}`);
   assert.ok(!fold.includes('tr("Draw interpretation lines…")'));
-  for (const k of ["updateGeophysSurvey(sv.key, { method: e.target.value", "updateGeophysSurvey(sv.key, { units: e.target.value", "updateGeophysSurvey(sv.key, { zMeaning: e.target.value }", "setEqsFor(eqsFor === sv.key ? null : sv.key)", "setGravFor(gravFor === sv.key ? null : sv.key)", "convertAgl(sv.key)", "<EqsGridBox", "<GravityReductionBox"]) assert.ok(fold.includes(k), `in the fold: ${k}`);
+  for (const k of ["updateGeophysSurvey(sv.key, { method: e.target.value", "updateGeophysSurvey(sv.key, { units: e.target.value", "updateGeophysSurvey(sv.key, { zMeaning: e.target.value }", "convertAgl(sv.key)"]) assert.ok(fold.includes(k), `in the fold: ${k}`);
+  // TASKS.csv #4135 — equivalent sources and gravity reduction moved out of the fold, onto the card
+  for (const k of ["setEqsFor(eqsFor === sv.key ? null : sv.key)", "setGravFor(gravFor === sv.key ? null : sv.key)", "<EqsGridBox", "<GravityReductionBox"]) assert.ok(card.includes(k) && !fold.includes(k), `on the card: ${k}`);
   assert.ok(g.includes('!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")'), "a survey with no method says so on the closed fold");
   for (const l of LOCALES) assert.ok(dict(l)["Fine-tune: method not set…"], l);
 });
