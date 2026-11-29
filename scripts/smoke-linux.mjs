@@ -14,7 +14,6 @@
 // Every check is printed PASS or FAIL and the run goes on after a failure where it can, so one CI round shows everything that is wrong. Exit 0 only when all pass.
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { packageProblems } from "./asar-contents.mjs";
 import { createHmac, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
@@ -100,6 +99,7 @@ check("the package has its program (geostrix)", !!bin, bin || `none in ${dir}: $
 check("the package keeps its bundled samples", existsSync(path.join(dir, "resources", "sample_data", "wa_uranium", "collars.csv")));
 // TASKS.csv #4092 — every file the main process loads from electron/ is in the package (see scripts/asar-contents.mjs)
 {
+  const { packageProblems } = await import("./asar-contents.mjs"); // lazy: it needs @electron/asar (node_modules), which the install jobs' --stay mode does not have
   const problems = existsSync(asar) ? packageProblems({ asarPath: asar, resourcesDir: path.join(dir, "resources"), repoDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") }) : ["no app.asar"];
   check("the package holds every file the main process loads", problems.length === 0, problems.join("; "));
 }

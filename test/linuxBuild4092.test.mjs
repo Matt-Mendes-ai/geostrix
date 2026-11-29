@@ -156,7 +156,7 @@ test("smoke-linux.mjs parses, and its --stay mode tells a program that stays up 
 
 test("smoke-linux.mjs runs the package check, calls AI App Access's status, and wants the right reason for geoML", () => {
   const s = read("scripts/smoke-linux.mjs");
-  assert.match(s, /import \{ packageProblems \} from "\.\/asar-contents\.mjs";/); assert.match(s, /packageProblems\(\{ asarPath: asar/);
+  assert.match(s, /await import\("\.\/asar-contents\.mjs"\)/); assert.match(s, /packageProblems\(\{ asarPath: asar/);
   assert.match(s, /window\.desktop\.mcpStatus\(\)/); assert.match(s, /not available on this operating system/);
 });
 
@@ -209,4 +209,18 @@ test("sign-release.ps1 Get-LinuxBeta against a fake gh: success, a failed run, a
 test("updates: Linux does not look for a feed that is not published (phase 2); Windows still checks", () => {
   assert.equal(updateSupport("win32").checks, true); assert.equal(updateSupport("darwin").checks, true);
   const l = updateSupport("linux"); assert.equal(l.checks, false); assert.match(l.message, /manual/);
+});
+
+test("smoke-linux.mjs --stay needs no node_modules: its top-level imports are all node: built-ins, and a copy alone in an empty folder runs the mode (the install jobs do not npm ci)", () => {
+  const s = read("scripts/smoke-linux.mjs");
+  const specs = [...s.matchAll(/^import [^\n]*? from "([^"]+)";/gm)].map((m) => m[1]);
+  assert.ok(specs.length > 3); assert.deepEqual(specs.filter((x) => !x.startsWith("node:")), [], "a top-level import of a package or a sibling script would need node_modules or scripts/ on the install runner");
+  assert.doesNotMatch(s, /^(const|let|var) [^\n]*= (await )?import\(|^(const|let|var) [^\n]*require\(/m, "no top-level dynamic import or require either (the electron binary is resolved only in the package-drive mode, after the --stay branch has exited)");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-smoke-4092c-"));
+  try {
+    fs.copyFileSync(fileURLToPath(new URL("../scripts/smoke-linux.mjs", import.meta.url)), path.join(dir, "smoke-linux.mjs"));
+    const r = spawnSync(process.execPath, [path.join(dir, "smoke-linux.mjs"), "--stay", "--sandbox", "--record", process.execPath, "1", path.join(dir, "out")], { encoding: "utf8", cwd: dir, timeout: 60000 });
+    assert.doesNotMatch(r.stdout + r.stderr, /Cannot find (module|package)|ERR_MODULE_NOT_FOUND/, r.stderr);
+    assert.match(r.stdout, /the program starts and stays running/); assert.equal(r.status, 0, r.stdout + r.stderr);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
