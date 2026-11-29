@@ -13,6 +13,7 @@ test("the three panes lead with the no-lithology line; the cluster note says 'ho
     assert.ok(i > 0, title);
     assert.ok(m.slice(i, i + 400).includes(LINE), `${title}: the line right under its header`);
   }
-  assert.ok(m.includes('{(layers.litho || []).length ? tr("The {n} logged holes in the model area lie in'), "the logged wording only with lithology");
-  assert.ok(m.includes(': tr("The {n} holes in the model area lie in {k} clusters'), "'holes' otherwise");
+  // #4122 — the note no longer counts the holes (its line above says the clusters and the gap), so it never says 'logged' with nothing logged
+  assert.ok(m.includes('{tr("One model would span the gaps. Model one cluster at a time:")'), "the note's one sentence");
+  assert.ok(!/logged holes in the model area/.test(m), "no 'logged holes' wording left");
 });
