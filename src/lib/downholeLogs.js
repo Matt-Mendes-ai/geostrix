@@ -250,6 +250,27 @@ export function orderLogSources(sources) {
   (sources || []).forEach((s, i) => { const g = groupOf(s); best.set(g, Math.max(best.get(g) ?? 0, s.n || 0)); if (!first.has(g)) first.set(g, i); });
   return (sources || []).map((s, i) => ({ s, i, g: groupOf(s) })).sort((a, b) => best.get(b.g) - best.get(a.g) || first.get(a.g) - first.get(b.g) || a.i - b.i).map((x) => x.s);
 }
+// TASKS.csv #4133 — the Log menu with a many-column layer as ONE entry. Borehole EM layers keep every channel as a column (CH1 ... CHn, the
+// per-bin count n): on Altia South the menu held 303 entries, 302 of them EM channels, and the real logs were lost among them. A layer with
+// more than `max` numeric columns is one entry (key "layer:<id>") carrying its columns, picked in a second menu; every other source stays
+// as it was, in the sources' order. nameOf(layerId) -> the layer's name. -> [{ key, source } | { key, layerId, name, columns: [source] }]
+export const LOG_MENU_MAX_COLUMNS = 6;
+export function logMenu(sources, nameOf = () => null, max = LOG_MENU_MAX_COLUMNS) {
+  const byLayer = new Map();
+  for (const s of sources || []) if (s.layerId != null && !s.evaluated) (byLayer.get(s.layerId) || byLayer.set(s.layerId, []).get(s.layerId)).push(s);
+  const out = [], placed = new Set();
+  for (const s of sources || []) {
+    const cols = s.layerId != null && !s.evaluated ? byLayer.get(s.layerId) : null;
+    if (!cols || cols.length <= max) { out.push({ key: s.key, source: s }); continue; }
+    if (placed.has(s.layerId)) continue;
+    placed.add(s.layerId);
+    out.push({ key: `layer:${s.layerId}`, layerId: s.layerId, name: nameOf(s.layerId) || s.symbol || s.label, columns: cols });
+  }
+  return out;
+}
+// the menu entry a source sits under (its own, or its layer's)
+export const logMenuKeyOf = (menu, source) => (source ? (menu.find((m) => m.key === source.key || (m.columns && m.columns.includes(source)))?.key ?? null) : null);
+
 // TASKS.csv #2967 — the scale of one log: the choice kept for THAT log ("log" / "linear"), else automatic. Automatic follows the readings
 // (logScaleSuits: all above zero, over a decade) except for the built-in logs the sources call linear (RQD, recovery, SG: #2245). An imported
 // log used to be linear whatever its readings (numericSources marks every custom field logScale false). -> { log, auto }
