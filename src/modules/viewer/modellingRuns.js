@@ -2995,10 +2995,11 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         if (!(await landed(job))) { ownTask(taskLabel).clear(); setNumericBusy(false); return; } // TASKS.csv #3953 — its notices and shell in its own project
         // #3580 (a) — `grid`: the largest box's (its cell, its dimensions in the notice, its variogram); gridSum: the counts over every box
         const grid = grids[0];
-        const gridSum = { estimated: 0, skipped: 0, singleHoleCells: 0, supportCounts: grid.supportCounts ? {} : null };
+        const gridSum = { estimated: 0, skipped: 0, singleHoleCells: 0, supportCounts: grid.supportCounts ? {} : null, okCounts: grid.okCounts ? {} : null /* #4112 */ };
         for (const g of grids) {
           gridSum.estimated += g.estimated || 0; gridSum.skipped += g.skipped || 0; gridSum.singleHoleCells += g.singleHoleCells || 0;
           if (gridSum.supportCounts && g.supportCounts) for (const [k, v] of Object.entries(g.supportCounts)) gridSum.supportCounts[k] = (gridSum.supportCounts[k] || 0) + (Number(v) || 0);
+          if (gridSum.okCounts && g.okCounts) for (const [k, v] of Object.entries(g.okCounts)) gridSum.okCounts[k] = (gridSum.okCounts[k] || 0) + (Number(v) || 0); // #4112
         }
         // TASKS.csv #935 — kriging with a trend runs in the volume-keeping warp, so the variogram is fitted (and its range
         // read) in units where 1 m along the major axis is scales.major m: a 115 m range along the trend printed as "70 m"
@@ -3184,7 +3185,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           domain: gradeDomain ? gradeDomain.name : null,
           modelArea: inArea ? `holes checked in the Holes list (${area.checked} of ${area.all})` : "whole property", // #2059
           samplePoints: points.length, cellsEstimated: gridSum.estimated, ...(gsVariogram ? { variogram: gsVariogram } : {}), // #709; #935 — range in m along the trend
-          singleHoleCells: gridSum.singleHoleCells, meanGradeInShell,
+          singleHoleCells: gridSum.singleHoleCells, meanGradeInShell, ...(gridSum.okCounts ? { okCounts: gridSum.okCounts } : {}), // okCounts: #4112 — a kriged shell's negative weights, clamps, fallbacks
           ...(grids.length > 1 ? { drilledAreas: { grids: grids.length, nodes: boxTotal, wholeBoxNodes: boxBlocks(bounds, cs), note: "one grid per drilled cluster: the box round all the samples would have had wholeBoxNodes" } } : {}),
           ...(!envelopeMode ? { gradeAreas: { grids: gridBoxes.length, nodes: boxTotal, drilledNodes: drilledBoxList.reduce((n, b) => n + boxBlocks(b.bounds, cs), 0), note: "the grid only round the composites at or above the cut-off, within the search and the pad of them ; drilledNodes: the drilled clusters' boxes" } } : {}), // #3922
           compositesInShell: inShell, // #1735 — { above, inside, outside, noData }: the at/above-cutoff composites against the shell

@@ -44,7 +44,7 @@ export function shapeSettings(shape) {
 }
 
 // step 4: the numbers of one shell from its record. surface: { params: { compositesInShell, beyondDrilling, ... }, surfaceSupportCounts }; volume: { volumeM3,
-// watertight } or null. -> { inside, above, insideLow, beyond, beyondLevel, interpolated, volumeM3, open }
+// watertight } or null. -> { inside, above, insideLow, beyond, beyondLevel, interpolated, volumeM3, open, okCounts } (okCounts: #4112, a kriged shell)
 export function shellResult(surface, volume) {
   const p = surface?.params || {};
   const cs = p.compositesInShell || null;
@@ -56,6 +56,7 @@ export function shellResult(surface, volume) {
     beyond, beyondLevel: beyond == null ? null : beyond >= 0.5 ? "high" : beyond >= 0.05 ? "some" : "low", // the run's own thresholds (#2757: a notice from 5 %, an error from 50 %)
     interpolated: total ? (Number(sc.interpolated) || 0) / total : null,
     volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
+    okCounts: p.okCounts || null,
   };
 }
 

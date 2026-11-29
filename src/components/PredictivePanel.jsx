@@ -164,7 +164,13 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     return clip;
   };
   // #673 — says whether the range is the one the model learnt or only training's starting value (add-on < 0.1.2)
-  const clipNote = (r, range, learnt) => (r.air || r.far ? `; left out ${[r.air ? `${r.air.toLocaleString()} above the ground${terrain ? "" : " (a surface through the collars — load a terrain for the real one)"}` : "", r.far ? `${r.far.toLocaleString()} more than ${range} m (${learnt ? "the range the model learnt" : "the model's starting range"}) from any sample` : ""].filter(Boolean).join(" and ")}` : "");
+  // TASKS.csv #4137 — the blocks a run left out, as whole sentences through tr() (was English glued into the notice): " A. B." or ""
+  const clipNote = (r, range) => {
+    const out = [];
+    if (r.air) out.push(tr("{n} blocks above the ground left out.", { n: r.air.toLocaleString() })); // the ground: the terrain, else through the collars
+    if (r.far) out.push(tr("{n} blocks over {range} m from any sample left out.", { n: r.far.toLocaleString(), range })); // range: the learnt one, else the start (params keep which)
+    return out.length ? ` ${out.join(" ")}` : "";
+  };
 
   const run = async (label, kind, params, onResult) => {
     const ctrl = new AbortController();
@@ -248,7 +254,8 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       R.voxel("blocks", { name: `geoML — P(${name})`, source: "geoml", cells, min: 0, max: 1, colorMode: "continuous", stops: PROB_STOPS, threshold: 0.5, opacity: 0.6, params: { ...dparams, value: "probability of the unit (0-1)" } });
       const um = ucells.reduce((m, c) => Math.max(m, c.value), 0);
       R.voxel("blocks", { name: `geoML — uncertainty (${name})`, source: "geoml", cells: ucells, min: 0, max: um, colorMode: "continuous", stops: sequentialStops(0, um), visible: false, params: { ...dparams, value: "uncertainty of the indicator" } });
-      parts.push(tr("{cells} blocks of {cell} m with the probability of {name} (showing ≥ 50%) and its uncertainty (hidden){v}", { cells: cells.length.toLocaleString(), cell: b.cell, name, v: clipNote(r, range, !!res.range?.trained) }));
+      parts.push(tr("{cells} blocks of {cell} m with the probability of {name} (showing ≥ 50%) and its uncertainty (hidden)", { cells: cells.length.toLocaleString(), cell: +Number(b.cell).toFixed(1), name }));
+      const clipped = clipNote(r, range); // #4137: sentences, after the parts
       if (shape === "bodies") { // TASKS.csv #4017 — closed round the unit, from the same probability blocks, cut at the ground like the other shells
         const body = enclosedBodies(b, { level: bodyPct / 100, dropped: r.outOfRange, groundAt: cutAtTopo ? clip.ground : null });
         if (body.positions.length && body.closed) {
@@ -264,11 +271,11 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       if (sizing) parts.push(sizing.focusM ? tr("only the {n} of {total} holes within {d} m of the unit were modelled", { n: sizing.holesSent, total: sizing.holesInProject, d: sizing.focusM.toLocaleString() }) : tr("spacing widened to {s} m to fit in memory", { s: sizing.trainSpacingM }));
       // #1158 — a finished run is not a good model: the fit to the logs, plainly (add-on 0.1.3+)
       // #1312 — that is on the points it trained on, which flatters it (PS_POR 66% there, 24% on unseen holes): said, and tested if asked
-      const unseen = res.held_out ? ` ${tr("On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside. The better guide to new holes.", { k: res.held_out.holes_left_out, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : heldOut ? ` ${tr("The score on held-back holes did not run: it needs at least 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Holes it has not trained on usually score lower: tick the score on held-back holes to measure it.")}`;
-      const fit = res.fit ? ` ${tr("On the points it trained on: {a}% of those in the unit come out inside it, {b}% of the others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak: the model does not reproduce the unit where it was logged. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
-      const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of the {n} logged intercepts; the geoML panel lists the ones it misses, by hole and depth.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}` : "";
+      const unseen = res.held_out ? ` ${tr("On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.", { k: res.held_out.holes_left_out, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score to measure it.")}`;
+      const fit = res.fit ? ` ${tr("On the points it trained on: {a}% of those in the unit come out inside it, {b}% of the others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
+      const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of the {n} logged intercepts; the panel lists the misses.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}` : "";
       parts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
-      return `${parts.join("; ")} — ${res.training_points.toLocaleString()} points, ${res.contacts} contacts.${reach}${fit}${unseen}`;
+      return `${parts.join("; ")}. ${tr("Trained on {p} points, {c} contacts.", { p: res.training_points.toLocaleString(), c: Number(res.contacts ?? 0).toLocaleString() })}${clipped}${reach}${fit}${unseen}`; // #4137
     });
   };
 
@@ -286,11 +293,11 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     const samples = intervals.filter((iv) => Number.isFinite(iv.avgGrade)).map((iv) => ({ hole_id: String(iv.hole_id), from: iv.from, to: iv.to, value: iv.avgGrade }));
     const conflicts = intervals.filter((iv) => iv.conflict).length;
     const cleaned = [
-      all.length > regular.length ? `${(all.length - regular.length).toLocaleString()} QA/QC rows left out` : "",
-      stats.duplicatesSkipped ? `${stats.duplicatesSkipped.toLocaleString()} duplicate rows dropped` : "",
-      conflicts ? `${conflicts.toLocaleString()} overlapping intervals averaged` : "",
-      stats.negativeValues ? `${stats.negativeValues.toLocaleString()} negative lab codes treated as not assayed` : "",
-    ].filter(Boolean).join(", ");
+      all.length > regular.length ? tr("{n} QA/QC rows left out.", { n: (all.length - regular.length).toLocaleString() }) : "",
+      stats.duplicatesSkipped ? tr("{n} duplicate rows dropped.", { n: stats.duplicatesSkipped.toLocaleString() }) : "",
+      conflicts ? tr("{n} overlapping intervals averaged.", { n: conflicts.toLocaleString() }) : "",
+      stats.negativeValues ? tr("{n} negative lab codes read as unassayed.", { n: stats.negativeValues.toLocaleString() }) : "",
+    ].filter(Boolean).join(" "); // TASKS.csv #4137 — sentences through tr()
     if (!samples.length) { setNotices((q) => [...q, notice("geoML grade model: no {element} samples to model after QA/QC rows were left out.", { element })]); return; }
     const unitTxt = el?.unit ? ` ${el.unit}` : "";
     const gq = planGrade({ samples, composite: QUALITY[quality].grade.composite, inducing: QUALITY[quality].grade.inducing, iterations: QUALITY[quality].grade.iterations }); // #1146
@@ -340,7 +347,9 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
         }
       }
       R.line(tr("{n} blocks of {c} m", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1) /* #4125: was 48.828125 */ }) + `, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt}`); shellParts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028
-      return `${cells.length.toLocaleString()} blocks of ${+Number(b.cell).toFixed(1)} m from ${res.composites.toLocaleString()} composites of ${samples.length.toLocaleString()} sample intervals${cleaned ? ` (${cleaned})` : ""}${clipNote(r, range, !!res.range?.trained)}, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt} (showing the top quarter, ≥ ${p75.toPrecision(3)}); P90 − P10 from ${nsim} simulations added (hidden).${res.data_warnings?.length ? ` geoML reported: ${res.data_warnings.join("; ")}.` : ""}${shellParts.length ? ` ${shellParts.join("; ")}.` : ""} Not a Mineral Resource estimate.`;
+      // TASKS.csv #4137 — whole sentences through tr(), and shorter: the top quarter shown, the hidden P90 - P10 model and the shells are in
+      // the Result block above (was one English paragraph of about 90 words)
+      return `${tr("{n} blocks of {c} m from {k} composites: {element} {min}–{max}{unit}.", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1), k: res.composites.toLocaleString(), element, min: min.toPrecision(3), max: max.toPrecision(3), unit: unitTxt })}${cleaned ? ` ${cleaned}` : ""}${clipNote(r, range)}${res.data_warnings?.length ? ` ${tr("geoML reported: {w}.", { w: res.data_warnings.join("; ") })}` : ""} ${tr("Not a resource estimate.")}`;
     });
   };
 
@@ -424,7 +433,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
               </div>
               <div>{job.message}{job.elapsed ? ` · ${formatElapsed(job.elapsed)}` : ""}</div>
               {/* #1142 — the add-on's block prediction says nothing until it ends: a still bar is not a frozen app */}
-              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress reported for {t}. This step can run a long time on a large project. Cancel stops it safely and gives the memory back.", { t: formatElapsed(quietFor(job)) })}</div>}
+              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: this step can be long on a large project. Cancel stops it safely.", { t: formatElapsed(quietFor(job)) })}</div>}
               <button type="button" disabled={!!job.cancelling} className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => cancelRun(tr("Cancelling…"))}>{tr("Cancel")}</button>
             </div>
           )}

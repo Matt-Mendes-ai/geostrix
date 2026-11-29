@@ -20,7 +20,7 @@ test("geoML opens on Fast; its block sizes are rounded and the note has no '(abo
   const p = src("components/PredictivePanel.jsx");
   assert.match(p, /const \[quality, setQuality\] = useState\("fast"\);/);
   assert.match(p, /c: \+Number\(b\.cell\)\.toFixed\(1\)/);
-  assert.match(p, /blocks of \$\{\+Number\(b\.cell\)\.toFixed\(1\)\} m from/);
+  assert.match(p, /tr\("\{n\} blocks of \{c\} m from \{k\} composites: \{element\} \{min\}–\{max\}\{unit\}\.", \{ n: cells\.length\.toLocaleString\(\), c: \+Number\(b\.cell\)\.toFixed\(1\)/); // #4137: now through tr()
   const g = src("components/GeomlBlockSize.jsx");
   assert.match(g, /tr\("\{c\} m blocks, about \{n\}: \{t\} more after training\.", \{ c: \+Number\(plan\.cell\)\.toFixed\(1\)/);
   assert.ok(!/not \{n0\}/.test(g));
@@ -45,6 +45,6 @@ test("a repeated surface name carries its run's time as the app's clock writes i
 
 test("#4124 the Grade shell says in words when it holds under half of the composites above its cut-off", () => {
   const s = src("modules/viewer/panes/GradeShellPane.jsx");
-  assert.match(s, /\{res\.insideLow && <div role="status" data-inside-low=""[^>]*>\{tr\("Under half of them are inside: check the cut-off\."\)\}<\/div>\}/);
+  assert.match(s, /\{res\.insideLow && <div role="status" data-inside-low=""[^>]*>\{tr\("Under half are inside: check the cut-off\."\)\}<\/div>\}/);
   assert.match(src("lib/paneSteps.js"), /insideLow: !!\(cs && cs\.above && cs\.inside \* 2 < cs\.above\)/);
 });

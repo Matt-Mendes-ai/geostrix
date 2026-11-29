@@ -30,5 +30,6 @@ test("#1412: ordinary kriging never writes a negative grade", async () => {
   const { okEstimate } = await import("../src/lib/estimation.js");
   assert.equal(typeof okEstimate, "function"); // the clamp sits in the estimation loop (source check below)
   const src = (await import("node:fs")).readFileSync("src/lib/estimation.js", "utf8");
-  assert.match(src, /if \(value < 0 && opts\.nonNegative !== false\) \{ value = 0;/);
+  // TASKS.csv #4110 — the floor is now the poorest sample used (>= 0 for grades), not zero: still never negative
+  assert.match(src, /if \(value < low\) \{ value = low; okRes = \{ \.\.\.okRes, clampedLow: true \}; \}/);
 });
