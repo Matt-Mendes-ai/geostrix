@@ -174,6 +174,25 @@ def check_eqs_draped():
     assert np.isfinite(vals).sum() > 0.8 * vals.size
 
 
+def check_eqs_request_draped_4107():
+    """TASKS.csv #4107 — the API's own check refused elevation "draped" (the default since #2839), so the pane's default Grid with
+    equivalent sources ended in "Equivalent sources need x, y, z, value, cell, elevation and region." eqs() itself took it (above)."""
+    from fastapi import HTTPException
+    from app.main import _validate_pfields
+    n = 20
+    base = {"op": "eqs", "x": [float(i) * 50 for i in range(n)], "y": [float(i % 4) * 50 for i in range(n)], "z": [300.0] * n,
+            "value": [1.0] * n, "cell": 50.0, "region": [0.0, 950.0, 0.0, 150.0]}
+    _validate_pfields(dict(base, elevation="draped"))  # the readings' own surface: accepted
+    _validate_pfields(dict(base, elevation=350.0))  # a level: accepted
+    for bad in ("high", None):
+        try:
+            _validate_pfields(dict(base, elevation=bad))
+        except HTTPException as e:
+            assert e.status_code == 422
+        else:
+            raise AssertionError(f"elevation {bad!r} should be refused")
+
+
 if __name__ == "__main__":
     check_gravred()
     check_spline_small()
@@ -182,4 +201,5 @@ if __name__ == "__main__":
     check_eqs()
     check_eqs_narrow()
     check_eqs_draped()
+    check_eqs_request_draped_4107()
     print("ok")

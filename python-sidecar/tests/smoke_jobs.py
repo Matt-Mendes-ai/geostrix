@@ -186,6 +186,11 @@ def main():
     r = run_job("pfields", es)
     assert r.get("values") and r.get("readings") == 200, f"eqs: {list(r)[:8]}"
     print(f"eqs: {r.get('nx')} x {r.get('ny')} grid, misfit {r.get('rms_misfit')}")
+    # TASKS.csv #4107 — the pane's DEFAULT: a blank elevation sends "draped" (the readings' own surface, #2839), which the API's check
+    # refused ("Equivalent sources need x, y, z, value, cell, elevation and region."): this job only sent a number, so it never saw it
+    r = run_job("pfields", dict(es, elevation="draped"))
+    assert r.get("values") and r.get("readings") == 200, f"eqs (draped): {list(r)[:8]}"
+    print(f"eqs (draped): {r.get('nx')} x {r.get('ny')} grid")
     print("SMOKE PASSED")
 
 
