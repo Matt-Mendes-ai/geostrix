@@ -29,9 +29,49 @@ const bilinearAt = (values, gridW, gridH, xmin, ymax, cell, x, y) => {
   const at = (i, j) => values[j * gridW + i];
   return (at(x0, y0) * (1 - tx) + at(x1, y0) * tx) * (1 - ty) + (at(x0, y1) * (1 - tx) + at(x1, y1) * tx) * ty;
 };
+// TASKS.csv #4139 — station elevations that disagree with their neighbours': each against the median of its K nearest stations (a grid of
+// buckets, not a triangulation: Delaunay drops a point that shares another's position, and two readings at one spot 315 m apart are the
+// case to catch), flagged past OUTLIER_SDS times the survey's own robust scatter of those differences (1.4826 x their median absolute
+// deviation), never under OUTLIER_FLOOR_M. On Blake River (7,810 stations about 430 m apart; the scatter 6 m) it flags 25 beyond 60 m, among
+// them an elevation of 0.3 m among 300 m and a spot read twice 315 m apart, that spread the inverse-distance ground from -104 to 556 m.
+// P: [{ x, y, value }] -> { idx: Set of P's indices, thresholdM, maxM, scatterM } (empty for fewer than 2K + 1 stations)
+export const OUTLIER_K = 8, OUTLIER_SDS = 10, OUTLIER_FLOOR_M = 30;
+export function elevationOutliers(P) {
+  const n = P.length, none = { idx: new Set(), thresholdM: null, maxM: 0, scatterM: null };
+  if (n < 2 * OUTLIER_K + 1) return none;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of P) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+  const cell = Math.max(1e-6, Math.sqrt(((x1 - x0) * (y1 - y0) || 1) / n) * 2), W = Math.max(1, Math.ceil((x1 - x0) / cell) + 1), H = Math.max(1, Math.ceil((y1 - y0) / cell) + 1);
+  const buckets = new Map();
+  P.forEach((p, i) => { const k = Math.floor((p.y - y0) / cell) * W + Math.floor((p.x - x0) / cell); (buckets.get(k) || buckets.set(k, []).get(k)).push(i); });
+  const res = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = P[i], ci = Math.floor((p.x - x0) / cell), cj = Math.floor((p.y - y0) / cell);
+    let near = [];
+    for (let r = 1; r <= Math.max(W, H); r++) { // rings of buckets until K are found and the ring is past the K-th distance
+      near = [];
+      for (let j = Math.max(0, cj - r); j <= Math.min(H - 1, cj + r); j++) for (let q = Math.max(0, ci - r); q <= Math.min(W - 1, ci + r); q++) for (const m of buckets.get(j * W + q) || []) if (m !== i) near.push([(P[m].x - p.x) ** 2 + (P[m].y - p.y) ** 2, P[m].value]);
+      if (near.length >= OUTLIER_K) { near.sort((a, b) => a[0] - b[0]); if (Math.sqrt(near[OUTLIER_K - 1][0]) <= r * cell) break; }
+    }
+    const zs = near.slice(0, OUTLIER_K).map((a) => a[1]).sort((a, b) => a - b), h = zs.length >> 1;
+    res[i] = p.value - (zs.length % 2 ? zs[h] : (zs[h - 1] + zs[h]) / 2);
+  }
+  const med = (a) => { const s = Float64Array.from(a).sort(); const h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const m0 = med(res), scatter = 1.4826 * med(Array.from(res, (v) => Math.abs(v - m0)));
+  const thresholdM = Math.max(OUTLIER_FLOOR_M, OUTLIER_SDS * scatter);
+  const idx = new Set();
+  let maxM = 0;
+  for (let i = 0; i < n; i++) if (Math.abs(res[i]) > thresholdM) { idx.add(i); maxM = Math.max(maxM, Math.abs(res[i])); }
+  return { idx, thresholdM, maxM, scatterM: scatter };
+}
+
 export function terrainFromSurveyElevations(points, { sensorHeight = 0, cellSize = null, blankM = null, gridMax = 300 } = {}) {
   const sh = Number.isFinite(sensorHeight) ? sensorHeight : 0;
-  const P = (points || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).map((p) => ({ x: p.x, y: p.y, value: p.z - sh, line: p.line }));
+  const all = (points || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).map((p) => ({ x: p.x, y: p.y, value: p.z - sh, line: p.line }));
+  // #4139 — stations whose elevation disagrees with their neighbours' are left out of the ground between stations (the inversion still
+  // puts each on its own elevation: lib/inversion.js withStationGround), and counted
+  const out = elevationOutliers(all);
+  const P = out.idx.size ? all.filter((_, i) => !out.idx.has(i)) : all;
   if (P.length < 3) throw new Error("At least 3 stations with elevations are needed to build a ground surface.");
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of P) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
@@ -59,7 +99,7 @@ export function terrainFromSurveyElevations(points, { sensorHeight = 0, cellSize
   return {
     bbox: [xmin + cell / 2, ymax - (gridH - 0.5) * cell, xmin + (gridW - 0.5) * cell, ymax - cell / 2], gridW, gridH,
     elevations: fill.elevations, noDataMask: fill.noDataMask,
-    stats: { stations: P.length, cellM: cell, blankM: blank, lineSpacingM: sug ? sug.spacing : null, coveredPct: (100 * valid) / values.length, sensorHeight: sh, zmin, zmax, stationMisfitM: after, misfitBeforeM: before },
+    stats: { stations: all.length, outliers: out.idx.size, outlierThresholdM: out.thresholdM, outlierMaxM: out.maxM /* outliers*: #4139 */, cellM: cell, blankM: blank, lineSpacingM: sug ? sug.spacing : null, coveredPct: (100 * valid) / values.length, sensorHeight: sh, zmin, zmax, stationMisfitM: after, misfitBeforeM: before },
   };
 }
 

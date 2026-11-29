@@ -15989,5 +15989,7 @@
   "nT/A (B-field)": "nT/A (المجال B)",
   "B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).": "المجال B: يُعكس على أنه B، وتُقسم كل قراءة على عزم الحلقة لكل أمبير ({m} م²).",
   "A B-field reading per amp needs the loop's size (its area and turns).": "تحتاج قراءة المجال B لكل أمبير إلى حجم الحلقة (مساحتها وعدد لفاتها).",
-  "The models cannot be placed in 3D: no elevation in the file or terrain.": "لا يمكن وضع النماذج في العرض ثلاثي الأبعاد: لا ارتفاع في الملف ولا تضاريس."
+  "The models cannot be placed in 3D: no elevation in the file or terrain.": "لا يمكن وضع النماذج في العرض ثلاثي الأبعاد: لا ارتفاع في الملف ولا تضاريس.",
+  "Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).": "سطح من {n} ارتفاع محطة: {w} × {h} عقدة بتباعد {cell} م، فارغ أبعد من {blank} م (من {zmin} إلى {zmax} م).",
+  "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} محطة تبتعد أكثر من {m} م عن ارتفاع جاراتها (حتى {max} م): استُبعدت من السطح."
 }

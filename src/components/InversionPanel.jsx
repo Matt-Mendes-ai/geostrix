@@ -192,7 +192,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       const name = tr("Ground from the {survey} stations", { survey: activeSurvey || tr("survey") });
       // #2638 — this run's ground; the project's terrain is left as it is
       setRunGround({ survey: activeSurvey, t: { name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask, source: { kind: "survey station elevations", survey: activeSurvey, ...t.stats } }, stats: t.stats });
-      setGroundNote(tr("Ground from {n} station elevations (the survey's GPS heights, not a DEM): {w} × {h} nodes at {cell} m, blank beyond {blank} m of a station ({zmin} to {zmax} m).", { n: t.stats.stations.toLocaleString(), w: t.gridW, h: t.gridH, cell: +t.stats.cellM.toFixed(1), blank: Number.isFinite(t.stats.blankM) ? Math.round(t.stats.blankM) : "—", zmin: Math.round(t.stats.zmin), zmax: Math.round(t.stats.zmax) })
+      setGroundNote(tr("Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).", { n: t.stats.stations.toLocaleString(), w: t.gridW, h: t.gridH, cell: +t.stats.cellM.toFixed(1), blank: Number.isFinite(t.stats.blankM) ? Math.round(t.stats.blankM) : "—", zmin: Math.round(t.stats.zmin), zmax: Math.round(t.stats.zmax) })
+        + (t.stats.outliers ? " " + tr("{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.", { n: t.stats.outliers.toLocaleString(), m: Math.round(t.stats.outlierThresholdM), max: Math.round(t.stats.outlierMaxM) }) : "") // #4139
         + " " + (projectTerrain ? tr("The project's terrain (\"{name}\") is kept for everything else.", { name: projectTerrain.name || tr("loaded") }) : tr("The project has no terrain: this ground is used for this inversion only.")));
     } catch (e) { setGroundNote(e.message); }
   };

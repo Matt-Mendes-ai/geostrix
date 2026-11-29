@@ -15989,5 +15989,7 @@
   "nT/A (B-field)": "nT/A (campo B)",
   "B-field: inverted as B, each reading divided by the loop's moment per amp ({m} m²).": "Campo B: se invierte como B, cada lectura dividida por el momento del lazo por amperio ({m} m²).",
   "A B-field reading per amp needs the loop's size (its area and turns).": "Una lectura de campo B por amperio necesita el tamaño del lazo (su área y sus vueltas).",
-  "The models cannot be placed in 3D: no elevation in the file or terrain.": "Los modelos no se pueden ubicar en 3D: no hay elevación en el archivo ni terreno."
+  "The models cannot be placed in 3D: no elevation in the file or terrain.": "Los modelos no se pueden ubicar en 3D: no hay elevación en el archivo ni terreno.",
+  "Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).": "Terreno de {n} elevaciones de estaciones: {w} × {h} nodos a {cell} m, en blanco más allá de {blank} m ({zmin} a {zmax} m).",
+  "{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.": "{n} estación(es) a más de {m} m de la elevación de sus vecinas (hasta {max} m): fuera del terreno."
 }
