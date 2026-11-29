@@ -44,7 +44,10 @@ function createAddonManager({ app, net, send, platform = process.platform }) {
   const installs = {}; // id -> { request, cancelled }
 
   const releaseInfo = (id) => {
-    for (const base of [path.join(process.resourcesPath || "", "addons"), path.join(__dirname, "..", "addons")]) {
+    // TASKS.csv #4092 — the packaged app's own resources folder too, found from its app.asar: the Linux CI drives the packaged files with the plain Electron
+    // binary (whose resourcesPath is Electron's), and without this it saw no add-ons at all ("this build doesn't know this add-on") instead of the real answer
+    let asarSide = null; try { const ap = typeof app.getAppPath === "function" ? app.getAppPath() : ""; if (/\.asar$/i.test(ap)) asarSide = path.join(path.dirname(ap), "addons"); } catch { /* no app path */ }
+    for (const base of [path.join(process.resourcesPath || "", "addons"), path.join(__dirname, "..", "addons"), ...(asarSide ? [asarSide] : [])]) {
       try {
         const info = JSON.parse(fs.readFileSync(path.join(base, id, "release.json"), "utf8"));
         // development builds only: test an add-on zip before it is published (never in an installed GeoStrix)

@@ -11,6 +11,8 @@
 //
 // Every check is printed PASS or FAIL and the run goes on after a failure where it can, so one CI round shows everything that is wrong. Exit 0 only when all pass.
 import { spawn, execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { packageProblems } from "./asar-contents.mjs";
 import { createHmac, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
@@ -70,6 +72,11 @@ check("the package carries the frozen Python engine", existsSync(frozen), frozen
 const bin = ["geostrix", "GeoStrix"].map((n) => path.join(dir, n)).find((p) => existsSync(p));
 check("the package has its program (geostrix)", !!bin, bin || `none in ${dir}: ${existsSync(dir) ? readdirSync(dir).slice(0, 20).join(" ") : "no folder"}`);
 check("the package keeps its bundled samples", existsSync(path.join(dir, "resources", "sample_data", "wa_uranium", "collars.csv")));
+// TASKS.csv #4092 — every file the main process loads from electron/ is in the package (see scripts/asar-contents.mjs)
+{
+  const problems = existsSync(asar) ? packageProblems({ asarPath: asar, resourcesDir: path.join(dir, "resources"), repoDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") }) : ["no app.asar"];
+  check("the package holds every file the main process loads", problems.length === 0, problems.join("; "));
+}
 if (!existsSync(asar)) finish("nothing to launch");
 
 const port = Number(process.env.SMOKE_PORT || 9341);
@@ -158,7 +165,9 @@ const sampleRoot = await evSafe(`window.desktop.sampleDataPath()`);
 const sample = sampleRoot?.ok ? await evSafe(`window.desktop.fsReadFile(${JSON.stringify(path.join(sampleRoot.path, "wa_uranium", "collars.csv"))}).then((r) => r.ok ? "ok " + (r.data?.length || r.data?.byteLength || 0) : r.error)`) : "no sample folder";
 check("a bundled sample file reads", /^ok [1-9]/.test(String(sample)), JSON.stringify(sample));
 const addon = await evSafe(`window.desktop.addonStatus("geoml")`);
-check("the geoML add-on (a Windows build) is reported not available", addon && addon.available === false, JSON.stringify(addon));
+check("the geoML add-on (a Windows build) is reported not available, for the right reason", addon && addon.available === false && /not available on this operating system/.test(addon.reason || ""), JSON.stringify(addon));
+const mcpStatus = await evSafe(`window.desktop.mcpStatus().then(() => "ok", (e) => String(e && e.message || e))`);
+check("AI App Access starts (its protocol module and tool list load from the package)", mcpStatus === "ok", JSON.stringify(mcpStatus));
 const cfg = await evSafe(`window.desktop.mcpConfig()`);
 check("the AI-app entry names a program and a bridge file", cfg && typeof cfg.command === "string" && Array.isArray(cfg.args) && cfg.args.length > 0, JSON.stringify(cfg)?.slice(0, 200));
 

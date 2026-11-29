@@ -387,7 +387,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
               <button type="button" className={`gs-btn gs-btn--block${modelableHoles > 0 ? " gs-btn--primary" : ""}`} /* gs-primary-alt: the Install step, before its confirmation (#688); #1845: not the primary action with nothing to model */ disabled={!st.url} onClick={() => setConfirmInstall(true)}>{tr("Install predictive modelling…")}</button>
             )}
           </div>
-          {!st.url && !st.browser && <div style={{ marginTop: 6 }}>{tr("The add-on download isn't published for this version yet.")}</div>}
+          {!st.url && !st.browser && <div style={{ marginTop: 6 }}>{tr("The add-on isn't available here yet.")}</div>}
           {st.browser && <div style={{ marginTop: 6 }}>{tr("In the browser preview: run the add-on by hand on port 8766 (addons/geoml/README.md).")}</div>}
           {inst?.error && <div style={{ marginTop: 6, color: "var(--color-danger-fg)" }}>{inst.error}</div>}
         </div>

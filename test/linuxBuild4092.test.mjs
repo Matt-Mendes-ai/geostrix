@@ -125,6 +125,25 @@ test("smoke-linux.mjs parses, and its --stay mode tells a program that stays up 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("smoke-linux.mjs runs the package check, calls AI App Access's status, and wants the right reason for geoML", () => {
+  const s = read("scripts/smoke-linux.mjs");
+  assert.match(s, /import \{ packageProblems \} from "\.\/asar-contents\.mjs";/); assert.match(s, /packageProblems\(\{ asarPath: asar/);
+  assert.match(s, /window\.desktop\.mcpStatus\(\)/); assert.match(s, /not available on this operating system/);
+});
+
+test("the add-on lookup also finds the folder beside app.asar (the CI runs the packaged files with the plain Electron binary)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-addons-4092-"));
+  try {
+    fs.mkdirSync(path.join(dir, "res", "addons", "fakeaddon"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "res", "addons", "fakeaddon", "release.json"), JSON.stringify({ id: "fakeaddon", name: "x", version: "1.0.0", exe: "a/b.exe" }));
+    const app = { isPackaged: false, getPath: () => dir, getVersion: () => "0", getAppPath: () => path.join(dir, "res", "app.asar") };
+    const mgr = createAddonManager({ platform: "linux", app, net: {}, send: () => {} });
+    assert.match(mgr.status("fakeaddon").reason, /not available on this operating system/, "found the release.json beside app.asar, so it is the platform answer, not 'does not know this add-on'");
+    const lost = createAddonManager({ platform: "linux", app: { ...app, getAppPath: () => path.join(dir, "elsewhere") }, net: {}, send: () => {} });
+    assert.match(lost.status("fakeaddon").reason, /doesn't know this add-on/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("a remembered database password is never kept under Linux's plain-text backend (basic_text), nor before a backend is chosen", () => {
   const { createDbCredentialStore } = require("../electron/dbCredentials.js");
   const safe = (backend) => ({ isEncryptionAvailable: () => true, getSelectedStorageBackend: backend === undefined ? undefined : () => backend, encryptString: (s) => Buffer.from(s), decryptString: (b) => b.toString() });

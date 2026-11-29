@@ -5206,7 +5206,7 @@
   "Unpacking…": "Desempaquetando…",
   "Downloading {v} of {v2}": "Descargando {v} de {v2}",
   "Install predictive modelling…": "Instalar modelado predictivo…",
-  "The add-on download isn't published for this version yet.": "La descarga del complemento aún no está publicada para esta versión.",
+  "The add-on isn't available here yet.": "El complemento aún no está disponible aquí.",
   "In the browser preview: run the add-on by hand on port 8766 (addons/geoml/README.md).": "En la vista previa del navegador: corra el complemento a mano en el puerto 8766 (addons/geoml/README.md).",
   "Quality": "Calidad",
   "Model quality": "Calidad del modelo",

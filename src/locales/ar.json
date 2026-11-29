@@ -5206,7 +5206,7 @@
   "Unpacking…": "جارٍ فك الضغط…",
   "Downloading {v} of {v2}": "جارٍ تنزيل {v} من {v2}",
   "Install predictive modelling…": "تثبيت النمذجة التنبؤية…",
-  "The add-on download isn't published for this version yet.": "تنزيل الإضافة غير منشور لهذا الإصدار بعد.",
+  "The add-on isn't available here yet.": "الإضافة غير متاحة هنا بعد.",
   "In the browser preview: run the add-on by hand on port 8766 (addons/geoml/README.md).": "في معاينة المتصفح: شغّل الإضافة يدويًا على المنفذ 8766 (addons/geoml/README.md).",
   "Quality": "الجودة",
   "Model quality": "جودة النموذج",
