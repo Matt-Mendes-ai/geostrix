@@ -48,7 +48,7 @@ function manager(body = Buffer.alloc(30, 7)) {
   fs.statfsSync = () => ({ bavail: 1e13 / 4096, bsize: 4096 });
   Object.defineProperty(process, "platform", { value: "linux" }); // skip the Windows MAX_PATH pre-check for the temp path
   const restore = () => { fs.statfsSync = realStatfs; Object.defineProperty(process, "platform", { value: realPlatform }); fs.rmSync(userData, { recursive: true, force: true }); };
-  return { mgr: createAddonManager({ app, net: fakeNet, send: (e) => events.push(e) }), userData, events, restore };
+  return { mgr: createAddonManager({ platform: "win32", app, net: fakeNet, send: (e) => events.push(e) }), userData, events, restore };
 }
 
 test("#694 a download that does not match the pinned SHA-256 is refused, never unpacked, and leaves nothing behind", async () => {

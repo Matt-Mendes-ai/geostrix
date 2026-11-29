@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const { createAddonManager } = require("../electron/addons.js");
 
 test("cpuCheck answers true / false on Windows, null elsewhere, and is cached", async () => {
-  const mgr = createAddonManager({ app: { isPackaged: true, getPath: () => os.tmpdir(), getVersion: () => "0.0.0" }, net: {}, send: () => {} });
+  const mgr = createAddonManager({ platform: "win32", app: { isPackaged: true, getPath: () => os.tmpdir(), getVersion: () => "0.0.0" }, net: {}, send: () => {} });
   const a = await mgr.cpuCheck();
   if (process.platform === "win32") assert.equal(typeof a.avx, "boolean");
   else assert.equal(a.avx, null);

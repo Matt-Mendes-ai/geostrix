@@ -20,7 +20,7 @@ function setup(versions) {
     fs.writeFileSync(path.join(path.dirname(exe), "SOURCE.txt"), `add-on ${v}`);
   }
   const app = { isPackaged: true, getPath: () => userData, getVersion: () => "0.0.0" };
-  const mgr = createAddonManager({ app, net: { request: () => { throw new Error("no network in this test"); } }, send: () => {} });
+  const mgr = createAddonManager({ platform: "win32", app, net: { request: () => { throw new Error("no network in this test"); } }, send: () => {} });
   return { mgr, userData, done: () => fs.rmSync(userData, { recursive: true, force: true }) };
 }
 

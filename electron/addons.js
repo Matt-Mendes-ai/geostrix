@@ -34,7 +34,12 @@ function versionCompare(a, b) {
   return 0;
 }
 
-function createAddonManager({ app, net, send }) {
+// TASKS.csv #4092 — an add-on is a program built for one platform; release.json says which (`platforms`, default Windows: the geoML add-on is a Windows
+// build). Elsewhere (Linux) it is reported as not available, so no 550 MB download of a program that cannot run is offered.
+const supportsPlatform = (info, platform) => (Array.isArray(info?.platforms) && info.platforms.length ? info.platforms : ["win32"]).includes(platform);
+const PLATFORM_REASON = "This add-on is not available on this operating system yet.";
+
+function createAddonManager({ app, net, send, platform = process.platform }) {
   const running = {}; // id -> { proc, token, port }
   const installs = {}; // id -> { request, cancelled }
 
@@ -74,6 +79,7 @@ function createAddonManager({ app, net, send }) {
     const info = releaseInfo(id);
     if (!info) return { id, available: false, reason: "This GeoStrix build doesn't know this add-on." };
     const dev = devOverride(id);
+    if (!dev && !supportsPlatform(info, platform)) return { id, available: false, reason: PLATFORM_REASON }; // #4092
     const have = dev ? null : installedVersion(id, info);
     const installed = !!dev || !!have;
     let sizeOnDisk = null;
@@ -135,6 +141,7 @@ function createAddonManager({ app, net, send }) {
   async function install(id) {
     const info = releaseInfo(id);
     if (!info?.url || !info.sha256) throw new Error("This add-on has no published download yet.");
+    if (!supportsPlatform(info, platform)) throw new Error(PLATFORM_REASON); // #4092
     if (installs[id]) throw new Error("Already installing.");
     // Windows can't load a DLL whose full path passes 260 characters (MAX_PATH), and the add-on nests deep (scikit-learn,
     // VTK): checked before downloading 600 MB, rather than failing on the first model with "filename too long"
@@ -264,6 +271,7 @@ function createAddonManager({ app, net, send }) {
     const info = releaseInfo(id);
     if (!info) throw new Error("Unknown add-on.");
     const dev = devOverride(id);
+    if (!dev && !supportsPlatform(info, platform)) throw new Error(PLATFORM_REASON); // #4092
     let cmd, args = [];
     if (dev && dev.includes("|")) { [cmd, ...args] = dev.split("|"); }
     else { cmd = dev || runExe(id, info); } // #4046
@@ -299,4 +307,4 @@ function createAddonManager({ app, net, send }) {
   return { status, notices, cpuCheck, install, cancelInstall, uninstall, ensure, stop, connection, stopAll };
 }
 
-module.exports = { createAddonManager, ADDON_PORTS, pickPort, versionCompare }; // pickPort: exported for test/addons694 (#694); versionCompare for #4046
+module.exports = { createAddonManager, ADDON_PORTS, pickPort, versionCompare, supportsPlatform }; // pickPort: exported for test/addons694 (#694); versionCompare for #4046

@@ -12,7 +12,7 @@ const info = JSON.parse(fs.readFileSync(new URL("../addons/geoml/release.json", 
 function harness() {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), "gs-notices-"));
   const app = { isPackaged: true, getPath: () => userData, getVersion: () => "0.0.0" };
-  const mgr = createAddonManager({ app, net: {}, send: () => {} });
+  const mgr = createAddonManager({ platform: "win32", app, net: {}, send: () => {} });
   const exe = path.join(userData, "addons", "geoml", info.version, info.exe);
   return { mgr, exe, dir: path.dirname(exe), done: () => fs.rmSync(userData, { recursive: true, force: true }) };
 }

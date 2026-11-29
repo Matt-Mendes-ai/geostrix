@@ -86,11 +86,13 @@ test("#3925 GeoStrix not running: no endpoint, or one left by a GeoStrix that is
 test("#3925 the entry mcp-config gives: powershell.exe on the bundled script, every fuse left as it is, the script shipped in resources", () => {
   const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const m = read("../electron/main.js");
-  assert.match(m, /const script = app\.isPackaged \? path\.join\(process\.resourcesPath, "mcp-bridge\.ps1"\) : path\.join\(app\.getAppPath\(\), "electron", "mcp-bridge\.ps1"\);/);
-  assert.match(m, /command = "powershell\.exe", args = \["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script\]/);
-  const winBranch = m.slice(m.indexOf('if (process.platform === "win32") {\n    const script'), m.indexOf("\n  }\n", m.indexOf('if (process.platform === "win32") {\n    const script')));
-  assert.ok(winBranch.length > 100);
-  assert.doesNotMatch(winBranch, /ELECTRON_RUN_AS_NODE|process\.execPath/, "the fuse stays off: nothing on Windows asks to run the exe as Node");
+  // TASKS.csv #4092 — the choice moved into electron/platformPaths.js (pure, so the Linux branch is testable too): the Windows entry is asserted by what it returns
+  const { mcpConfigEntry } = require("../electron/platformPaths.js");
+  const packagedEntry = mcpConfigEntry({ platform: "win32", packaged: true, resourcesPath: "C:\\App\\resources", appPath: "C:\\App\\resources\\app.asar", userData: "C:\\U" });
+  assert.deepEqual(packagedEntry, { command: "powershell.exe", args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\App\\resources\\mcp-bridge.ps1"], env: { GEOSTRIX_USER_DATA: "C:\\U" }, copy: [] });
+  assert.equal(mcpConfigEntry({ platform: "win32", packaged: false, appPath: "C:\\Dev\\GeoStrix", userData: "C:\\U" }).args[4], "C:\\Dev\\GeoStrix\\electron\\mcp-bridge.ps1");
+  assert.doesNotMatch(JSON.stringify(packagedEntry), /ELECTRON_RUN_AS_NODE/, "the fuse stays off: nothing on Windows asks to run the exe as Node");
+  assert.match(m, /mcpConfigEntry\(\{ platform: process\.platform, packaged: app\.isPackaged/);
   const pkg = JSON.parse(read("../package.json"));
   assert.ok(pkg.build.extraResources.some((r) => r.from === "electron/mcp-bridge.ps1" && r.to === "mcp-bridge.ps1"));
   assert.deepEqual(pkg.build.electronFuses, { runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: true, onlyLoadAppFromAsar: true, grantFileProtocolExtraPrivileges: false }, "every fuse as it was");
