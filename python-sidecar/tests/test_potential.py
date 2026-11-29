@@ -143,6 +143,47 @@ def test_inversion_recovers_block():
     assert abs(err[0]) <= 25 and abs(err[1]) <= 25 and abs(err[2]) <= 50
 
 
+def test_gravity_inversion_recovers_depth_and_mass_4108():
+    # TASKS.csv #4108 (Matt: 'results are right') — a dense block under a gravity grid: the inversion's centroid recovers its position and
+    # depth, and its size shows as the EXCESS MASS (sum of density contrast x cell volume), which gravity data fix whatever the shape the
+    # smooth model takes (Gauss's theorem). Small: 225 stations, 25 m cells.
+    rng = np.random.default_rng(7)
+    st = _grid_stations(15, 40.0, 1001.0)  # 1 m above flat terrain at 1000 (a ground survey)
+    topo = _grid_stations(30, 25.0, 1000.0)
+    base = {"method": "grav", "stations": st.tolist(), "topo": topo.tolist(), "stationsOnGround": True, "sensorHeight": 1.0,
+            "mesh": {"coreCell": 25.0, "depth": 300.0, "padCells": 4}}
+    local = P._local_origin(st)
+    spec = P.mesh_spec(st - local, 25.0, 300.0, pad_cells=4, margin_cells=2, top_z=1000.0)
+    mesh = P.build_mesh(spec)
+    actv = P.active_cells(mesh, topo - local)
+    _, sim = P._survey_and_sim("grav", mesh, actv, st - local, {}, "forward_only")
+    cc = mesh.cell_centers[actv] + local
+    true_centre = np.array([500000.0, 6250000.0, 875.0])
+    block = (np.abs(cc[:, 0] - true_centre[0]) <= 60) & (np.abs(cc[:, 1] - true_centre[1]) <= 60) & (np.abs(cc[:, 2] - true_centre[2]) <= 50)
+    drho = 0.4  # g/cc
+    m_true = np.where(block, drho, 0.0)
+    vol_true = float(mesh.cell_volumes[actv][block].sum())
+    clean = -sim.dpred(m_true)  # the user's convention (positive over the dense body); SimPEG's gz is up-positive
+    std = 0.005 + 0.02 * np.abs(clean)
+    dobs = clean + rng.standard_normal(len(clean)) * std
+    out = P.run_job(dict(base, kind="inversion", observed=dobs.tolist(), uncertainty={"floor": 0.005, "percent": 2.0}, reg={"maxIter": 20}),
+                    lambda e: None, ram_cap_bytes=int(1.5e9))
+    c = out["cells"]
+    v = np.array(c["value"]); vol = np.array(c["dx"]) * np.array(c["dy"]) * np.array(c["dz"])
+    xyz = np.c_[c["x"], c["y"], c["z"]]
+    w = np.clip(v, 0, None)
+    top = w >= np.quantile(w, 0.98)
+    centroid = (xyz[top] * w[top, None]).sum(0) / w[top].sum()
+    err = centroid - true_centre
+    mass_true = drho * vol_true
+    mass_got = float((v * vol).sum())
+    print(f"gravity inversion: {out['iterations']} it, reached={out['reachedTarget']}; centroid error E {err[0]:.1f} N {err[1]:.1f} Z {err[2]:.1f} m; "
+          f"excess mass {mass_got / mass_true:.3f} x the true block's ({mass_true * 1000:.3g} kg); peak {v.max():.3f} vs {drho} g/cc")
+    assert out["reachedTarget"]
+    assert abs(err[0]) <= 25 and abs(err[1]) <= 25 and abs(err[2]) <= 50  # one core cell sideways, two in depth
+    assert 0.7 <= mass_got / mass_true <= 1.3, "the excess mass (the body's size x contrast) is what gravity data determine"
+
+
 def test_dip_sweep_ignores_base_level():
     """TASKS.csv #366 — a constant base level in the data (IGRF-removed TMI always has one) must not hide the
     dip: synthetic data from a plate dipping 60 deg plus a 150 nT offset; the sweep must pick 60 and report

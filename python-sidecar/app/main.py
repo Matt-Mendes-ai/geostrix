@@ -429,7 +429,11 @@ def _validate_pfields(req):
     if op == "eqs":
         try:
             n = len(req["x"])
-            cell, elev = float(req["cell"]), float(req["elevation"])
+            # TASKS.csv #4107 — "draped" (the readings' own surface, the default since #2839, pfields.py) was refused here: the
+            # default Grid with equivalent sources answered "Equivalent sources need x, y, z, value, cell, elevation and region."
+            cell = float(req["cell"])
+            if req.get("elevation") != "draped":
+                float(req["elevation"])
             w, e, s, nn = (float(v) for v in req["region"])
         except (KeyError, TypeError, ValueError):
             raise HTTPException(422, "Equivalent sources need x, y, z, value, cell, elevation and region.")
