@@ -253,3 +253,17 @@ test("Layout: a bar's printed length x the map's scale is the distance it says â
   const tiny = withLiveScaleBars([{ ...vp, worldHeightAtTarget: 50000 }, { id: "b", type: "scale", boundTo: "v", meters: 100, pxPerMeter: 0.5 }])[1];
   assert.ok(tiny.meters * tiny.pxPerMeter >= 40 && tiny.meters * tiny.pxPerMeter <= 600, `a re-captured view keeps a drawable bar: ${tiny.meters} m x ${tiny.pxPerMeter} = ${tiny.meters * tiny.pxPerMeter} px`);
 });
+
+// ---- 13. robust z, the cap's effect
+test("robust z = (log10 value - median of logs) / (1.4826 x MAD of logs); a cap's effect is the metal (grade x length) above it as a share of the total", async () => {
+  const { robustZ } = await import("../src/lib/thresholds.js");
+  const { capEffect } = await import("../src/lib/probPlot.js");
+  const v = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], s = populationSummary(v), L = v.map(Math.log10);
+  const medL = median(L), mad = 1.4826 * median(L.map((x) => Math.abs(x - medL)));
+  close(robustZ(200, s), (Math.log10(200) - medL) / mad, 1e-9, "z of 200");
+  close(robustZ(Math.pow(10, medL), s), 0, 1e-9, "z at the median is 0");
+  // values 1 and 10, 1 m each, capped at 5: the 10 loses 5 of the 11 g/t x m = 45.45 % of the metal
+  const e = capEffect([1, 10], [1, 1], 5);
+  assert.equal(e.above, 1);
+  close(e.pctMetalRemoved, (5 / 11) * 100, 1e-9, "share of the metal removed, in per cent");
+});
