@@ -72,7 +72,7 @@ const PY_SIDECAR_PORT = 8765;
 // tells its window which port that is (the "sidecar-port" IPC below).
 let sidecarPort = PY_SIDECAR_PORT;
 const { pickSidecarPort: pickFreePort } = require("./sidecarPort.js");
-const { frozenSidecarPath, driveRoots, mcpConfigEntry } = require("./platformPaths.js"); // TASKS.csv #4092 — the Linux build's platform choices, testable on any machine
+const { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport } = require("./platformPaths.js"); // TASKS.csv #4092 — the Linux build's platform choices, testable on any machine
 const pickSidecarPort = () => pickFreePort(PY_SIDECAR_PORT, 40);
 let sidecarStarting = null; // one start at a time (the port check is asynchronous)
 
@@ -329,6 +329,7 @@ app.on("will-quit", () => addons.stopAll());
 
 ipcMain.handle("updater-check", async () => {
   if (!app.isPackaged) return { ok: false, message: "Update checks only run in a packaged build (see electron-updater's own requirement — there's no publish feed to check against in a dev run)." };
+  if (!updateSupport(process.platform).checks) return { ok: false, message: updateSupport(process.platform).message }; // TASKS.csv #4092 — no Linux feed
   manualCheckInFlight = true;
   try {
     await autoUpdater.checkForUpdates();
@@ -1693,7 +1694,7 @@ function buildMenu() {
         // TASKS.csv #591 — the startup check is network contact the user didn't start (camp satellite links,
         // firewalled laptops, "offline and private"): it can be switched off; the manual check stays
         { label: L("Check for Updates at Startup"), type: "checkbox", checked: readPrefs().checkUpdatesAtStartup !== false, click: (item) => writePrefs({ checkUpdatesAtStartup: item.checked }) },
-        { label: L("Check for Updates…"), click: () => { manualCheckInFlight = true; autoUpdater.checkForUpdates().catch((err) => { manualCheckInFlight = false; mainWindow?.webContents.send("updater-event", { event: "error", message: err.message, manual: true }); }); } },
+        { label: L("Check for Updates…"), click: () => { if (!updateSupport(process.platform).checks) { mainWindow?.webContents.send("updater-event", { event: "error", message: updateSupport(process.platform).message, manual: true }); return; } manualCheckInFlight = true; autoUpdater.checkForUpdates().catch((err) => { manualCheckInFlight = false; mainWindow?.webContents.send("updater-event", { event: "error", message: err.message, manual: true }); }); } },
         // Bug fix while touching this menu: "About GeoStrix" sent a "menu"/"about" action that nothing
         // on the renderer side ever handled — clicking it silently did nothing. Now shares the same
         // modal as the new Keyboard Shortcuts entry (see ShortcutsModal in App.jsx), just opened to a
@@ -1893,7 +1894,7 @@ app.whenReady().then(async () => {
   // A short delay so the startup update check doesn't compete with the app's own initial render/
   // autosave-recovery-prompt work for network priority on a slow connection — same reasoning as any
   // other "let the app feel responsive first" deferred background task.
-  if (app.isPackaged && readPrefs().checkUpdatesAtStartup !== false) setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000); // #591 — unless switched off
+  if (app.isPackaged && updateSupport(process.platform).checks && readPrefs().checkUpdatesAtStartup !== false) setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000); // #591 — unless switched off
 });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createMainWindow(); });

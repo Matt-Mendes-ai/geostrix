@@ -2,6 +2,7 @@
   "name": "geostrix",
   "version": "0.2.17",
   "description": "Mineral exploration workspace: drillholes, geochemistry, geophysics and 3D modelling",
+  "homepage": "https://geostrix.com",
   "author": "Matt Mendes",
   "license": "MIT",
   "main": "electron/main.js",
@@ -135,11 +136,21 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.png",
       "executableName": "geostrix",
-      "category": "Science"
+      "category": "Science",
+      "artifactName": "GeoStrix-${version}-linux-beta.${ext}",
+      "maintainer": "Matt Mendes <support@geostrix.com>",
+      "synopsis": "Drillhole, geochemistry and geophysics workspace",
+      "description": "GeoStrix is a free mineral exploration workspace: 3D drillholes, geochemistry, geophysics and modelling."
     },
     "nsis": {
       "oneClick": false,

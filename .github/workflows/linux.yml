@@ -4,20 +4,27 @@ name: Linux (beta build)
 # WSL on his PC); later shipped as a beta asset, "GeoStrix-x.AppImage (Linux beta)"; built in PARALLEL with the Windows release, never inside it, so the Windows
 # release is not slowed; no Linux auto-update and no geoML add-on at first.
 #
-# Runs ONLY on a push to a branch named linux-* (a test branch: never master, never a tag), so neither release.yml nor build.yml sees it and nothing here can
-# publish. It makes no release: the AppImage and the logs are workflow artifacts, kept a week.
+# Runs on a push to a branch named linux-* (a test branch: never master) AND on a pushed v* release tag, as its OWN workflow run beside release.yml (TASKS.csv #4092
+# phase 2): a Linux failure can therefore never fail, block or delay the Windows release, whose run does not know this one exists. It publishes nothing. The AppImage,
+# the .deb and their checksums are the run's artifact "GeoStrix-linux-beta" (kept a week); scripts/sign-release.ps1 finds the run for the tag and, ONLY when every job here
+# passed, attaches the files to the release (unsigned) and adds their lines to SHA256SUMS.txt. A run by hand (Actions > Linux (beta build) > Run workflow) is a dry run.
 #
 #   engine        freeze the Python engine (python-sidecar) with PyInstaller on Linux, exactly as release.yml does on Windows (requirements + constraints)
 #   engine-smoke  run the FROZEN engine: one small job of every kind (tests/smoke_jobs.py) and the live API checks (tests/test_jobs_api.py), as release.yml does
-#   app           build the web bundle and the AppImage with that engine inside, then, under xvfb: (1) drive the packaged app over the DevTools protocol
+#   app           build the web bundle, the AppImage and the .deb with that engine inside, then, under xvfb: (1) drive the packaged app over the DevTools protocol
 #                 (scripts/smoke-linux.mjs: window loads, tabs listed and opened, 0 errors, the engine starts on first use, /health answers, one engine job
 #                 returns, the app quits and takes the engine with it), and (2) start the AppImage itself as a user would and check it stays up
+#   installed     `apt install` the .deb on ubuntu-22.04 AND 24.04 and start the INSTALLED program with the Chromium sandbox ON (no --no-sandbox): it must stay up,
+#                 print no sandbox line, and its renderers must be sandboxed (seccomp). On 24.04 the AppImage is started the same way too, only to RECORD what
+#                 happens (Ubuntu 24.04 limits unprivileged user namespaces): the facts for the release note, never a failure
 #
 # ubuntu-22.04, not ubuntu-latest: a program built on a newer glibc will not start on an older distribution, and the AppImage and the frozen engine both need the
 # glibc of the machine that built them. 22.04's (2.35) is the floor for Ubuntu 22.04+, Debian 12+, Fedora 36+. One word to change if that floor is not wanted.
 on:
   push:
     branches: ["linux-*"]
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -140,15 +147,20 @@ jobs:
           tar -xzf "$RUNNER_TEMP/engine/engine-linux.tgz" -C python-sidecar/dist
           test -x python-sidecar/dist/geostrix-sidecar/geostrix-sidecar
       - run: npm run build:web
-      # the AppImage (release/GeoStrix-<version>.AppImage) and its unpacked folder (release/linux-unpacked), which scripts/smoke-linux.mjs drives. Nothing is published.
-      - name: Build the AppImage
-        run: npx electron-builder --linux AppImage --publish never
+      # package.json build.linux lists the targets (AppImage and deb) and names the files GeoStrix-<version>-linux-beta.<ext>; the unpacked folder
+      # (release/linux-unpacked) is what scripts/smoke-linux.mjs drives. Nothing is published.
+      - name: Build the AppImage and the .deb
+        run: npx electron-builder --linux --publish never
       - name: What was built
         run: |
           ls -la release
           ls release/linux-unpacked | head -40
-          du -sh release/linux-unpacked release/*.AppImage
-          sha256sum release/*.AppImage | tee release/SHA256SUMS.txt
+          du -sh release/linux-unpacked release/*.AppImage release/*.deb
+          test "$(ls release/*.AppImage | wc -l)" = 1 && test "$(ls release/*.deb | wc -l)" = 1
+          (cd release && sha256sum GeoStrix-*-linux-beta.AppImage GeoStrix-*-linux-beta.deb | tee SHA256SUMS-linux.txt)
+          echo "--- the package (fields, files that matter) ---"
+          dpkg-deb -I release/*.deb | head -30
+          dpkg-deb -c release/*.deb | grep -E "chrome-sandbox|apparmor|\.desktop|/opt/GeoStrix/geostrix$|icons" || true
       # Electron's runtime libraries and a virtual display. Each is tried on its own: a name that does not exist on this image is skipped, not fatal.
       - name: Install the runtime libraries and xvfb
         run: |
@@ -176,10 +188,91 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ !cancelled() }}
         with:
-          name: GeoStrix-linux-appimage
+          name: GeoStrix-linux-beta
           path: |
-            release/*.AppImage
-            release/SHA256SUMS.txt
+            release/GeoStrix-*-linux-beta.AppImage
+            release/GeoStrix-*-linux-beta.deb
+            release/SHA256SUMS-linux.txt
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  # TASKS.csv #4092 phase 2 — the .deb as a user gets it: installed with apt, started with NO sandbox switch. Both Ubuntu releases: 22.04 allows unprivileged user
+  # namespaces (the sandbox works either way), 24.04 limits them (kernel.apparmor_restrict_unprivileged_userns), which the .deb answers with an AppArmor profile that
+  # electron-builder installs (and, where namespaces are not available at all, a setuid chrome-sandbox). The restriction is switched ON here (GitHub's image may have
+  # it off) so the runner behaves like a stock Ubuntu desktop; the value found is printed.
+  installed:
+    needs: app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: GeoStrix-linux-beta
+          path: ${{ runner.temp }}/beta
+      - name: Check the downloaded files against their checksums
+        run: |
+          cd "$RUNNER_TEMP/beta"
+          ls -la
+          sha256sum -c SHA256SUMS-linux.txt
+      - name: The system, before
+        run: |
+          mkdir -p smoke-out
+          {
+            echo "# $(lsb_release -ds) ($(uname -r))"
+            echo "kernel.apparmor_restrict_unprivileged_userns (as the runner image has it): $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>&1)"
+            echo "kernel.unprivileged_userns_clone: $(sysctl -n kernel.unprivileged_userns_clone 2>&1)"
+          } | tee smoke-out/facts.md
+          # a stock Ubuntu 24.04 desktop has the restriction on; set it so the test means something (22.04 has no such setting: the command is allowed to fail)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1 2>&1 | tee -a smoke-out/facts.md || true
+      - name: Install xvfb
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update -q || true
+          sudo apt-get install -y --no-install-recommends xvfb
+      - name: Install the .deb with apt (its dependencies come from the distribution)
+        run: sudo apt-get install -y "$RUNNER_TEMP"/beta/GeoStrix-*-linux-beta.deb
+      - name: What the install put on the system
+        run: |
+          {
+            echo; echo "## after apt install"
+            echo "program: $(command -v geostrix) -> $(readlink -f "$(command -v geostrix)")"
+            echo "chrome-sandbox: $(stat -c '%a %U:%G %n' /opt/GeoStrix/chrome-sandbox)"
+            echo "apparmor profile: $(ls -la /etc/apparmor.d/geostrix 2>&1)"
+            echo "apparmor loaded: $(sudo aa-status 2>&1 | grep -i geostrix || echo none)"
+            echo "desktop entry: $(ls /usr/share/applications/*.desktop | grep -i geostrix || echo none)"
+          } | tee -a smoke-out/facts.md
+          cat /usr/share/applications/geostrix.desktop || true
+          echo "--- libraries the installed program cannot find (none is the goal) ---"
+          (ldd /opt/GeoStrix/geostrix 2>&1 | grep "not found" || echo "none missing") || true
+      - name: Start the INSTALLED program with the sandbox on
+        run: xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox /usr/bin/geostrix 25 smoke-out
+      # the AppImage cannot install a setuid helper or an AppArmor profile, so on 24.04 its sandbox is expected to fail: this step only RECORDS what happens, for the release note
+      - name: Record how the AppImage fares here (sandbox on, nothing installed)
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-24.04' }}
+        run: |
+          AI="$(ls "$RUNNER_TEMP"/beta/GeoStrix-*-linux-beta.AppImage | head -1)"
+          chmod +x "$AI"
+          {
+            echo; echo "## the AppImage, run as a user would (the sandbox on)"
+            echo "### straight (libfuse2 is not installed on a stock 24.04)"
+            (cd "$RUNNER_TEMP" && timeout 20 "$AI" 2>&1 | head -8) || true
+          } | tee -a smoke-out/facts.md
+          xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox --record "$AI" 25 smoke-out/appimage | tee -a smoke-out/facts.md || true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-installed-${{ matrix.os }}
+          path: smoke-out/
+          if-no-files-found: ignore
+          retention-days: 7

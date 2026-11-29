@@ -58,4 +58,11 @@ function mcpConfigEntry({ platform = process.platform, packaged = false, resourc
   return { command: execPath, args: [join(appPath, "electron", "mcpBridgeCli.js")], env: { ELECTRON_RUN_AS_NODE: "1", GEOSTRIX_USER_DATA: userData }, copy: [] };
 }
 
-module.exports = { frozenSidecarPath, driveRoots, mcpConfigEntry };
+// TASKS.csv #4092 phase 2 — the Linux beta has no update feed (no latest-linux.yml is published), so it does not look for one: the startup check is skipped and "Check for
+// Updates" says where a new version comes from instead of showing a 404. Windows (and anything else) is unchanged: { checks: true }.
+function updateSupport(platform) {
+  if (platform === "linux") return { checks: false, message: "Updates on Linux are manual in the beta: download the new version from the release page on GitHub." };
+  return { checks: true, message: "" };
+}
+
+module.exports = { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport };

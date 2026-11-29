@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { frozenSidecarPath, driveRoots, mcpConfigEntry } = require("../electron/platformPaths.js");
+const { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport } = require("../electron/platformPaths.js");
 const { createAddonManager, supportsPlatform } = require("../electron/addons.js");
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -81,7 +81,8 @@ test("add-ons are for the platform they are built for: geoML (a Windows build) i
 
 test("main.js uses the helpers; the Windows drive loop and PowerShell entry are no longer inline", () => {
   const m = read("electron/main.js");
-  assert.match(m, /const \{ frozenSidecarPath, driveRoots, mcpConfigEntry \} = require\("\.\/platformPaths\.js"\);/);
+  assert.match(m, /const \{ frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport \} = require\("\.\/platformPaths\.js"\);/);
+  assert.equal((m.match(/updateSupport\(process\.platform\)\.checks/g) || []).length, 3, "the startup check, the menu item and the check handler all ask it");
   assert.match(m, /frozenSidecarPath\(\{ platform: process\.platform, resourcesPath: process\.resourcesPath, packaged: app\.isPackaged, override: process\.env\.GEOSTRIX_FROZEN_SIDECAR \|\| "", exists: fs\.existsSync \}\)/);
   assert.match(m, /driveRoots\(\{ platform: process\.platform, exists: fs\.existsSync, readdir: fs\.readdirSync, home: app\.getPath\("home"\), user \}\)/);
   assert.match(m, /mcpConfigEntry\(\{ platform: process\.platform, packaged: app\.isPackaged, resourcesPath: process\.resourcesPath, appPath: app\.getAppPath\(\), userData: app\.getPath\("userData"\), execPath: process\.execPath \}\)/);
@@ -89,26 +90,54 @@ test("main.js uses the helpers; the Windows drive loop and PowerShell entry are 
   assert.match(m, /GEOSTRIX_FROZEN_SIDECAR/); // development only: the helper ignores it when packaged (tested above)
 });
 
-test("package.json: the Linux target is an x64 AppImage; the Windows and fuse settings are as they were", () => {
-  const pkg = JSON.parse(read("package.json")).build;
-  assert.deepEqual(pkg.linux.target, [{ target: "AppImage", arch: ["x64"] }]);
+test("package.json: the Linux targets are an x64 AppImage and an x64 deb named as a beta; the Windows and fuse settings are as they were", () => {
+  const raw = JSON.parse(read("package.json")), pkg = raw.build;
+  assert.deepEqual(pkg.linux.target, [{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] }]);
   assert.equal(pkg.linux.executableName, "geostrix"); assert.equal(pkg.linux.icon, "build/icon.png");
+  assert.equal(pkg.linux.artifactName, "GeoStrix-${version}-linux-beta.${ext}", "only the linux block names its files: the Windows names and latest.yml stay as they are");
+  assert.match(pkg.linux.maintainer, /^.+ <[^@\s]+@[^@\s]+>$/, "a deb needs a maintainer with an email");
+  assert.match(raw.homepage, /^https:\/\//, "a deb needs the project's url");
+  assert.equal(pkg.artifactName, undefined, "no top-level artifactName: it would rename the Windows installer");
   assert.deepEqual(pkg.win, { target: ["nsis"], icon: "build/icon.ico" });
   assert.equal(pkg.electronFuses.runAsNode, false);
 });
 
-test("linux.yml: only a push to a linux-* branch, read-only token, every action pinned, three jobs, the Windows workflows untouched", () => {
+test("linux.yml: a linux-* branch, a v* tag or a manual run only, read-only token, every action pinned, four jobs, the Windows workflows untouched", () => {
   const y = read(".github/workflows/linux.yml");
-  assert.match(y, /^on:\n  push:\n    branches: \["linux-\*"\]\n/m);
-  assert.doesNotMatch(y, /^\s+(tags|pull_request|workflow_dispatch|schedule|release):/m, "no other trigger: it cannot run for master, a tag or a pull request");
+  assert.match(y, /^on:\n  push:\n    branches: \["linux-\*"\]\n    tags: \["v\*"\]\n  workflow_dispatch:\n/m);
+  assert.doesNotMatch(y, /^\s+(pull_request|schedule|release):/m, "it cannot run for master or a pull request");
   assert.match(y, /^permissions:\n  contents: read\n/m); assert.doesNotMatch(y, /contents: write|GH_TOKEN|gh release/, "it publishes nothing");
   for (const u of y.match(/uses: \S+/g)) assert.match(u, /@[0-9a-f]{40}$|@[0-9a-f]{40} #/, `pinned: ${u}`);
-  assert.deepEqual([...y.matchAll(/^  ([a-z-]+):\n    (?:needs: \w+\n    )?runs-on:/gm)].map((x) => x[1]), ["engine", "engine-smoke", "app"]);
-  assert.match(y, /engine-smoke:\n    needs: engine/); assert.match(y, /app:\n    needs: engine/);
+  assert.deepEqual([...y.matchAll(/^  ([a-z-]+):\n    (?:needs: \w+\n    )?runs-on:/gm)].map((x) => x[1]), ["engine", "engine-smoke", "app", "installed"]);
+  assert.match(y, /engine-smoke:\n    needs: engine/); assert.match(y, /app:\n    needs: engine/); assert.match(y, /installed:\n    needs: app/);
   assert.match(y, /-r requirements\.txt -c constraints\.txt/); assert.match(y, /pyinstaller -c constraints\.txt/);
-  assert.match(y, /npx electron-builder --linux AppImage --publish never/);
+  assert.match(y, /npx electron-builder --linux --publish never/);
   assert.match(y, /node scripts\/smoke-linux\.mjs release\/linux-unpacked smoke-out/); assert.match(y, /smoke-linux\.mjs --stay/);
-  for (const f of [".github/workflows/release.yml", ".github/workflows/build.yml", ".github/workflows/sidecar.yml"]) assert.doesNotMatch(read(f), /AppImage|linux-unpacked|smoke-linux/, `${f} is untouched`);
+  for (const f of [".github/workflows/release.yml", ".github/workflows/build.yml", ".github/workflows/sidecar.yml"]) assert.doesNotMatch(read(f), /AppImage|linux-unpacked|smoke-linux|linux-beta/, `${f} is untouched`);
+});
+
+test("linux.yml: the .deb is installed with apt on 22.04 and 24.04 and started with the sandbox ON; the AppImage on 24.04 is only recorded; the artifact carries both files and their sums", () => {
+  const y = read(".github/workflows/linux.yml");
+  assert.match(y, /os: \[ubuntu-22\.04, ubuntu-24\.04\]/); assert.match(y, /sudo apt-get install -y "\$RUNNER_TEMP"\/beta\/GeoStrix-\*-linux-beta\.deb/);
+  assert.match(y, /node scripts\/smoke-linux\.mjs --stay --sandbox \/usr\/bin\/geostrix 25 smoke-out/);
+  assert.doesNotMatch(y.slice(y.indexOf("installed:")), /--no-sandbox/, "no --no-sandbox anywhere in the install job");
+  assert.match(y, /--stay --sandbox --record "\$AI"/); assert.match(y, /matrix\.os == 'ubuntu-24\.04'/);
+  assert.match(y, /name: GeoStrix-linux-beta\n[\s\S]*?release\/GeoStrix-\*-linux-beta\.AppImage\n\s+release\/GeoStrix-\*-linux-beta\.deb\n\s+release\/SHA256SUMS-linux\.txt/);
+});
+
+test("smoke-linux.mjs --sandbox starts the program without --no-sandbox and checks its renderers; --record never fails the run", { skip: process.platform === "win32" && "needs a POSIX shell script to run" }, () => {
+  const s = read("scripts/smoke-linux.mjs");
+  assert.match(s, /sandboxOn \? \["--disable-gpu"\] : \["--no-sandbox", "--disable-gpu"\]/);
+  assert.match(s, /Seccomp:\\s\*\(\\d\)/); assert.match(s, /process\.exit\(failed\.length && !record \? 1 : 0\)/);
+  const script = fileURLToPath(new URL("../scripts/smoke-linux.mjs", import.meta.url));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-smoke-4092b-"));
+  try {
+    const down = path.join(dir, "down.sh");
+    fs.writeFileSync(down, "#!/bin/sh\necho 'FATAL:zygote_host_impl_linux.cc The SUID sandbox helper binary was found, but is not configured correctly.' >&2\nexit 133\n", { mode: 0o755 });
+    const run = (...a) => spawnSync(process.execPath, [script, "--stay", ...a, down, "2", path.join(dir, "out")], { encoding: "utf8" });
+    const strict = run("--sandbox"); assert.equal(strict.status, 1); assert.match(strict.stdout, /FAIL  no fatal or sandbox line in its output/); assert.match(strict.stdout, /FAIL  its renderer processes run sandboxed/);
+    const rec = run("--sandbox", "--record"); assert.equal(rec.status, 0, rec.stdout); assert.match(rec.stdout, /FACT: started with the sandbox; exited early \(code 133/); assert.match(rec.stdout, /SUID sandbox helper/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("smoke-linux.mjs parses, and its --stay mode tells a program that stays up from one that dies", { skip: process.platform === "win32" && "needs a POSIX shell script to run" }, async () => {
@@ -157,4 +186,27 @@ test("a remembered database password is never kept under Linux's plain-text back
       assert.equal(fs.existsSync(path.join(dir, "db-credentials.json")), saves, `${backend}: nothing written without a real key store`);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
+});
+
+test("sign-release.ps1: the Linux beta files are attached only AFTER the Windows release is published and verified, never stop the script, and join SHA256SUMS.txt", () => {
+  const p = read("scripts/sign-release.ps1").replace(/\r\n/g, "\n");
+  assert.match(p, /\[switch\]\$SkipLinux/);
+  assert.match(p, /function Get-LinuxBeta\(/); assert.match(p, /--workflow linux\.yml/); assert.match(p, /"--name", "GeoStrix-linux-beta"/);
+  assert.match(p, /\$run\.conclusion -ne "success"/, "every job of the Linux run must have passed");
+  assert.match(p, /Total-Took # #4098\nWrite-Host ""\nWrite-Host "Published[^\n]*\n\n# TASKS\.csv #4092 - the Linux beta files, AFTER the Windows release/, "after the Windows 'Published' line, not before");
+  assert.ok(p.indexOf("gh release edit $Tag --repo $repo --draft=false --latest") < p.indexOf('Step "Linux beta files"'), "the draft is published first");
+  assert.match(p, /catch \{ Write-Host "  The Linux beta step failed \(the Windows release is not affected\)/);
+  assert.match(p, /gh release upload \$Tag \$up --repo \$repo --clobber/);
+  assert.doesNotMatch(p.slice(p.indexOf("function Get-LinuxBeta"), p.indexOf("# ---- the certificate")), /\bFail\b/, "the helper returns an answer, it never calls Fail");
+  assert.doesNotMatch(p, /Sign-File[^\n]*linux|signtool[^\n]*linux/i, "nothing Linux is signed");
+});
+
+test("sign-release.ps1 Get-LinuxBeta against a fake gh: success, a failed run, a bad checksum, a missing .deb, another version, a run still going", { skip: process.platform !== "win32" && "needs Windows PowerShell and a .cmd" }, () => {
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("./helpers/linuxBeta4092.ps1", import.meta.url)), "-Repo", fileURLToPath(new URL("..", import.meta.url))], { encoding: "utf8", timeout: 120000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /all passed/);
+});
+
+test("updates: Linux does not look for a feed that is not published (phase 2); Windows still checks", () => {
+  assert.equal(updateSupport("win32").checks, true); assert.equal(updateSupport("darwin").checks, true);
+  const l = updateSupport("linux"); assert.equal(l.checks, false); assert.match(l.message, /manual/);
 });
