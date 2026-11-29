@@ -770,11 +770,20 @@ ipcMain.handle("section-contacts", (_e, payload) => {
 // silently treated as "no autosave" - losing exactly the work it existed to protect). Async, so a
 // multi-MB autosave no longer blocks the main process either.
 
+// TASKS.csv #4107 — the smoke test of the real buttons (scripts/smoke-geochem-layout.mjs): in a development run (never a packaged app) with GEOSTRIX_AUTOSAVE_DIR set, a Save / Export
+// dialog is not shown: the file goes to that folder under its suggested name, as if chosen. Lets a script press Export PDF / SVG / PNG / CSV and read what was written.
+const autosaveDir = () => (!app.isPackaged && process.env.GEOSTRIX_AUTOSAVE_DIR ? path.resolve(process.env.GEOSTRIX_AUTOSAVE_DIR) : null);
+const pickSavePath = async (win, opts) => {
+  const dir = autosaveDir();
+  if (dir) { await fs.promises.mkdir(dir, { recursive: true }); return { canceled: false, filePath: path.join(dir, path.basename(String(opts.defaultPath || "file"))) }; }
+  return dialog.showSaveDialog(win, opts);
+};
+
 // ---------- PDF export ----------
 const PDF_PAGE_SIZES = new Set(["A0", "A1", "A2", "A3", "A4", "A5", "Legal", "Letter", "Tabloid"]); // TASKS.csv #398; A0-A2: #3383 (7), names printToPDF takes
 ipcMain.handle("export-pdf", async (ev, { suggestedName, pageSize, landscape, preferCSSPageSize }) => {
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
-  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+  const { canceled, filePath } = await pickSavePath(win, {
     title: "Export PDF",
     defaultPath: suggestedName || "layout.pdf",
     filters: [{ name: "PDF", extensions: ["pdf"] }],
@@ -826,7 +835,7 @@ ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding }) => {
 });
 ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding }) => {
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
-  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+  const { canceled, filePath } = await pickSavePath(win, {
     title: L("Save"), // #1119
     defaultPath: suggestedName,
     filters: filters || [{ name: L("All Files"), extensions: ["*"] }],
