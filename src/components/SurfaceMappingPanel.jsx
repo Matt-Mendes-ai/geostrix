@@ -74,7 +74,7 @@ export function skipReasons(w = {}, names = {}) { // names: the rows skipped for
 
 // the "?" the pane header gives a tool pane, here for the tab's home (both lists under one roof, no header)
 const HelpLink = ({ id, name }) => <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp(id)} aria-label={tr("Help: {name}", { name })}>?</button>; // the name is the tooltip a screen reader gets; a sighted user has the pane headers' wording
-export default function SurfaceMappingPanel({ pBtn, numInput, part = null }) { // part: "maps" | "structures" | null = both (TASKS.csv #458)
+export default function SurfaceMappingPanel({ pBtn, numInput, part = null, handedFiles = null, onHandedTaken = null }) { // part: "maps" | "structures" | null = both (TASKS.csv #458)
   const {
     project, terrain, projectIsEmpty, setEpsg, // #607
     mapLayers, addMapLayer, updateMapLayer, removeMapLayer, goToModule /* #2793 */,
@@ -517,6 +517,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null }) { /
     // or NAD27 mix-up is hundreds of metres).
     setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: project?.epsg ? String(project.epsg) : "" });
   };
+
+  useEffect(() => { if (handedFiles?.length) { readStructCsv(handedFiles); onHandedTaken?.(); } }, [handedFiles]); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
 
   const commitStructs = async () => {
     const p = pendingStruct;

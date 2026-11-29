@@ -15988,5 +15988,7 @@
   "Open Geological Mapping": "Abrir Mapeamento geológico",
   "Under half of them are inside: check the cut-off.": "Menos da metade está dentro: verifique o teor de corte.",
   "Import a geological map (unit polygons) and outcrop measurements in the Geological Mapping tab first.": "Importe um mapa geológico (polígonos de unidades) e medições de afloramento na aba Mapeamento geológico primeiro.",
-  "Once a geological map is loaded, the {n} drillhole(s) with a lithology log (of {m}) can be matched to its units here. Explicit surface can also fit map contacts to hole picks.": "Quando um mapa geológico for carregado, os {n} furos com descrição litológica (de {m}) podem ser associados aqui às suas unidades. Superfície explícita também pode ajustar os contatos do mapa com os picks dos furos."
+  "Once a geological map is loaded, the {n} drillhole(s) with a lithology log (of {m}) can be matched to its units here. Explicit surface can also fit map contacts to hole picks.": "Quando um mapa geológico for carregado, os {n} furos com descrição litológica (de {m}) podem ser associados aqui às suas unidades. Superfície explícita também pode ajustar os contatos do mapa com os picks dos furos.",
+  "No hole column: these read as outcrop structures.": "Sem coluna de furo: isto é lido como estruturas de afloramento.",
+  "Add to Outcrop structures": "Adicionar a Estruturas de afloramento"
 }

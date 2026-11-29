@@ -20,6 +20,7 @@ import NoticeLine from "./viewer/NoticeLine.jsx";
 import ContextGroup from "./viewer/ContextGroup.jsx";
 import MoreFold from "../components/MoreFold.jsx";
 import { useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo } from "./viewer/dataGeneration.js"; // TASKS.csv #3483 — the memos made again when a big table is replaced (a leak of every earlier generation)
+import { takeHandedStructureFiles, onStructureHandoff } from "../lib/structureHandoff.js"; // TASKS.csv #4128
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
 import { shareFenceAzimuth } from "../lib/fenceShare.js"; // TASKS.csv #4004
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
@@ -1140,12 +1141,14 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const sidebarTab = mode === "modelling" ? "modelling" : mode === "targeting" ? "targeting" : mode === "surface" ? "surface" : mode === "minedesign" ? "minedesign" : "home"; // #750 — no Predictive tab; surface: #820
   // TASKS.csv #458 — the tool shown in the sidebar ("task pane") — picked from the ribbon; null = only the
   // tab's data. Targeting opens on its planned-holes pane (its main job). Reset when the tab changes.
+  const [handedStructs, setHandedStructs] = useState(null); // TASKS.csv #4128 — outcrop measurements handed over by the import dialog (lib/structureHandoff.js); only the Geological Mapping instance takes them
   const [toolPane, setToolPane] = useState(mode === "targeting" ? "plan" : mode === "minedesign" ? "pit" : null);
   useEffect(() => { if (toolPane || interpretOpen) panelScrollRef.current?.scrollTo?.({ top: 0 }); }, [toolPane, interpretOpen]);
   // TASKS.csv #820 — a pane to open in the NEXT tab (e.g. Surface Geology's "Model it" -> 3D Modelling's Model from map)
   const pendingPaneRef = useRef(null);
   const minePaneRef = useRef("pit"); // #1360 — the Mine Design pane last open
   useEffect(() => { setToolPane(pendingPaneRef.current || (mode === "targeting" ? "plan" : mode === "minedesign" ? minePaneRef.current : null)); pendingPaneRef.current = null; }, [mode]);
+  useEffect(() => { if (mode !== "surface") return undefined; const run = () => { const f = takeHandedStructureFiles(); if (f) { setHandedStructs(f); setToolPane("sgStructs"); } }; run(); return onStructureHandoff(run); }, [mode]); // TASKS.csv #4128 — after the mode effect above, so its reset does not undo the pane
   useEffect(() => { if (mode === "minedesign" && toolPane) minePaneRef.current = toolPane; }, [mode, toolPane]);
   const surfaceTopRef = useRef(false); // TASKS.csv #3046 (4) — a map reads north up: the tab's first visit opens in Top view (as the Top button)
   useEffect(() => { if (mode !== "surface" || surfaceTopRef.current || !camState.current || !cameraRef.current?.__update) return; surfaceTopRef.current = true; camState.current.theta = 0; camState.current.phi = 0.02; cameraRef.current.__update(); }, [mode]);
@@ -5770,10 +5773,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   useEffect(() => { lastActivityRef.current = Date.now(); });
 
   // TASKS.csv #1152 / #1439 — the interpretation-lines or unit-polygon pane, on the 3D View and the Surface Geology sidebars
-  const toggleIdentify = () => { if (identify.on) { identify.stop(); return; } setRectZoomMode(false); setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setMeasureMode(null); setMeasurePts([]); identify.setOn(true); };
+  const toggleIdentify = () => { if (identify.on) { identify.stop(); return; } setRectZoomMode(false); setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setMeasureMode(null); setMeasurePts([]); identify.setOn(true); if (interpret.on) stopInterpret(); /* TASKS.csv #4129 — one tool at a time: Identify and a line / polygon being drawn took the same clicks */ };
   const openInterpret = (kind) => { if (interpretOpen) stopInterpret(); setInterpretOpen((v) => (v === kind ? false : kind)); };
   const interpretPane = interpretOpen && (<Suspense fallback={null}>{React.createElement(interpretOpen === "polygon" ? UnitPolygonPane : InterpretPane, { drawing: interpret, presetSurvey: interpret.survey,
-    onStart: () => { setRectZoomMode(false); setSectionMode(false); setMeasureMode(null); setMeasurePts([]); setPickHoleMode(false); setInterpret((s) => ({ ...s, on: true, points: [], ring: interpretOpen === "polygon" /* #2682 */ })); },
+    onStart: () => { setRectZoomMode(false); setSectionMode(false); setMeasureMode(null); setMeasurePts([]); setPickHoleMode(false); if (identify.on) identify.stop(); /* #4129 */ setInterpret((s) => ({ ...s, on: true, points: [], ring: interpretOpen === "polygon" /* #2682 */ })); },
     onUndo: () => setInterpret((s) => ({ ...s, points: s.points.slice(0, -1) })), onSnap: (v) => setInterpret((s) => ({ ...s, snap: v })) /* #2630 */, onLevel: (v) => setInterpret((s) => ({ ...s, level: Number.isFinite(v) ? v : null })), sliceRL: slice3d.on && slice3d.mode === "horizontal" && sliceExtent ? sliceExtent.y0 + slice3d.pos * (sliceExtent.y1 - sliceExtent.y0) + originRef.current.z : null /* #3972 */, view: { scene: sceneRef, camera: cameraRef, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef }, snapCtx: () => ({ traces: tracesRef.current, layers, visible: layerVisible }) /* #2767 */, onCancel: stopInterpret, onDone: stopInterpret, onClose: () => { setInterpretOpen(false); stopInterpret(); } })}</Suspense>);
   const assayChipCounts = useMemo(() => assayValueCounts(assays), [assays]); // #2374
   // TASKS.csv #3908 — the api the guided card (Model > Start here) gets; #3932 batch 2: an AI app's build_surface / build_grade_shell use it
@@ -6898,7 +6901,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane === "sgStructs" && paneHeader("Outcrop structures", Compass, "data")}
         <div hidden={!!interpretOpen}>{/* TASKS.csv #4070 part 5 (side 2's pass): with Unit polygons or Interpret open the map layers' and structures' step panes are hidden (two step bars, two gold buttons); mounted, so a pending import survives */}
         <Suspense fallback={null}>
-          <SurfaceMappingPanel part={toolPane === "sgMaps" ? "maps" : toolPane === "sgStructs" ? "structures" : null} pBtn={pBtn} numInput={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 70 }} />
+          <SurfaceMappingPanel handedFiles={handedStructs} onHandedTaken={() => setHandedStructs(null)} part={toolPane === "sgMaps" ? "maps" : toolPane === "sgStructs" ? "structures" : null} pBtn={pBtn} numInput={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 70 }} />
         </Suspense>
         </div>
         </>)}{/* TASKS.csv #820 */}

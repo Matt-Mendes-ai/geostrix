@@ -220,9 +220,11 @@ export function makeImportPipeline(ctx, h) {
   const importAsMapLayer = (file) => parseVectorFile(file, (data, err, meta) => {
     if (meta?.vector) { sendToMapLayers(file, meta.vector); return; }
     // TASKS.csv #4107 — a KML / KMZ / GPX / GeoJSON is a map file too (the dialog's "Add to Map layers" said "no rows found" for a KML it had just read)
-    if (LONLAT_MAP_FILE.test(file.name)) { lonLatMapLayers(file).then(async (layers) => { if (!layers.length) { setNotices((p) => [...p, notice("{name}: no usable line / polygon features.", { name: file.name })]); return; } for (const l of layers) await sendToMapLayers(file, l); }).catch((e) => setNotices((p) => [...p, unreadNotice(file, e?.message)])); return; }
+    if (LONLAT_MAP_FILE.test(file.name)) { addLonLatFile(file); return; }
     setNotices((p) => [...p, unreadNotice(file, err)]);
   });
+  // TASKS.csv #4127 — one reader for a KML / KMZ / GPX / GeoJSON as map layers: the dialog's button above, and a .gpx / .geojson dropped on the 3D View
+  const addLonLatFile = (file) => lonLatMapLayers(file).then(async (layers) => { if (!layers.length) { setNotices((p) => [...p, notice("{name}: no usable line / polygon features.", { name: file.name })]); return; } for (const l of layers) await sendToMapLayers(file, l); }).catch((e) => setNotices((p) => [...p, unreadNotice(file, e?.message)]));
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
 
   const openImportModal = (file, forceTarget, chosenLayer = null) => {
@@ -1330,6 +1332,8 @@ export function makeImportPipeline(ctx, h) {
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
     for (const f of voFiles) (await importVoxet(f, grouped.files)).forEach((name) => voSide.add(name));
     // TASKS.csv #3895 — Open Mining Format: the same reader as Geophysics > OMF (viewer/omfImport.js, loaded on the first .omf)
+    const lonLatFiles = grouped.files.filter((f) => /\.(gpx|geojson)$/i.test(f.name)); // TASKS.csv #4127 — to Map layers, as a KML's dialog button does (#4107); a .json is not taken for GeoJSON
+    for (const f of lonLatFiles) await addLonLatFile(f);
     const omfFiles = grouped.files.filter((f) => /\.omf$/i.test(f.name));
     if (omfFiles.length) { const { importOmfFile } = await import("./omfImport.js"); for (const f of omfFiles) await importOmfFile(f, { project, cellBudget: h.voxelCellBudget, addOmfObject: h.addOmfObject, addVoxelModel, setNotices }); }
     // TASKS.csv #600 (40958Z) — grids (.tif/.gxf), CAD lines / solids (.dxf) and .obj solids dropped here used to
@@ -1397,9 +1401,9 @@ export function makeImportPipeline(ctx, h) {
       advised.push(notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: xyzFiles.slice(0, 4).map((f) => f.name).join(", ") + (xyzFiles.length > 4 ? " …" : "") }));
     }
     if (advised.length) setNotices((p) => [...p, ...advised]);
-    const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
+    const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
     // TASKS.csv #3738 — the skipped files are NAMED ('1 unrecognized file(s) skipped' said nothing a person could act on)
-    const handledName = (f) => files.includes(f) || direct.includes(f) || voFiles.includes(f) || voSide.has(f.name) || /\.(msh|vs|edi|la[sz]|xyz|omf)$/i.test(f.name) || sideUsed.has(f) || ubcPaired.has(f) || meshAdvised.has(f) || invFiles.includes(f) || loneNamed.has(f) /* #4078 */ || !!unreadableFormatAdvice(f.name);
+    const handledName = (f) => files.includes(f) || direct.includes(f) || lonLatFiles.includes(f) || voFiles.includes(f) || voSide.has(f.name) || /\.(msh|vs|edi|la[sz]|xyz|omf)$/i.test(f.name) || sideUsed.has(f) || ubcPaired.has(f) || meshAdvised.has(f) || invFiles.includes(f) || loneNamed.has(f) /* #4078 */ || !!unreadableFormatAdvice(f.name);
     const skippedNames = [...grouped.files.filter((f) => !handledName(f)), ...grouped.unmatched].map((f) => f.name);
     { // TASKS.csv #3737 — a skipped file that reads as a text table (.sur, .tx ...) is named as one, with the way in
       const tableLike = [];
@@ -1408,7 +1412,7 @@ export function makeImportPipeline(ctx, h) {
     }
     const skippedNotice = () => (skippedNames.length ? notice("{skipped} unrecognized file(s) skipped: {names}.", { skipped: skippedNames.length, names: skippedNames.slice(0, 4).join(", ") + (skippedNames.length > 4 ? " …" : "") }) : notice("{skipped} unrecognized file(s) skipped.", { skipped }));
     if (!files.length) {
-      if (!direct.length && !advised.length && !mshCount && !voFiles.length && !omfFiles.length) setNotices((p) => [...p, notice("Not imported from this drop: {names}. Dropped here, StrixViewer reads .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml / .kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files and Open Mining Format (.omf); point surveys (.xyz) open on the Geophysics tab.", { names: grouped.files.slice(0, 4).map((f) => f.name).join(", ") + (grouped.files.length > 4 ? " …" : "") })]); // #3212 — the file named; an info, not a red notice left on screen
+      if (!direct.length && !advised.length && !mshCount && !voFiles.length && !omfFiles.length && !lonLatFiles.length) setNotices((p) => [...p, notice("Not imported from this drop: {names}. Dropped here, StrixViewer reads .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml / .kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files and Open Mining Format (.omf); point surveys (.xyz) open on the Geophysics tab.", { names: grouped.files.slice(0, 4).map((f) => f.name).join(", ") + (grouped.files.length > 4 ? " …" : "") })]); // #3212 — the file named; an info, not a red notice left on screen
       else if (skipped) setNotices((p) => [...p, skippedNotice()]);
       return;
     }
