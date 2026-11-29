@@ -20,6 +20,7 @@ import NoticeLine from "./viewer/NoticeLine.jsx";
 import ContextGroup from "./viewer/ContextGroup.jsx";
 import MoreFold from "../components/MoreFold.jsx";
 import { useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo } from "./viewer/dataGeneration.js"; // TASKS.csv #3483 — the memos made again when a big table is replaced (a leak of every earlier generation)
+import { takeHandedStructureFiles, onStructureHandoff } from "../lib/structureHandoff.js"; // TASKS.csv #4128
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565; requestModuleAction: #1417
 import { shareFenceAzimuth } from "../lib/fenceShare.js"; // TASKS.csv #4004
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
@@ -1137,12 +1138,14 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const sidebarTab = mode === "modelling" ? "modelling" : mode === "targeting" ? "targeting" : mode === "surface" ? "surface" : mode === "minedesign" ? "minedesign" : "home"; // #750 — no Predictive tab; surface: #820
   // TASKS.csv #458 — the tool shown in the sidebar ("task pane") — picked from the ribbon; null = only the
   // tab's data. Targeting opens on its planned-holes pane (its main job). Reset when the tab changes.
+  const [handedStructs, setHandedStructs] = useState(null); // TASKS.csv #4128 — outcrop measurements handed over by the import dialog (lib/structureHandoff.js); only the Geological Mapping instance takes them
   const [toolPane, setToolPane] = useState(mode === "targeting" ? "plan" : mode === "minedesign" ? "pit" : null);
   useEffect(() => { if (toolPane || interpretOpen) panelScrollRef.current?.scrollTo?.({ top: 0 }); }, [toolPane, interpretOpen]);
   // TASKS.csv #820 — a pane to open in the NEXT tab (e.g. Surface Geology's "Model it" -> 3D Modelling's Model from map)
   const pendingPaneRef = useRef(null);
   const minePaneRef = useRef("pit"); // #1360 — the Mine Design pane last open
   useEffect(() => { setToolPane(pendingPaneRef.current || (mode === "targeting" ? "plan" : mode === "minedesign" ? minePaneRef.current : null)); pendingPaneRef.current = null; }, [mode]);
+  useEffect(() => { if (mode !== "surface") return undefined; const run = () => { const f = takeHandedStructureFiles(); if (f) { setHandedStructs(f); setToolPane("sgStructs"); } }; run(); return onStructureHandoff(run); }, [mode]); // TASKS.csv #4128 — after the mode effect above, so its reset does not undo the pane
   useEffect(() => { if (mode === "minedesign" && toolPane) minePaneRef.current = toolPane; }, [mode, toolPane]);
   const surfaceTopRef = useRef(false); // TASKS.csv #3046 (4) — a map reads north up: the tab's first visit opens in Top view (as the Top button)
   useEffect(() => { if (mode !== "surface" || surfaceTopRef.current || !camState.current || !cameraRef.current?.__update) return; surfaceTopRef.current = true; camState.current.theta = 0; camState.current.phi = 0.02; cameraRef.current.__update(); }, [mode]);
@@ -1248,7 +1251,6 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [modelArea, setModelArea] = useState("all");
   const [fenceArea, setFenceArea] = useState(null); // TASKS.csv #3971 — the fence series' area: null (all the drilling) | { kind: "box", box } | { kind: "boundary", id } (lib/fenceBox.js)
   // TASKS.csv #4004 — the Maps plan draws and edits the same box: it sends the change here, and reads the azimuth from fenceShare
-  useModuleAction(["structures-drop"], () => setToolPane("sgStructs")); // TASKS.csv #4128 — a table of outcrop measurements handed over by the import dialog: the Outcrop structures pane takes it (SurfaceMappingPanel)
   useModuleAction(["fence-area"], (a, area) => setFenceArea(area || null));
   const { unitLayers, unitField, setUnitField, unitFields } = useUnitSource(layers, customLayers); // #2378, #2529 — which Lithology field is the unit
   // TASKS.csv #3266 — the interval angles with a beta (a fault-zone layer, the Veins layer) oriented as the structure picks are: they join the
@@ -6895,7 +6897,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane === "sgStructs" && paneHeader("Outcrop structures", Compass, "data")}
         <div hidden={!!interpretOpen}>{/* TASKS.csv #4070 part 5 (side 2's pass): with Unit polygons or Interpret open the map layers' and structures' step panes are hidden (two step bars, two gold buttons); mounted, so a pending import survives */}
         <Suspense fallback={null}>
-          <SurfaceMappingPanel part={toolPane === "sgMaps" ? "maps" : toolPane === "sgStructs" ? "structures" : null} pBtn={pBtn} numInput={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 70 }} />
+          <SurfaceMappingPanel handedFiles={handedStructs} onHandedTaken={() => setHandedStructs(null)} part={toolPane === "sgMaps" ? "maps" : toolPane === "sgStructs" ? "structures" : null} pBtn={pBtn} numInput={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", width: 70 }} />
         </Suspense>
         </div>
         </>)}{/* TASKS.csv #820 */}

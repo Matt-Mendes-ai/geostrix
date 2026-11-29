@@ -25,10 +25,11 @@ test("#4128 what is not outcrop measurements is not offered the button", () => {
 test("#4128 the dialog offers it before the station-table pointer, only when no hole column is mapped, and hands the file over", () => {
   const modal = read("../src/components/ImportMappingModal.jsx");
   assert.match(modal, /missingRequired\.some\(\(f\) => f\.key === "hole_id"\) && modal\.file && !MAP_FILE\.test\(modal\.file\.name \|\| ""\) && looksLikeSurfaceStructures\(modal\.headers\)/);
-  assert.match(modal, /goToModule\("surface"\); requestModuleAction\("structures-drop", \{ files: \[file\] \}\)/);
+  assert.match(modal, /goToModule\("surface"\); handStructureFiles\(\[file\]\);/);
   assert.match(modal, /!looksLikeSurfaceStructures\(modal\.headers\) && looksLikeStationTable\(modal\.headers\)/, "the two pointers never show together");
-  assert.match(read("../src/components/SurfaceMappingPanel.jsx"), /useModuleAction\(\["structures-drop"\], \(_a, p\) => \{ if \(p\?\.files\?\.length\) readStructCsv\(p\.files\); \}\);/);
-  assert.match(read("../src/modules/ViewerModule.jsx"), /useModuleAction\(\["structures-drop"\], \(\) => setToolPane\("sgStructs"\)\);/);
+  // not a module action: the first listener (the StrixViewer instance, same panel mounted) would consume it before the lazily mounted Geological Mapping one (found live)
+  assert.match(read("../src/components/SurfaceMappingPanel.jsx"), /useEffect\(\(\) => \{ if \(handedFiles\?\.length\) \{ readStructCsv\(handedFiles\); onHandedTaken\?\.\(\); \} \}, \[handedFiles\]\);/);
+  assert.match(read("../src/modules/ViewerModule.jsx"), /if \(mode !== "surface"\) return undefined; const run = \(\) => \{ const f = takeHandedStructureFiles\(\); if \(f\) \{ setHandedStructs\(f\); setToolPane\("sgStructs"\); \} \}; run\(\); return onStructureHandoff\(run\);/);
 });
 
 test("#4128 both new strings are in every language", () => {
@@ -46,4 +47,16 @@ test("#4129 Finish waits for the unit's name (and says why); Identify and drawin
   const vm = read("../src/modules/ViewerModule.jsx");
   assert.match(vm, /identify\.setOn\(true\); if \(interpret\.on\) stopInterpret\(\);/, "turning Identify on ends a line being drawn");
   assert.match(vm, /setPickHoleMode\(false\); if \(identify\.on\) identify\.stop\(\); \/\* #4129 \*\/ setInterpret/, "starting a line / polygon turns Identify off");
+});
+
+import { handStructureFiles, takeHandedStructureFiles, onStructureHandoff } from "../src/lib/structureHandoff.js";
+test("#4128 the hand-over waits for the instance that takes it, once", () => {
+  globalThis.window = new EventTarget(); let heard = 0; const off = onStructureHandoff(() => { heard++; });
+  assert.equal(takeHandedStructureFiles(), null);
+  handStructureFiles(["a.csv"]);
+  assert.equal(heard, 1);
+  assert.deepEqual(takeHandedStructureFiles(), ["a.csv"]);
+  assert.equal(takeHandedStructureFiles(), null, "taken once");
+  handStructureFiles([]); assert.equal(heard, 1, "nothing to hand over: no event");
+  off(); delete globalThis.window;
 });

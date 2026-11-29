@@ -18,7 +18,6 @@ import { parseShapefileZip, parseShapefileParts, listZipNames, readZipEntries } 
 import { parseGeoPackage } from "../lib/gpkg.js";
 import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
-import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #4128
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
 import { askAdoptCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ } from "../lib/mapLayers.js";
@@ -75,7 +74,7 @@ export function skipReasons(w = {}, names = {}) { // names: the rows skipped for
 
 // the "?" the pane header gives a tool pane, here for the tab's home (both lists under one roof, no header)
 const HelpLink = ({ id, name }) => <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp(id)} aria-label={tr("Help: {name}", { name })}>?</button>; // the name is the tooltip a screen reader gets; a sighted user has the pane headers' wording
-export default function SurfaceMappingPanel({ pBtn, numInput, part = null }) { // part: "maps" | "structures" | null = both (TASKS.csv #458)
+export default function SurfaceMappingPanel({ pBtn, numInput, part = null, handedFiles = null, onHandedTaken = null }) { // part: "maps" | "structures" | null = both (TASKS.csv #458)
   const {
     project, terrain, projectIsEmpty, setEpsg, // #607
     mapLayers, addMapLayer, updateMapLayer, removeMapLayer, goToModule /* #2793 */,
@@ -85,7 +84,6 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null }) { /
   const qmlInput = useRef(null);
   const qmlTargetRef = useRef(null);
   const structInput = useRef(null);
-  useModuleAction(["structures-drop"], (_a, p) => { if (p?.files?.length) readStructCsv(p.files); }); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
   const sampleStructs = useMemo(() => structureRowsFromSamples(surfaceSamples), [surfaceSamples]); // TASKS.csv #3842
   const [mapMsg, setMapMsg] = useState(null);
   const [structMsg, setStructMsg] = useState(null);
@@ -519,6 +517,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null }) { /
     // or NAD27 mix-up is hundreds of metres).
     setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: project?.epsg ? String(project.epsg) : "" });
   };
+
+  useEffect(() => { if (handedFiles?.length) { readStructCsv(handedFiles); onHandedTaken?.(); } }, [handedFiles]); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
 
   const commitStructs = async () => {
     const p = pendingStruct;
