@@ -27,6 +27,13 @@ export function sampleTypeClass(t) {
   return null; // unrecognised label -> fall back to the other rules
 }
 export const knownHoleIds = () => registeredHoles;
+// TASKS.csv #4115 — the third rule (a hole_id that looks like a QC insert) is a guess: an ordinary sample called "STD-12" or "BLK-3" would
+// leave the grade tools. The project can switch it off (project.qcByName === false, registered by the store); then only a sample-type
+// column marks QC. `qcNameVersion` changes with the switch, so a result cached per assay list is not reused across it.
+let nameRule = true, nameVersion = 0;
+export function setQcByName(on) { const next = on !== false; if (next !== nameRule) { nameRule = next; nameVersion++; } }
+export const qcByNameOn = () => nameRule;
+export const qcNameVersion = () => nameVersion;
 // TASKS.csv #1673 — a pXRF reading, not a lab grade (qaqc.js's notes). TASKS.csv #3159: moved here from qaqc.js, which the 3D view's
 // import of it had put in the startup bundle; qaqc.js re-exports it.
 export const isPxrfRow = (a) => a?.source === "pXRF";
