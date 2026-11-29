@@ -235,6 +235,7 @@ export default function GeochemModule() {
   const [publicOpen, setPublicOpen] = useState(false); // TASKS.csv #846
   const [domainsOpen, setDomainsOpen] = useState(false); // TASKS.csv #852
   const [levellingOpen, setLevellingOpen] = useState(false); // TASKS.csv #1001
+  useModuleAction(["mcp-level-surveys"], (_a, p) => { setLevellingOpen(true); requestModuleAction("mcp-levelling-run", p); }); // TASKS.csv #4093 (batch 5): level_surveys opens the Level surveys dialog and runs it (components/useMcpLevelling.js)
   const [qaqcOpen, setQaqcOpen] = useState(false);
   const [sqlOpen, setSqlOpen] = useState(false);
   const [notices, setNotices] = useTabNotices(useStore().activeTabId); // #1203

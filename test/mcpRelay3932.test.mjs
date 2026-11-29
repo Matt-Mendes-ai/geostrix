@@ -59,6 +59,7 @@ function standInPanes(s) {
     if (action === "mcp-make-sheet") p.reply({ ok: true, name: "Plan map", ids: ["pm"] });
     else if (action === "mcp-filter-raster") p.reply({ ok: true, changed: "raster", name: "Mag TMI - First vertical derivative (1VD)", ids: ["rf"], filter: "vd1", units: "nT/m" });
     else if (action === "mcp-grid-holes") p.reply({ ok: true, changed: "raster", name: "Au highest per hole IDW 50 m", ids: ["rh"], source: "holes", value: "Au", statistic: "max", method: "idw", cells: "30 x 20" });
+    else if (action === "mcp-level-surveys") p.reply({ ok: true, changed: "calculated element", name: "Cu_lev", element: "Cu", medium: "soil", method: "ties", tie_sites: 14, factor: 1.35, levelled_samples: 120, reference_samples: 80 });
     else if (action === "mcp-anomaly-score") p.reply({ ok: true, changed: "calculated element", name: "MCD_score", source: "surface", samples_scored: 24, elements: ["Cu", "Zn", "Pb"], above_line: 1 });
     else if (action === "mcp-grid-run") p.reply({ ok: true, changed: "raster", name: "mag.csv min. curvature 25 m", ids: ["rg"], survey: "mag.csv", method: "mincurv", cells: "120 x 80" });
     else if (action === "mcp-view") p.reply(viewAction({ ...v, sections: s.sections }, p));
@@ -97,6 +98,7 @@ const CALLS = [ // each change tool with arguments its schema accepts
   ["grid_survey", { survey: "mag.csv", method: "mincurv", cell_m: 25 }],
   ["grid_hole_values", { source: "holes", value: "Au", statistic: "max" }], // #4093 piece C
   ["anomaly_score", { source: "surface", elements: ["Cu", "Zn", "Pb"] }],
+  ["level_surveys", { element: "Cu", reference: "project samples", survey: "Public 2012", method: "ties" }], // #4093 piece D
 ];
 
 test("#3932 through the PowerShell relay, as Claude Desktop starts it: every change tool refused with the switch off (the window never sees one), then each done with it on", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {

@@ -13648,8 +13648,6 @@
   "QC samples (standards, blanks, duplicates) are excluded.": "Les échantillons de contrôle (étalons, blancs, doublons) sont exclus.",
   "added the satellite image '{name}'": "a ajouté l'image satellite « {name} »",
   "added the terrain '{name}'": "a ajouté le terrain « {name} »",
-  "drew the holes in one colour": "a dessiné les sondages d'une seule couleur",
-  "coloured the holes by {field}": "a coloré les sondages selon {field}",
   "showed the {symbol} grades along the holes": "a affiché les teneurs en {symbol} le long des sondages",
   "showed {layers}": "a affiché {layers}",
   "hid {layers}": "a masqué {layers}",
@@ -15244,7 +15242,6 @@
   "Average the thermal bands 3 × 3 (about 270 m): their speckle is as wide as an index of a few per cent. Scan-line stripes and pixels colder than 0 °C are always taken out.": "Moyenner les bandes thermiques 3 × 3 (environ 270 m) : leur moucheture est aussi large qu'un indice de quelques pour cent. Les rayures de balayage et les pixels plus froids que 0 °C sont toujours retirés.",
   "built the fault '{name}'": "a construit la faille « {name} »",
   "built the fault '{name}' as {n} sheets": "a construit la faille « {name} » en {n} feuillets",
-  "built the model from the map '{name}'": "a construit le modèle à partir de la carte « {name} »",
   "a downhole configuration (CONFIG:{v})": "une configuration de sondage (CONFIG:{v})",
   "IP phase (mrad, optional)": "Phase IP (mrad, facultatif)",
   "IP phase ± %, floor mrad": "Phase IP ± %, plancher mrad",
@@ -15886,7 +15883,6 @@
   "{n} pierce point(s), {z} of them holes with no intercept (read as 0).": "{n} point(s) de percée, dont {z} sondages sans intersection (lus comme 0).",
   "{vertices} vertices under the brush.": "{vertices} sommets sous le pinceau.",
   "saved {symbol}'s {rule} threshold": "a enregistré le seuil {rule} pour {symbol}",
-  "showed the {layer} log": "a affiché le log {layer}",
   "added the raster '{name}'": "a ajouté le raster « {name} »",
   "fitted the view": "a ajusté la vue",
   "opened section '{name}'": "a ouvert la coupe « {name} »",
@@ -16011,5 +16007,10 @@
   "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "Conducteur en rouge, résistant en bleu; sous la profondeur d'investigation en tirets, une supposition. Un modèle 1D est faux sous un conducteur 3D.",
   "Add the file's NOISE to each reading's uncertainty: late gates below it count for little": "Ajouter le NOISE du fichier à l'incertitude de chaque lecture : les fenêtres tardives sous lui comptent peu",
   "Each survey is coloured on its own 2–98 percentile range until its legend below is edited.": "Chaque levé est coloré sur sa propre plage des percentiles 2–98 jusqu'à ce que sa légende ci-dessous soit modifiée.",
-  "Not inverted: no normalization in the file. Invert the .PEM.": "Non inversé : le fichier n'indique pas sa normalisation. Inversez le .PEM."
+  "Not inverted: no normalization in the file. Invert the .PEM.": "Non inversé : le fichier n'indique pas sa normalisation. Inversez le .PEM.",
+  "added the levelled column '{name}'": "a ajouté la colonne nivelée « {name} »",
+  "drew holes in one colour": "a dessiné les sondages d'une seule couleur",
+  "coloured holes by {field}": "a coloré les sondages selon {field}",
+  "built the model from map '{name}'": "a construit le modèle à partir de la carte « {name} »",
+  "showed {layer} log": "a affiché le log {layer}"
 }

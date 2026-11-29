@@ -13648,8 +13648,6 @@
   "QC samples (standards, blanks, duplicates) are excluded.": "As amostras de controle (padrões, brancos, duplicatas) são excluídas.",
   "added the satellite image '{name}'": "adicionou a imagem de satélite '{name}'",
   "added the terrain '{name}'": "adicionou o terreno '{name}'",
-  "drew the holes in one colour": "desenhou os furos em uma só cor",
-  "coloured the holes by {field}": "coloriu os furos por {field}",
   "showed the {symbol} grades along the holes": "mostrou os teores de {symbol} ao longo dos furos",
   "showed {layers}": "mostrou {layers}",
   "hid {layers}": "ocultou {layers}",
@@ -15244,7 +15242,6 @@
   "Average the thermal bands 3 × 3 (about 270 m): their speckle is as wide as an index of a few per cent. Scan-line stripes and pixels colder than 0 °C are always taken out.": "Calcular a média das bandas térmicas 3 × 3 (cerca de 270 m): o seu pontilhado é tão largo quanto um índice de poucos por cento. As listras de varredura e os pixels mais frios que 0 °C são sempre retirados.",
   "built the fault '{name}'": "construiu a falha '{name}'",
   "built the fault '{name}' as {n} sheets": "construiu a falha '{name}' em {n} lâminas",
-  "built the model from the map '{name}'": "construiu o modelo a partir do mapa '{name}'",
   "a downhole configuration (CONFIG:{v})": "uma configuração de furo (CONFIG:{v})",
   "IP phase (mrad, optional)": "Fase IP (mrad, opcional)",
   "IP phase ± %, floor mrad": "Fase IP ± %, piso mrad",
@@ -15886,7 +15883,6 @@
   "{n} pierce point(s), {z} of them holes with no intercept (read as 0).": "{n} ponto(s) de interseção, {z} deles furos sem interseção (lidos como 0).",
   "{vertices} vertices under the brush.": "{vertices} vértices sob o pincel.",
   "saved {symbol}'s {rule} threshold": "salvou o limiar {rule} de {symbol}",
-  "showed the {layer} log": "mostrou o registro {layer}",
   "added the raster '{name}'": "adicionou o raster '{name}'",
   "fitted the view": "ajustou a vista",
   "opened section '{name}'": "abriu a seção '{name}'",
@@ -16011,5 +16007,10 @@
   "Red conductive, blue resistive; below the dashed depth of investigation, a guess. 1D is wrong under a 3D conductor.": "Condutor em vermelho, resistivo em azul; abaixo da linha tracejada da profundidade de investigação, uma suposição. Um modelo 1D é errado sob um condutor 3D.",
   "Add the file's NOISE to each reading's uncertainty: late gates below it count for little": "Somar o NOISE do arquivo à incerteza de cada leitura: as janelas tardias abaixo dele contam pouco",
   "Each survey is coloured on its own 2–98 percentile range until its legend below is edited.": "Cada levantamento é colorido no seu próprio intervalo do percentil 2–98 até a sua legenda abaixo ser editada.",
-  "Not inverted: no normalization in the file. Invert the .PEM.": "Não invertido: o arquivo não indica sua normalização. Inverta o .PEM."
+  "Not inverted: no normalization in the file. Invert the .PEM.": "Não invertido: o arquivo não indica sua normalização. Inverta o .PEM.",
+  "added the levelled column '{name}'": "adicionou a coluna nivelada '{name}'",
+  "drew holes in one colour": "desenhou os furos em uma só cor",
+  "coloured holes by {field}": "coloriu os furos por {field}",
+  "built the model from map '{name}'": "construiu o modelo a partir do mapa '{name}'",
+  "showed {layer} log": "mostrou o registro {layer}"
 }
