@@ -45,3 +45,11 @@ test("#4149 both strings are in every language", () => {
     for (const k of ["{n} hole id(s) have no collar: {ids}.", "Use the collars' ids: {list}."]) assert.ok(j[k] && j[k] !== k, `${l}: ${k}`);
   }
 });
+
+import { holeRows } from "../src/lib/surveyCollarCheck.js";
+test("#4149 a row whose hole id is the text NULL / NA is not a hole with no collar (found live on a SWIR log)", () => {
+  const r = rows(["NULL", "1", "NA", "", "2", "n/a"]);
+  assert.deepEqual(holeRows(r, "HoleID").map((x) => x.HoleID), ["1", "", "2"], "NULL / NA / n/a left out; a blank stays for the commit's own 'no hole id' count");
+  assert.deepEqual(surveyIdsWithoutCollar(holeRows(r, "HoleID"), collars, "HoleID").ids, ["1", "2"]);
+  assert.ok(collarIdMap(["1", "2"], collars), "so the id map can be offered");
+});

@@ -53,7 +53,7 @@ import { fullestTypeColumn } from "../../lib/downholeTableGuess.js"; // TASKS.cs
 import { holeTypeColumn, normalizeHoleType } from "../../lib/holeType.js"; // TASKS.csv #2161
 import { dateColumnReader, withDateFields } from "../../lib/dateColumns.js"; // TASKS.csv #3075
 import { loggedCodeSpellings, withLogColours } from "../../lib/logColours.js"; // TASKS.csv #3043
-import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap } from "../../lib/surveyCollarCheck.js"; // TASKS.csv #3202
+import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap, holeRows } from "../../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { eventNotes } from "../../lib/downholeEvents.js"; // TASKS.csv #2317
 import { applyRowFilter, defaultRowFilter, overlapSummary, overlapWorthSaying } from "../../lib/importRowFilter.js"; // TASKS.csv #2330; overlap: #2391
 import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.js";
@@ -431,9 +431,9 @@ export function makeImportPipeline(ctx, h) {
     let allRows = filteredRows;
     if (target !== "collars" && target !== "survey" && mapping?.hole_id) {
       const liveCollars = importStateRef.current.collars || [];
-      let nc = surveyIdsWithoutCollar(allRows, liveCollars, mapping.hole_id);
+      let nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id), liveCollars, mapping.hole_id);
       const idMap = nc && data.mapCollarIds ? collarIdMap(nc.ids, liveCollars) : null;
-      if (idMap) { allRows = allRows.map((r) => { const k = String(r[mapping.hole_id] ?? "").trim(); return idMap.map[k] ? { ...r, [mapping.hole_id]: idMap.map[k] } : r; }); nc = surveyIdsWithoutCollar(allRows, liveCollars, mapping.hole_id); }
+      if (idMap) { allRows = allRows.map((r) => { const k = String(r[mapping.hole_id] ?? "").trim(); return idMap.map[k] ? { ...r, [mapping.hole_id]: idMap.map[k] } : r; }); nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id), liveCollars, mapping.hole_id); }
       if (nc) setNotices((p) => [...p, `${fileName}: ${noCollarText(nc)}`]);
     }
     // TASKS.csv #2391 — an interval table whose rows overlap within a hole: say how many, and the column that probably marks the out-of-date ones

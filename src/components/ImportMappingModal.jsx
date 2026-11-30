@@ -31,7 +31,7 @@ const numericCodes = (rows, col) => {
 };
 import { mineralPlan } from "../lib/perMineralColumns.js"; // TASKS.csv #3205
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2330 — only rows where a column is some values (a Superseded flag pre-set)
-import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap } from "../lib/surveyCollarCheck.js"; // TASKS.csv #3202
+import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap, holeRows } from "../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { looksLikeStationTable } from "../lib/geophysColumns.js"; // TASKS.csv #2848
 import { looksLikeSurfaceStructures } from "../lib/mapStructures.js"; // TASKS.csv #4128
 import { handStructureFiles } from "../lib/structureHandoff.js"; // TASKS.csv #4128
@@ -87,7 +87,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #4149 — any other downhole table whose ids match no collar (a SWIR log on holes '1' to '5' beside RCKD-24-001 ...): said here, with the id map to tick when it is exact
   const layerNoCollar = useMemo(() => {
     if (modal.target === "survey" || modal.target === "collars" || !modal.mapping?.hole_id || !svCollars.length) return null;
-    const nc = surveyIdsWithoutCollar(modal.allRows || modal.sampleRows || [], svCollars, modal.mapping.hole_id);
+    const nc = surveyIdsWithoutCollar(holeRows(modal.allRows || modal.sampleRows || [], modal.mapping.hole_id), svCollars, modal.mapping.hole_id);
     return nc ? { nc, map: collarIdMap(nc.ids, svCollars) } : null;
   }, [modal.target, modal.mapping?.hole_id, modal.allRows, modal.sampleRows, svCollars]);
   // TASKS.csv #3529 — a density column whose middle value is not a t/m³ figure (kg/m³, a weight) is said before the import, not after the tonnes are wrong

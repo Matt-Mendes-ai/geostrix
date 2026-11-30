@@ -28,3 +28,5 @@ export function collarIdMap(ids, collars) {
   }
   return { map, list: idList(ids.map((id) => `${id} → ${map[id]}`), 3) };
 }
+// TASKS.csv #4149 (found live on the SWIR log) — a row whose hole id is the text NULL / NA is a surface sample or a blank, not a hole with no collar: left out of the check
+export const holeRows = (rows, col) => (rows || []).filter((r) => !/^(null|na|n\/a|nan|none|-)$/i.test(String(r?.[col] ?? "").trim()));
