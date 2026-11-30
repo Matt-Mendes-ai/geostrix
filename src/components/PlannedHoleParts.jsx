@@ -16,6 +16,7 @@ import { drilledDefaults } from "../lib/plannedDefaults.js"; // TASKS.csv #2450
 import { costByType, fixedCosts, FIXED_KEYS, collarHoleTypes } from "../lib/drillProgram.js"; // TASKS.csv #2581
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2581 — the rates are kept with the project
 import { collarGround, collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2100 — the ground between the collars when there is no terrain; underground: #2251 / #2253
+import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818
 import { nextHoleId } from "../lib/holeSeries.js"; // TASKS.csv #3347
 
@@ -27,6 +28,7 @@ import CollarPicker from "./CollarPicker.jsx"; // TASKS.csv #2104
 import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 — a line / grid of holes
 import MoreFold from "./MoreFold.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
+import { requestStep } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
 import { plannedHolesFromRows } from "../lib/plannedImport.js"; // TASKS.csv #2651
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2702
 import { parseTableText } from "../lib/tabular.js"; // TASKS.csv #2651
@@ -118,6 +120,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const [target, setTarget] = useState({ x: "", y: "", z: "" });
   const lastPreset = useRef(null);
   const [aimOpen, setAimOpen] = useState(false); // TASKS.csv #4070 part 3 — the aim-at-a-target fold, open when a target arrives
+  const [handNote, setHandNote] = useState(null); // TASKS.csv #4271 — what arrived from the Evidence overlay / Undrilled zones, said where it lands
   const [upward, setUpward] = useState(false);
   // TASKS.csv #2651 — planned holes from a CSV: the rig sheet's columns (name, E, N, Elev, azimuth, dip, length), GeoStrix's own export included
   const importRef = useRef(null);
@@ -164,6 +167,9 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     lastPreset.current = presetTarget; appliedPresets.add(presetTarget);
     const r = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : ""); // #1456 — an overlay's place has no elevation: left blank to type
     setTarget({ x: r(presetTarget.x), y: r(presetTarget.y), z: r(presetTarget.z) }); setAimOpen(true); // #4070: a target handed over opens the aim fold
+    // TASKS.csv #4271 (Kendal review) — the pane opened on step 1 (blank E / N / Elev) or on the holes list with the target in a fold on step 2, and nothing said what had arrived: it opens on Direction, says so
+    requestStep("plan", "direction");
+    setHandNote(Number.isFinite(presetTarget.z) ? tr("Target from the place you chose: E {x}, N {y}, Elev {z}.", { x: Math.round(presetTarget.x).toLocaleString(), y: Math.round(presetTarget.y).toLocaleString(), z: r(presetTarget.z) }) : tr("Target from the place you chose: E {x}, N {y}. Type its Elev to solve.", { x: Math.round(presetTarget.x).toLocaleString(), y: Math.round(presetTarget.y).toLocaleString() }));
   }, [presetTarget]);
   const set = (k, v) => setDraft((p) => ({ ...p, [k]: v }));
   // TASKS.csv #2257 — a typed collar is a new one: the notes about the solved / picked one (above the collar, the picked Elev) go
@@ -172,7 +178,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const [pickInForm, setPickInForm] = useState(false); // #1838 — the pick's no-terrain note belongs to a pick that is in the form
   useEffect(() => {
     if (!pickedPoint || pickedPoint === lastAppliedPick.current || appliedPicks.has(pickedPoint)) return; // #1838
-    lastAppliedPick.current = pickedPoint; appliedPicks.add(pickedPoint); setPickInForm(true);
+    lastAppliedPick.current = pickedPoint; appliedPicks.add(pickedPoint); setPickInForm(true); requestStep("plan", "collar"); // #4271 — a picked collar lands on step 1, where it shows
     const fc = !pickedPoint.on && collarZ ? collarFillAt(collarZ, siteSpacing, pickedPoint.x, pickedPoint.y) : null; // #2100 — the click hit nothing; #3335 — judged by the site spacing
     if (fc?.far) { // #3335 — too far from any collar: the E / N are kept, no Elev is made up
       setDraft((p) => ({ ...p, x: Math.round(pickedPoint.x * 10) / 10, y: Math.round(pickedPoint.y * 10) / 10, z: "" }));
@@ -304,6 +310,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       {shallow && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{tr("Dip {d}° is shallow: flatter than about {s}° a rig is hard to set up and the hole wanders. Use a dip you can drill, and solve the collar for it below.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</div>}{/* #1835 */}
       <MoreFold summary={tr("Aim at a target…")} data-fine-tune="plan-aim" open={aimOpen}>
       <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 7, paddingTop: 7 }}>
+        {handNote && <div role="note" data-hand-note="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text)", marginBottom: 4, lineHeight: 1.4 }}>{handNote}</div>}
         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above (the length runs {m} m past it; the target is kept on the hole)", { m: PAST_TARGET_M })}</div>
         <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
           <NumField label={tr("Target E")} value={target.x} onChange={(v) => setTarget((p) => ({ ...p, x: v }))} />
@@ -311,8 +318,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           <NumField label={tr("Target Elev")} value={target.z} onChange={(v) => setTarget((p) => ({ ...p, z: v }))} />
         </div>
         {upward && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 4, lineHeight: 1.4 }}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</div>}
-        <button onClick={solveTarget} disabled={!targetReady || !fromReady} className="gs-btn gs-btn--sm" style={{ width: "100%", background: targetReady && fromReady ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", borderColor: targetReady && fromReady ? "var(--color-selected-border)" : "var(--color-border-light)", opacity: targetReady && fromReady ? 1 : 0.5 }}>{tr("Solve az/dip/length to target")}</button>
-        <button onClick={solveCollar} disabled={!collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
+        <button onClick={solveTarget} disabled={!targetReady || !fromReady} title={!targetReady ? tr("Needs the target's E, N and Elev.") : !fromReady ? tr("Needs the collar's E, N and Elev (step 1).") : undefined} /* #4271 — a greyed button says why */ className="gs-btn gs-btn--sm" style={{ width: "100%", background: targetReady && fromReady ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", borderColor: targetReady && fromReady ? "var(--color-selected-border)" : "var(--color-border-light)", opacity: targetReady && fromReady ? 1 : 0.5 }}>{tr("Solve az/dip/length to target")}</button>
+        <button onClick={solveCollar} disabled={!collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target's E, N and Elev, and the azimuth and dip.")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
         {/* TASKS.csv #2455 (review #2325, WA uranium) — on a surface project the answer to a target is a new hole above it, not five shallow holes from
             the neighbouring pads: the nearest-collars list is for collars drilled from underground; elsewhere one click places a vertical hole */}
         {targetReady && !underground && ground && (() => {
@@ -508,6 +515,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
                   <tbody>{(pierceInfo.get(hole.id)?.groups || []).flatMap((g) => {
                     // TASKS.csv #3823 — one block per surface; a closed solid's crossings are paired into runs (in, out, metres) with the total, the angle on the entry row
                     const tdName = { textAlign: "start", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 140 };
+                    const tdWrap = { textAlign: "start", overflowWrap: "anywhere", verticalAlign: "top" }; // TASKS.csv #4273 — a closed solid's heading and its runs wrap: the metres inside and the out depth were behind an ellipsis
                     const tip = (p) => `E ${p.x.toFixed(1)}  N ${p.y.toFixed(1)}  ${tr("elevation")} ${p.z.toFixed(1)}`;
                     if (!g.closed) return g.rows.map((p, i) => (
                       <tr key={`${g.surfaceId}:${i}`} style={{ textAlign: "right", color: "var(--color-text)" }} title={tip(p)}>
@@ -515,11 +523,11 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
                         <td>{p.md.toFixed(1)}</td><td>{p.verticalDepth.toFixed(1)}</td><td>{p.angle == null ? "—" : p.angle.toFixed(0)}</td>
                       </tr>));
                     const head = <tr key={`${g.surfaceId}:h`} style={{ textAlign: "start", color: "var(--color-text)", fontWeight: 600 }}>
-                      <td colSpan={4} style={tdName} title={g.surfaceName}>{g.runs.length ? (g.runs.length === 1 ? tr("{name}: {m} m inside, in one run", { name: g.surfaceName, m: g.insideM.toFixed(1) }) : tr("{name}: {m} m inside, in {n} runs", { name: g.surfaceName, m: g.insideM.toFixed(1), n: g.runs.length })) : tr("{name}: touches the hole, 0 m inside", { name: g.surfaceName })}</td>
+                      <td colSpan={4} style={tdWrap} title={g.surfaceName}>{g.runs.length ? (g.runs.length === 1 ? tr("{name}: {m} m inside, in one run", { name: g.surfaceName, m: g.insideM.toFixed(1) }) : tr("{name}: {m} m inside, in {n} runs", { name: g.surfaceName, m: g.insideM.toFixed(1), n: g.runs.length })) : tr("{name}: touches the hole, 0 m inside", { name: g.surfaceName })}</td>
                     </tr>;
                     return [head, ...g.runs.map((r, i) => (
                       <tr key={`${g.surfaceId}:r${i}`} style={{ textAlign: "right", color: "var(--color-text)" }} title={r.entry ? tip(r.entry) : undefined}>
-                        <td style={{ ...tdName, paddingInlineStart: 8 }}>{tr("{a}, {b} ({m} m)", { a: r.atCollar ? tr("inside from the collar") : tr("in at {a} m", { a: r.fromMd.toFixed(1) }), b: r.atEnd ? tr("still inside at the end") : tr("out at {b} m", { b: r.toMd.toFixed(1) }), m: r.metres.toFixed(1) })}</td>
+                        <td style={{ ...tdWrap, paddingInlineStart: 8 }}>{tr("{a}, {b} ({m} m)", { a: r.atCollar ? tr("inside from the collar") : tr("in at {a} m", { a: r.fromMd.toFixed(1) }), b: r.atEnd ? tr("still inside at the end") : tr("out at {b} m", { b: r.toMd.toFixed(1) }), m: r.metres.toFixed(1) })}</td>
                         <td>{r.fromMd.toFixed(1)}</td><td>{r.entry ? r.entry.verticalDepth.toFixed(1) : "—"}</td><td>{r.entry?.angle == null ? "—" : r.entry.angle.toFixed(0)}</td>
                       </tr>))];
                   })}</tbody>
@@ -556,6 +564,7 @@ function PredictionLine({ hole }) {
     <div data-prediction="" style={st}>
       {pc > 0 && p.hitLength ? tr("At {c} {unit}: a {p} % chance of an intercept; a typical hit {len} m at {g} {unit}.", { c: fmtPred(p.rules.cutoff), unit, p: pc, len: fmtPred(p.hitLength[1]), g: fmtPred(p.hitGrade[1]) })
         : tr("At {c} {unit}: a {p} % chance of an intercept.", { c: fmtPred(p.rules.cutoff), unit, p: pc })}
+      {coverageNote(p) && <div data-prediction-coverage="" style={{ color: "var(--color-warn-text)" }}>{coverageNote(p)}</div>}
       {pc > 0 && <div>{tr("Grade × metres, low / middle / high: {a} / {b} / {c}", { a: fmtPred(p.gt[0]), b: fmtPred(p.gt[1]), c: fmtPred(p.gt[2]) })}</div>}
       {after}
       {real}

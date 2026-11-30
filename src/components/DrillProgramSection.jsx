@@ -10,6 +10,7 @@ import { currencyOf, withCurrency, moneyText } from "../lib/currency.js";
 import { drilledCollars } from "../lib/collarStatus.js";
 import { drilledSiteSpacing } from "../lib/evidenceSources.js";
 import { minSpacingFrom } from "../lib/plannedHoleChecks.js";
+import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { judgedCollarZ, distanceText } from "../lib/collarFill.js"; // TASKS.csv #4274 — a new pad's Elev goes through the same rule as every other collar route (#3335 / #3818 / #4265)
 import { collarHoleTypes } from "../lib/drillProgram.js";
 import { nextHoleId } from "../lib/holeSeries.js";
@@ -295,6 +296,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
                 <li data-program-hole="" style={{ marginBottom: 6, padding: "5px 7px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.4, opacity: i < above ? 1 : 0.65 }}>
                   <div style={{ fontWeight: 600 }}>{tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) })}</div>
                   {pred && !pred.beyond ? <div>{tr("A {p} % chance of an intercept; grade × metres, low / middle / high: {a} / {b} / {c}", { p: Math.round(pred.pHit * 100), a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) })}</div> : <div>{tr("Beyond the drilling: no prediction.")}</div>}
+                  {pred && !pred.beyond && coverageNote(pred) && <div style={{ color: "var(--color-warn-text)" }}>{coverageNote(pred)}</div>}{/* #4270 */}
                   <div style={{ color: "var(--color-text-secondary)" }}>{why(h)}</div>
                 </li>
               </React.Fragment>

@@ -6243,7 +6243,6 @@
   "Preset…": "Preajuste…",
   "Metal equivalent…": "Equivalente metálico…",
   "Formula, e.g. 100*Zn/(Zn+Pb)": "Fórmula, p. ej. 100*Zn/(Zn+Pb)",
-  "An index has no unit. A metal-equivalent (CuEq, AuEq) takes % or g/t, so it can be priced in the pit shell.": "Un índice no tiene unidad. Un equivalente metálico (CuEq, AuEq) usa % o g/t, así que puede valorarse en la envolvente del pit.",
   "Oxide names work too: {list}.": "También sirven los nombres de óxidos: {list}.",
   "Read in stored units ({v}{v2}). A row missing an element gets no value.": "Se leen en las unidades guardadas ({v}{v2}). Una fila sin un elemento no tiene valor.",
   "What is it?": "¿Qué es?",
@@ -11435,7 +11434,6 @@
   "Other fields: lab bookkeeping, one value on every sample, or a different one on each": "Otros campos: registros del laboratorio, un mismo valor en todas las muestras o uno distinto en cada una",
   " · trend \"{name}\" {ratios}{ell}": " · tendencia \"{name}\" {ratios}{ell}",
   ", ellipsoid {e} m": ", elipsoide {e} m",
-  "This project's surveyed holes: lift {l}, drift {d} °/100 m (median of {n} inclined holes, first to last station).": "Sondajes con medición de este proyecto: levantamiento {l}, deriva {d} °/100 m (mediana de {n} sondajes inclinados, de la primera a la última estación).",
   "Use them": "Usarlos",
   "Sample medium of the occurrences": "Medio de muestra de las ocurrencias",
   "every medium": "todos los medios",
@@ -16131,5 +16129,13 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "Sondaje vertical sobre el objetivo, sin cota de collar: el collar más cercano está a {d} (más de {lim}). Escriba la cota y el largo, o cargue una topografía.",
   "New pad Elev": "Cota del nuevo sitio",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "{n} fila(s) omitida(s) (líneas {list}): demasiado lejos de un collar para una cota.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sin cota: el collar más cercano está a {d}, más de {lim}. Escríbala."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sin cota: el collar más cercano está a {d}, más de {lim}. Escríbala.",
+  "An index has no unit. A metal-equivalent (CuEq, AuEq) takes % or g/t.": "Un índice no tiene unidad. Un equivalente metálico (CuEq, AuEq) usa % o g/t.",
+  "This project's surveyed holes: lift {l}, drift {d} °/100 m (median of {n} inclined holes, {a} to {b} m of survey).": "Sondajes con medición de este proyecto: levantamiento {l}, deriva {d} °/100 m (mediana de {n} sondajes inclinados, {a} a {b} m medidos).",
+  "Target from the place you chose: E {x}, N {y}, Elev {z}.": "Objetivo del lugar elegido: E {x}, N {y}, cota {z}.",
+  "Target from the place you chose: E {x}, N {y}. Type its Elev to solve.": "Objetivo del lugar elegido: E {x}, N {y}. Escriba su cota para resolver.",
+  "Needs the target's E, N and Elev.": "Necesita E, N y cota del objetivo.",
+  "Needs the collar's E, N and Elev (step 1).": "Necesita E, N y cota del collar (paso 1).",
+  "Needs the target's E, N and Elev, and the azimuth and dip.": "Necesita E, N y cota del objetivo, y el azimut y el buzamiento.",
+  "Predicts {a} of {total} m; {b} m are beyond the drilling.": "Predice {a} de {total} m; {b} m están fuera del alcance de la perforación."
 }
