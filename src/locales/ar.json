@@ -16135,5 +16135,10 @@
   "{name} ({n}, 1 in {k} shown)": "{name} ({n}، يُعرض 1 من كل {k})",
   "\"{file}\" was not read: set Source CRS.": "لم يُقرأ \"{file}\": حدّد نظام الإحداثيات المصدر.",
   "{name} (double-click to rename)": "{name} (انقر مرتين لإعادة التسمية)",
-  "Draped on the terrain.": "مغطّى على التضاريس."
+  "Draped on the terrain.": "مغطّى على التضاريس.",
+  "Draw boundary": "رسم حدّ",
+  "Click the corners on the plan.": "انقر على الزوايا في المسقط.",
+  "{n} corners": "{n} زوايا",
+  "Save boundary": "حفظ الحدّ",
+  "Added \"{name}\" to Boundaries: {ha} ha.": "أُضيف \"{name}\" إلى الحدود: {ha} هكتار."
 }

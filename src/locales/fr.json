@@ -16135,5 +16135,10 @@
   "{name} ({n}, 1 in {k} shown)": "{name} ({n}, 1 sur {k} affiché)",
   "\"{file}\" was not read: set Source CRS.": "« {file} » n'a pas été lu : définissez le SCR source.",
   "{name} (double-click to rename)": "{name} (double-clic pour renommer)",
-  "Draped on the terrain.": "Drapé sur le terrain."
+  "Draped on the terrain.": "Drapé sur le terrain.",
+  "Draw boundary": "Dessiner une limite",
+  "Click the corners on the plan.": "Cliquez sur les coins dans le plan.",
+  "{n} corners": "{n} coins",
+  "Save boundary": "Enregistrer la limite",
+  "Added \"{name}\" to Boundaries: {ha} ha.": "« {name} » ajouté aux Limites : {ha} ha."
 }

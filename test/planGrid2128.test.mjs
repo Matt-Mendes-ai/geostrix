@@ -33,5 +33,5 @@ test("#2128 the plan draws the grid and measures", () => {
   assert.match(m, /setMPts\(\(q\) => \(q\.length >= 2 \? \[p\] : \[\.\.\.q, p\]\)\)/);
   assert.match(m, /Math\.hypot\(e\.clientX - d\.x, e\.clientY - d\.y\) > 4/); // a drag pans, it does not measure
   assert.match(m, /trueNorthBearingInGridDeg\(\(mPts\[0\]\.x \+ mPts\[1\]\.x\) \/ 2/);
-  assert.match(m, /onDoubleClick=\{measuring \? undefined : fit/);
+  assert.match(m, /onDoubleClick=\{measuring \|\| drawB \? undefined : fit/); // drawB: #4288
 });
