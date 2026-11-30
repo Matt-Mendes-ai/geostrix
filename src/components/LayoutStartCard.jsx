@@ -23,6 +23,7 @@ export default function LayoutStartCard({ sheets, onMake, onCurrentView, onClose
             <button data-btn-own="" key={s.kind} type="button" data-layout-start-sheet={s.kind} disabled={s.disabled} title={tr(s.disabled ? s.reason : s.title)} onClick={() => onMake(s.kind)} style={tile(s.disabled)}>
               <DropPicture picture={s.kind === "intercepts" ? "table" : s.kind} style={{ maxHeight: 58, opacity: s.disabled ? 0.55 : 1 }} />
               <span dir="auto" style={{ textAlign: "center", lineHeight: 1.2 }}>{tr(s.label)}</span>
+              {s.disabled && s.need && <span dir="auto" style={{ textAlign: "center", lineHeight: 1.2, fontSize: "var(--font-size-xs)", fontWeight: 400 }}>{tr(s.need)}</span>}{/* TASKS.csv #4292 (11) — the reason was only in a tooltip */}
             </button>
           ))}
         </div>

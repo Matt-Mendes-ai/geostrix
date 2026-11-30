@@ -35,7 +35,7 @@ export function distinctBoundFormat(values, fmt = (x) => String(+Number(x).toPre
 
 // -> { kind: "classes", items: [[label, color]] }   for a discrete (classified) model
 //    { kind: "ramp", log, min, max, colors, ticks: [{ at (0-1), label }] }   otherwise
-export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrecision(3))) {
+export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrecision(3)), { linearTicks = false } = {}) { // linearTicks: #4280
   const stops = [...(model?.stops || [])].filter((s) => Number.isFinite(s.value)).sort((a, b) => a.value - b.value);
   if (model?.colorMode === "discrete" && stops.length) {
     // TASKS.csv #3396 — quantile breaks of a field with most cells near zero land on one value: Matt's mag susc model printed
@@ -65,6 +65,15 @@ export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrec
     for (let e = Math.ceil(Math.log10(lo) - 1e-9); 10 ** e <= hi * (1 + 1e-9); e++) {
       const t = (e - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
       if (t > 0.04 && t < 0.96) ticks.push({ at: t, label: fmt(10 ** e) });
+    }
+  }
+  // TASKS.csv #4280 (Kendal review) — a linear ramp printed its two ends only ('54,800' and '55,300' under a magnetic map): round values between them,
+  // 3 to 5 of them (a step of 1, 2, 2.5 or 5 x 10^n), as a log ramp has its decades; asked for by the raster bars (lib/legendGroups.js), the other ramps as they were
+  else if (linearTicks && hi > lo) {
+    const raw = (hi - lo) / 5, mg = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * mg).find((s) => s >= raw * 0.99);
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
+      const t = (v - lo) / (hi - lo);
+      if (t > 0.06 && t < 0.94) ticks.push({ at: t, label: fmt(+v.toPrecision(12)) });
     }
   }
   // #736 — the end labels in the ticks' own format (they were "1.00 | 10 100 | 10000" with a second formatter)

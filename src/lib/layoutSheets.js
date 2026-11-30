@@ -7,7 +7,7 @@
 import { pagePx } from "./pageFormats.js";
 import { starterLayout } from "./layoutCredits.js";
 import { fitDrillPlan } from "./drillPlan.js";
-import { legendBoxSize } from "./legendFit.js";
+import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture } from "./layoutLinks.js";
 
@@ -16,23 +16,46 @@ export const PLAIN_PLAN_KEY = [["Drillhole: collar and trace", "#1a2028"]]; // p
 const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the title), the gap before a legend
 
 // the newest picture or table of each kind on any page (the last page, then the last element): what Cross-section, Hole log and Intercepts table lay out
+// TASKS.csv #4268 (Kendal review) — a continued table or a split log is one send in several pieces: the walk kept the LAST piece (the 26 weakest of
+// 98 intercepts, the log's 400-605 m). Now a split log is laid out from its first page (at its depth scale; `logEnd`: the deepest page's end, for the
+// sheet's note), and a Best intercepts table from its first piece (the best rows and the caveat note); `interceptsMore` counts the rows its
+// continuation pages hold.
+const isTailRow = (r) => Array.isArray(r) && r.length > 1 && r.slice(1).every((c) => c === ""); // 'Continued on the next page' / '… and n more'
 export function sheetSources(pages) {
-  const out = { section: null, log: null, intercepts: null };
+  const out = { section: null, log: null, logEnd: null, intercepts: null, interceptsMore: 0 };
+  const firstSlice = new Map(), logEnd = new Map(), tables = new Map(), contRows = new Map(), copies = {};
   for (const pg of pages || []) for (const el of pg?.elements || []) {
+    if (el?.sheetCopy) { const k = isSectionImage(el) ? "section" : isDepthImage(el) ? "log" : el.type === "table" ? "intercepts" : null; if (k) copies[k] = el; continue; } // a sheet's own copy: the source only when no original is left (#4268)
     if (isSectionImage(el) && !el.planMap) out.section = el;
-    else if (isDepthImage(el)) out.log = el;
-    else if (el?.type === "table" && el.source === "static") out.intercepts = el;
+    else if (isDepthImage(el)) {
+      const key = el.slice?.batch;
+      if (key != null && el.slice.page === 1) firstSlice.set(key, el);
+      if (key != null) logEnd.set(key, Math.max(logEnd.get(key) || 0, Number(el.slice.to) || 0));
+      out.log = key != null ? firstSlice.get(key) || el : el; // #4268 (Main) — the first page, readable at its depth scale, not the whole log shrunk to one page
+      out.logEnd = key != null ? logEnd.get(key) : null;
+    } else if (el?.type === "table" && el.source === "static") {
+      tables.set(el.id, el);
+      const base = el.continues || (/^(.+)_\d+$/.exec(String(el.id)) || [])[1]; // a continuation: its first table's id (`continues`, or the id before '_k')
+      if (base && tables.has(base) && base !== el.id) { contRows.set(base, (contRows.get(base) || 0) + (el.rows || []).filter((r) => !isTailRow(r)).length); continue; }
+      out.intercepts = el;
+    }
   }
+  if (out.intercepts) out.interceptsMore = contRows.get(out.intercepts.id) || 0;
+  for (const k of ["section", "log", "intercepts"]) if (!out[k] && copies[k]) out[k] = copies[k];
   return out;
 }
 
-// the frame a sheet's main item may use on a page, with room on the right for a legend of `legendW`, above the scale bar and credit
-function frameOf(format, legendW, credit) {
+// TASKS.csv #4268 — the title's lines at 26 px bold across the page's width (about 0.6 em a character; {project} counted as 16): a title that wraps
+// pushes the frame down instead of running under the table or picture
+const TITLE_LINE = 34;
+export const titleLines = (text, w) => Math.max(1, Math.ceil((String(text || "").replace(/\{project\}/g, "x".repeat(16)).length * 26 * 0.6) / Math.max(100, w)));
+// the frame a sheet's main item may use on a page, with room on the right for a legend of `legendW`, above the scale bar and credit; under the title
+function frameOf(format, legendW, credit, title = "") {
   const { w, h } = pagePx(format), s = starterLayout(format, credit);
-  const right = legendW > 0 ? legendW + GAP : 0;
-  return { page: { w, h }, s, x: M, y: TOP, w: w - 2 * M - right, h: s.scale.y - 12 - TOP };
+  const right = legendW > 0 ? legendW + GAP : 0, top = TOP + (titleLines(title, w - 2 * M) - 1) * TITLE_LINE;
+  return { page: { w, h }, s, x: M, y: top, w: w - 2 * M - right, h: s.scale.y - 12 - top };
 }
-const titleEl = (text) => ({ id: "title", type: "title", x: M, y: 30, text, w: 600 });
+const titleEl = (text, frame) => ({ id: "title", type: "title", x: M, y: 30, text, w: frame ? frame.page.w - 2 * M : 600 }); // #4268 — the page's width (was 600 px)
 const legendEl = (items, frame, idSuffix) => {
   if (!items?.length) return null;
   const box = legendBoxSize(items), x = frame.page.w - M - box.w, y = Math.max(TOP + 40, frame.y); // under the north arrow
@@ -45,43 +68,77 @@ const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, 
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
 export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false }) {
   const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
-  const legendW = legendItems.length ? legendBoxSize(legendItems).w : 0, frame = frameOf(format, legendW, credit);
+  const title = "{project}: drill plan", legendW = legendItems.length ? legendBoxSize(legendItems).w : 0, frame = frameOf(format, legendW, credit, title);
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
   if (!fit) return null;
   const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: frame.x, y: frame.y, w: Math.round(frame.w), h: Math.round(frame.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...(onlyChecked ? { onlyChecked: true } : {}) };
-  const els = [titleEl("{project}: drill plan"), plan, ...furniture(frame), legendEl(legendItems, frame, stamp)].filter(Boolean);
+  const els = [titleEl(title, frame), plan, ...furniture(frame), legendEl(legendItems, frame, stamp)].filter(Boolean);
   return { elements: tieStarterFurniture(els, plan) };
 }
 
 // Cross-section: the newest section picture at the largest round scale that fits the frame, its own legend, its 'looking' label (in the north
 // arrow's place) and a scale bar tied to it. -> { elements } | null
+// TASKS.csv #4281 (Kendal review) — the sheet printed its labels at 4.9 pt: a 411 px key beside the picture left it 1 : 7,500 in the page's top left, and
+// the copy could not be drawn again. A wide key now goes under the picture when that gives the larger round scale; the copy keeps its section
+// window (sectionTabId), so the page module asks for it again at the sheet's width (LayoutModule makeSheet); the title is the section's name once
+// (its 'Looking ...' is the label in the north arrow's place).
+export const SHEET_KEY_MAX = 260; // #4281 — page px
+export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
 export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0 }) {
   if (!isSectionImage(source)) return null;
-  const items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit);
+  const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
+  // a key beside the picture is at most KEY_MAX wide: a long group heading (a layer's file name) wraps in its box instead of taking the picture's room;
+  // the box is as tall as the wrapped heading lines need
+  const keyW = box ? Math.min(box.w, SHEET_KEY_MAX) : 0;
+  // a sized box (legendFit.js legendBoxFit) keeps 40 px for its head over its rows, and each wrapped heading line takes about 16 px more
+  const keyH = box ? 40 + 8 + items.reduce((a, it) => a + legendRowH(it), 0) + items.filter((it) => it?.[2]?.heading).reduce((a, it) => a + Math.max(0, Math.ceil((legendBoxSize([it]).w - 26) / Math.max(40, keyW - 50)) - 1) * 16, 0) : 0;
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
-  const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, frame.w, frame.h);
-  const w = fit ? fit.w : Math.min(frame.w, frame.h * aspect), h = fit ? fit.h : w / aspect;
-  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined };
-  delete pic.sectionTabId; // a copy: a re-draw of the section goes to the original picture, not this sheet's
-  const els = [titleEl(`{project}: ${source.label || "cross-section"}`), pic, ...furniture(frame), legendEl(items, frame, stamp)].filter(Boolean);
+  const layoutFor = (under) => {
+    const frame = frameOf(format, under ? 0 : keyW, credit, title), room = { w: frame.w, h: under && box ? frame.h - box.h - GAP : frame.h };
+    return { frame, under, fit: room.h > 0 ? roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h) : null, room };
+  };
+  const beside = layoutFor(false), under = box ? layoutFor(true) : null;
+  const L = under?.fit && (!beside.fit || under.fit.n < beside.fit.n) ? under : beside, frame = L.frame;
+  const w = L.fit ? L.fit.w : Math.min(L.room.w, L.room.h * aspect), h = L.fit ? L.fit.h : w / aspect;
+  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
+  const keyY = Math.max(TOP + 40, frame.y);
+  const key = !box ? null : L.under ? { id: `legend_${stamp}`, type: "legend", items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) }
+    : { id: `legend_${stamp}`, type: "legend", items, x: frame.page.w - M - keyW, y: keyY, w: keyW, h: Math.min(keyH, frame.s.scale.y - 12 - keyY) };
+  const els = [titleEl(title, frame), pic, ...furniture(frame), key].filter(Boolean);
   return { elements: tieStarterFurniture(els, pic) };
 }
 
 // Hole log: the newest strip-log picture filling the page's height (its depth axis is its scale; nothing on it is a map, so no north arrow or
 // map scale bar), its legend beside it. Portrait paper. -> { elements, portrait: true } | null
-export function logSheet({ format = null, credit = "", source, stamp = 0 }) {
+// #4268 (Main) — a log split over pages: its first page at the size it was split at (its depth scale; made smaller only to fit the frame), and one
+// line under it saying what the sheet leaves out ('0-175 m of 604.7 m: the rest on the strip log's split pages'). `end`: the log's last depth.
+export const LOG_NOTE_PX = 24;
+const mFmt = (d) => String(Number(Number(d).toFixed(1)));
+export function logSheet({ format = null, credit = "", source, stamp = 0, end = null }) {
   if (!isDepthImage(source)) return null;
-  const items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit);
+  const title = `{project}: ${String(source.label || "hole log").replace(/,\s*-?[\d.]+--?[\d.]+ m\s*$/, "")}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 0.3);
-  const h = Math.min(frame.h, frame.w / aspect), w = h * aspect;
-  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined };
-  return { elements: [titleEl(`{project}: ${source.label || "hole log"}`), pic, legendEl(items, frame, stamp)].filter(Boolean) };
+  const part = source.slice && Number(source.w) > 0 && Number(source.h) > 0, roomH = part ? frame.h - LOG_NOTE_PX : frame.h;
+  const k = part ? Math.min(1, roomH / source.h, frame.w / source.w) : 1;
+  const h = part ? source.h * k : Math.min(frame.h, frame.w / aspect), w = part ? source.w * k : h * aspect;
+  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
+  const more = part && Number(end) > Number(source.slice.to) + 0.05;
+  const note = more ? { id: `lognote_${stamp}`, type: "text", x: frame.x, y: Math.round(frame.y + h + 6), w: Math.max(200, frame.w), text: `${mFmt(source.slice.from)}–${mFmt(source.slice.to)} m of ${mFmt(end)} m: the rest on the strip log's split pages.` } : null; // English: printed page text, as the slices' own captions
+  return { elements: [titleEl(title, frame), pic, note, legendEl(items, frame, stamp)].filter(Boolean) };
 }
 
 // Intercepts table: the newest Best intercepts table at the top of the page, as wide as it was; no map, so no north arrow or scale bar. -> { elements } | null
-export function interceptsSheet({ format = null, credit = "", source, stamp = 0 }) {
+// #4268 — a short title (the table's own heading carries the cut-off); a first piece whose last row said 'Continued on the next page' says instead
+// how many rows the sheet leaves out (`more`, worded by `moreText(n)`: the page module's language), as a table that did not fit does
+export function interceptsSheet({ format = null, credit = "", source, stamp = 0, more = 0, moreText = (n) => `… and ${n} more intercept(s), not shown on this sheet` }) {
   if (source?.type !== "table" || source.source !== "static") return null;
-  const frame = frameOf(format, 0, credit);
-  const table = { ...source, id: `table_${stamp}`, x: frame.x, y: frame.y, w: Math.min(Number(source.w) || frame.w, frame.w), boundTo: undefined };
-  return { elements: [titleEl(`{project}: ${source.title || "intercepts"}`), table] };
+  const title = "{project}: best intercepts", frame = frameOf(format, 0, credit, title);
+  let rows = source.rows;
+  if (more > 0 && Array.isArray(rows)) {
+    const last = rows[rows.length - 1], tail = [moreText(more), ...(source.columns || last || []).slice(1).map(() => "")];
+    rows = isTailRow(last) ? [...rows.slice(0, -1), tail] : [...rows, tail];
+  }
+  const table = { ...source, id: `table_${stamp}`, x: frame.x, y: frame.y, w: Math.min(Number(source.w) || frame.w, frame.w), boundTo: undefined, sheetCopy: true, ...(rows !== source.rows ? { rows } : {}) };
+  delete table.continues;
+  return { elements: [titleEl(title, frame), table] };
 }

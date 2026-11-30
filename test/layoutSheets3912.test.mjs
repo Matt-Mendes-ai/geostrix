@@ -37,7 +37,7 @@ test("#3912 Cross-section: the newest section picture at a round scale, its lege
   assert.deepEqual(types(elements), ["title", "image", "text", "scale", "legend"]);
   assert.match(elements[2].text, /^Looking /);
   assert.equal(elements[3].boundTo, elements[1].id);
-  assert.equal(elements[1].sectionTabId, undefined, "a copy: a re-draw goes to the original picture");
+  assert.equal(elements[1].sectionTabId, "tab1", "#4281 — the copy keeps its section window, so it can be drawn again at the sheet's width (the window replaces the element it is asked for)");
   assert.deepEqual(offSheetElements(elements, pagePx(null)), []);
 });
 
@@ -75,14 +75,14 @@ test("#3912 wiring: Cross-section lays out the newest section sent to Layout, an
 
 test("#3912 wiring: Hole log lays out the newest strip log on portrait paper", () => {
   const m = read("../src/modules/LayoutModule.jsx");
-  assert.match(m, /if \(kind === "log"\) \{ res = logSheet\(\{ format: \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}, credit: credits, source: sheetSrc\.log, stamp \}\); name = tr\("Hole log"\); if \(res\) res\.format = \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}; \}/);
+  assert.match(m, /if \(kind === "log"\) \{ res = logSheet\(\{ format: \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}, credit: credits, source: sheetSrc\.log, stamp, end: sheetSrc\.logEnd[^)]*\}\); name = tr\("Hole log"\); if \(res\) res\.format = \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}; \}/);
   assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements \}\], res\.format \|\| fmt\);/);
   assert.match(m, /label="Hole log" tone="output" disabled=\{!sheetSrc\.log\}[^\n]*onClick=\{\(\) => makeSheet\("log"\)\}/);
 });
 
 test("#3912 wiring: Intercepts table lays out the newest Best intercepts table; the four sheets lead the ribbon in order", () => {
   const m = read("../src/modules/LayoutModule.jsx");
-  assert.match(m, /if \(kind === "intercepts"\) \{ res = interceptsSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.intercepts, stamp \}\); name = tr\("Intercepts table"\); \}/);
+  assert.match(m, /if \(kind === "intercepts"\) \{ res = interceptsSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.intercepts, stamp, more: sheetSrc\.interceptsMore[^\n]*\}\); name = tr\("Intercepts table"\); \}/);
   const g = m.slice(m.indexOf('<RibbonGroup label="Sheets">'), m.indexOf('<RibbonGroup label="Insert">'));
   assert.deepEqual([...g.matchAll(/label="([^"]+)"/g)].map((x) => x[1]).filter((l) => l !== "Sheets"), ["Plan map", "Cross-section", "Hole log", "Intercepts table"]);
 });

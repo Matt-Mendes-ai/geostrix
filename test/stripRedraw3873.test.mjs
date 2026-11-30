@@ -27,7 +27,7 @@ test("wiring: StripLog starts from the sent choices and sends them; the store, t
   assert.match(sl, /initial = null, replaceElementId = null, assayClasses = null \}\)/);
   assert.match(sl, /useState\(initial\?\.pxPerMeter > 0 \? initial\.pxPerMeter : 6\)/);
   assert.match(sl, /if \(initial\) return; \/\/ #3873 \(a\)/);
-  assert.match(sl, /stripSpec: \{ holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter \}/);
+  assert.match(sl, /stripSpec: \{ holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter, customTracks: [^}]*, sideBySide \}/); // custom tracks, side by side: #4282
   assert.match(sl, /\.\.\.\(replaceElementId \? \{ replaceElementId \} : \{\}\)/);
   const st = read("../src/lib/store.jsx");
   assert.match(st, /const requestStripLogRedraw = useLatestCallback\(\(req\) => \{ setStripLogRequest\(req\); goToModule\("viewer"\); \}\)/);

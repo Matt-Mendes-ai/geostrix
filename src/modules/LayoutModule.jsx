@@ -32,7 +32,8 @@ import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
-import { tableTextFit, collarTableCells, splitHalvesFit } from "../lib/collarTable.js"; // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411
+import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText } from "../lib/collarTable.js"; // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
+import { rampTickLabels, endLabelsFit } from "../lib/legendScale.js"; // TASKS.csv #4280 — a colour bar's tick labels that fit
 import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, continuationPageIndex, collarTableFieldChoices, defaultCollarTableFields, splitTableRows, suspectIdsOf, elevationCell, elevationNotes } from "../lib/collarTable.js"; // elevation*: #3023 // splitTableRows: #2770; // field columns: #2717; // continuationPageIndex: #2718 // TASKS.csv #1638; collarsWithSurveyAttitude: #2133
 import { fitDrillPlan, filterHoles, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
@@ -360,7 +361,7 @@ export default function LayoutModule() {
     const oldFormat = pageFormatOf(activePage), credit = creditsRef.current; // #3657 — the starter's north arrow, scale bar and credit follow the paper
     setLayoutPageFormat(activeLayoutPageId, f);
     setElements((prev) => { const t = refitStockTemplate(prev || [], f), base = t.refitted ? t.elements : prev || []; const out = refitStarterOf(base, oldFormat, f, credit); return out === (prev || []) ? prev : out; }); // #3702 — functional, on the elements as they are
-    setFormatNote(r.refitted ? tr("The starter template's frame, title, title block and north arrow were laid out again for the new paper; the other elements stay where they were.") : "");
+    setFormatNote(r.refitted ? tr("The starter frame, title and north arrow were refitted to the new paper.") : "");
   };
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const dragState = useRef(null);
@@ -440,7 +441,7 @@ export default function LayoutModule() {
         const el = elements.find((e) => e.id === img.replaceElementId);
         const aspect = img.naturalW && img.naturalH ? img.naturalW / img.naturalH : el.aspect;
         if (img.depthHeightAtCaptureM > 0 && el.depthHeightAtCaptureM > 0) { // TASKS.csv #3873 (a) — a strip log drawn again: its place and its depth scale (1 : N on paper) stay, the picture is the new one
-          const denom = depthScaleDenom(el), upd0 = { ...el, src: patternsAsVectors(img.src, img.naturalH), naturalW: img.naturalW, naturalH: img.naturalH, aspect, depthHeightAtCaptureM: img.depthHeightAtCaptureM, legendItems: img.legendItems || el.legendItems, stripSpec: img.stripSpec || el.stripSpec, ...(img.keyDrawn ? { keyDrawn: true } : {}) };
+          const denom = depthScaleDenom(el), upd0 = { ...el, src: patternsAsVectors(img.src, img.naturalH), naturalW: img.naturalW, naturalH: img.naturalH, aspect, depthHeightAtCaptureM: img.depthHeightAtCaptureM, legendItems: img.legendItems || el.legendItems, stripSpec: img.stripSpec || el.stripSpec, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) };
           const h = denom > 0 ? depthHeightForScale(upd0, denom) : el.h;
           next.set(el.id, { ...upd0, h, w: h * aspect });
           depthNote = tr("The strip log was drawn again at {ppm} px per metre; it stays at 1 : {d} on this page.", { ppm: +(img.naturalH / img.depthHeightAtCaptureM).toPrecision(3), d: Math.round(denom || 0).toLocaleString() });
@@ -458,7 +459,7 @@ export default function LayoutModule() {
       // TASKS.csv #3373 (review #3195) — the re-drawn picture grew from 60.8 x 167.6 to 77.7 x 184.4 mm in place, under its bound legend and with
       // its bound scale bar over the section's own distance axis: its furniture below / right of it moves with its new edge, as when a scale is
       // picked (#2483 followResize)
-      setElements((els) => [...next.values()].reduce((acc, upd) => followResize(acc, upd.id, upd), els));
+      setElements((els) => [...next.values()].reduce((acc, upd) => followResize(acc, upd.id, upd, A4 /* #4279 */), els));
       replacing.forEach((img) => consumeLayoutImage(img.id));
       setSyncNotice(depthNote && !again ? depthNote : again ? tr("Snapshot taken again; adjusting its text once more for the plot scale…") : tr("Snapshot taken again with its text at print size, at the same plot scale."));
     }
@@ -492,7 +493,7 @@ export default function LayoutModule() {
       // ViewerModule's buildSectionPayload): the exact {label,color} pairs actually drawn in this
       // section, so a legend bound to this image (see syncLegendFromView below) can match it
       // without needing a live theme, which a flattened snapshot doesn't have.
-      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM ?? null, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */ };
+      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM ?? null, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
     });
     // TASKS.csv #1128 — a cross-section snapshot comes with its legend as a Layout element (movable, editable, bound to
     // the snapshot so "Sync" refreshes it), right of the image when it fits on the sheet, else below it
@@ -515,10 +516,19 @@ export default function LayoutModule() {
       // TASKS.csv #3370 (review #3195) — the new page was A4 landscape whatever this page's paper: a section fitted to an A3 portrait page
       // ran 378 mm down a 210 mm sheet. It takes this page's paper (portrait when the pictures are taller than wide), fitted to it.
       const paper = snapshotPagePaper(activePage?.format, additions.map((a) => a.aspect)), P = pagePx(paper);
-      const atTop = additions.map((a, i) => { const w = Math.round(Math.min(P.w - 160, 700, (P.h - 160) * a.aspect)); return { ...a, x: 40, y: 40 + i * 20, w, h: Math.round(w / a.aspect) }; });
+      // TASKS.csv #4279 (Kendal review) — a map or section picture on a page of its own had no scale bar and no north arrow, at 1 : 61,950: it is
+      // fitted at the largest round scale under the starter's title band, and the starter's arrow (or 'looking' label) and bar are tied to it
+      const S = starterLayout(paper, creditsRef.current || ""), bandH = S.scale.y - 12 - 90;
+      const atTop = additions.map((a, i) => {
+        const fit = a.worldWidthAtCaptureM > 0 && !a.keyDrawn ? roundScaleSize({ worldWidthAtCaptureM: a.worldWidthAtCaptureM, aspect: a.aspect }, SCALE_PRESETS, P.w - 80 - (legends.some((g) => g.boundViewportId === a.id) ? 186 : 0), bandH) : null;
+        if (fit && i === 0) return { ...a, x: 40, y: 90, w: fit.w, h: fit.h };
+        const w = Math.round(Math.min(P.w - 160, 700, (P.h - 160) * a.aspect)); return { ...a, x: 40, y: 40 + i * 20, w, h: Math.round(w / a.aspect) };
+      });
       const moved = atTop.map((a) => { const l = legends.find((g) => g.boundViewportId === a.id); if (!l) return null; const right = a.x + a.w + 16; return { ...l, x: right + 170 <= P.w ? right : a.x, y: right + 170 <= P.w ? a.y : a.y + a.h + 16 }; }).filter(Boolean);
       const name = tr("Snapshot {n}", { n: layoutPages.length + 1 });
-      addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: [...atTop, ...moved] }], paper);
+      const map0 = atTop[0]?.y === 90 ? atTop[0] : null; // the fitted map: the furniture goes with it
+      const furniture = map0 ? [{ id: "north", type: "north", x: S.north.x, y: S.north.y }, { id: "scale", type: "scale", x: 40, y: S.scale.y, meters: 100 }] : [];
+      addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: map0 ? tieStarterFurniture([...atTop, ...moved, ...furniture], map0) : [...atTop, ...moved] }], paper);
       const whereNote = frames.length && additions.some(overlapsFrame) ? tr("The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".", { name }) : tr("The picture is on a new page, \"{name}\": on this one it would cover the title block, legend, scale bar or text.", { name }); setSyncNotice(whereNote); setExportNote({ text: whereNote, error: false }); // #3608; TASKS.csv #3857 — also in the page bar: nothing is selected on the open page, and the notice in an element's panel was never seen
       additions.forEach((img) => consumeLayoutImage(img.id));
       return;
@@ -526,7 +536,7 @@ export default function LayoutModule() {
     {
       const tied = additions.reduce((page, a) => tieStarterFurniture(page, a), [...elements, ...additions, ...legends]), idle = dropIdleStarterMapFurniture(tied); // #1320; #3863 — a strip log is not a map: the starter's bar and arrow go
       setElements((els) => dropIdleStarterMapFurniture(additions.reduce((page, a) => tieStarterFurniture(page, a), [...els, ...additions, ...legends])).els);
-      if (idle.dropped.length) setExportNote({ text: tr("This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back)."), error: false });
+      if (idle.dropped.length) setExportNote({ text: tr("No map here: the starter scale bar and north arrow were removed (Undo restores them).") /* #4292 (9) — shorter: it ran past the window's edge */, error: false });
     }
     setSelected(additions[additions.length - 1]?.id ?? null);
     additions.forEach((img) => consumeLayoutImage(img.id));
@@ -678,7 +688,7 @@ export default function LayoutModule() {
     let crops = null; try { crops = cropStripLogSlices(el.src, r.pages.map((p) => p.parts)); } catch { crops = null; }
     const [first, cap] = stripLogSliceElements(el, r, 0, { x: r.x, y: el.y, holeLabel, batchId: batch, src: crops?.[0] || null });
     setElements((els) => [...els.map((e) => (e.id === el.id ? first : e)), cap]);
-    const rest = r.pages.slice(1).map((_, j) => ({ name: `${activePage?.name || hole} (${j + 2})`, batch, elements: stripLogSliceElements(el, r, j + 1, { x: r.x, y: 40, holeLabel, batchId: batch, src: crops?.[j + 1] || null }) }));
+    const rest = r.pages.slice(1).map((_, j) => ({ name: `${hole} (${j + 2})` /* #4291 — named for the hole, not 'Page 7 (2)' */, batch, elements: stripLogSliceElements(el, r, j + 1, { x: r.x, y: 40, holeLabel, batchId: batch, src: crops?.[j + 1] || null }) }));
     addPagesOnPaper(addLayoutPages, setLayoutPageFormat, rest, activePage?.format);
     switchLayoutPage(activeLayoutPageId); // back to the page the log starts on
     setSelected(el.id);
@@ -951,7 +961,7 @@ export default function LayoutModule() {
     // TASKS.csv #2144 — a new text-bearing element takes the page's typeface (the one most of its elements use)
     if (LAYOUT_FONT_TYPES.has(base.type)) { const pf = pageFont(elements); if (pf && pf !== LAYOUT_DEFAULT_FONT) base.fontFamily = pf; }
     if (type !== "logo") setElements((els) => (type === "drillplan" ? tieStarterFurniture([...els, base], base) : base.type === "table" ? dropIdleStarterMapFurniture([...els, base]).els /* #3863 */ : [...els, base]));
-    if (base.type === "table" && dropIdleStarterMapFurniture([...elements, base]).dropped.length) setExportNote({ text: tr("This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back)."), error: false });
+    if (base.type === "table" && dropIdleStarterMapFurniture([...elements, base]).dropped.length) setExportNote({ text: tr("No map here: the starter scale bar and north arrow were removed (Undo restores them).") /* #4292 (9) — shorter: it ran past the window's edge */, error: false });
     setSelected(type !== "logo" ? id : null);
   };
   // TASKS.csv #3912 (redesign P9) — a one-click sheet: a new page, on the open page's paper, laid out by lib/layoutSheets.js from what the
@@ -972,10 +982,14 @@ export default function LayoutModule() {
       name = tr("Plan map");
     }
     if (kind === "section") { res = sectionSheet({ format: fmt, credit: credits, source: sheetSrc.section, presets: SCALE_PRESETS, stamp }); name = tr("Cross-section"); }
-    if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
-    if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, stamp }); name = tr("Intercepts table"); }
+    if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp, end: sheetSrc.logEnd /* #4268 — the first page and what it leaves out */ }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
+    if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, stamp, more: sheetSrc.interceptsMore /* #4268 */, moreText: (n) => tr("… and {n} more intercept(s), not shown on this sheet", { n }) }); name = tr("Intercepts table"); }
     if (!res) { setExportNote({ text: tr("Nothing to lay out for this sheet yet."), error: true }); return { ok: false, error: SHEET_NEEDS[kind] || "Nothing to lay out for this sheet yet." }; }
     undoCheckpoint?.();
+    // TASKS.csv #4281 — a cross-section copy whose text would print under 6.5 pt is taken again at the sheet's width by its section window (as the
+    // pane's button does; its new picture replaces the copy on the page added just below); the window being closed leaves the pane's advice
+    const pic = kind === "section" ? res.elements.find((e) => e.type === "image") : null, pt = pic ? sectionTextPt(pic) : null;
+    if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
     const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements }], res.format || fmt); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
@@ -1564,8 +1578,8 @@ export default function LayoutModule() {
               <label style={{ ...smallBtn, cursor: "pointer" }} title={tr("A locked element cannot be moved or resized (it can still be edited and deleted)")}><input type="checkbox" checked={!!sel.locked} onChange={(e) => updateSelected({ locked: e.target.checked })} />{tr("Lock")}</label>
             </div>
             {LAYOUT_FONT_TYPES.has(sel.type) && ( /* TASKS.csv #2144 — the typeface, this element's or the whole page's */
-              <div style={{ display: "flex", gap: 6, alignItems: "flex-end", marginBottom: 8 }}>
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("Typeface")}
+              <div style={{ display: "flex", flexWrap: "wrap" /* #4292 (10) — at a larger text size the button goes under the box ('Exo' for 'Exo 2') */, gap: 6, alignItems: "flex-end", marginBottom: 8 }}>
+                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: "1 1 9em" }}>{tr("Typeface")}
                   <select value={LAYOUT_FONTS.some((f) => f.label === sel.fontFamily) ? sel.fontFamily : LAYOUT_DEFAULT_FONT} onChange={(e) => updateSelected({ fontFamily: e.target.value === LAYOUT_DEFAULT_FONT ? undefined : e.target.value })} style={inp} title={tr("Exo 2 is the app's own font. The others are drawn and printed with the fonts this computer has.")}>
                     {LAYOUT_FONTS.map((f) => <option key={f.label} value={f.label} style={{ fontFamily: f.stack }}>{f.label}</option>)}
                   </select>
@@ -1931,7 +1945,7 @@ export default function LayoutModule() {
             {isDepthImage(sel) && syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div> /* #3372 — the split's line */}
             {sel.type === "image" && sel.worldWidthAtCaptureM != null && (
               <>
-                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next))} />
+                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next, A4 /* #4279 — tied furniture stays on the sheet */))} />
                 <button onClick={() => syncScaleBarForElement(sel, sel.worldWidthAtCaptureM, sel.w)} className="gs-btn gs-btn--block" style={{ marginTop: 4 }}>
                   <Ruler size={12} />{" "}{sel.planMap ? tr("Assign scale bar to this map") : tr("Assign scale bar to this section")}</button>
                 {sel.planView && ( /* TASKS.csv #3194 — a Maps snapshot is north up at a known scale: the viewports' labelled grid */
@@ -2265,10 +2279,10 @@ export default function LayoutModule() {
           <div style={{ position: "sticky", top: 0, left: 0, height: 0, zIndex: 6, display: "flex", justifyContent: "center", alignItems: "flex-start", pointerEvents: "none" }}>{/* flex-start: a zero-height row must not squash the card */}
             <div dir="auto" style={{ marginTop: 110, display: "flex", justifyContent: "center", alignItems: "flex-start", width: "100%" }}>
               <LayoutStartCard onClose={() => setStartCardClosed(true)} onMake={(k) => makeSheet(k)} onCurrentView={() => startViewportRender(null, "new")} sheets={[ // the ribbon's Sheets group, same conditions and words
-                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: "A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit." },
-                { kind: "section", label: "Cross-section", disabled: !sheetSrc.section, reason: "Send a section to Layout first (Snapshot in the section window)", title: "A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit." },
-                { kind: "log", label: "Hole log", disabled: !sheetSrc.log, reason: "Send a strip log to Layout first (Add to Layout in the strip log)", title: "A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit" },
-                { kind: "intercepts", label: "Intercepts table", disabled: !sheetSrc.intercepts, reason: "Put a Best intercepts table on a page first (Best intercepts in StrixViewer)", title: "A new page: the newest Best intercepts table, with a title and the data credit" },
+                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: "A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit.", need: "Needs collars" /* #4292 (11) — said under a disabled tile */ },
+                { kind: "section", label: "Cross-section", disabled: !sheetSrc.section, reason: "Send a section to Layout first (Snapshot in the section window)", title: "A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit.", need: "Needs a section" },
+                { kind: "log", label: "Hole log", disabled: !sheetSrc.log, reason: "Send a strip log to Layout first (Add to Layout in the strip log)", title: "A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit", need: "Needs a strip log" },
+                { kind: "intercepts", label: "Intercepts table", disabled: !sheetSrc.intercepts, reason: "Put a Best intercepts table on a page first (Best intercepts in StrixViewer)", title: "A new page: the newest Best intercepts table, with a title and the data credit", need: "Needs a table" },
               ]} />
             </div>
           </div>
@@ -2814,24 +2828,6 @@ const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, proje
 const BOX_TYPES = new Set(["viewport", "image", "rect", "logo", "drillplan"]); // drillplan: TASKS.csv #3611 — W / H boxes beside X / Y
 const ASPECT_LOCKED = new Set(["image", "logo"]);
 const WIDTH_ONLY = new Set(["title", "text", "callout", "legend", "table", "titleblock"]); // titleblock: #1868
-// TASKS.csv #3374 — a cell's text width in page px at `px` (canvas measureText at 100 px, scaled; kept per typeface, weight and text)
-const tableMeasureCache = new Map();
-let tableMeasureCtx = null;
-function measureTableText(font) {
-  return (text, px, bold) => {
-    const key = `${font}|${bold ? 6 : 4}|${text}`;
-    let w = tableMeasureCache.get(key);
-    if (w == null) {
-      if (!tableMeasureCtx) tableMeasureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
-      if (!tableMeasureCtx) return text.length * px * 0.55;
-      tableMeasureCtx.font = `${bold ? 600 : 400} 100px ${font}`;
-      w = tableMeasureCtx.measureText(text).width;
-      if (tableMeasureCache.size > 50000) tableMeasureCache.clear();
-      tableMeasureCache.set(key, w);
-    }
-    return (w * px) / 100;
-  };
-}
 // TASKS.csv #3395 — how a legend lays out on its page: a sized box (a height or a column count, lib/legendFit legendBoxFit), else the page-led
 // flow of #1480 / #2134. Shared by the element and the export's pre-flight.
 function legendLayout(el, pageW = 1123, pageH = 794) {
@@ -3110,8 +3106,20 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
       ) : opt?.ramp ? ( /* a block model's continuous scale */
         <div key={i} style={{ marginBottom: 4, breakInside: "avoid" }}>
           <div style={{ fontSize: printPx(printPt.small), fontWeight: 700, color: INK, marginTop: i ? 6 : 0 }}>{name}{opt.ramp.unit ? ` (${opt.ramp.unit})` : "" /* TASKS.csv #3529 */}{opt.ramp.log ? tr(" · log scale") : ""}</div>
-          <div style={{ height: 10, width: 150, border: "1px solid #999", background: `linear-gradient(to right, ${opt.ramp.colors.join(", ")})` }} />
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, minWidth: 152, width: "max-content", fontSize: printPx(printPt.small), color: INK }}><span>{opt.ramp.minLabel}</span><span>{opt.ramp.maxLabel}</span></div>{/* TASKS.csv #4010 — two long end labels never touch: a gap, and the row widens past the bar rather than overlap */}
+          <div style={{ position: "relative", height: 10, width: 150, border: "1px solid #999", background: `linear-gradient(to right, ${opt.ramp.colors.join(", ")})` }}>
+            {(opt.ramp.ticks || []).map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, bottom: -1, width: 1, height: 4, background: INK }} />)}{/* TASKS.csv #4280 — the values between the ends */}
+          </div>
+          {(() => { // #4280 — the tick labels that fit between the end labels (lib/legendScale rampTickLabels, as the 3D view's figure legend); else the ends alone, as #4010 laid them out
+            const fsPx = printPx(printPt.small), m = measureTableText(FONT), meas = (s) => m(String(s), fsPx, false), lo = opt.ramp.minLabel, hi = opt.ramp.maxLabel;
+            const kept = opt.ramp.ticks?.length && endLabelsFit(lo, hi, 150, meas) ? rampTickLabels(opt.ramp.ticks, lo, hi, 150, meas) : [];
+            return kept.length ? (
+              <div style={{ position: "relative", height: Math.ceil(fsPx * 1.35), width: 150, fontSize: fsPx, color: INK, whiteSpace: "nowrap" }}>
+                <span style={{ position: "absolute", left: 0 }}>{lo}</span>
+                {kept.map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, transform: "translateX(-50%)" }}>{t.label}</span>)}
+                <span style={{ position: "absolute", right: 0 }}>{hi}</span>
+              </div>
+            ) : <div style={{ display: "flex", justifyContent: "space-between", gap: 6, minWidth: 152, width: "max-content", fontSize: fsPx, color: INK }}><span>{lo}</span><span>{hi}</span></div>;
+          })()}{/* TASKS.csv #4010 — two long end labels never touch: a gap, and the row widens past the bar rather than overlap */}
         </div>
       ) : (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, breakInside: "avoid" /* #1480 — a row is never split between columns */ }}>
@@ -3166,7 +3174,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
       const star = (v, fromSurvey) => (v !== "" && fromSurvey ? `${v}*` : v); // #1483 — from the first survey station; #1771 each value its own flag
       const suspectZ = suspectIdsOf(ctx?.collars || []); // #3023 — #3004's rule over the whole project's collars
       rows = sl.rows.map((c) => [String(c.hole_id ?? ""), f(c.x, 0), f(c.y, 0), elevationCell(c, suspectZ) /* #3023: ‡ assumed, § suspect */, Math.abs(Number(c.dip)) >= 89.5 ? "—" /* #2615 — a vertical hole has no azimuth ('344*  -90*') */ : Number.isFinite(c.azSurvey) ? `${f(c.azimuth, 0)}†` /* #2133 */ : star(f(c.azimuth, 0), c.azFromSurvey ?? c.orientFromSurvey), star(Number.isFinite(c.dip) ? dipPrinted(c.dip, { downPositive: true }) /* TASKS.csv #3878 - one decimal */ : "", c.dipFromSurvey ?? c.orientFromSurvey) /* #1033 — negative = down, as imported */, f(c.length, 1), ...extra.map((k) => String(c.attrs?.[k] ?? "").trim())]); // extra: #2717
-      more = sl.after; head = sl.start > 0 || el.holeFilter ? tr("Rows {a}–{b} of {n}", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total }) + (el.holeFilter ? ` (${el.holeFilter})` : "") : null; nextRow = sl.end + 1;
+      more = sl.after; head = sl.start > 0 || el.holeFilter ? (sl.total && sl.start + 1 === sl.end ? tr("Row {a} of {n}", { a: sl.end, n: sl.total }) /* #4292 (4) — was 'Rows 5–5 of 5' */ : tr("Rows {a}–{b} of {n}", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total })) + (el.holeFilter ? ` (${el.holeFilter})` : "") : null; nextRow = sl.end + 1;
       if (sl.rows.some((c) => c.orientFromSurvey)) surveyNote = tr("* From the shallowest survey station: the collar record has none for that value.");
       // #3023 — what the elevation marks mean (and which holes carry them)
       for (const n of elevationNotes(sl.rows, suspectZ)) {

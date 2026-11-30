@@ -40,7 +40,7 @@ test("a snapshot's page: the source page's paper, portrait for tall pictures", (
 test("wired where pages are made", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.match(m, /const paper = snapshotPagePaper\(activePage\?\.format, additions\.map\(\(a\) => a\.aspect\)\), P = pagePx\(paper\);/);
-  assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: \[\.\.\.atTop, \.\.\.moved\] \}\], paper\)/);
+  assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: map0 \? tieStarterFurniture\(\[\.\.\.atTop, \.\.\.moved, \.\.\.furniture\], map0\) : \[\.\.\.atTop, \.\.\.moved\] \}\], paper\)/); // #4279
   assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, conts\.map\(/);
   assert.match(m, /addLayoutPages=\{\(pgs\) => addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, pgs, activePage\?\.format\)/);
   const b = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");

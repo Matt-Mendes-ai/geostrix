@@ -123,7 +123,7 @@ export const ACTIONS = {
       if (!(len >= 1)) return fail("'from' and 'to' must be at least 1 m apart.");
       if (len > 200000) return fail("The section would be over 200 km long: check the coordinates are the project's (list_holes gives the collars').");
       g = { ax: a.from.x, ay: a.from.y, bx: a.to.x, by: a.to.y, azimuth: norm360((Math.atan2(a.to.x - a.from.x, a.to.y - a.from.y) * 180) / Math.PI) };
-      base = `Section ${Math.round((g.ax + g.bx) / 2)}E ${Math.round((g.ay + g.by) / 2)}N az ${g.azimuth.toFixed(0)}°`;
+      base = `Section ${Math.round((g.ax + g.bx) / 2)}E ${Math.round((g.ay + g.by) / 2)}N az ${+g.azimuth.toFixed(1)}°`; // #4292 (8) — to its tenth
     }
     const name = freeName(a.name ? String(a.name).trim() || base : base, (s.sections || []).map((x) => x.name));
     const id = `sect_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;

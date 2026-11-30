@@ -41,5 +41,5 @@ test("wiring: strip logs, new tables and Best intercepts drop them; the page bar
   assert.match(l, /dropIdleStarterMapFurniture\(additions\.reduce/);
   assert.match(l, /base\.type === "table" \? dropIdleStarterMapFurniture\(\[\.\.\.els, base\]\)\.els/);
   assert.match(b, /setLayoutElements\(\(els\) => dropIdleStarterMapFurniture\(\[\.\.\.els, table\]\)\.els\)/);
-  for (const k of ["This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back)."]) for (const lg of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lg}.json`))[k], lg);
+  for (const k of ["No map here: the starter scale bar and north arrow were removed (Undo restores them)."]) /* shorter: #4292 (9) */ for (const lg of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lg}.json`))[k], lg);
 });

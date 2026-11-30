@@ -38,8 +38,8 @@ ${info?.componentStack || ""}`.slice(0, 6000) }); if (list.length > 50) list.spl
     // TASKS.csv #442 — an INNER boundary (a module, a modal) sits inside the store providers, so the
     // project is still alive when it catches: it offers a real Save and a way back, instead of the outer
     // boundary's situation where every piece of project state has already been unmounted.
-    if (this.props.scope === "modal" || this.props.scope === "module") {
-      const what = this.props.scope === "modal" ? "This window" : `The ${this.props.label || "current"} tab`;
+    if (this.props.scope === "modal" || this.props.scope === "module" || this.props.scope === "app") { // app: #4266 — inside the store (main.jsx)
+      const what = this.props.scope === "modal" ? "This window" : this.props.scope === "app" ? "This view" : `The ${this.props.label || "current"} tab`;
       return (
         <div role="alert" style={{ margin: this.props.scope === "modal" ? "10vh auto" : 24, maxWidth: 560, background: "var(--color-bg)", border: "1px solid var(--color-danger-border-strong)", borderRadius: 8, padding: "18px 22px", position: this.props.scope === "modal" ? "fixed" : "static", inset: this.props.scope === "modal" ? "0 0 auto 0" : undefined, zIndex: 1000, boxShadow: "0 6px 24px rgba(0,0,0,0.18)" }}>
           <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-danger-solid)", marginBottom: 8 }}>{tr("{what} hit an error and was closed.", { what })}</div>
@@ -61,11 +61,13 @@ ${info?.componentStack || ""}`.slice(0, 6000) }); if (list.length > 50) list.spl
           <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-caption)", lineHeight: 1.6, marginBottom: 16, wordBreak: "break-word" }}>
             {String(this.state.error?.message || this.state.error)}
           </div>
-          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 16 }}>{tr("The project state could not be kept here. If the app was autosaving, restart it to recover the last autosave (at most a minute old). The full stack trace is in the DevTools console.")}</div>
-          <button
+          {/* TASKS.csv #4266 (Kendal review) — the main window's outer boundary sits above the store: 'Try to continue' mounted it again EMPTY (an
+              'Untitled project' with nothing saying the work was not lost), while 'Reload app' offers the autosave. There it is Reload only. */}
+          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 16 }}>{this.props.reloadOnly ? tr("Reload the app to restore your work from its autosave (at most a minute old).") : tr("Try to continue, or reload the window.")}</div>
+          {!this.props.reloadOnly && <button
             onClick={() => this.setState({ error: null })}
             className="gs-btn" style={{ marginRight: 10 }}
-          >{tr("Try to continue")}</button>
+          >{tr("Try to continue")}</button>}
           <button
             onClick={() => window.location.reload()}
             className="gs-btn gs-btn--primary"

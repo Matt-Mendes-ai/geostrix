@@ -31,6 +31,8 @@ import { interceptRows, optionalInterceptColumns } from "../lib/drillReportExpor
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import { cutoffOnElementChange, rememberInterceptCutoff } from "../lib/interceptCutoff.js"; // TASKS.csv #2513; remember: #3069
 import { interceptTablePlan, interceptCount, columnFormat, spreadFormat, continuationRanges, sortIntercepts, filterIntercepts } from "../lib/interceptTable.js"; // continuationRanges: #2708; sort, filter: #3565
+import { columnNeedPx, measureTableText } from "../lib/collarTable.js"; // TASKS.csv #4283 — the Including column measured
+import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #4283
 import { holeTotalRows } from "../lib/drillReportExport.js"; // TASKS.csv #3699
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay, unitSlug } from "../lib/displayUnits.js"; // TASKS.csv #3236
 import { BULK_COMMODITIES } from "../lib/preferredElement.js"; // TASKS.csv #2923 — no metal equivalent for a bulk commodity
@@ -319,21 +321,27 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const pageFmt = pageFormatOf(layoutPages.find((pg) => pg.id === activeLayoutPageId)), pageSize = pagePx(pageFmt);
     // TASKS.csv #3876 (#3758) — the share of each intercept's metal in its two richest samples (from four samples up), as the dialog's column: a column of its own
     const concCol = results.some((r) => r.concentration);
-    const tableW = Math.min(pageSize.w - 80, 560 + 70 * (shownExtras.length + (concCol ? 1 : 0)));
+    // TASKS.csv #4283 (Kendal review, a regression of #3866) — the 'Including' column was not in the table's width: its text ran 4.5 mm past the
+    // frame and every cell shrank to 5 pt. Its widest cell and heading are measured at the table's 7 pt and added; the dialog's heading (with the
+    // cut-off) and '+n' (more inner intervals) are printed too
+    const incHead = tr("Including (≥ {includeCutoff})", { includeCutoff: `${shownBox(Number(includeCutoff))} ${dispUnit}` });
+    const incCell = (r) => (r.including ? `${incText(r.including[0])}${r.including.length > 1 ? ` +${r.including.length - 1}` : ""}` : "");
+    const incW = incOn ? Math.ceil(columnNeedPx(incHead, results.map(incCell), (7 * 96) / 72, measureTableText(layoutFontStack()))) : 0;
+    const tableW = Math.min(pageSize.w - 80, 560 + 70 * (shownExtras.length + (concCol ? 1 : 0)) + incW);
     // TASKS.csv #3854 — a page of its own gets the data credit along its foot (the store adds it): its table is planned above that line, not over it
     const credit = projectCredits(terrain, rasters, project?.dataCredit), newPage = credit ? [creditsElement(pageFmt, credit)] : [];
-    let plan = interceptTablePlan(layoutElements, pageSize, { total: results.length, w: tableW });
+    let plan = interceptTablePlan(dropIdleStarterMapFurniture([...layoutElements, { id: "__table", type: "table" }]).els.filter((e) => e.id !== "__table") /* #4292 (3) — the starter's bar and arrow, which a table removes, do not push it right */, pageSize, { total: results.length, w: tableW });
     const ownPage = plan.overlaps && typeof addLayoutPages === "function";
     if (ownPage) plan = interceptTablePlan(newPage, pageSize, { total: results.length, w: tableW });
-    const columns = [tr("Hole"), tr("From (m)"), tr("To (m)"), tr("Length (m, downhole)") /* #3747 */, ...(twEnabled ? [tr("True width (m)")] : []), `${gradeSym} (${dispUnit}${weightedOn ? `, ${byDens}` : ""})` /* #3562 */, ...(topCutStored != null ? [tr("{symbol} cut to {cut} ({unit})", { symbol: gradeSym, cut: +shownBox(topCutStored).toPrecision(6), unit: dispUnit })] : []) /* #3747 */, tr("Grade × length ({unit} × m)", { unit: dispUnit }), ...(concCol ? [tr("Metal in the two richest samples (%)")] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => `${s} (${gradeUnitLabel(s, elementUnits[s])})`), ...(incOn ? [tr("Including")] : [])]; // dispUnit: #1680; extras: #3019
+    const columns = [tr("Hole"), tr("From (m)"), tr("To (m)"), tr("Length (m, downhole)") /* #3747 */, ...(twEnabled ? [tr("True width (m)")] : []), `${gradeSym} (${dispUnit}${weightedOn ? `, ${byDens}` : ""})` /* #3562 */, ...(topCutStored != null ? [tr("{symbol} cut to {cut} ({unit})", { symbol: gradeSym, cut: +shownBox(topCutStored).toPrecision(6), unit: dispUnit })] : []) /* #3747 */, tr("Grade × length ({unit} × m)", { unit: dispUnit }), ...(concCol ? [tr("Metal in the two richest samples (%)")] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => `${s} (${gradeUnitLabel(s, elementUnits[s])})`), ...(incOn ? [incHead] : [])]; // dispUnit: #1680; extras: #3019; incHead: #4283
     // TASKS.csv #2708 — with 'Continue on new pages' every intercept is printed: the first table's rows here, the rest on pages of their own
     const cont = continuePages && plan.more > 0 && typeof addLayoutPages === "function";
     const printed = cont ? results.length : plan.shown;
     const open = interceptOpenEnds(results.slice(0, printed), reportAssays, symbol, collars); // #2608 — a length that is a minimum
     // #3019 — one number of decimals per column (the grade printed '56.07', '59', '58.6'); #2708 — over every printed row, one format on all pages
     const shownRows = results.slice(0, printed), fGrade = columnFormat(shownRows.map((r) => dg(r.avgGrade))), fGT = columnFormat(shownRows.map((r) => dg(interceptGradeLength(r)))), fExtra = Object.fromEntries(shownExtras.map((s) => [s, columnFormat(shownRows.map((r) => r.extras?.[s]))]));
-    const allRows = results.slice(0, printed).map((r, i) => [String(r.hole_id), Number(r.from).toFixed(2), Number(r.to).toFixed(2), `${r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}${open[i].top || open[i].bottom ? "+" : ""}` /* #2475; + open: #2608 */, ...(twEnabled ? [r.tw ? r.tw.trueWidth.toFixed(2) : ""] : []), `${r.overRange ? "≥" : ""}${fGrade(dg(r.avgGrade))}`, ...(topCutStored != null ? [r.cutGrade == null ? "" : fGrade(dg(r.cutGrade))] : []) /* #3747 */, fGT(dg(interceptGradeLength(r))) /* #2479; fixed decimals: #3019 */, ...(concCol ? [r.concentration ? String(Math.round(r.concentration.top2 * 100)) : "—"] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => (r.extras?.[s] == null ? "—" : fExtra[s](r.extras[s]))), ...(incOn ? [r.including ? incText(r.including[0]) : ""] : [])]);
-    const from = tr("{symbol} ≥ {cutoff} {unit}, dilution ≤ {dil} m, min {min} m", { symbol: gradeSym, cutoff, unit: unitL, dil: maxInternalDilution, min: minLength });
+    const allRows = results.slice(0, printed).map((r, i) => [String(r.hole_id), Number(r.from).toFixed(2), Number(r.to).toFixed(2), `${r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}${open[i].top || open[i].bottom ? "+" : ""}` /* #2475; + open: #2608 */, ...(twEnabled ? [r.tw ? r.tw.trueWidth.toFixed(2) : ""] : []), `${r.overRange ? "≥" : ""}${fGrade(dg(r.avgGrade))}`, ...(topCutStored != null ? [r.cutGrade == null ? "" : fGrade(dg(r.cutGrade))] : []) /* #3747 */, fGT(dg(interceptGradeLength(r))) /* #2479; fixed decimals: #3019 */, ...(concCol ? [r.concentration ? String(Math.round(r.concentration.top2 * 100)) : "—"] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => (r.extras?.[s] == null ? "—" : fExtra[s](r.extras[s]))), ...(incOn ? [incCell(r)] : [])]);
+    const from = tr("{symbol} ≥ {cutoff} {unit}, dilution ≤ {dil} m, min {min} m", { symbol: gradeSym, cutoff: shownBox(cutoff), unit: dispUnit /* #4283 — the unit the grades print in (480 ppm over a % column) */, dil: maxInternalDilution, min: minLength });
     // TASKS.csv #936 — a printed intercept table is what gets lifted into a report or a news release: it carries the
     // caveats the dialog and the CSV stamp give (QC, over-range, below detection, true width, screening)
     const note = [
@@ -359,7 +367,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     // #2708 — the continuation tables, one per new page, at the top-left margin; the caveats stay on the first table
     const ranges = cont ? continuationRanges(plan.shown, results.length, pageSize, { w: tableW, elements: newPage /* #3854 */ }) : [];
     const contPages = ranges.map(([a, b], k) => ({ name: tr("Best intercepts ({n})", { n: k + 2 }), batch: `intercepts_${stamp}`,
-      elements: [{ ...table, id: `table_${stamp}_${k + 1}`, x: 40, y: 40, note: "", title: tr("Best intercepts, continued: {from}", { from }), rows: [...allRows.slice(a, b), ...(b < results.length ? [carriesOn] : [])] }] }));
+      elements: [{ ...table, id: `table_${stamp}_${k + 1}`, continues: table.id /* #4268 — a sheet lays out the first piece */, x: 40, y: 40, note: "", title: tr("Best intercepts, continued: {from}", { from }), rows: [...allRows.slice(a, b), ...(b < results.length ? [carriesOn] : [])] }] }));
     if (ownPage) addLayoutPages([{ name: tr("Best intercepts"), elements: [table], ...(cont ? { batch: `intercepts_${stamp}` } : {}) }, ...contPages]); // #3019 — the active page had no clear spot for it
     else {
       setLayoutElements((els) => dropIdleStarterMapFurniture([...els, table]).els); // TASKS.csv #3863 — a table is not a map: the starter page's bar and arrow go (Undo brings them back)
