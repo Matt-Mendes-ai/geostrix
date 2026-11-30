@@ -35,7 +35,9 @@ jobs:
       # React); dev / build tooling advisories are listed, not failed
       - run: node scripts/audit-shipped.mjs
       # TASKS.csv #443 — pure-logic regression tests (intercepts, import detection, desurvey, calculator...)
+      # TASKS.csv #4228 — a hung test ate v0.2.18's Build for 1 h 9 min and the release job gave up waiting: the step fails after 25 minutes (a clean run takes 10-15) so the run fails by itself
       - run: npm test
+        timeout-minutes: 25
       # TASKS.csv #446 — lint: errors (undefined names, hooks misuse, duplicate keys) fail the build
       - run: npm run lint
       - run: npm run build:dir
@@ -59,7 +61,9 @@ jobs:
       - run: npm ci
       # TASKS.csv #4098 — the JS logic tests on Windows too: the release no longer runs them (it requires this workflow green on its commit), and
       # Windows and Linux have disagreed (v0.2.12's commit was red on Linux, green on Windows; #4066's path test the other way)
+      # TASKS.csv #4228 — a hung test ate v0.2.18's Build for 1 h 9 min and the release job gave up waiting: the step fails after 25 minutes (a clean run takes 10-15) so the run fails by itself
       - run: npm test
+        timeout-minutes: 25
       - run: npm run build:web
       # the Python engine is not built here (release.yml does that); an empty folder satisfies extraResources
       - run: New-Item -ItemType Directory -Force python-sidecar\dist\geostrix-sidecar | Out-Null

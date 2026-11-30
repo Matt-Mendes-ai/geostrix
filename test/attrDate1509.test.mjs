@@ -25,7 +25,7 @@ test("the import path: Papa's Date cell -> the stored attribute, in a UTC-8 time
   const code = `import Papa from "papaparse"; import { surfaceAttrs } from ${JSON.stringify(mod)};
     const r = Papa.parse("date\\n2021-06-05T00:00:00.000Z\\n", { header: true, dynamicTyping: true }).data[0];
     process.stdout.write(JSON.stringify({ local: String(r.date), stored: surfaceAttrs(r, ["date"]).attrs.date }));`;
-  const out = spawnSync(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, TZ: "America/Vancouver" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" });
+  const out = spawnSync(process.execPath, ["--input-type=module", "-e", code], { env: { ...process.env, TZ: "America/Vancouver" }, cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8", timeout: 60000 }); // timeout: #4228
   const res = JSON.parse(out.stdout);
   assert.match(res.local, /Jun 04 2021/); // what String(Date) gave there
   assert.equal(res.stored, "2021-06-05");

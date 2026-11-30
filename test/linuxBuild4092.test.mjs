@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { spawn, CHILD_TEST_MS, SPAWN_SYNC_MS } from "./helpers/childGuard.mjs"; // #4228 — children killed after every test; every spawnSync has a timeout
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -52,7 +53,7 @@ test("the AI-app entry: Windows unchanged; an installed Linux copy gets the plai
   assert.deepEqual(dev, { command: "/src/node_modules/electron/dist/electron", args: ["/src/GeoStrix/electron/mcpBridgeCli.js"], env: { ELECTRON_RUN_AS_NODE: "1", GEOSTRIX_USER_DATA: "/u" }, copy: [] });
 });
 
-test("the two bridge files copied alone still answer an AI app (core modules only), and say GeoStrix is not running", async () => {
+test("the two bridge files copied alone still answer an AI app (core modules only), and say GeoStrix is not running", { timeout: CHILD_TEST_MS }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-bridge-4092-"));
   try {
     for (const f of ["mcpBridge.js", "mcpBridgeCli.js"]) fs.copyFileSync(new URL(`../electron/${f}`, import.meta.url), path.join(dir, f));
@@ -137,7 +138,7 @@ test("smoke-linux.mjs --sandbox starts the program without --no-sandbox and chec
   try {
     const down = path.join(dir, "down.sh");
     fs.writeFileSync(down, "#!/bin/sh\necho 'FATAL:zygote_host_impl_linux.cc The SUID sandbox helper binary was found, but is not configured correctly.' >&2\nexit 133\n", { mode: 0o755 });
-    const run = (...a) => spawnSync(process.execPath, [script, "--stay", ...a, down, "2", path.join(dir, "out")], { encoding: "utf8" });
+    const run = (...a) => spawnSync(process.execPath, [script, "--stay", ...a, down, "2", path.join(dir, "out")], { timeout: SPAWN_SYNC_MS, encoding: "utf8" });
     const strict = run("--sandbox"); assert.equal(strict.status, 1); assert.match(strict.stdout, /FAIL  no fatal or sandbox line in its output/); assert.match(strict.stdout, /FAIL  its renderer processes run sandboxed/);
     const rec = run("--sandbox", "--record"); assert.equal(rec.status, 0, rec.stdout); assert.match(rec.stdout, /FACT: started with the sandbox; exited early \(code 133/); assert.match(rec.stdout, /SUID sandbox helper/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -145,13 +146,13 @@ test("smoke-linux.mjs --sandbox starts the program without --no-sandbox and chec
 
 test("smoke-linux.mjs parses, and its --stay mode tells a program that stays up from one that dies", { skip: process.platform === "win32" && "needs a POSIX shell script to run" }, async () => {
   const script = fileURLToPath(new URL("../scripts/smoke-linux.mjs", import.meta.url));
-  assert.equal(spawnSync(process.execPath, ["--check", script]).status, 0);
+  assert.equal(spawnSync(process.execPath, ["--check", script], { timeout: SPAWN_SYNC_MS }).status, 0);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-smoke-4092-"));
   try {
     const up = path.join(dir, "up.sh"), down = path.join(dir, "down.sh");
     fs.writeFileSync(up, "#!/bin/sh\nsleep 20\n", { mode: 0o755 });
     fs.writeFileSync(down, "#!/bin/sh\necho 'error while loading shared libraries: libfake.so.1' >&2\nexit 127\n", { mode: 0o755 });
-    const run = (exe) => spawnSync(process.execPath, [script, "--stay", exe, "2", path.join(dir, "out")], { encoding: "utf8" });
+    const run = (exe) => spawnSync(process.execPath, [script, "--stay", exe, "2", path.join(dir, "out")], { timeout: SPAWN_SYNC_MS, encoding: "utf8" });
     const ok = run(up); assert.equal(ok.status, 0, ok.stdout + ok.stderr); assert.match(ok.stdout, /PASS  the program starts and stays running/);
     const bad = run(down); assert.equal(bad.status, 1); assert.match(bad.stdout, /FAIL  the program starts and stays running/); assert.match(bad.stdout, /FAIL  no fatal start-up line/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -247,7 +248,7 @@ test("the .deb's after-install and after-remove scripts and the launcher are wir
 
 // the script's rule, run for real with fake system commands: profile loaded -> 0755; else ordinary users can build namespaces -> 0755; else setuid 4755
 const BASH = process.env.GEOSTRIX_TEST_BASH || (process.platform === "win32" ? "" : "/bin/bash");
-const inChroot = fs.existsSync("/usr/bin/ischroot") && spawnSync("/usr/bin/ischroot").status === 0;
+const inChroot = fs.existsSync("/usr/bin/ischroot") && spawnSync("/usr/bin/ischroot", { timeout: SPAWN_SYNC_MS }).status === 0;
 const afterInstallCases = [
   { name: "an AppArmor profile that loads", env: { FAKE_APPARMOR_STATUS: 0, FAKE_APPARMOR_PARSER: 0 }, want: "0755" },
   { name: "AppArmor on, the profile does not parse (22.04), ordinary users have no namespaces", env: { FAKE_APPARMOR_STATUS: 0, FAKE_APPARMOR_PARSER_SKIP: 1, FAKE_SETPRIV: 1 }, want: "4755" },
@@ -273,7 +274,7 @@ for (const c of afterInstallCases) {
       const script = read("build/linux/after-install.sh").replace(/\r\n/g, "\n").replace(/\$\{executable\}/g, "geostrix").replace(/\$\{sanitizedProductName\}/g, "GeoStrix");
       const file = path.join(dir, "after-install.sh"); fs.writeFileSync(file, script);
       const log = path.join(dir, "chmod.log"), alt = path.join(dir, "alt.log");
-      const r = spawnSync(BASH, [file], { encoding: "utf8", env: { PATH: bin, FAKE_LOG: log, FAKE_ALT: alt, ...Object.fromEntries(Object.entries(c.env).map(([k, v]) => [k, String(v)])) } });
+      const r = spawnSync(BASH, [file], { timeout: SPAWN_SYNC_MS, encoding: "utf8", env: { PATH: bin, FAKE_LOG: log, FAKE_ALT: alt, ...Object.fromEntries(Object.entries(c.env).map(([k, v]) => [k, String(v)])) } });
       assert.equal(r.status, 0, r.stdout + r.stderr);
       const all = fs.readFileSync(log, "utf8").trim().split("\n");
       const modes = all.filter((l) => l.endsWith("chrome-sandbox")).map((l) => l.split(" ")[0]); // the launcher's own chmod is not the sandbox's
@@ -310,7 +311,7 @@ test("after-remove.sh drops the command whichever of the two it was registered a
     const script = read("build/linux/after-remove.sh").replace(/\r\n/g, "\n").replace(/\$\{executable\}/g, "geostrix").replace(/\$\{sanitizedProductName\}/g, "GeoStrix");
     const file = path.join(dir, "after-remove.sh"); fs.writeFileSync(file, script);
     const alt = path.join(dir, "alt.log");
-    const r = spawnSync(BASH, [file], { encoding: "utf8", env: { PATH: bin, FAKE_ALT: alt } });
+    const r = spawnSync(BASH, [file], { timeout: SPAWN_SYNC_MS, encoding: "utf8", env: { PATH: bin, FAKE_ALT: alt } });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.deepEqual(fs.readFileSync(alt, "utf8").trim().split("\n"), ["--remove geostrix /opt/GeoStrix/geostrix", "--remove geostrix /opt/GeoStrix/geostrix-launcher"]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -321,7 +322,7 @@ test("geostrix-launcher runs the program beside it (also through a symlink, as /
   try {
     fs.writeFileSync(path.join(dir, "geostrix"), '#!/bin/sh\necho "ARGS:$*"\n', { mode: 0o755 });
     fs.writeFileSync(path.join(dir, "geostrix-launcher"), read("build/linux/geostrix-launcher").replace(/\r\n/g, "\n"), { mode: 0o755 });
-    const run = (exe) => spawnSync(BASH, [exe, "one", "two words"], { encoding: "utf8" });
+    const run = (exe) => spawnSync(BASH, [exe, "one", "two words"], { timeout: SPAWN_SYNC_MS, encoding: "utf8" });
     const direct = run(path.join(dir, "geostrix-launcher"));
     assert.equal(direct.status, 0, direct.stderr); assert.equal(direct.stdout.trim(), "ARGS:--disable-namespace-sandbox one two words");
     if (process.platform !== "win32") {
@@ -337,7 +338,7 @@ test("after-install.sh rewrites the desktop entry's Exec from the program's abso
   assert.ok(m, "the sed line");
   assert.match(sh, /desktop='\/usr\/share\/applications\/geostrix\.desktop'/);
   const entry = "[Desktop Entry]\nName=GeoStrix\nExec=/opt/GeoStrix/geostrix %U\nTerminal=false\nIcon=geostrix\n";
-  const run = (text) => spawnSync(BASH, ["-c", `printf '%s' "$ENTRY" | sed '${m[1]}'`], { encoding: "utf8", env: { ...process.env, ENTRY: text } });
+  const run = (text) => spawnSync(BASH, ["-c", `printf '%s' "$ENTRY" | sed '${m[1]}'`], { timeout: SPAWN_SYNC_MS, encoding: "utf8", env: { ...process.env, ENTRY: text } });
   const r = run(entry); assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^Exec=geostrix %U$/m); assert.doesNotMatch(r.stdout, /\/opt\/GeoStrix\/geostrix/);
   assert.match(r.stdout, /^Name=GeoStrix$/m); assert.match(r.stdout, /^Icon=geostrix$/m);

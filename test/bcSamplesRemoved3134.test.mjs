@@ -7,7 +7,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const SD = new URL("../sample_data/", import.meta.url);
-const tracked = (p) => execFileSync("git", ["ls-files", p], { cwd: new URL("..", import.meta.url), encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+const tracked = (p) => execFileSync("git", ["ls-files", p], { cwd: new URL("..", import.meta.url), encoding: "utf8", timeout: 30000 }).split(/\r?\n/).filter(Boolean);
 
 test("no file of Harry, Woodjam or Silvertip is tracked; of Perk-Rocky only its terrain and README", () => {
   for (const d of ["harry_property", "woodjam", "silvertip"]) assert.deepEqual(tracked(`sample_data/${d}`), [], d);
@@ -18,7 +18,7 @@ test("no file of Harry, Woodjam or Silvertip is tracked; of Perk-Rocky only its 
 });
 
 test("a copy rebuilt or copied into the repository stays local (gitignored); the terrain does not", () => {
-  const ignored = (p) => { try { execFileSync("git", ["check-ignore", "-q", p], { cwd: new URL("..", import.meta.url) }); return true; } catch { return false; } };
+  const ignored = (p) => { try { execFileSync("git", ["check-ignore", "-q", p], { cwd: new URL("..", import.meta.url), timeout: 30000 }); return true; } catch { return false; } };
   for (const p of ["sample_data/harry_property/collars.csv", "sample_data/woodjam/assays.csv", "sample_data/silvertip/litho.csv", "sample_data/perk_rocky/PR-Litho_interpV3.TAB"]) assert.ok(ignored(p), p);
   for (const p of ["sample_data/perk_rocky/terrain_copernicus_glo30.tif", "sample_data/perk_rocky/README.md", "sample_data/synthetic_geophysics/geophys_mag_survey.csv"]) assert.ok(!ignored(p), p);
 });

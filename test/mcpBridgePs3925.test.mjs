@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, later, CHILD_TEST_MS } from "./helpers/childGuard.mjs"; // #4228 — a test that fails before it ends the bridge's input must not leave it (and the host's pipe) holding the process
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -34,11 +34,11 @@ function fakeHost(dir) {
   let host;
   const win = { isDestroyed: () => false, webContents: { send: (ch, msg) => { if (ch === "mcp-request") setImmediate(() => host.respond(msg.id, { ok: true, data: { name: TEXT, tool: msg.name } })); } } };
   const store = {};
-  host = createHost({ userDataDir: dir, getWindow: () => win, askAllow: async () => "once", readPrefs: () => store, writePrefs: (p) => Object.assign(store, p) });
+  host = createHost({ userDataDir: dir, getWindow: () => win, askAllow: async () => "once", readPrefs: () => store, writePrefs: (p) => Object.assign(store, p) }); later(() => host.stop()); // #4228
   return host;
 }
 
-test("#3925 the PowerShell bridge, started as an AI app starts it, finishes initialize in a few seconds and relays a tool's UTF-8 text byte for byte", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3925 the PowerShell bridge, started as an AI app starts it, finishes initialize in a few seconds and relays a tool's UTF-8 text byte for byte", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir(), host = fakeHost(dir);
   assert.ok((await host.setEnabled(true, false)).ok);
   const b = startBridge(dir);
@@ -63,7 +63,7 @@ test("#3925 the PowerShell bridge, started as an AI app starts it, finishes init
 
 // #3964: the bridge now answers initialize and tools/list itself (so the AI app shows it Running) and keeps going; a tool call is what
 // needs GeoStrix, and gets the plain error (test/mcpBridgeAlways3964 has the rest)
-test("#3925 GeoStrix not running: no endpoint, or one left by a GeoStrix that is gone: a tool call gets one plain MCP error, fast; ends with its input; nothing started", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3925 GeoStrix not running: no endpoint, or one left by a GeoStrix that is gone: a tool call gets one plain MCP error, fast; ends with its input; nothing started", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   for (const stale of [false, true]) {
     const dir = tempDir();
     if (stale) { fs.mkdirSync(path.join(dir, "mcp")); fs.writeFileSync(path.join(dir, "mcp", "endpoint.json"), JSON.stringify({ pipe: "\\\\.\\pipe\\geostrix-mcp-000000000000", token: "x".repeat(64), pid: 999999 })); }
