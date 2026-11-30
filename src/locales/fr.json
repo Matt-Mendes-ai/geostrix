@@ -13420,7 +13420,6 @@
   "A break that cuts and shifts the rocks.": "Une cassure qui recoupe et décale les roches.",
   "Builds a fault surface through your measured fault picks, from their positions, dips and directions.": "Construit une surface de faille passant par vos mesures de faille, à partir de leurs positions, pendages et directions.",
   "Which measurements are the fault?": "Quelles mesures sont la faille ?",
-  "No oriented structure measurements: a fault surface is built from picks with a dip and a dip direction.": "Aucune mesure structurale orientée : une surface de faille se construit à partir de mesures ayant un pendage et une direction de pendage.",
   "{v} reads like a fault and has {n} measured picks in {h} holes.": "{v} ressemble à une faille et compte {n} mesures dans {h} sondages.",
   "No structure type reads like a fault: choose the one that is.": "Aucun type de structure ne ressemble à une faille : choisissez celui qui en est une.",
   "Choose the fault measurements first.": "Choisissez d'abord les mesures de la faille.",
@@ -13909,7 +13908,7 @@
   "No hole matches. Type part of a hole id, field=value, a test such as year>=2017, length>300 or year=2017..2023, or has:assays / no:assays.": "Aucun sondage ne correspond. Tapez une partie d'identifiant, champ=valeur, un test comme year>=2017, length>300 ou year=2017..2023, ou has:assays / no:assays.",
   "Start a project": "Commencer un projet",
   "Try it with the example": "Essayer avec l'exemple",
-  "Draw a section": "Tracer une coupe",
+  "Draw a section": "Dessiner une coupe",
   "Build a model": "Construire un modèle",
   "First steps": "Premiers pas",
   "Guide": "Guide",
@@ -16095,5 +16094,10 @@
   "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "Chaque donnée prédite à partir des autres manque de {rms} m RMS, plus que le relief propre des données ({r} m) : elles ne fixent pas la surface entre elles.",
   "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} paire(s) de points sont à moins de {d} m l'un de l'autre et diffèrent jusqu'à {dz} m en hauteur, ce qui incline la surface entre eux : moyennez chaque paire ou retirez-en un.",
   "{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover's base: build it with Cover and weathering.": "{unitName} n'a pas de toit propre : dans chaque sondage, il commence juste sous la couverture ({n} début(s) d'intervalle). Ce contact est la base de la couverture : construisez-le avec Couverture et altération.",
-  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} est la couverture, il ne reste donc qu'une roche à stratifier : construisez la base de la couverture avec Couverture et altération."
+  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} est la couverture, il ne reste donc qu'une roche à stratifier : construisez la base de la couverture avec Couverture et altération.",
+  "No oriented structure measurements: this card builds a fault from picks with a dip and a dip direction. A fault drawn on a section, or a mapped line, is built in 3D Modelling › Faults.": "Aucune mesure structurale orientée : cette carte construit une faille à partir de mesures ayant un pendage et une direction de pendage. Une faille dessinée sur une coupe, ou une ligne cartographiée, se construit dans Modélisation 3D › Failles.",
+  "Draw one on a section: Draw a section, click its two ends on the plan, then Fault › Draw fault in the Section window.": "Dessinez-en une sur une coupe : Dessiner une coupe, cliquez ses deux extrémités sur le plan, puis Faille › Dessiner une faille dans la Fenêtre de coupe.",
+  "In the Strat. stack's faults: build the stack there.": "Dans les failles de la Pile strat. : construisez la pile là.",
+  "Build waits for a dip and dip direction (step 2): points on one line fix no strike.": "Construire attend un pendage et une direction de pendage (étape 2) : des points sur une ligne ne fixent pas de direction.",
+  "Build waits for evidence given to a fault (step 1).": "Construire attend des indices attribués à une faille (étape 1)."
 }

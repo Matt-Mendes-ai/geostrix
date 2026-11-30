@@ -13420,7 +13420,6 @@
   "A break that cuts and shifts the rocks.": "كسر يقطع الصخور ويزيحها.",
   "Builds a fault surface through your measured fault picks, from their positions, dips and directions.": "يبني سطح فالق عبر قياسات الفالق لديك، من مواقعها وميولها واتجاهاتها.",
   "Which measurements are the fault?": "أي القياسات هي الفالق؟",
-  "No oriented structure measurements: a fault surface is built from picks with a dip and a dip direction.": "لا قياسات بنيوية موجّهة: يُبنى سطح الفالق من قياسات لها ميل واتجاه ميل.",
   "{v} reads like a fault and has {n} measured picks in {h} holes.": "يبدو {v} فالقًا وله {n} قياسات في {h} ثقوب.",
   "No structure type reads like a fault: choose the one that is.": "لا يبدو أي نوع بنيوي فالقًا: اختر النوع الذي يمثّله.",
   "Choose the fault measurements first.": "اختر قياسات الفالق أولًا.",
@@ -16095,5 +16094,10 @@
   "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "كل مُدخل يُتنبّأ به من البقية يخطئ بـ {rms} م (RMS)، أكثر من تضاريس المدخلات نفسها ({r} م): فهي لا تحدّد السطح بينها.",
   "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} زوج من النقاط تقع ضمن {d} م من بعضها وتختلف حتى {dz} م في الارتفاع، ما يُميل السطح بينها: خذ متوسط كل زوج أو احذف إحداهما.",
   "{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover's base: build it with Cover and weathering.": "ليس لـ {unitName} سقف خاص به: يبدأ في كل ثقب تحت الغطاء مباشرة ({n} بداية فاصل). ذلك التماس هو قاعدة الغطاء: ابنِه بأداة «الغطاء والتجوية».",
-  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} هو الغطاء، فلم تبقَ إلا صخرة واحدة للتطبّق: ابنِ قاعدة الغطاء بأداة «الغطاء والتجوية»."
+  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} هو الغطاء، فلم تبقَ إلا صخرة واحدة للتطبّق: ابنِ قاعدة الغطاء بأداة «الغطاء والتجوية».",
+  "No oriented structure measurements: this card builds a fault from picks with a dip and a dip direction. A fault drawn on a section, or a mapped line, is built in 3D Modelling › Faults.": "لا قياسات بنيوية موجّهة: تبني هذه البطاقة صدعاً من قياسات لها ميل واتجاه ميل. أمّا الصدع المرسوم على مقطع، أو الخط المخرّط، فيُبنى في النمذجة ثلاثية الأبعاد › الصدوع.",
+  "Draw one on a section: Draw a section, click its two ends on the plan, then Fault › Draw fault in the Section window.": "ارسم واحداً على مقطع: ارسم مقطعاً، انقر طرفيه على المسقط، ثم صدع › رسم صدع في نافذة المقطع.",
+  "In the Strat. stack's faults: build the stack there.": "في صدوع العمود الطبقي: ابنِ العمود هناك.",
+  "Build waits for a dip and dip direction (step 2): points on one line fix no strike.": "البناء ينتظر ميلاً واتجاه ميل (الخطوة 2): النقاط على خط واحد لا تحدّد مضرباً.",
+  "Build waits for evidence given to a fault (step 1).": "البناء ينتظر أدلّة مُسنَدة إلى صدع (الخطوة 1)."
 }

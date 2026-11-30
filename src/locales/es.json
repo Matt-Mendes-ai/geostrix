@@ -13420,7 +13420,6 @@
   "A break that cuts and shifts the rocks.": "Una ruptura que corta y desplaza las rocas.",
   "Builds a fault surface through your measured fault picks, from their positions, dips and directions.": "Construye una superficie de falla a través de sus mediciones de falla, según sus posiciones, buzamientos y direcciones.",
   "Which measurements are the fault?": "¿Qué mediciones son la falla?",
-  "No oriented structure measurements: a fault surface is built from picks with a dip and a dip direction.": "No hay mediciones estructurales orientadas: una superficie de falla se construye con mediciones que tengan buzamiento y dirección de buzamiento.",
   "{v} reads like a fault and has {n} measured picks in {h} holes.": "{v} parece una falla y tiene {n} mediciones en {h} sondajes.",
   "No structure type reads like a fault: choose the one that is.": "Ningún tipo estructural parece una falla: elija el que lo sea.",
   "Choose the fault measurements first.": "Elija primero las mediciones de la falla.",
@@ -16095,5 +16094,10 @@
   "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "Cada dato predicho a partir de los demás falla por {rms} m RMS, más que el propio relieve de los datos ({r} m): no fijan la superficie entre ellos.",
   "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} par(es) de puntos están a menos de {d} m entre sí y difieren hasta {dz} m en altura, lo que inclina la superficie entre ellos: promedie cada par o quite uno.",
   "{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover's base: build it with Cover and weathering.": "{unitName} no tiene techo propio: en cada sondaje comienza justo debajo de la cobertura ({n} inicio(s) de intervalo). Ese contacto es la base de la cobertura: constrúyalo con Cobertura y meteorización.",
-  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} es la cobertura, así que queda una sola roca para estratificar: construya la base de la cobertura con Cobertura y meteorización."
+  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} es la cobertura, así que queda una sola roca para estratificar: construya la base de la cobertura con Cobertura y meteorización.",
+  "No oriented structure measurements: this card builds a fault from picks with a dip and a dip direction. A fault drawn on a section, or a mapped line, is built in 3D Modelling › Faults.": "No hay mediciones estructurales orientadas: esta tarjeta construye una falla con mediciones que tengan buzamiento y dirección de buzamiento. Una falla dibujada en una sección, o una línea mapeada, se construye en Modelado 3D › Fallas.",
+  "Draw one on a section: Draw a section, click its two ends on the plan, then Fault › Draw fault in the Section window.": "Dibuje una en una sección: Dibujar una sección, haga clic en sus dos extremos en la planta, luego Falla › Dibujar falla en la Ventana de sección.",
+  "In the Strat. stack's faults: build the stack there.": "En las fallas de la Col. estratigráfica: construya la columna allí.",
+  "Build waits for a dip and dip direction (step 2): points on one line fix no strike.": "Construir espera un buzamiento y una dirección de buzamiento (paso 2): puntos en una línea no fijan un rumbo.",
+  "Build waits for evidence given to a fault (step 1).": "Construir espera evidencia asignada a una falla (paso 1)."
 }

@@ -259,7 +259,7 @@ export const FAULTS = {
   multi: false,
   help: "structural-modelling",
   expertPane: "structural",
-  feed: (ctx) => (faultChoices(ctx).length ? null : tr("No oriented structure measurements: a fault surface is built from picks with a dip and a dip direction.")),
+  feed: (ctx) => (faultChoices(ctx).length ? null : tr("No oriented structure measurements: this card builds a fault from picks with a dip and a dip direction. A fault drawn on a section, or a mapped line, is built in 3D Modelling › Faults.")), // #4221
   suggest(ctx) {
     const c = faultChoices(ctx)[0];
     return FAULT_WORDS.test(c.key)

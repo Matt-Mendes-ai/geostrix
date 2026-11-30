@@ -2043,7 +2043,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (type === "surf") { // TASKS.csv #4006 — a fault built in the Faults pane: the points and orientations it was solved from (world, kept on it)
       const s = (ctx.generatedSurfaces || []).find((x) => x.id === id), inp = s?.params?.inputs, o = originRef.current;
       if (!inp?.points?.length || !inp?.orientations?.length) return { why: tr("the fault surface is no longer in the project, or it keeps no inputs.") };
-      return { warnings: [], spec: { label: `Fault: ${s.name}`, meshName: s.name, points: inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
+      return { warnings: [], spec: { label: `Fault: ${String(s.name).replace(/^Fault:\s*/i, "")}` /* #4221 — it read 'Fault: Fault: Fault 1' */, meshName: s.name, points: inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
     }
     const rows = (layers.structure || []).filter((s) => String(s.value) === type && (s.structure_id || "") === id && Number.isFinite(s.dip) && Number.isFinite(s.azimuth));
     const points = [];
