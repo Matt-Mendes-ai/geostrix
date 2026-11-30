@@ -12,7 +12,7 @@
 #    setuid helper. The switch that skips it (--disable-namespace-sandbox) is read before the program's own code runs, so it has to be on the command line: in case c the command
 #    /usr/bin/geostrix is the small launcher geostrix-launcher (shipped beside the program, build.linux.extraFiles) that adds it. In cases a and b it is the program itself, as electron-builder does.
 #    Linux linux-ci-6 showed both halves: the switch set from main.js did not help, the same switch on the command line did.
-# The desktop entry runs `geostrix`, so it goes through the same command. electron-builder fills in the program and product names when it packages (a lodash template: the braced
+# The desktop entry is rewritten (below) to run `geostrix`, so it goes through the same command. electron-builder fills in the program and product names when it packages (a lodash template: the braced
 # dollar forms below), so the shell itself uses plain $name only.
 
 # --- the AppArmor profile (Ubuntu 24+): first check the version of AppArmor running on the device supports it (22.04's does not support abi/4.0: then it is skipped)
@@ -66,6 +66,15 @@ if type update-alternatives >/dev/null 2>&1; then
     update-alternatives --install '/usr/bin/${executable}' '${executable}' "$target" 100 || ln -sf "$target" '/usr/bin/${executable}'
 else
     ln -sf "$target" '/usr/bin/${executable}'
+fi
+
+# --- the desktop entry. electron-builder writes Exec=/opt/<product>/<program> %U (the program by its absolute path, with no way to change it in the configuration: it refuses
+# desktop.entry.Exec), so opening GeoStrix from the application menu would skip the launcher and, where the launcher is needed, crash (linux-ci-7). The command is made
+# the entry's Exec in every case: `geostrix` resolves to /usr/bin/geostrix, which is the program or its launcher as decided above. dpkg owns this file and puts the original
+# back on every upgrade, when this script runs again.
+desktop='/usr/share/applications/${executable}.desktop'
+if [ -f "$desktop" ]; then
+    sed -i 's|^Exec=/opt/${sanitizedProductName}/${executable}\([[:space:]]\)|Exec=${executable}\1|' "$desktop" || true
 fi
 
 if hash update-mime-database 2>/dev/null; then

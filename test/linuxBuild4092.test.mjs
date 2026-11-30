@@ -328,3 +328,17 @@ test("geostrix-launcher runs the program beside it (also through a symlink, as /
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("after-install.sh rewrites the desktop entry's Exec from the program's absolute path to the command, so the application menu goes through the launcher (linux-ci-7)", { skip: !BASH && "needs a POSIX /bin/bash (or GEOSTRIX_TEST_BASH)" }, () => {
+  const sh = read("build/linux/after-install.sh").replace(/\r\n/g, "\n").replace(/\$\{executable\}/g, "geostrix").replace(/\$\{sanitizedProductName\}/g, "GeoStrix");
+  const m = sh.match(/\n\s+sed -i '([^']+)' "\$desktop" \|\| true\n/);
+  assert.ok(m, "the sed line");
+  assert.match(sh, /desktop='\/usr\/share\/applications\/geostrix\.desktop'/);
+  const entry = "[Desktop Entry]\nName=GeoStrix\nExec=/opt/GeoStrix/geostrix %U\nTerminal=false\nIcon=geostrix\n";
+  const run = (text) => spawnSync(BASH, ["-c", `printf '%s' "$ENTRY" | sed '${m[1]}'`], { encoding: "utf8", env: { ...process.env, ENTRY: text } });
+  const r = run(entry); assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^Exec=geostrix %U$/m); assert.doesNotMatch(r.stdout, /\/opt\/GeoStrix\/geostrix/);
+  assert.match(r.stdout, /^Name=GeoStrix$/m); assert.match(r.stdout, /^Icon=geostrix$/m);
+  assert.equal(run(r.stdout).stdout.trim(), r.stdout.trim(), "running it again (an upgrade re-runs the script) changes nothing");
+  assert.match(run("Exec=/opt/GeoStrix/geostrix-launcher %U\n").stdout, /^Exec=\/opt\/GeoStrix\/geostrix-launcher %U$/m, "only the program's own path is rewritten");
+});
