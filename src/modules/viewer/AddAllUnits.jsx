@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { chooseUnits, planAddAll, cutOrder, leftOutLine, DEFAULT_MIN_PCT } from "../../lib/stackAddAll.js";
 import { GEMPY_MAX_SURFACES } from "../../lib/gempyLimits.js";
+import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #4223 — the comma-aware box: '0,5' read as 05 (5 %)
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 4 };
 const WHY = { "left out": "left out", "cover / casing": "cover / casing", "no recovery": "no recovery", "cross-cutting": "cross-cutting" };
@@ -35,7 +36,7 @@ export default function AddAllUnits({ open, setOpen, stackUnits, setStackUnits, 
           <label style={opt}><input type="radio" name="add-all-mode" checked={m === "modelling"} disabled={!counts.modelling} onChange={() => setMode("modelling")} />{tr("All modelling codes ({n})", { n: counts.modelling })}</label>
           <label style={opt}><input type="radio" name="add-all-mode" checked={m === "logged"} disabled={!counts.logged} onChange={() => setMode("logged")} />{tr("All logged codes ({n})", { n: counts.logged })}</label>
           <label style={opt}><input type="radio" name="add-all-mode" checked={m === "share"} onChange={() => setMode("share")} />{tr("Logged codes with at least")}
-            <input type="number" min="0" max="100" step="0.5" value={minPct} aria-label={tr("Share of the logged metres (%)")} onChange={(e) => { setMode("share"); setMinPct(e.target.value); }} style={{ width: 52 }} />{tr("% of the logged metres ({n})", { n: counts.share })}</label>
+            <NumberInput min={0} max={100} step={0.5} value={minPct} aria-label={tr("Share of the logged metres (%)")} onChange={(v) => { setMode("share"); setMinPct(v ?? 0); }} style={{ width: 52 }} />{tr("% of the logged metres ({n})", { n: counts.share })}</label>
           {m === "share" && choice.rare.length > 0 && <div style={note}>{tr("Under {pct} % of the logged metres, left out: {names}.", { pct: minPct, names: choice.rare.slice(0, 8).map((x) => x.label).join(", ") + (choice.rare.length > 8 ? ` (+${choice.rare.length - 8})` : "") })}</div>}
           {leftOutLine(candidates.leftOut).map((l) => <div key={l.why} style={note}>{tr("Not added ({why}): {names}.", { why: tr(WHY[l.why] || l.why), names: l.names.join(", ") + (l.more ? ` (+${l.more})` : "") })}</div>)}
           {!choice.add.length
@@ -52,7 +53,7 @@ export default function AddAllUnits({ open, setOpen, stackUnits, setStackUnits, 
               )}
             </>}
           <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-            {choice.add.length > 0 && <button type="button" className="gs-btn gs-btn--sm" style={{ fontWeight: 600 }} onClick={apply}>{tr("Add {n} units", { n: final.added.length })}</button>}
+            {choice.add.length > 0 && <button type="button" className="gs-btn gs-btn--sm" style={{ fontWeight: 600 }} onClick={apply}>{final.added.length === 1 ? tr("Add {n} unit", { n: 1 }) : tr("Add {n} units", { n: final.added.length }) /* #4224 (9) */}</button>}
             <button type="button" className="gs-btn gs-btn--sm" onClick={() => setOpen(false)}>{tr("Cancel")}</button>
           </div>
         </div>

@@ -53,7 +53,7 @@ test("#3932b the guided tool's own run, as a promise: checks, automatic settings
   assert.ok(r.reasons.length >= 1, "what it chose, and why");
   // the tool's own refusals, unchanged
   const no = await runGuided({ tool: BODIES, value: "SST", ctx, getApi: e.api, ...quick });
-  assert.equal(no.ok, false); assert.match(no.error, /^Mark SST as an intrusion .* read as a layered rock/);
+  assert.equal(no.ok, false); assert.equal(no.error, "Read as a layered rock, only SST's top would be drawn."); // shortened (Modelling A words); the card's Use as intrusion sets the role (#4211)
   assert.equal(e.st.runs.length, 1, "refused before anything ran");
   assert.match((await runGuided({ tool: BODIES, value: "", ctx, getApi: e.api, ...quick })).error, /Choose a rock first/);
 });

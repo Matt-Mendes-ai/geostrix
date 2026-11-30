@@ -39,7 +39,7 @@ test("the default element passes over one that is mostly below detection, unless
 test("wiring: the trend helper's elements and samples, the shell's default, its cut-off hint and its run notice read the same helper", () => {
   const mp = rd("../src/modules/viewer/ModellingPanes.jsx");
   assert.match(mp, /const shellBelow = useMemo\(\(\) => mostlyBelowDetection\(excludeQAQC\(shellAreaAssays\), shellSymbols,/);
-  assert.match(mp, /const trendSymbols = useMemo\(\(\) => shellSymbols\.filter\(\(s\) => !shellBelow\.has\(s\)\)/);
+  assert.match(mp, /const trendSymbols = useMemo\(\(\) => \{ const list = shellSymbols\.filter\(\(s\) => !shellBelow\.has\(s\)\),/); // #4224 (4) (side 2) puts the lead first in the same memo
   assert.match(mp, /if \(shellBelow\.has\(sym\)\) return null;/);
   assert.match(mp, /preferredElement\(shellSymbols, "gradeShell", shellLead, shellBelow\)/);
   assert.match(mp, /\.\.\.\(!ns && shellBelow\.get\(next\) \? \{ below: shellBelow\.get\(next\) \} : \{\}\)/);

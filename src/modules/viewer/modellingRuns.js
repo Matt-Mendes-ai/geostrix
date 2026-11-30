@@ -1502,7 +1502,9 @@ export function createModellingRuns(ctx, mcRef) {
     }
 
     if (!points.length) {
-      if (!silent) setNotices((p) => [...p, domain ? notice("No lithology intervals for \"{unitName}\" fall inside domain \"{name}\" — nothing to model.", { unitName, name: domain.name }) : notice("No lithology intervals found for \"{unitName}\" — nothing to model.", { unitName })]);
+      if (!silent) setNotices((p) => [...p, domain ? notice("No lithology intervals for \"{unitName}\" fall inside domain \"{name}\" — nothing to model.", { unitName, name: domain.name })
+        : underOvbSkipped ? notice("{unitName} has no top of its own: every start is the cover's base.", { unitName, n: underOvbSkipped }) // TASKS.csv #4218 — the reason, as the last word
+        : notice("No lithology intervals found for \"{unitName}\" — nothing to model.", { unitName })]);
       return null;
     }
     // TASKS.csv #85 — drop control points too isolated (along the declared structural trend) to trust.
@@ -2041,7 +2043,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (type === "surf") { // TASKS.csv #4006 — a fault built in the Faults pane: the points and orientations it was solved from (world, kept on it)
       const s = (ctx.generatedSurfaces || []).find((x) => x.id === id), inp = s?.params?.inputs, o = originRef.current;
       if (!inp?.points?.length || !inp?.orientations?.length) return { why: tr("the fault surface is no longer in the project, or it keeps no inputs.") };
-      return { warnings: [], spec: { label: `Fault: ${s.name}`, meshName: s.name, points: inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
+      return { warnings: [], spec: { label: `Fault: ${String(s.name).replace(/^Fault:\s*/i, "")}` /* #4221 — it read 'Fault: Fault: Fault 1' */, meshName: s.name, points: inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
     }
     const rows = (layers.structure || []).filter((s) => String(s.value) === type && (s.structure_id || "") === id && Number.isFinite(s.dip) && Number.isFinite(s.azimuth));
     const points = [];
@@ -2170,7 +2172,10 @@ export function createModellingRuns(ctx, mcRef) {
   const runAlterationModel = (target, bodyOpts = {}, source = null) => {
     if (!target) return;
     const isCode = String(target).startsWith("mcode:");
-    const customSrc = !isCode && source?.layer?.startsWith("custom:") ? (customLayers || []).find((c) => String(c.id) === source.layer.slice(7)) || null : null;
+    // TASKS.csv #4210 — "points:<id>": a point log's numeric field (target), altered at or above source.min (lib/pointFlagHalo.js)
+    const pointSrc = !isCode && source?.layer?.startsWith("points:") ? (customLayers || []).find((c) => String(c.id) === source.layer.slice(7)) || null : null;
+    const pointMin = pointSrc ? (Number.isFinite(Number(source.min)) && source.min !== "" && source.min != null ? Number(source.min) : 1) : null;
+    const customSrc = !isCode && source?.layer?.startsWith("custom:") ? (customLayers || []).find((c) => String(c.id) === source.layer.slice(7)) || null : pointSrc;
     const minField = !isCode && source?.field && Number.isFinite(Number(source.min)) ? { field: source.field, min: Number(source.min), vocab: !!source.vocab, label: source.minLabel || null } : null; // vocab, label: #2230
     const anisotropy = trendWarp(isCode ? "implicit" : "alteration"); // TASKS.csv #650
     const searchSetting = isCode ? bodyOpts.search || 0 : alterationSearchRadius, cellSetting = isCode ? bodyOpts.cell || 0 : alterationCellSize;
@@ -2187,7 +2192,7 @@ export function createModellingRuns(ctx, mcRef) {
     // its envelope. The intensity floor stays in the name (it defines the body); the source layer is a setting (params.sourceLayer), and
     // repeats are told apart by the settings that differ (lib/viewer/surfaceLabels.js).
     const head = sourceKey === "vein" ? "Vein set envelope" : sourceKey === "alt" && !customSrc ? "Alteration halo" : "Envelope";
-    const label = `${head}: ${altValue}${minField ? ` (${minField.field} ≥ ${minField.vocab ? (minField.label || minField.min) : minField.min})` : ""}`; // #1574; vein: #2050
+    const label = `${head}: ${altValue}${minField ? ` (${minField.field} ≥ ${minField.vocab ? (minField.label || minField.min) : minField.min})` : pointSrc ? ` (≥ ${pointMin})` : ""}`; // #1574; vein: #2050; points: #4210
     setAlterationBusy(true);
     ownTask(label).set(20); // #2379
     const job = beginJob(label); // TASKS.csv #3953
@@ -2199,7 +2204,8 @@ export function createModellingRuns(ctx, mcRef) {
         const { marchingCubes } = await import("../../lib/marchingCubes.js"); // #476 — loaded on first use
         const { samplePointsFromIntervals } = await import("../../lib/estimation.js"); // #552 — on demand
         const { runEstimation } = await import("../../lib/estimationClient.js"); // #520 — the grid runs in a worker
-        const altRows = ((customSrc ? (modelArea === "checked" ? restrictRowsToHoles(customSrc.rows || [], visibleHoles) /* #2535 — a custom layer is not in the area-restricted layers */ : customSrc.rows) : layers[sourceKey]) || []).filter((r) => r.hole_id != null && r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from)); // customSrc: #1574
+        const srcRows = customSrc ? (modelArea === "checked" ? restrictRowsToHoles(customSrc.rows || [], visibleHoles) /* #2535 — a custom layer is not in the area-restricted layers */ : customSrc.rows) : null;
+        const altRows = ((pointSrc ? (await import("../../lib/pointFlagHalo.js")).pointFlagIntervals(srcRows, altValue, pointMin) /* #4210 */ : customSrc ? srcRows : layers[sourceKey]) || []).filter((r) => r.hole_id != null && r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from)); // customSrc: #1574
         // TASKS.csv #52 (c) — an active intercept set restricts the TARGET picks only. The zeros (every
         // other logged alteration interval) are what close the envelope (#272), so filtering those by a
         // set the user built to describe the target would open the halo up instead of narrowing it.
@@ -2406,6 +2412,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // distance is the larger of 50 m and the cell, and a coarse plan cell (180.7 m on WA uranium's LIG, holes 76 m apart) hid that
         // 7.6 of the body's 14.1 Mm³ lay beyond the drilling
         const beyondSp = auto.spacing > 0 ? farFromSamples(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, auto.spacing, { toReal: anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null }) : null;
+        // TASKS.csv #4205 (Kendal review) — a halo half or more of which is far from every logged interval (the #1740 count) is the search's shape, not the logs':
+        // drawn faint and with no volume, as a unit body that misses its own samples is (#1683). 5 holes at 3 sites: 99 % far, 1.4 billion m³ printed.
+        const farWithheld = !isCode && !withheld && !!farLogs.inside && farLogs.share >= 0.5;
+        if (farWithheld) { mesh.material.opacity = 0.25; mesh.material.depthWrite = false; }
         // Same honesty rule as the grade shell (#257): if part of the boundary is the search-radius
         // wall rather than a real 0/1 alteration boundary, the enclosed volume is a parameter choice.
         const closure = mc.closingVertices > 0 ? "artificial" : "natural";
@@ -2413,6 +2423,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const params = {
           tool: isCode ? "unit body (indicator envelope)" : "alteration halo (indicator envelope)", target: altValue, isoLevel: iso,
           sourceLayer: customSrc ? customSrc.name : isCode ? "Modelling codes" : SOURCE_NAME[sourceKey] || sourceKey, // #2782
+          ...(pointSrc ? { pointReadings: { field: altValue, alteredAtLeast: pointMin } } : {}), // #4210
           ...(minField ? { intensityFloor: { field: minField.field, atLeast: minField.vocab ? (minField.label || minField.min) : minField.min, ...(minField.vocab ? { rank: minField.min, scale: INTENSITY_SCALE } : {}) } } : {}), // #2230 ...(bodies.count > 1 ? { bodies: bodies.count, keptLargestOnly: !!bodyOpts.largest } : {}), // #1339
           method: "idw2", searchRadiusM: radius, searchRadiusAuto: !(searchSetting > 0),
           ...(anisotropy.enabled ? { searchEllipsoidM: [1, scl.major / scl.semiMajor, scl.major / scl.minor].map((f) => Math.round(radius * f * 10) / 10) } : {}), // #656
@@ -2425,17 +2436,18 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           farFromLogs: { share: +farLogs.share.toFixed(3), beyondM: farLogs.dist }, // #1740
           ...(beyondSp ? { beyondDrilling: { share: +beyondSp.share.toFixed(3), holeSpacingM: Math.round(auto.spacing) } } : {}), // #2757
           ...(contain ? { samplesInside: { inside: contain.inside, of: contain.above }, volumeWithheld: withheld } : {}), // #1683
+          ...(farWithheld ? { volumeWithheld: true, volumeWithheldWhy: "far" } : vol.watertight && !withheld ? { volumeM3: roundVolume(vol.volumeM3) } : {}), // #4205 — the Result step and the guided card read it
           ...(isCode && autoB.fromRuns ? { loggedRuns: { n: autoB.runs, medianM: +autoB.medianRunM.toFixed(2), maxM: +autoB.maxRunM.toFixed(2) } } : {}),
           ...(radiusRaisedFrom != null ? { searchRaisedFromM: Math.round(radiusRaisedFrom * 10) / 10 } : {}),
           generatedAt: new Date().toISOString(),
         };
         if (!(await landed(job))) { ownTask(label).clear(); setAlterationBusy(false); return; } // TASKS.csv #3953 — again, right before the delivery (the imports above take a moment)
-        mesh.userData = { tip: `${label}\n${mc.vertices.length} vertices, ${mc.faces.length} faces\nindicator envelope, ${cellZ !== cell ? cellText : cell.toFixed(1)} m cells, ${Math.round(radius)} m search${vol.watertight ? `\n${roundVolume(vol.volumeM3).toLocaleString()} m³ enclosed (about)` : "\n(open envelope)"}` };
+        mesh.userData = { tip: `${label}\n${mc.vertices.length} vertices, ${mc.faces.length} faces\nindicator envelope, ${cellZ !== cell ? cellText : cell.toFixed(1)} m cells, ${Math.round(radius)} m search${farWithheld ? `\n${tr("No volume (far from the logs)")}` /* #4205 */ : vol.watertight ? `\n${roundVolume(vol.volumeM3).toLocaleString()} m³ enclosed (about)` : "\n(open envelope)"}` };
         implicitGroupRef.current?.add(mesh);
         const id = `impl_${Date.now()}_alt_${altValue}`;
         implicitMeshesRef.current[id] = mesh;
         setImplicitSurfaces((p) => [...p, { id, name: label, visible: true, vertexCount: mc.vertices.length, faceCount: mc.faces.length, type: isCode ? "unit_body" : "alteration_envelope", /* #1340 */ relationships: [], closure, params }]);
-        setNotices((p) => [...p, notice(isCode ? "Added \"{label}\": {insideCount} of {pts} sample point(s) inside the code{v} → {nx}×{ny}×{nz} grid ({cell} m cells{v2}, {v3} m search{v4}) → {vertices} vertices / {faces} faces{v5}. Closed indicator envelope, not a draped contact." : "Added \"{label}\": {insideCount} altered of {pts} indicator sample point(s){v} → {nx}×{ny}×{nz} grid ({cell} m cells{v2}, {v3} m search{v4}) → {vertices} vertices / {faces} faces{v5}. Closed indicator envelope, not a draped contact.", { label, insideCount, pts: pts.length, v: dropped ? tr(", {dropped} unplaceable", { dropped }) : "", nx: grid.nx, ny: grid.ny, nz: grid.nz, cell: cellZ !== cell ? cellText : cell.toFixed(1) /* #2384 */, v2: coarsened ? tr(", coarsened to stay under the grid limit") : "", v3: Math.round(radius), v4: anisotropy.enabled ? tr(", anisotropy applied") : "", vertices: mc.vertices.length.toLocaleString(), faces: mc.faces.length.toLocaleString(), v5: vol.watertight ? tr(", closed (about {volumeM3} m³)", { volumeM3: roundVolume(vol.volumeM3).toLocaleString() }) : tr(", open") })]); // about: #2530, two significant figures
+        setNotices((p) => [...p, notice(isCode ? "Added \"{label}\": {insideCount} of {pts} sample point(s) inside the code{v} → {nx}×{ny}×{nz} grid ({cell} m cells{v2}, {v3} m search{v4}) → {vertices} vertices / {faces} faces{v5}. Closed indicator envelope, not a draped contact." : "Added \"{label}\": {insideCount} altered of {pts} indicator sample point(s){v} → {nx}×{ny}×{nz} grid ({cell} m cells{v2}, {v3} m search{v4}) → {vertices} vertices / {faces} faces{v5}. Closed indicator envelope, not a draped contact.", { label, insideCount, pts: pts.length, v: dropped ? tr(", {dropped} unplaceable", { dropped }) : "", nx: grid.nx, ny: grid.ny, nz: grid.nz, cell: cellZ !== cell ? cellText : cell.toFixed(1) /* #2384 */, v2: coarsened ? tr(", coarsened to stay under the grid limit") : "", v3: Math.round(radius), v4: anisotropy.enabled ? tr(", anisotropy applied") : "", vertices: mc.vertices.length.toLocaleString(), faces: mc.faces.length.toLocaleString(), v5: farWithheld ? tr(", no volume (far from the logs)") /* #4205 */ : vol.watertight ? tr(", closed (about {volumeM3} m³)", { volumeM3: roundVolume(vol.volumeM3).toLocaleString() }) : tr(", open") })]); // about: #2530, two significant figures
         // TASKS.csv #2530 — a check on the order of the volume, by hand: the code's logged length times the area each hole stands for
         { // TASKS.csv #2919 — the area each hole stands for: the hull of the holes that log the unit / every Model-area hole inside it
           const runHoles = new Set(codeRuns.map((r) => r.hole_id)), inArea = (c) => modelArea !== "checked" || visibleHoles?.[c.hole_id] !== false;

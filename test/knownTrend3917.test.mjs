@@ -39,7 +39,7 @@ test("#3917 a surface: its best-fit plane, its spread as the strength; along a l
   }
   const a = surfaceTrend("Unit B top", smooth);
   assert.ok(Math.abs(a.dip - 30) < 1 && Math.abs(a.dipAzimuth - 90) < 1, JSON.stringify(a));
-  assert.equal(a.strength, "strong");
+  assert.equal(a.strength, "fair"); // #4209: a modelled surface is at most fair (it was "strong"), as the helper's model candidates are
   assert.match(a.spread, /^It strays \d+ % of its extent from that plane on average\.$/);
   assert.equal(a.reason, "The best-fit plane of Unit B top.");
   assert.equal(surfaceTrend("Folded", rough).strength, "weak");

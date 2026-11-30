@@ -5,6 +5,7 @@
 // Structures (GemPy), one surface a fault; then the model check (its points the surface misses by more than N m) and Use in the stack.
 import React, { useEffect, useMemo, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { setPaneIntent } from "../../lib/guide/paneIntent.js"; // TASKS.csv #4221
 import { requestModuleAction } from "../../lib/menuRequests.js";
 import { useStore } from "../../lib/store.jsx";
 import { smallSel } from "../../lib/sidebarStyles.js";
@@ -112,10 +113,13 @@ export default function FaultBuilder(props) {
   const addToStack = (s) => {
     const k = `surf|${s.id}`;
     setStackFaults?.((p) => (p.includes(k) || p.length >= 6 ? p : [...p, k]));
+    setPaneIntent({ pane: "stack", faults: [k] }); // TASKS.csv #4221 — the stack opens on its faults block (it opened on step 3, 'Build stack (0 units)', with no word)
     requestModuleAction("open-pane", { pane: "stack" });
   };
 
   const nOk = faults.filter((f) => f.spec?.ok).length;
+  // TASKS.csv #4221 (Kendal review) — Build was off with no word until a dip was typed: the reason, beside it and as its tooltip
+  const buildWaits = faults.some((f) => f.spec && !f.spec.ok && f.spec.why === "no-orientation") ? tr("Needs a dip (step 2).") : tr("Needs evidence (step 1).");
   const setSel = (id, patch) => setTraceSel((p) => p.map((q) => (q.id === id ? { ...q, ...patch } : q)));
   const dropLine = (id) => { setTraceSel((p) => p.filter((q) => q.id !== id)); setAssign((p) => { const { [id]: _gone, ...rest } = p; return rest; }); };
   const pickLine = (id) => {
@@ -147,6 +151,7 @@ export default function FaultBuilder(props) {
   ) : null;
   const kindRows = (<>
     {!items.length && !traceFailures.length && <div style={note}>{tr("No fault evidence yet.")}</div>}
+    {!items.length && <div data-fault-draw="" style={{ marginTop: 4 }}><button type="button" className="gs-btn gs-btn--sm" title={tr("Then Fault › Draw fault in the Section window.")} onClick={() => requestModuleAction("draw-section", {})}>{tr("Draw a section")}</button></div>}{/* TASKS.csv #4221 — the how-to is in Help (Faults) */}
     {KINDS.filter((k) => byKind[k].length).map((k) => (
       <div key={k} data-fault-kind={k} style={{ marginTop: 4 }}>
         <label style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 500 }} title={!off[k] && LINE_KINDS.has(k) && byKind[k].length > 1 ? tr("Each line starts left out: give it its fault.") : undefined}>
@@ -213,7 +218,7 @@ export default function FaultBuilder(props) {
         const fit = s.params?.contactFit, c = checks[s.id], inStack = (stackFaults || []).includes(`surf|${s.id}`);
         return (
           <div key={s.id} data-fault-surface={s.id} style={{ padding: "3px 0" }}>
-            <div style={{ fontWeight: 500 }}>{s.name}{s.params.faultEvidence.guess ? <span style={{ ...warn, marginLeft: 6 }}>{tr("a guess")}</span> : null}</div>
+            <div style={{ fontWeight: 500 }}>{s.name}{s.params.faultEvidence.guess ? <>{" "}<span style={{ ...warn, marginLeft: 6 }}>{tr("a guess")}</span></> : null}</div>{/* #4221: 'Fault 1a guess' as text */}
             {fit && <div style={note}>{tr("Miss {t} m typical, {w} m worst ({points}).", { points: count(fit.points, "point"), t: fit.typicalMissM, w: fit.worstMissM })}</div>}
             {c && <div style={c.over ? warn : note}>{tr("{over} of {points} over {m} m off.", { over: c.over, points: count(c.n, "point"), m: c.at })}</div>}
             <div style={{ display: "flex", gap: 6, marginTop: 3 }}>
@@ -233,9 +238,9 @@ export default function FaultBuilder(props) {
         steps={items.length ? [
           { key: "evidence", label: tr("Evidence"), question: tr("Which evidence?"), body: kindRows },
           { key: "faults", label: tr("Faults"), question: tr("Which faults?"), body: <>{faultCards}</> },
-          { key: "shape", label: tr("Shape"), question: tr("How far does each run?"), body: <>{shapeBody}{said.map((m) => <div key={m} style={warn}>{m}</div>)}</> },
+          { key: "shape", label: tr("Shape"), question: tr("How far does each run?"), body: <>{shapeBody}{nOk === 0 && <div style={warn}>{buildWaits}</div>/* #4221 */}{said.map((m) => <div key={m} style={warn}>{m}</div>)}</> },
         ] : [{ key: "evidence", label: tr("Evidence"), question: tr("Which evidence?"), body: kindRows }]}
-        action={items.length ? { label: nOk <= 1 ? tr("Build") : tr("Build {n} faults", { n: nOk }), onClick: build, disabled: nOk === 0 || (implicitBusy && shape === "curved") } : null}
+        action={items.length ? { label: nOk <= 1 ? tr("Build") : tr("Build {n} faults", { n: nOk }), onClick: build, disabled: nOk === 0 || (implicitBusy && shape === "curved"), title: nOk === 0 ? buildWaits : undefined /* #4221 */ } : null}
         result={items.length || built.length ? { key: built.length ? `${built.length}|${built[built.length - 1].id}` : null, body: resultBody } : null}
         fineTune={fineTune} />
     </div>

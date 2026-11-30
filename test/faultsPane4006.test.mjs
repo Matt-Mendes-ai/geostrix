@@ -45,10 +45,9 @@ test("#4006 / #4070 the pane: the builder as steps; the tools the ribbon has are
   assert.deepEqual(named, ["Strat. stack", "Explicit surface", "Structures", "Model from map", "Stereonet", "Downhole plot", "Core orient."]);
   const ribbon = read("../src/modules/viewer/ModeRibbons.jsx");
   for (const n of named) assert.ok(ribbon.includes(`label="${n}"`), `the 3D Modelling ribbon still has ${n}`);
-  assert.match(p, /Domains: fault blocks; choose the fault surface in the Domains list, below the panes\./);
-  assert.match(p, /Section window: open a section, then Draw fault; the builder above uses the strings\./);
+  assert.match(p, /Fault blocks: the Domains list, below the panes\./); // shortened; the Section window line went: the empty pane's Draw a section button (#4221) and Help (Faults)
   assert.match(p, /<MoreFold summary=\{tr\("Other fault tools…"\)\} data-fine-tune="faults">/);
-  assert.match(p, /A fault surface from a few points is a guess, and beyond its evidence it is extrapolated, not observed\./); // the protective line
+  assert.match(p, /From a few points, a fault is a guess\./); // the protective line, shortened (Modelling A words, 2026-11-30); 'extrapolated beyond its evidence' stays in Help (Faults)
   // the steps
   const b = read("../src/modules/viewer/FaultBuilder.jsx");
   assert.match(b, /<StepPane id="faults" label=\{tr\("Faults"\)\}/);

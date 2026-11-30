@@ -16,7 +16,7 @@ import { X } from "../../../components/icons.js";
 import { useStore } from "../../../lib/store.jsx";
 import { openHelp } from "../../../lib/help.js";
 import { t as tr } from "../../../lib/i18n.js";
-import { autoSurface, QUICK_RESOLUTION } from "../../../lib/auto/autoSurface.js";
+import { autoSurface, QUICK_RESOLUTION, runReasons } from "../../../lib/auto/autoSurface.js"; // runReasons: #4206
 import { roleForLithology } from "../../../lib/layers.js";
 import { toolById } from "./guidedTools.js";
 import { useModuleAction } from "../../../lib/menuRequests.js";
@@ -39,8 +39,8 @@ export default function GuidedTool({ tool: toolId, setTool, api }) {
   const ctx = useMemo(() => {
     let cache = null;
     const mcodes = store.modellingCodes?.codes || [];
-    return { shownElements: api?.shownElements || [] /* #4179 */, rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, assays: store.assays || [], survey: store.survey || [] /* #3922: the Grade model's sample positions */, assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain, describe: () => "", target: (v) => (mcodes.some((c) => c.name === v) ? `mcode:${v}` : v), roleOf: (v) => mcodes.find((c) => c.name === v)?.role || roleForLithology(v), isCover: (v) => (mcodes.find((c) => c.name === v)?.role || roleForLithology(v)) === "overburden", intercepts: () => (cache ||= (api.computeIntercepts?.() || []).filter((c) => c.layerKey === "litho")) };
-  }, [rows, store.layers, store.collars, store.terrain, store.modellingCodes, store.assays, store.survey, store.assayElements, store.structuralTrends, api?.shownElements]); // api.computeIntercepts follows the same logs; shownElements: #4179
+    return { shownElements: api?.shownElements || [] /* #4179 */, rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, custom: store.customLayers || [] /* #4210 */, assays: store.assays || [], survey: store.survey || [] /* #3922: the Grade model's sample positions */, assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain, describe: () => "", target: (v) => (mcodes.some((c) => c.name === v) ? `mcode:${v}` : v), roleOf: (v) => mcodes.find((c) => c.name === v)?.role || roleForLithology(v), isCover: (v) => (mcodes.find((c) => c.name === v)?.role || roleForLithology(v)) === "overburden", intercepts: () => (cache ||= (api.computeIntercepts?.() || []).filter((c) => c.layerKey === "litho")) };
+  }, [rows, store.layers, store.customLayers, store.collars, store.terrain, store.modellingCodes, store.assays, store.survey, store.assayElements, store.structuralTrends, api?.shownElements]); // api.computeIntercepts follows the same logs; shownElements: #4179
   const tool = toolById(toolId);
   // #4035 — the guide: its bar, the step pressed in it, the step it shows (named by the bar), and the notices from before it opened (a failure
   // after that adds its Next buttons)
@@ -72,7 +72,7 @@ export default function GuidedTool({ tool: toolId, setTool, api }) {
           <Header title="Start here" close={quit} />
           <Suspense fallback={null}><GuideSteps store={store} api={api} setTool={openCard} toBar={() => setBar(true)} viewId={viewId} setViewId={setViewId} since={since.current} shown={shown} /></Suspense>
         </div>
-      ) : <Tool key={tool.id} tool={tool} ctx={ctx} api={api} close={close} back={() => setTool("start")} preset={preset?.id === tool.id ? preset.value : null} />}
+      ) : <Tool key={tool.id} tool={tool} ctx={ctx} api={api} close={close} back={() => setTool("start")} preset={preset?.id === tool.id ? preset.value : null} setCodes={store.setModellingCodes} /* #4211 */ />}
     </div>
   );
 }
@@ -81,12 +81,12 @@ function Header({ title, close }) {
   return <div style={head}><span>{tr(title)}</span><button data-btn-own="" type="button" onClick={close} aria-label={tr("Close")} title={tr("Close")} style={{ border: "none", background: "transparent", cursor: "pointer", color: "var(--color-text-secondary)" }}><X size={14} /></button></div>;
 }
 
-function Tool({ tool, ctx, api, close, back, preset = null }) {
+function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
   const sug = useMemo(() => (tool.feed(ctx) ? null : tool.suggest(ctx)), [tool, ctx]);
   const choices = useMemo(() => (tool.feed(ctx) ? [] : tool.choices(ctx)), [tool, ctx]);
   const [picked, setPicked] = useState(() => { if (!tool.multi && typeof preset === "string" && choices.includes(preset)) return preset; /* #4036 - a one-choice card (Veins and dykes) starts on the row's choice */ const p = tool.multi && preset ? preset.filter((u) => choices.includes(u)) : []; return p.length >= 2 ? p : sug?.value ?? (tool.multi ? [] : ""); }); // preset: #4035
   const [phase, setPhase] = useState("ask"); // ask | waiting | running | done | cannot
-  const [out, setOut] = useState(null); // { built, reasons, notes } | { verdict }
+  const [out, setOut] = useState(null); // { built, reasons, notes } | { verdict, fix }
   const pending = useRef(null), running = useRef(null);
   const surfacesRef = useRef(api.surfaces); surfacesRef.current = api.surfaces;
   const busyRef = useRef(api.busy); busyRef.current = api.busy;
@@ -100,10 +100,10 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
 
   const build = () => {
     const why = tool.check(ctx, value);
-    if (why) { setOut({ verdict: [why] }); setPhase("cannot"); return; }
+    if (why) { setOut({ verdict: [why], fix: tool.fix?.(ctx, value) || null }); setPhase("cannot"); return; } // fix: #4211 — a setting the card can make
     const auto = tool.auto ? tool.auto(ctx, value, mode) : autoSurface({ collars: ctx.collars, contacts: tool.contacts(ctx, value), hasLogs: true, maxResolution: QUICK_RESOLUTION, survey: ctx.survey });
     if (!auto.ok) { setOut({ verdict: auto.verdict }); setPhase("cannot"); return; }
-    pending.current = { auto, before: new Set((surfacesRef.current || []).map((s) => s.id)) };
+    pending.current = { auto, before: new Set((surfacesRef.current || []).map((s) => s.id)), res0: api.modelResolution /* #4224 (15) */ };
     setPhase("waiting");
     (tool.prepare || ((a, v) => a.setModelResolution(v.resolution)))(api, auto.values);
   };
@@ -116,7 +116,7 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
     running.current = null;
     const p = r.p, made = (surfacesRef.current || []).filter((s) => !p.before.has(s.id));
     setOut(made.length
-      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...p.auto.reasons.map((x) => x.text)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value)] }
+      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });
     setPhase(made.length ? "done" : "cannot");
   };
@@ -131,6 +131,13 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
   });
   useEffect(() => { const r = running.current; if (!r) return; if (api.busy) r.sawBusy = true; else if (r.sawBusy) setTimeout(finish, 0); }, [api.busy]);
 
+  // TASKS.csv #4211 — the card's own door for a setting: the code's role in Modelling codes (one Undo), then the build once the role has reached the card's ctx
+  const [refix, setRefix] = useState(false);
+  const applyFix = (f) => {
+    setCodes?.((p) => { const base = p || { codes: [], assign: {}, ties: [] }, list = [...(base.codes || [])], i = list.findIndex((c) => c.name === value); if (i < 0) list.push({ name: value, role: f.role }); else list[i] = { ...list[i], role: f.role }; return { ...base, codes: list }; });
+    setRefix(true);
+  };
+  useEffect(() => { if (refix && !tool.check(ctx, value)) { setRefix(false); build(); } }, [refix, ctx]); // build reads this render's ctx
   const change = () => { tool.prefill(api, value, ctx); api.openPane(tool.expertPane); };
   const toggle = (u) => setPicked((p) => (p.includes(u) ? p.filter((x) => x !== u) : [...p, u]));
   return (
@@ -166,13 +173,14 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
           <div style={{ fontWeight: 600, marginTop: 6 }}>{tr("What I chose and why")}</div>
           <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>{out.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           {out.notes.map((n, i) => <div key={i} style={{ ...muted, marginTop: 6 }}>{n}</div>)}
-          <div style={{ ...muted, marginTop: 6 }}>{tr("How well it agrees with the logs: see the messages under the sidebar.")}</div>
+          <div style={{ ...muted, marginTop: 6 }}>{tr("Fit: see the messages under the sidebar.")}</div>
         </div>
       )}
       {phase === "cannot" && out?.verdict && (
         <div style={{ marginTop: 12, padding: 10, border: "1px solid var(--color-danger-fg)", borderRadius: 6 }} role="status">
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>{out.stopped ? tr("Nothing was built") : tr("Your data cannot support this yet")}</div>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>{out.stopped ? tr("Nothing was built") : out.fix ? tr("One setting first") /* #4211 — a role, not the data */ : tr("Your data cannot support this yet")}</div>
           {out.verdict.map((v, i) => <div key={i}>{v}</div>)}
+          {out.fix && <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 8 }} disabled={api.busy || refix} onClick={() => applyFix(out.fix)}>{out.fix.label}</button>}
         </div>
       )}
       <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>

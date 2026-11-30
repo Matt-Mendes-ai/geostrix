@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"
 // files whose number boxes are all converted (none left as <input type="number">), with how many NumberInputs each has
 const DONE = {
   "modules/viewer/panes/GradeShellPane.jsx": 12, "modules/viewer/panes/SettingsPane.jsx": 9, "modules/viewer/panes/VeinPane.jsx": 4, // #4070: ModellingPanes' 31, by pane
-  "modules/viewer/panes/AlterationPane.jsx": 3, "modules/viewer/panes/ImplicitPane.jsx": 3,
+  "modules/viewer/panes/AlterationPane.jsx": 4 /* #4210: Altered at or above */, "modules/viewer/panes/ImplicitPane.jsx": 3,
   "components/GradeEstimationModal.jsx": 18,
   "components/VariogramModal.jsx": 11,
   "components/ExplicitSurfacePanel.jsx": 6,

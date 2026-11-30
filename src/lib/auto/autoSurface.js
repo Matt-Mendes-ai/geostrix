@@ -58,5 +58,18 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
   else if (gap && cellsM[2] > gap / 3) notes.push(say("The units are thin for the engine's finest grid: some are under three cells thick. Model a smaller area for more detail."));
   if (!capped && best.across > target * 1.5) notes.push(say("The area is large for the engine's finest grid: the cells are {x} m across, coarser than the drilling. Model a smaller area for more detail.", { x: metres(best.across) }));
   if (holes < 6) notes.push(say("Contacts in only {n} holes: between them the surface is a broad guess. Check it on a section.", { n: holes }));
-  return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM }, reasons, notes, problems);
+  return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM, spacingM: spacing, atHalfDepth: !!(collars.length && survey?.length) /* #4206 */ }, reasons, notes, problems);
+}
+
+// TASKS.csv #4206 (Kendal review) — the guided card's 'What I chose and why' read the box and cells planned here (the contacts plus 186 m across, 86.2 m cells), but
+// the run sizes its own box from the drilling: it used 1354 x 769 x 1046 m and cells of 135.4 x 128.2 x 130.7 m. After the run the card says what the run used,
+// from the surface's record (params.extent, blockCellM, contactFit.meshCellM), and names the spacing for what it is. auto: autoSurface's result; made: the
+// surfaces the run added -> [sentence]
+export function runReasons(auto, made) {
+  const p = (made || []).map((s) => s?.params).find((q) => Array.isArray(q?.extent) && q.extent.length === 6 && Array.isArray(q.blockCellM) && q.blockCellM.length === 3);
+  const keep = (auto?.reasons || []).filter((r) => !p || (r.field !== "extent" && r.field !== "resolution")).map((r) => r.text);
+  if (!p) return keep;
+  // one sentence (less text: Main 2026-11-30); what the cells aim at and the mesh's own cells are in Help (modelling page, guided cards)
+  const e = p.extent, c = p.blockCellM;
+  return [say("Box {bx} × {by} × {bz} m, cells {dx} × {dy} × {dz} m.", { bx: metres(e[1] - e[0]), by: metres(e[3] - e[2]), bz: metres(e[5] - e[4]), dx: metres(c[0]), dy: metres(c[1]), dz: metres(c[2]) }), ...keep];
 }

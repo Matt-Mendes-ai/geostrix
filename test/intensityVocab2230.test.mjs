@@ -25,7 +25,7 @@ test("the WA alteration log's intensity field is offered, with its letters in or
 
 test("the pane offers the field and a letter floor; the run compares ranks and records the floor", () => {
   const p = modellingPanesSource();
-  assert.match(p, /const altVocabFields = useMemo\(\(\) => intensityVocabFields\(altSourceRows, \{ min: 3 \}\), \[altSourceRows\]\);/);
+  assert.match(p, /const altVocabFields = useMemo\(\(\) => \(altSource\.layer\.startsWith\("points:"\) \? \[\] : intensityVocabFields\(altSourceRows, \{ min: 3 \}\)\), \[altSourceRows, altSource\.layer\]\);/); // #4210: a point log's fields are its codes
   assert.match(p, /vocab: !!\(altSource\.field && altSource\.vocab\), minLabel: altSource\.minLabel \|\| null/);
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /minField\.vocab \? \(intensityRank\(r\[minField\.field\]\) \?\? -1\) : Number\(r\[minField\.field\]\)\) >= minField\.min/);

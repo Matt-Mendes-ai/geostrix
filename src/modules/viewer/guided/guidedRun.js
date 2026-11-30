@@ -3,7 +3,7 @@
 // the run once they have rendered, and the surfaces it made (the ones not there before) once the engine's busy flag has fallen. The engine's progress and Cancel are in the status
 // bar, as for the card. Nothing is chosen here: every value and verdict is the tool's (guidedTools.js), so an AI app gets exactly the card's answers and refusals.
 //   getApi(): the api GuidedTool is given (ViewerModule.jsx), read afresh each time: a setting takes a render to arrive; getCtx(): the tool's ctx, from the store as GuidedTool builds it
-import { autoSurface, QUICK_RESOLUTION } from "../../../lib/auto/autoSurface.js";
+import { autoSurface, QUICK_RESOLUTION, runReasons } from "../../../lib/auto/autoSurface.js"; // runReasons: #4206
 import { roleForLithology } from "../../../lib/layers.js";
 import { toolById, BODIES, COVER, GRADE, ROCK_LAYERS, BODY_ROLES, unitsByHoles, VEINS, ALTERATION } from "./guidedTools.js"; // VEINS, ALTERATION: #3932 batch 3
 
@@ -15,7 +15,7 @@ export const SETTINGS_WAIT_MS = 5000, QUIET_MS = 1500, RUN_WAIT_MS = 9 * 60000;
 export function guidedCtx(store, computeIntercepts) {
   const rows = store.layers?.litho || [], mcodes = store.modellingCodes?.codes || [];
   let cache = null;
-  return { rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, assays: store.assays || [], survey: store.survey || [], assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain,
+  return { rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, custom: store.customLayers || [] /* #4210 */, assays: store.assays || [], survey: store.survey || [], assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain,
     describe: () => "", target: (v) => (mcodes.some((c) => c.name === v) ? `mcode:${v}` : v), roleOf: (v) => mcodes.find((c) => c.name === v)?.role || roleForLithology(v), isCover: (v) => (mcodes.find((c) => c.name === v)?.role || roleForLithology(v)) === "overburden",
     intercepts: () => (cache ||= (computeIntercepts?.() || []).filter((c) => c.layerKey === "litho")) };
 }
@@ -61,7 +61,7 @@ export async function runGuided({ tool, value, mode, ctx, getApi, getNotices = (
     const why = (getNotices() || []).filter((n) => !noticesBefore.has(n)).map(noticeText).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(-2);
     return fail(why.length ? `Nothing was built: ${why.join(" ").slice(0, 900)}` : "Nothing was built: it was cancelled, or the run stopped with a message (the messages under the sidebar say why).");
   }
-  const reasons = (auto.reasons || []).map((x) => x.text).filter(Boolean);
+  const reasons = (tool.auto ? (auto.reasons || []).map((x) => x.text) : runReasons(auto, made) /* #4206 — what the run used */).filter(Boolean);
   const notes = [...(tool.result ? tool.result(made, ctx, getApi()) : []), ...(auto.notes || []), ...tool.notes(ctx, value)].filter(Boolean);
   const messages = (getNotices() || []).filter((n) => !noticesBefore.has(n)).map(noticeText).filter((t) => PROTECTIVE.test(t)).map((t) => t.replace(/\s+/g, " ").trim().slice(0, 900)).slice(0, 5);
   return { ok: true, built: made.map((s) => s.name), ids: made.map((s) => s.id), made, reasons, notes, messages };

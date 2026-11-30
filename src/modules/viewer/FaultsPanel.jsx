@@ -32,15 +32,14 @@ export default function FaultsPanel(props) {
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => r.open(props)}>{tr("Open")}</button>
         </div>
       ))}
-      <div data-fault-ribbon="" style={{ ...note, marginTop: 4 }}>{tr("In the ribbon: {tools}.", { tools: RIBBON_FAULT_TOOLS.map((n) => tr(n)).join(", ") })}</div>
-      <div style={note}>{tr("Domains: fault blocks; choose the fault surface in the Domains list, below the panes.")}</div>
-      <div style={note}>{tr("Section window: open a section, then Draw fault; the builder above uses the strings.")}</div>
+      <div data-fault-ribbon="" style={{ ...note, marginTop: 4 }}>{tr("In the ribbon: {tools}.", { tools: RIBBON_FAULT_TOOLS.map((n) => tr(n)).join(", ").replace(/\.$/, "") /* #4224 (8): 'Core orient..' */ })}</div>
+      <div style={note}>{tr("Fault blocks: the Domains list, below the panes.")}</div>
     </MoreFold>
   );
   return (
     <div data-faults-pane="" style={{ fontSize: "var(--font-size-sm)" }}>
       <FaultBuilder key={activeTabId} {...props} fineTune={other} />{/* every kind of evidence at once; its choices are this project tab's (the pane outlives a tab switch) */}
-      <div style={{ ...note, marginTop: 4 }}>{tr("A fault surface from a few points is a guess, and beyond its evidence it is extrapolated, not observed.")}</div>
+      <div style={{ ...note, marginTop: 4 }}>{tr("From a few points, a fault is a guess.") /* shortened (#4221 words) */}</div>
     </div>
   );
 }
