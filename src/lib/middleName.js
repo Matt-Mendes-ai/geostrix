@@ -10,3 +10,15 @@ export function nameTail(name) {
   const t = dash > 0 && s.length - dash <= 40 ? s.slice(dash) : s.length <= 24 && sep > 0 && s.length - sep <= n + 6 ? s.slice(sep) : s.slice(-n);
   return t.length < s.length ? t : "";
 }
+
+// TASKS.csv #4278 (Kendal review) — 14 raster cards of one contractor's set all read '23141_Ken…': the start every name shares, cut back to a token
+// boundary ('_', '-', ' ', '.'), so the cards can show what follows it. "" with fewer than 2 names or under 6 characters shared. -> the shared start
+export function sharedHead(names) {
+  const list = (names || []).map((n) => String(n ?? ""));
+  if (list.length < 2) return "";
+  let n = list[0].length;
+  for (const s of list) { let i = 0; while (i < n && i < s.length && s[i] === list[0][i]) i++; n = i; }
+  const head = list[0].slice(0, n), cut = Math.max(head.lastIndexOf("_"), head.lastIndexOf("-"), head.lastIndexOf(" "), head.lastIndexOf("."));
+  const out = cut >= 0 ? head.slice(0, cut + 1) : "";
+  return out.length >= 6 && list.every((s) => s.length > out.length) ? out : "";
+}

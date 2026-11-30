@@ -16133,5 +16133,7 @@
   "Holes within a cell of each other count as one site.": "Furos a menos de uma célula entre si contam como um sítio.",
   "{n} holes on {k} sites: few for a grid.": "{n} furos em {k} sítios: poucos para uma grade.",
   "{name} ({n}, 1 in {k} shown)": "{name} ({n}, 1 a cada {k} mostrado)",
-  "\"{file}\" was not read: set Source CRS.": "\"{file}\" não foi lido: defina o SRC de origem."
+  "\"{file}\" was not read: set Source CRS.": "\"{file}\" não foi lido: defina o SRC de origem.",
+  "{name} (double-click to rename)": "{name} (clique duplo para renomear)",
+  "Draped on the terrain.": "Drapeado no terreno."
 }

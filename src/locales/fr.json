@@ -16133,5 +16133,7 @@
   "Holes within a cell of each other count as one site.": "Les sondages à moins d'une cellule l'un de l'autre comptent comme un site.",
   "{n} holes on {k} sites: few for a grid.": "{n} sondages sur {k} sites : peu pour une grille.",
   "{name} ({n}, 1 in {k} shown)": "{name} ({n}, 1 sur {k} affiché)",
-  "\"{file}\" was not read: set Source CRS.": "« {file} » n'a pas été lu : définissez le SCR source."
+  "\"{file}\" was not read: set Source CRS.": "« {file} » n'a pas été lu : définissez le SCR source.",
+  "{name} (double-click to rename)": "{name} (double-clic pour renommer)",
+  "Draped on the terrain.": "Drapé sur le terrain."
 }
