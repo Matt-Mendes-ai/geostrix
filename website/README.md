@@ -20,7 +20,12 @@ The GeoStrix website: plain HTML + CSS, no build step, no framework, no cookies,
   (falls back to the latest-release page without JavaScript or if GitHub's API is unreachable), and shows the
   total GitHub download count of the installer (+ the portable zip older releases shipped): as a plain-text badge above the home page's headline (no link, no arrow, #4099:
   space reserved so nothing jumps) and as a full sentence by the Download button. Its text, and `gallery.js`'s button labels,
-  follow the page's `<html lang>`
+  follow the page's `<html lang>`. The count also includes the Linux beta files (TASKS.csv #4167).
+  - **Linux beta block (#4167).** Under the Windows button, `<div class="linux-dl" data-linux hidden>` holds two short lines: the `.deb` (Ubuntu / Debian) and
+    AppImage links, and "unsigned, no automatic updates, `sudo apt install ./GeoStrix-…-linux-beta.deb`". `download.js` finds
+    `GeoStrix-*-linux-beta.deb` and `.AppImage` on the latest release, points the links at them, writes the real file name into the command, and removes `hidden`
+    **only when both are there**, so a release without them (or JavaScript off, or GitHub's API unreachable) shows no Linux line and no dead link. Same block, in each
+    language, in all five pages; the command is `dir="ltr"` inside the Arabic page.
 - `img/` — screenshots from the bundled Harry sample project (ARIS report 37584), WebP; the hero,
   `hero-woodjam-3d.webp`, is a GeoStrix screenshot of the Woodjam sample (ARIS 41597): drillholes over its 3D geophysics; `og-woodjam-3d.jpg` is the
   link-preview image (og:image), a 1200×628 crop of a GeoStrix screenshot of the Woodjam sample (drillholes and geophysics) — JPEG, because LinkedIn doesn't reliably show WebP previews; `spectral-ferric.webp` / `spectral-truecolour.webp` are Matt's Fireweed project (the
