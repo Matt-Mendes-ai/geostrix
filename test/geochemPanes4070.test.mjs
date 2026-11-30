@@ -56,12 +56,12 @@ test("#4070 the explanations moved, not lost", () => {
   assert.match(t, /title=\{`\$\{m\.ref \? `\$\{m\.ref\}\. ` : ""\}\$\{tr\(m\.assumption\)\}`\}/, "each rule's assumption is its tooltip");
   for (const s of ["Productivity = (value − background) × catchment area (Hawkes 1976)", "Follow-up reach: an anomalous site with none upstream"]) assert.ok(c.includes(s), s);
   assert.ok(d.includes("Samples are compared on centred log-ratios (Aitchison 1986)"));
-  assert.ok(m.includes("Ranks how far each sample's composition lies from the bulk"));
+  assert.ok(m.includes("Ranks how unusual each sample's composition is"));
 });
 
 test("#4070 the panes' new words are in every language", () => {
   const keys = ["Next: plots", "Plots", "Values in {unit}; click a column to pick its rule.", "Robust rules need at least {a} samples, the probability-plot break {b}.",
-    "Elements (at least three)", "Score the samples first.", "Ticked first: the elements with a value on 90 % of the samples and few below detection or on the detection floor.",
+    "Elements (at least three)", "Score the samples first.", "Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.",
     "Find domains", "Find the domains first.", "Choose at least two elements.", "Elements ({n} of {m})", "Ticked first: the elements with a value in 90 % of the samples.",
     "Sites", "Anomaly", "Ranking", "Next: anomaly", "Next: ranking", "Catchments need terrain: load or fetch one on the Maps tab.",
     "{n} {medium} sites; background {bg} {unit} ({how}); anomalous from {thr} {unit} ({rule})."];

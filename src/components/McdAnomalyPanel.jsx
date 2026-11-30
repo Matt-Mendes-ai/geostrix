@@ -31,6 +31,9 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
   const leftOut = useMemo(() => [...floors.values()].filter((f) => f.share > 0.25 && !defaults.includes(f.symbol)).sort((a, b) => b.share - a.share), [floors, defaults]);
   const [picked, setPicked] = useState(null); // null: the defaults
   const chosen = picked || defaults;
+  // TASKS.csv #4199 — an element ticked by hand that sits mostly on the file's detection floor (the defaults leave them out): said again on the result, where the score is read
+  const floorPicked = useMemo(() => chosen.filter((s) => (floors.get(s)?.share || 0) > 0.25).map((s) => `${s} ${Math.round(floors.get(s).share * 100)} %`), [chosen, floors]);
+  const [allLeft, setAllLeft] = useState(false); // the whole left-out list on demand
   const [name, setName] = useState("MCD_score");
   const [res, setRes] = useState(null), [err, setErr] = useState(null), [busy, setBusy] = useState(false);
   const [at, setAt] = useState(0);
@@ -68,8 +71,8 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Multivariate anomaly score")}</summary>
-      <div style={{ ...lbl, lineHeight: 1.45 }}>{tr("Ranks how far each sample's composition lies from the bulk (robust Mahalanobis distance on log ratios, Filzmoser 2005): a ranking, not a probability of mineralization.")}</div>
-      <div style={{ ...lbl, lineHeight: 1.45, marginTop: 6 }}>{tr("Ticked first: the elements with a value on 90 % of the samples and few below detection or on the detection floor.")}</div>
+      <div style={{ ...lbl, lineHeight: 1.45 }}>{tr("Ranks how unusual each sample's composition is (robust Mahalanobis distance on log ratios): a ranking, not a probability of mineralization.")}</div>
+      <div style={{ ...lbl, lineHeight: 1.45, marginTop: 6 }}>{tr("Ticked first: elements with a value on 90 % of the samples, few below detection or on the floor.")}</div>
     </details>
   );
   const steps = [
@@ -87,7 +90,7 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
           <span style={lbl}>{tr("{n} sample(s)", { n: pool.length.toLocaleString() })}</span>
         </div>
         <div style={lbl}>{tr("Elements (at least three)")}
-          {leftOut.length > 0 && <div style={{ marginTop: 3 }}>{tr("Left out of the defaults, mostly on the file's detection floor: {list}.", { list: leftOut.slice(0, 8).map((f) => `${f.symbol} ${Math.round(f.share * 100)} %`).join(", ") + (leftOut.length > 8 ? ", …" : "") })}</div>}
+          {leftOut.length > 0 && <div style={{ marginTop: 3 }}>{tr("Left out (mostly on the detection floor): {list}.", { list: (allLeft ? leftOut : leftOut.slice(0, 8)).map((f) => `${f.symbol} ${Math.round(f.share * 100)} %`).join(", ") + (leftOut.length > 8 && !allLeft ? ", …" : "") })}{leftOut.length > 8 && <> <button type="button" className="gs-btn gs-btn--sm" aria-expanded={allLeft} onClick={() => setAllLeft((v) => !v)}>{allLeft ? "−" : `+${leftOut.length - 8}`}</button></>}</div>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 10px", marginTop: 4 }}>
             {elements.filter((e) => !e.calculated).map((e) => (
               <label key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 3, cursor: "pointer" }}>
@@ -101,7 +104,8 @@ export default function McdAnomalyPanel({ assays, assayElements, surfaceSamples,
     { key: "result", label: tr("Result"), primary: { label: tr("Write the score"), onClick: write, disabled: !res || !validName }, hint: !res ? tr("Score the samples first.") : exists ? tr("\"{n}\" already exists — pick another name.", { n: name }) : "", render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
         {res && (<>
-          <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45 }}>{tr("{used} of {n} sample(s) scored on {d} elements ({p} log-ratio coordinates). {k} lie above the 97.5 % chi-square line ({cut}); with no anomalies, about 2.5 % would.", { used: res.used.toLocaleString(), n: pool.length.toLocaleString(), d: chosen.length, p: res.p, k: res.flagged.toLocaleString(), cut: res.cutoff.toFixed(2) })}</div>
+          {floorPicked.length > 0 && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("On the floor: {list}. Near-constant log ratios.", { list: floorPicked.join(", ") })}</div>}
+          <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45 }}>{tr("{used} of {n} sample(s) scored on {d} elements: {k} above the 97.5 % chi-square line ({cut}), where about 2.5 % lie with no anomalies.", { used: res.used.toLocaleString(), n: pool.length.toLocaleString(), d: chosen.length, p: res.p, k: res.flagged.toLocaleString(), cut: res.cutoff.toFixed(2) })}</div>
           {top.length > 0 && <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", alignSelf: "flex-start" }}>
             <thead><tr><th style={{ textAlign: "start", padding: "2px 8px" }}>{tr("Most unusual")}</th><th style={{ textAlign: "end", padding: "2px 8px" }}>{tr("Score")}</th></tr></thead>
             <tbody>{top.map(([r, v], i) => <tr key={i}><td style={{ padding: "2px 8px" }}>{where(r)}</td><td style={{ textAlign: "end", padding: "2px 8px", fontVariantNumeric: "tabular-nums" }}>{v.toFixed(2)}</td></tr>)}</tbody>
