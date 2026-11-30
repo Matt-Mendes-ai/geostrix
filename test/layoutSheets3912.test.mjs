@@ -82,7 +82,7 @@ test("#3912 wiring: Hole log lays out the newest strip log on portrait paper", (
 
 test("#3912 wiring: Intercepts table lays out the newest Best intercepts table; the four sheets lead the ribbon in order", () => {
   const m = read("../src/modules/LayoutModule.jsx");
-  assert.match(m, /if \(kind === "intercepts"\) \{ res = interceptsSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.intercepts, stamp \}\); name = tr\("Intercepts table"\); \}/);
+  assert.match(m, /if \(kind === "intercepts"\) \{ res = interceptsSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.intercepts, stamp, more: sheetSrc\.interceptsMore[^\n]*\}\); name = tr\("Intercepts table"\); \}/);
   const g = m.slice(m.indexOf('<RibbonGroup label="Sheets">'), m.indexOf('<RibbonGroup label="Insert">'));
   assert.deepEqual([...g.matchAll(/label="([^"]+)"/g)].map((x) => x[1]).filter((l) => l !== "Sheets"), ["Plan map", "Cross-section", "Hole log", "Intercepts table"]);
 });

@@ -359,7 +359,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     // #2708 — the continuation tables, one per new page, at the top-left margin; the caveats stay on the first table
     const ranges = cont ? continuationRanges(plan.shown, results.length, pageSize, { w: tableW, elements: newPage /* #3854 */ }) : [];
     const contPages = ranges.map(([a, b], k) => ({ name: tr("Best intercepts ({n})", { n: k + 2 }), batch: `intercepts_${stamp}`,
-      elements: [{ ...table, id: `table_${stamp}_${k + 1}`, x: 40, y: 40, note: "", title: tr("Best intercepts, continued: {from}", { from }), rows: [...allRows.slice(a, b), ...(b < results.length ? [carriesOn] : [])] }] }));
+      elements: [{ ...table, id: `table_${stamp}_${k + 1}`, continues: table.id /* #4268 — a sheet lays out the first piece */, x: 40, y: 40, note: "", title: tr("Best intercepts, continued: {from}", { from }), rows: [...allRows.slice(a, b), ...(b < results.length ? [carriesOn] : [])] }] }));
     if (ownPage) addLayoutPages([{ name: tr("Best intercepts"), elements: [table], ...(cont ? { batch: `intercepts_${stamp}` } : {}) }, ...contPages]); // #3019 — the active page had no clear spot for it
     else {
       setLayoutElements((els) => dropIdleStarterMapFurniture([...els, table]).els); // TASKS.csv #3863 — a table is not a map: the starter page's bar and arrow go (Undo brings them back)
