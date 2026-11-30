@@ -2,6 +2,7 @@
 // sample, imported as a custom layer. The Alteration halo read interval logs only, and its pane opened on an empty 'Choose a code…' with no word why.
 // A point log's numeric field is now a halo source: a reading at or above a value is altered (1), below it unaltered (0), a blank is unknown.
 import { numericLayerFields, numericCell } from "./evidenceSources.js";
+import { median as medianOf } from "./arrayStats.js"; // #1114 — the one median
 
 const pointRow = (r) => r && Number.isFinite(Number(r.depth)) && r.depth !== "" && r.depth != null && !(Number(r.to) > Number(r.from));
 
@@ -25,7 +26,7 @@ export function pointFlagCounts(rows, fields, min) {
   return m;
 }
 
-const median = (a) => { const s = a.filter((x) => x > 0).sort((p, q) => p - q); return s.length ? s[(s.length - 1) >> 1] : NaN; };
+const stepOf = (a) => medianOf(a.filter((x) => x > 0)); // the median step between readings (a repeat at one depth is no step)
 
 // The readings of one field as the halo's intervals: each reading stands for the core from half-way to the reading above to half-way to the one below,
 // each half no longer than half the hole's median step (so a long gap between readings stays unknown, not altered or unaltered), the end readings the
@@ -39,8 +40,8 @@ export function pointFlagIntervals(rows, field, min) {
     (by.get(r.hole_id) || by.set(r.hole_id, []).get(r.hole_id)).push([Number(r.depth), v]);
   }
   const steps = new Map(), all = [];
-  for (const [h, list] of by) { list.sort((a, b) => a[0] - b[0]); const s = list.slice(1).map((p, i) => p[0] - list[i][0]); steps.set(h, median(s)); all.push(...s); }
-  const whole = median(all), out = [], below = `${field} < ${min}`;
+  for (const [h, list] of by) { list.sort((a, b) => a[0] - b[0]); const s = list.slice(1).map((p, i) => p[0] - list[i][0]); steps.set(h, stepOf(s)); all.push(...s); }
+  const whole = stepOf(all), out = [], below = `${field} < ${min}`;
   for (const [h, list] of by) {
     const half = (Number.isFinite(steps.get(h)) ? steps.get(h) : Number.isFinite(whole) ? whole : 1) / 2;
     list.forEach(([d, v], i) => {

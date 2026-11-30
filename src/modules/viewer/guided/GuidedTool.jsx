@@ -180,7 +180,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
         <div style={{ marginTop: 12, padding: 10, border: "1px solid var(--color-danger-fg)", borderRadius: 6 }} role="status">
           <div style={{ fontWeight: 600, marginBottom: 4 }}>{out.stopped ? tr("Nothing was built") : out.fix ? tr("One setting first") /* #4211 — a role, not the data */ : tr("Your data cannot support this yet")}</div>
           {out.verdict.map((v, i) => <div key={i}>{v}</div>)}
-          {out.fix && <button type="button" className="gs-btn gs-btn--primary gs-btn--sm" style={{ marginTop: 8 }} disabled={api.busy || refix} onClick={() => applyFix(out.fix)}>{out.fix.label}</button>}
+          {out.fix && <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 8 }} disabled={api.busy || refix} onClick={() => applyFix(out.fix)}>{out.fix.label}</button>}
         </div>
       )}
       <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>

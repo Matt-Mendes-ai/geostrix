@@ -50,7 +50,7 @@ test("the guided tools: a body is refused with the cover route; Rock layers note
   const { BODIES, ROCK_LAYERS } = await import("../src/modules/viewer/guided/guidedTools.js");
   const ctx = (role = {}) => ({ rows: logs(), isCover: (v) => role[v] === "overburden", roleOf: (v) => role[v] || "stratigraphic" });
   assert.match(BODIES.check(ctx(), "LS"), /^LS starts 7 of the 8 holes at the collar: it is the cover/);
-  assert.match(BODIES.check(ctx(), "SH"), /^Mark SH as an intrusion/);
+  assert.equal(BODIES.check(ctx(), "SH"), "Read as a layered rock, only SH's top would be drawn."); // shortened; Use as intrusion sets the role (#4211)
   assert.equal(BODIES.check(ctx({ LS: "intrusion" }), "LS"), null, "marked a body: the run decides");
   assert.match(ROCK_LAYERS.notes(ctx(), ["LS", "SH"])[0], /eroding surface over the rocks it rests on/);
   assert.deepEqual(ROCK_LAYERS.notes(ctx({ LS: "overburden" }), ["LS", "SH"]), []);

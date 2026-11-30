@@ -101,7 +101,7 @@ test("#3932c build_vein and build_alteration: the code found (a vein, or a litho
   const v = await modelAction(c, { op: "vein", code: "qv1" }, loadQuick);
   assert.equal(v.ok, true, JSON.stringify(v)); assert.equal(v.code, "QV1"); assert.equal(v.changed, "vein surface"); assert.deepEqual(e.st.runs[0], ["vein", "QV1"]);
   const set = await modelAction(c, { op: "vein", code: "QTZ" }, loadQuick);
-  assert.equal(set.ok, false); assert.match(set.error, /^Split QTZ into single veins in Modelling codes, or show the set with an Alteration halo/);
+  assert.equal(set.ok, false); assert.equal(set.error, "QTZ is a vein set (about 8 per hole): split it in Modelling codes."); // shortened (Modelling A words)
   assert.match((await modelAction(c, { op: "vein", code: "XX" }, loadQuick)).error, /^No vein or dyke 'XX' logged\. The veins and dykes logged: QV1, QTZ\./);
   const a = await modelAction(c, { op: "alteration", code: "ser" }, loadQuick);
   assert.equal(a.ok, true, JSON.stringify(a)); assert.equal(a.code, "SER"); assert.equal(a.changed, "alteration halo"); assert.deepEqual(e.st.runs[1], ["alt", "SER"]);
