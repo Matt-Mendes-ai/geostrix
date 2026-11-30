@@ -163,7 +163,7 @@ import { sliceTraces, medianCollarPos, slabSummary, slabSummaryText } from "../l
 import AssayStaleBadge from "../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
 const buildVectorFeaturesOf = async (...a) => (await import("../lib/viewer/vectorFeatures.js")).buildVectorFeatures(...a); // TASKS.csv #1083; #4075 — startup size: loaded by the first vector export
 import { isRepeatClick } from "../lib/repeatClick.js"; // TASKS.csv #1152; #3159: not interpretation.js, which put the interpretation layers' code in startup
-import { syncInterpretPreview, hoverFirstCorner } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #1152; hover: #2682
+import { syncInterpretPreview, hoverFirstCorner, CLOSE_PX } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #1152; hover: #2682
 import { rayAtLevel, addLevelPlane } from "../lib/viewer/interpretLevel.js"; // TASKS.csv #3972
 import { mineralAsTubes, MNLGY_RADIUS } from "../lib/viewer/mineralDraw.js"; // TASKS.csv #3987
 import { tipWithMeaning } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #2816
@@ -2264,7 +2264,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       const hoverHits = pickHits(raycasterRef.current);
       const worldPt = worldPointFromHits(raycasterRef.current, hoverHits);
       if (worldPt) setCursor(worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
-      hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current); // #2682 — a click here closes the unit polygon
+      hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current, CLOSE_PX * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 0)); // #2682; the reach in pixels: #4254 — a click here closes the unit polygon
       // hover tooltip on layer objects — real bug fixed here: intersectObjects() is given the raw
       // mesh children directly, and Raycaster skips only an object whose OWN .visible is false: a hidden layer's intervals were
       // hit-tested and gave the wrong tooltip. Only visible groups' children count here (as rendered).
@@ -5338,7 +5338,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!world) return;
     if (Number.isFinite(lvl)) world.z = lvl;
     const at = Date.now();
-    setInterpret((s) => (isRepeatClick(s.points[s.points.length - 1], { ...world, at }) ? { ...s, finishSeq: s.finishSeq + 1 } : { ...s, points: [...s.points, { ...world, at }] }));
+    const closeTolM = CLOSE_PX * (metresPerPixel(cameraRef.current, camState.current?.radius, mountRef.current.clientHeight) || 0); // TASKS.csv #4254 — a click this near the first corner closes a unit polygon
+    setInterpret((s) => (isRepeatClick(s.points[s.points.length - 1], { ...world, at }) ? { ...s, finishSeq: s.finishSeq + 1 } : { ...s, points: [...s.points, { ...world, at, closeTolM }] }));
   }, [groundPointFromHits, pickHits, layers, layerVisible, interpretOpen]);
   useEffect(() => { // the line being drawn, in the scene
     const scene = sceneRef.current; if (!scene) return;

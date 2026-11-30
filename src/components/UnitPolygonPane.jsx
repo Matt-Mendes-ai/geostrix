@@ -92,8 +92,10 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
   useEffect(() => { if (drawing.finishSeq !== seen.current) { seen.current = drawing.finishSeq; if (drawing.on) finish(); } });
   // TASKS.csv #2414 — a click on the first corner closes the ring (what the intro says): within 2 % of the outline's size, at least 1 m
   useEffect(() => {
-    if (!drawing.on || n < 4 || !unit.trim()) return;
-    if (closesRing(pts.slice(0, -1), pts[n - 1])) finish(true);
+    if (!drawing.on || n < 4) return;
+    if (!closesRing(pts.slice(0, -1), pts[n - 1], pts[n - 1].closeTolM)) return; // closeTolM: #4254 — 12 px at the click
+    if (!unit.trim()) { onUndo(); setMsg(nameUnitText); return; } // #4254 — with no unit named the closing click added a duplicate corner and never closed: it asks for the name instead
+    finish(true);
   }, [n]);
 
   const remove = (i) => { if (!layer) return; updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };
