@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, CHILD_TEST_MS } from "./helpers/childGuard.mjs"; // #4228 — the child is killed after the test, passed or not
 import { createRequire } from "node:module";
 import { runChange, ACTIONS } from "../src/lib/mcpActions.js";
 // TASKS.csv #3962 (P5) — the drill planner's changes need a drilled field to model, which this made-up project is not: here (the relay and the
@@ -101,7 +101,7 @@ const CALLS = [ // each change tool with arguments its schema accepts
   ["level_surveys", { element: "Cu", reference: "project samples", survey: "Public 2012", method: "ties" }], // #4093 piece D
 ];
 
-test("#3932 through the PowerShell relay, as Claude Desktop starts it: every change tool refused with the switch off (the window never sees one), then each done with it on", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3932 through the PowerShell relay, as Claude Desktop starts it: every change tool refused with the switch off (the window never sees one), then each done with it on", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   assert.deepEqual(CALLS.map((c) => c[0]).sort(), proto.TOOLS.filter(proto.isChangeTool).map((t) => t.name).sort(), "every change tool is called here");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gx mcp 3932 ")), s = project(), off = standInPanes(s), seen = [], asked = [];
   let host;

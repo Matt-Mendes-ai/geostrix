@@ -8,6 +8,7 @@ import path from "node:path";
 import net from "node:net";
 import { createRequire } from "node:module";
 import { PassThrough } from "node:stream";
+import { spawn, later, CHILD_TEST_MS } from "./helpers/childGuard.mjs"; // #4228 — a child still running when its test ends (or hangs) is killed with its pipes
 import { runTool, TOOL_NAMES, refusal, scrubbed, MAX_ROWS } from "../src/lib/mcpTools.js";
 
 const require = createRequire(import.meta.url);
@@ -305,10 +306,9 @@ test("wiring: main (bridge mode, no lock, IPC from the main window only, menu, q
   const pkg = JSON.parse(read("../package.json")); assert.ok(!Object.keys(pkg.dependencies || {}).some((k) => /modelcontextprotocol/.test(k)), "no SDK: the protocol part is electron/mcpProtocol.js");
 });
 
-test("the CLI entry, run as a real child process on real stdio, reaches the host; a client that ends right after its last line is still answered", async () => {
-  const { spawn } = await import("node:child_process");
+test("the CLI entry, run as a real child process on real stdio, reaches the host; a client that ends right after its last line is still answered", { timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir();
-  const { host } = makeHost(dir); await host.setEnabled(true, false);
+  const { host } = makeHost(dir); await host.setEnabled(true, false); later(() => host.stop()); // #4228
   const cli = new URL("../electron/mcpBridgeCli.js", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
   const child = spawn(process.execPath, [decodeURIComponent(cli)], { env: { ...process.env, GEOSTRIX_USER_DATA: dir }, stdio: ["pipe", "pipe", "pipe"] });
   let out = ""; child.stdout.setEncoding("utf8"); child.stdout.on("data", (c) => { out += c; });

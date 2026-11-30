@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { spawn, later, CHILD_TEST_MS } from "./helpers/childGuard.mjs"; // #4228 — children killed and cleanups run after every test, passed or not
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -36,13 +37,13 @@ function fakeHost(dir, { allow = "once" } = {}) {
   let host;
   const win = { isDestroyed: () => false, webContents: { send: (ch, msg) => { if (ch === "mcp-request" && msg.name !== "list_holes") setImmediate(() => host.respond(msg.id, { ok: true, data: { tool: msg.name } })); } } };
   const store = {}, asked = [];
-  host = createHost({ userDataDir: dir, getWindow: () => win, askAllow: async (c) => { asked.push(c); return allow; }, readPrefs: () => store, writePrefs: (p) => Object.assign(store, p) });
+  host = createHost({ userDataDir: dir, getWindow: () => win, askAllow: async (c) => { asked.push(c); return allow; }, readPrefs: () => store, writePrefs: (p) => Object.assign(store, p) }); later(() => host.stop()); // #4228
   return { host, asked };
 }
 const init = (id) => rpc(id, "initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "Test Client" }, capabilities: {} });
 const call = (id, name = "project_summary") => rpc(id, "tools/call", { name, arguments: {} });
 
-test("#3964 GeoStrix closed: Running (initialize and the shipped tool list answered here), a clear error on a call, and the bridge keeps going", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3964 GeoStrix closed: Running (initialize and the shipped tool list answered here), a clear error on a call, and the bridge keeps going", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir(), b = startBridge(dir);
   b.send(init(1)); b.send(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })); b.send(rpc(2, "tools/list")); b.send(rpc(3, "ping")); b.send(call(4)); b.send(rpc(5, "resources/list"));
   const i = await b.answer(1), l = await b.answer(2), p = await b.answer(3), c = await b.answer(4), r = await b.answer(5);
@@ -61,7 +62,7 @@ test("#3964 GeoStrix closed: Running (initialize and the shipped tool list answe
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("#3964 opened later: the next call works with no restart; GeoStrix restarted (new pipe and token): the next call works; a call cut off says so", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3964 opened later: the next call works with no restart; GeoStrix restarted (new pipe and token): the next call works; a call cut off says so", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir(), b = startBridge(dir);
   b.send(init(1)); await b.answer(1);
   b.send(call(2)); assert.match((await b.answer(2)).error.message, NOT_RUNNING, "closed");
@@ -82,7 +83,7 @@ test("#3964 opened later: the next call works with no restart; GeoStrix restarte
   g2.host.stop(); fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("#3964 the user does not allow the app: its words come back, and the bridge keeps running", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3964 the user does not allow the app: its words come back, and the bridge keeps running", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir(), g = fakeHost(dir, { allow: "refuse" }), b = startBridge(dir);
   assert.ok((await g.host.setEnabled(true, false)).ok);
   b.send(init(1)); await b.answer(1);
@@ -93,7 +94,7 @@ test("#3964 the user does not allow the app: its words come back, and the bridge
   g.host.stop(); fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("#3964 the AI app quits (its input ends, or it is killed outright): no powershell.exe is left behind", { skip: !win32 && "PowerShell bridge: Windows only" }, async () => {
+test("#3964 the AI app quits (its input ends, or it is killed outright): no powershell.exe is left behind", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir(), g = fakeHost(dir);
   assert.ok((await g.host.setEnabled(true, false)).ok);
   // an AI app (a node process) that starts the bridge, connects it, then is killed without closing anything
@@ -105,7 +106,7 @@ test("#3964 the AI app quits (its input ends, or it is killed outright): no powe
     setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "inherit"] });
   let out = ""; client.stdout.on("data", (c) => { out += c; });
   const end = Date.now() + 20000; while (!/PID \d+/.test(out) && Date.now() < end) await sleep(50);
-  const pid = Number(out.match(/PID (\d+)/)[1]);
+  const pid = Number(out.match(/PID (\d+)/)[1]); later(() => { try { process.kill(pid); } catch { /* gone */ } }); // #4228 — the AI app's child, whichever way this test ends
   assert.ok(alive(pid), "the bridge is running and connected");
   execFileSync("taskkill", ["/PID", String(client.pid), "/F"]); // the AI app is gone: the bridge's input is closed under it
   const until = Date.now() + 10000; while (alive(pid) && Date.now() < until) await sleep(100);
