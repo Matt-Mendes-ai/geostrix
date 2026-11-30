@@ -20,7 +20,7 @@ import { GRID_MAX, makeValueGrid, gxfRows, grdRows, rowsPicture } from "./raster
 import { ersRows, ersDataName } from "./erMapper.js"; // TASKS.csv #4066 — an ER Mapper .ers header and its data file
 import { ersDataOf, rasterFileSet } from "./rasterSideFiles.js"; // rasterFileSet: #4151
 import { isGridDemName, rowsDemTile, rowsNodeBbox } from "./gridDemTile.js"; // TASKS.csv #4151 — a .grd / .gxf / .ers as the terrain
-import { geosoftXmlCrs } from "./geosoftXml.js";
+import { sideFileCrs } from "./geosoftXml.js"; // sideFileCrs: #4277
 import GeoTIFF, { fromArrayBuffer } from "geotiff"; // GeoTIFF.fromSource: #1351
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { f32ToB64, b64ToF32 } from "./inversion.js"; // TASKS.csv #326 — compact grid values
@@ -590,14 +590,13 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
   let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
   // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
-  // its data file); the rest (a Geosoft .gi, a GeoTIFF's world file) is set aside
+  // its data file; #4277 — a Geosoft .gi names its CRS too); the rest (a GeoTIFF's world file) is set aside
   const sideEpsg = new Map();
   const set = list.some((f) => !/\.tiff?$/i.test(f.name)) ? rasterFileSet(list) : null;
   if (set?.images.length) {
     for (const im of set.images) {
       if (!isGridDemName(im.file.name)) continue;
-      const xc = im.xml ? geosoftXmlCrs(await im.xml.text()) : null;
-      sideEpsg.set(im.file, xc?.epsg || (im.prj ? guessEpsgFromPrjWkt(await im.prj.text()) : null) || null);
+      sideEpsg.set(im.file, (await sideFileCrs(im)).sideCrs?.epsg || null); // #4277 — a Geosoft .gi names it too
     }
     list = set.images.map((im) => im.file);
   }

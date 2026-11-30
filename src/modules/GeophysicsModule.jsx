@@ -40,7 +40,7 @@ import { classifyBreaks, PALETTES, paletteShortName /* #1859 */, paletteColorsHe
 import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #1422
 import { parseDEMFiles, buildRasterImport, terrainToGeoTIFFArrayBuffer, parseWorldFile } from "../lib/raster.js"; // parseWorldFile: #2901
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster
-import { geosoftXmlCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2901
+import { sideFileCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
 import { boundaryAreaHectares } from "../lib/geoprocessing.js";
 import { closedPartsOf } from "../lib/areaBoundary.js"; // TASKS.csv #3827
 import { groundArea } from "../lib/groundArea.js"; // TASKS.csv #3468 — areas on the ground, not on the grid
@@ -54,7 +54,6 @@ import { fetchCopernicusTerrain } from "../lib/copernicusDem.js"; // TASKS.csv #
 import { terrainColour } from "../lib/terrainColour.js"; // TASKS.csv #3947
 import { savedTerrainSource, TERRAIN_SOURCE_KEY } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
 import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg, isGeographicCrs } from "../lib/reproject.js";
-import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590 // guessEpsgFromPrjWkt: #2901; isMetricProjectedEpsg: #2127; isGeographicCrs: #2832
 import { geosoftHeaderEpsg, xyLookLikeDegrees } from "../lib/stationDegrees.js"; // TASKS.csv #2832
 import { omfToProjectObjectsAsync } from "../lib/omfImport.js"; // TASKS.csv #637; #1280
 import { isDcip2dMeshText } from "../lib/ubc2d.js"; // TASKS.csv #1348
@@ -715,14 +714,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const job = beginJob(file.name); // TASKS.csv #3963 — a plain file import belongs to the project it started in too
     try {
       const worldFile = side.world ? parseWorldFile(await side.world.text(), side.world.name) : null;
-      const xc = side.xml ? geosoftXmlCrs(await side.xml.text()) : null;
-      const pe = !xc && side.prj ? guessEpsgFromPrjWkt(await side.prj.text()) : null;
-      const sideCrs = xc ? { epsg: xc.epsg, from: side.xml.name } : pe ? { epsg: pe, from: side.prj.name } : null;
+      const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
       const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
       if (!(await landed(job))) { setRasterError(null); return; } // TASKS.csv #3963 — into the project it started in (its message went with it)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts /* #2868 */ }); // #1856; #1505
       addRaster({ ...raster, elevation: drape.z });
-      setRasterError({ info: true, text: `${msg} ${drapeElevationNote(drape)}` }); // TASKS.csv #4105 (words offset): the tip about the Raster tab is gone
+      setRasterError({ info: true, text: `${msg} ${drapeElevationNote(drape)}${unread ? ` ${tr("\"{file}\" was not read: set Source CRS.", { file: unread })}` : ""}` }); // unread: #4277; TASKS.csv #4105 (words offset): the tip about the Raster tab is gone
     } catch (err) {
       if (job.gone) { setRasterError(null); return; } // #3963 — its project is gone and the banner said so
       setRasterError({ info: false, text: err.message });
@@ -2318,7 +2315,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const lidarFiles = [];
         for (const f of lasFiles) { const b = new Uint8Array(await f.slice(0, 4).arrayBuffer()); if (/\.laz$/i.test(f.name) || (b[0] === 0x4c && b[1] === 0x41 && b[2] === 0x53 && b[3] === 0x46)) lidarFiles.push(f); else advice.push(tr("{name} is a LAS well log: drop it on StrixViewer, which reads downhole logs.", { name: f.name })); }
         if (lidarFiles.length) { if (geoPane === "terrain") openLidar(lidarFiles[0]); else { goToModule("maps"); requestModuleAction("maps-lidar", { file: lidarFiles[0] }); } if (lidarFiles.length > 1) advice.push(tr("Opened \"{name}\". Lidar files are imported one at a time: import it, then drop the next.", { name: lidarFiles[0].name })); }
-        const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.data].filter(Boolean))); // #2901 — read with their raster; data: an ER Mapper data file, #4066
+        const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.gi, i.data].filter(Boolean))); // gi: #4277 // #2901 — read with their raster; data: an ER Mapper data file, #4066
         const other = files.filter((f) => !sideUsed.has(f) && !bhems.includes(f) && !/\.(csv|tiff?|gxf|grd|ers|ply|dxf|xyz|edi|las|laz|vs)$/i.test(f.name) && !(/\.(dfn|dat)$/i.test(f.name) && gdfPair(files)) /* #1990 / #1992: read above */ && !unreadableFormatAdvice(f.name)).map((f) => f.name);
         if (other.length) advice.push(tr("Not imported from this drop: {names}. This tab reads CSV, GeoTIFF, GXF, .grd, XYZ, PLY / DXF, EDI and LAS / LAZ. UBC meshes go to Block models.", { names: other.slice(0, 6).join(", ") + (other.length > 6 ? " …" : "") }));
         // TASKS.csv #1989 — MT / AMT soundings go to their own pane, which reads them
@@ -3039,7 +3036,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         <input
           ref={terrainInput}
           type="file"
-          accept=".tif,.tiff,.grd,.gxf,.ers,.xml,.prj" /* grids: TASKS.csv #4151 */
+          accept=".tif,.tiff,.grd,.gxf,.ers,.xml,.prj,.gi" /* grids: TASKS.csv #4151; .gi: #4277 */
           multiple
           style={{ display: "none" }}
           onChange={(e) => { const files = e.target.files; importTerrain(files); e.target.value = ""; }}

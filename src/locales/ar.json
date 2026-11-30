@@ -16132,5 +16132,6 @@
   "Hole values": "قيم الثقوب",
   "Holes within a cell of each other count as one site.": "الثقوب التي تبعد عن بعضها أقل من خلية تُعدّ موقعًا واحدًا.",
   "{n} holes on {k} sites: few for a grid.": "{n} ثقوب في {k} مواقع: قليلة لشبكة.",
-  "{name} ({n}, 1 in {k} shown)": "{name} ({n}، يُعرض 1 من كل {k})"
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}، يُعرض 1 من كل {k})",
+  "\"{file}\" was not read: set Source CRS.": "لم يُقرأ \"{file}\": حدّد نظام الإحداثيات المصدر."
 }

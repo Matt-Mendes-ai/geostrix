@@ -42,9 +42,8 @@ import { detectKeyColour } from "../lib/rasterKey.js"; // TASKS.csv #1623
 import RasterLegend from "../components/RasterLegend.jsx"; // TASKS.csv #2011
 import RasterPictureLegend from "../components/RasterPictureLegend.jsx"; // TASKS.csv #1858
 import { tieOf, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
-import { geosoftXmlCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2830 (sideXmlFor: lib/rasterSideFiles.js since #2857)
+import { sideFileCrs } from "../lib/geosoftXml.js"; // sideFileCrs: #4277 (the .xml, the .prj, then a Geosoft .gi) // TASKS.csv #2830 (sideXmlFor: lib/rasterSideFiles.js since #2857)
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2857 — the dialog, the sidebar drop and the plan drop pair alike
-import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590 // TASKS.csv #2857
 import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.csv #2854
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the Source CRS
 import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
@@ -571,14 +570,14 @@ export default function RasterModule({ embedded = false } = {}) {
     if (set.images.length > 1) { // TASKS.csv #4253 (10) — one at a time, and one notice for the set: each file's first sentence (a failure whole, a CRS that was assumed whole), not the last file's 150 words
       (async () => {
         const out = [];
-        for (const { file, world, xml, prj } of set.images) await importRaster(file, world, xml, prj, out);
+        for (const { file, world, xml, prj, gi } of set.images) await importRaster(file, world, xml, prj, out, gi);
         if (!out.length) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
         setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" ") });
       })();
       return;
     }
-    set.images.forEach(({ file, world, xml, prj }) => importRaster(file, world, xml, prj));
+    set.images.forEach(({ file, world, xml, prj, gi }) => importRaster(file, world, xml, prj, null, gi));
   };
   // TASKS.csv #3470 — a new raster of a value grid's cells inside a boundary or claim, cropped to it (lib/clipGrid.js); the original stays
   const clipRasterTo = async (r, b) => {
@@ -595,7 +594,7 @@ export default function RasterModule({ embedded = false } = {}) {
     } catch (err) { setError({ info: false, text: err.message }); }
     finally { job.end(); } // TASKS.csv #3953
   };
-  const importRaster = async (file, world = null, xml = null, prj = null, collect = null) => { // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
+  const importRaster = async (file, world = null, xml = null, prj = null, collect = null, gi = null) => { // gi: a Geosoft .grd.gi (#4277) // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
     if (!file) return;
     const report = (e) => (collect ? collect.push({ ...e, file: file.name }) : setError(e));
     if (!collect) setError(null);
@@ -604,9 +603,8 @@ export default function RasterModule({ embedded = false } = {}) {
     try {
       const worldFile = world ? parseWorldFile(await world.text(), world.name) : null;
       // TASKS.csv #2830 — the Geosoft .xml beside a .grd / .gxf names its CRS (a Source CRS set by hand still wins)
-      const xc = xml && !sourceEpsg ? geosoftXmlCrs(await xml.text()) : null;
-      const pe = !xc && prj && !sourceEpsg ? guessEpsgFromPrjWkt(await prj.text()) : null; // #2857 — the .prj beside it (a Source CRS set by hand still wins)
-      const sideCrs = xc ? { epsg: xc.epsg, from: xml.name } : pe ? { epsg: pe, from: prj.name } : null;
+      // #2857 — the .prj beside it; #4277 — a Geosoft .gi (a Source CRS set by hand still wins)
+      const { sideCrs, unread } = sourceEpsg ? { sideCrs: null, unread: null } : await sideFileCrs({ xml, prj, gi });
       const chooseProjectEpsg = projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }); // #607; live: #3963 — the chooser runs inside the parser's await
       const { raster, msg, crsAssumed } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, sourceEpsg, chooseProjectEpsg, keepDetail, worldFile, tie: tieOf(project), collarZ: collarZRange(collars), mineSource: mineSourceOf(project), sideCrs }); // tie: #2587; collarZ: #2129; mineSource: #2684; sideCrs: #2830
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in (the finally clears the busy state)
@@ -614,7 +612,7 @@ export default function RasterModule({ embedded = false } = {}) {
       // TASKS.csv #2865 — the same file over the same area again is asked (it made a second card 5 m up)
       if (sameRaster(raster, rasters) && !await askConfirm(tr("\"{name}\" is already imported over the same area. Import it again?", { name: raster.name }))) { report({ info: true, text: tr("\"{name}\" was not imported again.", { name: raster.name }) }); return; }
       addRaster({ ...raster, elevation: drape.z });
-      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${drapeElevationNote(drape)}` });
+      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${drapeElevationNote(drape)}${unread ? ` ${tr("\"{file}\" was not read: set Source CRS.", { file: unread })}` : ""}` }); // unread: #4277
       requestStep("rasters", "rasters"); // TASKS.csv #4087 — the new raster's card
     } catch (err) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
@@ -870,7 +868,7 @@ export default function RasterModule({ embedded = false } = {}) {
         <input
           ref={fileInput}
           type="file"
-          accept=".tif,.tiff,.gxf,.grd,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj" /* .xml: #2830; .prj: #2857; .ers: #4066 (its data file has no extension: All files, with the header) */
+          accept=".tif,.tiff,.gxf,.grd,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj,.gi" /* .xml: #2830; .prj: #2857; .gi: #4277; .ers: #4066 (its data file has no extension: All files, with the header) */
           multiple
           style={{ display: "none" }}
           onChange={(e) => { // #1855 — a world file goes with the image of the same name; #2857 — and its .prj (lib/rasterSideFiles.js)

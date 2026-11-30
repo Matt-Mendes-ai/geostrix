@@ -44,7 +44,7 @@ import { LONLAT_MAP_FILE, lonLatSourceName, lonLatMapLayers } from "../../lib/lo
 import { askAdoptCrs, metricCrsForExtent } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
 import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster; #4066 — an ER Mapper header's data file
 import { ersDataName } from "../../lib/erMapper.js";
-import { geosoftXmlCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901
+import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
 import { requestProjectCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #615
 import { collarAlwaysKept, firstPerHole } from "../../lib/collarAttrs.js"; // TASKS.csv #2492 / #2190; firstPerHole: #2172
 import { surveyAttitudeOf } from "../../lib/collarAttrExport.js"; // TASKS.csv #3875 - the attitude a re-imported table set took from its survey
@@ -275,13 +275,11 @@ export function makeImportPipeline(ctx, h) {
         // TASKS.csv #4066 — an ER Mapper header picked in the Browser panel: its data file (same name, no extension) is read from the same folder
         if (/\.ers$/.test(name) && filePath && !ersDataOf(file)) { const [dat] = await readSiblingFiles(filePath, [ersDataName(await file.text(), file.name)]); setErsData(file, dat); }
         const worldFile = side.world ? rasterLib.parseWorldFile(await side.world.text(), side.world.name) : null;
-        const xc = side.xml ? geosoftXmlCrs(await side.xml.text()) : null;
-        const pe = !xc && side.prj ? guessEpsgFromPrjWkt(await side.prj.text()) : null;
-        const sideCrs = xc ? { epsg: xc.epsg, from: side.xml.name } : pe ? { epsg: pe, from: side.prj.name } : null;
+        const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
         const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         addRaster({ ...raster, elevation: drape.z });
-        setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) })]);
+        setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [notice("\"{file}\" was not read: set Source CRS.", { file: unread })] : [])]); // unread: #4277
       } catch (err) { setNotices((p) => [...p, errorNotice(`${file.name}: ${err.message}`)]); } // #739
       return;
     }
