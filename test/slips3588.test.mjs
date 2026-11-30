@@ -26,7 +26,7 @@ test("(7) a label more than 5 times as far as the nearest is left out; nothing i
   const r = dropFarLabels([b(1000), b(1500), b(8000), null, b(4900)]);
   assert.deepEqual(r.map((x) => x && x.d), [1000, 1500, null, null, 4900]);
   assert.deepEqual(dropFarLabels([b(1), b(1), b(1)]).map((x) => x.d), [1, 1, 1]);
-  assert.match(read("../src/lib/viewer/holeLabels.js"), /labelsToShow\(dropFarLabels\(boxes, FAR_DEPTH_RATIO, \{ width, height \}\)\)/ /* #3760: against the labels on screen */);
+  assert.match(read("../src/lib/viewer/holeLabels.js"), /labelsToShow\(dropFarLabels\(boxes, FAR_DEPTH_RATIO, \{ width, height \}\)/ /* #3760: against the labels on screen */);
   assert.match(read("../src/lib/viewer/holeLabels.js"), /return labelsToShow\(labelBoxes\(group, camera, width, height, labelPx\)\)\.filter/, "a Layout capture keeps every label");
 });
 

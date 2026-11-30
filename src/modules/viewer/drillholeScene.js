@@ -775,7 +775,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
           layer.group.add(mesh);
         } else if (row.depth != null && !isNaN(row.depth)) {
           const p = look.at(row.depth);
-          const mesh = new PickStandIn(POINT_PROTO[stP.shape], { color: stP.color || customColour(layer, layerStyles, row), transparent: stP.opacity < 1, opacity: stP.opacity, side: stP.shape === "disc" ? THREE.DoubleSide : THREE.FrontSide }); // TASKS.csv #312 — shared prototype + scale; #635 style; #1500 a stand-in
+          const mesh = new PickStandIn(POINT_PROTO[stP.shape], { color: stP.color || customColour(layer, layerStyles, row), transparent: stP.opacity < 1, opacity: stP.opacity, side: stP.shape === "disc" ? THREE.DoubleSide : THREE.FrontSide, marker: true /* #4227 (6) */ }); // TASKS.csv #312 — shared prototype + scale; #635 style; #1500 a stand-in
           mesh.scale.setScalar(2.4 * stP.size);
           mesh.position.set(p.x, p.y, p.z);
           mesh.userData = lt ? rowTip(lt, entry, { holeId: c.hole_id }, pointText) : lazyTip({ row, holeId: c.hole_id }, () => pointText(row)); // #1500; a Table's row by index: #3424

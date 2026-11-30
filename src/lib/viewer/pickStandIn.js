@@ -8,6 +8,7 @@
 // call. The Mesh raycast methods are borrowed, so a hit is computed exactly as for a Mesh. A family too small to batch is
 // promoted to a real Mesh by toMesh() and drawn as before.
 import * as THREE from "three";
+import { collarMarkerMaterial } from "./collarMarkerShader.js"; // TASKS.csv #4227 (6)
 
 // the three.js layer channel the camera never draws (ViewerModule's pick path enables it on its raycaster)
 export const PICK_ONLY_LAYER = 1;
@@ -38,7 +39,9 @@ class StandInMaterial {
 Object.assign(StandInMaterial.prototype, { isPickOnlyMaterial: true, type: "MeshLambertMaterial", depthWrite: true, depthTest: true, visible: true });
 
 export class PickStandIn {
-  constructor(geometry, { color, transparent = false, opacity = 1, side = THREE.FrontSide } = {}) {
+  // marker (TASKS.csv #4227 (6)): a point symbol kept round under vertical exaggeration, as the collar markers are (collarMarkerShader.js; the batch
+  // reads the flag, layerBatches.js); a pick still meets the true sphere
+  constructor(geometry, { color, transparent = false, opacity = 1, side = THREE.FrontSide, marker = false } = {}) {
     this.id = 1e9 + ++seq; // unique and monotonic, as Object3D ids are (pickTargetsSignature samples a batch's first / last id); above any real id
     this.isObject3D = true; this.isMesh = true; this.isPickStandIn = true; this.type = "PickStandIn";
     this.geometry = geometry;
@@ -47,6 +50,7 @@ export class PickStandIn {
     // copy is made. The matrices are made only if asked for (a compact batch composes its instances from position / quaternion /
     // scale): two Matrix4 per row were most of the stand-in's 1.2 kB.
     this.material = new StandInMaterial(colorFrom(color, true), transparent, opacity, side);
+    if (marker) this.material.userData = { collarMarker: true };
     this.position = new THREE.Vector3(); this.quaternion = new THREE.Quaternion(); this.scale = new THREE.Vector3(1, 1, 1);
     this._matrix = null; this._matrixWorld = null;
     this.matrixAutoUpdate = false; this.matrixWorldAutoUpdate = false; this.matrixWorldNeedsUpdate = false;
@@ -70,6 +74,7 @@ export class PickStandIn {
   // the same object as a real Mesh, for a member that must be drawn on its own
   toMesh() {
     const m = this.material, mesh = new THREE.Mesh(this.geometry, new THREE.MeshLambertMaterial({ color: m.color, transparent: m.transparent, opacity: m.opacity, side: m.side }));
+    if (m.userData?.collarMarker) collarMarkerMaterial(mesh.material); // #4227 (6)
     mesh.position.copy(this.position); mesh.quaternion.copy(this.quaternion); mesh.scale.copy(this.scale);
     mesh.userData = this.userData; mesh.visible = this.visible;
     return mesh;

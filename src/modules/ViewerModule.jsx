@@ -2398,7 +2398,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
         if (surfStructGroupRef.current?.children.length) setStructureFloor(surfStructGroupRef.current, metresPerPixel(camera, camState.current?.radius, mount.clientHeight)); // #3844 — the strike symbols' readable floor: one uniform a set
         if (gridGroupRef.current?.userData.labels) fitScreenLabels(gridGroupRef.current.userData.labels, camera, mount.clientHeight); // #2211
         lodTiles.tick(camera, mount.clientHeight); // TASKS.csv #3252 — the detail tiles (viewer/useLodTiles.js)
-        { const sl = sectionLinesGroupRef.current?.userData.labels; if (sl?.children.length) { fitScreenLabels(sl, camera, mount.clientHeight); declutterHoleLabels(sl, camera, mount.clientWidth, mount.clientHeight); } } // #1126 section end labels; #3246
+        { const sl = sectionLinesGroupRef.current?.userData.labels; if (sl?.children.length) { fitScreenLabels(sl, camera, mount.clientHeight); declutterHoleLabels(sl, camera, mount.clientWidth, mount.clientHeight, undefined, undefined, { against: layerGroupsRef.current?.hole_labels } /* #4227 (5) */); } } // #1126 section end labels; #3246
         fitContourLabels(boundaryGroupRef.current, camera, mount.clientWidth, mount.clientHeight); // #1466 / #1622
         renderer.setViewport(0, 0, mount.clientWidth, mount.clientHeight);
         renderer.setScissorTest(false);
@@ -2591,7 +2591,7 @@ ${describeTrend(t)}` };
   // frame gets its scale, theme, refresh, true scale, UTM grid, scale bar and north arrow controls.
   const snapshotToLayout = useCallback(() => {
     if (!rendererRef.current || !sceneRef.current || !cameraRef.current) return;
-    requestViewportRender(null, "new", false, false, {}); // the capture effect below answers it; the store opens Layout
+    requestViewportRender(null, "new", false, false, { withLegend: true /* #4227 (12b) */ }); // the capture effect below answers it; the store opens Layout
     setNotices((p) => [...p, notice("Viewport added to the Layout page: pick its scale, theme or UTM grid there.")]);
   }, [requestViewportRender]);
 
@@ -2827,7 +2827,7 @@ ${describeTrend(t)}` };
         const hl = layerGroupsRef.current?.hole_labels;
         fitScreenLabels(hl, renderCamera, outH, LABEL_PX); // #379; LABEL_PX: a capture is 16 px whatever the text size (#3900)
         fitScreenLabels(sectionLinesGroupRef.current?.userData.labels, renderCamera, outH, LABEL_PX); // #1126; #3246
-        for (const lg of [gs.sample_labels, gs.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]) if (lg?.visible && lg.children.length) { fitScreenLabels(lg, renderCamera, outH, LABEL_PX); declutterHoleLabels(lg, renderCamera, outW, outH); } // #4267 — thinned for the capture, not the live zoom
+        for (const lg of [gs.sample_labels, gs.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]) if (lg?.visible && lg.children.length) { fitScreenLabels(lg, renderCamera, outH, LABEL_PX); declutterHoleLabels(lg, renderCamera, outW, outH, LABEL_PX, undefined, { force: true /* #4227: it waited for a still camera, so it never ran here */, against: lg === sectionLinesGroupRef.current?.userData.labels ? hl : null }); } // #4267 — thinned for the capture, not the live zoom
         fitContourLabels(boundaryGroupRef.current, renderCamera, outW, outH, false, LABEL_PX); // #1466 — sized for the capture; the live declutter kept
         renderer.clippingPlanes = slicePlanesRef.current; // #453 — the figure shows the slice you see
         // TASKS.csv #1770 — a drill plan labels every hole: the live view's declutter (#1294) must not hide one in the capture
@@ -4193,7 +4193,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const j = surfaceDrawnIdx ? surfaceDrawnIdx[i] : i; // #1819 — classes are per surfaceSamples index
         const cl = an ? (j >= 0 ? an.classOf[j] : -1) : -2;
         const color = an ? (cl >= 0 ? an.classes[cl].color : an.noDataColor) : (st.color || colorForMedium(row.medium));
-        const mesh = new PickStandIn(proto, { color, transparent: true, opacity: st.opacity, side: st.shape === "disc" ? THREE.DoubleSide : THREE.FrontSide }); // #312; #1500; transparent: #3046 (5)
+        const mesh = new PickStandIn(proto, { color, transparent: true, opacity: st.opacity, side: st.shape === "disc" ? THREE.DoubleSide : THREE.FrontSide, marker: true /* #4227 (6) — round under VE */ }); // #312; #1500; transparent: #3046 (5)
         mesh.renderOrder = 7; // TASKS.csv #3046 (5) — DRAW_ORDER.lines (#2776): after a flat map drape
         mesh.scale.setScalar(cappedRadiusM(radiusOf(row.medium), minR) * st.size * (an?.isolated[j] ? 0.55 : 1)); // #843 — an isolated anomaly is drawn small; #849 size; minR: #1597
         mesh.position.set(row.x - ox, row.z - oz, -(row.y - oy));

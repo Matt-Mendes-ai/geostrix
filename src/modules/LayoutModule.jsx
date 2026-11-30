@@ -1406,6 +1406,7 @@ export default function LayoutModule() {
     if (!theme) { say(tr("Rebind this viewport to a theme in its panel, or resave the theme, then sync again: its saved theme is gone (renamed or deleted).")); return; }
     const frameHoles = holesInFrame(vp, collars); // #1633 — a top-down true-scale frame: what it shows; else the whole view
     const { groups, items } = legendFromView(theme, { frameHoles, frame: frameTest(vp), perGroup: perGroup ?? legend.codesPerLayer ?? (isLegendBox(legend) ? "all" : 12) /* #3395 — a sized box shows what fits */, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, legendId) /* #3130 */ }); // frame: #2134; perGroup: #3021
+    if (!items.length && auto && legend.autoLoad) { setElementsQuietly((els) => els.filter((el) => el.id !== legendId)); return; } // #4227 (12b) — nothing in the view has a legend: no empty box
     if (!items.length) { setElements((els) => els.map((el) => el.id === legendId ? { ...el, ...stamp([]) } : el)); setSyncNotice(tr("Nothing that view shows has a legend: no visible category layer, assay classes, block model, surface samples, map layer or boundary.")); return; }
     setElements((els) => els.map((el) => el.id === legendId ? { ...el, ...stamp(items), loadedGroups: groups.map((g) => g.label) /* #3130 */ } : el));
     setSyncNotice(tr(groups.length === 1 ? "Loaded {n} legend group from \"{name}\"." : "Loaded {n} legend groups from \"{name}\".", { n: groups.length, name: theme.name })
@@ -1421,7 +1422,11 @@ export default function LayoutModule() {
   // TASKS.csv #2471 — a refreshed viewport reloads the legends bound to it whose rows are still the loaded ones
   useEffect(() => {
     const byId = new Map(elements.map((e) => [e.id, e]));
-    elements.filter((e) => e.type === "legend" && legendSyncState(e, byId.get(e.boundViewportId)) === "reload").forEach((l) => syncLegendFromView(l.id, { auto: true }));
+    elements.filter((e) => e.type === "legend" && (legendSyncState(e, byId.get(e.boundViewportId)) === "reload" || (e.autoLoad && !e.loadedCapturedAt && byId.get(e.boundViewportId)?.capturedAt))).forEach((l) => syncLegendFromView(l.id, { auto: true })); // autoLoad: #4227 (12b)
+    // TASKS.csv #4227 (12b) — a viewport from the 3D view's Snapshot came without the legend of what it shows: one bound to it, beside it (or under it), loaded from its view
+    const wanting = elements.filter((e) => e.type === "viewport" && e.wantLegend && e.capturedAt && !e.refreshing);
+    if (wanting.length) setElementsQuietly((els) => [...els.map((e) => (wanting.some((w) => w.id === e.id) ? { ...e, wantLegend: undefined } : e)),
+      ...wanting.map((v) => ({ id: `legend_${v.id}`, type: "legend", items: [], boundViewportId: v.id, autoLoad: true, ...(v.x + v.w + 16 + 170 <= A4.w ? { x: Math.round(v.x + v.w + 16), y: v.y } : { x: v.x, y: Math.round(v.y + v.h + 12) }) }))]);
   }, [elements]);
 
   // TASKS.csv #78 — drag-and-drop as a consistent import method. Layout's own "asset" is an image

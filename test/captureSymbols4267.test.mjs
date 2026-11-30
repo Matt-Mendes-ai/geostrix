@@ -53,5 +53,5 @@ test("#4267 wiring: the true-scale capture sizes the samples, survey points and 
   assert.match(v, /size: \(m\) => setStructureFloor\(surfStructGroupRef\.current, m\)/);
   const cap = v.slice(v.indexOf("const symbolsBack ="), v.indexOf("if (labelsOverlapping)"));
   assert.equal((cap.match(/symbolsBack\?\.\(\);/g) || []).length, 2, "put back after the render and after a failed one");
-  assert.match(cap, /for \(const lg of \[gs\.sample_labels, gs\.outcrop_labels, sectionLinesGroupRef\.current\?\.userData\.labels\]\)[^\n]*declutterHoleLabels\(lg, renderCamera, outW, outH\)/);
+  assert.match(cap, /for \(const lg of \[gs\.sample_labels, gs\.outcrop_labels, sectionLinesGroupRef\.current\?\.userData\.labels\]\)[^\n]*declutterHoleLabels\(lg, renderCamera, outW, outH, LABEL_PX, undefined, \{ force: true/);
 });
