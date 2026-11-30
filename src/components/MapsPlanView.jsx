@@ -19,7 +19,7 @@ import { drawMapLayer, mapStyleSignature, mapTextureSize } from "../lib/mapLayer
 import { keyedCanvas } from "../lib/rasterKey.js";
 import { planDataExtent, planFarLayers } from "../lib/mapsPlan.js"; // planFarLayers: TASKS.csv #2125
 import { figureSamples, colourFromStops } from "../lib/sampleGrid.js"; // TASKS.csv #1622
-import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, parseBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
+import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, readBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
 import { sampleColourChoices, sampleColouring, sampleDotRadius } from "../lib/sampleMapStyle.js"; // TASKS.csv #3883 (#3830) — the samples coloured / sized, with ids and a legend
 import { planTraces, highestAt, drawTraces } from "../lib/planTraces.js"; // TASKS.csv #3337 — the holes' traces in plan
 import { planElevation } from "../lib/drapeElevation.js"; // TASKS.csv #4288 — a drawn boundary's level when there is no terrain
@@ -171,12 +171,13 @@ export default function MapsPlanView() {
   const shapes = useMemo(() => (shapeBy ? collarShapes(collars, shapeBy) : null), [collars, shapeBy]);
   const [sizeBy, setSizeBy] = useKept(scope, "sizeBy", false);
   const [breaksText, setBreaksText] = useKept(scope, "breaksText", ""); // #3050 — typed class breaks for a numeric colouring
-  const breaks = useMemo(() => parseBreaks(breaksText), [breaksText]);
+  const { values: breaks, rejected: breaksRejected } = useMemo(() => readBreaks(breaksText), [breaksText]); // #4289 — a decimal comma read; what is not read, said
   const colouring = useMemo(() => {
     if (!colourBy) return null;
     const [kind, key] = [colourBy.slice(0, colourBy.indexOf(":")), colourBy.slice(colourBy.indexOf(":") + 1)];
     return kind === "f" ? collarColouring(collars, { field: key, breaks }) : collarColouring(collars, { values: perHoleAssay(assays, key, kind), breaks });
   }, [colourBy, collars, assays, breaks]);
+  const breaksLeft = [...breaksRejected, ...(colouring?.outside || []).map((v) => v.toLocaleString())]; // TASKS.csv #4289 — typed breaks not read, or outside the holes' values
   const atIntercept = colourAt === "intercept" && colourBy.startsWith("max:") && planT.traces.size > 0;
   const dotCollars = useMemo(() => {
     if (!atIntercept) return collars;
@@ -596,7 +597,8 @@ export default function MapsPlanView() {
           )}
           {colouring?.kind === "number" && ( /* TASKS.csv #3050 — the class breaks typed, not only the quintiles */
             <label style={{ display: "flex", alignItems: "center", gap: 5 }}>{tr("Class breaks")}
-              <input value={breaksText} onChange={(e) => setBreaksText(e.target.value)} placeholder={tr("quintiles, or e.g. 50, 55, 60")} aria-label={tr("Class breaks of the collar colours")} style={{ fontSize: "var(--font-size-sm)", flex: 1, minWidth: 0 }} />
+              <input value={breaksText} onChange={(e) => setBreaksText(e.target.value)} placeholder={tr("quintiles, or e.g. 50, 55, 60")} aria-label={tr("Class breaks of the collar colours")}
+                aria-invalid={breaksLeft.length > 0} title={breaksLeft.length ? tr("Left out: {list}.", { list: breaksLeft.join("; ") }) : undefined} style={{ fontSize: "var(--font-size-sm)", flex: 1, minWidth: 0, ...(breaksLeft.length ? { borderColor: "var(--color-warn-text)" } : {}) }} />{/* #4289 */}
             </label>
           )}
           {colourBy.startsWith("max:") && planT.traces.size > 0 && ( /* TASKS.csv #3337 */
