@@ -364,7 +364,18 @@ if (-not $SkipLinux) {
         $have = @((gh release view $Tag --repo $repo --json assets | ConvertFrom-Json).assets | ForEach-Object { $_.name })
         $missing = @($lx.names | Where-Object { $have -notcontains $_ })
         if ($missing.Count) { Write-Host "  Not on the release after the upload: $($missing -join ', ')" -ForegroundColor Yellow }
-        else { Write-Host "  Attached (unsigned): $($lx.names -join ', '); SHA256SUMS.txt now lists them too." -ForegroundColor Green }
+        else {
+          Write-Host "  Attached (unsigned): $($lx.names -join ', '); SHA256SUMS.txt now lists them too." -ForegroundColor Green
+          # the release notes get one Linux paragraph, only now that the Linux files are really there; the notes as they stand (they may have been edited) are read back and kept
+          $linuxNote = ('**Linux beta:** on Ubuntu or Debian, download **GeoStrix-{0}-linux-beta.deb** and install it with `sudo apt install ./GeoStrix-{0}-linux-beta.deb`. It is the recommended Linux download: its Chromium sandbox works on Ubuntu 22.04 and 24.04. **GeoStrix-{0}-linux-beta.AppImage** is for other distributions: it needs libfuse2 (libfuse2t64 on Ubuntu 24.04), and where the system limits user namespaces, such as a stock Ubuntu 24.04, it runs WITHOUT the Chromium sandbox. The Linux files are not signed, and Linux has no automatic updates yet: download new versions from this page. Checksums: SHA256SUMS.txt.' -f $version)
+          $body = [string](gh release view $Tag --repo $repo --json body | ConvertFrom-Json).body
+          if ($LASTEXITCODE -eq 0 -and $body -notmatch 'Linux beta') {
+            $notesFile2 = Join-Path $work "release-notes-linux.md"
+            [System.IO.File]::WriteAllText($notesFile2, ($body.TrimEnd() + "`n`n" + $linuxNote), (New-Object System.Text.UTF8Encoding $false))
+            gh release edit $Tag --repo $repo --notes-file $notesFile2
+            if ($LASTEXITCODE -ne 0) { Write-Host "  The release notes were not updated with the Linux paragraph; the files are attached." -ForegroundColor Yellow }
+          }
+        }
       }
     }
   } catch { Write-Host "  The Linux beta step failed (the Windows release is not affected): $($_.Exception.Message)" -ForegroundColor Yellow }

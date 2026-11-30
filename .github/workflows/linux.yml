@@ -208,7 +208,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
+        # restrict = kernel.apparmor_restrict_unprivileged_userns (Ubuntu 24.04's default is 1; the 22.04 image has 0). Every combination must end with a working sandbox:
+        # the .deb's after-install script (build/linux/after-install.sh) picks the AppArmor profile, plain user namespaces, or a setuid chrome-sandbox, whichever works.
+        include:
+          - { os: ubuntu-22.04, restrict: "0" }
+          - { os: ubuntu-22.04, restrict: "1" }
+          - { os: ubuntu-24.04, restrict: "1" }
+          - { os: ubuntu-24.04, restrict: "0" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -233,8 +239,9 @@ jobs:
             echo "kernel.apparmor_restrict_unprivileged_userns (as the runner image has it): $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>&1)"
             echo "kernel.unprivileged_userns_clone: $(sysctl -n kernel.unprivileged_userns_clone 2>&1)"
           } | tee smoke-out/facts.md
-          # a stock Ubuntu 24.04 desktop has the restriction on; set it so the test means something (22.04 has no such setting: the command is allowed to fail)
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1 2>&1 | tee -a smoke-out/facts.md || true
+          # set the matrix value (a stock Ubuntu 24.04 desktop has 1; a kernel without the setting makes the command fail, which is allowed: the value actually in force is printed)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=${{ matrix.restrict }} 2>&1 | tee -a smoke-out/facts.md || true
+          echo "in force now: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>&1)" | tee -a smoke-out/facts.md
       - name: Install xvfb
         run: |
           export DEBIAN_FRONTEND=noninteractive
@@ -255,11 +262,21 @@ jobs:
           cat /usr/share/applications/geostrix.desktop || true
           echo "--- libraries the installed program cannot find (none is the goal) ---"
           (ldd /opt/GeoStrix/geostrix 2>&1 | grep "not found" || echo "none missing") || true
+      # the after-install script's rule, checked: profile loaded -> 755; else the restriction in force -> setuid 4755; else plain user namespaces -> 755
+      - name: The sandbox helper has the mode the script's rule gives
+        run: |
+          mode="$(stat -c %a /opt/GeoStrix/chrome-sandbox)"
+          inforce="$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo none)"
+          if sudo aa-status 2>/dev/null | grep -q geostrix; then want=755; why="the AppArmor profile is loaded"
+          elif [ "$inforce" = 1 ]; then want=4755; why="user namespaces are restricted and no profile is loaded"
+          else want=755; why="user namespaces are free"; fi
+          echo "chrome-sandbox mode $mode, expected $want ($why)" | tee -a smoke-out/facts.md
+          test "$mode" = "$want"
       - name: Start the INSTALLED program with the sandbox on
         run: xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox /usr/bin/geostrix 25 smoke-out
       # the AppImage cannot install a setuid helper or an AppArmor profile, so on 24.04 its sandbox is expected to fail: this step only RECORDS what happens, for the release note
       - name: Record how the AppImage fares here (sandbox on, nothing installed)
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-24.04' }}
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-24.04' && matrix.restrict == '1' }}
         run: |
           AI="$(ls "$RUNNER_TEMP"/beta/GeoStrix-*-linux-beta.AppImage | head -1)"
           chmod +x "$AI"
@@ -267,12 +284,16 @@ jobs:
             echo; echo "## the AppImage, run as a user would (the sandbox on)"
             echo "### straight (libfuse2 is not installed on a stock 24.04)"
             (cd "$RUNNER_TEMP" && timeout 20 "$AI" 2>&1 | head -8) || true
+            # linux-ci-4 found the AppImage's renderer running with the sandbox OFF although no switch was given: electron-builder's own AppRun adds it when `unshare -Ur true` fails
+            echo; echo "### what the AppImage's AppRun does (its own script, read from the package)"
+            echo "unshare -Ur true here: $(unshare -Ur true 2>&1 && echo ok || echo FAILED)"
+            (cd "$RUNNER_TEMP" && rm -rf squashfs-root && "$AI" --appimage-extract AppRun > /dev/null 2>&1 && grep -n -B1 -A3 'unshare -Ur\|NO_SANDBOX=(' squashfs-root/AppRun) || echo "(could not read AppRun)"
           } | tee -a smoke-out/facts.md
           xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox --record "$AI" 25 smoke-out/appimage | tee -a smoke-out/facts.md || true
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ !cancelled() }}
         with:
-          name: linux-installed-${{ matrix.os }}
+          name: linux-installed-${{ matrix.os }}-restrict${{ matrix.restrict }}
           path: smoke-out/
           if-no-files-found: ignore
           retention-days: 7

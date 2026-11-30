@@ -118,7 +118,9 @@ test("linux.yml: a linux-* branch, a v* tag or a manual run only, read-only toke
 
 test("linux.yml: the .deb is installed with apt on 22.04 and 24.04 and started with the sandbox ON; the AppImage on 24.04 is only recorded; the artifact carries both files and their sums", () => {
   const y = read(".github/workflows/linux.yml");
-  assert.match(y, /os: \[ubuntu-22\.04, ubuntu-24\.04\]/); assert.match(y, /sudo apt-get install -y "\$RUNNER_TEMP"\/beta\/GeoStrix-\*-linux-beta\.deb/);
+  for (const [o, r] of [["22.04", "0"], ["22.04", "1"], ["24.04", "1"], ["24.04", "0"]]) assert.match(y, new RegExp(`os: ubuntu-${o.replace(".", "\\.")}, restrict: "${r}"`), `ubuntu-${o} with the user-namespace restriction ${r}`);
+  assert.match(y, /apparmor_restrict_unprivileged_userns=\$\{\{ matrix\.restrict \}\}/); assert.match(y, /test "\$mode" = "\$want"/); assert.match(y, /matrix\.os == 'ubuntu-24\.04' && matrix\.restrict == '1'/);
+  assert.match(y, /sudo apt-get install -y "\$RUNNER_TEMP"\/beta\/GeoStrix-\*-linux-beta\.deb/);
   assert.match(y, /node scripts\/smoke-linux\.mjs --stay --sandbox \/usr\/bin\/geostrix 25 smoke-out/);
   assert.doesNotMatch(y.slice(y.indexOf("installed:")), /--no-sandbox/, "no --no-sandbox anywhere in the install job");
   assert.match(y, /--stay --sandbox --record "\$AI"/); assert.match(y, /matrix\.os == 'ubuntu-24\.04'/);
@@ -223,4 +225,61 @@ test("smoke-linux.mjs --stay needs no node_modules: its top-level imports are al
     assert.doesNotMatch(r.stdout + r.stderr, /Cannot find (module|package)|ERR_MODULE_NOT_FOUND/, r.stderr);
     assert.match(r.stdout, /the program starts and stays running/); assert.equal(r.status, 0, r.stdout + r.stderr);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the .deb's after-install script (build/linux/after-install.sh) is wired in, renders with electron-builder's two macros only, and parses", () => {
+  const pkg = JSON.parse(read("package.json")).build;
+  assert.equal(pkg.deb.afterInstall, "build/linux/after-install.sh");
+  const sh = read("build/linux/after-install.sh").replace(/\r\n/g, "\n");
+  assert.deepEqual([...new Set([...sh.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]))].sort(), ["executable", "sanitizedProductName"], "electron-builder throws on any other braced name");
+  assert.doesNotMatch(sh, /<%/);
+  assert.match(sh, /^#!\/bin\/bash\n/);
+});
+
+// the script's rule, run for real with fake system commands: profile loaded -> 0755; else ordinary users can build namespaces -> 0755; else setuid 4755
+const BASH = process.env.GEOSTRIX_TEST_BASH || (process.platform === "win32" ? "" : "/bin/bash");
+const inChroot = fs.existsSync("/usr/bin/ischroot") && spawnSync("/usr/bin/ischroot").status === 0;
+const afterInstallCases = [
+  { name: "an AppArmor profile that loads", env: { FAKE_APPARMOR_STATUS: 0, FAKE_APPARMOR_PARSER: 0 }, want: "0755" },
+  { name: "AppArmor on, the profile does not parse (22.04), ordinary users have no namespaces", env: { FAKE_APPARMOR_STATUS: 0, FAKE_APPARMOR_PARSER_SKIP: 1, FAKE_SETPRIV: 1 }, want: "4755" },
+  { name: "AppArmor on, the profile does not parse, namespaces work", env: { FAKE_APPARMOR_STATUS: 0, FAKE_APPARMOR_PARSER_SKIP: 1, FAKE_SETPRIV: 0 }, want: "0755" },
+  { name: "AppArmor on, the profile parses but cannot be loaded, namespaces refused", env: { FAKE_APPARMOR_STATUS: 0, FAKE_APPARMOR_PARSER: 1, FAKE_SETPRIV: 1 }, want: "4755", needsNoChroot: true },
+  { name: "no AppArmor, namespaces refused to ordinary users", env: { FAKE_APPARMOR_STATUS: 1, FAKE_SETPRIV: 1 }, want: "4755" },
+  { name: "no AppArmor, namespaces work", env: { FAKE_APPARMOR_STATUS: 1, FAKE_SETPRIV: 0 }, want: "0755" },
+  { name: "no AppArmor and no setpriv to test with: do not guess, make it setuid", env: { FAKE_APPARMOR_STATUS: 1 }, noSetpriv: true, want: "4755" },
+];
+for (const c of afterInstallCases) {
+  test(`after-install.sh: ${c.name} -> chrome-sandbox ${c.want}`, { skip: (!BASH && "needs a POSIX /bin/bash (or GEOSTRIX_TEST_BASH)") || (c.needsNoChroot && inChroot && "the script does not reload a profile inside a chroot (/usr/bin/ischroot says this is one)") }, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-ai-4092-"));
+    try {
+      const bin = path.join(dir, "bin"); fs.mkdirSync(bin);
+      const fake = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      fake("apparmor_status", 'exit "${FAKE_APPARMOR_STATUS:-1}"');
+      fake("apparmor_parser", 'case "$*" in *--skip-kernel-load*) exit "${FAKE_APPARMOR_PARSER_SKIP:-0}";; esac; exit "${FAKE_APPARMOR_PARSER:-0}"');
+      if (!c.noSetpriv) fake("setpriv", 'exit "${FAKE_SETPRIV:-0}"');
+      fake("unshare", "exit 0");
+      fake("chmod", 'echo "$1" >> "$FAKE_LOG"');
+      for (const n of ["ln", "rm", "cp", "update-mime-database", "update-desktop-database"]) fake(n, "exit 0");
+      const script = read("build/linux/after-install.sh").replace(/\r\n/g, "\n").replace(/\$\{executable\}/g, "geostrix").replace(/\$\{sanitizedProductName\}/g, "GeoStrix");
+      const file = path.join(dir, "after-install.sh"); fs.writeFileSync(file, script);
+      const log = path.join(dir, "chmod.log");
+      const r = spawnSync(BASH, [file], { encoding: "utf8", env: { PATH: bin, FAKE_LOG: log, ...Object.fromEntries(Object.entries(c.env).map(([k, v]) => [k, String(v)])) } });
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const modes = fs.readFileSync(log, "utf8").trim().split("\n");
+      assert.equal(modes[modes.length - 1], c.want, `chmod calls: ${modes.join(", ")}`);
+      assert.equal(modes[0], "0755", "it starts from the plain mode");
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+
+test("sign-release.ps1: the release notes get a Linux paragraph only once the files are attached; it names the .deb as the recommended download and says the AppImage can run without the sandbox", () => {
+  const p = read("scripts/sign-release.ps1").replace(/\r\n/g, "\n");
+  const note = p.slice(p.indexOf("$linuxNote = ("), p.indexOf("$body = [string]"));
+  assert.match(note, /download \*\*GeoStrix-\{0\}-linux-beta\.deb\*\*/); assert.match(note, /recommended Linux download/);
+  assert.match(note, /\*\*GeoStrix-\{0\}-linux-beta\.AppImage\*\* is for other distributions/); assert.match(note, /libfuse2t64/); assert.match(note, /runs WITHOUT the Chromium sandbox/);
+  assert.match(note, /not signed/); assert.match(note, /no automatic updates/);
+  assert.ok(p.indexOf("Attached (unsigned)") < p.indexOf("$linuxNote = ("), "after the attach, not before");
+  assert.match(p, /\$body -notmatch 'Linux beta'/, "once: a re-run does not add it twice");
+  assert.match(p, /\$body\.TrimEnd\(\) \+ "`n`n" \+ \$linuxNote/, "the notes as they stand are kept");
+  assert.doesNotMatch(note, /[^\x00-\x7F]/, "ASCII only: Windows PowerShell 5.1 reads this script as ANSI (#3916)");
 });

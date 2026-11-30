@@ -152,6 +152,9 @@
       "synopsis": "Drillhole, geochemistry and geophysics workspace",
       "description": "GeoStrix is a free mineral exploration workspace: 3D drillholes, geochemistry, geophysics and modelling."
     },
+    "deb": {
+      "afterInstall": "build/linux/after-install.sh"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
