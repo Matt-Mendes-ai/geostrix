@@ -26,7 +26,7 @@ test("legend groups: categories with 'no value', or a ramp; hidden layers left o
   const g = customLegendGroups([L], {}, {});
   assert.deepEqual(g[0].items.map((i) => i[0]), ["Mu", "Kao", "no value"]);
   const r = customLegendGroups([L], {}, { "custom:ai": { colourBy: "ai_Wav_WtMica" } });
-  assert.equal(r[0].label, "Copley_2023_DH_SWIR_aiSIRIS · ai_Wav_WtMica"); assert.equal(r[0].ramp.min, 2200); assert.equal(r[0].ramp.max, 2210);
+  assert.equal(r[0].label, "ai_Wav_WtMica · Copley_2023_DH_SWIR_aiSIRIS"); // #4188: the field first assert.equal(r[0].ramp.min, 2200); assert.equal(r[0].ramp.max, 2210);
   assert.deepEqual(customLegendGroups([L], { ai: false }, {}), []);
 });
 test("fields offered and the choice saved with the style", () => {

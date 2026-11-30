@@ -227,7 +227,8 @@ import { restrictLayersToHoles } from "../lib/modelArea.js"; // TASKS.csv #1546
 import { gradeText } from "../lib/gradeText.js"; // #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #4190 — a '<2' result is '<2' in the tip and the card's headline
 import { pickOnView } from "./viewer/pickGround.js"; // #2574; #2447
-import { worldPointOnGround, groundCollarsFor } from "./viewer/worldPoint.js"; // TASKS.csv #3838 — bare ground on the surface the map is drawn on
+import { worldPointOnGround, groundCollarsFor, groundToolPoint } from "./viewer/worldPoint.js";
+import { seeThroughPlan, SEE_THROUGH } from "../lib/viewer/seeThrough.js"; // TASKS.csv #4177 // TASKS.csv #3838 — bare ground on the surface the map is drawn on
 import { withMarkerViewport } from "../lib/viewer/collarMarkerShader.js"; // TASKS.csv #3855 — the capture's pixel floors
 import { syncHoleLabels, declutterHoleLabels, withEveryLabel, syncTextLabels, sampleLabelItems, redeclutter } from "../lib/viewer/holeLabels.js"; // withEveryLabel: #1770; syncTextLabels: #1443
 import { PickStandIn, PICK_ONLY_LAYER } from "../lib/viewer/pickStandIn.js"; // TASKS.csv #1500
@@ -1419,6 +1420,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // starts drawing a section (it used to only switch to this tab)
   useModuleAction(["open-geoml", "open-pane"], (a, p) => setToolPane(a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml")); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
   const [guided, setGuided] = useState(null); useModuleAction(["guided-open"], (a, p) => setGuided(p?.tool || "start")); // TASKS.csv #3908 — the Model menu
+  useModuleAction(["open-data-qc"], () => setQcModalOpen(true)); // TASKS.csv #4178 — the start card's 'Check my data' line opens it (Data QC is not on the Basic ribbon)
   useModuleAction(["import-collars", "draw-section"], (a) => {
     if (a === "import-collars") { fileInputs.current.collar?.click(); return; }
     setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); setSectionMode(true); sectionPts.current = []; setSectionPreview(null);
@@ -1696,6 +1698,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       ...importedSurfaceLegendGroups(implicitSurfaces, (id) => surfaceHex(implicitMeshesRef.current[id])), // #3762
       ...numericLayerLegendGroups({ layers, layerVisible, isRowVisible, colorOf: numericLayerColor, symbology: numericSymbology, clips: numericClip }), // #1398 — the RQD / recovery / SG / mag susc ramps
       ...customLegendGroups(customLayers, customVisible, layerStyles), // #1697
+      // TASKS.csv #4174 — the pale sleeve on a stretch with no survey station (#3761) had no legend line
+      ...((tracesRef.current || []).some((t) => t.assumed?.length && visibleHoles[t.hole_id] !== false) ? [{ key: "assumed_path", translated: true, label: tr("Survey"), items: [[tr("pale sleeve: path assumed"), "#c9d3df"]], alwaysHead: true }] : []),
     ];
     // TASKS.csv #843 / #948 — the surface samples as the view colours them (the anomaly map's rule and classes, one colour,
     // or by medium), then the Surface Geology map layers and the boundaries
@@ -1709,7 +1713,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const geo = geophysLegendGroups({ rows: layers?.geophys_pts, visible: !!layerVisible.geophys_pts, surveys: geophysSurveys, stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, label: LAYER_META.geophys_pts?.label || "Geophysics points" });
     if (bare) groups.unshift(...geo); else groups.push(...geo); // TASKS.csv #3325 — beside the Geophysics sidebar the survey ramps lead (the hole ramps took all six)
     return mode === "surface" && surfFirst.length ? [...surfFirst, ...groups.filter((g) => !surfFirst.includes(g))] : groups; // #3046 (3)
-  }, [mode /* #3046 */, bare /* #3325 */, rasters, sampleLegendGroup, mapLayers, boundaries, layerStyles, figureOverlay.enabled, layerVisible, layers, categoryFilter, visibleHoles, effectiveLabel, effectiveColor, assayVisible, assayDisplayElements, assayStyle, assays, assayElements, voxelModels, geophysSurveys, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax, numericLayerColor, isRowVisible, collars, customLayers, customVisible, holeScheme, holeColourBy, surfaceStructures, layoutPages /* #3296 */, implicitSurfaces /* #3762 */]); // #1398; collars: #1813; holeScheme: #1504; surfaceStructures: #3092
+  }, [mode /* #3046 */, bare /* #3325 */, rasters, sampleLegendGroup, mapLayers, boundaries, layerStyles, figureOverlay.enabled, layerVisible, layers, categoryFilter, visibleHoles, effectiveLabel, effectiveColor, assayVisible, assayDisplayElements, assayStyle, assays, assayElements, voxelModels, geophysSurveys, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax, numericLayerColor, isRowVisible, collars, customLayers, customVisible, holeScheme, holeColourBy, surfaceStructures, layoutPages /* #3296 */, implicitSurfaces /* #3762 */, tracesSeq /* #4174 — the traces' unsurveyed spans */, project?.displayUnits /* #4191 (4) — 'Show in %' kept 'Cu (ppm)' in the legend */]); // #1398; collars: #1813; holeScheme: #1504; surfaceStructures: #3092
 
   // TASKS.csv #453 — the 3D slice's planes over the drilled extent: vertical (azimuth, position) or horizontal (elevation); thickness 0 = a half-space
   const sliceExtent = useMemo(() => {
@@ -1909,11 +1913,27 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // the hit list in world coordinates: the nearest drawn hit, else the ground the map is drawn on (no terrain: the collar surface, #3838), else the
   // reference level (plane: true) — viewer/worldPoint.js. Split out of raycastWorldPoint so the hover handler can reuse its hit list.
   const groundCollarsRef = useRef(null); groundCollarsRef.current = groundCollarsFor(terrain, collars); // #3838
+  // TASKS.csv #4177 — holes under an opaque terrain on first sight: the terrain (and the images draped on it at their default) half see-through, once per terrain
+  useEffect(() => {
+    if (!terrain || !tracesRef.current?.length) return;
+    const plan = seeThroughPlan(terrain, rasters, tracesRef.current);
+    if (!plan) return;
+    updateTerrain(plan.terrain);
+    plan.rasters.forEach((id) => updateRaster(id, { opacity: SEE_THROUGH }));
+    setNotices((p) => [...p, notice("The holes are under the terrain: it is drawn half see-through (Opacity under Rasters & terrain).")]);
+  }, [terrain, tracesSeq]); // rasters read as they are when the holes or the terrain change
+  // TASKS.csv #4176 — the rasters a new terrain draped (store addTerrain: drapedWith), said once per terrain
+  const drapeSaidRef = useRef(null);
+  useEffect(() => {
+    if (!terrain?.id || drapeSaidRef.current === terrain.id) return;
+    drapeSaidRef.current = terrain.id;
+    if (!(Date.now() - Number(String(terrain.id).split("_")[1]) < 60000)) return; // added just now (its id is terrain_<time>_…), not a project reopened
+    const names = rasters.filter((r) => r.drapedWith === terrain.id).map((r) => r.name || r.id);
+    if (names.length) setNotices((p) => [...p, notice("Draped {n} image(s) on the terrain: {names}.", { n: names.length, names: names.slice(0, 4).join(", ") + (names.length > 4 ? ", …" : "") })]);
+  }, [terrain?.id, rasters, setNotices]);
   const worldPointFromHits = useCallback((raycaster, hits) => worldPointOnGround(raycaster.ray, hits, originRef.current, groundCollarsRef.current), []);
-  // Shared raycast-and-convert-to-world-coords helper used by both the live status-bar cursor (inside
-  // the three.js init effect below) and onMeasureClick further down — one raycaster, nearest hit among
-  // pickHoverTargets() above, falling back to a flat plane at local y=0 (the origin's own elevation).
-  const raycastWorldPoint = useCallback((raycaster) => worldPointFromHits(raycaster, pickHits(raycaster)), [pickHits, worldPointFromHits]);
+  const groundPointFromHits = useCallback((raycaster, hits) => groundToolPoint(raycaster.ray, hits, originRef.current, groundCollarsRef.current), []); // #4173 — ground tools: not on a trace at depth
+  // (raycastWorldPoint, the shared raycast-and-convert helper, went with #4173: its last caller, Interpret, takes groundPointFromHits)
   // TASKS.csv #1876 — the world point under a client (x, y): what the design-string pane's clicks land on
   const worldPointAtClient = useCallback((clientX, clientY) => {
     const mount = mountRef.current, cam = cameraRef.current;
@@ -4405,7 +4425,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // was wired up — see the TASKS.csv #145 notes for the numbers.
   // TASKS.csv #1324 — what is under a click
   const codeDictRef = useRef(codeDictionary); codeDictRef.current = codeDictionary; // #2816 — for the mount-once hover handler
-  const identify = useIdentify({ collars, mountRef, cameraRef, sceneRef, pickHits, lastActivityRef, originRef, tracesRef, layerGroupsRef, rasterMeshesRef, mapLayerMeshesRef, surfStructObjsRef, mapLayerGroupRef, surfStructGroupRef, terrainMeshRef, rasters, mapLayers, surfaceStructures, codeDictionary /* #2816 */, assays /* #2938 */, voxelModels /* #3178 — a set's members at the picked block */, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])),
+  const identify = useIdentify({ collars, mountRef, cameraRef, sceneRef, pickHits, lastActivityRef, originRef, tracesRef, layerGroupsRef, rasterMeshesRef, mapLayerMeshesRef, surfStructObjsRef, mapLayerGroupRef, surfStructGroupRef, terrainMeshRef, terrain /* #4177 */, rasters, mapLayers, surfaceStructures, codeDictionary /* #2816 */, assays /* #2938 */, voxelModels /* #3178 — a set's members at the picked block */, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])),
     layerLabel: (k) => tr(LAYER_META[k]?.label || customLayers.find((l) => l.id === k)?.name || { assay: "Assays", geophys_pts: "Geophysics points", surface_samples: "Surface samples", holes: "Drillholes" /* #2041 */ }[k] || k),
     kinds: [[implicitGroupRef, tr("Generated surfaces")], [omfGroupRef, tr("OMF objects")], [plannedGroupRef, tr("Planned holes")], [boundaryGroupRef, tr("Boundaries")]], rlOffset: rlOffsetOf(project) /* #2809 */ });
   identifyStopRef.current = () => { if (!identify.on) return false; identify.stop(); return true; };
@@ -5263,13 +5283,13 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const { x: mx, y: my } = viewNdc(e, rect, mcDownRef.current); // #2803 — the press's own point
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(mx, my), cameraRef.current);
-    const w = worldPointFromHits(raycaster, pickHits(raycaster)); // #3838 — what is under the cursor (bare ground: the surface the map is drawn on), not the reference level
+    const w = groundPointFromHits(raycaster, pickHits(raycaster)); // #3838 — what is under the cursor (bare ground: the surface the map is drawn on), not the reference level; #4173 — not a trace at depth
     if (!w) return;
     const world = { x: w.x, y: w.y };
     sectionPts.current.push(world);
     if (sectionPts.current.length === 2) { launchSection(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
     else setSectionPreview({ a: world });
-  }, [sectionMode, pickHits, worldPointFromHits]);
+  }, [sectionMode, pickHits, groundPointFromHits]);
 
   // TASKS.csv #121 — measurement tool. Same self-contained per-click raycast style as onSectionClick
   // above (a fresh raycast right here rather than trusting the `cursor` store value, which is only
@@ -5311,12 +5331,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, cameraRef.current);
     const lvl = interpretRef.current.level; // TASKS.csv #3972 — drawing on a level: the click on that plane, the vertex at its RL
-    const world = await snapInterpretClick(Number.isFinite(lvl) ? rayAtLevel(raycaster.ray, lvl, originRef.current) : raycastWorldPoint(raycaster), raycaster.ray, { on: interpretOpen === true && interpretRef.current.snap !== false /* lines only, not unit polygons */, traces: tracesRef.current, layers, visible: layerVisible, origin: originRef.current, camera: cameraRef.current, heightPx: rect.height }); // #2630
+    const world = await snapInterpretClick(Number.isFinite(lvl) ? rayAtLevel(raycaster.ray, lvl, originRef.current) : groundPointFromHits(raycaster, pickHits(raycaster)) /* #4173 */, raycaster.ray, { on: interpretOpen === true && interpretRef.current.snap !== false /* lines only, not unit polygons */, traces: tracesRef.current, layers, visible: layerVisible, origin: originRef.current, camera: cameraRef.current, heightPx: rect.height }); // #2630
     if (!world) return;
     if (Number.isFinite(lvl)) world.z = lvl;
     const at = Date.now();
     setInterpret((s) => (isRepeatClick(s.points[s.points.length - 1], { ...world, at }) ? { ...s, finishSeq: s.finishSeq + 1 } : { ...s, points: [...s.points, { ...world, at }] }));
-  }, [raycastWorldPoint, layers, layerVisible, interpretOpen]);
+  }, [groundPointFromHits, pickHits, layers, layerVisible, interpretOpen]);
   useEffect(() => { // the line being drawn, in the scene
     const scene = sceneRef.current; if (!scene) return;
     if (!interpretGroupRef.current) { interpretGroupRef.current = new THREE.Group(); scene.add(interpretGroupRef.current); }
@@ -5789,6 +5809,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const assayChipCounts = useMemo(() => assayValueCounts(assays), [assays]); // #2374
   // TASKS.csv #3908 — the api the guided card (Model > Start here) gets; #3932 batch 2: an AI app's build_surface / build_grade_shell use it
   const guidedApi = { runStackModel, runImplicitModel, runVeinModel, runStructuralModel, runNumericModel, runAlterationModel /* #3932 batch 3 */, meshOf: (id) => implicitMeshesRef.current[id], numeric: { now: [numericSymbol, numericCutoff, numericCellSize, numericCellHeight, numericSearchRadius, numericMinHoles], set: [setNumericSymbol, setNumericCutoff, setNumericCellSize, setNumericCellHeight, setNumericSearchRadius, setNumericMinHoles] }, computeIntercepts, modelResolution, setModelResolution, busy: implicitBusy || veinBusy || numericBusy || alterationBusy, surfaces: implicitSurfaces, setStackUnits, setImplicitTarget, setVeinTarget, setAlterationTarget /* #4011 */, setStructuralTarget, openPane: (p, keep) => { if (!keep) setGuided(null); if (mode === "modelling") setToolPane(p); else { pendingPaneRef.current = p; goToModule("modelling"); } }, notices, openQc: () => setQcModalOpen(true), showResult: () => setSurfaceSolidsOpen(true), lastFit: lastLithBlock?.matchedPct ?? null }; // keep, notices, openQc, showResult: #4035, the guide; lastFit: #4037, its step 7
+  guidedApi.shownElements = assayDisplayElements; // TASKS.csv #4179 — the Grade model proposes the element shown in the view
   useMcpModelActions(() => ({ store: { layers, modellingCodes, assays, survey, assayElements, structuralTrends, collars, terrain, sections, rasters /* #4053 */ }, api: guidedApi, removeSurfaces, notices, lastLithBlock, addLithBlockModel, removeVoxelModel, addVoxelModel, isSameProject /* #3932 batch 3 */,
     faults: { traces: () => tracesRef.current, surfaceStructures, mapLayers, addSurface: addWorldMeshSurface } /* #4053 batch 4: build_fault, the Faults pane's own build */ })); // no mode gate: a call from the 3D Modelling tab arrives before the tab switch has rendered
   // TASKS.csv #3932 batch 3 — build_grade_estimate runs the Grade estimation dialog (components/useMcpEstimate.js): opened here, and the request
@@ -7380,6 +7401,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       {stripLogHoleId && (
         <StripLog
           holeId={stripLogHoleId}
+          assumedSpans={tracesRef.current?.find((t) => t.hole_id === stripLogHoleId)?.assumed || null} /* #4174 */
           collars={collars}
           layers={layers}
           assays={assays}

@@ -29,9 +29,13 @@ export function syncHoleLabels(group, anchors, mode, makeSprite, colourOf = grou
   drawLabels(group, anchors, mode, makeSprite, colourOf);
   return group.children.length;
 }
+// TASKS.csv #4175 (Kendal review) — two holes collared a few metres apart: the declutter dropped the second label at every working zoom (a label is
+// ~100 px wide), so the hole drilled from the second collar read as part of the first. Collars within LABEL_PAD_M metres share one callout, as a pad does
+// (the Maps plan's pads are 5 m and a screen distance, #3397); a callout lists every id, so none is left out.
+export const LABEL_PAD_M = 10;
 // the labels of one set of anchors, added to the group
 function drawLabels(group, anchors, mode, makeSprite, colourOf) {
-  const fans = groupPads(anchors || []);
+  const fans = groupPads(anchors || [], makeSprite.callout ? LABEL_PAD_M : 1); // #4175 — no callout maker: the old 'id +n' of one collar only
   // TASKS.csv #2208 — a fan of holes from one collar (an underground cuddy) gets ONE label, 'WB0817D +6', its ids in the tip
   const callout = makeSprite.callout, pad = (g) => g.length > 1 && callout; // #3399
   const singles = fans.filter((g) => !pad(g)), texts = singles.map((g) => (g.length > 1 ? `${holeLabelText(g[0], mode)} +${g.length - 1}` : holeLabelText(g[0], mode))); // '+n': no callout maker (#2208)

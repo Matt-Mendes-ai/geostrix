@@ -43,7 +43,7 @@ export default function MultiStripLogModal({ holeId, collars, layers, assays, as
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{heading}</summary>
-      <div style={small}>{tr("Up to {max} holes and 3 elements on one depth scale. From their own 0 m, every hole starts at the top; from their collar elevations, each starts at its collar's height.", { max: MULTI_MAX_HOLES })}</div>
+      <div style={small}>{tr("Up to {max} holes and 3 elements on one depth scale.", { max: MULTI_MAX_HOLES })}</div>
       <div style={{ ...small, marginTop: 6 }}>{tr("Hung by collar elevation: the scale is downhole depth, so the same line across is the same level only in vertical holes.")}</div>
     </details>
   );
@@ -71,12 +71,12 @@ export default function MultiStripLogModal({ holeId, collars, layers, assays, as
             </select>
           )}
           {align === "rl" && <div style={{ marginBottom: 8, color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>{tr("By collar elevation, a line across is one level only in vertical holes.")}</div>}{/* #3764 */}
-          <div style={{ marginBottom: 4 }}>{tr("Holes ({n} of {max})", { n: picked.length, max: MULTI_MAX_HOLES })}</div>
+          <div style={{ marginBottom: 4 }}>{tr("Holes ({n} of {max})", { n: picked.length, max: Math.min(MULTI_MAX_HOLES, withData.length) /* #4191 (8) — 'of 8' over a shorter list */ })}</div>
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("Filter holes…")} aria-label={tr("Filter holes")} style={{ width: "100%", boxSizing: "border-box", marginBottom: 6 }} />
           {shown.slice(0, 300).map((h) => <label key={h} style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={picked.includes(h)} onChange={() => toggle(h)} />{h}</label>)}
         </div>
         <div style={{ flex: 1, overflow: "auto", padding: 12, background: "#fff" }}>
-          {composed ? <div dangerouslySetInnerHTML={{ __html: composed.svg.replace("<svg ", '<svg style="max-width:none" ') }} /> : <div style={{ color: "var(--color-text-muted)" }}>{tr("Tick holes to draw their logs.")}</div>}
+          {composed ? <div dangerouslySetInnerHTML={{ __html: composed.svg.replace("<svg ", '<svg style="max-width:none" ') }} /> : <div style={{ color: "var(--color-text-muted)" }}>{picked.length ? tr("Choose an element or a log.") /* #4191 (8) — a hole was ticked: what is missing is a track */ : tr("Tick holes to draw their logs.")}</div>}
           {composed?.skipped.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Nothing to draw for: {list}.", { list: composed.skipped.join(", ") })}</div>}
         </div>
       </div>

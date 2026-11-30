@@ -38,6 +38,7 @@ import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLitholog
 import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
+import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -442,10 +443,11 @@ export function StoreProvider({ children }) {
     const id = `raster_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     // TASKS.csv #1761 (review #1645, Copley) — with a terrain loaded a new raster drapes on it unless the caller says otherwise (a
     // depth slice or a grid at its own elevation passes drapeMode: "flat"); it came in flat at the collar elevation, the ground through it
-    setRasters((p) => [...p, { opacity: 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...raster, id }]);
+    // TASKS.csv #4176 — flat only because no terrain is loaded yet (the caller chose nothing): drapeAuto, so a terrain added later drapes it (addTerrain)
+    setRasters((p) => [...p, { opacity: 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id }]);
     return id;
   }, []);
-  const updateRaster = useCallback((id, patch) => setRasters((p) => p.map((r) => r.id === id ? { ...r, ...patch } : r)), []);
+  const updateRaster = useCallback((id, patch) => setRasters((p) => p.map((r) => { if (r.id !== id) return r; const n = { ...r, ...patch }; if ("drapeMode" in patch || "elevation" in patch) delete n.drapeAuto; return n; })), []); // #4176 — a user's own drape / elevation is kept
   const removeRaster = useCallback((id) => setRasters((p) => p.filter((r) => r.id !== id)), []);
   // TASKS.csv #2853 — a raster moved one place in the list (the Maps plan draws them in this order, the last on top)
   const moveRaster = useCallback((id, step) => setRasters((p) => { const i = p.findIndex((r) => r.id === id), j = i + step; if (i < 0 || j < 0 || j >= p.length) return p; const q = [...p]; [q[i], q[j]] = [q[j], q[i]]; return q; }), []);
@@ -594,6 +596,9 @@ export function StoreProvider({ children }) {
   const addTerrain = useCallback((t) => {
     const id = `terrain_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setTerrain({ visible: true, opacity: 1, ...t, id }); // TASKS.csv #3947 — no colour: drawn in the default (lib/terrainColour.js), which can follow the app
+    // TASKS.csv #4176 (Kendal review) — rasters imported before the terrain stayed a flat sheet at one RL through the hills, while a raster imported after it drapes itself (#1761). Those still at that default and overlapping the terrain are draped now, in the same
+    // update (one undo step); drapedWith names the terrain so the 3D view can say which were draped.
+    setRasters((p) => (p.some((r) => r.drapeAuto && rasterOverlaps(r.bbox, t?.bbox)) ? p.map((r) => { if (!r.drapeAuto || !rasterOverlaps(r.bbox, t?.bbox)) return r; const { drapeAuto: _a, ...rest } = r; return { ...rest, drapeMode: "terrain", drapedWith: id }; }) : p));
     return id;
   }, []);
   const updateTerrain = useCallback((patch) => setTerrain((p) => (p ? { ...p, ...patch } : p)), []);

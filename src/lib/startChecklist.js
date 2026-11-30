@@ -90,7 +90,8 @@ export function qcLine(summary) {
   if (!summary) return null;
   const n = (Number(summary.error) || 0) + (Number(summary.warning) || 0);
   if (!n) return tr("Check my data: your data looks fine.");
-  return tr(n === 1 ? "Check my data: {n} thing to look at. Data QC on the StrixViewer ribbon lists it." : "Check my data: {n} things to look at. Data QC on the StrixViewer ribbon lists them.", { n });
+  // TASKS.csv #4178 (Kendal review) — it said 'Data QC on the StrixViewer ribbon', a tool Basic tools does not show: the card's Open button opens it instead
+  return tr(n === 1 ? "Check my data: {n} thing to look at." : "Check my data: {n} things to look at.", { n });
 }
 // a typed coordinate system: "32609", "EPSG:32609", "epsg 32609" -> 32609, else null
 export function parseEpsgInput(s) {

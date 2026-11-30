@@ -1,4 +1,5 @@
 import { fillLanes } from "../lib/stripLanes.js"; // TASKS.csv #1254
+import { keyLayout } from "../lib/stripKeyLayout.js"; // TASKS.csv #4189
 import { isCalculatedMethod, densityLo, fitPxPerMetre, openRange, FIT_MIN_PX, FIT_MAX_PX } from "../lib/stripDensity.js"; // TASKS.csv #3558 / #3559
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, FGDC_PATTERNS, patternForUnit } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
@@ -52,7 +53,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '
 const DEPTH_COL_W = 50;
 const PAD_TOP = 40;
 
-export default function StripLog({ holeId, collars, layers, assays, assayElements, colorFor, labelFor, assayColor, onClose, modelledLayers = [], onAddToLayout = null, onAdvice = null /* #1641 */, shownElements = [], patternOverride = null, onPatternChange = null, onOpenFence = null, legendOverride = null, initial = null, replaceElementId = null, assayClasses = null }) { // assayClasses: #3713 — (sym) -> the 3D View's class breaks [{ max, color }] or null // initial / replaceElementId: TASKS.csv #3873 (a) — the choices it was sent with, and the Layout element a new send replaces // onOpenFence: #3560 A0; legendOverride: A1
+export default function StripLog({ holeId, assumedSpans = null /* #4174 */, collars, layers, assays, assayElements, colorFor, labelFor, assayColor, onClose, modelledLayers = [], onAddToLayout = null, onAdvice = null /* #1641 */, shownElements = [], patternOverride = null, onPatternChange = null, onOpenFence = null, legendOverride = null, initial = null, replaceElementId = null, assayClasses = null }) { // assayClasses: #3713 — (sym) -> the 3D View's class breaks [{ max, color }] or null // initial / replaceElementId: TASKS.csv #3873 (a) — the choices it was sent with, and the Layout element a new send replaces // onOpenFence: #3560 A0; legendOverride: A1
   const [sideBySide, setSideBySide] = useState(false); // #3560 A1 // shownElements: TASKS.csv #1698; pattern*: #1995
   useEscapeKey(onClose); // TASKS.csv #238
   useFocusTrap(); // TASKS.csv #238
@@ -228,7 +229,12 @@ export default function StripLog({ holeId, collars, layers, assays, assayElement
   const calcBars = tracks.filter((t) => t.kind === "bar" && t.methodOf), hasCalc = calcBars.some((t) => t.rows.some((r) => isCalculatedMethod(t.methodOf(r)))), hasMeasured = calcBars.some((t) => t.rows.some((r) => !isCalculatedMethod(t.methodOf(r))));
   // TASKS.csv #3713 — each assay bar's colour classes, as the 3D View's legend words them: 'Au (ppm): ≤ 0.1 | 0.1–0.5 | > 0.5', one key row per element, in the figure
   const classKeys = (assayClasses ? tracks.filter((t) => t.kind === "assaybar" && t.sym) : []).flatMap((t) => { const br = assayClasses(t.sym); if (!br?.length) return []; const u = elementUnits[t.sym] || "ppm"; return [{ sym: t.sym, label: `${t.sym} (${u})`, classes: br.map((b, i) => ({ color: b.color, text: i === 0 ? `≤ ${fmtLegendValue(b.max)}` : i === br.length - 1 ? `> ${fmtLegendValue(br[i - 1].max)}` : `${fmtLegendValue(br[i - 1].max)}–${fmtLegendValue(b.max)}` })) }]; });
-  const keyH = (hasCalc ? 38 : 0) + classKeys.length * 16; // #3900: the key rows at 10 px
+  // TASKS.csv #4189 (Kendal review) — with two element tracks an element's key ran past the drawing, its last classes cut off: the classes wrap
+  // at the figure's width (keyLayout), each key taking as many 16 px rows as it needs
+  const figW = DEPTH_COL_W + tracks.length * TRACK_W + 40;
+  classKeys.forEach((k) => { const at = keyLayout(k.classes.map((c) => c.text), DEPTH_COL_W + 2 + 60, figW - 4, DEPTH_COL_W + 2); k.classes.forEach((c, i) => Object.assign(c, at.places[i])); k.rows = at.rows; });
+  const keyRowsBefore = (ki) => classKeys.slice(0, ki).reduce((t, k) => t + k.rows, 0);
+  const keyH = (hasCalc ? 38 : 0) + keyRowsBefore(classKeys.length) * 16; // #3900: the key rows at 10 px
   // a bar track's scale caption: its own range, or the log range
   const barCaption = (t) => (t.lo != null ? `${sigText(t.lo, 4)}–${sigText(t.max, 4)}` : t.logOk && logOn && t.minPos > 0 ? tr("log {minPos}–{max}", { minPos: sigText(t.minPos, 2), max: sigText(t.max, 3) }) : `0–${sigText(t.max, 3)}`);
 
@@ -272,7 +278,7 @@ export default function StripLog({ holeId, collars, layers, assays, assayElement
       ? tr("Sent to Layout. Drag its corner larger, or draw fewer tracks: labels print at about {pt} pt.", { pt: pt.toFixed(1) })
       : pt1 >= 6
       ? tr("Sent to Layout. Labels print at about {pt} pt: lower the vertical scale (px/m) and send it again.", { pt: pt.toFixed(1) })
-      : tr("Sent to Layout. Use a shorter depth range, or the SVG or PNG: labels print at about {pt} pt ({pt1} pt at 1 px/m).", { m: Math.round(d1 - d0), pt: pt.toFixed(1), pt1: pt1.toFixed(1) }));
+      : tr("Sent to Layout. Use a shorter depth range, or the SVG or PNG: labels print at about {pt} pt.", { m: Math.round(d1 - d0), pt: pt.toFixed(1), pt1: pt1.toFixed(1) }));
     // #1641 — the window closes after a send (it stayed open behind Layout and was still there on the next visit to the 3D View); the
     // advice about the printed text size goes with the image to Layout, as a notice there
     onAdvice?.(advice);
@@ -290,7 +296,7 @@ export default function StripLog({ holeId, collars, layers, assays, assayElement
     if (!svg || !dims) return;
     const { markup: xml0, width: fw, height: fh } = exportSvgMarkup(svg, { furniture: furniture() });
     const { scale, reduced } = pngScaleFor(fw, fh); // #1048 — under the canvas size limit
-    setPngNote(reduced ? tr("Saved at {s}× instead of 2×: the log is too tall for a full PNG. Use SVG, or lower the vertical scale.", { s: scale.toFixed(2) }) : "");
+    setPngNote(reduced ? tr("Saved at {s}× instead of 2×: the log is too tall for a full PNG.", { s: scale.toFixed(2) }) : "");
     embedFigureFont(xml0).catch(() => xml0).then((xml) => { // #2610
     const img = new Image();
     const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
@@ -316,7 +322,7 @@ export default function StripLog({ holeId, collars, layers, assays, assayElement
         <div style={header}>
           <div>
             <div style={{ fontSize: "var(--font-size-lg)", color: "#8a6a1f", fontWeight: 600 }}>{tr("Strip log — {holeId}", { holeId })}</div>
-            <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginTop: 2 }}>{tr("{maxDepth} m total depth", { maxDepth: +maxDepth.toFixed(1) })}{rlNote && <span style={{ color: "#8a6a1f" }}>{" · "}{tr("collar RL {rl} m: {note}", { rl: Number(collar.z).toFixed(1), note: rlNote })}</span>}</div>{/* #3131 */}
+            <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginTop: 2 }}>{tr("{maxDepth} m total depth", { maxDepth: +maxDepth.toFixed(1) })}{assumedSpans?.length > 0 && <span data-assumed-note="" style={{ color: "#8a6a1f" }}>{" · "}{tr("no survey station: {list} m, path assumed", { list: assumedSpans.map((sp) => `${Math.round(sp.from)}–${Math.round(sp.to)}`).join(", ") })}</span>}{/* #4174 */}{rlNote && <span style={{ color: "#8a6a1f" }}>{" · "}{tr("collar RL {rl} m: {note}", { rl: Number(collar.z).toFixed(1), note: rlNote })}</span>}</div>{/* #3131 */}
             {attrLine.text && <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginTop: 1, maxWidth: 520, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={attrLine.all}>{attrLine.text}</div>}{/* TASKS.csv #3408 — the per-hole values joined onto this hole */}
           </div>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -378,7 +384,7 @@ export default function StripLog({ holeId, collars, layers, assays, assayElement
                 );
               })}
             </div>
-            <div>{tr("FGDC patterns (public domain). Automatic picks one from the code, name or description; a choice here is saved with the project.")}</div>
+            <div>{tr("FGDC patterns (public domain). Automatic picks from the code, name or description; a choice is saved with the project.")}</div>
           </details>
         )}
         {pngNote && <div role="status" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "#7a4a1f", background: "#fdf4e6", borderBottom: "1px solid #edd9b7" }}>{pngNote}</div>}
@@ -478,10 +484,10 @@ export default function StripLog({ holeId, collars, layers, assays, assayElement
                 </g>
               );
             })}
-            {classKeys.map((k, ki) => { const y0 = sy(d1) + 30 + (hasCalc ? 38 : 0) + ki * 16; /* #3900: 10 px rows */ let x = DEPTH_COL_W + 2 + 60; return ( /* TASKS.csv #3713 — the colour classes of an assay bar */
+            {classKeys.map((k, ki) => { const y0 = sy(d1) + 30 + (hasCalc ? 38 : 0) + keyRowsBefore(ki) * 16; /* #3900: 10 px rows; #4189: the rows of the keys above */ return ( /* TASKS.csv #3713 — the colour classes of an assay bar */
               <g key={`ck${k.sym}`}>
                 <text x={DEPTH_COL_W + 2} y={y0 + 9} fontSize="10" fill="#55606e">{k.label}</text>
-                {k.classes.map((c, ci) => { const w = 16 + 4 + c.text.length * 5.6 + 8, x0 = x; x += w; return <g key={ci}><rect x={x0} y={y0} width={12} height={10} fill={c.color} opacity="0.85" stroke="#8a929c" strokeWidth="0.4" /><text x={x0 + 16} y={y0 + 9} fontSize="10" fill="#55606e">{c.text}</text></g>; })}
+                {k.classes.map((c, ci) => { const x0 = c.x, yr = y0 + c.row * 16; return <g key={ci}><rect x={x0} y={yr} width={12} height={10} fill={c.color} opacity="0.85" stroke="#8a929c" strokeWidth="0.4" /><text x={x0 + 16} y={yr + 9} fontSize="10" fill="#55606e">{c.text}</text></g>; })}
               </g>
             ); })}
             {hasCalc && (() => { const y0 = sy(d1) + 30, x0 = DEPTH_COL_W + 2; return ( /* TASKS.csv #3713 — the key of the hatch */

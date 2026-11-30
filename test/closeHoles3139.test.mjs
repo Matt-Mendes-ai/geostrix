@@ -40,6 +40,6 @@ test("crowded names: wider than the gap; placed above their collar only, the res
 
 test("wiring: SectionWindow uses the gap for the bars and the crowding for the names", () => {
   const s = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
-  assert.match(s, /const BAR_MAX = gradeBarMax\(collarGap, ribbonReach,/);
+  assert.match(s, /const BAR_MAX = gradeBarMax\(barGap, ribbonReach,/); // #4171: the gap between the traces (traceMidPx), not at the collars
   assert.match(s, /if \(collarLabelsCrowded\(collarGap, items\.filter\(\(it\) => it\.dir < 0\)\.map\(\(it\) => labelWidth\(it\.text, fs\(9\)\)\)\)\) items\.forEach\(\(it\) => \{ if \(it\.dir < 0\) it\.noFlip = true; \}\);/);
 });

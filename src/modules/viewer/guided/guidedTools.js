@@ -22,6 +22,9 @@ import { getUnsampledChoice, setUnsampledChoice } from "../../../lib/unsampledCh
 import { gradeUnitLabel } from "../../../lib/geochemColumns.js";
 import { desurveyHole, pointOnTrace } from "../../../lib/desurvey.js";
 import { isNotRecorded } from "../../../lib/notRecorded.js"; // TASKS.csv #3932 batch 3 — the Alteration halo's choices
+import { leadCommodity } from "../../../lib/preferredElement.js"; // TASKS.csv #4179 — the pure rule (lib/useLeadCommodity.js reads the store)
+import { valueIn } from "../../../lib/geochem.js";
+import { belowDetectionShares } from "../../../lib/dataQcBelowDetection.js"; // #4179 — results above the detection floor
 import { isNotLogged } from "../../../lib/notLogged.js"; // TASKS.csv #4011 — and the pane's own rule (#1740): 'N/A' is no assemblage, not offered
 
 const noLogs = (ctx) => (ctx.rows.length ? null : tr("No lithology log yet: import one (Add data) and this tool reads it."));
@@ -313,10 +316,19 @@ export const GRADE = {
   help: "grade-shell",
   expertPane: "shell",
   feed: (ctx) => (ctx.assayElements.length ? null : tr("No assays yet: import them (Add data) and this tool reads them.")),
+  // TASKS.csv #4179 (Kendal review) — 'Au has the most assays with a grade above zero (n)' on a copper-molybdenum project: every element had the same number of values
+  // above zero (a '<x' result is stored at x / 2), so the first element won a tie. Now: the element shown in the 3D view, else the project's lead commodity
+  // by its own assays (the rule the other tools open on, any deposit type: lib/preferredElement.js), else the element with the most results above its
+  // detection floor (flagged and half-limit values left out), and a count is said only when it is not a tie.
   suggest(ctx) {
-    let best = null;
-    for (const e of ctx.assayElements) { const n = gradeSamples(ctx, e.symbol).filter((s) => s.value > 0).length; if (!best || n > best.n) best = { sym: e.symbol, n }; }
-    return { value: best.sym, reason: tr("{el} has the most assays with a grade above zero ({n}).", { el: best.sym, n: best.n }) };
+    const syms = ctx.assayElements.map((e) => e.symbol);
+    const shown = (ctx.shownElements || []).find((s) => syms.includes(s));
+    if (shown) return { value: shown, reason: tr("{el} is shown in the 3D view.", { el: shown }) };
+    const units = Object.fromEntries(ctx.assayElements.map((e) => [e.symbol, e.unit])), lead = ctx.assays?.length ? leadCommodity(ctx.assays, (s, sym) => valueIn(s, sym, "ppm", units)) : null;
+    if (lead && syms.includes(lead)) return { value: lead, reason: tr("{el} is the project's lead metal by its assays.", { el: lead }) };
+    const counts = belowDetectionShares(ctx.assays, ctx.assayElements).map((s) => ({ sym: s.symbol, n: s.n - s.below })).sort((a, b) => b.n - a.n);
+    const best = counts[0] || { sym: syms[0], n: 0 };
+    return { value: best.sym, reason: counts[1] && counts[1].n === best.n ? null : tr("{el} has the most assays above detection ({n}).", { el: best.sym, n: best.n }) };
   },
   choices: (ctx) => ctx.assayElements.map((e) => e.symbol),
   check: (ctx, value) => (value ? null : tr("Choose a metal first.")),

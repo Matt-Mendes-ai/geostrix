@@ -91,7 +91,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     try {
       const { runDataQCSliced } = await import("../lib/dataQC.js");
       const r = await runDataQCSliced({ project, collars, survey: store.survey || [], layers: store.layers || {}, boundaries: store.boundaries || [], assays: store.assays || [], assayElements: store.assayElements || [], terrain, customLayers: store.customLayers || [] });
-      setCard({ qc: r ? qcLine(r.summary) : null, checking: false });
+      setCard({ qc: r ? qcLine(r.summary) : null, qcOpen: !!r && (Number(r.summary?.error) || 0) + (Number(r.summary?.warning) || 0) > 0 /* #4178 */, checking: false });
     } catch { setCard({ qc: null, checking: false }); }
   };
 
@@ -196,7 +196,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
         <button data-btn-own="" type="button" style={link} onClick={onClose}>{tr("Close")}</button>
       </div>
       {card.checking && <div style={small}>{tr("Checking your data…")}</div>}
-      {card.qc && <div data-start-qc="">{card.qc}</div>}
+      {card.qc && <div data-start-qc="">{card.qc}{card.qcOpen && <>{" "}<button data-btn-own="" type="button" style={link} onClick={() => { goTo?.("viewer"); requestModuleAction("open-data-qc"); }}>{tr("Open")}</button></>}</div>}{/* #4178 — Data QC is not on the Basic ribbon */}
       {!noDrill && (collars?.length || 0) > 0 && !(store.assays?.length) && <div data-start-assays-missing="" style={{ ...small, color: "var(--color-warn-text)" }}>{tr("Assays: not in yet.")} <button data-btn-own="" type="button" style={link} onClick={() => { goTo?.("geochem"); onClose?.(); }}>{tr("Geochem")}</button></div>}{/* TASKS.csv #4164 */}
       {project?.crsSet === false && !project?.localGrid && <div data-start-crs-unset="" style={{ ...small, color: "var(--color-warn-text)" }}>{tr("Project CRS: not set.")} <button data-btn-own="" type="button" style={link} onClick={() => requestProjectCrs()}>{tr("Set it")}</button></div>}{/* TASKS.csv #4156 — the card says what is still missing */}
       {/* TASKS.csv #3939 — three icon lines */}

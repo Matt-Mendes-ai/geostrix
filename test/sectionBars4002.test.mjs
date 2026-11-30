@@ -63,7 +63,7 @@ test("#4002 wiring: the payload sends the bars, SectionSVG draws the mineral lan
   const s = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   const svg = s.slice(s.indexOf("function SectionSVG("));
   assert.match(svg, /mineralBars = null \} = data/);
-  assert.match(svg, /gradeBarMax\(collarGap, ribbonReach, Math\.max\(1, mLanes \+ aLanes\)\)/); // every lane fits between the collars
+  assert.match(svg, /gradeBarMax\(barGap, ribbonReach, Math\.max\(1, mLanes \+ aLanes\)\)/); // every lane fits between the traces (#4171)
   assert.ok(svg.indexOf("data-mineral-bars") > 0 && svg.indexOf("data-mineral-bars") < svg.indexOf("const base = laneBase(aShift + a.idx)"), "the mineral lanes first, the grade bars after them");
   assert.match(svg, /aShift = assayLook \? mLanes : 0, aSide = \(holeId\) => \(assayLook \? sideOf\(holeId\) : 1\)/); // the #392 bars keep their side and lanes
   assert.match(svg, /off = laneBase\(aShift \+ idx\) \+ BAR_MAX \+ 3/); // the intercept brackets beyond their element's lane
