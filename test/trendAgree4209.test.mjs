@@ -48,6 +48,7 @@ test("#4209 the helper's data carries the surface's unit, whether it is closed, 
   assert.deepEqual([d.surfaces[0].from, d.surfaces[0].closed, d.units[0].base], ["UNS", false, true]);
   const p = read("../src/modules/viewer/panes/SettingsPane.jsx");
   assert.ok(p.includes("surfaces={implicitSurfaces.map((x) => ({ id: x.id, name: x.name, from: x.params?.surface ?? null, closed: /shell|envelope|halo|solid|unit_body/i.test("));
-  assert.ok(p.includes("unitIsBase={(code) => !!topsOfUnit(code)?.base} /* #4209 */"));
+  assert.ok(p.includes(".filter(Boolean)} unitIsBase={(code) => !!topsOfUnit(code)?.base} /* #4209 */"), "after unitTopPoints, the TrendHelper's only (the #2428 pin reads units= then unitTopPoints=)");
+  assert.equal(p.split("unitIsBase=").length, 2);
   assert.ok(read("../src/modules/viewer/TrendHelper.jsx").includes("surfaceTrend(s.name, sources.surfacePoints?.(s.id) || [], { closed: !!s.closed } /* #4209 */)"));
 });
