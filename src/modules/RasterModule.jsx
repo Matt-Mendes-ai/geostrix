@@ -53,7 +53,7 @@ import { pickRaster, filterPlan } from "../lib/mcpFilter.js"; // TASKS.csv #4093
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, fieldFilterNeedsMethod, rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #2557; fieldFilterNeedsMethod: #2835; rasterUnitOf: #2837
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js"; // TASKS.csv #2557 — the method's label
 import MiddleName from "../components/MiddleName.jsx"; // TASKS.csv #2852
-import { sharedHead } from "../lib/middleName.js"; // TASKS.csv #4278
+import { sharedHeads } from "../lib/middleName.js"; // TASKS.csv #4278
 import { defaultFilterKind, magneticsFromName /* #2862 */ } from "../lib/filterDefault.js"; // TASKS.csv #1863
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
@@ -627,7 +627,7 @@ export default function RasterModule({ embedded = false } = {}) {
   // chosen opens on its usual filter (#1863: RTP only for magnetics)
   const filterable = rasters.filter((r) => r.grid && !r.geochem && !r.terrainDerivative);
   const fr = filterable.find((r) => r.id === filterFor) || filterable[0] || null;
-  const rasterHead = useMemo(() => sharedHead(rasters.map((r) => r.name)), [rasters]); // TASKS.csv #4278 — the start the cards share
+  const rasterHeads = useMemo(() => sharedHeads(rasters.map((r) => r.name)), [rasters]); // TASKS.csv #4278 — the start each card shares with another
   useEffect(() => { if (fr) setFilt((f) => ({ ...f, kind: defaultFilterKind(fr, rasterMethodOf(fr, geophysSurveys)) })); }, [fr?.id]);
   // TASKS.csv #4087 — a long note (an import's runs to ~100 words) as its first sentence, the whole text one click away; an error stays whole
   const noteOf = (e) => {
@@ -698,7 +698,7 @@ export default function RasterModule({ embedded = false } = {}) {
                     <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateRaster(r.id, { visible: r.visible === false })} style={{ cursor: "pointer", color: r.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
                       {r.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
                     </div>
-                    <MiddleName name={r.name} drop={rasterHead} onRename={(name) => updateRaster(r.id, { name })} style={{ color: "var(--color-text)" }} />{/* #2852 — the tail kept, the full name on hover; #4278 — the shared start dropped, a double-click renames */}
+                    <MiddleName name={r.name} drop={rasterHeads.get(String(r.name ?? "")) || ""} onRename={(name) => updateRaster(r.id, { name })} style={{ color: "var(--color-text)" }} />{/* #2852 — the tail kept, the full name on hover; #4278 — the shared start dropped, a double-click renames */}
                     {r.pixelM > 0 && <span style={{ flexShrink: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("Fetched at {m} m pixels, {w} × {h} px", { m: r.pixelM < 1 ? r.pixelM.toFixed(2) : r.pixelM.toFixed(1), w: r.gridW, h: r.gridH })}>{tr("{m} m px", { m: r.pixelM < 1 ? r.pixelM.toFixed(2) : r.pixelM.toFixed(1) })}</span>}{/* #3251 */}
                     {/* #4087 — the filter icon opens the Filter step on this grid */}
                     {r.grid && !r.geochem /* #1622 — no magnetic filters for a geochemistry grid */ && !r.terrainDerivative /* #1626 — nor for a slope / aspect / curvature */ && <SlidersHorizontal role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: fr?.id === r.id ? "var(--color-info)" : "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Filter the values of \"{name}\"", { name: r.name })} title={tr("Grid filters: RTP, first vertical derivative, upward continuation, tilt derivative, analytic signal")} onClick={() => { setFilterFor(r.id); requestStep("rasters", "filter"); }} />}

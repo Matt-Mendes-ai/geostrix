@@ -22,3 +22,14 @@ export function sharedHead(names) {
   const out = cut >= 0 ? head.slice(0, cut + 1) : "";
   return out.length >= 6 && list.every((s) => s.length > out.length) ? out : "";
 }
+// each name's own shared start: the longest sharedHead it makes with any one other name, so one card named otherwise (a per-hole grid beside a
+// contractor's set) does not undo the rest. -> Map(name -> head)
+export function sharedHeads(names) {
+  const list = [...new Set((names || []).map((n) => String(n ?? "")))], out = new Map();
+  for (const a of list) {
+    let best = "";
+    for (const b of list) if (b !== a) { const h = sharedHead([a, b]); if (h.length > best.length) best = h; }
+    out.set(a, best);
+  }
+  return out;
+}
