@@ -318,8 +318,17 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           )}
     </div>
   );
-  const steps = stepKeys.map((key, i) => ({ key, label: STEP_LABEL[key](), render: () => body,
-    primary: i === 0 ? { label: tr("Next") } : { label: tr("Export current view (CSV)"), onClick: exportCSV, disabled: !exportCount } }));
+  // TASKS.csv #4169 (a regression of #4088) — every step but the last goes on with "Next"; StepDialog only advances when the primary has no action of its own, and the Export button the
+  // steps after the first had as their primary left nothing to press past Standards (Blanks, Duplicates and Totals could not be reached). The export is now a plain button beside Next
+  // on those steps, and the primary of the last step, where there is nowhere to go on.
+  const exportLabel = tr("Export current view (CSV)");
+  const steps = stepKeys.map((key, i) => {
+    const last = i === stepKeys.length - 1;
+    const exportAction = { label: exportLabel, onClick: exportCSV, disabled: !exportCount };
+    return { key, label: STEP_LABEL[key](), render: () => body,
+      primary: i > 0 && last ? exportAction : { label: tr("Next") },
+      ...(i > 0 && !last ? { secondary: exportAction } : {}) };
+  });
   return <StepDialog title={tr("QAQC — lab quality control")} onClose={onClose} steps={steps} at={at} onAt={setAt} width="min(900px, 96vw)" help={<DialogHelpCard page="qaqc" lines={[]} />} />;
 }
 

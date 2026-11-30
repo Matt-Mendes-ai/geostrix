@@ -44,10 +44,12 @@ const qc = read("../src/components/QAQCPanel.jsx");
 const hv = read("../src/components/HoleValueGridPanel.jsx");
 const iso = read("../src/components/IsoconTool.jsx");
 
-test("QAQC: Data, then a step per check (Standards, Blanks, Duplicates, Method pairs, pXRF vs lab, Totals), Export as each check's one primary, every control still there", () => {
+test("QAQC: Data, then a step per check (Standards, Blanks, Duplicates, Method pairs, pXRF vs lab, Totals), Next on each, Export beside it (the last step's primary, #4169), every control still there", () => {
   assert.match(qc, /<StepDialog title=\{tr\("QAQC — lab quality control"\)\}/);
   assert.match(qc, /const stepKeys = \["data", \.\.\.tabs\];/);
-  assert.match(qc, /label: tr\("Export current view \(CSV\)"\), onClick: exportCSV, disabled: !exportCount/);
+  assert.match(qc, /const exportLabel = tr\("Export current view \(CSV\)"\);/);
+  assert.match(qc, /const exportAction = \{ label: exportLabel, onClick: exportCSV, disabled: !exportCount \};/);
+  assert.match(qc, /primary: i > 0 && last \? exportAction : \{ label: tr\("Next"\) \},/); assert.match(qc, /\.\.\.\(i > 0 && !last \? \{ secondary: exportAction \} : \{\}\)/); // #4169: Next goes on; the Export is beside it, and the last step's primary
   assert.deepEqual(missing(qc, ["setSymbol(", "setDetectionLimit(", "setBlankMult(", "setBlankThreshold(", "setPerMethod(", "setMethodLimit(", "setDupMin(", "setRepeatedAsDup(", "setSelectedStdId(",
     "setReviewOpen(true)", "<MethodPairsTab", "<OxideTotalsTab", "<QcPairReview", "<CertInputs", "<ControlChart", 'aria-label={tr("Detection limit")}', 'aria-label={tr("Minimum pair mean")}']), []);
   assert.doesNotMatch(qc, /role="dialog"/);
