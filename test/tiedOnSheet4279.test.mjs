@@ -21,6 +21,11 @@ test("#4279 doubling a picture's scale keeps its tied arrow and bar on the sheet
     assert.ok(b.x >= FOLLOW_MARGIN && b.x + b.w <= page.w - FOLLOW_MARGIN + 0.5, JSON.stringify(b));
     assert.ok(b.y >= FOLLOW_MARGIN && b.y + b.h <= page.h - FOLLOW_MARGIN + 0.5, JSON.stringify(b));
   }
+  // with a data credit at the page's foot, the bar stays above it
+  const credit = { id: "credits", type: "text", x: 40, y: 739, w: 1043, text: "{credits}" };
+  const withCredit = followResize([pic, north, bar, credit], "map1", { w: 867, h: 424 }, page);
+  const bb = elementBox(withCredit[2]);
+  assert.ok(bb.y + bb.h <= credit.y - 6 + 0.5, JSON.stringify(bb));
   // a move that stays on the sheet is the move it was
   const small = followResize([pic, north, bar], "map1", { w: 500, h: 244 }, page);
   assert.equal(small[2].y, 681 + 32);

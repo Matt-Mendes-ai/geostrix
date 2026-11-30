@@ -44,12 +44,14 @@ export function followResize(elements, id, next, page = null) {
   const old = elementBox(el), nb = elementBox({ ...el, ...next });
   const dx = nb.x + nb.w - (old.x + old.w), dy = nb.y + nb.h - (old.y + old.h);
   const inside = (v, size, max) => (page ? Math.max(FOLLOW_MARGIN, Math.min(v, max - FOLLOW_MARGIN - size)) : v);
+  // and above the page's data credit line, where the starter keeps its scale bar (a bar clamped to the sheet's foot sat on the credit)
+  const credit = page ? elements.find((e) => e.id === "credits" && e.type === "text") : null, footY = credit && Number.isFinite(credit.y) ? credit.y - 6 + FOLLOW_MARGIN : page?.h;
   return elements.map((e) => {
     if (e.id === id) return { ...e, ...next };
     if (e.boundTo !== id && e.boundViewportId !== id) return e;
     const b = elementBox(e), below = b.y >= old.y + old.h - 4, right = b.x >= old.x + old.w - 4;
     if (!below && !right) return e;
-    return { ...e, ...(below && dy ? { y: Math.round(inside(b.y + dy, b.h, page?.h)) } : {}), ...(right && dx ? { x: Math.round(inside(b.x + dx, b.w, page?.w)) } : {}) };
+    return { ...e, ...(below && dy ? { y: Math.round(inside(b.y + dy, b.h, footY)) } : {}), ...(right && dx ? { x: Math.round(inside(b.x + dx, b.w, page?.w)) } : {}) };
   });
 }
 
