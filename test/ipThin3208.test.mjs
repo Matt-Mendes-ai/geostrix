@@ -22,7 +22,8 @@ test("#3208 apparent chargeability names read as IP (mV/V); a bare M or a depth 
 test("#3208 wiring: thinning offered for a file read whole over 100,000 readings, applied at Import and said", () => {
   const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.match(g, /const THIN_FROM_ROWS = 100000;/);
-  assert.match(g, /\.\.\.\(parsedRows\.length > THIN_FROM_ROWS \? \{ thin: \{ total: parsedRows\.length, keepEvery: suggestKeepEvery\(parsedRows\.length, undefined, \(layers\.geophys_pts \|\| \[\]\)\.length\) \} \} : \{\}\)/);
+  assert.match(g, /\.\.\.thinFor\(parsedRows\.length, surveysOf\(xyzChannels\(columns, headerless\)\)\)/); // #4238: through thinFor, counted on the surveys the channels make
+  assert.match(g, /const thinFor = \(readings, surveys = 1\) => \(readings > THIN_FROM_ROWS \? \{ thin: \{ total: readings, keepEvery: suggestKeepEvery\(readings \* Math\.max\(1, surveys\), undefined, \(layers\.geophys_pts \|\| \[\]\)\.length\) \} \} : \{\}\);/);
   assert.match(g, /const parsedRows = withPositionsValue\(Array\.isArray\(streamedRows\) \? streamedRows : everyNth\(xyzPending\.rows, thinBy\), valueCol\);/); // #3447 — the value column of a positions-only file
   assert.match(g, /valueCol: g\.value \|\| onlyValueLeft\(columns, \[gx, gy, g\.z\]\.filter\(Boolean\), parsedRows\)/);
 });

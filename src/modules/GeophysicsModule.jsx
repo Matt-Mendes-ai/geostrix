@@ -608,11 +608,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // TASKS.csv #2395 — several radiometric channels (TC, K, eU, eTh): the picker, each ticked channel its own survey
         if (isMultiRadiometric(cols.valueCandidates)) {
           const ch = radiometricChannels(cols.valueCandidates);
-          openPicker(tr("\"{name}\" holds {n} radiometric channels ({list}): tick the ones to import, each as its own survey.", { name: file.name, n: ch.length, list: ch.map((c) => c.col).join(", ") }), { channels: ch.map((c) => c.col), channelPick: ch.map((c) => c.col), channelRatios: ratioJobs(ch).length > 0 });
+          openPicker(tr("\"{name}\" holds {n} radiometric channels ({list}): tick the ones to import, each as its own survey.", { name: file.name, n: ch.length, list: ch.map((c) => c.col).join(", ") }), { channels: ch.map((c) => c.col), channelPick: ch.map((c) => c.col), channelRatios: ratioJobs(ch).length > 0, ...thinFor(res.data.length, ch.length + ratioJobs(ch).length) /* #4238 */ });
           return;
         }
         // TASKS.csv #2081 — several kinds of measurement (MX beside RHO): the picker, each ticked column its own survey
-        { const more = otherMeasurementColumns(res.meta.fields || [], res.data, cols); if (more.length) { const ch = [cols.value, ...more]; openPicker(tr("\"{name}\" holds several measurements ({list}): tick the ones to import, each as its own survey.", { name: file.name, list: ch.join(", ") }), { channels: ch, channelPick: ch, channelRatios: false }); return; } }
+        { const more = otherMeasurementColumns(res.meta.fields || [], res.data, cols); if (more.length) { const ch = [cols.value, ...more]; openPicker(tr("\"{name}\" holds several measurements ({list}): tick the ones to import, each as its own survey.", { name: file.name, list: ch.join(", ") }), { channels: ch, channelPick: ch, channelRatios: false, ...thinFor(res.data.length, ch.length) /* #4238 */ }); return; } }
         // TASKS.csv #3852 (#3808) — a big CSV read whole: the picker, with the same 'Keep 1 in n' as the .xyz route (#3208); it was read in full, every reading a point in the 3D view
         if (res.data.length > THIN_FROM_ROWS) {
           openPicker(tr("\"{name}\" has {n} readings, and every reading is a point in the 3D view: choose how many to keep.", { name: file.name, n: res.data.length.toLocaleString() }), { thin: { total: res.data.length, keepEvery: suggestKeepEvery(res.data.length, undefined, (layers.geophys_pts || []).length) } });
@@ -1602,6 +1602,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const xyGuess = (columns, rows, headerless = false) => (headerless ? { x: columns[0] || "", y: columns[1] || "" } : guessXyColumns(columns, rows));
   // TASKS.csv #4241 (Kendal review) — a Geosoft .xyz with several radiometric channels took one per pass (and a second pass could only replace the first): the
   // CSV door's channel boxes and ratio tick (#2395), each ticked channel its own 'file · channel' survey, from one read of the file
+  // TASKS.csv #4238 (Kendal review) — the CSV door's channel pickers returned before its thinning test: 168,135 readings x 6 surveys came in as 1,008,694 points.
+  // A big file read whole offers 'Keep 1 in n' whatever the picker, the suggestion counted on every point the import makes (readings x surveys)
+  const thinFor = (readings, surveys = 1) => (readings > THIN_FROM_ROWS ? { thin: { total: readings, keepEvery: suggestKeepEvery(readings * Math.max(1, surveys), undefined, (layers.geophys_pts || []).length) } } : {});
+  const surveysOf = (p) => (p?.channels ? (p.channelPick || []).length + (p.channelRatios ? ratioJobs(radiometricChannels(p.channels)).length : 0) : 1); // the surveys one reading makes
   const xyzChannels = (columns, headerless) => { if (headerless) return {}; const vc = guessGeophysColumns(columns).valueCandidates || []; if (!isMultiRadiometric(vc)) return {}; const ch = radiometricChannels(vc); return { channels: ch.map((c) => c.col), channelPick: ch.map((c) => c.col), channelRatios: ratioJobs(ch).length > 0 }; };
   // TASKS.csv #1583 — the rover readings' signal quality (a GEM sq column) and an along-line despike, chosen in the picker:
   // a quality floor of 50 (the base-station reader's) when the file has such a column, the despike off until ticked
@@ -1677,7 +1681,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         zCol: g.z,
         valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), // #3208 — the one column left
         // TASKS.csv #3208 — over 100,000 readings read whole: the same 'Keep 1 in n' as a streamed file (#1351); 245,066 IP points froze the app ~6 s
-        ...(parsedRows.length > THIN_FROM_ROWS ? { thin: { total: parsedRows.length, keepEvery: suggestKeepEvery(parsedRows.length, undefined, (layers.geophys_pts || []).length) } } : {}),
+        ...thinFor(parsedRows.length, surveysOf(xyzChannels(columns, headerless))), // #4238: counted on every survey the channels make
         header: gemHeaderInfo(text), // #610 — survey date / UTC offset, for matching base-station files
         headerEpsg: gemHeaderEpsg(text) || geosoftHeaderEpsg(text), // #1329; a Geosoft header: #2832
         ...cleaningDefaults(columns), // #1583
@@ -2566,7 +2570,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
               <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)" }} title={tr("Thins the readings: hundreds of thousands slow the 3D view and swell the project. The survey's map stays; a short anomaly can be lost.")}>
                 <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Keep")}</span>
                 <select value={xyzPending.thin.keepEvery} aria-label={tr("How many readings to keep")} onChange={(e) => setXyzPending((p) => ({ ...p, thin: { ...p.thin, keepEvery: Number(e.target.value) } }))} style={{ flex: 1, minWidth: 0 }}>
-                  {KEEP_CHOICES.map((n) => <option key={n} value={n}>{n === 1 ? tr("Every reading (about {rows} points)", { rows: xyzPending.thin.total.toLocaleString() }) : tr("1 in {n} (about {rows} points)", { n, rows: Math.round(xyzPending.thin.total / n).toLocaleString() })}</option>)}
+                  {KEEP_CHOICES.map((n) => <option key={n} value={n}>{n === 1 ? tr("Every reading (about {rows} points)", { rows: (xyzPending.thin.total * surveysOf(xyzPending)).toLocaleString() }) : tr("1 in {n} (about {rows} points)", { n, rows: (Math.round(xyzPending.thin.total / n) * surveysOf(xyzPending)).toLocaleString() }) /* #4238: x the surveys */}</option>)}
                 </select>
               </label>
             )}
