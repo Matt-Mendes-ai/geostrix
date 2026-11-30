@@ -40,7 +40,7 @@ test("samples and outcrop readings with no elevation lie on the same ground as t
   assert.equal(placed[0].z, g(corner.x, corner.y)); assert.ok(placed[0].zCollars && !placed[0].zFlat);
   assert.ok(placed[1].z > 1400, `on the high end of the valley (collars 1,311 to 1,596 m there), not at ${flatZ} (got ${placed[1].z})`);
   assert.equal(placed[2], samples[2]);
-  assert.deepEqual(surfacePlacementCounts(samples, placed), { noTerrain: 0, outside: 0, tinGap: 0, collars: 2, unplaced: 0 });
+  assert.deepEqual(surfacePlacementCounts(samples, placed), { noTerrain: 0, outside: 0, tinGap: 0, collars: 2, buried: 0, buriedMaxM: 0, unplaced: 0 });
   assert.equal(placeSurfaceSamples(samples, null, flatZ, () => NaN, null, null)[0].zFlat, true, "no collar ground: flat, as before");
   // the outcrop symbols: the registered collar ground with no terrain, flatZ when there is none
   setOutcropNoTerrainGround(at);
@@ -59,10 +59,10 @@ test("the notices name the one rule they used, and the panes offer flat", () => 
   assert.ok(!n.includes("the highest on an underground project, or the samples' own"), "not three possible rules for one number");
   assert.match(n, /counts\.collars > 0/);
   const u = fs.readFileSync(new URL("../src/components/UnitPolygonPane.jsx", import.meta.url), "utf8");
-  assert.match(u, /const onCollars = mapLayerOnCollars\(layer \|\| \{ drapeMode: "terrain" \}, terrain, collars\);/);
+  assert.match(u, /const onCollars = mapLayerOnCollars\(layer \|\| \{ drapeMode: "terrain" \}, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\);/);
   assert.match(u, /\{plan && !onCollars && <div role="note"/);
   const sm = fs.readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  assert.match(sm, /\{mapLayerOnCollars\(l, terrain, collars\) && <div/);
+  assert.match(sm, /\{mapLayerOnCollars\(l, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\) && <div/);
   const h = fs.readFileSync(new URL("../src/modules/viewer/useSurfacePlacement.js", import.meta.url), "utf8");
   assert.match(h, /useMemo\(\(\) => setOutcropNoTerrainGround\(collarAt\), \[collarAt\]\);/);
 });

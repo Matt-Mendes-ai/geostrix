@@ -11415,7 +11415,6 @@
   "No structure picks or outcrop measurements yet": "Aún no hay estructuras de sondaje ni mediciones de afloramiento",
   "{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.": "{n} de estas mediciones se orientaron desde alfa / beta con beta medido desde la línea {ref} del sondaje, según se eligió al importarlas (un archivo de estructuras no lo dice). Si el testigo se hubiera marcado en la otra línea, cada una caería en otro lugar, a decenas de grados en algunos casos.",
   "Downhole: StrixViewer › Add layer › Structure planes.": "Sondaje: StrixViewer › Agregar capa › Planos estructurales.",
-  "Outcrop: Geological Mapping › Surface structures.": "Afloramiento: Mapeo geológico › Estructuras de superficie.",
   "{n} alpha only (no beta): a plane needs both angles to be oriented": "{n} solo alfa (sin beta): un plano necesita ambos ángulos para orientarse",
   "Nothing is plotted, so there is nothing to export.": "No hay nada graficado, así que no hay nada que exportar.",
   "Disabled: this mean pools {n} structure types (faults, veins, bedding…), which is not one orientation. Pick one structure type first.": "Desactivado: esta media junta {n} tipos de estructura (fallas, vetas, estratificación…), que no son una sola orientación. Elija primero un tipo de estructura.",
@@ -16096,5 +16095,13 @@
   "{n} stray: not in mean or SD": "{n} aislado(s): fuera de la media o la DE",
   "More than 5 times off the median: another sample, not scatter.": "Más de 5 veces fuera de la mediana: otra muestra, no dispersión.",
   "Length-weighted, {v} of composites.": "Ponderado por longitud, {v} de compósitos.",
-  "Each counts its whole length.": "Cada uno cuenta toda su longitud."
+  "Each counts its whole length.": "Cada uno cuenta toda su longitud.",
+  "Outcrop: Geological Mapping › Outcrop structures.": "Afloramiento: Mapeo geológico › Estructuras de afloramiento.",
+  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} muestra(s) de superficie están bajo el terreno (hasta {m} m): se dibujan sobre él.",
+  "{z} m, under the terrain: drawn on it at {g} m": "{z} m, bajo el terreno: dibujada sobre él a {g} m",
+  "(recorded {z}Z, under the terrain)": "(registrada {z}Z, bajo el terreno)",
+  "No dip column found.": "No se encontró columna de buzamiento.",
+  "{name}: {rows} row — check the columns": "{name}: {rows} fila — revise las columnas",
+  "type": "tipo",
+  "types": "tipos"
 }

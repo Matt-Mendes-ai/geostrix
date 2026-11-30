@@ -38,7 +38,7 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
   const savedFor = (sym) => thresholds.some((t) => t.symbol === sym);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "0 2px 8px", fontSize: "var(--font-size-sm)" }}>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--color-text-secondary)" }}>{tr("Colour by")}
+      <label style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--color-text-secondary)", minWidth: 0 }}>{tr("Colour by")}
         <select value={modeValue} onChange={(e) => { const v = e.target.value; if (v.startsWith("el:")) set({ mode: "element", symbol: v.slice(3) }); else if (v.startsWith("field:")) set({ mode: "field", field: v.slice(6) }); else set({ mode: v }); }} style={selStyle} aria-label={tr("Colour surface samples by")}>
           <option value="medium">{tr("Sampling medium")}</option>
           <option value="index">{tr("Pathfinder index")}</option>
@@ -124,6 +124,6 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
     </div>
   );
 }
-const selStyle = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };
+const selStyle = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit", minWidth: 0, maxWidth: "100%" }; // minWidth / maxWidth: TASKS.csv #4256 (2) — at Larger text the Colour by select ended 85 px past the sidebar
 const row = { display: "flex", alignItems: "center", gap: 6, color: "var(--color-text-secondary)" };
 const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };

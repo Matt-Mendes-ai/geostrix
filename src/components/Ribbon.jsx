@@ -32,7 +32,7 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
   useLayoutEffect(() => {
     const el = innerRef.current;
     if (!el) return;
-    const n = mode === "simple" ? [...el.querySelectorAll(".ge-ribbon-btn")].filter((b) => b.closest(".ge-adv")).length : 0;
+    const n = mode === "simple" ? [...el.querySelectorAll(".ge-ribbon-btn:not(.ge-ribbon-more-btn)")].filter((b) => b.closest(".ge-adv")).length : 0; // TASKS.csv #4256 (3) — the two More buttons of the Draw and Next step groups are not hidden tools
     if (n !== hidden) setHidden(n);
     // TASKS.csv #2272 (review #2174) — a tab whose ribbon has no Advanced group (Surface Geology: the same 8 tools either way) says so to the
     // Simple / Advanced toggle beside it (app.css hides the toggle there), so the toggle does not read as a hidden feature set

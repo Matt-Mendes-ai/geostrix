@@ -38,8 +38,8 @@ test("hoverFirstCorner: a marker at the first corner shows only for a unit polyg
 
 test("wiring: the pane closes with closesRing; the 3D view's hover calls hoverFirstCorner; onStart marks a polygon as a ring", () => {
   const pane = fs.readFileSync(new URL("../src/components/UnitPolygonPane.jsx", import.meta.url), "utf8");
-  assert.match(pane, /if \(closesRing\(pts\.slice\(0, -1\), pts\[n - 1\]\)\) finish\(true\);/);
+  assert.match(pane, /if \(!closesRing\(pts\.slice\(0, -1\), pts\[n - 1\], pts\[n - 1\]\.closeTolM\)\) return;[\s\S]*finish\(true\);/);
   const vm = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(vm, /hoverFirstCorner\(interpretGroupRef\.current, interpretRef\.current, worldPt, originRef\.current\)/);
+  assert.match(vm, /hoverFirstCorner\(interpretGroupRef\.current, interpretRef\.current, worldPt, originRef\.current, CLOSE_PX/);
   assert.match(vm, /ring: interpretOpen === "polygon"/);
 });

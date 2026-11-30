@@ -12,6 +12,7 @@ import { setInterpretSnapExtras } from "../lib/viewer/interpretSnap.js"; // TASK
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js"; // TASKS.csv #2768
 import { interpretationOnCollars } from "../lib/viewer/sceneBuilders.js";
+import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { activateOnKey } from "../lib/a11y.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import MoreFold from "./MoreFold.jsx";
@@ -87,8 +88,9 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
   const [editIdx, setEditIdx] = useState(null);
   useEffect(() => { setEditIdx(null); }, [layerId, drawing.on]);
   // TASKS.csv #2768 — with no terrain the layer is draped on the collars' ground unless it is set flat; the handles follow the same ground
-  const onCollars = interpretationOnCollars(layer || { interpretation: true }, terrain, collars);
-  const collarG = useMemo(() => (onCollars ? collarGround(collars, holeSurvey) : null), [onCollars, collars, holeSurvey]); // survey: #3582
+  const groundRows = mapGroundRows(collars, surfaceSamples, terrain); // TASKS.csv #4236 — the samples' elevations join the collars
+  const onCollars = interpretationOnCollars(layer || { interpretation: true }, terrain, groundRows);
+  const collarG = useMemo(() => (onCollars ? collarGround(groundRows, holeSurvey) : null), [onCollars, groundRows, holeSurvey]); // survey: #3582
   const groundAt = useMemo(() => (terrain ? (x, y) => terrainGroundAt(terrain, x, y) : collarG), [terrain, collarG]);
   // TASKS.csv #3044 — a click also snaps to a vertex of a shown map layer or an outcrop station (lib/viewer/interpretSnap.js): each on the ground
   // its layer is drawn on (its own z, else the terrain / the collars' ground, else its Elev.)
@@ -152,8 +154,9 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
           </select></label>
         {attitude && (
           <div style={{ display: "flex", gap: 6 }}>
-            <input value={angle} onChange={(e) => setAngle(e.target.value)} inputMode="decimal" placeholder={tr("{v} (optional)", { v: tr(attitude[2]) })} aria-label={tr(attitude[2])} title={tr(attitude[2])} style={{ ...smallSel, flex: 1, minWidth: 0, boxSizing: "border-box" }} />
-            <input value={direction} onChange={(e) => setDirection(e.target.value)} inputMode="decimal" placeholder={tr("{v} (optional)", { v: tr(attitude[3]) })} aria-label={tr(attitude[3])} title={tr(attitude[3])} style={{ ...smallSel, flex: 1, minWidth: 0, boxSizing: "border-box" }} />
+            {/* TASKS.csv #4255 — the comma-aware box: '45,5' reads as 45.5 (they were plain text boxes, and Finish answered a range sentence that named neither) */}
+            <NumberInput allowEmpty min={0} max={90} value={angle !== "" && Number.isFinite(Number(angle)) ? Number(angle) : null} onChange={(v) => setAngle(v == null ? "" : String(v))} placeholder={tr(attitude[2])} aria-label={tr(attitude[2])} title={tr("{v} (optional)", { v: tr(attitude[2]) })} wrapStyle={{ flex: 1, minWidth: 0 }} style={{ ...smallSel, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
+            <NumberInput allowEmpty min={0} max={360} value={direction !== "" && Number.isFinite(Number(direction)) ? Number(direction) : null} onChange={(v) => setDirection(v == null ? "" : String(v))} placeholder={tr(attitude[3])} aria-label={tr(attitude[3])} title={tr("{v} (optional)", { v: tr(attitude[3]) })} /* TASKS.csv #4256 (12) — the placeholder is the name alone: at Larger text 'Dip direction (opt' was cut; the title says optional */ wrapStyle={{ flex: 1, minWidth: 0 }} style={{ ...smallSel, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
           </div>
         )}
         {drawing.on && (

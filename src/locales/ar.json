@@ -11415,7 +11415,6 @@
   "No structure picks or outcrop measurements yet": "لا توجد بعد قياسات بنيوية في الثقوب ولا قياسات مكاشف",
   "{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.": "وُجّهت {n} من هذه القياسات من ألفا / بيتا مع قياس بيتا من خط {ref} الثقب، كما اختير عند الاستيراد (لا يذكر ملف البنى ذلك). لو عُلّم اللب على الخط الآخر لوقع كل منها في مكان آخر، بعشرات الدرجات لبعضها.",
   "Downhole: StrixViewer › Add layer › Structure planes.": "الثقوب: StrixViewer › إضافة طبقة › المستويات البنيوية.",
-  "Outcrop: Geological Mapping › Surface structures.": "المكاشف: رسم الخرائط الجيولوجية › البنيات السطحية.",
   "{n} alpha only (no beta): a plane needs both angles to be oriented": "{n} ألفا فقط (بلا بيتا): يحتاج المستوى إلى الزاويتين ليُوجَّه",
   "Nothing is plotted, so there is nothing to export.": "لا شيء مرسوم، فلا شيء للتصدير.",
   "Disabled: this mean pools {n} structure types (faults, veins, bedding…), which is not one orientation. Pick one structure type first.": "معطّل: يجمع هذا المتوسط {n} أنواع من البنى (صدوع، عروق، تطبّق…)، وهذا ليس اتجاهًا واحدًا. اختر نوع بنية واحدًا أولًا.",
@@ -16096,5 +16095,13 @@
   "{n} stray: not in mean or SD": "{n} شاذة: خارج المتوسط والانحراف المعياري",
   "More than 5 times off the median: another sample, not scatter.": "أكثر من 5 أضعاف عن الوسيط: عينة أخرى لا تشتت.",
   "Length-weighted, {v} of composites.": "مرجّح بالطول، {v} من المركّبات.",
-  "Each counts its whole length.": "يُحتسب كل منها بطوله الكامل."
+  "Each counts its whole length.": "يُحتسب كل منها بطوله الكامل.",
+  "Outcrop: Geological Mapping › Outcrop structures.": "المكاشف: رسم الخرائط الجيولوجية › بنى المكاشف.",
+  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} من عينات السطح تقع تحت التضاريس (حتى {m} م): تُرسم عليها.",
+  "{z} m, under the terrain: drawn on it at {g} m": "{z} م، تحت التضاريس: تُرسم عليها عند {g} م",
+  "(recorded {z}Z, under the terrain)": "(المسجل {z}Z، تحت التضاريس)",
+  "No dip column found.": "لم يُعثر على عمود الميل.",
+  "{name}: {rows} row — check the columns": "{name}: صف واحد ({rows}) — تحقق من الأعمدة",
+  "type": "نوع",
+  "types": "أنواع"
 }

@@ -22,6 +22,8 @@
 // values are skewed. TASKS.csv #1382 / #1401 (review #1352, Silvertip) — one medium at a time: the mean and SD are those of the
 // samples of the same medium, and a sample's neighbours are of its own medium. Pooled, soils beside mineralised rock chips
 // and regional streams made the whole soil line a 99 % hot spot.
+import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
+import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
 import { isLabMetaField } from "./labMetaFields.js"; // TASKS.csv #2089
 import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
@@ -150,7 +152,9 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const sorted = [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
     const kept = sorted.slice(0, FIELD_CLASS_MAX), rest = sorted.slice(FIELD_CLASS_MAX);
     const index = new Map(kept.map(([v], i) => [v, i]));
-    classes = kept.map(([v, k], i) => ({ label: `${v} (${k})`, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }));
+    const codeColours = assignCodeColours(kept.map(([v]) => v)); // #4244 — a code's colour comes from the code, not its rank
+    const flag = kept.length > 0 && kept.every(([v]) => v === "0" || v === "1"); // TASKS.csv #4245 — a 0 / 1 column: present / absent, as the logs' flags (#4188)
+    classes = kept.map(([v, k]) => (flag ? { label: `${v === "1" ? "present" : "absent"} (${k})`, color: v === "1" ? "#d1495b" : "#dde1e6" } : { label: `${v} (${k})`, color: codeColours.get(String(v).trim()) }));
     if (rest.length) classes.push({ label: `other (${rest.length} more values, ${rest.reduce((a, [, k]) => a + k, 0)} samples)`, color: "#9e9e9e" });
     samples.forEach((s, i) => { const v = textAttr(s, field); if (!v) return; const k = index.get(v); classOf[i] = k != null ? k : kept.length; });
     const missing = samples.filter((s) => !textAttr(s, field)).length;
@@ -230,17 +234,19 @@ function groupLabelOf(groupBy) {
 export function textAttrFields(samples, { maxDistinct = 200 } = {}) {
   const seen = new Map();
   for (const s of samples || []) for (const [k, v] of Object.entries(s.attrs || {})) { const t = String(v ?? "").trim(); if (!t) continue; (seen.get(k) || seen.set(k, new Set()).get(k)).add(t); }
-  return [...seen].filter(([, set]) => set.size >= 1 && set.size <= maxDistinct && [...set].some((t) => !/^-?\d+(\.\d+)?$/.test(t))).map(([k]) => k).sort();
+  // TASKS.csv #4245 — and a 0 / 1 column (the SWIR mineral flags: White_mica, Chlorite, Epidote), which holds no text: present / absent as two classes. NULL / NA cells are no value in it
+  const isFlagSet = (set) => { const vals = [...set].filter((t) => !isNoValue(t)); return vals.length > 0 && vals.every((t) => t === "0" || t === "1"); };
+  return [...seen].filter(([, set]) => set.size >= 1 && set.size <= maxDistinct && ([...set].some((t) => !/^-?\d+(\.\d+)?$/.test(t)) || isFlagSet(set))).map(([k]) => k).sort();
 }
-const textAttr = (s, field) => { const v = s.attrs?.[field]; const t = v == null ? "" : String(v).trim(); return t; };
+const textAttr = (s, field) => { const v = s.attrs?.[field]; const t = v == null ? "" : String(v).trim(); return isNoValue(t) && t !== "" ? "" : t; }; // #4245: a null word is no value
 export const FIELD_CLASS_MAX = 24;
 // a categorical palette (colour-blind friendlier than a hash), reused across fields
-export const CATEGORY_COLORS = ["#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f", "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#bab0ac", "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf", "#393b79", "#637939", "#8c6d31", "#843c39"];
+export { CATEGORY_COLORS }; // TASKS.csv #4244 — the palette lives in codeColour.js, which picks a code's colour
 export function anomalyLegendGroup(a) {
   if (!a) return null;
   const items = a.classes.map((c) => [c.label, c.color]);
   if (a.coherence) items.push(["small symbol: isolated anomaly", a.classes[a.classes.length - 1].color]);
-  items.push(["no value", a.noDataColor]);
+  if (!a.classOf?.length || Array.from(a.classOf).some((k) => !(k >= 0))) items.push(["no value", a.noDataColor]); // TASKS.csv #4256 (4) — not when every sample has a class
   return { key: "surface_anomaly", label: a.label, items, alwaysHead: true }; // the rule is printed even when it is the only group
 }
 

@@ -73,7 +73,11 @@ test("#843 legend: the rule as the label, one swatch per class, the isolated sym
   assert.equal(g.key, "surface_anomaly");
   assert.equal(g.label, a.label);
   assert.equal(g.alwaysHead, true);
-  assert.deepEqual(g.items.map((i) => i[0]).slice(-2), ["small symbol: isolated anomaly", "no value"]);
+  // TASKS.csv #4256 (4) — 'no value' only when a sample has none (every one has a class here)
+  assert.ok(a.classOf.every((k) => k >= 0));
+  assert.equal(g.items.at(-1)[0], "small symbol: isolated anomaly");
+  const missing = Int8Array.from(a.classOf); missing[0] = -1;
+  assert.deepEqual(anomalyLegendGroup({ ...a, classOf: missing }).items.map((i) => i[0]).slice(-2), ["small symbol: isolated anomaly", "no value"]);
   assert.equal(anomalyLegendGroup(null), null);
   assert.equal(anomalyClasses(grid(), { mode: "medium" }, { units }), null);
 });

@@ -14,6 +14,8 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #3939 — detail behind a cl
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
 import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #3368
+import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
+import { sampleCodeColours } from "../lib/sampleCodeColours.js"; // TASKS.csv #4244
 import { categoryColor, LAYER_META } from "../lib/layers.js"; // TASKS.csv #2572 — the logs' colour for a logged code
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3381 — a logged code's role (Modelling codes first)
 import { closesRing } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #2682 — one rule for the click and the 3D view's hover highlight
@@ -26,14 +28,15 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
   const { mapLayers, addMapLayer, updateMapLayer, terrain, collars, survey, voxelModels, surfaceSamples, layers, viewerUiState, modellingCodes } = useStore(); // layers, viewerUiState: #2572; modellingCodes: #3381
   // TASKS.csv #2572 — a unit named like a logged lithology code takes the logs' colour for it (as Subcrop from collars does)
   const loggedCodes = useMemo(() => new Set((layers?.litho || []).map((r) => String(r.value ?? "").trim()).filter(Boolean)), [layers?.litho]);
-  const colorOf = (u) => (loggedCodes.has(u) ? categoryColor(viewerUiState?.legendOverride?.litho?.[u], LAYER_META.litho, u) : null);
+  const sampleCodes = useMemo(() => sampleCodeColours(surfaceSamples), [surfaceSamples]); // TASKS.csv #4244 — the rock chips' own class colours: one code, one colour
+  const colorOf = (u) => (loggedCodes.has(u) ? categoryColor(viewerUiState?.legendOverride?.litho?.[u], LAYER_META.litho, u) : sampleCodes.get(u) || null);
   // TASKS.csv #2269 — with no terrain the clicks land on the scene's origin plane: the map goes at a stated plan elevation instead
   const plan = useMemo(() => (terrain ? null : planElevation({ collars, survey, voxelModels, surfaceSamples })), [terrain, collars, survey, voxelModels, surfaceSamples]);
   const mine = useMemo(() => mapLayers.filter(isDrawnGeologyLayer), [mapLayers]);
   const [layerPick, setLayerPick] = useState("");
   const layerId = layerPick || mine[0]?.id || NEW_LAYER;
   const layer = mine.find((l) => l.id === layerId) || null;
-  const onCollars = mapLayerOnCollars(layer || { drapeMode: "terrain" }, terrain, collars); // #3368
+  const onCollars = mapLayerOnCollars(layer || { drapeMode: "terrain" }, terrain, mapGroundRows(collars, surfaceSamples, terrain)); // #3368; #4236 — with the samples' elevations
   // TASKS.csv #2682 — imported polygon layers with a unit field, offered as 'Copy of …': the first polygon finished makes the copy
   const imported = useMemo(() => mapLayers.filter(offerableForDrawing), [mapLayers]);
   const copySrc = String(layerId).startsWith("copy:") ? imported.find((l) => `copy:${l.id}` === layerId) || null : null;
@@ -60,8 +63,9 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
       if (!notUnit.has(v)) { const role = roleOf(v); notUnit.set(v, role === "overburden" || role === "no recovery" || role === "ignore"); }
       if (!notUnit.get(v)) s.add(v);
     }
+    for (const code of sampleCodes.keys()) s.add(code); // TASKS.csv #4244 — the codes of the rock chips (Lith1, Lith2 ...): this project has no polygon layer and no log
     return [...s].sort();
-  }, [mapLayers, layers?.litho, modellingCodes]);
+  }, [mapLayers, layers?.litho, modellingCodes, sampleCodes]);
 
   const nameUnitText = tr("Name the unit before finishing the polygon."); // one string for the line under the Finish button and the double-click close (#4129; no new words)
   const finish = (closedOnFirst = false) => {
@@ -88,8 +92,10 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
   useEffect(() => { if (drawing.finishSeq !== seen.current) { seen.current = drawing.finishSeq; if (drawing.on) finish(); } });
   // TASKS.csv #2414 — a click on the first corner closes the ring (what the intro says): within 2 % of the outline's size, at least 1 m
   useEffect(() => {
-    if (!drawing.on || n < 4 || !unit.trim()) return;
-    if (closesRing(pts.slice(0, -1), pts[n - 1])) finish(true);
+    if (!drawing.on || n < 4) return;
+    if (!closesRing(pts.slice(0, -1), pts[n - 1], pts[n - 1].closeTolM)) return; // closeTolM: #4254 — 12 px at the click
+    if (!unit.trim()) { onUndo(); setMsg(nameUnitText); return; } // #4254 — with no unit named the closing click added a duplicate corner and never closed: it asks for the name instead
+    finish(true);
   }, [n]);
 
   const remove = (i) => { if (!layer) return; updateMapLayer(layer.id, () => ({ ...removeUnitPolygon(layer, i), id: layer.id })); };

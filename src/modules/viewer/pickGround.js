@@ -82,6 +82,12 @@ export function modelObjectOf(obj) {
 }
 // the hole a drawn object belongs to when it is the hole's own drawing (a trace chunk's hit, an interval tube, an assay mark), else null.
 // A collar marker is not one (a click on a collar is the collar, #2978 (7)).
+// TASKS.csv #4236 — a surface-sample or outcrop-measurement symbol (the scene groups "surface_samples" / "surfaceStructures"): drawn at the row's own
+// elevation, so a ground tool clicked on one took that elevation, not the ground under the cursor
+export function symbolObjectOf(obj) {
+  for (let n = obj; n; n = n.parent) if (n.parent?.name === "root" && (n.name === "surface_samples" || n.name === "surfaceStructures")) return true;
+  return false;
+}
 export function drillObjectOf(obj) {
   if (obj?.userData?.collarMarker) return null;
   for (let n = obj; n; n = n.parent) {

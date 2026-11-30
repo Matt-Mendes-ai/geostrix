@@ -163,7 +163,7 @@ import { sliceTraces, medianCollarPos, slabSummary, slabSummaryText } from "../l
 import AssayStaleBadge from "../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
 const buildVectorFeaturesOf = async (...a) => (await import("../lib/viewer/vectorFeatures.js")).buildVectorFeatures(...a); // TASKS.csv #1083; #4075 — startup size: loaded by the first vector export
 import { isRepeatClick } from "../lib/repeatClick.js"; // TASKS.csv #1152; #3159: not interpretation.js, which put the interpretation layers' code in startup
-import { syncInterpretPreview, hoverFirstCorner } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #1152; hover: #2682
+import { syncInterpretPreview, hoverFirstCorner, CLOSE_PX } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #1152; hover: #2682
 import { rayAtLevel, addLevelPlane } from "../lib/viewer/interpretLevel.js"; // TASKS.csv #3972
 import { mineralAsTubes, MNLGY_RADIUS } from "../lib/viewer/mineralDraw.js"; // TASKS.csv #3987
 import { tipWithMeaning } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #2816
@@ -228,6 +228,8 @@ import { gradeText } from "../lib/gradeText.js"; // #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #4190 — a '<2' result is '<2' in the tip and the card's headline
 import { pickOnView } from "./viewer/pickGround.js"; // #2574; #2447
 import { worldPointOnGround, groundCollarsFor, groundToolPoint } from "./viewer/worldPoint.js";
+import { sampleLabelChoices } from "../lib/viewer/sampleLabelChoices.js"; // TASKS.csv #4244
+import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236 — the samples' elevations join the collars in the no-terrain ground
 import { seeThroughPlan, SEE_THROUGH } from "../lib/viewer/seeThrough.js"; // TASKS.csv #4177 // TASKS.csv #3838 — bare ground on the surface the map is drawn on
 import { withMarkerViewport } from "../lib/viewer/collarMarkerShader.js"; // TASKS.csv #3855 — the capture's pixel floors
 import { syncHoleLabels, declutterHoleLabels, withEveryLabel, syncTextLabels, sampleLabelItems, redeclutter } from "../lib/viewer/holeLabels.js"; // withEveryLabel: #1770; syncTextLabels: #1443
@@ -1912,7 +1914,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   }, [pickCandidates]);
   // the hit list in world coordinates: the nearest drawn hit, else the ground the map is drawn on (no terrain: the collar surface, #3838), else the
   // reference level (plane: true) — viewer/worldPoint.js. Split out of raycastWorldPoint so the hover handler can reuse its hit list.
-  const groundCollarsRef = useRef(null); groundCollarsRef.current = groundCollarsFor(terrain, collars); // #3838
+  const groundCollarsRef = useRef(null); const mapGround = useMemo(() => mapGroundRows(collars, surfaceSamples, terrain), [collars, surfaceSamples, terrain]); // #4236 — the rows the no-terrain ground is built from
+  groundCollarsRef.current = groundCollarsFor(terrain, mapGround); // #3838; mapGround: #4236
   // TASKS.csv #4177 — holes under an opaque terrain on first sight: the terrain (and the images draped on it at their default) half see-through, once per terrain
   useEffect(() => {
     if (!terrain || !tracesRef.current?.length) return;
@@ -2261,7 +2264,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       const hoverHits = pickHits(raycasterRef.current);
       const worldPt = worldPointFromHits(raycasterRef.current, hoverHits);
       if (worldPt) setCursor(worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
-      hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current); // #2682 — a click here closes the unit polygon
+      hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current, CLOSE_PX * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 0)); // #2682; the reach in pixels: #4254 — a click here closes the unit polygon
       // hover tooltip on layer objects — real bug fixed here: intersectObjects() is given the raw
       // mesh children directly, and Raycaster skips only an object whose OWN .visible is false: a hidden layer's intervals were
       // hit-tested and gave the wrong tooltip. Only visible groups' children count here (as rendered).
@@ -4451,7 +4454,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
   // ---------- rebuild draped map layers (TASKS.csv #316) ----------
   // moved to lib/viewer/sceneBuilders.js syncMapLayers (TASKS.csv #693); its comments explain the build
-  useEffect(() => { if (mapLayerGroupRef.current && !buildDefer.skip()) syncMapLayers(mapLayerGroupRef.current, mapLayerMeshesRef.current, mapLayers, { origin: originRef.current, terrain, renderer: rendererRef.current, collars /* #2768 */ }); }, [mapLayers, collars, terrain, rebuildSeq, deferRound]);
+  useEffect(() => { if (mapLayerGroupRef.current && !buildDefer.skip()) syncMapLayers(mapLayerGroupRef.current, mapLayerMeshesRef.current, mapLayers, { origin: originRef.current, terrain, renderer: rendererRef.current, collars: mapGround /* #2768; #4236 */ }); }, [mapLayers, mapGround, terrain, rebuildSeq, deferRound]);
 
   // ---------- georeferenced section images (TASKS.csv #630) ----------
   // moved to lib/viewer/sceneBuilders.js syncSectionImages (TASKS.csv #693); its comments explain the build
@@ -5041,7 +5044,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!kind) return;
     const sizeNote = kind === "interval" ? tr("Default tube radius {radius} m.", { radius: meta.radius ?? MNLGY_RADIUS /* #3987 */ }) : kind === "plane" ? tr("Default disc radius 6 m.") : meta?.numeric ? tr("By default the marker grows with the value; this scales all of them.") : null;
     setStyleTarget({ key, kind, label: label || meta?.label || key, defaults: { opacity: kind === "interval" ? meta.opacity : kind === "plane" ? 0.55 : 1 }, sizeNote, colourKey: meta && !meta.numeric && key !== "geophys_pts" ? key : null,
-      labelChoices: key === "surface_samples" ? [["none", tr("No label")], ["id", tr("Sample ID")], ...(surfaceElements || []).map((e) => [`el:${e.symbol}`, e.symbol])] : null }); // labelChoices: TASKS.csv #1443
+      labelChoices: key === "surface_samples" ? sampleLabelChoices(surfaceElements, surfaceSamples) /* #4244 */ : null }); // labelChoices: TASKS.csv #1443
   };
   const openCustomStyle = (l) => {
     const intervals = (l.rows || []).filter((r) => r.to != null && !isNaN(r.to)).length;
@@ -5335,7 +5338,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!world) return;
     if (Number.isFinite(lvl)) world.z = lvl;
     const at = Date.now();
-    setInterpret((s) => (isRepeatClick(s.points[s.points.length - 1], { ...world, at }) ? { ...s, finishSeq: s.finishSeq + 1 } : { ...s, points: [...s.points, { ...world, at }] }));
+    const closeTolM = CLOSE_PX * (metresPerPixel(cameraRef.current, camState.current?.radius, mountRef.current.clientHeight) || 0); // TASKS.csv #4254 — a click this near the first corner closes a unit polygon
+    setInterpret((s) => (isRepeatClick(s.points[s.points.length - 1], { ...world, at }) ? { ...s, finishSeq: s.finishSeq + 1 } : { ...s, points: [...s.points, { ...world, at, closeTolM }] }));
   }, [groundPointFromHits, pickHits, layers, layerVisible, interpretOpen]);
   useEffect(() => { // the line being drawn, in the scene
     const scene = sceneRef.current; if (!scene) return;
@@ -6919,8 +6923,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             {surfaceSamples.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "2px 0", fontSize: "var(--font-size-sm)" }}>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setLayerVisible((p) => ({ ...p, surface_samples: !p.surface_samples }))} title={layerVisible.surface_samples ? tr("Hide") : tr("Show")} style={{ cursor: "pointer", color: layerVisible.surface_samples ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>{layerVisible.surface_samples ? <Eye size={13} /> : <EyeOff size={13} />}</div>
-                <span style={{ flex: 1, minWidth: 0, color: "var(--color-text)" }}>{tr("{n} surface samples", { n: surfaceSamples.length.toLocaleString() })}</span>
-                <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }}>{tr("kept a readable size at any zoom")}</span>
+                <span style={{ flexShrink: 0, whiteSpace: "nowrap", color: "var(--color-text)" }}>{tr("{n} surface samples", { n: surfaceSamples.length.toLocaleString() })}</span>{/* #4256 (1) — the count keeps its width; the note gives way, not the other way round */}
+                <span style={{ flex: 1, minWidth: 0, textAlign: "right", color: "var(--color-text-muted)" }}>{tr("kept a readable size at any zoom")}</span>
               </div>
             )}
             {surfaceSamples.length > 0 && <SurfacePlacementNotices counts={placementCounts} z={surfaceFlatZ} />}{/* #2485 (1) */}

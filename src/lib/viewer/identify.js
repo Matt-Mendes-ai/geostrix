@@ -30,9 +30,10 @@ const SKIP = new Set(["hole_id", "from", "to", "depth", "value", "values", "extr
 
 // TASKS.csv #2271 (review #2174) — an outcrop measurement and a surface sample as a geologist reads them: no internal keys (cls, zFlat,
 // zDraped, zOutside), the class by its label, and the elevation the row RECORDED (the clicked point on a disc is not it), or how it was placed
-const PLACEMENT_KEYS = new Set(["x", "y", "z", "zFlat", "zDraped", "zOutside", "cls"]);
+const PLACEMENT_KEYS = new Set(["x", "y", "z", "zFlat", "zDraped", "zOutside", "zBuried", "zOwn", "cls"]);
 export function recordedElevationField(row) {
   if (row?.zDraped) return [tr("Elevation"), tr("{z} m, from the terrain (no elevation in the file)", { z: num(row.z, 1) })];
+  if (row?.zBuried) return [tr("Elevation (recorded)"), tr("{z} m, under the terrain: drawn on it at {g} m", { z: num(row.zOwn, 1), g: num(row.z, 1) })]; // TASKS.csv #4235
   if (row?.zFlat) return [tr("Elevation"), tr("none in the file: drawn flat at {z} m", { z: num(row.z, 1) })];
   return Number.isFinite(row?.z) ? [tr("Elevation (recorded)"), metres(row.z)] : [tr("Elevation"), tr("none in the file")];
 }
@@ -60,11 +61,13 @@ export function elevationSourceField(c) {
   const how = { median: tr("assumed: median"), zero: tr("assumed: 0 m"), terrain: tr("assumed: terrain") }[c?.zAssumed];
   return how ? [tr("Elevation source"), how] : null;
 }
+// TASKS.csv #4256 (5) — a field named like an identifier (Sample_ID, Station No) is a label, not a quantity: 60010605, not 60,010,605
+const ID_KEY = /(^|[^a-z])(id|no|num|number)$/i;
 export function attributeFields(row, skip = SKIP) {
   const out = [];
   for (const [k, v] of Object.entries(row || {})) {
     if (skip.has(k) || k.startsWith("_") || v == null || v === "" || typeof v === "object" || typeof v === "function") continue;
-    out.push([k, typeof v === "number" ? (Number.isInteger(v) && Math.abs(v) < 100000 ? String(v) /* #3689 — a year, a hole number, an EPSG code: 1984, not 1,984 */ : num(v, 4)) : String(v)]);
+    out.push([k, typeof v === "number" ? (Number.isInteger(v) && (Math.abs(v) < 100000 || ID_KEY.test(k)) ? String(v) /* #3689 — a year, a hole number, an EPSG code: 1984, not 1,984 */ : num(v, 4)) : String(v)]);
   }
   return out;
 }

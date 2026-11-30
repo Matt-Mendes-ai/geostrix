@@ -5,7 +5,7 @@
 // underground), as Pick on view has since #2574. Moved out of ViewerModule (its worldPointFromHits).
 // TASKS.csv #1125 — the nearest hit that is actually DRAWN. three.js raycasting ignores .visible, so a hidden voxel model, a toggled-off layer, a hidden
 // hole or a filtered category was still hit: the object and every ancestor visible, and a material that is shown and not fully transparent.
-import { pickOnCollarSurface, drillObjectOf } from "./pickGround.js"; // drillObjectOf: #4173
+import { pickOnCollarSurface, drillObjectOf, symbolObjectOf } from "./pickGround.js"; // drillObjectOf: #4173; symbolObjectOf: #4236
 import { hitLabel } from "../../lib/viewer/hitLabel.js";
 import { collarsLookUnderground } from "../../lib/collarGround.js";
 
@@ -53,6 +53,10 @@ export function worldPointOnGround(ray, hits, origin, groundCollars = null) {
 // line corners and section ends tens of metres from the ground under the cursor, drawn well off the click, and nothing said so (#3838 / #3839 hold on bare
 // ground and collars). With no terrain (groundCollars set) the hits on a hole's own drawing are skipped, as Pick on view does (#3652), so the ray goes on to
 // the ground; a collar marker is kept (a click on a collar is the collar). With a terrain the terrain is hit first, as before. Same result shape.
+// TASKS.csv #4236 — and the hits on a sample or outcrop symbol are skipped with a terrain too: the symbol is drawn at the row's own elevation (a click on it took that
+// point, not the ground under the cursor), so the ray goes on to the ground
+// TASKS.csv #4234 — and the hits on a FLAT raster sheet (userData.flatRaster: not draped on a terrain), as Pick on view has skipped them since #2447: a line drawn over a
+// magnetic raster set flat by the user (or saved flat before #4176) took the point on the sheet at its RL, up to 150 m from the ground under the click
 export function groundToolPoint(ray, hits, origin, groundCollars = null) {
-  return worldPointOnGround(ray, groundCollars ? (hits || []).filter((h) => !drillObjectOf(h.object)) : hits, origin, groundCollars);
+  return worldPointOnGround(ray, (hits || []).filter((h) => !symbolObjectOf(h.object) && !h.object?.userData?.flatRaster && !(groundCollars && drillObjectOf(h.object))), origin, groundCollars);
 }

@@ -21,7 +21,7 @@ test("wiring: the map-layer drape samples the collar ground; the 3D View passes 
   assert.match(sb, /const onCollars = mapLayerOnCollars\(l, terrain, collars\);/); // every map layer since #3368
   assert.match(sb, /onCollars \? `collars:\$\{collarsKey\(collars\)\}`/);
   assert.match(sb, /const ground = collarGround\(collars\);\s*geometry = new THREE\.PlaneGeometry\(w, h, COLLAR_DRAPE_SEG, COLLAR_DRAPE_SEG\);/);
-  assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /syncMapLayers\([^)]*collars \/\* #2768 \*\/ \}\)/);
+  assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /syncMapLayers\([^)]*collars: mapGround \/\* #2768; #4236 \*\/ \}\)/);
   const p = readFileSync(new URL("../src/components/InterpretPane.jsx", import.meta.url), "utf8");
   assert.match(p, /tr\("No terrain: the lines are draped on the ground between the collars/);
   assert.match(p, /drapeMode: e\.target\.checked \? "flat" : "terrain"/);
