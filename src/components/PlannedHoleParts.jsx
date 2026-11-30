@@ -120,6 +120,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const [target, setTarget] = useState({ x: "", y: "", z: "" });
   const lastPreset = useRef(null);
   const [aimOpen, setAimOpen] = useState(false); // TASKS.csv #4070 part 3 — the aim-at-a-target fold, open when a target arrives
+  const lastSolved = useRef(null); // TASKS.csv #4287 (6) — the E / N the last Solve collar wrote
   const [handNote, setHandNote] = useState(null); // TASKS.csv #4271 — what arrived from the Evidence overlay / Undrilled zones, said where it lands
   const [upward, setUpward] = useState(false);
   // TASKS.csv #2651 — planned holes from a CSV: the rig sheet's columns (name, E, N, Elev, azimuth, dip, length), GeoStrix's own export included
@@ -182,7 +183,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     const fc = !pickedPoint.on && collarZ ? collarFillAt(collarZ, siteSpacing, pickedPoint.x, pickedPoint.y) : null; // #2100 — the click hit nothing; #3335 — judged by the site spacing
     if (fc?.far) { // #3335 — too far from any collar: the E / N are kept, no Elev is made up
       setDraft((p) => ({ ...p, x: Math.round(pickedPoint.x * 10) / 10, y: Math.round(pickedPoint.y * 10) / 10, z: "" }));
-      setZSource("typed"); setCollarNote({ warn: true, text: farText(fc) });
+      setZSource("typed"); setCollarNote({ warn: true, text: farText(fc) }); setPickInForm(false); // #4287 (5): the far note stands alone, not beside "Elev is the ground interpolated…"
     } else {
       const zc = fc?.z ?? NaN;
       setDraft((p) => ({ ...p, x: Math.round(pickedPoint.x * 10) / 10, y: Math.round(pickedPoint.y * 10) / 10, z: Number.isFinite(zc) ? zc : Math.round(pickedPoint.z * 10) / 10 }));
@@ -192,7 +193,12 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const applyFromCollar = (holeId) => {
     setFromCollarId(holeId);
     const c = collars.find((h) => h.hole_id === holeId);
-    if (c) { setDraft((p) => ({ ...p, name: p.name, x: c.x, y: c.y, z: c.z })); setZSource(`collar ${holeId}`); setCollarNote(null); } // zSource: #1835
+    if (c) {
+      setDraft((p) => ({ ...p, name: p.name, x: c.x, y: c.y, z: c.z })); setZSource(`collar ${holeId}`); setCollarNote(null); // zSource: #1835
+      // TASKS.csv #4287 (12) — a collar picked from the list takes its stored Elev; with a terrain loaded the terrain-based routes beside it read the terrain: said when they differ
+      const g = groundAt ? groundAt(Number(c.x), Number(c.y)) : NaN;
+      if (Number.isFinite(g) && Number.isFinite(Number(c.z)) && Math.abs(g - Number(c.z)) >= 1) setCollarNote({ warn: false, text: tr("Elev {z} is the collar's own; the terrain reads {g} m here.", { z: Math.round(Number(c.z) * 10) / 10, g: Math.round(g * 10) / 10 }) });
+    }
   };
   const targetReady = ["x", "y", "z"].every((k) => target[k] !== "" && !isNaN(Number(target[k])));
   const fromReady = draft.x !== "" && draft.y !== "" && draft.z !== "" && !isNaN(Number(draft.x)) && !isNaN(Number(draft.y)) && !isNaN(Number(draft.z));
@@ -226,10 +232,13 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     let judged = r && r.source === "terrain" && !groundAt && !underground ? judgedCollarZ(null, collarZ, siteSpacing, r.x, r.y) : null;
     if (judged?.far) {
       if (draft.z !== "" && !isNaN(Number(draft.z))) { r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: null, surfaceZ: Number(draft.z) }); judged = null; }
-      else { setCollarNote({ warn: true, text: tr("No collar placed: the ground here is interpolated {d} from the nearest collar, over {lim}. Type the Elev, or load a terrain.", { d: distanceText(judged.f.nearestM), lim: distanceText(judged.f.farLimM) }) }); return; }
+      else { // #4287 (6): the E / N of the previous solve are not left in the boxes, offered an Elev under a new target
+        if (lastSolved.current && Number(draft.x) === lastSolved.current[0] && Number(draft.y) === lastSolved.current[1]) setDraft((p) => ({ ...p, x: "", y: "", z: "" }));
+        setCollarNote({ warn: true, text: tr("No collar placed: the ground here is interpolated {d} from the nearest collar, over {lim}. Type the Elev, or load a terrain.", { d: distanceText(judged.f.nearestM), lim: distanceText(judged.f.farLimM) }) }); return; }
     }
     if (!r) { setCollarNote({ warn: true, text: ground ? tr("No collar: a line through the target at this dip does not reach the terrain; the target may be above the ground.") : tr("No collar: with no terrain the typed Elev stands for the ground, and it must be above the target for a downward hole.") }); return; }
     const zOut = judged?.f?.coarse ? Math.round(r.z) : Math.round(r.z * 10) / 10; // #3335 / #3818 — past one site spacing, to the metre
+    lastSolved.current = [Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10];
     setDraft((p) => ({ ...p, x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, z: zOut, length: Math.round((r.length + PAST_TARGET_M) * 10) / 10 }));
     const onCollars = r.source === "terrain" && !groundAt; // #2100 — 'terrain' from the solver means the ground function it was given
     setZSource(onCollars ? `solved on ${judged ? judged.source : "the ground interpolated between the collars (no terrain)"}` /* #3818 — with the nearest collar's distance */ : r.source === "terrain" ? "solved on the terrain" : "solved at the typed elevation");
@@ -383,7 +392,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
 }
 // TASKS.csv #3824 (1) (Scottie Gold review) — Az 400 and Dip -91 were accepted and stored as typed (the row read 'Az 40° / Dip -91°', the rig CSV carried 400 and -91): an azimuth is
 // wrapped to 0-360 and a dip held to -90..90 when the field is left (not while typing: '4' on the way to '40' stays '4')
-const wrapAz = (v) => ((v % 360) + 360) % 360, limitDip = (v) => Math.max(-90, Math.min(90, v));
+const wrapAz = (v) => Math.round((((v % 360) + 360) % 360) * 1e6) / 1e6 /* TASKS.csv #4287 (1): 289.7 came back as 289.70000000000005 */, limitDip = (v) => Math.max(-90, Math.min(90, v));
 function NumField({ label, value, onChange, placeholder, limit }) {
   return (
     <label style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-faint)" }}>

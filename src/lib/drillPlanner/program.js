@@ -98,6 +98,15 @@ function pointIndex(cell) {
 }
 
 // a candidate's composite centres (real coordinates), only those inside the target when it has one
+// TASKS.csv #4269 (Kendal review) — 'No hole fits the limits.' with the planner's own defaults: all 72 candidates from 3 pads were twins, because every hole fanned from a pad starts 0 m from that pad's
+// other holes and a 250 m hole keeps over half its length within the 127 m minimum spacing of them. A step-out from an existing pad is the normal next hole: the share is judged on the part of the
+// hole beyond the minimum spacing from its own collar (as SKIP_COLLAR_M and the shared-pad rule judge it, #3336). -> 0..1, the share of that part within minSpacing of a drilled or chosen point
+export function twinShare(c, step, near, minSpacing) {
+  const t0 = c.trace[0], pts = centres(c, step).filter((p) => Math.hypot(p.x - t0.x, p.y - t0.y, p.z - t0.z) > minSpacing);
+  if (!pts.length) return 0;
+  let k = 0; for (const p of pts) if (near.nearest(p.x, p.y, p.z, minSpacing)) k++;
+  return k / pts.length;
+}
 function centres(c, step) {
   const out = [], L = c.trace[c.trace.length - 1].md;
   for (let a = 0; a + step <= L + 1e-6; a += step) {
@@ -134,7 +143,7 @@ export function selectProgram(model0, candidates, rules, opts = {}) {
   const near = pointIndex(Math.max(5, minSpacing || 10)), drilledNear = pointIndex(50); // drilled and chosen (the twin test); drilled only (Why)
   const d = opts.drilled;
   if (d) for (let i = 0; i < d.x.length; i++) { near.add(d.x[i], d.y[i], d.z[i], d.ids?.[i] ?? ""); drilledNear.add(d.x[i], d.y[i], d.z[i], d.ids?.[i] ?? ""); }
-  const twin = (c) => { if (!minSpacing) return false; const pts = centres(c, step); if (!pts.length) return false; let k = 0; for (const p of pts) if (near.nearest(p.x, p.y, p.z, minSpacing)) k++; return k / pts.length > 0.5; };
+  const twin = (c) => !!minSpacing && twinShare(c, step, near, minSpacing) > 0.5; // #4269: beyond the minimum spacing from its own collar
   let model = model0;
   const state = new Map(); // id -> { pred, value } | { skip }
   const counts = { candidates: candidates.length, twins: 0, beyond: 0, scored: 0 };
@@ -211,8 +220,7 @@ export function scoreCandidates(model, candidates, rules, opts = {}) {
   if (d) for (let i = 0; i < d.x.length; i++) near.add(d.x[i], d.y[i], d.z[i], d.ids?.[i] ?? "");
   const out = {};
   candidates.forEach((c, i) => {
-    const pts = minSpacing ? centres(c, step) : [];
-    if (pts.length) { let k = 0; for (const p of pts) if (near.nearest(p.x, p.y, p.z, minSpacing)) k++; if (k / pts.length > 0.5) { out[c.id] = { skip: "twin" }; return; } }
+    if (minSpacing && twinShare(c, step, near, minSpacing) > 0.5) { out[c.id] = { skip: "twin" }; return; } // #4269
     const pred = predictHole(model, c.trace, rules, { step, searchRadius, realizations: runs, inside: c.inside, maxData: PROGRAM_DEFAULTS.screenData });
     out[c.id] = pred.beyond ? { skip: "beyond" } : { pred };
     if (i % 20 === 0) opts.onProgress?.((i + 1) / candidates.length);

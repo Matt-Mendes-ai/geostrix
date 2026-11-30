@@ -52,9 +52,11 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const [unticked, setUnticked] = useState(() => new Set());
   const [padE, setPadE] = useState(null), [padN, setPadN] = useState(null), [padZ, setPadZ] = useState(null);
   const siteSpacing = useMemo(() => drilledSiteSpacing(collars), [collars]);
+  // TASKS.csv #4269 — Max. length started from a fixed 250 m on a project whose holes run 395 to 605 m: it starts from the drilled median (to 50 m)
+  const autoMaxLength = useMemo(() => { const L = drilled.map((c) => Number(c.length)).filter((v) => v > 0).sort((a, b) => a - b); return L.length ? Math.max(100, Math.round(L[L.length >> 1] / 50) * 50) : PROGRAM_DEFAULTS.maxLength; }, [drilled]);
   const closed = useMemo(() => (surfaces || []).filter((s) => s.positions && s.indices && isMeshClosed(s.positions, s.indices).closed), [surfaces]);
   const [targetId, setTargetId] = useState("");
-  const [azStep, setAzStep] = useState(PROGRAM_DEFAULTS.azStep), [dipsText, setDipsText] = useState(PROGRAM_DEFAULTS.dips.join(", ")), [maxLength, setMaxLength] = useState(PROGRAM_DEFAULTS.maxLength);
+  const [azStep, setAzStep] = useState(PROGRAM_DEFAULTS.azStep), [dipsText, setDipsText] = useState(PROGRAM_DEFAULTS.dips.join(", ")), [maxLength, setMaxLength] = useState(null); // null: not typed, so the drilled holes' median length (autoMaxLength, #4269)
   const [type, setType] = useState("");
   const [maxHoles, setMaxHoles] = useState(PROGRAM_DEFAULTS.maxHoles), [perPad, setPerPad] = useState(PROGRAM_DEFAULTS.perPad), [maxMetres, setMaxMetres] = useState(null), [budget, setBudget] = useState(null);
   const autoSpacing = useMemo(() => minSpacingFrom(drilledSiteSpacing(collars)), [collars]);
@@ -87,9 +89,13 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   // the section's inputs as a program keeps them (pads by position: drilled pads' ids follow the collars and shift when one is added)
   const currentInputs = () => ({
     target: closed.find((s) => s.id === targetId)?.name || null, pads: pads.filter((p) => !unticked.has(p.id)).map((p) => ({ x: p.x, y: p.y })), newPads,
-    azStep: Math.max(5, Number(azStep) || PROGRAM_DEFAULTS.azStep), dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Number(maxLength) || PROGRAM_DEFAULTS.maxLength, type,
+    azStep: Math.max(5, Number(azStep) || PROGRAM_DEFAULTS.azStep), dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Number(maxLength ?? autoMaxLength) || PROGRAM_DEFAULTS.maxLength, type,
     limits: { maxHoles: Number(maxHoles) || PROGRAM_DEFAULTS.maxHoles, perPad: Number(perPad) || 0, maxMetres: Number(maxMetres) || 0, budget: hasRate ? Number(budget) || 0 : 0 }, minSpacing, rule, kappa,
   });
+  // TASKS.csv #4269 — when nothing fits, the line says why and what to change (it was in the folded More: 'From 72 candidates (72 twins …)')
+  const noFitText = (r) => {
+    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length, lower Min. spacing, or add a pad.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
+  };
   const suggest = () => runWith(currentInputs(), null);
   // TASKS.csv #3962 (P3) — a saved program re-run on today's data, as many holes as it still has to drill: What changed against them
   const rerun = (prog) => {
@@ -218,8 +224,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
         <summary style={{ cursor: "pointer" }}>{tr("Angles and limits: up to {n} holes", { n: maxHoles })}</summary>
       <div style={row}>
         <label style={label}>{tr("Azimuth step (°)")}<NumberInput value={azStep} min={5} max={180} onChange={setAzStep} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} style={{ width: "100%", fontSize: "var(--font-size-base)" }} /></label>
-        <label style={label}>{tr("Max. length (m)")}<NumberInput value={maxLength} min={10} onChange={setMaxLength} disabled={off} style={{ width: "100%" }} /></label>
+        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("A comma separates dips: write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
+        <label style={label}>{tr("Max. length (m)")}<NumberInput value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} style={{ width: "100%" }} /></label>
       </div>
       <div style={row}>
         <label style={label}>{tr("Hole type")}<input list="drill-program-types" value={type} onChange={(e) => setType(e.target.value)} disabled={off} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />
@@ -258,12 +264,12 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
             // TASKS.csv #3962 (P5) — suggested by an AI app (run_drill_planner) and not added yet: added here in one Undo step, as add_program_holes does
             if (prog.scenario && mine.length === 0) return (
               <div key={prog.id} data-drill-program-row="" style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                <span style={{ flex: 1 }}>{tr("Program of {date} by {by}: {n} holes suggested, not added.", { date: String(prog.date).slice(0, 10), by: prog.by || "?", n: v.holes.length })}</span>
+                <span style={{ flex: 1 }}>{tr(v.holes.length === 1 ? "Program of {date} by {by}: {n} hole suggested, not added." : "Program of {date} by {by}: {n} holes suggested, not added.", { date: String(prog.date).slice(0, 10), by: prog.by || "?", n: v.holes.length })}</span>
                 <button type="button" disabled={off} onClick={() => { try { undoCheckpoint?.(); } catch { /* no history */ } add_program_holes({ program_id: prog.id, holes: "all" }, { ...storeAll, plannedHoles }); try { undoCheckpoint?.(trRaw("Add the suggested drill program")); } catch { /* no history */ } }} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Add")}</button>
               </div>);
             return (
               <div key={prog.id} data-drill-program-row="" style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
-                <span style={{ flex: 1 }}>{tr("Program of {date}: {n} holes, {k} drilled.", { date: String(prog.date).slice(0, 10), n: mine.length, k: drilledN })}
+                <span style={{ flex: 1 }}>{tr(mine.length === 1 ? "Program of {date}: {n} hole, {k} drilled." : "Program of {date}: {n} holes, {k} drilled.", { date: String(prog.date).slice(0, 10), n: mine.length, k: drilledN })}
                   {v.stamp !== stampNow && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("New data since.")}</span>}</span>
                 <button type="button" onClick={() => rerun(prog)} disabled={off || !mine.length || drilledN === mine.length} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Re-run")}</button>
               </div>);
@@ -282,7 +288,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       {result && (
         <div data-program-result="" style={{ marginTop: 8 }}>
           <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4, marginBottom: 6 }}>
-            {result.chosen.length ? tr("{n} holes, {m} m, {cost}.", { n: result.chosen.length, m: Math.round(result.chosen[result.chosen.length - 1].cumMetres).toLocaleString(), cost: money(result.chosen[result.chosen.length - 1].cumCost) }) : tr("No hole fits the limits.")}
+            {result.chosen.length ? (() => { const n = result.chosen.length, m = Math.round(result.chosen[n - 1].cumMetres).toLocaleString(); /* TASKS.csv #4287 (2): no rate, no cost line that prints the metres again; one hole is not "1 holes" */ return result.money ? tr(n === 1 ? "{n} hole, {m} m, {cost}." : "{n} holes, {m} m, {cost}.", { n, m, cost: money(result.chosen[n - 1].cumCost) }) : tr(n === 1 ? "{n} hole, {m} m." : "{n} holes, {m} m.", { n, m }); })() : noFitText(result)}
           </div>
           <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
             {result.chosen.length > 0 && tr("Expected grade × metres, summed: {gt}; expected holes with an intercept: {hits}.", { gt: fmt(rows.reduce((t, r) => t + (r.pred?.gtMean || 0), 0)), hits: fmt(rows.reduce((t, r) => t + (r.pred?.pHit || 0), 0)) })}
@@ -294,7 +300,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
               <React.Fragment key={h.id}>
                 {i === above && i < rows.length && <li data-program-line="" style={{ borderTop: "2px dashed var(--color-warn-border)", margin: "4px 0", paddingTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Below the line: each hole worth under a quarter of the first.")}</li>}
                 <li data-program-hole="" style={{ marginBottom: 6, padding: "5px 7px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.4, opacity: i < above ? 1 : 0.65 }}>
-                  <div style={{ fontWeight: 600 }}>{tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) })}</div>
+                  <div style={{ fontWeight: 600 }}>{result.money ? tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) }) : tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cum: money(h.cumCost) })}</div>
                   {pred && !pred.beyond ? <div>{tr("A {p} % chance of an intercept; grade × metres, low / middle / high: {a} / {b} / {c}", { p: Math.round(pred.pHit * 100), a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) })}</div> : <div>{tr("Beyond the drilling: no prediction.")}</div>}
                   {pred && !pred.beyond && coverageNote(pred) && <div style={{ color: "var(--color-warn-text)" }}>{coverageNote(pred)}</div>}{/* #4270 */}
                   <div style={{ color: "var(--color-text-secondary)" }}>{why(h)}</div>
