@@ -16025,9 +16025,7 @@
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} بيانات تحليل: فُتح في استيراد التحاليل في الجيوكيمياء، الذي يسأل أي الأعمدة عناصر. ليست تحاليل؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
   "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "يبدو {name} جدول عينات سطحية (إحداثيات، بلا من / إلى، بلا معرّف ثقب)، لذا فُتح في استيراد العينات السطحية في الجيوكيمياء، حيث تختار العناصر. ليست عينات؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
   "Data credit": "مصدر البيانات",
-  "Values equal to half a stated '<' limit (likely '<' typed as numbers, not flagged): {list}.": "قيم تساوي نصف حد '<' مذكور (على الأرجح '<' كُتبت أرقامًا ولم توسم): {list}.",
-  "{symbol} {n} ({value} {unit}, half of <{limit})": "{symbol} {n} ({value} {unit}، نصف <{limit})",
-  "Over the limit, stored at it, flagged '>': {list}.": "فوق الحد، مخزنة عنده، موسومة '>': {list}.",
-  "{symbol} {n} (>{limit} {unit})": "{symbol} {n} (>{limit} {unit})",
-  " For surface samples, use Surface QAQC.": " لعينات السطح، استخدم Surface QAQC."
+  " For surface samples, use Surface QAQC.": " لعينات السطح، استخدم Surface QAQC.",
+  "Values at half a '<' limit, unflagged: {list}.": "قيم عند نصف حد '<'، غير موسومة: {list}.",
+  "'>' values stored at the limit: {list}.": "قيم '>' مخزنة عند الحد: {list}."
 }

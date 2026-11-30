@@ -16025,9 +16025,7 @@
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} são dados de análise: está aberto na importação de análises do Geoquímica, que pergunta quais colunas são elementos. Não são análises? Cancele lá e use + Adicionar camada CSV na barra lateral do StrixViewer (Todas as ferramentas) para importá-lo como camada.",
   "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} parece uma tabela de amostras de superfície (coordenadas, sem de / até, sem ID de furo), então foi aberta na importação de amostras de superfície da Geoquímica, onde você escolhe os elementos. Não são amostras? Cancele lá e use + Adicionar camada CSV na barra lateral do StrixViewer (Todas as ferramentas) para importá-la como camada.",
   "Data credit": "Crédito dos dados",
-  "Values equal to half a stated '<' limit (likely '<' typed as numbers, not flagged): {list}.": "Valores iguais à metade de um limite '<' indicado (provavelmente '<' digitados como números, sem marcação): {list}.",
-  "{symbol} {n} ({value} {unit}, half of <{limit})": "{symbol} {n} ({value} {unit}, metade de <{limit})",
-  "Over the limit, stored at it, flagged '>': {list}.": "Acima do limite, guardados nele, marcados '>': {list}.",
-  "{symbol} {n} (>{limit} {unit})": "{symbol} {n} (>{limit} {unit})",
-  " For surface samples, use Surface QAQC.": " Para amostras de superfície, use Surface QAQC."
+  " For surface samples, use Surface QAQC.": " Para amostras de superfície, use Surface QAQC.",
+  "Values at half a '<' limit, unflagged: {list}.": "Valores na metade de um limite '<', sem marcação: {list}.",
+  "'>' values stored at the limit: {list}.": "Valores '>' guardados no limite: {list}."
 }

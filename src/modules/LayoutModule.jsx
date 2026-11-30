@@ -66,6 +66,7 @@ const PX_PER_PT = 96 / 72;
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import LayoutStartCard from "../components/LayoutStartCard.jsx"; // TASKS.csv #3939 — the first screen, pictures first
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
+import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
 import StepPane, { StepNumbers } from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the viewport's side panel as steps
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #947
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #949

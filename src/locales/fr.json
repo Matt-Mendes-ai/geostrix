@@ -16025,9 +16025,7 @@
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} contient des analyses : il est ouvert dans l'import d'analyses de Géochimie, qui demande quelles colonnes sont des éléments. Ce ne sont pas des analyses ? Annulez-y et utilisez + Ajouter une couche CSV dans le panneau latéral de StrixViewer (Tous les outils) pour l'importer comme couche.",
   "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} ressemble à une table d'échantillons de surface (coordonnées, sans de / à, sans ID de sondage) : elle s'est ouverte dans l'import d'échantillons de surface de Géochimie, où vous choisissez les éléments. Pas des échantillons ? Annulez-y et utilisez + Ajouter une couche CSV dans la barre latérale de StrixViewer (Tous les outils) pour l'importer comme couche.",
   "Data credit": "Crédit des données",
-  "Values equal to half a stated '<' limit (likely '<' typed as numbers, not flagged): {list}.": "Valeurs égales à la moitié d'une limite '<' indiquée (probablement des '<' saisis comme des nombres, non marqués) : {list}.",
-  "{symbol} {n} ({value} {unit}, half of <{limit})": "{symbol} {n} ({value} {unit}, la moitié de <{limit})",
-  "Over the limit, stored at it, flagged '>': {list}.": "Au-dessus de la limite, conservés à celle-ci, marqués '>' : {list}.",
-  "{symbol} {n} (>{limit} {unit})": "{symbol} {n} (>{limit} {unit})",
-  " For surface samples, use Surface QAQC.": " Pour les échantillons de surface, utilisez Surface QAQC."
+  " For surface samples, use Surface QAQC.": " Pour les échantillons de surface, utilisez Surface QAQC.",
+  "Values at half a '<' limit, unflagged: {list}.": "Valeurs à la moitié d'une limite '<', non marquées : {list}.",
+  "'>' values stored at the limit: {list}.": "Valeurs '>' conservées à la limite : {list}."
 }

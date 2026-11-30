@@ -50,8 +50,8 @@ test("#4157 the import notice says both (and not for an element whose flag colum
   const g = read("src/modules/GeochemModule.jsx");
   assert.match(g, /f\.halfLimit\.filter\(\(h\) => !flagged\.has\(h\.symbol\)\)/);
   assert.match(g, /f\.above\.filter\(\(a\) => !flagged\.has\(a\.symbol\)\)/);
-  assert.match(g, /Values equal to half a stated '<' limit/);
-  assert.match(g, /Over the limit, stored at it, flagged '>'/);
+  assert.match(g, /Values at half a '<' limit, unflagged/);
+  assert.match(g, /'>' values stored at the limit/);
 });
 
 // ---------- #4155: the data credit field
@@ -59,8 +59,11 @@ test("#4155 the data credit is typed in the Project CRS pane and in Layout, one 
   const c = read("src/components/DataCreditField.jsx");
   assert.match(c, /setProjectDataCredit\?\.\(e\.target\.value\)/);
   assert.match(c, /value=\{project\?\.dataCredit \?\? ""\}/);
-  assert.match(read("src/modules/CartographyModule.jsx"), /<DataCreditField /);
-  assert.match(read("src/modules/LayoutModule.jsx"), /<DataCreditField /);
+  for (const f of ["src/modules/CartographyModule.jsx", "src/modules/LayoutModule.jsx"]) { // the live run found Layout crashing: used but never imported
+    const s = read(f);
+    assert.match(s, /<DataCreditField /);
+    assert.match(s, /import DataCreditField from "\.\.\/components\/DataCreditField\.jsx";/, f + " imports it");
+  }
   assert.match(read("src/lib/store.jsx"), /dataCredit && String\(dataCredit\)\.trim\(\) \? \{ \.\.\.rest, dataCredit: String\(dataCredit\) \} : rest/);
 });
 

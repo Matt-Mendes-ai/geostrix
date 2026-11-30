@@ -16025,9 +16025,7 @@
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} son datos de ensaye: está abierto en la importación de ensayes de Geoquímica, que pregunta qué columnas son elementos. ¿No son ensayes? Cancele allí y use + Añadir capa CSV en la barra lateral de StrixViewer (Todas las herramientas) para importarlo como capa.",
   "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} parece una tabla de muestras de superficie (coordenadas, sin desde / hasta, sin ID de sondaje), así que se abrió en la importación de muestras de superficie de Geoquímica, donde elige los elementos. ¿No son muestras? Cancele allí y use + Agregar capa CSV en la barra lateral de StrixViewer (Todas las herramientas) para importarla como capa.",
   "Data credit": "Crédito de los datos",
-  "Values equal to half a stated '<' limit (likely '<' typed as numbers, not flagged): {list}.": "Valores iguales a la mitad de un límite '<' indicado (probablemente '<' escritos como números, sin marcar): {list}.",
-  "{symbol} {n} ({value} {unit}, half of <{limit})": "{symbol} {n} ({value} {unit}, la mitad de <{limit})",
-  "Over the limit, stored at it, flagged '>': {list}.": "Sobre el límite, guardados en él, marcados '>': {list}.",
-  "{symbol} {n} (>{limit} {unit})": "{symbol} {n} (>{limit} {unit})",
-  " For surface samples, use Surface QAQC.": " Para muestras de superficie, use Surface QAQC."
+  " For surface samples, use Surface QAQC.": " Para muestras de superficie, use Surface QAQC.",
+  "Values at half a '<' limit, unflagged: {list}.": "Valores a la mitad de un límite '<', sin marcar: {list}.",
+  "'>' values stored at the limit: {list}.": "Valores '>' guardados en el límite: {list}."
 }
