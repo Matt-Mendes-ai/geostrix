@@ -425,7 +425,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
 
         <div style={{ padding: 16, overflow: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { changeSymbol(e.target.value); setExtraSymbols((p) => p.filter((s) => s !== e.target.value)); }} style={inp}>
+            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { changeSymbol(e.target.value); setExtraSymbols((p) => p.filter((s) => s !== e.target.value)); }} style={{ ...inp, width: "auto", minWidth: 130, maxWidth: "100%" }} /* TASKS.csv #4187 — the box sizes to its longest entry: 'Cu (10 m composites) (ppm)' was cut to 'Cu (10 m com' at Text size Larger */>
                 {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
