@@ -18,8 +18,9 @@ export default function MiddleName({ name, style = null, drop = "", onRename = n
   return (
     <span title={onRename ? tr("{name} (double-click to rename)", { name: full }) : full} onDoubleClick={onRename ? () => setEdit(full) : undefined} style={{ flex: 1, minWidth: 0, display: "flex", whiteSpace: "nowrap", ...(style || {}) }}>
       {s !== full && <span style={{ flexShrink: 0 }}>…</span>}
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{head}</span>
-      {tail && <span style={{ flexShrink: 0 }}>{tail}</span>}
+      {/* whiteSpace "pre": a flex item drops the space where head and tail meet ("Potassium(K) 50 m", found live for #4278) */}
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{head}</span>
+      {tail && <span style={{ flexShrink: 0, whiteSpace: "pre" }}>{tail}</span>}
     </span>
   );
 }
