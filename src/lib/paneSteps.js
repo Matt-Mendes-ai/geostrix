@@ -103,7 +103,8 @@ export function alterationResult(surfaces) {
   const p = v[v.length - 1].params;
   return { key: p.generatedAt || null, target: p.target, samples: p.samplePoints ?? null, altered: p.alteredSamplePoints ?? null,
     farShare: Number.isFinite(p.farFromLogs?.share) ? p.farFromLogs.share : null, beyondShare: Number.isFinite(p.beyondDrilling?.share) ? p.beyondDrilling.share : null,
-    closure: p.closure || null, cellM: p.cellSizeM ?? null, searchM: p.searchRadiusM ?? null };
+    closure: p.closure || null, cellM: p.cellSizeM ?? null, searchM: p.searchRadiusM ?? null,
+    volumeM3: Number.isFinite(p.volumeM3) && !p.volumeWithheld ? p.volumeM3 : null, withheld: p.volumeWithheld ? p.volumeWithheldWhy || "samples" : null }; // #4205 — the volume, or why there is none
 }
 
 // the Undrilled zones pane's Result step (#4070 part 3): a run's numbers -> { coveredPct, unitV, openV, zones, ignoredZones, drilled, planned } | null.

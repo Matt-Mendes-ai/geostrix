@@ -16065,5 +16065,15 @@
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو سجلات المسح أولًا: لا توجد فوهة محمّلة لها طول أو مسح، فلا عمق للشبكة.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو بيانات المسح أولًا: لا توجد بين الفوهات المحمّلة الـ{collars} فوهة لها طول أو مسح، فلا عمق للشبكة.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "{n} عينة فقط فوق حد الكشف الأدنى: عدد قليل جدًا لمعرفة أين تنفصل المحتويات.",
-  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % من العينات عند حد الكشف الأدنى ({f}): يُقرأ حد القطع من البقية."
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % من العينات عند حد الكشف الأدنى ({f}): يُقرأ حد القطع من البقية.",
+  "No volume: mostly far from the logs": "لا حجم: معظمه بعيد عن السجلات",
+  ", closed (no volume: mostly far from the logs)": "، مغلق (لا حجم: معظمه بعيد عن السجلات)",
+  "None: mostly far from the logs": "لا شيء: معظمه بعيد عن السجلات",
+  "None: misses its own samples": "لا شيء: لا يحوي عيّناته",
+  "{name}: about {v} m³.": "{name}: نحو {v} م³.",
+  "No volume: {p} % of this halo is over {d} m from the logs, so its size is the {r} m search's. A shorter search (Fine-tune) keeps it near them.": "لا حجم: {p} % من هذه الهالة أبعد من {d} م عن السجلات، فحجمها هو حجم البحث البالغ {r} م. بحث أقصر (ضبط دقيق) يبقيها قربها.",
+  "{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.": "{name}: لا حجم: {p} % منه أبعد من {d} م عن السجلات، فحجمه هو حجم البحث البالغ {r} م.",
+  "{name}: no volume: it holds only {n} of its {m} sample points.": "{name}: لا حجم: لا يحوي إلا {n} من نقاط عيّناته الـ {m}.",
+  "{p} % of it is over {d} m from the logs.": "{p} % منه أبعد من {d} م عن السجلات.",
+  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % منه أبعد من تباعد ثقب واحد ({s} م) عن السجلات."
 }

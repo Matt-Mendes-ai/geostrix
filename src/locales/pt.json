@@ -16065,5 +16065,15 @@
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importe primeiro os comprimentos dos furos ou os registros de desvio: nenhuma boca carregada tem comprimento ou desvio, então a grade não tem profundidade.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importe primeiro os comprimentos dos furos ou os dados de desvio: nenhuma das {collars} bocas carregadas tem comprimento ou desvio, então a grade não tem profundidade.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "Apenas {n} amostras acima do piso de detecção: poucas demais para ver onde os teores se separam.",
-  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % das amostras estão no piso de detecção ({f}): o teor de corte é lido do restante."
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % das amostras estão no piso de detecção ({f}): o teor de corte é lido do restante.",
+  "No volume: mostly far from the logs": "Sem volume: quase tudo longe dos registros",
+  ", closed (no volume: mostly far from the logs)": ", fechada (sem volume: quase tudo longe dos registros)",
+  "None: mostly far from the logs": "Nenhum: quase tudo longe dos registros",
+  "None: misses its own samples": "Nenhum: não contém as próprias amostras",
+  "{name}: about {v} m³.": "{name}: cerca de {v} m³.",
+  "No volume: {p} % of this halo is over {d} m from the logs, so its size is the {r} m search's. A shorter search (Fine-tune) keeps it near them.": "Sem volume: {p} % deste halo está a mais de {d} m dos registros, então seu tamanho é o da busca de {r} m. Uma busca mais curta (Ajuste fino) o mantém perto deles.",
+  "{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.": "{name}: sem volume: {p} % dele está a mais de {d} m dos registros, então seu tamanho é o da busca de {r} m.",
+  "{name}: no volume: it holds only {n} of its {m} sample points.": "{name}: sem volume: contém apenas {n} dos seus {m} pontos de amostra.",
+  "{p} % of it is over {d} m from the logs.": "{p} % dele está a mais de {d} m dos registros.",
+  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % dele está a mais de um espaçamento entre furos ({s} m) dos registros."
 }

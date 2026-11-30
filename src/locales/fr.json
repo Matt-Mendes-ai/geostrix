@@ -16065,5 +16065,15 @@
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les levés de déviation : aucun collet chargé n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les données de déviation : aucun des {collars} collets chargés n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "Seulement {n} échantillons au-dessus du plancher de détection : trop peu pour voir où les teneurs se séparent.",
-  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % des échantillons sont au plancher de détection ({f}) : la coupure est lue sur le reste."
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % des échantillons sont au plancher de détection ({f}) : la coupure est lue sur le reste.",
+  "No volume: mostly far from the logs": "Pas de volume : surtout loin des diagraphies",
+  ", closed (no volume: mostly far from the logs)": ", fermée (pas de volume : surtout loin des diagraphies)",
+  "None: mostly far from the logs": "Aucun : surtout loin des diagraphies",
+  "None: misses its own samples": "Aucun : manque ses propres échantillons",
+  "{name}: about {v} m³.": "{name} : environ {v} m³.",
+  "No volume: {p} % of this halo is over {d} m from the logs, so its size is the {r} m search's. A shorter search (Fine-tune) keeps it near them.": "Pas de volume : {p} % de ce halo est à plus de {d} m des diagraphies, sa taille est donc celle de la recherche de {r} m. Une recherche plus courte (Réglage fin) le garde près d'elles.",
+  "{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.": "{name} : pas de volume : {p} % se trouve à plus de {d} m des diagraphies, sa taille est donc celle de la recherche de {r} m.",
+  "{name}: no volume: it holds only {n} of its {m} sample points.": "{name} : pas de volume : il ne contient que {n} de ses {m} points d'échantillon.",
+  "{p} % of it is over {d} m from the logs.": "{p} % se trouve à plus de {d} m des diagraphies.",
+  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % se trouve à plus d'un espacement entre sondages ({s} m) des diagraphies."
 }

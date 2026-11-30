@@ -179,6 +179,20 @@ function altChoices(ctx) {
   }
   return [...by].map(([code, e]) => ({ code, holes: e.holes.size, rows: e.rows })).sort((a, b) => b.holes - a.holes || a.code.localeCompare(b.code));
 }
+// TASKS.csv #4205 (Kendal review) — the card ended on 'Built: Alteration halo: CHL … see the messages under the sidebar' for a halo 99 % far from the logs. One halo's
+// record (modellingRuns.js runAlterationModel's params) -> the card's lines
+const pctOf = (x) => Math.round(x * 100);
+export function haloResult(s) {
+  const p = s?.params || {}, far = p.farFromLogs, out = [];
+  if (p.volumeWithheldWhy === "far") out.push(tr("{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.", { name: s.name, p: pctOf(far?.share ?? 1), d: Math.round(far?.beyondM ?? 50), r: Math.round(p.searchRadiusM ?? 0) }));
+  else if (p.volumeWithheld) out.push(tr("{name}: no volume: it holds only {n} of its {m} sample points.", { name: s.name, n: p.samplesInside?.inside ?? 0, m: p.samplesInside?.of ?? 0 }));
+  else {
+    if (Number.isFinite(p.volumeM3)) out.push(tr("{name}: about {v} m³.", { name: s.name, v: fmtNum(p.volumeM3) }));
+    if (far?.share >= 0.05) out.push(tr("{p} % of it is over {d} m from the logs.", { p: pctOf(far.share), d: Math.round(far.beyondM) }));
+  }
+  if (p.beyondDrilling?.share >= 0.05) out.push(tr("{p} % of it is over one hole spacing ({s} m) from the logs.", { p: pctOf(p.beyondDrilling.share), s: p.beyondDrilling.holeSpacingM }));
+  return out;
+}
 export const ALTERATION = {
   id: "alteration",
   title: "Alteration halo",
@@ -206,6 +220,7 @@ export const ALTERATION = {
   ready: () => true,
   contacts: () => [],
   notes: () => [],
+  result: (made) => made.flatMap(haloResult), // TASKS.csv #4205 — the volume (or why there is none) and the two shares, from the run's record
   run: (api, value) => api.runAlterationModel(value),
   prefill: (api, value) => api.setAlterationTarget?.(value), // #4011 — the pane opens on the code
 };
