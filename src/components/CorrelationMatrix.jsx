@@ -152,10 +152,12 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   // TASKS.csv #3748 — the file's half-limit floor, read as Grade statistics reads it: an element mostly on one value gives coefficients about the detection limit
   const onFloor = useMemo(() => floorElements(assays, symbols, elementUnits), [assays, symbols, elementUnits]);
 
+  // TASKS.csv #4194 (9) — "199 surface samples" over a matrix of 194 that have a result: the samples counted are those holding a result for at least one of the elements shown
+  const surfaceWithResults = useMemo(() => (surface ? assays.filter((a) => symbols.some((s) => a.values?.[s] != null)).length : assays.length), [surface, assays, symbols]);
   const exportCSV = () => {
     const { rows, nRows } = correlationRows(symbols, matrix); // #1083 — rows in lib, tested
     // TASKS.csv #405 — the file says what it is: method, QAQC handling, pairwise n.
-    const basis = surface ? `# ${METHOD_LABEL[method]}; pairwise deletion; ${assays.length} surface samples (QC split off at import).` : `# ${METHOD_LABEL[method]}; pairwise deletion; QAQC inserts ${includeQAQC ? "INCLUDED" : `excluded (${qaqcCount} rows)`}; ${assays.length} intervals, not length-weighted.`; // #1799
+    const basis = surface ? `# ${METHOD_LABEL[method]}; pairwise deletion; ${surfaceWithResults} surface samples with a result (QC split off at import).` : `# ${METHOD_LABEL[method]}; pairwise deletion; QAQC inserts ${includeQAQC ? "INCLUDED" : `excluded (${qaqcCount} rows)`}; ${assays.length} intervals, not length-weighted.`; // #1799
     saveFile({ suggestedName: "correlation_matrix.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: `${basis}${symbols.some((s) => calcSyms.has(s)) ? `\n# Calculated, not measured: ${symbols.filter((s) => calcSyms.has(s)).join(", ")}` /* #2036 */ : ""}\n${toExportCsv(rows)}\n\n${toExportCsv(nRows)}` });
   };
 
@@ -165,7 +167,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
         <div style={header}>
           <div>
             <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{tr("Multi-element correlation matrix")}</div>
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{surface ? tr("{v}, pairwise deletion — {n} surface samples. Cells with fewer than {MIN_PAIRS} pairs are greyed.", { v: tr(METHOD_LABEL[method]), n: assays.length, MIN_PAIRS }) : tr("{v}, pairwise deletion — {assays} intervals{v2}. Cells with fewer than {MIN_PAIRS} pairs are greyed.", { v: tr(METHOD_LABEL[method]), assays: assays.length, v2: includeQAQC ? tr(" (QAQC inserts included)") : qaqcCount ? tr(", {qaqcCount} QAQC rows excluded", { qaqcCount }) : "", MIN_PAIRS })}</div>
+            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{surface ? tr("{v}, pairwise deletion — {n} surface samples. Cells with fewer than {MIN_PAIRS} pairs are greyed.", { v: tr(METHOD_LABEL[method]), n: surfaceWithResults, MIN_PAIRS }) : tr("{v}, pairwise deletion — {assays} intervals{v2}. Cells with fewer than {MIN_PAIRS} pairs are greyed.", { v: tr(METHOD_LABEL[method]), assays: assays.length, v2: includeQAQC ? tr(" (QAQC inserts included)") : qaqcCount ? tr(", {qaqcCount} QAQC rows excluded", { qaqcCount }) : "", MIN_PAIRS })}</div>
             {onFloor.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 2 }}>{tr("On the detection floor: {list}. Their coefficients are about the detection limit, not the rock.", { list: onFloor.slice(0, 8).map((f) => `${f.symbol} ${Math.round(f.share * 100)} %`).join(", ") + (onFloor.length > 8 ? ", …" : "") })}</div>}{/* #3748 */}
             {!surface && pxrfLeft > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft })}</div>}{/* #1673 */}
           </div>

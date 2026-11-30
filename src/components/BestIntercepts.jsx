@@ -116,6 +116,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   };
   const quantileOf = (sym, q, sig = 1) => { const p = quantileRaw(sym, q); return p == null ? null : Number(p.toPrecision(sig)); };
   const p90Of = (sym) => quantileOf(sym, 0.9);
+  const maxOf = (sym) => { let m = null; for (const a of assays) { const v = Number(a.values?.[sym]); if (Number.isFinite(v) && v > 0 && (m == null || v > m)) m = v; } return m; }; // TASKS.csv #4194 (2)
   const [cutoff, setCutoff] = useKeptState(keptScope, "bi.cutoff", () => p90Of(symbol) ?? 0.5);
   const kept0 = keptIn(keptScope);
   if (!kept0.has("bi.cutoffBySymbol")) kept0.set("bi.cutoffBySymbol", {});
@@ -127,7 +128,9 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(project?.name, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, project?.name]);
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
-    const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym) });
+    const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });
+    // TASKS.csv #4194 (1) — a number never crosses into another unit: the Including cut-off and the top cut go with the main cut-off when the element's unit changes (700 typed in ppm for Cu read 'Including (>= 7000000 ppm)' for S in %)
+    if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); }
     setSymbol(sym); setCutoff(r.cutoff); setSuggested(r.suggested ? r.cutoff : null);
     setCutoffNote(r.note ? { ...r.note, from: symbol, to: sym } : null);
   };
@@ -233,11 +236,12 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     if (!symbol) return [];
     const A = eqData ? eqData.rows : reportAssays, S = eqData ? eqData.symbol : symbol, U = eqData ? eqData.units : elementUnits;
     let rows = computeBestIntercepts(A, S, unit, U, { cutoff, maxInternalDilution, minLength, densityAt, topCut: topCutStored });
-    // TASKS.csv #402 — including sub-intercepts at the higher cutoff, same rules.
+    // TASKS.csv #402 — including sub-intercepts at the higher cutoff, same dilution rule. TASKS.csv #4185: NOT the parent's Min length: a high-grade core shorter than a bulk minimum
+    // (17.58 m @ 1,229 ppm inside 44.15 m @ 678 ppm under a 20 m minimum) is exactly what "including" reports, and every such line vanished.
     const incC = Number(includeCutoff);
     if (includeCutoff !== "" && Number.isFinite(incC) && incC > cutoff) {
       const stats = rows.stats;
-      rows = attachIncluding(rows, computeBestIntercepts(A, S, unit, U, { cutoff: incC, maxInternalDilution, minLength, densityAt }));
+      rows = attachIncluding(rows, computeBestIntercepts(A, S, unit, U, { cutoff: incC, maxInternalDilution, minLength: 0, densityAt }));
       rows.stats = stats;
     }
     const out = rows.filter((r) => interceptGradeLength(r) >= minGradeLen - 1e-9).map((r) => ({ // #2475
@@ -385,7 +389,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       ASSAY_READING_RULES,
       twEnabled ? `True width: from a ${twDipDir}/${twDip} (dip direction/dip) structure against hole traces desurveyed by ${desurveyMethod || "minimum curvature"}` : "True width: not computed (lengths are downhole)",
       domainLayer ? `Host domain from layer: ${domainExtra ? domainExtra.label : domainLayer}` : null,
-      incOn ? `Including sub-intercepts: cutoff ${includeCutoff} ${unit}, same dilution and minimum-length rules, attached to the containing intercept` : null,
+      incOn ? `Including sub-intercepts: cutoff ${includeCutoff} ${unit}, same dilution rule, no minimum length, attached to the containing intercept` : null,
       meqReady ? `Metal equivalent (prices and recoveries entered by the user, ${localDate() /* #2358 */}): ${metalEquivalentFormula(meqMetals)}. ${onEq ? `Intercepts are cut on ${gradeSym}, computed per sample; a sample missing any of the metals has no equivalent and is left out of the grade as unassayed.` : `Intercepts are cut on ${symbol} alone, not on the equivalent.`}` : null,
       extraSymbols.length ? `Also averaged over each intercept: ${extraSymbols.join(", ")}` : null,
       holeFilter.trim() ? `Holes shown: those containing "${holeFilter.trim()}"` : null, // #3565
@@ -424,7 +428,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
 
         <div style={{ padding: 16, overflow: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { changeSymbol(e.target.value); setExtraSymbols((p) => p.filter((s) => s !== e.target.value)); }} style={inp}>
+            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { changeSymbol(e.target.value); setExtraSymbols((p) => p.filter((s) => s !== e.target.value)); }} style={{ ...inp, width: "auto", minWidth: 130, maxWidth: "100%" }} /* TASKS.csv #4187 — the box sizes to its longest entry: 'Cu (10 m composites) (ppm)' was cut to 'Cu (10 m com' at Text size Larger */>
                 {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
@@ -465,7 +469,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
               <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples (standards/blanks/duplicates) in this report")}</label>
           )}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-            <label style={fieldLabel} title={tr("'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1).")}>{tr("Including at ≥")}<NumberInput allowEmpty min="0" value={includeCutoff === "" ? null : shownBox(Number(includeCutoff))} placeholder={tr("off")} onChange={(v) => setIncludeCutoff(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Including cutoff")} />
+            <label style={fieldLabel} title={tr("'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.")}>{tr("Including at ≥")}<NumberInput allowEmpty min="0" value={includeCutoff === "" ? null : shownBox(Number(includeCutoff))} placeholder={tr("off")} onChange={(v) => setIncludeCutoff(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Including cutoff")} />
             </label>
             <label style={fieldLabel} title={tr("A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.")}>{tr("Top cut ≤")}<NumberInput allowEmpty min="0" value={topCutKept === "" ? null : shownBox(Number(topCutKept))} placeholder={tr("uncut")} onChange={(v) => setTopCut(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Top cut")} />{/* #3747 */}
             </label>

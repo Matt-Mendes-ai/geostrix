@@ -5,7 +5,7 @@
 // (the scatter, the loadings, the clusters; Write, the gold primary). Why log-ratios and what the clusters mean moved into the Help card.
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
-import { elementCoverage, writeDomains, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
+import { elementCoverage, defaultDomainElements /* #4193 */, writeDomains, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
 import { geochemDomainsAsync } from "../lib/geochemDomainsClient.js"; // TASKS.csv #1797 — in a worker
 import { backdropProps, sel, th, td, label } from "../lib/modalStyles.js";
 import { fontSizes } from "../lib/theme.js";
@@ -23,7 +23,7 @@ export default function DomainsPanel({ onClose }) {
   const [busy, setBusy] = useState(false);
   const subset = useMemo(() => (medium === "all" ? surfaceSamples : surfaceSamples.filter((s) => s.medium === medium)), [surfaceSamples, medium]);
   const coverage = useMemo(() => elementCoverage(subset, surfaceElements, units), [subset, surfaceElements, units]); // #1522
-  const usable = coverage.symbols;
+  const usable = useMemo(() => defaultDomainElements(subset, surfaceElements, units, coverage.symbols), [subset, surfaceElements, units, coverage]); // TASKS.csv #4193 — assayed and not mostly on the floor
   const [chosen, setChosen] = useState(null);
   const symbols = chosen || usable;
   const [k, setK] = useState(3);

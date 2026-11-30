@@ -8,7 +8,7 @@
 //   - a Help-card slot: the header's "?" opens it, so the long explanations live there. Pass the card's content as a <details open> with a <summary> title: the word count reads a <details> body as folded (#3939);
 //   - a hint (one short sentence saying what is missing, or what to do) and an error, both shown under the step.
 // The parts are exported too, with the shared styles, so a dialog that cannot be steps yet looks like the same family.
-// steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, attrs? }, hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
+// steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, attrs? }, secondary?: { label, onClick, disabled? } (#4169: a plain button beside the primary), hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
 // (it needs to know it); panelStyle: extra panel styles merged last (a resizable dialog); help: node | null (a <details open>); error: string | null; title: the dialog's name; extra: header controls before the Help button.
 import React from "react";
 import { X } from "./icons.js";
@@ -92,6 +92,8 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)" }}>
           {/* TASKS.csv #4070 consistency pass (side 2) — a first step whose primary IS the dialog's close (an empty state's "Close") gets no Cancel beside it: two buttons that both close */}
           {i > 0 ? <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
+          {/* TASKS.csv #4169 — an action that belongs to a step but is not the way on (QAQC's "Export current view"): a plain button between Back and the primary, which then stays the way forward */}
+          {step.secondary && <button type="button" className="gs-btn" style={{ flex: 1.5 }} disabled={!!step.secondary.disabled} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
           <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={{ flex: 2 }} disabled={!!p.disabled} onClick={go}>{p.label}</button>
         </div>
       </div>

@@ -39,7 +39,7 @@ import { labelMargin, fitLabel } from "../lib/fitLabel.js"; // TASKS.csv #2714
 import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #2672
 import { logClasses, logClassRank, NO_READING } from "../lib/logClasses.js"; // TASKS.csv #2672
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3236
-import { overlapMeans, aboveCutoffRows, parseCutoffs, defaultCutoffs, gradeStatsCsvRows } from "../lib/cutoffTable.js"; // TASKS.csv #2912; csv: #3069
+import { overlapMeans, aboveCutoffRows, parseCutoffs, readCutoffs /* #4186 */, defaultCutoffs, gradeStatsCsvRows } from "../lib/cutoffTable.js"; // TASKS.csv #2912; csv: #3069
 import { interceptCutoffFor } from "../lib/interceptCutoff.js"; // TASKS.csv #3069
 import { drillThresholdOffers, sortedThresholdOffers } from "../lib/thresholds.js"; // TASKS.csv #3069 — the saved drill thresholds, offered as in Best intercepts; sorted: #3160
 import { fileCensoring, fileCeiling, markCeiling } from "../lib/qaqc.js"; // fileCeiling, markCeiling: #3729; // TASKS.csv #2913 — Thresholds' censoring rule; #3083: found on the file's results, as Thresholds does
@@ -286,7 +286,8 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const [alsoSyms, setAlsoSyms] = useState([]);
   const alsoShown = logSrc ? [] : alsoSyms.filter((x) => x !== symbol && activeElements.some((e) => e.symbol === x)); // a layer's readings have no other element (#3564)
   const cutDefaults = useMemo(() => defaultCutoffs({ median: overallStats?.median, q3: overallStats?.q3, p90: weightedPercentile(prob.vs, prob.ws, 90) }), [overallStats, prob]);
-  const cutTyped = parseCutoffs(cutText);
+  const cutRead = useMemo(() => readCutoffs(cutText), [cutText]); // TASKS.csv #4186 — what the box was read as, and what it could not read
+  const cutTyped = cutRead.values;
   const cutoffs = cutTyped.length ? cutTyped : cutDefaults;
   // TASKS.csv #3069 — offered, never applied: Best intercepts' cut-off for this element (this session) and the saved drill thresholds; a
   // click adds it to the cut-offs shown
@@ -516,6 +517,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                 <div style={label}>{tr("Above cut-off — {symbol} ({v})", { symbol: symLabel, v: dispLabel })}</div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>
                   <label style={{ display: "flex", alignItems: "center", gap: 5 }}>{tr("Cut-offs")}<input type="text" value={cutText} onChange={(e) => setCutText(e.target.value)} placeholder={cutDefaults.join(", ")} style={{ ...sel, width: 140 }} aria-label={tr("Cut-offs")} /></label>
+                  {cutText.trim() !== "" && <span role="status" style={{ fontSize: "var(--font-size-xs)", color: cutRead.rejected.length ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{cutRead.values.length ? tr("Read: {v}", { v: cutRead.values.map((x) => String(+x.toPrecision(12))).join(", ") }) : ""}{cutRead.values.length && cutRead.rejected.length ? " · " : ""}{cutRead.rejected.length ? tr("Ignored: {v}", { v: cutRead.rejected.join(", ") }) : ""}</span>}
                   <label style={{ display: "flex", alignItems: "center", gap: 5 }}>{tr("Also show")}<select value="" onChange={(e) => { const v = e.target.value; if (v) setAlsoSyms((a) => (a.includes(v) ? a : [...a, v])); }} style={sel} aria-label={tr("Also show")}>
                       <option value="">{tr("add an element…")}</option>
                       {activeElements.filter((e) => e.symbol !== symbol && !alsoShown.includes(e.symbol)).map((e) => <option key={e.symbol} value={e.symbol}>{elementOptionLabel(e.symbol, e.unit)}</option>)}
@@ -547,7 +549,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                     </table>
                   </div>
                 )}
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{tr("All domains together; means {v}. Without typed cut-offs: median, Q3 and P90.", { v: weightingActive ? tr("length-weighted") : tr("unweighted") }) /* #3754 (6) — surface samples have no core */}</div>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{tr("All domains together; means {v}. None typed: median, Q3, P90.", { v: weightingActive ? tr("length-weighted") : tr("unweighted") }) /* #3754 (6) — surface samples have no core */}</div>
               </div>
   ));
   const steps = [
@@ -669,7 +671,7 @@ function ProbPlot({ prob, cap, domainLabel, unit }) {
       {pct.map(([q, z]) => <text key={q} x={X(z)} y={h - pb + 13} textAnchor="middle" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{`${+(q * 100).toFixed(1)}%`}</text>)}
       <text x={w - pr} y={h - 2} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{tr("cumulative %")}</text>
       <text x={4} y={pt + 8} fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{unit}</text>
-      {lines.map(([v, name, c]) => <g key={name}><line x1={pl} x2={w - pr} y1={Y(T(v))} y2={Y(T(v))} stroke={c} strokeWidth={dashed(name) ? 1 : 1.6} strokeDasharray={dashed(name) ? "5 3" : undefined} /><text x={w - pr + 4} y={labelY.get(name)} fontSize={fontSizes.xs} fill={c}>{`${name} ${fmtV(v)}`}</text></g>)}
+      {lines.map(([v, name, c]) => <g key={name}><line x1={pl} x2={w - pr} y1={Y(T(v))} y2={Y(T(v))} stroke={c} strokeWidth={dashed(name) ? 1 : 1.6} strokeDasharray={dashed(name) ? "5 3" : undefined} /><text x={w - pr + 4} y={labelY.get(name)} fontSize={fontSizes.xs} fill={c}>{`${name} ${capText(v)}`}{/* TASKS.csv #4194 (4) — the text beside the plot says P99 = 1245 (4 figures, capText); the line said 1250 (3) */}</text></g>)}
       {prob.series.map((s, si) => { const c = PROB_COLOURS[si] || "#9aa5b3"; return <g key={s.key}>{thinToPixels(s.points, X, Y).map(([x, y], i) => <circle key={i} cx={X(x)} cy={Y(y)} r={1.7} fill={c} />)}</g>; })}{/* #1512 — one point per pixel, the tail kept */}
       {prob.series.length > 1 && prob.series.slice(0, PROB_COLOURS.length).map((s, si) => <text key={s.key} x={pl + 6} y={pt + 10 + si * 11} fontSize={fontSizes.xs} fill={PROB_COLOURS[si]}>{domainLabel(s.key)}</text>)}
     </svg>

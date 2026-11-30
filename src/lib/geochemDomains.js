@@ -10,6 +10,7 @@
 // lithology or regolith, which is the useful result here - populations to threshold within - not a mineral map.
 import { valueIn } from "./geochem.js";
 import { median } from "./arrayStats.js"; // TASKS.csv #1114 — the true median (mean of the middle two)
+import { floorElements, FLOOR_MAX_SHARE } from "./floorShare.js"; // TASKS.csv #4193
 
 // elements with a positive value in at least `minCoverage` of the samples, in the project's order
 // TASKS.csv #1522 (review #1497, Lawyers) — the coverage is taken over the MULTI-ELEMENT samples (a value for more than half of the
@@ -21,6 +22,13 @@ export function elementCoverage(samples, elements, units, minCoverage = 0.9) {
   const base = multi.reduce((c, m) => c + (m ? 1 : 0), 0);
   const symbols = base ? elements.filter((e, j) => has[j].reduce((c, v, i) => c + (v && multi[i] ? 1 : 0), 0) / base >= minCoverage).map((e) => e.symbol) : [];
   return { symbols, base, setAside: samples.length - base };
+}
+// TASKS.csv #4193 — the elements the Domains panel ticks first: the coverage rule above, and ASSAYED ones only (a calculated column such as K2O + Na2O repeats its parents in a log-ratio
+// analysis) that are not mostly on the file's detection floor (rhenium at 67 % one value was ticked beside 48 others): the rule the Anomaly score starts from. -> [symbol]
+export function defaultDomainElements(samples, elements, units, coverageSymbols = null) {
+  const cov = coverageSymbols || elementCoverage(samples, elements, units).symbols;
+  const floors = new Map(floorElements(samples, elements.filter((e) => !e.calculated).map((e) => e.symbol), units, 0.05).map((f) => [f.symbol, f.share]));
+  return cov.filter((sym) => !elements.find((e) => e.symbol === sym)?.calculated && (floors.get(sym) || 0) <= FLOOR_MAX_SHARE);
 }
 export function usableElements(samples, elements, units, minCoverage = 0.9) {
   return elementCoverage(samples, elements, units, minCoverage).symbols;

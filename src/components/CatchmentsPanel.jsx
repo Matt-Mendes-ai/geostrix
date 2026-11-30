@@ -10,7 +10,7 @@ import { Download } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #4042
 import { routeTerrainAsync } from "../lib/hydrologyClient.js";
-import { analyseCatchments, catchmentImage, streamNetwork, followUpGpx, catchmentBands, STREAM_MEDIA, DEFAULT_CATCHMENT_OPTS } from "../lib/catchments.js";
+import { analyseCatchments, catchmentImage, streamNetwork, followUpGpx, catchmentBands, streamMediaOf, DEFAULT_CATCHMENT_OPTS } from "../lib/catchments.js";
 import { pointTransform } from "../lib/reproject.js";
 import { exportCrs, exportXY, gridBandsToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #1021; a tied local grid: #2322
 import { gridToGeoTIFF, nodeGridGeometry, saveGeoTIFF } from "../lib/gridExport.js"; // TASKS.csv #854
@@ -29,7 +29,9 @@ const fmt = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v
 export default function CatchmentsPanel({ onClose }) {
   const { surfaceSamples, surfaceElements, terrain, mapLayers = [], geochemThresholds = [], addRaster, addBoundary, project } = useStore();
   const units = useMemo(() => Object.fromEntries(surfaceElements.map((e) => [e.symbol, e.unit])), [surfaceElements]);
-  const media = useMemo(() => { const have = new Set(surfaceSamples.map((s) => s.medium)); const st = STREAM_MEDIA.filter((m) => have.has(m)); return st.length ? st : [...have]; }, [surfaceSamples]);
+  // TASKS.csv #4192 — only samples taken from a stream: a rock chip is a piece of one outcrop and does not carry a catchment, so its "productivity" and "follow-up reach" mean nothing
+  // (199 rock chips were ranked as stream sediments when the project held no stream sample, the old fallback to every medium). With none, step 1 says so.
+  const media = useMemo(() => streamMediaOf(surfaceSamples), [surfaceSamples]);
   const [opts, setOpts] = useState(() => ({ ...DEFAULT_CATCHMENT_OPTS, medium: media[0] || "stream sediment", symbol: surfaceElements.find((e) => e.symbol === "Cu")?.symbol || surfaceElements[0]?.symbol || null }));
   const set = (p) => setOpts((o) => ({ ...o, ...p }));
   const [route, setRoute] = useState(null);
@@ -44,7 +46,7 @@ export default function CatchmentsPanel({ onClose }) {
     routeTerrainAsync(terrain).then((r) => { if (alive) { setRoute(r); setStatus({ ms: Math.round(performance.now() - t0) }); } }).catch((e) => alive && setStatus({ failed: e.message }));
     return () => { alive = false; };
   }, [terrain]);
-  const a = useMemo(() => (route && opts.symbol ? analyseCatchments(surfaceSamples, route, terrain, opts, { units, thresholds: geochemThresholds, mapLayers }) : null), [route, surfaceSamples, terrain, opts, units, geochemThresholds, mapLayers]);
+  const a = useMemo(() => (route && opts.symbol && media.length ? analyseCatchments(surfaceSamples, route, terrain, opts, { units, thresholds: geochemThresholds, mapLayers }) : null), [route, media, surfaceSamples, terrain, opts, units, geochemThresholds, mapLayers]);
   const polyLayers = mapLayers.filter((l) => l.geomType === "polygon" && l.features?.length);
   const lithoLayer = polyLayers.find((l) => String(l.id) === String(opts.lithoLayer));
   const unit = units[opts.symbol] || "ppm";
@@ -119,11 +121,12 @@ export default function CatchmentsPanel({ onClose }) {
     ) }];
     return <StepDialog title={heading} onClose={onClose} steps={one} at={0} onAt={() => {}} help={help} width="min(560px, 94vw)" overlayProps={backdropProps(onClose)} />;
   }
-  const routed = status === "routing" ? tr("Routing the terrain…") : status?.failed ? tr("Routing failed: {m}", { m: status.failed }) : route ? tr("Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells raised to fill depressions.", { w: route.w, h: route.h, dx: Math.round(route.dx), dy: Math.round(route.dy), ms: status?.ms ?? "—", f: route.filledCells.toLocaleString() }) : "";
+  const routed = status === "routing" ? tr("Routing the terrain…") : status?.failed ? tr("Routing failed: {m}", { m: status.failed }) : route ? tr("Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.", { w: route.w, h: route.h, dx: Math.round(route.dx), dy: Math.round(route.dy), ms: status?.ms ?? "—", f: route.filledCells.toLocaleString() }) : "";
   const noRoute = !route ? (status?.failed ? routed : tr("Routing the terrain…")) : "";
   const steps = [
-    { key: "sites", label: tr("Sites"), primary: { label: tr("Next: anomaly"), disabled: !route }, hint: noRoute, render: () => (
+    { key: "sites", label: tr("Sites"), primary: { label: tr("Next: anomaly"), disabled: !route || !media.length }, hint: noRoute, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+        {!media.length && <div role="status" style={note}>{tr("No stream samples.")}</div>}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <label style={ctl}>{tr("Sample type")}<select value={opts.medium} onChange={(e) => set({ medium: e.target.value })} style={{ ...sel, display: "block", marginTop: 4 }}>{media.map((m) => <option key={m} value={m}>{tr(m)}</option>)}</select></label>
           <label style={ctl}>{tr("Element")}<select value={opts.symbol || ""} onChange={(e) => set({ symbol: e.target.value })} style={{ ...sel, display: "block", marginTop: 4 }}>{surfaceElements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)})</option>)}</select></label>
