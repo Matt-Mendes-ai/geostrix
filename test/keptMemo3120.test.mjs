@@ -37,9 +37,9 @@ test("several roots, null roots, chains of different lengths kept apart, and a b
 
 test("wiring: the Geochem tab's derived samples and the plot's projection are kept", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  for (const re of [/keptMemo\(\[assays\], "kept"/, /keptMemo\(\[assaysKept\], `src\|\$\{plotSource\}\|\$\{hasPxrf\}`/, /keptMemo\(\[sourceAll\], `rows\|\$\{plotQc\}\|\$\{qcInSource\}`/,
-    /keptMemo\(\[sourceRows, assayElements\], `pair\|\$\{xyLead\}`/, /keptMemo\(\[assays\], "holeColors"/, /keptMemo\(\[assays, layers\?\.litho\], "lith"/,
-    /keptMemo\(\[sourceRows, sampleLith\], `plot\|/, /keptMemo\(\[plotted, assayElements, store\.layers, store\.customLayers(, store\.project\?\.displayUnits)?\], `stat\|/, /keptMemo\(\[plotted, diagram\], `count\|\$\{unitsKey\}`/]) assert.match(g, re);
+  for (const re of [/keptMemo\(\[assays\], "kept"/, /keptMemo\(\[assaysKept, surfaceRows\], `src\|\$\{plotSource\}\|\$\{hasPxrf\}/, /keptMemo\(\[sourceAll\], `rows\|\$\{plotQc\}\|\$\{qcInSource\}`/,
+    /keptMemo\(\[sourceRows, dEls\], `pair\|\$\{xyLead\}`/, /keptMemo\(\[assays\], "holeColors"/, /keptMemo\(\[dAssays, layers\?\.litho, rockField\], "lith"/,
+    /keptMemo\(\[sourceRows, sampleLith\], `plot\|/, /keptMemo\(\[plotted, dEls, store\.layers, store\.customLayers(, store\.project\?\.displayUnits)?\], `stat\|/, /keptMemo\(\[plotted, diagram\], `count\|\$\{unitsKey\}`/]) assert.match(g, re);
   const p = readFileSync(new URL("../src/components/GeochemPlot.jsx", import.meta.url), "utf8");
   assert.match(p, /keptMemo\(\[samples, diagram\], `proj\|\$\{JSON\.stringify\(elementUnits \|\| \{\}\)\}`/);
 });

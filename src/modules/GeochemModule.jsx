@@ -118,6 +118,7 @@ import { colourFields, fieldColouring, AXIS_SCALES } from "../lib/geochemXYColou
 import { axisOf, xyDiagram, xyStats, elementsWithoutValues, ternaryDiagram, TERNARY_LABEL, TERNARY_CAPTION } from "../lib/geochemXY.js"; // ternary: #3051 // TASKS.csv #1678; xyStats: #2353; elementsWithoutValues: #2719
 import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #1678
 import { keptMemo } from "../lib/keptMemo.js"; // TASKS.csv #3120 — the derived samples kept across tab visits
+import { surfaceDiagramRows, rockCodeFields, surfaceCodeMap } from "../lib/surfaceDiagramRows.js"; // TASKS.csv #4203 — the diagrams can read the surface samples
 import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #1445
 import { tieOf, fileToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320
 import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the samples' Source CRS
@@ -154,10 +155,23 @@ export default function GeochemModule() {
   const [diagramKept, setDiagramId] = useKeptState(keptScope, "geochem.diagramId", "boxplot");
   // TASKS.csv #3541 (Fireweed rehearsal) — before any assay is loaded the tab showed the VMS Alteration Box Plot, a diagram for one kind of deposit; the neutral X-Y scatter stands in
   // until there is data (the kept choice is untouched, so the opening check below still picks the box plot for a project that suits it)
-  const diagramId = !assayElements.length && diagramKept === "boxplot" ? "xy" : diagramKept;
+  // TASKS.csv #4203 (design: docs/ideas/geochem-diagram-source-switch.md) — what the diagrams read: the drill assays, or the surface samples (rock chips, soils) as a READ-ONLY view of new rows
+  // (lib/surfaceDiagramRows.js): no setter, import, QAQC or recalculation ever receives them (test/diagramSource4203 scans for it). Assays when both exist; the surface samples when only they do.
+  // The classification layers (Classify) always use the drill assays.
+  const [diagSourceKept, setDiagSource] = useKeptState(keptScope, "geochem.diagramSource", "assays");
+  const diagSurface = surfaceElements.length > 0 && surfaceSamples.length > 0 && (!assayElements.length || diagSourceKept === "surface");
+  const dEls = diagSurface ? surfaceElements : assayElements;
+  const surfaceRows = useMemo(() => (diagSurface ? keptMemo([surfaceSamples], "diagRows", () => surfaceDiagramRows(surfaceSamples)) : null), [diagSurface, surfaceSamples]);
+  const dAssays = diagSurface ? surfaceRows : assays;
+  const diagQc = (a) => (a._surface ? "regular" : classifyQAQCRow(a)); // QC inserts of a surface file are kept apart at the import (qcRecords), not among the samples
+  const [rockFieldKept, setRockField] = useKeptState(keptScope, "geochem.diagramRockField", "");
+  const rockFields = useMemo(() => (diagSurface ? rockCodeFields(surfaceSamples) : []), [diagSurface, surfaceSamples]);
+  const rockField = rockFields.includes(rockFieldKept) ? rockFieldKept : rockFields[0] || "";
+  const diagramId = !dEls.length && diagramKept === "boxplot" ? "xy" : diagramKept;
   // TASKS.csv #2205 (review #2174) — a one-element gold project opened on the Alteration Box Plot (a VMS diagram that plotted 0 of 10,757). On
   // the first look at a project whose assays lack the diagram's elements entirely, the tab opens on the X-Y scatter instead.
   const assaySymSet = useMemo(() => new Set(assayElements.map((e) => e.symbol)), [assayElements]);
+  const diagSymSet = useMemo(() => new Set(dEls.map((e) => e.symbol)), [dEls]); // TASKS.csv #4203 — the diagrams' elements; assaySymSet stays the classifiers'
   const methodMissing = (key) => (GEOCHEM_METHODS[key]?.requires || []).filter((sym) => !assaySymSet.has(sym));
   // TASKS.csv #4184 (first step; the source switch itself is #4203) — a classifier greyed for elements the DRILL assays lack, while the surface samples hold them all (rock chips with Zr, Nb, Y):
   // say so, since the diagrams and classifiers read drill assays only
@@ -165,15 +179,15 @@ export default function GeochemModule() {
   const needsReason = (key) => { const m = methodMissing(key); return tr("Needs {list} in the assays", { list: m.join(", ") }) + (m.length && m.every((x) => surfaceSymSet.has(x)) ? " " + tr("Surface samples have them, but classifiers read drill assays only.") : ""); };
   const openingChecked = useRef(false);
   useEffect(() => {
-    if (openingChecked.current || !assayElements.length) return;
+    if (openingChecked.current || !dEls.length) return;
     openingChecked.current = true;
     const req = ALL_DIAGRAMS[diagramId]?.requires || [];
-    if (req.length && req.some((sym) => !assaySymSet.has(sym))) { setDiagramId("xy"); return; }
+    if (req.length && req.some((sym) => !diagSymSet.has(sym))) { setDiagramId("xy"); return; }
     // TASKS.csv #2911 (WA iron review) — 147,659 iron-ore samples opened on the VMS Alteration Box Plot: on the default diagram, a project whose
     // log holds no volcanic code, or whose lead commodity is mined in bulk (Fe, Mn, Al), opens on the X-Y scatter (the lead against its partner)
     // TASKS.csv #4183 — and a project with NO lithology logged at all: the box plot reads a volcanic suite, and nothing here says the samples are one (99 % of a porphyry core sat at CCPI above 90 on the box plot, which showed the aqua-regia digestion, not the rock)
-    if (diagramId === "boxplot" && (!(layers?.litho || []).length || noVolcanicCodes((layers?.litho || []).map((r) => r.value)) || BULK_COMMODITIES.has(leadFor(assays, assayElements)))) setDiagramId("xy");
-  }, [assayElements]); // once per mount, on the project as loaded
+    if (diagramId === "boxplot" && (diagSurface || !(layers?.litho || []).length || noVolcanicCodes((layers?.litho || []).map((r) => r.value)) || BULK_COMMODITIES.has(leadFor(dAssays, dEls)))) setDiagramId("xy");
+  }, [dEls]); // once per mount, on the project as loaded
   const [xyX, setXyX] = useKeptState(keptScope, "geochem.xyX", ""); // #1678 — "el:Cu" or a numeric source key
   const [ternKeys, setTernKeys] = useKeptState(keptScope, "geochem.ternKeys", ["", "", ""]); // #3051 — the ternary's corners (top, bottom left, bottom right)
   const [ternK, setTernK] = useKeptState(keptScope, "geochem.ternK", ["1", "1", "1"]); // #3051 — each corner's factor
@@ -184,7 +198,8 @@ export default function GeochemModule() {
   const [colorField, setColorField] = useKeptState(keptScope, "geochem.colorField", ""); // #3585 — colour by a field of the Y layer
   const [xyFit, setXyFit] = useKeptState(keptScope, "geochem.xyFit", false); // TASKS.csv #3577 — a least-squares line of Y on X, with its equation
   const [xyMin, setXyMin] = useKeptState(keptScope, "geochem.xyMin", ""); // #2353 — the statistics over X >= this
-  const [colorMode, setColorMode] = useKeptState(keptScope, "geochem.colorMode", "hole"); // hole | element | lithology (#619) | uniform
+  const [colorModeKept, setColorMode] = useKeptState(keptScope, "geochem.colorMode", "hole"); // hole | element | lithology (#619) | uniform
+  const colorMode = diagSurface && colorModeKept === "hole" ? "uniform" : colorModeKept; // #4203 — a sample is not a hole
   // TASKS.csv #619 — plot only samples from chosen logged lithologies (null = every sample)
   const [lithFilter, setLithFilter] = useKeptState(keptScope, "geochem.lithFilter", null); // null | Set of codes (NOT_LOGGED = samples with no log)
   // TASKS.csv #1673 (review #1645, Copley) — the diagrams and the lithology filter plotted lab assays and pXRF readings together without
@@ -193,7 +208,7 @@ export default function GeochemModule() {
   const hasPxrf = useMemo(() => assays.some(isPxrfRow), [assays]);
   // TASKS.csv #3120 — keptMemo: the same arrays on a return to the tab (each useMemo below then hits too); a tab switch unmounts the module
   const assaysKept = useMemo(() => keptMemo([assays], "kept", () => (assays.some((a) => a.excluded === "total") ? assays.filter((a) => a.excluded !== "total") : assays)), [assays]); // #2506 — excluded in QAQC > Totals
-  const sourceAll = useMemo(() => keptMemo([assaysKept], `src|${plotSource}|${hasPxrf}`, () => (!hasPxrf || plotSource === "both" ? assaysKept : assaysKept.filter((a) => (plotSource === "pxrf" ? isPxrfRow(a) : !isPxrfRow(a))))), [assaysKept, hasPxrf, plotSource]);
+  const sourceAll = useMemo(() => keptMemo([assaysKept, surfaceRows], `src|${plotSource}|${hasPxrf}|${diagSurface}`, () => (diagSurface ? surfaceRows : !hasPxrf || plotSource === "both" ? assaysKept : assaysKept.filter((a) => (plotSource === "pxrf" ? isPxrfRow(a) : !isPxrfRow(a))))), [assaysKept, surfaceRows, diagSurface, hasPxrf, plotSource]); // surfaceRows: #4203
   // TASKS.csv #2027 (review #2013, Woodjam) — QC inserts (standards, blanks, duplicates) are not rocks: 109 CRM pulps and 56 blanks sat
   // among the drill samples on every diagram ('1964 of 1964 samples plotted'). Left out by default, as Grade stats / Best intercepts /
   // Compositing do (#219), with a tick to plot them.
@@ -211,15 +226,15 @@ export default function GeochemModule() {
     } catch (err) { setNotices((p) => [...p, errorNotice(String(err?.message || err))]); }
   };
   const headCounts = useMemo(() => { const qc = keptMemo([assays], "qcCount", () => { let k = 0; for (const a of assays) if (classifyQAQCRow(a) !== "regular") k++; return k; }); const calc = assayElements.filter((e) => e.calculated).length; return { n: assays.length - qc, qc, e: assayElements.length - calc, calc }; }, [assays, assayElements]);
-  const qcInSource = useMemo(() => keptMemo([sourceAll], "qcIn", () => sourceAll.filter((a) => classifyQAQCRow(a) !== "regular").length), [sourceAll]);
-  const sourceRows = useMemo(() => keptMemo([sourceAll], `rows|${plotQc}|${qcInSource}`, () => (plotQc || !qcInSource ? sourceAll : sourceAll.filter((a) => classifyQAQCRow(a) === "regular"))), [sourceAll, plotQc, qcInSource]);
+  const qcInSource = useMemo(() => keptMemo([sourceAll], "qcIn", () => sourceAll.filter((a) => diagQc(a) !== "regular").length), [sourceAll]);
+  const sourceRows = useMemo(() => keptMemo([sourceAll], `rows|${plotQc}|${qcInSource}`, () => (plotQc || !qcInSource ? sourceAll : sourceAll.filter((a) => diagQc(a) === "regular"))), [sourceAll, plotQc, qcInSource]);
   const [lithMenuOpen, setLithMenuOpen] = useState(false);
   useDismiss(lithMenuOpen, (n) => !!n?.closest?.("[data-lith-menu]"), () => setLithMenuOpen(false)); // TASKS.csv #3969 — also when a dialog opens
   const [colorElement, setColorElement] = useKeptState(keptScope, "geochem.colorElement", null);
   // TASKS.csv #1091 — the element to colour by: the one chosen, else Au, else the first. colorElement is set only when an
   // assay file is imported here, so an opened project or a sample showed "by element" with every point the uniform blue
   // while the drop-down displayed its first option.
-  const colorEl = colorElement && assayElements.some((e) => e.symbol === colorElement) ? colorElement : (assayElements.find((e) => e.symbol === "Au") || assayElements[0])?.symbol || null;
+  const colorEl = colorElement && dEls.some((e) => e.symbol === colorElement) ? colorElement : (dEls.find((e) => e.symbol === "Au") || dEls[0])?.symbol || null;
   const [assayModal, setAssayModal] = useState(null);
   const [certReview, setCertReview] = useState(null); // TASKS.csv #601
   const [surfaceModal, setSurfaceModal] = useState(null);
@@ -284,43 +299,44 @@ export default function GeochemModule() {
   });
   const svgRef = useRef(null);
 
-  const elementUnits = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]);
+  const elementUnits = useMemo(() => Object.fromEntries(dEls.map((e) => [e.symbol, e.unit])), [dEls]); // the diagrams' source (#4203)
+  const assayUnits = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]); // the drill assays': the classifiers, the certificate check, the import dialog
   // TASKS.csv #2957 — the units the project already stores an element in (surface samples first, then drill assays): a new file's oxide column takes that basis
   const projectUnits = useMemo(() => ({ ...Object.fromEntries(assayElements.filter((e) => !e.calculated).map((e) => [e.symbol, e.unit])), ...Object.fromEntries(surfaceElements.filter((e) => !e.calculated).map((e) => [e.symbol, e.unit])) }), [assayElements, surfaceElements]);
   // TASKS.csv #1678 — the X-Y scatter's axes: elements, then the numeric downhole logs and custom-layer fields (read at each sample's depth)
-  const xyChoices = useMemo(() => numericSourceChoices({ layers: store.layers, customLayers: store.customLayers, logValidRange: store.project?.logValidRange /* #3116 */, builtinFields: { labelOf: (k) => tr(LAYER_META[k]?.label || k) } /* #2915 */ }), [store.layers, store.customLayers, store.project?.logValidRange]);
+  const xyChoices = useMemo(() => (diagSurface ? [] : numericSourceChoices({ layers: store.layers, customLayers: store.customLayers, logValidRange: store.project?.logValidRange /* #3116 */, builtinFields: { labelOf: (k) => tr(LAYER_META[k]?.label || k) } /* #2915 */ })), [diagSurface, store.layers, store.customLayers, store.project?.logValidRange]); // #4203: a sample has no depth
   // TASKS.csv #2719 — with pXRF and lab results, an element measured by only one of them offered an empty axis in the other source:
   // the X / Y lists mark (and grey out) the elements with no value in the samples shown
-  const xyEmptyElements = useMemo(() => (diagramId === "xy" && hasPxrf ? elementsWithoutValues(sourceRows, assayElements.map((e) => e.symbol)) : new Set()), [diagramId, hasPxrf, sourceRows, assayElements]);
+  const xyEmptyElements = useMemo(() => (diagramId === "xy" && hasPxrf && !diagSurface ? elementsWithoutValues(sourceRows, dEls.map((e) => e.symbol)) : new Set()), [diagramId, hasPxrf, diagSurface, sourceRows, dEls]);
   // TASKS.csv #2193 (review #2174) — with one element Y defaulted to '' and the select showed its first option (Au) over an empty plot: the
   // second element, else the first downhole log (Au vs RQD / recovery), else the one element again; never a blank shown as a choice
   // TASKS.csv #2512 (review #2486) — the X-Y scatter opened on the file's first two columns (As on a lithium project): X is the project's lead
   // commodity (from the assay values, #2351), Y the next element correlationDefaults would tick
-  const xyLead = useMemo(() => leadFor(assays, assayElements), [assays, assayElements]);
+  const xyLead = useMemo(() => leadFor(dAssays, dEls), [dAssays, dEls]);
   // TASKS.csv #2741 — Y is the element that follows X most closely in the samples shown (|r| of the logs), not the fixed suite's next;
   // calculated elements are left out (a CuEq follows its Cu by construction)
-  const xyPair = useMemo(() => keptMemo([sourceRows, assayElements], `pair|${xyLead}`, () => { // #3120
-    const two = correlationDefaults(assayElements.map((e) => e.symbol), 2, { lead: xyLead });
+  const xyPair = useMemo(() => keptMemo([sourceRows, dEls], `pair|${xyLead}`, () => { // #3120
+    const two = correlationDefaults(dEls.map((e) => e.symbol), 2, { lead: xyLead });
     if (!two[0]) return two;
-    const partner = bestPartner(sourceRows, two[0], assayElements.filter((e) => !e.calculated).map((e) => e.symbol));
+    const partner = bestPartner(sourceRows, two[0], dEls.filter((e) => !e.calculated).map((e) => e.symbol));
     return [two[0], partner || two[1]].filter(Boolean);
-  }), [assayElements, xyLead, sourceRows]);
+  }), [dEls, xyLead, sourceRows]);
   const xyKeyX = xyX || (xyPair[0] ? `el:${xyPair[0]}` : ""), xyKeyY = xyY || (xyPair[1] ? `el:${xyPair[1]}` : xyChoices[0]?.key || (xyPair[0] ? `el:${xyPair[0]}` : ""));
   const xyAxes = useMemo(() => {
     if (diagramId !== "xy") return null;
-    const choice = (key) => { if (!key) return null; if (key.startsWith("el:")) { const e = assayElements.find((x) => x.symbol === key.slice(3)); return e ? { kind: "element", symbol: e.symbol, unit: displayUnitOf(store.project, e.symbol, e.unit) /* #3236 / #3290 — the project's display unit */ } : null; } return xyChoices.find((c) => c.key === key) || null; };
+    const choice = (key) => { if (!key) return null; if (key.startsWith("el:")) { const e = dEls.find((x) => x.symbol === key.slice(3)); return e ? { kind: "element", symbol: e.symbol, unit: displayUnitOf(store.project, e.symbol, e.unit) /* #3236 / #3290 — the project's display unit */ } : null; } return xyChoices.find((c) => c.key === key) || null; };
     const ctx = { layers: store.layers, customLayers: store.customLayers };
     return [axisOf(choice(xyKeyX), ctx), axisOf(choice(xyKeyY), ctx)];
-  }, [diagramId, xyKeyX, xyKeyY, xyChoices, assayElements, store.layers, store.customLayers, store.project?.displayUnits]);
+  }, [diagramId, xyKeyX, xyKeyY, xyChoices, dEls, store.layers, store.customLayers, store.project?.displayUnits]);
   // TASKS.csv #3051 — the ternary's corners: the user's, else the lead, its closest partner and the next element of the suite
-  const ternDefault = useMemo(() => { const three = correlationDefaults(assayElements.filter((e) => !e.calculated).map((e) => e.symbol), 3, { lead: xyLead }); return [...new Set([...xyPair, ...three])].slice(0, 3).map((s) => `el:${s}`); }, [assayElements, xyLead, xyPair]);
+  const ternDefault = useMemo(() => { const three = correlationDefaults(dEls.filter((e) => !e.calculated).map((e) => e.symbol), 3, { lead: xyLead }); return [...new Set([...xyPair, ...three])].slice(0, 3).map((s) => `el:${s}`); }, [dEls, xyLead, xyPair]);
   const ternKeysNow = [0, 1, 2].map((i) => ternKeys?.[i] || ternDefault[i] || "");
   const ternDiag = useMemo(() => {
     if (diagramId !== "ternary") return null;
-    const choice = (key) => { if (!key) return null; if (key.startsWith("el:")) { const e = assayElements.find((x) => x.symbol === key.slice(3)); return e ? { kind: "element", symbol: e.symbol, unit: e.unit } : null; } return xyChoices.find((c) => c.key === key) || null; };
+    const choice = (key) => { if (!key) return null; if (key.startsWith("el:")) { const e = dEls.find((x) => x.symbol === key.slice(3)); return e ? { kind: "element", symbol: e.symbol, unit: e.unit } : null; } return xyChoices.find((c) => c.key === key) || null; };
     const ctx = { layers: store.layers, customLayers: store.customLayers };
     return ternaryDiagram(ternKeysNow.map((k) => axisOf(choice(k), ctx)), ternK);
-  }, [diagramId, ternKeysNow.join("|"), (ternK || []).join("|"), xyChoices, assayElements, store.layers, store.customLayers]); // keys by value
+  }, [diagramId, ternKeysNow.join("|"), (ternK || []).join("|"), xyChoices, dEls, store.layers, store.customLayers]); // keys by value
   // TASKS.csv #2359 (review #2325) — an X-Y scatter that plots nothing ('0 of 569 samples plotted' for V on pXRF readings that never report it)
   // says which axis has no value in the samples shown, or that no sample has both
   const xyEmptyReason = (axes, rows, units) => {
@@ -330,7 +346,7 @@ export default function GeochemModule() {
   // TASKS.csv #2030 (review #2013) — a spider of two elements (La, Ce from a four-acid digestion) drew 247 two-point 'patterns' and counted
   // 1964 'plottable' samples: below SPIDER_MIN of its elements in the samples shown, the diagram says so instead of drawing
   const spiderPresent = useMemo(() => { const d = ALL_DIAGRAMS[diagramId]; return d?.spider ? d.order.filter((sym) => sourceRows.some((r) => Number.isFinite(r.values?.[sym]))) : null; }, [diagramId, sourceRows]);
-  const xyDiag = useMemo(() => (xyAxes ? keptMemo([sourceRows, assayElements, store.layers, store.customLayers, store.project?.displayUnits], `fit|${xyKeyX}|${xyKeyY}|${!!xyOne}|${xyScaleX}|${xyScaleY}`, () => xyDiagram(xyAxes[0], xyAxes[1], sourceRows, elementUnits, { oneToOne: !!xyOne, scaleX: xyScaleX, scaleY: xyScaleY /* #3585 */ })) : null), [xyAxes, sourceRows, elementUnits, xyOne, xyScaleX, xyScaleY]); // kept: #3120
+  const xyDiag = useMemo(() => (xyAxes ? keptMemo([sourceRows, dEls, store.layers, store.customLayers, store.project?.displayUnits], `fit|${xyKeyX}|${xyKeyY}|${!!xyOne}|${xyScaleX}|${xyScaleY}`, () => xyDiagram(xyAxes[0], xyAxes[1], sourceRows, elementUnits, { oneToOne: !!xyOne, scaleX: xyScaleX, scaleY: xyScaleY /* #3585 */ })) : null), [xyAxes, sourceRows, elementUnits, xyOne, xyScaleX, xyScaleY]); // kept: #3120
   // TASKS.csv #1091 (review #1016, software artist) — holes from the colour-blind-safe categorical palette, in name order
   // (golden-angle HSL at one lightness put neighbouring hues at the same lightness, not dichromat-safe)
   const holeColors = useMemo(() => keptMemo([assays], "holeColors", () => { // kept: #3120 (6,390 ids sorted with a numeric collation: 0.13 s a visit)
@@ -341,26 +357,27 @@ export default function GeochemModule() {
   }), [assays]);
 
   // TASKS.csv #619 — each sample's logged lithology (largest overlap with the 3D View's lithology log)
-  const sampleLith = useMemo(() => keptMemo([assays, layers?.litho], "lith", () => lithologyBySample(assays, layers?.litho)), [assays, layers?.litho]); // kept: #3120
+  const sampleLith = useMemo(() => keptMemo([dAssays, layers?.litho, rockField], "lith", () => (diagSurface ? surfaceCodeMap(surfaceRows, rockField) : lithologyBySample(assays, layers?.litho))), [dAssays, layers?.litho, diagSurface, surfaceRows, rockField, assays]); // kept: #3120; the samples' own code column: #4203
   const lithCounts = useMemo(() => keptMemo([sampleLith], "counts", () => lithologyCounts(sampleLith)), [sampleLith]);
-  const hasLithLog = (layers?.litho || []).length > 0;
+  const hasLithLog = diagSurface ? !!rockField : (layers?.litho || []).length > 0; // #4203: the samples' code column
   // TASKS.csv #1091 — a code is the colour it is everywhere else (3D view, strip log, section, Layout legend): the
   // lithology palette plus the user's legend edits. It was hsl by rank in this plot's counts, so it differed from the
   // 3D view and moved whenever the lithology filter changed the ranks.
   const lithOverride = viewerUiState?.legendOverride?.litho;
   const lithColors = useMemo(() => Object.fromEntries(lithCounts.map(([k]) => [k, k === NOT_LOGGED ? "#b8bec7" : lithOverride?.[k]?.color || colorForLithology(k)])), [lithCounts, lithOverride]);
   // TASKS.csv #2942 — the majors recalculated to 100 % volatile-free (an option, with at least MIN_MAJORS of them); samples missing one are left out
-  const anhMajors = useMemo(() => majorOxides(assayElements), [assayElements]);
+  const anhMajors = useMemo(() => majorOxides(dEls), [dEls]);
   const [anhydrous, setAnhydrous] = useKeptState(keptScope, "geochem.anhydrous", false);
   const anhydrousOn = !!anhydrous && anhMajors.length >= MIN_MAJORS;
   const plotted = useMemo(() => keptMemo([sourceRows, sampleLith], `plot|${lithFilter ? [...lithFilter].sort().join("\u0001") : "*"}|${anhydrousOn ? anhMajors.map((m) => m.symbol).join(",") : ""}`, () => { const rows = lithFilter ? sourceRows.filter((a) => lithFilter.has(sampleLith.get(a) ?? NOT_LOGGED)) : sourceRows; return anhydrousOn ? anhydrousRows(rows, anhMajors) : rows; }), [sourceRows, lithFilter, sampleLith, anhydrousOn, anhMajors]); // sourceRows: #1673; kept: #3120; anhydrous: #2942
   // TASKS.csv #2353 — n, Spearman, the median Y / X and the length-weighted ratio, over X >= the typed value
   // TASKS.csv #2909 (WA iron review) — the statistics line of the samples the plot draws: it read every sample ('n 147,659 · Spearman -0.96') under a
   // lithology filter showing 26,253 (three ore strands), the question the filter is for
-  const xyStat = useMemo(() => (xyAxes && xyAxes[0] && xyAxes[1] ? keptMemo([plotted, assayElements, store.layers, store.customLayers, store.project?.displayUnits], `stat|${xyKeyX}|${xyKeyY}|${xyMin}`, () => xyStats(xyAxes[0], xyAxes[1], plotted, elementUnits, { xMin: xyMin !== "" && Number.isFinite(Number(xyMin)) ? Number(xyMin) : null })) : null), [xyAxes, plotted, elementUnits, xyMin]); // kept: #3120
+  const xyStat = useMemo(() => (xyAxes && xyAxes[0] && xyAxes[1] ? keptMemo([plotted, dEls, store.layers, store.customLayers, store.project?.displayUnits], `stat|${xyKeyX}|${xyKeyY}|${xyMin}`, () => xyStats(xyAxes[0], xyAxes[1], plotted, elementUnits, { xMin: xyMin !== "" && Number.isFinite(Number(xyMin)) ? Number(xyMin) : null })) : null), [xyAxes, plotted, elementUnits, xyMin]); // kept: #3120
   // TASKS.csv #1519 — the holes plotted, for the on-screen key of 'by hole' (only worked out in that mode: 83,670 samples on Lawyers)
   const plottedHoles = useMemo(() => (colorMode === "hole" ? [...new Set(plotted.map((a) => a.hole_id))] : []), [colorMode, plotted]);
   const describeSample = (sm) => {
+    if (sm._surface) return [sm.sample_id, ...(sm.medium ? [sm.medium] : []), ...(rockField && sampleLith.get(sourceRow(sm)) ? [`${rockField}: ${sampleLith.get(sourceRow(sm))}`] : [])]; // #4203
     const num = (v) => (Number.isFinite(Number(v)) ? Number(v).toFixed(2).replace(/\.?0+$/, "") : "?");
     return [
       `${sm.hole_id}  ${num(sm.from)}–${num(sm.to)} m`,
@@ -377,12 +394,12 @@ export default function GeochemModule() {
   const colorUnitLabel = colorEl ? gradeUnitLabel(colorEl, colorUnit) : colorUnit; // TASKS.csv #3749 — the key says g/t for Au in ppm; the values stay in colorUnit
   const colorRange = useMemo(() => {
     if (colorMode !== "element" || !colorEl) return null;
-    const vals = assays.map((a) => valueIn(a, colorEl, colorUnit, elementUnits)).filter((x) => x != null);
+    const vals = dAssays.map((a) => valueIn(a, colorEl, colorUnit, elementUnits)).filter((x) => x != null);
     if (!vals.length) return null;
     const pos = vals.filter((v) => v > 0), min = pos.length ? arrMin(pos) : arrMin(vals), max = arrMax(vals);
     const stops = gradeStops(min, max);
     return { min, max, stops, log: min > 0 && max / min >= 100 };
-  }, [colorMode, colorEl, colorUnit, assays, elementUnits]);
+  }, [colorMode, colorEl, colorUnit, dAssays, elementUnits]);
   // TASKS.csv #1519 — one function per colour choice (not per render), so the plot's cached points image is redrawn only when the
   // colours change: a new function every render redrew 83,670 points on any re-render of this tab
   // TASKS.csv #3585 — colour by a field of the Y layer (the density method, the low-recovery flag, a year): the layer behind a Y axis that is not an element
@@ -421,9 +438,9 @@ export default function GeochemModule() {
   }, [xyDiag, xyFit, xyStat]);
   const diagram = diagramId === "xy" ? xyDiagFit || XY_ENTRY : diagramId === "ternary" ? ternDiag || TERNARY_ENTRY /* #3051 */ : ALL_DIAGRAMS[diagramId]; // xy: #1678
   // TASKS.csv #1392 — a volcanic-protolith diagram on mostly calcareous samples says so (see carbonateShare)
-  const carbShare = useMemo(() => carbonateShare(assays, elementUnits), [assays, elementUnits]);
+  const carbShare = useMemo(() => carbonateShare(dAssays, elementUnits), [dAssays, elementUnits]);
   // TASKS.csv #2911 — the volcanic diagrams say when no logged code is a volcanic rock (TAS drew alluvium and iron formation across its fields)
-  const noVolcanicLogged = useMemo(() => noVolcanicCodes((layers?.litho || []).map((r) => r.value)), [layers?.litho]);
+  const noVolcanicLogged = useMemo(() => { if (!diagSurface) return noVolcanicCodes((layers?.litho || []).map((r) => r.value)); const codes = [...new Set(sampleLith.values())].filter(Boolean); return codes.length > 0 && noVolcanicCodes(codes); }, [layers?.litho, diagSurface, sampleLith]);
   const volcanicNote = VOLCANIC_DIAGRAMS.includes(diagramId) && noVolcanicLogged ? tr("No logged lithology code here reads as a volcanic rock: this diagram's fields assume one, so they may not apply to these samples.") : "";
   const carbonateNote = VOLCANIC_DIAGRAMS.includes(diagramId) && carbShare != null && carbShare > 1 / 3 ? tr("{pct} % of the samples hold 10 % Ca or more (carbonate rock): this diagram assumes a volcanic protolith, so read it with care here.", { pct: Math.round(carbShare * 100) }) : "";
   // #1519 — how many samples the diagram can place: computed once per diagram / sample set, not on every render (it projected
@@ -433,7 +450,7 @@ export default function GeochemModule() {
   const censoredCount = useMemo(() => (diagram.ratio ? 0 : keptMemo([plotted, diagram], `cens|${diagramId}|${xyKeyX}|${xyKeyY}`, () => censoredSamples(plotted, diagram.spider ? diagram.order : diagramId === "xy" ? [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) : diagramId === "ternary" ? ternKeysNow.filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) /* #3051 */ : diagram.requires))), [plotted, diagram, diagramId, xyKeyX, xyKeyY]); // ratio: #2501, none plotted; xy (requires []): #2505
   const ratioLeftOut = useMemo(() => censoredLeftOut(diagram, plotted, elementUnits), [diagram, plotted, elementUnits]); // #2501
   const plottedCount = useMemo(() => keptMemo([plotted, diagram], `count|${unitsKey}`, () => (diagram.spider ? plotted.filter((a) => reeProfile(a, elementUnits, diagram.order, diagram.norm).some((p) => p.value != null)).length : plotted.filter((a) => { const p = diagram.project(a, elementUnits); return p && onAxes(diagram, p); }).length)), [diagram, plotted, elementUnits, unitsKey]); // kept: #3120; onAxes: #3231 — drawn, not only projected
-  const availableSymbols = new Set(assayElements.map((e) => e.symbol));
+  const availableSymbols = new Set(dEls.map((e) => e.symbol));
   const missingForDiagram = diagram.requires.filter((s) => !availableSymbols.has(s));
 
   // TASKS.csv #391 — the Harry property sample's assays (the same shipped file the 3D View's "Load sample
@@ -600,10 +617,10 @@ export default function GeochemModule() {
         if (v == null || !Number.isFinite(v)) continue;
         const db = assay.values?.[e.symbol];
         if (db == null) { fillable++; fillElements.add(e.symbol); continue; }
-        const c = convertUnit(v, e.unit, elementUnits[e.symbol] || e.unit);
+        const c = convertUnit(v, e.unit, assayUnits[e.symbol] || e.unit);
         if (Math.abs(c - db) > 0.02 * Math.max(Math.abs(c), Math.abs(db)) && Math.abs(c - db) > 1e-9) {
           mismatchCount++;
-          if (mismatchExamples.length < 4) mismatchExamples.push(`${assay.sample_id} ${e.symbol}: database ${db}, certificate ${c} ${elementUnits[e.symbol] || e.unit}`);
+          if (mismatchExamples.length < 4) mismatchExamples.push(`${assay.sample_id} ${e.symbol}: database ${db}, certificate ${c} ${assayUnits[e.symbol] || e.unit}`);
         }
       }
     }
@@ -1325,7 +1342,7 @@ export default function GeochemModule() {
     const trendBasis = { log: 0, chem: 0 }; // #2145 — how each AI-up sample was named
     if (altSetup?.source === FITTED_PROTOLITH) {
       const codes = new Set(altSetup.fitCodes || []);
-      const pts = labRows.filter((a) => codes.has(loggedCodeAt(a, altByHole))).map((a) => { const q = DIAGRAMS.boxplot.project(a, elementUnits); return q ? { ai: q.y, ccpi: q.x } : null; }).filter(Boolean);
+      const pts = labRows.filter((a) => codes.has(loggedCodeAt(a, altByHole))).map((a) => { const q = DIAGRAMS.boxplot.project(a, assayUnits); return q ? { ai: q.y, ccpi: q.x } : null; }).filter(Boolean);
       fitted = fitLeastAlteredBox(pts);
       if (!fitted) { setNotices((p) => [...p, errorNotice(tr("Choose more codes, or a protolith: a least-altered box needs at least 5 lab samples with Na, K, Mg, Ca and Fe, and only {n} lie in {codes}.", { n: pts.length, codes: [...codes].join(", ") || "—" }))]); return; }
     }
@@ -1339,7 +1356,7 @@ export default function GeochemModule() {
       }
       if (method.volcanicOnly && method.requires.every((el) => a.values?.[el] != null)) { const code = loggedCodeAt(a, lithoByHole); /* #2352: counted only where the classifier could run */ if (volcanic ? !volcanic.has(code ?? NOT_LOGGED_CODE) : isSedimentaryCode(code)) { const k = code || tr("no code logged") /* #2510 */; sedSkipped[k] = (sedSkipped[k] || 0) + 1; return null; } } // #2352: the ticked codes
       if (method.ratio) { const c = censoredOperand(a, method.requires); if (c) { bdlLeft[c] = (bdlLeft[c] || 0) + 1; return null; } } // #2501
-      let value = method.classify(a.values, elementUnits, a, opts);
+      let value = method.classify(a.values, assayUnits, a, opts);
       if (!value) return null;
       if (value === "SER" && altSetup) { value = nameAiUpTrend(value, trendRoles ? loggedCodeAt(a, altByHole) : null, trendRoles); trendBasis[value === "SER" ? "chem" : "log"]++; } // #2145
       counts[value] = (counts[value] || 0) + 1;
@@ -1380,7 +1397,7 @@ export default function GeochemModule() {
       : colorMode === "yfield" && yColouring ? yColouring.values.map((v) => ({ label: v, color: yColouring.colours.get(v), shape: "dot" })) /* #3585 */
       : [];
     const keyTitle = colorMode === "yfield" && yColouring ? `${yLayerChoice?.label || "Y layer"} › ${yColouring.field}` /* #3585 */ : colorMode === "hole" ? "Hole" : colorMode === "lithology" ? "Lithology" : colorMode === "element" ? `${colorEl} (${colorRange?.log ? "log" : "linear"} scale)` : "";
-    const pdx = partialDigestionFor(assayElements, diagram.requires); // #1518 — the warning travels with the exported figure
+    const pdx = partialDigestionFor(dEls, diagram.requires); // #1518 — the warning travels with the exported figure
     return geochemFurniture({ title: diagram.label, caption: (carbonateNote ? `${carbonateNote} ` : "") + (volcanicNote ? `${volcanicNote} ` : "") /* #2911 */ + (anhydrousOn ? `${tr("Major oxides recalculated to 100 % volatile-free.")} ` : "") /* #2942 */ + (pdx.length ? `${diagram.caption} ${tr("Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.", { list: pdx.map(([s, m]) => `${s} ${m}`).join(", ") })}` : diagram.caption), plotted: n, total: assays.length, spider: !!diagram.spider, hidden: lithFilter ? assays.length - plotted.length : null, keyTitle, keyItems, date: new Date().toISOString().slice(0, 10), censored: censoredCount }); // #1017 — in lib, tested; censored: #2018
   };
   const exportPlotSVG = () => {
@@ -1607,6 +1624,13 @@ export default function GeochemModule() {
       {/* main plot area */}
       <div className="ge-main" style={{ display: "flex", flexDirection: "column", padding: 20, overflow: "auto" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+          {assayElements.length > 0 && surfaceElements.length > 0 && surfaceSamples.length > 0 && ( /* TASKS.csv #4203 — the diagrams' samples: as Grade stats' Data source */
+            <select aria-label={tr("Data source")} title={tr("Classification layers always use the drill assays.")} value={diagSurface ? "surface" : "assays"} onChange={(e) => setDiagSource(e.target.value)} style={selectStyle}>
+              <option value="assays">{tr("Drillhole assays")}</option>
+              <option value="surface">{tr("Surface samples")}</option>
+            </select>
+          )}
+          {diagSurface && rockFields.length > 1 && <select aria-label={tr("Rock code")} value={rockField} onChange={(e) => setRockField(e.target.value)} style={selectStyle}>{rockFields.map((f) => <option key={f} value={f}>{f}</option>)}</select>}
           <select aria-label={tr("Diagram")} value={diagramId} onChange={(e) => setDiagramId(e.target.value)} style={selectStyle}>
             {[...Object.values(ALL_DIAGRAMS), XY_ENTRY, TERNARY_ENTRY /* #3051 */].map((d) => <option key={d.id} value={d.id}>{tr(d.label)}</option>)}
           </select>
@@ -1616,7 +1640,7 @@ export default function GeochemModule() {
                 <label key={axis} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{axis}
                   <select aria-label={tr("{axis} axis", { axis })} value={value} onChange={(e) => set(e.target.value)} style={{ ...selectStyle, padding: "5px 8px", maxWidth: 220 }}>
                     {!value && <option value="">{tr("— choose —")}</option>}{/* #2193 */}
-                    <optgroup label={tr("Elements")}>{assayElements.map((e) => { const none = xyEmptyElements.has(e.symbol), name = e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol; return <option key={e.symbol} value={`el:${e.symbol}`} disabled={none && value !== `el:${e.symbol}`}>{none ? tr("{name} — no value in these samples", { name }) : name}</option>; })}</optgroup>{/* none: #2719 */}
+                    <optgroup label={tr("Elements")}>{dEls.map((e) => { const none = xyEmptyElements.has(e.symbol), name = e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol; return <option key={e.symbol} value={`el:${e.symbol}`} disabled={none && value !== `el:${e.symbol}`}>{none ? tr("{name} — no value in these samples", { name }) : name}</option>; })}</optgroup>{/* none: #2719 */}
                     {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
                   </select>
                 </label>
@@ -1643,7 +1667,7 @@ export default function GeochemModule() {
                 <label key={i} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{corner}
                   <select aria-label={tr("{corner} corner", { corner })} value={ternKeysNow[i]} onChange={(e) => setTernKeys(ternKeysNow.map((k, j) => (j === i ? e.target.value : k)))} style={{ ...selectStyle, padding: "5px 8px", maxWidth: 180 }}>
                     {!ternKeysNow[i] && <option value="">{tr("— choose —")}</option>}
-                    <optgroup label={tr("Elements")}>{assayElements.map((e) => <option key={e.symbol} value={`el:${e.symbol}`}>{e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol}</option>)}</optgroup>
+                    <optgroup label={tr("Elements")}>{dEls.map((e) => <option key={e.symbol} value={`el:${e.symbol}`}>{e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol}</option>)}</optgroup>
                     {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
                   </select>
                   <span aria-hidden="true">×</span><NumberInput allowEmpty min="0" value={ternK?.[i] ?? "1"} onChange={(v) => setTernK([0, 1, 2].map((j) => (j === i ? (v == null ? "" : String(v)) : ternK?.[j] ?? "1")))} aria-label={tr("{corner} factor", { corner })} title={tr("A factor for this corner (0.01 for Ti/100, 3 for Y×3)")} style={{ ...selectStyle, width: 58, padding: "4px 6px" }} />
@@ -1652,15 +1676,15 @@ export default function GeochemModule() {
             </>
           )}
           {anhMajors.length >= MIN_MAJORS && !(ALL_DIAGRAMS[diagramId]?.spider) && ( /* TASKS.csv #2942 — volatile-free majors */
-            <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Scales each sample's major oxides to sum to 100 % (loss on ignition left out), as for TAS. Samples missing a major oxide are left out; ratios do not change.")}><input type="checkbox" checked={anhydrousOn} onChange={(e) => setAnhydrous(e.target.checked)} />{tr("Majors to 100 % volatile-free")}</label>
+            <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Scales major oxides to sum to 100 % (loss on ignition left out), as for TAS. Samples missing one are left out; ratios do not change.")}><input type="checkbox" checked={anhydrousOn} onChange={(e) => setAnhydrous(e.target.checked)} />{tr("Majors to 100 % volatile-free")}</label>
           )}
-          {hasPxrf && ( /* TASKS.csv #1673 — which rows the plot uses */
+          {hasPxrf && !diagSurface && ( /* TASKS.csv #1673 — which rows the plot uses; a surface sample has no such split */
             <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Portable XRF readings are screening numbers (zero-length points, 'not detected' zeros, bad readings), plotted apart from the lab assays unless you choose both.")}>{tr("Samples:")}<select aria-label={tr("Samples plotted")} value={plotSource} onChange={(e) => setPlotSource(e.target.value)} style={{ ...selectStyle, padding: "5px 8px" }}>
               <option value="lab">{tr("Lab assays")}</option><option value="pxrf">{tr("pXRF readings (screening)")}</option><option value="both">{tr("Lab + pXRF")}</option>
             </select></div>
           )}
           {qcInSource > 0 && ( /* TASKS.csv #2027 */
-            <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e", cursor: "pointer" }} title={tr("Standards, blanks and duplicates are left out of the diagrams, as they are of the grade tools. Tick to plot them, e.g. to see where a standard falls.")}>
+            <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e", cursor: "pointer" }} title={tr("Standards, blanks and duplicates are left out of the diagrams, as in the grade tools. Tick to plot them.")}>
               <input type="checkbox" checked={!!plotQc} onChange={(e) => setPlotQc(e.target.checked)} />{tr("Plot the {n} QC insert(s)", { n: qcInSource.toLocaleString() })}
             </label>
           )}
@@ -1683,7 +1707,7 @@ export default function GeochemModule() {
             )}
             {colorMode === "element" && (
               <select value={colorEl || ""} onChange={(e) => setColorElement(e.target.value)} style={{ ...selectStyle, padding: "5px 8px" }}>
-                {assayElements.map((el) => <option key={el.symbol} value={el.symbol}>{el.symbol}</option>)}
+                {dEls.map((el) => <option key={el.symbol} value={el.symbol}>{el.symbol}</option>)}
               </select>
             )}
             {/* TASKS.csv #1091 — the ramp's key: five values, log-spaced when the ramp is */}
@@ -1720,7 +1744,7 @@ export default function GeochemModule() {
                     <button type="button" onClick={() => setLithFilter(null)} className="gs-btn gs-btn--sm" style={{ padding: "3px 8px" }}>{tr("All")}</button>
                     <button type="button" onClick={() => setLithFilter(new Set())} className="gs-btn gs-btn--sm" style={{ padding: "3px 8px" }}>{tr("None")}</button>
                   </div>
-                  <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, maxWidth: 260, lineHeight: 1.4 }}>{tr("Counts every sample of the chosen source, with or without the plotted elements; a sample takes the code it overlaps most.")}</div>{/* TASKS.csv #2752 */}
+                  <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, maxWidth: 260, lineHeight: 1.4 }}>{tr("Counts every sample of the chosen source; a sample takes the code it overlaps most.")}</div>{/* TASKS.csv #2752 */}
                   {lithCounts.map(([code, n]) => {
                     const on = !lithFilter || lithFilter.has(code);
                     const toggle = () => setLithFilter((prev) => { const next = new Set(prev || lithCounts.map(([k]) => k)); if (next.has(code)) next.delete(code); else next.add(code); return next.size === lithCounts.length ? null : next; });
@@ -1742,7 +1766,7 @@ export default function GeochemModule() {
         <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginBottom: 10 }}>{tr(diagram.caption)}</div>
         {carbonateNote && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{carbonateNote}</div>} {/* #1392 */}
         {volcanicNote && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{volcanicNote}</div>} {/* #2911 */}
-        {(() => { const pd = partialDigestionFor(assayElements, diagram.requires); return pd.length ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })}</div> : null; })()}{/* #1518 */}
+        {(() => { const pd = partialDigestionFor(dEls, diagram.requires); return pd.length ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })}</div> : null; })()}{/* #1518 */}
 
         {assays.length > 0 && missingForDiagram.length > 0 && (
           <div style={{ padding: "10px 12px", background: "#241f14", border: "1px solid #4a3d1e", borderRadius: 8, fontSize: "var(--font-size-base)", color: "#d8c080", marginBottom: 12 }}>{tr("This diagram needs {requires} — missing {missingForDiagram}. Points that can't be projected are dropped.", { requires: diagram.requires.join(", "), missingForDiagram: missingForDiagram.join(", ") })}</div>
@@ -1774,8 +1798,8 @@ export default function GeochemModule() {
               {/* TASKS.csv #3939 — pictures first: what an assay file becomes here and the columns it needs; the tools in one line */}
               <DropDiagram picture="plot" data-empty-diagram="plot" drop={tr("Drop your assay file here")} caption={tr("Your file needs a hole ID, from, to and one column per element")} cells={[tr("Hole ID"), tr("From"), tr("To"), "Au, Cu…"]}
                 label={tr("A dropped assay file becomes diagrams. It needs a hole ID, from and to depths, and one column per element.")} tooltip={tr("Drag your assay file here to start.")} />
-              <div style={{ marginBottom: 8 }}>{tr("Diagrams, alteration indices, correlation, QAQC and compositing, for assays or pXRF.")}</div>
-              {surfaceSamples.length > 0 && <MoreFold>{tr("Thresholds, Grade stats, Correlation, Calc. element, SQL, Domains, Catchments and Surface QAQC in the ribbon above use your surface samples; StrixViewer and the Maps tab draw them.")}</MoreFold>}{/* #1086 */}
+              <div style={{ marginBottom: 8 }}>{tr("Diagrams, alteration indices, correlation, QAQC and compositing.")}</div>
+              {surfaceSamples.length > 0 && <MoreFold>{tr("The ribbon's tools and the diagrams use your surface samples; StrixViewer and the Maps tab draw them.")}</MoreFold>}{/* #1086 */}
             </EmptyState>
           </div>
         ) : (
@@ -1810,7 +1834,7 @@ export default function GeochemModule() {
       {assayModal && (
         <AssayImportModal
           modal={assayModal}
-          existingUnits={elementUnits}
+          existingUnits={assayUnits}
           onChange={setAssayModal}
           onCancel={() => setAssayModal(null)}
           onCommit={() => commitAssayImport(assayModal)}

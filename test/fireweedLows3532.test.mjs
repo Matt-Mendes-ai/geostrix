@@ -94,7 +94,7 @@ test("#3541 the sample footnote is one line per sample (the Macpass credit on it
   assert.match(read("../src/styles/app.css"), /\.ge-empty-actions > button \{ margin-left: 0 !important; \}/);
   const g = read("../src/modules/GeochemModule.jsx");
   assert.match(g, /const \[diagramKept, setDiagramId\] = useKeptState\(keptScope, "geochem\.diagramId", "boxplot"\);/);
-  assert.match(g, /const diagramId = !assayElements\.length && diagramKept === "boxplot" \? "xy" : diagramKept;/);
+  assert.match(g, /const diagramId = !dEls\.length && diagramKept === "boxplot" \? "xy" : diagramKept;/);
 });
 
 // ---- #3542

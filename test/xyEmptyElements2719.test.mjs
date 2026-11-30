@@ -13,6 +13,6 @@ test("an element measured only by the other source is found; one value is enough
 
 test("wired: only on the X-Y scatter of a project with pXRF; greyed out unless it is the current choice", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /diagramId === "xy" && hasPxrf \? elementsWithoutValues\(sourceRows, assayElements\.map\(\(e\) => e\.symbol\)\) : new Set\(\)/);
+  assert.match(g, /diagramId === "xy" && hasPxrf && !diagSurface \? elementsWithoutValues\(sourceRows, dEls\.map\(\(e\) => e\.symbol\)\) : new Set\(\)/);
   assert.match(g, /disabled=\{none && value !== `el:\$\{e\.symbol\}`\}>\{none \? tr\("\{name\} — no value in these samples", \{ name \}\) : name\}/);
 });

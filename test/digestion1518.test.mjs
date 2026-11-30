@@ -25,5 +25,5 @@ test("the warning names the resistant elements measured by a partial digestion o
 test("wired: the import keeps methods; the caption, the exported figure and the classifier notice warn", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(g, /methodsIn\(allRows, methodColumnFor\(/);
-  assert.equal((g.match(/partialDigestionFor\(assayElements, (diagram|method)\.requires\)/g) || []).length, 3);
+  assert.equal((g.match(/partialDigestionFor\((assayElements, method|dEls, diagram)\.requires\)/g) || []).length, 3); // #4203: the classifier reads the assays, the diagram its source
 });

@@ -16,7 +16,7 @@ test("noVolcanicCodes: a log of codes none of which is volcanic; false with a vo
 
 test("wiring: the default box plot opens on X-Y for such a log, no log at all (#4183) or a bulk lead; the volcanic diagrams carry the note", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /if \(diagramId === "boxplot" && \(!\(layers\?\.litho \|\| \[\]\)\.length \|\| noVolcanicCodes\(\(layers\?\.litho \|\| \[\]\)\.map\(\(r\) => r\.value\)\) \|\| BULK_COMMODITIES\.has\(leadFor\(assays, assayElements\)\)\)\) setDiagramId\("xy"\);/);
+  assert.match(g, /if \(diagramId === "boxplot" && \(diagSurface \|\| !\(layers\?\.litho \|\| \[\]\)\.length \|\| noVolcanicCodes\(\(layers\?\.litho \|\| \[\]\)\.map\(\(r\) => r\.value\)\) \|\| BULK_COMMODITIES\.has\(leadFor\(dAssays, dEls\)\)\)\) setDiagramId\("xy"\);/);
   assert.match(g, /const volcanicNote = VOLCANIC_DIAGRAMS\.includes\(diagramId\) && noVolcanicLogged \? tr\("No logged lithology code here reads as a volcanic rock/);
   assert.match(g, /\{volcanicNote && <div/);
   assert.match(g, /\(volcanicNote \? `\$\{volcanicNote\} ` : ""\) \/\* #2911 \*\//);
