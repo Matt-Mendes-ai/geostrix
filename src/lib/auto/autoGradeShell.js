@@ -32,6 +32,25 @@ import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_PAD_DEFAU
 export const CLEAR_VALLEY = 0.5;
 const BINS = 64;
 export const CELL_SHARE = 0.5, SEARCH_SPACINGS = 3;
+// TASKS.csv #4204 (Kendal review) — a few holes fanned from pads far apart: cells of half the pad spacing gave a 4 x 2 x 2 grid and a 'shell' of 2 triangles. The
+// spacing between holes is now read from the samples as well: the median distance from a sample to the nearest sample of another hole (holes from one pad
+// part as they go down), and the smaller of that and the pad spacing sizes the cells and the search. The cells also keep at least MIN_CELLS_ACROSS across
+// the drilled ground's middle dimension, and are never finer than two samples down the holes; the search never reaches past its longest side.
+export const MIN_CELLS_ACROSS = 8, GAP_SAMPLES = 600;
+// the median distance from a sample to the nearest sample of another hole (at most GAP_SAMPLES samples, evenly taken), or NaN
+export function sampleGap(placed) {
+  const pts = thin(placed, GAP_SAMPLES), d = [];
+  for (const p of pts) { let best = Infinity; for (const q of pts) { if (q.hole_id === p.hole_id) continue; const e = (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2; if (e < best) best = e; } if (Number.isFinite(best)) d.push(Math.sqrt(best)); }
+  d.sort((a, b) => a - b);
+  return d.length ? d[Math.floor(d.length / 2)] : NaN;
+}
+// the box of the placed samples: its three sides sorted, and the median sample length -> { dims: [small, mid, large], sampleM }
+export function drilledExtent(placed) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of placed) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; if (p.z < z0) z0 = p.z; if (p.z > z1) z1 = p.z; }
+  const lens = placed.map((s) => (fin(s.to) && fin(s.from) && s.to > s.from ? s.to - s.from : NaN)).filter(fin).sort((a, b) => a - b);
+  return { dims: [x1 - x0, y1 - y0, z1 - z0].sort((a, b) => a - b), sampleM: lens.length ? lens[Math.floor(lens.length / 2)] : 1 };
+}
 
 // -> { cut (a log10 grade), clear (a valley between two peaks), valley (its height / the smaller peak's) } | null
 export function bestSplit(logs, weights) {
@@ -111,8 +130,11 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
     reasons.push(because("cells", "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
     return autoResult({ cutoff, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);
   }
-  const searchRadius = searchStep(SEARCH_SPACINGS * spacing);
-  const want = cellStep(CELL_SHARE * spacing); // rounded down, it stays above a quarter of the spacing
+  // #4204 — the spacing between holes as the samples see it, when it is the smaller; the drilled ground's own size as a guard
+  const ext = drilledExtent(placed), gap = sampleGap(placed), between = fin(gap) && gap < spacing ? gap : spacing;
+  const searchRadius = searchStep(Math.min(SEARCH_SPACINGS * between, Math.max(ext.dims[2], between)));
+  const across = ext.dims[1] / MIN_CELLS_ACROSS, bySpacing = CELL_SHARE * between, held = between < spacing || across < bySpacing;
+  const want = cellStep(Math.max(2 * ext.sampleM, Math.min(bySpacing, across))); // rounded down, it stays above a quarter of the spacing
   let cellSize = want, grid = shellBlocks(placed, cutoff, { cell: cellSize, search: searchRadius, padM, tight });
   // over the budget: the cells grow until the blocks fit (a cube-root guess, then a step at a time)
   for (let k = 0; k < 60 && grid.blocks > budget; k++) {
@@ -122,6 +144,7 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   }
   const refit = cellSize > want;
   if (refit) reasons.push(because("cellSize", "Cells {c} x {c} m: half your {s} m drill spacing ({w} m) would need more blocks than the {b}-block budget here, so the cells are the finest that fit.", { c: metres(cellSize), s: metres(spacing), w: metres(want), b: fmtNum(budget) }));
+  else if (held) reasons.push(because("cellSize", "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.", { c: metres(cellSize), g: metres(between), s: metres(spacing) })); // #4204
   else reasons.push(because("cellSize", "Cells {c} x {c} m: about half your {s} m drill spacing (the median distance between the drill sites that carry grades), so the shell bends between holes, not only at them.", { c: metres(cellSize), s: metres(spacing) }));
   reasons.push(because("searchRadius", "Search {r} m: about three drill spacings, so each block reaches the holes round it.", { r: metres(searchRadius) }));
   if (tight && grid.blocks < 0.95 * grid.drilledBlocks) reasons.push(grid.areas === 1

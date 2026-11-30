@@ -116,7 +116,7 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
     running.current = null;
     const p = r.p, made = (surfacesRef.current || []).filter((s) => !p.before.has(s.id));
     setOut(made.length
-      ? { built: made.map((s) => s.name), reasons: [keptSuggestion ? sug.reason : null, ...p.auto.reasons.map((x) => x.text)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value)] }
+      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...p.auto.reasons.map((x) => x.text)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value)] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });
     setPhase(made.length ? "done" : "cannot");
   };
@@ -162,7 +162,7 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
       </>)}
       {phase === "done" && out && (
         <div style={{ marginTop: 12, padding: 10, border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)" }} role="status">
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>{tr("Built: {list}", { list: out.built.join(", ") })}</div>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>{out.weak ? tr("Not a shell yet: {list}", { list: out.built.join(", ") }) /* #4204 */ : tr("Built: {list}", { list: out.built.join(", ") })}</div>
           <div style={{ fontWeight: 600, marginTop: 6 }}>{tr("What I chose and why")}</div>
           <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>{out.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           {out.notes.map((n, i) => <div key={i} style={{ ...muted, marginTop: 6 }}>{n}</div>)}
