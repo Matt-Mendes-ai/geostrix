@@ -29,8 +29,10 @@ export function equivalentFromInputs(eq, elements) {
   return { ready: true, name: `${base}Eq`, unit: unitOf(base), expr: terms.join("+"), metals, meta, text: meta.text };
 }
 
-// the base metal to start with: gold when the project has it, else silver, else the first element
-export function suggestedBase(elements) {
+// the base metal to start with: the project's lead commodity when the data say one (TASKS.csv #4202 (6): the preset opened on gold in a copper-molybdenum project; no deposit style is assumed,
+// the lead is read from the data as every tool's opening element is, #1523), else gold when the project has it, else copper, silver, zinc, else the first element
+export function suggestedBase(elements, lead = null) {
   const syms = (elements || []).filter((e) => !e.calculated).map((e) => e.symbol);
+  if (lead && syms.includes(lead)) return lead;
   return ["Au", "Cu", "Ag", "Zn"].find((s) => syms.includes(s)) || syms[0] || "";
 }

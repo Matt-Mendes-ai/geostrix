@@ -23,11 +23,12 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // message: what the last action said (an import's note, an error), shown under the step bar inside the step rather than above the bar, so a long one does not push
 // the steps down (TASKS.csv #4070, side 2; StepDialog's hint / error slot for panes): a node, a string (a note), or { text, level: "error" | "warn" | "info" }
 // helpPage: a Help page id, for a pane with no header of its own (the inline panes of the Layout and Geochem sidebars): a "?" at the end of the step bar opens it
-export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null }) {
+// TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
+export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, fresh = false }) {
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body }] : steps;
   const last = all.length - 1;
-  const [at, setAtState] = useState(() => Math.min(kept.get(id) ?? (start === "result" ? last : start), last));
+  const [at, setAtState] = useState(() => Math.min((fresh ? null : kept.get(id)) ?? (start === "result" ? last : start), last));
   const setAt = (i) => { const k = Math.max(0, Math.min(last, i)); kept.set(id, k); setAtState(k); };
   // a new result opens the Result step (not the one there when the pane opened)
   const seen = useRef(result?.key ?? null);
