@@ -4978,7 +4978,6 @@
   "Paper size of this page (also used for its PDF export)": "Tamaño de papel de esta página (también se usa para su exportación PDF)",
   "Orientation": "Orientación",
   "Page orientation": "Orientación de la página",
-  "The starter template's frame, title, title block and north arrow were laid out again for the new paper; the other elements stay where they were.": "El marco, el título, el cajetín y la flecha norte de la plantilla inicial se volvieron a disponer para el nuevo papel; los demás elementos quedan donde estaban.",
   "Landscape": "Horizontal",
   "Portrait": "Vertical",
   "Generate atlas — batch-create one page per drillhole/section from the current page as a template": "Generar atlas — crea por lotes una página por sondaje/sección desde la página actual como plantilla",
@@ -14408,7 +14407,6 @@
   "Click a table to import all of it (a table over {n} rows asks first). Use the query box below for your own SQL.": "Haga clic en una tabla para importarla completa (una tabla de más de {n} filas pregunta antes). Use el cuadro de consulta de abajo para su propio SQL.",
   "Use a coordinate system in metres. In latitude and longitude ({name}), with elevations in metres, terrain draws as spikes and distances and volumes come out wrong.": "Use un sistema de coordenadas en metros. En latitud y longitud ({name}), con elevaciones en metros, el terreno se dibuja en picos y las distancias y volúmenes salen mal.",
   "Each hole's best intercept as grade × length, by Best intercepts' rule (the cut-off, at most this internal dilution, at least this length). No cut-off typed: the element's 90th percentile. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "El mejor intercepto de cada sondaje como ley × longitud, según la regla de Mejores interceptos (la ley de corte, como máximo esta dilución interna, al menos esta longitud). Sin ley de corte escrita: el percentil 90 del elemento. Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano.",
-  "The project state could not be kept here. If the app was autosaving, restart it to recover the last autosave (at most a minute old). The full stack trace is in the DevTools console.": "El estado del proyecto no se pudo conservar aquí. Si la aplicación estaba autoguardando, reiníciela para recuperar el último autoguardado (de hace como máximo un minuto). El seguimiento completo de la pila está en la consola de DevTools.",
   "From the block model: squares on its plan, not a mine design. For panels from the drillholes' own grade × thickness: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.": "Del modelo de bloques: cuadrados sobre su planta, no un diseño minero. Para paneles a partir de la ley × espesor de los propios sondajes: Modelado 3D › Estimación de leyes › Ley × espesor en planta, su Lado del panel.",
   "One page per tool: what it does and is not, each field and how to set it, its warnings and a short walk-through. Works offline.": "Una página por herramienta: qué hace y qué no es, cada campo y cómo fijarlo, sus avisos y un recorrido breve. Funciona sin conexión.",
   "A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.": "Una tabla de códigos y descripciones (CSV: las dos primeras columnas, o columnas llamadas code y description). La etiqueta de cada código en leyendas, claves de sección y logs de sondaje pasa a ser su descripción; los colores se mantienen.",
@@ -16128,5 +16126,8 @@
   "Profile": "Perfil",
   "How far you trust each reading: too small chases noise, too large smooths real bodies away.": "Cuánto se confía en cada lectura: muy pequeño persigue el ruido, muy grande suaviza cuerpos reales.",
   "One station per cell of this size: each costs a matrix row. Empty: every station.": "Una estación por celda de este tamaño: cada una cuesta una fila de la matriz. Vacío: todas las estaciones.",
-  "Select a survey file.": "Seleccione un archivo de levantamiento."
+  "Select a survey file.": "Seleccione un archivo de levantamiento.",
+  "Reload the app to restore your work from its autosave (at most a minute old).": "Recarga la aplicación para recuperar tu trabajo desde su guardado automático (de hace un minuto como mucho).",
+  "Try to continue, or reload the window.": "Intenta continuar o recarga la ventana.",
+  "The starter frame, title and north arrow were refitted to the new paper.": "El marco, el título y la flecha del norte iniciales se reajustaron al nuevo papel."
 }

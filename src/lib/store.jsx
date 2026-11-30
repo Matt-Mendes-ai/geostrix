@@ -1896,6 +1896,11 @@ export function StoreProvider({ children }) {
     setRedoCount(0);
   });
 
+  // TASKS.csv #4266 (Kendal review) — Layout crashed the window ('Maximum update depth', React #185) when a viewport's scale was changed while its
+  // capture was coming back. A function update of the pages still queued behind a lower-priority one is run again on every render of this provider,
+  // so each render held a NEW pages array; this watcher read that as a change and set the tab dirty again, and React cannot drop a same-value set
+  // while an update is pending: a synchronous render, a new array, the watcher again, 50 times. The watcher sets the flag only when it is not set.
+  const markTabDirty = () => { if (!activeTabDirty) setActiveTabDirty(true); };
   useLayoutEffect(() => {
     // TASKS.csv #3935 (Main) — the data credit added late to a page is not a step (Ctrl+Z must never take it off): it goes into every step that holds the page
     if (creditRefreshIds.current) {
@@ -1903,7 +1908,7 @@ export function StoreProvider({ children }) {
       creditIntoSteps([...undoPast.current, ...undoFuture.current, undoBeforeBurst.current, undoPrevSnapshot.current], ids, (pg) => creditedNow([pg])?.[0]);
       if (!undoApplying.current) { undoPrevSnapshot.current = undoSnapshot(); return; }
     }
-    if (undoApplying.current) { undoPrevSnapshot.current = undoSnapshot(); setActiveTabDirty(true); return; }
+    if (undoApplying.current) { undoPrevSnapshot.current = undoSnapshot(); markTabDirty(); return; }
     const current = undoSnapshot();
     if (undoRebaseline.current) { undoRebaseline.current = false; undoPrevSnapshot.current = current; return; } // #478 — a load / new is not an edit
     // TASKS.csv #432 — per-field REFERENCE comparison instead of JSON.stringify of the whole snapshot twice.
@@ -1917,9 +1922,9 @@ export function StoreProvider({ children }) {
     if (Object.keys(current).every((k) => current[k] === prevSnap[k])) return; // no real change
     // TASKS.csv #3960 — the app's own Layout refresh (setLayoutElementsQuietly) and nothing else: no step (a page added / deleted, a burst under way: as before)
     if (isQuietRefresh(current, prevSnap, sysLayoutPagesRef.current, { burst: !!undoBeforeBurst.current, ownStep: undoOwnStep.current })) {
-      sysLayoutPagesRef.current = null; setActiveTabDirty(true); undoPrevSnapshot.current = current; return;
+      sysLayoutPagesRef.current = null; markTabDirty(); undoPrevSnapshot.current = current; return;
     }
-    setActiveTabDirty(true); // TASKS.csv #34 — see activeTabDirty's own comment above for scope/limits
+    markTabDirty(); // TASKS.csv #34 — see activeTabDirty's own comment above for scope/limits; #4266: only when not already set
     if (!undoBeforeBurst.current) { undoBeforeBurst.current = undoPrevSnapshot.current; undoBurstAt.current = Date.now(); undoPageOf.current.set(undoBeforeBurst.current, activePageSeen.current); } // page: #3935
     undoPrevSnapshot.current = current;
     if (undoOwnStep.current) { undoOwnStep.current = false; const step = undoBeforeBurst.current; commitUndoBurst(); lastOwnStep.current = step; return; } // #3935 — a page added / deleted

@@ -4978,7 +4978,6 @@
   "Paper size of this page (also used for its PDF export)": "Format du papier de cette page (utilisé aussi pour son export PDF)",
   "Orientation": "Orientation",
   "Page orientation": "Orientation de la page",
-  "The starter template's frame, title, title block and north arrow were laid out again for the new paper; the other elements stay where they were.": "Le cadre, le titre, le cartouche et la flèche du nord du modèle de départ ont été remis en page pour le nouveau papier ; les autres éléments restent où ils étaient.",
   "Landscape": "Paysage",
   "Portrait": "Portrait",
   "Generate atlas — batch-create one page per drillhole/section from the current page as a template": "Générer un atlas — créer en lot une page par sondage/coupe à partir de la page actuelle comme modèle",
@@ -14408,7 +14407,6 @@
   "Click a table to import all of it (a table over {n} rows asks first). Use the query box below for your own SQL.": "Cliquez sur une table pour l'importer en entier (une table de plus de {n} lignes demande d'abord). Utilisez la zone de requête ci-dessous pour votre propre SQL.",
   "Use a coordinate system in metres. In latitude and longitude ({name}), with elevations in metres, terrain draws as spikes and distances and volumes come out wrong.": "Utilisez un système de coordonnées en mètres. En latitude et longitude ({name}), avec des altitudes en mètres, le terrain s'affiche en pics et les distances et volumes sont faux.",
   "Each hole's best intercept as grade × length, by Best intercepts' rule (the cut-off, at most this internal dilution, at least this length). No cut-off typed: the element's 90th percentile. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "La meilleure intersection de chaque sondage en teneur × longueur, selon la règle des Meilleures intersections (la teneur de coupure, au plus cette dilution interne, au moins cette longueur). Sans teneur de coupure saisie : le 90e centile de l'élément. Les classes de la légende coupent aux 50e, 75e et 90e centiles des sondages du plan.",
-  "The project state could not be kept here. If the app was autosaving, restart it to recover the last autosave (at most a minute old). The full stack trace is in the DevTools console.": "L'état du projet n'a pas pu être conservé ici. Si l'application enregistrait automatiquement, redémarrez-la pour récupérer la dernière sauvegarde automatique (au plus une minute). La trace complète de la pile est dans la console DevTools.",
   "From the block model: squares on its plan, not a mine design. For panels from the drillholes' own grade × thickness: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.": "Du modèle de blocs : des carrés sur son plan, pas une conception minière. Pour des panneaux tirés de la teneur × épaisseur des sondages eux-mêmes : Modélisation 3D › Estimation des teneurs › Teneur × épaisseur en plan, son Côté du panneau.",
   "One page per tool: what it does and is not, each field and how to set it, its warnings and a short walk-through. Works offline.": "Une page par outil : ce qu'il fait et ce qu'il n'est pas, chaque champ et comment le régler, ses avertissements et une courte démonstration. Fonctionne hors ligne.",
   "A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.": "Une table de codes et de descriptions (CSV : les deux premières colonnes, ou des colonnes nommées code et description). L'étiquette de chaque code dans les légendes, clés de coupe et logs de sondage devient sa description ; les couleurs restent.",
@@ -16128,5 +16126,8 @@
   "Profile": "Profil",
   "How far you trust each reading: too small chases noise, too large smooths real bodies away.": "Confiance accordée à chaque lecture : trop petit suit le bruit, trop grand lisse les corps réels.",
   "One station per cell of this size: each costs a matrix row. Empty: every station.": "Une station par cellule de cette taille : chacune coûte une ligne de matrice. Vide : toutes les stations.",
-  "Select a survey file.": "Sélectionnez un fichier de levé."
+  "Select a survey file.": "Sélectionnez un fichier de levé.",
+  "Reload the app to restore your work from its autosave (at most a minute old).": "Rechargez l'application pour récupérer votre travail depuis sa sauvegarde automatique (d'une minute au plus).",
+  "Try to continue, or reload the window.": "Essayez de continuer ou rechargez la fenêtre.",
+  "The starter frame, title and north arrow were refitted to the new paper.": "Le cadre, le titre et la flèche du nord de départ ont été réajustés au nouveau papier."
 }

@@ -5,7 +5,7 @@ import App from "./App.jsx";
 const SectionTabs = React.lazy(() => import("./components/SectionTabs.jsx")); // TASKS.csv #1303
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { initLanguage, currentLanguage, onLanguageChange } from "./lib/i18n.js"; // TASKS.csv #786
-import { StoreProvider, CursorProvider, TaskProgressProvider } from "./lib/store.jsx";
+import { StoreProvider, CursorProvider, TaskProgressProvider, useStore } from "./lib/store.jsx";
 import { installNoPageScroll } from "./lib/noPageScroll.js"; // TASKS.csv #3933
 // TASKS.csv #185 — "Let's use Exo 2 for all fonts." Bundled via @fontsource/exo-2 (not a Google
 // Fonts <link>) so the app-wide font still loads with no network access — this is an Electron
@@ -59,6 +59,13 @@ function LanguageKeyed({ children }) {
   return <React.Fragment key={lang}>{children}</React.Fragment>;
 }
 
+// TASKS.csv #4266 (Kendal review) — a crash in the app's own frame (above the tabs' boundaries) reached the outer boundary, above the store, and the
+// project was gone from the window. This one sits inside the store: the project stays open, with Save and Try again.
+function AppBoundary({ children }) {
+  const store = useStore();
+  return <ErrorBoundary scope="app" onSave={store?.saveProject}>{children}</ErrorBoundary>;
+}
+
 const root = createRoot(document.getElementById("root"));
 initLanguage().then((code) => { window.desktop?.setLanguage?.(code); render(); }); // the native menu in the same language
 function render() {
@@ -73,11 +80,11 @@ if (route === "/section") {
   );
 } else {
   root.render(
-    <ErrorBoundary>
+    <ErrorBoundary reloadOnly>
       <StoreProvider>
         <CursorProvider>
           <TaskProgressProvider>
-            <LanguageKeyed><App /></LanguageKeyed>
+            <LanguageKeyed><AppBoundary><App /></AppBoundary></LanguageKeyed>
           </TaskProgressProvider>
         </CursorProvider>
       </StoreProvider>

@@ -360,7 +360,7 @@ export default function LayoutModule() {
     const oldFormat = pageFormatOf(activePage), credit = creditsRef.current; // #3657 — the starter's north arrow, scale bar and credit follow the paper
     setLayoutPageFormat(activeLayoutPageId, f);
     setElements((prev) => { const t = refitStockTemplate(prev || [], f), base = t.refitted ? t.elements : prev || []; const out = refitStarterOf(base, oldFormat, f, credit); return out === (prev || []) ? prev : out; }); // #3702 — functional, on the elements as they are
-    setFormatNote(r.refitted ? tr("The starter template's frame, title, title block and north arrow were laid out again for the new paper; the other elements stay where they were.") : "");
+    setFormatNote(r.refitted ? tr("The starter frame, title and north arrow were refitted to the new paper.") : "");
   };
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const dragState = useRef(null);

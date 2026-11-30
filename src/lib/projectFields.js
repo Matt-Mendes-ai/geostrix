@@ -220,6 +220,10 @@ const list = () => [];
 const map = () => ({});
 
 // Order is the order keys are written to the file (cosmetic only).
+  // TASKS.csv #4266 — a frame saved while its picture was being drawn (an autosave taken at a crash) opened as 'Rendering…' for good, its buttons
+  // disabled: no capture is outstanding in a project just opened
+export const settleRefreshing = (pages) => (Array.isArray(pages) ? pages.map((p) => (p?.elements?.some((el) => el?.refreshing) ? { ...p, elements: p.elements.map((el) => (el?.refreshing ? { ...el, refreshing: false } : el)) } : p)) : pages);
+
 export const FIELDS = [
   // `project` holds name / EPSG / desurvey method (#135: a project setting, so it travels with the file). Its
   // name comes from the file name when there is one (#199), so load() takes the display name too. Its own
@@ -292,7 +296,7 @@ export const FIELDS = [
   { key: "layoutPages", track: "undo",
     empty: () => [{ id: newPageId(), name: "Page 1", elements: DEFAULT_LAYOUT_ELEMENTS }],
     save: poolLayoutImages, // #1631 — a repeated image (atlas pages, page copies) written once
-    load: (data) => { const pages = expandLayoutImages(data.layoutPages); return pages && pages.length ? pages : [{ id: newPageId(), name: "Page 1", elements: data.layoutElements || DEFAULT_LAYOUT_ELEMENTS }]; } },
+    load: (data) => { const pages = settleRefreshing(expandLayoutImages(data.layoutPages)); return pages && pages.length ? pages : [{ id: newPageId(), name: "Page 1", elements: data.layoutElements || DEFAULT_LAYOUT_ELEMENTS }]; } },
   // Which page is showing: navigation, not an edit. Resolved against the pages actually loaded (see below).
   { key: "activeLayoutPageId", track: "view", empty: () => null },
   // Saved connection profiles — host/db/user only; DatabaseConnectModal strips the password before storing.
