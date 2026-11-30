@@ -10,7 +10,7 @@ import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Spac
 import { sectionPaper } from "../lib/pageFormats.js"; // TASKS.csv #1143
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
-import { placeLabels, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
+import { placeLabels, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded, traceMidPx /* #4171 */ } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
 import { groupSectionLegend, sectionAssayLegend, sectionMineralLegend, sectionModelLegend, rampRows, ribbonOrder, ribbonLayers } from "../lib/sectionLegend.js"; // TASKS.csv #1128 — the key goes to Layout, grouped; #1475
 import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization group name
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
@@ -739,11 +739,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <div style={{ position: "sticky", top: 0, height: 0, zIndex: 5 }}>
             <div style={{ display: "inline-block", maxWidth: "100%", boxSizing: "border-box", padding: "3px 8px", background: "rgba(255,255,255,0.94)", border: "1px solid #edd9b7", borderRadius: 4, color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>
               <div>{kindPick === "contact" && pickExplicit ? tr("Click points along the line of {name}… ({drawPoints} so far). Finish, then Save contacts to send it to the surface.", { name: pickName, drawPoints: drawPoints.length }) : kindPick === "contact" ? tr("Click points along {unitPick}'s upper contact… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length }) : kindPick === "outline" ? tr("Click points around the {unitPick} outline; it closes itself on Finish… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length }) : tr("Click points along {unitPick}… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length })}</div>
-              {offHoles > 0 && <div style={{ color: "#65717e" }} title={tr("A line mixing snapped and free points kinks between them: a snapped point takes the hole's real position, off the section; a free one lies on it.") + " " + tr("(+ is away from the viewer, − towards)")}>{tr("{n} hole(s) lie over 5 m off the section (offset at the trace's end); points not snapped to a hole sit on the section plane.", { n: offHoles })}</div>}{/* TASKS.csv #897 */}
+              {offHoles > 0 && <div style={{ color: "#65717e" }} title={tr("A line mixing snapped and free points kinks between them: a snapped point takes the hole's real position, off the section; a free one lies on it.") + " " + tr("(+ is away from the viewer, − towards)")}>{tr("{n} hole(s) lie over 5 m off the section (offset at the trace's end).", { n: offHoles })}</div>}{/* TASKS.csv #897 */}
             </div>
           </div>
         )}
-        {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex to move it, Alt-click to delete it, click the line to add one{v2}. Click the pencil to finish; Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
+        {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         <SectionSVG gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />
@@ -845,6 +845,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   // TASKS.csv #1256 — at a large text size the subtitle ran past the frame and the PNG cut the sentence
   const azDeg = Number(section.azimuth ?? (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360); // #2308 — and the side it is seen from: the start is on the left, so the reader faces the azimuth - 90°
   const subtitleLines = wrapText(tr(rlOff ? "Azimuth {v}° · looking {look} · {v2}{v3} · RL in m" : "Azimuth {v}° · looking {look} · {v2}{v3} · elevation in m", { v: azDeg.toFixed(0), look: bearingText(azDeg - 90), v2: vExag && vExag !== 1 ? tr("{vExag}x vertical exaggeration", { vExag }) : tr("no vertical exaggeration"), v3: section.corridor ? tr(" · data within ±{corridor} m of the line (dashed = trace projected from further away)", { corridor: section.corridor }) : "" }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))));
+  if (holes.some((h) => h.assumed?.length)) subtitleLines.push(...wrapText(tr("Pale sleeve: no survey station, path assumed."), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); // #4174
   // TASKS.csv #1637 — which ribbon is which: 5-6 parallel ribbons per hole had no key on the section itself
   { const rib = ribbonOrder(intervals); if (rib.length > 1) subtitleLines.push(...wrapText(tr("Ribbons on each hole, left to right: {list}", { list: rib.join(" · ") }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); }
   // TASKS.csv #3860 — each element's grade bars on its own axis: log over two decades or more (vein gold, 0.004-150 g/t, drew every bar but one a pixel
@@ -902,7 +903,8 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   const collarGap = collarGapPx(holes.map((h) => (h.trace?.length ? sx(along(h.trace[0].x, h.trace[0].y)) : NaN)));
   // TASKS.csv #4002 — the 3D view's mineral bars take the first lanes beyond the ribbons, the grade bars the lanes after them; every lane one length
   const mLanes = mineralBars?.lanes?.length || 0, aLanes = points.reduce((m, r) => (r.assay ? Math.max(m, (r.assay.idx || 0) + 1) : m), 0);
-  const BAR_MAX = gradeBarMax(collarGap, ribbonReach, Math.max(1, mLanes + aLanes)); // n lanes: no spread (#3031)
+  const barGap = collarGapPx(traceMidPx(holes.map((h) => (h.trace || []).map((p) => sx(along(p.x, p.y)))))); // #4171 — the room between the traces, not at the collars
+  const BAR_MAX = gradeBarMax(barGap, ribbonReach, Math.max(1, mLanes + aLanes)); // n lanes: no spread (#3031)
   const laneBase = (lane) => ribbonReach + 5 + lane * (BAR_MAX + 8);
   // #4002 — the 3D view's bars sit on the hole's right as drawn (as in the 3D view), one side per hole (from its collar to its end, so a hole near
   // the horizontal does not swap sides); the #392 grade bars keep their side, and keep their lanes when the 3D view's assay bars are off
@@ -1077,6 +1079,9 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
       })()}
       <text x={PAD} y={titleY} fill="#1a2028" fontSize={fs(12)} fontWeight="600">{titleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(14) : 0}>{l}</tspan>)}</text>{/* #3410 — wrapped */}
       <text x={PAD} y={subtitleY} fill="#55606e" fontSize={fs(10)}>{subtitleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(12) : 0}>{l}</tspan>)}</text>
+      {/* TASKS.csv #4172 (Kendal review) — zoomed, everything drawn in data coordinates (traces, bars, points, the ground, labels) stays inside the frame: only some
+          groups carried the clip, so the bars crossed the title and the ground line ran past the frame. At Fit nothing is clipped (labels may sit in the margin). */}
+      <g data-zoom-clip="" clipPath={win.k > 1 ? `url(#${plotClipId})` : undefined}>
 
       {/* TASKS.csv #112 — topographic ground-surface profile sampled from the loaded SRTM/DEM terrain
           along this section line (see ViewerModule.jsx's buildSectionPayload). Drawn as a filled
@@ -1115,9 +1120,12 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
           return [sx(along(p0.x + t * (p1.x - p0.x), p0.y + t * (p1.y - p0.y))), sz(p0.z + t * (p1.z - p0.z))];
         };
         const solid = runs ? runs.map(([m0, m1]) => [at(m0), ...h.trace.filter((p) => p.md > m0 && p.md < m1).map((p) => [sx(along(p.x, p.y)), sz(p.z)]), at(m1)]) : [pts];
+        // TASKS.csv #4174 (Kendal review) — a stretch with no survey station (the 3D view's pale sleeve, #3761) was a plain solid trace here: a pale sleeve under it
+        const sleeves = (h.assumed || []).map((sp) => [at(sp.from), ...h.trace.filter((p) => p.md > sp.from && p.md < sp.to).map((p) => [sx(along(p.x, p.y)), sz(p.z)]), at(sp.to)]);
         const off = h.minOffset != null ? (Math.abs(h.maxOffset - h.minOffset) < 0.5 ? `${signedM(h.minOffset)} m` : `${signedM(h.minOffset)}…${signedM(h.maxOffset)} m`) : null; // #3280 — '-0…+6 m'
         return (
           <g key={hi} clipPath={`url(#${plotClipId})`}>{/* #1205 — a hole at the start of the line ran over the elevation axis */}
+            {sleeves.map((seg, si) => <polyline key={`as${si}`} data-assumed="" points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c9d3df" strokeWidth={Math.max(6, holeWidth + 4)} strokeOpacity="0.8" strokeLinecap="round"><title>{`${h.hole_id}: ${tr("no survey station: {list} m, path assumed", { list: `${Math.round(h.assumed[si].from)}–${Math.round(h.assumed[si].to)}` })}`}</title></polyline>)}
             {runs && <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#9aa5b3" strokeWidth="1" strokeDasharray="4 3"><title>{tr("{hole_id}: outside the ±{corridor} m buffer — projected onto the section, no data drawn here", { hole_id: h.hole_id, corridor: section.corridor })}</title></polyline>}
             {solid.map((seg, si) => <polyline key={si} points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#445064" strokeWidth="1.2"><title>{`${h.hole_id}${off ? tr(": {off} from the section line", { off }) + " " + tr("(+ is away from the viewer, − towards)") /* TASKS.csv #3775 (5) — which side is plus */ : ""}`}</title></polyline>)}
             {/* TASKS.csv #897 — the offset in view, not only in the tooltip, when the hole is more than 5 m off the section */}
@@ -1246,7 +1254,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
             <g key={i} opacity={structOpacity}>
               {row.fan.map((ad, k) => { const r2 = Math.atan(Math.tan((ad * Math.PI) / 180) * (kz / kx)); return <line key={k} x1={cx - Math.cos(r2) * len2} y1={cy - Math.sin(r2) * len2} x2={cx + Math.cos(r2) * len2} y2={cy + Math.sin(r2) * len2} stroke={row.color} strokeWidth="1" opacity="0.18" />; })}
               {dipLine(row.likely, { stroke: row.color, strokeWidth: 2, strokeDasharray: "3 1.5" }, "l")}
-              <title>{tr("{label} — alpha {alpha}° only (no beta): the faint fan is every orientation that alpha allows; the dashed line is the most likely one ({v})", { label: row.label, alpha: Number(row.alpha).toFixed(0), v: row.likelyFrom === "prior" ? tr("nearest the mean of the oriented picks") : tr("middle of the fan: no oriented picks of this type, or none with a preferred orientation") })}</title>
+              <title>{tr("{label} — alpha {alpha}° only (no beta): the dashed line is the most likely one ({v})", { label: row.label, alpha: Number(row.alpha).toFixed(0), v: row.likelyFrom === "prior" ? tr("nearest the mean of the oriented picks") : tr("middle of the fan: no oriented picks of this type, or none with a preferred orientation") })}</title>
             </g>
           );
         }
@@ -1433,6 +1441,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
       <g pointerEvents="none">
         {(() => { const shown = floatLabels.filter((l) => { const k = floatLabelKind(l.key); return !k || show[k]; }) /* #3968 — the kinds turned off are not placed, nor counted as left out */; const rl = resolveLabels(shown, [...holeLabelBoxes, ...axisLabelBoxes], { bounds: [PAD, W - PAD] /* #3552 — the frame's width, not the page's: an EOH / offset tag near a hole's end started left of the frame */, yBounds: [2, totalH - 2], widthOf: floatWidth, strictBounds: true }); leftOutRef.current += shown.filter((l) => l.optional).length - rl.filter((l) => l.optional).length; return rl; })().map((l) => <React.Fragment key={l.key}>{l.leaderFrom && <line x1={l.leaderFrom.x} y1={l.leaderFrom.y} x2={l.x} y2={l.y - l.size / 2} stroke="#7a8494" strokeWidth="0.5" /> /* #1144 — moved off its spot */}{haloBox(l.text, l.x, l.y, l.size, l.anchor, undefined, floatWidth(l.text, l.size))}<text x={l.x} y={l.y} fill={l.fill} fontSize={l.size} fontWeight={l.weight} textAnchor={l.anchor}>{l.text}</text></React.Fragment>)}
       </g>
+      </g>{/* #4172 */}
       <text x={W / 2} y={H - fs(14)} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section (m)")}</text>
       <text x={fs(16)} y={H / 2} fill="#55606e" fontSize={fs(11)} textAnchor="middle" transform={`rotate(-90 ${fs(16)} ${H / 2})`}>{rlOff ? tr("RL (m)") : tr("Elevation (m)")}</text>
     </svg>

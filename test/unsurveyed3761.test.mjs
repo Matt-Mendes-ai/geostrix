@@ -74,7 +74,7 @@ test("Identify: on the bare trace past the last station it says the position is 
   assert.doesNotMatch(text(before), /Position/);
   assert.match(text(before), /survey method: measured/, "measured where it is");
   const gap = assumedPositionField({ kind: "gap", from: 0, to: 339 });
-  assert.match(gap[1], /no survey station between 0 m and 339 m \(339 m apart\)/);
+  assert.match(gap[1], /no survey station between 0 m and 339 m$/); // #4174 (words): the '(339 m apart)' and 'interpolated' clauses cut
 });
 
 test("Identify: an interval tube on the unsurveyed stretch says so too", () => {
@@ -96,5 +96,5 @@ test("wiring: the scene builds every span (dashed trace + sleeve) and hands the 
   assert.match(sc, /import\("\.\.\/\.\.\/lib\/viewer\/assumedSleeve\.js"\)\.then\(\(\{ sleeveMeshes \}\) => \{ if \(sleeveToken\.get\(groups\) !== tok\) return; for \(const m of sleeveMeshes\(sleeveHoles\)\) groups\.holes\.add\(m\)/); // loaded when a hole has an unsurveyed stretch
   assert.doesNotMatch(sc, /^import .*assumedSleeve/m);
   assert.match(read("../src/lib/viewer/identify.js"), /assumedSpansOf: \(id\) => r\.tracesRef\.current\.find\(\(t\) => t\.hole_id === id\)\?\.assumed/);
-  for (const l of ["es", "pt", "fr", "ar"]) { const j = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(j["Position"], l); assert.ok(j["assumed: beyond the last survey station ({m} m), the hole's last attitude is carried on"], l); }
+  for (const l of ["es", "pt", "fr", "ar"]) { const j = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(j["Position"], l); assert.ok(j["assumed: beyond the last survey station ({m} m)"], l); /* #4174: shortened */ }
 });

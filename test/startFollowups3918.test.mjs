@@ -11,15 +11,17 @@ const d = read("../src/components/StartDialogs.jsx");
 
 test("#3918 the data check's line: fine, or how many things to look at (notes do not count)", () => {
   assert.equal(qcLine({ error: 0, warning: 0, info: 7 }), "Check my data: your data looks fine.");
-  assert.equal(qcLine({ error: 1, warning: 0 }), "Check my data: 1 thing to look at. Data QC on the StrixViewer ribbon lists it.");
-  assert.equal(qcLine({ error: 2, warning: 3, info: 1 }), "Check my data: 5 things to look at. Data QC on the StrixViewer ribbon lists them.");
+  // #4178: no 'Data QC on the StrixViewer ribbon' (not on the Basic ribbon): the card's Open button opens it
+  assert.equal(qcLine({ error: 1, warning: 0 }), "Check my data: 1 thing to look at.");
+  assert.equal(qcLine({ error: 2, warning: 3, info: 1 }), "Check my data: 5 things to look at.");
   assert.equal(qcLine(null), null);
 });
 
 test("#3918 screen 3: after Done a small card (not a dialog) with the data check, the green Model button and Layout's sheets", () => {
   assert.match(d, /if \(card\) return \( \/\/ #3918/);
   assert.match(d, /const \{ runDataQCSliced \} = await import\("\.\.\/lib\/dataQC\.js"\);/);
-  assert.match(d, /setCard\(\{ qc: r \? qcLine\(r\.summary\) : null, checking: false \}\);/);
+  assert.match(d, /setCard\(\{ qc: r \? qcLine\(r\.summary\) : null, qcOpen: /); // qcOpen: #4178
+  assert.match(d, /onClick=\{\(\) => \{ goTo\?\.\("viewer"\); requestModuleAction\("open-data-qc"\); \}\}>\{tr\("Open"\)\}/); // #4178
   assert.match(d, /Model: the green Model button, one step at a time\./); // #3939: three icon lines
   assert.match(d, /Sheet: Layout > Sheets, in one click\./); // #3939
   assert.match(d, /onClick=\{\(\) => \{ goTo\?\.\("layout"\); onClose\?\.\(\); \}\}/);
@@ -46,7 +48,7 @@ test("#3918 'What is this?': a file the import reads goes in; one it can't place
   assert.ok(gdb && gdb.where === null && /cannot read/.test(gdb.text), "a known unreadable format keeps its own advice (lib/unreadableFormats.js)");
   assert.match(d, /const odd = files\.map\(\(file\) => \(\{ file, \.\.\.\(whatIsThis\(file\.name\) \|\| \{\}\) \}\)\)\.filter\(\(x\) => x\.text\);/);
   assert.match(d, /onClick=\{\(\) => \{ sendFiles\(\[u\.file\]\); setUnplaced/);
-  assert.equal((d.match(/requestModuleAction\(/g) || []).length, 1, "still the one import entry");
+  assert.equal((d.match(/requestModuleAction\("import-dropped-files"/g) || []).length, 1, "still the one import entry"); // #4178: 'open-data-qc' is the card's other action
 });
 
 test("#3918 'make one for me' runs Maps > Terrain's own UTM-zone check (shared, not copied), with the same threshold", () => {

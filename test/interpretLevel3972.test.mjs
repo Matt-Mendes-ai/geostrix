@@ -67,7 +67,7 @@ test("#3972 exports carry z: mapLayerFeatures keeps the RL (3D DXF, PolyLineZ, L
 
 test("#3972 wiring: the 3D view's click, plane and props; the pane's Draw on, pierce snap and row level; the KMZ", () => {
   const vm = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(vm, /snapInterpretClick\(Number\.isFinite\(lvl\) \? rayAtLevel\(raycaster\.ray, lvl, originRef\.current\) : raycastWorldPoint\(raycaster\)/);
+  assert.match(vm, /snapInterpretClick\(Number\.isFinite\(lvl\) \? rayAtLevel\(raycaster\.ray, lvl, originRef\.current\) : groundPointFromHits\(raycaster, pickHits\(raycaster\)\)/); // #4173: not a trace at depth
   assert.match(vm, /if \(Number\.isFinite\(lvl\)\) world\.z = lvl;/);
   assert.match(vm, /addLevelPlane\(interpretGroupRef\.current, interpret\.on \? interpret\.level : null/);
   assert.match(vm, /sliceRL: slice3d\.on && slice3d\.mode === "horizontal"/);

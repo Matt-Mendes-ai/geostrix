@@ -20,6 +20,7 @@ import { gradeUnitLabel } from "../geochemColumns.js"; // #3178
 import { floorOf } from "../floorShare.js"; // TASKS.csv #3773 — the same half-limit floor Grade statistics reads
 import { derivedValue } from "../blockModelExport.js"; // TASKS.csv #3523
 import { assumedSpanAt } from "./unsurveyedTail.js"; // TASKS.csv #3761
+import { terrainGroundAt } from "./geomath.js"; // TASKS.csv #4177
 
 const num = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : String(v ?? ""));
 const metres = (v) => `${num(v, 2)} m`;
@@ -47,8 +48,8 @@ export function structureIdentifyFields(r) {
 export function assumedPositionField(span, m = (v) => num(v, 1)) {
   if (!span) return null;
   return [tr("Position"), span.kind === "tail"
-    ? tr("assumed: beyond the last survey station ({m} m), the hole's last attitude is carried on", { m: m(span.from) })
-    : tr("assumed: no survey station between {a} m and {b} m ({n} m apart), the path there is interpolated", { a: m(span.from), b: m(span.to), n: m(span.to - span.from) })];
+    ? tr("assumed: beyond the last survey station ({m} m)", { m: m(span.from) }) /* #4174 words: the Position line is enough */
+    : tr("assumed: no survey station between {a} m and {b} m", { a: m(span.from), b: m(span.to) })];
 }
 const SURVEY_METHOD = new Set(["survey method"]);
 // TASKS.csv #3955 — where a collar's elevation came from, when it is not the file's own: taken from the terrain on request (z_source), or a guess made at import (zAssumed) -> [label, value] | null
@@ -211,14 +212,20 @@ function describe(hit, ctx) {
       const zSrc = c ? elevationSourceField(c) : null; // #3955 — said in words, not as the raw z_source / zAssumed keys
       if (rl != null && at >= 0) own.splice(at + 1, 0, [tr("RL (grid)"), num(rl, 4)]);
       if (zSrc && at >= 0) own.splice(at + 1, 0, zSrc);
+      // TASKS.csv #4177 (Kendal review) — the terrain under the collar and the difference, signed: collars floated above it or sat inside it,
+      // and Identify listed 'z 497' with no word of the ground
+      const g = c && Number.isFinite(c.z) ? ctx.groundAt?.(c.x, c.y) : null;
+      if (Number.isFinite(g) && at >= 0) { const dz = c.z - g; own.splice(at + 1, 0, [tr("Terrain here"), Math.abs(dz) < 0.5 ? `${num(g, 1)} m` : tr(dz > 0 ? "{g} m, collar {d} m above" : "{g} m, collar {d} m below", { g: num(g, 1), d: num(Math.abs(dz), 1) })]); }
       return { ...base, layer: tr("Collars"), title: hole, hole, fields: c ? [...fields, ...own, ...attributeFields(c.attrs, new Set())] : fields };
     }
     // #1821 — a surface sample: the element it is coloured by and its class first, every element, its own fields
     if (o.userData?.units && row?.medium != null) return { ...base, layer: group, title: tipLines[0] || group, hole: null, fields: [...sampleIdentifyFields(row, o.userData.mapped, o.userData.units), ...attributeFields(row, new Set([...SKIP, "attrs", ...PLACEMENT_KEYS])), recordedElevationField(row)] }; // placement: #2271
-    const nameLine = tipLines[1]?.includes(":") ? tipLines[1].slice(tipLines[1].indexOf(":") + 1).trim() : null;
+    // TASKS.csv #4188 — split at the LAST ': ': a layer whose own name held a colon was cut there
+    const cut = tipLines[1]?.lastIndexOf(": ") >= 0 ? tipLines[1].lastIndexOf(": ") : tipLines[1]?.indexOf(":") ?? -1;
+    const nameLine = cut >= 0 ? tipLines[1].slice(cut + 1).trim() : null;
     // TASKS.csv #3536 (Fireweed rehearsal) — the line's own name is its label when the card's layer does not already say it: an assay bar's
     // "Ag: 0.25–1.8 ppm over …" said "Value" with two elements on show, now "Ag"; a Lithology line on the Lithology card stays "Value"
-    const nameKey = nameLine ? tipLines[1].slice(0, tipLines[1].indexOf(":")).trim() : "";
+    const nameKey = nameLine ? tipLines[1].slice(0, cut).trim() : "";
     if (nameLine) fields.push([nameKey && nameKey.length <= 40 && nameKey !== group ? nameKey : tr("Value"), nameLine]);
     else if (row?.value != null) { const unit = LAYER_META[ctx.layerKeyOf?.(o)]?.unit; fields.push([tr("Value"), gradeText(row.value) + (unit ? " " + unit : "")]); } // #2515; the unit of a density: #3529
     const meaning = ctx.meaningOf?.(o, o.userData?.catValue ?? row?.value, nameLine || ""); // #2816 — the project's code dictionary
@@ -343,6 +350,7 @@ export function identifyAt(r, clientX, clientY) {
     mapLayerOf: (o) => { const id = mapIds.get(o); return id == null ? null : r.mapLayers.find((x) => String(x.id) === id); },
     structureSetOf: (o) => { const id = setIds.get(o.parent); return id == null ? null : r.surfaceStructures.find((x) => String(x.id) === id); },
     terrainMesh: r.terrainMeshRef.current,
+    groundAt: r.terrain ? (x, y) => terrainGroundAt(r.terrain, x, y) : null, // #4177
     kindOf: (o) => { for (let n = o.parent; n; n = n.parent) { const k = kinds.find(([g]) => g === n); if (k) return k[1]; } return null; },
     tolerance: (h) => (6 * 2 * h.distance * Math.tan(((camera.fov || 45) * Math.PI) / 360)) / rect.height, // 6 screen pixels at the hit, in metres
   });

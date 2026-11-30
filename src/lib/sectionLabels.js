@@ -23,6 +23,15 @@ export function collarGapPx(xs) {
   gaps.sort((a, b) => a - b);
   return gaps[Math.floor(gaps.length * 0.25)];
 }
+// TASKS.csv #4171 (Kendal review) — the room between traces where the bars are drawn, not at the collars: two holes collared a few metres apart that leave in
+// opposite directions had every bar capped at the 4 px floor (the collar gap), while their traces are hundreds of metres apart below. Each hole's x
+// is the median of its drawn trace's x (px); close parallel holes (#3139) keep their gap. -> one x per hole (NaN for a hole with no trace)
+export function traceMidPx(xsPerHole) {
+  return xsPerHole.map((xs) => {
+    const s = (xs || []).filter(Number.isFinite).sort((a, b) => a - b);
+    return s.length ? s[Math.floor(s.length / 2)] : NaN;
+  });
+}
 // The longest grade bar (px): the bars of n elements, beyond the ribbons (reach px from the trace, then 5 px, 8 px between elements), end
 // within half that gap, so a bar does not cross into the next hole; one length for the whole section, so the bars stay comparable.
 export function gradeBarMax(gap, reach, n, { max = 36, min = 4 } = {}) {

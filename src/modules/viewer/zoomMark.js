@@ -14,7 +14,8 @@ export function markZoomedHole(root, camera, mountEl, hole, ms = 6000) {
   line.renderOrder = 998; line.frustumCulled = false; g.add(line);
   const labels = new THREE.Group(); g.add(labels);
   const sp = makeTextSprite(String(hole.hole_id), { color: "#1a2028", bg: "rgba(255,212,0,0.95)" });
-  sp.position.set(pts[0].x, pts[0].y + 6, pts[0].z); sp.material.depthTest = false; sp.renderOrder = 999; labels.add(sp);
+  const at = pts[pts.length - 1]; // TASKS.csv #4175 — at the toe: at the collar it sat exactly over the label of a hole collared beside it
+  sp.position.set(at.x, at.y + 6, at.z); sp.material.depthTest = false; sp.renderOrder = 999; labels.add(sp);
   root.add(g);
   let raf = 0, alive = true;
   const tick = () => { if (!alive) return; fitScreenLabels(labels, camera, mountEl?.clientHeight || 600); raf = requestAnimationFrame(tick); };

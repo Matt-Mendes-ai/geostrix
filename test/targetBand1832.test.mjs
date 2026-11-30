@@ -26,6 +26,6 @@ test("#1832 the imported cutoff (-0.035 over -1 air) is no band; Min = 10 is; th
 
 test("#1761 a new raster drapes on the terrain when one is loaded", () => {
   const s = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.ok(s.includes('drapeMode: terrainRef.current ? "terrain" : "flat", ...raster, id'));
+  assert.ok(s.includes('drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id')); // #4176: drapeAuto, draped when a terrain arrives
   assert.ok(s.indexOf("const terrainRef = useRef(null);") < s.indexOf("const addRaster = useCallback"));
 });

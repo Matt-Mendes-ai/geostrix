@@ -65,7 +65,7 @@ export function makeSectionPayload(c) {
     const holes = holesInBand.map((t) => {
       const trace = t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] }));
       const cr = corridorRuns(trace, a, b, corridor);
-      return { hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset };
+      return { hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset, ...(t.assumed?.length ? { assumed: t.assumed.map((sp) => ({ from: sp.from, to: sp.to })) } : {}) /* #4174 — the stretches with no survey station (unsurveyedSpans) */ };
     });
 
     // User request: "make the geophysics voxel display on the cross section too" (reference: a Rogue

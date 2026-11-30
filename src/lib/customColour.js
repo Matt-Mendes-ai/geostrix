@@ -8,6 +8,7 @@ import { isTable, rowCount, rowAt, fieldOf as columnOf } from "./layerColumns.js
 import { rowsRefOf, layerRowCount } from "./tableFields.js"; // TASKS.csv #3140 step 2 — a layer's rows or its Table, without building the rows
 
 export const NO_VALUE_COLOUR = "#b8bec7";
+export const FLAG_PRESENT = "#d1495b", FLAG_ABSENT = "#dde1e6"; // TASKS.csv #4188 — a 0 / 1 column's two classes
 const empty = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
 const num = (v) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
 
@@ -32,6 +33,8 @@ function scaleOf(layer, field) {
   const get = columnOf(rows, field), N = rowCount(rows); // #3140: by index, rows or a Table (cached per rows array or Table, as before)
   for (let i = 0; i < N; i++) { const v = get(i); if (empty(v)) continue; filled++; const n = num(v); if (Number.isFinite(n)) vals.push(n); }
   vals.sort((a, b) => a - b);
+  // TASKS.csv #4188 (Kendal review) — a 0 / 1 flag column (a SWIR mineral present or not) was a 0-1 ramp keyed '0.5 - 1' / '0 - 0.5': two classes, present / absent
+  if (vals.length && vals.length >= 0.8 * filled && vals[0] === 0 && vals[vals.length - 1] === 1 && vals.every((v) => v === 0 || v === 1)) { s = { numeric: false, binary: true }; byField.set(field, s); return s; }
   // TASKS.csv #1539 (review #1497, Lawyers) — the ramp spans the 2nd-98th percentile, on a log scale when that spans more than a
   // decade (as the built-in numeric layers, #1699): Lawyers' vein % (median 2, p98 65, max 95) was one dark purple from min to max
   const q = (p) => vals[Math.round(p * (vals.length - 1))];
@@ -103,6 +106,7 @@ export function customColour(layer, layerStyles, row) {
   if (empty(v)) return NO_VALUE_COLOUR;
   const s = customScale(layer, field, layerStyles?.[`custom:${layer?.id}`]); // #2367
   if (s.numeric) { const n = num(v); return Number.isFinite(n) ? rampColour(s, n) : NO_VALUE_COLOUR; }
+  if (s.binary) return num(v) === 1 ? FLAG_PRESENT : FLAG_ABSENT; // #4188
   return customCodeColour(layer, field, v); // #2476
 }
 
@@ -114,7 +118,7 @@ export function customLegendGroups(customLayers, customVisible = {}, layerStyles
     const st = layerStyles[`custom:${L.id}`] || {}, field = st.colourBy || "value";
     // #2367 — the unit the log import kept (ppm, cps), when the name does not already say it
     const unit = field === "value" && L.unit && !String(L.name).includes(`(${L.unit})`) ? ` (${L.unit})` : "";
-    const label = field === "value" ? `${L.name}${unit}` : `${L.name} · ${field}`;
+    const label = field === "value" ? `${L.name}${unit}` : `${field} · ${L.name}`; // #4188 — the field first: a long layer name cut the ' · Epidote' off
     if (st.color) { out.push({ key: `custom_${L.id}`, label, items: [[label, st.color]] }); continue; }
     const s = customScale(L, field, st); // #2367
     const logLabel = s.numeric && s.log && L.defaultRampScale ? `${label} · log scale` : label; // #3813 — a layer evaluated from a model says when its ramp is log (project text: English)
@@ -127,6 +131,7 @@ export function customLegendGroups(customLayers, customVisible = {}, layerStyles
       out.push({ key: `custom_${L.id}`, label: logLabel, items: items.reverse() });
       continue;
     }
+    if (s.binary) { out.push({ key: `custom_${L.id}`, label, items: [["present (1)", FLAG_PRESENT], ["absent (0)", FLAG_ABSENT]] }); continue; } // #4188
     if (s.numeric) {
       const colors = Array.from({ length: 17 }, (_, i) => magColor(i / 16, 0, 1));
       out.push({ key: `custom_${L.id}`, label /* #3813 — a ramp's legend says "· log scale" itself (ViewportFigureOverlay, Layout): only the classed legend carries it in its label */, items: [], ramp: { kind: "ramp", log: s.log, min: s.min, max: s.max, minLabel: `${s.clipLo ? "≤ " : ""}${fmt(s.min)}`, maxLabel: `${s.clipHi ? "≥ " : ""}${fmt(s.max)}`, colors, ticks: [] } }); // #1539

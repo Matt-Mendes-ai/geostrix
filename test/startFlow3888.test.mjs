@@ -92,7 +92,7 @@ test("#3888 App mounts it: at launch after the recovery check and the launch fil
 test("#3888 step 2 imports through the 3D view's own entry, under the import's dialogs; the ground through the terrain importer's parser; nothing fetched without a click", () => {
   const d = read("../src/components/StartDialogs.jsx");
   assert.match(d, /requestModuleAction\("import-dropped-files", \{ files \}\)/);
-  assert.equal((d.match(/requestModuleAction\(/g) || []).length, 1, "one import entry, no other");
+  assert.equal((d.match(/requestModuleAction\("import-dropped-files"/g) || []).length, 1, "one import entry, no other"); // #4178: the card's "open-data-qc" is not an import
   assert.match(d, /const Z = 55;/);
   assert.ok(55 < 60, "every other dialog sits at 60 (the column matching at 62)");
   assert.match(d, /const \{ parseDEMFiles \} = await import\("\.\.\/lib\/raster\.js"\);/);

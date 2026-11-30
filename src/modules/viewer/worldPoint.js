@@ -5,7 +5,7 @@
 // underground), as Pick on view has since #2574. Moved out of ViewerModule (its worldPointFromHits).
 // TASKS.csv #1125 — the nearest hit that is actually DRAWN. three.js raycasting ignores .visible, so a hidden voxel model, a toggled-off layer, a hidden
 // hole or a filtered category was still hit: the object and every ancestor visible, and a material that is shown and not fully transparent.
-import { pickOnCollarSurface } from "./pickGround.js";
+import { pickOnCollarSurface, drillObjectOf } from "./pickGround.js"; // drillObjectOf: #4173
 import { hitLabel } from "../../lib/viewer/hitLabel.js";
 import { collarsLookUnderground } from "../../lib/collarGround.js";
 
@@ -35,7 +35,7 @@ export function groundCollarsFor(terrain, collars) {
 export function worldPointOnGround(ray, hits, origin, groundCollars = null) {
   const o = origin;
   const near = (hits || []).find(drawn);
-  if (near) { const p = near.point; return { x: p.x + o.x, y: -p.z + o.y, z: p.y + o.z, on: hitLabel(near.object) }; } // on: #1891
+  if (near) { const p = near.point, hole = drillObjectOf(near.object); return { x: p.x + o.x, y: -p.z + o.y, z: p.y + o.z, on: hitLabel(near.object), ...(hole ? { onHole: hole } : {}) }; } // on: #1891; onHole: #4173 (the status bar names it)
   const d = ray.direction, r0 = ray.origin;
   let w = null;
   if (Math.abs(d.y) > 1e-12) { const t = -r0.y / d.y; if (t >= 0) w = { x: r0.x + d.x * t + o.x, y: -(r0.z + d.z * t) + o.y, z: o.z, on: null, plane: true }; }
@@ -47,4 +47,12 @@ export function worldPointOnGround(ray, hits, origin, groundCollars = null) {
   const w0 = { x: r0.x + d.x * tGive + o.x, y: -(r0.z + d.z * tGive) + o.y, z: r0.y + d.y * tGive + o.z, on: null };
   const g = pickOnCollarSurface(ray, w0, groundCollars, o);
   return g?.onCollarSurface ? g : w;
+}
+
+// TASKS.csv #4173 (Kendal review) — a ground tool (Interpret, Draw section) clicked over a hole's trace with no terrain took the point on the trace at depth:
+// line corners and section ends tens of metres from the ground under the cursor, drawn well off the click, and nothing said so (#3838 / #3839 hold on bare
+// ground and collars). With no terrain (groundCollars set) the hits on a hole's own drawing are skipped, as Pick on view does (#3652), so the ray goes on to
+// the ground; a collar marker is kept (a click on a collar is the collar). With a terrain the terrain is hit first, as before. Same result shape.
+export function groundToolPoint(ray, hits, origin, groundCollars = null) {
+  return worldPointOnGround(ray, groundCollars ? (hits || []).filter((h) => !drillObjectOf(h.object)) : hits, origin, groundCollars);
 }

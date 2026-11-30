@@ -107,7 +107,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
             {/* TASKS.csv #1697 — a custom layer: which field colours it (a number takes a ramp over its range, anything else its categories) */}
             {target.fields?.length > 0 && !st.color && (
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Colour by")}
-                <select value={style?.colourBy || "value"} onChange={(e) => onChange({ colourBy: e.target.value === "value" ? null : e.target.value })} aria-label={tr("Field that colours the layer")} style={{ flex: 1, minWidth: 0, padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" }}>
+                <select value={style?.colourBy || "value"} onChange={(e) => onChange({ colourBy: e.target.value === "value" ? null : e.target.value })} aria-label={tr("Field that colours the layer")} style={{ flex: 1, minWidth: 0, width: 0 /* #4191 (3) — took the longest column name's width, past the dialog's edge */, padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" }}>
                   {["value", ...target.fields.filter((f) => f !== "value")].map((f) => <option key={f} value={f}>{f === "value" ? tr("Value column") : f}</option>)}
                 </select>
               </label>
@@ -119,7 +119,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
                   <NumberInput allowEmpty value={style?.rampMax ?? null} placeholder={String(+ramp.max.toPrecision(4))} onChange={numIn("rampMax")} aria-label={tr("Colour range to")} style={{ width: 70, padding: "2px 4px" }} />
                 </label>
                 <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Data: {a} to {b}", { a: String(+ramp.dataMin.toPrecision(4)), b: String(+ramp.dataMax.toPrecision(4)) })}{/* #4073 — what a blank range means: the Help fold */}</div>
-                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Scale")}
+                <label style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" /* #4191 (3) — Classes ran past the edge */ }}>{tr("Scale")}
                   <select value={style?.rampScale || ""} onChange={(e) => onChange({ rampScale: e.target.value || null })} aria-label={tr("Colour scale")} style={{ padding: "2px 4px" }}>
                     <option value="">{customLayer?.defaultRampScale ? tr("as the model: {scale}", { scale: customLayer.defaultRampScale === "log" ? tr("log") : tr("linear") }) : tr("auto")}</option>{/* #3813 — an evaluated layer starts on its model's scale */}<option value="linear">{tr("linear")}</option><option value="log">{tr("log")}</option>
                   </select>
