@@ -37,7 +37,7 @@ test("#3912 Cross-section: the newest section picture at a round scale, its lege
   assert.deepEqual(types(elements), ["title", "image", "text", "scale", "legend"]);
   assert.match(elements[2].text, /^Looking /);
   assert.equal(elements[3].boundTo, elements[1].id);
-  assert.equal(elements[1].sectionTabId, undefined, "a copy: a re-draw goes to the original picture");
+  assert.equal(elements[1].sectionTabId, "tab1", "#4281 — the copy keeps its section window, so it can be drawn again at the sheet's width (the window replaces the element it is asked for)");
   assert.deepEqual(offSheetElements(elements, pagePx(null)), []);
 });
 

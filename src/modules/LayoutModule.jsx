@@ -986,6 +986,10 @@ export default function LayoutModule() {
     if (!res) { setExportNote({ text: tr("Nothing to lay out for this sheet yet."), error: true }); return { ok: false, error: SHEET_NEEDS[kind] || "Nothing to lay out for this sheet yet." }; }
     undoCheckpoint?.();
     const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements }], res.format || fmt); // a hole log: portrait
+    // TASKS.csv #4281 — a cross-section copy whose text would print under 6.5 pt is taken again at the sheet's width by its section window (as the
+    // pane's button does); the window being closed leaves the pane's advice
+    const pic = kind === "section" ? res.elements.find((e) => e.type === "image") : null, pt = pic ? sectionTextPt(pic) : null;
+    if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
   // TASKS.csv #3932 — an AI app's make_sheet (lib/mcpActions.js, only while 'Allow AI apps to make changes' is on): the same sheet as the button, its result handed back

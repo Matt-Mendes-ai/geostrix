@@ -76,15 +76,25 @@ export function planSheet({ format = null, credit = "", collars, traces = null, 
 
 // Cross-section: the newest section picture at the largest round scale that fits the frame, its own legend, its 'looking' label (in the north
 // arrow's place) and a scale bar tied to it. -> { elements } | null
+// TASKS.csv #4281 (Kendal review) — the sheet printed its labels at 4.9 pt: a 411 px key beside the picture left it 1 : 7,500 in the page's top left, and
+// the copy could not be drawn again. A wide key now goes under the picture when that gives the larger round scale; the copy keeps its section
+// window (sectionTabId), so the page module asks for it again at the sheet's width (LayoutModule makeSheet); the title is the section's name once
+// (its 'Looking ...' is the label in the north arrow's place).
+export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
 export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0 }) {
   if (!isSectionImage(source)) return null;
-  const title = `{project}: ${source.label || "cross-section"}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
+  const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
-  const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, frame.w, frame.h);
-  const w = fit ? fit.w : Math.min(frame.w, frame.h * aspect), h = fit ? fit.h : w / aspect;
+  const layoutFor = (under) => {
+    const frame = frameOf(format, under ? 0 : box?.w || 0, credit, title), room = { w: frame.w, h: under && box ? frame.h - box.h - GAP : frame.h };
+    return { frame, under, fit: room.h > 0 ? roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h) : null, room };
+  };
+  const beside = layoutFor(false), under = box ? layoutFor(true) : null;
+  const L = under?.fit && (!beside.fit || under.fit.n < beside.fit.n) ? under : beside, frame = L.frame;
+  const w = L.fit ? L.fit.w : Math.min(L.room.w, L.room.h * aspect), h = L.fit ? L.fit.h : w / aspect;
   const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
-  delete pic.sectionTabId; // a copy: a re-draw of the section goes to the original picture, not this sheet's
-  const els = [titleEl(title, frame), pic, ...furniture(frame), legendEl(items, frame, stamp)].filter(Boolean);
+  const key = L.under && box ? { id: `legend_${stamp}`, type: "legend", items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) } : legendEl(items, frame, stamp);
+  const els = [titleEl(title, frame), pic, ...furniture(frame), key].filter(Boolean);
   return { elements: tieStarterFurniture(els, pic) };
 }
 
