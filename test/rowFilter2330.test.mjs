@@ -42,6 +42,6 @@ test("the dialog shows the filter and the commit applies it, saying how many row
   assert.match(m, /const countCache = new WeakMap\(\);/);
   const ip = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(ip, /const rowFilter = data\.rowFilter !== undefined \? data\.rowFilter : defaultRowFilter\(/);
-  assert.match(ip, /const \{ rows: allRows, dropped: rowsFiltered \} = applyRowFilter\(allRowsIn, rowFilter\);/);
+  assert.match(ip, /const \{ rows: filteredRows, dropped: rowsFiltered \} = applyRowFilter\(allRowsIn, rowFilter\);/ /* #4149: the id map is applied after the filter */);
   assert.match(ip, /row\(s\) left out by the row filter/);
 });
