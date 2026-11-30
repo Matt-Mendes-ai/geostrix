@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { addCompactBatch } from "./layerBatches.js";
 import { colorFrom } from "./pickStandIn.js";
 import { surveyKey, robustRange, surveyColourModel, tIn } from "../geophysSurveys.js";
-import { colorForVoxelValue } from "../layers.js";
+import { makeVoxelColorResolverRGB } from "../layers.js"; // TASKS.csv #4249 — the colour model compiled once per survey (colorForVoxelValue sorted the stops and parsed their hex strings for every one of 188,200 points)
 
 // a point's userData: its row, and its tooltip made when read (one small object per point, no closure; as lazyTip's TipData, #1500)
 class SurveyPointTip {
@@ -118,11 +118,12 @@ function buildSurvey(group, key, list, model, opts) {
 function buildSurveyBatch(group, key, list, model, { style, proto, minR, origin, tipOf }) {
   const { x: ox, y: oy, z: oz } = origin, n = list.length, size = style.size;
   const base = new Float32Array(n * 16), col = new Float32Array(n * 3), rows = new Array(n), rgb = new Map(), ts = new Float32Array(n), ratio = new Float32Array(n);
+  const resolve = style.color ? null : makeVoxelColorResolverRGB(model), hx = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
   for (let i = 0; i < n; i++) {
     const row = list[i], v = row.value;
-    const color = style.color || colorForVoxelValue(model, v);
-    let c = rgb.get(color);
-    if (!c) { const k = colorFrom(color, true); rgb.set(color, (c = [k.r, k.g, k.b])); }
+    let c, ck;
+    if (resolve) { const q = resolve(v); ck = (Math.round(q[0]) << 16) | (Math.round(q[1]) << 8) | Math.round(q[2]); c = rgb.get(ck); if (!c) { const k = colorFrom(`#${hx(q[0])}${hx(q[1])}${hx(q[2])}`, true); rgb.set(ck, (c = [k.r, k.g, k.b])); } } // #4249: a number key, no strings per point
+    else { ck = style.color; c = rgb.get(ck); if (!c) { const k = colorFrom(ck, true); rgb.set(ck, (c = [k.r, k.g, k.b])); } }
     const t = (ts[i] = tIn(model, v)), s = (1.4 + 2.8 * t) * size, o = i * 16; // #3401: the base radius; the floor in the shader
     ratio[i] = floorRatio(t);
     base[o] = s; base[o + 5] = s; base[o + 10] = s; base[o + 15] = 1;

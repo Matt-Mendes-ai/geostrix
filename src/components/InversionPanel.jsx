@@ -46,6 +46,7 @@ import { SURVEY_METHODS as SM } from "../lib/geophysSurveys.js";
 import { replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // TASKS.csv #1710 — the predicted anomaly as a survey
 import { requestModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #1429
 import { inversionLogSources, defaultLogSource, logReadingCounts } from "../lib/inversionLogSources.js"; // TASKS.csv #2950
+import { inversionAreaBox, rowsInBox } from "../lib/inversionArea.js"; // TASKS.csv #4250 — the area to invert
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { stationCoverage, coverageCount } from "../lib/stationCoverage.js"; // TASKS.csv #4104 — one station count, the plan's when it has one
 
@@ -72,7 +73,11 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // 'terrain' below is that ground when set (for this survey), else the project's.
   const [runGround, setRunGround] = useState(null); // { survey, t: terrain-shaped, stats }
   const terrain = runGround && runGround.survey === activeSurvey ? runGround.t : projectTerrain;
-  const surveyRows = useMemo(() => (surveys.length === 1 || survey ? allRows.filter((r) => (r._src || "(unnamed import)") === (surveys.length === 1 ? surveys[0] : survey)) : []), [allRows, surveys, survey]);
+  const surveyRowsAll = useMemo(() => (surveys.length === 1 || survey ? allRows.filter((r) => (r._src || "(unnamed import)") === (surveys.length === 1 ? surveys[0] : survey)) : []), [allRows, surveys, survey]);
+  // TASKS.csv #4250 (Kendal review) — the area to invert: the whole survey, the drillholes plus a margin, or typed corners. It limits the stations, so the mesh, the size estimate and the run all follow it.
+  const [area, setArea] = useKeptState(keptScope, "inversion.area", { mode: "all", pad: "500", xmin: "", ymin: "", xmax: "", ymax: "" });
+  const areaBox = useMemo(() => inversionAreaBox(area, collars), [area, collars]);
+  const surveyRows = useMemo(() => rowsInBox(surveyRowsAll, areaBox), [surveyRowsAll, areaBox]);
   // TASKS.csv #1710 (review #1645, Copley) — a planned station grid instead of a survey: a drilled prospect with no survey can
   // forward-model its block model or a plate on the grid it would walk, before spending on the survey
   const [planned, setPlanned] = useKeptState(keptScope, "inversion.planned", { on: false, open: false, xmin: "", ymin: "", xmax: "", ymax: "", ...DEFAULT_PLANNED });
@@ -567,12 +572,25 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           {engine?.available && activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
             <div style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>
           )}
-          {engine?.available && rows.length > 0 && (() => {
+          {engine?.available && (rows.length > 0 || surveyRowsAll.length > 0) && (() => {
             const fitOf = lastResult && lastResult.result.kind !== "forward" ? fitVerdict(lastResult.result) : null;
             return (
             <StepPane id="inversion" label={tr("Mag / gravity inversion")}
               steps={[
                 { key: "data", label: tr("Data"), question: tr("What was measured?"), body: (<>
+              {!planned.on && surveyRowsAll.length > 0 && (<>{/* TASKS.csv #4250 — the area to invert */}
+                <div style={row}>
+                  <span style={lbl}>{tr("Area")}</span>
+                  <select value={area.mode} onChange={(e) => setArea((p) => ({ ...p, mode: e.target.value }))} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" }} aria-label={tr("Area")}>
+                    <option value="all">{tr("Whole survey")}</option>
+                    <option value="holes" disabled={!(collars || []).length}>{tr("Holes + margin")}</option>
+                    <option value="typed">{tr("Typed corners")}</option>
+                  </select>
+                </div>
+                {area.mode === "holes" && <div style={row}><span style={lbl}>{tr("Margin")}</span><NumberInput allowEmpty min={0} value={area.pad} onChange={(v) => setArea((p) => ({ ...p, pad: v == null ? "" : String(v) }))} style={inp} aria-label={tr("Margin")} /> m</div>}
+                {area.mode === "typed" && <div style={{ ...row, flexWrap: "wrap" }}>{[["xmin", tr("East from")], ["ymin", tr("North from")], ["xmax", tr("East to")], ["ymax", tr("North to")]].map(([k, t]) => <label key={k} style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{t}<NumberInput allowEmpty value={area[k]} onChange={(v) => setArea((p) => ({ ...p, [k]: v == null ? "" : String(v) }))} style={{ ...inp, width: 84 }} /></label>)}</div>}
+                {areaBox && <div style={{ ...small, color: areaBox.error || !rows.length ? "var(--color-warn-text)" : undefined }}>{areaBox.error ? (areaBox.error === "no collars" ? tr("No drillholes: whole survey used.") : tr("Incomplete corners: whole survey used.")) : tr("{n} of {total} stations in the area.", { n: rows.length.toLocaleString(), total: surveyRowsAll.length.toLocaleString() })}</div>}
+              </>)}
               <div style={small}>{tr("{rows} survey stations loaded{v}. SimPEG {simpeg}.", { rows: rows.length.toLocaleString(), v: spacing ? tr(", median spacing {spacing} m", { spacing: spacing.toFixed(spacing < 10 ? 1 : 0) }) + (coreHint?.lineSpacing ? tr(" along lines {l} m apart", { l: Math.round(coreHint.lineSpacing) }) : "") : checking ? tr(" (checking the stations…)") : "", simpeg: engine.simpeg })}</div>
               {downhole?.isDownhole && <div style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("Not survey stations: {pct}% sit over 10 m below the {ground} (typically {med} m): points at depth, a downhole log, an inversion model or a pseudo-section as points.", { pct: Math.round(100 * downhole.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(downhole.medianDropM) })}</div>}{/* #1709 */}
                 <div role="radiogroup" aria-label={tr("Survey type")} style={{ display: "flex", gap: 10, marginTop: 4 }}>
@@ -608,7 +626,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   )}
                   {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Station heights and terrain on different datums shift every clearance by the geoid height (15-20 m here). Compare clearances with the contractor's survey height.")}</div>}
                 </div>
-                <div style={row} title={tr("Keep one station per cell of this size: each station costs a row of the sensitivity matrix, and close readings add little. Empty: every station.")}>
+                <div style={row} title={tr("One station per cell of this size: each costs a matrix row. Empty: every station.")}>
                   <span style={lbl}>{tr("Thin to one per")}</span><NumberInput allowEmpty min={0} value={thin} onChange={(v) => setThin((v == null ? "" : String(v)))} style={inp} /> m
                   {num(thin) > 0 && <span style={small}>{tr("→ {n} stations", { n: thinStationIndices(xs, ys, num(thin)).length.toLocaleString() })}</span>}
                   {thinSuggestion && !(num(thin) >= thinSuggestion.spacing) && (
@@ -629,9 +647,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 {igrfMsg && <div role={igrfMsg.ok ? "status" : "alert"} style={{ ...small, marginTop: 4, color: igrfMsg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{igrfMsg.text}</div>}{/* #2563 */}
                 </>) }] : []),
                 { key: "fit", label: tr("Fit"), question: tr("How far do you trust each reading?"), body: (<>
-                <div style={row} title={tr("How far you trust each reading. Too small and the model chases noise; too large and real bodies are smoothed away. There is no default.")}><span style={lbl}>{tr("Uncertainty floor")}</span><NumberInput allowEmpty min={0} value={unc.floor} onChange={(v) => setUnc((p) => ({ ...p, floor: (v == null ? "" : String(v)) }))} style={inp} /> {M?.unit || ""}</div>
+                <div style={row} title={tr("How far you trust each reading: too small chases noise, too large smooths real bodies away.")}><span style={lbl}>{tr("Uncertainty floor")}</span><NumberInput allowEmpty min={0} value={unc.floor} onChange={(v) => setUnc((p) => ({ ...p, floor: (v == null ? "" : String(v)) }))} style={inp} /> {M?.unit || ""}</div>
                 {/* TASKS.csv #775 — what SimPEG's own tutorials use, as a hint only */}
-                {method === "mag" && (() => { const h = simpegMagFloorHint(rows.map((r) => r.value)); return h ? <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("SimPEG's magnetic tutorials use a floor of 2% of the largest anomaly, about {v} {unit} here; your survey's noise and levelling are the better guide.", { v: h < 10 ? h.toFixed(1) : Math.round(h), unit: M.unit })}</div> : null; })()}
+                {method === "mag" && (() => { const h = simpegMagFloorHint(rows.map((r) => r.value)); return h ? <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("A floor of 2% of the largest anomaly: about {v} {unit} here.", { v: h < 10 ? h.toFixed(1) : Math.round(h), unit: M.unit })}{!unc.floor && <>{" "}<button className="gs-btn gs-btn--sm" onClick={() => setUnc((p) => ({ ...p, floor: String(h < 10 ? +h.toFixed(1) : Math.round(h)) }))}>{tr("Use it")}</button></> /* #4253 (8): the suggestion fills the box when asked, as the core cell's does */}</div> : null; })()}
                 <div style={row}><span style={lbl}>{tr("+ percent of value")}</span><NumberInput allowEmpty min={0} value={unc.percent} onChange={(v) => setUnc((p) => ({ ...p, percent: (v == null ? "" : String(v)) }))} style={inp} /> %</div>
                 <div style={row} title={tr("Cell size in the core of the model. Around half the station spacing is usual; smaller cells cost memory (data x cells).")}>
                   <span style={lbl}>{tr("Core cell")}</span><NumberInput allowEmpty min={1} value={mesh.coreCell} onChange={(v) => setMesh((p) => ({ ...p, coreCell: (v == null ? "" : String(v)) }))} style={inp} /> m
@@ -685,7 +703,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
-                  <select value={mesh.type} onChange={(e) => setMesh((p) => ({ ...p, type: e.target.value }))} style={{ ...inp, width: "auto" }} aria-label={tr("Inversion mesh")}>
+                  <select value={mesh.type} onChange={(e) => setMesh((p) => ({ ...p, type: e.target.value }))} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Inversion mesh")}>
                     <option value="tensor">{tr("Uniform (tensor)")}</option>
                     <option value="octree">{tr("Adaptive (octree) — less memory")}</option>
                   </select>
@@ -702,7 +720,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 )}
                 <div style={row} title={tr("Removes the arbitrary base level of levelled TMI and Bouguer gravity, which the inversion would fit with false edge material. Stored with the model.")}>
                   <span style={lbl}>{tr("Remove base level")}</span>
-                  <select value={baseLevel} onChange={(e) => setBaseLevel(e.target.value)} style={{ ...inp, width: "auto" }} aria-label={tr("Base level removed before inverting")}>
+                  <select value={baseLevel} onChange={(e) => setBaseLevel(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Base level removed before inverting")}>
                     <option value="mean">{tr("Mean of the data")}</option>
                     <option value="plane">{tr("Best-fit plane (regional tilt)")}</option>
                     <option value="none">{tr("None (data already levelled)")}</option>
@@ -713,7 +731,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 {method === "mag" && (
                   <div style={row} title={tr("Induced: solves for susceptibility (fast). Remanence possible: solves for magnetization amplitude and direction, for pyrrhotite- or magnetite-bearing rock; about 3× the memory, 5-30× the time.")}>
                     <span style={lbl}>{tr("Magnetization")}</span>
-                    <select value={magModel} onChange={(e) => setMagModel(e.target.value)} style={{ ...inp, width: "auto" }} aria-label={tr("Magnetization")}>
+                    <select value={magModel} onChange={(e) => setMagModel(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Magnetization")}>
                       <option value="scalar">{tr("Induced (susceptibility)")}</option>
                       <option value="vector">{tr("Remanence possible (vector, slower)")}</option>
                     </select>
@@ -722,7 +740,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 {/* TASKS.csv #769 — smooth (L2) or compact (sparse norms) */}
                 {!(method === "mag" && magModel === "vector") && <div style={row} title={tr("Smooth: bodies blurred, too deep, too weak. Compact: tighter, nearer the true depth, may overshoot, slower. Both fit equally: trust what they agree on.")}>
                   <span style={lbl}>{tr("Model style")}</span>
-                  <select value={regStyle} onChange={(e) => setRegStyle(e.target.value)} style={{ ...inp, width: "auto" }} aria-label={tr("Model style")}>
+                  <select value={regStyle} onChange={(e) => setRegStyle(e.target.value)} style={{ ...inp, width: "auto", flex: 1, minWidth: 0, maxWidth: "100%" /* #4251 - the control takes the rest of the row and clips its text, as the survey card's selects do */ }} aria-label={tr("Model style")}>
                     <option value="smooth">{tr("Smooth (L2)")}</option>
                     <option value="compact">{tr("Compact (sparse norms, slower)")}</option>
                   </select>
@@ -771,14 +789,14 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   {method === "mag" && magModel === "vector"
                     ? <div style={{ ...small, marginBottom: 4 }}>{tr("Vector inversion: fixed 10 + 20 iterations, default smoothness and amplitude bounds of 0 to 10; the iteration, smoothness and bounds settings don't apply.")}</div>
                     : <>
-                    <div style={row}><span style={lbl}>{tr("Max iterations")}</span><NumberInput allowEmpty min={1} max={40} value={adv.maxIter} onChange={(v) => setAdv((p) => ({ ...p, maxIter: (v == null ? "" : String(v)) }))} style={inp} /></div>
+                    <div style={row}><span style={lbl}>{tr("Max iterations")}</span><NumberInput allowEmpty min={1} max={40} value={adv.maxIter} onChange={(v) => setAdv((p) => ({ ...p, maxIter: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Max iterations")} /></div>
                     <div style={row} title={tr("Relative smoothness length along x (east), y (north), z (up). Larger along one axis = smoother (more elongated) that way.")}><span style={lbl}>{tr("Smoothness x/y/z")}</span>
                       {["lx", "ly", "lz"].map((k) => <NumberInput allowEmpty key={k} min={0.1} step={0.5} value={adv[k]} onChange={(v) => setAdv((p) => ({ ...p, [k]: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 44 }} aria-label={tr("Smoothness {v}", { v: k.slice(1) })} />)}
                     </div>
                     <div style={row}><span style={lbl}>{tr("Bounds (optional)")}</span><NumberInput allowEmpty placeholder={tr("lower")} value={adv.lower} onChange={(v) => setAdv((p) => ({ ...p, lower: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Lower bound")} /><NumberInput allowEmpty placeholder={tr("upper")} value={adv.upper} onChange={(v) => setAdv((p) => ({ ...p, upper: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Upper bound")} /></div>
                       {regStyle === "compact" && <div style={{ ...small, marginBottom: 4 }}>{tr("Compact runs at least 60 iterations whatever is entered above: the sparse re-weighting needs its own after the smooth stage.")}</div>}
                     </>}
-                  <div style={row} title={tr("Hides cells whose normalized sensitivity is below this: the data barely see them, so their values reflect the regularization, not the rock. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} /></div>
+                  <div style={row} title={tr("Hides cells the data barely see; their values reflect the regularization. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Hide cells below support")} /></div>
                 </>}
               </MoreFold>} />
             );

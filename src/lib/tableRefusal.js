@@ -38,6 +38,9 @@ export function tableRefusal(name, columns, rows, button = "point", headText = "
     if (el3.length >= 4) return tr("\"{name}\" is a 3D DC / IP reading file (electrode positions in east / north: {cols}), not a line along a profile. GeoStrix has no reader for this electrode layout yet. {reads}", { name, cols: el3.slice(0, 4).join(", ") + (el3.length > 4 ? ", …" : ""), reads });
   }
   if (button === "point") {
+    // TASKS.csv #4253 (5) — a table with no number in any column (a manifest, a read-me as columns) is not a survey: said here, not as 'couldn't tell which column is X'
+    { const sample = (rows || []).slice(0, 200), isNum = (v) => (typeof v === "number" ? Number.isFinite(v) : v != null && String(v).trim() !== "" && Number.isFinite(Number(String(v).trim().replace(",", "."))));
+      if (sample.length && !cols.some((c) => sample.some((r) => isNum(r?.[c])))) return tr("\"{name}\" has no numbers: not a survey. {reads}", { name, reads }); }
     { const em = emPointRefusal(name, cols, rows, headText); if (em) return em; } // TASKS.csv #3804 — decay channels: a multi-channel EM file (or a borehole one), not a table of points
     const el = electrodeColumns(cols);
     if (el.length >= 4) {

@@ -11,7 +11,7 @@ const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over thi
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
 import { parseTableFile, toExportCsv, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
-import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233
+import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints, isGpsAltitudeName } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233; isGpsAltitudeName: #4239
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import Papa from "papaparse";
 import { zeroMeansMissing } from "../lib/missingElevation.js"; // TASKS.csv #1436
@@ -27,13 +27,14 @@ import { sampleModelOnHoles } from "../lib/voxelSample.js"; // TASKS.csv #323
 import { logStops, SEQUENTIAL_ANCHORS, b64ToF32 } from "../lib/inversion.js"; // TASKS.csv #481; b64ToF32: #2846
 import { NO_VALUE, withPositionsValue } from "../lib/positionsOnly.js"; // TASKS.csv #3447
 import { SURVEY_METHODS, robustRange, SURVEY_METHOD_GROUPS, surveyKey } from "../lib/geophysSurveys.js";
-import { unitsForMethod, guessSurveyMethodFrom, diurnalApplies /* #1586 */, Z_MEANINGS, surveyStats, aglToElevation, surveyNameClashes, uniqueSurveyKey, renameSurvey, soleValueColumn /* #3319 */, eqsApplies /* #3321 */, methodWithHint /* #3400 */, replaceSurveyPoints, surveyExportRows } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // surveyExportRows: #1094 // TASKS.csv #451; replaceSurveyPoints #600
+import { unitsForMethod, guessSurveyMethodFrom, diurnalApplies /* #1586 */, doorMismatch /* #4248 */, Z_MEANINGS, surveyStats, aglToElevation, surveyNameClashes, uniqueSurveyKey, renameSurvey, soleValueColumn /* #3319 */, eqsApplies /* #3321 */, methodWithHint /* #3400 */, replaceSurveyPoints, surveyExportRows } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // surveyExportRows: #1094 // TASKS.csv #451; replaceSurveyPoints #600
 import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, channelKey, withValueChannel, tickedChannels, ratioJobs, ratioOf } from "../lib/radiometricChannels.js"; // TASKS.csv #2395
 import { terrainElevationAt } from "../lib/inversion.js";
 import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #1709
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
 const MacrostratModal = React.lazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
 import { useStore } from "../lib/store.jsx";
+import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
 import { classifyBreaks, PALETTES, paletteShortName /* #1859 */, paletteColorsHex , colorForVoxelValue, readableValues /* #1422 */, rangeText /* #2402 */, classCountNote /* #1430 */ } from "../lib/layers.js";
 import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #1422
@@ -98,6 +99,7 @@ const TemPane = React.lazy(() => import("../components/TemPane.jsx")); // TASKS.
 const BoreholeEmPane = React.lazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
 const EqsGridBox = React.lazy(() => import("../components/EqsGridBox.jsx")); // TASKS.csv #1985
 const GravityReductionBox = React.lazy(() => import("../components/GravityReductionBox.jsx")); // TASKS.csv #1985
+const LineProfileBox = React.lazy(() => import("../components/LineProfileBox.jsx")); // TASKS.csv #4252 — a flight line as value against distance
 import { Layers as RLayers /* #1986 */, Waves as RWaves /* #1989 */, Zap as RZap, Radar as RRadar, Magnet as RMagnet, Mountain as RMountain, Shapes as RShapes, Globe as RGlobe, Flag as RFlag, Settings2 as RSettings2, Package as RPackage, Box as RBox } from "../components/icons.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { arrMin, arrMax, median } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); median: #2239
@@ -220,16 +222,19 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     mo.observe(resultSlot, { childList: true });
     return () => mo.disconnect();
   }, [resultSlot]);
-  const [geoPaneState, setGeoPane] = useState("points"); // TASKS.csv #458 — the sidebar shows the tool picked on the ribbon
+  // TASKS.csv #4253 (3) — the pane and the method button kept per project (as the inversion's choices are): a visit to another tab no longer reopens Geophysics on Point survey with the title of no method
+  const keptScope = scopeOf(useStore().getProjectToken());
+  const [geoPaneState, setGeoPane] = useKeptState(keptScope, "geophysics.pane", "points"); // TASKS.csv #458 — the sidebar shows the tool picked on the ribbon
   const geoPane = forcePane || geoPaneState; // #749 — the Maps tab chooses the pane
   const geoBtn = (id) => ({ active: geoPane === id, onClick: () => setGeoPane(id) });
   // TASKS.csv #3400 — the method a Surveys button opened the point importer with ("mag" | "grav" | "rad" | "tem" | null: Other point data)
-  const [methodHint, setMethodHint] = useState(null);
+  const [methodHint, setMethodHint] = useKeptState(keptScope, "geophysics.methodHint", null);
   const methodBtn = (h) => ({ active: geoPane === "points" && methodHint === h, onClick: () => { setMethodHint(h); setGeoPane("points"); } });
   const [mtDrop, setMtDrop] = useState(null); // TASKS.csv #1989 — .edi files dropped on the tab, for the MT pane
   const [bhemDrop, setBhemDrop] = useState(null); // TASKS.csv #4064 — downhole EM files dropped on the tab, for the Borehole EM pane
   const [fdemDrop, setFdemDrop] = useState(null); // TASKS.csv #1986 — Aarhus Workbench .xyz exports dropped on the tab, for the FDEM pane
   const [eqsFor, setEqsFor] = useState(null); // TASKS.csv #1985 — the survey whose equivalent-source box is open
+  const [profFor, setProfFor] = useState(null); // TASKS.csv #4252 — the survey whose line profile is open
   const [gravFor, setGravFor] = useState(null); // TASKS.csv #1985 — the survey whose gravity-reduction box is open
   const {
     layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, project, surfaceSamples, // #845 — the terrain picker over a samples-only project
@@ -361,7 +366,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [idwStretch, setIdwStretch] = useState("p2-98"); // TASKS.csv #372
   const [idwSurvey, setIdwSurvey] = useState(""); // TASKS.csv #538 — one survey at a time ("" = the only / first one)
   const [idwBlank, setIdwBlank] = useState(""); // #538 — blanking distance (m); "" = the suggested default
-  const [idwMethod, setIdwMethod] = useState("idw"); // TASKS.csv #2846 — or "mincurv", "spline" (lib/surveyGrid.js)
+  const [idwMethodPick, setIdwMethod] = useState(null); // TASKS.csv #2846 — or "mincurv", "spline" (lib/surveyGrid.js); null: not chosen, so the pane proposes one (#4243, idwMethod below)
   const [idwTension, setIdwTension] = useState(0.25); // #2846 — GMT's suggestion for potential fields
   const [idwBusy, setIdwBusy] = useState(null); // #2846
   const idwCancel = useRef(null); // #2846 — stops the minimum-curvature worker
@@ -541,6 +546,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     return idwRows.filter((r) => Number.isFinite(r.z) && r.z >= idwZLo && r.z <= idwZHi);
   }, [idwRows, idwShape, idwZLo, idwZHi]);
   const idwSuggest = usePointDefaults(idwRows, { slice: { lo: idwZLo, hi: idwZHi } }, !!idwDefaults && idwSlice.length > 0)?.grid || null; // #3883 (#3803) — the slice's grid defaults in the worker (stacked for a 3D cloud: #3810) // the slice's own spacing (#1783); lines with no line column, the 4,000,000-cell limit (#3322)
+  // TASKS.csv #4243 (Kendal review) — magnetic or gravity readings on lines open on minimum curvature, the gridder the pane itself calls the usual one (16.3 nT rms off the contractor's grid by IDW, 8.3 by minimum curvature,
+  // and 7 times rougher across the lines); IDW stays the quick look, and anything the user chose stays chosen
+  const idwAutoMethod = idwSuggest && /line/.test(idwSuggest.basis || "") && ["mag", "grav"].includes(SURVEY_METHODS[geophysSurveys[idwKey]?.method]?.group) ? "mincurv" : "idw";
+  const idwMethod = idwMethodPick || idwAutoMethod;
   const idwAutoCell = idwSuggest?.cell || 25; // #2562 — a quarter to a half of the spacing; #3322 — never over the cell limit
   const idwCellSize = idwCellText === "" ? idwAutoCell : Math.max(0.1, Number(idwCellText) || idwAutoCell);
   const idwAutoBlank = idwSuggest ? blankForCell(idwSuggest.distance, idwCellSize) : null; // #3322 — a typed cell carries the blanking: at least 1.5 cells
@@ -666,7 +675,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const replacedN = replaceSurveyPoints(rows, good).replaced; // #600 — for the notice; the update below does the same
         setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, good).rows }));
         // #3808 — the method once (the depth check below reads it); an IP or DC column at pseudo-depths is its apparent method
-        const gGuess = methodWithHint(guessSurveyMethodFrom(cols.value, good.map((r) => r.label), { columns: res.meta.fields || [] } /* #3323 — MT columns */), methodHint) /* #3400 */;
+        const gGuess = methodWithHint(guessSurveyMethodFrom(cols.value, good.map((r) => r.label), { columns: res.meta.fields || [] } /* #3323 — MT columns */), methodHint, { header: cols.value }) /* #3400; #4248 */;
         const gDeep = (gGuess === "ip" || gGuess === "res") && downholeLikeness(good, collars, terrain ? (x, y) => terrainElevationAt(terrain, x, y) : null)?.isDownhole;
         const gMethod = gDeep ? (gGuess === "ip" ? "ip_app" : "res_app") : gGuess;
         if (gMethod && !geophysSurveys[file.name]?.method) updateGeophysSurvey(file.name, surveyMetaFor(gMethod, good.map((r) => r.value))); // #1151 — from the value column's name; #3323 — a log legend for resistivity
@@ -1742,7 +1751,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     { const pair = gdfPair(all); if (pair) { importGdf(pair); return; } } // #1990
     { const vs = all.find((f) => /\.vs$/i.test(f.name)); if (vs) { importVSet(vs); return; } } // #1992
     const gpsFiles = all.filter((f) => /\.(txt|gpx|wpt)$/i.test(f.name)), files = all.filter((f) => !gpsFiles.includes(f));
-    if (!files.length) { setXyzError({ info: false, text: tr("Select at least one survey file with the GPS file.") }); return; }
+    if (!files.length) { setXyzError({ info: false, text: gpsFiles.length ? tr("{names}: a GPS file needs a survey file beside it.", { names: gpsFiles.map((f) => f.name).join(", ") }) /* #4253 (4) */ : tr("Select a survey file.") }); return; }
     if (files.length === 1 && !gpsFiles.length) { importXYZFile(files[0]); return; }
     setXyzError(null);
     { const refused = (await Promise.all(all.map(textTableRefusal))).filter(Boolean); if (refused.length) { setXyzError({ info: false, text: refused.join(" ") }); return; } } // #2847
@@ -1841,7 +1850,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const colOf = new Map(ownColumns.map((o) => [o.file, o.col]));
       for (const src of new Set(points.map((r) => r._src))) {
         const orig = Object.keys(named.renamed).find((k) => named.renamed[k] === src) || src;
-        const g = methodWithHint(guessSurveyMethodFrom(colOf.get(orig) || valueCol, [], { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint); // hints: #1586; the method button: #3400
+        const g = methodWithHint(guessSurveyMethodFrom(colOf.get(orig) || valueCol, [], { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint, { header: colOf.get(orig) || valueCol }); // hints: #1586; the method button: #3400; #4248
         if (g && !geophysSurveys[src]?.method) updateGeophysSurvey(src, surveyMetaFor(g, points.filter((r) => r._src === src).map((r) => r.value))); // #3323
       }
     }
@@ -1967,14 +1976,15 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const replacedN = replaceSurveyPoints(rows, mapped).replaced; // #600 — re-import replaces, does not double
     setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, mapped).rows }));
     if (jobs) for (const j of jobs) if (j.method && SURVEY_METHODS[j.method] && !geophysSurveys[keyOf(j.src)]?.method) updateGeophysSurvey(keyOf(j.src), surveyMetaFor(j.method, mapped.filter((r) => r._src === keyOf(j.src)).map((r) => r.value))); // #2395; #3323; a channel whose name says nothing: #2081
-    if (!jobs && valueCol !== NO_VALUE /* #3447 — no value, no method to guess */) { const g = methodWithHint(guessSurveyMethodFrom(valueCol, mapped.map((r) => r.label), { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint) /* #3400 */; const m0 = geophysSurveys[keyOf(fileName)]; if (g && (!m0?.method || (replacedN && (m0.fromColumn ? m0.fromColumn !== valueCol : m0.unitsGuessed)))) updateGeophysSurvey(keyOf(fileName), { ...surveyMetaFor(g, mapped.map((r) => r.value)), fromColumn: valueCol }); } // #1151; hints: #1586; #3323; #4241 — a replace from another column (fromColumn) re-sets a guessed method and unit
+    let doorNote = ""; // #4248
+    if (!jobs && valueCol !== NO_VALUE /* #3447 — no value, no method to guess */) { const guess0 = guessSurveyMethodFrom(valueCol, mapped.map((r) => r.label), { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), g = methodWithHint(guess0, methodHint, { header: valueCol }) /* #3400; #4248 */, mm = doorMismatch(guess0, methodHint, valueCol); if (mm) doorNote = tr(" \"{col}\" reads as {kind}: imported as {kind}.", { col: valueCol, kind: tr(mm.kind) }); /* #4248 */ const m0 = geophysSurveys[keyOf(fileName)]; if (g && (!m0?.method || (replacedN && (m0.fromColumn ? m0.fromColumn !== valueCol : m0.unitsGuessed)))) updateGeophysSurvey(keyOf(fileName), { ...surveyMetaFor(g, mapped.map((r) => r.value)), fromColumn: valueCol }); } // #1151; hints: #1586; #3323; #4241 — a replace from another column (fromColumn) re-sets a guessed method and unit
     if (valueCol === NO_VALUE) { updateGeophysSurvey(keyOf(fileName), { positionsOnly: true, units: "" }); reprojectNote += " " + tr("Positions only: it has no measured value, so every point is drawn in one colour and the survey cannot be gridded or inverted."); } // TASKS.csv #3447
     if (replacedN) reprojectNote += tr(" Replaced the {replacedN} point(s) of the earlier import of this file.", { replacedN: replacedN.toLocaleString() });
     const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey
     if (jobs) reprojectNote += tr(" As {k} survey(s): {list}.", { k: jobs.length, list: jobs.map((j) => j.src).join(", ") }); // #2395 — the no-fix readings are reported separately; #1583: after the cleaning
     if (noFix) reprojectNote += tr(" Left out {noFix} reading(s) at X = 0, Y = 0 (no GPS fix).", { noFix });
     const dcNote = /_dc$/.test(valueCol) && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610
-    setXyzError({ info: true, text: tr("Imported {mapped} point(s) from \"{fileName}\"{v}.{reprojectNote}{dcNote}", { mapped: mapped.length.toLocaleString() /* #3815 (2) */, fileName, v: skipped ? tr(" (skipped {skipped} row(s) with {v} values in the chosen columns)", { skipped, v: xyzPending.source === "csv" ? tr("blank or non-numeric") : tr("no-data \"*\"") }) : "", reprojectNote, dcNote }) + cleaningNote(cleaned) /* #1583 */ });
+    setXyzError({ info: true, text: tr("Imported {mapped} point(s) from \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}", { mapped: mapped.length.toLocaleString() /* #3815 (2) */, fileName, doorNote, zNote: zCol ? (isGpsAltitudeName(zCol) ? tr(" Elevation: {col} (GPS altitude, possibly above the ellipsoid).", { col: zCol }) : "") : tr(" No elevation: not drawn in 3D."), /* #4239 */ v: skipped ? tr(" (skipped {skipped} row(s) with {v} values in the chosen columns)", { skipped: skipped.toLocaleString() /* #4253 (2) */, v: xyzPending.source === "csv" ? (jobs?.some((j) => j.ratio) ? tr("blank, non-numeric or divide-by-zero") /* #4253 (1) */ : tr("blank or non-numeric")) : tr("no-data \"*\"") }) : "", reprojectNote, dcNote }) + cleaningNote(cleaned) /* #1583 */ });
     setXyzPending(null);
     if (xyzPending.source === "csv") setError(null);
   };
@@ -2416,7 +2426,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         <StepPane id="points" label={tr("Point survey")}
           message={xyzError || error ? <>{/* #4070: under the step bar, so a long import or grid note does not push the steps down */}
         {xyzError && (
-          <div style={{ marginTop: 8, padding: "8px 10px", background: xyzError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${xyzError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: xyzError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
+          <div style={{ marginTop: 8, padding: "8px 10px", background: xyzError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${xyzError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: xyzError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5, overflowWrap: "anywhere" /* #4253 (6) */ }}>
             {xyzError.text}
           </div>
         )}
@@ -2488,6 +2498,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   {!noValue && <>
                   {(eqsApplies(meta.method) === "ok" || eqsApplies(meta.method) === "assume") /* derived points at depth (Euler, Niblett-Bostick, lidar, FDEM models): no button, as before */ && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setEqsFor(eqsFor === sv.key ? null : sv.key)}>{tr("Grid with equivalent sources…")}</button>}
                   {eqsFor === sv.key && <Suspense fallback={null}><EqsGridBox survey={sv.key} rows={rows} units={meta.units || ""} method={meta.method || null} /* #2639 */ addRaster={addRaster} defaultElevation={defaultElevation} numInput={numInput} /></Suspense>}
+                  {sv.lines > 0 && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setProfFor(profFor === sv.key ? null : sv.key)}>{tr("Profile of a line…")}</button> /* TASKS.csv #4252 */}
+                  {profFor === sv.key && <Suspense fallback={null}><LineProfileBox survey={sv.key} rows={rows} units={meta.units || ""} /></Suspense>}
                   {/* TASKS.csv #1985 — free-air and Bouguer anomalies of a gravity survey (or of values that look like absolute gravity) */}
                   {(["grav", "grav_fa"].includes(meta.method) || (Number.isFinite(sv.min) && sv.min > 900000)) && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setGravFor(gravFor === sv.key ? null : sv.key)}><Scale size={14} />{tr("Gravity reductions…")}</button>}
                   {gravFor === sv.key && <Suspense fallback={null}><GravityReductionBox survey={sv.key} method={meta.method || null} /* #2841 */ rows={rows} epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} numInput={numInput} /></Suspense>}
@@ -2528,17 +2540,17 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </div>
         )}
         {xyzPending && (
-          <div style={{ marginTop: 8, padding: "10px 12px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
+          <div style={{ marginTop: 8, padding: "10px 12px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", overflowWrap: "anywhere" /* #4253 (6): a long file name wraps */ }}>
             <div style={{ color: "var(--color-text)", marginBottom: 8 }}>{xyzPending.stream /* #1351 */ ? tr("\"{fileName}\" — about {rows} readings, {columns} column(s), read in pieces (the first {n} rows are shown). Pick which columns to import as points:", { fileName: xyzPending.fileName, rows: xyzPending.stream.estimate.toLocaleString(), columns: xyzPending.columns.length, n: xyzPending.rows.length.toLocaleString() }) : tr("\"{fileName}\" — {rows} row(s), {columns} column(s). Pick which columns to import as points:", { fileName: xyzPending.fileName, rows: xyzPending.rows.length.toLocaleString(), columns: xyzPending.columns.length })}</div>
             {[
               ["X", "xCol"], ["Y", "yCol"], [tr("Value"), "valueCol"], [tr("Z / elevation (optional)"), "zCol"],
             ].map(([label, key]) => (
-              <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
+              <div key={key} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, flexWrap: "wrap" /* #4253 (6): the select drops under its label when the pane is narrow, not 60 px wide */ }}>
                 <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{label}</span>
                 <select
                   value={xyzPending[key]}
                   onChange={(e) => setXyzPending((p) => ({ ...p, [key]: e.target.value, ...(key === "valueCol" && p.channels ? withValueChannel(p.channels, p.channelPick, e.target.value) : {}) }))} /* #2840 */
-                  style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}
+                  style={{ ...numInput, width: "auto", flex: "1 1 160px", minWidth: 0, maxWidth: "100%" }}
                 >
                   <option value="">{key === "zCol" ? tr("(none — elevation not recorded)") : tr("(choose a column)")}</option>
                   {xyzPending.columns.map((c) => <option key={c} value={c}>{xyzRanges?.[c] ? `${c} (${xyzRanges[c]})` : c}</option>) /* #4247 */}
@@ -2569,10 +2581,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
               </select>
               {xyzPending.sqCol && <label style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}>{tr("drop under")}<NumberInput min={0} max={99} step={1} value={xyzPending.minQuality ?? 50} aria-label={tr("Drop readings with signal quality under")} onChange={(v) => setXyzPending((p) => ({ ...p, minQuality: v }))} style={{ ...numInput, width: 56 }} /></label>}
             </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, cursor: "pointer" }} title={tr("Drops a reading over 6 MAD, at least 20 nT, from the median of its 11 line neighbours; a real anomaly over many readings stays.")}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5, cursor: "pointer", flexWrap: "wrap" /* #4253 (6) */ }} title={tr("Drops readings over 6 MAD from the median of their 11 line neighbours.")}>
               <span style={{ color: "var(--color-text-faint)", width: 140, flexShrink: 0 }}>{tr("Despike")}</span>
               <input type="checkbox" checked={!!xyzPending.despike} onChange={(e) => setXyzPending((p) => ({ ...p, despike: e.target.checked }))} />
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("drop readings more than 6 MAD from the running median along their line")}</span>
+              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flex: "1 1 160px", minWidth: 0 }}>{tr("drop readings over 6 MAD from their line's running median")}</span>
             </label>
             {xyzPending.thin && !xyzPending.stream && ( /* TASKS.csv #3208 — a big file read whole: how many readings to keep */
               <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)" }} title={tr("Thins the readings: hundreds of thousands slow the 3D view and swell the project. The survey's map stays; a short anomaly can be lost.")}>
@@ -2640,7 +2652,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             </>) },
             ...(rows.length > 0 ? [
             { key: "colours", label: tr("Colours"), question: tr("How is it coloured?"), body: (<>
-            <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("{rows} {v} loaded", { rows: rows.length, v: tr(rows.length === 1 ? "point" : "points") })}</div>
+            <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("{rows} {v} loaded", { rows: rows.length.toLocaleString() /* #4253 (2) */, v: tr(rows.length === 1 ? "point" : "points") })}</div>
             {manySurveys && ( // #1587 — which survey the legend below edits
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, marginBottom: 4, fontSize: "var(--font-size-sm)" }}>
                 <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{tr("Survey")}</span>

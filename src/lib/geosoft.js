@@ -7,6 +7,7 @@
 // "what real exported files actually look like".
 
 import { parseClock } from "./diurnal.js";
+import { isGpsAltitudeName } from "./geophysColumns.js"; // TASKS.csv #4239
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 
 // ---------------------------------------------------------------------------------------------
@@ -77,7 +78,8 @@ export function guessXyzChannels(columns, rows) {
     return v.length >= sample.length * 0.5 && new Set(v).size > 1;
   };
   const pick = (res, skip = () => false) => { for (const re of res) { const c = columns.find((col) => !skip(col) && re.test(lc(col)) && usable(col)); if (c) return c; } return ""; };
-  const z = pick([/^(z|elev|elevation|alt|altitude|height|dem|gps_?elev|elev_?m)$/, /elev|altitude/]);
+  let z = pick([/^(z|elev|elevation|alt|altitude|height|dem|gps_?elev|elev_?m)$/, /elev|altitude/]);
+  if (!z) z = pick([/./], (c) => !isGpsAltitudeName(c)); // TASKS.csv #4239 — Galt, GPS_Alt, MSL_Alt: the sensor's GPS altitude (never a laser / radar clearance or the terrain)
   // never a coordinate / time / quality channel ("elev" contains "lev", "station-x" contains "x"...)
   // TASKS.csv #1351 — nor the base-station magnetometer: Aeroquest's "basemagf" (before MagN / MagU / MagP / MagS) was taken as the survey
   // TASKS.csv #1351 — nor the reference field: a column that IS the IGRF / DGRF model (or its declination / inclination) sat before TMI in

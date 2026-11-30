@@ -51,7 +51,7 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
         return (<>
           <div style={row}>
             <span style={lbl}>{tr("This grid is")}</span>
-            <select value={r.surveyMethod || ""} onChange={(e) => onUpdate(r.id, { surveyMethod: e.target.value || null })} aria-label={tr("What \"{name}\" is", { name: r.name })} style={{ ...inputStyle, minWidth: 0, flex: 1 }}>
+            <select value={r.surveyMethod || ""} onChange={(e) => onUpdate(r.id, { surveyMethod: e.target.value || null, ...(e.target.value && SURVEY_METHODS[e.target.value] && !rasterUnitOf(r) ? { unit: SURVEY_METHODS[e.target.value].units } : {}) /* #4253 (11): the method's unit when the grid has none, as "Set it" does */ })} aria-label={tr("What \"{name}\" is", { name: r.name })} style={{ ...inputStyle, minWidth: 0, flex: 1 }}>
               <option value="">{tr("(not set)")}</option>
               {Object.entries(SURVEY_METHOD_GROUPS).map(([g, gl]) => <optgroup key={g} label={tr(gl)}>{Object.entries(SURVEY_METHODS).filter(([, m]) => m.group === g).map(([k, m]) => <option key={k} value={k}>{tr(m.label)}</option>)}</optgroup>)}
             </select>
