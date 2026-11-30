@@ -16128,5 +16128,8 @@
   "Profile": "Perfil",
   "How far you trust each reading: too small chases noise, too large smooths real bodies away.": "Cuánto se confía en cada lectura: muy pequeño persigue el ruido, muy grande suaviza cuerpos reales.",
   "One station per cell of this size: each costs a matrix row. Empty: every station.": "Una estación por celda de este tamaño: cada una cuesta una fila de la matriz. Vacío: todas las estaciones.",
-  "Select a survey file.": "Seleccione un archivo de levantamiento."
+  "Select a survey file.": "Seleccione un archivo de levantamiento.",
+  "Hole values": "Valores de los sondajes",
+  "Holes within a cell of each other count as one site.": "Los sondajes a menos de una celda entre sí cuentan como un sitio.",
+  "{n} holes on {k} sites: few for a grid.": "{n} sondajes en {k} sitios: pocos para una grilla."
 }

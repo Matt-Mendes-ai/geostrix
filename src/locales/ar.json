@@ -16128,5 +16128,8 @@
   "Profile": "مقطع",
   "How far you trust each reading: too small chases noise, too large smooths real bodies away.": "مدى الثقة بكل قراءة: صغير جدًا يلاحق الضجيج، وكبير جدًا يمحو الأجسام الحقيقية.",
   "One station per cell of this size: each costs a matrix row. Empty: every station.": "محطة واحدة لكل خلية بهذا الحجم: كل محطة تكلّف صفًا في المصفوفة. فارغ: كل المحطات.",
-  "Select a survey file.": "حدّد ملف مسح."
+  "Select a survey file.": "حدّد ملف مسح.",
+  "Hole values": "قيم الثقوب",
+  "Holes within a cell of each other count as one site.": "الثقوب التي تبعد عن بعضها أقل من خلية تُعدّ موقعًا واحدًا.",
+  "{n} holes on {k} sites: few for a grid.": "{n} ثقوب في {k} مواقع: قليلة لشبكة."
 }

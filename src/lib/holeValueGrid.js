@@ -212,3 +212,25 @@ export function placementAdvice(atCollar, atIntercept, cellM) {
   }
   return { holes: n, padHoles, pads, apart, far, intercept: apart > 0 || (n > 0 && far * 2 > n) };
 }
+
+// TASKS.csv #4275 (Kendal review) — 5 holes on 3 sites were gridded over 5.5 km2: a 500 m cell and 'Blank beyond 1004 m' (twice the spacing of the
+// holes) gave nodes up to 998 m from any hole and six cells of one hole's value. The holes counted as sites at the chosen cell (holes within a cell of
+// each other are one site, not the fixed 5 m pad), the median distance from a site to the next, and a blanking distance kept to the sites:
+// no more than the larger of the cell and half that spacing. samples: holeSamplesAt(...).samples. -> { sites, spacingM, blankM } (spacingM, blankM null under 2 sites)
+export const FEW_SITES = 5;
+export function holeSites(samples, cellM) {
+  const pts = (samples || []).filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y));
+  const cell = Number(cellM) > 0 ? Number(cellM) : 50, n = pts.length;
+  const parent = pts.map((_, i) => i), find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const hash = new Map(), key = (cx, cy) => cx + "," + cy;
+  pts.forEach((s, i) => { const k = key(Math.floor(s.x / cell), Math.floor(s.y / cell)); (hash.get(k) || hash.set(k, []).get(k)).push(i); });
+  pts.forEach((s, i) => { const cx = Math.floor(s.x / cell), cy = Math.floor(s.y / cell); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of hash.get(key(cx + dx, cy + dy)) || []) if (j > i && Math.hypot(pts[j].x - s.x, pts[j].y - s.y) <= cell) parent[find(j)] = find(i); });
+  const sum = new Map();
+  pts.forEach((s, i) => { const r = find(i), a = sum.get(r) || sum.set(r, { x: 0, y: 0, n: 0 }).get(r); a.x += s.x; a.y += s.y; a.n++; });
+  const centres = [...sum.values()].map((a) => ({ x: a.x / a.n, y: a.y / a.n }));
+  const sites = centres.length;
+  if (sites < 2 || sites >= FEW_SITES) return { sites, holes: n, spacingM: null, blankM: null };
+  const d = centres.map((c, i) => { let m = Infinity; centres.forEach((o, j) => { if (j !== i) m = Math.min(m, Math.hypot(o.x - c.x, o.y - c.y)); }); return m; }).sort((a, b) => a - b);
+  const spacingM = d[Math.floor(d.length / 2)];
+  return { sites, holes: n, spacingM, blankM: Math.round(Math.max(cell, spacingM / 2)) };
+}
