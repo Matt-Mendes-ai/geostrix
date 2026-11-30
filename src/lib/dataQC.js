@@ -24,6 +24,7 @@ import { surveyAzimuthDipAt } from "./desurvey.js"; // TASKS.csv #1109
 import { surveyMethodByHole } from "./surveyMethod.js"; // TASKS.csv #2494
 import { surveyGapFinder } from "./surveyGaps.js"; // TASKS.csv #3730
 import { coverageInfos } from "./dataQcCoverage.js"; // TASKS.csv #2493
+import { surveyIdsWithoutCollar, holeRows, noCollarText } from "./surveyCollarCheck.js"; // TASKS.csv #4163
 import { belowDetectionInfos } from "./dataQcBelowDetection.js"; // TASKS.csv #4153
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TASKS.csv #3882 follow-up
@@ -769,6 +770,13 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
   // TASKS.csv #3211 (#3195, Galore Creek) — the custom interval layers get the same checks (holes, from / to, reversed, overlaps, past the end of
   // the hole); not a binned log (its bins are the import's) nor a modelled layer (made by the app)
   for (const l of customIntervalLayers(customLayers)) parts.push(yield* validateIntervalLayerSteps(l.rows, tr("Custom layer: {name}", { name: l.name }), collarIds, holeLengths, { gaps: false }));
+  // TASKS.csv #4163 (from #4149) — every other custom layer (a depth log, a binned log): its hole ids with no collar, as one line (the interval layers above say it themselves)
+  { const shown = new Set(customIntervalLayers(customLayers));
+    for (const l of customLayers || []) {
+      if (shown.has(l) || !Array.isArray(l?.rows) || !l.rows.length || l.rows[0]?.modelled || !collarIds.size) continue;
+      const nc = surveyIdsWithoutCollar(holeRows(l.rows, "hole_id"), collars, "hole_id");
+      if (nc) parts.push([{ severity: "warning", category: tr("Custom layer: {name}", { name: l.name }), holeId: null, message: noCollarText(nc) }]);
+    } }
   yield step(3);
   parts.push(yield* validateAssaysSteps(assays || [], collarIds, holeLengths)); yield step(4);
   const tail1 = [

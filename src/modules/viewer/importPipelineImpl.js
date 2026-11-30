@@ -1007,7 +1007,7 @@ export function makeImportPipeline(ctx, h) {
       { const show = sampleLithOnly.shows("custom"); setCustomVisible((p) => ({ ...p, [id]: show })); } // #4039
       setNotices((p) => [...p, evNotes
         ? notice("Added \"{fileName}\" as a layer of depth picks ({rows} rows, {codes}): drawn on the traces, and offered as picks in the Explicit surface tool (one per hole) for a surface such as the base of oxidation.", { fileName, rows: rows.length, codes: [...new Set(rows.map((r) => String(r.value ?? "").trim()).filter(Boolean))].slice(0, 8).join(", ") })
-        : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows))]); // #2338; overlaps: #3211
+        : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows) + leftOutText(data, allRows))]); // #2338; overlaps: #3211; the columns left out, named: #4163
       }
     } else {
       // _src (source filename) is stamped on every row here — TASKS.csv #63: lets the layer inspector
@@ -1197,6 +1197,8 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, surface ? notice("{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar to import it as a layer of your own.", { name: files[0].name }) /* #2268 */ : notice("{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar to import it as a layer of your own.", { name: files[0].name }), // the way out: #2185
       ...(files.length > 1 ? [notice("{n} more assay file(s) follow in the Geochem import, one after another: {list}.", { n: files.length - 1, list: files.slice(1).map((f) => f.name).join(", ") })] : [])]);
   };
+  // TASKS.csv #4164 — the dialog's "Assays" answer to "What is this?": the file goes to the Geochem assay import (when a drop is running, at the queue's end, as any assay table)
+  const importAsAssays = (file) => { assayHandoffRef.current.push(file); if (!importActiveRef.current) handOverAssays(); };
   // TASKS.csv #3071 (#2899) — a multi-file drop ended with no word on what became of each file (a cancelled dialog, a file handed to Geochem):
   // one summary notice per drop, by outcome, and the tab the queue leaves the user on when assays go on to the Geochem import
   const logQueue = (name, outcome) => { if (queueLogRef?.current) queueLogRef.current.push({ name, outcome }); };
@@ -1644,5 +1646,5 @@ export function makeImportPipeline(ctx, h) {
   };
 
   // cancelImport (#2660) is the hook's own: it reads the hook's drop-origin ref
-  return { commitImport, handleDrop, importAsMapLayer, importBrowserFile, importOverlap, layerPicker, loadSampleProject, openImportFromRows, openImportModal, processImportQueue, sampleLoading, setLayerPicker, reloadDbImports };
+  return { commitImport, handleDrop, importAsMapLayer, importAsAssays, importBrowserFile, importOverlap, layerPicker, loadSampleProject, openImportFromRows, openImportModal, processImportQueue, sampleLoading, setLayerPicker, reloadDbImports };
 }

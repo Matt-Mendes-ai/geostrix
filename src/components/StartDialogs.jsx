@@ -197,6 +197,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       </div>
       {card.checking && <div style={small}>{tr("Checking your data…")}</div>}
       {card.qc && <div data-start-qc="">{card.qc}</div>}
+      {!noDrill && (collars?.length || 0) > 0 && !(store.assays?.length) && <div data-start-assays-missing="" style={{ ...small, color: "var(--color-warn-text)" }}>{tr("Assays: not in yet.")} <button data-btn-own="" type="button" style={link} onClick={() => { goTo?.("geochem"); onClose?.(); }}>{tr("Geochem")}</button></div>}{/* TASKS.csv #4164 */}
       {project?.crsSet === false && !project?.localGrid && <div data-start-crs-unset="" style={{ ...small, color: "var(--color-warn-text)" }}>{tr("Project CRS: not set.")} <button data-btn-own="" type="button" style={link} onClick={() => requestProjectCrs()}>{tr("Set it")}</button></div>}{/* TASKS.csv #4156 — the card says what is still missing */}
       {/* TASKS.csv #3939 — three icon lines */}
       <div style={cardLine}><Rotate3d size={16} aria-hidden="true" style={cardIcon} /><span>{tr("Look around: drag to turn, wheel to zoom.")}</span></div>

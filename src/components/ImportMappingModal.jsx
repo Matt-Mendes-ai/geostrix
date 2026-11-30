@@ -274,6 +274,15 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                   <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: [file] }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Import as survey stations")}</button>
                 </div>
               )}
+              {/* TASKS.csv #4164 — a table GeoStrix cannot place (Import disabled, none of the pointers above fits): asked in words, not left as a mapping form */}
+              {missingRequired.length > 0 && modal.file && !MAP_FILE.test(modal.file.name || "") && !(missingRequired.some((f) => f.key === "hole_id") && (looksLikeSurfaceStructures(modal.headers) || looksLikeStationTable(modal.headers))) && (
+                <div data-what-is-this="" role="group" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+                  <b>{tr("What is this?")}</b>
+                  <button type="button" onClick={() => { const file = modal.file; onCancel(); requestModuleAction("import-as-assays", { file }); }} className="gs-btn gs-btn--sm">{tr("Assays")}</button>
+                  <button type="button" onClick={() => onChange({ ...modal, target: "custom", customName: String(modal.fileName || "").replace(/ \(\d+ more queued\)$/, "").replace(/\.(csv|txt|xlsx?)$/i, ""), mapping: guessMapping("custom", modal.headers || []) })} className="gs-btn gs-btn--sm">{tr("Import it as its own layer")}</button>
+                  <button type="button" onClick={onCancel} className="gs-btn gs-btn--sm">{tr("Leave it out")}</button>
+                </div>
+              )}
           {/* TASKS.csv #4085 — on the Columns step, under the mapping: its gold button imports, so a collar file with no elevation column is asked here (it was on Options, never seen) */}
           <CollarElevationChoice modal={modal} onChange={onChange} />{/* #3955 */}
           <div style={{ ...label, marginTop: 16 }}>{tr("Preview")}</div>

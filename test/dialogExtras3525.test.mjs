@@ -27,7 +27,7 @@ test("nothing is left out unnamed any more: the notice's 'not imported' list is 
 });
 
 test("collars, surveys, mag-susc logs and a custom layer are left as they were; a per-row CRS column is never an extra", () => {
-  for (const t of ["collars", "survey", "magsusc", "custom", "", undefined]) assert.deepEqual(dialogExtraFields(t, sg.meta.fields, sg.data, MAPPING), {}, String(t));
+  for (const t of ["collars", "survey", "magsusc", "", undefined]) assert.deepEqual(dialogExtraFields(t, sg.meta.fields, sg.data, MAPPING), {}, String(t));
   const rows = [{ hole_id: "A", from: 0, to: 1, sg: 2.7, epsg: 26909 }];
   assert.deepEqual(dialogExtraFields("sg", ["hole_id", "from", "to", "sg", "epsg"], rows, MAPPING, ["epsg"]), {});
   assert.deepEqual(dialogExtraFields("sg", ["hole_id", "from", "to", "sg"], rows, MAPPING), {}, "a table with only its own columns has no extras");
