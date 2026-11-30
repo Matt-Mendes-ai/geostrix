@@ -1502,7 +1502,9 @@ export function createModellingRuns(ctx, mcRef) {
     }
 
     if (!points.length) {
-      if (!silent) setNotices((p) => [...p, domain ? notice("No lithology intervals for \"{unitName}\" fall inside domain \"{name}\" — nothing to model.", { unitName, name: domain.name }) : notice("No lithology intervals found for \"{unitName}\" — nothing to model.", { unitName })]);
+      if (!silent) setNotices((p) => [...p, domain ? notice("No lithology intervals for \"{unitName}\" fall inside domain \"{name}\" — nothing to model.", { unitName, name: domain.name })
+        : underOvbSkipped ? notice("{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover's base: build it with Cover and weathering.", { unitName, n: underOvbSkipped }) // TASKS.csv #4218 — the reason, as the last word
+        : notice("No lithology intervals found for \"{unitName}\" — nothing to model.", { unitName })]);
       return null;
     }
     // TASKS.csv #85 — drop control points too isolated (along the declared structural trend) to trust.

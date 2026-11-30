@@ -16093,5 +16093,7 @@
   "One setting first": "Primero un ajuste",
   "The best-fit plane of {n} logged bases of {code}.": "El plano de mejor ajuste de {n} bases registradas de {code}.",
   "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "Cada dato predicho a partir de los demás falla por {rms} m RMS, más que el propio relieve de los datos ({r} m): no fijan la superficie entre ellos.",
-  "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} par(es) de puntos están a menos de {d} m entre sí y difieren hasta {dz} m en altura, lo que inclina la superficie entre ellos: promedie cada par o quite uno."
+  "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} par(es) de puntos están a menos de {d} m entre sí y difieren hasta {dz} m en altura, lo que inclina la superficie entre ellos: promedie cada par o quite uno.",
+  "{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover's base: build it with Cover and weathering.": "{unitName} no tiene techo propio: en cada sondaje comienza justo debajo de la cobertura ({n} inicio(s) de intervalo). Ese contacto es la base de la cobertura: constrúyalo con Cobertura y meteorización.",
+  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} es la cobertura, así que queda una sola roca para estratificar: construya la base de la cobertura con Cobertura y meteorización."
 }

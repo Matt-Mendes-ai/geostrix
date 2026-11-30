@@ -44,8 +44,11 @@ export const ROCK_LAYERS = {
   help: "stratigraphic-stack",
   expertPane: "stack",
   feed: noLogs,
+  // TASKS.csv #4218 (Kendal review) — a cover code over one rock was offered as two layers ('These 2 rocks lie in the same order'), and the stack then built nothing:
+  // the cover is not a layer of the pile, so two rocks under it are needed
   suggest(ctx) {
     const s = stackOrder(ctx.rows);
+    if (s.order.filter((u) => !ctx.isCover?.(u)).length < 2) return { value: s.order.filter((u) => !ctx.isCover?.(u)), reason: tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers.") };
     return s.order.length >= 2
       ? { value: s.order, reason: tr("These {n} rocks lie in the same order, top to bottom, in most of the holes that cut them.", { n: s.order.length }) }
       : { value: s.order, reason: tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers.") };
@@ -53,7 +56,8 @@ export const ROCK_LAYERS = {
   // the layered ones first, in their order, then the rest by how many holes cut them
   choices(ctx) { const s = stackOrder(ctx.rows); return [...s.order, ...s.units.map((u) => u.unit).filter((u) => !s.order.includes(u))]; },
   ordered(ctx, picked) { const s = stackOrder(ctx.rows), rank = [...s.order, ...s.bodies, ...s.units.map((u) => u.unit)]; return [...picked].sort((a, b) => rank.indexOf(a) - rank.indexOf(b)); },
-  check: (ctx, value) => (value.length >= 2 ? null : tr("Tick at least two rocks: a layer is drawn between two of them.")),
+  check: (ctx, value) => (value.length < 2 ? tr("Tick at least two rocks: a layer is drawn between two of them.")
+    : value.filter((u) => !ctx.isCover?.(u)).length < 2 ? tr("{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.", { cover: value.filter((u) => ctx.isCover?.(u)).join(", ") }) : null), // #4218
   contacts: (ctx, value) => ctx.intercepts().filter((c) => value.includes(String(c.unit))),
   notes: (ctx, value) => { const c = value[0] ? coverOf(ctx, value[0]) : null; return c?.cover && c.onto.length > 1 ? [coverAdvice(value[0], c, { stack: true })] : []; }, // #3997
   run: (api, value) => api.runStackModel(value),

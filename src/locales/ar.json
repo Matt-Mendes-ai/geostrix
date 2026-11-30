@@ -16093,5 +16093,7 @@
   "One setting first": "إعداد واحد أولاً",
   "The best-fit plane of {n} logged bases of {code}.": "المستوى الأنسب لـ {n} قاعدة مسجّلة من {code}.",
   "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "كل مُدخل يُتنبّأ به من البقية يخطئ بـ {rms} م (RMS)، أكثر من تضاريس المدخلات نفسها ({r} م): فهي لا تحدّد السطح بينها.",
-  "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} زوج من النقاط تقع ضمن {d} م من بعضها وتختلف حتى {dz} م في الارتفاع، ما يُميل السطح بينها: خذ متوسط كل زوج أو احذف إحداهما."
+  "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} زوج من النقاط تقع ضمن {d} م من بعضها وتختلف حتى {dz} م في الارتفاع، ما يُميل السطح بينها: خذ متوسط كل زوج أو احذف إحداهما.",
+  "{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover's base: build it with Cover and weathering.": "ليس لـ {unitName} سقف خاص به: يبدأ في كل ثقب تحت الغطاء مباشرة ({n} بداية فاصل). ذلك التماس هو قاعدة الغطاء: ابنِه بأداة «الغطاء والتجوية».",
+  "{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.": "{cover} هو الغطاء، فلم تبقَ إلا صخرة واحدة للتطبّق: ابنِ قاعدة الغطاء بأداة «الغطاء والتجوية»."
 }
