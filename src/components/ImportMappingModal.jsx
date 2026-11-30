@@ -543,7 +543,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     ) },
   ];
   const heading = tr("Import {fileName}", { fileName: modal.fileName });
-  return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} width="min(760px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
+  return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} reachAll width="min(760px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
     help={<DialogHelpCard page={modal.target === "sg" ? "import-density" : "import-drillholes"} lines={[tr("Rows with no hole id, depth or value are left out: Data QC counts them.")]} />} />;
 }
 

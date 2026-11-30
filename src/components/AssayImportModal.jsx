@@ -423,7 +423,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
     ) },
   ];
   const heading = tr(modal.isPxrf ? "Import pXRF: {fileName}" : "Import assays: {fileName}", { fileName: modal.fileName });
-  return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} width="min(720px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
+  return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} reachAll width="min(720px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
     help={<DialogHelpCard page="import-assays" lines={[tr("A blank is not zero: it is left out of grades.")]} />} />;
 }
 
