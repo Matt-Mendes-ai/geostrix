@@ -13,6 +13,7 @@ import { medianCollarSpacing, autoHaloParams } from "../src/lib/viewer/geomathMo
 import { siteSpacing } from "../src/lib/auto/autoCommon.js";
 import { defaultReach } from "../src/lib/subcropOutlines.js";
 import { drillSitesOf } from "../src/lib/estimation.js";
+import { drillSiteSpacing } from "../src/lib/drillSpacing.js";
 
 const col = (pts) => pts.map(([x, y], i) => ({ hole_id: "H" + i, x, y }));
 const FANS = col([0, 1, 2, 3, 4].flatMap((k) => [[k * 300, 0], [k * 300 + 2, 1]])); // 10 holes: a 2 m fan at each of 5 pads 300 m apart
@@ -53,7 +54,7 @@ test("the defaults taken from the spacing no longer disagree on fans", () => {
   const h = autoHaloParams(FANS);
   assert.equal(h.spacing, 300);
   assert.equal(h.radius, 360, "1.2 x 300 m: it sat on its 15 m floor while Estimation's search was 750 m");
-  assert.equal(defaultReach(FANS), 600, "twice the spacing: it was 5 m");
+  assert.equal(defaultReach(FANS), 250, "twice the spacing (600 m) at the 250 m ceiling of part b: it was 5 m");
   assert.equal(siteSpacing(FANS).sites, 5);
 });
 
@@ -81,8 +82,20 @@ test("scan: no other file measures the drill spacing", () => {
   assert.deepEqual(pads, ["src/lib/holeSpacing.js"], "the pad rule is written once");
   // each former measure is a one-line door onto the yardstick
   for (const [f, re] of [["src/lib/trendThin.js", /export const medianSiteSpacing = \(collars, padM = null\) => siteSpacingM\(collars, padM\);/], ["src/lib/evidenceSources.js", /export const medianSiteSpacing = \(collars, padM = null\) => siteSpacingM\(collars, padM\);/],
-    ["src/lib/viewer/geomathModelling.js", /export const medianCollarSpacing = \(collarList\) => siteSpacingM\(collarList\);/], ["src/lib/auto/autoCommon.js", /const r = siteYardstick\(pts\);/], ["src/lib/subcropOutlines.js", /const s = siteSpacingM\(points\);/]]) {
+    ["src/lib/viewer/geomathModelling.js", /export const medianCollarSpacing = \(collarList\) => siteSpacingM\(collarList\);/], ["src/lib/auto/autoCommon.js", /const r = siteYardstick\(pts\);/], ["src/lib/subcropOutlines.js", /reachM\(siteYardstick\(points\), \{ mult: 2, floorM: 5, ceilM: SUBCROP_REACH_CEIL_M \}\)/]]) {
     assert.match(fs.readFileSync(new URL("../" + f, import.meta.url), "utf8"), re, f);
   }
   assert.match(fs.readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8"), /TASKS\.csv #4293 — the section window's own 2 m pad/);
+});
+
+test("collars on a line do not hang the search: 3 collars 5 km apart took 94 s (a cell the size of the pad, a ring search of a million rings)", () => {
+  const line = col([[0, 0], [5000, 0], [10000, 0]]);
+  const t0 = Date.now();
+  assert.equal(siteYardstick(line).spacingM, 5000);
+  assert.equal(holeSpacingSummary(line).medianM, 5000);
+  assert.equal(evidenceSpacing(line), 5000);
+  assert.equal(siteSpacing(line).spacing, 5000);
+  assert.equal(drillSiteSpacing(line, { siteM: 0.01, minBuffer: 0, maxBuffer: Infinity }).spacing, 5000);
+  assert.equal(siteYardstick(col(Array.from({ length: 50 }, (_, i) => [1000, i * 25]))).spacingM, 25);
+  assert.ok(Date.now() - t0 < 1500, `${Date.now() - t0} ms`);
 });

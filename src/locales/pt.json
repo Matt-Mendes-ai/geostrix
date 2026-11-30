@@ -16131,5 +16131,6 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "Furo vertical sobre o alvo, sem cota de colar: o colar mais próximo está a {d} (mais de {lim}). Digite a cota e o comprimento, ou carregue uma topografia.",
   "New pad Elev": "Cota do novo local",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "{n} linha(s) ignorada(s) (linhas {list}): longe demais de um colar para uma cota.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sem cota: o colar mais próximo está a {d}, mais de {lim}. Digite-a."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sem cota: o colar mais próximo está a {d}, mais de {lim}. Digite-a.",
+  "{sites} drill sites: the search reaches {r} m past the holes.": "{sites} locais de perfuração: a busca alcança {r} m além dos furos."
 }

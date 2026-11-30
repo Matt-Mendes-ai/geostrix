@@ -8,7 +8,7 @@ import { surveyKey } from "./geophysSurveys.js";
 import { valueIn } from "./geochem.js";
 import { modelGround } from "./modelGround.js"; // TASKS.csv #2447
 import { median } from "./arrayStats.js"; // TASKS.csv #2447
-import { siteSpacingM } from "./siteYardstick.js"; // TASKS.csv #4293 // TASKS.csv #2949
+import { siteSpacingM, reachM } from "./siteYardstick.js"; // TASKS.csv #4293 // TASKS.csv #2949
 import { drilledCollars } from "./collarStatus.js"; // TASKS.csv #2949
 import { isTable, countWhere, firstWhere } from "./layerColumns.js"; // TASKS.csv #3140
 
@@ -359,7 +359,9 @@ export function structureParts(rows, code, traces, level = null) {
 
 // TASKS.csv #1179 — the default "no influence" distance of a structure logged in core. The median over every grid cell only says how big the
 // grid is: 8.3 km on Woodjam, whose grid follows a 25 km block model. A fault in a hole reaches a few hole spacings at most.
-export const pickDefaultReachM = (medianOverGrid, collarSpacingM) => (collarSpacingM > 0 ? Math.min(medianOverGrid, Math.round(3 * collarSpacingM)) : medianOverGrid);
+// TASKS.csv #4293 — and at most 1 km: 3 x a 500 m spacing (5 holes on 3 pads) was 1.5 km of 'influence' for a structure logged in one hole
+export const EVIDENCE_REACH_CEIL_M = 1000;
+export const pickDefaultReachM = (medianOverGrid, collarSpacingM) => (collarSpacingM > 0 ? Math.min(medianOverGrid, Math.round(reachM({ spacingM: collarSpacingM }, { mult: 3, ceilM: EVIDENCE_REACH_CEIL_M }))) : medianOverGrid);
 
 // TASKS.csv #1451 — collars on one pad are one drill site: on Silvertip's three pads neighbouring collars are 1-3 m apart, so the collar spacing (1.3 m) made 'distance to a logged
 // structure' favourable only within 4 m. #2949: grid-hashed (it compared every site with every other). TASKS.csv #4293 — the pad rule is the one every tool shares (lib/siteYardstick.js, kept

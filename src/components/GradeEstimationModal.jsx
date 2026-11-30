@@ -45,6 +45,7 @@ import { t as tr } from "../lib/i18n.js";
 import GeochemCompositingNote from "./GeochemCompositingNote.jsx"; // TASKS.csv #2224
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import { holeSpacingSummary, zeroBlockAdvice, searchFromSpacingM } from "../lib/holeSpacing.js"; // TASKS.csv #1738; searchFromSpacingM: #2420
+import { SPARSE_SITES } from "../lib/siteYardstick.js"; // TASKS.csv #4293
 import { topCompositesWithoutBlocks } from "../lib/shellSupport.js"; // TASKS.csv #1735 // TASKS.csv #786
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
 import { numericSourceChoices, sourceAssays, logPoints, unlogValue } from "../lib/numericSources.js"; // TASKS.csv #1741 — a downhole log or a numeric layer field as the source
@@ -1144,6 +1145,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               </div>
             )}
             {spacing && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr(spacing.sites === 2 ? "Holes: the two drill sites are {near} m apart. A block counts only if both holes lie within its search radius (Min distinct holes)." : "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m). A block counts only if two holes lie within its search radius (Min distinct holes).", { sites: spacing.sites, near: Math.round(spacing.nearestM), median: Math.round(spacing.medianM), far: Math.round(spacing.farthestM) })}</div>}{/* #1738 */}
+            {/* TASKS.csv #4293 — a few drill sites: how far the search reaches past the holes (no ceiling: a wide-spaced deposit legitimately searches further) */}
+            {spacing && spacing.sites < SPARSE_SITES && searchRadius > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr("{sites} drill sites: the search reaches {r} m past the holes.", { sites: spacing.sites, r: Math.round(searchRadius) })}</div>}
             {/* TASKS.csv #3679 — the search along the samples' plane, said where the search is set */}
             {!modelTrend && !flatTrend && !(Number(flatReach) > 0) && (
               <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>

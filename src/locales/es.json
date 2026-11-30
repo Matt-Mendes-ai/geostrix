@@ -16131,5 +16131,6 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "Sondaje vertical sobre el objetivo, sin cota de collar: el collar más cercano está a {d} (más de {lim}). Escriba la cota y el largo, o cargue una topografía.",
   "New pad Elev": "Cota del nuevo sitio",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "{n} fila(s) omitida(s) (líneas {list}): demasiado lejos de un collar para una cota.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sin cota: el collar más cercano está a {d}, más de {lim}. Escríbala."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sin cota: el collar más cercano está a {d}, más de {lim}. Escríbala.",
+  "{sites} drill sites: the search reaches {r} m past the holes.": "{sites} sitios de perforación: la búsqueda llega {r} m más allá de los sondajes."
 }

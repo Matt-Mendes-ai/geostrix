@@ -50,7 +50,7 @@ export function sitesAndNearest(collars, padM) {
   if (sites.length < 2) return { sites, nn: [] };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const s of sites) { if (s.x < minX) minX = s.x; if (s.x > maxX) maxX = s.x; if (s.y < minY) minY = s.y; if (s.y > maxY) maxY = s.y; }
-  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (maxX - minX) * (maxY - minY)) / sites.length));
+  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (maxX - minX) * (maxY - minY)) / sites.length), Math.max(maxX - minX, maxY - minY) / sites.length); // #4293: not finer than the longest side over the sites (collars on a line)
   const grid = new Map();
   for (const s of sites) { const kk = gkey(Math.floor(s.x / cell), Math.floor(s.y / cell)); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(s); }
   const span = Math.ceil(Math.max(maxX - minX, maxY - minY) / cell) + 1;
