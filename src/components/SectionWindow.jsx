@@ -581,7 +581,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             </>
           )}
           <button onClick={saveContacts} disabled={!contacts.length && !drawing} className="gs-btn gs-btn--sm" style={{ opacity: contacts.length || drawing ? 1 : 0.5 }}>
-            <Save size={14} /> {saved ? tr("Saved ✓") : tr("Save contacts")}
+            <Save size={14} /> {saved ? tr("Saved ✓") : drawing && kindPick === "fault" ? tr("Save fault") /* #4224 (14) */ : tr("Save contacts")}
           </button>
             <SectionToolbarGroup id="draw" summary={tr("Draw options")}>
           <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("A click within ≈ 12 px of a hole snaps to the unit's logged top (any boundary for faults / strings), else to the trace, at the hole's exact position (square marker)")}>

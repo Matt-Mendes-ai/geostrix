@@ -14137,7 +14137,6 @@
   "Search radius for the indicator interpolation, and how far past the outermost altered sample the envelope may close. 0 = auto (about 1.2x the median hole spacing).": "نصف قطر البحث لاستكمال المؤشر، والمسافة التي يمكن أن يُغلق فيها الغلاف بعد أبعد عينة متحوّلة. 0 = تلقائي (نحو 1.2 ضعف التباعد الوسيط بين الثقوب).",
   "0 = auto (from your hole spacing). The model domain and the structural trend chosen for alteration halos (Model settings → Structural trends) apply; the search ellipsoid's neighbour filter does not.": "0 = تلقائي (من تباعد ثقوبك). يُطبَّق نطاق النموذج والاتجاه البنيوي المختار لهالات التحوّل (إعدادات النموذج ← الاتجاهات البنيوية)؛ أما مرشح الجيران في إهليلج البحث فلا.",
   "Models a vein or dyke from its logged intervals as a midplane with a true thickness, so the hangingwall and footwall never cross. Runs in-app, no Python engine.": "ينمذج العرق أو القاطع من فتراته المسجلة كمستوى أوسط بسماكة حقيقية، فلا يتقاطع الجدار العلوي والسفلي أبدًا. يعمل داخل التطبيق دون محرك Python.",
-  "Set your vein codes' role to cross-cutting in Modelling codes: nothing to model yet, with no Veins log and no cross-cutting lithology code.": "اجعل دور رموز عروقك قاطعًا في رموز النمذجة: لا شيء للنمذجة بعد، فلا يوجد سجل عروق ولا رمز صخارة قاطع.",
   "In-plane search radius for the midplane and thickness, and how far the vein may extend past the outermost intercept. 0 = auto (about 1.5x the median intercept spacing).": "نصف قطر البحث داخل المستوى للمستوى الأوسط والسماكة، والمسافة التي يمكن أن يمتد إليها العرق بعد أبعد تقاطع. 0 = تلقائي (نحو 1.5 ضعف التباعد الوسيط بين التقاطعات).",
   "Optional: blank fits the vein's attitude from the intercept midpoints. Required when all intercepts lie on one section line, which cannot fix a plane.": "اختياري: عند تركه فارغًا يُطابَق وضع العرق من نقاط منتصف التقاطعات. مطلوب عندما تقع كل التقاطعات على خط مقطع واحد، إذ لا يحدد مستوى.",
   "0 = auto (from your intercept spacing). Blank dip / dip direction = fitted (or from oriented core when that disagrees). Adds a hangingwall and a footwall, and a closed solid for volume when the two do not cross. Between holes the shape is interpolated: a pinch-out or swell no hole cut will not show.": "0 = تلقائي (من تباعد تقاطعاتك). الميل / اتجاه الميل فارغان = ملاءمة من البيانات (أو من اللب الموجّه عندما يناقضها). يضيف جدارًا علويًا وجدارًا سفليًا، ومجسّمًا مغلقًا للحجم عندما لا يتقاطعان. بين الثقوب يُستكمل الشكل: لن يظهر تضيّق أو انتفاخ لم يقطعه أي ثقب.",
@@ -16099,5 +16098,9 @@
   "Draw one on a section: Draw a section, click its two ends on the plan, then Fault › Draw fault in the Section window.": "ارسم واحداً على مقطع: ارسم مقطعاً، انقر طرفيه على المسقط، ثم صدع › رسم صدع في نافذة المقطع.",
   "In the Strat. stack's faults: build the stack there.": "في صدوع العمود الطبقي: ابنِ العمود هناك.",
   "Build waits for a dip and dip direction (step 2): points on one line fix no strike.": "البناء ينتظر ميلاً واتجاه ميل (الخطوة 2): النقاط على خط واحد لا تحدّد مضرباً.",
-  "Build waits for evidence given to a fault (step 1).": "البناء ينتظر أدلّة مُسنَدة إلى صدع (الخطوة 1)."
+  "Build waits for evidence given to a fault (step 1).": "البناء ينتظر أدلّة مُسنَدة إلى صدع (الخطوة 1).",
+  "Nothing to model yet: no Veins log and no cross-cutting lithology code. Veins logged in Lithology are modelled once their codes' role is cross-cutting (Modelling codes).": "لا شيء للنمذجة بعد: لا سجل عروق ولا رمز صخري قاطع. العروق المسجّلة في الصخارة تُنمذج متى كان دور رموزها قاطعاً (رموز النمذجة).",
+  "Add {n} unit": "أضف {n} وحدة",
+  "Save fault": "احفظ الصدع",
+  "Model settings › Detail is now {n} (it was {m}): this build set it.": "إعدادات النموذج › التفاصيل الآن {n} (كانت {m}): هذا البناء ضبطها."
 }

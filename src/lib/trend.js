@@ -140,9 +140,10 @@ export function majorAxisTrendPlunge(t) {
   if (z > 1e-9 || (Math.abs(z) <= 1e-9 && norm360(Math.atan2(x, y) * deg) >= 180)) { x = -x; y = -y; z = -z; }
   return { plunge: Math.asin(Math.min(1, Math.max(-1, -z))) * deg, trend: norm360(Math.atan2(x, y) * deg) };
 }
+// TASKS.csv #4224 (2) — the major axis' angles are rounded to 6 decimals first: a typed 187.5 read 187 there (187.4999…) beside the plane's 188
 export const describeTrend = (t) => {
   const c = cleanTrend(t), m = majorAxisTrendPlunge(c);
-  return `dip ${c.dip.toFixed(0)}° → ${c.dipAzimuth.toFixed(0)}°, pitch ${c.pitch.toFixed(0)}° (major axis plunges ${m.plunge.toFixed(0)}° → ${m.trend.toFixed(0)}°), ${+c.ratios.max.toFixed(2)} : ${+c.ratios.int.toFixed(2)} : ${+c.ratios.min.toFixed(2)}`;
+  return `dip ${c.dip.toFixed(0)}° → ${c.dipAzimuth.toFixed(0)}°, pitch ${c.pitch.toFixed(0)}° (major axis plunges ${(+m.plunge.toFixed(6)).toFixed(0)}° → ${(+m.trend.toFixed(6)).toFixed(0)}°), ${+c.ratios.max.toFixed(2)} : ${+c.ratios.int.toFixed(2)} : ${+c.ratios.min.toFixed(2)}`;
 };
 
 // TASKS.csv #650 — the same trend in geoML's terms (geoml.transform.Anisotropy3D): its azimuth / dip are the plunge

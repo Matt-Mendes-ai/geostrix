@@ -203,7 +203,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
     }
     if (!plane) { setNote({ id: t.id, text: why ? tr("Not enough data to fit a plane: {why}", { why }) : tr("Not enough data to fit a plane.") }); return; }
     // TASKS.csv #1237 — a name that states the plane follows it; a name the geologist typed stays
-    const autoName = /^(Stereonet mean|Mean of .+|Plane of .+) \(\d+° → \d+°\)$/.test(t.name || "") || /^Trend \d+$/.test(t.name || ""); // #3779 (7) — the name a new trend starts with is not one the geologist typed
+    const autoName = /^(Stereonet mean|Mean of .+|Plane of .+) \(\d+° → \d+°\)$/.test(t.name || "") || /^Trend \d+$/.test(t.name || "") || /^Trend: (strike \d+°|\d+° → \d+°)$/.test(t.name || "") /* #4224 (1): the trend helper's names */; // #3779 (7) — the name a new trend starts with is not one the geologist typed
     const plan = ` (${plane.dip.toFixed(0)}° → ${plane.dipAzimuth.toFixed(0)}°)`;
     update(t.id, { dip: Math.round(plane.dip * 10) / 10, dipAzimuth: Math.round(plane.dipAzimuth * 10) / 10, ...(autoName ? { name: (kind === "code" ? `Mean of ${key}` : kind === "flat" ? "Plane of horizontal" : kind === "tops" ? `Plane of tops of ${src.slice(src.indexOf(":") + 1)}` : `Plane of ${(surfaces || []).find((x) => x.id === key)?.name || "surface"}`) + plan } : {}) });
     setNote({ id: t.id, text: tr("Dip {dip}° → {dipAzimuth}° from {what}. Pitch and ratios unchanged.", { dip: plane.dip.toFixed(1), dipAzimuth: plane.dipAzimuth.toFixed(1), what }) });

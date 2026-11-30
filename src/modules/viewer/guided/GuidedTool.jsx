@@ -103,7 +103,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
     if (why) { setOut({ verdict: [why], fix: tool.fix?.(ctx, value) || null }); setPhase("cannot"); return; } // fix: #4211 — a setting the card can make
     const auto = tool.auto ? tool.auto(ctx, value, mode) : autoSurface({ collars: ctx.collars, contacts: tool.contacts(ctx, value), hasLogs: true, maxResolution: QUICK_RESOLUTION, survey: ctx.survey });
     if (!auto.ok) { setOut({ verdict: auto.verdict }); setPhase("cannot"); return; }
-    pending.current = { auto, before: new Set((surfacesRef.current || []).map((s) => s.id)) };
+    pending.current = { auto, before: new Set((surfacesRef.current || []).map((s) => s.id)), res0: api.modelResolution /* #4224 (15) */ };
     setPhase("waiting");
     (tool.prepare || ((a, v) => a.setModelResolution(v.resolution)))(api, auto.values);
   };
@@ -116,7 +116,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
     running.current = null;
     const p = r.p, made = (surfacesRef.current || []).filter((s) => !p.before.has(s.id));
     setOut(made.length
-      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value)] }
+      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Model settings › Detail is now {n} (it was {m}): this build set it.", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });
     setPhase(made.length ? "done" : "cannot");
   };

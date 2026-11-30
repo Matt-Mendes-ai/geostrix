@@ -53,7 +53,7 @@ export default function AddAllUnits({ open, setOpen, stackUnits, setStackUnits, 
               )}
             </>}
           <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-            {choice.add.length > 0 && <button type="button" className="gs-btn gs-btn--sm" style={{ fontWeight: 600 }} onClick={apply}>{tr("Add {n} units", { n: final.added.length })}</button>}
+            {choice.add.length > 0 && <button type="button" className="gs-btn gs-btn--sm" style={{ fontWeight: 600 }} onClick={apply}>{final.added.length === 1 ? tr("Add {n} unit", { n: 1 }) : tr("Add {n} units", { n: final.added.length }) /* #4224 (9) */}</button>}
             <button type="button" className="gs-btn gs-btn--sm" onClick={() => setOpen(false)}>{tr("Cancel")}</button>
           </div>
         </div>

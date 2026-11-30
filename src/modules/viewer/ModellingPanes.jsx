@@ -26,6 +26,7 @@ import { elementCounts, quickCutoffs } from "../../lib/paneSteps.js"; // TASKS.c
 import { holeClusters, onlyTheseHoles } from "../../lib/holeClusters.js"; // TASKS.csv #2056
 import { useStore } from "../../lib/store.jsx";
 import { numericLayerFields } from "../../lib/evidenceSources.js"; // TASKS.csv #1574 — the numeric fields of a log (intensity 1-3)
+import { gradeUnitLabel } from "../../lib/geochemColumns.js"; // TASKS.csv #4224 (4)
 import { pointFlagLayers, pointFlagCounts } from "../../lib/pointFlagHalo.js"; // TASKS.csv #4210 — a point log of 0 / 1 flags (SWIR minerals) as a halo source
 import { intensityVocabFields } from "../../lib/intensityVocab.js"; // TASKS.csv #2230 — intensity letters (W / M / S / I) ranked
 import { numericSourceChoices, findNumericSource, sourceAssays } from "../../lib/numericSources.js"; // TASKS.csv #1741 — logs and numeric layer fields as a grade-shell source
@@ -324,7 +325,8 @@ export default function ModellingPanes(props) {
   // TASKS.csv #4208 / #4215 (Kendal review) — the elements of the model area that are mostly below detection (thorium: every result): no default, trend or
   // shell cut-off is read from them without saying so
   const shellBelow = useMemo(() => mostlyBelowDetection(excludeQAQC(shellAreaAssays), shellSymbols, Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]))), [shellAreaAssays, shellSymbols, assayElements]);
-  const trendSymbols = useMemo(() => shellSymbols.filter((s) => !shellBelow.has(s)), [shellSymbols, shellBelow]);
+  // TASKS.csv #4224 (4) — and the grade shell's element, else the lead commodity, first (the trend helper opened on Au, the first element, on a copper project)
+  const trendSymbols = useMemo(() => { const list = shellSymbols.filter((s) => !shellBelow.has(s)), lead = list.includes(numericSymbol) ? numericSymbol : list.includes(shellLead) ? shellLead : null; return lead ? [lead, ...list.filter((s) => s !== lead)] : list; }, [shellSymbols, shellBelow, numericSymbol, shellLead]);
   const proposeShellCutoff = (next, onOpen = false) => {
     const ns = findNumericSource(next, { layers, customLayers: customLayersAll, logValidRange: storeProject?.logValidRange }); // #1741; logValidRange: #3116 — the cutoff proposed from the filtered readings
     // #2060 (review #2013, Woodjam) — and without the QC inserts unless the pane includes them: Cu proposed 4470 ppm (a CRM's value), the drill samples' P90 is 4120
@@ -362,7 +364,7 @@ export default function ModellingPanes(props) {
     for (const a of rows) { if (a.values[sym] < cutoff) continue; const p = sheetPositionAt(a.hole_id, (a.from + a.to) / 2); if (p) pts.push(p); }
     // TASKS.csv #3769 — a cut-off on the column's lowest value (a detection floor) takes every sample at it: said
     const floor = cutoff === +v[0].toPrecision(3) ? v.filter((x) => +x.toPrecision(3) === cutoff).length / v.length : null;
-    return { pts, cutoff, unit: (assayElements || []).find((e) => e.symbol === sym)?.unit || "", floor };
+    return { pts, cutoff, unit: gradeUnitLabel(sym, (assayElements || []).find((e) => e.symbol === sym)?.unit || "") /* #4224 (4): gold read 'ppm' where the app says g/t */, floor };
   };
   // TASKS.csv #3769 — every assayed sample of the model area, grade ignored, on the traces: the drilling's own plane (lib/drillingPlane.js)
   const trendDrillingPoints = () => {

@@ -156,7 +156,7 @@ export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUn
                     <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "8px 0 4px" }} title={tr("Erode: each younger unit truncates everything below, and a unit missing in a hole pinches out there. Conformable: one shared field, so surfaces stay parallel and every unit keeps a thickness.")}>{tr("Unit relationship")}</div>
                     <StepChoices label={tr("Unit relationship")} value={stackRelation} onChange={setStackRelation} columns={2} options={[
                       { value: "erode", label: tr("Erode"), title: `${tr("Erode — younger units truncate older (unconformity)")} ${tr("Erosional: each unit truncates the ones beneath it. Right for an unconformity; wrong for a conformable volcanic pile, where it cuts contacts that should drape.")}` },
-                      { value: "onlap", label: tr("Conformable"), title: `${tr("Conformable — one shared field (units keep a thickness everywhere, cannot pinch out)")} ${tr("Conformable: one shared field, so surfaces stay parallel and never cross. A unit missing in some holes cannot pinch out: use Erode for discontinuous units.")}}` },
+                      { value: "onlap", label: tr("Conformable"), title: `${tr("Conformable — one shared field (units keep a thickness everywhere, cannot pinch out)")} ${tr("Conformable: one shared field, so surfaces stay parallel and never cross. A unit missing in some holes cannot pinch out: use Erode for discontinuous units.")}` }, // #4224 (9): a stray '}' ended the tooltip
                     ]} />
                   </>)}
                 </>) },
