@@ -15,6 +15,7 @@
 // limit as a multiple of the detection limit, and the duplicate precision limit (RPD %) per duplicate type.
 // Detection limits are read from the data (a "<x" result is stored at x / 2 with the element in sample.bdl).
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
+import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
 import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
@@ -90,6 +91,9 @@ export function standardCodeOf(id) {
 
 export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   const fieldIds = new Set(surfaceSamples.map((s) => String(s.sample_id || "").trim()).filter(Boolean));
+  // TASKS.csv #4181 — the id as the sample table writes it, by its loose form (no spaces / hyphens / case): '600 10551' on a certificate is '60010551' in the table
+  const byLoose = new Map(); for (const id of fieldIds) { const k = looseId(id); if (k && !byLoose.has(k)) byLoose.set(k, id); else if (k) byLoose.set(k, null); /* two table ids alike: no guess */ }
+  let loose = 0;
   const records = [], certificates = [], joined = {}, unclassified = [];
   const finalizedValues = new Map(); // sample id -> values from a Finalized certificate (a lab duplicate's original)
   const isQcFile = (p) => /\bqc\b/i.test(p.meta?.status || "") || /qc\.csv$/i.test(p.meta?.file || "");
@@ -115,6 +119,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
       }
       entry.samples++;
       if (fieldIds.has(id)) { joined[id] = cert; continue; }
+      { const own = byLoose.get(looseId(id)); if (own && !fieldIds.has(id)) { joined[own] = cert; loose++; continue; } } // #4181
       const kind = classifyInsertName(id);
       if (kind) {
         const rec = { id: `${cert}|${id}|${records.length}`, sample_id: id, kind, source: "inserted", batch: cert, ...v };
@@ -131,7 +136,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   certificates.forEach((c) => { c.methods = Object.fromEntries(Object.entries(c.methods).map(([k, s]) => [k, [...s]])); });
   const counts = { standard: 0, blank: 0, duplicate: 0 };
   records.forEach((r) => counts[r.kind]++);
-  return { records, certificates, joined, unclassified, counts };
+  return { records, certificates, joined, unclassified, counts, loose }; // loose: #4181 — certificate samples matched only with spaces / hyphens ignored
 }
 
 // Rows of a surface-sample FILE marked as QC by their sample-type value -> records (kept even without coordinates)

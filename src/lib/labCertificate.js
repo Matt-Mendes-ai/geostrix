@@ -19,6 +19,7 @@
 // until the user accepts or edits it (Matt, 2026-10-06). Pure; tested in test/labCertificate.test.mjs.
 import Papa from "papaparse";
 import { parseAssayValue, isElementColumn } from "./geochem.js";
+import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
 import { percentileSorted } from "./arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { classifyQAQCRow } from "./qaqc.js"; // TASKS.csv #1211
@@ -98,21 +99,24 @@ const norm = (id) => String(id ?? "").trim().toUpperCase();
 export function joinCertificatesToAssays(certRows, assays) {
   const byId = new Map();
   let withoutId = 0;
-  for (const a of assays || []) { const k = norm(a.sample_id); if (!k) { withoutId++; continue; } if (!byId.has(k)) byId.set(k, a); }
+  const byLoose = new Map(); // TASKS.csv #4181 — '600 10551' on the certificate, '60010551' in the table: matched with spaces / hyphens ignored when the exact id finds nothing
+  for (const a of assays || []) { const k = norm(a.sample_id); if (!k) { withoutId++; continue; } if (!byId.has(k)) byId.set(k, a); const l = looseId(a.sample_id); if (l) byLoose.set(l, byLoose.has(l) ? null : a); }
   const matched = [], unmatched = [];
-  for (const r of certRows) { const a = byId.get(norm(r.sample_id)); if (a) matched.push({ cert: r, assay: a }); else unmatched.push(r); }
-  return { matched, unmatched, assaysWithoutId: withoutId };
+  let loose = 0;
+  for (const r of certRows) { let a = byId.get(norm(r.sample_id)); if (!a) { a = byLoose.get(looseId(r.sample_id)); if (a) loose++; } if (a) matched.push({ cert: r, assay: a }); else unmatched.push(r); }
+  return { matched, unmatched, assaysWithoutId: withoutId, loose };
 }
 // TASKS.csv #2024 (review #2013, Woodjam) — the review reported the certificate side only; the drill side too: the drill samples (with a
 // sample id) that no certificate row in these files names. keep(assay): which rows count (the caller passes 'a regular lab sample', so QC
 // inserts and pXRF readings are not counted). -> { count, examples: [sample_id, …] (up to 6) }
 export function assaysWithoutCertificate(certRows, assays, keep = () => true) {
   const ids = new Set((certRows || []).map((r) => norm(r.sample_id)).filter(Boolean));
+  const looseIds = new Set((certRows || []).map((r) => looseId(r.sample_id)).filter(Boolean)); // #4181
   let count = 0;
   const examples = [];
   for (const a of assays || []) {
     const k = norm(a?.sample_id);
-    if (!k || ids.has(k) || !keep(a)) continue;
+    if (!k || ids.has(k) || looseIds.has(looseId(a.sample_id)) || !keep(a)) continue;
     count++;
     if (examples.length < 6) examples.push(String(a.sample_id));
   }

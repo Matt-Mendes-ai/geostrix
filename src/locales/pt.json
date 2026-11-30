@@ -16021,5 +16021,6 @@
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de furo não têm colar: {ids}.",
   "Use the collars' ids: {list}.": "Usar os ids dos colares: {list}.",
   "Project CRS: not set.": "SRC do projeto: não definido.",
-  "Assays: not in yet.": "Análises: ainda não carregadas."
+  "Assays: not in yet.": "Análises: ainda não carregadas.",
+  "{n} matched with spaces and hyphens in the id ignored.": "{n} coincidiram ignorando espaços e hífens no id."
 }
