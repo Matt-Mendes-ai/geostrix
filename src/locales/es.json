@@ -9879,7 +9879,6 @@
   "{field} (also {others})": "{field} (también {others})",
   "{field} = (no value): {n} hole(s)": "{field} = (sin valor): {n} sondaje(s)",
   "+ {n} more (the exported figure lists them all)": "+ {n} más (la figura exportada los lista todos)",
-  "{n} holes, one colour each: too many for a key here (the exported figure lists them; filter the holes to read one)": "{n} sondajes, un color cada uno: demasiados para una leyenda aquí (la figura exportada los lista; filtre los sondajes para leer uno)",
   "X–Y scatter (choose the axes)": "Dispersión X–Y (elija los ejes)",
   "{axis} axis": "Eje {axis}",
   "Downhole logs and custom fields (at each sample's depth)": "Registros de pozo y campos propios (a la profundidad de cada muestra)",
@@ -14504,7 +14503,6 @@
   "Saved {report} layer(s) in {v}, each with a new .prj. Only the coordinates changed; shape types, Z / M, parts and the attribute table are as they were. {lines}.": "Se guardaron {report} capa(s) en {v}, cada una con un .prj nuevo. Solo cambiaron las coordenadas; los tipos de forma, Z / M, las partes y la tabla de atributos quedan como estaban. {lines}.",
   "Choose Copernicus GLO-30 or the AWS Terrain Tiles: GEM-15 has no data in this area (it covers 60°S to 84°N, without Russia, China, Mongolia, Greenland, Antarctica, water, snow and ice).": "Elija Copernicus GLO-30 o los AWS Terrain Tiles: GEM-15 no tiene datos en esta zona (cubre de 60°S a 84°N, sin Rusia, China, Mongolia, Groenlandia, la Antártida, agua, nieve ni hielo).",
   "Import the project's holes and samples first, or export just your area from QGIS and import that: {name} is {mb} MB, and GeoStrix reads a GeoPackage this size only around them.": "Importe primero los sondajes y muestras del proyecto, o exporte solo su zona desde QGIS e importe eso: {name} pesa {mb} MB, y GeoStrix lee un GeoPackage de este tamaño solo alrededor de ellos.",
-  "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need (in QGIS: clip to your property, save as a new GeoPackage or shapefile) and import that.": "{name} pesa {mb} MB: leído entero, congelaría la ventana por minutos y necesitaría varios GB de memoria. Exporte solo las tablas y la zona que necesita (en QGIS: recorte a su propiedad, guarde como un GeoPackage o shapefile nuevo) e importe eso.",
   "At an inclination of {inclination}° RTP is unstable (it amplifies noise along the declination): use RTP for low latitudes, RTE, the tilt derivative or the analytic signal instead.": "Con una inclinación de {inclination}° la RTP es inestable (amplifica el ruido a lo largo de la declinación): use en su lugar RTP para latitudes bajas, RTE, la derivada de inclinación o la señal analítica.",
   " ASTER L1T {v} ({date}, {cloud}% cloud over the scene), thermal bands 10-14 as at-sensor radiance, with no atmospheric or temperature correction (compare values within this scene only), {v2} m.": " ASTER L1T {v} ({date}, {cloud} % de nubes en la escena), bandas térmicas 10-14 como radiancia en el sensor, sin corrección atmosférica ni de temperatura (compare valores solo dentro de esta escena), {v2} m.",
   "It lies about {km} km north of the drillholes: check its CRS, or its control points if it was georeferenced (mine-grid numbers read as a real CRS land far away).": "Está a unos {km} km al norte de los sondajes: revise su SRC, o sus puntos de control si se georreferenció (números de grilla de mina leídos como un SRC real caen lejos).",
@@ -16050,5 +16048,10 @@
   "No drill lines found. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "No se encontraron líneas de perforación. Azimut según el rumbo más común entre collares vecinos ({az}°).",
   "Above the drilling (top collar {z} m).": "Sobre los sondajes (collar más alto {z} m).",
   "Below the drilling (deepest end {z} m).": "Bajo los sondajes (fondo más profundo {z} m).",
-  "Too few holes for drill lines: set the azimuth.": "Muy pocos sondajes para líneas de perforación: fije el azimut."
+  "Too few holes for drill lines: set the azimuth.": "Muy pocos sondajes para líneas de perforación: fije el azimut.",
+  "{n} holes, one colour each: too many for a key (the exported figure lists them)": "{n} sondajes, un color cada uno: demasiados para una leyenda (la figura exportada los lista)",
+  "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need and import that.": "{name} pesa {mb} MB: leído entero, congelaría la ventana por minutos y necesitaría varios GB de memoria. Exporte solo las tablas y la zona que necesita e importe eso.",
+  "Surface samples have them, but classifiers read drill assays only.": "Las muestras de superficie los tienen, pero los clasificadores leen solo ensayes de sondajes.",
+  "No standards found.": "No se encontraron estándares.",
+  "Every {list} result is below detection.": "Todos los resultados de {list} están bajo el límite de detección."
 }

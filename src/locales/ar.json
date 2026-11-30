@@ -9879,7 +9879,6 @@
   "{field} (also {others})": "{field} (وأيضاً {others})",
   "{field} = (no value): {n} hole(s)": "{field} = (بلا قيمة): {n} ثقب/ثقوب",
   "+ {n} more (the exported figure lists them all)": "+ {n} أخرى (يسردها الشكل المُصدَّر كلها)",
-  "{n} holes, one colour each: too many for a key here (the exported figure lists them; filter the holes to read one)": "{n} بئرًا، لون لكل منها: أكثر من أن تُعرض في مفتاح هنا (يسردها الشكل المُصدَّر؛ صفِّ الآبار لقراءة واحد)",
   "X–Y scatter (choose the axes)": "مخطط انتشار X–Y (اختر المحورين)",
   "{axis} axis": "المحور {axis}",
   "Downhole logs and custom fields (at each sample's depth)": "سجلات البئر والحقول المخصّصة (عند عمق كل عينة)",
@@ -14504,7 +14503,6 @@
   "Saved {report} layer(s) in {v}, each with a new .prj. Only the coordinates changed; shape types, Z / M, parts and the attribute table are as they were. {lines}.": "حُفظت {report} طبقة بنظام {v}، لكل منها ملف ‎.prj جديد. تغيّرت الإحداثيات فقط؛ أنواع الأشكال وZ / M والأجزاء وجدول السمات كما كانت. {lines}.",
   "Choose Copernicus GLO-30 or the AWS Terrain Tiles: GEM-15 has no data in this area (it covers 60°S to 84°N, without Russia, China, Mongolia, Greenland, Antarctica, water, snow and ice).": "اختر Copernicus GLO-30 أو AWS Terrain Tiles: لا بيانات لـ GEM-15 في هذه المنطقة (يغطي من 60° جنوبًا إلى 84° شمالًا، دون روسيا والصين ومنغوليا وغرينلاند والقارة القطبية الجنوبية، ودون المياه والثلج والجليد).",
   "Import the project's holes and samples first, or export just your area from QGIS and import that: {name} is {mb} MB, and GeoStrix reads a GeoPackage this size only around them.": "استورد ثقوب المشروع وعيناته أولًا، أو صدّر منطقتك فقط من QGIS واستوردها: حجم {name} هو {mb} ميغابايت، ولا يقرأ GeoStrix ملف GeoPackage بهذا الحجم إلا حولها.",
-  "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need (in QGIS: clip to your property, save as a new GeoPackage or shapefile) and import that.": "حجم {name} هو {mb} ميغابايت: قراءته كاملًا تجمّد النافذة دقائق وتحتاج عدة غيغابايت من الذاكرة. صدّر الجداول والمنطقة التي تحتاجها فقط (في QGIS: اقتطع على حدود ممتلكك واحفظ كملف GeoPackage أو shapefile جديد) واستوردها.",
   "At an inclination of {inclination}° RTP is unstable (it amplifies noise along the declination): use RTP for low latitudes, RTE, the tilt derivative or the analytic signal instead.": "عند ميل {inclination}° يكون الاختزال إلى القطب غير مستقر (يضخّم الضجيج على امتداد الانحراف): استخدم بدلًا منه الاختزال إلى القطب للعروض المنخفضة، أو الاختزال إلى خط الاستواء، أو مشتقة الميل، أو الإشارة التحليلية.",
   " ASTER L1T {v} ({date}, {cloud}% cloud over the scene), thermal bands 10-14 as at-sensor radiance, with no atmospheric or temperature correction (compare values within this scene only), {v2} m.": " ASTER L1T {v} ({date}، {cloud}% سحب على المشهد)، النطاقات الحرارية 10-14 كإشعاعية عند المستشعر بلا تصحيح جوي أو حراري (قارن القيم داخل هذا المشهد فقط)، {v2} م.",
   "It lies about {km} km north of the drillholes: check its CRS, or its control points if it was georeferenced (mine-grid numbers read as a real CRS land far away).": "يقع على بعد نحو {km} كم شمال ثقوب الحفر: افحص نظام إحداثياته، أو نقاط التحكم إن كان مُسندًا جغرافيًا (أرقام شبكة منجم تُقرأ كنظام إحداثيات حقيقي تقع بعيدًا).",
@@ -16050,5 +16048,10 @@
   "No drill lines found. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "لم يُعثر على خطوط حفر. السمت من الاتجاه الأكثر شيوعًا بين الفوهات المتجاورة ({az}°).",
   "Above the drilling (top collar {z} m).": "فوق الحفر (أعلى فوهة {z} م).",
   "Below the drilling (deepest end {z} m).": "تحت الحفر (أعمق نهاية {z} م).",
-  "Too few holes for drill lines: set the azimuth.": "الثقوب أقل من خطوط حفر: حدّد السمت."
+  "Too few holes for drill lines: set the azimuth.": "الثقوب أقل من خطوط حفر: حدّد السمت.",
+  "{n} holes, one colour each: too many for a key (the exported figure lists them)": "{n} بئرًا، لون لكل منها: أكثر من أن تُعرض في مفتاح (يسردها الشكل المُصدَّر)",
+  "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need and import that.": "حجم {name} هو {mb} ميغابايت: قراءته كاملًا تجمّد النافذة دقائق وتحتاج عدة غيغابايت من الذاكرة. صدّر الجداول والمنطقة التي تحتاجها فقط واستوردها.",
+  "Surface samples have them, but classifiers read drill assays only.": "عيّنات السطح تحتويها، لكن المصنِّفات تقرأ تحاليل الحفر فقط.",
+  "No standards found.": "لم يُعثر على معايير.",
+  "Every {list} result is below detection.": "جميع نتائج {list} دون حد الكشف."
 }

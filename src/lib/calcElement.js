@@ -169,6 +169,11 @@ export function addCalculatedElement(assays, assayElements, name, expr, unit = "
     if (ops.length && lts === ops.length) { flaggedLt++; return { ...a, values: { ...(a.values || {}), [n]: v }, ...(Array.isArray(a.bdl) ? { bdl: [...a.bdl, n] } : { qualifiers: { ...(a.qualifiers || {}), [n]: "<" } }) }; } // a surface sample: its bdl list
     return { ...a, values: { ...(a.values || {}), [n]: v } };
   });
+  // TASKS.csv #4202 (7) — a ratio with Th 100 % below detection gave "check that every element in it has results": say it is the detection limit
+  if (!computed && leftBdl) {
+    const allBdl = ops.filter((s) => { let any = false; for (const a of assays || []) { if (a.values?.[s] == null) continue; any = true; if (!isBelowDetection(a, s)) return false; } return any; });
+    if (allBdl.length) throw new Error(tr("Every {list} result is below detection.", { list: allBdl.join(", ") }));
+  }
   if (!computed) throw new Error(tr("The formula gave no value on any assay row — check that every element in it has results."));
   return { assays: out, element: { symbol: n, unit, calculated: { expr: String(expr).trim(), ...(readUnits ? { readUnits } : {}), sig: calcInputsSignature(assays, expr, symbols) /* #3923 */ } }, computed, skipped, min, max, converted: conv, leftBdl, flaggedLt, divZero, mixedUnits: mixed ? Object.keys(mixed).map((sym) => ({ sym, unit: (assayElements || []).find((e) => e.symbol === sym)?.unit || "" })) : null };
 }

@@ -166,7 +166,7 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
 export function blankRows(assays, symbol, elementUnits, threshold, patterns = DEFAULT_QAQC_PATTERNS, { methodLimits = null } = {}) {
   return assays.filter((a) => classifyQAQCRow(a, patterns) === "blank") // #400: the row (sample_type), not just the name
     .map((a) => {
-      const r = { hole_id: a.hole_id, from: a.from, to: a.to, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits) };
+      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits) };
       if (!methodLimits) return r;
       const method = a.valueSources?.[symbol] ?? null, own = methodLimits.get(method);
       return { ...r, method, limit: own != null ? own : threshold };

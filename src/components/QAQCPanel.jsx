@@ -192,7 +192,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           )}
           {tab === "standards" && (
             groups.length === 0 ? (
-              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No standard is inserted more than once.")}</div>
+              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{counts.standard ? tr("No standard is inserted more than once.") : tr("No standards found.") /* TASKS.csv #4202 (8): with no QC rows at all it read as if some were inserted once */}</div>
             ) : (
               <>
                 <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr(groups.length === 1 ? "Standard (1 CRM)" : "Standard ({groups} CRMs)", { groups: groups.length }) /* #2033 */}<select value={activeGroup?.id || ""} onChange={(e) => setSelectedStdId(e.target.value)} style={{ ...sel, display: "block", marginTop: 4 }}>
@@ -254,11 +254,11 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                 <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No blanks with a {symbol} value.", { symbol })}</div>
               ) : (
                 <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
-                  <thead><tr><th style={th}>{tr("Hole ID")}</th><th style={th}>{tr("From")}</th><th style={th}>{tr("To")}</th><th style={th}>{symbol}</th>{blankByMethod && <th style={th}>{tr("Method")}</th>}{blankByMethod && <th style={th}>{tr("Limit")}</th>}<th style={th}>{tr("Flag")}</th></tr></thead>
+                  <thead><tr><th style={th}>{tr("Hole ID")}</th>{blanks.some((b) => b.sample_id) && <th style={th}>{tr("Sample ID")}</th>}<th style={th}>{tr("From")}</th><th style={th}>{tr("To")}</th><th style={th}>{symbol}</th>{blankByMethod && <th style={th}>{tr("Method")}</th>}{blankByMethod && <th style={th}>{tr("Limit")}</th>}<th style={th}>{tr("Flag")}</th></tr></thead>
                   <tbody>
                     {blanks.map((b, i) => (
                       <tr key={i} style={b.flagged ? { background: "var(--color-danger-bg-soft)" } : undefined}>
-                        <td style={td}>{b.hole_id}</td><td style={td}>{b.from}</td><td style={td}>{b.to}</td>
+                        <td style={td}>{b.hole_id}</td>{blanks.some((x) => x.sample_id) && <td style={td}>{b.sample_id ?? ""}</td>}<td style={td}>{b.from}</td><td style={td}>{b.to}</td>
                         <td style={{ ...td, color: b.flagged ? "var(--color-danger-fg)" : "var(--color-text)" }}>{b.value.toFixed(4)}</td>
                         {blankByMethod && <td style={td}>{b.method ?? tr("main column")}</td>}{blankByMethod && <td style={td}>{b.limit == null ? "—" : formatLimit(b.limit)}</td>}{/* #2772 */}
                         <td style={td}>{(blankByMethod ? b.limit : blankLimit) == null ? "—" /* #2733 — not judged */ : b.flagged ? tr("⚠ contaminated") : tr("ok")}</td>

@@ -9879,7 +9879,6 @@
   "{field} (also {others})": "{field} (também {others})",
   "{field} = (no value): {n} hole(s)": "{field} = (sem valor): {n} furo(s)",
   "+ {n} more (the exported figure lists them all)": "+ {n} mais (a figura exportada lista todos)",
-  "{n} holes, one colour each: too many for a key here (the exported figure lists them; filter the holes to read one)": "{n} furos, uma cor cada: demais para uma legenda aqui (a figura exportada os lista; filtre os furos para ler um)",
   "X–Y scatter (choose the axes)": "Dispersão X–Y (escolha os eixos)",
   "{axis} axis": "Eixo {axis}",
   "Downhole logs and custom fields (at each sample's depth)": "Registros de furo e campos próprios (na profundidade de cada amostra)",
@@ -14504,7 +14503,6 @@
   "Saved {report} layer(s) in {v}, each with a new .prj. Only the coordinates changed; shape types, Z / M, parts and the attribute table are as they were. {lines}.": "{report} camada(s) salva(s) em {v}, cada uma com um .prj novo. Só as coordenadas mudaram; tipos de forma, Z / M, partes e a tabela de atributos ficam como estavam. {lines}.",
   "Choose Copernicus GLO-30 or the AWS Terrain Tiles: GEM-15 has no data in this area (it covers 60°S to 84°N, without Russia, China, Mongolia, Greenland, Antarctica, water, snow and ice).": "Escolha Copernicus GLO-30 ou os AWS Terrain Tiles: o GEM-15 não tem dados nesta área (cobre de 60°S a 84°N, sem Rússia, China, Mongólia, Groenlândia, Antártida, água, neve e gelo).",
   "Import the project's holes and samples first, or export just your area from QGIS and import that: {name} is {mb} MB, and GeoStrix reads a GeoPackage this size only around them.": "Importe primeiro os furos e amostras do projeto, ou exporte só a sua área no QGIS e importe isso: {name} tem {mb} MB, e o GeoStrix lê um GeoPackage deste tamanho só em torno deles.",
-  "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need (in QGIS: clip to your property, save as a new GeoPackage or shapefile) and import that.": "{name} tem {mb} MB: lido inteiro, travaria a janela por minutos e precisaria de vários GB de memória. Exporte só as tabelas e a área de que precisa (no QGIS: recorte à sua propriedade, salve como um novo GeoPackage ou shapefile) e importe isso.",
   "At an inclination of {inclination}° RTP is unstable (it amplifies noise along the declination): use RTP for low latitudes, RTE, the tilt derivative or the analytic signal instead.": "Com uma inclinação de {inclination}° a RTP é instável (amplifica o ruído ao longo da declinação): use no lugar RTP para baixas latitudes, RTE, a derivada tilt ou o sinal analítico.",
   " ASTER L1T {v} ({date}, {cloud}% cloud over the scene), thermal bands 10-14 as at-sensor radiance, with no atmospheric or temperature correction (compare values within this scene only), {v2} m.": " ASTER L1T {v} ({date}, {cloud} % de nuvens na cena), bandas térmicas 10-14 como radiância no sensor, sem correção atmosférica nem de temperatura (compare valores só dentro desta cena), {v2} m.",
   "It lies about {km} km north of the drillholes: check its CRS, or its control points if it was georeferenced (mine-grid numbers read as a real CRS land far away).": "Fica a cerca de {km} km a norte dos furos: verifique o SRC, ou os pontos de controle se foi georreferenciado (números de grade de mina lidos como um SRC real caem longe).",
@@ -16050,5 +16048,10 @@
   "No drill lines found. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "Nenhuma linha de sondagem encontrada. Azimute pelo rumo mais comum entre colares vizinhos ({az}°).",
   "Above the drilling (top collar {z} m).": "Acima da sondagem (boca mais alta {z} m).",
   "Below the drilling (deepest end {z} m).": "Abaixo da sondagem (fundo mais profundo {z} m).",
-  "Too few holes for drill lines: set the azimuth.": "Poucos furos para linhas de sondagem: defina o azimute."
+  "Too few holes for drill lines: set the azimuth.": "Poucos furos para linhas de sondagem: defina o azimute.",
+  "{n} holes, one colour each: too many for a key (the exported figure lists them)": "{n} furos, uma cor cada: demais para uma legenda (a figura exportada os lista)",
+  "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need and import that.": "{name} tem {mb} MB: lido inteiro, travaria a janela por minutos e precisaria de vários GB de memória. Exporte só as tabelas e a área de que precisa e importe isso.",
+  "Surface samples have them, but classifiers read drill assays only.": "As amostras de superfície os têm, mas os classificadores leem só análises de furos.",
+  "No standards found.": "Nenhum padrão encontrado.",
+  "Every {list} result is below detection.": "Todos os resultados de {list} estão abaixo do limite de detecção."
 }

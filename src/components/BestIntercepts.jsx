@@ -429,7 +429,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
         <div style={{ padding: 16, overflow: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { changeSymbol(e.target.value); setExtraSymbols((p) => p.filter((s) => s !== e.target.value)); }} style={{ ...inp, width: "auto", minWidth: 130, maxWidth: "100%" }} /* TASKS.csv #4187 — the box sizes to its longest entry: 'Cu (10 m composites) (ppm)' was cut to 'Cu (10 m com' at Text size Larger */>
-                {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
+                {symbols.map((s) => <option key={s} value={s}>{s} ({s === symbol ? dispUnit /* TASKS.csv #4202 (3) — the list read 'Cu (ppm)' while Show in was % and the table was in % */ : gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
             {isPlainUnit(unit) && <label style={fieldLabel} title={tr("Unit for {symbol}: here, in Layout and the CSV. Type the cut-off in it; stored values do not change.", { symbol })}>{tr("Show in")}
