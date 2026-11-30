@@ -29,16 +29,19 @@ export const stepDialogStyles = {
 const S = stepDialogStyles;
 
 // the step bar: circles 1..n joined by a line; labels are the steps' names
-export function StepBar({ steps, at, onAt, label }) {
+// TASKS.csv #4145 — reachAll: a step ahead opens from the bar too (the import dialogs: their later steps hold the source CRS, the north reference, the element list and the
+// below-detection rule, and nothing else led there when the dialog saw nothing to flag). A chip you can open is a button (Tab, Enter), as the passed ones were only a click.
+export function StepBar({ steps, at, onAt, label, reachAll = false }) {
   return (
     <div role="list" aria-label={label} style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid var(--color-border)", background: "var(--color-bg-subtle)" }}>
       {steps.map((s, i) => {
         const on = i === at, done = i < at;
         return (
           <div key={s.key} role="listitem" aria-current={on ? "step" : undefined} style={{ flex: i < steps.length - 1 ? 1 : "none", display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-base)", color: on ? "var(--color-text)" : "var(--color-text-muted)", fontWeight: on ? 600 : 400 }}>
-            <span onClick={done ? () => onAt(i) : undefined} style={{ width: 22, height: 22, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-sm)", cursor: done ? "pointer" : "default",
+            {(() => { const open = done || (reachAll && !on); const Chip = open ? "button" : "span"; return (
+            <Chip {...(open ? { type: "button", onClick: () => onAt(i), "aria-label": s.label } : {})} style={{ width: 22, height: 22, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-sm)", cursor: open ? "pointer" : "default", padding: 0, font: "inherit",
               background: on ? "var(--btn-primary-bg)" : "var(--color-bg)", color: on ? "var(--btn-primary-text)" : done ? "var(--color-success-fg)" : "var(--color-text-muted)",
-              border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : done ? "var(--color-success-fg)" : "var(--color-border-light)"}` }}>{done ? "✓" : i + 1}</span>
+              border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : done ? "var(--color-success-fg)" : "var(--color-border-light)"}` }}>{done ? "✓" : i + 1}</Chip>); })()}
             {s.label}{i < steps.length - 1 && <span style={{ flex: 1, height: 1, background: "var(--color-border-light)", marginInlineStart: 6 }} />}
           </div>
         );
@@ -51,7 +54,7 @@ export function StepBar({ steps, at, onAt, label }) {
 // way out when it is not a cancel ("Decide later" on an unset CRS); overlayProps: spread on the overlay (the first-run wizard swallows a file dropped
 // beside its drop area, so the 3D view under it does not import it); a step's primary.attrs: spread on the gold button (data-start-next / data-start-done,
 // which the tests and the Guide find it by, as StepPane's action does, #4070). All optional (TASKS.csv #4073, side 2).
-export default function StepDialog({ title, onClose, steps, at, onAt, help = null, error = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null }) {
+export default function StepDialog({ title, onClose, steps, at, onAt, help = null, error = null, extra = null, width = "min(1120px, 96vw)", zIndex = null, cancelLabel = null, overlayProps = null, panelStyle = null, reachAll = false }) {
   const [helpOpen, setHelpOpen] = React.useState(false);
   useEscapeKey(() => (helpOpen ? setHelpOpen(false) : onClose()));
   useFocusTrap();
@@ -76,7 +79,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
             {help}
           </div>
         )}
-        {!one && <StepBar steps={steps} at={i} onAt={onAt} label={title} />}
+        {!one && <StepBar steps={steps} at={i} onAt={onAt} label={title} reachAll={reachAll} />}
         <div style={S.body} data-step-body={step.key}>
           {step.render()}
         </div>

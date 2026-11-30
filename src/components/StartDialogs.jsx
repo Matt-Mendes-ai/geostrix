@@ -8,6 +8,7 @@
 // "I'm not using drill hole data" keeps only 'Anything else' and opens the project on Maps. "Do not show this when GeoStrix starts" is a personal
 // setting (lib/startFlow.js). Offline, or the download declined, the project keeps the collar heights and says so. Nothing is fetched without a click.
 import React, { useEffect, useRef, useState } from "react";
+import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #4156
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the download lands only in the project it started in
 import { requestModuleAction } from "../lib/menuRequests.js";
@@ -192,6 +193,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       </div>
       {card.checking && <div style={small}>{tr("Checking your data…")}</div>}
       {card.qc && <div data-start-qc="">{card.qc}</div>}
+      {project?.crsSet === false && !project?.localGrid && <div data-start-crs-unset="" style={{ ...small, color: "var(--color-warn-text)" }}>{tr("Project CRS: not set.")} <button data-btn-own="" type="button" style={link} onClick={() => requestProjectCrs()}>{tr("Set it")}</button></div>}{/* TASKS.csv #4156 — the card says what is still missing */}
       {/* TASKS.csv #3939 — three icon lines */}
       <div style={cardLine}><Rotate3d size={16} aria-hidden="true" style={cardIcon} /><span>{tr("Look around: drag to turn, wheel to zoom.")}</span></div>
       {!noDrill && <div style={cardLine}><Boxes size={16} aria-hidden="true" style={cardIcon} /><span>{tr("Model: the green Model button, one step at a time.")} <button data-btn-own="" type="button" style={link} onClick={() => { goTo?.("viewer"); onClose?.(); }}>{tr("Show me")}</button></span></div>}

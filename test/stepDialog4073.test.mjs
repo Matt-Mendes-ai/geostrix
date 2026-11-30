@@ -84,3 +84,16 @@ test("#4073 #4071's georeferencer is the first user: its three steps, no shell o
   const mv = renderToStaticMarkup(h(Modal, { sections: [{ id: "s", name: "L1", ax: 0, ay: 0, bx: 100, by: 0 }], collars: [], images: [], moveImage: { id: "i", name: "Fig", corners: [[0, 0, 1], [1, 0, 1], [1, 0, 0], [0, 0, 0]] }, onClose: () => {}, onMove: () => {} }));
   assert.ok(!mv.includes('role="list"') && mv.includes(">Move<"), "Move to another line: one screen");
 });
+
+// TASKS.csv #4145 — the import dialogs' later steps (Options, Elements, Values, CRS) could not be opened unless the dialog flagged something: a chip was a click only once passed.
+test("#4145 reachAll: every step but the shown one is a button in the bar; without it only the passed steps are", () => {
+  const plain = renderToStaticMarkup(h(StepBar, { steps, at: 0, onAt: () => {}, label: "Steps" }));
+  assert.equal(count(plain, /<button/g), 0, "nothing passed yet, nothing to open");
+  const all = renderToStaticMarkup(h(StepBar, { steps, at: 0, onAt: () => {}, label: "Steps", reachAll: true }));
+  assert.equal(count(all, /<button type="button"/g), 2, "Beta and Gamma open from Alpha");
+  assert.ok(all.includes('aria-label="Beta"') && all.includes('aria-label="Gamma"') && !all.includes('aria-label="Alpha"'));
+  const mid = renderToStaticMarkup(h(StepBar, { steps, at: 1, onAt: () => {}, label: "Steps" }));
+  assert.equal(count(mid, /<button/g), 1, "a passed step is a button too (keyboard)");
+  for (const f of ["ImportMappingModal", "AssayImportModal", "SurfaceImportModal"]) assert.match(read(`src/components/${f}.jsx`), /onAt=\{setAt\}[^>]*\breachAll\b/, f);
+  assert.match(read("src/components/StepDialog.jsx"), /<StepBar steps=\{steps\} at=\{i\} onAt=\{onAt\} label=\{title\} reachAll=\{reachAll\} \/>/);
+});

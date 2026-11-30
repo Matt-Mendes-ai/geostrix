@@ -16015,5 +16015,10 @@
   "IGRF-14 declination plus grid convergence": "الانحراف المغناطيسي IGRF-14 مع تقارب الشبكة",
   "Not in the file: choose one.": "غير مذكور في الملف: اختر واحداً.",
   "\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).": "«{name}» ليس تضاريس GeoTIFF أو ‎.grd أو ‎.gxf أو ‎.ers ({message}).",
-  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "\"{name}\" صورة ملوّنة ({bands} نطاق بعمق {bits} بت)، لا ارتفاعات. استوردها من الخرائط لإكسائها."
+  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "\"{name}\" صورة ملوّنة ({bands} نطاق بعمق {bits} بت)، لا ارتفاعات. استوردها من الخرائط لإكسائها.",
+  "{n} sheets joined.": "{n} أوراق مدمجة.",
+  "Left out, no hole: {names}.": "مُستبعدة، بلا ثقب: {names}.",
+  "{n} hole id(s) have no collar: {ids}.": "{n} من معرّفات الثقوب بلا فوهة: {ids}.",
+  "Use the collars' ids: {list}.": "استخدام معرّفات الفوهات: {list}.",
+  "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد."
 }

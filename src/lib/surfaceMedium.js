@@ -24,3 +24,10 @@ export function unreadMediumWords(values, media) {
   for (const v of values) { if (mediumRead(v, media)) continue; const w = String(v ?? "").trim(); n.set(w, (n.get(w) || 0) + 1); }
   return [...n].sort((a, b) => b[1] - a[1]);
 }
+
+// TASKS.csv #4152 (the #4143 Kendal review) — the medium the FILE NAME gives ('..._rocks_2024_4acid.shp' -> rock chip), for the fallback when the type column gives none:
+// 199 rocks were stored as 'soil'. null when the name says nothing.
+export function mediumFromFileName(name) {
+  const base = String(name ?? "").replace(/\.[a-z0-9]{2,4}$/i, "").toLowerCase().replace(/[_\-.]+/g, " ");
+  return base ? mediumAlias(base) : null;
+}

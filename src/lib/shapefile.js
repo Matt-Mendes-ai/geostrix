@@ -418,7 +418,7 @@ export function shapefileZipFiles({ features, geomType, epsg, baseName = "export
     { name: `${name}.dbf`, data: dbf },
     { name: `${name}.cpg`, data: strBytes("UTF-8") }, // #415 — the .dbf text is UTF-8
   ];
-  if (credit) zipFiles.push({ name: `${name}_CREDIT.txt`, data: strBytes(`${String(credit)}
+  if (credit) zipFiles.push({ name: `${name}_CREDIT.txt`, data: strBytes(`${String(credit)}
 `) }); // #3659
   const wkt = prjWktFor(epsg);
   if (wkt) zipFiles.push({ name: `${name}.prj`, data: strBytes(wkt) });
@@ -644,7 +644,8 @@ function parseDbf(dbfBytes, encoding = "windows-1252") {
     const row = {};
     fields.forEach((f) => {
       const raw = dec.decode(dbfBytes.subarray(fieldOff, fieldOff + f.len)).trim();
-      if (f.type === "N" || f.type === "F") row[f.name] = raw === "" ? null : Number(raw);
+      // TASKS.csv #4150 — dBase fills a number it could not hold (overflow, never measured) with asterisks: no value, not NaN (shown as the text 'NaN', or read as a negative)
+      if (f.type === "N" || f.type === "F") { const n = raw === "" || /^\*+$/.test(raw) ? null : Number(raw); row[f.name] = Number.isNaN(n) ? null : n; }
       else if (f.type === "L") row[f.name] = raw === "" ? null : /^[YyTt]/.test(raw);
       else row[f.name] = raw;
       fieldOff += f.len;
@@ -725,7 +726,8 @@ export function parseShapefileParts({ shp, dbf, cpg = null }, otherBaseNames = 0
 export function shapefileFeaturesToRows({ features, geomType }) {
   const rows = features.map((f) => {
     const [x, y, z] = f.geometry[0] || [];
-    const row = { ...f.attributes, x, y, z };
+    const row = { ...f.attributes, x, y };
+    if (!("z" in f.attributes) || (z !== undefined && z !== 0)) row.z = z; // TASKS.csv #4150 — a flat point (no z, or a PointZ whose z is 0: found live) has no z of its own: the table's own z field (measured elevations) is kept
     if (geomType !== "point" && f.geometry.length > 1) {
       const [x2, y2, z2] = f.geometry[f.geometry.length - 1];
       row.x2 = x2; row.y2 = y2; row.z2 = z2; // end vertex, kept alongside so a trace/interval's far end isn't discarded

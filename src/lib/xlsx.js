@@ -8,6 +8,7 @@
 // numbers (no drillhole field needs them); formulas give their cached value. Pure; tested in test/core.test.mjs.
 import { readZipEntries } from "./shapefile.js";
 import { toCsv, parseTableFile, parseTableText } from "./tabular.js";
+import { stackedHeader, stackTables, isIntervalTable, holeColumnIndex } from "./stackedHeader.js"; // TASKS.csv #4146
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -74,16 +75,22 @@ export async function readXlsxSheets(bytes) {
 }
 
 // One workbook -> one CSV text per non-empty sheet (header row + at least one data row).
+// TASKS.csv #4146 — a sheet whose header is stacked rows (method / element / unit) is read as one header (stackedHeader.js); the hole sheets of a lab workbook
+// (the same stacked columns, with hole / from / to) become ONE table, and the sheets of that kind with no hole / from / to (QAQC, statistics) are left out of it,
+// named on the table's `merged.leftOut`
+const SMALL_SHEET_ROWS = 30; // #4156 — a sheet of fewer data rows than this, with no hole column, beside a sheet that has one
 export async function xlsxToCsvFiles(bytes, workbookName) {
   const base = String(workbookName || "workbook").replace(/\.xlsx$/i, "");
   const sheets = await readXlsxSheets(bytes);
-  const out = [];
+  const parts = [];
   for (const s of sheets) {
     let rows = s.rows.filter((r) => r.some((v) => String(v).trim() !== ""));
     if (rows.length < 2) continue;
+    const st = stackedHeader(rows);
+    if (st) rows = [st.headers, ...rows.slice(st.dataStart)];
     // TASKS.csv #1665 (review #1646, Kodiak) — a banner row of group names over the field names (Appendix A: '', 'Lithology', '', ..., 'Alteration' ...)
     // became 'Column 1 / Lithology / Column 3'. A first row at most half filled over a row of text labels at least as wide: the labels are the header.
-    { const t = (v) => String(v ?? "").trim(), a = rows[0], b = rows[1], fa = a.filter((v) => t(v) !== "").length, tb = b.filter((v) => t(v) !== "" && !Number.isFinite(Number(t(v)))).length;
+    if (!st) { const t = (v) => String(v ?? "").trim(), a = rows[0], b = rows[1], fa = a.filter((v) => t(v) !== "").length, tb = b.filter((v) => t(v) !== "" && !Number.isFinite(Number(t(v)))).length;
       if (rows.length >= 3 && fa >= 1 && fa <= 0.5 * Math.max(a.length, b.length) && b.length >= a.length - 1 && tb >= 0.8 * b.length) rows = rows.slice(1); }
     const width = rows.reduce((m, r) => Math.max(m, r.length), 0); // #1079 — a spread of a million rows overflows the stack
     const headers = rows[0].map((h, i) => String(h).replace(/\s+/g, " ").trim() || `Column ${i + 1}`); // #1665 — a line break typed in a header cell becomes a space ('Hole Number')
@@ -91,12 +98,34 @@ export async function xlsxToCsvFiles(bytes, workbookName) {
     // TASKS.csv #3736 — a column with no header and no value (the sheet's range runs past the last field: 'Column 44', 'Column 45') is left out
     const keep = headers.map((_, i) => String(rows[0][i] ?? "").trim() !== "" || rows.slice(1).some((r) => String(r[i] ?? "").trim() !== ""));
     const kept = headers.filter((_, i) => keep[i]), cols = headers.map((_, i) => i).filter((i) => keep[i]);
-    // and the file's own name when the sheet carries it (it read 'X - X.csv' in the dialog, the notices and every row's source file); the sheet name stays after ' - ' otherwise: the import guesses the layer from it
-    const name = s.name === base ? `${base}.csv` : `${base} - ${s.name}.csv`;
-    out.push({ name, sheet: s.name, rows: rows.length - 1, text: toCsv({ fields: kept, data: rows.slice(1).map((r) => cols.map((i) => r[i] ?? "")) }) });
+    parts.push({ sheet: s.name, stacked: !!st, headers: kept, data: rows.slice(1).map((r) => cols.map((i) => r[i] ?? "")) });
   }
-  return out;
+  // the lab workbook: its stacked-header sheets with hole / from / to are one table; the others of that kind are not intervals at all
+  const stackedParts = parts.filter((p) => p.stacked), intervals = stackedParts.filter((p) => isIntervalTable(p.headers));
+  let list = parts;
+  let leftOut = [];
+  if (intervals.length) {
+    leftOut = stackedParts.filter((p) => !intervals.includes(p)).map((p) => p.sheet);
+    const t = intervals.length === 1 ? { headers: intervals[0].headers, rows: intervals[0].data } : stackTables(intervals.map((p) => ({ headers: p.headers, rows: p.data })));
+    { const h = holeColumnIndex(t.headers); if (h >= 0) t.rows = t.rows.filter((r) => String(r[h] ?? "").trim() !== ""); } // each hole sheet ends with its Mean / Max / Min rows: no hole, no interval
+    const one = { sheet: intervals.map((p) => p.sheet).join(", "), stacked: true, headers: t.headers, data: t.rows, merged: { sheets: intervals.map((p) => p.sheet), leftOut: [] } };
+    list = parts.filter((p) => !stackedParts.includes(p) || p === intervals[0]).map((p) => (p === intervals[0] ? one : p));
+  }
+  // TASKS.csv #4156 — in a workbook of hole tables, a small sheet with no hole column (a calibration check, a mineral summary) is no data to place: left out and said, not a dialog of its own
+  if (list.some((p) => holeColumnIndex(p.headers) >= 0)) {
+    const quiet = list.filter((p) => !p.merged && holeColumnIndex(p.headers) < 0 && p.data.length < SMALL_SHEET_ROWS);
+    if (quiet.length && quiet.length < list.length) { leftOut = [...leftOut, ...quiet.map((p) => p.sheet)]; list = list.filter((p) => !quiet.includes(p)); }
+  }
+  if (leftOut.length && list.length) { const k = Math.max(0, list.findIndex((p) => p.merged)); list = list.map((p, i) => (i === k ? { ...p, merged: { sheets: p.merged?.sheets || [p.sheet], leftOut } } : p)); }
+  return list.map((p) => {
+    // and the file's own name when the sheet carries it (it read 'X - X.csv' in the dialog, the notices and every row's source file); the sheet name stays after ' - ' otherwise: the import guesses the layer from it
+    const name = p.merged && p.merged.sheets.length > 1 ? `${base} - assays.csv` : p.sheet === base ? `${base}.csv` : `${base} - ${p.sheet}.csv`;
+    return { name, sheet: p.sheet, rows: p.data.length, text: toCsv({ fields: p.headers, data: p.data }), ...(p.merged ? { merged: p.merged } : {}) };
+  });
 }
+
+// TASKS.csv #4146 — what was done with a lab workbook's sheets, in a line: the hole sheets read as one table, the others of the kind (QAQC, statistics) left out
+export const mergedNote = (m) => [m.sheets.length > 1 ? tr("{n} sheets joined.", { n: m.sheets.length }) : "", m.leftOut.length ? tr("Left out, no hole: {names}.", { names: m.leftOut.join(", ") }) : ""].filter(Boolean).join(" ");
 
 // TASKS.csv #1671 — xlsxToCsvFiles in a worker (lib/xlsx.worker.js) when one can start; on any failure the workbook is read here, so a
 // bad workbook's message is the same, in the interface language
@@ -123,6 +152,6 @@ export async function parseTableOrWorkbook(file, scoreHeaders = () => 0, opts = 
   const parsed = await Promise.all(sheets.map(async (s) => ({ s, t: typeof File !== "undefined" ? await parseTableFile(new File([s.text], s.name, { type: "text/csv" }), { columnar: false }) : parseTableText(s.text) })));
   let best = parsed[0], bestScore = scoreHeaders(best.t.headers);
   for (const p of parsed.slice(1)) { const sc = scoreHeaders(p.t.headers); if (sc > bestScore) { best = p; bestScore = sc; } }
-  const others = sheets.length > 1 ? ` (${sheets.length} sheets with data; only this one is read here — drop the workbook in the 3D view for collars, surveys and logs)` : "";
+  const others = best.s.merged ? (mergedNote(best.s.merged) ? ` (${mergedNote(best.s.merged)})` : "") /* #4146 */ : sheets.length > 1 ? ` (${sheets.length} sheets with data; only this one is read here — drop the workbook in the 3D view for collars, surveys and logs)` : "";
   return { ...best.t, sheet: best.s.sheet, note: tr("Sheet \"{sheet}\"{others}.{v}", { sheet: best.s.sheet, others, v: best.t.note ? ` ${best.t.note}` : "" }) };
 }

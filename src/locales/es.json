@@ -16015,5 +16015,10 @@
   "IGRF-14 declination plus grid convergence": "declinación IGRF-14 más la convergencia de grilla",
   "Not in the file: choose one.": "No está en el archivo: elija uno.",
   "\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).": "«{name}» no es un terreno GeoTIFF, .grd, .gxf ni .ers ({message}).",
-  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "\"{name}\" es una imagen en color ({bands} banda(s) de {bits} bits), no elevaciones. Impórtela en Mapas para drapearla."
+  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "\"{name}\" es una imagen en color ({bands} banda(s) de {bits} bits), no elevaciones. Impórtela en Mapas para drapearla.",
+  "{n} sheets joined.": "{n} hojas unidas.",
+  "Left out, no hole: {names}.": "Omitidas, sin sondaje: {names}.",
+  "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de sondaje no tienen collar: {ids}.",
+  "Use the collars' ids: {list}.": "Usar los id de los collares: {list}.",
+  "Project CRS: not set.": "SRC del proyecto: sin definir."
 }

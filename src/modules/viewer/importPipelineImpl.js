@@ -53,7 +53,7 @@ import { fullestTypeColumn } from "../../lib/downholeTableGuess.js"; // TASKS.cs
 import { holeTypeColumn, normalizeHoleType } from "../../lib/holeType.js"; // TASKS.csv #2161
 import { dateColumnReader, withDateFields } from "../../lib/dateColumns.js"; // TASKS.csv #3075
 import { loggedCodeSpellings, withLogColours } from "../../lib/logColours.js"; // TASKS.csv #3043
-import { surveyIdsWithoutCollar, idList } from "../../lib/surveyCollarCheck.js"; // TASKS.csv #3202
+import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap, holeRows } from "../../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { eventNotes } from "../../lib/downholeEvents.js"; // TASKS.csv #2317
 import { applyRowFilter, defaultRowFilter, overlapSummary, overlapWorthSaying } from "../../lib/importRowFilter.js"; // TASKS.csv #2330; overlap: #2391
 import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.js";
@@ -74,7 +74,8 @@ import { surveyGapsOfRows } from "../../lib/surveyGaps.js"; // TASKS.csv #3756 (
 import { surfaceAttrColumns, surfaceAttrs } from "../../lib/geochemColumns.js"; // TASKS.csv #1504 — unmapped collar columns kept as attrs; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 import { rasterDrapeElevation, drapeElevationNote, planElevation } from "../../lib/drapeElevation.js"; // TASKS.csv #1505; planElevation: #2294
 import { projectTargetEpsg } from "../../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
-import { declaredCollarEpsg } from "../../lib/declaredCollarCrs.js"; // TASKS.csv #4096 — a collar file with several codes in its epsg column
+import { declaredCollarEpsg, epsgOfCell, crsCodeByName } from "../../lib/declaredCollarCrs.js";
+import { listSupportedCrs } from "../../lib/crsDefs.js"; // TASKS.csv #4148 — a CRS cell holding words; #4096: a collar file with several codes in its epsg column
 import { looksLikeUbcMesh } from "../../lib/leapfrogMsh.js"; // TASKS.csv #1991
 import { UBC_MESH_NAME, UBC_MODEL_NAME, ubcLoneAdvice } from "../../lib/ubcFiles.js"; // TASKS.csv #4078
 import { isRes3dinvText } from "../../lib/res3dinv.js"; // TASKS.csv #4078
@@ -425,7 +426,16 @@ export function makeImportPipeline(ctx, h) {
     const fileName = String(shownName ?? "").replace(/ \(\d+ more queued\)$/, "");
     // TASKS.csv #2330 — the row filter: the user's, else a Superseded / Current flag column's preset (also on a drop committed unseen)
     const rowFilter = data.rowFilter !== undefined ? data.rowFilter : defaultRowFilter(Object.keys(allRowsIn?.[0] || {}).length ? Object.keys(allRowsIn[0]) : (data.headers || []), allRowsIn, { qc: target !== "assays" }); // qc: #3207
-    const { rows: allRows, dropped: rowsFiltered } = applyRowFilter(allRowsIn, rowFilter);
+    const { rows: filteredRows, dropped: rowsFiltered } = applyRowFilter(allRowsIn, rowFilter);
+    // TASKS.csv #4149 — a downhole table whose ids match no collar: the ticked id map applied (1 -> RCKD-24-001), and what is still unmatched said, for every layer (the survey says its own, #3202)
+    let allRows = filteredRows;
+    if (target !== "collars" && target !== "survey" && mapping?.hole_id) {
+      const liveCollars = importStateRef.current.collars || [];
+      let nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id), liveCollars, mapping.hole_id);
+      const idMap = nc && data.mapCollarIds ? collarIdMap(nc.ids, liveCollars) : null;
+      if (idMap) { allRows = allRows.map((r) => { const k = String(r[mapping.hole_id] ?? "").trim(); return idMap.map[k] ? { ...r, [mapping.hole_id]: idMap.map[k] } : r; }); nc = surveyIdsWithoutCollar(holeRows(allRows, mapping.hole_id), liveCollars, mapping.hole_id); }
+      if (nc) setNotices((p) => [...p, `${fileName}: ${noCollarText(nc)}`]);
+    }
     // TASKS.csv #2391 — an interval table whose rows overlap within a hole: say how many, and the column that probably marks the out-of-date ones
     if (mapping?.hole_id && mapping?.from && mapping?.to && target !== "assays") {
       const o = overlapSummary(allRows, { hole: mapping.hole_id, from: mapping.from, to: mapping.to }, Object.keys(allRows?.[0] || {}));
@@ -622,7 +632,7 @@ export function makeImportPipeline(ctx, h) {
         length: mapping.length ? num(r[mapping.length]) : undefined,
         // Per-row source EPSG (TASKS.csv #205), carried alongside the row only long enough to drive
         // the reprojection pass below — stripped before the collar is stored.
-        _rowEpsg: perRowEpsgCol ? String(r[perRowEpsgCol] ?? "").trim() : "",
+        _rowEpsg: perRowEpsgCol ? epsgOfCell(r[perRowEpsgCol], crsName, (t) => crsCodeByName(t, listSupportedCrs())) : "", // #4148: the code in a sentence too
         ...withHoleType(withDates(surfaceAttrs(r, attrCols)), r), // #1504; hole type: #2161; dates: #3075
       }, r, customFields));
       if (attOnly) fromSurveyAtt = ranked.rows.filter((r) => isSurveyAtt(r)).length;
@@ -1060,7 +1070,7 @@ export function makeImportPipeline(ctx, h) {
   // answer). "Decide later" imports them anyway; the status bar keeps saying "CRS: not set".
   const askCrsForCollars = async (m) => {
     const live = importStateRef.current;
-    if (m.target !== "collars" || live.project?.crsSet !== false || live.project?.localGrid || m.sourceEpsg || m.perRowEpsgCol || m.localGridOn) return; // localGrid: #2180 — not asked again
+    if (m.target !== "collars" || live.project?.crsSet !== false || live.project?.localGrid || m.sourceEpsg || (m.perRowEpsgCol && (m.allRows || []).some((r) => epsgOfCell(r[m.perRowEpsgCol], crsName, (t) => crsCodeByName(t, listSupportedCrs())))) /* #4148: a column that names no CRS is no answer */ || m.localGridOn) return; // localGrid: #2180 — not asked again
     const xc = m.mapping?.x, yc = m.mapping?.y;
     const pts = xc && yc ? (m.allRows || []).map((r) => ({ x: parseFloat(String(r[xc]).replace(",", ".")), y: parseFloat(String(r[yc]).replace(",", ".")) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
     const { epsgFromColumns, gridFrameFromRows, smallGridCoordinates, crsFamilyFromColumns } = await import("../../lib/crsFromColumns.js"); // #1345 — the headers may name it
@@ -1429,10 +1439,11 @@ export function makeImportPipeline(ctx, h) {
       for (const f of files) {
         if (!isXlsxName(f.name)) { expanded.push(f); continue; }
         try {
-          const { xlsxToCsvFilesAsync } = await import("../../lib/xlsx.js"); // #552; in a worker: #1671
+          const { xlsxToCsvFilesAsync, mergedNote } = await import("../../lib/xlsx.js"); // #552; in a worker: #1671
           const sheets = await xlsxToCsvFilesAsync(new Uint8Array(await f.arrayBuffer()), f.name);
           setNotices((p) => [...p, notice("{name}: {sheets} sheet(s) with data — {v}. Each is imported like a CSV.", { name: f.name, sheets: sheets.length, v: sheets.map((s) => `${s.sheet} (${s.rows})`).join(", ") })]);
           sheets.forEach((s) => expanded.push(new File([s.text], s.name, { type: "text/csv" })));
+          { const m = sheets.find((x) => x.merged)?.merged; const mn = m ? mergedNote(m) : ""; if (mn) setNotices((p) => [...p, `${f.name}: ${mn}`]); } // TASKS.csv #4146 — the hole sheets read as one table, the QAQC / statistics sheets left out
         } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: could not read the workbook ({message}).", { name: f.name, message: err.message }))]); }
       }
       files = expanded;
