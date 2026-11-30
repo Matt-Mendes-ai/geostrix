@@ -14,6 +14,15 @@ export const noticeLevel = (n) => (n instanceof Error ? "error" : (n && typeof n
 export const errorNotice = (text, more = null) => (more ? { text, level: "error", more } : { text, level: "error" }); // more: TASKS.csv #3986 — the details behind More
 export const infoNotice = (text) => ({ text, level: "info" });
 
+// TASKS.csv #4229 — the lines of a long notice: all of them when together they are no more than `max` words, else the first lines up to `keep` words
+// (at least one) and the rest, for the notice's More fold
+export function splitNoticeLines(lines, max = 60, keep = 40) {
+  const words = (s) => String(s).split(/\s+/).filter(Boolean).length;
+  if (lines.reduce((n, s) => n + words(s), 0) <= max) return { head: lines, tail: [] };
+  let n = 0, k = 0;
+  while (k < lines.length && (k === 0 || n + words(lines[k]) <= keep)) { n += words(lines[k]); k++; }
+  return { head: lines.slice(0, k), tail: lines.slice(k) };
+}
 // TASKS.csv #786 — a notice in the interface language: the text is translated (English key, {name} placeholders, see
 // lib/i18n.js), but its severity is judged on the ENGLISH wording, which is what ERROR_RE knows ("couldn't", "failed"…).
 export const notice = (text, vars) => {

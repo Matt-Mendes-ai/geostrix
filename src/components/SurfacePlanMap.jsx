@@ -9,7 +9,8 @@ import { X } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { anomalyClasses } from "../lib/anomalyMap.js";
 import { colorForVoxelValue } from "../lib/layers.js";
-import { planExtent, fitTransform, modelLevels, defaultPlanLevel, modelSliceAt, niceScaleBar, modelFootprint, padBox, inBox } from "../lib/surfacePlan.js";
+import { planExtent, fitTransform, modelLevels, defaultPlanLevel, modelSliceAt, niceScaleBar, modelFootprint, padBox, inBox, planClassOf, BDL_COLOUR } from "../lib/surfacePlan.js";
+import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #4229
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #2902 — a model slice can hold 10^5 cells: no spread
 import { useFocusTrap } from "../lib/useFocusTrap.js";
@@ -51,12 +52,14 @@ export default function SurfacePlanMap({ onClose }) {
   const unit = units[symbol] || "ppm";
   const title = `${symbol} (${gradeUnitLabel(symbol, unit)}) in ${medium || "all surface samples"}${model && level != null ? ` over ${model.name}${model.property ? ` (${model.property})` : ""} at ${fmtV(level)} m` : ""}`;
 
+  // TASKS.csv #4229 — a result below detection is its own class (the detection floor is not a mid-range value)
+  const pc = useMemo(() => planClassOf(a, surfaceSamples, symbol, isBelowDetection), [a, surfaceSamples, symbol]);
   // the counts per class of the samples drawn, for the legend
   const counts = useMemo(() => {
     const c = new Map();
-    for (const { i } of shown) { const k = a ? a.classOf[i] : -1; c.set(k, (c.get(k) || 0) + 1); }
+    for (const { i } of shown) { const k = pc.classOf ? pc.classOf[i] : -1; c.set(k, (c.get(k) || 0) + 1); }
     return c;
-  }, [shown, a]);
+  }, [shown, pc]);
 
   useEffect(() => {
     const cv = canvasRef.current; if (!cv) return;
@@ -76,13 +79,14 @@ export default function SurfacePlanMap({ onClose }) {
       ctx.globalAlpha = 1;
     }
     // samples: background first, anomalous on top
-    const order = [...shown].sort((p, q) => (a ? a.classOf[p.i] - a.classOf[q.i] : 0));
+    const rank = (i) => (pc.classOf ? (pc.classOf[i] === pc.bdlK ? -0.5 : pc.classOf[i]) : 0); // below detection under the real classes
+    const order = [...shown].sort((p, q) => rank(p.i) - rank(q.i));
     for (const { s, i } of order) {
-      const k = a ? a.classOf[i] : -1, top = a ? a.classes.length - 1 : 0;
-      const r = k < 0 ? 2.2 : k >= top ? 5.5 : k >= top - 1 ? 4 : 3;
+      const k = pc.classOf ? pc.classOf[i] : -1, top = a ? a.classes.length - 1 : 0, bdl = k === pc.bdlK;
+      const r = k < 0 ? 2.2 : bdl ? 2.6 : k >= top ? 5.5 : k >= top - 1 ? 4 : 3;
       const [px, py] = T.toPx(s.x, s.y);
       ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fillStyle = k < 0 ? a?.noDataColor || "#e6e6e6" : a.classes[k].color; ctx.fill();
+      ctx.fillStyle = k < 0 ? a?.noDataColor || "#e6e6e6" : bdl ? BDL_COLOUR : a.classes[k].color; ctx.fill();
       ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.stroke();
     }
     // title
@@ -100,6 +104,7 @@ export default function SurfacePlanMap({ onClose }) {
     // legend
     const rows = [];
     if (a) a.classes.forEach((c, k) => rows.push([`${c.label} (${(counts.get(k) || 0).toLocaleString("en-US")})`, c.color]));
+    if (counts.get(pc.bdlK)) rows.push([`below detection (${counts.get(pc.bdlK).toLocaleString("en-US")})`, BDL_COLOUR]);
     if (counts.get(-1)) rows.push([`no value (${counts.get(-1).toLocaleString("en-US")})`, a?.noDataColor || "#e6e6e6"]);
     if (slice.length) { const vs = slice.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); rows.push([`${model.name} ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
     ctx.font = "12px sans-serif";
@@ -108,11 +113,12 @@ export default function SurfacePlanMap({ onClose }) {
     ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(10, H - lh - 10, lw, lh); ctx.strokeStyle = "#999"; ctx.strokeRect(10, H - lh - 10, lw, lh);
     rows.forEach(([t, col], k) => { const y = H - lh + 4 + 18 * k; ctx.fillStyle = col; ctx.fillRect(20, y, 12, 12); ctx.strokeStyle = "#555"; ctx.strokeRect(20, y, 12, 12); ctx.fillStyle = "#222"; ctx.fillText(t, 40, y + 10); });
     cv.dataset.mPerPx = String(T.mPerPx);
-  }, [shown, extent, a, slice, opacity, model, title, counts]);
+  }, [shown, extent, a, slice, opacity, model, title, counts, pc]);
 
   const legendItems = () => {
     const g = `${symbol} in ${medium || "surface samples"}`, out = [];
     if (a) a.classes.forEach((c) => out.push([`${g}: ${c.label}`, c.color]));
+    if (counts.get(pc.bdlK)) out.push([`${g}: below detection`, BDL_COLOUR]);
     if (slice.length) { const vs = slice.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); out.push([`${model.name} at ${fmtV(level)} m: ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} at ${fmtV(level)} m: ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
     return out;
   };
@@ -129,7 +135,7 @@ export default function SurfacePlanMap({ onClose }) {
 
   return (
     <div style={overlay} {...backdropProps(onClose)}>
-      <div role="dialog" aria-modal="true" aria-label={tr("Plan map of surface samples")} style={{ ...panel({ width: "min(1100px, 96vw)", maxHeight: "94vh" }), display: "flex", flexDirection: "column" }}>
+      <div role="dialog" aria-modal="true" aria-label={tr("Plan map of surface samples")} style={{ ...panel({ width: "min(1100px, 96vw)", height: "94vh" /* TASKS.csv #4229: a definite height, so the canvas can be scaled to it */ }), display: "flex", flexDirection: "column" }}>
         <div style={header}>
           <div style={{ fontWeight: 600 }}>{tr("Plan map of surface samples")}</div>
           <button data-btn-own="" type="button" onClick={onClose} aria-label={tr("Close")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-muted)" }}><X size={16} /></button>
@@ -144,8 +150,9 @@ export default function SurfacePlanMap({ onClose }) {
         </div>
         {a?.notes?.length > 0 && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{a.notes.map((n) => tr(n.text, n.params)).join(" ")}</div>}
         {model && level != null && !slice.length && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No cell of the model has a value at this elevation.")}</div>}
-        <div style={{ padding: "0 16px", overflow: "auto", flex: 1, minHeight: 0 }}>
-          <canvas ref={canvasRef} width={W} height={H} style={{ width: "100%", height: "auto", border: "1px solid var(--color-border)", background: "#fff" }} />
+        <div style={{ padding: "0 16px", overflow: "auto", flex: 1, minHeight: 0, display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
+          {/* TASKS.csv #4229 — fits the dialog (scaled, not scrolled): at Large text the key's last row was cut off */}
+          <canvas ref={canvasRef} width={W} height={H} style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", border: "1px solid var(--color-border)", background: "#fff" }} />
         </div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", padding: "10px 16px" }}>
           {msg && <span style={{ color: "var(--color-danger-text)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{msg}</span>}

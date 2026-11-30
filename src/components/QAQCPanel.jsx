@@ -134,7 +134,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
   const body = (
     <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
           {tab === "data" && (<>
-            <StepNumbers rows={[{ label: tr("Intervals"), value: assays.length.toLocaleString() }, { label: tr("Standards"), value: counts.standard }, { label: tr("Blanks"), value: counts.blank }, { label: tr("Duplicates"), value: counts.duplicate }]} />
+            <StepNumbers rows={[{ label: tr("Intervals"), value: counts.regular.toLocaleString() /* TASKS.csv #4229: the inserts are counted beside it, not in it */ }, { label: tr("Standards"), value: counts.standard }, { label: tr("Blanks"), value: counts.blank }, { label: tr("Duplicates"), value: counts.duplicate }]} />
               {typesSeen.length > 0 && <div style={{ marginTop: 2 }}>{tr("Sample types in the file: {list}.", { list: typesSeen.map(([t, n]) => `${t} ${n.toLocaleString()}`).join(", ") })}</div>}{/* #1675 — 'no QC here' told from 'QC not recognised' */}
               {nameHits.n > 0 && setProjectQcByName && ( // TASKS.csv #4115 — the name rule is a guess: said once here, and the project can turn it off
                 <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2 }} title={nameHits.ids.slice(0, 6).map((e) => e.id).join(", ")}>
@@ -144,7 +144,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
               )}
               {(counts.standard + counts.blank + counts.duplicate) > 0 && (
                 <details style={{ marginTop: 4 }}>
-                  <summary style={{ cursor: "pointer" }}>{tr("Left out: list the ids")}</summary>
+                  <summary style={{ cursor: "pointer" }}>{tr("QC ids left out of grades")}</summary>
                   {["standard", "blank", "duplicate"].map((c) => excludedIds[c].length > 0 && (
                     <div key={c} style={{ marginTop: 3 }}><b>{c}s:</b> {excludedIds[c].map((e) => `${e.id} (${e.rows}${e.why === "name" ? ", by name" : ""})`).join(", ")}</div>
                   ))}
@@ -157,7 +157,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
             <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={tr("The lab's lower limit; saved with the project.")}>{tr("Detection limit ({unit})", { unit: unitL })}<NumberInput allowEmpty min={0} onChange={(v) => setDetectionLimit(v ?? 0)} value={dl ?? null} placeholder={tr("not set")} style={{ ...sel, display: "block", marginTop: 4, width: 100 }} aria-label={tr("Detection limit")} />
             </label>
             {dlSuggestion.limit != null && dlSuggestion.limit !== dl && (
-              <button type="button" onClick={() => setDetectionLimit(dlSuggestion.limit)} className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-end" }} title={dlSuggestion.basis === "lt" ? (limitLooksConverted(dlSuggestion.limit) /* #2503 */ ? tr("{n} result(s) are '<' at {limit}, converted at import (from another unit or an oxide); the lab's limit is the round figure in the source file", { n: dlSuggestion.n, limit: formatLimit(dlSuggestion.limit) }) : tr("The lab reported {n} result(s) as '<{limit}'", { n: dlSuggestion.n, limit: formatLimit(dlSuggestion.limit) })) : tr("No '<x' results: the lowest reported value (an upper bound on the limit)")}>
+              <button type="button" onClick={() => setDetectionLimit(dlSuggestion.limit)} className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-end" }} title={dlSuggestion.basis === "lt" ? (limitLooksConverted(dlSuggestion.limit) /* #2503 */ ? tr("{n} result(s) are '<' at {limit}, converted at import; the lab's limit is the round figure in the source file", { n: dlSuggestion.n, limit: formatLimit(dlSuggestion.limit) }) : tr("The lab reported {n} result(s) as '<{limit}'", { n: dlSuggestion.n, limit: formatLimit(dlSuggestion.limit) })) : tr("No '<x' results: the lowest reported value (an upper bound on the limit)")}>
                 {dlSuggestion.basis === "lt" ? (limitLooksConverted(dlSuggestion.limit) ? tr("Use <{limit} (the '<' results, converted at import)", { limit: formatLimit(dlSuggestion.limit) }) : tr("Use the lab's <{limit}", { limit: formatLimit(dlSuggestion.limit) })) : dlSuggestion.basis === "floor" ? (dlSuggestion.gap /* #3222 — a reading of the data, not a fact of the file */ ? tr("Use {limit}: {pct} % sit on {floor}, the lowest value; the next, {next}, is over twice it.", { limit: formatLimit(dlSuggestion.limit), floor: formatLimit(dlSuggestion.floor), next: formatLimit(dlSuggestion.next), pct: Math.round(dlSuggestion.share * 100) }) : tr("Use {limit}: {pct} % sit on {floor}, the lowest value, read as half a limit; next value {next}.", { limit: formatLimit(dlSuggestion.limit), floor: formatLimit(dlSuggestion.floor), next: dlSuggestion.next == null ? "—" : formatLimit(dlSuggestion.next), pct: Math.round(dlSuggestion.share * 100) })) : tr("Use the lowest value {limit}", { limit: formatLimit(dlSuggestion.limit) })}
               </button>
             )}
@@ -213,6 +213,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                       {series.limits.certified
                         ? <>{tr("Certified {mean} ± {sd} · observed mean {mean2} (SD {sd2}, n={n}) ·", { mean: series.limits.mean, sd: series.limits.sd, mean2: series.observed.mean.toFixed(3), sd2: series.observed.sd.toFixed(3), n: series.observed.n })}{" "}<b style={{ color: Math.abs(series.biasPct) > 5 ? "var(--color-danger-fg)" : "inherit" }}>{tr("bias {v}{biasPct}%", { v: series.biasPct >= 0 ? "+" : "", biasPct: series.biasPct.toFixed(1) })}</b>{Math.abs(series.biasPct) > 5 ? tr(" (over ±5%)") : ""}</>
                         : <>{tr("Mean {mean} · SD {sd} · n={n}", { mean: series.limits.mean.toFixed(3), sd: series.limits.sd.toFixed(3), n: series.limits.n })}</>}
+                      {series.strays > 0 && <span style={{ marginLeft: 8 }} title={tr("More than 5 times off the median: another sample, not scatter.")}>{tr("{n} stray: not in mean or SD", { n: series.strays })}</span>}{/* TASKS.csv #4229 */}
                       {series.points.some((p) => p.outside2sd) && <span style={{ color: "var(--color-danger-alt)", marginLeft: 8 }}>{tr("{n} point(s) outside 2SD", { n: series.points.filter((p) => p.outside2sd).length })}</span>}
                     </div>
                   </>
@@ -282,7 +283,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
             <div style={{ margin: "4px 0" }}>
               {!reviewOpen && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setReviewOpen(true)} title={tr("Writes a sample type and a parent id on the second row of each pair you tick.")}>{tr("Review {n} repeated interval(s) and mark duplicates…", { n: fmtNum(dups.repeatedRows) })}</button>}
               {reviewOpen && <QcPairReview assays={assays} symbol={symbol} unit={unit} elementUnits={elementUnits} unitLabel={unitL} onClose={() => setReviewOpen(false)}
-                onApply={(rows, marked) => { setAssays?.(rows); setReviewNote(tr("{n} pair(s) marked: the second row of each is now a field duplicate of the first.", { n: fmtNum(marked) })); setReviewOpen(false); }} />}
+                onApply={(rows, marked) => { setAssays?.(rows); setReviewNote(tr("{n} pair(s) marked: each second row is now a field duplicate.", { n: fmtNum(marked) })); setReviewOpen(false); }} />}
               {reviewNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-success-text)", marginTop: 4 }}>{reviewNote}</div>}
             </div>
           )}

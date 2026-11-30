@@ -27,7 +27,7 @@ import { MapPin as GMapPin, Triangle as GTriangle, Shapes as GShapes, BarChart3 
 import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, TerminalSquare, Sigma, FileCheck, X, AlertTriangle, Globe, Database, Radar } from "../components/icons.js"; // Radar: #1999
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
 const McdAnomalyPanel = React.lazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
-import { noticeText, noticeLevel, errorNotice, notice, infoNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
+import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
 import { addCalculatedElement, CALC_PRESETS, presetUnitsFor, oxideTotalPreset, treoPreset, mixedUnitReads, staleCalculated, recalculateElement, freeCalcName } from "../lib/calcElement.js"; // mixedUnitReads: #3219 // TASKS.csv #401; presetUnitsFor: #2619; oxideTotalPreset: #2914
 import { majorOxides, MIN_MAJORS, anhydrousRows, sourceRow } from "../lib/oxideTotals.js"; // anhydrousRows / sourceRow: #2942 // TASKS.csv #2914 — the 'Oxide total' preset sums QAQC > Totals' majors
@@ -919,7 +919,7 @@ export default function GeochemModule() {
     const more = (list, k) => list.slice(0, k).map((h) => h.hole_id).join(", ") + (list.length > k ? ", …" : "");
     const extra = [
       chosen.some((e) => e.asSupplied) ? tr("Kept as supplied, not recalculated: {list}.", { list: chosen.filter((e) => e.asSupplied).map((e) => `${e.symbol} (${gradeUnitLabel(e.symbol, e.unitLabel || e.unit)})`).join(", ") }) : null, // #3923
-      mixedUnitsList(assayElements, chosen) ? tr("This project's assays are in different units: {list}. Each stays in its own unit; a sum or ratio of two needs the same unit.", { list: mixedUnitsList(assayElements, chosen) }) : null, // #3923
+      mixedUnitsList(assayElements, chosen) ? tr("This project's assays are in different units: {list}. A sum or ratio of two needs the same unit.", { list: mixedUnitsList(assayElements, chosen) }) : null, // #3923
       converted.length ? tr("Converted {list} to match the unit already used in this project.", { list: converted.map((e) => `${e.symbol} ${importStoreUnit(e)} → ${existingUnit[e.symbol]}`).join(", ") }) : null, // #2490: the unit actually read
       negBdl ? tr("{n} negative value(s) read as below detection (e.g. -0.005 → \"<0.005\", stored at half).", { n: negBdl }) : null,
       negMissing ? tr("{n} negative value(s) treated as not assayed.", { n: negMissing }) : null,
@@ -979,9 +979,11 @@ export default function GeochemModule() {
         ];
       })(),
       oxideNotes.size ? tr("Oxide columns: {list}. A grade kept as oxide is read, typed, priced and exported as oxide; one kept as element is in element wt%. Diagrams convert both to oxides.", { list: [...oxideNotes].join(", ") }) : null, // #2487
-    ].filter(Boolean).join(" ");
+    ].filter(Boolean);
+    // TASKS.csv #4229 (#4194 (11), Kendal review) — the QC file's notice said everything at once (about 150 words): the lines up to about 40 words stay, the rest are behind More
+    const { head: extraHead, tail: extraTail } = splitNoticeLines(extra, 60, 40);
     import("../lib/dataQC.js").then(({ importCheckSummary }) => { const msg = importCheckSummary(rows, collars, store.survey, tr("assay rows")); if (msg) setNotices((p) => [...p, msg]); }).catch(() => {}); // TASKS.csv #1268
-    setNotices((p) => [...p, notice(chosen.length === 1 ? "Loaded {rows} {v} intervals (1 element).{v2}" : "Loaded {rows} {v} intervals ({chosen} elements).{v2}", /* #2201 */ { rows: rows.length, v: modal.isPxrf ? tr("pXRF") : tr("assay"), chosen: chosen.length, v2: extra ? " " + extra : "" })]);
+    setNotices((p) => { const n0 = notice(chosen.length === 1 ? "Loaded {rows} {v} intervals (1 element).{v2}" : "Loaded {rows} {v} intervals ({chosen} elements).{v2}", /* #2201 */ { rows: rows.length, v: modal.isPxrf ? tr("pXRF") : tr("assay"), chosen: chosen.length, v2: extraHead.length ? " " + extraHead.join(" ") : "" }); return [...p, extraTail.length ? { ...n0, more: extraTail.join(" ") } : n0]; });
     setAssayModal(null);
   };
 
@@ -1984,7 +1986,7 @@ function AssayRemovePanel({ assays, assayElements, setAssays, setAssayElements, 
   };
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} style={{ fontSize: "var(--font-size-sm)", marginBottom: 6 }}>
-      <summary style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Imported files & elements — remove…")}</summary>
+      <summary style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Imported files & elements (remove, basis)")}</summary>
       {open && (
         <div style={{ paddingTop: 4 }}>
           <div style={{ color: "var(--color-text-muted)", margin: "2px 0" }}>{tr("Files")}</div>

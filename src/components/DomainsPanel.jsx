@@ -68,7 +68,7 @@ export default function DomainsPanel({ onClose }) {
         </div>
         <div>
           <div style={label}>{tr("Elements ({n} of {m})", { n: symbols.length, m: surfaceElements.length })}</div>
-          {coverage.setAside > 0 && coverage.base > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("{n} of {m} samples have a value for half the elements or fewer (no multi-element analysis): the 90 % rule counts the other {k}.", { n: coverage.setAside.toLocaleString(), m: subset.length.toLocaleString(), k: coverage.base.toLocaleString() })}</div>}
+          {coverage.setAside > 0 && coverage.base > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("{n} of {m} samples have a value for half the elements or fewer: the 90 % rule counts the other {k}.", { n: coverage.setAside.toLocaleString(), m: subset.length.toLocaleString(), k: coverage.base.toLocaleString() })}</div>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px", fontSize: "var(--font-size-sm)" }}>
             {surfaceElements.map((e) => <label key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 3, color: usable.includes(e.symbol) ? "var(--color-text)" : "var(--color-text-secondary)" }} title={usable.includes(e.symbol) ? undefined : tr("Missing or below zero in more than 10 % of the samples; those samples would be left out")}><input type="checkbox" checked={symbols.includes(e.symbol)} onChange={() => toggle(e.symbol)} />{e.symbol}</label>)}
           </div>

@@ -13,6 +13,9 @@ import { sourceAssays, CUSTOM_UNIT } from "./numericSources.js";
 import { isTable, rowCount, fieldOf, fieldNames } from "./layerColumns.js";
 import { rowsRefOf } from "./tableFields.js";
 
+// TASKS.csv #4229 (#4194 (12), Kendal review) — an element of a kept composites layer ('Au (2 m composites)'): Grade statistics weighs each composite by its whole
+// length (the convention: the composite's grade stands for its interval), so its total is not metres of core sampled; the line above the table says so
+export const isCompositeSymbol = (symbol) => / \([^()]*composites[^()]*\)$/.test(String(symbol ?? ""));
 export const isCompositeLayer = (c) => !!c && /^Composites of /.test(String(c.notes || "")) && c.sourceModel == null;
 
 // the layer's composited elements, in order: 'Composites of Au, Ag, Cu at 2 m, ...' (the notes Compositing writes), else the value field alone
