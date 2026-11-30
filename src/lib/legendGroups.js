@@ -17,7 +17,7 @@ import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3236
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #2218; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 import { rasterUnitOf } from "./rasterMethod.js"; // TASKS.csv #2747
 import { idwColourFields } from "./idwColour.js"; // TASKS.csv #2845; #3159: not idw.js, which put the IDW gridding in startup
-import { makeSurveyColorer, surveyKey } from "./geophysSurveys.js"; // TASKS.csv #2878; surveyKey: #3447
+import { makeSurveyColorer, surveyKey, SURVEY_METHODS } from "./geophysSurveys.js"; // TASKS.csv #2878; surveyKey: #3447; SURVEY_METHODS: #4280 (a grid's method names its colour bar)
 import { airDilutedFloor, voxelStretch } from "./voxelStretch.js"; // TASKS.csv #1872; voxelStretch: #3765
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
 import { fieldColourer } from "./fieldColours.js"; // TASKS.csv #3553
@@ -146,8 +146,8 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
 }
 
 // A model's own stops: classes as swatches, a continuous model as a ramp (log or linear, #498 / #522)
-export function scaleLegendGroup(key, label, model, lo, hi) {
-  const L = legendScale(model, lo, hi, fmtLegendValue);
+export function scaleLegendGroup(key, label, model, lo, hi, opts = {}) { // opts: legendScale's (linearTicks: #4280)
+  const L = legendScale(model, lo, hi, fmtLegendValue, opts);
   return L.kind === "classes" ? { key, label, items: L.items, grade: true /* #1714 — low to high: a cut keeps the top */ } : { key, label, items: [], ramp: L };
 }
 // TASKS.csv #1236 — a raster whose value range is known, as its ramp
@@ -157,10 +157,18 @@ export function rasterLegendGroups(rasters, { pictureNote = null } = {}) {
   for (let r of rasters || []) {
     if (r.visible === false) continue;
     // TASKS.csv #2747 (side session 6) — a value raster's ramp says what its values are (rasterUnitOf, #1858's 'Values are'): '… (nT)'
-    const u = rasterUnitOf(r), named = u && !String(r.name).includes(`(${u})`) ? `${r.name} (${u})` : r.name;
+    // TASKS.csv #4280 (Kendal review) — a value grid's bar was headed with its file name ('23141_Kendal_TMI_25m.grd') and no unit: the method stated on
+    // its card names it ('Magnetics (TMI) (nT)'), else its name without the file's extension; a value grid with no unit says so
+    const method = SURVEY_METHODS[r.surveyMethod] || null, base = method ? method.label : String(r.name ?? "").replace(/\.(grd|gxf|ers|tif|tiff|asc|xyz|txt|csv)$/i, "");
+    const u = rasterUnitOf(r) || method?.units || "", named = u && !String(base).includes(`(${u})`) ? `${base} (${u})` : r.grid && !u ? `${base} · ${tr("unit not stated")}` : base;
     // TASKS.csv #2845 — an IDW grid saved before it was given colour fields: its stretch (drawn in viridis) is the ramp
     if (!r.colourStops && r.grid && r.stretch && !r.colourStyle) r = { ...r, ...idwColourFields(r.stretch) };
-    if (r.colourStops?.length > 1 && r.colourRange) groups.push(scaleLegendGroup(`raster_${r.id}`, r.colourStyle?.stretch === "equalise" ? `${named} (equalized)` : named, { colorMode: "continuous", stops: r.colourStops }, r.colourRange[0], r.colourRange[1]));
+    if (r.colourStops?.length > 1 && r.colourRange) {
+      const g = scaleLegendGroup(`raster_${r.id}`, r.colourStyle?.stretch === "equalise" ? `${named} (equalized)` : named, { colorMode: "continuous", stops: r.colourStops }, r.colourRange[0], r.colourRange[1], { linearTicks: true });
+      // #4280 — a value grid coloured on its 2-98 % stretch (gridPicture, rasterColour 'p2-98') holds values past both ends of the bar
+      if (g.ramp && r.grid && /^p\d/.test(r.colourStyle?.stretch || "p2-98")) g.ramp = { ...g.ramp, minLabel: g.ramp.minLabel.startsWith("≤") ? g.ramp.minLabel : `≤ ${g.ramp.minLabel}`, maxLabel: g.ramp.maxLabel.startsWith("≥") ? g.ramp.maxLabel : `≥ ${g.ramp.maxLabel}`, stretched: true };
+      groups.push(g);
+    }
     // TASKS.csv #2011 — a Macrostrat geology drape: its map units as swatches, youngest first (as the legend under the layer lists them);
     // the age is added when the name does not already say it; a unit Macrostrat gives no colour is grey, as the tiles draw it
     // #2747 — a picture raster (colours, no values) with the colour bar attached to it (RasterPictureLegend: legendImage) shows that bar
@@ -292,7 +300,7 @@ export function legendGroupsToItems(groups) {
   const multi = groups.length > 1;
   const items = [];
   groups.forEach((g) => {
-    if (g.ramp) { items.push([g.label, null, { ramp: { colors: g.ramp.colors, minLabel: g.ramp.minLabel, maxLabel: g.ramp.maxLabel, log: !!g.ramp.log, ...(g.unit ? { unit: g.unit } : {}) /* TASKS.csv #3529 */ } }]); return; }
+    if (g.ramp) { items.push([g.label, null, { ramp: { colors: g.ramp.colors, minLabel: g.ramp.minLabel, maxLabel: g.ramp.maxLabel, log: !!g.ramp.log, ...(g.unit ? { unit: g.unit } : {}) /* TASKS.csv #3529 */, ...(g.ramp.ticks?.length ? { ticks: g.ramp.ticks } : {}) /* #4280 — the values between the ends */ } }]); return; }
     if (g.image) { items.push([g.label, null, { image: g.image.src }]); return; } // #2747 — a picture raster's colour bar
     if (multi || g.alwaysHead) items.push([g.label, null, { heading: true }]); // TASKS.csv #843 — the anomaly map's rule is always printed
     g.items.forEach(([label, color, opt]) => items.push(opt ? [label, color, opt] : [label, color]));

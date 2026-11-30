@@ -12,6 +12,8 @@ import { useStore, useSetCursor } from "../lib/store.jsx"; // useSetCursor: TASK
 import { t as tr } from "../lib/i18n.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3831
 import { colorForMedium } from "../lib/layers.js"; // TASKS.csv #3830
+// TASKS.csv #4280 — the plain samples by medium, in the colours the plan draws them (lib/mapSnapshot.js key)
+const mediaOf = (samples) => { const m = new Map(); for (const s of samples || []) if (Number.isFinite(s.x)) { const k = String(s.medium || "").toLowerCase(); m.set(k, (m.get(k) || 0) + 1); } return [...m].map(([medium, n]) => ({ medium, colour: colorForMedium(medium), n })); };
 import { niceScaleBar } from "../lib/surfacePlan.js";
 import { hillshadeRGBA } from "../lib/hillshade.js"; // TASKS.csv #2990 — the no-data cells transparent
 import { decodeNoDataMask } from "../lib/demFill.js"; // TASKS.csv #2990
@@ -484,7 +486,7 @@ export default function MapsPlanView() {
     if (kind === "mean") return tr("{el}{u}, length-weighted mean of the hole", { el: key, u: lbl ? ` (${lbl})` : "" });
     return key;
   };
-  const snapshotPayloadOf = (mapSnapshotPayload, src, pxW, pxH, vv, sz, collarTitle) => mapSnapshotPayload({ src, pxW, pxH, view: vv, size: sz, mapLayers, boundaries, rasters, collarLegend: colouring?.legend ? colouring.legend.map((l) => (l.other ? { ...l, label: tr("Other: {n} values ({holes} holes)", { n: l.other.length, holes: l.holes.toLocaleString() }) } : l)) : null, /* #3340 */ collarTitle, collars: collars.filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y)).length, samples: samplesOn ? surfaceSamples.filter((s) => Number.isFinite(s.x)).length : 0, /* #3883 (#3830): switched off, not in the legend */ sampleLegend: samplesOn && sampleCol ? sampleCol.legend.map((l) => (l.other ? { ...l, label: tr("Other: {n} values ({count} samples)", { n: l.other.length, count: l.holes.toLocaleString() }) } : l)) : null, sampleTitle: sampleChoices.find((c) => c.key === sampleBy)?.label || "", sampleNoValue: samplesOn && sampleCol ? sampleCol.noValue || 0 : 0, label: project?.name ? `Map view: ${project.name}` : "Map view" });
+  const snapshotPayloadOf = (mapSnapshotPayload, src, pxW, pxH, vv, sz, collarTitle) => mapSnapshotPayload({ src, pxW, pxH, view: vv, size: sz, mapLayers, boundaries, rasters, collarLegend: colouring?.legend ? colouring.legend.map((l) => (l.other ? { ...l, label: tr("Other: {n} values ({holes} holes)", { n: l.other.length, holes: l.holes.toLocaleString() }) } : l)) : null, /* #3340 */ collarTitle, collars: collars.filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y)).length, samples: samplesOn ? surfaceSamples.filter((s) => Number.isFinite(s.x)).length : 0, /* #3883 (#3830): switched off, not in the legend */ sampleMedia: samplesOn && !sampleCol ? mediaOf(surfaceSamples) : null, /* #4280 */ sampleLegend: samplesOn && sampleCol ? sampleCol.legend.map((l) => (l.other ? { ...l, label: tr("Other: {n} values ({count} samples)", { n: l.other.length, count: l.holes.toLocaleString() }) } : l)) : null, sampleTitle: sampleChoices.find((c) => c.key === sampleBy)?.label || "", sampleNoValue: samplesOn && sampleCol ? sampleCol.noValue || 0 : 0, label: project?.name ? `Map view: ${project.name}` : "Map view" });
   // TASKS.csv #3194 (Matt) — the view as it is on screen, to the Layout page (lib/mapSnapshot.js, loaded on use): north up, at its scale,
   // with its centre and extent for Layout's scale bar and coordinate grid, and a legend of what it draws
   const toLayout = async () => {

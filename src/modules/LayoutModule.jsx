@@ -33,6 +33,7 @@ import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet } from
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
 import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText } from "../lib/collarTable.js"; // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
+import { rampTickLabels, endLabelsFit } from "../lib/legendScale.js"; // TASKS.csv #4280 — a colour bar's tick labels that fit
 import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, continuationPageIndex, collarTableFieldChoices, defaultCollarTableFields, splitTableRows, suspectIdsOf, elevationCell, elevationNotes } from "../lib/collarTable.js"; // elevation*: #3023 // splitTableRows: #2770; // field columns: #2717; // continuationPageIndex: #2718 // TASKS.csv #1638; collarsWithSurveyAttitude: #2133
 import { fitDrillPlan, filterHoles, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
@@ -3105,8 +3106,20 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
       ) : opt?.ramp ? ( /* a block model's continuous scale */
         <div key={i} style={{ marginBottom: 4, breakInside: "avoid" }}>
           <div style={{ fontSize: printPx(printPt.small), fontWeight: 700, color: INK, marginTop: i ? 6 : 0 }}>{name}{opt.ramp.unit ? ` (${opt.ramp.unit})` : "" /* TASKS.csv #3529 */}{opt.ramp.log ? tr(" · log scale") : ""}</div>
-          <div style={{ height: 10, width: 150, border: "1px solid #999", background: `linear-gradient(to right, ${opt.ramp.colors.join(", ")})` }} />
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, minWidth: 152, width: "max-content", fontSize: printPx(printPt.small), color: INK }}><span>{opt.ramp.minLabel}</span><span>{opt.ramp.maxLabel}</span></div>{/* TASKS.csv #4010 — two long end labels never touch: a gap, and the row widens past the bar rather than overlap */}
+          <div style={{ position: "relative", height: 10, width: 150, border: "1px solid #999", background: `linear-gradient(to right, ${opt.ramp.colors.join(", ")})` }}>
+            {(opt.ramp.ticks || []).map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, bottom: -1, width: 1, height: 4, background: INK }} />)}{/* TASKS.csv #4280 — the values between the ends */}
+          </div>
+          {(() => { // #4280 — the tick labels that fit between the end labels (lib/legendScale rampTickLabels, as the 3D view's figure legend); else the ends alone, as #4010 laid them out
+            const fsPx = printPx(printPt.small), m = measureTableText(FONT), meas = (s) => m(String(s), fsPx, false), lo = opt.ramp.minLabel, hi = opt.ramp.maxLabel;
+            const kept = opt.ramp.ticks?.length && endLabelsFit(lo, hi, 150, meas) ? rampTickLabels(opt.ramp.ticks, lo, hi, 150, meas) : [];
+            return kept.length ? (
+              <div style={{ position: "relative", height: Math.ceil(fsPx * 1.35), width: 150, fontSize: fsPx, color: INK, whiteSpace: "nowrap" }}>
+                <span style={{ position: "absolute", left: 0 }}>{lo}</span>
+                {kept.map((t) => <span key={t.label} style={{ position: "absolute", left: `${t.at * 100}%`, transform: "translateX(-50%)" }}>{t.label}</span>)}
+                <span style={{ position: "absolute", right: 0 }}>{hi}</span>
+              </div>
+            ) : <div style={{ display: "flex", justifyContent: "space-between", gap: 6, minWidth: 152, width: "max-content", fontSize: fsPx, color: INK }}><span>{lo}</span><span>{hi}</span></div>;
+          })()}{/* TASKS.csv #4010 — two long end labels never touch: a gap, and the row widens past the bar rather than overlap */}
         </div>
       ) : (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, breakInside: "avoid" /* #1480 — a row is never split between columns */ }}>
