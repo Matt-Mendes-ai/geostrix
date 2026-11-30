@@ -110,5 +110,5 @@ test("#3923 (Main) the unit is read from the name as typed: g/t spellings are g/
   assert.match(m, /nu = custom \? nameAndUnit\(addHeader\) : null/, "the dialog's hand-add row reads a non-element name the same way");
   assert.match(m, /None is added for you: add the ones that are grades, such as AuEq or TREO/, "why the list is unticked");
   const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /import the file again and add it under \\"Other numeric columns in this file\\" in the import dialog/, "the post-import notice says where to add them");
+  assert.match(g, /import the file again and add it under \\"Other numeric columns in this file\\"\./, "the post-import notice says where to add them");
 });
