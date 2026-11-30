@@ -113,7 +113,7 @@ import { stampLines, withStamp } from "../lib/provenance.js"; // TASKS.csv #1212
 import { version as APP_VERSION } from "../../package.json"; // TASKS.csv #1212
 import { useTabNotices } from "../lib/useTabNotices.js"; // TASKS.csv #1203
 import SampleGridPanel from "../components/SampleGridPanel.jsx"; // TASKS.csv #1622
-import { methodColumnFor, methodsIn, partialDigestionFor } from "../lib/digestion.js"; // TASKS.csv #1518
+import { methodColumnFor, methodsIn, partialDigestionFor, partialMajorsFor, digestionUnknownFor, DIGESTION_ANSWERS } from "../lib/digestion.js"; // TASKS.csv #1518; the question and the majors: #4200
 import { colourFields, fieldColouring, AXIS_SCALES } from "../lib/geochemXYColour.js"; // TASKS.csv #3585
 import { axisOf, xyDiagram, xyStats, elementsWithoutValues, ternaryDiagram, TERNARY_LABEL, TERNARY_CAPTION } from "../lib/geochemXY.js"; // ternary: #3051 // TASKS.csv #1678; xyStats: #2353; elementsWithoutValues: #2719
 import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #1678
@@ -125,7 +125,7 @@ import { isMineSource, mineSourceOf, mineSourceToProject, mineSourceSentence } f
 import { flagColumns, flagQualifier, censoredSamples } from "../lib/assayFlags.js"; // TASKS.csv #2018
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
-import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #4200
 const VECTOR_FILE = /\.(shp|zip|gpkg|kml|kmz)$/i; // #2016 — sample points from GIS files
 const OWN_CRS = "(own CRS)"; // #2016 — sourceEpsgFrom when the CRS came from a .prj / GeoPackage SRS, not a column
 const SHP_GROUP = (list) => groupShapefileParts(list).files; // a .shp with its .dbf / .prj / .cpg as one file (#2121's rule)
@@ -988,7 +988,7 @@ export default function GeochemModule() {
           f.over100.length ? tr("Values over 100 % (a total or a unit to check in the file): {list}.", { list: list(f.over100, 6, (o) => tr("{symbol} {n} (up to {max} %, {where})", { symbol: o.symbol, n: o.n.toLocaleString(), max: o.max, where: o.where })) }) : null,
           // TASKS.csv #3729 — a round maximum held by many results: an upper reporting limit whose '>' was lost
           f.ceilings.length ? tr("Results on a round maximum, probably an upper reporting limit whose '>' was lost (their true grade is higher): {list}. Grade statistics can mark them as over the limit ('>').", { list: list(f.ceilings, 8, (c) => tr("{symbol} {n} at {max} {unit}", { symbol: c.symbol, n: c.n.toLocaleString(), max: c.ceiling.toLocaleString(), unit: c.unit })) }) : null,
-          f.notImported.length ? tr("Not imported (numeric, not an element): {cols}. To add one as an assay (an equivalent such as AuEq, a total such as TREO), import the file again and add it under \"Other numeric columns in this file\" in the import dialog.", { cols: f.notImported.join(", ") }) : null, // where to add them: #3923
+          f.notImported.length ? tr("Not imported (numeric, not an element): {cols}. To add one as an assay (AuEq, TREO), import the file again and add it under \"Other numeric columns in this file\".", { cols: f.notImported.join(", ") }) : null, // where to add them: #3923
           // TASKS.csv #3728 — the text columns: kept with each sample, or named as left out
           extraCols.length ? tr("Kept with each sample: {cols} (Grade statistics and Compositing offer them as domains).", { cols: extraCols.join(", ") }) : null,
           extraLeft.length ? tr("Not imported (text): {cols}.", { cols: extraLeft.join(", ") }) : null,
@@ -1300,7 +1300,20 @@ export default function GeochemModule() {
   const codeMeaning = (k) => { const d = entryOf(store.codeDictionary?.litho, k)?.desc; return d ? ` (${d})` : ""; }; // TASKS.csv #3292 — the project's own name for a logged code, in the notices
   const runMethod = async (methodKey, altSetup = null, volcanic = null) => { // volcanic: #2352 — the logged codes ticked as volcanic
     const method = GEOCHEM_METHODS[methodKey];
-    const missing = method.requires.filter((s) => !availableSymbols.has(s));
+    let els = assayElements; // the assays' elements, with the digestion answered below
+    const missing = method.requires.filter((s) => !assaySymSet.has(s)); // the drill assays' elements, not the diagrams' source (#4203)
+    // TASKS.csv #4200 — how the assays were digested, asked once (when the file names no method): aqua regia leaves the silicate majors short, so a classifier that writes a layer is confirmed first
+    if (!missing.length) {
+      const unknown = digestionUnknownFor(els, method.requires);
+      if (unknown.length) {
+        const how = await askChoice(tr("How were these assays digested?"), DIGESTION_ANSWERS.map(([value, label], i) => ({ label: tr(label), value, primary: i === 0 })));
+        if (how == null) return;
+        setAssayElements((prev) => prev.map((e) => (unknown.includes(e.symbol) ? { ...e, methods: [how] } : e)));
+        els = els.map((e) => (unknown.includes(e.symbol) ? { ...e, methods: [how] } : e));
+      }
+      const majors = partialMajorsFor(els, method.requires);
+      if (majors.length && !await askConfirm(tr("Aqua regia leaves {list} short: the layer would show the digestion, not the rock. Write it anyway?", { list: majors.map(([s]) => s).join(", ") }))) return;
+    }
     if (missing.length) { setNotices((p) => [...p, errorNotice(tr("{label}: missing {missing}.", { label: tr(method.label), missing: missing.join(", ") }))]); return; }
     // TASKS.csv #2352 — a volcanic classifier on a logged project asks first which logged codes are volcanic (14 of Jensen's 19 intervals on
     // the WA uranium sample were tholeiitic basalt on lignite); a code starts ticked only when its name reads as a volcanic rock
@@ -1377,7 +1390,7 @@ export default function GeochemModule() {
     const sedText = sedN && volcanic ? tr(" {n} sample(s) were not classified: their logged codes were not ticked as volcanic ({codes}); this classifier is for volcanic rocks.", { n: sedN, codes: Object.entries(sedSkipped).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}${codeMeaning(k)} ${n}`).join(", ") }) /* #2352 */ : sedN ? tr(" {n} sample(s) in logged sedimentary or carbonate codes ({codes}) were not classified: this classifier is for volcanic rocks.", { n: sedN, codes: Object.entries(sedSkipped).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k}${codeMeaning(k)} ${n}`).join(", ") }) : "";
     const jensenText = methodKey === "litho_jensen" ? tr(" The classes are a simplified threshold split of the cation ternary, not the published Jensen fields.") : "";
     setNotices((p) => [...p, notice(runs.length ? (collars.length ? "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} Switch to StrixViewer to see it." : "Generated {rows} intervals from {n} samples → {v} layer (touching samples of one class are joined).{detail} No collars are loaded, so they cannot be drawn until collars with these hole ids are imported.") /* #1800 */ : "No interval was generated from {n} samples, so the {v} layer is empty.{detail}", { rows: runs.length, n: rows.length, v: method.target === "litho" ? tr("Lithology (geochem)") : tr("Alteration (geochem)"), detail: (fitted ? (countList ? ` ${countList}.` : "") + fitText + tr(" Screening level.") : detail) + trendText + sedText + bdlText + jensenText })]); // fitted: #2028; trendText: #2145; bdlText: #2501
-    { const pd = partialDigestionFor(assayElements, method.requires); if (pd.length) setNotices((p) => [...p, notice("Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })]); } // #1518
+    { const pd = partialDigestionFor(els, method.requires); if (pd.length) setNotices((p) => [...p, notice("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })]); } // #1518
   };
 
   // ---------- exports ----------
@@ -1398,7 +1411,7 @@ export default function GeochemModule() {
       : [];
     const keyTitle = colorMode === "yfield" && yColouring ? `${yLayerChoice?.label || "Y layer"} › ${yColouring.field}` /* #3585 */ : colorMode === "hole" ? "Hole" : colorMode === "lithology" ? "Lithology" : colorMode === "element" ? `${colorEl} (${colorRange?.log ? "log" : "linear"} scale)` : "";
     const pdx = partialDigestionFor(dEls, diagram.requires); // #1518 — the warning travels with the exported figure
-    return geochemFurniture({ title: diagram.label, caption: (carbonateNote ? `${carbonateNote} ` : "") + (volcanicNote ? `${volcanicNote} ` : "") /* #2911 */ + (anhydrousOn ? `${tr("Major oxides recalculated to 100 % volatile-free.")} ` : "") /* #2942 */ + (pdx.length ? `${diagram.caption} ${tr("Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.", { list: pdx.map(([s, m]) => `${s} ${m}`).join(", ") })}` : diagram.caption), plotted: n, total: assays.length, spider: !!diagram.spider, hidden: lithFilter ? assays.length - plotted.length : null, keyTitle, keyItems, date: new Date().toISOString().slice(0, 10), censored: censoredCount }); // #1017 — in lib, tested; censored: #2018
+    return geochemFurniture({ title: diagram.label, caption: (carbonateNote ? `${carbonateNote} ` : "") + (volcanicNote ? `${volcanicNote} ` : "") /* #2911 */ + (anhydrousOn ? `${tr("Major oxides recalculated to 100 % volatile-free.")} ` : "") /* #2942 */ + (pdx.length ? `${diagram.caption} ${tr("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pdx.map(([s, m]) => `${s} ${m}`).join(", ") })}` : diagram.caption), plotted: n, total: assays.length, spider: !!diagram.spider, hidden: lithFilter ? assays.length - plotted.length : null, keyTitle, keyItems, date: new Date().toISOString().slice(0, 10), censored: censoredCount }); // #1017 — in lib, tested; censored: #2018
   };
   const exportPlotSVG = () => {
     const svg = svgRef.current;
@@ -1766,7 +1779,7 @@ export default function GeochemModule() {
         <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginBottom: 10 }}>{tr(diagram.caption)}</div>
         {carbonateNote && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{carbonateNote}</div>} {/* #1392 */}
         {volcanicNote && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{volcanicNote}</div>} {/* #2911 */}
-        {(() => { const pd = partialDigestionFor(dEls, diagram.requires); return pd.length ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })}</div> : null; })()}{/* #1518 */}
+        {(() => { const pd = partialDigestionFor(dEls, diagram.requires); return pd.length ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.", { list: pd.map(([s, m]) => `${s} ${m}`).join(", ") })}</div> : null; })()}{/* #1518 */}
 
         {assays.length > 0 && missingForDiagram.length > 0 && (
           <div style={{ padding: "10px 12px", background: "#241f14", border: "1px solid #4a3d1e", borderRadius: 8, fontSize: "var(--font-size-base)", color: "#d8c080", marginBottom: 12 }}>{tr("This diagram needs {requires} — missing {missingForDiagram}. Points that can't be projected are dropped.", { requires: diagram.requires.join(", "), missingForDiagram: missingForDiagram.join(", ") })}</div>

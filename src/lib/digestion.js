@@ -26,14 +26,29 @@ export function methodsIn(rows, column) {
   return [...seen];
 }
 
-// [[symbol, method]] for the required elements measured by a partial digestion, from assayElements' kept methods.
+// TASKS.csv #4200 (the Kendal review's #4183: 1,220 aqua-regia core samples read as tholeiitic basalt, CCPI above 90 for 99 %) — aqua regia also leaves the silicate Al, Na, K, Mg and Ti undissolved
+// (median Al 2.1 % in the core against 8.3 % in the same property's four-acid rocks), the major elements of the classifiers and the box plot. Four-acid dissolves them.
+export const MAJOR_PARTIAL_ELEMENTS = new Set(["Al", "Na", "K", "Mg", "Ti"]);
+export const AQUA_REGIA = /\b(ME-?MS4[1-9]|ME-?ICP4[1-9]|MS4[1-9]|ICP4[1-9]|AQ2\d\d|GE_?ICP4\dQ?|GE_?IMS4\dQ?|AQUA[- ]?REGIA|AR)\b/i;
+// what the question offers: the value kept on the element's methods (PARTIAL_DIGESTION reads the first two; 'unknown' is only a marker that it was asked)
+export const DIGESTION_ANSWERS = [["four-acid", "Four-acid"], ["aqua regia", "Aqua regia"], ["fusion", "Fusion"], ["unknown", "Not known"]];
+
+// [[symbol, method]] for the required elements measured by a partial digestion, from assayElements' kept methods: the resistant elements by four-acid or aqua regia, the silicate majors by aqua regia.
 export function partialDigestionFor(elements, symbols) {
   const by = new Map((elements || []).map((e) => [e.symbol, e]));
   const out = [];
   for (const sym of symbols || []) {
-    if (!RESISTANT_ELEMENTS.has(sym)) continue;
-    const m = (by.get(sym)?.methods || []).find((x) => PARTIAL_DIGESTION.test(x));
+    const resistant = RESISTANT_ELEMENTS.has(sym), major = MAJOR_PARTIAL_ELEMENTS.has(sym);
+    if (!resistant && !major) continue;
+    const m = (by.get(sym)?.methods || []).find((x) => (resistant ? PARTIAL_DIGESTION : AQUA_REGIA).test(x));
     if (m) out.push([sym, m]);
   }
   return out;
+}
+// the silicate majors alone (the classifiers that write a layer are refused on these unless confirmed)
+export const partialMajorsFor = (elements, symbols) => partialDigestionFor(elements, (symbols || []).filter((s) => MAJOR_PARTIAL_ELEMENTS.has(s)));
+// the required elements the digestion matters for that have no kept method (no method column in the file, nothing answered yet): ask once, store it on them
+export function digestionUnknownFor(elements, symbols) {
+  const by = new Map((elements || []).map((e) => [e.symbol, e]));
+  return (symbols || []).filter((s) => (RESISTANT_ELEMENTS.has(s) || MAJOR_PARTIAL_ELEMENTS.has(s)) && by.has(s) && !(by.get(s).methods || []).length);
 }

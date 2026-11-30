@@ -211,7 +211,9 @@ export function mcdFromPacked(packed, n, D, opts = {}) {
 // TASKS.csv #4193 — the comment said spread but the sort kept FILE order among equals, so on a clean rock suite the cut at 12 was alphabetical (Al Ba Ca Co Cr Cu Fe K Mg Mn P S, with Mo, Zn,
 // Pb, Ag dropped by position). Equals are now ordered by the spread of their log values (the standard deviation of ln v: what a log-ratio score can tell samples apart by), widest first; file order
 // only decides what is still equal.
-export function defaultMcdElements(rows, elements, { max = 12, minShare = 0.9, maxBdl = 0.25, floorShare = null, maxFloor = 0.25 } = {}) {
+// TASKS.csv #4199 — up to 20 (was 12: on a clean rock suite the twelve-element cut dropped Mo, Zn, Pb and Ag by position), still fewer than n / 5
+export const DEFAULT_MCD_MAX = 20;
+export function defaultMcdElements(rows, elements, { max = DEFAULT_MCD_MAX, minShare = 0.9, maxBdl = 0.25, floorShare = null, maxFloor = 0.25 } = {}) {
   const n = (rows || []).length;
   if (!n) return [];
   const isBdl = (r, s) => (Array.isArray(r.bdl) ? r.bdl.includes(s) : r.qualifiers?.[s] === "<");
