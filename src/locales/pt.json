@@ -16087,5 +16087,8 @@
   "The run's model box: {bx} × {by} × {bz} m, in cells of {dx} × {dy} × {dz} m.": "A caixa do modelo da execução: {bx} × {by} × {bz} m, em células de {dx} × {dy} × {dz} m.",
   "Its detail aims at cells half as wide as the holes are apart at half depth ({s} m).": "Seu detalhe visa células com metade do espaçamento entre furos a meia profundidade ({s} m).",
   "Its detail aims at cells half as wide as the drill sites are apart ({s} m).": "Seu detalhe visa células com metade do espaçamento entre locais de perfuração ({s} m).",
-  "The surface is drawn on cells of about {m} m.": "A superfície é desenhada em células de cerca de {m} m."
+  "The surface is drawn on cells of about {m} m.": "A superfície é desenhada em células de cerca de {m} m.",
+  "Read {code} as the cover and build": "Ler {code} como a cobertura e construir",
+  "Read {code} as an intrusion and build": "Ler {code} como uma intrusão e construir",
+  "One setting first": "Primeiro uma configuração"
 }

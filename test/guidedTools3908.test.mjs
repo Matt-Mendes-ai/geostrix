@@ -205,5 +205,5 @@ test("#3909 live fixes: a vein set is stopped plainly and offered last; the shel
   const geometry = { attributes: { position: { count: 8, getX: (i) => p[3 * i], getY: (i) => p[3 * i + 1], getZ: (i) => p[3 * i + 2] } }, index: { count: idx.length, getX: (i) => idx[i] } };
   assert.match(GRADE.result([{ id: "s1", name: "Au shell" }], {}, { meshOf: () => ({ geometry }) })[0], /^Au shell: 1 m³ above the cut-off\.$/);
   const shell = rd("src/modules/viewer/guided/GuidedTool.jsx");
-  assert.match(shell, /out\.stopped \? tr\("Nothing was built"\) : tr\("Your data cannot support this yet"\)/);
+  assert.match(shell, /out\.stopped \? tr\("Nothing was built"\) : out\.fix \? tr\("One setting first"\) \/\* #4211 — a role, not the data \*\/ : tr\("Your data cannot support this yet"\)/); // #4211: a setting the card can make has its own heading
 });

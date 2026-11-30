@@ -83,6 +83,7 @@ export const BODIES = {
     : BODY_ROLES.has(ctx.roleOf(value)) ? null : coverOf(ctx, value)?.cover ? coverAdvice(value, coverOf(ctx, value)) /* #3997 */ : tr("Mark {code} as an intrusion in 3D Modelling > Modelling codes, then build again: read as a layered rock, only its top would be drawn.", { code: value })),
   contacts: (ctx, value) => ctx.intercepts().filter((c) => String(c.unit) === value),
   notes: () => [],
+  fix: (ctx, value) => (value && !BODY_ROLES.has(ctx.roleOf(value)) && !coverOf(ctx, value)?.cover ? { role: "intrusion", label: tr("Read {code} as an intrusion and build", { code: value }) } : null), // #4211
   run: (api, value, ctx) => api.runImplicitModel(ctx.target(value)), // mcode:<code> when Modelling codes give it its role (live: RSO marked overburden)
   prefill: (api, value, ctx) => api.setImplicitTarget(ctx.target(value)),
 };
@@ -113,6 +114,9 @@ export const COVER = {
   check: (ctx, value) => (!value ? tr("Choose a code first.")
     : ctx.isCover(value) ? null : tr("Mark {code} as overburden in 3D Modelling > Modelling codes, then build again: read as a rock, its top would be drawn, not its base.", { code: value })),
   contacts: coverBases,
+  // TASKS.csv #4211 (Kendal review) — the card named the cover, then refused until it was marked overburden in Modelling codes, a pane the Basic ribbon
+  // does not show: the card sets the role itself (one Undo) and builds
+  fix: (ctx, value) => (value && !ctx.isCover(value) ? { role: "overburden", label: tr("Read {code} as the cover and build", { code: value }) } : null),
   notes: (ctx) => (ctx.hasTerrain ? [] : [tr("No terrain in the project: the ground is taken from the collar heights.")]),
   run: (api, value, ctx) => api.runImplicitModel(ctx.target(value)), // mcode:<code> when Modelling codes give it its role (live: RSO marked overburden)
   prefill: (api, value, ctx) => api.setImplicitTarget(ctx.target(value)),
