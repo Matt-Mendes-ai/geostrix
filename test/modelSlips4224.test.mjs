@@ -25,8 +25,10 @@ test("#4224 (1) the helper's trend names are auto-names, replaced when the plane
 test("#4224 (4) the trend helper: g/t for gold, the grade shell's element first", () => {
   const p = read("../src/modules/viewer/ModellingPanes.jsx");
   assert.ok(p.includes('unit: gradeUnitLabel(sym, (assayElements || []).find((e) => e.symbol === sym)?.unit || "")'));
-  assert.ok(p.includes("const trendSymbols = useMemo(() => { const lead = shellSymbols.includes(numericSymbol) ? numericSymbol : shellSymbols.includes(shellLead) ? shellLead : null;"));
-  assert.ok(p.includes("shellSymbols: trendSymbols /* #4224 (4): the lead first */,"));
+  // one memo with side 5's #4208 list (no element mostly below detection): that list, the grade shell's element (else the lead commodity) first; SettingsPane reads it as trendSymbols
+  assert.ok(p.includes("const trendSymbols = useMemo(() => { const list = shellSymbols.filter((s) => !shellBelow.has(s)), lead = list.includes(numericSymbol) ? numericSymbol : list.includes(shellLead) ? shellLead : null; return lead ? [lead, ...list.filter((s) => s !== lead)] : list; }"));
+  assert.equal(p.split("const trendSymbols").length, 2, "one definition");
+  assert.ok(read("../src/modules/viewer/panes/SettingsPane.jsx").includes("sampleElements={trendSymbols}"));
 });
 
 test("#4224 (7) (8) (9) (14) (15) the wording slips", () => {
