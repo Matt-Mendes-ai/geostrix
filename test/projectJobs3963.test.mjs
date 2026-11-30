@@ -168,18 +168,18 @@ test("plain file imports are jobs of their project: raster (two panes), the Star
   const g = rd("src/modules/GeophysicsModule.jsx"), r = rd("src/modules/RasterModule.jsx"), s = rd("src/components/StartDialogs.jsx");
   const gi = g.slice(g.indexOf("const importRaster = async (file, side = {}) =>"), g.indexOf("const importTerrain = async"));
   assert.match(gi, /const job = beginJob\(file\.name\);/);
-  assert.match(gi, /projectEpsgChooser\(\{ isEmpty: projectIsEmpty, setEpsg, fileName: file\.name, live: job\.isLive \}\)/);
+  assert.match(gi, /projectEpsgChooser\(\{ isEmpty: projectIsEmpty, setEpsg, fileName: file\.name, live: job\.isLive, crsUnset: project\?\.crsSet === false \/\* #4160 \*\/ \}\)/);
   assert.match(gi, /if \(!\(await landed\(job\)\)\) \{ setRasterError\(null\); return; \}[^\n]*\n\s*const drape/);
   const ri = r.slice(r.indexOf("const importRaster = async (file, world = null"));
   assert.match(ri, /const job = beginJob\(file\.name\);/);
-  assert.match(ri, /live: job\.isLive \}\);/);
+  assert.match(ri, /live: job\.isLive, crsUnset: project\?\.crsSet === false \/\* #4160 \*\/ \}\);/);
   assert.match(ri, /if \(!\(await landed\(job\)\)\) return;[^\n]*\n\s*const drape/);
-  assert.match(g, /fileName: files\[0\]\?\.name \|\| "the DEM", live: job\.isLive \}\)/, "Maps > Terrain's DEM import");
+  assert.match(g, /fileName: files\[0\]\?\.name \|\| "the DEM", live: job\.isLive, crsUnset: project\?\.crsSet === false \/\* #4160 \*\/ \}\)/, "Maps > Terrain's DEM import");
   const sg = g.slice(g.indexOf("const importSgrid = async"), g.indexOf("const importUBC = async"));
   assert.match(sg, /const job = beginJob\("GOCAD SGrid"\);/);
   assert.match(sg, /if \(!\(await landed\(job\)\)\) \{ setVoxelError\(null\); return; \}[^\n]*\n\s*addVoxelModel\(/, "each model lands in its project");
   const ground = s.slice(s.indexOf("const onGroundFiles = async"), s.indexOf("const pickCrs = async"));
-  assert.match(ground, /live: job\.isLive \}\) \}\);/);
+  assert.match(ground, /live: job\.isLive, crsUnset: project\?\.crsSet === false \}\) \}\);/); // crsUnset: #4160
   // #3957 — the replace question is a dialog now: asked first, then the landing check (nothing awaited between landing and delivery)
   assert.match(ground, /if \(terrain && !await askConfirm\([^\n]*\n\s*if \(!\(await landed\(job\)\)\) return;[^\n]*\n\s*addTerrain\(/);
   const crs = s.slice(s.indexOf("const pickCrs = async"), s.indexOf("const strip = step === 2"));

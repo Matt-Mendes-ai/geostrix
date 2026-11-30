@@ -19,7 +19,7 @@ import { parseGeoPackage } from "../lib/gpkg.js";
 import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
-import { askAdoptCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607
+import { askAdoptCrs, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ } from "../lib/mapLayers.js";
 import { guessStructureColumns, parseStructureRows, bestStationColumn /* #1826 */, STRUCTURE_CLASSES, structureClass, structureCodeKey } from "../lib/mapStructures.js"; // TASKS.csv #3590
 import { downholeTableColumns, structureCodeColumn } from "../lib/downholeTableGuess.js"; // TASKS.csv #1722
@@ -175,7 +175,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       const qml = qmlByBase[sourceName.toLowerCase()] || soleQml || null;
       // #1106 — a GPX / GeoJSON file is in longitude / latitude: never offered as the project CRS (not metric)
       const mineSrc = isMineSource(mapSourceEpsg), srcOv = wgs84 && mineSrc ? "" : mapSourceEpsg; // #2684 — a GPX / GeoJSON / KML is longitude / latitude, never on the mine grid
-      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs({ isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName });
+      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs({ isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, crsUnset: project?.crsSet === false && !project?.localGrid && !projectEpsg /* #4160 */ });
       if (adopted) { setEpsg(adopted); projectEpsg = adopted; done.push(tr("project CRS set to EPSG:{epsg}", { epsg: adopted })); }
       empty = false;
       // #1715 — clipped to the project area (collars, surface samples) when there is one
@@ -477,7 +477,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
         const cols = guessStructureColumns(headers);
         cols.x = "Easting"; cols.y = "Northing"; // the geometry itself, whatever columns the table also carries
-        setPendingStruct({ name: tabFile.name.replace(/\.[^.]+$/, ""), rows, headers, cols, sourceEpsg: String(pts.epsg || project?.epsg || "") });
+        setPendingStruct({ name: tabFile.name.replace(/\.[^.]+$/, ""), rows, headers, cols, sourceEpsg: String(pts.epsg || projectTargetEpsg(project) || "") /* #4160 — not the placeholder */ });
       } catch (err) { setStructMsg({ ok: false, text: err.message }); }
       return;
     }
@@ -515,7 +515,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     // Header hints like "Easting UTM09" say the zone but not the datum, so the source CRS defaults to the
     // project's and is shown for the user to correct (NAD83 vs NAD83(CSRS) is only ~1-2 m, but a zone
     // or NAD27 mix-up is hundreds of metres).
-    setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: project?.epsg ? String(project.epsg) : "" });
+    setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ });
   };
 
   useEffect(() => { if (handedFiles?.length) { readStructCsv(handedFiles); onHandedTaken?.(); } }, [handedFiles]); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
@@ -542,7 +542,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         updateSurfaceStructureSet(set.id, { rows: set.rows.map((r) => (picked[structureCodeKey(r.type)] ? { ...r, cls: picked[structureCodeKey(r.type)] } : r)) });
       });
     }
-    const src = isMineSource(p.sourceEpsg) ? 0 : Number(p.sourceEpsg), dst = Number(project?.epsg);
+    const src = isMineSource(p.sourceEpsg) ? 0 : Number(p.sourceEpsg);
+    let dst = Number(projectTargetEpsg(project)) || 0, adoptedNote = ""; // #4160 — not the placeholder
+    if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
     let crsNote = "", mineTurned = false; // mineTurned: #2684 — the grid bearings were said as the mine grid's
     const gridTie = tieOf(project); // TASKS.csv #2320 — a local-grid project: a file with a CRS comes into the grid through its tie
     if (isMineSource(p.sourceEpsg)) { // TASKS.csv #2684 — 'Local mine grid (no CRS)': read on the grid, a grid bearing turned by the grid's rotation
@@ -618,7 +620,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         + (out.rhrMismatches ? (out.strikeRule === "lhr" ? tr(" {rhrMismatches} row(s) have a strike and dip direction not 90° apart by the left-hand rule: the dip direction was used. Check those strikes for the right-hand rule.", { rhrMismatches: out.rhrMismatches }) : tr(" {rhrMismatches} row(s) have a strike and dip direction not 90° apart: the dip direction was used. Check those strikes for the left-hand rule.", { rhrMismatches: out.rhrMismatches })) : "")
         + (noZ ? (terrain ? structNoZText(noZ, structureGroundCounts(out.rows, terrain, terrainGroundAt)) : (() => { const ug = collars.length > 1 && collarsLookUnderground(collars, survey).underground; /* #3368 — the ground they are drawn on, said */ return noTerrainGround(collars, ug) ? tr(" {noZ} had no elevation: drawn on the surface through the collar elevations until a terrain is loaded (Maps > Terrain), then placed on it.", { noZ }) : tr(" {noZ} had no elevation: drawn flat at {z} m until a terrain is loaded (Maps > Terrain), then placed on it.", { noZ, z: Math.round(surfaceFlatElevation(collars, surfaceSamples, ug)) }); })()) : "") // #1448 — they were said to 'sit on the terrain' with none loaded
         + (otherTypes.length ? tr(" Type code(s) {codes} are classed as Other (GeoStrix does not know them). Pick a class for each on the import card (kept for this project), or rename them in the file.", { codes: otherTypes.slice(0, 8).join(", ") + (otherTypes.length > 8 ? "…" : "") }) : "") // #2082
-        + crsNote + northNote,
+        + adoptedNote + crsNote + northNote, // adoptedNote: #4160
     });
     setPendingStruct(null);
   };
@@ -855,7 +857,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       <button onClick={() => structInput.current.click()} className="gs-btn gs-btn--block" title={tr("Formats: .csv, .xlsx, MapInfo .tab / .mif")}>
         <Compass size={14} />{" "}{tr("Import structure measurements…")}</button>
       {sampleStructs && !pendingStruct && ( /* TASKS.csv #3842 - samples already in the project that carry a strike and a dip */
-        <button onClick={() => { setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, sourceEpsg: project?.epsg ? String(project.epsg) : "" }); }} className="gs-btn gs-btn--block" title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>
+        <button onClick={() => { setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ }); }} className="gs-btn gs-btn--block" title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>
           <Compass size={14} />{" "}{tr("Add the {n} sample(s) with a strike and dip as structures", { n: sampleStructs.n })}</button>
       )}
       <div style={{ display: "flex", gap: 6, marginTop: -2, marginBottom: 8 }}>{/* TASKS.csv #1719 — start mapping without a file */}
@@ -886,7 +888,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
               if (Number.isFinite(n(typing.strike)) && !(n(typing.strike) >= 0 && n(typing.strike) <= 360)) { setStructMsg({ ok: false, text: tr("The strike must be from 0 to 360° (typed: {v}).", { v: typing.strike }) }); return; } // #3847
               const headers = ["Station", "Easting", "Northing", "Elevation", "Type", "Dip", "Dip direction", "Strike", "Comments"];
               const rowObj = { Station: typing.station || "", Easting: typing.x, Northing: typing.y, Elevation: typing.z || "", Type: typing.type || "", Dip: typing.dip, "Dip direction": typing.dipDir ?? "", Strike: typing.strike ?? "", Comments: typing.comment || "" };
-              setPendingStruct({ name: "Typed measurements", typed: true, rows: [rowObj], headers, cols: { x: "Easting", y: "Northing", z: Number.isFinite(n(typing.z)) ? "Elevation" : null, dip: "Dip", dipDir: Number.isFinite(n(typing.dipDir)) ? "Dip direction" : null, strike: Number.isFinite(n(typing.strike)) && !Number.isFinite(n(typing.dipDir)) ? "Strike" : null, type: "Type", station: "Station", comment: "Comments" }, sourceEpsg: project?.epsg ? String(project.epsg) : "" });
+              setPendingStruct({ name: "Typed measurements", typed: true, rows: [rowObj], headers, cols: { x: "Easting", y: "Northing", z: Number.isFinite(n(typing.z)) ? "Elevation" : null, dip: "Dip", dipDir: Number.isFinite(n(typing.dipDir)) ? "Dip direction" : null, strike: Number.isFinite(n(typing.strike)) && !Number.isFinite(n(typing.dipDir)) ? "Strike" : null, type: "Type", station: "Station", comment: "Comments" }, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ });
               setTyping(null); setStructMsg(null);
             }} className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }}>{tr("Check and add")}</button>
             <button onClick={() => setTyping(null)} className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center" }}>{tr("Cancel")}</button>

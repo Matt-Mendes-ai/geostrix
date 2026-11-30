@@ -41,7 +41,19 @@ export function shouldOfferCrs({ isEmpty, currentEpsg, declaredEpsg }) {
 // crsSet (TASKS.csv #2833): the project's CRS was chosen (store project.crsSet); then a file never offers to replace it. Callers that pass
 // nothing keep the #607 behaviour. A geographic CRS with no `at` is never offered (#1148's rule, whatever the caller): before, a caller
 // without `at` offered EPSG:4269 to an empty project and OK made it the project CRS (GSC review B3).
-export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName, at = null, crsSet = false }, confirm = (m) => askConfirm(m)) {
+// TASKS.csv #4160 — the CRS a file gives a project whose CRS was never chosen (crsSet false: project.epsg is only the placeholder, EPSG:3156):
+// its declared CRS without a question (#615, as the 3D View's import takes it), or for latitude / longitude the metric CRS of its place (`at`,
+// #1148); null when neither, and the import keeps the file's coordinates (projectTargetEpsg, #2287). It used to ask 'This project is empty and
+// its CRS is NAD83(CSRS) / UTM zone 9N' of an empty project, and to reproject a non-empty one's data into the placeholder without a word.
+export function unsetProjectCrs(declaredEpsg, at = null) {
+  const d = Number(declaredEpsg);
+  if (!(Number.isInteger(d) && d > 0) || !crsName(d)) return null;
+  if (!isGeographicCrs(d)) return d;
+  return at && Number.isFinite(at.lon) && Number.isFinite(at.lat) ? crsCandidatesAt(at.lon, at.lat)[0]?.code ?? null : null;
+}
+// crsUnset (#4160): the project's CRS was never chosen (store project.crsSet === false)
+export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName, at = null, crsSet = false, crsUnset = false }, confirm = (m) => askConfirm(m)) {
+  if (crsUnset && !crsSet) return unsetProjectCrs(declaredEpsg, at);
   if (crsSet || !shouldOfferCrs({ isEmpty, currentEpsg, declaredEpsg })) return null;
   const cur = Number(currentEpsg), d = Number(declaredEpsg);
   if (isGeographicCrs(d) && !at) return null; // #2833 — degrees never become the project CRS
@@ -65,7 +77,7 @@ export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName
 // live (TASKS.csv #3963): () => boolean, a plain file import's job (job.isLive): the chooser runs INSIDE the parser's own await, and the project
 // may have changed by then; setEpsg and the question belong to the project the import started in, so a chooser that is no longer live asks nothing and
 // sets nothing (the import then lands nowhere: its landed() is false)
-export function projectEpsgChooser({ isEmpty, setEpsg, fileName, notify, live = null }, confirm = undefined) {
+export function projectEpsgChooser({ isEmpty, setEpsg, fileName, notify, live = null, crsUnset = false }, confirm = undefined) { // crsUnset: #4160
   return async (sourceEpsg, currentEpsg, bbox = null) => {
     if (live && !live()) return currentEpsg;
     let at = null;
@@ -74,7 +86,7 @@ export function projectEpsgChooser({ isEmpty, setEpsg, fileName, notify, live = 
       if ([x0, x1].some((v) => Math.abs(v) > 180.5) || [y0, y1].some((v) => Math.abs(v) > 90.5)) return currentEpsg; // #2678 — not degrees
       at = { lon: (x0 + x1) / 2, lat: (y0 + y1) / 2 };
     }
-    const d = await askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg: sourceEpsg, fileName, at }, ...(confirm ? [confirm] : []));
+    const d = await askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg: sourceEpsg, fileName, at, crsUnset }, ...(confirm ? [confirm] : []));
     if (live && !live()) return currentEpsg; // the question is a dialog now: the project may have changed while it was open (#3957 + #3963)
     if (!d) return currentEpsg;
     setEpsg(d);

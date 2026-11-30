@@ -15,6 +15,7 @@ import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlo
 import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, whatIsThis } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
+import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
 import { fetchAreaBox } from "../lib/dataExtent.js";
 import { tieOf } from "../lib/localGridTie.js";
 import { panel, rowBtn } from "../lib/modalStyles.js";
@@ -58,7 +59,10 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   const [carried, setCarried] = useState([]); // tables dropped on the ground step: imported when step 2 opens
   const [optOut, setOptOut] = useState(() => startOptedOut());
   const [stripDone, setStripDone] = useState(null); // the "make the ground" strip's answer, said in one line
-  const epsg = project?.epsg ?? null;
+  // TASKS.csv #4160 — null while the project's CRS is not chosen (project.epsg is then the placeholder, EPSG:3156): the place picker took the
+  // typed code as a source and reprojected the terrain into the placeholder (the project stayed 'CRS not set'), offered 'The project's: NAD83(CSRS)
+  // / UTM zone 9N', and 'make one for me' fetched the ground for the collars as if they were in BC UTM 9N
+  const epsg = projectTargetEpsg(project);
   // TASKS.csv #3918 — the follow-ups: the place picker for a terrain with no coordinate system, the files GeoStrix can't place ("What is
   // this?"), the UTM-zone question after "make one for me" (Maps > Terrain's own check, lib/srtmFetch.js), and screen 3's next-steps card
   const [picker, setPicker] = useState(null); // { files, typed, error } while a terrain with no CRS waits for one
@@ -104,7 +108,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
       const tie = tieOf(project);
-      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive }) }); // live: #3963
+      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) { setBusy(false); return; }
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in; after the awaited question (#3957) (the finally clears the busy state)
       addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null });

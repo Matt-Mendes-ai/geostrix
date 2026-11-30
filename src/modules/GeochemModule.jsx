@@ -18,6 +18,7 @@ import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the gra
 import { didYouMean } from "../lib/holeIds.js"; // TASKS.csv #541
 import { reprojectXY, crsName } from "../lib/reproject.js"; // TASKS.csv #600 — surface samples into the project CRS
 import { askAdoptCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607
+import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — never into the placeholder CRS
 import { lonLatColumns } from "../lib/projectCrs.js"; // TASKS.csv #1149
 import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { BestInterceptsIcon } from "../components/ribbonIcons.jsx"; // TASKS.csv #3958
@@ -1107,7 +1108,7 @@ export default function GeochemModule() {
     // (they used to be stored as-is, so an MX soil file in UTM 10 sat ~400 km from collars reprojected to UTM 9).
     const mineSrc = isMineSource(modal.sourceEpsg), mineT = mineSrc ? mineSourceToProject(project) : null; // #2684 — read on the mine grid
     const fromEpsg = modal.sourceEpsg && !mineSrc ? Number(modal.sourceEpsg) : null;
-    let toEpsg = project?.epsg ? Number(project.epsg) : null;
+    let toEpsg = projectTargetEpsg(project) ? Number(project.epsg) : null; // #4160 — null while the CRS is not chosen (project.epsg is the placeholder)
     // #1148 — where the rows are, in case they are in latitude / longitude: the metric CRS for that place is offered, not degrees
     const rowAt = allRows.map((r) => ({ lon: num(r[mapping.x]), lat: num(r[mapping.y]) })).find((q) => Number.isFinite(q.lon) && Number.isFinite(q.lat) && Math.abs(q.lon) <= 180 && Math.abs(q.lat) <= 90) || null;
     // TASKS.csv #1445 (review #1352) — the dialog says 'GeoStrix asks on import' when the project CRS was never chosen, and nothing asked:
@@ -1118,7 +1119,7 @@ export default function GeochemModule() {
       const picked = await requestProjectCrs(tr("These samples' coordinates need the project's coordinate system: choose the one they are in."), pts);
       if (picked) toEpsg = Number(picked);
     }
-    const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: toEpsg, declaredEpsg: fromEpsg, fileName: modal.fileName, at: rowAt }); // #607
+    const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: toEpsg, declaredEpsg: fromEpsg, fileName: modal.fileName, at: rowAt, crsUnset: project?.crsSet === false && !project?.localGrid && toEpsg == null }); // #607; crsUnset: #4160
     if (adopted) { setEpsg(adopted); toEpsg = adopted; setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{adopted}) from {fileName}.", { v: crsName(adopted), adopted, fileName: modal.fileName })]); }
     // TASKS.csv #2320 — a local-grid project: samples in a CRS come into the grid through its tie; with no tie their numbers are kept
     const gridTie = tieOf(project), localNoTie = project?.crsSet === false && project?.localGrid && !gridTie;
