@@ -42,11 +42,12 @@ test("#4257 the guided build asks the run to close the shell and waits until it 
   assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /closeShell: \{ now: numericCloseShell, set: setNumericCloseShell \}/);
 });
 
-// Main's rule: a wall over a quarter of the shell's vertices withholds the volume, in the guided card and the pane's Result; below it the volume is printed
+// Main's rule: a wall over a fifth of the shell's vertices or area withholds the volume, in the guided card and the pane's Result; below it the volume is printed
 const closedBox = () => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 300, 0, 0, 0, 300, 0, 0, 0, 300], 3)); g.setIndex([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]); return g; }; // a closed tetrahedron
 test("#4257 a shell mostly closed at the search radius gets no volume; a little wall keeps it", async () => {
   const { volumeWithheld, WALL_WITHHOLD, shellResult } = await import("../src/lib/paneSteps.js");
-  assert.equal(WALL_WITHHOLD, 0.25);
+  assert.equal(WALL_WITHHOLD, 0.2);
+  assert.equal(volumeWithheld({ closure: "artificial", params: { wallShare: 0.22 } }), true, "just over a fifth");
   const big = { id: "a", name: "Cu > 240 ppm shell", closure: "artificial", params: { wallShare: 0.4 } };
   const small = { id: "b", name: "Cu > 240 ppm shell (2)", closure: "artificial", params: { wallShare: 0.1 } };
   assert.equal(volumeWithheld(big), true);

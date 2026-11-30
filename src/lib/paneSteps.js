@@ -45,7 +45,7 @@ export function shapeSettings(shape) {
 
 // TASKS.csv #4257 (Main, after #4204 / #4205) — a shell closed artificially at the search radius whose wall holds over WALL_WITHHOLD of its vertices or its area: its
 // volume is mostly the search radius's, not the grades', so no figure is printed (the guided card and the pane's Result). Below that share it is printed.
-export const WALL_WITHHOLD = 0.25;
+export const WALL_WITHHOLD = 0.2; // Main: a fifth, so a shell near a quarter is clearly withheld
 export const wallShareOf = (surface) => Math.max(Number(surface?.params?.wallShare) || 0, Number(surface?.params?.wallAreaShare) || 0);
 export const volumeWithheld = (surface) => surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD;
 
