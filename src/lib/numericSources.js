@@ -95,7 +95,7 @@ export function findNumericSource(key, ctx) { // ctx may carry builtinFields (#2
 }
 
 // the median gap between a hole's depth-only readings, over every hole (NaN with no pairs)
-function medianPointSpacing(rows) {
+export function medianPointSpacing(rows) { // exported for geochemXYColour (#4170): the colour field reads a point log with the support the value does
   const byHole = new Map();
   for (const r of rows) (byHole.get(r.hole_id) || byHole.set(r.hole_id, []).get(r.hole_id)).push(r.depth);
   const gaps = [];
