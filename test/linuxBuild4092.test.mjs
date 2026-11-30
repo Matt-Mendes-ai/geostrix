@@ -81,7 +81,7 @@ test("add-ons are for the platform they are built for: geoML (a Windows build) i
 
 test("main.js uses the helpers; the Windows drive loop and PowerShell entry are no longer inline", () => {
   const m = read("electron/main.js");
-  assert.match(m, /const \{ frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport, namespaceSandboxUnusable \} = require\("\.\/platformPaths\.js"\);/);
+  assert.match(m, /const \{ frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport \} = require\("\.\/platformPaths\.js"\);/);
   assert.equal((m.match(/updateSupport\(process\.platform\)\.checks/g) || []).length, 3, "the startup check, the menu item and the check handler all ask it");
   assert.match(m, /frozenSidecarPath\(\{ platform: process\.platform, resourcesPath: process\.resourcesPath, packaged: app\.isPackaged, override: process\.env\.GEOSTRIX_FROZEN_SIDECAR \|\| "", exists: fs\.existsSync \}\)/);
   assert.match(m, /driveRoots\(\{ platform: process\.platform, exists: fs\.existsSync, readdir: fs\.readdirSync, home: app\.getPath\("home"\), user \}\)/);
@@ -227,13 +227,19 @@ test("smoke-linux.mjs --stay needs no node_modules: its top-level imports are al
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("the .deb's after-install script (build/linux/after-install.sh) is wired in, renders with electron-builder's two macros only, and parses", () => {
+test("the .deb's after-install and after-remove scripts and the launcher are wired in; the scripts use electron-builder's two macros only and start with a shebang", () => {
   const pkg = JSON.parse(read("package.json")).build;
-  assert.equal(pkg.deb.afterInstall, "build/linux/after-install.sh");
-  const sh = read("build/linux/after-install.sh").replace(/\r\n/g, "\n");
-  assert.deepEqual([...new Set([...sh.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]))].sort(), ["executable", "sanitizedProductName"], "electron-builder throws on any other braced name");
-  assert.doesNotMatch(sh, /<%/);
-  assert.match(sh, /^#!\/bin\/bash\n/);
+  assert.equal(pkg.deb.afterInstall, "build/linux/after-install.sh"); assert.equal(pkg.deb.afterRemove, "build/linux/after-remove.sh");
+  assert.deepEqual(pkg.linux.extraFiles, [{ from: "build/linux/geostrix-launcher", to: "geostrix-launcher" }], "the launcher ships beside the program (the .deb lists it, so dpkg removes it)");
+  for (const f of ["after-install.sh", "after-remove.sh"]) {
+    const sh = read(`build/linux/${f}`).replace(/\r\n/g, "\n");
+    assert.deepEqual([...new Set([...sh.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]))].sort(), ["executable", "sanitizedProductName"], `${f}: electron-builder throws on any other braced name`);
+    assert.doesNotMatch(sh, /<%/); assert.match(sh, /^#!\/bin\/bash\n/);
+  }
+  const l = read("build/linux/geostrix-launcher").replace(/\r\n/g, "\n");
+  assert.match(l, /^#!\/bin\/sh\n/); assert.match(l, /\nexec "\$here\/geostrix" --disable-namespace-sandbox "\$@"\n$/, "the program itself, with the switch on the command line (main.js is too late: linux-ci-6)");
+  assert.match(read(".gitattributes"), /build\/linux\/geostrix-launcher text eol=lf/, "an LF shebang on every checkout");
+  assert.doesNotMatch(read("electron/main.js"), /disable-namespace-sandbox/, "not set from main.js: Chromium has chosen its sandbox before main.js runs");
 });
 
 // the script's rule, run for real with fake system commands: profile loaded -> 0755; else ordinary users can build namespaces -> 0755; else setuid 4755
@@ -258,16 +264,24 @@ for (const c of afterInstallCases) {
       fake("apparmor_parser", 'case "$*" in *--skip-kernel-load*) exit "${FAKE_APPARMOR_PARSER_SKIP:-0}";; esac; exit "${FAKE_APPARMOR_PARSER:-0}"');
       if (!c.noSetpriv) fake("setpriv", 'exit "${FAKE_SETPRIV:-0}"');
       fake("unshare", "exit 0");
-      fake("chmod", 'echo "$1" >> "$FAKE_LOG"');
+      fake("chmod", 'echo "$1 $2" >> "$FAKE_LOG"');
+      fake("update-alternatives", 'echo "$*" >> "$FAKE_ALT"');
       for (const n of ["ln", "rm", "cp", "update-mime-database", "update-desktop-database"]) fake(n, "exit 0");
       const script = read("build/linux/after-install.sh").replace(/\r\n/g, "\n").replace(/\$\{executable\}/g, "geostrix").replace(/\$\{sanitizedProductName\}/g, "GeoStrix");
       const file = path.join(dir, "after-install.sh"); fs.writeFileSync(file, script);
-      const log = path.join(dir, "chmod.log");
-      const r = spawnSync(BASH, [file], { encoding: "utf8", env: { PATH: bin, FAKE_LOG: log, ...Object.fromEntries(Object.entries(c.env).map(([k, v]) => [k, String(v)])) } });
+      const log = path.join(dir, "chmod.log"), alt = path.join(dir, "alt.log");
+      const r = spawnSync(BASH, [file], { encoding: "utf8", env: { PATH: bin, FAKE_LOG: log, FAKE_ALT: alt, ...Object.fromEntries(Object.entries(c.env).map(([k, v]) => [k, String(v)])) } });
       assert.equal(r.status, 0, r.stdout + r.stderr);
-      const modes = fs.readFileSync(log, "utf8").trim().split("\n");
-      assert.equal(modes[modes.length - 1], c.want, `chmod calls: ${modes.join(", ")}`);
+      const all = fs.readFileSync(log, "utf8").trim().split("\n");
+      const modes = all.filter((l) => l.endsWith("chrome-sandbox")).map((l) => l.split(" ")[0]); // the launcher's own chmod is not the sandbox's
+      assert.equal(modes[modes.length - 1], c.want, `chmod calls: ${all.join(", ")}`);
+      assert.equal(all.filter((l) => l.endsWith("-launcher")).length, c.want === "4755" ? 1 : 0, "the launcher is made executable only in the setuid case");
       assert.equal(modes[0], "0755", "it starts from the plain mode");
+      // the command: the program, or in the setuid case its launcher; both candidates are removed first so an upgrade that changes the case leaves no stale one
+      const calls = fs.readFileSync(alt, "utf8").trim().split("\n");
+      assert.deepEqual(calls.slice(0, 2), ["--remove geostrix /opt/GeoStrix/geostrix", "--remove geostrix /opt/GeoStrix/geostrix-launcher"]);
+      assert.equal(calls[2], `--install /usr/bin/geostrix geostrix /opt/GeoStrix/geostrix${c.want === "4755" ? "-launcher" : ""} 100`);
+      assert.equal(calls.length, 3);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 }
@@ -284,20 +298,32 @@ test("sign-release.ps1: the release notes get a Linux paragraph only once the fi
   assert.doesNotMatch(note, /[^\x00-\x7F]/, "ASCII only: Windows PowerShell 5.1 reads this script as ANSI (#3916)");
 });
 
-test("namespaceSandboxUnusable: only on Linux, only when a setuid root chrome-sandbox sits beside the program AND the namespace probe fails; Windows and the other cases never decide", () => {
-  const { namespaceSandboxUnusable } = require("../electron/platformPaths.js");
-  const setuid = () => ({ mode: 0o104755, uid: 0 });
-  const probe = (status, error) => (cmd, args) => { assert.equal(cmd, "unshare"); assert.ok(args.includes("--net") && args.includes("--map-root-user")); return { status, error }; };
-  const base = { platform: "linux", execPath: "/opt/GeoStrix/geostrix", statSync: setuid, spawnSync: probe(1) };
-  assert.equal(namespaceSandboxUnusable(base), true, "helper there, probe fails");
-  assert.equal(namespaceSandboxUnusable({ ...base, spawnSync: probe(0) }), false, "namespaces work: Chromium's own choice is right");
-  assert.equal(namespaceSandboxUnusable({ ...base, statSync: () => ({ mode: 0o100755, uid: 0 }) }), false, "no setuid bit: nothing to fall back on");
-  assert.equal(namespaceSandboxUnusable({ ...base, statSync: () => ({ mode: 0o104755, uid: 1000 }) }), false, "setuid but not root's");
-  assert.equal(namespaceSandboxUnusable({ ...base, statSync: () => { throw new Error("ENOENT"); } }), false, "no chrome-sandbox (an AppImage run, a dev run)");
-  assert.equal(namespaceSandboxUnusable({ ...base, spawnSync: probe(null, new Error("ENOENT")) }), false, "no unshare to ask: do not decide");
-  let spawned = 0;
-  assert.equal(namespaceSandboxUnusable({ ...base, platform: "win32", spawnSync: () => { spawned++; return { status: 1 }; } }), false); assert.equal(spawned, 0, "Windows never spawns anything");
-  assert.equal(namespaceSandboxUnusable({ ...base, statSync: (p) => { assert.equal(p.replace(/\\/g, "/"), "/opt/GeoStrix/chrome-sandbox"); return setuid(); } }), true);
-  const m = read("electron/main.js");
-  assert.match(m, /if \(app\.isPackaged && namespaceSandboxUnusable\(\{ platform: process\.platform, execPath: process\.execPath, statSync: fs\.statSync, spawnSync: require\("child_process"\)\.spawnSync \}\)\) app\.commandLine\.appendSwitch\("disable-namespace-sandbox"\);/);
+test("after-remove.sh drops the command whichever of the two it was registered as, then the AppArmor profile", { skip: !BASH && "needs a POSIX /bin/bash (or GEOSTRIX_TEST_BASH)" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-ar-4092-"));
+  try {
+    const bin = path.join(dir, "bin"); fs.mkdirSync(bin);
+    const fake = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    fake("update-alternatives", 'echo "$*" >> "$FAKE_ALT"');
+    const script = read("build/linux/after-remove.sh").replace(/\r\n/g, "\n").replace(/\$\{executable\}/g, "geostrix").replace(/\$\{sanitizedProductName\}/g, "GeoStrix");
+    const file = path.join(dir, "after-remove.sh"); fs.writeFileSync(file, script);
+    const alt = path.join(dir, "alt.log");
+    const r = spawnSync(BASH, [file], { encoding: "utf8", env: { PATH: bin, FAKE_ALT: alt } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(fs.readFileSync(alt, "utf8").trim().split("\n"), ["--remove geostrix /opt/GeoStrix/geostrix", "--remove geostrix /opt/GeoStrix/geostrix-launcher"]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("geostrix-launcher runs the program beside it (also through a symlink, as /etc/alternatives makes it) with the switch first and the caller's arguments after", { skip: !BASH && "needs a POSIX /bin/sh (or GEOSTRIX_TEST_BASH)" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-ln-4092-"));
+  try {
+    fs.writeFileSync(path.join(dir, "geostrix"), '#!/bin/sh\necho "ARGS:$*"\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(dir, "geostrix-launcher"), read("build/linux/geostrix-launcher").replace(/\r\n/g, "\n"), { mode: 0o755 });
+    const run = (exe) => spawnSync(BASH, [exe, "one", "two words"], { encoding: "utf8" });
+    const direct = run(path.join(dir, "geostrix-launcher"));
+    assert.equal(direct.status, 0, direct.stderr); assert.equal(direct.stdout.trim(), "ARGS:--disable-namespace-sandbox one two words");
+    if (process.platform !== "win32") {
+      const link = path.join(dir, "elsewhere"); fs.mkdirSync(link); fs.symlinkSync(path.join(dir, "geostrix-launcher"), path.join(link, "geostrix"));
+      const viaLink = run(path.join(link, "geostrix")); assert.equal(viaLink.stdout.trim(), "ARGS:--disable-namespace-sandbox one two words", "the program is found beside the launcher, not beside the link");
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

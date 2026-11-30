@@ -72,9 +72,7 @@ const PY_SIDECAR_PORT = 8765;
 // tells its window which port that is (the "sidecar-port" IPC below).
 let sidecarPort = PY_SIDECAR_PORT;
 const { pickSidecarPort: pickFreePort } = require("./sidecarPort.js");
-const { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport, namespaceSandboxUnusable } = require("./platformPaths.js"); // TASKS.csv #4092 — the Linux build's platform choices, testable on any machine
-// TASKS.csv #4092 phase 3 (experiment) — a setuid chrome-sandbox next to the program but no usable user-namespace sandbox: skip the namespace one. Linux only; a no-op elsewhere.
-if (app.isPackaged && namespaceSandboxUnusable({ platform: process.platform, execPath: process.execPath, statSync: fs.statSync, spawnSync: require("child_process").spawnSync })) app.commandLine.appendSwitch("disable-namespace-sandbox");
+const { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport } = require("./platformPaths.js"); // TASKS.csv #4092 — the Linux build's platform choices, testable on any machine
 const pickSidecarPort = () => pickFreePort(PY_SIDECAR_PORT, 40);
 let sidecarStarting = null; // one start at a time (the port check is asynchronous)
 

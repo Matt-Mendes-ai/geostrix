@@ -148,12 +148,19 @@
       "executableName": "geostrix",
       "category": "Science",
       "artifactName": "GeoStrix-${version}-linux-beta.${ext}",
+      "extraFiles": [
+        {
+          "from": "build/linux/geostrix-launcher",
+          "to": "geostrix-launcher"
+        }
+      ],
       "maintainer": "Matt Mendes <support@geostrix.com>",
       "synopsis": "Drillhole, geochemistry and geophysics workspace",
       "description": "GeoStrix is a free mineral exploration workspace: 3D drillholes, geochemistry, geophysics and modelling."
     },
     "deb": {
-      "afterInstall": "build/linux/after-install.sh"
+      "afterInstall": "build/linux/after-install.sh",
+      "afterRemove": "build/linux/after-remove.sh"
     },
     "nsis": {
       "oneClick": false,

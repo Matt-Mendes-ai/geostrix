@@ -57,8 +57,7 @@ if (stay) {
   const exe = path.resolve(target);
   if (!existsSync(exe)) { check("the program exists", false, exe); finish(); }
   let log = "", exited = null;
-  const extra = (process.env.SMOKE_EXTRA_ARGS || "").split(/\s+/).filter(Boolean); // e.g. a diagnostic run with --disable-namespace-sandbox on the command line
-  const child = spawn(exe, [...(sandboxOn ? ["--disable-gpu"] : ["--no-sandbox", "--disable-gpu"]), ...extra], { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" } });
+  const child = spawn(exe, sandboxOn ? ["--disable-gpu"] : ["--no-sandbox", "--disable-gpu"], { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" } });
   child.stdout.on("data", (d) => { log += d; }); child.stderr.on("data", (d) => { log += d; });
   child.on("exit", (code, sig) => { exited = { code, sig }; });
   child.on("error", (e) => { exited = { code: -1, sig: String(e.message) }; });
