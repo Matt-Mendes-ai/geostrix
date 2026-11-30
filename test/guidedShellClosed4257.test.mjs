@@ -66,5 +66,15 @@ test("#4257 a shell mostly closed at the search radius gets no volume; a little 
   const pane = readFileSync(new URL("../src/modules/viewer/panes/GradeShellPane.jsx", import.meta.url), "utf8");
   assert.match(pane, /value: res\.withheld \? tr\("Withheld"\)/);
   assert.match(pane, /title: res\.withheld \? tr\("Closed at the search radius: no volume\."\)/);
-  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /closure === "artificial" && !anyEnv \? \{ wallShare: \+\(mc\.closingVertices \/ Math\.max\(1, mc\.vertices\.length\)\)\.toFixed\(3\) \}/);
+  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /closure === "artificial" && !anyEnv \? \{ wallShare: \+\(mc\.closingVertices \/ Math\.max\(1, mc\.vertices\.length\)\)\.toFixed\(3\), \.\.\.\(mc\.area > 0 \? \{ wallAreaShare: \+\(mc\.wallArea \/ mc\.area\)\.toFixed\(3\) \} : \{\}\) \}/);
+});
+
+test("#4257 the wall's share by area: a face counts by its share of wall vertices; the larger of the two shares decides", async () => {
+  const { v, n } = grid();
+  const mc = marchingCubes(v, n, n, n, 1, { spacing: { x: 10, y: 10, z: 10 }, noData: "outside" });
+  assert.ok(mc.area > 0 && mc.wallArea > 0 && mc.wallArea < mc.area, JSON.stringify({ area: mc.area, wall: mc.wallArea }));
+  assert.equal(marchingCubes(v, n, n, n, 1, { spacing: { x: 10, y: 10, z: 10 }, noData: "skip" }).wallArea, 0);
+  const { volumeWithheld } = await import("../src/lib/paneSteps.js");
+  assert.equal(volumeWithheld({ closure: "artificial", params: { wallShare: 0.2, wallAreaShare: 0.3 } }), true);
+  assert.equal(volumeWithheld({ closure: "artificial", params: { wallShare: 0.2, wallAreaShare: 0.2 } }), false);
 });

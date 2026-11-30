@@ -118,13 +118,13 @@ function linkGroups(points, idx, L) {
 export function mergeMeshes(mcs) {
   if (mcs.length === 1) return { ...mcs[0], parts: [{ start: 0, end: mcs[0].vertices.length, gi: 0 }] };
   const vertices = [], faces = [], parts = [];
-  let closingVertices = 0, skippedCubes = 0;
+  let closingVertices = 0, skippedCubes = 0, area = 0, wallArea = 0;
   mcs.forEach((m, gi) => {
     const off = vertices.length;
     for (const v of m.vertices) vertices.push(v);
     for (const f of m.faces) faces.push([f[0] + off, f[1] + off, f[2] + off]);
-    closingVertices += m.closingVertices || 0; skippedCubes += m.skippedCubes || 0;
+    closingVertices += m.closingVertices || 0; skippedCubes += m.skippedCubes || 0; area += m.area || 0; wallArea += m.wallArea || 0; // area, wallArea: #4257
     parts.push({ start: off, end: vertices.length, gi });
   });
-  return { vertices, faces, closingVertices, skippedCubes, parts };
+  return { vertices, faces, closingVertices, skippedCubes, area, wallArea, parts };
 }
