@@ -159,6 +159,7 @@ export default function MapsPlanView() {
   const [mPts, setMPts] = useState([]);
   // TASKS.csv #4288 (Kendal review) — a boundary could only be imported from a file: drawn here by clicking its corners, saved to Boundaries
   const [drawB, setDrawB] = useState(null); // null | { pts: [{ x, y }], name }
+  const [drawNote, setDrawNote] = useState("");
   const colourFields = useMemo(() => collarColourFields(collars), [collars]);
   const fieldsLeftOut = useMemo(() => collarFieldsLeftOut(collars), [collars]); // #3340 — named in the menu, not silently dropped
   // TASKS.csv #3337 — each hole's desurveyed trace in plan with a tick at its toe, on by default when any hole ends more than 10 m from its
@@ -232,7 +233,7 @@ export default function MapsPlanView() {
       mapLayoutPagesElements((els) => els.map((e) => (e.id === spec.elementId ? { ...e, ...fields } : e)));
       ok = true;
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("Could not draw the map again for Layout: {message}", { message: err.message }))]);
+      setNotices?.((p) => [...p, errorNotice(tr("Could not draw the map again for Layout: {message}", { message: err.message }))]);
     } finally {
       setRecapture(null); setCaptureDpr(null);
       if (hadGrid) setShowGrid(true);
@@ -662,7 +663,7 @@ export default function MapsPlanView() {
         <label style={{ display: "flex", alignItems: "center", gap: 3 }}><input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />{tr("Grid")}</label>{/* #2128 */}
         {project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg) && <label style={{ display: "flex", alignItems: "center", gap: 3 }} title={tr("Longitude / latitude lines over the plan, to find a zone edge or a point given in degrees")}><input type="checkbox" checked={showLonLat} onChange={(e) => setShowLonLat(e.target.checked)} />{tr("Lon / lat")}</label>}{/* TASKS.csv #3466 */}
         <button className="gs-btn gs-btn--sm" onClick={toLayout} title={tr("Put this view on the Layout page, north up at its scale, with a legend of its layers")}>{tr("Snapshot to Layout")}</button>{/* #3194 — the 3D View's own words for the same thing */}
-        <button data-btn-own="" onClick={() => { setDrawB((b) => (b ? null : { pts: [], name: "" })); setMeasuring(false); }} aria-pressed={!!drawB} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${drawB ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: drawB ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Draw boundary")}</button>{/* TASKS.csv #4288 */}
+        <button data-btn-own="" onClick={() => { setDrawB((b) => (b ? null : { pts: [], name: "" })); setMeasuring(false); setDrawNote(""); }} aria-pressed={!!drawB} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${drawB ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: drawB ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Draw boundary")}</button>{/* TASKS.csv #4288 */}
         <button data-btn-own="" onClick={() => { setMeasuring((m) => !m); setMPts([]); setDrawB(null); }} aria-pressed={measuring} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${measuring ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: measuring ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Measure")}</button>
         {fenceBox.button}
       </div>
@@ -675,11 +676,12 @@ export default function MapsPlanView() {
           <button className="gs-btn gs-btn--sm gs-btn--primary" disabled={drawB.pts.length < 3} onClick={() => {
             const ring = [...drawB.pts, drawB.pts[0]], name = drawB.name.trim() || `Drawn boundary ${boundaries.length + 1}`;
             addBoundary({ name, polylines: [ring], closedFlags: [true], drapeMode: terrain ? "terrain" : "flat", elevation: planElevation({ collars: allCollars, survey, voxelModels, surfaceSamples }).z ?? 0, source: { kind: "drawn" } });
-            setNotices((p) => [...p, tr("Added \"{name}\" to Boundaries: {ha} ha.", { name, ha: (ringArea(ring) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })]); setDrawB(null);
+            setDrawNote(tr("Added \"{name}\" to Boundaries: {ha} ha.", { name, ha: (ringArea(ring) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })); setDrawB(null); // a note on the plan: the store has no setNotices (Maps keeps its own notes)
           }}>{tr("Save boundary")}</button>
           <button className="gs-btn gs-btn--sm" onClick={() => setDrawB(null)}>{tr("Cancel")}</button>
         </div>
       )}
+      {drawNote && !drawB && !measuring && <div role="status" style={{ ...chip, right: 10, bottom: 40, maxWidth: 340 }} onMouseDown={(e) => e.stopPropagation()}>{drawNote} <button data-btn-own="" type="button" aria-label={tr("Close")} onClick={() => setDrawNote("")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}>×</button></div>}
       {measuring && ( /* TASKS.csv #2128 */
         <div role="status" aria-label={tr("Measured line")} style={{ ...chip, right: 10, bottom: 40, maxWidth: 340, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>
           {measured
