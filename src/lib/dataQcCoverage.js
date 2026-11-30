@@ -95,7 +95,7 @@ export function coverageInfos({ collars = [], layers = {}, assays = [], lengths 
       for (let i = 1; i < arr.length; i++) { if (arr[i].from - end > GAP_M) { here++; metres += arr[i].from - end; } if (arr[i].to > end) end = arr[i].to; }
       if (here) { gaps += here; holes++; }
     }
-    if (gaps) out.push({ category: "Assays", holeId: null, message: tr("{n} unsampled gap(s) of more than {d} m lie between samples inside the sampled range of {h} hole(s), {m} m in all: that core was not assayed (or its results are not in the table).", { n: gaps.toLocaleString(), d: GAP_M, h: holes.toLocaleString(), m: Math.round(metres).toLocaleString() }) });
+    if (gaps) out.push({ category: "Assays", holeId: null, message: tr("{n} unsampled gap(s) of more than {d} m lie between samples inside the sampled range of {h} hole(s), {m} m in all: that core was not assayed (or its results are not in the table).", { n: gaps.toLocaleString(), d: GAP_M, h: holes.toLocaleString(), m: (metres < 100 ? Math.round(metres * 10) / 10 : Math.round(metres)).toLocaleString() /* #4158 (2): 7.5 m said "8" */ }) });
   }
   // (3) what the imports left out
   for (const e of importLeftOutList(project)) {

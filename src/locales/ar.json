@@ -1211,7 +1211,6 @@
   "Couldn't load the sample assays: {message}": "تعذّر تحميل التحاليل التجريبية: {message}",
   "{name}: empty file.": "{name}: ملف فارغ.",
   "Not a lab certificate (no \"<id> - Finalized\" title with SAMPLE / DESCRIPTION rows), skipped: {skipped}.": "ليس شهادة مختبر (لا عنوان «<id> - Finalized» مع صفوف SAMPLE / DESCRIPTION)، تم تخطيه: {skipped}.",
-  "None of the {rows} certificate samples matches a loaded assay's sample id{v}. Certificates are joined to the drill samples by sample id.": "لا تطابق أي من عينات الشهادة البالغة {rows} معرّف عينة لتحليل محمّل{v}. تُربط الشهادات بعينات الثقوب عبر معرّف العينة.",
   " ({assaysWithoutId} assay rows carry no sample id — import the drill samples with their sample-number column)": " ({assaysWithoutId} صف تحليل بلا معرّف عينة — استورد عينات الثقوب مع عمود رقم العينة)",
   "Lab certificates: imported {standard} standard(s), {blank} blank(s) and {duplicate} duplicate(s) as QC samples{v}{v2}. They are in the QAQC panel; intercepts, statistics and models leave them out.": "شهادات المختبر: استُورد {standard} معيار و{blank} فارغة و{duplicate} مكررة كعينات ضبط جودة{v}{v2}. وهي في لوحة QAQC؛ وتستبعدها التقاطعات والإحصاءات والنماذج.",
   ", and filled {filled} missing value(s) of the drill samples": "، وملء {filled} قيمة مفقودة لعينات الثقوب",
@@ -10679,7 +10678,6 @@
   "Tick or add at least one element to import.": "حدّد عنصرًا واحدًا على الأقل أو أضفه للاستيراد.",
   "Map the {cols} column(s) to import.": "حدّد العمود/الأعمدة {cols} للاستيراد.",
   "Analyte": "المادة المحللة",
-  "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar to import it as a layer of your own.": "{name} بيانات تحليل: فُتح في استيراد التحاليل في الجيوكيمياء، الذي يسأل أي الأعمدة عناصر. ليست تحاليل؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer لاستيراده كطبقة خاصة بك.",
   "{n} lab repeat(s) kept as QC duplicates of their samples ({list}): QAQC > Duplicates pairs them.": "احتُفظ بـ {n} إعادة مخبرية كنسخ مكررة لضبط الجودة لعيّناتها ({list}): يقرنها QAQC > النسخ المكررة.",
   "Keep the lab repeats as QC duplicates ({list})": "الاحتفاظ بالإعادات المخبرية كنسخ مكررة لضبط الجودة ({list})",
   "Isocon needs at least two assayed elements, one of them immobile (Al, Ti, Zr)": "يحتاج Isocon إلى عنصرين محلَّلين على الأقل، أحدهما ثابت (Al، Ti، Zr)",
@@ -10694,7 +10692,6 @@
   "Type codes GeoStrix doesn't know would be classed Other. Pick a class for each (kept for this project):": "رموز الأنواع التي لا يعرفها GeoStrix ستُصنَّف «أخرى». اختر صنفًا لكل منها (يُحفظ لهذا المشروع):",
   "Class for code {code}": "صنف الرمز {code}",
   "and {n} more code(s)": "و{n} رمز آخر",
-  "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar to import it as a layer of your own.": "يبدو {name} جدول عينات سطحية (إحداثيات، بلا من / إلى، بلا معرّف ثقب)، لذا فُتح في استيراد العينات السطحية في الجيوكيمياء، حيث تختار العناصر. ليست عينات؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer لاستيراده كطبقة خاصة بك.",
   "No terrain: drawn flat at {z} m RL, the highest collar (the collars look underground). Change Elev. on the layer's card, or load a terrain to drape it.": "لا تضاريس: يُرسم مستويًا عند {z} م منسوب، أعلى فوهة (الفوهات تبدو تحت الأرض). غيّر الارتفاع في بطاقة الطبقة، أو حمّل تضاريس لإلباسها.",
   "No terrain: drawn flat at {z} m RL, the median collar elevation. Change Elev. on the layer's card, or load a terrain to drape it.": "لا تضاريس: يُرسم مستويًا عند {z} م منسوب، الارتفاع الوسيط للفوهات. غيّر الارتفاع في بطاقة الطبقة، أو حمّل تضاريس لإلباسها.",
   "No terrain: drawn flat at {z} m RL, the top of the block model. Change Elev. on the layer's card, or load a terrain to drape it.": "لا تضاريس: يُرسم مستويًا عند {z} م منسوب، قمة نموذج الكتل. غيّر الارتفاع في بطاقة الطبقة، أو حمّل تضاريس لإلباسها.",
@@ -16039,5 +16036,12 @@
   "Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.": "تحرير \"{v}\": اسحب رأساً، وAlt-نقر لحذفه، وانقر الخط لإضافة رأس{v2}. «حفظ التماسات» يحتفظ بالتغييرات.",
   "FGDC patterns (public domain). Automatic picks from the code, name or description; a choice is saved with the project.": "أنماط FGDC (ملكية عامة). التلقائي يختار من الرمز أو الاسم أو الوصف؛ والاختيار يُحفظ مع المشروع.",
   "pale sleeve: path assumed": "الغلاف الباهت: المسار مفترض",
-  "Choose an element or a log.": "اختر عنصرًا أو سجلًا."
+  "Choose an element or a log.": "اختر عنصرًا أو سجلًا.",
+  "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} بيانات تحليل: فُتح في استيراد التحاليل في الجيوكيمياء، الذي يسأل أي الأعمدة عناصر. ليست تحاليل؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
+  "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "يبدو {name} جدول عينات سطحية (إحداثيات، بلا من / إلى، بلا معرّف ثقب)، لذا فُتح في استيراد العينات السطحية في الجيوكيمياء، حيث تختار العناصر. ليست عينات؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
+  "Data credit": "مصدر البيانات",
+  " For surface samples, use Surface QAQC.": " لعينات السطح، استخدم Surface QAQC.",
+  "Values at half a '<' limit, unflagged: {list}.": "قيم عند نصف حد '<'، غير موسومة: {list}.",
+  "'>' values stored at the limit: {list}.": "قيم '>' مخزنة عند الحد: {list}.",
+  "None of the {rows} certificate samples matches a loaded assay's sample id{v}.{surf}": "لا تطابق أي من عينات الشهادة البالغة {rows} معرّف عينة لتحليل محمّل{v}.{surf}"
 }

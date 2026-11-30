@@ -66,6 +66,7 @@ const PX_PER_PT = 96 / 72;
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import LayoutStartCard from "../components/LayoutStartCard.jsx"; // TASKS.csv #3939 — the first screen, pictures first
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
+import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
 import StepPane, { StepNumbers } from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the viewport's side panel as steps
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #947
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #949
@@ -1526,6 +1527,7 @@ export default function LayoutModule() {
         <label style={{ display: "block", marginTop: 14, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }} title={tr("Printed as {project} on every sheet (title and title block) and as the PDF's title. Blank: the file's name; saving or renaming the file does not change it.")}>{/* TASKS.csv #3611 / #3612 */}
           {tr("Project title")}<input type="text" value={project?.title ?? ""} placeholder={project?.name || ""} onChange={(e) => setProjectTitle(e.target.value)} style={{ ...inp, marginTop: 4 }} aria-label={tr("Project title")} />
         </label>
+        <DataCreditField style={{ marginTop: 10, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }} inputStyle={{ ...inp, marginTop: 4 }} />{/* TASKS.csv #4155 — printed by {credits}; the same field as Maps > Project CRS */}
         {!sel && multiSelected.size <= 1 && ( /* TASKS.csv #993 — the page's interactions, said once where they are used */
           <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 14 }}>
             {elements.length ? (<>{tr("Click an element to edit it, Ctrl+click for several.")}<MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("Drag handles to resize (Shift keeps the shape, Alt ignores guides); arrows nudge 1 mm, Shift+arrow 10 mm.")}</MoreFold></>) : tr("The sheet is empty: pick a sheet on the page.")}{/* #3939 */}

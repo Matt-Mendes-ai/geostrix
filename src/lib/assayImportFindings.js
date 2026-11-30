@@ -25,6 +25,23 @@ export function assayImportFindings({ rows = [], elements = [], unitOf = () => "
     }
     if (n) below.push({ symbol: s, n, limit: [...limits].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, unit: unitOf(s) });
   }
+  // TASKS.csv #4157 (review #4143, Kendal) — a file that states '<0.001' for some cells and types 0.0005 for others (gold 0.0005 x 132, gallium 5 x 35): the plain
+  // numbers equal to half a limit the same column states are almost certainly '<' results typed as numbers. Counted and said, not flagged (a measured value can equal
+  // half a limit by chance, and the file did not say). The limits are the '<' cells' own (the stored half, doubled); a row with no qualifier is the plain one.
+  // '>' cells are counted the same way: they are stored at the limit and flagged '>', and only Data QC named them.
+  const halfLimit = [], above = [];
+  for (const e of elements) {
+    const s = e.symbol, lims = new Set(), caps = new Map();
+    for (const r of rows) {
+      if (r?.qualifiers?.[s] === "<") { const v = Number(r.values?.[s]); if (Number.isFinite(v) && v > 0) lims.add(round(v * 2)); }
+      else if (r?.qualifiers?.[s] === ">") { const v = Number(r.values?.[s]); if (Number.isFinite(v)) caps.set(round(v), (caps.get(round(v)) || 0) + 1); }
+    }
+    if (caps.size) above.push({ symbol: s, n: [...caps.values()].reduce((t, c) => t + c, 0), limit: [...caps].sort((a, b) => b[1] - a[1])[0][0], unit: unitOf(s) });
+    if (!lims.size) continue;
+    const hits = new Map(); // the plain value -> how many
+    for (const r of rows) { if (r?.qualifiers?.[s]) continue; const v = r?.values?.[s]; if (typeof v === "number" && v > 0 && lims.has(round(v * 2))) hits.set(v, (hits.get(v) || 0) + 1); }
+    if (hits.size) { const top = [...hits].sort((a, b) => b[1] - a[1])[0][0]; halfLimit.push({ symbol: s, n: [...hits.values()].reduce((t, c) => t + c, 0), value: top, limit: round(top * 2), unit: unitOf(s) }); }
+  }
   // TASKS.csv #3729 — the twin of the floor at the top: a round maximum held by many unflagged results, an upper reporting limit whose '>' was
   // lost (Fe 15 % x 164). Said, not changed: Grade statistics marks them '>' when asked
   const ceilings = [];
@@ -56,5 +73,5 @@ export function assayImportFindings({ rows = [], elements = [], unitOf = () => "
   // sample types that are not drill intervals (grab, rock chip, soil ...), taken in as rows of their hole
   const types = new Map();
   for (const r of rows) { const t = String(r?.sample_type ?? "").trim(); if (t && NON_DRILL.test(t)) types.set(t, (types.get(t) || 0) + 1); }
-  return { below, over100, notImported, nonDrill: [...types], ceilings };
+  return { below, over100, notImported, nonDrill: [...types], ceilings, halfLimit, above };
 }

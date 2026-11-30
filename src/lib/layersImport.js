@@ -325,7 +325,7 @@ export function guessColumn(headers, aliases) {
 }
 // TASKS.csv #1345 (ARIS 42807Z) — "val" matched inside "GEO_INTERVAL_D" (inter-VAL), so an acQuire alteration log was coloured by
 // each interval's length. A last-resort alias that is a fragment of common words matches a whole header only.
-const WHOLE_ONLY = new Set(["val", "mto", "dto", "dfrom", "event", "boundary"]); // event / boundary: #2317 (not inside "event_depth") // mto / dto / dfrom: #2149 (fragments: "comMTOtal", "oDTOp")
+const WHOLE_ONLY = new Set(["val", "mto", "dto", "dfrom", "event", "boundary", "pct", "percent" /* #4158 (1): Mineralization's Extra took an assay table's Al_pct */]); // event / boundary: #2317 (not inside "event_depth") // mto / dto / dfrom: #2149 (fragments: "comMTOtal", "oDTOp")
 // TASKS.csv #4080 — the column that names the hole in a collar table: the collar schema's own Hole ID guess (HoleID, BHID, DHID, DDH, Hole_Name, SiteID ...), or a header that is one of the
 // words a drilling table names its holes by (a plain Name, Label, ID, Station or Sample is not: those are IP stations, model cells and samples too). "" when there is none.
 const HOLE_WORDS = /^(dh|bh|ddh|rc|hole|drill|drillhole|borehole|bore|well|trench|collar|pit|boreh?ole)(_?(id|no|num|number|name|code|ref|label))?$|(^|_)(hole|drillhole|borehole|bhid|dhid|ddh)(_|$)/;
