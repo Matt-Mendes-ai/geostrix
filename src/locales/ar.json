@@ -16021,5 +16021,6 @@
   "Use the collars' ids: {list}.": "استخدام معرّفات الفوهات: {list}.",
   "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد.",
   "Assays: not in yet.": "نتائج التحليل: لم تُضف بعد.",
-  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "الميل الموجب يتجه إلى الأعلى (السالب = إلى الأسفل): سيرتفع هذا الثقب من الفوهة. لثقب ينزل بزاوية {d}° اكتب -{d}."
+  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "الميل الموجب يتجه إلى الأعلى (السالب = إلى الأسفل): سيرتفع هذا الثقب من الفوهة. لثقب ينزل بزاوية {d}° اكتب -{d}.",
+  "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "يعتمد المجال والشمال الشبكي على موقع الشبكة على الأرض، لذا يحتاج المشروع أولًا إلى نظام إحداثياته."
 }

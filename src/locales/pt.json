@@ -16021,5 +16021,6 @@
   "Use the collars' ids: {list}.": "Usar os ids dos colares: {list}.",
   "Project CRS: not set.": "SRC do projeto: não definido.",
   "Assays: not in yet.": "Análises: ainda não carregadas.",
-  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Um mergulho positivo aponta para CIMA (negativo = para baixo): este furo subiria da boca de furo. Para um furo descendo a {d}°, digite -{d}."
+  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Um mergulho positivo aponta para CIMA (negativo = para baixo): este furo subiria da boca de furo. Para um furo descendo a {d}°, digite -{d}.",
+  "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "O campo e o norte de quadrícula dependem do lugar da grade na Terra, então o projeto precisa primeiro do seu sistema de coordenadas."
 }

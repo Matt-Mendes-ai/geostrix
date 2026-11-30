@@ -16021,5 +16021,6 @@
   "Use the collars' ids: {list}.": "Utiliser les id des collets : {list}.",
   "Project CRS: not set.": "SCR du projet : non défini.",
   "Assays: not in yet.": "Analyses : pas encore chargées.",
-  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Un pendage positif pointe vers le HAUT (négatif = vers le bas) : ce sondage monterait du collet. Pour un sondage descendant à {d}°, saisissez -{d}."
+  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Un pendage positif pointe vers le HAUT (négatif = vers le bas) : ce sondage monterait du collet. Pour un sondage descendant à {d}°, saisissez -{d}.",
+  "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "Le champ et le nord du quadrillage dépendent de l'emplacement de la grille sur la Terre : le projet a d'abord besoin de son système de coordonnées."
 }

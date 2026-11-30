@@ -55,6 +55,6 @@ test("the georeferencer asks, and the fetch-area lists mark far layers", () => {
   // #3954: both lists come from lib/fetchAreas.js now, which marks a far layer
   assert.match(readFileSync(new URL("../src/lib/fetchAreas.js", import.meta.url), "utf8"), /farLabel\(c\.label, farFromCollars\(c\.box, collars\)\)/);
   for (const f of ["../src/modules/RasterModule.jsx", "../src/modules/GeophysicsModule.jsx"]) {
-    assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /fetchAreaOptions\(fetchAreaChoices\(/);
+    assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /fetchAreasFor\(project, tieOf\(project\), fetchAreaChoices\(/); // fetchAreasFor (lib/fetchAreas.js, #4166) calls fetchAreaOptions
   }
 });

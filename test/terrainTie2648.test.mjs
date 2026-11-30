@@ -74,9 +74,11 @@ test("#2648 the terrain, satellite and spectral flows go through the tie", () =>
   assert.doesNotMatch(g, /toLonLat\(x, y, project\.epsg\)\)\)/);
   const r = read("modules/RasterModule.jsx");
   assert.match(r, /tieFetchedImage\(part, tie, opts\.targetEpsg/);
-  assert.match(r, /targetEpsg: tie \? Number\(tie\.epsg\) : project\.epsg/);
+  assert.match(r, /const satTarget = fetchTargetEpsg\(project, null, tieOf\(project\)\);/); // #4166 — the tie's CRS first (lib/fetchAreas.js)
+  assert.match(r, /targetEpsg: satTarget \/\* #4166 \*\//);
   assert.match(r, /<SpectralIndexModal( defaultPreset=\{defaultSpectralIndex\(assays, assayElements\)\})? epsg=\{tieOf\(project\) \? null : project\?\.epsg\} tie=\{tieOf\(project\)/);
-  assert.equal((r.match(/project\?\.crsSet === false && !tieOf\(project\)/g) || []).length, 4); // Satellite, Spectral; the RTP IGRF fill since #2561; the AI app's filter_raster IGRF refusal since #4093
+  assert.equal((r.match(/project\?\.crsSet === false && !tieOf\(project\)/g) || []).length, 3); // Satellite, Spectral; the AI app's filter_raster IGRF refusal since #4093 (the RTP IGRF fill, #2561, goes through fetchTargetEpsg's tie since #4166)
+  assert.match(r, /const fillIgrf = async \(r\) => \{\r?\n\s+if \(!fetchTargetEpsg\(project, null, tieOf\(project\)\)\)/); // #4166
   const s = read("components/SpectralIndexModal.jsx");
   assert.match(s, /targetEpsg: tie \? Number\(tie\.epsg\) : epsg/);
   assert.match(s, /epsg, tie, defaultElevation/);

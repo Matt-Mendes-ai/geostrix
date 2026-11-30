@@ -47,7 +47,7 @@ import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2857 �
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590 // TASKS.csv #2857
 import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.csv #2854
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the Source CRS
-import { fetchAreaChoices, fetchAreaOptions, optionForBox, boxToLonLat } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers
+import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
 import { pickRaster, filterPlan } from "../lib/mcpFilter.js"; // TASKS.csv #4093 (batch 5) — filter_raster
@@ -124,8 +124,12 @@ export default function RasterModule({ embedded = false } = {}) {
   const [spectrum, setSpectrum] = useState(null); // TASKS.csv #808 — { rasterId, spec, fit } for the open grid
   // TASKS.csv #2561 (review #2486) — RTP / RTE asked for I and D that 'IGRF gives both', with nothing to compute them: the field at the grid's
   // centre and level for a survey date, as Inversion's 'Compute from IGRF-14' does; typed values stay possible (and win)
+  // TASKS.csv #4166 — IGRF's field and the declination's grid north are for the grid's place on Earth: with no project CRS chosen the Project
+  // CRS dialog opens (it was a message saying to set it), and the step runs again once it is set; never located through the placeholder
+  const crsFirstFor = () => tr("The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.");
+  const fillIgrfRef = useRef(null), runFilterRef = useRef(null);
   const fillIgrf = async (r) => {
-    if (project?.crsSet === false && !tieOf(project)) { setError({ info: false, text: tr("IGRF needs the survey's real-world location, and the project CRS isn't set: set it in the status bar first.") }); return; }
+    if (!fetchTargetEpsg(project, null, tieOf(project))) { const chosen = await ensureProjectCrs(project, crsFirstFor()); if (chosen) setTimeout(() => fillIgrfRef.current?.(r), 0); return; }
     const { igrfField, decimalYear } = await import("../lib/igrf.js");
     const yr = decimalYear(filt.date);
     if (!Number.isFinite(yr)) { setError({ info: false, text: tr("Enter the survey date first — the field changes by tens of nT per year.") }); return; }
@@ -159,6 +163,10 @@ export default function RasterModule({ embedded = false } = {}) {
       const I = Number(filt.inclination), D = Number(filt.declination);
       if (filt.inclination === "" || filt.declination === "" || !(Math.abs(I) <= 90) || !(Math.abs(D) <= 180)) { setError({ info: false, text: tr("RTP needs the field inclination and declination (true north) for the survey date and place — IGRF gives both.") }); return; }
       const cx = g.x0 + (g.dx * (g.nx - 1)) / 2, cy = g.yTop - (g.dy * (g.ny - 1)) / 2;
+      if (!fetchTargetEpsg(project, null, tieOf(project))) { // #4166 — the convergence is the placeholder's otherwise
+        if (ov) { setError({ info: false, text: crsFirstFor() }); return; }
+        const chosen = await ensureProjectCrs(project, crsFirstFor()); if (chosen) setTimeout(() => runFilterRef.current?.(r), 0); return;
+      }
       const d = gridDeclination(D, cx, cy, project?.epsg);
       if (!d) { setError({ info: false, text: tr("Could not compute grid convergence for this project CRS.") }); return; }
       declGrid = d.grid;
@@ -367,9 +375,10 @@ export default function RasterModule({ embedded = false } = {}) {
   const openSpectralRef = useRef(null);
 
   // TASKS.csv #2648 — a point of the project to lon / lat: on a tied local grid through the tie (grid -> its CRS -> WGS 84)
-  const lonLatOf = (x, y) => { const tie = tieOf(project); if (!tie) return toLonLat(x, y, project.epsg); const w = localToWorld(tie, x, y); return toLonLat(w.x, w.y, tie.epsg); };
+  const lonLatOf = (x, y) => { const tie = tieOf(project); if (!tie) { const e = fetchTargetEpsg(project); return e ? toLonLat(x, y, e) : Promise.resolve(null); } // #4166 — never through the placeholder
+    const w = localToWorld(tie, x, y); return toLonLat(w.x, w.y, tie.epsg); };
   const defaultSatBboxLonLat = async () => {
-    if (!collars.length || (!project?.epsg && !tieOf(project))) return null;
+    if (!collars.length || !fetchTargetEpsg(project, null, tieOf(project))) return null; // #4166
     // TASKS.csv #1461 — the collars and the surface samples near them (Silvertip's soil grid), not the collars alone
     const [xmin, ymin, xmax, ymax] = fetchAreaBox(imageryAreaCollars(collars, survey).collars, surfaceSamples); // #2126 — the traced holes / the main cluster, not a whole district list
     const corners = [[xmin, ymin], [xmax, ymin], [xmax, ymax], [xmin, ymax]];
@@ -382,14 +391,15 @@ export default function RasterModule({ embedded = false } = {}) {
   // TASKS.csv #3954 — the areas every online fetch offers (lib/fetchAreas.js), seeded from the traced holes / the main cluster (#2126): the project
   // area, every collar, the terrain, the satellite image, other rasters, the surface samples, each boundary and claim with a margin. Was this
   // pane's own copy of the terrain picker's list (#200, #1461).
-  const buildSatAreaOptions = async () => ((!project?.epsg && !tieOf(project)) ? [] : fetchAreaOptions(fetchAreaChoices({ collars, survey, surfaceSamples, terrain, rasters, boundaries }, { imagery: true }), lonLatOf, collars));
+  const buildSatAreaOptions = async () => fetchAreasFor(project, tieOf(project), fetchAreaChoices({ collars, survey, surfaceSamples, terrain, rasters, boundaries }, { imagery: true }), lonLatOf, collars); // #4166 — [] while the CRS is not chosen
   const [clipSat, setClipSat] = useState(true); // #3954 — a boundary or claim chosen: the image outside its outline transparent
 
   // TASKS.csv #615 — as the SRTM picker: a CRS never chosen is asked for first, then the picker re-opens
+  const imageryCrsFirst = () => tr("Imagery is downloaded for the place your coordinates point to, so the project needs its coordinate system first."); // #4166 — one sentence for the three imagery ways in
   const openSatPickerRef = useRef(null);
   const openSatPicker = async () => {
     if (project?.crsSet === false && !tieOf(project)) { // #2648 — a tied local grid fetches through its tie
-      const chosen = await ensureProjectCrs(project, tr("Imagery is downloaded for the place your coordinates point to, so the project needs its coordinate system first."));
+      const chosen = await ensureProjectCrs(project, imageryCrsFirst());
       if (chosen) setTimeout(() => openSatPickerRef.current?.(), 0);
       return;
     }
@@ -410,7 +420,7 @@ export default function RasterModule({ embedded = false } = {}) {
   const openSpectral = async () => {
     // TASKS.csv #2292 (review #2174) — the one online tool not gated by the CRS: it offered 'Around the drillholes' from the placeholder
     if (project?.crsSet === false && !tieOf(project)) { // #2648 — a tied local grid fetches through its tie
-      const chosen = await ensureProjectCrs(project, tr("Imagery is downloaded for the place your coordinates point to, so the project needs its coordinate system first."));
+      const chosen = await ensureProjectCrs(project, imageryCrsFirst());
       if (chosen) setTimeout(() => openSpectralRef.current?.(), 0);
       return;
     }
@@ -423,6 +433,9 @@ export default function RasterModule({ embedded = false } = {}) {
   const runSatFetch = async (bboxLonLat, ai = null) => {
     const src = ai ? "sentinel2" : satSource;
     const said = (r) => { try { ai?.done?.(r); } catch { /* the app has gone */ } };
+    // TASKS.csv #4166 — no project CRS chosen: nothing is fetched (the picker opens the Project CRS dialog first; this is any other way in)
+    const satTarget = fetchTargetEpsg(project, null, tieOf(project));
+    if (!satTarget) { said({ ok: false, error: "The project has no coordinate system yet: set it in GeoStrix (Maps › Coordinate system) first." }); return; } // the picker opened the Project CRS dialog first
     // #1474 — no catalogue search for an area NAIP cannot cover
     if (src === "naip" && naipCoverage(bboxLonLat) === "outside") { setError({ info: false, text: tr("This area is outside the contiguous USA, where NAIP is flown: choose Sentinel-2 (worldwide) instead.") }); return; }
     { const w = satWorst(bboxLonLat, src); if (!fetchFits(w.memoryMB, ramGB)) { said({ ok: false, error: "This imagery would take more memory than a fetch may use on this computer: choose a lower resolution in GeoStrix (Maps › Satellite image)." }); setError({ info: false, text: tr("Choose a lower resolution or a smaller area: this imagery needs about {mb} MB, over the {max} MB a fetch may use on this computer.", { mb: w.memoryMB.toLocaleString(), max: fetchBudgetMB(ramGB).toLocaleString() }) }); return; } } // #3251
@@ -437,7 +450,7 @@ export default function RasterModule({ embedded = false } = {}) {
     try { // TASKS.csv #816 / #837 — the latest clear Sentinel-2 scene (Copernicus: free and open, any use with attribution)
       const tie = tieOf(project); // TASKS.csv #2648 — a tied local grid: fetched in the tie's CRS, then brought into the grid
       // #3251 — Full: NAIP at the imagery's own pixels, in up to 2 x 2 pictures (r.parts)
-      const opts = { targetEpsg: tie ? Number(tie.epsg) : project.epsg, maxPx: SAT_LEVELS[satLevel]?.gridMax || 2048, full: satLevel === "full", signal: job.signal /* #3963 — closing its project stops the download */, onProgress: (done, total) => { setSatProgress({ done, total }); bar.step("read", done, total, tr("Reading {source} pictures {done} of {total}", { source: srcName, done, total })); } /* bar: #3976 */, ...(Number.isFinite(ai?.maxTileCloud) ? { maxTileCloud: ai.maxTileCloud } : {}) };
+      const opts = { targetEpsg: satTarget /* #4166 */, maxPx: SAT_LEVELS[satLevel]?.gridMax || 2048, full: satLevel === "full", signal: job.signal /* #3963 — closing its project stops the download */, onProgress: (done, total) => { setSatProgress({ done, total }); bar.step("read", done, total, tr("Reading {source} pictures {done} of {total}", { source: srcName, done, total })); } /* bar: #3976 */, ...(Number.isFinite(ai?.maxTileCloud) ? { maxTileCloud: ai.maxTileCloud } : {}) };
       const r = src === "naip" ? await (await import("../lib/naipFetch.js")).fetchNaip(bboxLonLat, opts) : await (await import("../lib/imageryFetch.js")).fetchLatestTrueColour(bboxLonLat, opts);
       let tieNote = "";
       const parts = [];
@@ -492,9 +505,11 @@ export default function RasterModule({ embedded = false } = {}) {
     return tr("Added \"{name}\".", { name: p.name }) + r.note;
   };
   const [sceneColourBusy, setSceneColourBusy] = useState(null);
+  const showSceneColourRef = useRef(null);
   const showSceneColour = async (r) => { // the index layer's own button: the scene is found again by its id, over the area the index was fetched for
     const sc = sceneOfRaster(r);
     if (!sc?.areaLonLat || sceneColourBusy) return;
+    if (!fetchTargetEpsg(project, null, tieOf(project))) { const chosen = await ensureProjectCrs(project, imageryCrsFirst()); if (chosen) setTimeout(() => showSceneColourRef.current?.(r), 0); return; } // #4166 — never placed through the placeholder
     setSceneColourBusy(r.id);
     const job = beginJob(tr("Imagery"));
     const bar = (await import("../lib/fetchProgress.js")).startFetchProgress(setTaskProgress, { label: tr("Imagery"), stages: [["read", 0.9], ["place", 0.1]], onCancel: () => job.abort() });
@@ -503,13 +518,14 @@ export default function RasterModule({ embedded = false } = {}) {
       const { sceneById, fetchSceneTrueColour } = await import("../lib/imageryFetch.js");
       const tie = tieOf(project);
       const scene = await sceneById(sc.id, sc.areaLonLat, job.signal);
-      const pic = await fetchSceneTrueColour(scene, sc.areaLonLat, { targetEpsg: tie ? Number(tie.epsg) : project.epsg, signal: job.signal, onProgress: (d, n) => bar.step("read", d, n, tr("Reading the scene's bands {d} of {n}", { d, n })) });
+      const pic = await fetchSceneTrueColour(scene, sc.areaLonLat, { targetEpsg: fetchTargetEpsg(project, null, tie) /* #4166 */, signal: job.signal, onProgress: (d, n) => bar.step("read", d, n, tr("Reading the scene's bands {d} of {n}", { d, n })) });
       if (!(await landed(job))) return;
       setError({ info: true, text: await placeSceneColour(pic) });
     } catch (err) {
       if (!job.gone) setError(isCancelledError(err) ? { info: true, text: tr("Imagery fetch cancelled.") } : { info: false, text: err.message });
     } finally { setSceneColourBusy(null); bar.end(); job.end(); }
   };
+  showSceneColourRef.current = showSceneColour; fillIgrfRef.current = fillIgrf; runFilterRef.current = runFilter; // #4166 — re-run on the render after the CRS is set
 
   // TASKS.csv #287 — "Source CRS (EPSG, optional)", the field the vector/collar importers have had
   // since #120/#205 and the raster side never got. Blank = fall back to the file's own CRS tag (a
