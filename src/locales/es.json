@@ -16062,7 +16062,6 @@
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importe primero las longitudes de los pozos o los datos de desviación: ninguno de los {collars} collares cargados tiene longitud ni desviación, así que la grilla no tiene profundidad.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "Solo {n} muestras sobre el piso de detección: muy pocas para ver dónde se separan las leyes.",
   "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "El {p} % de las muestras está en el piso de detección ({f}): la ley de corte se lee del resto.",
-  "Closed where the {r} m search ends: there, the volume is the search's.": "Cerrado donde termina la búsqueda de {r} m: allí, el volumen es el de la búsqueda.",
   "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).": "El testigo sin muestrear en los pozos muestreados se lee como estéril a {v} {unit}, la mitad de la ley más baja de {el} ({low} {unit}).",
   "No trend is set: the shell grows evenly in every direction.": "No hay tendencia: la envolvente crece igual en todas las direcciones.",
   "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "El testigo sin muestrear dentro de los pozos muestreados se lee como estéril a 0: ninguna muestra supera cero.",

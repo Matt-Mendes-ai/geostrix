@@ -349,8 +349,7 @@ export const GRADE = {
     const notes = [...gs.notes, ...bm.notes];
     // TASKS.csv #4257 (Kendal review, #4230's follow-up) — the shell stopped where the estimate ran out (the search's reach round the samples at the cut-off), an open
     // surface with no volume. It is closed there, as the pane's 'Close shell artificially' does: a virtual layer of no-data round the grid (lib/marchingCubes.js),
-    // no extra blocks and no second run, so it costs nothing on a small computer; said, since that part of the volume is the search's
-    reasons.push({ field: "close", text: tr("Closed where the {r} m search ends: there, the volume is the search's.", { r: gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT }) });
+    // no extra blocks and no second run, so it costs nothing on a small computer. The result says that part of the volume is the search's (the run's closure)
     if (ctx.gradeTrend) reasons.push({ field: "trend", text: tr("It follows the trend helper's trend.") });
     else notes.push(tr("No trend is set: the shell grows evenly in every direction."));
     // TASKS.csv #3920 — the unsampled core inside the sampled holes: barren by default at half the lowest grade; the user's own choice if made

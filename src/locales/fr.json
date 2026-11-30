@@ -16062,7 +16062,6 @@
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les données de déviation : aucun des {collars} collets chargés n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "Seulement {n} échantillons au-dessus du plancher de détection : trop peu pour voir où les teneurs se séparent.",
   "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % des échantillons sont au plancher de détection ({f}) : la coupure est lue sur le reste.",
-  "Closed where the {r} m search ends: there, the volume is the search's.": "Fermé là où s'arrête la recherche de {r} m : à cet endroit, le volume est celui de la recherche.",
   "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à {v} {unit}, la moitié de la plus faible teneur en {el} ({low} {unit}).",
   "No trend is set: the shell grows evenly in every direction.": "Aucune tendance : l'enveloppe croît également dans toutes les directions.",
   "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à 0 : aucun échantillon n'est au-dessus de zéro.",

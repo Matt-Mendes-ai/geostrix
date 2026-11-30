@@ -16062,7 +16062,6 @@
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو بيانات المسح أولًا: لا توجد بين الفوهات المحمّلة الـ{collars} فوهة لها طول أو مسح، فلا عمق للشبكة.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "{n} عينة فقط فوق حد الكشف الأدنى: عدد قليل جدًا لمعرفة أين تنفصل المحتويات.",
   "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % من العينات عند حد الكشف الأدنى ({f}): يُقرأ حد القطع من البقية.",
-  "Closed where the {r} m search ends: there, the volume is the search's.": "مغلق حيث ينتهي البحث البالغ {r} م: هناك يكون الحجم حجم البحث.",
   "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).": "يُقرأ اللب غير المعيَّن في الثقوب المعيَّنة على أنه عقيم عند {v} {unit}، نصف أدنى محتوى لـ{el} ({low} {unit}).",
   "No trend is set: the shell grows evenly in every direction.": "لا يوجد اتجاه محدد: ينمو الغلاف بالتساوي في كل الاتجاهات.",
   "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "يُقرأ اللب غير المعيَّن داخل الثقوب المعيَّنة على أنه عقيم عند 0: لا توجد عينة فوق الصفر.",
