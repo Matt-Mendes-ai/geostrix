@@ -12,6 +12,7 @@ import { setInterpretSnapExtras } from "../lib/viewer/interpretSnap.js"; // TASK
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js"; // TASKS.csv #2768
 import { interpretationOnCollars } from "../lib/viewer/sceneBuilders.js";
+import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { activateOnKey } from "../lib/a11y.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import MoreFold from "./MoreFold.jsx";
@@ -87,8 +88,9 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
   const [editIdx, setEditIdx] = useState(null);
   useEffect(() => { setEditIdx(null); }, [layerId, drawing.on]);
   // TASKS.csv #2768 — with no terrain the layer is draped on the collars' ground unless it is set flat; the handles follow the same ground
-  const onCollars = interpretationOnCollars(layer || { interpretation: true }, terrain, collars);
-  const collarG = useMemo(() => (onCollars ? collarGround(collars, holeSurvey) : null), [onCollars, collars, holeSurvey]); // survey: #3582
+  const groundRows = mapGroundRows(collars, surfaceSamples, terrain); // TASKS.csv #4236 — the samples' elevations join the collars
+  const onCollars = interpretationOnCollars(layer || { interpretation: true }, terrain, groundRows);
+  const collarG = useMemo(() => (onCollars ? collarGround(groundRows, holeSurvey) : null), [onCollars, groundRows, holeSurvey]); // survey: #3582
   const groundAt = useMemo(() => (terrain ? (x, y) => terrainGroundAt(terrain, x, y) : collarG), [terrain, collarG]);
   // TASKS.csv #3044 — a click also snaps to a vertex of a shown map layer or an outcrop station (lib/viewer/interpretSnap.js): each on the ground
   // its layer is drawn on (its own z, else the terrain / the collars' ground, else its Elev.)

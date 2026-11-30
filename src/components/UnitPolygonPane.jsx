@@ -14,6 +14,7 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #3939 — detail behind a cl
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
 import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #3368
+import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { categoryColor, LAYER_META } from "../lib/layers.js"; // TASKS.csv #2572 — the logs' colour for a logged code
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3381 — a logged code's role (Modelling codes first)
 import { closesRing } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #2682 — one rule for the click and the 3D view's hover highlight
@@ -33,7 +34,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
   const [layerPick, setLayerPick] = useState("");
   const layerId = layerPick || mine[0]?.id || NEW_LAYER;
   const layer = mine.find((l) => l.id === layerId) || null;
-  const onCollars = mapLayerOnCollars(layer || { drapeMode: "terrain" }, terrain, collars); // #3368
+  const onCollars = mapLayerOnCollars(layer || { drapeMode: "terrain" }, terrain, mapGroundRows(collars, surfaceSamples, terrain)); // #3368; #4236 — with the samples' elevations
   // TASKS.csv #2682 — imported polygon layers with a unit field, offered as 'Copy of …': the first polygon finished makes the copy
   const imported = useMemo(() => mapLayers.filter(offerableForDrawing), [mapLayers]);
   const copySrc = String(layerId).startsWith("copy:") ? imported.find((l) => `copy:${l.id}` === layerId) || null : null;

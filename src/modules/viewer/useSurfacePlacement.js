@@ -2,6 +2,7 @@
 import { useMemo, useRef } from "react";
 import { collarsLookUnderground } from "../../lib/collarGround.js"; // TASKS.csv #3159: not pitShell.js, which put the pit solver in startup
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
+import { mapGroundRows } from "../../lib/mapGround.js"; // TASKS.csv #4236
 import { surfaceFlatElevation, placeSurfaceSamples, samePlacement, surfacePlacementCounts, noTerrainGround, setOutcropNoTerrainGround, surfaceFlatRule, collarGapStats } from "../../lib/viewer/surfacePlacement.js"; // the collar ground: #3368
 
 // TASKS.csv #1819 — a placed copy (draped or flat) -> the store's sample, so classes computed on every sample find the drawn ones
@@ -11,7 +12,7 @@ export function useSurfacePlacement({ collars, survey, surfaceSamples, terrain }
   const underground = useMemo(() => collars.length > 1 && collarsLookUnderground(collars, survey).underground, [collars, survey]);
   const surfaceFlatZ = useMemo(() => surfaceFlatElevation(collars, surfaceSamples, underground), [collars, surfaceSamples, underground]);
   // TASKS.csv #3368 — with no terrain, samples and outcrop readings with no elevation lie on the surface through the collars, as map layers do
-  const collarAt = useMemo(() => (terrain ? null : noTerrainGround(collars, underground)), [terrain, collars, underground]);
+  const collarAt = useMemo(() => (terrain ? null : noTerrainGround(mapGroundRows(collars, surfaceSamples, terrain), underground)), [terrain, collars, surfaceSamples, underground]); // #4236 — the samples with an elevation are ground too
   useMemo(() => setOutcropNoTerrainGround(collarAt), [collarAt]);
   const placedRef = useRef(null);
   const placedSurfaceSamples = useMemo(() => {

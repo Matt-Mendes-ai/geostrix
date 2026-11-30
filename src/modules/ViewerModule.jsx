@@ -228,6 +228,7 @@ import { gradeText } from "../lib/gradeText.js"; // #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #4190 — a '<2' result is '<2' in the tip and the card's headline
 import { pickOnView } from "./viewer/pickGround.js"; // #2574; #2447
 import { worldPointOnGround, groundCollarsFor, groundToolPoint } from "./viewer/worldPoint.js";
+import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236 — the samples' elevations join the collars in the no-terrain ground
 import { seeThroughPlan, SEE_THROUGH } from "../lib/viewer/seeThrough.js"; // TASKS.csv #4177 // TASKS.csv #3838 — bare ground on the surface the map is drawn on
 import { withMarkerViewport } from "../lib/viewer/collarMarkerShader.js"; // TASKS.csv #3855 — the capture's pixel floors
 import { syncHoleLabels, declutterHoleLabels, withEveryLabel, syncTextLabels, sampleLabelItems, redeclutter } from "../lib/viewer/holeLabels.js"; // withEveryLabel: #1770; syncTextLabels: #1443
@@ -1912,7 +1913,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   }, [pickCandidates]);
   // the hit list in world coordinates: the nearest drawn hit, else the ground the map is drawn on (no terrain: the collar surface, #3838), else the
   // reference level (plane: true) — viewer/worldPoint.js. Split out of raycastWorldPoint so the hover handler can reuse its hit list.
-  const groundCollarsRef = useRef(null); groundCollarsRef.current = groundCollarsFor(terrain, collars); // #3838
+  const groundCollarsRef = useRef(null); const mapGround = useMemo(() => mapGroundRows(collars, surfaceSamples, terrain), [collars, surfaceSamples, terrain]); // #4236 — the rows the no-terrain ground is built from
+  groundCollarsRef.current = groundCollarsFor(terrain, mapGround); // #3838; mapGround: #4236
   // TASKS.csv #4177 — holes under an opaque terrain on first sight: the terrain (and the images draped on it at their default) half see-through, once per terrain
   useEffect(() => {
     if (!terrain || !tracesRef.current?.length) return;
@@ -4451,7 +4453,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
   // ---------- rebuild draped map layers (TASKS.csv #316) ----------
   // moved to lib/viewer/sceneBuilders.js syncMapLayers (TASKS.csv #693); its comments explain the build
-  useEffect(() => { if (mapLayerGroupRef.current && !buildDefer.skip()) syncMapLayers(mapLayerGroupRef.current, mapLayerMeshesRef.current, mapLayers, { origin: originRef.current, terrain, renderer: rendererRef.current, collars /* #2768 */ }); }, [mapLayers, collars, terrain, rebuildSeq, deferRound]);
+  useEffect(() => { if (mapLayerGroupRef.current && !buildDefer.skip()) syncMapLayers(mapLayerGroupRef.current, mapLayerMeshesRef.current, mapLayers, { origin: originRef.current, terrain, renderer: rendererRef.current, collars: mapGround /* #2768; #4236 */ }); }, [mapLayers, mapGround, terrain, rebuildSeq, deferRound]);
 
   // ---------- georeferenced section images (TASKS.csv #630) ----------
   // moved to lib/viewer/sceneBuilders.js syncSectionImages (TASKS.csv #693); its comments explain the build

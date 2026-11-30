@@ -59,10 +59,10 @@ test("the notices name the one rule they used, and the panes offer flat", () => 
   assert.ok(!n.includes("the highest on an underground project, or the samples' own"), "not three possible rules for one number");
   assert.match(n, /counts\.collars > 0/);
   const u = fs.readFileSync(new URL("../src/components/UnitPolygonPane.jsx", import.meta.url), "utf8");
-  assert.match(u, /const onCollars = mapLayerOnCollars\(layer \|\| \{ drapeMode: "terrain" \}, terrain, collars\);/);
+  assert.match(u, /const onCollars = mapLayerOnCollars\(layer \|\| \{ drapeMode: "terrain" \}, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\);/);
   assert.match(u, /\{plan && !onCollars && <div role="note"/);
   const sm = fs.readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
-  assert.match(sm, /\{mapLayerOnCollars\(l, terrain, collars\) && <div/);
+  assert.match(sm, /\{mapLayerOnCollars\(l, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\) && <div/);
   const h = fs.readFileSync(new URL("../src/modules/viewer/useSurfacePlacement.js", import.meta.url), "utf8");
   assert.match(h, /useMemo\(\(\) => setOutcropNoTerrainGround\(collarAt\), \[collarAt\]\);/);
 });
