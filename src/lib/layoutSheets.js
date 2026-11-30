@@ -7,7 +7,7 @@
 import { pagePx } from "./pageFormats.js";
 import { starterLayout } from "./layoutCredits.js";
 import { fitDrillPlan } from "./drillPlan.js";
-import { legendBoxSize } from "./legendFit.js";
+import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture } from "./layoutLinks.js";
 import { wholeStripLog } from "./stripLogPages.js";
@@ -80,20 +80,28 @@ export function planSheet({ format = null, credit = "", collars, traces = null, 
 // the copy could not be drawn again. A wide key now goes under the picture when that gives the larger round scale; the copy keeps its section
 // window (sectionTabId), so the page module asks for it again at the sheet's width (LayoutModule makeSheet); the title is the section's name once
 // (its 'Looking ...' is the label in the north arrow's place).
+export const SHEET_KEY_MAX = 260; // #4281 — page px
 export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
 export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0 }) {
   if (!isSectionImage(source)) return null;
   const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
+  // a key beside the picture is at most KEY_MAX wide: a long group heading (a layer's file name) wraps in its box instead of taking the picture's room;
+  // the box is as tall as the wrapped heading lines need
+  const keyW = box ? Math.min(box.w, SHEET_KEY_MAX) : 0;
+  // a sized box (legendFit.js legendBoxFit) keeps 40 px for its head over its rows, and each wrapped heading line takes about 16 px more
+  const keyH = box ? 40 + 8 + items.reduce((a, it) => a + legendRowH(it), 0) + items.filter((it) => it?.[2]?.heading).reduce((a, it) => a + Math.max(0, Math.ceil((legendBoxSize([it]).w - 26) / Math.max(40, keyW - 50)) - 1) * 16, 0) : 0;
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
   const layoutFor = (under) => {
-    const frame = frameOf(format, under ? 0 : box?.w || 0, credit, title), room = { w: frame.w, h: under && box ? frame.h - box.h - GAP : frame.h };
+    const frame = frameOf(format, under ? 0 : keyW, credit, title), room = { w: frame.w, h: under && box ? frame.h - box.h - GAP : frame.h };
     return { frame, under, fit: room.h > 0 ? roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h) : null, room };
   };
   const beside = layoutFor(false), under = box ? layoutFor(true) : null;
   const L = under?.fit && (!beside.fit || under.fit.n < beside.fit.n) ? under : beside, frame = L.frame;
   const w = L.fit ? L.fit.w : Math.min(L.room.w, L.room.h * aspect), h = L.fit ? L.fit.h : w / aspect;
   const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
-  const key = L.under && box ? { id: `legend_${stamp}`, type: "legend", items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) } : legendEl(items, frame, stamp);
+  const keyY = Math.max(TOP + 40, frame.y);
+  const key = !box ? null : L.under ? { id: `legend_${stamp}`, type: "legend", items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) }
+    : { id: `legend_${stamp}`, type: "legend", items, x: frame.page.w - M - keyW, y: keyY, w: keyW, h: Math.min(keyH, frame.s.scale.y - 12 - keyY) };
   const els = [titleEl(title, frame), pic, ...furniture(frame), key].filter(Boolean);
   return { elements: tieStarterFurniture(els, pic) };
 }
