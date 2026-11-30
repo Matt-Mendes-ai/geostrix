@@ -96,11 +96,7 @@ test("shrinkBand averages valid values; the drape and the DEM paths read by rang
   const r = readFileSync(new URL("../src/lib/raster.js", import.meta.url), "utf8");
   assert.match(r, /tiff = await openTiff\(file\); \/\/ #1351 — by byte range, not the whole file in memory/);
   assert.match(r, /tiff = await openTiff\(file\); \/\/ #1351 — by byte range\n/);
-<<<<<<< HEAD
-  assert.match(r, /tiff = await openTiff\(file\); image = await tiff\.getImage\(\); \} catch \(err\) \{ throw notTerrain\(file, err\); \} \/\/ #1351 — the header only/ /* #4151: the file named */);
-=======
   assert.match(r, /try \{ tiff = await openTiff\(file\); image = await tiff\.getImage\(\); \} catch \(err\) \{ throw notTerrain\(file, err\); \} \/\/ #1351 — the header only/); // #4151 — the file named
->>>>>>> 531ee4f19
   assert.match(r, /if \(plausible && opts\.width > 0 && opts\.height > 0 && opts\.width \* opts\.height \* bands <= MAX_DECODE_SAMPLES\) return readTiledReduced\(image, opts, label\);/);
 });
 
