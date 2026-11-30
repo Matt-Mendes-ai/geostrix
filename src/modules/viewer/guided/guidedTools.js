@@ -14,6 +14,7 @@ import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
+import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
 import { faultPlan, minutesOf } from "../../../lib/auto/autoFault.js";
 import { gempyRate } from "../../../lib/gempyLimits.js";
@@ -388,10 +389,11 @@ export const GRADE = {
       // TASKS.csv #4204 (Kendal review) — an open sheet of 2 faces was given '360,000 m³ above the cut-off': a volume only for a closed shell, else what was built
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
+      else if (volumeWithheld(s)) out.push(tr("Closed at the search radius: no volume.")); // #4257 — the volume would be mostly the search radius's
       else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fmtNum(Number(vol.toPrecision(3))) }));
-      if (s.closure === "artificial") out.push(tr("Part of this shell is closed at the search radius, so its volume depends on that radius as well as on the grades."));
+      if (s.closure === "artificial" && !volumeWithheld(s)) out.push(tr("Part of this shell is closed at the search radius: its volume depends on that radius too."));
     }
-    out.push(tr("This is a picture of where the grade is, not a resource estimate. Tonnes and grade-tonnage are in All tools."));
+    out.push(tr("A picture of where the grade is, not a resource estimate. Tonnes are in All tools."));
     return out;
   },
   actions: [{ label: "Set a trend", run: (api) => api.openPane("settings") }],

@@ -43,6 +43,11 @@ export function shapeSettings(shape) {
   return { shellMode: "auto" };
 }
 
+// TASKS.csv #4257 (Main, after #4204 / #4205) — a shell closed artificially at the search radius whose wall holds over WALL_WITHHOLD of its vertices: its
+// volume is mostly the search radius's, not the grades', so no figure is printed (the guided card and the pane's Result). Below that share it is printed.
+export const WALL_WITHHOLD = 0.25;
+export const volumeWithheld = (surface) => surface?.closure === "artificial" && Number(surface?.params?.wallShare) > WALL_WITHHOLD;
+
 // step 4: the numbers of one shell from its record. surface: { params: { compositesInShell, beyondDrilling, ... }, surfaceSupportCounts }; volume: { volumeM3,
 // watertight } or null. -> { inside, above, insideLow, beyond, beyondLevel, interpolated, volumeM3, open, okCounts } (okCounts: #4112, a kriged shell)
 export function shellResult(surface, volume) {
@@ -55,7 +60,8 @@ export function shellResult(surface, volume) {
     inside: cs ? cs.inside : null, above: cs ? cs.above : null, insideLow: !!(cs && cs.above && cs.inside * 2 < cs.above),
     beyond, beyondLevel: beyond == null ? null : beyond >= 0.5 ? "high" : beyond >= 0.05 ? "some" : "low", // the run's own thresholds (#2757: a notice from 5 %, an error from 50 %)
     interpolated: total ? (Number(sc.interpolated) || 0) / total : null,
-    volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
+    volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) && !volumeWithheld(surface) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
+    withheld: volumeWithheld(surface), wallShare: Number.isFinite(p.wallShare) ? p.wallShare : null, // #4257
     okCounts: p.okCounts || null,
     // TASKS.csv #4217 (Kendal review) — what the volume hangs on, from the run's own record (params.alongHoles, #3785 / #3876): the share held by one hole, and
     // the shell's runs down the holes against the runs at the cut-off (a shell much thicker than its runs: the cells, not the cut-off)

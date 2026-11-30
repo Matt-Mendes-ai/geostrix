@@ -3168,6 +3168,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           tool: "numeric grade shell", ...(numSrc ? {} : { assayStamp: assayStamp(assays) }) /* #3686 — the assays it read: 'assays changed' when they are replaced (a log source is not the assays) */, element: symbol, unit, cutoff: numericCutoff,
           method: numericMethod, searchRadiusM: effectiveRadius,
           searchRadiusWasUnlimited: !(numericSearchRadius > 0),
+          ...(closure === "artificial" && !anyEnv ? { wallShare: +(mc.closingVertices / Math.max(1, mc.vertices.length)).toFixed(3) } : {}), // TASKS.csv #4257 — the share of its vertices on the search-radius wall (lib/paneSteps.js volumeWithheld)
           ...(shellEllipsoidM ? { searchEllipsoidM: shellEllipsoidM } : {}), // #656 — semi-axes along the trend's axes
           cellSizeM: cs, ...(cz || anisotropy.flat ? { cellM: [cs, cs, cz ?? cs], ...(anisotropy.flat ? { flatSearch: { acrossM: numericSearchRadius, verticalM: Number(numericFlatReach) } } : {}) } : {}), // #3062
           ...(anisotropy.enabled && !anisotropy.flat ? { cellAlongTrendM: trendCellM(anisotropy.trend, cs).map((v) => Math.round(v * 10) / 10), cellSizeIs: "the cubic cell in the trend's volume-keeping frame; cellAlongTrendM is its size along the trend's long, intermediate and short axes" } : {}), paddingM: pad, closure, cutAtTopography: gsCap.capped ? `${gsGround?.name || "terrain"}: ${gsCap.capped} grid node(s) above or just below the ground capped` : false,

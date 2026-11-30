@@ -123,10 +123,10 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
               result={{ key: lastShell?.id ?? null, body: res && (<>
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>{lastShell.name}</div>
                 <StepNumbers rows={[
-                  { label: tr("Volume"), value: res.volumeM3 != null ? `${Number(res.volumeM3.toPrecision(3)).toLocaleString()} m³` /* #4226 (9) */ : tr("open"), title: res.open ? tr("The shell stays open where the data runs out, so it has no volume (Fine-tune: close it)") : undefined },
+                  { label: tr("Volume"), value: res.withheld ? tr("Withheld") /* #4257 */ : res.volumeM3 != null ? `${Number(res.volumeM3.toPrecision(3)).toLocaleString()} m³` /* #4226 (9) */ : tr("open"), title: res.withheld ? tr("Closed at the search radius: no volume.") : res.open ? tr("Open where the data runs out: no volume (Fine-tune: close it)") : undefined },
                   res.above ? { label: tr("Composites inside"), value: `${res.inside.toLocaleString()} / ${res.above.toLocaleString()}`, level: res.insideLow ? "high" : null, title: tr("Composites at or above the cut-off that the shell holds") } : null,
                   res.beyond != null ? { label: tr("Beyond the drilling"), value: pct(res.beyond), level: res.beyondLevel === "low" ? null : res.beyondLevel, title: tr("Share of its volume over one hole spacing from any sample") } : null,
-                  res.interpolated != null ? { label: tr("Surface interpolated"), value: pct(res.interpolated), level: res.interpolated < 0.5 ? "some" : null, title: tr("Share of its surface bracketed by samples from two or more holes") } : null,
+                  res.interpolated != null ? { label: tr("Surface interpolated"), value: pct(res.interpolated), level: res.interpolated < 0.5 ? "some" : null, title: tr("Surface share between samples of two or more holes") } : null,
                   res.oneHole != null ? { label: tr("On one hole"), value: pct(res.oneHole), level: res.oneHole >= 0.25 ? "high" : res.oneHole >= 0.05 ? "some" : null } : null, /* TASKS.csv #4217 */
                   res.runsIn != null && res.runsAt != null ? { label: tr("Runs inside / at cut-off"), value: `${res.runsIn} / ${res.runsAt} m`, level: res.thick ? "some" : null } : null, /* #4217 */
                 ]} />

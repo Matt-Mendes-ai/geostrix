@@ -41,3 +41,30 @@ test("#4257 the guided build asks the run to close the shell and waits until it 
   assert.equal(GRADE.ready({ numeric: api.numeric }, v), true, "an api without the switch still runs");
   assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /closeShell: \{ now: numericCloseShell, set: setNumericCloseShell \}/);
 });
+
+// Main's rule: a wall over a quarter of the shell's vertices withholds the volume, in the guided card and the pane's Result; below it the volume is printed
+const closedBox = () => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 300, 0, 0, 0, 300, 0, 0, 0, 300], 3)); g.setIndex([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]); return g; }; // a closed tetrahedron
+test("#4257 a shell mostly closed at the search radius gets no volume; a little wall keeps it", async () => {
+  const { volumeWithheld, WALL_WITHHOLD, shellResult } = await import("../src/lib/paneSteps.js");
+  assert.equal(WALL_WITHHOLD, 0.25);
+  const big = { id: "a", name: "Cu > 240 ppm shell", closure: "artificial", params: { wallShare: 0.4 } };
+  const small = { id: "b", name: "Cu > 240 ppm shell (2)", closure: "artificial", params: { wallShare: 0.1 } };
+  assert.equal(volumeWithheld(big), true);
+  assert.equal(volumeWithheld(small), false);
+  assert.equal(volumeWithheld({ closure: "natural", params: { wallShare: 0.9 } }), false);
+  assert.equal(volumeWithheld({ closure: "artificial", params: {} }), false, "an older shell with no record keeps its volume");
+  const r = shellResult(big, { volumeM3: 1e6, watertight: true });
+  assert.equal(r.withheld, true);
+  assert.equal(r.volumeM3, null);
+  assert.equal(shellResult(small, { volumeM3: 1e6, watertight: true }).volumeM3, 1e6);
+  const api = (geo) => ({ meshOf: () => ({ geometry: geo }), numeric: { now: ["Cu", 240, 25, "", 200, 2] } });
+  const held = GRADE.result([big], {}, api(closedBox()));
+  assert.ok(held.includes("Closed at the search radius: no volume."), JSON.stringify(held));
+  assert.ok(!held.some((l) => /m³ above the cut-off|Part of this shell is closed/.test(l)), JSON.stringify(held));
+  const kept = GRADE.result([small], {}, api(closedBox()));
+  assert.ok(kept.some((l) => /m³ above the cut-off/.test(l)) && kept.some((l) => /Part of this shell is closed at the search radius/.test(l)), JSON.stringify(kept));
+  const pane = readFileSync(new URL("../src/modules/viewer/panes/GradeShellPane.jsx", import.meta.url), "utf8");
+  assert.match(pane, /value: res\.withheld \? tr\("Withheld"\)/);
+  assert.match(pane, /title: res\.withheld \? tr\("Closed at the search radius: no volume\."\)/);
+  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /closure === "artificial" && !anyEnv \? \{ wallShare: \+\(mc\.closingVertices \/ Math\.max\(1, mc\.vertices\.length\)\)\.toFixed\(3\) \}/);
+});
