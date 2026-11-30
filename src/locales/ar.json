@@ -16090,5 +16090,6 @@
   "The surface is drawn on cells of about {m} m.": "تُرسم السطح على خلايا بنحو {m} م.",
   "Read {code} as the cover and build": "اعتبر {code} الغطاء وابنِ",
   "Read {code} as an intrusion and build": "اعتبر {code} متداخلة وابنِ",
-  "One setting first": "إعداد واحد أولاً"
+  "One setting first": "إعداد واحد أولاً",
+  "The best-fit plane of {n} logged bases of {code}.": "المستوى الأنسب لـ {n} قاعدة مسجّلة من {code}."
 }

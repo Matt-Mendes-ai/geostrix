@@ -63,7 +63,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
   const pickSurface = (id) => {
     const s = (sources.surfaces || []).find((x) => x.id === id);
     if (!s) { setKnown(null); return; }
-    setKnown(surfaceTrend(s.name, sources.surfacePoints?.(s.id) || [])); setSelId("typed");
+    setKnown(surfaceTrend(s.name, sources.surfacePoints?.(s.id) || [], { closed: !!s.closed } /* #4209 */)); setSelId("typed");
   };
   const typedCand = !typed.open ? null : how !== "type" ? (known && !known.error ? known : null)
     : Number.isFinite(Number(typed.dip)) && Number.isFinite(Number(typed.dipDir)) && typed.dip !== "" && typed.dipDir !== ""
@@ -201,6 +201,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
             {typedCand.words} · {typedCand.numbers}{typedCand.strength ? ` · ${tr("Strength: {s}", { s: strengthWord(typedCand.strength) })}` : ""}
             {typedCand.spread && <div>{typedCand.reason} {typedCand.spread}</div>}
             {typedCand.note && <div>{typedCand.note}</div>}
+            {(typedCand.warnings || []).map((w) => <div key={w} style={{ color: "var(--color-warn-text)" }}>{w}</div>)}{/* #4209 */}
           </div>
         )}
         {how === "type" && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>

@@ -6,7 +6,7 @@ import { t as tr } from "./i18n.js";
 
 const MAX_SURFACE_PTS = 5000; // a modelled mesh can hold 100,000 vertices: every n-th is enough for its plane
 const thin = (pts) => { const P = pts || []; if (P.length <= MAX_SURFACE_PTS) return P; const k = Math.ceil(P.length / MAX_SURFACE_PTS), out = []; for (let i = 0; i < P.length; i += k) out.push(P[i]); return out; };
-export function gatherTrendData({ structurePicks, surfaceStructures, surfaces, surfacePoints, units, unitTopPoints, gradeElement, samplePoints, drillingPoints, mapLayers }) {
+export function gatherTrendData({ structurePicks, surfaceStructures, surfaces, surfacePoints, units, unitTopPoints, unitIsBase /* #4209 */, gradeElement, samplePoints, drillingPoints, mapLayers }) {
   const safe = (f, d) => { try { return f() ?? d; } catch { return d; } };
   const structures = [
     ...(structurePicks || []).map((p) => ({ kind: String(p.value ?? "?"), dip: p.dip, dipDir: p.azimuth })),
@@ -15,8 +15,8 @@ export function gatherTrendData({ structurePicks, surfaceStructures, surfaces, s
   const g = gradeElement ? safe(() => samplePoints?.(gradeElement), null) : null;
   return {
     structures,
-    surfaces: safe(() => (surfaces || []).map((s) => ({ id: s.id, name: s.name, pts: thin(surfacePoints?.(s.id)) })), []),
-    units: safe(() => (units || []).map((code) => ({ code, pts: unitTopPoints?.(code) || [] })), []),
+    surfaces: safe(() => (surfaces || []).map((s) => ({ id: s.id, name: s.name, from: s.from ?? null, closed: !!s.closed /* #4209 */, pts: thin(surfacePoints?.(s.id)) })), []),
+    units: safe(() => (units || []).map((code) => ({ code, pts: unitTopPoints?.(code) || [], base: !!safe(() => unitIsBase?.(code), false) /* #4209 */ })), []),
     grade: g?.pts?.length ? { element: gradeElement, cutoff: g.cutoff, unit: g.unit, pts: g.pts } : null,
     drillingPts: safe(() => drillingPoints?.() || [], []),
     mapContacts: safe(() => (mapLayers || []).filter((l) => (l.geomType || "polygon") === "polygon" && l.styleField).flatMap((l) => extractMapContacts(l, l.styleField).contacts), []),

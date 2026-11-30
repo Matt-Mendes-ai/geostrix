@@ -16090,5 +16090,6 @@
   "The surface is drawn on cells of about {m} m.": "La surface est tracée sur des cellules d'environ {m} m.",
   "Read {code} as the cover and build": "Lire {code} comme la couverture et construire",
   "Read {code} as an intrusion and build": "Lire {code} comme une intrusion et construire",
-  "One setting first": "D'abord un réglage"
+  "One setting first": "D'abord un réglage",
+  "The best-fit plane of {n} logged bases of {code}.": "Le plan le mieux ajusté de {n} bases décrites de {code}."
 }

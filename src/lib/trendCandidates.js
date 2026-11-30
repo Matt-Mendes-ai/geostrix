@@ -93,9 +93,13 @@ function fromStructures(structures, zone) {
 // how planar a point set is (RMS off its plane over its extent): strong under 10 %, fair under 25 %
 const planarStrength = (rough) => (rough == null ? "weak" : rough < 0.1 ? "strong" : rough < 0.25 ? "fair" : "weak");
 // surfaces: [{ id, name, pts }] -> the best-fit plane of each modelled shape; never strong (a model, not a measurement)
+// TASKS.csv #4209 (Kendal review) — two builds of one surface were two cards, each 'agreeing' with the contacts it was built from: one card per name (the
+// newest build), the unit it was built from kept (from) so it is never a second witness of that unit's contacts, and a closed shell said as one
+const closedCaution = () => tr("a closed shell: this is its flattening plane, not a contact").replace(/^./, (x) => x.toUpperCase()) + ".";
 function fromModels(surfaces) {
-  const out = [];
-  for (const s of surfaces || []) {
+  const out = [], byName = new Map();
+  for (const s of surfaces || []) byName.set(s?.name ?? s?.id, s);
+  for (const s of byName.values()) {
     const pts = (s?.pts || []).filter(finite);
     if (pts.length < 3) continue;
     const fit = fitPlane(pts);
@@ -106,7 +110,8 @@ function fromModels(surfaces) {
     const strength = planarStrength(rough) === "strong" ? "fair" : planarStrength(rough);
     const warnings = [tr("From a model, not a measurement.")];
     if (rough != null && rough >= 0.25) warnings.push(tr("The shape is far from one plane."));
-    out.push({ id: `model:${s.id ?? s.name}`, source: "model", kind: s.name, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n: pts.length, strength, score: rough == null ? 0 : 1 - rough,
+    if (s.closed) warnings.push(closedCaution()); // #4209
+    out.push({ id: `model:${s.id ?? s.name}`, source: "model", kind: s.name, from: s.from ?? null, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n: pts.length, strength, score: rough == null ? 0 : 1 - rough,
       reason: tr("The best-fit plane of the modelled shape {name}.", { name: s.name || tr("the surface") }), warnings });
   }
   return out;
@@ -129,7 +134,7 @@ function fromContacts(units, drillingPts) {
     const dv = drillingPts?.length ? planeVsDrilling({ ...plane, ratios: samplesTrend(pts)?.ratios }, drillingPts, pts.length, { usedPts: pts }) : null;
     if (dv?.drilling) { warnings.push(tr("This is also the direction of your drilling: it may be the drill pattern, not the rock.")); strength = "weak"; }
     out.push({ id: `contacts:${u.code}`, source: "contacts", kind: u.code, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n: pts.length, strength, score: rough == null ? 0 : 1 - rough, drilling: !!dv?.drilling,
-      reason: tr("The best-fit plane of {n} logged tops of {code}.", { n: pts.length, code: u.code }), warnings });
+      reason: u.base ? tr("The best-fit plane of {n} logged bases of {code}.", { n: pts.length, code: u.code }) /* #4209 — a cover unit's contacts are its base */ : tr("The best-fit plane of {n} logged tops of {code}.", { n: pts.length, code: u.code }), warnings });
   }
   return out;
 }
@@ -179,6 +184,7 @@ export function trendCandidates({ structures = [], surfaces = [], units = [], gr
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
     if (a.source === b.source || a.drilling || b.drilling) continue;
+    if ((a.source === "model" && b.source === "contacts" && a.from != null && a.from === b.kind) || (b.source === "model" && a.source === "contacts" && b.from != null && b.from === a.kind)) continue; // #4209 — not a second witness
     const ang = a.directionOnly || b.directionOnly ? strikeAngle(a.dipAzimuth - 90, b.dipAzimuth - 90) : poleAngle(a, b);
     if (ang <= AGREE_DEG) { a.agreesWith.push(b.id); b.agreesWith.push(a.id); }
   }
@@ -189,7 +195,10 @@ export function trendCandidates({ structures = [], surfaces = [], units = [], gr
   for (const c of all) (candidates.length < cap && candidates.filter((o) => o.source === c.source).length < PER_SOURCE ? candidates : left).push(c);
   for (const c of left) if (candidates.length < cap) candidates.push(c);
   candidates.sort((a, b) => all.indexOf(a) - all.indexOf(b));
-  const best = candidates.find((c) => !c.drilling && LEVEL[c.strength] >= LEVEL.fair) || null;
+  // TASKS.csv #4209 — a plane through fewer than 8 contacts (or a model built from them) is shown, never pre-selected
+  const fewUnits = new Set((units || []).filter((u) => (u?.pts || []).filter(finite).length < 8).map((u) => u.code));
+  const tooFew = (c) => (c.source === "contacts" && c.n < 8) || (c.source === "model" && c.from != null && fewUnits.has(c.from));
+  const best = candidates.find((c) => !c.drilling && !tooFew(c) && LEVEL[c.strength] >= LEVEL.fair) || null;
   for (const c of candidates) {
     c.suggested = c === best;
     c.words = describeCandidate(c);
@@ -250,7 +259,7 @@ export function planeFromThreePoints(pts) {
 }
 // a surface's points -> its best-fit plane, with how far the surface strays from it (RMS off the plane over its extent) as the strength;
 // along a line: { error }
-export function surfaceTrend(name, pts) {
+export function surfaceTrend(name, pts, { closed = false } = {}) { // closed: #4209
   const P = (pts || []).filter(finite);
   if (P.length < 3) return { error: tr("{name} has too few points to fit a plane.", { name: name || tr("the surface") }) };
   const fit = fitPlane(P);
@@ -258,7 +267,9 @@ export function surfaceTrend(name, pts) {
   const plane = planeFromPoints(P);
   if (!plane) return { error: tr("{name} has too few points to fit a plane.", { name: name || tr("the surface") }) };
   const rough = fit && Number.isFinite(fit.planarity) ? fit.planarity : null;
-  const c = knownCandidate({ source: "surface", dip: plane.dip, dipAzimuth: plane.dipAzimuth, strength: planarStrength(rough) });
+  // TASKS.csv #4209 — 'Strength: strong' for any modelled surface (a fault's own typed dip, a surface whose leave-one-out miss was 131 m): a model, at most fair
+  const c = knownCandidate({ source: "surface", dip: plane.dip, dipAzimuth: plane.dipAzimuth, strength: planarStrength(rough) === "strong" ? "fair" : planarStrength(rough) });
+  c.warnings = [tr("From a model, not a measurement."), ...(closed ? [closedCaution()] : [])];
   c.spread = rough == null ? null : tr("It strays {pct} % of its extent from that plane on average.", { pct: Math.round(rough * 100) });
   c.reason = tr("The best-fit plane of {name}.", { name: name || tr("the surface") });
   return c;
