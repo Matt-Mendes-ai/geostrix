@@ -11,11 +11,15 @@ import { drillSiteSpacing } from "./drillSpacing.js"; // TASKS.csv #2545 — the
 // sites ... typically 50 m from the next' (and the variogram took its lag from that) while the pit is drilled at 10 m. With no padM given the
 // pad follows the drilling: a tenth of the median nearest-collar distance, kept between 3 and 25 m (fans from one collar still merge;
 // a regular grid does not). result.padM says what was used.
+// TASKS.csv #4293 — THE pad rule, for every tool that counts drill sites (lib/siteYardstick.js is the way in): a tenth of the median nearest-collar distance, 3 to 25 m; 25 m with
+// no spacing to go on. Estimation's drill-site count (estimation.js drillSitesOf), Evidence overlay, the halo and cover defaults, the subcrop reach and the trend check each kept a
+// copy with a pad of their own (2 m, 5 m, or none: a 2 m fan at each of 5 pads 300 m apart read 2.2 m in one tool and 300 m in the next).
+export function padRuleM(collars) {
+  const raw = drillSiteSpacing(collars, { siteM: 0.01, minBuffer: 0, maxBuffer: Infinity });
+  return raw ? Math.min(25, Math.max(3, raw.spacing / 10)) : 25;
+}
 export function holeSpacingSummary(collars, padM = null) {
-  if (!(padM > 0)) {
-    const raw = drillSiteSpacing(collars, { siteM: 0.01, minBuffer: 0, maxBuffer: Infinity });
-    padM = raw ? Math.min(25, Math.max(3, raw.spacing / 10)) : 25;
-  }
+  if (!(padM > 0)) padM = padRuleM(collars);
   const { sites, nn } = sitesAndNearest(collars, padM); // TASKS.csv #3005 — grid-hashed, the same sites and distances as the all-pairs loop
   if (sites.length < 2) return null;
   return { sites: sites.length, nearestM: nn[0], medianM: nn[nn.length >> 1], farthestM: nn[nn.length - 1], padM };
@@ -46,7 +50,7 @@ export function sitesAndNearest(collars, padM) {
   if (sites.length < 2) return { sites, nn: [] };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const s of sites) { if (s.x < minX) minX = s.x; if (s.x > maxX) maxX = s.x; if (s.y < minY) minY = s.y; if (s.y > maxY) maxY = s.y; }
-  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (maxX - minX) * (maxY - minY)) / sites.length));
+  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (maxX - minX) * (maxY - minY)) / sites.length), Math.max(maxX - minX, maxY - minY) / sites.length); // #4293: not finer than the longest side over the sites (collars on a line)
   const grid = new Map();
   for (const s of sites) { const kk = gkey(Math.floor(s.x / cell), Math.floor(s.y / cell)); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(s); }
   const span = Math.ceil(Math.max(maxX - minX, maxY - minY) / cell) + 1;

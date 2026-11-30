@@ -8,7 +8,7 @@ import { surveyKey } from "./geophysSurveys.js";
 import { valueIn } from "./geochem.js";
 import { modelGround } from "./modelGround.js"; // TASKS.csv #2447
 import { median } from "./arrayStats.js"; // TASKS.csv #2447
-import { drillSiteSpacing } from "./drillSpacing.js"; // TASKS.csv #2949
+import { siteSpacingM, reachM } from "./siteYardstick.js"; // TASKS.csv #4293 // TASKS.csv #2949
 import { drilledCollars } from "./collarStatus.js"; // TASKS.csv #2949
 import { isTable, countWhere, firstWhere } from "./layerColumns.js"; // TASKS.csv #3140
 
@@ -359,39 +359,14 @@ export function structureParts(rows, code, traces, level = null) {
 
 // TASKS.csv #1179 — the default "no influence" distance of a structure logged in core. The median over every grid cell only says how big the
 // grid is: 8.3 km on Woodjam, whose grid follows a 25 km block model. A fault in a hole reaches a few hole spacings at most.
-export const pickDefaultReachM = (medianOverGrid, collarSpacingM) => (collarSpacingM > 0 ? Math.min(medianOverGrid, Math.round(3 * collarSpacingM)) : medianOverGrid);
+// TASKS.csv #4293 — and at most 1 km: 3 x a 500 m spacing (5 holes on 3 pads) was 1.5 km of 'influence' for a structure logged in one hole
+export const EVIDENCE_REACH_CEIL_M = 1000;
+export const pickDefaultReachM = (medianOverGrid, collarSpacingM) => (collarSpacingM > 0 ? Math.min(medianOverGrid, Math.round(reachM({ spacingM: collarSpacingM }, { mult: 3, ceilM: EVIDENCE_REACH_CEIL_M }))) : medianOverGrid);
 
-// TASKS.csv #1451 — collars on one pad are one drill site: on Silvertip's three pads neighbouring collars are 1-3 m apart, so the
-// collar spacing (1.3 m) made "distance to a logged structure" favourable only within 4 m. Collars within a pad of a site join it;
-// the median distance from each site to the next is the spacing. collars: [{ x, y }] -> metres, or null with fewer than 2 sites.
-// TASKS.csv #2949 (review #2876, WA iron) — this compared every site with every other (2.8-4.7 s at 6,390 collars, on every open of
-// Evidence overlay and Undrilled zones and on each distance card), and its fixed 25 m pad joined the holes of a 23 m pattern into sites of
-// 2-7 holes ('typically 27 m apart'). It is now lib/drillSpacing.js's grid-hashed drillSiteSpacing with the pad following the drilling
-// (#2545's idea): a tenth of the spacing a 25 m pad gives, kept between 3 and 25 m, and below the median nearest-collar distance when the
-// collars are not on pads (that distance 3 m or more), so a pad's collars 1-3 m apart still merge and a regular pattern does not. With no
-// padM it is kept per collars array (the panes remount on every open).
-const siteSpacingMemo = new WeakMap();
-export function medianSiteSpacing(collars, padM = null) {
-  const auto = !(padM > 0) && Array.isArray(collars);
-  if (auto && siteSpacingMemo.has(collars)) return siteSpacingMemo.get(collars);
-  const pts = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y));
-  let pad = padM;
-  if (!(pad > 0)) {
-    const opts = { minBuffer: 0, maxBuffer: Infinity };
-    const coarse = drillSiteSpacing(pts, { ...opts, siteM: 25 }), nearest = drillSiteSpacing(pts, { ...opts, siteM: 0.01 });
-    pad = coarse ? Math.min(25, Math.max(3, coarse.spacing / 10)) : 25;
-    if (nearest && nearest.spacing >= 3) pad = Math.min(pad, 0.9 * nearest.spacing); // a 3-5 m grid is not one pad
-  }
-  let out = drillSiteSpacing(pts, { siteM: pad, minBuffer: 0, maxBuffer: Infinity })?.spacing ?? null;
-  if (out == null) {
-    // drillSiteSpacing needs 3 sites: two (or one) by hand
-    const sites = [];
-    for (const c of pts) if (!sites.some((q) => Math.hypot(q.x - c.x, q.y - c.y) <= pad)) sites.push(c);
-    out = sites.length === 2 ? Math.hypot(sites[0].x - sites[1].x, sites[0].y - sites[1].y) : null;
-  }
-  if (auto) siteSpacingMemo.set(collars, out);
-  return out;
-}
+// TASKS.csv #1451 — collars on one pad are one drill site: on Silvertip's three pads neighbouring collars are 1-3 m apart, so the collar spacing (1.3 m) made 'distance to a logged
+// structure' favourable only within 4 m. #2949: grid-hashed (it compared every site with every other). TASKS.csv #4293 — the pad rule is the one every tool shares (lib/siteYardstick.js, kept
+// per collars array): this file had a pad rule of its own. collars: [{ x, y }] -> metres, or null with fewer than 2 sites.
+export const medianSiteSpacing = (collars, padM = null) => siteSpacingM(collars, padM);
 
 // TASKS.csv #2964 (review #2876, WA iron) — the holes that may be occurrences under 'at least {minM} m at or above the cut-off': the metres of
 // samples at or above min, summed down each hole. rows: assays; valueOf(row) -> the grade or null. -> Set of hole ids, or null (no metres

@@ -37,7 +37,8 @@ import { classifyTables, needsImportReview, isCoveringPolygon } from "../lib/map
 import { CATEGORICAL_SAFE_COLORS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 import { collarSubcrop, subcropLayer, roleWithCodes, subcropLeftOut, holeStartCodes, subcropSkippedCodes, coverRoleSource, dominantStartUnit } from "../lib/collarSubcrop.js"; // TASKS.csv #1719; roleWithCodes: #2407; subcropLeftOut: #2566; holeStartCodes: #2956; skipped codes: #3366
-import { outlineLayer, defaultReach, medianSpacing, PAD_M, mergePads } from "../lib/subcropOutlines.js"; // TASKS.csv #2956
+import { outlineLayer, defaultReach, PAD_M, mergePads } from "../lib/subcropOutlines.js"; // TASKS.csv #2956
+import { siteSpacingM } from "../lib/siteYardstick.js"; // TASKS.csv #4293 — the one spacing yardstick
 import { loggedCodeSpellings, withLogColours } from "../lib/logColours.js"; // TASKS.csv #2970
 import { categoryColor, LAYER_META } from "../lib/layers.js"; // TASKS.csv #1719 — the logs' own colours
 import { exportCrs, structureSetToWorld, atLocal } from "../lib/tiedExport.js"; // TASKS.csv #2322 — a tied local grid's exports through its tie
@@ -439,7 +440,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const layer = outlineLayer(c.pts, name, (u) => categoryColor(viewerUiState?.legendOverride?.litho?.[u], LAYER_META.litho, u), { reachM });
     if (!layer.features.length) { setMapMsg({ ok: false, text: tr("No outline could be made from these points.") }); return; }
     addMapLayer(layer);
-    setMapMsg({ ok: true, text: tr("{name}: {n} polygon(s), {units} unit(s): each hole's area, cut back to {r} m (median hole spacing {s} m). Borders lie half-way between holes, not on mapped contacts: Model it takes no order from them.", { name, n: layer.features.length, units: layer.categories.length, r: reachM, s: Math.round(medianSpacing(mergePads(c.pts).points)) }) + (layer.padsMerged?.pads ? " " + tr("{n} pad(s) with holes within {m} m of each other count as one site each (the commoner unit); {d} of them met different units ({ex}).", { n: layer.padsMerged.pads, m: PAD_M, d: layer.padsMerged.disagree, ex: layer.padsMerged.examples.join("; ") || "-" }) : "") }); /* TASKS.csv #3848 */
+    setMapMsg({ ok: true, text: tr("{name}: {n} polygon(s), {units} unit(s): each hole's area, cut back to {r} m (median hole spacing {s} m). Borders lie half-way between holes, not on mapped contacts: Model it takes no order from them.", { name, n: layer.features.length, units: layer.categories.length, r: reachM, s: Math.round(siteSpacingM(mergePads(c.pts).points) || 0) }) + (layer.padsMerged?.pads ? " " + tr("{n} pad(s) with holes within {m} m of each other count as one site each (the commoner unit); {d} of them met different units ({ex}).", { n: layer.padsMerged.pads, m: PAD_M, d: layer.padsMerged.disagree, ex: layer.padsMerged.examples.join("; ") || "-" }) : "") }); /* TASKS.csv #3848 */
   };
   const changeStyleField = (layer, field) => {
     const grad = graduatedStyle(layer.features, field); // TASKS.csv #1600 - a numeric field in classes

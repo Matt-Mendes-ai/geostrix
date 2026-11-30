@@ -25,7 +25,8 @@ export function drillSiteSpacing(collars, { siteM = 2, minBuffer = 2, maxBuffer 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const s of sites) { if (s.x < minX) minX = s.x; if (s.x > maxX) maxX = s.x; if (s.y < minY) minY = s.y; if (s.y > maxY) maxY = s.y; }
   const area = Math.max(1, (maxX - minX) * (maxY - minY));
-  const cell = Math.max(siteM, Math.sqrt(area / sites.length));
+  // TASKS.csv #4293 — and no finer than the longest side over the sites: collars on a line (area 1) gave a cell of siteM, a ring search of 10^6 rings, and 94 s for 3 collars 5 km apart (the Estimation dialog's drill-site count and every default taken from the spacing)
+  const cell = Math.max(siteM, Math.sqrt(area / sites.length), Math.max(maxX - minX, maxY - minY) / sites.length);
   const grid = new Map();
   for (const s of sites) { const k = key(Math.floor(s.x / cell), Math.floor(s.y / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
   const span = Math.ceil(Math.max(maxX - minX, maxY - minY) / cell) + 1;

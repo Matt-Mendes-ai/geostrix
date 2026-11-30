@@ -18,6 +18,7 @@ import { worldReach, verticalReach, gridShape, segmentReach, compositesToSegment
 import { makePointIndex } from "./nearestIndex.js"; // TASKS.csv #2596
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js"; // TASKS.csv #3784 — the blocks whose metal is credited
 import { MAX_BLOCKS, MAX_BLOCK_BUDGET, SUPPORT_COLORS, ESTIMATION_METHODS } from "./estimationMeta.js"; // #552; budget: #625
+import { padRuleM } from "./holeSpacing.js"; // TASKS.csv #4293 — the one drill-site pad rule
 export { MAX_BLOCKS, SUPPORT_COLORS, ESTIMATION_METHODS };
 import { pointOnTrace } from "./desurvey.js";
 import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBetweenHoleLag, variogramModelValue, variogramStationarity } from "./variogram.js"; // #709; #1027
@@ -794,8 +795,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
 export function drillSitesOf(byHole) {
   const tops = [];
   for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z) t = q; tops.push({ id, x: t.x, y: t.y }); }
-  const nn = tops.map((a) => { let best = Infinity; for (const o of tops) { const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 0.01 && d < best) best = d; } return best; }).filter(Number.isFinite).sort((u, v) => u - v);
-  const padM = nn.length ? Math.min(25, Math.max(3, nn[nn.length >> 1] / 10)) : 25;
+  const padM = padRuleM(tops); // TASKS.csv #4293 — the one pad rule (this took the median nearest-top distance over every pair: all-pairs, and its own edge cases)
   const sites = [], siteOf = new Map();
   for (const t of tops) { let k = sites.findIndex((s) => Math.hypot(s.x - t.x, s.y - t.y) <= padM); if (k < 0) { k = sites.length; sites.push({ x: t.x, y: t.y }); } siteOf.set(t.id, k); }
   return siteOf;

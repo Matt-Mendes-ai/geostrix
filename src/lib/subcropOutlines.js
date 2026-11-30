@@ -2,25 +2,14 @@
 // cell), cut back to a set distance from the hole so the map says nothing far from the drilling, as a polygon geology map with a unit field
 // (Model it and Model from map read polygons; cells of one unit side by side make no contact there, extractMapContacts skips them). Pure.
 import { Delaunay } from "d3-delaunay";
+import { siteYardstick, reachM } from "./siteYardstick.js"; // TASKS.csv #4293
 
-// the median distance from each point to its nearest neighbour (0 when there are fewer than two places)
-export function medianSpacing(points) {
-  const P = (points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
-  if (P.length < 2) return 0;
-  const del = Delaunay.from(P, (p) => p.x, (p) => p.y), d = [];
-  for (let i = 0; i < P.length; i++) {
-    let best = Infinity;
-    for (const j of del.neighbors(i)) { const h = Math.hypot(P[j].x - P[i].x, P[j].y - P[i].y); if (h > 0 && h < best) best = h; }
-    if (Number.isFinite(best)) d.push(best);
-  }
-  d.sort((a, b) => a - b);
-  return d.length ? d[d.length >> 1] : 0;
-}
-
-// a default reach: twice the median hole spacing, rounded to 5 m, at least 5 m (stated in the notice; the pane lets it be changed)
+// a default reach: twice the median hole spacing (by the one pad rule, lib/siteYardstick.js: TASKS.csv #4293), rounded to 5 m, at least 5 m and at most 250 m: the map says nothing far from the drilling,
+// and 5 holes on 3 pads 500 m apart gave 995 m (stated in the notice; the pane lets it be changed)
+export const SUBCROP_REACH_CEIL_M = 250;
 export function defaultReach(points) {
-  const s = medianSpacing(points);
-  return s > 0 ? Math.max(5, Math.round((2 * s) / 5) * 5) : 50;
+  const r = reachM(siteYardstick(points), { mult: 2, floorM: 5, ceilM: SUBCROP_REACH_CEIL_M });
+  return r > 0 ? Math.max(5, Math.round(r / 5) * 5) : 50;
 }
 
 // Sutherland–Hodgman: a polygon clipped by a convex one (both counter-clockwise or both clockwise, rings without the closing vertex)
