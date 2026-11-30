@@ -55,6 +55,8 @@ export function worldPointOnGround(ray, hits, origin, groundCollars = null) {
 // the ground; a collar marker is kept (a click on a collar is the collar). With a terrain the terrain is hit first, as before. Same result shape.
 // TASKS.csv #4236 — and the hits on a sample or outcrop symbol are skipped with a terrain too: the symbol is drawn at the row's own elevation (a click on it took that
 // point, not the ground under the cursor), so the ray goes on to the ground
+// TASKS.csv #4234 — and the hits on a FLAT raster sheet (userData.flatRaster: not draped on a terrain), as Pick on view has skipped them since #2447: a line drawn over a
+// magnetic raster set flat by the user (or saved flat before #4176) took the point on the sheet at its RL, up to 150 m from the ground under the click
 export function groundToolPoint(ray, hits, origin, groundCollars = null) {
-  return worldPointOnGround(ray, (hits || []).filter((h) => !symbolObjectOf(h.object) && !(groundCollars && drillObjectOf(h.object))), origin, groundCollars);
+  return worldPointOnGround(ray, (hits || []).filter((h) => !symbolObjectOf(h.object) && !h.object?.userData?.flatRaster && !(groundCollars && drillObjectOf(h.object))), origin, groundCollars);
 }

@@ -62,3 +62,16 @@ test("wiring: the click ground, the drawn map layers, the lines and the unit pol
   assert.match(src("components/UnitPolygonPane.jsx"), /mapLayerOnCollars\(layer \|\| \{ drapeMode: "terrain" \}, terrain, mapGroundRows\(collars, surfaceSamples, terrain\)\)/);
   assert.match(src("modules/viewer/useSurfacePlacement.js"), /noTerrainGround\(mapGroundRows\(collars, surfaceSamples, terrain\), underground\)/);
 });
+
+test("#4234 a ground tool's click over a flat raster sheet goes on through it to the ground, with a terrain or without; a draped raster is not flat and is hit", () => {
+  const origin = { x: 0, y: 0, z: 0 };
+  const ray = new THREE.Ray(new THREE.Vector3(100, 1500, -100), new THREE.Vector3(0, -1, 0));
+  const root = { name: "root", parent: null };
+  const sheet = (flat) => ({ name: "raster", userData: { flatRaster: flat }, material: { visible: true }, visible: true, parent: { name: "rasters", parent: root, visible: true } });
+  const ground = { name: "terrain", userData: {}, material: { visible: true }, visible: true, parent: { name: "terrain", parent: root, visible: true } };
+  const hits = (r) => [{ object: r, point: new THREE.Vector3(100, 574, -100), distance: 926 }, { object: ground, point: new THREE.Vector3(100, 290, -100), distance: 1210 }];
+  assert.equal(groundToolPoint(ray, hits(sheet(true)), origin, null).z, 290, "the flat sheet at RL 574 is skipped: the ground at 290");
+  assert.equal(groundToolPoint(ray, hits(sheet(false)), origin, null).z, 574, "a raster draped on the terrain is hit, as before");
+  assert.equal(worldPointOnGround(ray, hits(sheet(true)), origin, null).z, 574, "the status bar's hover still reads what is drawn");
+  assert.match(src("modules/viewer/worldPoint.js"), /!h\.object\?\.userData\?\.flatRaster/);
+});
