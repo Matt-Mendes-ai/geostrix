@@ -10520,8 +10520,8 @@
   "{symbol} {n} below detection": "{symbol} {n} دون حد الكشف",
   "{symbol} {n} over range": "{symbol} {n} فوق النطاق",
   "Below detection from the flag columns: {list} (the values kept as the file has them).": "دون حد الكشف بحسب أعمدة العلامات: {list} (القيم محفوظة كما وردت في الملف).",
-  "1 of them holds a below-detection value ('<'), plotted at half the detection limit or at the value the source file stored.": "1 منها فيها قيمة دون حد الكشف ('<')، مرسومة عند نصف حد الكشف أو عند القيمة التي خزّنها الملف المصدر.",
-  "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or at the value the source file stored.": "{n} منها فيها قيمة دون حد الكشف ('<')، مرسومة عند نصف حد الكشف أو عند القيمة التي خزّنها الملف المصدر.",
+  "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value.": "1 منها فيها قيمة دون حد الكشف ('<')، مرسومة عند نصف حد الكشف أو عند قيمة الملف.",
+  "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.": "{n} منها فيها قيمة دون حد الكشف ('<')، مرسومة عند نصف حد الكشف أو عند قيمة الملف.",
   " Azimuths read from the {col} column ({north}).": " قُرئت السموت من العمود {col} ({north}).",
   "true north, converted to grid": "الشمال الحقيقي، محوَّل إلى الشبكة",
   "it holds several layers: drop it on the 3D view to pick one.": "يحتوي على عدة طبقات: أفلته على العرض ثلاثي الأبعاد لاختيار واحدة.",
@@ -14663,7 +14663,7 @@
   "A table with x/y and no from/to opens as surface samples.": "يُفتح الجدول الذي فيه x/y دون من/إلى كعينات سطحية.",
   "Drop your assay file here": "أفلت ملف التحاليل هنا",
   "Your file needs a hole ID, from, to and one column per element": "يحتاج ملفك إلى معرّف الثقب ومن وإلى وعمود لكل عنصر",
-  "An assay file dropped here becomes geochemical diagrams. It needs a hole ID, from and to depths, and one column per element.": "يصبح ملف التحاليل المُفلت هنا مخططات جيوكيميائية. يحتاج إلى معرّف الثقب وعمقي من وإلى وعمود لكل عنصر.",
+  "A dropped assay file becomes diagrams. It needs a hole ID, from and to depths, and one column per element.": "يصبح ملف التحاليل المُفلت مخططات. يحتاج إلى معرّف الثقب وعمقي من وإلى وعمود لكل عنصر.",
   "Drag your assay file here to start.": "اسحب ملف التحاليل هنا للبدء.",
   "Diagrams, alteration indices, correlation, QAQC and compositing, for assays or pXRF.": "مخططات ومؤشرات التحوّل والارتباط وضبط الجودة والتركيب، للتحاليل أو pXRF.",
   "It all shows in the 3D view with your drill holes.": "يظهر كل ذلك في العرض ثلاثي الأبعاد مع ثقوب الحفر.",
@@ -16024,5 +16024,6 @@
   "Assays: not in yet.": "نتائج التحليل: لم تُضف بعد.",
   "Read: {v}": "المقروء: {v}",
   "Ignored: {v}": "متجاهَل: {v}",
-  "No stream samples.": "لا توجد عينات من الجداول."
+  "No stream samples.": "لا توجد عينات من الجداول.",
+  "No lithology logged: read every sample as volcanic?": "لا توجد ليثولوجيا مسجَّلة: هل تُعامل كل عينة على أنها بركانية؟"
 }

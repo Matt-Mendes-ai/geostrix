@@ -10520,8 +10520,8 @@
   "{symbol} {n} below detection": "{symbol} {n} abaixo do limite de detecção",
   "{symbol} {n} over range": "{symbol} {n} acima da faixa",
   "Below detection from the flag columns: {list} (the values kept as the file has them).": "Abaixo do limite de detecção pelas colunas de sinalização: {list} (os valores mantidos como estão no arquivo).",
-  "1 of them holds a below-detection value ('<'), plotted at half the detection limit or at the value the source file stored.": "1 delas tem um valor abaixo do limite de detecção ('<'), plotado na metade do limite ou no valor que o arquivo de origem guardou.",
-  "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or at the value the source file stored.": "{n} delas têm um valor abaixo do limite de detecção ('<'), plotado na metade do limite ou no valor que o arquivo de origem guardou.",
+  "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value.": "1 delas tem um valor abaixo do limite de detecção ('<'), plotado na metade do limite ou no valor do arquivo.",
+  "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.": "{n} delas têm um valor abaixo do limite de detecção ('<'), plotado na metade do limite ou no valor do arquivo.",
   " Azimuths read from the {col} column ({north}).": " Azimutes lidos da coluna {col} ({north}).",
   "true north, converted to grid": "norte verdadeiro, convertido para quadrícula",
   "it holds several layers: drop it on the 3D view to pick one.": "contém várias camadas: solte-o na vista 3D para escolher uma.",
@@ -14663,7 +14663,7 @@
   "A table with x/y and no from/to opens as surface samples.": "Uma tabela com x/y e sem de/até abre como amostras de superfície.",
   "Drop your assay file here": "Solte aqui seu arquivo de análises",
   "Your file needs a hole ID, from, to and one column per element": "Seu arquivo precisa de um ID do furo, de, até e uma coluna por elemento",
-  "An assay file dropped here becomes geochemical diagrams. It needs a hole ID, from and to depths, and one column per element.": "Um arquivo de análises solto aqui vira diagramas geoquímicos. Ele precisa de um ID do furo, profundidades de e até, e uma coluna por elemento.",
+  "A dropped assay file becomes diagrams. It needs a hole ID, from and to depths, and one column per element.": "Um arquivo de análises solto vira diagramas. Ele precisa de um ID do furo, profundidades de e até, e uma coluna por elemento.",
   "Drag your assay file here to start.": "Arraste aqui seu arquivo de análises para começar.",
   "Diagrams, alteration indices, correlation, QAQC and compositing, for assays or pXRF.": "Diagramas, índices de alteração, correlação, QAQC e compositagem, para análises ou pXRF.",
   "It all shows in the 3D view with your drill holes.": "Tudo aparece na vista 3D com seus furos.",
@@ -16024,5 +16024,6 @@
   "Assays: not in yet.": "Análises: ainda não carregadas.",
   "Read: {v}": "Lido: {v}",
   "Ignored: {v}": "Ignorado: {v}",
-  "No stream samples.": "Sem amostras de córrego."
+  "No stream samples.": "Sem amostras de córrego.",
+  "No lithology logged: read every sample as volcanic?": "Sem litologia registrada: ler cada amostra como vulcânica?"
 }
