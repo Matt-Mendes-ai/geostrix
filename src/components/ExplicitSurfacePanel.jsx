@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Crosshair, Move, Undo2, Trash2, X as XIcon, Pencil } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-import { LOO_MAX_POINTS, explicitPoints, sectionLinesOf } from "../lib/explicitSurface.js"; // sectionLinesOf: #1691
+import { LOO_MAX_POINTS, explicitPoints, sectionLinesOf, explicitTrustNotes /* #4207 */ } from "../lib/explicitSurface.js"; // sectionLinesOf: #1691
 import { fitExplicitSurfaceAsync } from "../lib/explicitSurfaceClient.js"; // TASKS.csv #865
 import { upperNeighbour, lowerNeighbour, pileBelow as pileBelowOf, meshHeightLookup, clampUnder, orderAgainst } from "../lib/pileTops.js"; // TASKS.csv #2921; lowerNeighbour: #3113; pileBelow: #3115
 import { isopachBetween } from "../lib/isopach.js"; // TASKS.csv #3113
@@ -861,8 +861,9 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         const beyond = ` ${tr("{p} % of the surface lies beyond the inputs and is extrapolated (up to {d} m from the nearest).", { p: Math.round(q.beyondPct), d: Math.round(q.furthestM) })}${res.supportHull && q.beyondPct >= 0.5 ? ` ${tr("The extrapolated part is drawn darker.")}` : ""}`; // #977
         // TASKS.csv #4070 — the status is long (every thing that went into the build): the pane shows the first sentence and how much is extrapolated; the whole text (the leave-one-out miss, what went in) is its tooltip
         const first = tr("Built through {n} points ({picks} picks, {lines} section lines) in {ms} ms.", { n: res.n, picks: ep.picks, lines: ep.lines, ms });
-        const short = first + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}`;
-        setStatus({ ok: true, built: true, short, text: first + loo + beyond + " " + tr("{frame}{cut}", {
+        const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(""); // TASKS.csv #4207 — in the short status, not only the tooltip
+        const short = first + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
+        setStatus({ ok: true, built: true, short, text: first + loo + trust + beyond + " " + tr("{frame}{cut}", {
           frame: res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."),
           cut: res.groundCut ? tr(" Cut at the terrain.") : "",
         }) + (() => { const dxf = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length, drawn = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId !== "dxf").length; return (drawn ? ` ${tr("Includes {n} line(s) digitized on section images.", { n: drawn })}` : "") + (dxf ? ` ${tr("Includes {k} string(s) imported from DXF.", { k: dxf })}` : ""); })() /* #1959 — a DXF string is not a digitized line */ + (ep.mapLines ? ` ${tr("Includes {m} mapped contact line(s){g}.", { m: ep.mapLines, g: ep.guideLines ? tr(" and {g} dip guide line(s) (constructed, {d} m down-dip)", { g: ep.guideLines, d: Number(def.dipGuide?.depth) || 100 }) : "" })}` : "")

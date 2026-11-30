@@ -16091,5 +16091,7 @@
   "Read {code} as the cover and build": "اعتبر {code} الغطاء وابنِ",
   "Read {code} as an intrusion and build": "اعتبر {code} متداخلة وابنِ",
   "One setting first": "إعداد واحد أولاً",
-  "The best-fit plane of {n} logged bases of {code}.": "المستوى الأنسب لـ {n} قاعدة مسجّلة من {code}."
+  "The best-fit plane of {n} logged bases of {code}.": "المستوى الأنسب لـ {n} قاعدة مسجّلة من {code}.",
+  "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "كل مُدخل يُتنبّأ به من البقية يخطئ بـ {rms} م (RMS)، أكثر من تضاريس المدخلات نفسها ({r} م): فهي لا تحدّد السطح بينها.",
+  "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} زوج من النقاط تقع ضمن {d} م من بعضها وتختلف حتى {dz} م في الارتفاع، ما يُميل السطح بينها: خذ متوسط كل زوج أو احذف إحداهما."
 }

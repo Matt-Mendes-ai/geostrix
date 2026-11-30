@@ -16091,5 +16091,7 @@
   "Read {code} as the cover and build": "Lire {code} comme la couverture et construire",
   "Read {code} as an intrusion and build": "Lire {code} comme une intrusion et construire",
   "One setting first": "D'abord un réglage",
-  "The best-fit plane of {n} logged bases of {code}.": "Le plan le mieux ajusté de {n} bases décrites de {code}."
+  "The best-fit plane of {n} logged bases of {code}.": "Le plan le mieux ajusté de {n} bases décrites de {code}.",
+  "Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.": "Chaque donnée prédite à partir des autres manque de {rms} m RMS, plus que le relief propre des données ({r} m) : elles ne fixent pas la surface entre elles.",
+  "{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.": "{n} paire(s) de points sont à moins de {d} m l'un de l'autre et diffèrent jusqu'à {dz} m en hauteur, ce qui incline la surface entre eux : moyennez chaque paire ou retirez-en un."
 }

@@ -26,6 +26,15 @@ const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // TASKS.csv #869 — Douglas-Peucker in 3D: the indices of the vertices kept so no dropped vertex is more than tol from
 // the simplified line. Ends always stay, and so do corners (a corner sticks out of the chord), unlike every-k-th thinning.
+// TASKS.csv #4207 — the build's own warnings that belong in the pane's short status, not only its tooltip: a leave-one-out miss larger than the inputs'
+// relief (131 m RMS for picks spanning 72 m: they do not fix the surface between them) and close pairs of picks that tilt it. quality -> [sentence]
+export function explicitTrustNotes(q) {
+  const out = [];
+  if (q?.looRmsM != null && q.reliefM != null && q.looRmsM > Math.max(5, q.reliefM)) out.push(tr("Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.", { rms: q.looRmsM.toFixed(1), r: Math.round(q.reliefM) }));
+  if (q?.closePairs?.n) out.push(tr("{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.", { n: q.closePairs.n, d: Math.round(q.closePairs.withinM), dz: q.closePairs.maxDzM.toFixed(1) }));
+  return out;
+}
+
 export function simplifyLine(pts, tol) {
   const n = pts.length;
   if (n <= 2 || !(tol > 0)) return pts.map((_, i) => i);
@@ -414,6 +423,7 @@ export function fitExplicitSurface(points, { margin = null, marginBasis = "short
     hull = U.length >= 3 ? new Delaunay(Float64Array.from(uvw.flatMap((q) => [q[0], q[1]]))).hullPolygon() : null;
     if (hull) supportHull = { origin: F.origin.slice(), e1: F.e1.slice(), e2: F.e2.slice(), uv: hull.flat() };
     const wmin = Math.min(...W), wmax = Math.max(...W);
+    quality.reliefM = wmax - wmin; // TASKS.csv #4207 — the inputs' own relief, which the leave-one-out miss is read against
     const nGrid = node2.length / 2 - U.length;
     let outside = 0, kept = 0;
     const toHull = extent === "hull" && hull; // #2921
@@ -447,6 +457,10 @@ export function fitExplicitSurface(points, { margin = null, marginBasis = "short
         quality.looWorst = { src: p.src, ref: p.ref ?? null, hole: p.hole ?? null, md: p.md ?? null, x: p.x, y: p.y, z: p.z };
       }
     }
+    // TASKS.csv #4207 (Kendal review) — picks closer together than two cells (at least 20 m: two holes from one pad, 5 m apart) that differ in height tilt
+    // the surface between them (4.2 m over 5 m): counted so the pane can say so
+    const P = used.filter((q) => q.src === "pick"), lim = Math.max(20, 2 * Math.min(du, dv));
+    if (P.length <= 2000) { let n = 0, dz = 0; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { if (Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) < lim && Math.abs(P[i].z - P[j].z) > 1) { n++; dz = Math.max(dz, Math.abs(P[i].z - P[j].z)); } } if (n) quality.closePairs = { n, withinM: lim, maxDzM: dz }; }
   }
   const del = new Delaunay(Float64Array.from(node2));
   const nv = nodeW.length;
