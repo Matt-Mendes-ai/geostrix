@@ -24,8 +24,13 @@ export const unitAssumed = (header) => !/ppm|ppb|gpt|g\/t|pct|%/i.test(String(he
 // delimiter-separated token instead (the element symbol always leads a lab column name in every
 // real export seen so far — BESTEL, XRF, ICP, AA, and generic exports alike) is robust to whatever
 // comes after it, unit token present or not, method code or not.
+// TASKS.csv #4144 — a coordinate column is never an element: y_UTM9 / y_m / Y_NAD83 / N_UTM / Easting were read as yttrium (the northing,
+// 6,048,229 "ppm" on every rock) while the real Y_ppm was dropped. A bare x / y / e / n needs a datum, zone or metre word after it (a bare Y stays yttrium).
+const COORD_HEADER = /^(?:(?:x|y|z|e|n)[\s_-]*(?:utm\w*|mga\w*|nad\w*|wgs\w*|gda\w*|zone\w*|coords?|grid\w*|meters?|metres?|m|east\w*|north\w*)|utm[\s_-]*(?:x|y|e|n|east\w*|north\w*|zone\w*)\w*|east(?:ing)?|north(?:ing)?)$/i;
+export const isCoordinateHeader = (header) => COORD_HEADER.test(String(header || "").replace(/\(\s*(\w+)\s*\)/g, "_$1").trim()); // "Y (m)" -> "Y_m"; "Y (ppm)" -> "Y_ppm"
 export function isElementColumn(header) {
   if (!header) return false;
+  if (isCoordinateHeader(header)) return false; // #4144
   const ox = oxideOfHeader(header); // TASKS.csv #403 — "SiO2", "Al2O3 (%)", "Fe2O3T_pct" -> Si / Al / Fe
   if (ox) return ox.symbol;
   const cleaned = String(header).replace(/\(.*?\)/g, " "); // drop parenthetical units, e.g. "Au (ppm)"
