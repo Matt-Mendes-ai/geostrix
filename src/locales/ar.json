@@ -16015,5 +16015,7 @@
   "Dogleg {dl}° over {dMD} m between {depth} m and {depth2} m ({dls}°/30 m{v}, over {v2}°/30 m): a typo, a bad shot or a real deflection (wedge)?": "انحناء حاد {dl}° على {dMD} م بين {depth} م و{depth2} م ({dls}°/30 م{v}، فوق {v2}°/30 م): خطأ إدخال أم قراءة سيئة أم انحراف حقيقي (إسفين)؟",
   "{traceable} hole(s) have no survey data: drawn straight from the collar azimuth, dip and length.": "{traceable} ثقب بلا بيانات مسح: تُرسم مستقيمة من سمت الفوهة وميلها وطولها.",
   "IGRF-14 declination plus grid convergence": "الانحراف المغناطيسي IGRF-14 مع تقارب الشبكة",
-  "Not in the file: choose one.": "غير مذكور في الملف: اختر واحداً."
+  "Not in the file: choose one.": "غير مذكور في الملف: اختر واحداً.",
+  "{n} sheets joined.": "{n} أوراق مدمجة.",
+  "Left out, no hole or depths: {names}.": "مُستبعدة، بلا ثقب أو أعماق: {names}."
 }

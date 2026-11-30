@@ -10,6 +10,7 @@ import { makeCompositor } from "./compositeOnRead.js"; // TASKS.csv #2345
 import { makeLogReader } from "./logOnRead.js"; // TASKS.csv #3038
 import { normalizeCommaDecimals } from "./numberLocale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { stackedHeader } from "./stackedHeader.js"; // TASKS.csv #4146
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #3031
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { sl3ToTable } from "./sl3Table.js"; // TASKS.csv #4060 — Queensland's SL3 'H / D' tables
@@ -225,6 +226,20 @@ export function fastLogScan(text, logRead, dynamicTyping) {
   const f = lr.finish();
   return { data: f.sample, logTable: f.table, errors: [], meta: { fields, delimiter: d } };
 }
+// TASKS.csv #4146 — the first rows of a lab table read as stacked headers (method / element / unit, stackedHeader.js): the text with ONE header line (Cu_ppm, Al_pct ...)
+// in their place, or the text as it was. Only when the rows above the data hold no quote, so a line is a row.
+function stackedHeaderText(text) {
+  const head = text.slice(0, 100_000).split("\n").slice(0, 14).filter((l) => l.trim() !== "");
+  if (head.length < 4 || head.slice(0, 12).some((l) => l.includes('"'))) return text;
+  const joined = head.join("\n");
+  const del = [",", "\t", ";"].reduce((best, d) => (joined.split(d).length > joined.split(best).length ? d : best), ",");
+  const st = stackedHeader(head.map((l) => l.replace(/\r$/, "").split(del)));
+  if (!st) return text;
+  const lines = text.split("\n");
+  let seen = 0, i = 0;
+  while (i < lines.length && seen < st.dataStart) { if (lines[i].trim() !== "") seen++; i++; }
+  return [st.headers.map((h) => (h.includes(del) ? `"${h}"` : h)).join(del), ...lines.slice(i)].join("\n");
+}
 // TASKS.csv #3544 — the text's preparation (comments, a space-separated table, a preamble) and the per-header typing rule, shared by
 // parseTableText and parseTableTextSliced so the two read every file the same way
 function tablePrologue(text, comments) {
@@ -235,6 +250,7 @@ function tablePrologue(text, comments) {
   if (spaced != null) text = spaced;
   let preamble = 0, banner = false;
   ({ text, skipped: preamble, banner } = skipPreamble(text)); // #1666; banner: #1665
+  if (!sl3 && !banner) text = stackedHeaderText(text); // TASKS.csv #4146 — a lab certificate's method / element / unit rows are one header
   let headerless = 0;
   if (!sl3 && !preamble) { const h = addMissingHeader(text); if (h) { text = h.text; headerless = h.columns; } } // TASKS.csv #4067 — no header row: Column 1, Column 2 ...
   return { text, spaced, preamble, banner, sl3: sl3?.note || "", headerless };

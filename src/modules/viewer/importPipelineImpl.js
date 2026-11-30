@@ -1429,10 +1429,11 @@ export function makeImportPipeline(ctx, h) {
       for (const f of files) {
         if (!isXlsxName(f.name)) { expanded.push(f); continue; }
         try {
-          const { xlsxToCsvFilesAsync } = await import("../../lib/xlsx.js"); // #552; in a worker: #1671
+          const { xlsxToCsvFilesAsync, mergedNote } = await import("../../lib/xlsx.js"); // #552; in a worker: #1671
           const sheets = await xlsxToCsvFilesAsync(new Uint8Array(await f.arrayBuffer()), f.name);
           setNotices((p) => [...p, notice("{name}: {sheets} sheet(s) with data — {v}. Each is imported like a CSV.", { name: f.name, sheets: sheets.length, v: sheets.map((s) => `${s.sheet} (${s.rows})`).join(", ") })]);
           sheets.forEach((s) => expanded.push(new File([s.text], s.name, { type: "text/csv" })));
+          { const m = sheets.find((x) => x.merged)?.merged; const mn = m ? mergedNote(m) : ""; if (mn) setNotices((p) => [...p, `${f.name}: ${mn}`]); } // TASKS.csv #4146 — the hole sheets read as one table, the QAQC / statistics sheets left out
         } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: could not read the workbook ({message}).", { name: f.name, message: err.message }))]); }
       }
       files = expanded;

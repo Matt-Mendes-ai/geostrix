@@ -16015,5 +16015,7 @@
   "Dogleg {dl}° over {dMD} m between {depth} m and {depth2} m ({dls}°/30 m{v}, over {v2}°/30 m): a typo, a bad shot or a real deflection (wedge)?": "Dogleg de {dl}° en {dMD} m entre {depth} m y {depth2} m ({dls}°/30 m{v}, sobre {v2}°/30 m): ¿error de tipeo, medición mala o desviación real (cuña)?",
   "{traceable} hole(s) have no survey data: drawn straight from the collar azimuth, dip and length.": "{traceable} sondaje(s) no tienen datos de survey: se dibujan rectos con el azimut, la inclinación y el largo del collar.",
   "IGRF-14 declination plus grid convergence": "declinación IGRF-14 más la convergencia de grilla",
-  "Not in the file: choose one.": "No está en el archivo: elija uno."
+  "Not in the file: choose one.": "No está en el archivo: elija uno.",
+  "{n} sheets joined.": "{n} hojas unidas.",
+  "Left out, no hole or depths: {names}.": "Omitidas, sin sondaje ni profundidades: {names}."
 }

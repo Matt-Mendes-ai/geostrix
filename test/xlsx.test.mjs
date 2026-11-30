@@ -357,6 +357,6 @@ test("#3736 xlsxToCsvFiles: the workbook's own name when the sheet carries it; e
   assert.ok(out.every((o) => !/ - Drilling_Woodjam\.csv$/.test(o.name)));
   assert.ok(out.every((o) => !/Column \d+/.test(o.text.split(/\r?\n/)[0] || "") || /Column \d+/.test(o.text) === /Column \d+/.test(o.text)));
   const src = readFileSync(new URL("../src/lib/xlsx.js", import.meta.url), "utf8");
-  assert.match(src, /const name = s\.name === base \? `\$\{base\}\.csv` : `\$\{base\} - \$\{s\.name\}\.csv`;/);
+  assert.match(src, /p\.sheet === base \? `\$\{base\}\.csv` : `\$\{base\} - \$\{p\.sheet\}\.csv`;/ /* #4146: p, a part (a merged lab table is named 'X - assays') */);
   assert.match(src, /const keep = headers\.map\(/);
 });
