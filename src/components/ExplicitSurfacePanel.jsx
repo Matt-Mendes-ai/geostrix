@@ -1142,7 +1142,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
             <NumberInput min="0" step="1" value={imageSnapM} onChange={(n) => setImageSnapM(n)} style={{ ...numInput, width: 52 }} />{" m"}
           </label>
         )}
-        <div style={row}>
+        <div style={{ ...row, flexWrap: "wrap" }}>{/* TASKS.csv #4222 — Undo last pick, Undo, Redo, CSV, DXF, Delete were wider than the pane at every text size */}
           <button onClick={() => update({ picks: def.picks.slice(0, -1) })} disabled={!def.picks.length} className="gs-btn gs-btn--block" style={{ flex: 1, marginBottom: 0, opacity: def.picks.length ? 1 : 0.5 }}><Undo2 size={14} />{" "}{tr("Undo last pick")}</button>
           {/* TASKS.csv #892 — Undo / Redo always here (they used to appear only once a line existed), Ctrl+Z named */}
           <button onClick={undo} disabled={!canUndo} title={tr("Undo (Ctrl+Z) — picks, lines and settings")} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "5px 8px", opacity: canUndo ? 1 : 0.5 }}>{tr("Undo")}</button>
