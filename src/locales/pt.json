@@ -5978,7 +5978,7 @@
   "Below-cutoff core between two above-cutoff samples still folded into one intercept, diluting its grade.": "Testemunho abaixo do corte entre duas amostras acima do corte ainda reunido em uma interseção, diluindo o teor.",
   "Starting values: set the ones your report uses.": "Valores iniciais: defina os que o seu relatório usa.",
   "Include standards, blanks and duplicates. Left out by default so they cannot show as a false best intercept.": "Incluir padrões, brancos e duplicatas. Excluídos por padrão para não aparecerem como uma falsa melhor interseção.",
-  "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1).": "Subinterseções 'incluindo' neste corte maior, dentro da sua interseção (42 m @ 1.2, incluindo 6 m @ 5.1).",
+  "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.": "Subinterseções 'incluindo' neste corte maior, dentro da sua interseção (42 m @ 1.2, incluindo 6 m @ 5.1). Sem comprimento mínimo.",
   "A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.": "Um corte superior: o teor de cada amostra é limitado a este valor; o teor cortado aparece ao lado do não cortado.",
   "Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.": "Oculta interseções abaixo deste teor × comprimento (p. ex. grama-metros). 0 mostra todas.",
   "Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.": "Pondere os teores por metros, ou por metros × densidade de cada amostra (camada de gravidade específica). Sem densidade: a média das demais.",

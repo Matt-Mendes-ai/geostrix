@@ -5978,7 +5978,7 @@
   "Below-cutoff core between two above-cutoff samples still folded into one intercept, diluting its grade.": "لبّ دون حد القطع بين عينتين فوقه يبقى ضمن تقاطع واحد، فيخفّف عياره.",
   "Starting values: set the ones your report uses.": "القيم الابتدائية: اضبط ما يستخدمه تقريرك.",
   "Include standards, blanks and duplicates. Left out by default so they cannot show as a false best intercept.": "تضمين المعايير والفارغات والتكرارات. تُستبعد افتراضيًا كي لا تظهر كأفضل تقاطع زائف.",
-  "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1).": "تقاطعات فرعية «بما فيها» عند حد قطع أعلى، داخل تقاطعها (42 م @ 1.2، بما فيها 6 م @ 5.1).",
+  "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.": "تقاطعات فرعية «بما فيها» عند حد قطع أعلى، داخل تقاطعها (42 م @ 1.2، بما فيها 6 م @ 5.1). دون حد أدنى للطول.",
   "A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.": "حد أعلى: يُقيَّد عيار كل عينة بهذه القيمة؛ ويظهر العيار المقيّد بجانب غير المقيّد.",
   "Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.": "أخفِ التقاطعات دون هذا العيار × الطول (مثل غرام-متر). 0 يعرض الكل.",
   "Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.": "رجّح العيارات بالأمتار، أو بالأمتار × كثافة كل عينة (طبقة الوزن النوعي). بلا كثافة: متوسط الباقي.",

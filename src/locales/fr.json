@@ -5978,7 +5978,7 @@
   "Below-cutoff core between two above-cutoff samples still folded into one intercept, diluting its grade.": "Carotte sous le seuil entre deux échantillons au-dessus qui reste dans une seule intersection, diluant sa teneur.",
   "Starting values: set the ones your report uses.": "Valeurs de départ : réglez celles de votre rapport.",
   "Include standards, blanks and duplicates. Left out by default so they cannot show as a false best intercept.": "Inclure étalons, blancs et duplicatas. Exclus par défaut pour ne pas apparaître comme une fausse meilleure intersection.",
-  "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1).": "Sous-intersections « dont » à ce seuil plus haut, dans leur intersection (42 m @ 1.2, dont 6 m @ 5.1).",
+  "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.": "Sous-intersections « dont » à ce seuil plus haut, dans leur intersection (42 m @ 1.2, dont 6 m @ 5.1). Sans longueur minimale.",
   "A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.": "Un plafond : la teneur de chaque échantillon est limitée à cette valeur ; la teneur plafonnée apparaît à côté de la non plafonnée.",
   "Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.": "Masque les intersections sous cette teneur × longueur (p. ex. gramme-mètres). 0 les affiche toutes.",
   "Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.": "Pondérez les teneurs par mètres, ou par mètres × densité de chaque échantillon (couche de densité). Sans densité : la moyenne des autres.",
