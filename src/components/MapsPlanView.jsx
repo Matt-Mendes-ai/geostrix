@@ -669,7 +669,7 @@ export default function MapsPlanView() {
       </div>
       {fenceBox.status}
       {drawB && ( /* TASKS.csv #4288 — the corners clicked so far, a name, Save to Boundaries */
-        <div aria-label={tr("Draw boundary")} style={{ ...chip, right: 10, bottom: 40, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: 360 }} onMouseDown={(e) => e.stopPropagation()}>
+        <div aria-label={tr("Draw boundary")} style={{ ...chip, right: 10, bottom: 72 /* over the closed "Layers on the plan" */, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: 360 }} onMouseDown={(e) => e.stopPropagation()}>
           <span>{drawB.pts.length < 3 ? tr("Click the corners on the plan.") : tr("{n} corners", { n: drawB.pts.length })}</span>
           <input value={drawB.name} placeholder={`Drawn boundary ${boundaries.length + 1}` /* project data: English (#786) */} aria-label={tr("Name")} onChange={(e) => setDrawB((b) => ({ ...b, name: e.target.value }))} style={{ width: 130, fontSize: "var(--font-size-xs)" }} />
           <button className="gs-btn gs-btn--sm" disabled={!drawB.pts.length} onClick={() => setDrawB((b) => ({ ...b, pts: b.pts.slice(0, -1) }))}>{tr("Undo")}</button>
@@ -681,7 +681,7 @@ export default function MapsPlanView() {
           <button className="gs-btn gs-btn--sm" onClick={() => setDrawB(null)}>{tr("Cancel")}</button>
         </div>
       )}
-      {drawNote && !drawB && !measuring && <div role="status" style={{ ...chip, right: 10, bottom: 40, maxWidth: 340 }} onMouseDown={(e) => e.stopPropagation()}>{drawNote} <button data-btn-own="" type="button" aria-label={tr("Close")} onClick={() => setDrawNote("")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}>×</button></div>}
+      {drawNote && !drawB && !measuring && <div role="status" style={{ ...chip, right: 10, bottom: 72, maxWidth: 340 }} onMouseDown={(e) => e.stopPropagation()}>{drawNote} <button data-btn-own="" type="button" aria-label={tr("Close")} onClick={() => setDrawNote("")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}>×</button></div>}
       {measuring && ( /* TASKS.csv #2128 */
         <div role="status" aria-label={tr("Measured line")} style={{ ...chip, right: 10, bottom: 40, maxWidth: 340, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>
           {measured
