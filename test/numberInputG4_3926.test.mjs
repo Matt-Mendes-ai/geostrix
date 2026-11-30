@@ -47,7 +47,7 @@ test("#3926 G4 GeophysicsModule: silent clamps are min / max with the plain line
 test("#3926 G4 the last files: Number(x) || d became v only behind a min that blocks 0", () => {
   assert.match(read("components/FdemPane.jsx"), /<NumberInput style=\{num\} min=\{1\} step=\{1\} value=\{s\.every\}[^\n]*onChange=\{\(v\) => set\(\{ every: Math\.round\(v\) \}\)\}/);
   assert.match(read("components/LevellingPanel.jsx"), /<NumberInput min=\{1\} step=\{5\} value=\{radiusM\} onChange=\{\(v\) => setRadiusM\(v\)\}/);
-  assert.match(read("modules/RasterModule.jsx"), /<NumberInput value=\{Math\.round\(r\.elevation\)\}[^\n]*onChange=\{\(v\) => updateRaster\(r\.id, \{ elevation: v \}\)\}/);
+  assert.match(read("modules/RasterModule.jsx"), /<NumberInput value=\{Math\.round\(r\.elevation \* 10\) \/ 10[^\n]*onChange=\{\(v\) => updateRaster\(r\.id, \{ elevation: v \}\)\}/);
 });
 
 test("#3926 G4 a handler whose updater names its own `v` takes the typed value under another name (the level set's step, from and to)", () => {
