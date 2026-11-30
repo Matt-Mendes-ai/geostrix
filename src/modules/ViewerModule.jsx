@@ -7,6 +7,7 @@ import { sampleUserData, mappedOfSample } from "../lib/viewer/sampleTip.js"; // 
 import { markZoomedHole } from "./viewer/zoomMark.js"; // #3570
 import { useShowOnLoad } from "./viewer/useShowOnLoad.js"; // #3588 (1)
 import { azimuthNorthText } from "../lib/azimuthNorthText.js"; // #3588 (6)
+import { plannedWidthOf } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 const HoleFilterBar = lazyPart(() => import("./viewer/HoleFilterBar.jsx")); // TASKS.csv #4075 — startup size: drawn once the project has two or more holes
 import { useSurfaceChecks } from "./viewer/useSurfaceChecks.js"; import { useMcpViewActions } from "./viewer/useMcpViewActions.js"; import { useMcpModelActions } from "./viewer/useMcpModelActions.js"; /* #3932 */ import HiddenHolesNote from "./viewer/HiddenHolesNote.jsx"; import { publishHoleVisibility } from "../lib/holeVisibilityShare.js"; // #3555; #3605
 import { holesForFilter, holeSetsOf, fenceTracesOf } from "../lib/holeFilter.js"; // #1504; #1703; #3554; #3561
@@ -211,7 +212,7 @@ const SurfaceTonnage = lazyModal(() => import("./viewer/SurfaceTonnage.jsx")); /
 // TASKS.csv #1136 — off the startup chunk: the Targeting tab's planned-hole parts, the measure readout and the numeric
 // symbology editor load the first time they are shown
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx").then((m) => ({ default: m[name] })));
-const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks");
+const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
 import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, LayerRow, LayerQuickPanel, VoxelRangeRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx"; // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
@@ -1060,6 +1061,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [showSectionStrings, setShowSectionStrings] = useState(true); // TASKS.csv #519
   const [showSectionLines, setShowSectionLines] = useState(true); // TASKS.csv #1011
   const plannedMeshesRef = useRef({}); // id -> THREE.Group (line + toe marker)
+  const plannedFatRef = useRef(null); const [plannedFatReady, setPlannedFatReady] = useState(false); const plannedWidth = plannedWidthOf(project); // TASKS.csv #4165 — lib/viewer/plannedLine.js, loaded when a width above 1 is chosen
   const measureGroupRef = useRef(null); // TASKS.csv #121 — line/polygon + vertex markers for the active measurement
   const [implicitSurfaces, setImplicitSurfaces] = useState([]); // [{id, name, visible, vertexCount, faceCount}]
   const surfacesNowRef = useRef([]); surfacesNowRef.current = implicitSurfaces; const surfaceGrave = useRef(new Map()); // TASKS.csv #3494 — the removed surfaces kept for Undo
@@ -4651,6 +4653,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     });
     const { x: ox, y: oy, z: oz } = originRef.current;
     const PLANNED_COLOR = colors.planned; // TASKS.csv #1121 — one planned-hole colour in every view (was cyan 0x22c9e0)
+    // TASKS.csv #4165 — the width chosen in Targeting (project.plannedHoleWidth): 1 px is the thin dashed line alone; wider adds a band of that width under it (plannedLine.js)
+    const width = plannedWidth;
+    if (width > 1 && !plannedFatRef.current) import("../lib/viewer/plannedLine.js").then((m) => { plannedFatRef.current = m; setPlannedFatReady(true); });
+    const fat = width > 1 ? plannedFatRef.current : null;
     plannedHoles.forEach((hole) => {
       const prev = plannedMeshesRef.current[hole.id];
       if (prev) { group.remove(prev); prev.traverse((child) => { child.geometry?.dispose(); child.material?.dispose(); }); delete plannedMeshesRef.current[hole.id]; }
@@ -4667,6 +4673,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       );
       line.computeLineDistances(); // required for LineDashedMaterial to actually render dashed, not solid
       holeGroup.add(line);
+      if (fat) holeGroup.add(fat.plannedBand(pts, { color: PLANNED_COLOR, width })); // #4165 — the chosen width, a translucent band under the dashes
 
       const collarMarker = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 10), new THREE.MeshBasicMaterial({ color: PLANNED_COLOR }));
       collarMarker.position.set(pts[0].x, pts[0].y, pts[0].z);
@@ -4683,7 +4690,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       group.add(holeGroup);
       plannedMeshesRef.current[hole.id] = holeGroup;
     });
-  }, [plannedHoles, deferRound]);
+  }, [plannedHoles, deferRound, plannedWidth, plannedFatReady]); // the width: #4165
 
   // TASKS.csv #1342 — Mine Design linework in the view, drawn over the rock so a line inside a block model stays in sight
   const designGroupRef = useRef(null);
@@ -5576,7 +5583,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // modules/viewer/levelPlanBuild.js, which loads with the window; this is what it reads.
   const planCacheRef = useRef(null);
   const planCtx = () => ({ traces: tracesRef.current, visibleHoles, layerPrimitivesFor, primsVersion: primsVersion() /* #3298 */, cache: planCacheRef, layerVisible, layers, customLayers, customVisible, isRowVisible, effectiveColor, effectiveLabel,
-    voxelModels, voxelCellShown, colorForVoxelValue, origin: originRef.current, implicitSurfaces, implicitMeshes: implicitMeshesRef.current, plannedHoles, plannedHoleTrace,
+    voxelModels, voxelCellShown, colorForVoxelValue, origin: originRef.current, implicitSurfaces, implicitMeshes: implicitMeshesRef.current, plannedHoles, plannedHoleTrace, plannedWidth /* #4165 */,
     assayLegend: () => assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits }), projectValues: (sym) => assays.map((a) => a.values[sym]).filter((v) => v != null) }); // #1537
 
   // TASKS.csv — cross-section contact drawing. Every launched section is auto-registered in
@@ -6941,6 +6948,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                 <PlannedHoleRow key={hole.id} hole={hole} onUpdate={updatePlannedHole} onRemove={removePlannedHole} collars={collars} survey={survey} />
               ))}
             </div>
+            {plannedHoles.length > 0 && <PlannedWidthField />}{/* #4165 */}
             {plannedHoles.length > 0 && (<>
               <button onClick={() => exportPlannedHoles("csv")} className="gs-btn gs-btn--block" style={{ marginTop: 8 }} title={tr("Collar and toe in project coordinates and lat/lon, azimuth against grid, true and magnetic north (today's declination)")}><FileBarChart2 size={14} />{" "}{tr(plannedHoles.length === 1 ? "Export {n} planned hole to CSV" : "Export {n} planned holes to CSV", { n: plannedHoles.length })}</button>
               {/* TASKS.csv #397 */}

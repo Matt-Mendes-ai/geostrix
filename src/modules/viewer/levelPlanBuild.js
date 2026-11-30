@@ -139,7 +139,7 @@ export function* planBuild(ctx, rl, half, { holesOnly = false } = {}) {
     const tr = ctx.plannedHoleTrace(ph);
     if (!tr?.length) return;
     const runs = slabRuns(tr, zmin, zmax), pierce = piercePoints(tr, rl);
-    planned.push({ name: ph.name || ph.id, collar: [tr[0].x, tr[0].y], lines: tracePolylines(tr, runs), pierce, context: tr.map((p) => [p.x, p.y]) });
+    planned.push({ name: ph.name || ph.id, width: ctx.plannedWidth /* #4165 */, collar: [tr[0].x, tr[0].y], lines: tracePolylines(tr, runs), pierce, context: tr.map((p) => [p.x, p.y]) });
   });
   yield 0.97;
   const legendSeen = new Set(), legendItems = [];

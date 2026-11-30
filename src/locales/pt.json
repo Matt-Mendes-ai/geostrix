@@ -12620,7 +12620,6 @@
   "Over the {shown} of {total} holes shown.": "Sobre os {shown} de {total} furos mostrados.",
   "Filter holes by what they have": "Filtrar furos pelo que têm",
   "A positive dip points UP (negative = down): normal from an underground collar.": "Um mergulho positivo aponta para CIMA (negativo = para baixo): normal a partir de uma boca de furo subterrânea.",
-  "A positive dip points UP (negative = down): this hole would rise from the collar into the air. For a hole going down at {d}°, type -{d}.": "Um mergulho positivo aponta para CIMA (negativo = para baixo): este furo subiria da boca de furo para o ar. Para um furo descendo a {d}°, digite -{d}.",
   "Only the {shown} of {total} holes checked in StrixViewer": "Somente os {shown} de {total} furos marcados no StrixViewer",
   "A space ends a term: did you mean {term}? (_ stands for a space in a value.)": "Um espaço encerra um termo: você quis dizer {term}? (_ representa um espaço dentro de um valor.)",
   "Typed scale 1 :": "Escala digitada 1 :",
@@ -16021,5 +16020,6 @@
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de furo não têm colar: {ids}.",
   "Use the collars' ids: {list}.": "Usar os ids dos colares: {list}.",
   "Project CRS: not set.": "SRC do projeto: não definido.",
-  "Assays: not in yet.": "Análises: ainda não carregadas."
+  "Assays: not in yet.": "Análises: ainda não carregadas.",
+  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Um mergulho positivo aponta para CIMA (negativo = para baixo): este furo subiria da boca de furo. Para um furo descendo a {d}°, digite -{d}."
 }

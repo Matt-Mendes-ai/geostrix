@@ -35,6 +35,7 @@ import { drilledCollars } from "../lib/collarStatus.js"; // TASKS.csv #2976 — 
 import { traceSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { plannedWidthOf, PLANNED_WIDTH_MIN, PLANNED_WIDTH_MAX } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { predictionState, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
 // the same one-line wrapper ViewerModule keeps (see its plannedHoleTrace comment): holePlanning.plannedTrace builds every plan's trace
@@ -296,7 +297,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       </div>
       {seed && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 5px", lineHeight: 1.4 }}>{seed.azN > 0 ? tr("Dip / Length start from the {n} drilled holes (median), Az from the mean direction of the {m} inclined ones{spread}; each hole added is kept for the next.", { n: seed.n, m: seed.azN, spread: seed.azR != null && seed.azR < 0.7 ? tr(" (they point many ways: check it)") : "" }) : tr("Az / Dip / Length start from the {n} drilled holes (median); each hole added is kept for the next.", { n: seed.n })}{/* #3348 (4) */}</div>}{/* #2450 */}
       {Number(draft.dip) > 0 && Number(draft.dip) <= 90 && ( /* TASKS.csv #3600 — a positive dip is an up-hole here: 'Dip 60' from a ground collar gave a toe 130 m in the air, with no word (the rig CSV import asks) */
-        <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{underground ? tr("A positive dip points UP (negative = down): normal from an underground collar.") : tr("A positive dip points UP (negative = down): this hole would rise from the collar into the air. For a hole going down at {d}°, type -{d}.", { d: Number(draft.dip) })}</div>
+        <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{underground ? tr("A positive dip points UP (negative = down): normal from an underground collar.") : tr("A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.", { d: Number(draft.dip) })}</div>
       )}
       {shallow && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{tr("Dip {d}° is shallow: flatter than about {s}° a rig is hard to set up and the hole wanders. Use a dip you can drill, and solve the collar for it below.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</div>}{/* #1835 */}
       <MoreFold summary={tr("Aim at a target…")} data-fine-tune="plan-aim" open={aimOpen}>
@@ -564,6 +565,18 @@ function PredictionLine({ hole }) {
 // "click into place, no separate edit modal" pattern as AttributeTableModal's cells) since a planned
 // hole is a handful of numbers a geologist will realistically keep nudging while designing a
 // program, not a big enough object to warrant a whole edit modal like VoxelLegendEditor's.
+// TASKS.csv #4165 — Matt: "adjust the thickness of the drawn planned drill holes": their width in px in the 3D view, sections and level plans, kept with the project.
+// The section window's own "Hole width" words and range (#1131); no tooltip (less text).
+export function PlannedWidthField() {
+  const { project, setProjectPlannedHoleWidth } = useStore();
+  return (
+    <label data-planned-width="" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+      {tr("Hole width")}
+      <NumberInput min={PLANNED_WIDTH_MIN} max={PLANNED_WIDTH_MAX} step={1} value={plannedWidthOf(project)} onChange={(v) => setProjectPlannedHoleWidth(v)} style={{ width: 44, fontSize: "var(--font-size-sm)" }} /* labelled by its <label> */ />
+    </label>
+  );
+}
+
 export function PlannedHoleRow({ hole, onUpdate, onRemove, collars, survey }) { // #119 - collars/survey for the as-drilled comparison
   const [expanded, setExpanded] = useState(false);
   const raw = plannedHoleTrace(hole);

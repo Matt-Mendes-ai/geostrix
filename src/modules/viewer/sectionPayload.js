@@ -9,6 +9,7 @@ import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // 
 import { barLayers } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars
 import { corridorRuns, mdInRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
 import { corridorScatter } from "../../lib/sectionScatter.js"; // TASKS.csv #1807
+import { plannedWidthOf } from "../../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { sectionCustomLegendItems } from "../../lib/customColour.js"; // TASKS.csv #2669
 import { sectionNumericLegendItems } from "../../lib/sectionLegend.js"; // TASKS.csv #3413
 import { piercePoints as surfacePierces } from "../../lib/piercePoints.js"; // TASKS.csv #1009
@@ -261,7 +262,7 @@ export function makeSectionPayload(c) {
       if (!tr?.length || !tr.some((p) => distToSegment(p.x, p.y, a.x, a.y, b.x, b.y) <= corridor)) return;
       // TASKS.csv #1010 — with the depths along the planned trace (ticks and the end depth on the section) and where it
       // crosses the visible modelled surfaces (#1009), labelled with their depths
-      plannedOnSection.push({ name: h.name || h.id, trace: tr.map((p) => ({ x: p.x, y: p.y, z: p.z, md: p.md })), pierces: surfacePierces(tr, pierceSurfaces).map((q) => ({ x: q.x, y: q.y, z: q.z, md: q.md, name: q.surfaceName })) });
+      plannedOnSection.push({ name: h.name || h.id, width: plannedWidthOf(project) /* #4165 */, trace: tr.map((p) => ({ x: p.x, y: p.y, z: p.z, md: p.md })), pierces: surfacePierces(tr, pierceSurfaces).map((q) => ({ x: q.x, y: q.y, z: q.z, md: q.md, name: q.surfaceName })) });
     });
 
     const modelBackdrop = modelBackdropFor(a, b, secId, showTerrain, corridor); // #759
