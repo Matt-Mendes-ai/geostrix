@@ -8227,7 +8227,7 @@
   "Carbonate replacement (CRD / manto) Ag–Pb–Zn": "Reemplazo en carbonatos (CRD / manto) Ag–Pb–Zn",
   "* Azimuth and dip of the shallowest survey station: the collar record has none.": "* Azimut e inclinación de la estación de survey más somera: el registro del collar no los tiene.",
   "Suggested: this element's 90th percentile. Set the cutoff you report at.": "Sugerido: el percentil 90 de este elemento. Fije la ley de corte con la que informa.",
-  "{shown} of {total} samples drawn, spread evenly across {groups} hole(s)": "{shown} de {total} muestras dibujadas, repartidas por igual entre {groups} sondaje(s)",
+  "{shown} of {total} samples drawn, spread evenly.": "{shown} de {total} muestras dibujadas, repartidas por igual.",
   "Total in plan:": "Total en planta:",
   "Total in 3D:": "Total en 3D:",
   "Straight-line (3D):": "En línea recta (3D):",

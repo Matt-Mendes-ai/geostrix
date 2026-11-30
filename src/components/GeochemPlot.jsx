@@ -342,7 +342,7 @@ function SpiderPlot({ diagram, samples, elementUnits, colorBy, svgRef, describe 
     return samples.map((s) => ({ sample: s, profile: reeProfile(s, elementUnits, order, norm) }))
       .filter((l) => l.profile.some((p) => p.value != null));
   }, [samples, elementUnits, order, norm]);
-  const { shown, groups } = useMemo(() => spreadLines(lines, MAX_LINES, (l) => l.sample.hole_id ?? l.sample.sample_id ?? ""), [lines]);
+  const { shown } = useMemo(() => spreadLines(lines, MAX_LINES, (l) => l.sample.hole_id ?? l.sample.sample_id ?? ""), [lines]);
   const hiddenCount = lines.length - shown.length;
   const axis = useMemo(() => spiderAxis(order, shown.map((l) => l.profile)), [order, shown]); // #3224
   const posOf = new Map(axis.present.map((i, k) => [i, k])), m = Math.max(axis.present.length, 1);
@@ -402,7 +402,7 @@ function SpiderPlot({ diagram, samples, elementUnits, colorBy, svgRef, describe 
       <text x={16} y={H / 2} fill="#55606e" fontSize="11" textAnchor="middle" transform={`rotate(-90 16 ${H / 2})`}>{tr("Sample / normalizing value")}</text>
       {axis.dropped.length > 0 && <text x={PAD} y={H - 26} fill="#8a6a3a" fontSize={fontSizes.xs}>{tr("Not analysed in these samples, left off the axis: {list}", { list: axis.dropped.join(", ") })}</text>}{/* #3224 */}
       {hiddenCount > 0 && (
-        <text x={W - PAD} y={PAD - 10} fill="#8a6a3a" fontSize={fontSizes.xs} textAnchor="end">{tr("{shown} of {total} samples drawn, spread evenly across {groups} hole(s)", { shown: shown.length, total: lines.length, groups })}</text>
+        <text x={W - PAD} y={PAD - 10} fill="#8a6a3a" fontSize={fontSizes.xs} textAnchor="end">{tr("{shown} of {total} samples drawn, spread evenly.", { shown: shown.length, total: lines.length })}</text>
       )}
     </svg>
   );
