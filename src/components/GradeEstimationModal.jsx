@@ -78,6 +78,8 @@ import { useMcpEstimate } from "./useMcpEstimate.js"; // TASKS.csv #3932 batch 3
 export { estimateSettingsKey };
 // TASKS.csv #3273 — a semivariance with separators (22,800,000, not 22800000)
 const fmtSemi = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+v.toPrecision(3)));
+// TASKS.csv #4213 (Kendal review) — the blocks between holes whose samples surround them: the interpolated count less those estimated from one side
+export const surroundedOf = (sc) => Math.max(0, (sc?.interpolated || 0) - Math.min(sc?.interpolated || 0, sc?.oneSided || 0));
 export default function GradeEstimationModal({ modelArea = null /* #2544 */, assayStyle = null /* #3596: the holes' classes of each element */, assays: assaysProp, assayElements: assayElementsProp, layers, collars, survey, onAddModel, onClose, volumeShells = [], trend: modelTrend = null, groundAt = null, groundSource = null, checkedHoleIds = null, areaStrings = [] }) { // groundAt: TASKS.csv #803; groundSource "terrain" | "collars": #1616
   const { desurveyMethod, voxelModels, project, customLayers = [], updateVoxelModel, startProjectJob, isSameProject } = useStore(); // startProjectJob, isSameProject: #3953 // updateVoxelModel: #3596 // TASKS.csv #135 — estimation samples must sit on the same trace the 3D view draws; customLayers: #1571
   // TASKS.csv #1741 / #1708 (review #1645, Copley) — a numeric downhole log (mag susc, SG) or a numeric field of a custom layer (a SWIR
@@ -301,6 +303,18 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     setMethod("ok"); setVgModel(h.vgModel); setVgNugget(h.vgNugget); setVgSill(h.vgSill); setVgRange(h.vgRange);
     setVgSent({ from: h.vgFrom, model: h.vgModel, nugget: h.vgNugget, sill: h.vgSill, range: h.vgRange });
   }), [project, sourceKey, symbol]);
+  // TASKS.csv #4216 (Kendal review) — a variogram sent for Cu opened kriging with Cu's nugget, sill and range under Zn and Th (a sill of 32,070 ppm² on an element
+  // with one value): the variogram and the kriging choice belong to their element. Changing the element keeps them for the one left and restores the next one's
+  // own (or the default inverse distance: no variogram of another element is used)
+  const vgByElement = useRef({});
+  const switchElement = (next) => {
+    if (next === symbol) return;
+    vgByElement.current[symbol] = { method, vgModel, vgNugget, vgSill, vgRange, vgSent };
+    const own = vgByElement.current[next];
+    if (own) { setMethod(own.method); setVgModel(own.vgModel); setVgNugget(own.vgNugget); setVgSill(own.vgSill); setVgRange(own.vgRange); setVgSent(own.vgSent); }
+    else { if (method === "ok") setMethod("idw2"); setVgModel("spherical"); setVgNugget(""); setVgSill(""); setVgRange(""); setVgSent(null); }
+    setSymbol(next);
+  };
   const [running, setRunning] = useState(false);
 
   const qaqcExcludedCount = useMemo(() => assays.length - excludeQAQC(assays).length, [assays]);
@@ -530,7 +544,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!collars.length) { setError(tr("No collars loaded — nothing to estimate from.")); return; }
     // TASKS.csv #676 — with fewer samples than holes, no block can ever reach the hole rule (it just reported 0 blocks)
     if (maxSamples < minHoles) { setError(tr("Max samples per block ({maxSamples}) is below Min distinct holes ({minHoles}), so no block could ever be estimated. Raise Max samples or lower Min holes.", { maxSamples, minHoles })); return; }
-    if (!bounds) { setError(tr("Import hole lengths or survey records first: no loaded collar has a recorded length or survey data, so the grid has no depth to reach. GeoStrix will not assume one.")); return; }
+    if (!bounds) { setError(tr("Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.")); return; }
     if (!uns.ready) { setError(tr("Choose how the unsampled metres inside the sampled holes are read (and, for barren, type their value) before running.")); setProgress(null); return; } // #2417
     setRunning(true);
     const job = startProjectJob ? startProjectJob({ label: `${symbol} estimate`, cancel: () => abortRef.current?.abort() }) : noJob(); // TASKS.csv #3953 — after the early stops above
@@ -936,13 +950,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [stepAt, setStepAt] = useState(0);
   const col = { display: "flex", flexDirection: "column", gap: 14, width: "100%" };
   const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
-  const runLabel = running ? (stage ? tr("Running {el}… {v}", { el: stage, v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" }) /* #3014 */ : tr("Running… {v}", { v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" })) : result ? (added ? tr("Added ✓") : result.params?.set ? tr("Add the set ({n} block models)", { n: result.params.set.elements.length }) /* #3014 */ : result.supportCounts ? tr("Add as block model ({pct}% interpolated)", { pct: Math.round((100 * result.supportCounts.interpolated) / Math.max(1, result.blocksEstimated)) }) : tr("Add as block model")) : tr("Run estimation");
+  const runLabel = running ? (stage ? tr("Running {el}… {v}", { el: stage, v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" }) /* #3014 */ : tr("Running… {v}", { v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" })) : result ? (added ? tr("Added ✓") : result.params?.set ? tr("Add the set ({n} block models)", { n: result.params.set.elements.length }) /* #3014 */ : result.supportCounts ? tr("Add as block model ({pct}% interpolated)", { pct: Math.round((100 * surroundedOf(result.supportCounts)) / Math.max(1, result.blocksEstimated)) }) /* #4213 */ : tr("Add as block model")) : tr("Run estimation");
   const canRun = !(!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */);
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
 <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>{tr("Nearest-neighbour, inverse-distance, moving-least-squares or ordinary-kriging interpolation from composited assays. {collars} holes, {assays} raw intervals loaded.", { collars: collars.length, assays: assays.length })}{" "}{tr("{h} of the holes have {symbol} values{v}.", { h: assayedHoles.size, symbol, v: !includeQAQC && qaqcExcludedCount ? tr("; {q} QC sample(s) left out", { q: qaqcExcludedCount }) : "" })}{/* #2062 */}</div>
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.5 }}>{tr("Nearest neighbour, inverse distance and moving least squares are complete estimation methods (hover Method for what each suits); ordinary kriging weights the composites by a variogram. Kriging is point kriging at block centres; its variance measures the samples' layout, not the grade's uncertainty. A block with no sample in its search radius is left un-estimated.")}{" "}{trend
+          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.5 }}>{tr("Nearest neighbour, inverse distance and moving least squares are complete estimation methods; ordinary kriging weights the composites by a variogram, and its variance measures the samples' layout, not the grade's uncertainty. A block with no sample in its search radius is left un-estimated.")}{" "}{trend
               ? (trend.local ? <>{tr("The search is flat: {r} m across and {v} m up and down (typed in this dialog), there is", { r: trend.ratios.max, v: trend.ratios.min })}</> /* #2418 */
                 : trend === planeTrend ? <>{tr("The search follows the plane of the samples at or above {cutoff} {unit} (an ellipsoid; untick \"Search along the samples' plane\" for a sphere), there is", { cutoff: planeFit.cutoff.value, unit: gradeUnitLabel(symbol, unit) })}</> /* #3679 */
                 : <>{tr("The search follows the structural trend \"{name}\" (an ellipsoid; change it in 3D Modelling → Model settings → Structural trends), there is", { name: trend.name })}</>)
@@ -961,7 +975,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 {numericSources.map((s) => <option key={s.key} value={s.key}>{tr("{label} ({n} readings)", { label: s.label, n: s.n.toLocaleString() })}</option>)}
               </select>
             </label>}
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCapValue(NaN); setResult(null); }} style={inp}>{/* #1736 — a cap belongs to its element */}
+            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { switchElement(e.target.value); setCapValue(NaN); setResult(null); }} style={inp}>{/* #1736 — a cap belongs to its element; #4216 — and a variogram */}
                 {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s] || "ppm")})</option>)}{/* #2429 — g/t for gold, as the cap field */}
               </select>
             </label>
@@ -1072,9 +1086,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {/* TASKS.csv #259 — CV > 150% means a skewed, outlier-driven distribution: the classic setup
               for an uncapped bonanza assay driving IDW² over its whole search neighbourhood. */}
           {elementCV != null && elementCV > 150 && !(Number.isFinite(capValue) && capValue > 0) && (
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{p99Heavy ? tr("Choose a cap near the break in the metal-at-risk table above, and report the capped and uncapped models side by side: at a CV of {elementCV}%, an uncapped estimate overstates grade, and the usual 97.5th–99th percentile caps remove {pct}% of the metal here.", { pct: Math.round(p99Removes), elementCV: elementCV.toFixed(0) }) : tr("Set a cap (commonly the 97.5th–99th percentile) before trusting this result: at a CV of {elementCV}%, the distribution is skewed and an uncapped estimate overstates grade.", { elementCV: elementCV.toFixed(0) })}</div>
+            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{p99Heavy ? tr("Choose a cap near the break in the metal-at-risk table above; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.", { pct: Math.round(p99Removes), elementCV: elementCV.toFixed(0) }) : tr("Set a cap (commonly the 97.5th–99th percentile) before trusting this result: at a CV of {elementCV}%, the distribution is skewed and an uncapped estimate overstates grade.", { elementCV: elementCV.toFixed(0) })}</div>
           )}
-          {capAuto && Number.isFinite(capValue) && capValue > 0 && elementCV != null && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}>{tr("Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.", { cap: capValue, cv: elementCV.toFixed(0) })}{p99Heavy && Math.abs(capValue - Number(lengthWeightedPercentile(srcAssays, symbol, unit, elementUnits, 99)?.toPrecision(4))) < 1e-9 ? " " + tr("Choose a cut near the break in the metal-at-risk table above (it decides the ounces), and report the capped and uncapped models side by side.") : ""}</div>}{/* TASKS.csv #1573; #3783 */}
+          {capAuto && Number.isFinite(capValue) && capValue > 0 && elementCV != null && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}>{tr("Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.", { cap: capValue, cv: elementCV.toFixed(0) })}{p99Heavy && Math.abs(capValue - Number(lengthWeightedPercentile(srcAssays, symbol, unit, elementUnits, 99)?.toPrecision(4))) < 1e-9 ? " " + tr("Choose a cut near the break in the metal-at-risk table above (it decides the contained metal), and report the capped and uncapped models side by side.") : ""}</div>}{/* TASKS.csv #1573; #3783 */}
           {/* TASKS.csv #266 — same toggle Best Intercepts / Compositing / Grade Statistics already have. */}
           {pxrfLeft > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("{n} pXRF reading(s) left out: the grades here come from lab assays only.", { n: pxrfLeft })}</div>}{/* #1673 */}
           {qaqcExcludedCount > 0 && (
@@ -1148,7 +1162,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               </div>
             )}
             {searchFromSpacing && !searchTouched.current && searchRadius === searchFromSpacing && ellTrend && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr(searchFrom.at === "samples" ? "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical distance to the nearest sample of another hole)." : "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical spacing).", (() => { const ax = ellipsoidAxesM(searchFromSpacing, ellTrend.ratios); return { r: searchFromSpacing, a: Math.round(ax[0]), b: Math.round(ax[1]), c: Math.round(ax[2]), s: sphereFromSpacing, m: Math.round(searchFrom.medianM) }; })())}</div>}
-            {searchFromSpacing && !searchTouched.current && searchRadius === searchFromSpacing && !ellTrend && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{searchFrom.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m typical distance from a sample to the nearest sample of another hole, so a block between two holes reaches both.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) }) : tr("Search radius {r} m: 2.5 times the {m} m typical spacing, so a block between two holes reaches both.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) })}</div>}
+            {searchFromSpacing && !searchTouched.current && searchRadius === searchFromSpacing && !ellTrend && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{searchFrom.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m from a sample to the nearest sample of another hole.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) }) : tr("Search radius {r} m: 2.5 times the {m} m typical spacing, so a block between two holes reaches both.", { r: searchFromSpacing, m: Math.round(searchFrom.medianM) })}</div>}
             {!modelTrend && !planeTrend /* #3679 */ && !(Number(flatReach) > 0) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr("Isotropic: the search is a sphere, no structural trend is chosen for block estimation (Model settings › Structural trends › Used by).")}</div>}{/* TASKS.csv #3593 */}{/* #2420 */}
           <div style={row}>
             {/* TASKS.csv #2418 — a search flattened into the bedding, typed here (a structural trend chosen for block estimation takes its place) */}
@@ -1290,7 +1304,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               CSV case). With no radius every block gets estimated from the whole dataset, which is
               inherently expensive however well the search is indexed. */}
           {searchRadius === 0 && totalBlocksPreview > 25000 && (
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{tr("Set a search radius (50 m is the default) unless you want an unbounded first pass: with none, all {totalBlocksPreview} blocks are estimated from the whole dataset, even far from any sample, and the run can take a minute or more (Cancel stops it).", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>
+            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{tr("Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use the whole dataset, even far from any sample, and the run can take minutes.", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>
           )}
           {!collars.length && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("No collars loaded — import drillhole collars first.")}</div>}
 
@@ -1301,7 +1315,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               trace only, and the sample dataset can't trigger it — every Harry collar has a length).
               Stated inline instead, so the reason is visible without clicking anything. */}
           {collars.length > 0 && !bounds && (
-            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{tr("Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a recorded length or survey record, so the grid has no depth, and none is assumed.", { collars: collars.length })}</div>
+            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{tr("Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.", { collars: collars.length })}</div>
           )}
           {/* Also surfaced BEFORE a run, not just in the result block, so a partially-length-less
               dataset is visible while setting parameters rather than only afterwards. */}
@@ -1327,7 +1341,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {result && (
             <div data-mcp="estimate-result" /* #3932 batch 3: read by build_grade_estimate */ style={{ opacity: resultSig != null && resultSig !== settingsSig ? 0.5 : 1, padding: 10, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-strong)", display: "flex", flexDirection: "column", gap: 6 }}>
               {result.supportCounts && result.blocksEstimated > 0 && (() => { // TASKS.csv #1573 — the support split first, in plain words
-                const sc = result.supportCounts, n = result.blocksEstimated, pct = Math.round((100 * sc.interpolated) / n);
+                // TASKS.csv #4213 — the share said is of the blocks whose samples surround them: a block 'between holes' estimated from one side (oneSided) is said with the extrapolated
+                const sc0 = result.supportCounts, k = surroundedOf(sc0), sc = { ...sc0, interpolated: k, extrapolated: (sc0.extrapolated || 0) + (sc0.interpolated - k) }, n = result.blocksEstimated, pct = Math.round((100 * sc.interpolated) / n);
                 const one = result.singleHoleCells || 0, dom = result.dominatedCells || 0;
                 const tail = one || dom ? " " + tr("{one} rest on one hole and {dom} effectively on one hole.", { one: one.toLocaleString(), dom: dom.toLocaleString() }) : "";
                 return sc.interpolated > 0
@@ -1358,7 +1373,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   : tr("No block met the rules (a composite within {r} m, plus the minimum samples and {k} distinct holes). Raise the search radius first: the holes are {near}–{far} m from their nearest neighbour.", { r: Number.isFinite(r) && r > 0 ? r : "∞", k, near: spacing ? Math.round(spacing.nearestM) : "?", far: spacing ? Math.round(spacing.farthestM) : "?" })}</div>;
               })()}
               {result.cutOutsideArea > 0 && <div>{tr("{n} of those lie outside the string and were left out.", { n: result.cutOutsideArea.toLocaleString() })}</div>}{/* #1570 */}
-              {result.cutAboveGround > 0 && <div>{groundSource === "collars" ? tr("{n} of those are above the ground interpolated between the collars (no terrain) and were left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} of those are above the terrain surface and were left out.", { n: result.cutAboveGround.toLocaleString() })}</div>}{/* collars: #1932 */}
+              {result.cutAboveGround > 0 && <div>{groundSource === "collars" ? tr("{n} blocks above the ground interpolated between the collars (no terrain) were left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} blocks above the terrain surface were left out.", { n: result.cutAboveGround.toLocaleString() })}</div>}{/* collars: #1932 */}
               {/* TASKS.csv #258 */}
               {/* TASKS.csv #516 — say how MLS (linear) actually ran */}
               {result.variogram && (

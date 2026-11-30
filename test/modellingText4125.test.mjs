@@ -45,6 +45,6 @@ test("a repeated surface name carries its run's time as the app's clock writes i
 
 test("#4124 the Grade shell says in words when it holds under half of the composites above its cut-off", () => {
   const s = src("modules/viewer/panes/GradeShellPane.jsx");
-  assert.match(s, /\{res\.insideLow && <div role="status" data-inside-low=""[^>]*>\{tr\("Under half are inside: check the cut-off\."\)\}<\/div>\}/);
+  assert.match(s, /\{res\.insideLow && <div role="status" data-inside-low=""[^>]*>\{res\.thick \? tr\("Under half are inside: the cells are coarser than the runs\."\) [^:]*: tr\("Under half are inside: check the cut-off\."\)\}<\/div>\}/); // #4217: the run's own cause first
   assert.match(src("lib/paneSteps.js"), /insideLow: !!\(cs && cs\.above && cs\.inside \* 2 < cs\.above\)/);
 });

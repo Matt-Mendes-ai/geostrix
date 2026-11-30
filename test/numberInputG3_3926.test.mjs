@@ -53,7 +53,7 @@ test("ModellingPanes: empty keeps 'auto' / 'fit' / 'none' / 'cubic'; the clamps 
   assert.match(p, /allowEmpty value=\{veinDip === "" \|\| veinDip == null \? null : veinDip\} placeholder=\{tr\("fit"\)\} onChange=\{\(v\) => setVeinDip\(v == null \? "" : String\(v\)\)\}/);
   assert.match(p, /setNumericVariogram\(\(x\) => \(\{ \.\.\.x, \[k\]: v == null \? "" : String\(v\) \}\)\)/);
   // the cut-off and the cap: empty is NaN ('none'), as before
-  assert.match(p, /allowEmpty value=\{Number\.isFinite\(numericCutoff\) \? numericCutoff : null\} onChange=\{\(v\) => setNumericCutoff\(v == null \? NaN : v\)\}/);
+  assert.match(p, /allowEmpty min=\{numSrc \? null : 0[^}]*\} value=\{Number\.isFinite\(numericCutoff\) \? numericCutoff : null\} onChange=\{\(v\) => setNumericCutoff\(v == null \? NaN : v\)\}/);
   assert.match(p, /allowEmpty value=\{Number\.isFinite\(numericCapValue\) \? numericCapValue : null\} onChange=\{\(v\) => setNumericCapValue\(v == null \? NaN : v\)\}/);
   // the cell height: empty = cubic; 0 is refused by the min (it was cubic silently)
   assert.match(p, /allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\} placeholder=\{gt \? tr\("trend"\) : tr\("cubic"\)\} onChange=\{\(v\) => \{ setNumericCellHeight\(v == null \? "" : v\); setNumericBudgetHint\(null\); \}\}/);

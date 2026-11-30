@@ -169,5 +169,5 @@ test("(11) the dots' states in words beside the step's title; Skip only where it
 });
 
 test("the Rock layers card shows its own reason only while its own suggestion is ticked", () => {
-  assert.match(read("src/modules/viewer/guided/GuidedTool.jsx"), /\{sug\?\.reason && \(!tool\.multi \|\| keptSuggestion\) && <div/);
+  assert.match(read("src/modules/viewer/guided/GuidedTool.jsx"), /\{sug\?\.reason && keptSuggestion [^&]*&& <div/);
 });

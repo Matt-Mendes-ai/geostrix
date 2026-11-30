@@ -57,6 +57,11 @@ export function shellResult(surface, volume) {
     interpolated: total ? (Number(sc.interpolated) || 0) / total : null,
     volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
     okCounts: p.okCounts || null,
+    // TASKS.csv #4217 (Kendal review) — what the volume hangs on, from the run's own record (params.alongHoles, #3785 / #3876): the share held by one hole, and
+    // the shell's runs down the holes against the runs at the cut-off (a shell much thicker than its runs: the cells, not the cut-off)
+    oneHole: Number.isFinite(p.alongHoles?.oneHoleVolumeShare) ? p.alongHoles.oneHoleVolumeShare : null,
+    runsIn: Number.isFinite(p.alongHoles?.insideRunMedianM) ? p.alongHoles.insideRunMedianM : null, runsAt: Number.isFinite(p.alongHoles?.atCutoffRunMedianM) ? p.alongHoles.atCutoffRunMedianM : null,
+    thick: Number.isFinite(p.alongHoles?.insideRunMedianM) && Number.isFinite(p.alongHoles?.atCutoffRunMedianM) && p.alongHoles.insideRunMedianM >= 3 * p.alongHoles.atCutoffRunMedianM,
   };
 }
 

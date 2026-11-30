@@ -12,7 +12,7 @@ const at = keys.map((k) => m.indexOf(`key: "${k}"`)), end = m.indexOf("return <S
 const stepOf = (t, from = at[0]) => { const i = m.indexOf(t, from); if (i < 0) return "MISSING"; for (let k = keys.length - 1; k >= 0; k--) if (i >= at[k]) return i < end ? keys[k] : "outside"; return "before"; };
 
 const WHERE = {
-  data: ["setSourceKey(", "setSymbol(e.target.value)", "setSetPicked(", "setLogValues(", "setUseComposites(", "setCompositeLength(", "setMinCoverage(", "setCapValue(", "setIncludeQAQC(", "<DomainCaps", "<CapAuditHint", 'tr("Values on the floor")', "<UnsampledChoice", "<GeochemCompositingNote"],
+  data: ["setSourceKey(", "switchElement(e.target.value)" /* #4216 */, "setSetPicked(", "setLogValues(", "setUseComposites(", "setCompositeLength(", "setMinCoverage(", "setCapValue(", "setIncludeQAQC(", "<DomainCaps", "<CapAuditHint", 'tr("Values on the floor")', "<UnsampledChoice", "<GeochemCompositingNote"],
   search: ["setMethod(", "setVgModel(", "setVgNugget", "setSearchRadius(", "setFlatReach(", "setMinSamples(", "setMinHoles(", "setMaxSamples(", "setMaxPerHole(", "The reach of a high-grade composite"],
   blocks: ["setBelowGround(", "setShellPick(", "setPadding(", 'tr("Cell size (m, cubic)")', "setGridMode(", 'tr("Origin {axis}"', "setSamplesFrom(", "setClassifySupport(", "setBlockBudget("],
   run: ["gridPreview &&", "onClick={run}", "cancelRun", "addSupportModel", "addKvModel", "setGtOpen(true)", "<GradeTonnageModal", "<EstimateCheck", "weakFitAsk", 'data-mcp="estimate-result"'],

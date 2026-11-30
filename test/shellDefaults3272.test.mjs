@@ -30,7 +30,7 @@ test("wiring: the opening cutoff, the cap and the search from the holes the run 
   assert.equal((m.match(/(?:const|let) p90 = /g) || []).length, 1, "one proposal, for the element change and the opening");
   assert.match(m, /<ShellCapNote assays=\{shellAreaAssays/);
   assert.match(m, /cutoffPct\(numericCutoff, sym, unit\) != null && <div/);
-  assert.match(m, /shellSearchSet && numericSearchRadius === shellSearchSet\.r && <div[^>]*>\{shellSearchSet\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m typical distance from a sample to the nearest sample of another hole[^"]*", shellSearchSet\) : tr\("Search radius \{r\} m: 2\.5 times the \{m\} m typical spacing/);
+  assert.match(m, /shellSearchSet && numericSearchRadius === shellSearchSet\.r && <div[^>]*>\{shellSearchSet\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m from a sample to the nearest sample of another hole[^"]*", shellSearchSet\) : tr\("Search radius \{r\} m: 2\.5 times the \{m\} m typical spacing/);
   const c = src("modules/viewer/ShellCapNote.jsx");
   assert.match(c, /\}, \[symbol, cv, src, cutoff\]\);/); // the cut-off: #3781
   const rule = src("lib/viewer/shellCapRule.js"); // #3650 — the decision, asked by the note

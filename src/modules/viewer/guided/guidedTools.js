@@ -14,6 +14,7 @@ import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
+const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
 import { faultPlan, minutesOf } from "../../../lib/auto/autoFault.js";
 import { gempyRate } from "../../../lib/gempyLimits.js";
 import { barrenDefault, unsampledReady } from "../../../lib/unsampledFill.js";
@@ -347,7 +348,7 @@ export const GRADE = {
     const reasons = [...gs.reasons.filter((r) => r.field !== "box"), ...bm.reasons.filter((r) => r.field === "minHoles")];
     const notes = [...gs.notes, ...bm.notes];
     if (ctx.gradeTrend) reasons.push({ field: "trend", text: tr("It follows the trend set with the trend helper.") });
-    else notes.push(tr("No trend is set, so the shell grows the same way in every direction. If the grade runs one way, set a trend first."));
+    else notes.push(tr("No trend is set, so the shell grows the same way in every direction."));
     // TASKS.csv #3920 — the unsampled core inside the sampled holes: barren by default at half the lowest grade; the user's own choice if made
     const saved = getUnsampledChoice("gradeShell", sym);
     if (saved?.mode === "unknown") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).") });
@@ -366,20 +367,24 @@ export const GRADE = {
   ready: (api, v) => v.list.every((x, i) => String(api.numeric.now[i]) === String(x)),
   contacts: () => [],
   notes: () => [],
+  // TASKS.csv #4204 — every shell made is an open sheet of a few faces: the card does not say 'Built' (GuidedTool)
+  weak: (made, api) => made.length > 0 && made.every((s) => { const g = api?.meshOf?.(s.id)?.geometry; if (!g) return false; const mv = computeMeshVolume(g); return !mv.watertight && mv.triangleCount < WEAK_FACES; }),
   result(made, ctx, api) {
     const out = [];
     for (const s of made) {
       // the shell's enclosed volume, as the run's own message computes it (lib/volumetrics.js), from its mesh
       // the cell the run used: a run over the block budget refits it (#1416), said here instead of the cell chosen (#3922: the one set before the run)
       const chosen = Number(api?.numeric?.now?.[2]) > 0 ? Number(api.numeric.now[2]) : NUMERIC_CELL_DEFAULT;
-      if (Number(s.params?.cellSizeM) > chosen) out.push(tr("The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows (see the messages under the sidebar).", { c: s.params.cellSizeM, d: chosen }));
+      if (Number(s.params?.cellSizeM) > chosen) out.push(tr("The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.", { c: s.params.cellSizeM, d: chosen }));
       // #3922 — the grid round the grades, as the run made it (its record's gradeAreas), when it saved blocks
       const ga = s.params?.gradeAreas;
       if (ga?.nodes > 0 && ga.drilledNodes > 1.05 * ga.nodes) out.push(ga.grids === 1
-        ? tr("The grid covers only the ground within search of the grades above the cut-off: {n} blocks, not the {d} the drilled ground would need.", { n: fmtNum(ga.nodes), d: fmtNum(ga.drilledNodes) })
-        : tr("The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in {a} areas, not the {d} the drilled ground would need.", { n: fmtNum(ga.nodes), a: ga.grids, d: fmtNum(ga.drilledNodes) }));
-      const geo = api?.meshOf?.(s.id)?.geometry, vol = geo ? computeMeshVolume(geo).volumeM3 : Number(s.params?.volumeM3);
-      if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fmtNum(Number(vol.toPrecision(3))) }));
+        ? tr("The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.", { n: fmtNum(ga.nodes), d: fmtNum(ga.drilledNodes) })
+        : tr("The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.", { n: fmtNum(ga.nodes), a: ga.grids, d: fmtNum(ga.drilledNodes) }));
+      // TASKS.csv #4204 (Kendal review) — an open sheet of 2 faces was given '360,000 m³ above the cut-off': a volume only for a closed shell, else what was built
+      const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
+      if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
+      else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fmtNum(Number(vol.toPrecision(3))) }));
       if (s.closure === "artificial") out.push(tr("Part of this shell is closed at the search radius, so its volume depends on that radius as well as on the grades."));
     }
     out.push(tr("This is a picture of where the grade is, not a resource estimate. Tonnes and grade-tonnage are in All tools."));

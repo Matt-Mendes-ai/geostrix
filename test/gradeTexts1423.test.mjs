@@ -18,7 +18,7 @@ test("the texts say what the tools do now", () => {
   assert.ok(!/Kriged with a \{model\}/.test(g));
   const m = modellingPanesSource();
   assert.match(m, /[Ii]nterpolation onto a grid \(by the method chosen below\)/); // #3939: it now opens the sentence behind More
-  assert.match(m, /its progress and Cancel are in the status bar/);
+  assert.match(m, /every cell uses the whole dataset and the run can take minutes\./); // #4226: trimmed; the run still says it is slow, not that the window hangs
   assert.ok(!/window will be unresponsive/.test(m) && !/window will be unresponsive/.test(src("../src/help/pages/modelling.js")));
   const r = src("../src/modules/viewer/modellingRuns.js");
   assert.match(r, /notice\(!\(numericSearchRadius > 0\) \? "\\"\{label\}\\" was closed ARTIFICIALLY at the edge of the grid/);

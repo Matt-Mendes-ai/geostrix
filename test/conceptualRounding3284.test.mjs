@@ -29,7 +29,7 @@ test("the CSV keeps the whole figures", () => {
   assert.equal(out[0].tonnes, 2684);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    for (const k of ["Exact: {v}. Shown to three significant figures: a conceptual figure; the CSV keeps it whole.", "Tonnes and metal are shown to three significant figures (hover a figure for the exact sum; the CSV keeps it whole): they are conceptual."]) assert.ok(d[k], `${l}: ${k}`);
+    for (const k of ["Exact: {v}. Shown to three significant figures: a conceptual figure; the CSV keeps it whole.", "Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum."]) assert.ok(d[k], `${l}: ${k}`);
   }
 });
 
