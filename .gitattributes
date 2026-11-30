@@ -1,2 +1,5 @@
 # shell scripts run in Git Bash, which cannot run a script checked out with CRLF line ends: keep them LF on every checkout (scripts/heavy-lock.sh)
 *.sh text eol=lf
+
+# TASKS.csv #4092 - the .deb launcher is a shell script with no .sh name
+build/linux/geostrix-launcher text eol=lf

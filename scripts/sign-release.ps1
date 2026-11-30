@@ -11,12 +11,16 @@ SimplySign Desktop connected:
      installer, its uninstaller and its elevation helper (scripts/sign-win.cjs),
   4. checks every signature, writes SHA256SUMS.txt (latest.yml is written by electron-builder from the
      SIGNED installer, so the auto-updater's checksum matches what users download),
-  5. after you confirm, creates the GitHub release, uploads (latest.yml last), publishes and verifies it.
+  5. after you confirm, creates the GitHub release, uploads (latest.yml last), publishes and verifies it,
+  6. then (TASKS.csv #4092) attaches the Linux beta files - GeoStrix-<version>-linux-beta.AppImage and .deb, unsigned - from the Linux build's own
+     run for the tag, and adds their lines to SHA256SUMS.txt. Only when every job of that run passed; otherwise one line says why and nothing else changes:
+     the Windows release is already published and complete by then.
 
 Usage (from the repository root, at the tagged commit):
   powershell -ExecutionPolicy Bypass -File scripts\sign-release.ps1              # tag = v<package.json version>
   powershell -ExecutionPolicy Bypass -File scripts\sign-release.ps1 -Tag v0.1.53
   ... -DryRun                       # sign and package, but do not touch GitHub
+  ... -SkipLinux                    # leave the Linux beta files out
   ... -Yes                          # publish without asking (every check above still has to pass first)
   ... -UnpackedDir release\win-unpacked -DryRun   # test with a local build instead of the CI artifact
 
@@ -27,6 +31,7 @@ param(
   [string]$Thumbprint = "",
   [string]$UnpackedDir = "",
   [switch]$DryRun,
+  [switch]$SkipLinux,  # TASKS.csv #4092 - do not look for or attach the Linux beta files
   [switch]$Yes  # TASKS.csv #780 — publish without the y/N prompt: "release" in chat is the go-ahead
 )
 $ErrorActionPreference = "Stop"
@@ -150,6 +155,58 @@ function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$brows
   Write-Host "  unpacked $($zip.Name) from Downloads ($('{0:N0}' -f $zip.Length) bytes, the artifact GitHub built)"
 }
 
+# TASKS.csv #4092 (Linux beta) - the AppImage and the .deb come from the Linux workflow's OWN run for this tag (.github/workflows/linux.yml, a separate run beside the
+# Release one), so a Linux failure can never fail or delay the Windows release. They are not signed (Authenticode is Windows-only). This is called AFTER the Windows files are
+# published (a dry run: before it stops): it waits for that run if it is still going, takes the files only when EVERY job of the run passed, checks each file against the
+# checksums the run wrote, copies them into $files and adds their lines to SHA256SUMS.txt (LF line ends, so `sha256sum -c` reads it on Linux). It returns @{ ok; names } or
+# @{ ok = $false; why }, and never stops the script.
+function Get-LinuxBeta([string]$tag, [string]$files, [string]$repo, [string]$version, [int]$waitMinutes = 30) {
+  $dest = Join-Path (Split-Path $files) "linux-beta"
+  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+  $t0 = Get-Date
+  $run = $null
+  while ($true) {
+    $listed = (Probe { gh run list --repo $repo --workflow linux.yml --limit 30 --json databaseId,headBranch,event,status,conclusion }).out | Out-String
+    $runs = @()
+    if ($listed.Trim()) { $runs = @($listed | ConvertFrom-Json) }
+    $run = $runs | Where-Object { $_.headBranch -eq $tag -and $_.event -eq "push" } | Select-Object -First 1
+    $mins = ((Get-Date) - $t0).TotalMinutes
+    if ($run -and $run.status -eq "completed") { break }
+    if (-not $run -and $mins -gt 3) { return @{ ok = $false; why = "there is no Linux build run for $tag (linux.yml)" } }
+    if ($mins -gt $waitMinutes) { return @{ ok = $false; why = "the Linux build of $tag was still running after $waitMinutes minutes" } }
+    $state = "not started yet"
+    if ($run) { $state = $run.status }
+    Write-Host "  Linux build $state - checking again in 30 s"
+    Start-Sleep -Seconds 30
+  }
+  if ($run.conclusion -ne "success") { return @{ ok = $false; why = "the Linux build of $tag ended '$($run.conclusion)' (https://github.com/$repo/actions/runs/$($run.databaseId))" } }
+  Write-Host "  Linux build $($run.databaseId) succeeded; downloading its files"
+  $dl = Start-Process -FilePath "gh" -ArgumentList @("run", "download", "$($run.databaseId)", "--repo", $repo, "--name", "GeoStrix-linux-beta", "--dir", $dest) -NoNewWindow -PassThru
+  $null = $dl.Handle
+  if (-not $dl.WaitForExit(15 * 60 * 1000)) { try { $dl.Kill() } catch { }; return @{ ok = $false; why = "downloading the Linux files took more than 15 minutes" } }
+  $sumsFile = Join-Path $dest "SHA256SUMS-linux.txt"
+  if (-not (Test-Path $sumsFile)) { return @{ ok = $false; why = "the Linux build's artifact has no SHA256SUMS-linux.txt" } }
+  $linuxLines = @(Get-Content $sumsFile | Where-Object { $_.Trim() })
+  $names = @()
+  foreach ($line in $linuxLines) {
+    if ($line -match '^([0-9a-f]{64})  (GeoStrix-[0-9A-Za-z.-]+)$') {
+      $want = $Matches[1]; $name = $Matches[2]
+    } else { return @{ ok = $false; why = "a line of SHA256SUMS-linux.txt is not 'hash  name': $line" } }
+    $f = Join-Path $dest $name
+    if (-not (Test-Path $f)) { return @{ ok = $false; why = "the Linux artifact has no $name" } }
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLower() -ne $want) { return @{ ok = $false; why = "$name does not match its checksum (a bad download); not attached" } }
+    $names += $name
+  }
+  foreach ($need in @("GeoStrix-$version-linux-beta.AppImage", "GeoStrix-$version-linux-beta.deb")) {
+    if ($names -notcontains $need) { return @{ ok = $false; why = "the Linux artifact has no $need" } }
+  }
+  foreach ($n in $names) { Copy-Item (Join-Path $dest $n) (Join-Path $files $n) -Force }
+  $sumsPath = Join-Path $files "SHA256SUMS.txt"
+  $all = @(Get-Content $sumsPath | Where-Object { $_.Trim() -and $_ -notmatch 'linux-beta' }) + $linuxLines
+  [IO.File]::WriteAllText($sumsPath, (($all -join "`n") + "`n"), [Text.Encoding]::ASCII)
+  return @{ ok = $true; names = $names }
+}
+
 # ---- the certificate (SimplySign Desktop must be connected for its private key to appear)
 Step "Certificate"
 $certs = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.HasPrivateKey -and $_.Issuer -like "*Certum Code Signing*" -and $_.NotAfter -gt (Get-Date) }
@@ -249,6 +306,12 @@ $sums | Set-Content -Path (Join-Path $files "SHA256SUMS.txt") -Encoding ascii
 Get-ChildItem $files | ForEach-Object { Write-Host ("  {0,12:N0}  {1}" -f $_.Length, $_.Name) }
 Write-Host "All signatures valid and timestamped; latest.yml matches the signed installer."
 
+# TASKS.csv #4092 - a dry run of a real tag also fetches and checks the Linux beta files (not uploaded), so the whole path is proved before the release
+if ($DryRun -and -not $UnpackedDir -and -not $SkipLinux) {
+  Step "Linux beta files (dry run: fetched and checked, not uploaded)"
+  $lx = Get-LinuxBeta $Tag $files $repo $version
+  if ($lx.ok) { Write-Host "  Linux files ready: $($lx.names -join ', ')" } else { Write-Host "  The Linux beta files would NOT be attached: $($lx.why)" -ForegroundColor Yellow }
+}
 if ($DryRun) { Write-Host ""; Write-Host "Dry run: nothing was uploaded. Files are in $files" -ForegroundColor Green; exit 0 }
 
 # ---- publish
@@ -283,3 +346,38 @@ if ($check.isDraft -or $attached -ne $installer.Length -or -not ($check.assets |
 Total-Took # #4098
 Write-Host ""
 Write-Host "Published https://github.com/$repo/releases/tag/$Tag (signed)." -ForegroundColor Green
+
+# TASKS.csv #4092 - the Linux beta files, AFTER the Windows release is out and verified: whatever happens here, that release is already complete
+if (-not $SkipLinux) {
+  $script:stepName = $null # the Publish step's time was printed with the total above
+  Step "Linux beta files"
+  try {
+    $lx = Get-LinuxBeta $Tag $files $repo $version
+    if (-not $lx.ok) {
+      Write-Host "  The Linux beta files were NOT attached to ${Tag}: $($lx.why)" -ForegroundColor Yellow
+      Write-Host "  The Windows release above is published and complete. (To attach them later: gh release upload $Tag <the two files> --repo $repo)"
+    } else {
+      $up = @($lx.names | ForEach-Object { Join-Path $files $_ }) + (Join-Path $files "SHA256SUMS.txt")
+      gh release upload $Tag $up --repo $repo --clobber
+      if ($LASTEXITCODE -ne 0) { Write-Host "  Uploading the Linux files failed; the Windows release is not affected." -ForegroundColor Yellow }
+      else {
+        $have = @((gh release view $Tag --repo $repo --json assets | ConvertFrom-Json).assets | ForEach-Object { $_.name })
+        $missing = @($lx.names | Where-Object { $have -notcontains $_ })
+        if ($missing.Count) { Write-Host "  Not on the release after the upload: $($missing -join ', ')" -ForegroundColor Yellow }
+        else {
+          Write-Host "  Attached (unsigned): $($lx.names -join ', '); SHA256SUMS.txt now lists them too." -ForegroundColor Green
+          # the release notes get one Linux paragraph, only now that the Linux files are really there; the notes as they stand (they may have been edited) are read back and kept
+          $linuxNote = ('**Linux beta:** on Ubuntu or Debian, download **GeoStrix-{0}-linux-beta.deb** and install it with `sudo apt install ./GeoStrix-{0}-linux-beta.deb`. It is the recommended Linux download: its Chromium sandbox works on Ubuntu 22.04 and 24.04. **GeoStrix-{0}-linux-beta.AppImage** is for other distributions: it needs libfuse2 (libfuse2t64 on Ubuntu 24.04), and where the system limits user namespaces, such as a stock Ubuntu 24.04, it runs WITHOUT the Chromium sandbox. The Linux files are not signed, and Linux has no automatic updates yet: download new versions from this page. Checksums: SHA256SUMS.txt.' -f $version)
+          $body = [string](gh release view $Tag --repo $repo --json body | ConvertFrom-Json).body
+          if ($LASTEXITCODE -eq 0 -and $body -notmatch 'Linux beta') {
+            $notesFile2 = Join-Path $work "release-notes-linux.md"
+            [System.IO.File]::WriteAllText($notesFile2, ($body.TrimEnd() + "`n`n" + $linuxNote), (New-Object System.Text.UTF8Encoding $false))
+            gh release edit $Tag --repo $repo --notes-file $notesFile2
+            if ($LASTEXITCODE -ne 0) { Write-Host "  The release notes were not updated with the Linux paragraph; the files are attached." -ForegroundColor Yellow }
+          }
+        }
+      }
+    }
+  } catch { Write-Host "  The Linux beta step failed (the Windows release is not affected): $($_.Exception.Message)" -ForegroundColor Yellow }
+  Total-Took # the Linux step's own time, and the total with it; the Windows release's total is the line above
+}

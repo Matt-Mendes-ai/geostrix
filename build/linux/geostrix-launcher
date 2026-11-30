@@ -1,0 +1,6 @@
+#!/bin/sh
+# TASKS.csv #4092 (Linux beta) - what /usr/bin/geostrix runs on a machine where user namespaces cannot carry Chromium's sandbox (see build/linux/after-install.sh): the program
+# with the switch that skips the user-namespace sandbox, so the setuid chrome-sandbox beside it is used instead. The switch has to be on the command line: the program reads it
+# before its own code runs. `exec`, so the program is this process (signals and exit codes reach it directly).
+here="$(dirname "$(readlink -f "$0")")"
+exec "$here/geostrix" --disable-namespace-sandbox "$@"

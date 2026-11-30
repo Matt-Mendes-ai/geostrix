@@ -7,23 +7,30 @@
 // Windows, the packaged resources/app.asar is rendered by the plain Electron binary (npm's `electron`), which takes those switches. The Python engine is the
 // frozen one the AppImage carries: GEOSTRIX_FROZEN_SIDECAR (a development run only, electron/platformPaths.js) points main.js at it, so the app's own
 // start-on-first-use path (window.desktop.ensureSidecar) is what starts it. The second mode then starts the real, installed-style program with no
-// debugging switches and only proves it runs. `--no-sandbox` is the CI runner's (no SUID helper, and Ubuntu 24.04 limits user namespaces).
+// debugging switches and only proves it runs. `--no-sandbox` is the CI runner's for the AppImage and the plain npm Electron (no SUID helper, and Ubuntu 24.04 limits user
+// namespaces). TASKS.csv #4092 phase 2: `--stay --sandbox /usr/bin/geostrix` starts the INSTALLED .deb with the sandbox on and checks its renderers carry a seccomp
+// filter; `--record` makes the same run print what happened and exit 0 (the AppImage on 24.04, only to know what to tell users).
 //
 // Every check is printed PASS or FAIL and the run goes on after a failure where it can, so one CI round shows everything that is wrong. Exit 0 only when all pass.
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { packageProblems } from "./asar-contents.mjs";
 import { createHmac, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const argv = process.argv.slice(2);
 const stay = argv[0] === "--stay";
 if (stay) argv.shift();
+// TASKS.csv #4092 phase 2 — `--stay --sandbox`: no --no-sandbox, as the installed .deb is started; the checks then also prove the sandbox is really on. `--record`: print the
+// result as facts and exit 0 whatever happened (the AppImage on Ubuntu 24.04, where a failure is the expected and only wanted for the release note)
+const sandboxOn = stay && argv[0] === "--sandbox";
+if (sandboxOn) argv.shift();
+const record = stay && argv[0] === "--record";
+if (record) argv.shift();
 const target = argv[0];
-if (!target) { console.error("usage: node scripts/smoke-linux.mjs <linux-unpacked folder> [out folder]\n       node scripts/smoke-linux.mjs --stay <AppImage or binary> [seconds] [out folder]"); process.exit(2); }
+if (!target) { console.error("usage: node scripts/smoke-linux.mjs <linux-unpacked folder> [out folder]\n       node scripts/smoke-linux.mjs --stay [--sandbox] [--record] <AppImage or binary> [seconds] [out folder]"); process.exit(2); }
 const staySeconds = stay ? Number(argv[1] || 25) : 0;
 const outDir = path.resolve((stay ? argv[2] : argv[1]) || "smoke-out");
 mkdirSync(outDir, { recursive: true });
@@ -39,8 +46,8 @@ function finish(extra = "") {
   const failed = results.filter((r) => !r.ok);
   try { writeFileSync(path.join(outDir, stay ? "stay-summary.json" : "smoke-summary.json"), JSON.stringify({ results, extra }, null, 1)); } catch (_) { /* the log is on screen */ }
   console.log(`\n${results.length - failed.length} passed, ${failed.length} failed${extra ? `. ${extra}` : ""}`);
-  if (failed.length) console.log(`FAILED: ${failed.map((r) => r.name).join("; ")}`);
-  process.exit(failed.length ? 1 : 0);
+  if (failed.length) console.log(`FAILED: ${failed.map((r) => r.name).join("; ")}${record ? " (recorded, not a failure of this run)" : ""}`);
+  process.exit(failed.length && !record ? 1 : 0);
 }
 const killTree = (child) => { try { process.kill(-child.pid, "SIGTERM"); } catch (_) { try { child.kill("SIGTERM"); } catch (_2) { /* gone */ } } };
 const killHard = (child) => { try { process.kill(-child.pid, "SIGKILL"); } catch (_) { try { child.kill("SIGKILL"); } catch (_2) { /* gone */ } } };
@@ -50,16 +57,36 @@ if (stay) {
   const exe = path.resolve(target);
   if (!existsSync(exe)) { check("the program exists", false, exe); finish(); }
   let log = "", exited = null;
-  const child = spawn(exe, ["--no-sandbox", "--disable-gpu"], { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" } });
+  const child = spawn(exe, sandboxOn ? ["--disable-gpu"] : ["--no-sandbox", "--disable-gpu"], { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" } });
   child.stdout.on("data", (d) => { log += d; }); child.stderr.on("data", (d) => { log += d; });
   child.on("exit", (code, sig) => { exited = { code, sig }; });
   child.on("error", (e) => { exited = { code: -1, sig: String(e.message) }; });
   for (let i = 0; i < staySeconds && !exited; i++) await wait(1000);
-  check(`the program starts and stays running for ${staySeconds} s`, !exited, exited ? `exited early: code ${exited.code} ${exited.sig || ""}` : "");
-  const fatal = log.split("\n").filter((l) => /error while loading shared libraries|cannot open shared object|FATAL:|Segmentation fault|Illegal instruction|No usable sandbox|Failed to launch|Trace\/breakpoint/i.test(l)).slice(0, 8);
-  check("no fatal start-up line in its output", fatal.length === 0, fatal.join(" | "));
+  const stayed = !exited;
+  check(`the program starts and stays running for ${staySeconds} s${sandboxOn ? " (sandbox on)" : ""}`, stayed, exited ? `exited early: code ${exited.code} ${exited.sig || ""}` : "");
+  const fatal = log.split("\n").filter((l) => /error while loading shared libraries|cannot open shared object|FATAL:|Segmentation fault|Illegal instruction|No usable sandbox|SUID sandbox|setuid_sandbox|namespace sandbox|sandbox.*(denied|failed|not (configured|usable|supported))|Failed to launch|Trace\/breakpoint/i.test(l)).slice(0, 8);
+  check(sandboxOn ? "no fatal or sandbox line in its output" : "no fatal start-up line in its output", fatal.length === 0, fatal.join(" | "));
+  // TASKS.csv #4092 phase 2 — with the sandbox on, the renderer processes must really be sandboxed: Linux shows a seccomp filter (Seccomp: 2) on them and none was given --no-sandbox
+  let sandboxed = [];
+  if (sandboxOn && stayed) {
+    let pids = [];
+    try { pids = execFileSync("pgrep", ["-f", "--", "--type=renderer"], { encoding: "utf8" }).split(/\s+/).filter(Boolean); } catch (_) { /* none */ }
+    for (const pid of pids) {
+      try {
+        const st = readFileSync(`/proc/${pid}/status`, "utf8"), cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8").replace(/\0/g, " ");
+        sandboxed.push({ pid, seccomp: (st.match(/^Seccomp:\s*(\d)/m) || [])[1], noNewPrivs: (st.match(/^NoNewPrivs:\s*(\d)/m) || [])[1], noSandboxFlag: /--no-sandbox/.test(cmd) });
+      } catch (_) { /* gone */ }
+    }
+    check("its renderer processes run sandboxed (a seccomp filter, no --no-sandbox)", sandboxed.length > 0 && sandboxed.every((p) => p.seccomp === "2" && !p.noSandboxFlag), JSON.stringify(sandboxed));
+  } else if (sandboxOn) check("its renderer processes run sandboxed (a seccomp filter, no --no-sandbox)", false, "the program was not running");
   writeFileSync(path.join(outDir, "stay.log"), log);
-  killTree(child); await wait(1500); killHard(child);
+  // SIGTERM to the program's own process (what `kill <pid>` does), not to its whole group: a sandboxed program has helper processes (the zygote), and killing them in the same
+  // instant made the main process end with SIGTRAP in linux-ci-5, which says nothing about how it quits when it is asked
+  try { child.kill("SIGTERM"); } catch (_) { /* gone */ }
+  for (let i = 0; i < 12 && stayed && !exited; i++) await wait(1000); // SIGTERM: it must quit by itself, not be killed
+  if (stayed) check("it quits when asked (SIGTERM)", !!exited, exited ? `code ${exited.code} ${exited.sig || ""}` : "still running after 12 s");
+  killHard(child);
+  if (record) console.log(`FACT: started ${sandboxOn ? "with" : "without"} the sandbox; ${stayed ? `stayed up ${staySeconds} s` : `exited early (code ${exited?.code} ${exited?.sig || ""})`}; sandbox/fatal lines: ${fatal.length ? fatal.join(" | ") : "none"}; renderers: ${JSON.stringify(sandboxed)}`);
   finish(`output ${log.length} bytes (stay.log)`);
 }
 
@@ -74,6 +101,7 @@ check("the package has its program (geostrix)", !!bin, bin || `none in ${dir}: $
 check("the package keeps its bundled samples", existsSync(path.join(dir, "resources", "sample_data", "wa_uranium", "collars.csv")));
 // TASKS.csv #4092 — every file the main process loads from electron/ is in the package (see scripts/asar-contents.mjs)
 {
+  const { packageProblems } = await import("./asar-contents.mjs"); // lazy: it needs @electron/asar (node_modules), which the install jobs' --stay mode does not have
   const problems = existsSync(asar) ? packageProblems({ asarPath: asar, resourcesDir: path.join(dir, "resources"), repoDir: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") }) : ["no app.asar"];
   check("the package holds every file the main process loads", problems.length === 0, problems.join("; "));
 }
