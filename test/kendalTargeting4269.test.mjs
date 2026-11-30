@@ -54,7 +54,7 @@ test("#4269 Max. length starts from the drilled median, and an empty result says
   assert.match(d, /\[maxLength, setMaxLength\] = useState\(null\)/);
   assert.match(d, /Math\.max\(100, Math\.round\(L\[L\.length >> 1\] \/ 50\) \* 50\)/);
   assert.match(d, /: noFitText\(result\)\}/);
-  assert.match(d, /No hole fits: \{t\} of \{n\} are twins, \{b\} beyond the drilling\. Raise Max\. length, lower Min\. spacing, or add a pad\./);
+  assert.match(d, /No hole fits: \{t\} of \{n\} are twins, \{b\} beyond the drilling\. Raise Max\. length or add a pad\./);
   const med = (L) => { const s = [...L].sort((a, b) => a - b); return Math.max(100, Math.round(s[s.length >> 1] / 50) * 50); };
   assert.equal(med([395, 508, 605, 450, 530]), 500, "holes of 395 to 605 m: 500, not the fixed 250");
 });
@@ -74,10 +74,10 @@ test("#4271 a handed-over target opens the Direction step and says what arrived;
   const s = read("src/components/PlannedHoleParts.jsx");
   assert.match(s, /requestStep\("plan", "direction"\);/);
   assert.match(s, /requestStep\("plan", "collar"\); \/\/ #4271/);
-  assert.match(s, /Target from the place you chose: E \{x\}, N \{y\}\. Type its Elev to solve\./);
+  assert.match(s, /Target: E \{x\}, N \{y\}\. Type its Elev\./);
   assert.match(s, /\{handNote && <div role="note" data-hand-note=""/);
   assert.match(s, /Needs the target's E, N and Elev\./);
-  assert.match(s, /Needs the target's E, N and Elev, and the azimuth and dip\./);
+  assert.match(s, /Needs the target, azimuth and dip\./);
 });
 
 test("#4273 the pierce table's closed-solid heading and run cells wrap instead of ending in an ellipsis", () => {
@@ -114,7 +114,7 @@ test("#4287 (4) (5) (6) (12) the planned collar slips: the pattern's wording fol
   const p = read("src/components/PlannedHoleParts.jsx");
   assert.match(p, /setCollarNote\(\{ warn: true, text: farText\(fc\) \}\); setPickInForm\(false\);/);
   assert.match(p, /lastSolved\.current && Number\(draft\.x\) === lastSolved\.current\[0\] && Number\(draft\.y\) === lastSolved\.current\[1\]\) setDraft\(\(p\) => \(\{ \.\.\.p, x: "", y: "", z: "" \}\)\)/);
-  assert.match(p, /Elev \{z\} is the collar's own; the terrain reads \{g\} m here\./);
+  assert.match(p, /Terrain here: \{g\} m\./);
 });
 
 test("#4287 (7) (8) (11) a Max at or above the model's highest block does not name the shell's range; the open-mesh line says the way on; length-weighted is said", () => {

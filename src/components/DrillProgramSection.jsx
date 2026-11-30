@@ -94,7 +94,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   });
   // TASKS.csv #4269 — when nothing fits, the line says why and what to change (it was in the folded More: 'From 72 candidates (72 twins …)')
   const noFitText = (r) => {
-    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length, lower Min. spacing, or add a pad.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
+    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
   };
   const suggest = () => runWith(currentInputs(), null);
   // TASKS.csv #3962 (P3) — a saved program re-run on today's data, as many holes as it still has to drill: What changed against them
@@ -224,7 +224,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
         <summary style={{ cursor: "pointer" }}>{tr("Angles and limits: up to {n} holes", { n: maxHoles })}</summary>
       <div style={row}>
         <label style={label}>{tr("Azimuth step (°)")}<NumberInput value={azStep} min={5} max={180} onChange={setAzStep} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("A comma separates dips: write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
+        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
         <label style={label}>{tr("Max. length (m)")}<NumberInput value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} style={{ width: "100%" }} /></label>
       </div>
       <div style={row}>

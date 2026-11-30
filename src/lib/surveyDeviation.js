@@ -31,5 +31,5 @@ export function surveyDeviation(survey, { minSpanM = 30, maxDip = 85, collars = 
   }
   if (!lifts.length) return null;
   const med = (v) => { const s = v.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-  return { lift: med(lifts), drift: med(drifts), holes: lifts.length, spanMin: Math.round(Math.min(...spans)), spanMax: Math.round(Math.max(...spans)) };
+  return { lift: med(lifts), drift: med(drifts), holes: lifts.length, spanMin: Math.round(spans.reduce((a, v) => (v < a ? v : a), Infinity)), spanMax: Math.round(spans.reduce((a, v) => (v > a ? v : a), -Infinity)) };
 }

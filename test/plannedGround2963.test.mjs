@@ -15,7 +15,7 @@ test("#2963 a blank Elev takes the ground; a typed one is kept; with no ground t
   assert.deepEqual(r.holes.map((h) => [h.name, h.z, !!h.zFromGround]), [["A", 430.1, true], ["B", 441.5, false]]);
   assert.equal(r.zFromGround, 1);
   assert.deepEqual(plannedHolesFromRows(...s).skipped, [{ row: 2, why: "z" }], "no ground: skipped");
-  assert.deepEqual(plannedHolesFromRows(...s, { groundAt: () => NaN }).skipped, [{ row: 2, why: "z" }], "no ground there: skipped");
+  assert.deepEqual(plannedHolesFromRows(...s, { groundAt: () => NaN }).skipped, [{ row: 2, why: "z", tooFar: true }], "no ground there: skipped");
 });
 
 test("#2963 a sheet with no elevation column at all (Hole / E / N / Depth of a vertical program) takes the ground for every row", () => {

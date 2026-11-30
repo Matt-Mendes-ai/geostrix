@@ -91,6 +91,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const [draft, setDraft] = useState(() => ({ name: "", x: "", y: "", z: "", azimuth: seed?.azimuth ?? 0, dip: seed?.dip ?? -60, length: seed?.length ?? 100 }));
   // TASKS.csv #3347 — the next id of the project's own series, offered for a blank name (the drilled ids and the planned names so far)
   const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey } = useStore();
+  // TASKS.csv #4285 - the first Add hole opened the checks, which measure the holes' spacing (up to a second on a sparse project): measured here, while the form is idle, and kept
+  useEffect(() => { if (!collars?.length) return undefined; const id = setTimeout(() => { try { traceSpacing(holeTraces(drilledCollars(collars).collars, survey, storeDesurvey)); } catch { /* the checks say it */ } }, 400); return () => clearTimeout(id); }, [collars, survey, storeDesurvey]);
   const nameOffer = useMemo(() => nextHoleId([...(collars || []).map((c) => c.hole_id), ...(plannedSoFar || []).map((h) => h.name)]), [collars, plannedSoFar]);
   // TASKS.csv #1835 (review #1646, Kodiak) — where the collar's Elev came from, kept on the hole and written to the rig sheet
   // (z_source): a picked Elev is whatever the click hit (the top of an IP cell, there), and it reached the CSV / GPX unmarked
@@ -170,7 +172,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     setTarget({ x: r(presetTarget.x), y: r(presetTarget.y), z: r(presetTarget.z) }); setAimOpen(true); // #4070: a target handed over opens the aim fold
     // TASKS.csv #4271 (Kendal review) — the pane opened on step 1 (blank E / N / Elev) or on the holes list with the target in a fold on step 2, and nothing said what had arrived: it opens on Direction, says so
     requestStep("plan", "direction");
-    setHandNote(Number.isFinite(presetTarget.z) ? tr("Target from the place you chose: E {x}, N {y}, Elev {z}.", { x: Math.round(presetTarget.x).toLocaleString(), y: Math.round(presetTarget.y).toLocaleString(), z: r(presetTarget.z) }) : tr("Target from the place you chose: E {x}, N {y}. Type its Elev to solve.", { x: Math.round(presetTarget.x).toLocaleString(), y: Math.round(presetTarget.y).toLocaleString() }));
+    setHandNote(Number.isFinite(presetTarget.z) ? tr("Target: E {x}, N {y}, Elev {z}.", { x: Math.round(presetTarget.x).toLocaleString(), y: Math.round(presetTarget.y).toLocaleString(), z: r(presetTarget.z) }) : tr("Target: E {x}, N {y}. Type its Elev.", { x: Math.round(presetTarget.x).toLocaleString(), y: Math.round(presetTarget.y).toLocaleString() }));
   }, [presetTarget]);
   const set = (k, v) => setDraft((p) => ({ ...p, [k]: v }));
   // TASKS.csv #2257 — a typed collar is a new one: the notes about the solved / picked one (above the collar, the picked Elev) go
@@ -197,7 +199,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       setDraft((p) => ({ ...p, name: p.name, x: c.x, y: c.y, z: c.z })); setZSource(`collar ${holeId}`); setCollarNote(null); // zSource: #1835
       // TASKS.csv #4287 (12) — a collar picked from the list takes its stored Elev; with a terrain loaded the terrain-based routes beside it read the terrain: said when they differ
       const g = groundAt ? groundAt(Number(c.x), Number(c.y)) : NaN;
-      if (Number.isFinite(g) && Number.isFinite(Number(c.z)) && Math.abs(g - Number(c.z)) >= 1) setCollarNote({ warn: false, text: tr("Elev {z} is the collar's own; the terrain reads {g} m here.", { z: Math.round(Number(c.z) * 10) / 10, g: Math.round(g * 10) / 10 }) });
+      if (Number.isFinite(g) && Number.isFinite(Number(c.z)) && Math.abs(g - Number(c.z)) >= 1) setCollarNote({ warn: false, text: tr("Terrain here: {g} m.", { g: Math.round(g * 10) / 10 }) });
     }
   };
   const targetReady = ["x", "y", "z"].every((k) => target[k] !== "" && !isNaN(Number(target[k])));
@@ -328,7 +330,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         </div>
         {upward && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 4, lineHeight: 1.4 }}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</div>}
         <button onClick={solveTarget} disabled={!targetReady || !fromReady} title={!targetReady ? tr("Needs the target's E, N and Elev.") : !fromReady ? tr("Needs the collar's E, N and Elev (step 1).") : undefined} /* #4271 — a greyed button says why */ className="gs-btn gs-btn--sm" style={{ width: "100%", background: targetReady && fromReady ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", borderColor: targetReady && fromReady ? "var(--color-selected-border)" : "var(--color-border-light)", opacity: targetReady && fromReady ? 1 : 0.5 }}>{tr("Solve az/dip/length to target")}</button>
-        <button onClick={solveCollar} disabled={!collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target's E, N and Elev, and the azimuth and dip.")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
+        <button onClick={solveCollar} disabled={!collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target, azimuth and dip.")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
         {/* TASKS.csv #2455 (review #2325, WA uranium) — on a surface project the answer to a target is a new hole above it, not five shallow holes from
             the neighbouring pads: the nearest-collars list is for collars drilled from underground; elsewhere one click places a vertical hole */}
         {targetReady && !underground && ground && (() => {
