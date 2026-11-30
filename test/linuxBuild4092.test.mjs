@@ -123,6 +123,7 @@ test("linux.yml: the .deb is installed with apt on 22.04 and 24.04 and started w
   assert.match(y, /sudo apt-get install -y "\$RUNNER_TEMP"\/beta\/GeoStrix-\*-linux-beta\.deb/);
   assert.match(y, /node scripts\/smoke-linux\.mjs --stay --sandbox \/usr\/bin\/geostrix 25 smoke-out/);
   assert.doesNotMatch(y.slice(y.indexOf("installed:")), /--no-sandbox/, "no --no-sandbox anywhere in the install job");
+  assert.match(y, /name: Uninstall leaves nothing behind/); assert.match(y, /sudo apt-get remove -y geostrix/); assert.match(y, /geostrix-launcher; else wantcmd=\/opt\/GeoStrix\/geostrix; fi/, "the command is the launcher only in the setuid case");
   assert.match(y, /--stay --sandbox --record "\$AI"/); assert.match(y, /matrix\.os == 'ubuntu-24\.04'/);
   assert.match(y, /name: GeoStrix-linux-beta\n[\s\S]*?release\/GeoStrix-\*-linux-beta\.AppImage\n\s+release\/GeoStrix-\*-linux-beta\.deb\n\s+release\/SHA256SUMS-linux\.txt/);
 });

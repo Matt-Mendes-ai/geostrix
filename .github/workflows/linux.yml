@@ -297,6 +297,19 @@ jobs:
             (cd "$RUNNER_TEMP" && rm -rf squashfs-root && "$AI" --appimage-extract AppRun > /dev/null 2>&1 && grep -n -B1 -A3 'unshare -Ur\|NO_SANDBOX=(' squashfs-root/AppRun) || echo "(could not read AppRun)"
           } | tee -a smoke-out/facts.md
           xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox --record "$AI" 25 smoke-out/appimage | tee -a smoke-out/facts.md || true
+      # an uninstall leaves nothing behind: no command (a dangling /usr/bin/geostrix was possible when the launcher was the registered one), no program folder, no AppArmor profile
+      - name: Uninstall leaves nothing behind
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get remove -y geostrix
+          left=0
+          for f in /usr/bin/geostrix /etc/alternatives/geostrix /opt/GeoStrix /etc/apparmor.d/geostrix; do
+            if [ -e "$f" ] || [ -L "$f" ]; then echo "LEFT BEHIND: $f"; left=1; fi
+          done
+          if update-alternatives --query geostrix > /dev/null 2>&1; then echo "LEFT BEHIND: a geostrix entry in update-alternatives"; left=1; fi
+          if sudo aa-status 2>/dev/null | grep -q geostrix; then echo "LEFT BEHIND: the AppArmor profile is still loaded"; left=1; fi
+          echo "uninstall: $([ "$left" = 0 ] && echo clean || echo NOT clean)" | tee -a smoke-out/facts.md
+          test "$left" = 0
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ !cancelled() }}
         with:
