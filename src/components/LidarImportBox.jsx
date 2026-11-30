@@ -27,7 +27,7 @@ export default function LidarImportBox({ pending, projectEpsg, busy, onImport, o
         {tr("{kind} {version}, point format {fmt}: {n} points, {mb} MB.", { kind: info.kind, version: h.version, fmt: h.pointFormat, n: n(h.pointCount), mb: (file.size / 1e6).toFixed(file.size < 1e6 ? 2 : 1) })}{" "}
         {fileEpsg
           ? tr("Coordinate system: {name} (EPSG:{code}).", { name: info.crs.name || crsName(fileEpsg) || "?", code: fileEpsg })
-          : tr("The file names no coordinate system: its coordinates are taken as the project's (EPSG:{code}).", { code: projectEpsg })}{" "}
+          : tr("The file names no coordinate system: its coordinates are taken as the project's (EPSG:{code}).", { code: projectEpsg ?? "?" /* #4160 — none while the project's CRS is not chosen */ })}{" "}
         {fileEpsg && projectEpsg && Number(fileEpsg) !== Number(projectEpsg) ? tr("The points are reprojected into the project's EPSG:{code}.", { code: projectEpsg }) : ""}
       </div>
       {lv && <div style={{ color: "var(--color-text-secondary)", marginTop: 4 }}>{tr("A COPC file: the first {d} of its {levels} octree levels are read ({read} of {all} points), an even thinning over the whole area.", { d: lv.maxDepth + 1, levels: lv.levels, read: n(lv.points), all: n(lv.allPoints) })}</div>}

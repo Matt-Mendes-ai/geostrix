@@ -96,8 +96,8 @@ test("the importers pass the project's tie, and the Project CRS page names the t
   assert.match(readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8"), /worldFile, tie: tieOf\(project\)[,} ]/); // collarZ follows since #2129
   const gm = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.equal((gm.match(/collars, tie: tieOf\(project\), source: boundarySource, mineSource: mineSourceOf\(project\) \}\);/g) || []).length, 2); // source: #2684
-  assert.match(gm, /kmlToProjectPolylines\(features, project\?\.epsg, \{ toLocal: tie \?/);
-  assert.match(gm, /layersToBoundaryPolylines\(layers, project\?\.epsg, reprojectXY, tie \?/);
+  assert.match(gm, /kmlToProjectPolylines\(features, tie \? null : lonLatTarget\([^\n]*\/\* #4160 \*\/, \{ toLocal: tie \?/); // the target: #4160
+  assert.match(gm, /layersToBoundaryPolylines\(layers, tie \? null : [^\n]*\/\* #4160 \*\/, reprojectXY, tie \?/);
   assert.match(gm, /tie: tieOf\(project\)(, worldFile, sideCrs)? \}\); \/\/ #607; tie: #2587/);
   assert.match(readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8"), /project\.crsSet === false && tieOf\(project\) \?/);
 });

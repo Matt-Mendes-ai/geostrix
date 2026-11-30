@@ -5,7 +5,7 @@ import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { exportCrs, terrainToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #2322 — a tied local grid's exports through its tie
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js";
 import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
-import { askAdoptCrs, projectEpsgChooser, medianLonLat } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833
+import { askAdoptCrs, projectEpsgChooser, medianLonLat, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
 import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
@@ -636,17 +636,23 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const srcEpsg = mineSrc ? "" : geophysSourceEpsg || (cols.geographic ? "4326" : "") || (hdrEpsg ? String(hdrEpsg) : "") || (asDegrees ? "4326" : "");
         let reprojectNote = hdrEpsg ? " " + tr("Its header names {crs} (EPSG:{epsg}), so its X / Y were read in it.", { crs: crsName(hdrEpsg) || `EPSG:${hdrEpsg}`, epsg: hdrEpsg })
           : asDegrees ? " " + tr("Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.") : "";
+        // TASKS.csv #4160 — a project whose CRS was never chosen takes the file's (#615), else keeps its coordinates: never the placeholder
+        let toEpsg = projectTargetEpsg(project);
+        if (!mineSrc && !toEpsg && srcEpsg && project?.crsSet === false) {
+          const a = unsetProjectCrs(srcEpsg, isGeographicCrs(Number(srcEpsg)) ? medianLonLat(good) : null);
+          if (a) { setEpsg(a); toEpsg = a; reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); }
+        }
         if (mineSrc) { const m = mineRowsToProject(good, project); good = m.rows; reprojectNote = m.note; }
-        else if (srcEpsg && project?.epsg && Number(srcEpsg) !== Number(project.epsg)) {
+        else if (srcEpsg && toEpsg && Number(srcEpsg) !== Number(toEpsg)) {
           let failed = 0;
           good = good.map((r) => {
-            const p = reprojectXY(r.x, r.y, srcEpsg, project.epsg);
+            const p = reprojectXY(r.x, r.y, srcEpsg, toEpsg);
             if (!p) { failed++; return r; }
             return { ...r, x: p.x, y: p.y };
           });
           reprojectNote += failed // += : #2832 keeps the header / degrees sentence before it
-            ? tr(" Couldn't resolve a proj4 definition for EPSG:{srcEpsg} or EPSG:{epsg} — no reprojection happened.", { srcEpsg, epsg: project.epsg })
-            : tr(" Reprojected from EPSG:{srcEpsg}{v} to the project's EPSG:{epsg}.", { srcEpsg, v: !geophysSourceEpsg && cols.geographic ? tr(" (longitude/latitude columns)") : "", epsg: project.epsg });
+            ? tr(" Couldn't resolve a proj4 definition for EPSG:{srcEpsg} or EPSG:{epsg} — no reprojection happened.", { srcEpsg, epsg: toEpsg })
+            : tr(" Reprojected from EPSG:{srcEpsg}{v} to the project's EPSG:{epsg}.", { srcEpsg, v: !geophysSourceEpsg && cols.geographic ? tr(" (longitude/latitude columns)") : "", epsg: toEpsg });
         }
         { const named = await keepOrReplace(good); good = named.rows; reprojectNote += named.note; } // #3319 — another file of the same name: asked
         const replacedN = replaceSurveyPoints(rows, good).replaced; // #600 — for the notice; the update below does the same
@@ -695,7 +701,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const xc = side.xml ? geosoftXmlCrs(await side.xml.text()) : null;
       const pe = !xc && side.prj ? guessEpsgFromPrjWkt(await side.prj.text()) : null;
       const sideCrs = xc ? { epsg: xc.epsg, from: side.xml.name } : pe ? { epsg: pe, from: side.prj.name } : null;
-      const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
+      const { raster, msg } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }), tie: tieOf(project), worldFile, sideCrs }); // #607; tie: #2587; worldFile, sideCrs: #2901; live: #3963
       if (!(await landed(job))) { setRasterError(null); return; } // TASKS.csv #3963 — into the project it started in (its message went with it)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts /* #2868 */ }); // #1856; #1505
       addRaster({ ...raster, elevation: drape.z });
@@ -726,7 +732,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const cc = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));
       const cropTo = demCrop && cc.length ? (() => { const xs = cc.map((c) => c.x), ys = cc.map((c) => c.y); const b = Math.max(1000, Number(demCropBuffer) || 2000); return [arrMin(xs) - b, arrMin(ys) - b, arrMax(xs) + b, arrMax(ys) + b]; })() : null;
       const tie = tieOf(project); // TASKS.csv #2648 — a tied local grid: the DEM comes into the grid through the tie
-      const parsed = await parseDEMFiles(files, tie ? null : project?.epsg, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive }) }); // override: #419; chooser: #607; live: #3963
+      const parsed = await parseDEMFiles(files, tie ? null : projectTargetEpsg(project) /* #4160 — not into the placeholder */, demSourceEpsg.trim() || null, { cropTo, gridMax: terrainDetail, tie, mineSource: mineSourceOf(project) /* #2684 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: files[0]?.name || "the DEM", live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }) }); // override: #419; chooser: #607; live: #3963
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       const [xmin, ymin, xmax, ymax] = parsed.bbox;
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) {
@@ -744,7 +750,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         msg += tr(" Cropped to the drillholes + {v} m: read {readPixels} of {fullPixels} source pixels. Source cell ≈ {src} m, mesh spacing ≈ {v2} m{finer}.", { v: Math.max(1000, Number(demCropBuffer) || 2000), readPixels: parsed.readPixels.toLocaleString(), fullPixels: parsed.fullPixels.toLocaleString(), v2: (((parsed.bbox[2] - parsed.bbox[0]) / Math.max(1, parsed.gridW - 1))).toFixed(0), src: Math.round(srcCell), finer: srcCell > 1.5 * (parsed.bbox[2] - parsed.bbox[0]) / Math.max(1, parsed.gridW - 1) ? tr(" (finer than the source: it interpolates, it adds no detail)") : "" }); // #1249
       } else if (parsed.reprojectNote) {
         msg += tr(" Note: {reprojectNote}", { reprojectNote: parsed.reprojectNote });
-      } else if (!tie && parsed.epsgTag && project?.epsg && Number(parsed.epsgTag) !== Number(project.epsg)) {
+      } else if (!tie && parsed.epsgTag && projectTargetEpsg(project) && Number(parsed.epsgTag) !== Number(project.epsg)) { // #4160 — no 'doesn't match' against the placeholder
         msg += tr(" Note: this file's own CRS tag (EPSG:{epsgTag}) doesn't match the project's EPSG:{epsg} — no reprojection happens on import.", { epsgTag: parsed.epsgTag, epsg: project.epsg });
       }
       if (parsed.tiedNote) msg += " " + parsed.tiedNote; // #2648 — said whether cropped or not
@@ -780,7 +786,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const built = { name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, source: { kind: "tin from points", file: sourceFile, points: t.stats.points, nodeM: t.stats.cellM, ...(t.stats.reachM ? { reachM: Math.round(t.stats.reachM) } : {}) } }; // reachM: #3338
     addTerrain(built);
     let msg = replaced + tr("Built \"{name}\" from {what}: a triangulated surface of {tri} triangles sampled on a {gridW}×{gridH} grid (nodes ≈ {cell} m apart).", { name, what, tri: t.stats.triangles.toLocaleString(), gridW: t.gridW, gridH: t.gridH, cell: t.stats.cellM.toFixed(1) });
-    if (reprojected) msg += " " + tr("The coordinates read as longitude / latitude and were reprojected from WGS 84 to the project's EPSG:{epsg}.", { epsg: project.epsg });
+    if (reprojected) msg += " " + tr("The coordinates read as longitude / latitude and were reprojected from WGS 84 to the project's EPSG:{epsg}.", { epsg: reprojected === true ? project.epsg : reprojected }); // #4160 — the EPSG it went to
     // TASKS.csv #3036 — the node spacing follows the points' spacing, within the Terrain detail and the finest grid
     if (t.stats.gridFromSpacing) msg += " " + tr("The grid follows the points' spacing (median {s} m to the nearest neighbour): {n} nodes along the long side rather than the {d} of the Terrain detail.", { s: t.stats.spacingM.toFixed(0), n: t.stats.nodes.toLocaleString(), d: terrainDetail.toLocaleString() });
     if (t.stats.spacingM > 0 && t.stats.cellM > 1.5 * t.stats.spacingM) msg += " " + tr("The points are closer (median {s} m) than the finest grid over their extent shows (≈ {cell} m): for finer ground, use a smaller area or a DEM.", { s: t.stats.spacingM.toFixed(0), cell: t.stats.cellM.toFixed(0) });
@@ -916,9 +922,13 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // longitude / latitude in a projected project: reproject from WGS 84
       const all = [...points, ...lines.flat()];
       let reprojected = false;
-      if (project?.epsg && Number(project.epsg) !== 4326 && all.length && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90)) {
-        const mv = (p) => { const q = reprojectXY(p.x, p.y, 4326, Number(project.epsg)); return q ? { x: q.x, y: q.y, z: p.z } : { x: NaN, y: NaN, z: p.z }; };
-        points = points.map(mv); lines = lines.map((l) => l.map(mv)); reprojected = true;
+      const inDegrees = all.length && all.every((p) => Math.abs(p.x) <= 180 && Math.abs(p.y) <= 90);
+      // TASKS.csv #4160 — a project whose CRS was never chosen takes the metric CRS of the points' place, not the placeholder
+      let ptsTo = projectTargetEpsg(project);
+      if (!ptsTo && inDegrees && project?.crsSet === false) { ptsTo = unsetProjectCrs(4326, medianLonLat(all)); if (ptsTo) setEpsg(ptsTo); }
+      if (ptsTo && Number(ptsTo) !== 4326 && inDegrees) {
+        const mv = (p) => { const q = reprojectXY(p.x, p.y, 4326, Number(ptsTo)); return q ? { x: q.x, y: q.y, z: p.z } : { x: NaN, y: NaN, z: p.z }; };
+        points = points.map(mv); lines = lines.map((l) => l.map(mv)); reprojected = Number(ptsTo); // the EPSG, for the message (#4160)
       }
       await finishPointsTerrain({ points, lines, what, name: file.name.replace(/\.[^.]+$/, ""), sourceFile: file.name, reprojected });
     } catch (err) {
@@ -963,8 +973,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     try {
       const { inspectLidarFile } = await import("../lib/lidarImport.js");
       const info = await inspectLidarFile(file);
-      let epsg = project?.epsg;
-      if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: epsg, declaredEpsg: info.crs.epsg, fileName: file.name }); if (adopted) { setEpsg(adopted); epsg = adopted; } }
+      let epsg = projectTargetEpsg(project); // #4160 — not the placeholder
+      if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted) { setEpsg(adopted); epsg = adopted; } }
       setLidarPending({ file, info, epsg });
     } catch (err) {
       setTerrainError({ info: false, text: tr("Could not read {name}: {message}", { name: file.name, message: err.message }) });
@@ -1308,6 +1318,13 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const { T, note } = await boundaryCrsTransform({ src: null, dst: projectTargetEpsg(project), tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) });
     return { map: (pls) => (T ? pls.map((pl) => pl.map((pt) => { const [x, y] = T(pt.x, pt.y); return Number.isFinite(x) && Number.isFinite(y) ? { ...pt, x, y } : pt; })) : pls), note };
   }
+  // TASKS.csv #4160 — the CRS longitude / latitude lines are brought into: the project's, or for a project whose CRS was never chosen the metric
+  // CRS of their place (#1148 / #4096), set as the project's; null keeps the degrees (#2287). It was the placeholder EPSG:3156 whatever the place.
+  const lonLatTarget = (pts) => {
+    let t = projectTargetEpsg(project);
+    if (!t && project?.crsSet === false && !tieOf(project) && !project?.localGrid) { t = unsetProjectCrs(4326, medianLonLat(pts)); if (t) setEpsg(t); }
+    return t;
+  };
   async function shapeFileToPolylines(file) {
     const name = file.name.toLowerCase();
     // TASKS.csv #424 — KML/KMZ (MTO claims, Google Earth, phone waypoints). Always WGS84, so it is
@@ -1316,7 +1333,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const { features } = await readKmlFile(file);
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
-      const { polylines, failed, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, project?.epsg, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
+      const { polylines, failed, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, tie ? null : lonLatTarget(features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y })))) /* #4160 */, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
       if (!polylines.length) throw new Error(failed ? tr("KML coordinates could not be converted to EPSG:{v}.", { v: project?.epsg }) : tr("No lines or polygons found in this KML (points are imported through StrixViewer importer)."));
       return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note: withLonLatSource(lonLatNote(tie)) }; // #2467; #2684; featureOf / attributes: #2742 — one claim per Placemark; closedFlags (a road is not a claim, #3349) and partNames (#3454)
     }
@@ -1328,7 +1345,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const layers = gj ? gj.layers : gpxToLayers(parseGPX(text));
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
-      const { polylines: read, closedFlags, failed, partNames, featureOf, attributes } = layersToBoundaryPolylines(layers, project?.epsg, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
+      const { polylines: read, closedFlags, failed, partNames, featureOf, attributes } = layersToBoundaryPolylines(layers, tie ? null : layers.every((l) => l.notDegrees) ? projectTargetEpsg(project) : lonLatTarget(layers.filter((l) => !l.notDegrees).flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y }))))) /* #4160 */, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
       if (!read.length) throw new Error(failed ? tr("Coordinates could not be converted to EPSG:{v}.", { v: project?.epsg }) : tr("No lines or polygons found in this file (GPX waypoints and GeoJSON points are imported as a map layer in Geological Mapping)."));
       // TASKS.csv #3341 (Galore Creek review) — a GeoJSON in project metres with no 'crs' member was taken as the project CRS (#1757: its numbers
       // are not degrees) while the note said its longitude / latitude was reprojected. The note says what was done: not degrees -> taken as the
@@ -1729,7 +1746,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const merged = files.length > 5; // each file its own survey and colour scale when few; a day's walking files are one survey
     const surveyName = merged ? batchSurveyName(files.map((f) => f.name)) : null;
     const placers = new Map(), failed = [], collected = [];
-    let target = project?.epsg, asked = false, read = 0, kept = 0, lowQuality = 0, spikes = 0; // lowQuality, spikes: #1583
+    let target = projectTargetEpsg(project) /* #4160 */, asked = false, read = 0, kept = 0, lowQuality = 0, spikes = 0; // lowQuality, spikes: #1583
     const cleaning = { sqCol: xyzPending.sqCol, minQuality: xyzPending.minQuality, despike: xyzPending.despike }, minQ = xyzPending.minQuality;
     const bases = batch.bases || [], timeCol = batch.timeCol; // #1585
     let dcFiles = 0, dcUsed = 0, dcLeft = 0; const noBase = []; // #1585
@@ -1776,7 +1793,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (pl.epsg) mineSrc = false; // the GPS file's own CRS places them
         }
         if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; mineNote = m.note.trim(); }
-        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: isGeographicCrs(Number(srcEpsg)) ? medianLonLat(mapped) : null, crsSet: project?.crsSet === true }); if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833
+        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: isGeographicCrs(Number(srcEpsg)) ? medianLonLat(mapped) : null, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -1896,9 +1913,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const statedEpsg = placed?.epsg || (mineSrc ? null : geophysSourceEpsg) || (mineSrc ? null : xyzPending.headerEpsg) || (pickerDegrees ? 4326 : null) || null; // headerEpsg: #1329 — a GEM file says, a Source CRS set by hand still wins; degrees: #2832
     // TASKS.csv #2833 — the stations' place for a CRS in degrees (the metric CRS there is offered, never the degrees themselves), and nothing asked
     // once the project's CRS was chosen (it was replaced by EPSG:4269 on OK)
-    const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: isGeographicCrs(Number(statedEpsg)) ? medianLonLat(mapped) : null, crsSet: project?.crsSet === true }) : null;
+    const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: isGeographicCrs(Number(statedEpsg)) ? medianLonLat(mapped) : null, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
     if (adopted) { setEpsg(adopted); reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: adopted }); }
-    const targetEpsg = adopted || project?.epsg;
+    const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;
     if (sourceEpsgNow && targetEpsg && Number(sourceEpsgNow) !== Number(targetEpsg)) {
       const geophysSourceEpsg = sourceEpsgNow;

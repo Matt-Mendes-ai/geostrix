@@ -188,7 +188,7 @@ export function makeImportPipeline(ctx, h) {
       return d;
     }
     const d = await askAdoptCrs({ isEmpty: live.projectIsEmpty, currentEpsg: live.project?.epsg, declaredEpsg: declared, fileName });
-    if (!d || !live.setEpsg) return Number(live.project?.epsg);
+    if (!d || !live.setEpsg) { const t = projectTargetEpsg(live.project); return t == null ? null : Number(t); } // #4160 — not the placeholder
     live.setEpsg(d);
     // the rest of this import (and of a queued drop, until the next render refreshes the ref) sees it now
     importStateRef.current = { ...live, project: { ...live.project, epsg: d }, projectIsEmpty: false };
