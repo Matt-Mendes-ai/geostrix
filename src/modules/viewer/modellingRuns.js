@@ -2770,7 +2770,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const srcAssays = numericIncludeQAQC ? srcRows : excludeQAQC(srcRows);
         // TASKS.csv #4215 (Kendal review, a regression of #3788 by another door) — an element mostly below detection, shelled at or below its limit: said
         const belowDl = numSrc ? null : belowDetection(srcAssays, symbol, unit, elementUnits);
-        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) jobNotices((q) => [...q, errorNotice(`"${taskLabel}": ` + belowCutoffText(symbol, belowDl, numericCutoff, unitL))]);
+        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) jobNotices((q) => [...q, errorNotice(`"${taskLabel}": ` + belowCutoffText(symbol, belowDl, unitL))]);
         // TASKS.csv #2417 / #2542 — the unsampled metres inside the sampled holes: not known (left out) or barren at a typed value; under
         // 60 % sampled the panel asks. Assay elements only (a downhole log or a layer field is read as logged).
         let unsFill = null, unsParams = null;

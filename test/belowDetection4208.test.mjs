@@ -44,10 +44,10 @@ test("wiring: the trend helper's elements and samples, the shell's default, its 
   assert.match(mp, /preferredElement\(shellSymbols, "gradeShell", shellLead, shellBelow\)/);
   assert.match(mp, /\.\.\.\(!ns && shellBelow\.get\(next\) \? \{ below: shellBelow\.get\(next\) \} : \{\}\)/);
   assert.match(rd("../src/modules/viewer/panes/SettingsPane.jsx"), /sampleElements=\{trendSymbols\}[\s\S]*sampleElements=\{trendSymbols\}/);
-  assert.match(rd("../src/modules/viewer/panes/GradeShellPane.jsx"), /shellBelow\?\.get\(sym\) && Number\.isFinite\(numericCutoff\) && numericCutoff <= shellBelow\.get\(sym\)\.dl && <div role="status" data-below-detection[^>]*>\{belowCutoffText\(sym, shellBelow\.get\(sym\), numericCutoff,/); // a visible line under the share, not the question's tooltip
-  assert.match(rd("../src/modules/viewer/modellingRuns.js"), /belowCutoffText\(symbol, belowDl, numericCutoff, unitL\)/);
+  assert.match(rd("../src/modules/viewer/panes/GradeShellPane.jsx"), /shellBelow\?\.get\(sym\) && Number\.isFinite\(numericCutoff\) && numericCutoff <= shellBelow\.get\(sym\)\.dl && <div role="status" data-below-detection[^>]*>\{belowCutoffText\(sym, shellBelow\.get\(sym\),/); // a visible line under the share, not the question's tooltip
+  assert.match(rd("../src/modules/viewer/modellingRuns.js"), /belowCutoffText\(symbol, belowDl, unitL\)/);
   assert.equal((rd("../src/lib/belowDetectionText.js").match(/are below detection/g) || []).length, 1, "the sentence is written once");
-  assert.equal(belowCutoffText("Th", { share: 1, dl: 4 }, 2, "ppm"), "100% of the Th results are below detection (limit 4 ppm): a cut-off of 2 ppm is at or below that limit, so it is not a grade. Choose another element, or type a cut-off above the limit.");
+  assert.equal(belowCutoffText("Th", { share: 1, dl: 4 }, "ppm"), "100% of Th results are below detection (4 ppm): this cut-off is not a grade.");
   const runs = rd("../src/modules/viewer/modellingRuns.js");
   assert.match(runs, /belowDl\.share >= MOSTLY_BELOW && belowDl\.dl != null && numericCutoff <= belowDl\.dl/);
 });

@@ -2,5 +2,5 @@
 import { t as tr } from "./i18n.js";
 
 // below: { share, dl } (floorShare.js belowDetection); unit: the label to print
-export const belowCutoffText = (symbol, below, cutoff, unit) =>
-  tr("{pct}% of the {symbol} results are below detection (limit {dl} {unit}): a cut-off of {cutoff} {unit} is at or below that limit, so it is not a grade. Choose another element, or type a cut-off above the limit.", { pct: Math.round(below.share * 100), symbol, dl: below.dl, unit: unit || "", cutoff });
+export const belowCutoffText = (symbol, below, unit) =>
+  tr("{pct}% of {symbol} results are below detection ({dl} {unit}): this cut-off is not a grade.", { pct: Math.round(below.share * 100), symbol, dl: below.dl, unit: unit || "" });

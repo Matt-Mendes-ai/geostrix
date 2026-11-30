@@ -16048,5 +16048,5 @@
   "Ignored: {v}": "Ignorado: {v}",
   "No stream samples.": "No hay muestras de arroyo.",
   "No lithology logged: read every sample as volcanic?": "No hay litología registrada: ¿tomar cada muestra como volcánica?",
-  "{pct}% of the {symbol} results are below detection (limit {dl} {unit}): a cut-off of {cutoff} {unit} is at or below that limit, so it is not a grade. Choose another element, or type a cut-off above the limit.": "El {pct}% de los resultados de {symbol} está bajo el límite de detección (límite {dl} {unit}): una ley de corte de {cutoff} {unit} está en el límite o por debajo, así que no es una ley. Elija otro elemento o escriba una ley de corte por encima del límite."
+  "{pct}% of {symbol} results are below detection ({dl} {unit}): this cut-off is not a grade.": "El {pct}% de los resultados de {symbol} está bajo el límite de detección ({dl} {unit}): esta ley de corte no es una ley."
 }

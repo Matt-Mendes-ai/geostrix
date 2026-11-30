@@ -16048,5 +16048,5 @@
   "Ignored: {v}": "Ignoré : {v}",
   "No stream samples.": "Aucun échantillon de ruisseau.",
   "No lithology logged: read every sample as volcanic?": "Aucune lithologie consignée : lire chaque échantillon comme volcanique ?",
-  "{pct}% of the {symbol} results are below detection (limit {dl} {unit}): a cut-off of {cutoff} {unit} is at or below that limit, so it is not a grade. Choose another element, or type a cut-off above the limit.": "{pct} % des résultats de {symbol} sont sous la limite de détection (limite {dl} {unit}) : une teneur de coupure de {cutoff} {unit} est égale ou inférieure à cette limite, ce n'est donc pas une teneur. Choisissez un autre élément ou saisissez une teneur de coupure supérieure à la limite."
+  "{pct}% of {symbol} results are below detection ({dl} {unit}): this cut-off is not a grade.": "{pct} % des résultats de {symbol} sont sous la limite de détection ({dl} {unit}) : cette teneur de coupure n'est pas une teneur."
 }

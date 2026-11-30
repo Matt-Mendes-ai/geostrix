@@ -16048,5 +16048,5 @@
   "Ignored: {v}": "متجاهَل: {v}",
   "No stream samples.": "لا توجد عينات من الجداول.",
   "No lithology logged: read every sample as volcanic?": "لا توجد ليثولوجيا مسجَّلة: هل تُعامل كل عينة على أنها بركانية؟",
-  "{pct}% of the {symbol} results are below detection (limit {dl} {unit}): a cut-off of {cutoff} {unit} is at or below that limit, so it is not a grade. Choose another element, or type a cut-off above the limit.": "{pct}% من نتائج {symbol} أقل من حد الكشف (الحد {dl} {unit}): حد قطع {cutoff} {unit} يساوي هذا الحد أو يقل عنه، فليس عيارًا. اختر عنصرًا آخر أو اكتب حد قطع أعلى من الحد."
+  "{pct}% of {symbol} results are below detection ({dl} {unit}): this cut-off is not a grade.": "{pct}% من نتائج {symbol} أقل من حد الكشف ({dl} {unit}): حد القطع هذا ليس عيارًا."
 }
