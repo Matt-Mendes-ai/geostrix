@@ -22,7 +22,7 @@ import { figureSamples, colourFromStops } from "../lib/sampleGrid.js"; // TASKS.
 import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, parseBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
 import { sampleColourChoices, sampleColouring, sampleDotRadius } from "../lib/sampleMapStyle.js"; // TASKS.csv #3883 (#3830) — the samples coloured / sized, with ids and a legend
 import { planTraces, highestAt, drawTraces } from "../lib/planTraces.js"; // TASKS.csv #3337 — the holes' traces in plan
-import { surveysOnPlan, surveyOutlineBoundary, ringArea } from "../lib/planSurveys.js"; // TASKS.csv #3342 — the point surveys on the plan
+import { surveysOnPlan, surveyOutlineBoundary, ringArea, surveyViewPoints, nearestSurveyReading, lineLabelPoints } from "../lib/planSurveys.js"; // #4276: thinned per view, line names, the reading under the cursor // TASKS.csv #3342 — the point surveys on the plan
 import { drawCallouts } from "../lib/collarCallouts.js"; // TASKS.csv #3397 — holes from one pad: one ring and a callout listing them
 import { contourLabelSpots } from "../lib/contourLabels.js"; // TASKS.csv #3505 — the index contours' levels on the plan
 import { collarSpacing, dotStyle, dotsInView, drawDots, polylineInView, drawShapedDots, dotKey, SIZE_SCALE, shapePath } from "../lib/planDots.js"; // TASKS.csv #2988 / #2989
@@ -85,9 +85,11 @@ const lonLatText = (T, c) => {
   try { const [lon, lat] = T(c.x, c.y); return Number.isFinite(lon) && Number.isFinite(lat) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? `  ·  ${Math.abs(lat).toFixed(4)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(4)}°${lon >= 0 ? "E" : "W"}` : ""; } catch { return ""; }
 };
 // TASKS.csv #2853 — the top visible grid's value at the cursor, after the E / N
+// TASKS.csv #4276 — the survey reading under the cursor: its survey, line and value
+const surveyHoverText = (h, meta) => (h ? `  ·  ${h.name}${h.line ? ` ${h.line}` : ""}${Number.isFinite(h.value) ? `: ${h.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${meta?.[h.key]?.units ? ` ${meta[h.key].units}` : ""}` : ""}` : "");
 const cursorValueText = (rasters, c) => { const t = topRasterValueAt(rasters, c.x, c.y); return t ? `  ·  ${t.name.length > 28 ? `…${t.name.slice(-27)}` : t.name}: ${t.value.toLocaleString(undefined, { maximumSignificantDigits: 4 })}${t.unit ? ` ${t.unit}` : ""}` : ""; };
 export default function MapsPlanView() {
-  const { voxelModels = [], generatedSurfaces = [], rasters = [], terrain, mapLayers = [], boundaries = [], collars: allCollars = [], surfaceSamples = [], surfaceElements = [] /* #3883 (#3830) */, assays = [], assayElements = [], layers = {}, customLayers = [], project, survey = [], desurveyMethod, addLayoutImage, goToModule, mapLayoutPagesElements /* #3491 */, setNotices /* #3491 */, addBoundary, updateRaster, updateTerrain } = useStore(); // updateRaster, updateTerrain: #3463 // addBoundary: #3342 // addLayoutImage / goToModule: #3194 // assays: #2459; layers, customLayers: #2658; project: #2128; survey, desurveyMethod: #2991 (a coded RL figure)
+  const { voxelModels = [], generatedSurfaces = [], rasters = [], terrain, mapLayers = [], boundaries = [], collars: allCollars = [], surfaceSamples = [], surfaceElements = [] /* #3883 (#3830) */, assays = [], assayElements = [], layers = {}, customLayers = [], project, survey = [], desurveyMethod, addLayoutImage, goToModule, mapLayoutPagesElements /* #3491 */, setNotices /* #3491 */, addBoundary, updateRaster, updateTerrain, geophysSurveys } = useStore(); // updateRaster, updateTerrain: #3463 // addBoundary: #3342 // addLayoutImage / goToModule: #3194 // assays: #2459; layers, customLayers: #2658; project: #2128; survey, desurveyMethod: #2991 (a coded RL figure)
   const scope = planScope(project, allCollars); // TASKS.csv #3604 — the set-up kept for the session
   // TASKS.csv #3605 — the plan follows the holes checked in the 3D View (a switch below says so and shows them all)
   const vis = useHoleVisibility(), hiddenN = hiddenIn(allCollars, vis), [onlyChecked, setOnlyChecked] = useKept(scope, "onlyChecked", true);
@@ -126,6 +128,9 @@ export default function MapsPlanView() {
   // TASKS.csv #3342 — the Geophysics point surveys (thinned to 5,000 points each), drawn on the plan in a colour each, listed with their outline
   const surveys = useMemo(() => surveysOnPlan(layers.geophys_pts), [layers.geophys_pts]);
   const [surveysHidden, setSurveysHidden] = useState(() => new Set());
+  const surveysDrawn = useRef([]); // TASKS.csv #4276 — [{ s, idx }]: the readings the last draw put on the plan (the hover looks among them)
+  const [surveySteps, setSurveySteps] = useState({}); // TASKS.csv #4276 — key -> 1 in n drawn in this view
+  const [surveyHover, setSurveyHover] = useState(null);
   const [samplesOn, setSamplesOn] = useState(true); // TASKS.csv #3830 — the plan's surface samples, on or off
   // TASKS.csv #3883 (#3830) — the samples coloured or sized by an element or a field (a Zone), their ids, a legend: the Collars panel's treatment for samples
   const [sampleBy, setSampleBy] = useKept(scope, "sampleBy", "");
@@ -358,12 +363,24 @@ export default function MapsPlanView() {
         ctx.restore();
       }
     });
+    // TASKS.csv #4276 — thinned in the view (zoomed in, every reading), each line named at its first point in view, the ratio kept for the box
+    const drawnNow = [], steps = {}, lineLabels = [];
     surveys.forEach((s, i) => { // #3342 — small squares, one colour per survey, under the samples and collars
       if (surveysHidden.has(s.key) || s.box[2] < viewBox[0] || s.box[0] > viewBox[2] || s.box[3] < viewBox[1] || s.box[1] > viewBox[3]) return;
       ctx.fillStyle = SURVEY_COLOURS[i % SURVEY_COLOURS.length];
-      const xy = s.xy;
-      for (let k = 0; k < xy.length; k += 2) { const px = X(xy[k]), py = Y(xy[k + 1]); if (px >= -3 && py >= -3 && px <= size.w + 3 && py <= size.h + 3) ctx.fillRect(px - 1.5, py - 1.5, 3, 3); }
+      const { idx, step } = surveyViewPoints(s, viewBox), xy = s.xy;
+      for (let j = 0; j < idx.length; j++) { const k = 2 * idx[j]; ctx.fillRect(X(xy[k]) - 1.5, Y(xy[k + 1]) - 1.5, 3, 3); }
+      drawnNow.push({ s, idx }); steps[s.key] = step;
+      if (s.lines.length) lineLabels.push(...lineLabelPoints(s, idx));
     });
+    surveysDrawn.current = drawnNow;
+    setSurveySteps((o) => (JSON.stringify(o) === JSON.stringify(steps) ? o : steps));
+    if (lineLabels.length && lineLabels.length <= 200) {
+      ctx.save(); ctx.font = `${labelPx("xs")}px sans-serif`; ctx.fillStyle = "#1a2028"; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 3; ctx.textBaseline = "bottom";
+      const placed = [];
+      for (const l of lineLabels) { const px = X(l.x) + 3, py = Y(l.y) - 3; if (placed.some(([a, b]) => Math.abs(a - px) < 44 && Math.abs(b - py) < 12)) continue; placed.push([px, py]); ctx.strokeText(l.line, px, py); ctx.fillText(l.line, px, py); }
+      ctx.restore();
+    }
     // TASKS.csv #3830 — 266 rock samples were 2 x 2 px grey squares: a 5 px disc in the colour of its medium (as the 3D view draws it), on an eye of its own in 'Layers on the plan'
     // #3883 (#3830) — coloured by the chosen element or field (no value: a grey ring), sized by the value's class when asked, the ids decluttered
     const sampleLabels = [];
@@ -464,6 +481,7 @@ export default function MapsPlanView() {
     const wp = toWorld(e.clientX - r.left, e.clientY - r.top);
     setCursor(wp);
     setStatusCursor({ x: wp.x, y: wp.y, z: null }); // #3467
+    setSurveyHover(drag.current ? null : nearestSurveyReading(surveysDrawn.current, wp.x, wp.y, 6 * v.mPerPx)); // #4276 — within 6 px
     const d = drag.current;
     if (d) setView({ mPerPx: v.mPerPx, cx: d.cx - (e.clientX - d.x) * v.mPerPx, cy: d.cy + (e.clientY - d.y) * v.mPerPx });
   };
@@ -642,7 +660,7 @@ export default function MapsPlanView() {
             <span key={s.key} style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <input type="checkbox" checked={!surveysHidden.has(s.key)} aria-label={tr("Show {name} on the plan", { name: s.name })} onChange={(e) => setSurveysHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(s.key); else n.add(s.key); return n; })} />
               <span style={{ width: 8, height: 8, background: SURVEY_COLOURS[i % SURVEY_COLOURS.length], flex: "0 0 auto" }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.name}>{tr("{name} ({n})", { name: s.name, n: s.n.toLocaleString() })}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.name}>{surveySteps[s.key] > 1 ? tr("{name} ({n}, 1 in {k} shown)", { name: s.name, n: s.n.toLocaleString(), k: surveySteps[s.key].toLocaleString() }) : tr("{name} ({n})", { name: s.name, n: s.n.toLocaleString() })}</span>{/* #4276 */}
               <button data-btn-own="" type="button" style={{ fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0 }}
                 title={tr("Add the survey's outline (the convex hull of its points) to Boundaries")}
                 onClick={() => { const b = surveyOutlineBoundary(layers.geophys_pts, s.key); if (!b) { setOutlineNote(tr("{name}: too few points for an outline.", { name: s.name })); return; } addBoundary(b); setOutlineNote(tr("Added \"{name}\" to Boundaries: the convex hull of {n} points, {ha} ha.", { name: b.name, n: s.n.toLocaleString(), ha: (ringArea(b.polylines[0]) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })); }}>{tr("Outline as boundary")}</button>
@@ -684,7 +702,7 @@ export default function MapsPlanView() {
       <div style={{ ...chip, right: 10, bottom: 10, fontVariantNumeric: "tabular-nums" }}>
         {lodStatus?.loading ? <span style={{ marginRight: 8 }}>{tr("Reading detail ({n} tiles)…", { n: lodStatus.loading.toLocaleString() })}</span> : null}{/* #3252 */}
         {!lodStatus?.loading && lodStatus?.failed ? <span style={{ marginRight: 8 }} title={lodStatus.lastError || ""}>{tr("{n} detail tile(s) could not be read (offline?): the fetched picture shows there", { n: lodStatus.failed.toLocaleString() })}</span> : null}
-        {cursor ? `E ${Math.round(cursor.x).toLocaleString()}  N ${Math.round(cursor.y).toLocaleString()}${frameText}${lonLatText(toLonLat, cursor)}${cursorValueText(rasters, cursor)}` : tr("Wheel: zoom · drag: pan · double-click: fit")}{/* TASKS.csv #4087 — the plan's status line, shorter */}
+        {cursor ? `E ${Math.round(cursor.x).toLocaleString()}  N ${Math.round(cursor.y).toLocaleString()}${frameText}${lonLatText(toLonLat, cursor)}${cursorValueText(rasters, cursor)}${surveyHoverText(surveyHover, geophysSurveys)}` : tr("Wheel: zoom · drag: pan · double-click: fit")}{/* TASKS.csv #4087 — the plan's status line, shorter */}
       </div>
     </div>
   );

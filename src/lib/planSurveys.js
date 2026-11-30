@@ -6,8 +6,11 @@ import { surveyKey } from "./geophysSurveys.js";
 import { surveyLabel } from "./rasterMethod.js";
 import { guessGeophysColumns } from "./geophysColumns.js";
 
-// -> [{ key, name, n, xy: Float64Array [x0, y0 ...] (at most maxPerSurvey points, evenly thinned), box }] per survey (its _src), by size
-export function surveysOnPlan(rows, maxPerSurvey = 5000) {
+// -> [{ key, name, n, xy: Float64Array [x0, y0 ...] (every point), v: Float32Array (each point's value, NaN when none), li: Int32Array (each point's line, an
+// index into lines, -1 when none), lines: [line labels], box }] per survey (its _src), by size.
+// TASKS.csv #4276 (Kendal review) — a survey was thinned once to 5,000 dots (the 188,200-reading magnetic survey drawn as 1 in 38 at every zoom, with no
+// word, no value and no line): every point is kept here and the plan thins what is in view (surveyViewPoints).
+export function surveysOnPlan(rows) {
   const by = new Map();
   for (const r of rows || []) {
     if (!Number.isFinite(r?.x) || !Number.isFinite(r?.y)) continue;
@@ -16,13 +19,52 @@ export function surveysOnPlan(rows, maxPerSurvey = 5000) {
   }
   const out = [];
   for (const [key, pts] of by) {
-    const step = Math.max(1, Math.ceil(pts.length / maxPerSurvey)), m = Math.ceil(pts.length / step);
-    const xy = new Float64Array(m * 2), box = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const p of pts) { if (p.x < box[0]) box[0] = p.x; if (p.x > box[2]) box[2] = p.x; if (p.y < box[1]) box[1] = p.y; if (p.y > box[3]) box[3] = p.y; }
-    for (let i = 0, j = 0; i < pts.length && j < m; i += step, j++) { xy[2 * j] = pts[i].x; xy[2 * j + 1] = pts[i].y; }
-    out.push({ key, name: surveyLabel(key), n: pts.length, xy, box });
+    const m = pts.length, xy = new Float64Array(m * 2), v = new Float32Array(m), li = new Int32Array(m), lineIx = new Map(), lines = [];
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < m; i++) {
+      const p = pts[i];
+      if (p.x < box[0]) box[0] = p.x; if (p.x > box[2]) box[2] = p.x; if (p.y < box[1]) box[1] = p.y; if (p.y > box[3]) box[3] = p.y;
+      xy[2 * i] = p.x; xy[2 * i + 1] = p.y;
+      v[i] = Number.isFinite(p.value) ? p.value : NaN;
+      const L = p.line ?? p.label;
+      if (L == null || L === "") li[i] = -1;
+      else { const k2 = String(L); let ix = lineIx.get(k2); if (ix === undefined) { ix = lines.length; lineIx.set(k2, ix); lines.push(k2); } li[i] = ix; }
+    }
+    out.push({ key, name: surveyLabel(key), n: m, xy, v, li, lines, box });
   }
   return out.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+}
+
+// TASKS.csv #4276 — the points of a survey inside a view box [xmin, ymin, xmax, ymax], evenly thinned to at most `cap`: zoomed in, every reading.
+// -> { idx: Int32Array (point indices to draw), inView, step } (step 1: all of them)
+export const SURVEY_VIEW_CAP = 20000;
+export function surveyViewPoints(s, viewBox, cap = SURVEY_VIEW_CAP) {
+  const { xy } = s, n = xy.length / 2, [x0, y0, x1, y1] = viewBox;
+  const inIdx = new Int32Array(n);
+  let k = 0;
+  for (let i = 0; i < n; i++) { const x = xy[2 * i], y = xy[2 * i + 1]; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) inIdx[k++] = i; }
+  const step = Math.max(1, Math.ceil(k / cap));
+  if (step === 1) return { idx: inIdx.subarray(0, k), inView: k, step };
+  const idx = new Int32Array(Math.ceil(k / step));
+  for (let i = 0, j = 0; i < k; i += step, j++) idx[j] = inIdx[i];
+  return { idx, inView: k, step };
+}
+
+// TASKS.csv #4276 — the drawn reading nearest a world point within maxM: { name, line, value } or null. drawn: [{ s, idx }] (what the plan drew)
+export function nearestSurveyReading(drawn, wx, wy, maxM) {
+  let best = null, bd = maxM * maxM;
+  for (const { s, idx } of drawn || []) for (let j = 0; j < idx.length; j++) {
+    const i = idx[j], dx = s.xy[2 * i] - wx, dy = s.xy[2 * i + 1] - wy, d = dx * dx + dy * dy;
+    if (d <= bd) { bd = d; best = { key: s.key, name: s.name, line: s.li[i] >= 0 ? s.lines[s.li[i]] : null, value: s.v[i] }; }
+  }
+  return best;
+}
+
+// TASKS.csv #4276 — where to write each line's name on the plan: its first drawn point, one label per line. -> [{ line, x, y }]
+export function lineLabelPoints(s, idx) {
+  const seen = new Set(), out = [];
+  for (let j = 0; j < idx.length; j++) { const i = idx[j], L = s.li[i]; if (L < 0 || seen.has(L)) continue; seen.add(L); out.push({ line: s.lines[L], x: s.xy[2 * i], y: s.xy[2 * i + 1] }); }
+  return out;
 }
 
 // a closed convex hull [{ x, y }] (first point repeated last) of the points (monotone chain); null under three distinct points or all on a line

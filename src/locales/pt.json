@@ -16131,5 +16131,6 @@
   "Select a survey file.": "Selecione um arquivo de levantamento.",
   "Hole values": "Valores dos furos",
   "Holes within a cell of each other count as one site.": "Furos a menos de uma célula entre si contam como um sítio.",
-  "{n} holes on {k} sites: few for a grid.": "{n} furos em {k} sítios: poucos para uma grade."
+  "{n} holes on {k} sites: few for a grid.": "{n} furos em {k} sítios: poucos para uma grade.",
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}, 1 a cada {k} mostrado)"
 }

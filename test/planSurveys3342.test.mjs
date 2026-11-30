@@ -37,7 +37,7 @@ test("point surveys on the plan: one entry per survey, thinned, with a box; they
   const pts = [...Array.from({ length: 12000 }, (_, i) => ({ x: 350000 + (i % 100) * 10, y: 6333000 + Math.floor(i / 100) * 10, value: 1, _src: "ip_rx.csv" })), { x: 1, y: 2, value: 3, _src: "mag.csv" }];
   const s = surveysOnPlan(pts);
   assert.deepEqual(s.map((x) => [x.name, x.n]), [["ip_rx", 12000], ["mag", 1]]);
-  assert.ok(s[0].xy.length / 2 <= 5000);
+  assert.equal(s[0].xy.length / 2, 12000); // #4276: every point kept; the plan thins what is in view (surveyViewPoints)
   assert.deepEqual(s[0].box, [350000, 6333000, 350990, 6334190]);
   assert.deepEqual(planDataExtent({ surveys: [s[0]] }), [350000, 6333000, 350990, 6334190]);
   const far = planFarLayers({ collars: [{ x: 350500, y: 6333500 }], surveys: s });

@@ -16131,5 +16131,6 @@
   "Select a survey file.": "Seleccione un archivo de levantamiento.",
   "Hole values": "Valores de los sondajes",
   "Holes within a cell of each other count as one site.": "Los sondajes a menos de una celda entre sí cuentan como un sitio.",
-  "{n} holes on {k} sites: few for a grid.": "{n} sondajes en {k} sitios: pocos para una grilla."
+  "{n} holes on {k} sites: few for a grid.": "{n} sondajes en {k} sitios: pocos para una grilla.",
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}, se muestra 1 de cada {k})"
 }
