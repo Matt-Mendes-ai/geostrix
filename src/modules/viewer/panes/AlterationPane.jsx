@@ -72,8 +72,10 @@ export default function AlterationPane({ altCustomLayers, implicitSurfaces, altE
               action={{ label: alterationBusy ? tr("Building the halo envelope…") : tr("Build halo"), onClick: () => runAlterationModel(alterationTarget, { unloggedZero: altSource.layer === "alt" && !!altSource.unloggedZero } /* #2380 */, altSource.layer === "alt" && !altSource.field ? null : { layer: altSource.layer, field: altSource.field || null, min: altSource.field ? Number(altSource.min) : null, vocab: !!(altSource.field && altSource.vocab), minLabel: altSource.minLabel || null /* #2230 */ }), disabled: !alterationTarget || alterationBusy, icon: <Layers3 size={14} />,
                 title: tr("Build a closed alteration-halo envelope from the logged intervals (runs in-app)") }}
               result={{ key: ar?.key ?? null, body: ar && <StepNumbers rows={[
-                { label: tr("Samples inside"), value: `${Number(ar.altered).toLocaleString()} / ${Number(ar.samples).toLocaleString()}`, title: ar.target },
-                { label: tr("Cell / search"), value: `${m(ar.cellM)} / ${m(ar.searchM)}` },
+                /* TASKS.csv #4220 (Kendal review) — 'Samples inside 123 / 225' was altered / all points: the halo held 101 of the 123. The points inside of the code's own, as the run's message says */
+                ar.inside != null ? { label: tr("Samples inside"), value: `${Number(ar.inside).toLocaleString()} / ${Number(ar.insideOf).toLocaleString()}`, title: ar.target, level: ar.inside * 2 < ar.insideOf ? "high" : undefined } : null,
+                { label: tr("Altered samples"), value: `${Number(ar.altered).toLocaleString()} / ${Number(ar.samples).toLocaleString()}`, title: ar.target },
+                { label: tr("Cell / search"), value: `${m(ar.cellM)} / ${m(ar.searchM == null ? null : Math.round(ar.searchM))}` },
                 ar.farShare != null ? { label: tr("Far from the logs"), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
                 ar.beyondShare != null ? { label: tr("Beyond the drilling"), value: pct(ar.beyondShare), level: ar.beyondShare >= 0.5 ? "high" : ar.beyondShare >= 0.05 ? "some" : undefined } : null,
                 { label: tr("Envelope"), value: ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
