@@ -154,8 +154,9 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
           </select></label>
         {attitude && (
           <div style={{ display: "flex", gap: 6 }}>
-            <input value={angle} onChange={(e) => setAngle(e.target.value)} inputMode="decimal" placeholder={tr("{v} (optional)", { v: tr(attitude[2]) })} aria-label={tr(attitude[2])} title={tr(attitude[2])} style={{ ...smallSel, flex: 1, minWidth: 0, boxSizing: "border-box" }} />
-            <input value={direction} onChange={(e) => setDirection(e.target.value)} inputMode="decimal" placeholder={tr("{v} (optional)", { v: tr(attitude[3]) })} aria-label={tr(attitude[3])} title={tr(attitude[3])} style={{ ...smallSel, flex: 1, minWidth: 0, boxSizing: "border-box" }} />
+            {/* TASKS.csv #4255 — the comma-aware box: '45,5' reads as 45.5 (they were plain text boxes, and Finish answered a range sentence that named neither) */}
+            <NumberInput allowEmpty min={0} max={90} value={angle !== "" && Number.isFinite(Number(angle)) ? Number(angle) : null} onChange={(v) => setAngle(v == null ? "" : String(v))} placeholder={tr("{v} (optional)", { v: tr(attitude[2]) })} aria-label={tr(attitude[2])} title={tr(attitude[2])} wrapStyle={{ flex: 1, minWidth: 0 }} style={{ ...smallSel, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
+            <NumberInput allowEmpty min={0} max={360} value={direction !== "" && Number.isFinite(Number(direction)) ? Number(direction) : null} onChange={(v) => setDirection(v == null ? "" : String(v))} placeholder={tr("{v} (optional)", { v: tr(attitude[3]) })} aria-label={tr(attitude[3])} title={tr(attitude[3])} wrapStyle={{ flex: 1, minWidth: 0 }} style={{ ...smallSel, width: "100%", minWidth: 0, boxSizing: "border-box" }} />
           </div>
         )}
         {drawing.on && (
