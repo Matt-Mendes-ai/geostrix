@@ -21,9 +21,9 @@ test("#484 exact names still work as before", () => {
   assert.equal(guessGeophysColumns(["Easting", "Northing", "Mag", "Label"]).label, "Label");
 });
 
-test("#484 a processed channel beats a raw one; line and fid found; altimeter is not an elevation", () => {
+test("#484 a processed channel beats a raw one; line and fid found; the radar altimeter is not an elevation (the GPS altitude is, since #4239)", () => {
   const g = guessGeophysColumns(["LINE", "FID", "X", "Y", "RADAR", "GPS_ALT", "TMI_RAW", "TMI_LEV", "DIURNAL"]);
-  assert.deepEqual([g.x, g.y, g.z, g.value, g.line, g.fid], ["X", "Y", "", "TMI_LEV", "LINE", "FID"]);
+  assert.deepEqual([g.x, g.y, g.z, g.value, g.line, g.fid], ["X", "Y", "GPS_ALT", "TMI_LEV", "LINE", "FID"]); // #4239: the sensor's GPS altitude is proposed (and named in the notice); RADAR never
   assert.deepEqual(g.valueCandidates, ["TMI_RAW", "TMI_LEV"]);
   assert.equal(guessGeophysColumns(["EastingUTM", "NorthingUTM", "MagRaw", "MagCorrected", "BaseStation_nT"]).value, "MagCorrected");
 });

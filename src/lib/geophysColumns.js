@@ -18,6 +18,17 @@ export function headerWords(h) {
     .filter(Boolean);
 }
 
+// TASKS.csv #4239 (Kendal review) — an airborne file's own altitude of the sensor above sea level: Galt, GPS_Alt, Alt_GPS, MSL_Alt, GPS height. It IS an elevation (a helicopter's
+// GPS height), so it is proposed for Z. Never the heights above ground (a radar or laser altimeter: Lalt, Ralt, RadAlt, Clearance, AGL), the terrain under the sensor (DTM, DEM) or a
+// barometric altitude (pressure): those are other things (#451 handles the height above ground).
+export function isGpsAltitudeName(h) {
+  const w = headerWords(h);
+  if (w.some((x) => ["radar", "ralt", "radalt", "lalt", "laser", "agl", "clearance", "dtm", "dem", "terrain", "bar", "baro", "pressure", "palt"].includes(x))) return false;
+  if (w.some((x) => ["galt", "gpsalt", "gpsheight", "mslalt", "aslalt", "altgps"].includes(x))) return true;
+  const has = (...a) => a.some((x) => w.includes(x));
+  return has("gps", "msl", "asl", "amsl") && has("alt", "altitude", "height", "elev", "elevation", "z");
+}
+
 const ROLES = {
   x: { exact: ["x", "easting", "east", "utm_e", "utme", "e"], words: ["x", "easting", "east", "utme", "lon", "long", "longitude"] },
   y: { exact: ["y", "northing", "north", "utm_n", "utmn", "n"], words: ["y", "northing", "north", "utmn", "lat", "latitude"] },
@@ -48,6 +59,7 @@ function pick(headers, role, taken) {
   // TASKS.csv #1351 — Poplar's airborne file: "ZFg_Step" (the fluxgate's Z component step) was taken as the elevation; a magnetometer
   // component or gradient channel is never one
   else if (role === "z") cands = cands.filter((h) => !headerWords(h).some((w) => ["fg", "fluxgate", "step", "comp", "component", "grad", "gradient", "gradiometer"].includes(w)));
+  if (!cands.length && role === "z") { const g = free.find(isGpsAltitudeName); if (g) return { col: g, candidates: [g] }; } // #4239 — the sensor's GPS altitude when no plain elevation column is there
   if (!cands.length) return { col: "", candidates: [] };
   if (role === "x" || role === "y") { // projected coordinates first; longitude/latitude only when that is all there is
     const projected = cands.filter((h) => !headerWords(h).some((w) => GEOGRAPHIC.includes(w)));

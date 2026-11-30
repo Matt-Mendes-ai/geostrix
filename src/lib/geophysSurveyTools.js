@@ -231,8 +231,19 @@ export function eqsApplies(method) {
 // else the kind's usual one. -> a SURVEY_METHODS key, or the guess as before with no hint
 export const METHOD_HINTS = { mag: "mag", grav: "grav", rad: "rad_tc", tem: "em_dbdt" };
 const TEM_METHODS = new Set(["em_dbdt", "em_bfield", "em_tau"]);
-export function methodWithHint(guess, hint) {
+// TASKS.csv #4248 (Kendal review) — a magnetic file given to the Gravity door was imported as gravity ('values 54,988 to 55,359 mGal'): the door overruled the column's name without a word.
+// A header that names another kind of method in letters of its own (TMI, Bouguer; at least three letters, not a lone K or U) now wins over the door, and the import notice says so
+// (doorMismatch); a weak or no guess still takes the door's usual method, as #3400 chose.
+const doorFits = (guess, hint) => (hint === "tem" ? TEM_METHODS.has(guess) : SURVEY_METHODS[guess]?.group === hint);
+const DOOR_LABELS = { mag: "Magnetics", grav: "Gravity", rad: "Radiometrics", tem: "TEM" };
+const namesItself = (header) => String(header ?? "").replace(/[^a-z]/gi, "").length >= 3;
+export function methodWithHint(guess, hint, { header = "" } = {}) {
   if (!hint || !METHOD_HINTS[hint]) return guess || null;
-  const fits = hint === "tem" ? TEM_METHODS.has(guess) : SURVEY_METHODS[guess]?.group === hint;
-  return fits ? guess : METHOD_HINTS[hint];
+  if (doorFits(guess, hint)) return guess;
+  return guess && namesItself(header) ? guess : METHOD_HINTS[hint];
+}
+// -> { kind, door } when the column's name overruled the door (for the notice), else null
+export function doorMismatch(guess, hint, header = "") {
+  if (!hint || !METHOD_HINTS[hint] || !guess || doorFits(guess, hint) || !namesItself(header)) return null;
+  return { kind: SURVEY_METHODS[guess]?.label || guess, door: DOOR_LABELS[hint] };
 }

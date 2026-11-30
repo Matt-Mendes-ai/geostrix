@@ -15,7 +15,7 @@ import { median } from "./arrayStats.js"; // TASKS.csv #1988 — worms
 // against this file's own maths): RTP of a 60° field vs the same dipole's field at the pole, continuation
 // vs the field 50 m higher, 1VD vs a finite difference of two heights.
 //
-// Edge handling: the grid's mean plane is removed, no-data nodes are filled from their neighbours, the
+// Edge handling: the grid's mean plane is removed (and put back by upward continuation, and its TILT by the reductions RTP / RTE / low-latitude RTP, #4240), no-data nodes are filled from their neighbours, the
 // grid is extended by mirroring to at least twice its size (next power of two) with a cosine taper on the
 // extension, filtered, cropped back, and no-data nodes are put back as NaN.
 
@@ -80,6 +80,7 @@ function prepare(values, nx, ny, dx, dy) {
   if (n < 16) throw new Error(tr("Too few valid grid values to filter."));
   const A = [[n, sx, sy], [sx, sxx, sxy], [sy, sxy, syy]], b = [sz, sxz, syz];
   const plane = solve3(A, b) || [sz / n, 0, 0];
+  const ci = sx / n, cj = sy / n; // the valid nodes' centroid: a restored slope is taken about it, so the grid keeps a zero mean (#4240)
   for (let k = 0; k < v.length; k++) if (Number.isFinite(v[k])) v[k] -= plane[0] + plane[1] * (k % nx) + plane[2] * Math.floor(k / nx);
   // fill no-data by repeated neighbour averaging (gaps become smooth, level-0 patches)
   let holes = 0; for (let k = 0; k < v.length; k++) if (!mask[k]) holes++;
@@ -107,7 +108,7 @@ function prepare(values, nx, ny, dx, dy) {
     const i = reflect(x - ox, nx), j = reflect(y - oy, ny);
     re[y * W + x] = v[j * nx + i] * taper(x, nx, ox, W) * taper(y, ny, oy, H);
   }
-  return { re, W, H, ox, oy, mask, plane, dx, dy };
+  return { re, W, H, ox, oy, mask, plane, ci, cj, dx, dy };
 }
 function solve3(A, b) {
   const m = A.map((r, i) => [...r, b[i]]);
@@ -139,7 +140,8 @@ function applyOperator(P, nx, ny, op, { keepLevel }) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const kS = j * nx + i;
     let val = re[(j + P.oy) * P.W + (i + P.ox)];
-    if (keepLevel) val += P.plane[0] + P.plane[1] * i + P.plane[2] * j;
+    if (keepLevel === "slope") val += P.plane[1] * (i - P.ci) + P.plane[2] * (j - P.cj); // #4240 — the regional tilt, not its constant
+    else if (keepLevel) val += P.plane[0] + P.plane[1] * i + P.plane[2] * j;
     out[(ny - 1 - j) * nx + i] = P.mask[kS] ? val : NaN;
   }
   return out;
@@ -236,7 +238,7 @@ export function applyGridFilter(grid, kind, opts = {}) {
       }
       const f = -(dir * dir) / (mod2 * mod2); // Theta_eq^2 = -cos^2(D - theta)
       return k === 0 ? [0, 0] : [cr * f, ci * f];
-    }, { keepLevel: false });
+    }, { keepLevel: "slope" }); // #4240 — RTP / RTE / low-latitude RTP keep the regional tilt the grid had (its constant is dropped, as before)
     return { values: out, amplitudeInclination: Ia != null ? +((Ia * 180) / Math.PI).toFixed(2) : null };
   }
   if (kind === "rtp") {
@@ -251,7 +253,7 @@ export function applyGridFilter(grid, kind, opts = {}) {
       const t2r = thr * thr - ti * ti, t2i = 2 * thr * ti; // Theta^2
       const d = t2r * t2r + t2i * t2i;
       return d < 1e-6 ? [0, 0] : [t2r / d, -t2i / d]; // 1 / Theta^2 (zeroed where it would blow up)
-    }, { keepLevel: false });
+    }, { keepLevel: "slope" }); // #4240
     return { values: out, warning };
   }
   if (kind === "tilt" || kind === "as") {

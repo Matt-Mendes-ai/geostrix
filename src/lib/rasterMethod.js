@@ -55,11 +55,14 @@ export function filterBlockedBy(kind, method) {
 // the ternary's choices for one channel ("k" | "th" | "u"): that channel's grids first, then other radiometric grids, then the rest
 const CHANNEL = { k: "rad_k", th: "rad_th", u: "rad_u" };
 const NAME_RE = { k: /(^|[^a-z])(k|potassium)([^a-z]|$)/i, th: /(^|[^a-z])(e?th|thorium)([^a-z]|$)/i, u: /(^|[^a-z])(e?u|uranium)([^a-z]|$)/i };
+// TASKS.csv #4253 (12) — an imported grid with no method set that is named for another product (TMI, RTP, DTM...) is marked '(not radiometric)' too, as a gridded survey is
+const NOT_RAD_NAME = /(^|[^a-z])(rtp|rte|dtm|dem|tmi|rmi|tfi|igrf|bouguer|grav|gravity|1vd|cvg|tilt)([^a-z]|$)/i;
 export function ternaryChoices(rasters, channel, methodOf) {
   const rank = (r) => {
     const m = methodOf(r);
     if (m === CHANNEL[channel]) return 0;
     if (!m && NAME_RE[channel].test(r.name || "")) return 1;
+    if (!m && (NOT_RAD_NAME.test(r.name || "") || (guessRasterMethod(r) && methodGroup(guessRasterMethod(r)) !== "rad"))) return 4;
     if (methodGroup(m) === "rad") return 2;
     return m ? 4 : 3; // a grid of another known method last
   };

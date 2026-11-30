@@ -500,6 +500,7 @@ export default [
     fields: [
       { name: "Import CSV… / Import survey .xyz (one or many)…", gist: "each file becomes a survey", what: "A CSV, or .xyz line files via the column picker; each file a survey.", more: "How to choose: Total field as Value. Import the file again for another channel." },
       { name: "Method (on the survey's card)", what: "Magnetics (TMI), unless the value column names another product.", more: "How to choose: Inversion reads it: check it first. The line under the pane's title says which. Change it on the survey's card; Import without a method returns to the plain Point survey importer." },
+      { name: "Profile of a line…", what: "A line's values against distance, neighbours faint.", more: "On the survey card, when the survey has a line column. Pick a line; tie lines are marked. Neighbouring lines sit where they lie along the chosen one, even when flown the other way. A step between lines shows a levelling problem; spikes show noise." },
       { name: "Diurnal correction (base station)", gist: "base station removes daily drift", what: "With a time column: the base station's readings remove the field's daily drift.", more: "In the .xyz picker; for ground magnetics when a base station was run." },
     ],
     warnings: [],

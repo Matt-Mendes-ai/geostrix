@@ -235,12 +235,12 @@ export default function RasterModule({ embedded = false } = {}) {
       if (filt.kind === "rtpa") params.amplitudeInclination = out.amplitudeInclination; // #1988 — the one used, recorded with the raster
       const { rasterFromGridAsync } = await import("../lib/gridFilterClient.js"); // TASKS.csv #3033 — its picture made in the worker too
       const nr = await rasterFromGridAsync({ name: `${r.name} — ${label}${suffix}`, values: out.values, nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-        extra: { levelM: filteredLevelM(r, filt.kind, params) /* #2553 */, surveyMethod: rasterMethodOf(r, geophysSurveys) || undefined, units: ou.units /* #2557, #2837 */, filter: { kind: filt.kind, label, params, sourceRaster: r.name, method: "FFT on the kept grid: mean plane removed, gaps filled from neighbours, mirror-padded to >= 2x with a cosine taper (gridFilters.js)", at: new Date().toISOString() } } });
+        extra: { levelM: filteredLevelM(r, filt.kind, params) /* #2553 */, surveyMethod: rasterMethodOf(r, geophysSurveys) || undefined, units: ou.units /* #2557, #2837 */, filter: { kind: filt.kind, label, params, sourceRaster: r.name, method: "FFT on the kept grid: mean plane removed (its tilt put back by RTP / RTE / low-latitude RTP and its whole by upward continuation), gaps filled from neighbours, mirror-padded to >= 2x with a cosine taper (gridFilters.js)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953
       const place = filteredPlacement(r, filt.kind, params);
       const newId = addRaster({ ...nr, drapeMode: place.drapeMode, elevation: place.elevation });
       if (ov) ov.out = { ...(ov.out || {}), id: newId, name: nr.name, units: ou.units, filter: filt.kind, warning: out.warning || null }; // #4093 // drawn as its parent, an upward continuation h higher: #2560
-      done(tr("Added \"{name}\" (colours span the 2nd–98th percentile: {v}).{v2}", { name: nr.name, v: nr.colourRange.map((v) => v.toPrecision(3)).join(" to "), v2: out.warning ? " " + out.warning : "" }) + (place.raisedM ? " " + tr("It is drawn flat at {z} m, {h} m above the grid it was continued from.", { z: Math.round(place.elevation).toLocaleString(), h: place.raisedM }) : ""), !out.warning);
+      done(tr("Added \"{name}\" (colours span the 2nd–98th percentile: {v}).{v2}", { name: nr.name, v: nr.colourRange.map(sig3).join(" to "), v2: out.warning ? " " + out.warning : "" }) + (place.raisedM ? " " + tr("It is drawn flat at {z} m, {h} m above the grid it was continued from.", { z: Math.round(place.elevation).toLocaleString(), h: place.raisedM }) : ""), !out.warning);
     } catch (err) {
       setError({ info: false, text: tr("Filter failed: {message}", { message: err.message }) });
     } finally { setFiltering(false); job.end(); } // job: TASKS.csv #3953
@@ -271,7 +271,7 @@ export default function RasterModule({ embedded = false } = {}) {
     try {
       const { raster, covered, ranges } = ternaryRaster({ kRaster: kR, thRaster: thR, uRaster: uR, elevation: kR.elevation });
       addRaster(raster);
-      const f = (r) => `${r[0].toPrecision(3)}–${r[1].toPrecision(3)}`;
+      const f = (r) => `${sig3(r[0])}–${sig3(r[1])}`;
       setError({ info: true, text: tr("Added the ternary image ({covered} nodes). Stretches (2nd–98th percentile): K {v}, eTh {v2}, eU {v3}. Red = K, green = eTh, blue = eU; white = high in all three.", { covered: covered.toLocaleString(), v: f(ranges[0]), v2: f(ranges[1]), v3: f(ranges[2]) }) });
       setTern((p) => ({ ...p, open: false }));
     } catch (err) { setError({ info: false, text: tr("Ternary image failed: {message}", { message: err.message }) }); }
@@ -568,6 +568,16 @@ export default function RasterModule({ embedded = false } = {}) {
     const said = [...notes, ...set.unreadable.map((f) => unreadableFormatAdvice(f.name)).filter(Boolean)];
     if (!set.images.length && set.orphans.length) said.push(tr("{names}: a world file, .prj or Geosoft .xml on its own places nothing: select or drop it together with its raster (same name).", { names: set.orphans.map((f) => f.name).join(", ") }));
     if (said.length) setError({ info: true, text: said.join(" ") });
+    if (set.images.length > 1) { // TASKS.csv #4253 (10) — one at a time, and one notice for the set: each file's first sentence (a failure whole, a CRS that was assumed whole), not the last file's 150 words
+      (async () => {
+        const out = [];
+        for (const { file, world, xml, prj } of set.images) await importRaster(file, world, xml, prj, out);
+        if (!out.length) return;
+        const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
+        setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" ") });
+      })();
+      return;
+    }
     set.images.forEach(({ file, world, xml, prj }) => importRaster(file, world, xml, prj));
   };
   // TASKS.csv #3470 — a new raster of a value grid's cells inside a boundary or claim, cropped to it (lib/clipGrid.js); the original stays
@@ -585,9 +595,10 @@ export default function RasterModule({ embedded = false } = {}) {
     } catch (err) { setError({ info: false, text: err.message }); }
     finally { job.end(); } // TASKS.csv #3953
   };
-  const importRaster = async (file, world = null, xml = null, prj = null) => { // world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
+  const importRaster = async (file, world = null, xml = null, prj = null, collect = null) => { // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
     if (!file) return;
-    setError(null);
+    const report = (e) => (collect ? collect.push({ ...e, file: file.name }) : setError(e));
+    if (!collect) setError(null);
     setBusy(true);
     const job = beginJob(file.name); // TASKS.csv #3963 — a plain file import belongs to the project it started in too
     try {
@@ -601,13 +612,13 @@ export default function RasterModule({ embedded = false } = {}) {
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in (the finally clears the busy state)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts }); // stations: #2868; #1856 — the ground under this raster; #1505 — above the collars, stacked, or at the name's depth
       // TASKS.csv #2865 — the same file over the same area again is asked (it made a second card 5 m up)
-      if (sameRaster(raster, rasters) && !await askConfirm(tr("\"{name}\" is already imported over the same area. Import it again?", { name: raster.name }))) { setError({ info: true, text: tr("\"{name}\" was not imported again.", { name: raster.name }) }); return; }
+      if (sameRaster(raster, rasters) && !await askConfirm(tr("\"{name}\" is already imported over the same area. Import it again?", { name: raster.name }))) { report({ info: true, text: tr("\"{name}\" was not imported again.", { name: raster.name }) }); return; }
       addRaster({ ...raster, elevation: drape.z });
-      setError({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${drapeElevationNote(drape)}` });
+      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${drapeElevationNote(drape)}` });
       requestStep("rasters", "rasters"); // TASKS.csv #4087 — the new raster's card
     } catch (err) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
-      setError({ info: false, text: err.message });
+      report({ info: false, text: err.message });
     } finally {
       setBusy(false); job.end(); // job: #3963
     }
@@ -956,4 +967,6 @@ export default function RasterModule({ embedded = false } = {}) {
 let keptSourceEpsg = "";
 // TASKS.csv #2865 — a raster of the same name over the same extent is already in the project
 const sameRaster = (r, list) => (list || []).some((x) => x.name === r.name && Array.isArray(x.bbox) && Array.isArray(r.bbox) && x.bbox.length === r.bbox.length && x.bbox.every((v, i) => Math.abs(v - r.bbox[i]) < 1e-6));
+// TASKS.csv #4253 (7) — three significant figures as a plain number with separators: toPrecision wrote 54,900 as "5.49e+4"
+const sig3 = (v) => Number(Number(v).toPrecision(3)).toLocaleString(undefined, { maximumFractionDigits: 10 });
 const numInput = { flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" };

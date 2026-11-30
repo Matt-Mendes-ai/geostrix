@@ -32,7 +32,7 @@ test("once set, #2557's rules apply to an imported grid", () => {
 test("the card offers 'This grid is' and the guess; the filter form waits for the method or a tick", () => {
   const c = readFileSync(new URL("../src/components/RasterColourControls.jsx", import.meta.url), "utf8");
   assert.match(c, /\{!r\.provenance\?\.survey && !r\.geochem && !r\.terrainDerivative && \(\(\) => \{/);
-  assert.match(c, /onChange=\{\(e\) => onUpdate\(r\.id, \{ surveyMethod: e\.target\.value \|\| null \}\)\}/);
+  assert.match(c, /onChange=\{\(e\) => onUpdate\(r\.id, \{ surveyMethod: e\.target\.value \|\| null, \.\.\.\(e\.target\.value && SURVEY_METHODS\[e\.target\.value\] && !rasterUnitOf\(r\) \? \{ unit: SURVEY_METHODS\[e\.target\.value\]\.units \} : \{\}\)/); // #4253 (11): the method's unit when the grid has none
   assert.match(c, /tr\("From its name or unit it looks like \{method\}\."/);
   const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
   assert.match(m, /const unknownNeedsTick = \(r\) => !rasterMethodOf\(r, geophysSurveys\) && fieldFilterNeedsMethod\(filt\.kind\) && !assumeField\[r\.id\];/);

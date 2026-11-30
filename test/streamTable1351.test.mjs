@@ -61,7 +61,7 @@ test("the column guess on Poplar's 38 columns: no fluxgate step as the elevation
   const h = "Line,X_WGS84,Y_WGS84,Lat_deg,Lon_deg,DATE,FLT,LineNo,Stl,GPSFix,Heading,GPStime,Geos_m,XTE_m,Galt,Lalt,DTM,Sample_Density,Speed_km_hr,Basemag,IGRF,Declin,Inclin,XFg_Step,YFg_Step,ZFg_Step,Mag1_head,Mag2_head,Mag3_head,TMI,RMI,ILG,XLG,HG,CVG,AS,TMIge,RMIge".split(",");
   const g = guessGeophysColumns(h);
   assert.deepEqual([g.x, g.y, g.value, g.line], ["X_WGS84", "Y_WGS84", "TMI", "Line"]);
-  assert.equal(g.z, ""); // not the fluxgate step; and, as #484 decided, no altitude column (Galt may be an ellipsoid height - Geos_m is the
+  assert.equal(g.z, "Galt"); // #4239 (Kendal review): not the fluxgate step, and not the laser Lalt or the terrain DTM; Galt, the sensor's GPS altitude, is proposed and the notice names it (it may be an ellipsoid height: #484 left it to the user because Geos_m is the
   // geoid separation, -12 m here - and Lalt is the laser height above ground): the user picks the elevation
   assert.equal(guessGeophysColumns(["X", "Y", "Z", "TMI"]).z, "Z");
   assert.equal(guessGeophysColumns(["Easting", "Northing", "Elevation_Z", "Mag"]).z, "Elevation_Z");
