@@ -34,7 +34,7 @@ test("the count line: intercepts and holes", () => {
 
 test("wired: the plan's place and rows, the grade x length column, the count line", () => {
   const b = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
-  assert.match(b, /let plan = interceptTablePlan\(layoutElements, pageSize, \{ total: results\.length, w: tableW \}\);/); // #3019: the page size and the widened table
+  assert.match(b, /let plan = interceptTablePlan\(dropIdleStarterMapFurniture\(\[\.\.\.layoutElements, \{ id: \"__table\", type: \"table\" \}\]\)\.els\.filter\(\(e\) => e\.id !== \"__table\"\)[^,]*, pageSize, \{ total: results\.length, w: tableW \}\);/ /* the starter's idle bar and arrow left out: #4292 (3) */); // #3019: the page size and the widened table
   assert.match(b, /tr\("Grade × length \(\{unit\} × m\)", \{ unit: dispUnit \}\)/);
   assert.match(b, /fGT\(dg\(interceptGradeLength\(r\)\)\) \/\* #2479; fixed decimals: #3019 \*\//); // #3019: one number of decimals per column
   assert.match(b, /x: plan\.x, y: plan\.y/);
