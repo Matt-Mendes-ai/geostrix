@@ -14,7 +14,7 @@ test("#4260 (3) a refused typed value hides the old direction; a gentle tilt to 
   assert.match(candidateNumbers({ dip: 38.4, dipAzimuth: 188 }), /dip 38° → 188°/);
   const n = read("../src/components/NumberInput.jsx");
   assert.match(n, /onInvalid = null \}\) \{/);
-  assert.match(n, /useEffect\(\(\) => \{ const b = !!error; if \(b !== bad\.current\) \{ bad\.current = b; onInvalid\?\.\(b\); \} \}, \[error\]\);/);
+  assert.match(n, /useEffect\(\(\) => \{ const b = !!error; if \(b !== bad\.current\) \{ bad\.current = b; if \(onInvalid\) onInvalid\(b\); \} \}, \[error\]\);/); // a listener, not an action: no optional call (everyActionDoes4107)
   const t = read("../src/modules/viewer/TrendHelper.jsx");
   assert.equal((t.match(/onInvalid=\{\(b\) => setRefused\(\(p\) => \(\{ \.\.\.p, (dip|dipDir): b \}\)\)\}/g) || []).length, 2);
   assert.match(t, /how === "type" && typedCand && !refused\.dip && !refused\.dipDir && <div/);

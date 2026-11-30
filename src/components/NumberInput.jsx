@@ -10,7 +10,7 @@ import { t as tr } from "../lib/i18n.js";
 export default function NumberInput({ value, onChange, min = null, max = null, step = null, allowEmpty = false, placeholder, style, wrapStyle = null, "aria-label": ariaLabel, title, id, disabled = false, onInvalid = null }) {
   const [text, setText] = useState(decimalText(value)), [error, setError] = useState(null), editing = useRef(false);
   const bad = useRef(false);
-  useEffect(() => { const b = !!error; if (b !== bad.current) { bad.current = b; onInvalid?.(b); } }, [error]); // onInvalid: the owner's, read when the error changes
+  useEffect(() => { const b = !!error; if (b !== bad.current) { bad.current = b; if (onInvalid) onInvalid(b); } }, [error]); // onInvalid: the owner's, read when the error changes
   useEffect(() => { if (!editing.current) { setText(decimalText(value)); setError(null); } }, [value]);
   const commit = (raw) => {
     editing.current = false;
