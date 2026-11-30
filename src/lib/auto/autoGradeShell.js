@@ -26,6 +26,7 @@
 // -> values: { cutoff, cellSize, searchRadius, fromData, spacing, blocks, areas, refit, shareAbove (length-weighted, 0-1), holesAbove }
 import { thin, fin, twoFigures, metres, siteSpacing, holesOf, autoResult, because, say } from "./autoCommon.js";
 import { fmtNum } from "../i18n.js";
+import { censoringFloor } from "../qaqc.js"; // TASKS.csv #4230
 import { drilledBoxes, gradeBoxes, boxesBlocks } from "../viewer/shellBoxes.js";
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_PAD_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../estimationMeta.js";
 
@@ -107,7 +108,13 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (problems.length) return autoResult(null, [], notes, problems);
 
   const len = (s) => (fin(s.to) && fin(s.from) && s.to > s.from ? s.to - s.from : 1); // length-weighted, as a run of samples is reported
-  const split = bestSplit(pts.map((s) => Math.log10(s.value)), pts.map(len));
+  // TASKS.csv #4230 (Kendal review) — results below detection stored at the half-limit (or the limit) sit on one repeated minimum; with many of
+  // the results there, the split fell between that spike and everything else, just above the floor. The split is read from the results above the file's
+  // censoring floor (qaqc.js censoringFloor, the Geochem tools' rule); the floor samples still count as low grades below it.
+  const found = censoringFloor(pts.map((s) => s.value)), over = found ? pts.filter((s) => s.value > found.floor * (1 + 1e-9)) : pts;
+  const floor = found && over.length ? found : null, measured = floor ? over : pts; // every grade one value: no floor, 'all the same' below
+  if (measured.length < 20) return autoResult(null, [], notes, [say("Only {n} samples above the detection floor: too few to see where the grades split.", { n: measured.length })]);
+  const split = bestSplit(measured.map((s) => Math.log10(s.value)), measured.map(len));
   if (!split) return autoResult(null, [], notes, [say("All the grades are the same: there is nothing to separate into a shell.")]);
   const cutoff = twoFigures(10 ** split.cut);
   let wAll = 0, wAbove = 0;
@@ -120,6 +127,7 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   const reasons = [];
   reasons.push(because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).",
     { c: `${fmtNum(cutoff)} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
+  if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
   if (!split.clear) notes.push(say("The grades do not split clearly into two groups: this cut-off is the best split, not a natural one. Check it against your geology, or choose one yourself."));
 
   // #3922 — the drill spacing of the holes that carry grades

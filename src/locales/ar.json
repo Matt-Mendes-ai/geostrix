@@ -16063,5 +16063,7 @@
   "Choose a cap near the break in the metal-at-risk table above; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.": "اختر سقفًا قرب الانكسار في جدول المعدن المعرّض للخطر أعلاه؛ وأبلغ عن النموذجين المسقوف وغير المسقوف جنبًا إلى جنب. عند معامل تباين {elementCV}%، تزيل الأسقف عند المئينين 97.5–99 نسبة {pct}% من المعدن.",
   "Search radius {r} m: 2.5 times the {m} m from a sample to the nearest sample of another hole.": "نصف قطر البحث {r} م: 2.5 ضعف الـ{m} م من عينة إلى أقرب عينة في ثقب آخر.",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو سجلات المسح أولًا: لا توجد فوهة محمّلة لها طول أو مسح، فلا عمق للشبكة.",
-  "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو بيانات المسح أولًا: لا توجد بين الفوهات المحمّلة الـ{collars} فوهة لها طول أو مسح، فلا عمق للشبكة."
+  "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو بيانات المسح أولًا: لا توجد بين الفوهات المحمّلة الـ{collars} فوهة لها طول أو مسح، فلا عمق للشبكة.",
+  "Only {n} samples above the detection floor: too few to see where the grades split.": "{n} عينة فقط فوق حد الكشف الأدنى: عدد قليل جدًا لمعرفة أين تنفصل المحتويات.",
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % من العينات عند حد الكشف الأدنى ({f}): يُقرأ حد القطع من البقية."
 }
