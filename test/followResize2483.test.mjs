@@ -34,6 +34,6 @@ test("a shrink moves them back up / left; a bound element over the image is not 
 
 test("wiring: the plot scale resizes through followResize", () => {
   const s = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(s, /onResize=\{\(next\) => setElements\(\(els\) => followResize\(els, sel\.id, next\)\)\}/);
+  assert.match(s, /onResize=\{\(next\) => setElements\(\(els\) => followResize\(els, sel\.id, next, A4[^)]*\)\)\}/); // A4: #4279, the page
   assert.match(s, /\(onResize \|\| updateSelected\)\(\{ w, h: w \//);
 });

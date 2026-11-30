@@ -25,6 +25,6 @@ test("the re-drawn picture (77.7 x 184.4 mm) moves its legend and scale bar with
 
 test("wired in the re-snapshot path", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /setElements\(\(els\) => \[\.\.\.next\.values\(\)\]\.reduce\(\(acc, upd\) => followResize\(acc, upd\.id, upd\), els\)\);/);
+  assert.match(m, /setElements\(\(els\) => \[\.\.\.next\.values\(\)\]\.reduce\(\(acc, upd\) => followResize\(acc, upd\.id, upd, A4[^)]*\), els\)\);/); // A4: #4279
   assert.doesNotMatch(m, /setElements\(\(els\) => els\.map\(\(el\) => next\.get\(el\.id\) \|\| el\)\);/);
 });

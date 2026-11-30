@@ -458,7 +458,7 @@ export default function LayoutModule() {
       // TASKS.csv #3373 (review #3195) — the re-drawn picture grew from 60.8 x 167.6 to 77.7 x 184.4 mm in place, under its bound legend and with
       // its bound scale bar over the section's own distance axis: its furniture below / right of it moves with its new edge, as when a scale is
       // picked (#2483 followResize)
-      setElements((els) => [...next.values()].reduce((acc, upd) => followResize(acc, upd.id, upd), els));
+      setElements((els) => [...next.values()].reduce((acc, upd) => followResize(acc, upd.id, upd, A4 /* #4279 */), els));
       replacing.forEach((img) => consumeLayoutImage(img.id));
       setSyncNotice(depthNote && !again ? depthNote : again ? tr("Snapshot taken again; adjusting its text once more for the plot scale…") : tr("Snapshot taken again with its text at print size, at the same plot scale."));
     }
@@ -515,10 +515,19 @@ export default function LayoutModule() {
       // TASKS.csv #3370 (review #3195) — the new page was A4 landscape whatever this page's paper: a section fitted to an A3 portrait page
       // ran 378 mm down a 210 mm sheet. It takes this page's paper (portrait when the pictures are taller than wide), fitted to it.
       const paper = snapshotPagePaper(activePage?.format, additions.map((a) => a.aspect)), P = pagePx(paper);
-      const atTop = additions.map((a, i) => { const w = Math.round(Math.min(P.w - 160, 700, (P.h - 160) * a.aspect)); return { ...a, x: 40, y: 40 + i * 20, w, h: Math.round(w / a.aspect) }; });
+      // TASKS.csv #4279 (Kendal review) — a map or section picture on a page of its own had no scale bar and no north arrow, at 1 : 61,950: it is
+      // fitted at the largest round scale under the starter's title band, and the starter's arrow (or 'looking' label) and bar are tied to it
+      const S = starterLayout(paper, creditsRef.current || ""), bandH = S.scale.y - 12 - 90;
+      const atTop = additions.map((a, i) => {
+        const fit = a.worldWidthAtCaptureM > 0 && !a.keyDrawn ? roundScaleSize({ worldWidthAtCaptureM: a.worldWidthAtCaptureM, aspect: a.aspect }, SCALE_PRESETS, P.w - 80 - (legends.some((g) => g.boundViewportId === a.id) ? 186 : 0), bandH) : null;
+        if (fit && i === 0) return { ...a, x: 40, y: 90, w: fit.w, h: fit.h };
+        const w = Math.round(Math.min(P.w - 160, 700, (P.h - 160) * a.aspect)); return { ...a, x: 40, y: 40 + i * 20, w, h: Math.round(w / a.aspect) };
+      });
       const moved = atTop.map((a) => { const l = legends.find((g) => g.boundViewportId === a.id); if (!l) return null; const right = a.x + a.w + 16; return { ...l, x: right + 170 <= P.w ? right : a.x, y: right + 170 <= P.w ? a.y : a.y + a.h + 16 }; }).filter(Boolean);
       const name = tr("Snapshot {n}", { n: layoutPages.length + 1 });
-      addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: [...atTop, ...moved] }], paper);
+      const map0 = atTop[0]?.y === 90 ? atTop[0] : null; // the fitted map: the furniture goes with it
+      const furniture = map0 ? [{ id: "north", type: "north", x: S.north.x, y: S.north.y }, { id: "scale", type: "scale", x: 40, y: S.scale.y, meters: 100 }] : [];
+      addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: map0 ? tieStarterFurniture([...atTop, ...moved, ...furniture], map0) : [...atTop, ...moved] }], paper);
       const whereNote = frames.length && additions.some(overlapsFrame) ? tr("The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".", { name }) : tr("The picture is on a new page, \"{name}\": on this one it would cover the title block, legend, scale bar or text.", { name }); setSyncNotice(whereNote); setExportNote({ text: whereNote, error: false }); // #3608; TASKS.csv #3857 — also in the page bar: nothing is selected on the open page, and the notice in an element's panel was never seen
       additions.forEach((img) => consumeLayoutImage(img.id));
       return;
@@ -1931,7 +1940,7 @@ export default function LayoutModule() {
             {isDepthImage(sel) && syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div> /* #3372 — the split's line */}
             {sel.type === "image" && sel.worldWidthAtCaptureM != null && (
               <>
-                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next))} />
+                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next, A4 /* #4279 — tied furniture stays on the sheet */))} />
                 <button onClick={() => syncScaleBarForElement(sel, sel.worldWidthAtCaptureM, sel.w)} className="gs-btn gs-btn--block" style={{ marginTop: 4 }}>
                   <Ruler size={12} />{" "}{sel.planMap ? tr("Assign scale bar to this map") : tr("Assign scale bar to this section")}</button>
                 {sel.planView && ( /* TASKS.csv #3194 — a Maps snapshot is north up at a known scale: the viewports' labelled grid */
