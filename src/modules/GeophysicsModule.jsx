@@ -125,7 +125,7 @@ import { guessQualityColumn, filterSignalQuality, despikeAlongLines } from "../l
 import { mineGridOf, mineSourceOf, isMineSource, mineRowsToProject } from "../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2684
 import { tieOf, fileToLocal, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
 import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
-import { fetchAreaChoices, fetchAreaOptions, optionForBox, clipTerrainToOutline } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers
+import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { collarCentreLonLat } from "../lib/projectCrs.js"; // TASKS.csv #2465
 import { niceContourInterval, terrainRange, MIN_CONTOUR_INTERVAL } from "../lib/contourInterval.js"; // TASKS.csv #2462
 import { vectorToBoundaryPolylines, boundaryCrsTransform, claimsFromVector, closedFeaturesOnly, isAreaBoundary, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
@@ -946,10 +946,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // only the instance showing the Terrain pane (the Maps tab's) answers: the Geophysics tab may be mounted too
   useModuleAction(["open-lidar"], (_a, p) => { if (forcePane === "terrain" && p?.file) openLidar(p.file); });
   // TASKS.csv #3287 — the Maps ribbon's 'Geology (Macrostrat)' button: the Web layers pane's 'Macrostrat geology…' item, the same steps
+  // TASKS.csv #4166 — after the Project CRS dialog the picker re-opens on the next render: this render's closure still held the placeholder, so
+  // the default area was located through EPSG:3156
+  const openMacrostratRef = useRef(null);
   const openMacrostrat = async () => {
-    if (project?.crsSet === false) { if (!(await ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first.")))) return; }
+    if (project?.crsSet === false) { if (await ensureProjectCrs(project, tr("Web map layers are downloaded for the place your coordinates point to, so the project needs its coordinate system first."))) setTimeout(() => openMacrostratRef.current?.(), 0); return; }
     setWebLayerDefaultBbox(await defaultSrtmBboxLonLat()); setWebAreaOptions(await buildFetchAreas()); setMacrostratOpen(true); // #3954
   };
+  openMacrostratRef.current = openMacrostrat;
   useModuleAction(["open-macrostrat"], () => { if (forcePane === "web") openMacrostrat(); });
   // TASKS.csv #3932 — an AI app's fetch_terrain (the download was already asked for and allowed in GeoStrix's main process): Copernicus GLO-30 over the area
   // the picker would open on; refused when a terrain is loaded (no overwrite)
@@ -1087,9 +1091,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // default — most of the time the drillholes ARE the area of interest) as an editable rectangle: the
   // user can accept it as-is with one click, or pan/redraw to widen or shift it before confirming.
   // TASKS.csv #2648 — a point of the project to lon / lat: on a tied local grid through the tie (grid -> its CRS -> WGS 84)
-  const lonLatOf = (x, y) => { const tie = tieOf(project); if (!tie) return toLonLat(x, y, project.epsg); const w = localToWorld(tie, x, y); return toLonLat(w.x, w.y, tie.epsg); };
+  const lonLatOf = (x, y) => { const tie = tieOf(project); if (!tie) { const e = fetchTargetEpsg(project); return e ? toLonLat(x, y, e) : Promise.resolve(null); } // #4166 — never through the placeholder
+    const w = localToWorld(tie, x, y); return toLonLat(w.x, w.y, tie.epsg); };
   const defaultSrtmBboxLonLat = async () => {
-    if (!project?.epsg && !tieOf(project)) return null;
+    if (!fetchTargetEpsg(project, null, tieOf(project))) return null; // #4166 — no area is located while the project's CRS is not chosen
     if (!collars.length) {
       // TASKS.csv #815 — no drillholes (a mapping project such as Perk-Rocky): the loaded terrain's extent, else the map
       // layers', so the picker opens over the project and not wherever the map last was
@@ -1136,7 +1141,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   };
   // TASKS.csv #3954 — the areas every online fetch offers (lib/fetchAreas.js): the project area, the terrain, the satellite image, other rasters,
   // the surface samples, each boundary and claim with a margin (its outline kept for "Clip to the outline"). Was this pane's own copy (#200, #845).
-  const buildFetchAreas = async () => ((!project?.epsg && !tieOf(project)) ? [] : fetchAreaOptions(fetchAreaChoices({ collars, survey, surfaceSamples, terrain, rasters, boundaries, mapLayers }), lonLatOf, collars));
+  const buildFetchAreas = async () => fetchAreasFor(project, tieOf(project), fetchAreaChoices({ collars, survey, surfaceSamples, terrain, rasters, boundaries, mapLayers }), lonLatOf, collars); // #4166 — [] while the CRS is not chosen
   const buildSrtmAreaOptions = buildFetchAreas;
   const [clipTerrain, setClipTerrain] = useState(true); // #3954 — a boundary or claim chosen: the terrain outside its outline left empty
   const [webAreaOptions, setWebAreaOptions] = useState(null); // #3954 — Macrostrat's and the web layers' areas
@@ -1166,6 +1171,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setSrtmPickerOpen(true);
   };
   openSrtmPickerRef.current = openSrtmPicker;
+  // TASKS.csv #4166 — 'Limit to a drawn area…': the area is drawn on a map in longitude / latitude and taken back through the project CRS, so with
+  // none chosen the Project CRS dialog opens first (it was located through the placeholder), then the picker re-opens
+  const openProjAreaRef = useRef(null);
+  const openProjArea = async () => {
+    if (!fetchTargetEpsg(project, null, tieOf(project))) { if (await ensureProjectCrs(project, "")) setTimeout(() => openProjAreaRef.current?.(), 0); return; }
+    const seed = await defaultSrtmBboxLonLat(); setSrtmSeedBbox(projArea || seed); setSrtmSeedLonLat(seed ? { lon: (seed[0] + seed[2]) / 2, lat: (seed[1] + seed[3]) / 2 } : null); setSrtmAreaOptions(await buildSrtmAreaOptions()); setProjAreaPicker(true);
+  };
+  openProjAreaRef.current = openProjArea;
 
   const relabelNote = useRef(""); // #614
   // TASKS.csv #3932 — `ai` (an AI app's fetch_terrain, lib/mcpActions.js): Copernicus GLO-30 whatever the pane's own source, the misfit check said but the project's CRS
@@ -1175,7 +1188,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const said = (r) => { try { ai?.done?.(r); } catch { /* the app has gone */ } };
     const [lonMin, latMin, lonMax, latMax] = bboxLonLat;
     const tie = epsgOverride ? null : tieOf(project); // TASKS.csv #2648 — a tied local grid: fetched in the tie's CRS, then brought into the grid
-    const targetEpsg = epsgOverride || (tie ? Number(tie.epsg) : project.epsg); // #614 — a zone fix re-fetches before the new label reaches this closure
+    const targetEpsg = fetchTargetEpsg(project, epsgOverride, tie); // #614 — a zone fix re-fetches before the new label reaches this closure
+    // TASKS.csv #4166 — no project CRS chosen: nothing is fetched or asked (the picker opens the Project CRS dialog first; this is any other way in)
+    if (!targetEpsg) { said({ ok: false, error: "The project has no coordinate system yet: set it in GeoStrix (Maps › Coordinate system) first." }); return; } // the picker opened the Project CRS dialog first: an AI app is told, nothing is said twice
     if (terrain && !epsgOverride && !await askConfirm(tr("Replace the current terrain (\"{name}\") with freshly fetched terrain for this area? Only one terrain surface is supported at a time.", { name: terrain.name }))) {
       return;
     }
@@ -2911,7 +2926,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         )}{/* TASKS.csv #1599 */}
         {projectZPoints.points.length >= 3 && ( /* TASKS.csv #3095 — the points inside a drawn area only */
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flexWrap: "wrap" }}>
-            <button className="gs-btn gs-btn--sm" style={{ flex: "0 0 auto" }} type="button" onClick={async () => { const seed = await defaultSrtmBboxLonLat(); setSrtmSeedBbox(projArea || seed); setSrtmSeedLonLat(seed ? { lon: (seed[0] + seed[2]) / 2, lat: (seed[1] + seed[3]) / 2 } : null); setSrtmAreaOptions(await buildSrtmAreaOptions()); setProjAreaPicker(true); }} title={tr("Build the terrain from the samples and collars inside an area you draw: for a field wider than one grid can resolve")}>{tr("Limit to a drawn area…")}</button>
+            <button className="gs-btn gs-btn--sm" style={{ flex: "0 0 auto" }} type="button" onClick={() => openProjArea()} title={tr("Build the terrain from the samples and collars inside an area you draw: for a field wider than one grid can resolve")}>{tr("Limit to a drawn area…")}</button>
             {projArea && <span>{tr("Inside {w} × {h} km", { w: ((projArea[2] - projArea[0]) * 111.32 * Math.cos(((projArea[1] + projArea[3]) / 2) * Math.PI / 180)).toFixed(1), h: ((projArea[3] - projArea[1]) * 110.57).toFixed(1) })} <button data-btn-own="" type="button" onClick={() => setProjArea(null)} style={{ background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0, fontSize: "var(--font-size-sm)" }}>{tr("Clear")}</button></span>}
           </div>
         )}

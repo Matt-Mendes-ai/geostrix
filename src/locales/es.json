@@ -16020,5 +16020,6 @@
   "Left out, no hole: {names}.": "Omitidas, sin sondaje: {names}.",
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de sondaje no tienen collar: {ids}.",
   "Use the collars' ids: {list}.": "Usar los id de los collares: {list}.",
-  "Project CRS: not set.": "SRC del proyecto: sin definir."
+  "Project CRS: not set.": "SRC del proyecto: sin definir.",
+  "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "El campo y el norte de cuadrícula dependen del lugar de la grilla en la Tierra, así que el proyecto necesita primero su sistema de coordenadas."
 }

@@ -72,6 +72,20 @@ export async function boxToLonLat(box, lonLatOf) {
 }
 
 // the choices in lon / lat for the pickers (BasemapView's list, AreaChooser): a far layer says so (#2590), one line per distinct box (#3477)
+// TASKS.csv #4166 — the CRS an online fetch (terrain, imagery, web layers, IGRF) is located through and brought into: an explicit one (#614's
+// wrong-zone re-fetch), a tied local grid's (#2648), the project's once chosen; null while the project's CRS is not chosen (crsSet false:
+// project.epsg is only the placeholder EPSG:3156), and then nothing is located and no request is built: the caller opens the Project CRS
+// dialog first (projectCrsRequest.js ensureProjectCrs). The fetches located the area through the placeholder when reached another way.
+export function fetchTargetEpsg(project, override = null, tie = null) {
+  if (Number(override) > 0) return Number(override);
+  if (tie?.epsg) return Number(tie.epsg);
+  if (project?.crsSet === false) return null;
+  return Number(project?.epsg) || null;
+}
+// the areas a fetch offers, located only through fetchTargetEpsg's CRS: [] (lonLatOf never called) while there is none
+export async function fetchAreasFor(project, tie, choices, lonLatOf, collars = []) {
+  return fetchTargetEpsg(project, null, tie) ? fetchAreaOptions(choices, lonLatOf, collars) : [];
+}
 export async function fetchAreaOptions(choices, lonLatOf, collars = []) {
   const opts = await Promise.all((choices || []).map(async (c) => {
     const bboxLonLat = await boxToLonLat(c.box, lonLatOf), coreLonLat = c.core ? await boxToLonLat(c.core, lonLatOf) : null;
