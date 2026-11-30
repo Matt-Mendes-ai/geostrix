@@ -982,7 +982,7 @@ export default function LayoutModule() {
       name = tr("Plan map");
     }
     if (kind === "section") { res = sectionSheet({ format: fmt, credit: credits, source: sheetSrc.section, presets: SCALE_PRESETS, stamp }); name = tr("Cross-section"); }
-    if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
+    if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp, end: sheetSrc.logEnd /* #4268 — the first page and what it leaves out */ }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
     if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, stamp, more: sheetSrc.interceptsMore /* #4268 */, moreText: (n) => tr("… and {n} more intercept(s), not shown on this sheet", { n }) }); name = tr("Intercepts table"); }
     if (!res) { setExportNote({ text: tr("Nothing to lay out for this sheet yet."), error: true }); return { ok: false, error: SHEET_NEEDS[kind] || "Nothing to lay out for this sheet yet." }; }
     undoCheckpoint?.();

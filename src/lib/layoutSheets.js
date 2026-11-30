@@ -10,7 +10,6 @@ import { fitDrillPlan } from "./drillPlan.js";
 import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture } from "./layoutLinks.js";
-import { wholeStripLog } from "./stripLogPages.js";
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
 export const PLAIN_PLAN_KEY = [["Drillhole: collar and trace", "#1a2028"]]; // printed page text, English as the other page items
@@ -18,19 +17,22 @@ const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the
 
 // the newest picture or table of each kind on any page (the last page, then the last element): what Cross-section, Hole log and Intercepts table lay out
 // TASKS.csv #4268 (Kendal review) — a continued table or a split log is one send in several pieces: the walk kept the LAST piece (the 26 weakest of
-// 98 intercepts, the log's 400-605 m). Now a split log is laid out whole (its first page's `slice.whole`), and a Best intercepts table from its
-// first piece (the best rows and the caveat note); `interceptsMore` counts the rows its continuation pages hold.
+// 98 intercepts, the log's 400-605 m). Now a split log is laid out from its first page (at its depth scale; `logEnd`: the deepest page's end, for the
+// sheet's note), and a Best intercepts table from its first piece (the best rows and the caveat note); `interceptsMore` counts the rows its
+// continuation pages hold.
 const isTailRow = (r) => Array.isArray(r) && r.length > 1 && r.slice(1).every((c) => c === ""); // 'Continued on the next page' / '… and n more'
 export function sheetSources(pages) {
-  const out = { section: null, log: null, intercepts: null, interceptsMore: 0 };
-  const firstSlice = new Map(), tables = new Map(), contRows = new Map(), copies = {};
+  const out = { section: null, log: null, logEnd: null, intercepts: null, interceptsMore: 0 };
+  const firstSlice = new Map(), logEnd = new Map(), tables = new Map(), contRows = new Map(), copies = {};
   for (const pg of pages || []) for (const el of pg?.elements || []) {
     if (el?.sheetCopy) { const k = isSectionImage(el) ? "section" : isDepthImage(el) ? "log" : el.type === "table" ? "intercepts" : null; if (k) copies[k] = el; continue; } // a sheet's own copy: the source only when no original is left (#4268)
     if (isSectionImage(el) && !el.planMap) out.section = el;
     else if (isDepthImage(el)) {
       const key = el.slice?.batch;
       if (key != null && el.slice.page === 1) firstSlice.set(key, el);
-      out.log = key != null ? wholeStripLog(firstSlice.get(key) || el) : el;
+      if (key != null) logEnd.set(key, Math.max(logEnd.get(key) || 0, Number(el.slice.to) || 0));
+      out.log = key != null ? firstSlice.get(key) || el : el; // #4268 (Main) — the first page, readable at its depth scale, not the whole log shrunk to one page
+      out.logEnd = key != null ? logEnd.get(key) : null;
     } else if (el?.type === "table" && el.source === "static") {
       tables.set(el.id, el);
       const base = el.continues || (/^(.+)_\d+$/.exec(String(el.id)) || [])[1]; // a continuation: its first table's id (`continues`, or the id before '_k')
@@ -108,13 +110,21 @@ export function sectionSheet({ format = null, credit = "", source, presets, stam
 
 // Hole log: the newest strip-log picture filling the page's height (its depth axis is its scale; nothing on it is a map, so no north arrow or
 // map scale bar), its legend beside it. Portrait paper. -> { elements, portrait: true } | null
-export function logSheet({ format = null, credit = "", source, stamp = 0 }) {
+// #4268 (Main) — a log split over pages: its first page at the size it was split at (its depth scale; made smaller only to fit the frame), and one
+// line under it saying what the sheet leaves out ('0-175 m of 604.7 m: the rest on the strip log's split pages'). `end`: the log's last depth.
+export const LOG_NOTE_PX = 24;
+const mFmt = (d) => String(Number(Number(d).toFixed(1)));
+export function logSheet({ format = null, credit = "", source, stamp = 0, end = null }) {
   if (!isDepthImage(source)) return null;
-  const title = `{project}: ${source.label || "hole log"}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
+  const title = `{project}: ${String(source.label || "hole log").replace(/,\s*-?[\d.]+--?[\d.]+ m\s*$/, "")}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 0.3);
-  const h = Math.min(frame.h, frame.w / aspect), w = h * aspect;
+  const part = source.slice && Number(source.w) > 0 && Number(source.h) > 0, roomH = part ? frame.h - LOG_NOTE_PX : frame.h;
+  const k = part ? Math.min(1, roomH / source.h, frame.w / source.w) : 1;
+  const h = part ? source.h * k : Math.min(frame.h, frame.w / aspect), w = part ? source.w * k : h * aspect;
   const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
-  return { elements: [titleEl(title, frame), pic, legendEl(items, frame, stamp)].filter(Boolean) };
+  const more = part && Number(end) > Number(source.slice.to) + 0.05;
+  const note = more ? { id: `lognote_${stamp}`, type: "text", x: frame.x, y: Math.round(frame.y + h + 6), w: Math.max(200, frame.w), text: `${mFmt(source.slice.from)}–${mFmt(source.slice.to)} m of ${mFmt(end)} m: the rest on the strip log's split pages.` } : null; // English: printed page text, as the slices' own captions
+  return { elements: [titleEl(title, frame), pic, note, legendEl(items, frame, stamp)].filter(Boolean) };
 }
 
 // Intercepts table: the newest Best intercepts table at the top of the page, as wide as it was; no map, so no north arrow or scale bar. -> { elements } | null

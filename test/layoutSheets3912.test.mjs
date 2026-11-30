@@ -75,7 +75,7 @@ test("#3912 wiring: Cross-section lays out the newest section sent to Layout, an
 
 test("#3912 wiring: Hole log lays out the newest strip log on portrait paper", () => {
   const m = read("../src/modules/LayoutModule.jsx");
-  assert.match(m, /if \(kind === "log"\) \{ res = logSheet\(\{ format: \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}, credit: credits, source: sheetSrc\.log, stamp \}\); name = tr\("Hole log"\); if \(res\) res\.format = \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}; \}/);
+  assert.match(m, /if \(kind === "log"\) \{ res = logSheet\(\{ format: \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}, credit: credits, source: sheetSrc\.log, stamp, end: sheetSrc\.logEnd[^)]*\}\); name = tr\("Hole log"\); if \(res\) res\.format = \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}; \}/);
   assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements \}\], res\.format \|\| fmt\);/);
   assert.match(m, /label="Hole log" tone="output" disabled=\{!sheetSrc\.log\}[^\n]*onClick=\{\(\) => makeSheet\("log"\)\}/);
 });

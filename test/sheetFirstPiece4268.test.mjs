@@ -43,16 +43,23 @@ test("#4268 a sheet's own copy is not the next sheet's source while an original 
   assert.equal(sheetSources([{ elements: [sheet] }]).intercepts, sheet, "with the original gone, the copy serves");
 });
 
-test("#4268 a split strip log: the Hole log sheet lays out the whole log, not its last slice", () => {
+test("#4268 a split strip log: the Hole log sheet lays out its FIRST page at its depth scale (Main: readable), and says what it leaves out", () => {
   const el = { id: "img_3", type: "image", label: "Strip log — DH-23-001", src: "data:image/png;base64,AAAA", naturalW: 540, naturalH: 2300, w: 540, h: 2300, aspect: 540 / 2300, depthHeightAtCaptureM: 600 };
   const split = { k: 0.5, w: 270, pages: [{ parts: [[0, 780]], h: 390, from: 0, to: 200 }, { parts: [[780, 1540]], h: 380, from: 200, to: 400 }, { parts: [[1540, 2300]], h: 380, from: 400, to: 600 }] }; // as splitStripLog makes it
   const pages = split.pages.map((_, i) => ({ elements: stripLogSliceElements(el, split, i, { x: 40, y: 40, holeLabel: "Strip log DH-23-001", batchId: "b1" }) }));
   const s = sheetSources(pages);
-  assert.equal(s.log.slice, undefined, "the whole picture, not a slice");
-  assert.equal(s.log.depthHeightAtCaptureM, 600);
-  const l = logSheet({ source: s.log, format: { size: "A4", orientation: "portrait" }, stamp: 2 }).elements.find((e) => e.type === "image");
-  assert.equal(l.slice, undefined);
-  assert.ok(Math.abs(l.aspect - 540 / 2300) < 1e-9);
+  assert.equal(s.log.slice.page, 1, "the first page, not the last");
+  assert.equal(s.logEnd, 600);
+  const els = logSheet({ source: s.log, format: { size: "A4", orientation: "portrait" }, stamp: 2, end: s.logEnd }).elements;
+  const l = els.find((e) => e.type === "image"), note = els.find((e) => e.type === "text");
+  assert.equal(l.slice.page, 1);
+  assert.equal(l.w, 270, "at the size it was split at: its depth scale");
+  assert.equal(note.text, "0–200 m of 600 m: the rest on the strip log's split pages.");
+  assert.ok(note.y >= l.y + l.h);
+  assert.equal(els[0].text, "{project}: Strip log — DH-23-001");
+  // a log that is not split: the whole picture, no note
+  const whole = logSheet({ source: el, format: { size: "A4", orientation: "portrait" }, stamp: 3 }).elements;
+  assert.ok(!whole.some((e) => e.type === "text"));
 });
 
 test("#4268 a title wide enough for the page, and a title that wraps pushes the frame down", () => {
