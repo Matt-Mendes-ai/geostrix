@@ -43,7 +43,7 @@ test("#4277 every raster door reads it and the pickers take .gi", () => {
   for (const p of ["modules/RasterModule.jsx", "modules/GeophysicsModule.jsx", "modules/viewer/importPipelineImpl.js"]) {
     const s = src(p);
     assert.match(s, /await sideFileCrs\(/, p);
-    assert.match(s, /"\\"\{file\}\\" was not read: set Source CRS\."/, p);
+    assert.match(s, /"\\"\{file\}\\" not read\."/, p);
   }
   assert.match(src("lib/raster.js"), /\(await sideFileCrs\(im\)\)\.sideCrs\?\.epsg/);
   assert.match(src("modules/RasterModule.jsx"), /accept="[^"]*\.prj,\.gi"/);

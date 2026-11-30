@@ -613,7 +613,7 @@ export default function RasterModule({ embedded = false } = {}) {
       // TASKS.csv #2865 — the same file over the same area again is asked (it made a second card 5 m up)
       if (sameRaster(raster, rasters) && !await askConfirm(tr("\"{name}\" is already imported over the same area. Import it again?", { name: raster.name }))) { report({ info: true, text: tr("\"{name}\" was not imported again.", { name: raster.name }) }); return; }
       addRaster({ ...raster, elevation: drape.z });
-      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${rasterPlacedNote(drape, !!terrain && raster.drapeMode !== "flat")}${unread ? ` ${tr("\"{file}\" was not read: set Source CRS.", { file: unread })}` : ""}` }); // unread: #4277
+      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${rasterPlacedNote(drape, !!terrain && raster.drapeMode !== "flat")}${unread ? ` ${tr("\"{file}\" not read.", { file: unread })}` : ""}` }); // unread: #4277
       requestStep("rasters", "rasters"); // TASKS.csv #4087 — the new raster's card
     } catch (err) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so

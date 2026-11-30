@@ -1008,7 +1008,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
     // NAD83(CSRS) / UTM 9N moves every node by the same 1.3 m) is moved, not resampled: resampling keeps only its picture (#326), and a contractor's
     // grids, once their .gi was read, lost their values for a metre
     bbox = [parsed.bbox[0] + shift.dx, parsed.bbox[1] + shift.dy, parsed.bbox[2] + shift.dx, parsed.bbox[3] + shift.dy];
-    crsNote = " " + tr("Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.", { d: isMetricProjectedEpsg(projEpsg) ? `${(Math.round(Math.hypot(shift.dx, shift.dy) * 10) / 10).toLocaleString()} m` : sizeText(Math.hypot(shift.dx, shift.dy), projEpsg), src: srcEpsg, label: srcLabelTr, dst: projEpsg });
+    crsNote = " " + tr("Moved {d} into EPSG:{dst}; values kept.", { d: isMetricProjectedEpsg(projEpsg) ? `${(Math.round(Math.hypot(shift.dx, shift.dy) * 10) / 10).toLocaleString()} m` : sizeText(Math.hypot(shift.dx, shift.dy), projEpsg), src: srcEpsg, label: srcLabelTr, dst: projEpsg });
   } else if (srcEpsg && projEpsg && srcEpsg !== projEpsg) {
     const fromDef = getProj4DefSync(srcEpsg), toDef = getProj4DefSync(projEpsg);
     if (fromDef && toDef && parsed.pixels) {

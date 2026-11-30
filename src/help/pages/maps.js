@@ -277,7 +277,7 @@ export default [
     cautions: ["Set the source CRS first."],
     keys: ["Source CRS", "Keep full detail"],
     summary: "Imports a georeferenced GeoTIFF, Geosoft .gxf or Geosoft / Surfer .grd grid as a raster, reprojected into the project CRS and draped on the terrain.",
-    more: "Source CRS sits above the import button and also applies to files dropped on the window. Keep a GeoTIFF's own tag; set it for a .gxf, which has none, or for a wrong tag.\n\nEach raster then has its own drape on the terrain, an elevation and an opacity.",
+    more: "Source CRS sits above the import button and also applies to files dropped on the window. Keep a GeoTIFF's own tag; set it for a .gxf, which has none, or for a wrong tag.\n\nA Geosoft .grd's .gi side file names its CRS: select or drop it with the grid. A side file GeoStrix cannot read is named in the import note: set the Source CRS. When the grid's CRS differs from the project's by one shift (a datum change in the same zone), the grid is moved and keeps its values; otherwise it is resampled into a picture.\n\nEach raster then has its own drape on the terrain, an elevation and an opacity. A raster placed flat above the collars hides no hole top from the side, but covers the collars, boundaries and lines below it from above.",
     notFor: [
       "A scanned map or sketch with no coordinates: use Georeference.",
     ],

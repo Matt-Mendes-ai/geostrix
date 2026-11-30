@@ -658,11 +658,11 @@ export default function MapsPlanView() {
         <span>{sb.label}</span>
       </div>
       <div style={{ ...chip, right: 10, top: 10, display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ fontWeight: 700 }} title={tr("Grid north: the plan is drawn on the project's grid, north up. True north differs by the grid convergence (Maps > Project CRS, or Measure).")}>{tr("N ↑")}</span>{/* TASKS.csv #3352 */}
+        <span style={{ fontWeight: 700 }} title={tr("Grid north. True north differs by the grid convergence (Measure).")}>{tr("N ↑")}</span>{/* TASKS.csv #3352 */}
         <button className="gs-btn gs-btn--sm" onClick={fit}>{tr("Fit")}</button>
         <label style={{ display: "flex", alignItems: "center", gap: 3 }}><input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />{tr("Grid")}</label>{/* #2128 */}
-        {project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg) && <label style={{ display: "flex", alignItems: "center", gap: 3 }} title={tr("Longitude / latitude lines over the plan, to find a zone edge or a point given in degrees")}><input type="checkbox" checked={showLonLat} onChange={(e) => setShowLonLat(e.target.checked)} />{tr("Lon / lat")}</label>}{/* TASKS.csv #3466 */}
-        <button className="gs-btn gs-btn--sm" onClick={toLayout} title={tr("Put this view on the Layout page, north up at its scale, with a legend of its layers")}>{tr("Snapshot to Layout")}</button>{/* #3194 — the 3D View's own words for the same thing */}
+        {project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg) && <label style={{ display: "flex", alignItems: "center", gap: 3 }} title={tr("Longitude / latitude lines over the plan")}><input type="checkbox" checked={showLonLat} onChange={(e) => setShowLonLat(e.target.checked)} />{tr("Lon / lat")}</label>}{/* TASKS.csv #3466 */}
+        <button className="gs-btn gs-btn--sm" onClick={toLayout} title={tr("Put this view on the Layout page, with a legend")}>{tr("Snapshot to Layout")}</button>{/* #3194 — the 3D View's own words for the same thing */}
         <button data-btn-own="" onClick={() => { setDrawB((b) => (b ? null : { pts: [], name: "" })); setMeasuring(false); setDrawNote(""); }} aria-pressed={!!drawB} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${drawB ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: drawB ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Draw boundary")}</button>{/* TASKS.csv #4288 */}
         <button data-btn-own="" onClick={() => { setMeasuring((m) => !m); setMPts([]); setDrawB(null); }} aria-pressed={measuring} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${measuring ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: measuring ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Measure")}</button>
         {fenceBox.button}
@@ -670,7 +670,7 @@ export default function MapsPlanView() {
       {fenceBox.status}
       {drawB && ( /* TASKS.csv #4288 — the corners clicked so far, a name, Save to Boundaries */
         <div aria-label={tr("Draw boundary")} style={{ ...chip, right: 10, bottom: 72 /* over the closed "Layers on the plan" */, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: 360 }} onMouseDown={(e) => e.stopPropagation()}>
-          <span>{drawB.pts.length < 3 ? tr("Click the corners on the plan.") : tr("{n} corners", { n: drawB.pts.length })}</span>
+          <span>{drawB.pts.length < 3 ? tr("Click the corners.") : tr("{n} corners", { n: drawB.pts.length })}</span>
           <input value={drawB.name} placeholder={`Drawn boundary ${boundaries.length + 1}` /* project data: English (#786) */} aria-label={tr("Name")} onChange={(e) => setDrawB((b) => ({ ...b, name: e.target.value }))} style={{ width: 130, fontSize: "var(--font-size-xs)" }} />
           <button className="gs-btn gs-btn--sm" disabled={!drawB.pts.length} onClick={() => setDrawB((b) => ({ ...b, pts: b.pts.slice(0, -1) }))}>{tr("Undo")}</button>
           <button className="gs-btn gs-btn--sm gs-btn--primary" disabled={drawB.pts.length < 3} onClick={() => {
