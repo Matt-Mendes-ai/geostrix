@@ -49,7 +49,7 @@ test("a surface's line is short; the reading is one text that leads with the uni
 });
 
 test("wired: the toast says it once and names the steep surfaces; the run's notice too; the pick check does not say 'usually'", () => {
-  const u = read("../src/modules/viewer/useSurfaceChecks.js"), r = read("../src/modules/viewer/modellingRuns.js");
+  const u = (read("../src/modules/viewer/useSurfaceChecks.js") + read("../src/modules/viewer/surfaceChecksRun.js")), r = read("../src/modules/viewer/modellingRuns.js");
   assert.match(u, /const foldWhy = res\.violations\.some\(\(v\) => v\.kind === "inverted"\) \? " " \+ tr\(FOLD_EXPLAIN\) : "";/);
   assert.match(u, /\+ foldWhy \+ steepNote\)/);
   assert.match(r, /dipDeg != null && dipDeg >= STEEP_DIP_DEG \? \{ sampled: 0 \}/);

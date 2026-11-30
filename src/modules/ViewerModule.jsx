@@ -1,6 +1,5 @@
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
-import { exportDrillholeTablesWith } from "./viewer/drillholeExport.js"; // TASKS.csv #1034, moved at the #1084 cap
 import { interceptsDisabledText, noCollarsNotice } from "../lib/noCollars.js"; // TASKS.csv #1810, #1841
 import { levelPlanZRange, mainTraces } from "../lib/viewer/levelPlanRange.js"; // TASKS.csv #1782; mainTraces: #2936
 import { sampleUserData, mappedOfSample } from "../lib/viewer/sampleTip.js"; // TASKS.csv #1821; #1500
@@ -57,7 +56,7 @@ import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv 
 import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.csv #4007 — Delete all, picked rows, an import's layers
 import { renameProblem, holeRowCounts, mapCustomLayers, renameInRows, deleteInRows } from "../lib/holeEdit.js"; // TASKS.csv #3681
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
-import { blockToCells, modelledIntervals, ABOVE_TOPS } from "../lib/modelCheck.js"; // TASKS.csv #356
+import { ABOVE_TOPS } from "../lib/aboveTops.js"; // TASKS.csv #356; blockToCells and modelledIntervals load on use (#4264), from lib/modelCheck.js
 import { openSectionWindow, saveFile, copyText, loadSampleFiles } from "../lib/desktop.js"; // copyText: TASKS.csv #589
 import { sampleProjectName } from "../lib/sampleProjectName.js"; // TASKS.csv #1218
 import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
@@ -78,8 +77,8 @@ import { pointInBoundary } from "../lib/pointInPolygon.js"; // TASKS.csv #903 �
 import { buildPickIndex, queryPickIndex } from "../lib/pickIndex.js"; // TASKS.csv #304 — object-level BVH for hover/click picking
 import { useMenuKeys } from "../lib/useMenuKeys.js"; // TASKS.csv #730
 import { layerStamp, isStaleStamp } from "../lib/layerStamp.js"; // TASKS.csv #2388
-import ModelResultBlock from "../components/ModelResultBlock.jsx"; // TASKS.csv #3988
-import GeomlResultBlock from "../components/GeomlResultBlock.jsx"; import { useGeomlResultScope } from "./viewer/useGeomlResultScope.js"; // TASKS.csv #4028 — a geoML run lands in a Result block
+const ModelResultBlock = lazyPart(() => import("../components/ModelResultBlock.jsx")); // TASKS.csv #3988; on use (#4264)
+const GeomlResultBlock = lazyPart(() => import("../components/GeomlResultBlock.jsx")); import { useGeomlResultScope } from "./viewer/useGeomlResultScope.js"; // TASKS.csv #4028 — a geoML run lands in a Result block
 import { outlineLinkCandidates, outlineOptionText, linkableOutline, linkDisabledReason } from "../lib/viewer/outlineLink.js"; // TASKS.csv #2235
 import { viewKeyZoom } from "../lib/viewer/viewKeys.js"; // TASKS.csv #2788
 import { applyViewDirection } from "../lib/viewer/viewDirections.js"; import { useViewDirectionKeys } from "./viewer/useViewDirectionKeys.js"; // TASKS.csv #4005 — T / B / N / S / E / W
@@ -101,7 +100,7 @@ import { fixedScaleHalfHeight, captureLongPx, scaleForHalfHeight } from "../lib/
 import { worldHeightAtTargetM, fovForWorldHeight } from "../lib/figureScale.js"; // #311: one metres-per-px derivation (Layout's scale bar too); #3965
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
-import OmfObjectRow from "./viewer/OmfObjectRow.jsx"; // TASKS.csv #3895
+const OmfObjectRow = lazyPart(() => import("./viewer/OmfObjectRow.jsx")); // TASKS.csv #3895; on use (#4264)
 import BrowserDock from "./viewer/BrowserDock.jsx"; // TASKS.csv #3906 — the Browser panel, closed by default
 const GuidedTool = React.lazy(() => import("./viewer/guided/GuidedTool.jsx")); // TASKS.csv #3908 — the guided tools, on first use
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3906
@@ -181,7 +180,7 @@ import { withAlphaOnlyPicks } from "../lib/alphaPicks.js"; // #1686
 import { orientedLayerPicks } from "../lib/layerPickOrientation.js"; // TASKS.csv #3266
 import { viewCodeOrder, projectCodeOrders } from "../lib/legendCodeOrder.js"; // TASKS.csv #3296
 import { numericClips, rampRange } from "../lib/numericClip.js"; // #1699
-import { unitShell, meshVolume, blockUnitStats } from "../lib/unitVolumes.js"; // TASKS.csv #517; blockUnitStats: #877
+import { blockUnitStats } from "../lib/blockUnitStats.js"; // TASKS.csv #877; unitShell and meshVolume (#517) load on use (#4264), from lib/unitVolumes.js
 const ModellingCodesPane = React.lazy(() => import("../components/ModellingCodesPane.jsx")); // TASKS.csv #599 — modelling view only, so loaded on demand (#476 budget)
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
@@ -213,7 +212,9 @@ const SurfaceTonnage = lazyModal(() => import("./viewer/SurfaceTonnage.jsx")); /
 // symbology editor load the first time they are shown
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx").then((m) => ({ default: m[name] })));
 const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
-import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, LayerRow, LayerQuickPanel, VoxelRangeRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx"; // TASKS.csv #1084 — moved out at the size cap
+import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
+const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.LayerQuickPanel }))); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
+const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.VoxelRangeRow }))); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
@@ -3353,7 +3354,7 @@ ${describeTrend(t)}` };
   const addLithBlockModel = async () => { // returns what it did, for an AI app's add_block_model (#3932); the button ignores it
     const lb = lastLithBlock; if (!lb) return { ok: false, error: "No model blocks yet." };
     { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks, about {mb} MB of memory, which a modest computer may not spare; a larger block size keeps it light. Add them anyway?", { n: n.toLocaleString(), mb: Math.round((n * 210) / 1e6) }))) return { ok: false, error: "The user declined adding the blocks in GeoStrix (a very large model)." }; } // #891
-    const cells = blockToCells(lb.block, lb.origin);
+    const cells = (await import("../lib/modelCheck.js")).blockToCells(lb.block, lb.origin); // #4264 — on use
     if (!cells.length) { setNotices((p) => [...p, notice("The last model has no cells below its modelled tops inside the model box — nothing to add.")]); return { ok: false, error: "The last model has no cells below its modelled tops inside the model box: nothing to add." }; }
     const stops = lb.block.labels.map((l, i) => (l == null ? null : { value: i + 1, color: lithUnitColor(lb, l), label: l })).filter(Boolean); // a cell IS the unit: its name, not "Top of .."
     const legend = stops.map((st) => `${st.value} = ${st.label}`).join(", ");
@@ -3376,6 +3377,7 @@ ${describeTrend(t)}` };
   const addUnitVolumes = async () => {
     const lb = lastLithBlock; if (!lb) return;
     const { isOpenUnit, openUnitText } = await import("../lib/viewer/openUnitVolume.js"); // #3112, on use
+    const { unitShell, meshVolume } = await import("../lib/unitVolumes.js"); // #4264 — on use
     { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks: building their closed volumes takes a few seconds and makes large meshes. Build them anyway?", { n: n.toLocaleString() }))) return; } // #891
     const o = originRef.current, stamp = Date.now(), added = [], lines = [];
     const ust = blockUnitStats(lb.block); // TASKS.csv #877
@@ -3445,7 +3447,7 @@ ${describeTrend(t)}` };
     setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: w.length / 3, faceCount: indices.length / 3, type, relationships: [], closure, params: { ...params, ...(volumeM3 != null ? { volumeM3: Math.round(volumeM3) } : {}) } }]);
     return id; // #1613 — the pit pane follows its pit
   };
-  const addModelledLayer = () => {
+  const addModelledLayer = async () => {
     const lb = lastLithBlock; if (!lb) return;
     // TASKS.csv #756 — the units GemPy evaluated exactly at each interval's midpoint, when the run asked for them
     const exactRows = lb.intervals ? lb.intervals.map((q) => ({ hole_id: q.hole_id, from: q.from, to: q.to, value: q.modelled ?? ABOVE_TOPS, logged: q.logged })) : null;
@@ -3459,7 +3461,8 @@ ${describeTrend(t)}` };
       const api = sceneToApi(p);
       samples.push({ hole_id: t.hole_id, from: r.from, to: r.to, x: api.x, y: api.y, z: api.z, logged: r.value });
     }
-    const rows = (exactRows || modelledIntervals(lb.block, samples)).map((r) => {
+    const rows = (exactRows || (await import("../lib/modelCheck.js")).modelledIntervals(lb.block, samples)).map( // #4264 — on use
+     (r) => {
       const unit = lb.units.find((u) => u.name === r.value);
       return { ...r, value: unit?.label || r.value, modelled: true, modelColor: r.value === ABOVE_TOPS ? "#d9dce1" : lithUnitColor(lb, r.value) };
     });
@@ -5213,7 +5216,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     }
   };
   // TASKS.csv #1034 — tables the CSV importer reads back (modules/viewer/drillholeExport.js)
-  const exportDrillholeTables = (kind, key, label) => exportDrillholeTablesWith({ collars, survey, layers, customLayers, assays, assayElements, project, setNotices }, kind, key, label);
+  const exportDrillholeTables = async (kind, key, label) => (await import("./viewer/drillholeExport.js")).exportDrillholeTablesWith({ collars, survey, layers, customLayers, assays, assayElements, project, setNotices }, kind, key, label); // #1034, moved at the #1084 cap; loaded on use (#4264)
   // TASKS.csv #184 — a layer key "has data" once its rows array is non-empty (geophys_pts uses the
   // same `layers[key]` array as every other key, so this one check covers all ten ALL_LAYER_KEYS).
   // Used to hide empty layer rows from the sidebar (see the Layers section render below) so an

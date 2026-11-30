@@ -66,7 +66,7 @@ test("Identify gives a density's value its unit: from the tooltip text and from 
 });
 
 test("wired: the notice, the dialog's check, the layer's panel and Identify's key", () => {
-  const p = read("../src/modules/viewer/importPipelineImpl.js"), m = read("../src/components/ImportMappingModal.jsx"), v = read("../src/modules/viewer/ViewerParts.jsx"), i = read("../src/lib/viewer/identify.js");
+  const p = read("../src/modules/viewer/importPipelineImpl.js"), m = read("../src/components/ImportMappingModal.jsx"), v = (read("../src/modules/viewer/ViewerParts.jsx") + read("../src/modules/viewer/ViewerPartsLate.jsx")), i = read("../src/lib/viewer/identify.js");
   assert.match(p, /\(target === "sg" \? densityNote\(rows, customFields, tr\)\.replace\(\/\^\(\?=\.\)\/, " "\) : ""\) \/\* #3529/);
   assert.match(m, /const densityDoubt = useMemo\(\(\) => \(modal\.target === "sg" \? densityUnitDoubt\(/);
   assert.match(m, /\{densityDoubt && <div role="alert"/);
