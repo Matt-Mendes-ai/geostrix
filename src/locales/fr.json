@@ -1720,7 +1720,6 @@
   "Not a readable GeoTIFF ({message}).": "GeoTIFF illisible ({message}).",
   "\"{name}\" is not a TIFF, .gxf or .grd: a table goes to Geochem (surface samples) or StrixViewer (collars and logs).": "« {name} » n'est pas un TIFF, un .gxf ni un .grd : un tableau va dans Géochimie (échantillons de surface) ou dans StrixViewer (collets et logs).",
   "\"{name}\" is not a TIFF, .gxf or .grd file (its first bytes are not a TIFF header).": "« {name} » n'est pas un fichier TIFF, .gxf ni .grd (ses premiers octets ne sont pas un en-tête TIFF).",
-  "\"{name}\" is not a readable GeoTIFF ({message}).": "« {name} » n'est pas un GeoTIFF lisible ({message}).",
   "\"{name}\" has no readable georeferencing (bounding box) — it may be a plain, non-georeferenced TIFF.": "« {name} » n'a pas de géoréférencement lisible (emprise) — c'est peut-être un TIFF simple, non géoréférencé.",
   "\"{name}\" has no readable elevation band.": "« {name} » n'a pas de bande d'élévation lisible.",
   "No file selected.": "Aucun fichier sélectionné.",
@@ -9428,7 +9427,6 @@
   "{n} sample(s) now take {symbol} from {m}.": "{n} échantillon(s) prennent maintenant {symbol} de {m}.",
   "Other method results kept beside the element's for QAQC > Method pairs: {list}.": "Résultats d'autres méthodes conservés à côté de ceux de l'élément pour QAQC > Paires de méthodes : {list}.",
   "Not imported: {cols} (loss on ignition is not an element, and the assays do not keep it yet).": "Non importé : {cols} (la perte au feu n'est pas un élément, et les analyses ne la conservent pas encore).",
-  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations: a terrain needs a single-band elevation grid. Import it under Maps > GeoTIFF / GXF to drape it as a map.": "« {name} » est une image en couleur ({bands} bande(s) de {bits} bits), pas des altitudes : un terrain demande une grille d’altitude à une seule bande. Importez-la sous Cartes > GeoTIFF / GXF pour la draper comme carte.",
   "The {n} collars over it sit a median {d} m {dir} this terrain: check its units and vertical datum before relying on it.": "Les {n} collets au-dessus se trouvent à une médiane de {d} m {dir} ce terrain : vérifiez ses unités et son datum vertical avant de vous y fier.",
   "Colours run from the minimum to the maximum ({a} – {b}).": "Les couleurs vont du minimum au maximum ({a} – {b}).",
   "Colours run from the 2nd to the 98th percentile ({a} – {b}); values beyond take the end colours (the full range is {min} – {max}).": "Les couleurs vont du 2e au 98e centile ({a} – {b}) ; les valeurs au-delà prennent les couleurs des extrémités (la plage complète est {min} – {max}).",
@@ -16015,5 +16013,7 @@
   "Dogleg {dl}° over {dMD} m between {depth} m and {depth2} m ({dls}°/30 m{v}, over {v2}°/30 m): a typo, a bad shot or a real deflection (wedge)?": "Dogleg de {dl}° sur {dMD} m entre {depth} m et {depth2} m ({dls}°/30 m{v}, au-delà de {v2}°/30 m) : faute de frappe, mauvaise mesure ou vraie déviation (biseau) ?",
   "{traceable} hole(s) have no survey data: drawn straight from the collar azimuth, dip and length.": "{traceable} sondage(s) sans données de levé : tracés rectilignes d'après l'azimut, le pendage et la longueur du collet.",
   "IGRF-14 declination plus grid convergence": "déclinaison IGRF-14 plus la convergence du quadrillage",
-  "Not in the file: choose one.": "Absent du fichier : choisissez-en un."
+  "Not in the file: choose one.": "Absent du fichier : choisissez-en un.",
+  "\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).": "« {name} » n'est pas un terrain GeoTIFF, .grd, .gxf ou .ers ({message}).",
+  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "« {name} » est une image en couleur ({bands} bande(s) de {bits} bits), pas des altitudes. Importez-la sous Cartes pour la draper."
 }

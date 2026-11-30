@@ -235,11 +235,31 @@ export function loadEpsgRegistry() {
   return fullPromise;
 }
 // the loaded table goes in here (also used by the tests: Node imports JSON differently from the bundler)
+// TASKS.csv #4147 (review #4143) — the NAD83(CSRS) realizations (CSRS96, v2 to v8) are one plate-fixed frame whose realizations differ by a few
+// centimetres, and a file carries no coordinate epoch, so between them GeoStrix makes no change. From the registry the v6 to v8 codes took
+// PROJ's null shift to WGS 84 while 3156 and the other CSRS codes take EPSG:1946 (~1 m), so 22709 <-> 3156 went through WGS 84 and moved
+// 1.29 m; v2 to v5 had no shift at all. Every CSRS code now carries EPSG:1946.
+function csrsOneFrame(reg) {
+  for (const e of Object.values(reg?.codes || {})) {
+    if (!/^NAD83\(CSRS/.test(e[0]) || e[1].includes(CSRS_TOWGS84)) continue;
+    const def = e[1].replace(/\s*\+towgs84=\S+/, "");
+    e[1] = def.includes(" +no_defs") ? def.replace(" +no_defs", ` ${CSRS_TOWGS84} +no_defs`) : `${def} ${CSRS_TOWGS84}`;
+    e[2] = 1; // EPSG:1946's accuracy
+  }
+}
 export function installEpsgRegistry(reg) {
+  csrsOneFrame(reg);
   FULL = reg;
   crsNameCache = null; listCache = null;
   fullListeners.forEach((fn) => { try { fn(); } catch { /* a listener's own problem */ } });
   return FULL;
+}
+// #4147 — the registry code of a named CSRS realization ("NAD83(CSRS)v7" and a UTM zone, or no zone for longitude / latitude), null before the
+// registry loads or for one it does not hold
+export function csrsRealizationCode(v, zone = null) {
+  const want = `NAD83(CSRS)v${v}${zone ? ` / UTM zone ${zone}N` : ""}`;
+  for (const [code, e] of Object.entries(FULL?.codes || {})) if (e[0] === want) return Number(code);
+  return null;
 }
 export function onEpsgRegistry(fn) { fullListeners.add(fn); return () => fullListeners.delete(fn); }
 const fullEntry = (code) => FULL?.codes?.[String(code)] || null;

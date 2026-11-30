@@ -18,7 +18,9 @@
 import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #2847
 import { GRID_MAX, makeValueGrid, gxfRows, grdRows, rowsPicture } from "./rasterRows.js"; // TASKS.csv #3142 — the .gxf / .grd readers, shared with the import worker
 import { ersRows, ersDataName } from "./erMapper.js"; // TASKS.csv #4066 — an ER Mapper .ers header and its data file
-import { ersDataOf } from "./rasterSideFiles.js";
+import { ersDataOf, rasterFileSet } from "./rasterSideFiles.js"; // rasterFileSet: #4151
+import { isGridDemName, rowsDemTile, rowsNodeBbox } from "./gridDemTile.js"; // TASKS.csv #4151 — a .grd / .gxf / .ers as the terrain
+import { geosoftXmlCrs } from "./geosoftXml.js";
 import GeoTIFF, { fromArrayBuffer } from "geotiff"; // GeoTIFF.fromSource: #1351
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { f32ToB64, b64ToF32 } from "./inversion.js"; // TASKS.csv #326 — compact grid values
@@ -485,18 +487,35 @@ function isGeographicGeoKeys(geoKeys) {
 // when the window is resampled, the new nodes are the centres of the resampled pixels over the window's
 // area.
 const DEM_READ_MAX = 800;
-async function readDemTile(file, crop = null, readMax = DEM_READ_MAX) {
+// TASKS.csv #4151 — a terrain grid in a raster format (.grd / .gxf / .ers): the raster import's own readers, read once per file
+const gridRowsCache = new WeakMap();
+function gridDemRows(file) {
+  let p = gridRowsCache.get(file);
+  if (!p) {
+    const n = file.name;
+    p = (async () => {
+      if (/\.gxf$/i.test(n)) return gxfRows(await file.text(), n);
+      if (/\.ers$/i.test(n)) { const { header, data } = await ersParts(file); return ersRows(header, new Uint8Array(await data.arrayBuffer()), n); }
+      return grdRows(new Uint8Array(await file.arrayBuffer()), n);
+    })().catch((err) => { throw notTerrain(file, err); });
+    gridRowsCache.set(file, p);
+  }
+  return p;
+}
+const notTerrain = (file, err) => new Error(tr("\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).", { name: file.name, message: err.message })); // #4151 — named, with the formats read
+async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg = null) { // sideEpsg: #4151 — a grid's CRS from its .xml / .prj
+  if (isGridDemName(file.name)) { const rows = await gridDemRows(file); return rowsDemTile(rows, { crop, readMax, epsgTag: rows.epsgTag || sideEpsg || null }); }
   let tiff, image;
   try {
     tiff = await openTiff(file); // #1351 — by byte range
     image = await tiff.getImage();
   } catch (err) {
-    throw new Error(tr("\"{name}\" is not a readable GeoTIFF ({message}).", { name: file.name, message: err.message }));
+    throw notTerrain(file, err);
   }
   // TASKS.csv #1620 (review #1497, Lawyers) — a colour picture is not elevations: an 8-bit RGB depth-slice image became a 0-255 m terrain
   // (its white background 255 m) about 1,500 m under the collars. 3+ bands of 8 bits, or a Photometric RGB / palette image, is refused.
   { const fd = image.fileDirectory || {}, bands = image.getSamplesPerPixel?.() || 1, bits = Array.isArray(fd.BitsPerSample) ? fd.BitsPerSample[0] : fd.BitsPerSample ?? image.getBitsPerSample?.(0), pi = fd.PhotometricInterpretation;
-    if (pi === 2 || pi === 3 || (bands >= 3 && bits <= 8)) throw new Error(tr("\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations: a terrain needs a single-band elevation grid. Import it under Maps > GeoTIFF / GXF to drape it as a map.", { name: file.name, bands, bits: bits ?? "?" })); }
+    if (pi === 2 || pi === 3 || (bands >= 3 && bits <= 8)) throw new Error(tr("\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.", { name: file.name, bands, bits: bits ?? "?" })); }
   let bbox;
   try { bbox = demNodeBbox(image); } catch (err) { if (err.code === "rotated") throw err; bbox = null; } // #560
   if (!bbox || bbox.some((v) => !Number.isFinite(v))) {
@@ -546,9 +565,10 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX) {
 }
 // Just the georeferencing + CRS of a tile, without decoding pixels (#422: needed to express the crop area
 // in the tile's own CRS before reading).
-async function peekDemTile(file) {
-  const tiff = await openTiff(file); // #1351 — the header only
-  const image = await tiff.getImage();
+async function peekDemTile(file, sideEpsg = null) {
+  if (isGridDemName(file.name)) { const rows = await gridDemRows(file); return { epsgTag: rows.epsgTag || sideEpsg || null, bbox: rowsNodeBbox(rows) }; } // #4151
+  let tiff, image;
+  try { tiff = await openTiff(file); image = await tiff.getImage(); } catch (err) { throw notTerrain(file, err); } // #1351 — the header only; #4151 — the file named (it said only 'Invalid byte order value.')
   let epsgTag = null;
   try { epsgTag = epsgFromGeoKeys(image.getGeoKeys()); /* #707 */ } catch (_) { /* optional */ }
   return { epsgTag, bbox: demNodeBbox(image) };
@@ -567,8 +587,20 @@ async function peekDemTile(file) {
 // CRS project the DEM is read on the mine grid (the crop box taken onto the grid) and its nodes resampled into the project CRS through the
 // grid's tie, nearest node (lib/rasterTie.js mineGridToProject); on a project with no CRS its numbers are the project's own.
 export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, mineSource = null } = {}) { // gridMax: TASKS.csv #796
-  const list = Array.from(files || []).filter(Boolean);
+  let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
+  // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
+  // its data file); the rest (a Geosoft .gi, a GeoTIFF's world file) is set aside
+  const sideEpsg = new Map();
+  const set = list.some((f) => !/\.tiff?$/i.test(f.name)) ? rasterFileSet(list) : null;
+  if (set?.images.length) {
+    for (const im of set.images) {
+      if (!isGridDemName(im.file.name)) continue;
+      const xc = im.xml ? geosoftXmlCrs(await im.xml.text()) : null;
+      sideEpsg.set(im.file, xc?.epsg || (im.prj ? guessEpsgFromPrjWkt(await im.prj.text()) : null) || null);
+    }
+    list = set.images.map((im) => im.file);
+  }
   const tiles = [];
   const mineSrc = !!mineSource && isMineSource(sourceEpsgOverride); // #2684
   const mineTie = mineSrc && mineSource.kind === "tie" && targetEpsg && mineReaches(mineSource.mg, targetEpsg) ? mineSource.mg : null;
@@ -584,7 +616,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
       if (b) { const padX = (b[2] - b[0]) * 0.02, padY = (b[3] - b[1]) * 0.02; crop = [b[0] - padX, b[1] - padY, b[2] + padX, b[3] + padY]; }
     } else if (cropTo && mineSrc && mineSource.kind !== "tie") crop = cropTo; // a project with no CRS: the grid's own numbers
     else if (cropTo && !mineSrc) {
-      const head = await peekDemTile(file);
+      const head = await peekDemTile(file, sideEpsg.get(file));
       const tileEpsg = sourceEpsgOverride ? Number(sourceEpsgOverride) : head.epsgTag;
       const viaTie = !!(tieCrop && tileEpsg && tieReaches(tie, tileEpsg)); // #2648 — the local crop box, in the tie's CRS
       const cropFrom = viaTie ? tieTo : targetEpsg;
@@ -597,7 +629,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
         crop = [arrMin(xs) - padX, arrMin(ys) - padY, arrMax(xs) + padX, arrMax(ys) + padY];
       }
     }
-    const t = await readDemTile(file, crop, Math.max(DEM_READ_MAX, Math.ceil(gridMax * 1.6))); // #796: read finer for a finer grid
+    const t = await readDemTile(file, crop, Math.max(DEM_READ_MAX, Math.ceil(gridMax * 1.6)), sideEpsg.get(file)); // #796: read finer for a finer grid
     if (t) tiles.push(t);
   }
   if (!tiles.length) throw new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
