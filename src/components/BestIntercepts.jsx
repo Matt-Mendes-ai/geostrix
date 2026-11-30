@@ -116,6 +116,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   };
   const quantileOf = (sym, q, sig = 1) => { const p = quantileRaw(sym, q); return p == null ? null : Number(p.toPrecision(sig)); };
   const p90Of = (sym) => quantileOf(sym, 0.9);
+  const maxOf = (sym) => { let m = null; for (const a of assays) { const v = Number(a.values?.[sym]); if (Number.isFinite(v) && v > 0 && (m == null || v > m)) m = v; } return m; }; // TASKS.csv #4194 (2)
   const [cutoff, setCutoff] = useKeptState(keptScope, "bi.cutoff", () => p90Of(symbol) ?? 0.5);
   const kept0 = keptIn(keptScope);
   if (!kept0.has("bi.cutoffBySymbol")) kept0.set("bi.cutoffBySymbol", {});
@@ -127,7 +128,9 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(project?.name, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, project?.name]);
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
-    const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym) });
+    const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });
+    // TASKS.csv #4194 (1) — a number never crosses into another unit: the Including cut-off and the top cut go with the main cut-off when the element's unit changes (700 typed in ppm for Cu read 'Including (>= 7000000 ppm)' for S in %)
+    if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); }
     setSymbol(sym); setCutoff(r.cutoff); setSuggested(r.suggested ? r.cutoff : null);
     setCutoffNote(r.note ? { ...r.note, from: symbol, to: sym } : null);
   };

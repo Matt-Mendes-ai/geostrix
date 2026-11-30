@@ -3,9 +3,11 @@
 // only an untouched suggestion or on a change of unit, keeps a typed cut-off between two elements of one unit, and says what it did.
 // state: { cutoff, typed (the user typed or picked it), fromUnit, toUnit, kept (the cut-off last used for the new element, or null),
 // suggestion (the new element's suggested cut-off) } -> { cutoff, suggested (the new value is a suggestion), note: null | { kind, value } }
-export function cutoffOnElementChange({ cutoff, typed, fromUnit, toUnit, kept = null, suggestion }) {
+// TASKS.csv #4194 (2) — max: the new element's highest value, when known: a typed cut-off no sample of it reaches ('Cut-off 300 kept from Cu' for W, whose maximum is 120) is not kept, it is
+// replaced by the suggestion, and the note says so
+export function cutoffOnElementChange({ cutoff, typed, fromUnit, toUnit, kept = null, suggestion, max = null }) {
   if (kept != null) return { cutoff: kept, suggested: false, note: kept !== cutoff ? { kind: "restored", value: kept } : null };
-  if (typed && (fromUnit || "ppm") === (toUnit || "ppm")) return { cutoff, suggested: false, note: { kind: "kept", value: cutoff } };
+  if (typed && (fromUnit || "ppm") === (toUnit || "ppm") && !(Number.isFinite(max) && max > 0 && cutoff > max)) return { cutoff, suggested: false, note: { kind: "kept", value: cutoff } };
   return { cutoff: suggestion, suggested: true, note: typed && suggestion !== cutoff ? { kind: "reset", value: suggestion } : null };
 }
 
