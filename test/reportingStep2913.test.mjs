@@ -50,7 +50,7 @@ test("wiring: QAQC says why no limit is suggested; Thresholds and Grade stats sh
   const t = rd("../src/components/ThresholdToolkit.jsx");
   // #3083 — both through qaqc fileCensoring, on the file's results (Grade stats searched its resolved segments and missed Harry's floor)
   const ql = rd("../src/lib/qaqc.js");
-  assert.match(ql, /return \{ floor: censoringFloor\(vals, \{ zeros \}\), step: reportedStep\(vals, \{ zeros \}\) \};/);
+  assert.match(ql, /return \{ floor, step: reportedStep\(vals, \{ zeros \}\) \};/); // #4180: floor is censoringFloor(vals, { zeros }) less a floor at the lowest flagged limit
   assert.match(ql, /const zeros = zeroResults\(rows, symbol, \{ flaggedOnly: true \}\);/);
   assert.match(t, /fileCensoring\(data, symbol, unit, units\)/);
   const g = rd("../src/components/GradeStatistics.jsx");

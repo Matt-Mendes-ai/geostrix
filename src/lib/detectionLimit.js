@@ -1,3 +1,29 @@
 // TASKS.csv #4168 / #4180 / #4190 (the Kendal review, batch 2) — the detection limit, read in ONE place. A '<' result is stored at HALF the limit the lab reported ('<2' is stored 1),
 // everywhere in the app (Identify's 'As <2 ppm', the QC export, the SQL workspace); a screen that prints '<' + the stored value shows half the limit ('<1').
 export const reportedLimit = (stored) => +(Number(stored) * 2).toPrecision(4);
+// a result as the lab wrote it: '<2' for a below-detection one (the stored value is half), else the value; fmt formats a number (gradeText, a fixed-digits formatter)
+export const resultText = (row, symbol, fmt = String) => {
+  const v = row?.values?.[symbol];
+  return row?.qualifiers?.[symbol] === "<" && Number.isFinite(Number(v)) ? `<${fmt(reportedLimit(v))}` : fmt(v);
+};
+// the lowest limit the file reported for an element: twice the stored value of its '<' results (assay qualifiers or a surface sample's bdl list), null when it flags none.
+// `valueOf(row)` reads the stored value (in the unit being worked in).
+export function lowestFlaggedLimit(rows, symbol, valueOf) {
+  let lo = null;
+  for (const s of rows || []) {
+    if (!(s?.qualifiers?.[symbol] === "<" || s?.bdl?.includes?.(symbol))) continue;
+    const v = valueOf(s);
+    if (Number.isFinite(v) && v > 0 && (lo == null || v * 2 < lo)) lo = v * 2;
+  }
+  return lo;
+}
+// the HIGHEST limit the file reported for an element (the same reading)
+export function highestFlaggedLimit(rows, symbol, valueOf) {
+  let hi = null;
+  for (const s of rows || []) {
+    if (!(s?.qualifiers?.[symbol] === "<" || s?.bdl?.includes?.(symbol))) continue;
+    const v = valueOf(s);
+    if (Number.isFinite(v) && v > 0 && (hi == null || v * 2 > hi)) hi = v * 2;
+  }
+  return hi;
+}

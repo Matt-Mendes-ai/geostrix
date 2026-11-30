@@ -20,6 +20,7 @@
 // prescribed lab format) and exposed as an argument so a project whose lab uses different conventions
 // isn't stuck with these defaults.
 import { valueIn } from "./geochem.js";
+import { lowestFlaggedLimit, highestFlaggedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
 
 export const DEFAULT_QAQC_PATTERNS = {
   standard: ["std", "crm", "oreas", "standard", "gbm", "sy-", "sy_"],
@@ -385,7 +386,12 @@ export function fileCensoring(rows, symbol, unit, units) {
   const vals = [];
   for (const s of rows || []) { if (s?.bdl?.includes?.(symbol) || s?.qualifiers?.[symbol] === "<") continue; vals.push(valueIn(s, symbol, unit, units)); }
   const zeros = zeroResults(rows, symbol, { flaggedOnly: true });
-  return { floor: censoringFloor(vals, { zeros }), step: reportedStep(vals, { zeros }) };
+  let floor = censoringFloor(vals, { zeros });
+  // TASKS.csv #4180 / #4190 (Kendal: ICP results come in steps of the limit) — an element the lab FLAGGED '<' has its limit on record: measured results AT or above that limit are results
+  // (Li 771 at 10 ppm beside 437 flagged '<10'), not a second floor, and the limit is not doubled. A floor stays only when it lies BELOW the lowest flagged limit (half limits typed in
+  // the file: Pb 1 x 116 beside flags at 2).
+  if (floor) { const lim = lowestFlaggedLimit(rows, symbol, (s) => valueIn(s, symbol, unit, units)); if (lim != null && floor.floor >= lim * (1 - 1e-9)) floor = null; }
+  return { floor, step: reportedStep(vals, { zeros }) };
 }
 // TASKS.csv #3729 (Scottie Gold review: Fe 15 % on 164 rows, the column's commonest value; As 10,000 ppm x 33; S 10 % x 31) — the twin of the
 // floor at the top: a column whose maximum is a round number held by many results reads as an upper reporting limit whose '>' was lost (the
@@ -393,10 +399,11 @@ export function fileCensoring(rows, symbol, unit, units) {
 // significant figures at most: 15, 10, 10000, 2.5). -> { ceiling, n, next (the count on the next value down) } | null
 export const CEILING_MIN = 5;
 export const isRoundLimit = (v) => v > 0 && Math.abs(Number(v.toPrecision(2)) - v) <= Math.abs(v) * 1e-9;
-export function censoringCeiling(values) {
+export function censoringCeiling(values, { lowerLimit = null } = {}) { // lowerLimit (#4180): the file's own '<' limit: a maximum that IS that limit is a result at the limit, not an upper reporting limit
   let max = -Infinity;
   for (const v of values || []) if (typeof v === "number" && Number.isFinite(v) && v > max) max = v;
   if (!(max > 0) || !isRoundLimit(max)) return null;
+  if (lowerLimit != null && max <= lowerLimit * (1 + 1e-9)) return null;
   let n = 0, below = -Infinity;
   for (const v of values) if (typeof v === "number") { if (Math.abs(v - max) <= max * 1e-9) n++; else if (v < max && v > below) below = v; }
   if (n < CEILING_MIN) return null;
@@ -409,7 +416,7 @@ export function censoringCeiling(values) {
 export function fileCeiling(rows, symbol, unit, units) {
   const vals = [];
   for (const s of rows || []) { const q = s?.qualifiers?.[symbol]; if (q === "<" || q === ">" || s?.bdl?.includes?.(symbol)) continue; const v = valueIn(s, symbol, unit, units); if (v != null) vals.push(v); }
-  return censoringCeiling(vals);
+  return censoringCeiling(vals, { lowerLimit: highestFlaggedLimit(rows, symbol, (s) => valueIn(s, symbol, unit, units)) }); // #4180
 }
 // the rows a ceiling marks: an unflagged result of `symbol` equal to the ceiling (in `unit`) -> the same rows, those marked '>' (a new object
 // each, the value unchanged: a '>' result is stored at its limit, #1648)

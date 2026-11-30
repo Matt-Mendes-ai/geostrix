@@ -224,6 +224,7 @@ import { objectVisibilityBundle, applyObjectVisibility } from "../lib/viewer/the
 import { LABEL_PX, makeTextSprite, fitScreenLabels, fitContourLabels } from "../lib/viewer/textSprite.js"; // TASKS.csv #1443 — moved out of this file; fitContourLabels: #1466
 import { restrictLayersToHoles } from "../lib/modelArea.js"; // TASKS.csv #1546
 import { gradeText } from "../lib/gradeText.js"; // #2515
+import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #4190 — a '<2' result is '<2' in the tip and the card's headline
 import { pickOnView } from "./viewer/pickGround.js"; // #2574; #2447
 import { worldPointOnGround, groundCollarsFor } from "./viewer/worldPoint.js"; // TASKS.csv #3838 — bare ground on the surface the map is drawn on
 import { withMarkerViewport } from "../lib/viewer/collarMarkerShader.js"; // TASKS.csv #3855 — the capture's pixel floors
@@ -4056,7 +4057,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         for (const run of sampleRuns(rows, sym, (v) => (assayPassesCutoff(v, style) ? assayColorFor(v, idx, style) : null), isPxrfRow)) {
           const shape = assayShapeFor(style, drawnAssays, run.px);
           batcher.add(assayProto(shape), { color: run.color, transparent: op < 1, opacity: op }, (t) => placeAssayMarker(t, shape, look.at, run, runSize(run, (r) => assaySizeFor(r.values[sym], ranges[sym], style)), offX, offZ),
-            () => lazyTip({ row: run.rows[0], holeId: c.hole_id }, () => `${c.hole_id}\n${run.rows.length > 1 ? tr("{sym}: {lo}–{hi} {unit} over {from}–{to} m ({n} samples)", { sym, lo: gradeText(run.lo), hi: gradeText(run.hi), unit: u, from: +run.from.toFixed(2), to: +run.to.toFixed(2), n: run.rows.length }) : `${sym}: ${gradeText(run.lo)} ${u}\n${+run.from.toFixed(2)}–${+run.to.toFixed(2)} m`}`));
+            () => lazyTip({ row: run.rows[0], holeId: c.hole_id }, () => `${c.hole_id}\n${run.rows.length > 1 ? tr("{sym}: {lo}–{hi} {unit} over {from}–{to} m ({n} samples)", { sym, lo: gradeText(run.lo), hi: gradeText(run.hi), unit: u, from: +run.from.toFixed(2), to: +run.to.toFixed(2), n: run.rows.length }) : `${sym}: ${resultText(run.rows[0], sym, gradeText)} ${u}\n${+run.from.toFixed(2)}–${+run.to.toFixed(2)} m`}`));
         }
       });
       batcher.finish(into);
@@ -4077,7 +4078,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             const px = isPxrfRow(a), op = style?.opacity ?? 1, shape = assayShapeFor(style, drawnAssays, px);
             batcher.add(assayProto(shape), { color: assayColorFor(v, idx, style), transparent: op < 1, opacity: op, side: shape === "disc" ? THREE.DoubleSide : THREE.FrontSide }, // #3055 — no object per sample
               (t) => placeAssayMarker(t, shape, look.at, a, assaySizeFor(v, ranges[sym], style), offX, offZ), // #306 size
-              () => lazyTip({ row: a, holeId: c.hole_id }, () => `${c.hole_id}\n${sym}: ${gradeText(v)} ${elementUnits[sym] ? gradeUnitLabel(sym, elementUnits[sym]) : ""}${px ? " (pXRF)" : ""}\n${+a.from.toFixed(2)}–${+a.to.toFixed(2)} m`)); // #1500; #2365 as stored
+              () => lazyTip({ row: a, holeId: c.hole_id }, () => `${c.hole_id}\n${sym}: ${resultText(a, sym, gradeText)} ${elementUnits[sym] ? gradeUnitLabel(sym, elementUnits[sym]) : ""}${px ? " (pXRF)" : ""}\n${+a.from.toFixed(2)}–${+a.to.toFixed(2)} m`)); // #1500; #2365 as stored
           });
         } catch (err) { errors.push(`${c.hole_id}: ${err.message}`); }
       });
@@ -5542,7 +5543,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         vals.forEach((a) => {
           const mid = (a.from + a.to) / 2, v = a.values[sym];
           const px = isPxrfRow(a); // #2362 — a pXRF reading, when shown, says so
-          points.push({ hole_id: a.hole_id, md: mid, color: assayColorFor(v, assayHueIndex(sym, assayElements), style), label: `${sym}: ${gradeText(v)}${px ? " (pXRF)" : ""}`, assay: { sym, value: v, idx, from: a.from, to: a.to, u, ...(px ? { pxrf: true } : {}) } }); // #392 — drawn as a grade bar
+          points.push({ hole_id: a.hole_id, md: mid, color: assayColorFor(v, assayHueIndex(sym, assayElements), style), label: `${sym}: ${resultText(a, sym, gradeText)}${px ? " (pXRF)" : ""}`, assay: { sym, value: v, idx, from: a.from, to: a.to, u, ...(px ? { pxrf: true } : {}) } }); // #392 — drawn as a grade bar
         });
       });
     }

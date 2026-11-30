@@ -3,6 +3,7 @@
 // 110.9 %. These are the counts the import already has, gathered from the rows it built and the file's columns. Pure.
 import { isElementColumn, isLoiHeader } from "./geochem.js"; // isLoiHeader: #2734
 import { censoringCeiling } from "./qaqc.js"; // TASKS.csv #3729
+import { highestFlaggedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
 
 const NON_DRILL = /^(grab|rock(?:[\s_-]*chip)?|chip|float|outcrop|soil|stream|channel|trench|surface)$/i;
 const round = (v) => Number(v.toPrecision(3));
@@ -30,7 +31,7 @@ export function assayImportFindings({ rows = [], elements = [], unitOf = () => "
   for (const e of elements) {
     const s = e.symbol, vals = [];
     for (const r of rows) { const q = r?.qualifiers?.[s]; if (q === "<" || q === ">") continue; const v = r?.values?.[s]; if (typeof v === "number") vals.push(v); }
-    const c = censoringCeiling(vals);
+    const c = censoringCeiling(vals, { lowerLimit: highestFlaggedLimit(rows, s, (r) => Number(r?.values?.[s])) }); // #4180 — 10 ppm beside '<10' is the LOWER limit
     if (c) ceilings.push({ symbol: s, n: c.n, ceiling: c.ceiling, unit: unitOf(s) });
   }
   // a per-cent value over 100 in the file (a closure or unit problem), read from the column as the file gives it: an oxide stored as its

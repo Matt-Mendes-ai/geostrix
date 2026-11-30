@@ -45,13 +45,13 @@ const isFlaggedBelow = (s, symbol) => !!(s?.bdl?.includes?.(symbol) || s?.qualif
 export function floorInputs(rows, expr, symbols, units = {}) {
   const read = (symbols || []).filter((s) => new RegExp(`(^|[^A-Za-z0-9_])${String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9_]|$)`).test(String(expr || "")));
   const floors = new Map();
-  for (const s of read) { const f = floorOf(rows, s, units[s] || "ppm", units); if (f) floors.set(s, f.floor); }
+  for (const s of read) { const f = floorOf(rows, s, units[s] || "ppm", units); if (f) floors.set(s, f.floor); else if ((rows || []).some((r) => isFlaggedBelow(r, s))) floors.set(s, null); } // #4180 — an element the lab flagged '<': its flagged half limits are the ones on the floor
   if (!floors.size) return null;
   const per = new Map([...floors.keys()].map((s) => [s, 0]));
   let hit = 0, of = 0;
   for (const r of rows || []) {
     let any = false, seen = false;
-    for (const [s, fl] of floors) { const v = r?.values?.[s]; if (typeof v === "number") { seen = true; if (Math.abs(v - fl) <= fl * 1e-9) { per.set(s, per.get(s) + 1); any = true; } } }
+    for (const [s, fl] of floors) { const v = r?.values?.[s]; if (typeof v === "number") { seen = true; if (fl == null ? isFlaggedBelow(r, s) : Math.abs(v - fl) <= fl * 1e-9) { per.set(s, per.get(s) + 1); any = true; } } }
     if (seen) { of++; if (any) hit++; }
   }
   return hit ? { rows: hit, of, inputs: [...per].filter(([, n]) => n).map(([symbol, n]) => ({ symbol, n })) } : null;
