@@ -380,6 +380,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [derivKind, setDerivKind] = useState("hillshade"); // TASKS.csv #797
   const [xyzError, setXyzError] = useState(null);
   const [xyzPending, setXyzPending] = useState(null); // { fileName, columns, rows, xCol, yCol, zCol, valueCol, labelCol } | null
+  // TASKS.csv #4247 — a file with no names (Column 1 … Column 32): each column's range from the rows read, beside its name in the picker
+  const xyzRanges = useMemo(() => {
+    const cols = xyzPending?.columns || [];
+    if (!cols.some((c) => /^Column \d+$/.test(c))) return null;
+    const out = {}, rows = (xyzPending.rows || []).slice(0, 5000);
+    for (const c of cols) { let lo = Infinity, hi = -Infinity; for (const r of rows) { const v = r?.[c]; if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } } if (lo <= hi) out[c] = rangeText(lo, hi); }
+    return out;
+  }, [xyzPending?.columns, xyzPending?.rows]);
   const [dragOver, setDragOver] = useState(false);
   // TASKS.csv #120 — optional source EPSG for x/y/z point-cloud imports below (plain CSV + .xyz),
   // same "reproject at import" approach used for collars (ImportMappingModal) and DEM rasters
@@ -2533,7 +2541,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}
                 >
                   <option value="">{key === "zCol" ? tr("(none — elevation not recorded)") : tr("(choose a column)")}</option>
-                  {xyzPending.columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {xyzPending.columns.map((c) => <option key={c} value={c}>{xyzRanges?.[c] ? `${c} (${xyzRanges[c]})` : c}</option>) /* #4247 */}
                   {key === "valueCol" && !xyzPending.batch && !xyzPending.stream && <option value={NO_VALUE}>{tr("(none: positions only)")}</option> /* TASKS.csv #3447 — an electrode or station list */}
                 </select>
               </div>

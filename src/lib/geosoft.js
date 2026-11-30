@@ -184,6 +184,10 @@ export function parseXYZ(text) {
   // number) before the first data row is the header when that row has as many fields, or one more that is empty (the trailing comma).
   let plainHeader = null, headerless = false, commentSkipped = false;
   const isNameRow = (toks) => toks.length >= 3 && toks.every((t) => t !== "" && t !== "*" && !Number.isFinite(Number(t)) && !t.includes(":"));
+  // TASKS.csv #4247 (Kendal review) — a Geosoft line file with no channel-name line (168,135 readings, 32 columns under 'Line' / 'Tie' headers) could be read by
+  // no door: the headerless fallback (#3737) took 3 to 12 plain numbers only. Under a line header it takes up to 64 columns, '*' nulls and clock times too
+  const numberish = (t) => t !== "" && (Number.isFinite(Number(t)) || t === "*" || /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(t));
+  const headerlessRow = (toks) => (currentLine != null ? toks.length >= 3 && toks.length <= 64 && toks.every(numberish) && toks.some((t) => Number.isFinite(Number(t))) : toks.length >= 3 && toks.length <= 12 && toks.every((t) => t !== "" && Number.isFinite(Number(t))));
   for (const raw of lines) {
     const trimmed = raw.trim();
     if (!trimmed) continue;
@@ -207,14 +211,14 @@ export function parseXYZ(text) {
       else if (!candidates.length) {
         // TASKS.csv #3737 (Scottie Gold) — the commonest .xyz there is, 'x y z' on every line and no header, was refused as 'not Geosoft': when the first line that is not a
         // comment is all numbers (3 to 12 columns), the columns are 'Column 1' ... and the picker takes the first three as X, Y, Z
-        if (!(toks.length >= 3 && toks.length <= 12 && toks.every((t) => t !== "" && Number.isFinite(Number(t))))) continue; // a data-shaped row before any header was seen — can't map columns, skip
+        if (!headerlessRow(toks)) continue; // a data-shaped row before any header was seen — can't map columns, skip (#4247: wider under a line header)
         columns = toks.map((_, i) => `Column ${i + 1}`); headerless = true;
       } else {
         columns = [...candidates].reverse().find((c) => c.length === toks.length) || null;
         // TASKS.csv #3805 — a '/' line whose word count differs from the first data row's (SCOTTIE_LOOP.tx: a five-word comment over 'X Y Z' rows) is a comment, not the header: the
         // row of 3 to 12 numbers then names its own columns, as with no '/' line at all. Otherwise the last '/' line, as before (a header with an extra or missing name).
         if (!columns) {
-          if (toks.length >= 3 && toks.length <= 12 && toks.every((t) => t !== "" && Number.isFinite(Number(t)))) { columns = toks.map((_, i) => `Column ${i + 1}`); headerless = true; commentSkipped = true; }
+          if (headerlessRow(toks)) { columns = toks.map((_, i) => `Column ${i + 1}`); headerless = true; commentSkipped = true; } // #4247
           else columns = candidates[candidates.length - 1];
         }
       }
