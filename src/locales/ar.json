@@ -4264,7 +4264,6 @@
   "Planned {name}: pierces {rl} m at {md} m": "المخطط {name}: يخترق {rl} م عند {md} م",
   "{hole_id} pierces {rl} m at {md} m": "{hole_id} يخترق {rl} م عند {md} م",
   "Level plan RL {rl} m (slab ±{half} m)": "مسقط المستوى بمنسوب {rl} م (الشريحة ±{half} م)",
-  "{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset. Hover a pierce point for its logs and assays.": "{pierceCount} {v} عند {rl} م · {inSlab} {v2} في الشريحة · {voxelSlices} {v3} و{surfaceCuts} {v4} مقطوعة · مقياس شرق / شمال متساوٍ · العجلة للتكبير، السحب للتحريك، النقر المزدوج لإعادة التعيين. مرر فوق نقطة اختراق لسجلاتها وتحاليلها.",
   "Click points on the plan; Save outline when done.": "انقر نقاطًا على المسقط؛ ثم حفظ المحيط عند الانتهاء.",
   "Draw outline": "رسم محيط",
   "Save outline": "حفظ المحيط",
@@ -12147,7 +12146,6 @@
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} من {count} فترة مخفية بواسطة مرشّح الرموز (المرشّح / المفتاح)",
   "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "تعذّر على التراجع إزالة {symbol}: تغيّر جدول التحاليل منذ إضافته، لذا تُرك كما هو.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "يمكن إسقاط ملفات .csv و.xlsx و.zip (shapefile) و.shp و.gpkg و.kml/.kmz وسجلات .las وشبكات GeoTIFF / .gxf / .grd وملفات .dxf / .obj مباشرة فقط.",
-  "No drill lines found: the holes are not in lines. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "لم يُعثر على خطوط حفر: الثقوب ليست على خطوط. السمت من الاتجاه الأكثر شيوعًا بين الفوهات المتجاورة ({az}°).",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} ثقب",
   "{n} holes": "{n} ثقوب",
@@ -12860,7 +12858,6 @@
   "An open mesh has no inside. For an imported isosurface cut off at its model's edge, make the shell from the block model itself (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range), which closes along the grid's edge; for a unit, build it as a closed volume in 3D Modelling (unit volumes, an envelope, a vein solid, or a solid linked from section outlines). For a Grade shell, tick \"Close shell artificially at the search-radius boundary\" in the Grade shell pane and run it again: the surface closes at the search radius, and its volume becomes an assumption.": "الشبكة المفتوحة لا داخل لها. لسطح متساوي القيمة مستورد مقطوع عند حافة نموذجه، اصنع الغلاف من نموذج الكتل نفسه (الاستهداف > نطاقات الفوكسل، في الشريط المتقدم > غلاف عند هذا النطاق)، فهو ينغلق على حافة الشبكة؛ وللوحدة، ابنِها حجماً مغلقاً في النمذجة ثلاثية الأبعاد (أحجام الوحدات، أو غلاف، أو مجسم عرق، أو مجسم مربوط من حدود المقاطع). بالنسبة إلى Grade shell، فعّل «Close shell artificially at the search-radius boundary» (إغلاق القشرة اصطناعياً عند حدّ نصف قطر البحث) في لوحة Grade shell ثم شغّلها مجدداً: يُغلق السطح عند نصف قطر البحث ويصبح حجمه افتراضاً.",
   "Position": "الموضع",
   "half the {s} m pad spacing": "نصف تباعد المنصات البالغ {s} م",
-  "No drill lines found: the holes are not in lines. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°).": "لم يُعثر على خطوط حفر: الثقوب ليست في خطوط. الاتجاه وفق أكثر اتجاهات الثقوب شيوعًا ({az}°: {n} من {of} ثقبًا ضمن 15°).",
   "unit not stated": "الوحدة غير مذكورة",
   "imported surface": "سطح مستورد",
   "Imported surfaces": "الأسطح المستوردة",
@@ -16047,5 +16044,11 @@
   "Read: {v}": "المقروء: {v}",
   "Ignored: {v}": "متجاهَل: {v}",
   "No stream samples.": "لا توجد عينات من الجداول.",
-  "No lithology logged: read every sample as volcanic?": "لا توجد ليثولوجيا مسجَّلة: هل تُعامل كل عينة على أنها بركانية؟"
+  "No lithology logged: read every sample as volcanic?": "لا توجد ليثولوجيا مسجَّلة: هل تُعامل كل عينة على أنها بركانية؟",
+  "{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset.": "{pierceCount} {v} عند {rl} م · {inSlab} {v2} في الشريحة · {voxelSlices} {v3} و{surfaceCuts} {v4} مقطوعة · مقياس شرق / شمال متساوٍ · العجلة للتكبير، السحب للتحريك، النقر المزدوج لإعادة التعيين.",
+  "No drill lines found. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°).": "لم يُعثر على خطوط حفر. الاتجاه وفق أكثر اتجاهات الثقوب شيوعًا ({az}°: {n} من {of} ثقبًا ضمن 15°).",
+  "No drill lines found. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "لم يُعثر على خطوط حفر. السمت من الاتجاه الأكثر شيوعًا بين الفوهات المتجاورة ({az}°).",
+  "Above the drilling (top collar {z} m).": "فوق الحفر (أعلى فوهة {z} م).",
+  "Below the drilling (deepest end {z} m).": "تحت الحفر (أعمق نهاية {z} م).",
+  "Too few holes for drill lines: set the azimuth.": "الثقوب أقل من خطوط حفر: حدّد السمت."
 }

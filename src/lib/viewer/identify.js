@@ -22,6 +22,7 @@ import { floorOf } from "../floorShare.js"; // TASKS.csv #3773 — the same half
 import { derivedValue } from "../blockModelExport.js"; // TASKS.csv #3523
 import { assumedSpanAt } from "./unsurveyedTail.js"; // TASKS.csv #3761
 import { terrainGroundAt } from "./geomath.js"; // TASKS.csv #4177
+import { dipPrinted } from "../dipText.js"; // TASKS.csv #4197
 
 const num = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : String(v ?? ""));
 const metres = (v) => `${num(v, 2)} m`;
@@ -212,6 +213,7 @@ function describe(hit, ctx) {
       const own = c ? attributeFields(c, new Set([...SKIP, "z_source", "zAssumed", "z_before_snap"])) : [], rl = gridRlOf(c?.z, ctx.rlOffset), at = own.findIndex(([k]) => k === "z");
       const zSrc = c ? elevationSourceField(c) : null; // #3955 — said in words, not as the raw z_source / zAssumed keys
       if (rl != null && at >= 0) own.splice(at + 1, 0, [tr("RL (grid)"), num(rl, 4)]);
+      { const di = own.findIndex(([k]) => k === "dip"); if (di >= 0 && Number.isFinite(Number(c.dip))) own[di] = ["dip", `${dipPrinted(c.dip, { downPositive: true })}°`]; } // TASKS.csv #4197 (#4191 (10)) — 'dip 58' for a file's -58: printed as every hole's dip is (#3878)
       if (zSrc && at >= 0) own.splice(at + 1, 0, zSrc);
       // TASKS.csv #4177 (Kendal review) — the terrain under the collar and the difference, signed: collars floated above it or sat inside it,
       // and Identify listed 'z 497' with no word of the ground

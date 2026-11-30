@@ -113,6 +113,8 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
         const q = cuts.map((x) => quantileSorted(p.summary.sorted, x));
         p.idx.forEach((i, k) => { const v = p.values[k]; let cl = 0; q.forEach((qq, j) => { if (v >= qq) cl = j + 1; }); classOf[i] = cl; });
       });
+      // TASKS.csv #4197 (#4191 (12), Kendal review) — the classes named percentiles and no value: with one population each class says its range too
+      if (pops.length === 1) { const q = cuts.map((x) => quantileSorted(pops[0].summary.sorted, x)), u = gradeUnitLabel(sym, unit); classes = classes.map((x, i) => ({ ...x, label: `${x.label} (${i === 0 ? `< ${fmt(q[0])}` : i === cuts.length ? `≥ ${fmt(q[i - 1])}` : `${fmt(q[i - 1])}–${fmt(q[i])}`} ${u})` })); }
       label = `${sym} (${gradeUnitLabel(sym, unit)}): percentile classes within each population (${groupLabelOf(groupBy)})`;
     }
     classes = classes.map((x, i) => ({ ...x, color: SCHEMES[scheme][i] }));

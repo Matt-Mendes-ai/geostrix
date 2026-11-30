@@ -4264,7 +4264,6 @@
   "Planned {name}: pierces {rl} m at {md} m": "Planificado {name}: atraviesa {rl} m a {md} m",
   "{hole_id} pierces {rl} m at {md} m": "{hole_id} atraviesa {rl} m a {md} m",
   "Level plan RL {rl} m (slab ±{half} m)": "Planta de nivel cota {rl} m (franja ±{half} m)",
-  "{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset. Hover a pierce point for its logs and assays.": "{pierceCount} {v} a {rl} m · {inSlab} {v2} en la franja · {voxelSlices} {v3} y {surfaceCuts} {v4} cortados · escala E / N igual · rueda para zoom, arrastre para desplazar, doble clic para restablecer. Pase el cursor sobre un punto de cruce para ver sus registros y ensayes.",
   "Click points on the plan; Save outline when done.": "Haga clic en puntos de la planta; Guardar contorno al terminar.",
   "Draw outline": "Dibujar contorno",
   "Save outline": "Guardar contorno",
@@ -12147,7 +12146,6 @@
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} de {count} intervalos ocultos por el filtro de códigos (Filtro / leyenda)",
   "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "Deshacer no pudo quitar {symbol}: la tabla de ensayes cambió desde que se agregó, así que se dejó como está.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "Solo se pueden soltar directamente archivos .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, logueos .las, grillas GeoTIFF / .gxf / .grd y archivos .dxf / .obj.",
-  "No drill lines found: the holes are not in lines. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "No se encontraron líneas de perforación: los sondajes no están en líneas. Azimut según el rumbo más común entre collares vecinos ({az}°).",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} sondaje",
   "{n} holes": "{n} sondajes",
@@ -12860,7 +12858,6 @@
   "An open mesh has no inside. For an imported isosurface cut off at its model's edge, make the shell from the block model itself (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range), which closes along the grid's edge; for a unit, build it as a closed volume in 3D Modelling (unit volumes, an envelope, a vein solid, or a solid linked from section outlines). For a Grade shell, tick \"Close shell artificially at the search-radius boundary\" in the Grade shell pane and run it again: the surface closes at the search radius, and its volume becomes an assumption.": "Una malla abierta no tiene interior. Para una isosuperficie importada cortada en el borde de su modelo, haga la envolvente desde el propio modelo de bloques (Objetivos > Rangos de vóxeles, en la cinta Avanzado > Envolvente en este rango), que se cierra en el borde de la grilla; para una unidad, constrúyala como volumen cerrado en Modelado 3D (volúmenes de unidad, una envolvente, un sólido de veta o un sólido unido desde contornos de sección). Para una Grade shell, marque «Close shell artificially at the search-radius boundary» (Cerrar la envolvente artificialmente en el límite del radio de búsqueda) en el panel Grade shell y ejecútela de nuevo: la superficie se cierra en el radio de búsqueda y su volumen pasa a ser una suposición.",
   "Position": "Posición",
   "half the {s} m pad spacing": "la mitad del espaciamiento de plataformas de {s} m",
-  "No drill lines found: the holes are not in lines. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°).": "No se encontraron líneas de perforación: los sondajes no están en líneas. Azimut según el azimut de sondaje más común ({az}°: {n} de {of} sondajes a menos de 15°).",
   "unit not stated": "unidad no indicada",
   "imported surface": "superficie importada",
   "Imported surfaces": "Superficies importadas",
@@ -16047,5 +16044,11 @@
   "Read: {v}": "Leído: {v}",
   "Ignored: {v}": "Ignorado: {v}",
   "No stream samples.": "No hay muestras de arroyo.",
-  "No lithology logged: read every sample as volcanic?": "No hay litología registrada: ¿tomar cada muestra como volcánica?"
+  "No lithology logged: read every sample as volcanic?": "No hay litología registrada: ¿tomar cada muestra como volcánica?",
+  "{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset.": "{pierceCount} {v} a {rl} m · {inSlab} {v2} en la franja · {voxelSlices} {v3} y {surfaceCuts} {v4} cortados · escala E / N igual · rueda para zoom, arrastre para desplazar, doble clic para restablecer.",
+  "No drill lines found. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°).": "No se encontraron líneas de perforación. Azimut según el azimut de sondaje más común ({az}°: {n} de {of} sondajes a menos de 15°).",
+  "No drill lines found. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "No se encontraron líneas de perforación. Azimut según el rumbo más común entre collares vecinos ({az}°).",
+  "Above the drilling (top collar {z} m).": "Sobre los sondajes (collar más alto {z} m).",
+  "Below the drilling (deepest end {z} m).": "Bajo los sondajes (fondo más profundo {z} m).",
+  "Too few holes for drill lines: set the azimuth.": "Muy pocos sondajes para líneas de perforación: fije el azimut."
 }

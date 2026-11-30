@@ -98,5 +98,5 @@ test("wiring: the hook gets the survey and says which azimuth it used, in four l
   assert.doesNotMatch(h, /^import .*holeAzimuth/m);
   assert.match(h, /Azimuth along the commonest hole azimuth \(\{az\}°: \{n\} of \{of\} holes within 15°\)/);
   assert.match(read("../src/modules/ViewerModule.jsx"), /useDrillLineDefaults\(shownCollars, survey\)/);
-  for (const l of ["es", "pt", "fr", "ar"]) { const j = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(j["half the {s} m pad spacing"], l); assert.ok(j["No drill lines found: the holes are not in lines. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°)."], l); }
+  for (const l of ["es", "pt", "fr", "ar"]) { const j = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(j["half the {s} m pad spacing"], l); assert.ok(j["No drill lines found. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°)."], l); }
 });
