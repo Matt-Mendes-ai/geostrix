@@ -65,8 +65,9 @@ export { groupPads as groupSharedCollars } from "../padGroups.js";
 
 // TASKS.csv #1294 — labels keep their on-screen size while collars close up, so at Fit five of them overprinted into nothing. When the camera has stopped (never
 // per frame), the labels that would overlap one already placed are hidden, in hole order; zooming in brings them back. labels: [{ x, y, w, h }] in pixels.
-export function labelsToShow(labels, gap = 2) {
-  const placed = [];
+// obstacles (#4227 (5)): boxes already placed (another group's shown labels), { x0, x1, y0, y1 }
+export function labelsToShow(labels, gap = 2, obstacles = []) {
+  const placed = [...obstacles];
   return labels.map((b) => {
     if (!b) return false;
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, y0 = b.y - b.h / 2, y1 = b.y + b.h / 2;
@@ -128,19 +129,24 @@ const idle = new WeakMap();
 // TASKS.csv #3098 — the declutter runs again without a camera move (the Holes list hid or showed holes: a lazy label shown again is drawn)
 export const redeclutter = (group) => { if (group) idle.delete(group); };
 // Call every frame; does its work once, IDLE_MS after the camera or the viewport last changed.
-export function declutterHoleLabels(group, camera, width, height, labelPx = screenLabelPx(), now = Date.now()) {
+// against (TASKS.csv #4227 (5)): another label group whose shown labels go first (the section ends' labels printed over the hole labels)
+export function declutterHoleLabels(group, camera, width, height, labelPx = screenLabelPx(), now = Date.now(), { against = null, force = false } = {}) { // force (#4227): now, not after the camera has been still (a capture's one frame)
   const m = camera.matrixWorldInverse.elements, key = `${m.join()},${camera.zoom},${width},${height},${group.children.length}`;
   let st = idle.get(group);
   if (!st) idle.set(group, (st = { key: null, at: 0, done: false }));
-  if (key !== st.key) { st.key = key; st.at = now; st.done = false; return; }
-  if (st.done || now - st.at < IDLE_MS) return;
+  if (!force) {
+    if (key !== st.key) { st.key = key; st.at = now; st.done = false; return; }
+    if (st.done || now - st.at < IDLE_MS) return;
+  } else st.key = null; // the live view thins again for its own camera
+
   st.done = true;
   // TASKS.csv #1533 (review #1497, Lawyers) — a label of a hole hidden in the Holes list stays hidden (it was shown again here each
   // idle frame: 95 labels of hidden holes on screen); its first tip line is the hole id, as the visibleHoles effect reads it
   const hidden = (sp) => sp.userData?.holeHidden === true;
   // dropFarLabels: #3588 (7); #3760 — against the labels on screen, a hidden hole's label (never drawn) deciding nothing
   const boxes = labelBoxes(group, camera, width, height, labelPx).map((b, i) => (hidden(group.children[i]) ? null : b));
-  const show = labelsToShow(dropFarLabels(boxes, FAR_DEPTH_RATIO, { width, height }));
+  const taken = against?.visible && against.children.length ? labelBoxes(against, camera, width, height, labelPx).filter((b, i) => b && against.children[i].visible).map((b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.h / 2, y1: b.y + b.h / 2 })) : [];
+  const show = labelsToShow(dropFarLabels(boxes, FAR_DEPTH_RATIO, { width, height }), 2, taken);
   group.children.forEach((sp, i) => { sp.visible = !hidden(sp) && show[i] !== false; });
   fillers.get(group)?.(group.children.filter((sp) => sp.visible)); // #3098 — the shown ones that have no text yet
 }

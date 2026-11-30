@@ -54,7 +54,7 @@ export function describeCandidate(c) {
 }
 export const strengthWord = (s) => ({ strong: tr("strong"), fair: tr("fair"), weak: tr("weak") })[s] || s;
 // the numbers behind the words, for those who read them: "dip 62° → 135°" / "strike 045°"
-export const candidateNumbers = (c) => (c.directionOnly ? tr("strike {s}°", { s: String(r0(n360(c.dipAzimuth - 90) % 180)).padStart(3, "0") }) : tr("dip {dip}° → {az}°", { dip: r0(c.dip), az: String(r0(c.dipAzimuth)).padStart(3, "0") }));
+export const candidateNumbers = (c) => (c.directionOnly ? tr("strike {s}°", { s: String(r0(n360(c.dipAzimuth - 90) % 180)).padStart(3, "0") }) : tr("dip {dip}° → {az}°", { dip: c.dip < 10 ? +Number(c.dip).toFixed(1) /* #4260 (3) — 0.5 read 1 */ : r0(c.dip), az: String(r0(c.dipAzimuth)).padStart(3, "0") }));
 
 // ---------- the candidates, one source at a time ----------
 // structures: [{ kind, dip, dipDir, x?, y? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings

@@ -26,7 +26,7 @@ const Ball = ({ k, on }) => (
   </svg>
 );
 
-export default function TrendHelper({ structuralTrends, setStructuralTrends, sceneRef, camState, sampleElements = [], btnStyle, inputStyle, small, explicitClickRef, setExplicitPickFor, worldPointFromHits, ...sources }) { // the click route: #3917
+export default function TrendHelper({ structuralTrends, setStructuralTrends, sceneRef, camState, sampleElements = [], btnStyle, inputStyle, small, explicitClickRef, setExplicitPickFor, worldPointFromHits, originRef = null /* #4260 (5) — the clicked points' marks */, ...sources }) { // the click route: #3917
   const [follow, setFollow] = useState("everything");
   const [gradeElement, setGradeElement] = useState(sampleElements[0] || "");
   const [result, setResult] = useState(null); // { candidates, suggestedId, none, noneText }
@@ -42,6 +42,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
   const [how, setHow] = useState("type"); // "type" | "points" | "surface"
   const [known, setKnown] = useState(null); // the points' or the surface's candidate, or { error }
   const [picks, setPicks] = useState([]);
+  const [refused, setRefused] = useState({}); // TASKS.csv #4260 (3) — a typed box holding an entry it refused: the line under them is not the old direction
   const [picking, setPicking] = useState(false);
   const picksRef = useRef([]);
   const stopPicking = () => { if (explicitClickRef) explicitClickRef.current = null; setExplicitPickFor?.(null); setPicking(false); };
@@ -118,16 +119,26 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
     const size = Math.max(10, 0.3 * (cs.radius || 300)), b = trendBasis(t);
     const toScene = (v) => new THREE.Vector3(v.x, v.z, -v.y); // (east, north, up) -> scene
     const basis = new THREE.Matrix4().makeBasis(toScene(b.major), toScene(b.semiMajor), toScene(b.minor));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: colors.info, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: colors.info, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, depthTest: false /* #4260 (5) — over an opaque terrain */ }));
+    disc.renderOrder = 30;
     disc.matrixAutoUpdate = false;
     disc.matrix.copy(basis).multiply(new THREE.Matrix4().makeScale(size, size * t.ratios.int / t.ratios.max, 1));
-    const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos((i / 64) * 2 * Math.PI), Math.sin((i / 64) * 2 * Math.PI), 0))), new THREE.LineBasicMaterial({ color: colors.info }));
+    const rim = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, (_, i) => new THREE.Vector3(Math.cos((i / 64) * 2 * Math.PI), Math.sin((i / 64) * 2 * Math.PI), 0))), new THREE.LineBasicMaterial({ color: colors.info, depthTest: false }));
+    rim.renderOrder = 31;
     rim.matrixAutoUpdate = false; rim.matrix.copy(disc.matrix);
     const g = new THREE.Group(); g.add(disc, rim); g.position.copy(cs.target);
     g.userData = { tip: `${describeCandidate(shown)}\n${candidateNumbers(shown)}`, trendHelperDisc: true };
     scene.add(g); discRef.current = g;
     return clear;
   }, [shown?.id, shown?.dip, shown?.dipAzimuth, strength, sceneRef, camState]);
+
+  // TASKS.csv #4260 (5) — the clicked points left no mark: a dot at each, drawn over the terrain, until the helper closes or new points are clicked
+  useEffect(() => {
+    const scene = sceneRef?.current, o = originRef?.current; if (!scene || !o || !picks.length) return undefined;
+    const pts = new THREE.Points(new THREE.BufferGeometry().setFromPoints(picks.map((p) => new THREE.Vector3(p.x - o.x, p.z - o.z, -(p.y - o.y)))), new THREE.PointsMaterial({ color: colors.info, size: 9, sizeAttenuation: false, depthTest: false, transparent: true }));
+    pts.renderOrder = 32; scene.add(pts);
+    return () => { scene.remove(pts); pts.geometry.dispose(); pts.material.dispose(); };
+  }, [picks, sceneRef, originRef]);
 
   const card = (c) => {
     const on = c.id === selId;
@@ -205,10 +216,10 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
           </div>
         )}
         {how === "type" && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-          <label style={small}>{tr("Tilts towards (°, dip direction)")} <NumberInput min="0" max="360" allowEmpty value={typed.dipDir === "" || typed.dipDir == null ? null : typed.dipDir} onChange={(n) => { setTyped((p) => ({ ...p, dipDir: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 64 }} /></label>
-          <label style={small}>{tr("Tilt (°, dip)")} <NumberInput min="0" max="90" allowEmpty value={typed.dip === "" || typed.dip == null ? null : typed.dip} onChange={(n) => { setTyped((p) => ({ ...p, dip: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 56 }} /></label>
+          <label style={small}>{tr("Tilts towards (°, dip direction)")} <NumberInput min="0" max="360" allowEmpty onInvalid={(b) => setRefused((p) => ({ ...p, dipDir: b }))} value={typed.dipDir === "" || typed.dipDir == null ? null : typed.dipDir} onChange={(n) => { setTyped((p) => ({ ...p, dipDir: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 64 }} /></label>
+          <label style={small}>{tr("Tilt (°, dip)")} <NumberInput min="0" max="90" allowEmpty onInvalid={(b) => setRefused((p) => ({ ...p, dip: b }))} value={typed.dip === "" || typed.dip == null ? null : typed.dip} onChange={(n) => { setTyped((p) => ({ ...p, dip: n == null ? "" : String(n) })); setSelId("typed"); }} style={{ ...inputStyle, width: 56 }} /></label>
         </div>}
-        {how === "type" && typedCand && <div style={small} onMouseEnter={() => setHoverId("typed")} onMouseLeave={() => setHoverId(null)}>{describeCandidate(typedCand)} · {candidateNumbers(typedCand)}</div>}
+        {how === "type" && typedCand && !refused.dip && !refused.dipDir && <div style={small} onMouseEnter={() => setHoverId("typed")} onMouseLeave={() => setHoverId(null)}>{describeCandidate(typedCand)} · {candidateNumbers(typedCand)}</div>}
       </details>
 
       {chosen && (<>

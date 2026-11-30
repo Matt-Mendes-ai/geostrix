@@ -6,8 +6,11 @@ import { parseDecimal, decimalText } from "../lib/parseDecimal.js";
 import { t as tr } from "../lib/i18n.js";
 
 // wrapStyle (#3926 G2): the wrapper's own style, for a box that fills a row (flex: 1) or a fixed column; the input fills the wrapper's width then
-export default function NumberInput({ value, onChange, min = null, max = null, step = null, allowEmpty = false, placeholder, style, wrapStyle = null, "aria-label": ariaLabel, title, id, disabled = false }) {
+// onInvalid(bool) (TASKS.csv #4260 (3)): true while the box holds an entry it refused, false once it reads one (the old value stays the value meanwhile)
+export default function NumberInput({ value, onChange, min = null, max = null, step = null, allowEmpty = false, placeholder, style, wrapStyle = null, "aria-label": ariaLabel, title, id, disabled = false, onInvalid = null }) {
   const [text, setText] = useState(decimalText(value)), [error, setError] = useState(null), editing = useRef(false);
+  const bad = useRef(false);
+  useEffect(() => { const b = !!error; if (b !== bad.current) { bad.current = b; if (onInvalid) onInvalid(b); } }, [error]); // onInvalid: the owner's, read when the error changes
   useEffect(() => { if (!editing.current) { setText(decimalText(value)); setError(null); } }, [value]);
   const commit = (raw) => {
     editing.current = false;

@@ -872,7 +872,7 @@ export function StoreProvider({ children }) {
     const dpi = Number(opts.dpi) > 0 ? Number(opts.dpi) : null, printPass = !!opts.printPass;
     // TASKS.csv #3965 — a resized frame (or its print pass) keeps the metres per page px it showed: the capture's extent follows the frame's size
     const mPerPx = Number(opts.mPerPx) > 0 ? Number(opts.mPerPx) : null;
-    setViewportPendingRequest({ requestId, targetElementId, themeId, trueScale, interactive, fixedScale, elementW, elementH, targetPageId, printPass });
+    setViewportPendingRequest({ requestId, targetElementId, themeId, trueScale, interactive, fixedScale, elementW, elementH, targetPageId, printPass, withLegend: !!opts.withLegend /* #4227 (12b) */ });
     setViewportRenderRequest({ requestId, themeId, trueScale, interactive, fixedScale, elementW, elementH, centreWorld, viewState, batch, dpi, mPerPx });
     setViewportRenderRequestSeq((s) => s + 1);
     return requestId;
@@ -969,6 +969,7 @@ export function StoreProvider({ children }) {
         viewState: res.viewState || null, // #948 — a theme-less capture's own view settings, for its legend
         capturedAt: Date.now(), // TASKS.csv #2471 — when; a bound legend loaded from an older capture is out of step
         samplesUnplaced: res.samplesUnplaced || 0, // TASKS.csv #1864
+        ...(viewportPendingRequest.withLegend ? { wantLegend: true } : {}), // TASKS.csv #4227 (12b) — the 3D view's Snapshot: Layout adds the legend of what it shows
         rotation: 0, frameWidth: 1, frameColor: "#1a2028" /* #966: the page ink, colors.text */, frameStyle: "solid", refreshing: false,
       });
       // TASKS.csv #3451 — with nothing free on this page's paper the frame goes on a new page of the same paper, clear of everything, instead of over what is there

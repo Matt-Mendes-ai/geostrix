@@ -56,8 +56,8 @@ const AREA = {
     const multi = groups.length > 1 && groups[0].n < groups.reduce((t, c) => t + c.n, 0);
     const suggest = multi || cellsAt(f, QUICK_RESOLUTION) > 1.5 * (sp / 2) ? "group" : "whole";
     const reason = multi ? tr("{g} clusters of holes, {d} apart: start with {n} holes.", { g: groups.length, d: km(f.area.gapM), n: groups[0].n })
-      : coarse ? tr("Cells {x} m, holes {s} m apart: model less.", { x: r0(cell), s: r0(sp) })
-      : tr("Cells of {x} m suit holes {s} m apart.", { x: r0(cell), s: r0(sp) });
+      : coarse ? tr("Cells {x} m, holes {s} m apart at half depth: model less.", { x: r0(cell), s: r0(sp) }) /* #4260 (11) — the spacing is measured there, not between the sites */
+      : tr("Cells of {x} m suit holes {s} m apart at half depth.", { x: r0(cell), s: r0(sp) });
     const group = groups[0] ? { ids: groups[0].ids, n: groups[0].n } : null;
     return { state: coarse ? "next" : "done", reason, asks: { question: AREA.question, suggest, group, resolution: QUICK_RESOLUTION, act: "settings", terrain: f.terrain ? null : "terrain" } };
   },

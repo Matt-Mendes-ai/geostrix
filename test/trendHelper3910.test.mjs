@@ -54,7 +54,7 @@ test("#3910 the disc: the candidate pointed at (or the one chosen), see-through,
   const h = read("../src/modules/viewer/TrendHelper.jsx");
   assert.match(h, /const shown = byId\(hoverId\) \|\| chosen;/);
   assert.match(h, /onMouseEnter=\{\(\) => setHoverId\(c\.id\)\} onMouseLeave=\{\(\) => setHoverId\(null\)\} onFocus=\{\(\) => setHoverId\(c\.id\)\}/);
-  assert.match(h, /new THREE\.MeshBasicMaterial\(\{ color: colors\.info, transparent: true, opacity: 0\.28, side: THREE\.DoubleSide, depthWrite: false \}\)/);
+  assert.match(h, /new THREE\.MeshBasicMaterial\(\{ color: colors\.info, transparent: true, opacity: 0\.28, side: THREE\.DoubleSide, depthWrite: false, depthTest: false \/\* #4260/ /* depthTest: #4260 (5) */);
   assert.match(h, /g\.position\.copy\(cs\.target\);/);
   assert.match(h, /return clear;\n  \}, \[shown\?\.id, shown\?\.dip, shown\?\.dipAzimuth, strength, sceneRef, camState\]\);/);
 });

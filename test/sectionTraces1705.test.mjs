@@ -62,5 +62,5 @@ test("wiring: ViewerModule loads the traces on first use and keeps the #1980 gua
   assert.match(v, /import\("\.\.\/lib\/viewer\/sectionTraces\.js"\)\.then\(\(m\) => \{ if \(live\) \{ m\.buildSectionTraces\(group, want \? sections : \[\]/);
   assert.ok(!/width \* 2\.6/.test(v), "the ribbon code is gone from ViewerModule");
   // #3246 — the end labels sized and decluttered each frame like the hole labels
-  assert.match(v, /const sl = sectionLinesGroupRef\.current\?\.userData\.labels; if \(sl\?\.children\.length\) \{ fitScreenLabels\(sl, camera, mount\.clientHeight\); declutterHoleLabels\(sl, camera, mount\.clientWidth, mount\.clientHeight\); \}/);
+  assert.match(v, /const sl = sectionLinesGroupRef\.current\?\.userData\.labels; if \(sl\?\.children\.length\) \{ fitScreenLabels\(sl, camera, mount\.clientHeight\); declutterHoleLabels\(sl, camera, mount\.clientWidth, mount\.clientHeight[^\n]*\); \}/);
 });

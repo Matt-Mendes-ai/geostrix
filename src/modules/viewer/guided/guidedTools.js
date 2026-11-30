@@ -292,7 +292,7 @@ export const FAULTS = {
     return { ok: true, values: { resolution: p.resolution, rows: quick ? p.quick.rows : null }, reasons, notes, verdict: null };
   },
   contacts: () => [],
-  notes: () => [tr("To make the other models stop at this fault, open Change these: the Structural modelling pane sets which models it cuts.")],
+  notes: () => [tr("Which models stop at this fault: Change these (Structural modelling).") /* #4260 — shorter (the word count of (11)) */],
   run: (api, value, ctx, values) => api.runStructuralModel(value, values?.rows ? { rows: values.rows } : undefined),
   prefill: (api, value) => api.setStructuralTarget(value),
 };

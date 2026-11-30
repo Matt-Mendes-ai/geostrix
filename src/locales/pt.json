@@ -982,7 +982,6 @@
   "OB": "CB",
   "No lithology codes loaded yet — import a litho CSV first.": "Ainda não há códigos litológicos carregados — importe primeiro um CSV de litologia.",
   "Fence / panel diagram…": "Diagrama em cerca / painel…",
-  "No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project.": "Nenhum intervalo litológico carregado — importe-os na aba StrixViewer (Adicionar camada › Litologia) ou carregue o projeto de exemplo.",
   "Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points": "Também alimentar a execução com os contatos desenhados nas seções (Desenhar contato superior, na janela de seção) marcados como contato superior desta unidade, como pontos de interface extras",
   "Include drawn cross-section contacts": "Incluir os contatos desenhados nas seções",
   "Choose a unit…": "Escolha uma unidade…",
@@ -13397,7 +13396,6 @@
   "Choose the fault measurements first.": "Escolha primeiro as medições da falha.",
   "Only {n} {v} picks with a dip and a direction: a fault surface needs three or more.": "Apenas {n} medições de {v} com mergulho e direção: uma superfície de falha precisa de três ou mais.",
   "{n} {v} picks in {h} holes, with their dips and directions: the surface is fitted through them.": "{n} medições de {v} em {h} furos, com os seus mergulhos e direções: a superfície é ajustada através delas.",
-  "To make the other models stop at this fault, open Change these: the Structural modelling pane sets which models it cuts.": "Para que os outros modelos parem nesta falha, abra Alterar isto: o painel Modelagem estrutural define quais modelos ela corta.",
   "Grade model": "Modelo de teor",
   "Set a trend": "Definir uma tendência",
   "Where the metal is, as a shell above a cut-off.": "Onde está o metal, como um invólucro acima de um teor de corte.",
@@ -13599,7 +13597,6 @@
   "No logs: step 6 needs none.": "Sem descrições: o passo 6 não precisa delas.",
   "Map match: {pct}": "Coincidência com o mapa: {pct}",
   "Log match: {pct}": "Coincidência com as descrições: {pct}",
-  "Cells {x} m, holes {s} m apart: model less.": "Células de {x} m, furos a {s} m: modele menos.",
   "Add logs, a map or assays.": "Adicione descrições, um mapa ou análises.",
   "Needs a model, alteration or assays.": "Precisa de um modelo, alteração ou análises.",
   "Needs contacts in three holes.": "Precisa de contatos em três furos.",
@@ -13639,7 +13636,6 @@
   "No terrain yet.": "Ainda sem terreno.",
   "Add logs, a map or assays first.": "Primeiro adicione descrições, um mapa ou análises.",
   "Not needed for this data.": "Não é necessário com estes dados.",
-  "Cells of {x} m suit holes {s} m apart.": "Células de {x} m adequadas a furos a {s} m.",
   "Needs contacts in three logged holes.": "Precisa de contatos em três furos descritos.",
   "{code} starts {n} of {h} holes: the cover.": "{code} inicia {n} de {h} furos: a cobertura.",
   "{code} lies inside another rock in {n} of {h} holes.": "{code} está dentro de outra rocha em {n} de {h} furos.",
@@ -16174,5 +16170,9 @@
   "Aqua regia": "Água-régia",
   "Fusion": "Fusão",
   "Aqua regia leaves {list} short: the layer would show the digestion, not the rock. Write it anyway?": "A água-régia deixa {list} baixos: a camada mostraria a digestão, não a rocha. Gravá-la mesmo assim?",
-  "On the floor: {list}. Near-constant log ratios.": "No piso: {list}. Razões logarítmicas quase constantes."
+  "On the floor: {list}. Near-constant log ratios.": "No piso: {list}. Razões logarítmicas quase constantes.",
+  "No lithology log yet: import one (Add data).": "Ainda não há perfil de litologia: importe um (Adicionar dados).",
+  "Cells {x} m, holes {s} m apart at half depth: model less.": "Células de {x} m, furos a {s} m entre si a meia profundidade: modele menos.",
+  "Cells of {x} m suit holes {s} m apart at half depth.": "Células de {x} m servem a furos a {s} m entre si a meia profundidade.",
+  "Which models stop at this fault: Change these (Structural modelling).": "Quais modelos param nesta falha: Alterar estes (Modelagem estrutural)."
 }
