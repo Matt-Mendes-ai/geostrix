@@ -5,9 +5,9 @@
     "help.seenFirstWithoutMineDesign": 4485,
     "tooltips": 12976,
     "infoPopups": 577,
-    "notices": 15135,
-    "interface.other": 79651,
-    "interface.all": 108339,
+    "notices": 15117,
+    "interface.other": 79649,
+    "interface.all": 108319,
     "help.page.data": 332,
     "help.page.everyday": 335,
     "help.page.geophysics": 984,
@@ -22,11 +22,11 @@
     "help.page.tonnage": 170,
     "help.page.view": 302,
     "interface.area.Mine Design (hidden)": 5829,
-    "interface.area.Basic path": 15175,
+    "interface.area.Basic path": 15168,
     "interface.area.Geophysics": 11805,
-    "interface.area.Modelling": 11833,
+    "interface.area.Modelling": 11827,
     "interface.area.Targeting, Maps, Geological Mapping": 12931,
     "interface.area.Geochem": 4741,
-    "interface.area.Everything else (shared dialogs and library messages)": 17337
+    "interface.area.Everything else (shared dialogs and library messages)": 17348
   }
 }
