@@ -16083,5 +16083,9 @@
   "Altered at or above": "Alterada a partir de",
   "{code} ({n} readings at or above {min})": "{code} ({n} leituras iguais ou acima de {min})",
   "No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.": "Nenhuma alteração registrada em intervalos. {name} contém leituras pontuais: construa seu halo em Modelagem 3D > Alteração, Camada: {name}.",
-  "Altered samples": "Amostras alteradas"
+  "Altered samples": "Amostras alteradas",
+  "The run's model box: {bx} × {by} × {bz} m, in cells of {dx} × {dy} × {dz} m.": "A caixa do modelo da execução: {bx} × {by} × {bz} m, em células de {dx} × {dy} × {dz} m.",
+  "Its detail aims at cells half as wide as the holes are apart at half depth ({s} m).": "Seu detalhe visa células com metade do espaçamento entre furos a meia profundidade ({s} m).",
+  "Its detail aims at cells half as wide as the drill sites are apart ({s} m).": "Seu detalhe visa células com metade do espaçamento entre locais de perfuração ({s} m).",
+  "The surface is drawn on cells of about {m} m.": "A superfície é desenhada em células de cerca de {m} m."
 }

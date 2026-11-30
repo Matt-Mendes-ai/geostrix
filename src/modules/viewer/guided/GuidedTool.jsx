@@ -16,7 +16,7 @@ import { X } from "../../../components/icons.js";
 import { useStore } from "../../../lib/store.jsx";
 import { openHelp } from "../../../lib/help.js";
 import { t as tr } from "../../../lib/i18n.js";
-import { autoSurface, QUICK_RESOLUTION } from "../../../lib/auto/autoSurface.js";
+import { autoSurface, QUICK_RESOLUTION, runReasons } from "../../../lib/auto/autoSurface.js"; // runReasons: #4206
 import { roleForLithology } from "../../../lib/layers.js";
 import { toolById } from "./guidedTools.js";
 import { useModuleAction } from "../../../lib/menuRequests.js";
@@ -116,7 +116,7 @@ function Tool({ tool, ctx, api, close, back, preset = null }) {
     running.current = null;
     const p = r.p, made = (surfacesRef.current || []).filter((s) => !p.before.has(s.id));
     setOut(made.length
-      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...p.auto.reasons.map((x) => x.text)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value)] }
+      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value)] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });
     setPhase(made.length ? "done" : "cannot");
   };

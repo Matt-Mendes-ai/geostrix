@@ -16083,5 +16083,9 @@
   "Altered at or above": "متحوّلة ابتداءً من",
   "{code} ({n} readings at or above {min})": "{code} ({n} قراءة عند {min} أو أعلى)",
   "No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.": "لا تحوّل مسجّل كفواصل. تحوي {name} قراءات نقطية: ابنِ هالتها في النمذجة ثلاثية الأبعاد > التحوّل، الطبقة: {name}.",
-  "Altered samples": "العيّنات المتحوّلة"
+  "Altered samples": "العيّنات المتحوّلة",
+  "The run's model box: {bx} × {by} × {bz} m, in cells of {dx} × {dy} × {dz} m.": "صندوق النموذج في هذا التشغيل: {bx} × {by} × {bz} م، بخلايا {dx} × {dy} × {dz} م.",
+  "Its detail aims at cells half as wide as the holes are apart at half depth ({s} m).": "تهدف دقّته إلى خلايا بنصف تباعد الثقوب عند منتصف العمق ({s} م).",
+  "Its detail aims at cells half as wide as the drill sites are apart ({s} m).": "تهدف دقّته إلى خلايا بنصف تباعد مواقع الحفر ({s} م).",
+  "The surface is drawn on cells of about {m} m.": "تُرسم السطح على خلايا بنحو {m} م."
 }
