@@ -1,4 +1,6 @@
 // geostrix.com — point the download buttons at the newest installer on GitHub Releases (TASKS.csv #597).
+// TASKS.csv #4167: the Linux beta's two files (GeoStrix-<version>-linux-beta.deb and .AppImage) are found on the same release; the small Linux block in the
+// Download section ([data-linux]) stays hidden until BOTH are there, so no release without them shows a dead link.
 // Without JavaScript, or if GitHub's API can't be reached, the buttons keep their fallback: the latest-release page.
 // The page's language (<html lang>) picks the wording: en, es, pt-BR, fr or ar.
 const LANG = document.documentElement.lang || "en";
@@ -16,7 +18,16 @@ const T = TEXT[LANG.slice(0, 2)] || TEXT.en;
     const r = await fetch("https://api.github.com/repos/Matt-Mendes-ai/geostrix/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
     if (!r.ok) return;
     const rel = await r.json();
-    const exe = (rel.assets || []).find((a) => /^GeoStrix-Setup-.*\.exe$/.test(a.name));
+    const assets = rel.assets || [];
+    const deb = assets.find((a) => /^GeoStrix-.*-linux-beta\.deb$/.test(a.name));
+    const appimage = assets.find((a) => /^GeoStrix-.*-linux-beta\.AppImage$/.test(a.name));
+    if (deb && appimage) {
+      document.querySelectorAll("[data-linux-deb]").forEach((a) => { a.href = deb.browser_download_url; });
+      document.querySelectorAll("[data-linux-appimage]").forEach((a) => { a.href = appimage.browser_download_url; });
+      document.querySelectorAll("[data-linux-cmd]").forEach((el) => { el.textContent = `sudo apt install ./${deb.name}`; });
+      document.querySelectorAll("[data-linux]").forEach((el) => { el.hidden = false; });
+    }
+    const exe = assets.find((a) => /^GeoStrix-Setup-.*\.exe$/.test(a.name));
     if (!exe) return;
     const mb = Math.round(exe.size / 1e6);
     document.querySelectorAll("[data-download]").forEach((a) => { a.href = exe.browser_download_url; });
@@ -26,8 +37,8 @@ const T = TEXT[LANG.slice(0, 2)] || TEXT.en;
   } catch { /* keep the fallback link */ }
 })();
 
-// Download count: every GeoStrix installer and portable zip (older releases shipped one; TASKS.csv #4099 stopped it) ever downloaded from GitHub Releases, all versions.
-// Counts only the app itself (not latest.yml, blockmaps, checksums or the geoML add-on). GitHub counts each
+// Download count: every GeoStrix installer and portable zip (older releases shipped one; TASKS.csv #4099 stopped it) and, since #4167, every Linux beta file (.deb and .AppImage)
+// ever downloaded from GitHub Releases, all versions. Counts only the app itself (not latest.yml, blockmaps, checksums or the geoML add-on). GitHub counts each
 // download of the installer, so updates installed from inside GeoStrix are included. Shown twice: the badge above the
 // headline (number + "downloads", plain text: not linked, #4099) and the full sentence by the Download
 // button, which says updates are included. Both stay hidden if GitHub can't be reached.
@@ -43,7 +54,7 @@ const T = TEXT[LANG.slice(0, 2)] || TEXT.en;
       const releases = await r.json();
       for (const rel of releases) {
         for (const a of rel.assets || []) {
-          if (/^GeoStrix-Setup-.*\.exe$/.test(a.name) || /^GeoStrix-.*-win\.zip$/.test(a.name)) total += a.download_count || 0;
+          if (/^GeoStrix-Setup-.*\.exe$/.test(a.name) || /^GeoStrix-.*-win\.zip$/.test(a.name) || /^GeoStrix-.*-linux-beta\.(deb|AppImage)$/.test(a.name)) total += a.download_count || 0;
         }
       }
       if (releases.length < 100) break;

@@ -86,6 +86,11 @@ header.site .lang .flag { width: 20px; height: 15px; border-radius: 2px; box-sha
 .dl-note { font-size: 14px; color: #b8c2cc; margin-top: 12px; }
 .muted, .dl-note.muted { color: var(--muted); }
 .small { font-size: 15px; }
+/* TASKS.csv #4167 — the Linux beta lines under the Windows button: the command may be longer than a phone is wide, so it wraps anywhere; nothing here uses left/right (Arabic mirrors) */
+.linux-dl { margin-block-start: 10px; }
+.linux-dl p { margin-block: 4px; }
+.linux-dl .nowrap { white-space: nowrap; } /* the separator stays with the link after it, so a narrow screen never strands it at the end of a line */
+.linux-dl code { display: inline-block; max-inline-size: 100%; direction: ltr; text-align: start; overflow-wrap: anywhere; }
 .mid { font-size: 16px; }
 
 /* sections */
