@@ -16141,5 +16141,6 @@
   "{n} corners": "{n} coins",
   "Save boundary": "Enregistrer la limite",
   "Added \"{name}\" to Boundaries: {ha} ha.": "« {name} » ajouté aux Limites : {ha} ha.",
-  "{n} of {total} holes share one collar point: combined in one cell.": "{n} sondages sur {total} partagent un point de collet : combinés dans une cellule."
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} sondages sur {total} partagent un point de collet : combinés dans une cellule.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "Déplacée de {d} de l'EPSG:{src} ({label}) vers l'EPSG:{dst} du projet : le même décalage partout, ses valeurs sont donc conservées."
 }

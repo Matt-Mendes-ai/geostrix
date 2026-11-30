@@ -16141,5 +16141,6 @@
   "{n} corners": "{n} زوايا",
   "Save boundary": "حفظ الحدّ",
   "Added \"{name}\" to Boundaries: {ha} ha.": "أُضيف \"{name}\" إلى الحدود: {ha} هكتار.",
-  "{n} of {total} holes share one collar point: combined in one cell.": "{n} من {total} ثقوب تشترك في نقطة فوهة واحدة: مدمجة في خلية واحدة."
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} من {total} ثقوب تشترك في نقطة فوهة واحدة: مدمجة في خلية واحدة.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "نُقلت {d} من EPSG:{src} ({label}) إلى EPSG:{dst} الخاص بالمشروع: الإزاحة نفسها في كل أنحائها، لذا احتُفظ بقيمها."
 }

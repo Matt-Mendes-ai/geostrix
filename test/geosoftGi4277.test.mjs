@@ -49,3 +49,16 @@ test("#4277 every raster door reads it and the pickers take .gi", () => {
   assert.match(src("modules/RasterModule.jsx"), /accept="[^"]*\.prj,\.gi"/);
   assert.match(src("modules/GeophysicsModule.jsx"), /accept="\.tif,\.tiff,\.grd,\.gxf,\.ers,\.xml,\.prj,\.gi"/);
 });
+
+// found live: once the .gi was read, a contractor's value grid was reprojected (WGS 84 / UTM 9N into NAD83(CSRS) / UTM 9N, 1.3 m) and kept only its
+// picture (#326). A CRS change that is one shift over the grid moves it and keeps its values.
+test("#4277 a same-zone datum change moves the grid; another zone resamples", async () => {
+  const { gridShiftOf } = await import("../src/lib/raster.js");
+  const g = { dx: 50, dy: 50 }, b = [543000, 6045500, 545000, 6047000];
+  const s = gridShiftOf(g, b, 32609, 3156);
+  assert.ok(s && Math.abs(Math.hypot(s.dx, s.dy) - 1.29) < 0.05, JSON.stringify(s));
+  assert.equal(gridShiftOf(g, b, 32609, 32610), null, "another zone is not a shift");
+  assert.equal(gridShiftOf(g, b, 32609, 4326), null, "nor longitude / latitude");
+  const r = src("lib/raster.js");
+  assert.ok(r.includes("const g = shift ? { ...parsed.grid, x0: parsed.grid.x0 + shift.dx, yTop: parsed.grid.yTop + shift.dy } : parsed.grid;"));
+});

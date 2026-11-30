@@ -16141,5 +16141,6 @@
   "{n} corners": "{n} cantos",
   "Save boundary": "Salvar limite",
   "Added \"{name}\" to Boundaries: {ha} ha.": "\"{name}\" adicionado a Limites: {ha} ha.",
-  "{n} of {total} holes share one collar point: combined in one cell.": "{n} de {total} furos compartilham um ponto de colar: combinados em uma célula."
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} de {total} furos compartilham um ponto de colar: combinados em uma célula.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "Movida {d} de EPSG:{src} ({label}) para o EPSG:{dst} do projeto: o mesmo deslocamento em toda a grade, então seus valores são mantidos."
 }
