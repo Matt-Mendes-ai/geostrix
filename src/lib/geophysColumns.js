@@ -96,6 +96,28 @@ export function guessGeophysColumns(headers) {
 
 const num = (v) => (v === "" || v == null ? NaN : typeof v === "number" ? v : Number(String(v).trim()));
 
+// TASKS.csv #4233 (Kendal review) — the .xyz doors took the first column whose name CONTAINED 'x' or 'lat' ('GPSFix' before 'X_WGS84', 'Lat_deg' before
+// 'Y_WGS84'): a constant GPS-fix flag of 2 and the latitude were read as WGS 84 and the survey stored 7,400 km away. Now the CSV door's word match
+// (projected before geographic), and never a column whose sampled values are all one value (a flag is no coordinate). rows: a sample of the
+// readings (may be empty: then names only). -> { x, y } ("" = none)
+export function guessXyColumns(headers, rows = []) {
+  const hs = (headers || []).filter((h) => h != null && String(h).trim() !== "");
+  const sample = (rows || []).slice(0, 2000);
+  const varies = (c) => {
+    if (!sample.length) return true;
+    let first = null;
+    for (const r of sample) { const v = num(r?.[c]); if (!Number.isFinite(v)) continue; if (first === null) first = v; else if (v !== first) return true; }
+    return false; // one value, or none: not a coordinate
+  };
+  const g = guessGeophysColumns(hs);
+  if (g.x && g.y && varies(g.x) && varies(g.y)) return { x: g.x, y: g.y };
+  const out = { x: "", y: "" }, taken = new Set();
+  for (const role of ["x", "y"]) {
+    for (;;) { const { col } = pick(hs, role, taken); if (!col) break; taken.add(col); if (varies(col)) { out[role] = col; break; } }
+  }
+  return out;
+}
+
 // Rows -> point-survey points with the chosen columns (z blank/missing -> null, #365; line / fid kept, #327).
 export function rowsToGeophysPoints(rows, cols) {
   return rows.map((r) => {

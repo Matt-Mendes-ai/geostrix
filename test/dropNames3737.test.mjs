@@ -35,5 +35,5 @@ test("wired: the skipped files are named, a UBC model beside its mesh is named w
   assert.match(imp, /ubcPaired\.has\(f\)/);
   const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.match(g, /for \(const f of files\.slice\(1\)\) \{ try \{ parseXYZ/);
-  assert.match(g, /headerless \? columns\[0\]/);
+  assert.match(g, /headerless \? \{ x: columns\[0\] \|\| "", y: columns\[1\] \|\| "" \}/); // #4233: in xyGuess
 });

@@ -11,7 +11,7 @@ const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over thi
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
 import { parseTableFile, toExportCsv, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
-import { guessGeophysColumns, rowsToGeophysPoints } from "../lib/geophysColumns.js"; // TASKS.csv #484
+import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import Papa from "papaparse";
 import { zeroMeansMissing } from "../lib/missingElevation.js"; // TASKS.csv #1436
@@ -1597,8 +1597,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // rows feed the SAME layers.geophys_pts layer the CSV importer above uses (mergeLayer), reusing its
   // existing point-cloud rendering rather than introducing a new layer kind for what's structurally
   // the same shape (world x/y/z + a scalar value).
-  const XY_NAME_HINTS = { x: ["x", "east", "easting", "lon", "long", "longitude"], y: ["y", "north", "northing", "lat", "latitude"] };
-  const guessColumn = (columns, hints) => columns.find((c) => hints.some((h) => c.toLowerCase() === h)) || columns.find((c) => hints.some((h) => c.toLowerCase().includes(h))) || "";
+  // TASKS.csv #4233 — X / Y at the .xyz doors: the CSV door's word match, never a constant column (lib/geophysColumns.js guessXyColumns); the substring
+  // rule took 'GPSFix' for X and 'Lat_deg' for Y. A headerless file: Column 1, 2 (#3737)
+  const xyGuess = (columns, rows, headerless = false) => (headerless ? { x: columns[0] || "", y: columns[1] || "" } : guessXyColumns(columns, rows));
   // TASKS.csv #1583 — the rover readings' signal quality (a GEM sq column) and an along-line despike, chosen in the picker:
   // a quality floor of 50 (the base-station reader's) when the file has such a column, the despike off until ticked
   // TASKS.csv #1351 — a CSV too big to read whole: its header and first rows choose the columns, the reading count is estimated from
@@ -1650,7 +1651,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const { columns, rows: sample, headerless } = parseXYZ(head);
         { const r = tableRefusal(file.name, columns, sample, "point", head); if (r) { setXyzError({ info: false, text: r }); return; } } // #3320
         const g = guessXyzChannels(columns, sample), estimate = Math.round((sample.length / Math.max(1, head.length)) * file.size);
-        const gx = headerless ? columns[0] : guessColumn(columns, XY_NAME_HINTS.x), gy = headerless ? columns[1] : guessColumn(columns, XY_NAME_HINTS.y); // #4154 — the read-whole guesses (#3737, #3208)
+        const { x: gx, y: gy } = xyGuess(columns, sample, headerless); // #4154 — the read-whole guesses (#3737, #3208); #4233
         if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
         setXyzPending({ fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns),
           stream: { file, kind: "xyz", columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } });
@@ -1662,7 +1663,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       { const r = tableRefusal(file.name, columns, parsedRows, "point", text); if (r) { setXyzError({ info: false, text: r }); return; } } // #3320
       const g = guessXyzChannels(columns, parsedRows); // #600 — first guesses; the picker still shows every column
       // TASKS.csv #3737 — a file with no header line: Column 1, 2, 3 are X, Y, Z and a fourth is the value
-      const gx = headerless ? columns[0] : guessColumn(columns, XY_NAME_HINTS.x), gy = headerless ? columns[1] : guessColumn(columns, XY_NAME_HINTS.y);
+      const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); // #4233
       if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
       setXyzPending({
         fileName: file.name,
@@ -1695,7 +1696,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (!rows.length) throw new Error(tr("no line of {name} matches the record layout in {dfn}", { name: dat.name, dfn: dfn.name }));
       const columns = layout.columns, g = guessXyzChannels(columns, rows);
       const estimate = big ? Math.round((seen / Math.max(1, text.length)) * dat.size) : seen;
-      setXyzPending({ fileName: dat.name, columns, rows, source: "csv", xCol: guessColumn(columns, XY_NAME_HINTS.x), yCol: guessColumn(columns, XY_NAME_HINTS.y), zCol: g.z, valueCol: g.value,
+      setXyzPending({ fileName: dat.name, columns, rows, source: "csv", xCol: xyGuess(columns, rows).x, yCol: xyGuess(columns, rows).y /* #4233 */, zCol: g.z, valueCol: g.value,
         lineCol: columns.find((c) => /^(line|line_?no|lineno|flight|flight_?line)$/i.test(c)) || "", ...cleaningDefaults(columns),
         ...(big ? { stream: { file: dat, kind: "gdf", layout, columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } } : {}) });
       if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
@@ -1736,7 +1737,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const g = guessXyzChannels(columns, parsedRows);
       if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; } // #3737
       const bytes = files.reduce((a, f) => a + f.size, 0), estimate = Math.round((parsedRows.length / Math.max(1, files[0].size)) * bytes);
-      const gx = headerless ? columns[0] : guessColumn(columns, XY_NAME_HINTS.x), gy = headerless ? columns[1] : guessColumn(columns, XY_NAME_HINTS.y); // TASKS.csv #3364; #3737 — headerless: Column 1, 2 — the first file's one column left is the Value, as the single-file picker does since #3208
+      const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); /* #4233 */ // TASKS.csv #3364; #3737 — headerless: Column 1, 2 — the first file's one column left is the Value, as the single-file picker does since #3208
       setXyzPending({ fileName: files[0].name, columns, rows: parsedRows, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), header: gemHeaderInfo(text), headerEpsg: gemHeaderEpsg(text), ...cleaningDefaults(columns) /* #1583 */,
         batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [] } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
     } catch (err) {
