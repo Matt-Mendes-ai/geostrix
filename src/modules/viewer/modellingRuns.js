@@ -38,6 +38,8 @@ import { MAX_BLOCKS, SUPPORT_COLORS, NUMERIC_CELL_DEFAULT, gradeShellBudgetNote,
 import { compositeDownhole, rawSampleIntervals, capAudit, capAuditText, gradeUnitLabel, resolvedSegments } from "../../lib/geochem.js"; // capAudit: #533; rawSampleIntervals: #571; resolvedSegments: #2634
 import { assayIndicatorInGaps } from "../../lib/assayInGaps.js"; // TASKS.csv #2634
 import { excludeQAQC } from "../../lib/qaqc.js";
+import { belowDetection, MOSTLY_BELOW } from "../../lib/floorShare.js";
+import { belowCutoffText } from "../../lib/belowDetectionText.js"; // TASKS.csv #4215 — a shell at the detection limit
 import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034
 import { checkStackInputs, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
 import { inputCheckNotice, singularCause } from "../../lib/gempyInputWords.js"; // TASKS.csv #3986
@@ -3252,6 +3254,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: NUMERIC_CELL_DEFAULT, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
         // TASKS.csv #2882 — the advice offered in the pane too, as a button (the over-budget hint's way, #625): that budget and the default cell
         if (budgetAdvice?.budget || cellRefit) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
+        // TASKS.csv #4215 (Kendal review, a regression of #3788 by another door) — an element mostly below detection, shelled at or below its limit: said
+        const belowDl = numSrc ? null : belowDetection(srcAssays, symbol, unit, elementUnits);
+        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) setNotices((p) => [...p, errorNotice(`"${label}": ` + belowCutoffText(symbol, belowDl, numericCutoff, unitL))]);
         if (gsBeyond && gsBeyond.inside && gsBeyond.share >= 0.05) setNotices((p) => [...p, (gsBeyond.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one hole spacing ({s} m) from any sample, so its shape there comes from the search and the cells, not assayed rock.", { label, p: Math.round(gsBeyond.share * 100), s: Math.round(gsSpacing) }))]); // #2757
         // #2059 — which holes it was modelled from, when not all of them
         if (inArea && area.checked < area.all) setNotices((p) => [...p, notice("\"{label}\" was modelled from the {n} hole(s) checked in the Holes list (Model settings › Model area); the other {m} were left out.", { label, n: area.checked, m: area.all - area.checked })]);

@@ -44,7 +44,7 @@ test("wiring: 'Set the plane from' offers an element's samples; the panes say 'i
   assert.match(p, /const area = r\?\.pts\?\.length \? samplesTrendByArea\(r\.pts\) : null, st = area\?\.trend \|\| null;/);
   assert.match(p, /update\(t\.id, \{ dip: Math\.round\(st\.dip \* 10\) \/ 10, dipAzimuth: Math\.round\(st\.dipAzimuth \* 10\) \/ 10, pitch: st\.pitch, ratios: st\.ratios/);
   const m = modellingPanesSource();
-  assert.match(m, /sampleElements=\{shellSymbols\} samplePoints=\{trendSamplePoints\}/);
+  assert.match(m, /sampleElements=\{trendSymbols\} samplePoints=\{trendSamplePoints\}/); // #4208: the elements mostly below detection are left out
   // #3655 — with no trend and no flat search the grade shell searches along its composites' plane unless unticked; unticked, it says 'isotropic'
   assert.match(m, /\{!trendFor\("gradeShell"\) && !\(Number\(numericFlatReach\) > 0\) && <>/);
   assert.match(m, /\{shellPlaneSearch \? tr\("The plane is fitted at each run[^"]*"\) : tr\("Isotropic: the search is a sphere, no structural trend is chosen for grade shells/);
