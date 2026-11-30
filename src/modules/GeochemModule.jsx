@@ -732,7 +732,9 @@ export default function GeochemModule() {
     // TASKS.csv #1661 (review #1646, Kodiak) — a row MARKED as a standard / blank / duplicate is a QC record and needs no depths: it is
     // kept (from / to null) for QAQC, as the surface import keeps its inserts (#842); only an unmarked row without depths is skipped
     const qcNoDepth = { standard: 0, blank: 0, duplicate: 0 };
-    const validInterval = (r) => { if (!r.hole_id) return false; if (Number.isFinite(r.from) && Number.isFinite(r.to)) return true; const c = sampleTypeClass(r.sample_type); if (c === "standard" || c === "blank" || c === "duplicate") { qcNoDepth[c]++; r.from = null; r.to = null; return true; } return false; };
+    // TASKS.csv #4182 (the Kendal QAQC sheet: 58 blanks, 66 standards, 10 duplicates, no hole or depth columns, 'Loaded 0 assay intervals') — a MARKED QC insert needs no hole either: the lab's and the company's QC sheets list inserts by sample id and batch;
+    // it is kept under its certificate (else "QC") for QAQC, and every other row still needs a hole id
+    const validInterval = (r) => { const c = sampleTypeClass(r.sample_type), qc = c === "standard" || c === "blank" || c === "duplicate"; if (!r.hole_id) { if (!qc) return false; r.hole_id = String(r.certificate ?? "").trim() || "QC"; } if (Number.isFinite(r.from) && Number.isFinite(r.to)) return true; if (qc) { qcNoDepth[c]++; r.from = null; r.to = null; return true; } return false; };
     let skippedNoDepth = 0;
     const overLimitFilled = new Map(); // #600 / #542 — element -> samples filled from the ore-grade column
     const methodJoined = new Map(); // #2328 — element -> Map(method column -> samples it filled)
