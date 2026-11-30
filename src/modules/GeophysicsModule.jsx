@@ -136,6 +136,10 @@ import { parseDfn, parseGdfText, streamGdfRows, gdfPair } from "../lib/asegGdf.j
 import { useSetTaskProgress } from "../lib/store.jsx"; // TASKS.csv #1351
 // TASKS.csv #1351 — a point-survey CSV over this size is streamed and thinned on the way in instead of read whole
 const STREAM_FROM_BYTES = 150e6;
+// TASKS.csv #4154 (review #4143) — a Geosoft .xyz read whole froze the window (a 52.9 MB airborne line file: 6.5 s with the heap 21 -> 305 MB
+// before the picker showed; parseXYZ keeps every one of its 37 channels). Over this size it is streamed: its header and a sample choose the
+// columns, and Import reads the kept columns in 1 MB slices with the status bar's progress (streamXyzRows).
+const XYZ_STREAM_FROM_BYTES = 8e6;
 import { usePrompt } from "../components/usePrompt.jsx"; // TASKS.csv #1779
 import LidarImportBox from "../components/LidarImportBox.jsx"; // TASKS.csv #1994
 import { lidarResultToProject, CLASS_NAMES } from "../lib/lidar.js"; // TASKS.csv #1994 — small, and the box imports it anyway
@@ -1587,7 +1591,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const onProgress = (f) => setTaskProgress?.({ label, pct: Math.round(f * 100) });
       const { rows, seen } = st.kind === "gdf" ? await streamGdfRows(st.file, { layout: st.layout, keep, every: st.keepEvery, onProgress }) // #1990
         : st.kind === "xyz" // #1351 — a Geosoft .xyz, by parseXYZ's rules
-        ? await streamXyzRows(st.file, { columns: st.columns, keep, every: st.keepEvery, onProgress })
+        ? await streamXyzRows(st.file, { columns: st.columns, keep, every: st.keepEvery, onProgress, chunkBytes: 1 << 20 }) // 1 MB slices: #4154
         : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress });
       setTaskProgress?.(null);
       confirmImportXYZ(rows, st.keepEvery > 1 ? tr(" Kept 1 in {n} of the file's {seen} readings (read in pieces: it is {v} MB).", { n: st.keepEvery, seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }) : tr(" Read in pieces ({seen} readings, {v} MB).", { seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }));
@@ -1609,12 +1613,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setXyzError(null);
     { const refusal = await textTableRefusal(file); if (refusal) { setXyzError({ info: false, text: refusal }); return; } } // #2847
     try {
-      if (file.size > STREAM_FROM_BYTES) { // TASKS.csv #1351 — header and sample from the first part; Import streams the rest, thinned
+      if (file.size > XYZ_STREAM_FROM_BYTES) { // TASKS.csv #1351 — header and sample from the first part; Import streams the rest, thinned (from 8 MB: #4154)
         const head = await headText(file);
-        const { columns, rows: sample } = parseXYZ(head);
+        const { columns, rows: sample, headerless } = parseXYZ(head);
         { const r = tableRefusal(file.name, columns, sample, "point", head); if (r) { setXyzError({ info: false, text: r }); return; } } // #3320
         const g = guessXyzChannels(columns, sample), estimate = Math.round((sample.length / Math.max(1, head.length)) * file.size);
-        setXyzPending({ fileName: file.name, columns, rows: sample, xCol: guessColumn(columns, XY_NAME_HINTS.x), yCol: guessColumn(columns, XY_NAME_HINTS.y), zCol: g.z, valueCol: g.value, header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns),
+        const gx = headerless ? columns[0] : guessColumn(columns, XY_NAME_HINTS.x), gy = headerless ? columns[1] : guessColumn(columns, XY_NAME_HINTS.y); // #4154 — the read-whole guesses (#3737, #3208)
+        if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
+        setXyzPending({ fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns),
           stream: { file, kind: "xyz", columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } });
         setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
         return;
