@@ -125,7 +125,7 @@ export async function xlsxToCsvFiles(bytes, workbookName) {
 }
 
 // TASKS.csv #4146 — what was done with a lab workbook's sheets, in a line: the hole sheets read as one table, the others of the kind (QAQC, statistics) left out
-export const mergedNote = (m) => [m.sheets.length > 1 ? tr("{n} sheets joined.", { n: m.sheets.length }) : "", m.leftOut.length ? tr("Left out, no hole or depths: {names}.", { names: m.leftOut.join(", ") }) : ""].filter(Boolean).join(" ");
+export const mergedNote = (m) => [m.sheets.length > 1 ? tr("{n} sheets joined.", { n: m.sheets.length }) : "", m.leftOut.length ? tr("Left out, no hole: {names}.", { names: m.leftOut.join(", ") }) : ""].filter(Boolean).join(" ");
 
 // TASKS.csv #1671 — xlsxToCsvFiles in a worker (lib/xlsx.worker.js) when one can start; on any failure the workbook is read here, so a
 // bad workbook's message is the same, in the interface language

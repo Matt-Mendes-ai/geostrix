@@ -67,7 +67,7 @@ test("#4146 a workbook's hole sheets are ONE table; the QAQC and statistics shee
   assert.match(t.name, /assay/i, "the file name says assays: the import hands it to Geochem");
   assert.deepEqual(t.merged.sheets, ["ZZ-01", "ZZ-02", "ZZ-03"]);
   assert.deepEqual(t.merged.leftOut, ["QAQC", "Stats"]);
-  assert.match(mergedNote(t.merged), /3 sheets joined\. Left out, no hole or depths: QAQC, Stats\./);
+  assert.match(mergedNote(t.merged), /3 sheets joined\. Left out, no hole: QAQC, Stats\./);
   const parsed = parseTableText(t.text);
   assert.deepEqual(parsed.headers, ["Hole_ID", "From_m", "To_m", "Date_Submitted", "DESCRIPTION", "Au_ppm", "Cu_ppm", "Al_pct", "Zn_ppm", "Pb_ppm"], "'Date Submitted' and 'Date_Submitted' are one column");
   assert.equal(parsed.rows.length, 12);
@@ -82,7 +82,7 @@ test("#4146 Geochem > Assays reads the same workbook as one table, with a line s
   const t = await parseTableOrWorkbook(file, (hs) => hs.filter((h) => isElementColumn(h)).length);
   assert.equal(t.rows.length, 7);
   assert.ok(t.headers.includes("Cu_ppm") && t.headers.includes("Hole_ID"));
-  assert.match(t.note, /2 sheets joined\. Left out, no hole or depths: QAQC\./);
+  assert.match(t.note, /2 sheets joined\. Left out, no hole: QAQC\./);
   assert.ok(!/only this one is read/.test(t.note));
 });
 
@@ -117,7 +117,7 @@ test("#4156 in a workbook of hole tables a small sheet with no hole column is le
   const mineralogy = { name: "Mineralogy", rows: [["Mica", "Chlorite", "Talc"], ["12.5", "8.1", "0.2"], ["12.5", "8.1", "0.2"]] };
   const out = await xlsxToCsvFiles(workbook([logs, mylar, mineralogy]), "Swir.xlsx");
   assert.deepEqual(out.map((s) => s.sheet), ["Logs"]);
-  assert.match(mergedNote(out[0].merged), /Left out, no hole or depths: Mylar, Mineralogy\./);
+  assert.match(mergedNote(out[0].merged), /Left out, no hole: Mylar, Mineralogy\./);
   assert.ok(!/joined/.test(mergedNote(out[0].merged)), "one table is not 'joined'");
 });
 

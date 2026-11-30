@@ -16017,7 +16017,7 @@
   "IGRF-14 declination plus grid convergence": "الانحراف المغناطيسي IGRF-14 مع تقارب الشبكة",
   "Not in the file: choose one.": "غير مذكور في الملف: اختر واحداً.",
   "{n} sheets joined.": "{n} أوراق مدمجة.",
-  "Left out, no hole or depths: {names}.": "مُستبعدة، بلا ثقب أو أعماق: {names}.",
+  "Left out, no hole: {names}.": "مُستبعدة، بلا ثقب: {names}.",
   "{n} hole id(s) have no collar: {ids}.": "{n} من معرّفات الثقوب بلا فوهة: {ids}.",
   "Use the collars' ids: {list}.": "استخدام معرّفات الفوهات: {list}.",
   "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد."
