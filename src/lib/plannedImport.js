@@ -51,12 +51,12 @@ export function plannedHolesFromRows(rows, headers, { fallback = null, groundAt 
   let verticalBlankAz = 0, zFromGround = 0;
   (rows || []).forEach((r, i) => {
     const h = { x: num(r[cols.x]), y: num(r[cols.y]), z: num(r[cols.z]), azimuth: usedFallback ? fb.azimuth : cols.azimuth ? num(r[cols.azimuth]) : NaN, dip: usedFallback ? fb.dip : num(r[cols.dip]), length: num(r[cols.length]) };
-    let fromGround = false;
+    let fromGround = false, farBlank = false; // farBlank (#4265): a blank Elev where the ground offered nothing (too far from a collar)
     if (!usedFallback && !Number.isFinite(h.azimuth) && Number.isFinite(h.dip) && isVertical(h.dip)) { h.azimuth = 0; verticalBlankAz++; } // #2963
-    if (!Number.isFinite(h.z) && groundAt && Number.isFinite(h.x) && Number.isFinite(h.y)) { const g = Number(groundAt(h.x, h.y)); if (Number.isFinite(g)) { h.z = Math.round(g * 10) / 10; fromGround = true; } } // #2963 blank Elev
+    if (!Number.isFinite(h.z) && groundAt && Number.isFinite(h.x) && Number.isFinite(h.y)) { const g = Number(groundAt(h.x, h.y)); if (Number.isFinite(g)) { h.z = Math.round(g * 10) / 10; fromGround = true; } else farBlank = true; } // #2963 blank Elev
     // #3348 (2) — an azimuth outside 0-360 (400) was wrapped (40) without a word: a typo is not a bearing, so the row is left out and said
     const bad = Object.entries(h).filter(([k, v]) => !Number.isFinite(v) || (k === "length" && !(v > 0)) || (k === "dip" && Math.abs(v) > 90) || (k === "azimuth" && (v < 0 || v > 360))).map(([k]) => k);
-    if (bad.length) { skipped.push({ row: i + 2, why: bad.join(", ") }); return; } // +2: the header is line 1
+    if (bad.length) { skipped.push({ row: i + 2, why: bad.join(", "), ...(farBlank && bad.length === 1 && bad[0] === "z" ? { tooFar: true } : {}) }); return; } // +2: the header is line 1
     if (fromGround) { h.zFromGround = true; zFromGround++; } // after the check: the flag is not a value
     h.azimuth = ((h.azimuth % 360) + 360) % 360;
     const name = cols.name ? String(r[cols.name] ?? "").trim() : "";

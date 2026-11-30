@@ -10,6 +10,7 @@ import { currencyOf, withCurrency, moneyText } from "../lib/currency.js";
 import { drilledCollars } from "../lib/collarStatus.js";
 import { drilledSiteSpacing } from "../lib/evidenceSources.js";
 import { minSpacingFrom } from "../lib/plannedHoleChecks.js";
+import { judgedCollarZ, distanceText } from "../lib/collarFill.js"; // TASKS.csv #4274 — a new pad's Elev goes through the same rule as every other collar route (#3335 / #3818 / #4265)
 import { collarHoleTypes } from "../lib/drillProgram.js";
 import { nextHoleId } from "../lib/holeSeries.js";
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
@@ -48,7 +49,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const [newPads, setNewPads] = useState([]);
   const pads = useMemo(() => [...drilledPads, ...newPads], [drilledPads, newPads]);
   const [unticked, setUnticked] = useState(() => new Set());
-  const [padE, setPadE] = useState(null), [padN, setPadN] = useState(null);
+  const [padE, setPadE] = useState(null), [padN, setPadN] = useState(null), [padZ, setPadZ] = useState(null);
+  const siteSpacing = useMemo(() => drilledSiteSpacing(collars), [collars]);
   const closed = useMemo(() => (surfaces || []).filter((s) => s.positions && s.indices && isMeshClosed(s.positions, s.indices).closed), [surfaces]);
   const [targetId, setTargetId] = useState("");
   const [azStep, setAzStep] = useState(PROGRAM_DEFAULTS.azStep), [dipsText, setDipsText] = useState(PROGRAM_DEFAULTS.dips.join(", ")), [maxLength, setMaxLength] = useState(PROGRAM_DEFAULTS.maxLength);
@@ -67,10 +69,18 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const padName = (p, t = tr) => (p.isNew ? t("New pad {n}", { n: p.n }) : p.holes.length > 1 ? t("{hole} pad (+{n})", { hole: p.holes[0], n: p.holes.length - 1 }) : t("{hole} pad", { hole: p.holes[0] }));
   const addPad = () => {
     if (!Number.isFinite(padE) || !Number.isFinite(padN)) return;
-    const z = ground ? ground(padE, padN) : NaN;
-    if (!Number.isFinite(z)) { setError(tr("No elevation there: load a terrain, or add the pad nearer the collars.")); return; }
-    setNewPads((l) => [...l, { id: `new:${l.length + 1}`, n: l.length + 1, x: padE, y: padN, z, holes: [], isNew: true }]);
-    setPadE(null); setPadN(null); setError(null);
+    // TASKS.csv #4274 (Kendal review) — the new pad took the raw ground between the collars at ANY distance, with no word and no z_source (a pad 2.0 km out was accepted, and one 550 m out got
+    // 542.18 where the ground is 621.6). Now by the one rule: a typed Elev stands as typed; else the terrain, or the collars' ground within the fixed limit (collarFill.js), else nothing is made up
+    let z, zSource;
+    if (Number.isFinite(padZ)) { z = padZ; zSource = "typed"; }
+    else {
+      const j = judgedCollarZ(terrain ? ground : null, terrain ? null : ground, siteSpacing, padE, padN);
+      if (j?.far) { setError(tr("No Elev: the nearest collar is {d} away, over {lim}. Type it.", { d: distanceText(j.f.nearestM), lim: distanceText(j.f.farLimM) })); return; }
+      if (!j || !Number.isFinite(j.z)) { setError(tr("No elevation there: load a terrain, or add the pad nearer the collars.")); return; }
+      z = j.z; zSource = j.source;
+    }
+    setNewPads((l) => [...l, { id: `new:${l.length + 1}`, n: l.length + 1, x: padE, y: padN, z, zSource, holes: [], isNew: true }]);
+    setPadE(null); setPadN(null); setPadZ(null); setError(null);
   };
 
   // the section's inputs as a program keeps them (pads by position: drilled pads' ids follow the collars and shift when one is added)
@@ -111,7 +121,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const holes = r.chosen.map((h) => ({ id: h.id, trace: byId.get(h.id).trace }));
       const preds = holes.length ? await runPlanner({ kind: "predict", model, holes, rules, opts: { step, searchRadius } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 + 0.2 * f) }) : {};
       const changed = rerunOf ? whatChanged(rerunOf.left, r.chosen) : null;
-      setResult({ ...r, preds, rules, model, values, inputs: inp, rerunOf, changed, candidates: candidates.length, outside, capped, total, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
+      setResult({ ...r, preds, rules, model, values, inputs: inp, rerunOf, changed, candidates: candidates.length, outside, capped, total, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
       if (rerunOf) { // the re-run is the program's next version, said with what it changed
         const v = { n: rerunOf.prog.versions.length + 1, date: new Date().toISOString(), stamp: stampNow, holes: r.chosen.map((h) => ({ order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })), changes: { keep: changed.keep.length, drop: changed.drop.length, add: changed.add.length } };
         setDrillPrograms((ps) => ps.map((p) => (p.id === rerunOf.prog.id ? { ...p, versions: [...p.versions, v] } : p)));
@@ -152,7 +162,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     try { undoCheckpoint?.(); } catch { /* no history */ }
     const ids = [];
     pick.forEach(({ h, pred }, k) => {
-      const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: result.type || "", programId, status: "proposed", notes: english("Suggested by the drill program ({rule}, #{n}): {why}", { rule: ruleName(result.rule, english), n: h.order, why: why(h, english) }) };
+      const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: result.type || "", programId, status: "proposed", ...(result.padZSource?.[h.pad] ? { zSource: result.padZSource[h.pad] } : {}) /* #4274 */, notes: english("Suggested by the drill program ({rule}, #{n}): {why}", { rule: ruleName(result.rule, english), n: h.order, why: why(h, english) }) };
       ids.push(addPlannedHole({ ...hole, ...(pred ? { prediction: predictionRecord(pred, { source, model: result.model, rules: result.rules, hole, stamp, date }) } : {}) }));
     });
     // TASKS.csv #3962 (P3) — the program kept with the project: its inputs and its versions (the holes chosen, the data stamp), so it can be re-run
@@ -193,12 +203,13 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           {pads.map((p) => (
             <label key={p.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <input type="checkbox" checked={!unticked.has(p.id)} onChange={(e) => setUnticked((s) => { const n = new Set(s); if (e.target.checked) n.delete(p.id); else n.add(p.id); return n; })} disabled={off} />
-              <span>{padName(p)}</span>
+              <span>{padName(p)}{p.isNew && Number.isFinite(p.z) ? ` · ${tr("Elev")} ${Math.round(p.z * 10) / 10} m` : ""}</span>{/* #4274 — the new pad's Elev is shown when it is added */}
             </label>))}
         </div>
         <div style={row}>
           <label style={label}>{tr("New pad E")}<NumberInput value={padE ?? ""} allowEmpty onChange={setPadE} disabled={off} style={{ width: "100%" }} /></label>
           <label style={label}>{tr("New pad N")}<NumberInput value={padN ?? ""} allowEmpty onChange={setPadN} disabled={off} style={{ width: "100%" }} /></label>
+          <label style={label}>{tr("New pad Elev")}<NumberInput value={padZ ?? ""} allowEmpty onChange={setPadZ} disabled={off} style={{ width: "100%" }} /></label>
           <button type="button" onClick={addPad} disabled={off || !Number.isFinite(padE) || !Number.isFinite(padN)} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Add pad")}</button>
         </div>
       </details>

@@ -4,6 +4,11 @@
 // metre only; past FAR_SPACINGS site spacings nothing is offered (type the Elev, or load a terrain). Only for the collar ground: a terrain
 // (no .near) is read as before.
 export const FAR_SPACINGS = 3;
+// TASKS.csv #4265 (Kendal review, High) — 'far' and 'near' were judged in site spacings ONLY, and a sparse programme's spacing is large (5 holes on 3 pads: 508 m), so an Elev to a tenth
+// of a metre was offered 400 m from the pad ('545.8', the ground 639.8: 94 m low) and one to the metre 1.5 km out (319 m low). The yardstick is now the smaller of the spacing and a fixed
+// distance, so it cannot grow with a sparse programme: a tenth of a metre only within NEAR_CAP_M of a collar, the metre to FAR_CAP_M, nothing beyond (type the Elev, or load a terrain).
+export const NEAR_CAP_M = 100, FAR_CAP_M = 200;
+export const fillLimits = (spacing) => { const s = Number(spacing) > 0 ? Number(spacing) : null; return { near: s != null ? Math.min(s, NEAR_CAP_M) : NEAR_CAP_M, far: s != null ? Math.min(FAR_SPACINGS * s, FAR_CAP_M) : FAR_CAP_M }; };
 // ground(x, y) -> z, with .near(x, y) for the collar ground; spacing: the drilled site spacing (m) or null
 // -> null (no ground) | { z (null when too far), nearestM, zMin, zMax, spacing, far, coarse } (a terrain: { z } only)
 export function collarFillAt(ground, spacing, x, y) {
@@ -12,9 +17,9 @@ export function collarFillAt(ground, spacing, x, y) {
   if (!Number.isFinite(z)) return null;
   const near = typeof ground.near === "function" ? ground.near(x, y) : null;
   if (!near || !Number.isFinite(near.nearestM)) return { z: Math.round(z * 10) / 10 };
-  const s = Number(spacing) > 0 ? Number(spacing) : null;
-  const far = s != null && near.nearestM > FAR_SPACINGS * s, coarse = s != null && near.nearestM > s;
-  return { z: far ? null : coarse ? Math.round(z) : Math.round(z * 10) / 10, nearestM: near.nearestM, zMin: near.zMin, zMax: near.zMax, spacing: s, far, coarse };
+  const s = Number(spacing) > 0 ? Number(spacing) : null, lim = fillLimits(s);
+  const far = near.nearestM > lim.far, coarse = near.nearestM > lim.near;
+  return { z: far ? null : coarse ? Math.round(z) : Math.round(z * 10) / 10, nearestM: near.nearestM, zMin: near.zMin, zMax: near.zMax, spacing: s, farLimM: lim.far, nearLimM: lim.near, far, coarse };
 }
 // the ground as the pattern and the CSV import read it: z (rounded as above), or NaN where nothing is offered
 export const collarFillGround = (ground, spacing) => (ground ? (x, y) => { const f = collarFillAt(ground, spacing, x, y); return f?.z ?? NaN; } : null);

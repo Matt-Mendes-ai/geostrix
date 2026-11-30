@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { idwGround } from "../src/lib/collarGround.js";
-import { collarFillAt, collarFillGround, collarFillSource, distanceText, FAR_SPACINGS } from "../src/lib/collarFill.js";
+import { collarFillAt, collarFillGround, collarFillSource, distanceText, FAR_SPACINGS, NEAR_CAP_M, FAR_CAP_M, fillLimits } from "../src/lib/collarFill.js";
 
 // two clusters of collars 272 m apart in each, 720 m between their rims; elevations 1,199 to 1,596 m
 const collars = [];
@@ -21,19 +21,22 @@ test("near: the nearest collar's plan distance and the elevations of the collars
   assert.equal(ground(100, 0), ground(100, 0), "the value itself is unchanged by near()");
 });
 
-test("within a spacing: to 0.1 m; past one: to the metre; past three: nothing", () => {
-  const a = collarFillAt(ground, S, 136, 136); // inside the grid
-  assert.ok(a.nearestM < S && !a.coarse && !a.far);
-  assert.equal(a.z, Math.round(ground(136, 136) * 10) / 10);
-  const b = collarFillAt(ground, S, 816 + 400, 0); // ~400 m from the nearest collar
-  assert.ok(b.coarse && !b.far);
-  assert.equal(b.z, Math.round(ground(1216, 0)));
+test("near a collar: to 0.1 m; further: to the metre; further still: nothing (the limits are in metres, #4265)", () => {
+  const a = collarFillAt(ground, S, 30, 40); // 50 m from the nearest collar
+  assert.ok(a.nearestM < NEAR_CAP_M && !a.coarse && !a.far);
+  assert.equal(a.z, Math.round(ground(30, 40) * 10) / 10);
+  const m = collarFillAt(ground, S, 136, 0); // 136 m: past the near limit (100 m), inside the far one (200 m)
+  assert.ok(m.coarse && !m.far);
+  assert.equal(m.z, Math.round(ground(136, 0)));
+  const b = collarFillAt(ground, S, 816 + 400, 0); // 320 m from the nearest collar: over the far limit (200 m)
+  assert.ok(b.far); assert.equal(b.z, null);
   const c = collarFillAt(ground, S, 360000, 6330000); // kilometres away
   assert.ok(c.far); assert.equal(c.z, null);
   assert.ok(c.nearestM > FAR_SPACINGS * S);
-  // no site spacing known: as before, to 0.1 m and the distance said
+  // no site spacing known: the fixed limits apply (it was to 0.1 m at any distance)
   const d = collarFillAt(ground, null, 360000, 6330000);
-  assert.equal(d.far, false); assert.equal(d.z, Math.round(ground(360000, 6330000) * 10) / 10);
+  assert.equal(d.far, true); assert.equal(d.z, null);
+  assert.equal(collarFillAt(ground, null, 30, 40).z, Math.round(ground(30, 40) * 10) / 10);
   // a terrain (no .near): its value to 0.1 m, nothing else
   const terrain = (x, y) => 500 + x / 1000 + y / 3000;
   assert.deepEqual(collarFillAt(terrain, S, 1000, 3000), { z: 502 });
@@ -60,7 +63,7 @@ test("wiring: the typed E / N offer, the pick, the pattern and the import judge 
   assert.match(p, /groundLabel=\{groundAt \? "the terrain under the hole" : \(x, y\) => collarFillSource\(fillAt\(x, y\)\)\}/);
   const pat = readFileSync(new URL("../src/components/PlannedHolePattern.jsx", import.meta.url), "utf8");
   assert.match(pat, /zSource: typeof groundLabel === "function" \? groundLabel\(h\.x, h\.y\) : groundLabel/);
-  const keys = ["Elev is blank: {z} from the ground interpolated between the nearest collars (no terrain): the nearest collar is {d} away, the collars used stand at {a} to {b} m.", "No Elev offered: the nearest collar is {d} away, over 3 × the site spacing ({s} m). Type the Elev, or load a terrain."];
+  const keys = ["Elev is blank: {z} from the ground interpolated between the nearest collars (no terrain): the nearest collar is {d} away, the collars used stand at {a} to {b} m.", "No Elev offered: the nearest collar is {d} away, over {lim}. Type the Elev, or load a terrain."];
   for (const k of keys) assert.ok(p.includes(`tr("${k}"`), k);
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")); for (const k of keys) assert.ok(d[k], `${l}: ${k}`); }
 });
