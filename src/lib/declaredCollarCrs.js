@@ -16,3 +16,24 @@ export function declaredCollarEpsg(rowCodes, srcEpsg = "") {
   for (const [k, v] of counts) if (v > n) { best = k; n = v; }
   return best;
 }
+
+// TASKS.csv #4148 — a CRS cell holding words (a report's 'NAD83(CSRS)v7 / UTM zone 9N (EPSG:22709 in the report; EPSG:26909 or 3156 are equivalent)') was read as one
+// code, called unrecognized, and the project stayed 'CRS: not set' with no question. The code is read from the text: the cell as a number, the first 'EPSG:nnnn' the app knows
+// (the report's own, then the ones it calls equivalent), or the whole cell as a CRS name; "" when it holds none, so the project CRS is asked as for a file with no column.
+// known(code) -> the CRS name when the app has it; byName(text) -> a code for an exact CRS name or null (crsName / crsCodeByName)
+export function epsgOfCell(cell, known, byName = () => null) {
+  const s = String(cell ?? "").trim();
+  if (!s) return "";
+  const num = /^(?:epsg\s*[:/ ]?\s*)?(\d{4,6})$/i.exec(s);
+  if (num) return num[1]; // a plain code stays as written: the dialog calls an unknown one unrecognized
+  for (const m of s.matchAll(/epsg\s*[:/ ]?\s*(\d{4,6})/gi)) if (known(m[1])) return m[1];
+  const named = byName(s);
+  return named ? String(named) : "";
+}
+
+// an exact CRS name (case and spacing aside) -> its code, from the picker's own list
+let byNameCache = null;
+export function crsCodeByName(text, list) {
+  if (!byNameCache || byNameCache.list !== list) { const m = new Map(); for (const c of list) { const k = String(c.name).toLowerCase().replace(/\s+/g, ""); if (!m.has(k)) m.set(k, c.code); } byNameCache = { list, m }; }
+  return byNameCache.m.get(String(text).toLowerCase().replace(/\s+/g, "")) ?? null;
+}

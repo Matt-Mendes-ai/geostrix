@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #615
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #488
+import { epsgOfCell, crsCodeByName } from "../lib/declaredCollarCrs.js"; // TASKS.csv #4148
+import { listSupportedCrs } from "../lib/crsDefs.js";
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2811 — 'Local mine grid (no CRS)' in the 3D View's import
 import { X } from "./icons.js";
@@ -29,7 +31,7 @@ const numericCodes = (rows, col) => {
 };
 import { mineralPlan } from "../lib/perMineralColumns.js"; // TASKS.csv #3205
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2330 — only rows where a column is some values (a Superseded flag pre-set)
-import { surveyIdsWithoutCollar, idList } from "../lib/surveyCollarCheck.js"; // TASKS.csv #3202
+import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap } from "../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { looksLikeStationTable } from "../lib/geophysColumns.js"; // TASKS.csv #2848
 import { looksLikeSurfaceStructures } from "../lib/mapStructures.js"; // TASKS.csv #4128
 import { handStructureFiles } from "../lib/structureHandoff.js"; // TASKS.csv #4128
@@ -82,13 +84,19 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #3202 — a survey file's ids with no collar, counted here so they can be left out (the collars read on a line of their own)
   const svCollars = useStore().collars;
   const uncollared = useMemo(() => (modal.target === "survey" && modal.mapping?.hole_id ? surveyIdsWithoutCollar(modal.allRows || modal.sampleRows || [], svCollars, modal.mapping.hole_id) : null), [modal.target, modal.mapping?.hole_id, modal.allRows, modal.sampleRows, svCollars]);
+  // TASKS.csv #4149 — any other downhole table whose ids match no collar (a SWIR log on holes '1' to '5' beside RCKD-24-001 ...): said here, with the id map to tick when it is exact
+  const layerNoCollar = useMemo(() => {
+    if (modal.target === "survey" || modal.target === "collars" || !modal.mapping?.hole_id || !svCollars.length) return null;
+    const nc = surveyIdsWithoutCollar(modal.allRows || modal.sampleRows || [], svCollars, modal.mapping.hole_id);
+    return nc ? { nc, map: collarIdMap(nc.ids, svCollars) } : null;
+  }, [modal.target, modal.mapping?.hole_id, modal.allRows, modal.sampleRows, svCollars]);
   // TASKS.csv #3529 — a density column whose middle value is not a t/m³ figure (kg/m³, a weight) is said before the import, not after the tonnes are wrong
   // TASKS.csv #3542 — a per-row Source CRS column is chosen: the Source CRS line says what that column holds (EPSG:26909, NAD83 / UTM zone 9N) instead of saying GeoStrix will ask
   const perRowCrsText = useMemo(() => {
     const col = modal.perRowEpsgCol;
     if (!col) return "";
     const seen = new Map();
-    for (const r of modal.allRows || modal.sampleRows || []) { const v = String(r?.[col] ?? "").trim().replace(/^epsg:/i, ""); if (v) seen.set(v, (seen.get(v) || 0) + 1); }
+    for (const r of modal.allRows || modal.sampleRows || []) { const v = epsgOfCell(r?.[col], crsName, (t) => crsCodeByName(t, listSupportedCrs())); if (v) seen.set(v, (seen.get(v) || 0) + 1); } // #4148: the code in a sentence too
     if (!seen.size) return "";
     const list = [...seen.keys()].slice(0, 3).map((v) => (crsName(Number(v)) ? `EPSG:${v} (${crsName(Number(v))})` : `EPSG:${v}`)).join(", ") + (seen.size > 3 ? ", …" : "");
     return tr("Read from the {col} column of the file: {list}", { col, list });
@@ -100,7 +108,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     const rows = modal.allRows || modal.sampleRows || [];
     const r = rows.find((q) => Number.isFinite(Number(q?.[modal.mapping.x])) && Number.isFinite(Number(q?.[modal.mapping.y])));
     if (!r) return null;
-    const epsg = Number(modal.sourceEpsg || (modal.perRowEpsgCol ? String(r[modal.perRowEpsgCol] ?? "").trim().replace(/^epsg:/i, "") : ""));
+    const epsg = Number(modal.sourceEpsg || (modal.perRowEpsgCol ? epsgOfCell(r[modal.perRowEpsgCol], crsName, (t) => crsCodeByName(t, listSupportedCrs())) : ""));
     if (!Number.isFinite(epsg) || epsg <= 0) return null;
     try { const o = azimuthToGridOffset("true", Number(r[modal.mapping.x]), Number(r[modal.mapping.y]), epsg); return o && Number.isFinite(o.offset) ? { deg: o.offset, epsg } : null; } catch { return null; }
   }, [modal.target, crsUnset, modal.azimuthRef, modal.mapping, modal.allRows, modal.sampleRows, modal.sourceEpsg, modal.perRowEpsgCol]);
@@ -164,7 +172,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #4153 (Kendal review) — no north in the file and none recorded on the project: asked, not taken as grid north in silence (in BC magnetic north is ~18° off)
   const needsNorth = northShown && !modal.azimuthRef;
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
-  const optionLooks = [densityDoubt, uncollared, unitsShown && modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")), needsDate, needsNorth,
+  const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")), needsDate, needsNorth,
     northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic")].filter(Boolean).length;
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
@@ -330,6 +338,17 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           {!logChannelsFor(modal.target, modal.headers, modal.allRows || modal.sampleRows || [], modal.mapping, modal.logChannels) && <MineralPercentBox modal={modal} onChange={onChange} sel={sel} />}{/* #3205 */}
           <RowFilterBox modal={modal} onChange={onChange} sel={sel} />{/* #2330 */}
           {densityDoubt && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 12px", lineHeight: 1.4 }}>{tr("Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.", { m: String(+densityDoubt.median.toPrecision(4)) })}</div> /* #3529 */}
+          {layerNoCollar && ( /* TASKS.csv #4149 */
+            <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 12px", lineHeight: 1.4 }}>
+              {noCollarText(layerNoCollar.nc)}
+              {layerNoCollar.map && (
+                <label style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 4, cursor: "pointer" }}>
+                  <input type="checkbox" checked={!!modal.mapCollarIds} onChange={(e) => onChange({ ...modal, mapCollarIds: e.target.checked })} style={{ marginTop: 2 }} />
+                  <span>{tr("Use the collars' ids: {list}.", { list: layerNoCollar.map.list })}</span>
+                </label>
+              )}
+            </div>
+          )}
           {uncollared && ( /* TASKS.csv #3202 */
             <label style={{ display: "flex", gap: 6, alignItems: "flex-start", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 12px", lineHeight: 1.4, cursor: "pointer" }}>
               <input type="checkbox" checked={modal.dropUncollared !== false} onChange={(e) => onChange({ ...modal, dropUncollared: e.target.checked })} style={{ marginTop: 2 }} />

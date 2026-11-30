@@ -109,3 +109,30 @@ test("#4146 stackTables: columns by name without punctuation or case, missing ce
   assert.deepEqual(s.rows, [["A", "1", "5", ""], ["B", "2", "", "7"]]);
   assert.ok(isIntervalTable(["Hole_ID", "From_m", "To_m"]) && isIntervalTable(["HOLEID", "DepthFrom", "DepthTo"]) && !isIntervalTable(["Sample", "Type", "Au"]));
 });
+
+// TASKS.csv #4156 — 'Drop everything' on five files opened 15 dialogs, 12 of them dead ends: the sheets that cannot be data are left out and said
+test("#4156 in a workbook of hole tables a small sheet with no hole column is left out and named", async () => {
+  const logs = { name: "Logs", rows: [["HoleID", "Depth", "Mica"], ...Array.from({ length: 40 }, (_, i) => [`ZZ-0${1 + (i % 3)}`, String(i), "1"])] };
+  const mylar = { name: "Mylar", rows: [["BatchID", "Sample", "time"], ["1", "a.sed", "0926"], ["1", "b.sed", "0946"]] };
+  const mineralogy = { name: "Mineralogy", rows: [["Mica", "Chlorite", "Talc"], ["12.5", "8.1", "0.2"], ["12.5", "8.1", "0.2"]] };
+  const out = await xlsxToCsvFiles(workbook([logs, mylar, mineralogy]), "Swir.xlsx");
+  assert.deepEqual(out.map((s) => s.sheet), ["Logs"]);
+  assert.match(mergedNote(out[0].merged), /Left out, no hole or depths: Mylar, Mineralogy\./);
+  assert.ok(!/joined/.test(mergedNote(out[0].merged)), "one table is not 'joined'");
+});
+
+test("#4156 nothing is left out when no sheet has a hole column, or when the small sheet is the only one", async () => {
+  const a = { name: "Notes", rows: [["Item", "Value"], ["a", "1"]] }, b = { name: "Codes", rows: [["Code", "Meaning"], ["x", "y"]] };
+  const out = await xlsxToCsvFiles(workbook([a, b]), "Book.xlsx");
+  assert.deepEqual(out.map((s) => s.sheet), ["Notes", "Codes"], "no hole table to be read beside: as before");
+  const bigHole = { name: "Collars", rows: [["Hole_ID", "East", "North"], ["A", "1", "2"]] };
+  const both = await xlsxToCsvFiles(workbook([bigHole, a]), "Book.xlsx");
+  assert.deepEqual(both.map((s) => s.sheet), ["Collars"], "a short collar table is a hole table; the notes beside it are left out");
+});
+
+test("#4156 the last card says the project CRS is not set, with a way to set it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/components/StartDialogs.jsx", import.meta.url), "utf8");
+  assert.match(src, /project\?\.crsSet === false && !project\?\.localGrid && <div data-start-crs-unset="" style=\{\{ \.\.\.small, color: "var\(--color-warn-text\)" \}\}>\{tr\("Project CRS: not set\."\)\}/);
+  assert.match(src, /onClick=\{\(\) => requestProjectCrs\(\)\}>\{tr\("Set it"\)\}/);
+});

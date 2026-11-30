@@ -16017,5 +16017,8 @@
   "IGRF-14 declination plus grid convergence": "declinação IGRF-14 mais a convergência de grade",
   "Not in the file: choose one.": "Não está no arquivo: escolha um.",
   "{n} sheets joined.": "{n} planilhas unidas.",
-  "Left out, no hole or depths: {names}.": "Omitidas, sem furo nem profundidades: {names}."
+  "Left out, no hole or depths: {names}.": "Omitidas, sem furo nem profundidades: {names}.",
+  "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de furo não têm colar: {ids}.",
+  "Use the collars' ids: {list}.": "Usar os ids dos colares: {list}.",
+  "Project CRS: not set.": "SRC do projeto: não definido."
 }

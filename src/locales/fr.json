@@ -16017,5 +16017,8 @@
   "IGRF-14 declination plus grid convergence": "déclinaison IGRF-14 plus la convergence du quadrillage",
   "Not in the file: choose one.": "Absent du fichier : choisissez-en un.",
   "{n} sheets joined.": "{n} feuilles jointes.",
-  "Left out, no hole or depths: {names}.": "Omises, sans sondage ni profondeurs : {names}."
+  "Left out, no hole or depths: {names}.": "Omises, sans sondage ni profondeurs : {names}.",
+  "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de sondage n'ont pas de collet : {ids}.",
+  "Use the collars' ids: {list}.": "Utiliser les id des collets : {list}.",
+  "Project CRS: not set.": "SCR du projet : non défini."
 }

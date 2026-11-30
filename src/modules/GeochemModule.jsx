@@ -63,7 +63,7 @@ import { entryOf } from "../lib/codeDictionary.js"; // TASKS.csv #3292
 import { displayUnitOf } from "../lib/displayUnits.js"; // TASKS.csv #3236 / #3290
 import { axisFig } from "../lib/numberFormat.js"; // TASKS.csv #3293 — plain digits for a ratio
 import SurfaceImportModal, { SURFACE_MEDIA } from "../components/SurfaceImportModal.jsx";
-import { mediumAlias, commonestMedium } from "../lib/surfaceMedium.js"; // TASKS.csv #3731
+import { mediumAlias, commonestMedium, mediumFromFileName } from "../lib/surfaceMedium.js"; // TASKS.csv #3731; #4152
 // TASKS.csv #1794 — the medium a cell names (the import's own list and aliases), for telling a medium column from a QC-type column
 const surfaceMediumOf = (m) => (SURFACE_MEDIA.includes(m) ? m : /rock|grab|chip|outcrop|float|channel|soil|silt|stream|sediment|moss|talus|bleg|\bhmc\b|heavy.?min|concentrate|water/.test(m) ? m : null);
 import IsoconTool from "../components/IsoconTool.jsx";
@@ -1015,7 +1015,7 @@ export default function GeochemModule() {
           y: surfaceXYColumns(headers).y,
           z: guess(["z", "elevation", "elev", "elev_m", "rl", "elev_dem_m"]) || surfaceXYColumns(headers).z,
           sample_id: guess(SURFACE_ID_ALIASES), // #1670: shared with the join below
-          medium: guess(["medium", "sample_medium", "samp_type", "sample_type", "smpl_medium", "type"]),
+          medium: guess(["medium", "sample_medium", "samp_type", "sample_type", "smpl_medium", "sample_typ", "samp_typ", "type"]), // #4152: a dBase field name is cut at ten letters (Sample_Typ)
           qcType: guess(["qc_type", "qctype", "qaqc_type", "qaqc", "sample_class", "qc_code_type", "control_type"]), // TASKS.csv #1794
         };
         // TASKS.csv #1794 (review #1646, Kodiak) — a guessed medium column that holds QC labels (REG / DUP / Control) is the QC type
@@ -1054,7 +1054,7 @@ export default function GeochemModule() {
         } : {
           file, fileName: file.name, headers, allRows: data,
           mapping, sourceEpsg, sourceEpsgFrom,
-          defaultMedium: (mapping.medium && commonestMedium(data.map((r) => r[mapping.medium]), SURFACE_MEDIA)) || "soil" /* #3731 — the file's own commonest medium, not a fixed 'soil' */, elements,
+          defaultMedium: (mapping.medium && commonestMedium(data.map((r) => r[mapping.medium]), SURFACE_MEDIA)) || mediumFromFileName(file?.name) || "soil" /* #3731 — the file's own commonest medium, not a fixed 'soil'; #4152: then what its name says */, elements,
         });
   };
 
