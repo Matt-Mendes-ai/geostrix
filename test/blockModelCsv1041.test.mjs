@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { blockModelRows, blockModelCsvChunks, blockModelCsvTextSync, blockModelCsvText } from "../src/lib/blockModelExport.js";
 import { toExportCsv } from "../src/lib/tabular.js";
+import { relativeTime, warmBest, timeMs } from "./helpers/loadRobust.mjs";
 
 const old = (model, names) => toExportCsv(blockModelRows(model, names));
 
@@ -34,12 +35,24 @@ test("#1041 chunks join to the same text; the async version too", async () => {
   assert.equal(await blockModelCsvText(model), old(model));
 });
 
-test("#1041 1M blocks write in seconds, not half a minute", () => {
+// A fixed budget (12 s) failed in full-suite runs, where the machine is shared: the guard is now a ratio to a plain line-per-cell writer run in the same process (test/helpers/loadRobust.mjs).
+// Measured: the direct writer is x2.7-3.7 of that reference at 1M blocks (the same ratio idle and loaded); the object-per-block + Papa route of review #1016 is x8.8 (15 s here, 33 s when it was found). The limit sits between.
+const referenceWriter = (cells) => { const out = new Array(cells.length); for (let i = 0; i < cells.length; i++) { const c = cells[i]; out[i] = `${c.x},${c.y},${c.z},${c.dx},${c.dy},${c.dz},${c.value},${c.nSamples},${c.nHoles}`; } return out.join("\r\n").length; };
+test("#1041 1M blocks write in seconds, not half a minute (a ratio to a plain writer, not a wall-clock budget)", () => {
   const n = 1000000, cells = new Array(n);
   for (let i = 0; i < n; i++) cells[i] = { x: 460000 + (i % 100) * 10, y: 6170000 + ((i / 100) | 0) % 100 * 10, z: 1000 - ((i / 10000) | 0) * 5, dx: 10, dy: 10, dz: 5, value: (i % 997) / 100, nSamples: 6, nHoles: 2 };
-  const t0 = performance.now();
-  const text = blockModelCsvTextSync({ name: "1M", params: { element: "Au", unit: "ppm" }, cells });
-  const ms = performance.now() - t0;
-  assert.ok(ms < 12000, `${ms.toFixed(0)} ms`); // was ~33 s (review #1016); about 2-4 s here
+  const ref = cells.slice(0, 200000);
+  let text;
+  const r = relativeTime({ limit: 6, attempts: 3, ref: () => 5 * warmBest(() => referenceWriter(ref)), op: () => timeMs(() => { text = blockModelCsvTextSync({ name: "1M", params: { element: "Au", unit: "ppm" }, cells }); }) });
+  assert.ok(r.ok, r.text); // was ~33 s (review #1016) on the old route, about 2-4 s idle here
   assert.equal(text.split("\r\n").length, n + 1);
+});
+
+test("loadRobust: the ratio is the same when everything is slower, and it still catches a regression", () => {
+  const work = (k) => { let a = 0; for (let i = 0; i < k * 1000000; i++) a += Math.sqrt(i); return a; };
+  const ref = () => warmBest(() => work(1), 3);
+  assert.equal(relativeTime({ limit: 5, attempts: 3, ref, op: () => timeMs(() => work(2)) }).ok, true, "twice the reference work passes a x5 limit");
+  const slow = relativeTime({ limit: 5, attempts: 2, ref, op: () => timeMs(() => work(30)) });
+  assert.equal(slow.ok, false, "thirty times the reference work fails it: " + slow.text);
+  assert.equal(slow.tries, 2, "and was tried again before it failed");
 });
