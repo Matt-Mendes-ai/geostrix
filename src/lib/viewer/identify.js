@@ -10,6 +10,7 @@ import { gradeText } from "../gradeText.js"; // TASKS.csv #2515
 import { LAYER_META } from "../layers.js"; // TASKS.csv #3529 — a layer's unit
 import { rasterUnitOf } from "../rasterMethod.js"; // TASKS.csv #2747
 import { blockExtremesAt } from "../gridMeans.js"; // TASKS.csv #2879
+import { reportedLimit } from "../detectionLimit.js"; // TASKS.csv #4168
 import { codeMeaning } from "./codeMeaning.js"; // TASKS.csv #2816
 import { leadCommodity, BULK_COMMODITIES } from "../preferredElement.js"; // TASKS.csv #2938
 import { valueIn } from "../geochem.js"; // #2938 — each value in ppm, as useLeadCommodity reads them
@@ -169,7 +170,7 @@ const fromTip = (tip) => (tip ? String(tip).split("\n") : []);
 export function assayValueText(row, sym, unit = "") {
   const v = row?.values?.[sym], q = row?.qualifiers?.[sym] ?? (row?.bdl?.includes?.(sym) ? "<" : null);
   if (v == null) return "";
-  const shown = q === "<" ? `<${num(+(v * 2).toPrecision(4), 6)}` : q === ">" ? `>${num(v, 4)}` : num(v, 4);
+  const shown = q === "<" ? `<${num(reportedLimit(v), 6)}` : q === ">" ? `>${num(v, 4)}` : num(v, 4);
   return `${shown} ${unit || ""}`.trim();
 }
 

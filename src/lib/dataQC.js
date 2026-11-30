@@ -349,7 +349,7 @@ export function importCheckSummary(rows, collars, survey, label = "rows", range 
   for (const r of rows || []) {
     if (collarIds.size && !collarIds.has(r.hole_id) && !isMarkedQcRow(r)) orphans.add(r.hole_id); // #1211 — a standard kept under its own name belongs to no hole
     if (range && typeof r.value === "number" && Number.isFinite(r.value) && (r.value < range.min || r.value > range.max)) { outside++; lo = Math.min(lo, r.value); hi = Math.max(hi, r.value); } // #1508
-    if (!Number.isFinite(r.from) || !Number.isFinite(r.to)) { noTo++; continue; }
+    if (!Number.isFinite(r.from) || !Number.isFinite(r.to)) { if (!isMarkedQcRow(r)) noTo++; continue; } // #4182 — a QC insert has no depths and says so itself (QAQC kept it)
     if (r.from > r.to) swapped++;
     if (r.from < 0 || r.to < 0) negative++;
     const L = len.get(r.hole_id);

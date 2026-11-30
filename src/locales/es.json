@@ -16022,5 +16022,6 @@
   "Project CRS: not set.": "SRC del proyecto: sin definir.",
   "Assays: not in yet.": "Ensayes: aún no cargados.",
   "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Un buzamiento positivo apunta hacia ARRIBA (negativo = hacia abajo): este sondaje subiría desde el collar. Para un sondaje que baja a {d}°, escriba -{d}.",
-  "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "El campo y el norte de cuadrícula dependen del lugar de la grilla en la Tierra, así que el proyecto necesita primero su sistema de coordenadas."
+  "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "El campo y el norte de cuadrícula dependen del lugar de la grilla en la Tierra, así que el proyecto necesita primero su sistema de coordenadas.",
+  "{n} matched with spaces and hyphens in the id ignored.": "{n} coincidieron sin tener en cuenta los espacios y guiones del id."
 }

@@ -13,7 +13,7 @@ test("the floor is found on the rows' results, '<' rows left out, the flagged ze
   const rows = [
     ...Array.from({ length: 30 }, () => ({ values: { Au: 0.005 } })), // results at half a 0.01 limit
     ...Array.from({ length: 70 }, (_, i) => ({ values: { Au: 0.02 + i * 0.01 } })),
-    ...Array.from({ length: 10 }, () => ({ values: { Au: 0.0025 }, qualifiers: { Au: "<" } })), // flagged: not a result
+    ...Array.from({ length: 10 }, () => ({ values: { Au: 0.005 }, qualifiers: { Au: "<" } })), // flagged (<0.01): not a result; its limit lies ABOVE the typed half limit 0.005, so the floor stays (#4180)
   ];
   const r = fileCensoring(rows, "Au", "ppm", { Au: "ppm" });
   assert.equal(r.floor.floor, 0.005); assert.equal(r.floor.n, 30); assert.equal(r.floor.dl, 0.01);

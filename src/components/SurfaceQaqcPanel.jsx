@@ -67,7 +67,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
     });
     const joinedN = Object.keys(r.joined).length;
     if (joinedN) setSurfaceSamples((prev) => prev.map((s) => (r.joined[String(s.sample_id || "").trim()] ? { ...s, cert: r.joined[String(s.sample_id || "").trim()] } : s)));
-    setMsg({ warn: r.unclassified.length > 0 && !joinedN, text: tr("Read {n} certificate file(s): {std} standard, {blk} blank, {dup} duplicate results ({fresh} new); {joined} samples matched; {other} left out.", { n: parsed.length, std: r.counts.standard, blk: r.counts.blank, dup: r.counts.duplicate, fresh: fresh.length, joined: joinedN, other: r.unclassified.length }) + (skipped.length ? " " + tr("Not certificates: {files}.", { files: skipped.join(", ") }) : "") });
+    setMsg({ warn: r.unclassified.length > 0 && !joinedN, text: tr("Read {n} certificate file(s): {std} standard, {blk} blank, {dup} duplicate results ({fresh} new); {joined} samples matched; {other} left out.", { n: parsed.length, std: r.counts.standard, blk: r.counts.blank, dup: r.counts.duplicate, fresh: fresh.length, joined: joinedN, other: r.unclassified.length }) + (r.loose ? " " + tr("{n} matched with spaces and hyphens in the id ignored.", { n: r.loose }) /* #4181 */ : "") + (skipped.length ? " " + tr("Not certificates: {files}.", { files: skipped.join(", ") }) : "") });
   };
 
   // ---- checks ----

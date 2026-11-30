@@ -6,6 +6,7 @@
 import { LAYER_META } from "./layers.js";
 import { rowCount, rowAt } from "./layerColumns.js";
 import { t as tr } from "./i18n.js";
+import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #4168
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3698
 import { assayAttrNames, assayAttrValue } from "./assayExtraFields.js"; // TASKS.csv #3755
 
@@ -31,6 +32,13 @@ function columnsOf(rows, valueLabel, unit, sample = 400) {
   for (let i = 0; i < n; i++) for (const [k, v] of Object.entries(rowAt(rows, i) || {})) if (seen.has(k) && !isNum(v) && v != null && v !== "") seen.set(k, false);
   const keys = [...seen.keys()].sort((a, b) => { const fa = first(a), fb = first(b); return (fa < 0 ? 99 : fa) - (fb < 0 ? 99 : fb) || (a === "value" ? -1 : b === "value" ? 1 : 0); });
   return keys.map((k) => ({ key: k, label: k === "value" ? (unit ? `${valueLabel} (${unit})` : valueLabel) : k === "from" || k === "to" || k === "depth" ? `${k} (m)` : k, numeric: !!seen.get(k), ...(k === "value" && unit ? { unit } : {}) }));
+}
+
+// TASKS.csv #4168 — what a cell reads as: a flagged ('<') cell prints the limit the lab reported ('<2'), not '<' + the stored HALF limit ('<1'); the number itself stays the stored one for sorting and filtering
+export function cellText(table, rowIndex, colIndex, v) {
+  if (v == null || v === "") return "";
+  if (typeof v === "number" && table?.lt?.get(rowIndex)?.has(colIndex)) return `<${+reportedLimit(v).toPrecision(10)}`;
+  return typeof v === "number" ? String(+v.toPrecision(10)) : String(v);
 }
 
 export function buildTable(source, store) {

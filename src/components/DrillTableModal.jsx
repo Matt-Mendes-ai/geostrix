@@ -5,7 +5,7 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 import { useStore } from "../lib/store.jsx";
-import { tableSources, buildTable, applyTable } from "../lib/dataTable.js";
+import { tableSources, buildTable, applyTable, cellText } from "../lib/dataTable.js";
 import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { useVirtualRows } from "../lib/useVirtualRows.js";
@@ -52,7 +52,7 @@ export default function DrillTableModal({ request = {}, onClose }) {
 
   const exportCsv = () => {
     const head = table.columns.map((c) => c.label);
-    const rows = Array.from(order, (i) => table.rows[i].map((v, ci) => (v == null ? "" : table.lt?.get(i)?.has(ci) ? `<${v}` : v))); // #3732: '<' on a flagged cell
+    const rows = Array.from(order, (i) => table.rows[i].map((v, ci) => (v == null ? "" : table.lt?.get(i)?.has(ci) ? cellText(table, i, ci, v) : v))); // #3732: '<' on a flagged cell; #4168: with the limit the lab reported, not the stored half
     const name = String(project?.name || "project").replace(/[^a-z0-9_-]+/gi, "_"), what = String(table.label).replace(/[^a-z0-9_-]+/gi, "_");
     saveFile({ suggestedName: `${name}_${what}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv([head, ...rows]) });
   };
@@ -100,7 +100,7 @@ export default function DrillTableModal({ request = {}, onClose }) {
                 const r = table.rows[ri], hit = marked(r);
                 return (
                   <div key={startIndex + k} style={{ display: "flex", width, height: ROW_H, background: hit ? "var(--color-warn-bg, #fdf4e6)" : (startIndex + k) % 2 ? "var(--color-bg-subtle)" : "var(--color-bg)" }} data-marked={hit ? "1" : undefined}>
-                    {r.map((v, ci) => { const q = table.lt?.get(ri)?.has(ci) ? "<" : ""; /* #3732 */ return <div key={ci} title={q + fmt(v)} style={{ ...cell, width: widths[ci], fontWeight: 400, textAlign: table.columns[ci].numeric ? "right" : "left", color: "var(--color-text)" }}>{q}{fmt(v)}</div>; })}
+                    {r.map((v, ci) => { const flagged = table.lt?.get(ri)?.has(ci); const txt = flagged ? cellText(table, ri, ci, v) : fmt(v); /* #3732; #4168: the lab's limit */ return <div key={ci} title={txt} style={{ ...cell, width: widths[ci], fontWeight: 400, textAlign: table.columns[ci].numeric ? "right" : "left", color: "var(--color-text)" }}>{txt}</div>; })}
                   </div>
                 );
               })}

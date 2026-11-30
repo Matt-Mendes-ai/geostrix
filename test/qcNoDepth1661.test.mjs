@@ -25,7 +25,7 @@ test("#1661 a 'Control' row with a CRM name is a standard; with BLK-SiO2 a blank
 
 test("#1661 the assay commit keeps a marked QC row without depths and counts it apart", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.ok(g.includes('if (c === "standard" || c === "blank" || c === "duplicate") { qcNoDepth[c]++; r.from = null; r.to = null; return true; }'));
+  assert.ok(g.includes('if (qc) { qcNoDepth[c]++; r.from = null; r.to = null; return true; }')) // #4182: qc = the same three classes, and a QC row needs no hole either;
   assert.ok(g.includes("QC insert(s) without depths kept for QAQC"));
   const sl = readFileSync(new URL("../src/components/StripLog.jsx", import.meta.url), "utf8");
   assert.ok(sl.includes("Number.isFinite(a.from) && Number.isFinite(a.to)).sort"));
