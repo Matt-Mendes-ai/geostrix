@@ -23,6 +23,7 @@
 // samples of the same medium, and a sample's neighbours are of its own medium. Pooled, soils beside mineralised rock chips
 // and regional streams made the whole soil line a 99 % hot spot.
 import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
+import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
 import { isLabMetaField } from "./labMetaFields.js"; // TASKS.csv #2089
 import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
@@ -152,7 +153,8 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const kept = sorted.slice(0, FIELD_CLASS_MAX), rest = sorted.slice(FIELD_CLASS_MAX);
     const index = new Map(kept.map(([v], i) => [v, i]));
     const codeColours = assignCodeColours(kept.map(([v]) => v)); // #4244 — a code's colour comes from the code, not its rank
-    classes = kept.map(([v, k]) => ({ label: `${v} (${k})`, color: codeColours.get(String(v).trim()) }));
+    const flag = kept.length > 0 && kept.every(([v]) => v === "0" || v === "1"); // TASKS.csv #4245 — a 0 / 1 column: present / absent, as the logs' flags (#4188)
+    classes = kept.map(([v, k]) => (flag ? { label: `${v === "1" ? "present" : "absent"} (${k})`, color: v === "1" ? "#d1495b" : "#dde1e6" } : { label: `${v} (${k})`, color: codeColours.get(String(v).trim()) }));
     if (rest.length) classes.push({ label: `other (${rest.length} more values, ${rest.reduce((a, [, k]) => a + k, 0)} samples)`, color: "#9e9e9e" });
     samples.forEach((s, i) => { const v = textAttr(s, field); if (!v) return; const k = index.get(v); classOf[i] = k != null ? k : kept.length; });
     const missing = samples.filter((s) => !textAttr(s, field)).length;
@@ -232,9 +234,11 @@ function groupLabelOf(groupBy) {
 export function textAttrFields(samples, { maxDistinct = 200 } = {}) {
   const seen = new Map();
   for (const s of samples || []) for (const [k, v] of Object.entries(s.attrs || {})) { const t = String(v ?? "").trim(); if (!t) continue; (seen.get(k) || seen.set(k, new Set()).get(k)).add(t); }
-  return [...seen].filter(([, set]) => set.size >= 1 && set.size <= maxDistinct && [...set].some((t) => !/^-?\d+(\.\d+)?$/.test(t))).map(([k]) => k).sort();
+  // TASKS.csv #4245 — and a 0 / 1 column (the SWIR mineral flags: White_mica, Chlorite, Epidote), which holds no text: present / absent as two classes. NULL / NA cells are no value in it
+  const isFlagSet = (set) => { const vals = [...set].filter((t) => !isNoValue(t)); return vals.length > 0 && vals.every((t) => t === "0" || t === "1"); };
+  return [...seen].filter(([, set]) => set.size >= 1 && set.size <= maxDistinct && ([...set].some((t) => !/^-?\d+(\.\d+)?$/.test(t)) || isFlagSet(set))).map(([k]) => k).sort();
 }
-const textAttr = (s, field) => { const v = s.attrs?.[field]; const t = v == null ? "" : String(v).trim(); return t; };
+const textAttr = (s, field) => { const v = s.attrs?.[field]; const t = v == null ? "" : String(v).trim(); return isNoValue(t) && t !== "" ? "" : t; }; // #4245: a null word is no value
 export const FIELD_CLASS_MAX = 24;
 // a categorical palette (colour-blind friendlier than a hash), reused across fields
 export { CATEGORY_COLORS }; // TASKS.csv #4244 — the palette lives in codeColour.js, which picks a code's colour
