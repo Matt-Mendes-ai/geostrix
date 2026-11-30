@@ -12620,7 +12620,6 @@
   "Over the {shown} of {total} holes shown.": "Sur les {shown} sondages affichés sur {total}.",
   "Filter holes by what they have": "Filtrer les sondages par ce qu'ils ont",
   "A positive dip points UP (negative = down): normal from an underground collar.": "Un pendage positif pointe vers le HAUT (négatif = vers le bas) : normal depuis un collet souterrain.",
-  "A positive dip points UP (negative = down): this hole would rise from the collar into the air. For a hole going down at {d}°, type -{d}.": "Un pendage positif pointe vers le HAUT (négatif = vers le bas) : ce sondage monterait du collet dans l'air. Pour un sondage descendant à {d}°, saisissez -{d}.",
   "Only the {shown} of {total} holes checked in StrixViewer": "Seulement les {shown} sondages cochés sur {total} dans StrixViewer",
   "A space ends a term: did you mean {term}? (_ stands for a space in a value.)": "Une espace termine un terme : vouliez-vous dire {term} ? (_ représente une espace dans une valeur.)",
   "Typed scale 1 :": "Échelle saisie 1 :",
@@ -16020,5 +16019,6 @@
   "Left out, no hole: {names}.": "Omises, sans sondage : {names}.",
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de sondage n'ont pas de collet : {ids}.",
   "Use the collars' ids: {list}.": "Utiliser les id des collets : {list}.",
-  "Project CRS: not set.": "SCR du projet : non défini."
+  "Project CRS: not set.": "SCR du projet : non défini.",
+  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Un pendage positif pointe vers le HAUT (négatif = vers le bas) : ce sondage monterait du collet. Pour un sondage descendant à {d}°, saisissez -{d}."
 }

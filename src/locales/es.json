@@ -12620,7 +12620,6 @@
   "Over the {shown} of {total} holes shown.": "Sobre los {shown} de {total} sondajes mostrados.",
   "Filter holes by what they have": "Filtrar sondajes por lo que tienen",
   "A positive dip points UP (negative = down): normal from an underground collar.": "Un buzamiento positivo apunta hacia ARRIBA (negativo = hacia abajo): normal desde un collar subterráneo.",
-  "A positive dip points UP (negative = down): this hole would rise from the collar into the air. For a hole going down at {d}°, type -{d}.": "Un buzamiento positivo apunta hacia ARRIBA (negativo = hacia abajo): este sondaje subiría desde el collar al aire. Para un sondaje que baja a {d}°, escriba -{d}.",
   "Only the {shown} of {total} holes checked in StrixViewer": "Solo los {shown} de {total} sondajes marcados en StrixViewer",
   "A space ends a term: did you mean {term}? (_ stands for a space in a value.)": "Un espacio termina un término: ¿quiso decir {term}? (_ representa un espacio dentro de un valor.)",
   "Typed scale 1 :": "Escala escrita 1 :",
@@ -16020,5 +16019,6 @@
   "Left out, no hole: {names}.": "Omitidas, sin sondaje: {names}.",
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de sondaje no tienen collar: {ids}.",
   "Use the collars' ids: {list}.": "Usar los id de los collares: {list}.",
-  "Project CRS: not set.": "SRC del proyecto: sin definir."
+  "Project CRS: not set.": "SRC del proyecto: sin definir.",
+  "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "Un buzamiento positivo apunta hacia ARRIBA (negativo = hacia abajo): este sondaje subiría desde el collar. Para un sondaje que baja a {d}°, escriba -{d}."
 }

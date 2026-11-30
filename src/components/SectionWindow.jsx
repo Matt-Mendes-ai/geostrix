@@ -18,6 +18,7 @@ import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // se
 import { sectionHeaderLayout, stackEndLabels } from "../lib/sectionHeader.js"; // TASKS.csv #3410
 import { signedOffset } from "../lib/sectionCorridor.js"; // TASKS.csv #1231
 import { colors, printPt, printPx, PLACED_W } from "../lib/theme.js"; // TASKS.csv #1121 — colors.planned, the planned-hole colour of every view; print scale: #1090
+import { plannedStroke, plannedDash } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { loadPatternTiles, patternDefs, patternFill, sectionTilePx } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
 import { flushSync } from "react-dom"; // TASKS.csv #1090 — render at print size for an export, synchronously
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2210
@@ -1364,7 +1365,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
         });
         return (
           <g key={`ph${i}`}>
-            <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={colors.planned} strokeWidth="1.6" strokeDasharray="6 4"><title>{tr("Planned hole: {name}", { name: ph.name })}</title></polyline>
+            <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={colors.planned} strokeWidth={plannedStroke(1.6, ph.width)} strokeDasharray={plannedDash([6, 4], 1.6, ph.width)} /* #4165 */><title>{tr("Planned hole: {name}", { name: ph.name })}</title></polyline>
             {marks}
           </g>
         );

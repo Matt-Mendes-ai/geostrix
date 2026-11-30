@@ -81,5 +81,5 @@ test("#3599: a never-assayed hole is a dashed grey trace, an assayed hole under 
 test("#3600: a positive dip under the Dip field says it points up (source pin)", () => {
   const f = read("../src/components/PlannedHoleParts.jsx");
   assert.match(f, /Number\(draft\.dip\) > 0 && Number\(draft\.dip\) <= 90/);
-  assert.match(f, /A positive dip points UP \(negative = down\): this hole would rise from the collar into the air\. For a hole going down at \{d\}°, type -\{d\}\./);
+  assert.match(f, /A positive dip points UP \(negative = down\): this hole would rise from the collar\. For a hole going down at \{d\}°, type -\{d\}\./);
 });
