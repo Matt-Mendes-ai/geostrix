@@ -13434,7 +13434,6 @@
   "Which metal?": "أي معدن؟",
   "No assays yet: import them (Add data) and this tool reads them.": "لا توجد تحاليل بعد: استوردها (إضافة بيانات) وستقرؤها هذه الأداة.",
   "Choose a metal first.": "اختر معدنًا أولًا.",
-  "It follows the trend set with the trend helper.": "يتبع الاتجاه المحدد بمساعد الاتجاه.",
   "{name}: {v} m³ above the cut-off.": "{name}: {v} م³ فوق حد القطع.",
   "Part of this shell is closed at the search radius, so its volume depends on that radius as well as on the grades.": "جزء من هذا الغلاف مغلق عند نصف قطر البحث، فيعتمد حجمه على ذلك النصف قطر إضافةً إلى القيم.",
   "This is a picture of where the grade is, not a resource estimate. Tonnes and grade-tonnage are in All tools.": "هذه صورة لمكان المحتوى، وليست تقديرًا للموارد. الأطنان ومنحنى المحتوى-الحمولة في «كل الأدوات».",
@@ -13498,7 +13497,6 @@
   "Type the value they take (a detection limit, a background or 0).": "اكتب القيمة التي تأخذها (حد كشف، أو خلفية، أو 0).",
   "Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).": "اللباب غير المعاين داخل الثقوب المعاينة يُقرأ كغير معروف (اختيارك في لوحة غلاف المحتوى).",
   "Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).": "اللباب غير المعاين داخل الثقوب المعاينة يُقرأ كعقيم بالقيمة {v} {unit} (قيمتك في لوحة غلاف المحتوى).",
-  "Unsampled core inside the sampled holes is read as barren at 0: no sample carries a positive grade.": "اللباب غير المعاين داخل الثقوب المعاينة يُقرأ كعقيم بالقيمة 0: لا تحمل أي عينة محتوى موجبًا.",
   "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, not values read from your data. Change them in the grade shell pane.": "خلايا {c} × {c} م وبحث {r} م: إعدادات GeoStrix القياسية لغلاف المحتوى، وليست قيمًا مقروءة من بياناتك. غيّرها في لوحة غلاف المحتوى.",
   "Percentiles of": "المئينات من",
   "of the {n} mineralised samples (≥ {cut})": "من العينات المتمعدنة الـ{n} (≥ {cut})",
@@ -13905,7 +13903,6 @@
   "Mark {code} as an intrusion in 3D Modelling > Modelling codes, then build again: read as a layered rock, only its top would be drawn.": "علّم {code} كمتداخل في النمذجة ثلاثية الأبعاد > رموز النمذجة، ثم ابنِ مجدداً: إن قُرئت صخراً طبقياً فلن تُرسم إلا قمتها.",
   "Mark {code} as overburden in 3D Modelling > Modelling codes, then build again: read as a rock, its top would be drawn, not its base.": "علّم {code} كغطاء في النمذجة ثلاثية الأبعاد > رموز النمذجة، ثم ابنِ مجدداً: إن قُرئت صخراً فستُرسم قمتها لا قاعدتها.",
   "Split {v} into single veins in Modelling codes, or show the set with an Alteration halo (All tools): it is logged about {k} times down each hole.": "قسّم {v} إلى عروق مفردة في رموز النمذجة، أو اعرض المجموعة بهالة تحوّل (كل الأدوات): سُجّل نحو {k} مرات في كل ثقب.",
-  "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}). Change it in the grade shell pane.": "يُقرأ اللباب غير المأخوذ عيّنات في الثقوب المأخوذة كعقيم عند {v} {unit}، نصف أدنى محتوى {el} ({low} {unit}). غيّره في لوحة غلاف المحتوى.",
   "No hole matches. Type part of a hole id, field=value, a test such as year>=2017, length>300 or year=2017..2023, or has:assays / no:assays.": "لا ثقب مطابق. اكتب جزءاً من معرّف ثقب، أو حقل=قيمة، أو اختباراً مثل year>=2017 أو length>300 أو year=2017..2023، أو has:assays / no:assays.",
   "Start a project": "ابدأ مشروعاً",
   "Try it with the example": "جرّبه بالمثال",
@@ -16043,7 +16040,6 @@
   "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.": "خلايا {c} x {c} م: نحو نصف {g} م بين عيّنات الثقوب المتجاورة.",
   "{name} is an open surface of {f} faces, not a closed shell: no volume.": "{name} سطح مفتوح من {f} وجهًا، لا غلاف مغلق: بلا حجم.",
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "استخدم التشغيل خلايا {c} م لا {d} م: عند {d} م تحتاج هذه المنطقة كتلاً أكثر مما تسمح به الميزانية.",
-  "No trend is set, so the shell grows the same way in every direction.": "لم يُحدَّد اتجاه، فينمو الغلاف بالتساوي في كل الاتجاهات.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "تغطي الشبكة فقط الأرض القريبة من المحتويات فوق حد القطع: {n} كتلة لا {d}.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "تغطي الشبكة فقط الأرض القريبة من المحتويات فوق حد القطع: {n} كتلة في {a} مناطق لا {d}.",
   "{n} blocks above the ground interpolated between the collars (no terrain) were left out.": "استُبعدت {n} كتلة فوق الأرض المستكمَلة بين الفوهات (بلا تضاريس).",
@@ -16065,5 +16061,10 @@
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو سجلات المسح أولًا: لا توجد فوهة محمّلة لها طول أو مسح، فلا عمق للشبكة.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو بيانات المسح أولًا: لا توجد بين الفوهات المحمّلة الـ{collars} فوهة لها طول أو مسح، فلا عمق للشبكة.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "{n} عينة فقط فوق حد الكشف الأدنى: عدد قليل جدًا لمعرفة أين تنفصل المحتويات.",
-  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % من العينات عند حد الكشف الأدنى ({f}): يُقرأ حد القطع من البقية."
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % من العينات عند حد الكشف الأدنى ({f}): يُقرأ حد القطع من البقية.",
+  "Closed where the {r} m search ends: there, the volume is the search's.": "مغلق حيث ينتهي البحث البالغ {r} م: هناك يكون الحجم حجم البحث.",
+  "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).": "يُقرأ اللب غير المعيَّن في الثقوب المعيَّنة على أنه عقيم عند {v} {unit}، نصف أدنى محتوى لـ{el} ({low} {unit}).",
+  "No trend is set: the shell grows evenly in every direction.": "لا يوجد اتجاه محدد: ينمو الغلاف بالتساوي في كل الاتجاهات.",
+  "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "يُقرأ اللب غير المعيَّن داخل الثقوب المعيَّنة على أنه عقيم عند 0: لا توجد عينة فوق الصفر.",
+  "It follows the trend helper's trend.": "يتبع اتجاه مساعد الاتجاه."
 }

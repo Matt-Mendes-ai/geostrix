@@ -13434,7 +13434,6 @@
   "Which metal?": "¿Qué metal?",
   "No assays yet: import them (Add data) and this tool reads them.": "Aún no hay ensayes: impórtelos (Añadir datos) y esta herramienta los leerá.",
   "Choose a metal first.": "Elija primero un metal.",
-  "It follows the trend set with the trend helper.": "Sigue la tendencia definida con el asistente de tendencia.",
   "{name}: {v} m³ above the cut-off.": "{name}: {v} m³ sobre la ley de corte.",
   "Part of this shell is closed at the search radius, so its volume depends on that radius as well as on the grades.": "Parte de esta envolvente se cierra en el radio de búsqueda, así que su volumen depende de ese radio además de las leyes.",
   "This is a picture of where the grade is, not a resource estimate. Tonnes and grade-tonnage are in All tools.": "Esto es una imagen de dónde está la ley, no una estimación de recursos. Las toneladas y la curva ley-tonelaje están en Todas las herramientas.",
@@ -13498,7 +13497,6 @@
   "Type the value they take (a detection limit, a background or 0).": "Escriba el valor que toman (un límite de detección, un fondo o 0).",
   "Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).": "El testigo sin muestrear dentro de los sondajes muestreados se lee como desconocido (su elección en el panel de la envolvente de ley).",
   "Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).": "El testigo sin muestrear dentro de los sondajes muestreados se lee como estéril a {v} {unit} (su valor en el panel de la envolvente de ley).",
-  "Unsampled core inside the sampled holes is read as barren at 0: no sample carries a positive grade.": "El testigo sin muestrear dentro de los sondajes muestreados se lee como estéril a 0: ninguna muestra tiene ley positiva.",
   "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, not values read from your data. Change them in the grade shell pane.": "Celdas de {c} x {c} m y una búsqueda de {r} m: los ajustes estándar de GeoStrix para la envolvente de ley, no valores leídos de sus datos. Cámbielos en el panel de la envolvente de ley.",
   "Percentiles of": "Percentiles de",
   "of the {n} mineralised samples (≥ {cut})": "de las {n} muestras mineralizadas (≥ {cut})",
@@ -13905,7 +13903,6 @@
   "Mark {code} as an intrusion in 3D Modelling > Modelling codes, then build again: read as a layered rock, only its top would be drawn.": "Marque {code} como intrusión en Modelado 3D > Códigos de modelado y construya de nuevo: leída como roca estratificada, solo se dibujaría su techo.",
   "Mark {code} as overburden in 3D Modelling > Modelling codes, then build again: read as a rock, its top would be drawn, not its base.": "Marque {code} como cobertura en Modelado 3D > Códigos de modelado y construya de nuevo: leída como roca, se dibujaría su techo, no su base.",
   "Split {v} into single veins in Modelling codes, or show the set with an Alteration halo (All tools): it is logged about {k} times down each hole.": "Divida {v} en vetas individuales en Códigos de modelado, o muestre el conjunto con un Halo de alteración (Todas las herramientas): está registrada unas {k} veces por sondaje.",
-  "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}). Change it in the grade shell pane.": "El testigo sin muestrear en los sondajes muestreados se lee como estéril a {v} {unit}, la mitad de la ley más baja de {el} ({low} {unit}). Cámbielo en el panel de envolvente de ley.",
   "No hole matches. Type part of a hole id, field=value, a test such as year>=2017, length>300 or year=2017..2023, or has:assays / no:assays.": "Ningún sondaje coincide. Escriba parte de un ID de sondaje, campo=valor, una prueba como year>=2017, length>300 o year=2017..2023, o has:assays / no:assays.",
   "Start a project": "Empezar un proyecto",
   "Try it with the example": "Probar con el ejemplo",
@@ -16043,7 +16040,6 @@
   "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.": "Celdas de {c} x {c} m: cerca de la mitad de los {g} m entre muestras de sondajes vecinos.",
   "{name} is an open surface of {f} faces, not a closed shell: no volume.": "{name} es una superficie abierta de {f} caras, no una envolvente cerrada: sin volumen.",
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "La ejecución usó celdas de {c} m, no de {d} m: a {d} m esta zona necesita más bloques de los que permite el presupuesto.",
-  "No trend is set, so the shell grows the same way in every direction.": "No hay tendencia definida, así que la envolvente crece igual en todas las direcciones.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "La grilla cubre solo el terreno cerca de las leyes sobre la ley de corte: {n} bloques, no {d}.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "La grilla cubre solo el terreno cerca de las leyes sobre la ley de corte: {n} bloques en {a} zonas, no {d}.",
   "{n} blocks above the ground interpolated between the collars (no terrain) were left out.": "{n} bloques sobre el terreno interpolado entre los collares (sin terreno) quedaron fuera.",
@@ -16065,5 +16061,10 @@
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importe primero las longitudes de los pozos o los registros de desviación: ningún collar cargado tiene longitud ni desviación, así que la grilla no tiene profundidad.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importe primero las longitudes de los pozos o los datos de desviación: ninguno de los {collars} collares cargados tiene longitud ni desviación, así que la grilla no tiene profundidad.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "Solo {n} muestras sobre el piso de detección: muy pocas para ver dónde se separan las leyes.",
-  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "El {p} % de las muestras está en el piso de detección ({f}): la ley de corte se lee del resto."
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "El {p} % de las muestras está en el piso de detección ({f}): la ley de corte se lee del resto.",
+  "Closed where the {r} m search ends: there, the volume is the search's.": "Cerrado donde termina la búsqueda de {r} m: allí, el volumen es el de la búsqueda.",
+  "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).": "El testigo sin muestrear en los pozos muestreados se lee como estéril a {v} {unit}, la mitad de la ley más baja de {el} ({low} {unit}).",
+  "No trend is set: the shell grows evenly in every direction.": "No hay tendencia: la envolvente crece igual en todas las direcciones.",
+  "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "El testigo sin muestrear dentro de los pozos muestreados se lee como estéril a 0: ninguna muestra supera cero.",
+  "It follows the trend helper's trend.": "Sigue la tendencia del asistente de tendencias."
 }

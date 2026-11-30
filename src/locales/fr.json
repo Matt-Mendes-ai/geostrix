@@ -13434,7 +13434,6 @@
   "Which metal?": "Quel métal ?",
   "No assays yet: import them (Add data) and this tool reads them.": "Pas encore d'analyses : importez-les (Ajouter des données) et cet outil les lira.",
   "Choose a metal first.": "Choisissez d'abord un métal.",
-  "It follows the trend set with the trend helper.": "Il suit la tendance définie avec l'assistant de tendance.",
   "{name}: {v} m³ above the cut-off.": "{name} : {v} m³ au-dessus de la teneur de coupure.",
   "Part of this shell is closed at the search radius, so its volume depends on that radius as well as on the grades.": "Une partie de cette enveloppe se ferme au rayon de recherche : son volume dépend de ce rayon autant que des teneurs.",
   "This is a picture of where the grade is, not a resource estimate. Tonnes and grade-tonnage are in All tools.": "Ceci montre où se trouve la teneur, ce n'est pas une estimation de ressources. Les tonnes et la courbe teneur-tonnage sont dans Tous les outils.",
@@ -13498,7 +13497,6 @@
   "Type the value they take (a detection limit, a background or 0).": "Tapez la valeur qu'ils prennent (une limite de détection, un fond ou 0).",
   "Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme inconnue (votre choix dans le panneau de l'enveloppe de teneur).",
   "Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à {v} {unit} (votre valeur dans le panneau de l'enveloppe de teneur).",
-  "Unsampled core inside the sampled holes is read as barren at 0: no sample carries a positive grade.": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à 0 : aucun échantillon n'a de teneur positive.",
   "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, not values read from your data. Change them in the grade shell pane.": "Cellules de {c} x {c} m et une recherche de {r} m : les réglages standard de GeoStrix pour l'enveloppe de teneur, pas des valeurs lues dans vos données. Modifiez-les dans le panneau de l'enveloppe de teneur.",
   "Percentiles of": "Centiles de",
   "of the {n} mineralised samples (≥ {cut})": "des {n} échantillons minéralisés (≥ {cut})",
@@ -13905,7 +13903,6 @@
   "Mark {code} as an intrusion in 3D Modelling > Modelling codes, then build again: read as a layered rock, only its top would be drawn.": "Marquez {code} comme intrusion dans Modélisation 3D > Codes de modélisation, puis reconstruisez : lue comme roche litée, seul son toit serait dessiné.",
   "Mark {code} as overburden in 3D Modelling > Modelling codes, then build again: read as a rock, its top would be drawn, not its base.": "Marquez {code} comme mort-terrain dans Modélisation 3D > Codes de modélisation, puis reconstruisez : lue comme roche, c'est son toit qui serait dessiné, pas sa base.",
   "Split {v} into single veins in Modelling codes, or show the set with an Alteration halo (All tools): it is logged about {k} times down each hole.": "Séparez {v} en veines uniques dans Codes de modélisation, ou montrez l'ensemble avec un Halo d'altération (Tous les outils) : elle est décrite environ {k} fois par sondage.",
-  "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}). Change it in the grade shell pane.": "La carotte non échantillonnée des sondages échantillonnés est lue comme stérile à {v} {unit}, la moitié de la plus faible teneur en {el} ({low} {unit}). Changez-le dans le panneau d'enveloppe de teneur.",
   "No hole matches. Type part of a hole id, field=value, a test such as year>=2017, length>300 or year=2017..2023, or has:assays / no:assays.": "Aucun sondage ne correspond. Tapez une partie d'identifiant, champ=valeur, un test comme year>=2017, length>300 ou year=2017..2023, ou has:assays / no:assays.",
   "Start a project": "Commencer un projet",
   "Try it with the example": "Essayer avec l'exemple",
@@ -16043,7 +16040,6 @@
   "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.": "Cellules de {c} x {c} m : environ la moitié des {g} m entre échantillons de sondages voisins.",
   "{name} is an open surface of {f} faces, not a closed shell: no volume.": "{name} est une surface ouverte de {f} faces, pas une enveloppe fermée : pas de volume.",
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "Le calcul a utilisé des cellules de {c} m, pas {d} m : à {d} m, cette zone demande plus de blocs que le budget ne le permet.",
-  "No trend is set, so the shell grows the same way in every direction.": "Aucune tendance n'est définie : l'enveloppe croît de la même façon dans toutes les directions.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "La grille ne couvre que le terrain proche des teneurs au-dessus de la coupure : {n} blocs, pas {d}.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "La grille ne couvre que le terrain proche des teneurs au-dessus de la coupure : {n} blocs en {a} zones, pas {d}.",
   "{n} blocks above the ground interpolated between the collars (no terrain) were left out.": "{n} blocs au-dessus du terrain interpolé entre les collets (pas de terrain) ont été écartés.",
@@ -16065,5 +16061,10 @@
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les levés de déviation : aucun collet chargé n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les données de déviation : aucun des {collars} collets chargés n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
   "Only {n} samples above the detection floor: too few to see where the grades split.": "Seulement {n} échantillons au-dessus du plancher de détection : trop peu pour voir où les teneurs se séparent.",
-  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % des échantillons sont au plancher de détection ({f}) : la coupure est lue sur le reste."
+  "{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.": "{p} % des échantillons sont au plancher de détection ({f}) : la coupure est lue sur le reste.",
+  "Closed where the {r} m search ends: there, the volume is the search's.": "Fermé là où s'arrête la recherche de {r} m : à cet endroit, le volume est celui de la recherche.",
+  "Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à {v} {unit}, la moitié de la plus faible teneur en {el} ({low} {unit}).",
+  "No trend is set: the shell grows evenly in every direction.": "Aucune tendance : l'enveloppe croît également dans toutes les directions.",
+  "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à 0 : aucun échantillon n'est au-dessus de zéro.",
+  "It follows the trend helper's trend.": "Elle suit la tendance de l'assistant de tendance."
 }
