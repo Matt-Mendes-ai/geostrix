@@ -24,5 +24,5 @@ test("wired: the modal's note and header line, and the cap advice that no longer
   assert.match(g, /topCutLine\(model\.params, unitL\)/);
   const e = fs.readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(e, /const p99Heavy = p99Removes != null && p99Removes > CAP_WARN_PCT/);
-  assert.match(e, /the usual 97\.5th–99th percentile caps remove \{pct\}% of the metal here/);
+  assert.match(e, /the 97\.5th–99th percentile caps remove \{pct\}% of the metal\./);
 });
