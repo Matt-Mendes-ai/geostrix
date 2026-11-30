@@ -1007,7 +1007,7 @@ export function makeImportPipeline(ctx, h) {
       { const show = sampleLithOnly.shows("custom"); setCustomVisible((p) => ({ ...p, [id]: show })); } // #4039
       setNotices((p) => [...p, evNotes
         ? notice("Added \"{fileName}\" as a layer of depth picks ({rows} rows, {codes}): drawn on the traces, and offered as picks in the Explicit surface tool (one per hole) for a surface such as the base of oxidation.", { fileName, rows: rows.length, codes: [...new Set(rows.map((r) => String(r.value ?? "").trim()).filter(Boolean))].slice(0, 8).join(", ") })
-        : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows))]); // #2338; overlaps: #3211
+        : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows) + leftOutText(data, allRows))]); // #2338; overlaps: #3211; the columns left out, named: #4163
       }
     } else {
       // _src (source filename) is stamped on every row here — TASKS.csv #63: lets the layer inspector

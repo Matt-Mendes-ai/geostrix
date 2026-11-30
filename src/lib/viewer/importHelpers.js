@@ -4,6 +4,7 @@
 import { loadGpkg, SKIP_REASONS } from "./importHelpersCore.js"; // TASKS.csv #3590
 export { SHAPEFILE_SIDECAR, groupShapefileParts, loadGpkg, SKIP_REASONS, codeList } from "./importHelpersCore.js";
 import { guessEpsgFromPrjWkt } from "../reprojectMore.js"; // TASKS.csv #3590
+import { isNullText } from "../nullText.js"; // TASKS.csv #4163
 import { isElementColumn, parseAssayValue } from "../geochemColumns.js"; // TASKS.csv #600; parseAssayValue: #2185; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 // TASKS.csv #552 — the KML / xlsx / shapefile readers load on first use (they were ~20 kB of startup JavaScript)
 const loadKml = () => import("../kml.js");
@@ -71,7 +72,7 @@ export function applyCustomFields(row, r, customFields) {
   customFields.forEach(({ column, name, type }) => {
     if (!column || !name) return;
     const raw = r[column];
-    row[name] = type === "number" ? (raw === "" || raw == null ? null : Number(raw))
+    row[name] = type === "number" ? (raw === "" || raw == null || isNullText(raw) ? null : Number(raw)) // #4163: NULL / NA text is a blank
       : type === "category" ? String(raw ?? "").trim()
       : raw;
   });
