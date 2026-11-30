@@ -208,14 +208,18 @@ export function mcdFromPacked(packed, n, D, opts = {}) {
 // TASKS.csv #3748 — floorShare(symbol) -> the share of the element's results on the file's half-limit floor (lib/floorShare.js): an element mostly
 // on its floor (Ag, Bi, Cd at 84, 84 and 73 % one value) is left out of the defaults like one flagged '<', and those left are ranked by their share
 // on the floor last (spread, not file order, picks among equals)
+// TASKS.csv #4193 — the comment said spread but the sort kept FILE order among equals, so on a clean rock suite the cut at 12 was alphabetical (Al Ba Ca Co Cr Cu Fe K Mg Mn P S, with Mo, Zn,
+// Pb, Ag dropped by position). Equals are now ordered by the spread of their log values (the standard deviation of ln v: what a log-ratio score can tell samples apart by), widest first; file order
+// only decides what is still equal.
 export function defaultMcdElements(rows, elements, { max = 12, minShare = 0.9, maxBdl = 0.25, floorShare = null, maxFloor = 0.25 } = {}) {
   const n = (rows || []).length;
   if (!n) return [];
   const isBdl = (r, s) => (Array.isArray(r.bdl) ? r.bdl.includes(s) : r.qualifiers?.[s] === "<");
   const stats = (elements || []).filter((e) => !e.calculated).map((e) => {
-    let has = 0, bdl = 0;
-    for (const r of rows) { const v = Number(r?.values?.[e.symbol]); if (Number.isFinite(v) && v > 0) { has++; if (isBdl(r, e.symbol)) bdl++; } }
-    return { symbol: e.symbol, share: has / n, bdl: has ? bdl / has : 1, floor: floorShare ? floorShare(e.symbol) || 0 : 0 };
-  }).filter((s) => s.share >= minShare && s.bdl <= maxBdl && s.floor <= maxFloor).sort((a, b) => b.share - a.share || a.bdl + a.floor - (b.bdl + b.floor));
+    let has = 0, bdl = 0, sum = 0, sum2 = 0;
+    for (const r of rows) { const v = Number(r?.values?.[e.symbol]); if (Number.isFinite(v) && v > 0) { has++; if (isBdl(r, e.symbol)) bdl++; const l = Math.log(v); sum += l; sum2 += l * l; } }
+    const mean = has ? sum / has : 0, spread = has > 1 ? Math.sqrt(Math.max(0, sum2 / has - mean * mean)) : 0;
+    return { symbol: e.symbol, share: has / n, bdl: has ? bdl / has : 1, floor: floorShare ? floorShare(e.symbol) || 0 : 0, spread };
+  }).filter((s) => s.share >= minShare && s.bdl <= maxBdl && s.floor <= maxFloor).sort((a, b) => b.share - a.share || a.bdl + a.floor - (b.bdl + b.floor) || b.spread - a.spread);
   return stats.slice(0, Math.max(0, Math.min(max, Math.floor(n / 5)))).map((s) => s.symbol);
 }
