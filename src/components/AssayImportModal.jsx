@@ -12,7 +12,7 @@ import { pointReadings } from "../lib/pxrfPoints.js"; // TASKS.csv #1653
 import { pxrfSignature } from "../lib/pxrfSignature.js"; // TASKS.csv #2198
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2391 — the row filter of the drillhole import (#2330), here too
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
-import { assayTextColumns, assayUsedColumns, chosenExtraColumns } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
+import { assayTextColumns, assayUsedColumns, chosenExtraColumns, emptyColumn } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 
@@ -27,6 +27,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // TASKS.csv #3728 — the text columns kept with each sample (Zone, Target): offered, the groupable ones ticked
   const extraOffer = useMemo(() => assayTextColumns(modal.headers || [], modal.allRows || [], assayUsedColumns(modal.mapping, modal.qc, modal.elements)), [modal.headers, modal.allRows, modal.mapping, modal.qc, modal.elements]);
   const extraTicked = chosenExtraColumns(modal, extraOffer);
+  const holeEmpty = useMemo(() => emptyColumn(modal.allRows, modal.mapping?.hole_id), [modal.allRows, modal.mapping?.hole_id]); // TASKS.csv #4195
   // TASKS.csv #3923 — the numeric columns that are not chemical elements (AuEq_gpt, TREO_ppm ...): offered as assays of their own, kept as supplied
   const others = useMemo(() => (modal.format === "wide" ? otherNumericColumns(modal.headers || [], modal.allRows || [], assayUsedColumns(modal.mapping, modal.qc, modal.elements)) : []), [modal.format, modal.headers, modal.allRows, modal.mapping, modal.qc, modal.elements]);
   const [showOthers, setShowOthers] = useState(null); // null: open when the file has an equivalent or a total, else closed
@@ -156,6 +157,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               </select>
             </div>
           ))}
+          {holeEmpty && <div role="status" data-hole-empty style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{tr("{col} is empty on every row: only rows marked standard, blank or duplicate are kept (as QC).", { col: modal.mapping.hole_id })}</div>}
 
           {/* TASKS.csv #1653 — pXRF points: every From equals its To */}
           {modal.isPxrf && pts.allPoints && (

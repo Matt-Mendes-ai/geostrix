@@ -16168,5 +16168,10 @@
   "Needs the target, azimuth and dip.": "Precisa do alvo, do azimute e do mergulho.",
   "No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.": "Nenhum furo cabe: {t} de {n} são gêmeos e {b} estão além da perfuração. Aumente o comprimento máx. ou adicione um local.",
   "Write -62.5 with a point.": "Escreva -62.5 com ponto.",
-  "Terrain here: {g} m.": "Terreno aqui: {g} m."
+  "Terrain here: {g} m.": "Terreno aqui: {g} m.",
+  "{col} is empty on every row: only rows marked standard, blank or duplicate are kept (as QC).": "{col} está vazia em todas as linhas: só são mantidas as linhas marcadas como padrão, branco ou duplicata (como QC).",
+  "{n} duplicate(s) paired with the sample before them: the file names no parent.": "{n} duplicata(s) pareada(s) com a amostra anterior: o arquivo não indica a amostra original.",
+  "Not matched: {ids}.": "Sem correspondência: {ids}.",
+  "{n} result(s) marked below detection, as the certificates say.": "{n} resultado(s) marcado(s) abaixo do limite de detecção, como indicam os certificados.",
+  "Mark {n} result(s) below detection (the certificates say '<')": "Marcar {n} resultado(s) abaixo do limite de detecção (os certificados dizem '<')"
 }

@@ -6,6 +6,7 @@
 import { isElementColumn, isLoiHeader } from "./geochem.js";
 import { SURFACE_ATTR_MAX_DISTINCT, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated } from "./geochemColumns.js";
 import { dateColumnReader } from "./dateColumns.js";
+import { isNullText } from "./nullText.js";
 import { isDateHeader } from "./collarAttrs.js"; // TASKS.csv #4161
 
 // a column is text when under 80 % of its filled cells (of the first 500 rows) read as numbers: numeric columns the import does not read are
@@ -43,6 +44,8 @@ export function chosenExtraColumns(modal, cols) {
   const offered = new Set((cols || []).map((c) => c.col));
   return (Array.isArray(modal?.extraCols) ? modal.extraCols : defaultExtraColumns(cols)).filter((c) => offered.has(c));
 }
+// TASKS.csv #4195 (the Kendal QAQC sheet has a Hole_ID column and no hole in it) — a mapped column with nothing in any row (blank, or a null word)
+export const emptyColumn = (rows, h) => !!h && (rows || []).length > 0 && rows.every((r) => isNullText(r?.[h]) || String(r?.[h] ?? "").trim() === "");
 // one sample's kept fields -> { attrs } | {} (the surface samples' rule: trimmed text, the key on one line, 500 characters at most)
 export const assayAttrs = (row, cols, readers) => (cols?.length ? (readers?.size ? surfaceAttrsDated(row, cols, readers) : surfaceAttrs(row, cols)) : {}); // readers: the date columns as ISO dates (#4161)
 // the kept columns that read as dates -> { readers, ambiguous } (lib/geochemColumns surfaceDateReaders: the collar and surface samples' rule)

@@ -36,6 +36,8 @@ import { elementColumnStats } from "../lib/assayColumnScan.js"; // TASKS.csv #21
 const ELEMENT_SCAN_CHUNKED_ROWS = 50000; // #2164 — below this the element columns are counted at once
 import { saveFile, loadSampleFiles } from "../lib/desktop.js"; // loadSampleFiles: TASKS.csv #391
 import { assayImportFindings } from "../lib/assayImportFindings.js"; // TASKS.csv #2498
+import { idsText } from "../lib/certificateFlags.js"; // TASKS.csv #4195
+import { duplicateParents } from "../lib/duplicateParents.js"; // TASKS.csv #4195
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, assayDateReaders } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { equivalentFromInputs, suggestedBase } from "../lib/equivalentElement.js"; // TASKS.csv #3923 — the metal equivalent from typed prices
@@ -602,7 +604,7 @@ export default function GeochemModule() {
     const noCert = assaysWithoutCertificate(all.rows, assays, (a) => !isPxrfRow(a) && classifyQAQCRow(a) === "regular"); // #2024 — the drill side
     const sheetCerts = sheetCertificatesNotGiven(assays, parsed.map((p) => p.meta), (a) => !isPxrfRow(a) && classifyQAQCRow(a) === "regular"); // #2764
     if (!join.matched.length) {
-      setNotices((p) => [...p, errorNotice(tr("None of the {rows} certificate samples matches a loaded assay's sample id{v}.{surf}", { rows: all.rows.length.toLocaleString(), surf: surfaceSamples.length ? tr(" For surface samples, use Surface QAQC.") /* #4158 (5) */ : "", v: join.assaysWithoutId ? tr(" ({assaysWithoutId} assay rows carry no sample id — import the drill samples with their sample-number column)", { assaysWithoutId: join.assaysWithoutId.toLocaleString() }) : "" }))]);
+      setNotices((p) => [...p, errorNotice(tr("None of the {rows} certificate samples matches a loaded assay's sample id{v}.{surf}", { rows: all.rows.length.toLocaleString(), surf: surfaceSamples.length ? tr(" For surface samples, use Surface QAQC.") /* #4158 (5) */ : "", v: join.assaysWithoutId ? tr(" ({assaysWithoutId} assay rows carry no sample id — import the drill samples with their sample-number column)", { assaysWithoutId: join.assaysWithoutId.toLocaleString() }) : "" }) + (join.unmatched.length ? " " + tr("Not matched: {ids}.", { ids: idsText(join.unmatched.map((u) => u.sample_id)) }) : "") /* #4195 */)]);
       return;
     }
     const columns = parsed.flatMap((p) => p.columns).filter((c, i, a) => a.findIndex((x) => x.header === c.header) === i);
@@ -750,7 +752,8 @@ export default function GeochemModule() {
     const extraCols = chosenExtraColumns(modal, extraOffer), extraLeft = extraOffer.map((c) => c.col).filter((c) => !extraCols.includes(c));
     const assayDates = assayDateReaders(allRows, extraCols); // #4161 — a date column kept as ISO dates, with its year
     if (assayDates.ambiguous.length) setNotices((p) => [...p, tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day.", { fileName: modal.fileName, cols: assayDates.ambiguous.join(", ") })]);
-    const tagQC = (out, r) => Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols, assayDates.readers));
+    const dupParent = duplicateParents(allRows, qcCols); // TASKS.csv #4195 — a duplicate with no parent column pairs with the sample just before it
+    const tagQC = (out, r) => { Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols, assayDates.readers)); if (dupParent.has(r) && !out.parent_id) { out.parent_id = dupParent.get(r); } return out; };
     let rows = [];
     // TASKS.csv #508 — Number("") / Number(null) is 0, so a blank from or to used to become a phantom 0 m
     // interval (a real 2-3 m @ 10 g/t read as 5.5 g/t once averaged with it). Such rows are skipped and counted.
@@ -960,6 +963,7 @@ export default function GeochemModule() {
       replaceHoles.length ? tr("Replaced the assays of {n} hole(s) whose sample intervals changed ({holes}).", { n: replaceHoles.length, holes: more(replaceHoles, 6) }) : null, // #530
       changed.length && !replaceHoles.length ? tr("{n} hole(s) kept their old intervals beside this file's different ones ({holes}) — Data QC lists the overlaps.", { n: changed.length, holes: more(changed, 6) }) : null, // #530
       skippedNoDepth ? tr("{n} row(s) skipped: no hole id, or a blank / non-numeric from or to depth.", { n: skippedNoDepth }) : null, // #508
+      dupParent.size ? tr("{n} duplicate(s) paired with the sample before them: the file names no parent.", { n: dupParent.size }) : null, // #4195
       qcNoDepth.standard + qcNoDepth.blank + qcNoDepth.duplicate ? tr("{n} QC insert(s) without depths kept for QAQC ({s} standard(s), {b} blank(s), {d} duplicate(s)).", { n: qcNoDepth.standard + qcNoDepth.blank + qcNoDepth.duplicate, s: qcNoDepth.standard, b: qcNoDepth.blank, d: qcNoDepth.duplicate }) : null, // #1661
       methodJoined.size ? tr("Method columns joined (a sample's value from the first column that has one): {list}.", { list: [...methodJoined].map(([sym, m]) => `${sym} +${[...m.values()].reduce((t, n) => t + n, 0).toLocaleString()} (${[...m].map(([h, n]) => `${h} ${n.toLocaleString()}`).join(", ")})`).join("; ") }) : "", // #2328
       methodKept.size ? tr("Other method results kept beside the element's for QAQC > Method pairs: {list}.", { list: [...methodKept].map(([sym, m]) => `${sym}: ${[...m].map(([h, n]) => `${h} ${n.toLocaleString()}`).join(", ")}`).join("; ") }) : "", // #2629
