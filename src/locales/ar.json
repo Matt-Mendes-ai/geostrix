@@ -982,7 +982,6 @@
   "OB": "غطاء",
   "No lithology codes loaded yet — import a litho CSV first.": "لا رموز ليثولوجية محمّلة بعد — استورد ملف CSV لليثولوجيا أولًا.",
   "Fence / panel diagram…": "مخطط السياج / اللوحة…",
-  "No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project.": "لا فترات ليثولوجية محمّلة — استوردها في تبويب StrixViewer (إضافة طبقة › الليثولوجيا)، أو حمّل المشروع التجريبي.",
   "Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points": "تغذية التشغيل أيضًا، كنقاط واجهة إضافية، بالتماسات المرسومة في المقاطع (رسم التماس العلوي، في نافذة المقطع) الموسومة كتماس علوي لهذه الوحدة",
   "Include drawn cross-section contacts": "تضمين التماسات المرسومة في المقاطع",
   "Choose a unit…": "اختر وحدة…",
@@ -13397,7 +13396,6 @@
   "Choose the fault measurements first.": "اختر قياسات الفالق أولًا.",
   "Only {n} {v} picks with a dip and a direction: a fault surface needs three or more.": "{n} قياسات فقط من {v} لها ميل واتجاه: يحتاج سطح الفالق إلى ثلاثة أو أكثر.",
   "{n} {v} picks in {h} holes, with their dips and directions: the surface is fitted through them.": "{n} قياسات من {v} في {h} ثقوب، بميولها واتجاهاتها: يُلاءَم السطح عبرها.",
-  "To make the other models stop at this fault, open Change these: the Structural modelling pane sets which models it cuts.": "لكي تتوقف النماذج الأخرى عند هذا الفالق، افتح «غيّر هذه»: تحدد لوحة النمذجة البنيوية النماذج التي يقطعها.",
   "Grade model": "نموذج المحتوى",
   "Set a trend": "حدّد اتجاهًا",
   "Where the metal is, as a shell above a cut-off.": "أين يوجد المعدن، كغلاف فوق حد القطع.",
@@ -13599,7 +13597,6 @@
   "No logs: step 6 needs none.": "لا أوصاف: الخطوة 6 لا تحتاج إليها.",
   "Map match: {pct}": "مطابقة الخريطة: {pct}",
   "Log match: {pct}": "مطابقة الأوصاف: {pct}",
-  "Cells {x} m, holes {s} m apart: model less.": "خلايا {x} م، ثقوب تفصلها {s} م: نمذج أقل.",
   "Add logs, a map or assays.": "أضف أوصافًا أو خريطة أو تحاليل.",
   "Needs a model, alteration or assays.": "يحتاج إلى نموذج أو تحول أو تحاليل.",
   "Needs contacts in three holes.": "يحتاج إلى حدود في ثلاثة ثقوب.",
@@ -13639,7 +13636,6 @@
   "No terrain yet.": "لا توجد تضاريس بعد.",
   "Add logs, a map or assays first.": "أضف أولًا أوصاف الحفر أو خريطة أو تحاليل.",
   "Not needed for this data.": "غير مطلوب لهذه البيانات.",
-  "Cells of {x} m suit holes {s} m apart.": "خلايا بحجم {x} م تناسب ثقوبًا تفصلها {s} م.",
   "Needs contacts in three logged holes.": "يحتاج إلى حدود في ثلاثة ثقوب حفر موصوفة.",
   "{code} starts {n} of {h} holes: the cover.": "{code} يبدأ {n} من {h} ثقبًا: الغطاء.",
   "{code} lies inside another rock in {n} of {h} holes.": "{code} يقع داخل صخرة أخرى في {n} من {h} ثقبًا.",
@@ -16168,5 +16164,9 @@
   "Needs the target, azimuth and dip.": "يتطلب الهدف والسمت والميل.",
   "No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.": "لا ثقب يناسب: {t} من {n} توائم و{b} خارج نطاق الحفر. ارفع الطول الأقصى أو أضف موقعًا.",
   "Write -62.5 with a point.": "اكتب -62.5 بنقطة.",
-  "Terrain here: {g} m.": "التضاريس هنا: {g} م."
+  "Terrain here: {g} m.": "التضاريس هنا: {g} م.",
+  "No lithology log yet: import one (Add data).": "لا يوجد سجل صخري بعد: استورد واحدًا (إضافة بيانات).",
+  "Cells {x} m, holes {s} m apart at half depth: model less.": "خلايا {x} م، والثقوب متباعدة {s} م عند منتصف العمق: نمذج أقل.",
+  "Cells of {x} m suit holes {s} m apart at half depth.": "خلايا {x} م تناسب ثقوبًا متباعدة {s} م عند منتصف العمق.",
+  "Which models stop at this fault: Change these (Structural modelling).": "أي النماذج تتوقف عند هذا الصدع: غيّر هذه (النمذجة البنيوية)."
 }

@@ -14,7 +14,7 @@ export default function CorrelationPane({ SurfaceGeologyProjection, collars, emp
   return (<>
 {toolPane === "correlation" && (<>
         {paneHeader("Section correlation", GitCompare, "model", true /* #4070 */)}
-        {!litho_units.length && emptyPaneHint(tr("No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project."))}{/* TASKS.csv #3606 — said first, as Implicit surface does */}
+        {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}{/* TASKS.csv #3606 — said first, as Implicit surface does */}
         <StepPane id="correlation" label={tr("Section correlation")}
           steps={[
             { key: "fence", label: tr("Fence"), question: tr("Which panel?"), body: (

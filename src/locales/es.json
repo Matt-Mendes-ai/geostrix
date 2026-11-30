@@ -982,7 +982,6 @@
   "OB": "CB",
   "No lithology codes loaded yet — import a litho CSV first.": "Aún no hay códigos litológicos cargados — primero importe un CSV de litología.",
   "Fence / panel diagram…": "Diagrama de cercas / panel…",
-  "No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project.": "No hay intervalos litológicos cargados — impórtelos en la pestaña StrixViewer (Agregar capa › Litología) o cargue el proyecto de ejemplo.",
   "Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points": "También alimentar la corrida con los contactos dibujados en secciones (Dibujar contacto superior, en la ventana de sección) marcados como contacto superior de esta unidad, como puntos de interfaz adicionales",
   "Include drawn cross-section contacts": "Incluir los contactos dibujados en secciones",
   "Choose a unit…": "Elija una unidad…",
@@ -13397,7 +13396,6 @@
   "Choose the fault measurements first.": "Elija primero las mediciones de la falla.",
   "Only {n} {v} picks with a dip and a direction: a fault surface needs three or more.": "Solo {n} mediciones de {v} con buzamiento y dirección: una superficie de falla necesita tres o más.",
   "{n} {v} picks in {h} holes, with their dips and directions: the surface is fitted through them.": "{n} mediciones de {v} en {h} sondajes, con sus buzamientos y direcciones: la superficie se ajusta a través de ellas.",
-  "To make the other models stop at this fault, open Change these: the Structural modelling pane sets which models it cuts.": "Para que los otros modelos se detengan en esta falla, abra Cambiar esto: el panel Modelado estructural define qué modelos corta.",
   "Grade model": "Modelo de ley",
   "Set a trend": "Definir una tendencia",
   "Where the metal is, as a shell above a cut-off.": "Dónde está el metal, como una envolvente sobre una ley de corte.",
@@ -13599,7 +13597,6 @@
   "No logs: step 6 needs none.": "Sin logueos: el paso 6 no los necesita.",
   "Map match: {pct}": "Coincidencia con el mapa: {pct}",
   "Log match: {pct}": "Coincidencia con los logueos: {pct}",
-  "Cells {x} m, holes {s} m apart: model less.": "Celdas de {x} m, sondajes a {s} m: modele menos.",
   "Add logs, a map or assays.": "Agregue logueos, un mapa o ensayes.",
   "Needs a model, alteration or assays.": "Necesita un modelo, alteración o ensayes.",
   "Needs contacts in three holes.": "Necesita contactos en tres sondajes.",
@@ -13639,7 +13636,6 @@
   "No terrain yet.": "Aún sin terreno.",
   "Add logs, a map or assays first.": "Primero agregue logueos, un mapa o ensayes.",
   "Not needed for this data.": "No se necesita con estos datos.",
-  "Cells of {x} m suit holes {s} m apart.": "Celdas de {x} m adecuadas para sondajes a {s} m.",
   "Needs contacts in three logged holes.": "Necesita contactos en tres sondajes logueados.",
   "{code} starts {n} of {h} holes: the cover.": "{code} inicia {n} de {h} sondajes: la cobertura.",
   "{code} lies inside another rock in {n} of {h} holes.": "{code} está dentro de otra roca en {n} de {h} sondajes.",
@@ -16168,5 +16164,9 @@
   "Needs the target, azimuth and dip.": "Necesita el objetivo, el azimut y el buzamiento.",
   "No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.": "Ningún sondaje cabe: {t} de {n} son gemelos y {b} quedan fuera del alcance de la perforación. Suba el largo máx. o agregue un sitio.",
   "Write -62.5 with a point.": "Escriba -62.5 con punto.",
-  "Terrain here: {g} m.": "Topografía aquí: {g} m."
+  "Terrain here: {g} m.": "Topografía aquí: {g} m.",
+  "No lithology log yet: import one (Add data).": "Aún no hay registro de litología: importe uno (Añadir datos).",
+  "Cells {x} m, holes {s} m apart at half depth: model less.": "Celdas de {x} m, pozos a {s} m entre sí a media profundidad: modele menos.",
+  "Cells of {x} m suit holes {s} m apart at half depth.": "Celdas de {x} m convienen a pozos a {s} m entre sí a media profundidad.",
+  "Which models stop at this fault: Change these (Structural modelling).": "Qué modelos se detienen en esta falla: Cambiar estos (Modelado estructural)."
 }

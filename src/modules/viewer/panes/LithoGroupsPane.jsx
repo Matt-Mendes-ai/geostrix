@@ -19,7 +19,7 @@ export default function LithoGroupsPane({ addLithoGroup, askPrompt, emptyPaneHin
 {toolPane === "groups" && (<>
         {paneHeader("Lithology groups", Group, "model", true /* #4070 */)}
         <StepPane id="groups" label={tr("Lithology groups")}
-          top={<>{!litho_units.length && emptyPaneHint(tr("No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project."))}{/* TASKS.csv #3606 — said first, as Implicit surface does */}</>}
+          top={<>{!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}{/* TASKS.csv #3606 — said first, as Implicit surface does */}</>}
           steps={[
             { key: "groups", label: tr("Groups"), question: tr("Which codes belong together?"), hint: tr("Lump codes logged differently for the same real unit (e.g. andesite + basalt) into one modelled unit. Raw intervals keep their own colours in 3D."), body: (<>
         {lithoGroups.length === 0 && (

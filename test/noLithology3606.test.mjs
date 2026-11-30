@@ -7,7 +7,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 
 test("the three panes lead with the no-lithology line; the cluster note says 'holes' with nothing logged", () => {
   const m = modellingPanesSource().replace(/\r\n/g, "\n");
-  const LINE = '{!litho_units.length && emptyPaneHint(tr("No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project."))}{/* TASKS.csv #3606';
+  const LINE = '{!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards\' one door */)}{/* TASKS.csv #3606';
   for (const title of ["Modelling codes", "Lithology groups", "Section correlation"]) {
     const i = m.indexOf(`{paneHeader("${title}",`);
     assert.ok(i > 0, title);

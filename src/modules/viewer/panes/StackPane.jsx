@@ -26,7 +26,7 @@ export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUn
           return (
             <StepPane id="stack" label={tr("Stratigraphic stack")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
-                {!litho_units.length && emptyPaneHint(tr("No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project."))}</>}
+                {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
                 { key: "units", label: tr("Units"), question: tr("Which units, youngest first?"), body: (<>
         {leftOutNote}

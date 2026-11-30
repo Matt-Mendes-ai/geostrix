@@ -982,7 +982,6 @@
   "OB": "MT",
   "No lithology codes loaded yet — import a litho CSV first.": "Aucun code lithologique chargé — importez d'abord un CSV de lithologie.",
   "Fence / panel diagram…": "Diagramme en clôture / panneau…",
-  "No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project.": "Aucun intervalle lithologique chargé — importez-les dans l'onglet StrixViewer (Ajouter une couche › Lithologie), ou chargez le projet exemple.",
   "Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points": "Fournir aussi à l'exécution, comme points d'interface supplémentaires, les contacts dessinés en coupe (Tracer le contact supérieur, dans la fenêtre de coupe) marqués comme contact supérieur de cette unité",
   "Include drawn cross-section contacts": "Inclure les contacts dessinés en coupe",
   "Choose a unit…": "Choisir une unité…",
@@ -13397,7 +13396,6 @@
   "Choose the fault measurements first.": "Choisissez d'abord les mesures de la faille.",
   "Only {n} {v} picks with a dip and a direction: a fault surface needs three or more.": "Seulement {n} mesures {v} avec un pendage et une direction : une surface de faille en demande trois ou plus.",
   "{n} {v} picks in {h} holes, with their dips and directions: the surface is fitted through them.": "{n} mesures {v} dans {h} sondages, avec leurs pendages et directions : la surface est ajustée à travers elles.",
-  "To make the other models stop at this fault, open Change these: the Structural modelling pane sets which models it cuts.": "Pour que les autres modèles s'arrêtent à cette faille, ouvrez Modifier ces choix : le panneau Modélisation structurale définit quels modèles elle recoupe.",
   "Grade model": "Modèle de teneur",
   "Set a trend": "Définir une tendance",
   "Where the metal is, as a shell above a cut-off.": "Où se trouve le métal, sous forme d'enveloppe au-dessus d'une teneur de coupure.",
@@ -13599,7 +13597,6 @@
   "No logs: step 6 needs none.": "Aucune description : l'étape 6 n'en a pas besoin.",
   "Map match: {pct}": "Concordance avec la carte : {pct}",
   "Log match: {pct}": "Concordance avec les descriptions : {pct}",
-  "Cells {x} m, holes {s} m apart: model less.": "Cellules de {x} m, sondages à {s} m : modélisez moins.",
   "Add logs, a map or assays.": "Ajoutez des descriptions, une carte ou des analyses.",
   "Needs a model, alteration or assays.": "Il faut un modèle, de l'altération ou des analyses.",
   "Needs contacts in three holes.": "Il faut des contacts dans trois sondages.",
@@ -13639,7 +13636,6 @@
   "No terrain yet.": "Pas encore de terrain.",
   "Add logs, a map or assays first.": "Ajoutez d'abord des descriptions, une carte ou des analyses.",
   "Not needed for this data.": "Inutile avec ces données.",
-  "Cells of {x} m suit holes {s} m apart.": "Des cellules de {x} m conviennent à des sondages à {s} m.",
   "Needs contacts in three logged holes.": "Il faut des contacts dans trois sondages décrits.",
   "{code} starts {n} of {h} holes: the cover.": "{code} commence {n} des {h} sondages : la couverture.",
   "{code} lies inside another rock in {n} of {h} holes.": "{code} se trouve dans une autre roche dans {n} des {h} sondages.",
@@ -16168,5 +16164,9 @@
   "Needs the target, azimuth and dip.": "Nécessite la cible, l'azimut et le pendage.",
   "No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.": "Aucun sondage ne convient : {t} sur {n} sont des jumeaux et {b} au-delà des forages. Augmentez la longueur max. ou ajoutez un site.",
   "Write -62.5 with a point.": "Écrivez -62.5 avec un point.",
-  "Terrain here: {g} m.": "Terrain ici : {g} m."
+  "Terrain here: {g} m.": "Terrain ici : {g} m.",
+  "No lithology log yet: import one (Add data).": "Pas encore de log de lithologie : importez-en un (Ajouter des données).",
+  "Cells {x} m, holes {s} m apart at half depth: model less.": "Cellules de {x} m, sondages à {s} m les uns des autres à mi-profondeur : modélisez moins.",
+  "Cells of {x} m suit holes {s} m apart at half depth.": "Des cellules de {x} m conviennent à des sondages à {s} m les uns des autres à mi-profondeur.",
+  "Which models stop at this fault: Change these (Structural modelling).": "Quels modèles s'arrêtent à cette faille : Modifier ceux-ci (Modélisation structurale)."
 }

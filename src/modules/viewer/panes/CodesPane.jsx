@@ -10,7 +10,7 @@ export default function CodesPane({ emptyPaneHint, litho_units, mcodesPane, pane
   return (<>
 {toolPane === "mcodes" && (<>
         {paneHeader("Modelling codes", Waypoints, "model", true /* #4070: the run messages as one line */)}
-        {!litho_units.length && emptyPaneHint(tr("No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project."))}{/* TASKS.csv #3606 — said first, as Implicit surface does */}
+        {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}{/* TASKS.csv #3606 — said first, as Implicit surface does */}
         <Suspense fallback={null}>        {mcodesPane(null)}</Suspense>
         </>)}
   </>);

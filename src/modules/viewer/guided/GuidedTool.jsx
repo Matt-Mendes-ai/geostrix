@@ -33,6 +33,8 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // A tool may bring its own automatic settings (#3909): auto(ctx, value) -> an autoResult, prepare(api, values) to put them in place, ready(api,
 // values) once they have rendered, result(builtSurfaces) for extra lines, actions [{ label, run(api) }]; without them the model's size and
 // detail come from autoSurface on the tool's contacts.
+// TASKS.csv #4260 (10) — a second guided build put a second 'Base of …' beside the first: the surfaces each card built this session, by card and name
+const builtByCard = new Map();
 export default function GuidedTool({ tool: toolId, setTool, api }) {
   const store = useStore() || {};
   const rows = store.layers?.litho || [];
@@ -115,6 +117,11 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
     if (!r) return;
     running.current = null;
     const p = r.p, made = (surfacesRef.current || []).filter((s) => !p.before.has(s.id));
+    // #4260 (10) — the card's own earlier surface of a name it built again goes (one it built, by id; never one made by hand)
+    const now = new Set((surfacesRef.current || []).map((s) => s.id)), madeIds = new Set(made.map((s) => s.id));
+    const old = made.map((s) => builtByCard.get(`${tool.id}|${s.name}`)).filter((id) => id && !madeIds.has(id) && now.has(id));
+    for (const s of made) builtByCard.set(`${tool.id}|${s.name}`, s.id);
+    if (old.length) api.removeSurfaces?.(old);
     setOut(made.length
       ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });

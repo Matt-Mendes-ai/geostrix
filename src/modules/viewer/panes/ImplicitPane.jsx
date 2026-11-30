@@ -21,7 +21,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
           return (
             <StepPane id="implicit" label={tr("Implicit surface")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
-                {!litho_units.length && emptyPaneHint(tr("No lithology intervals loaded — import them on the StrixViewer tab (Add layer › Lithology), or load the sample project."))}</>}
+                {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
                 { key: "unit", label: tr("Unit"), question: tr("Which unit's top?"), hint: tr("Models one unit's top contact from litho intervals with GemPy (Python engine), oriented by structure picks or, without them, by the contacts' own shape."), body: (<>
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
