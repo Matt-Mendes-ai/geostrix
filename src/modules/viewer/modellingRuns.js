@@ -2170,7 +2170,10 @@ export function createModellingRuns(ctx, mcRef) {
   const runAlterationModel = (target, bodyOpts = {}, source = null) => {
     if (!target) return;
     const isCode = String(target).startsWith("mcode:");
-    const customSrc = !isCode && source?.layer?.startsWith("custom:") ? (customLayers || []).find((c) => String(c.id) === source.layer.slice(7)) || null : null;
+    // TASKS.csv #4210 — "points:<id>": a point log's numeric field (target), altered at or above source.min (lib/pointFlagHalo.js)
+    const pointSrc = !isCode && source?.layer?.startsWith("points:") ? (customLayers || []).find((c) => String(c.id) === source.layer.slice(7)) || null : null;
+    const pointMin = pointSrc ? (Number.isFinite(Number(source.min)) && source.min !== "" && source.min != null ? Number(source.min) : 1) : null;
+    const customSrc = !isCode && source?.layer?.startsWith("custom:") ? (customLayers || []).find((c) => String(c.id) === source.layer.slice(7)) || null : pointSrc;
     const minField = !isCode && source?.field && Number.isFinite(Number(source.min)) ? { field: source.field, min: Number(source.min), vocab: !!source.vocab, label: source.minLabel || null } : null; // vocab, label: #2230
     const anisotropy = trendWarp(isCode ? "implicit" : "alteration"); // TASKS.csv #650
     const searchSetting = isCode ? bodyOpts.search || 0 : alterationSearchRadius, cellSetting = isCode ? bodyOpts.cell || 0 : alterationCellSize;
@@ -2187,7 +2190,7 @@ export function createModellingRuns(ctx, mcRef) {
     // its envelope. The intensity floor stays in the name (it defines the body); the source layer is a setting (params.sourceLayer), and
     // repeats are told apart by the settings that differ (lib/viewer/surfaceLabels.js).
     const head = sourceKey === "vein" ? "Vein set envelope" : sourceKey === "alt" && !customSrc ? "Alteration halo" : "Envelope";
-    const label = `${head}: ${altValue}${minField ? ` (${minField.field} ≥ ${minField.vocab ? (minField.label || minField.min) : minField.min})` : ""}`; // #1574; vein: #2050
+    const label = `${head}: ${altValue}${minField ? ` (${minField.field} ≥ ${minField.vocab ? (minField.label || minField.min) : minField.min})` : pointSrc ? ` (≥ ${pointMin})` : ""}`; // #1574; vein: #2050; points: #4210
     setAlterationBusy(true);
     ownTask(label).set(20); // #2379
     const job = beginJob(label); // TASKS.csv #3953
@@ -2199,7 +2202,8 @@ export function createModellingRuns(ctx, mcRef) {
         const { marchingCubes } = await import("../../lib/marchingCubes.js"); // #476 — loaded on first use
         const { samplePointsFromIntervals } = await import("../../lib/estimation.js"); // #552 — on demand
         const { runEstimation } = await import("../../lib/estimationClient.js"); // #520 — the grid runs in a worker
-        const altRows = ((customSrc ? (modelArea === "checked" ? restrictRowsToHoles(customSrc.rows || [], visibleHoles) /* #2535 — a custom layer is not in the area-restricted layers */ : customSrc.rows) : layers[sourceKey]) || []).filter((r) => r.hole_id != null && r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from)); // customSrc: #1574
+        const srcRows = customSrc ? (modelArea === "checked" ? restrictRowsToHoles(customSrc.rows || [], visibleHoles) /* #2535 — a custom layer is not in the area-restricted layers */ : customSrc.rows) : null;
+        const altRows = ((pointSrc ? (await import("../../lib/pointFlagHalo.js")).pointFlagIntervals(srcRows, altValue, pointMin) /* #4210 */ : customSrc ? srcRows : layers[sourceKey]) || []).filter((r) => r.hole_id != null && r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from)); // customSrc: #1574
         // TASKS.csv #52 (c) — an active intercept set restricts the TARGET picks only. The zeros (every
         // other logged alteration interval) are what close the envelope (#272), so filtering those by a
         // set the user built to describe the target would open the halo up instead of narrowing it.
@@ -2417,6 +2421,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const params = {
           tool: isCode ? "unit body (indicator envelope)" : "alteration halo (indicator envelope)", target: altValue, isoLevel: iso,
           sourceLayer: customSrc ? customSrc.name : isCode ? "Modelling codes" : SOURCE_NAME[sourceKey] || sourceKey, // #2782
+          ...(pointSrc ? { pointReadings: { field: altValue, alteredAtLeast: pointMin } } : {}), // #4210
           ...(minField ? { intensityFloor: { field: minField.field, atLeast: minField.vocab ? (minField.label || minField.min) : minField.min, ...(minField.vocab ? { rank: minField.min, scale: INTENSITY_SCALE } : {}) } } : {}), // #2230 ...(bodies.count > 1 ? { bodies: bodies.count, keptLargestOnly: !!bodyOpts.largest } : {}), // #1339
           method: "idw2", searchRadiusM: radius, searchRadiusAuto: !(searchSetting > 0),
           ...(anisotropy.enabled ? { searchEllipsoidM: [1, scl.major / scl.semiMajor, scl.major / scl.minor].map((f) => Math.round(radius * f * 10) / 10) } : {}), // #656

@@ -16077,5 +16077,11 @@
   "{p} % of it is over {d} m from the logs.": "{p} % se trouve à plus de {d} m des diagraphies.",
   "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % se trouve à plus d'un espacement entre sondages ({s} m) des diagraphies.",
   "{v} is logged in {n} holes, as another code is, over the most metres ({m} m).": "{v} est décrit dans {n} sondages, comme un autre code, et sur le plus de mètres ({m} m).",
+  "No alteration intervals loaded: import an Alteration log (Add layer), or a custom layer of codes or of point readings (0 / 1 or numbers, as SWIR minerals).": "Aucun intervalle d'altération chargé : importez une diagraphie d'Altération (Ajouter une couche), ou une couche personnalisée de codes ou de lectures ponctuelles (0 / 1 ou nombres, comme des minéraux SWIR).",
+  "{name} (point readings)": "{name} (lectures ponctuelles)",
+  "A reading at or above this value is altered; below it, unaltered, which closes the halo. A blank reading is unknown.": "Une lecture égale ou supérieure à cette valeur est altérée ; en dessous, non altérée, ce qui ferme le halo. Une lecture vide est inconnue.",
+  "Altered at or above": "Altérée à partir de",
+  "{code} ({n} readings at or above {min})": "{code} ({n} lectures égales ou supérieures à {min})",
+  "No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.": "Aucune altération décrite en intervalles. {name} contient des lectures ponctuelles : construisez leur halo dans Modélisation 3D > Altération, Couche : {name}.",
   "Altered samples": "Échantillons altérés"
 }

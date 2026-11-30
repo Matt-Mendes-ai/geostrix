@@ -16077,5 +16077,11 @@
   "{p} % of it is over {d} m from the logs.": "{p} % dele está a mais de {d} m dos registros.",
   "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % dele está a mais de um espaçamento entre furos ({s} m) dos registros.",
   "{v} is logged in {n} holes, as another code is, over the most metres ({m} m).": "{v} está registrado em {n} furos, como outro código, e em mais metros ({m} m).",
+  "No alteration intervals loaded: import an Alteration log (Add layer), or a custom layer of codes or of point readings (0 / 1 or numbers, as SWIR minerals).": "Nenhum intervalo de alteração carregado: importe um registro de Alteração (Adicionar camada), ou uma camada personalizada de códigos ou de leituras pontuais (0 / 1 ou números, como minerais SWIR).",
+  "{name} (point readings)": "{name} (leituras pontuais)",
+  "A reading at or above this value is altered; below it, unaltered, which closes the halo. A blank reading is unknown.": "Uma leitura igual ou acima deste valor está alterada; abaixo, não alterada, o que fecha o halo. Uma leitura vazia é desconhecida.",
+  "Altered at or above": "Alterada a partir de",
+  "{code} ({n} readings at or above {min})": "{code} ({n} leituras iguais ou acima de {min})",
+  "No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.": "Nenhuma alteração registrada em intervalos. {name} contém leituras pontuais: construa seu halo em Modelagem 3D > Alteração, Camada: {name}.",
   "Altered samples": "Amostras alteradas"
 }

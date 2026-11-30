@@ -26,6 +26,7 @@ import { isNotRecorded } from "../../../lib/notRecorded.js"; // TASKS.csv #3932 
 import { leadCommodity } from "../../../lib/preferredElement.js"; // TASKS.csv #4179 — the pure rule (lib/useLeadCommodity.js reads the store)
 import { valueIn } from "../../../lib/geochem.js";
 import { belowDetectionShares } from "../../../lib/dataQcBelowDetection.js"; // #4179 — results above the detection floor
+import { pointFlagLayers } from "../../../lib/pointFlagHalo.js"; // TASKS.csv #4210
 import { isNotLogged } from "../../../lib/notLogged.js"; // TASKS.csv #4011 — and the pane's own rule (#1740): 'N/A' is no assemblage, not offered
 
 const noLogs = (ctx) => (ctx.rows.length ? null : tr("No lithology log yet: import one (Add data) and this tool reads it."));
@@ -203,7 +204,8 @@ export const ALTERATION = {
   multi: false,
   help: "alteration-modelling",
   expertPane: "alteration",
-  feed: (ctx) => (altChoices(ctx).length ? null : tr("No alteration logged: an Alteration log is needed.")),
+  // TASKS.csv #4210 — a point log of flags (SWIR minerals) is a halo source in the Alteration pane: named, rather than "an Alteration log is needed"
+  feed: (ctx) => { if (altChoices(ctx).length) return null; const p = pointFlagLayers(ctx.custom)[0]; return p ? tr("No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.", { name: p.name }) : tr("No alteration logged: an Alteration log is needed."); },
   suggest(ctx) {
     const [c, next] = altChoices(ctx);
     return { value: c.code, reason: next?.holes === c.holes /* #4219 — not 'more than any other' on a tie */ ? tr("{v} is logged in {n} holes, as another code is, over the most metres ({m} m).", { v: c.code, n: c.holes, m: fmtNum(Math.round(c.m)) }) : tr("{v} is logged in {n} holes, more than any other alteration.", { v: c.code, n: c.holes }) };

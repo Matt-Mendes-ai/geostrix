@@ -16077,5 +16077,11 @@
   "{p} % of it is over {d} m from the logs.": "{p} % منه أبعد من {d} م عن السجلات.",
   "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % منه أبعد من تباعد ثقب واحد ({s} م) عن السجلات.",
   "{v} is logged in {n} holes, as another code is, over the most metres ({m} m).": "{v} مسجّل في {n} ثقوب، مثل رمز آخر، وعلى أكثر الأمتار ({m} م).",
-  "Altered samples": "العيّنات المتغيّرة"
+  "No alteration intervals loaded: import an Alteration log (Add layer), or a custom layer of codes or of point readings (0 / 1 or numbers, as SWIR minerals).": "لا فواصل تحوّل محمّلة: استورد سجل تحوّل (إضافة طبقة)، أو طبقة مخصّصة من الرموز أو من القراءات النقطية (0 / 1 أو أرقام، مثل معادن SWIR).",
+  "{name} (point readings)": "{name} (قراءات نقطية)",
+  "A reading at or above this value is altered; below it, unaltered, which closes the halo. A blank reading is unknown.": "القراءة المساوية لهذه القيمة أو الأعلى منها متحوّلة؛ وما دونها غير متحوّلة، وهو ما يغلق الهالة. القراءة الفارغة مجهولة.",
+  "Altered at or above": "متحوّلة ابتداءً من",
+  "{code} ({n} readings at or above {min})": "{code} ({n} قراءة عند {min} أو أعلى)",
+  "No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.": "لا تحوّل مسجّل كفواصل. تحوي {name} قراءات نقطية: ابنِ هالتها في النمذجة ثلاثية الأبعاد > التحوّل، الطبقة: {name}.",
+  "Altered samples": "العيّنات المتحوّلة"
 }
