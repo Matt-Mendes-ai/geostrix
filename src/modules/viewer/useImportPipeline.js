@@ -62,5 +62,5 @@ export function useImportPipeline(ctx) {
     if (back) { dropOriginRef.current = null; goToModule(back); }
   };
   const importOverlap = (m) => (m ? layerOverlapOf(importStateRef.current.layers, m.target, m.mapping, m.allRows || [], m.fileName) : null); // #1649
-  return { cancelImport, commitImport: call("commitImport"), handleDrop, importAsMapLayer: call("importAsMapLayer") /* #4097 */, importBrowserFile: call("importBrowserFile"), importOverlap, layerPicker, loadSampleProject: call("loadSampleProject"), openImportFromRows: call("openImportFromRows"), openImportModal: call("openImportModal"), processImportQueue, sampleLoading, setLayerPicker, reloadDbImports: call("reloadDbImports") };
+  return { cancelImport, commitImport: call("commitImport"), handleDrop, importAsAssays: call("importAsAssays") /* #4164 */, importAsMapLayer: call("importAsMapLayer") /* #4097 */, importBrowserFile: call("importBrowserFile"), importOverlap, layerPicker, loadSampleProject: call("loadSampleProject"), openImportFromRows: call("openImportFromRows"), openImportModal: call("openImportModal"), processImportQueue, sampleLoading, setLayerPicker, reloadDbImports: call("reloadDbImports") };
 }
