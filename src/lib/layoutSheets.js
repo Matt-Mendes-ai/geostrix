@@ -23,8 +23,9 @@ const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the
 const isTailRow = (r) => Array.isArray(r) && r.length > 1 && r.slice(1).every((c) => c === ""); // 'Continued on the next page' / '… and n more'
 export function sheetSources(pages) {
   const out = { section: null, log: null, intercepts: null, interceptsMore: 0 };
-  const firstSlice = new Map(), tables = new Map(), contRows = new Map();
+  const firstSlice = new Map(), tables = new Map(), contRows = new Map(), copies = {};
   for (const pg of pages || []) for (const el of pg?.elements || []) {
+    if (el?.sheetCopy) { const k = isSectionImage(el) ? "section" : isDepthImage(el) ? "log" : el.type === "table" ? "intercepts" : null; if (k) copies[k] = el; continue; } // a sheet's own copy: the source only when no original is left (#4268)
     if (isSectionImage(el) && !el.planMap) out.section = el;
     else if (isDepthImage(el)) {
       const key = el.slice?.batch;
@@ -38,6 +39,7 @@ export function sheetSources(pages) {
     }
   }
   if (out.intercepts) out.interceptsMore = contRows.get(out.intercepts.id) || 0;
+  for (const k of ["section", "log", "intercepts"]) if (!out[k] && copies[k]) out[k] = copies[k];
   return out;
 }
 
@@ -80,7 +82,7 @@ export function sectionSheet({ format = null, credit = "", source, presets, stam
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
   const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, frame.w, frame.h);
   const w = fit ? fit.w : Math.min(frame.w, frame.h * aspect), h = fit ? fit.h : w / aspect;
-  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined };
+  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
   delete pic.sectionTabId; // a copy: a re-draw of the section goes to the original picture, not this sheet's
   const els = [titleEl(title, frame), pic, ...furniture(frame), legendEl(items, frame, stamp)].filter(Boolean);
   return { elements: tieStarterFurniture(els, pic) };
@@ -93,7 +95,7 @@ export function logSheet({ format = null, credit = "", source, stamp = 0 }) {
   const title = `{project}: ${source.label || "hole log"}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 0.3);
   const h = Math.min(frame.h, frame.w / aspect), w = h * aspect;
-  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined };
+  const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
   return { elements: [titleEl(title, frame), pic, legendEl(items, frame, stamp)].filter(Boolean) };
 }
 
@@ -108,7 +110,7 @@ export function interceptsSheet({ format = null, credit = "", source, stamp = 0,
     const last = rows[rows.length - 1], tail = [moreText(more), ...(source.columns || last || []).slice(1).map(() => "")];
     rows = isTailRow(last) ? [...rows.slice(0, -1), tail] : [...rows, tail];
   }
-  const table = { ...source, id: `table_${stamp}`, x: frame.x, y: frame.y, w: Math.min(Number(source.w) || frame.w, frame.w), boundTo: undefined, ...(rows !== source.rows ? { rows } : {}) };
+  const table = { ...source, id: `table_${stamp}`, x: frame.x, y: frame.y, w: Math.min(Number(source.w) || frame.w, frame.w), boundTo: undefined, sheetCopy: true, ...(rows !== source.rows ? { rows } : {}) };
   delete table.continues;
   return { elements: [titleEl(title, frame), table] };
 }

@@ -33,6 +33,16 @@ test("#4268 a continued Best intercepts table: the sheet takes the first piece (
   assert.equal(interceptsSheet({ source: s2.intercepts, more: 0 }).elements[1].rows.length, 1);
 });
 
+test("#4268 a sheet's own copy is not the next sheet's source while an original is left", () => {
+  const pages = sent();
+  const sheet = interceptsSheet({ source: sheetSources(pages).intercepts, more: 3, stamp: 5 }).elements.find((e) => e.type === "table");
+  assert.equal(sheet.sheetCopy, true);
+  const again = sheetSources([...pages, { elements: [sheet] }]);
+  assert.equal(again.intercepts.id, "table_7", "the first piece again, not the copy");
+  assert.equal(again.interceptsMore, 3);
+  assert.equal(sheetSources([{ elements: [sheet] }]).intercepts, sheet, "with the original gone, the copy serves");
+});
+
 test("#4268 a split strip log: the Hole log sheet lays out the whole log, not its last slice", () => {
   const el = { id: "img_3", type: "image", label: "Strip log — DH-23-001", src: "data:image/png;base64,AAAA", naturalW: 540, naturalH: 2300, w: 540, h: 2300, aspect: 540 / 2300, depthHeightAtCaptureM: 600 };
   const split = { k: 0.5, w: 270, pages: [{ parts: [[0, 780]], h: 390, from: 0, to: 200 }, { parts: [[780, 1540]], h: 380, from: 200, to: 400 }, { parts: [[1540, 2300]], h: 380, from: 400, to: 600 }] }; // as splitStripLog makes it
