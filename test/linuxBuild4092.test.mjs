@@ -205,7 +205,9 @@ test("sign-release.ps1: the Linux beta files are attached only AFTER the Windows
 });
 
 test("sign-release.ps1 Get-LinuxBeta against a fake gh: success, a failed run, a bad checksum, a missing .deb, another version, a run still going", { skip: process.platform !== "win32" && "needs Windows PowerShell and a .cmd" }, () => {
-  const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("./helpers/linuxBeta4092.ps1", import.meta.url)), "-Repo", fileURLToPath(new URL("..", import.meta.url))], { encoding: "utf8", timeout: 120000 });
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("./helpers/linuxBeta4092.ps1", import.meta.url)), "-Repo", fileURLToPath(new URL("..", import.meta.url))], { encoding: "utf8", timeout: 120000,
+    // v0.2.18's CI: a PSModulePath inherited from PowerShell 7 (GitHub's runner steps run in pwsh) hides Windows PowerShell 5.1's own modules ('Get-FileHash is not recognized'); without it 5.1 uses its default
+    env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== "PSMODULEPATH")) });
   assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /all passed/);
 });
 
