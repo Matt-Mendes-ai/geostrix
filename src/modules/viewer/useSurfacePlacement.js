@@ -15,13 +15,13 @@ export function useSurfacePlacement({ collars, survey, surfaceSamples, terrain }
   useMemo(() => setOutcropNoTerrainGround(collarAt), [collarAt]);
   const placedRef = useRef(null);
   const placedSurfaceSamples = useMemo(() => {
-    const next = placeSurfaceSamples(surfaceSamples, terrain, surfaceFlatZ, terrainGroundAt, placedSrc, collarAt);
+    const next = placeSurfaceSamples(surfaceSamples, terrain, surfaceFlatZ, terrainGroundAt, placedSrc, collarAt, underground); // underground: #4235
     if (next === surfaceSamples) return next;
     const prev = placedRef.current;
     if (prev && prev.src === surfaceSamples && samePlacement(prev.out, next)) return prev.out;
     placedRef.current = { src: surfaceSamples, out: next };
     return next;
-  }, [surfaceSamples, terrain, surfaceFlatZ, collarAt]);
+  }, [surfaceSamples, terrain, surfaceFlatZ, collarAt, underground]);
   const placementCounts = useMemo(() => ({ ...surfacePlacementCounts(surfaceSamples, placedSurfaceSamples), flatRule: surfaceFlatRule(collars, underground, surfaceSamples) /* #3368; #3851 (5) */, collarGap: collarGapStats(placedSurfaceSamples, collars) /* #3392 */ }), [surfaceSamples, placedSurfaceSamples, collars, underground]);
   // #1819 — each drawn sample's index in surfaceSamples (the anomaly classes are per surfaceSamples index)
   const surfaceDrawnIdx = useMemo(() => {

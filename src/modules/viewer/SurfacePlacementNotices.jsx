@@ -9,6 +9,9 @@ export default function SurfacePlacementNotices({ counts, z }) {
   if (!counts) return null;
   const zr = Math.round(z);
   return (<>
+    {counts.buried > 0 && ( // TASKS.csv #4235 — a recorded elevation under the terrain: said, not hidden
+      <div style={lineStyle}>{tr("{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it. Identify shows the recorded elevation.", { n: counts.buried.toLocaleString(), m: Math.round(counts.buriedMaxM).toLocaleString() })}</div>
+    )}
     {counts.collars > 0 && ( // TASKS.csv #3368 — the one rule for everything drawn on the ground with no terrain
       <div style={lineStyle}>{tr("Load a terrain (Maps > Terrain) to place {n} surface sample(s) on the ground: with no elevation, they are drawn on the surface through the collars, like the map layers.", { n: counts.collars })}</div>
     )}

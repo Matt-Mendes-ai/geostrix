@@ -40,7 +40,7 @@ test("samples and outcrop readings with no elevation lie on the same ground as t
   assert.equal(placed[0].z, g(corner.x, corner.y)); assert.ok(placed[0].zCollars && !placed[0].zFlat);
   assert.ok(placed[1].z > 1400, `on the high end of the valley (collars 1,311 to 1,596 m there), not at ${flatZ} (got ${placed[1].z})`);
   assert.equal(placed[2], samples[2]);
-  assert.deepEqual(surfacePlacementCounts(samples, placed), { noTerrain: 0, outside: 0, tinGap: 0, collars: 2, unplaced: 0 });
+  assert.deepEqual(surfacePlacementCounts(samples, placed), { noTerrain: 0, outside: 0, tinGap: 0, collars: 2, buried: 0, buriedMaxM: 0, unplaced: 0 });
   assert.equal(placeSurfaceSamples(samples, null, flatZ, () => NaN, null, null)[0].zFlat, true, "no collar ground: flat, as before");
   // the outcrop symbols: the registered collar ground with no terrain, flatZ when there is none
   setOutcropNoTerrainGround(at);

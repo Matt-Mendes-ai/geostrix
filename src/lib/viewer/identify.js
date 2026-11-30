@@ -30,9 +30,10 @@ const SKIP = new Set(["hole_id", "from", "to", "depth", "value", "values", "extr
 
 // TASKS.csv #2271 (review #2174) — an outcrop measurement and a surface sample as a geologist reads them: no internal keys (cls, zFlat,
 // zDraped, zOutside), the class by its label, and the elevation the row RECORDED (the clicked point on a disc is not it), or how it was placed
-const PLACEMENT_KEYS = new Set(["x", "y", "z", "zFlat", "zDraped", "zOutside", "cls"]);
+const PLACEMENT_KEYS = new Set(["x", "y", "z", "zFlat", "zDraped", "zOutside", "zBuried", "zOwn", "cls"]);
 export function recordedElevationField(row) {
   if (row?.zDraped) return [tr("Elevation"), tr("{z} m, from the terrain (no elevation in the file)", { z: num(row.z, 1) })];
+  if (row?.zBuried) return [tr("Elevation (recorded)"), tr("{z} m, under the terrain: drawn on it at {g} m", { z: num(row.zOwn, 1), g: num(row.z, 1) })]; // TASKS.csv #4235
   if (row?.zFlat) return [tr("Elevation"), tr("none in the file: drawn flat at {z} m", { z: num(row.z, 1) })];
   return Number.isFinite(row?.z) ? [tr("Elevation (recorded)"), metres(row.z)] : [tr("Elevation"), tr("none in the file")];
 }

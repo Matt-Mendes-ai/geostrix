@@ -47,12 +47,26 @@ const isTin = (terrain) => terrain?.source?.kind === "tin from points";
 // void of a TIN), or left out (over a DEM's fill). `groundAt(terrain, x, y)` is NaN where the terrain has no data.
 // `srcOf` (a WeakMap) records each placed copy's source row. Returns the SAME array when every sample has its own z.
 // collarAt (#3368): with no terrain, the surface through the collar elevations (noTerrainGround); a sample it reaches is zCollars, not zFlat
-export function placeSurfaceSamples(samples, terrain, flatZ, groundAt, srcOf, collarAt = null) {
-  if (samples.every((r) => Number.isFinite(r.z))) return samples;
+// TASKS.csv #4235 (Kendal review) — a sample with its own elevation more than BURIED_TOL_M under the terrain's ground (a GPS or an older DEM rarely matches the
+// terrain in use: 134 of 199 rock chips were hidden at a 50 m scale) is drawn ON the ground (zBuried), its recorded elevation kept as zOwn: the notices count them.
+// `underground` (collars drilled from underground): a surface sample is not assumed to lie on the terrain, so none is moved.
+export const BURIED_TOL_M = 2;
+export function placeSurfaceSamples(samples, terrain, flatZ, groundAt, srcOf, collarAt = null, underground = false) {
   const b = terrain?.bbox;
+  const bury = !!b && !underground;
+  if (!bury && samples.every((r) => Number.isFinite(r.z))) return samples;
   const tin = isTin(terrain);
-  return samples.map((r) => {
-    if (Number.isFinite(r.z)) return r;
+  let moved = false;
+  const out0 = samples.map((r) => {
+    if (Number.isFinite(r.z)) {
+      if (!bury) return r;
+      const g = groundAt(terrain, r.x, r.y);
+      if (!(Number.isFinite(g) && r.z < g - BURIED_TOL_M)) return r;
+      moved = true;
+      const o = { ...r, z: g, zBuried: true, zOwn: r.z };
+      if (srcOf) srcOf.set(o, r);
+      return o;
+    }
     const z = b ? groundAt(terrain, r.x, r.y) : NaN;
     const inside = !!b && r.x >= b[0] && r.x <= b[2] && r.y >= b[1] && r.y <= b[3];
     let out = null;
@@ -62,7 +76,8 @@ export function placeSurfaceSamples(samples, terrain, flatZ, groundAt, srcOf, co
     else if (tin) out = { ...r, z: flatZ, zFlat: true, zTinGap: true };
     if (out && srcOf) srcOf.set(out, r);
     return out;
-  }).filter(Boolean);
+  });
+  return !moved && samples.every((r) => Number.isFinite(r.z)) ? samples : out0.filter(Boolean);
 }
 
 // TASKS.csv #1618 — two placed lists put the same samples at the same heights (a draped copy is new each time), so a
@@ -71,7 +86,7 @@ export function samePlacement(a, b) {
   return a.length === b.length && a.every((r, i) => {
     const s = b[i];
     if (r === s) return true;
-    return (r.zDraped || r.zFlat || r.zCollars) && (s.zDraped || s.zFlat || s.zCollars) && r.zFlat === s.zFlat && !r.zCollars === !s.zCollars && !r.zOutside === !s.zOutside && !r.zTinGap === !s.zTinGap
+    return (r.zDraped || r.zFlat || r.zCollars || r.zBuried) && (s.zDraped || s.zFlat || s.zCollars || s.zBuried) && !r.zBuried === !s.zBuried && r.zOwn === s.zOwn && r.zFlat === s.zFlat && !r.zCollars === !s.zCollars && !r.zOutside === !s.zOutside && !r.zTinGap === !s.zTinGap
       && r.z === s.z && r.x === s.x && r.y === s.y && r.sample_id === s.sample_id;
   });
 }
@@ -96,15 +111,16 @@ export function collarGapStats(placed, collars) {
 
 // What the notices say: drawn flat with no terrain, flat outside the terrain, flat over a TIN's gap, not drawn.
 export function surfacePlacementCounts(samples, placed) {
-  let noTerrain = 0, outside = 0, tinGap = 0, collars = 0;
+  let noTerrain = 0, outside = 0, tinGap = 0, collars = 0, buried = 0, buriedMaxM = 0;
   for (const r of placed) {
+    if (r.zBuried) { buried++; buriedMaxM = Math.max(buriedMaxM, r.z - r.zOwn); continue; } // #4235
     if (r.zCollars) { collars++; continue; } // #3368
     if (!r.zFlat) continue;
     if (r.zOutside) outside++;
     else if (r.zTinGap) tinGap++;
     else noTerrain++;
   }
-  return { noTerrain, outside, tinGap, collars, unplaced: samples.length - placed.length };
+  return { noTerrain, outside, tinGap, collars, buried, buriedMaxM, unplaced: samples.length - placed.length };
 }
 
 // TASKS.csv #2485 (2) — outcrop measurements without an elevation: how many find the terrain's ground and how many lie
