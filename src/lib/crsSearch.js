@@ -14,7 +14,9 @@ export function rankCrs(list, query, pinned = []) {
   const scored = [];
   list.forEach((c, i) => {
     const hay = `${c.name} epsg:${c.code} ${c.code}`.toLowerCase();
-    if (!words.every((w) => hay.includes(w))) return;
+    // TASKS.csv #4290 (14) — 'csrsv7 9n' found nothing ('CSRS v7' did): a word also matches the name with its spaces and marks taken out
+    const squash = hay.replace(/[^a-z0-9]/g, ""), sq = (w) => w.replace(/[^a-z0-9]/g, "");
+    if (!words.every((w) => hay.includes(w) || (sq(w) && squash.includes(sq(w))))) return;
     const tokens = new Set(hay.split(/[^a-z0-9.]+/).filter(Boolean));
     const exactCode = words.length === 1 && String(c.code) === words[0];
     const whole = words.every((w) => tokens.has(w.replace(/^epsg:/, "")) || tokens.has(w));

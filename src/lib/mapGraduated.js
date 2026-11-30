@@ -2,6 +2,7 @@
 // 1,278 rock stations made 295 'units' in file order, each value its own random colour. A layer with styleBreaks
 // [b0, b1, ...] has one category per class (value "g0" .. "gN", labels "< b0", "b0 – b1", ..., "≥ bN-1"), sorted, in a
 // ramp; layerCategoryValue (mapLayers.js) puts each feature in its class. Breaks are typed on the layer card.
+import { readCutoffs } from "./cutoffTable.js"; // TASKS.csv #4289
 import { isNullText } from "./nullText.js"; // TASKS.csv #4246 — NULL / NA / - in a column of numbers are no value
 // Viridis, as layers.js PALETTES.viridis (not imported: layers.js imports mapLayers.js, which imports this file)
 const VIRIDIS = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
@@ -54,9 +55,9 @@ export function suggestedBreaks(features, field) {
   return [...new Set([0.5, 0.75, 0.9, 0.95, 0.98].map((p) => nice(at(p))))].filter((b) => b > vals[0]).sort((a, b) => a - b);
 }
 
-// "0.1, 0.5 1 / 5" -> [0.1, 0.5, 1, 5]: sorted, unique, numbers only.
+// "0.1, 0.5 1 / 5" -> [0.1, 0.5, 1, 5]: sorted, unique, numbers only. TASKS.csv #4289 — a decimal comma read as Grade stats' Cut-offs read it (readCutoffs, #4186)
 export function parseBreaks(text) {
-  return [...new Set(String(text || "").split(/[\s,;/]+/).map(Number).filter(Number.isFinite))].sort((a, b) => a - b);
+  return [...new Set(readCutoffs(String(text || "").replace(/\//g, " ")).values)].sort((a, b) => a - b);
 }
 
 export function graduatedClassKey(value, breaks) {

@@ -43,7 +43,7 @@ export default function MineGridPanel() {
         ? tr("\"{name}\" tied to {crs}: rotation {rot}°, scale {scale}{rms}.", { name: saved.name || tr("Mine grid"), crs: crsName(saved.tie.epsg) || `EPSG:${saved.tie.epsg}`, rot: saved.tie.rotationDeg.toFixed(4), scale: saved.tie.scale.toFixed(6), rms: saved.tie.rmsM != null ? tr(", {rms} m RMS over {n} point(s)", { rms: saved.tie.rmsM.toFixed(3), n: saved.tie.n }) : "" })
         : tr("Optional: a local mine grid the plans, pit designs and pick-ups are drawn on. Files with no coordinate system whose coordinates lie on it are then read on it instead of being taken as this CRS.")}</div>
       <label style={row}>{tr("Name")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("e.g. Wallaby mine grid")} aria-label={tr("Mine grid name")} style={{ ...smallSel, flex: 1, minWidth: 0 }} /></label>
-      <label style={row}>{tr("From")}<select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...smallSel, flex: 1 }} aria-label={tr("How the mine grid is tied")}>
+      <label style={row}>{tr("From")}<select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...smallSel, flex: 1, minWidth: 0, maxWidth: "100%" /* #4290 (16): it ran 38 px past the pane at Larger */ }} aria-label={tr("How the mine grid is tied")}>
         {fields.length >= 2 && <option value="collars">{tr("The collars' mine-grid columns")}</option>}
         <option value="points">{tr("2-3 control points (least squares)")}</option>
       </select></label>

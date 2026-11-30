@@ -208,7 +208,7 @@ test("#4066 wiring: the worker, the picker, the Browser panel and the import pip
   const imp = read("src/modules/viewer/importPipelineImpl.js");
   assert.match(imp, /gxf\|grd\|ers\|dxf\|obj/);
   assert.match(imp, /readSiblingFiles\(filePath, \[ersDataName\(await file\.text\(\), file\.name\)\]\)/);
-  assert.match(read("src/modules/GeophysicsModule.jsx"), /\[i\.world, i\.xml, i\.prj, i\.data\]/);
+  assert.match(read("src/modules/GeophysicsModule.jsx"), /\[i\.world, i\.xml, i\.prj, i\.gi, i\.data\]/); // gi: #4277
 });
 
 test("#4066 parseERS without a data file says which file to select with the header", async () => {

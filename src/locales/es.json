@@ -16131,5 +16131,19 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "Sondaje vertical sobre el objetivo, sin cota de collar: el collar más cercano está a {d} (más de {lim}). Escriba la cota y el largo, o cargue una topografía.",
   "New pad Elev": "Cota del nuevo sitio",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "{n} fila(s) omitida(s) (líneas {list}): demasiado lejos de un collar para una cota.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sin cota: el collar más cercano está a {d}, más de {lim}. Escríbala."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sin cota: el collar más cercano está a {d}, más de {lim}. Escríbala.",
+  "Hole values": "Valores de los sondajes",
+  "Holes within a cell of each other count as one site.": "Los sondajes a menos de una celda entre sí cuentan como un sitio.",
+  "{n} holes on {k} sites: few for a grid.": "{n} sondajes en {k} sitios: pocos para una grilla.",
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}, se muestra 1 de cada {k})",
+  "\"{file}\" was not read: set Source CRS.": "\"{file}\" no se leyó: defina el SRC de origen.",
+  "{name} (double-click to rename)": "{name} (doble clic para renombrar)",
+  "Draped on the terrain.": "Colgado sobre el terreno.",
+  "Draw boundary": "Dibujar límite",
+  "Click the corners on the plan.": "Haga clic en las esquinas sobre el plano.",
+  "{n} corners": "{n} esquinas",
+  "Save boundary": "Guardar límite",
+  "Added \"{name}\" to Boundaries: {ha} ha.": "Se agregó \"{name}\" a Límites: {ha} ha.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} de {total} sondajes comparten un punto de collar: combinados en una celda.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "Se movió {d} de EPSG:{src} ({label}) al EPSG:{dst} del proyecto: el mismo desplazamiento en toda la grilla, así que se conservan sus valores."
 }

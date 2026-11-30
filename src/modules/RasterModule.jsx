@@ -1,5 +1,5 @@
 import { Ribbon, RibbonGroup, RibbonButton, firstSentence } from "../components/Ribbon.jsx"; // TASKS.csv #458; firstSentence: #4087
-import { defaultDrapeElevation, rasterDrapeElevation, drapeElevationNote } from "../lib/drapeElevation.js"; // TASKS.csv #1856; rasterDrapeElevation: #1505
+import { defaultDrapeElevation, rasterDrapeElevation, drapeElevationNote, rasterPlacedNote } from "../lib/drapeElevation.js"; // rasterPlacedNote: #4278 // TASKS.csv #1856; rasterDrapeElevation: #1505
 import { ensureProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615
 import { exportCrs, gridBandsToWorld, imageToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #1021; a tied local grid: #2322
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565
@@ -42,9 +42,8 @@ import { detectKeyColour } from "../lib/rasterKey.js"; // TASKS.csv #1623
 import RasterLegend from "../components/RasterLegend.jsx"; // TASKS.csv #2011
 import RasterPictureLegend from "../components/RasterPictureLegend.jsx"; // TASKS.csv #1858
 import { tieOf, localToWorld } from "../lib/localGridTie.js"; // TASKS.csv #2587 — a tied local grid's way in; localToWorld: #2648
-import { geosoftXmlCrs } from "../lib/geosoftXml.js"; // TASKS.csv #2830 (sideXmlFor: lib/rasterSideFiles.js since #2857)
+import { sideFileCrs } from "../lib/geosoftXml.js"; // sideFileCrs: #4277 (the .xml, the .prj, then a Geosoft .gi) // TASKS.csv #2830 (sideXmlFor: lib/rasterSideFiles.js since #2857)
 import { rasterFileSet } from "../lib/rasterSideFiles.js"; // TASKS.csv #2857 — the dialog, the sidebar drop and the plan drop pair alike
-import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590 // TASKS.csv #2857
 import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.csv #2854
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the Source CRS
 import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
@@ -54,6 +53,7 @@ import { pickRaster, filterPlan } from "../lib/mcpFilter.js"; // TASKS.csv #4093
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, fieldFilterNeedsMethod, rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #2557; fieldFilterNeedsMethod: #2835; rasterUnitOf: #2837
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js"; // TASKS.csv #2557 — the method's label
 import MiddleName from "../components/MiddleName.jsx"; // TASKS.csv #2852
+import { sharedHeads } from "../lib/middleName.js"; // TASKS.csv #4278
 import { defaultFilterKind, magneticsFromName /* #2862 */ } from "../lib/filterDefault.js"; // TASKS.csv #1863
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
@@ -571,14 +571,14 @@ export default function RasterModule({ embedded = false } = {}) {
     if (set.images.length > 1) { // TASKS.csv #4253 (10) — one at a time, and one notice for the set: each file's first sentence (a failure whole, a CRS that was assumed whole), not the last file's 150 words
       (async () => {
         const out = [];
-        for (const { file, world, xml, prj } of set.images) await importRaster(file, world, xml, prj, out);
+        for (const { file, world, xml, prj, gi } of set.images) await importRaster(file, world, xml, prj, out, gi);
         if (!out.length) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
         setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" ") });
       })();
       return;
     }
-    set.images.forEach(({ file, world, xml, prj }) => importRaster(file, world, xml, prj));
+    set.images.forEach(({ file, world, xml, prj, gi }) => importRaster(file, world, xml, prj, null, gi));
   };
   // TASKS.csv #3470 — a new raster of a value grid's cells inside a boundary or claim, cropped to it (lib/clipGrid.js); the original stays
   const clipRasterTo = async (r, b) => {
@@ -595,7 +595,7 @@ export default function RasterModule({ embedded = false } = {}) {
     } catch (err) { setError({ info: false, text: err.message }); }
     finally { job.end(); } // TASKS.csv #3953
   };
-  const importRaster = async (file, world = null, xml = null, prj = null, collect = null) => { // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
+  const importRaster = async (file, world = null, xml = null, prj = null, collect = null, gi = null) => { // gi: a Geosoft .grd.gi (#4277) // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
     if (!file) return;
     const report = (e) => (collect ? collect.push({ ...e, file: file.name }) : setError(e));
     if (!collect) setError(null);
@@ -604,9 +604,8 @@ export default function RasterModule({ embedded = false } = {}) {
     try {
       const worldFile = world ? parseWorldFile(await world.text(), world.name) : null;
       // TASKS.csv #2830 — the Geosoft .xml beside a .grd / .gxf names its CRS (a Source CRS set by hand still wins)
-      const xc = xml && !sourceEpsg ? geosoftXmlCrs(await xml.text()) : null;
-      const pe = !xc && prj && !sourceEpsg ? guessEpsgFromPrjWkt(await prj.text()) : null; // #2857 — the .prj beside it (a Source CRS set by hand still wins)
-      const sideCrs = xc ? { epsg: xc.epsg, from: xml.name } : pe ? { epsg: pe, from: prj.name } : null;
+      // #2857 — the .prj beside it; #4277 — a Geosoft .gi (a Source CRS set by hand still wins)
+      const { sideCrs, unread } = sourceEpsg ? { sideCrs: null, unread: null } : await sideFileCrs({ xml, prj, gi });
       const chooseProjectEpsg = projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: file.name, live: job.isLive, crsUnset: project?.crsSet === false /* #4160 */ }); // #607; live: #3963 — the chooser runs inside the parser's await
       const { raster, msg, crsAssumed } = await buildRasterImport(file, { epsg: projectTargetEpsg(project), defaultElevation, sourceEpsg, chooseProjectEpsg, keepDetail, worldFile, tie: tieOf(project), collarZ: collarZRange(collars), mineSource: mineSourceOf(project), sideCrs }); // tie: #2587; collarZ: #2129; mineSource: #2684; sideCrs: #2830
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in (the finally clears the busy state)
@@ -614,7 +613,7 @@ export default function RasterModule({ embedded = false } = {}) {
       // TASKS.csv #2865 — the same file over the same area again is asked (it made a second card 5 m up)
       if (sameRaster(raster, rasters) && !await askConfirm(tr("\"{name}\" is already imported over the same area. Import it again?", { name: raster.name }))) { report({ info: true, text: tr("\"{name}\" was not imported again.", { name: raster.name }) }); return; }
       addRaster({ ...raster, elevation: drape.z });
-      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${drapeElevationNote(drape)}` });
+      report({ info: true, whole: !!crsAssumed /* #4158 (6) */, text: `${msg} ${rasterPlacedNote(drape, !!terrain && raster.drapeMode !== "flat")}${unread ? ` ${tr("\"{file}\" was not read: set Source CRS.", { file: unread })}` : ""}` }); // unread: #4277
       requestStep("rasters", "rasters"); // TASKS.csv #4087 — the new raster's card
     } catch (err) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
@@ -628,6 +627,7 @@ export default function RasterModule({ embedded = false } = {}) {
   // chosen opens on its usual filter (#1863: RTP only for magnetics)
   const filterable = rasters.filter((r) => r.grid && !r.geochem && !r.terrainDerivative);
   const fr = filterable.find((r) => r.id === filterFor) || filterable[0] || null;
+  const rasterHeads = useMemo(() => sharedHeads(rasters.map((r) => r.name)), [rasters]); // TASKS.csv #4278 — the start each card shares with another
   useEffect(() => { if (fr) setFilt((f) => ({ ...f, kind: defaultFilterKind(fr, rasterMethodOf(fr, geophysSurveys)) })); }, [fr?.id]);
   // TASKS.csv #4087 — a long note (an import's runs to ~100 words) as its first sentence, the whole text one click away; an error stays whole
   const noteOf = (e) => {
@@ -698,7 +698,7 @@ export default function RasterModule({ embedded = false } = {}) {
                     <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateRaster(r.id, { visible: r.visible === false })} style={{ cursor: "pointer", color: r.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
                       {r.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
                     </div>
-                    <MiddleName name={r.name} style={{ color: "var(--color-text)" }} />{/* #2852 — the tail kept, the full name on hover */}
+                    <MiddleName name={r.name} drop={rasterHeads.get(String(r.name ?? "")) || ""} onRename={(name) => updateRaster(r.id, { name })} style={{ color: "var(--color-text)" }} />{/* #2852 — the tail kept, the full name on hover; #4278 — the shared start dropped, a double-click renames */}
                     {r.pixelM > 0 && <span style={{ flexShrink: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("Fetched at {m} m pixels, {w} × {h} px", { m: r.pixelM < 1 ? r.pixelM.toFixed(2) : r.pixelM.toFixed(1), w: r.gridW, h: r.gridH })}>{tr("{m} m px", { m: r.pixelM < 1 ? r.pixelM.toFixed(2) : r.pixelM.toFixed(1) })}</span>}{/* #3251 */}
                     {/* #4087 — the filter icon opens the Filter step on this grid */}
                     {r.grid && !r.geochem /* #1622 — no magnetic filters for a geochemistry grid */ && !r.terrainDerivative /* #1626 — nor for a slope / aspect / curvature */ && <SlidersHorizontal role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: fr?.id === r.id ? "var(--color-info)" : "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Filter the values of \"{name}\"", { name: r.name })} title={tr("Grid filters: RTP, first vertical derivative, upward continuation, tilt derivative, analytic signal")} onClick={() => { setFilterFor(r.id); requestStep("rasters", "filter"); }} />}
@@ -720,12 +720,12 @@ export default function RasterModule({ embedded = false } = {}) {
                     <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM under Maps → Terrain first)") : "" })}</span>
                   </label>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: r.drapeMode === "terrain" || r.drapeMode === "collars" ? 0.4 : 1 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Elev.")}</span>
-                    <NumberInput value={Math.round(r.elevation)} disabled={r.drapeMode === "terrain" || r.drapeMode === "collars"} onChange={(v) => updateRaster(r.id, { elevation: v })} style={numInput} />
+                    <span style={{ color: "var(--color-text-faint)", minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Elev.")}</span>
+                    <NumberInput value={Math.round(r.elevation * 10) / 10 /* #4290 (10) */} disabled={r.drapeMode === "terrain" || r.drapeMode === "collars"} onChange={(v) => updateRaster(r.id, { elevation: v })} style={numInput} />
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Opacity")}</span>
-                    <input type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85} onChange={(e) => updateRaster(r.id, { opacity: Number(e.target.value) })} style={{ flex: 1 }} />
+                    <span style={{ color: "var(--color-text-faint)", minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Opacity")}{/* #4290 (15): it ran into the slider at Larger */}</span>
+                    <input type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85} onChange={(e) => updateRaster(r.id, { opacity: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }} />
                   </div>
                   <MoreFold summary={tr("Fine-tune…")} style={{ marginTop: 6, marginBottom: 0 }} data-fine-tune={`raster-${r.id}`}>
                     {/* TASKS.csv #2447 — with no terrain, on the collar surface (a score map's default), drawn under the holes */}
@@ -870,7 +870,7 @@ export default function RasterModule({ embedded = false } = {}) {
         <input
           ref={fileInput}
           type="file"
-          accept=".tif,.tiff,.gxf,.grd,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj" /* .xml: #2830; .prj: #2857; .ers: #4066 (its data file has no extension: All files, with the header) */
+          accept=".tif,.tiff,.gxf,.grd,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj,.gi" /* .xml: #2830; .prj: #2857; .gi: #4277; .ers: #4066 (its data file has no extension: All files, with the header) */
           multiple
           style={{ display: "none" }}
           onChange={(e) => { // #1855 — a world file goes with the image of the same name; #2857 — and its .prj (lib/rasterSideFiles.js)

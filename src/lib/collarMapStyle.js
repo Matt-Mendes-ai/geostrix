@@ -3,6 +3,7 @@
 // step the reviews asked for: colour the collars by a collar field (hole type, drill code ...) or by a per-hole statistic of an assay
 // element (the highest value, or the length-weighted mean of the hole), with a legend, and the hole ids as labels, decluttered. Pure.
 import { CATEGORICAL_SAFE_COLORS, VIRIDIS_ANCHORS } from "./layers.js";
+import { readCutoffs } from "./cutoffTable.js"; // TASKS.csv #4289 — the list boxes read a decimal comma alike
 
 // collar keys that are geometry or bookkeeping, never a colour-by field
 const SKIP = new Set(["x", "y", "z", "hole_id", "id", "depth", "dip", "azimuth", "azi", "_src", "_row", "lon", "lat", "lng", "elev", "elevation", "easting", "northing", "max_depth", "length"]);
@@ -103,13 +104,15 @@ function viridis(t) {
   return hex([0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * f));
 }
 const qSorted = (s, p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
-const fmt = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString()); // 60, 1.23, 0.0123
+const fmt = (v) => (Math.abs(v) >= 100 ? (Number.isInteger(v) ? v : +v.toFixed(1)).toLocaleString() /* #4289: a typed 1500.5 is not 1,501 */ : v.toLocaleString(undefined, { maximumSignificantDigits: 3 }) /* #4290 (3): 0.00111, not 0.001 */); // 60, 1.23, 0.0123
 
 // values: Map(hole_id -> value) or a collar field. -> { colourOf(collar) -> colour | null, legend: [{ colour, label }], kind }
 // Numbers: five classes at the quintiles of the holes' values (viridis, low dark to high yellow); categories: one colour each, by count.
-// TASKS.csv #3050 — "50, 55, 60" (commas, semicolons or spaces; a decimal comma is not read: use a point) -> [50, 55, 60] ascending and distinct, or [] when
-// there is nothing usable; at most 12 breaks
-export const parseBreaks = (text) => [...new Set(String(text ?? "").split(/[;\s,]+/).map((t) => t.trim()).filter(Boolean).map(Number).filter(Number.isFinite))].sort((a, b) => a - b).slice(0, 12);
+// TASKS.csv #3050 — "50, 55, 60" -> [50, 55, 60] ascending and distinct, or [] when there is nothing usable; at most 12 breaks
+// TASKS.csv #4289 (Kendal review) — '1500,5' gave the breaks 5 and 1,500, and '1.234,5; 1.800,5' gave 1.23, 1.8 and 5, with no word: read as Grade stats' Cut-offs are
+// (cutoffTable.js readCutoffs, #4186): a comma between two digit runs is a decimal mark, a list is ';', spaces or ', '; a token mixing the marks is rejected
+export const readBreaks = (text) => { const { values, rejected } = readCutoffs(text); return { values: [...new Set(values)].sort((a, b) => a - b).slice(0, 12), rejected }; };
+export const parseBreaks = (text) => readBreaks(text).values;
 export function collarColouring(collars, { field = null, values = null, breaks: typed = null } = {}) {
   const valueOf = values ? (c) => values.get(c.hole_id) : (c) => collarFieldValue(c, field); // #2984 — attrs too
   const vals = (collars || []).map(valueOf).filter((v) => v !== "" && v != null);
@@ -119,7 +122,9 @@ export function collarColouring(collars, { field = null, values = null, breaks: 
     const s = vals.map(num).filter(Number.isFinite).sort((a, b) => a - b);
     if (!s.length) return null;
     // #3050 — class breaks typed by the geologist (50, 55, 60 % Fe) instead of the quintiles
-    const breaks = typed?.length ? typed.filter((b, i, a) => i === 0 || b > a[i - 1]) : [0.2, 0.4, 0.6, 0.8].map((p) => qSorted(s, p)).filter((b, i, a) => i === 0 || b > a[i - 1]);
+    // #4289 — a typed break at or beyond the lowest / highest hole value made an upside-down class ('1,045 – 5 (0)'): left out, and said (outside)
+    const outside = typed?.length ? typed.filter((b) => !(b > s[0] && b < s[s.length - 1])) : [];
+    const breaks = typed?.length ? typed.filter((b, i, a) => b > s[0] && b < s[s.length - 1] && (i === 0 || b > a[i - 1])) : [0.2, 0.4, 0.6, 0.8].map((p) => qSorted(s, p)).filter((b, i, a) => i === 0 || b > a[i - 1]);
     const k = breaks.length + 1, colours = Array.from({ length: k }, (_, i) => viridis(k === 1 ? 0.5 : i / (k - 1)));
     const cls = (v) => { let i = 0; while (i < breaks.length && v > breaks[i]) i++; return i; };
     const edges = [s[0], ...breaks, s[s.length - 1]];
@@ -128,11 +133,12 @@ export function collarColouring(collars, { field = null, values = null, breaks: 
     for (const v of s) counts[cls(v)]++;
     const noValue = (collars || []).filter((c) => !Number.isFinite(num(valueOf(c)))).length;
     return {
-      kind: "number", noValue,
+      kind: "number", noValue, outside, // outside: #4289
       classOf: (c) => { const v = num(valueOf(c)); return Number.isFinite(v) ? cls(v) : -1; }, // #3457 — the class a hole's value falls in (size by value)
       classes: k,
       colourOf: (c) => { const v = num(valueOf(c)); return Number.isFinite(v) ? colours[cls(v)] : null; },
-      legend: colours.map((colour, i) => ({ colour, label: `${fmt(edges[i])} – ${fmt(edges[i + 1])} (${counts[i].toLocaleString()})` })),
+      // TASKS.csv #4290 (5) — a hole at a break is in the class below it: the classes after the first start "> break"
+      legend: colours.map((colour, i) => ({ colour, label: edges[i] === edges[i + 1] ? `${fmt(edges[i])} (${counts[i].toLocaleString()})` /* #4290 (3): one value (a lab's below-limit code), not '0.001 – 0.001' */ : `${i > 0 ? "> " : ""}${fmt(edges[i])} – ${fmt(edges[i + 1])} (${counts[i].toLocaleString()})` })),
     };
   }
   const counts = new Map();

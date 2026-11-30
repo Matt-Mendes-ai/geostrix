@@ -29,8 +29,9 @@ test("#2857 the plan routes a raster's side files with it", () => {
 
 test("#2857 the importer: the .prj's CRS, the dialog offers .prj, an unused world file is said", () => {
   const r = fs.readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
-  assert.ok(r.includes('accept=".tif,.tiff,.gxf,.grd,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj"'));
-  assert.ok(r.includes("const pe = !xc && prj && !sourceEpsg ? guessEpsgFromPrjWkt(await prj.text()) : null;"));
+  assert.ok(r.includes('accept=".tif,.tiff,.gxf,.grd,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj,.gi"')); // .gi: #4277
+  assert.ok(r.includes("await sideFileCrs({ xml, prj, gi })")); // #4277 — the .prj read in lib/geosoftXml.js sideFileCrs, after the .xml
+  assert.ok(fs.readFileSync(new URL("../src/lib/geosoftXml.js", import.meta.url), "utf8").includes("const pe = prj ? guessEpsgFromPrjWkt(await prj.text()) : null;"));
   assert.ok(r.includes("const importRasterFiles = (all, notes = []) => {")); assert.equal((r.match(/importRasterFiles\(/g) || []).length, 3, "used by the dialog, the sidebar drop and the plan drop");
   const l = fs.readFileSync(new URL("../src/lib/raster.js", import.meta.url), "utf8");
   assert.ok(l.includes("worldUnused = { name: worldFile.name, offM: off };") && l.includes("was not used: the TIFF's own georeferencing placed it"));

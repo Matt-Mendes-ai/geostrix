@@ -20,7 +20,7 @@ import { GRID_MAX, makeValueGrid, gxfRows, grdRows, rowsPicture } from "./raster
 import { ersRows, ersDataName } from "./erMapper.js"; // TASKS.csv #4066 — an ER Mapper .ers header and its data file
 import { ersDataOf, rasterFileSet } from "./rasterSideFiles.js"; // rasterFileSet: #4151
 import { isGridDemName, rowsDemTile, rowsNodeBbox } from "./gridDemTile.js"; // TASKS.csv #4151 — a .grd / .gxf / .ers as the terrain
-import { geosoftXmlCrs } from "./geosoftXml.js";
+import { sideFileCrs } from "./geosoftXml.js"; // sideFileCrs: #4277
 import GeoTIFF, { fromArrayBuffer } from "geotiff"; // GeoTIFF.fromSource: #1351
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { f32ToB64, b64ToF32 } from "./inversion.js"; // TASKS.csv #326 — compact grid values
@@ -590,14 +590,13 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
   let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
   // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
-  // its data file); the rest (a Geosoft .gi, a GeoTIFF's world file) is set aside
+  // its data file; #4277 — a Geosoft .gi names its CRS too); the rest (a GeoTIFF's world file) is set aside
   const sideEpsg = new Map();
   const set = list.some((f) => !/\.tiff?$/i.test(f.name)) ? rasterFileSet(list) : null;
   if (set?.images.length) {
     for (const im of set.images) {
       if (!isGridDemName(im.file.name)) continue;
-      const xc = im.xml ? geosoftXmlCrs(await im.xml.text()) : null;
-      sideEpsg.set(im.file, xc?.epsg || (im.prj ? guessEpsgFromPrjWkt(await im.prj.text()) : null) || null);
+      sideEpsg.set(im.file, (await sideFileCrs(im)).sideCrs?.epsg || null); // #4277 — a Geosoft .gi names it too
     }
     list = set.images.map((im) => im.file);
   }
@@ -937,6 +936,17 @@ export const notDegrees = (epsg, bbox) => isGeographicCrs(epsg) && Array.isArray
 // mineSource (TASKS.csv #2684): lib/mineGrid.js mineSourceOf(project), used when sourceEpsg is "mine" ('Local mine grid (no CRS)'): on a CRS
 // project the picture and its values are read on the mine grid and resampled into the project CRS through the grid's tie (the inverse of
 // #2587's tie resample, lib/rasterTie.js mineImageToProject); on a project with no CRS the file's numbers are the project's own.
+// TASKS.csv #4277 follow-up — the move of a grid from one CRS into another when it is the same shift at its corners and centre (within a twentieth
+// of a cell): -> { dx, dy } | null (a rotation, a scale or another zone: resample instead). Neither CRS geographic.
+export function gridShiftOf(grid, bbox, srcEpsg, dstEpsg) {
+  if (!grid || !bbox || isGeographicCrs(srcEpsg) || isGeographicCrs(dstEpsg)) return null;
+  const [x0, y0, x1, y1] = bbox, pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [(x0 + x1) / 2, (y0 + y1) / 2]];
+  const d = [];
+  for (const [x, y] of pts) { const p = reprojectXY(x, y, srcEpsg, dstEpsg); if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null; d.push([p.x - x, p.y - y]); }
+  const mx = d.reduce((s, v) => s + v[0], 0) / d.length, my = d.reduce((s, v) => s + v[1], 0) / d.length;
+  const tol = 0.05 * Math.min(Math.abs(grid.dx), Math.abs(grid.dy));
+  return d.every(([a, b]) => Math.hypot(a - mx, b - my) <= tol) ? { dx: mx, dy: my } : null;
+}
 export async function buildRasterImport(file, { epsg, defaultElevation, sourceEpsg, chooseProjectEpsg, bandFn = null, samples = null, name = null, keepDetail = false, worldFile = null, tie = null, collarZ = null, mineSource = null, sideCrs = null } = {}) { // samples: #807; keepDetail: #838; worldFile: #1855; tie: #2587; collarZ: #2129; sideCrs: #2830
   const isGxf = /\.gxf$/i.test(file.name), isGrd = /\.grd$/i.test(file.name), isErs = /\.ers$/i.test(file.name); // isGrd: #1347; isErs: #4066
   const maxSide = keepDetail ? FULL_DETAIL_SIZE : MAX_TEXTURE_SIZE;
@@ -960,7 +970,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
   const srcLabelTr = Number.isFinite(overrideEpsg) ? tr("the Source CRS you set") : sideUsed ? tr("the CRS in \"{file}\"", { file: sideCrs.from }) : tr("this file's own CRS tag");
   const SrcLabelTr = Number.isFinite(overrideEpsg) ? tr("The Source CRS you set") : sideUsed ? tr("The CRS in \"{file}\"", { file: sideCrs.from }) : tr("This file's own CRS tag");
 
-  let crsNote = "", tiedGrid = null, crsAssumed = false; // crsAssumed: #4158 (6) - the file named no CRS, so the note that says what was assumed must stay in view
+  let crsNote = "", tiedGrid = null, crsAssumed = false, shift = null; // shift: #4277 follow-up // crsAssumed: #4158 (6) - the file named no CRS, so the note that says what was assumed must stay in view
   const sideNote = sideUsed ? " " + tr("CRS EPSG:{epsg} from \"{file}\".", { epsg: sideCrs.epsg, file: sideCrs.from }) : ""; // #2830
   // TASKS.csv #2587 / #2322 — a local-grid project tied to a real CRS: a file with a CRS comes INTO the grid through the tie
   const tied = tie && srcEpsg && !projEpsg && parsed.pixels && tieReaches(tie, srcEpsg) ? tieImageToLocal({ xmin: parsed.bbox[0], ymin: parsed.bbox[1], xmax: parsed.bbox[2], ymax: parsed.bbox[3], ...parsed.pixels }, tie, srcEpsg, maxSide) : null;
@@ -993,6 +1003,12 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
     // TASKS.csv #1862 (review #1646, Kodiak) — a file tagged WGS 84 degrees whose bounds run lon -180..1900, lat -2290..90 was
     // 'reprojected' into a raster 15,500 x 38,600 km wide, unsaid: degrees outside +-180 / +-90 are not degrees
     crsNote = " " + tr("{label} says EPSG:{src}, longitude / latitude, but its bounds ({x0} to {x1}, {y0} to {y1}) are not degrees: it was NOT reprojected and kept its own numbers. Set the Source CRS to the CRS it is really in and import it again.", { label: SrcLabelTr, src: srcEpsg, x0: Math.round(parsed.bbox[0]).toLocaleString(), x1: Math.round(parsed.bbox[2]).toLocaleString(), y0: Math.round(parsed.bbox[1]).toLocaleString(), y1: Math.round(parsed.bbox[3]).toLocaleString() });
+  } else if (srcEpsg && projEpsg && srcEpsg !== projEpsg && parsed.grid && (shift = gridShiftOf(parsed.grid, parsed.bbox, srcEpsg, projEpsg))) {
+    // TASKS.csv #4277 follow-up — a value grid whose CRS change is a shift over its whole extent (a datum change in one zone: WGS 84 / UTM 9N into
+    // NAD83(CSRS) / UTM 9N moves every node by the same 1.3 m) is moved, not resampled: resampling keeps only its picture (#326), and a contractor's
+    // grids, once their .gi was read, lost their values for a metre
+    bbox = [parsed.bbox[0] + shift.dx, parsed.bbox[1] + shift.dy, parsed.bbox[2] + shift.dx, parsed.bbox[3] + shift.dy];
+    crsNote = " " + tr("Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.", { d: isMetricProjectedEpsg(projEpsg) ? `${(Math.round(Math.hypot(shift.dx, shift.dy) * 10) / 10).toLocaleString()} m` : sizeText(Math.hypot(shift.dx, shift.dy), projEpsg), src: srcEpsg, label: srcLabelTr, dst: projEpsg });
   } else if (srcEpsg && projEpsg && srcEpsg !== projEpsg) {
     const fromDef = getProj4DefSync(srcEpsg), toDef = getProj4DefSync(projEpsg);
     if (fromDef && toDef && parsed.pixels) {
@@ -1022,8 +1038,8 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
   // DATA grid needs a proper re-gridding step, which the colour drape above does not do for values.
   let grid = null, gridNote = "";
   if (parsed.grid) {
-    if (bbox === parsed.bbox) {
-      const g = parsed.grid;
+    if (bbox === parsed.bbox || shift) { // shift: #4277 follow-up — moved, not resampled
+      const g = shift ? { ...parsed.grid, x0: parsed.grid.x0 + shift.dx, yTop: parsed.grid.yTop + shift.dy } : parsed.grid;
       let n = 0; for (let i = 0; i < g.values.length; i++) if (Number.isFinite(g.values[i])) n++;
       grid = { nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, values: f32ToB64(g.values), valid: n, averagedBy: g.averagedBy, sourceSize: g.sourceSize,
         ...(g.maxValues && g.averagedBy > 1 ? { maxValues: f32ToB64(g.maxValues), minValues: f32ToB64(g.minValues), sourceRange: g.sourceRange } : {}) }; // #2831 — each block's extremes and the source range

@@ -1,15 +1,26 @@
 // TASKS.csv #2852 (review GSC geophysics) — rasters of one survey read 'bathurst_megatem…' three times (ten times in the 3D View, 'bathurst_me…'):
 // the part that differs (cond / tau / mag_res, '— Tilt derivative') was what the end ellipsis cut. The name's tail stays whole and the
 // head is cut instead, and the full name is on hover.
-import React from "react";
+// TASKS.csv #4278 — drop: the start the list's names share (lib/middleName.js sharedHead), shown as '…' so the rest has the room; onRename: a
+// double-click edits the name in place (Enter or leaving the box keeps it, Escape does not)
+import React, { useState } from "react";
 import { nameTail } from "../lib/middleName.js";
+import { t as tr } from "../lib/i18n.js";
 
-export default function MiddleName({ name, style = null }) {
-  const s = String(name ?? ""), tail = nameTail(s), head = tail ? s.slice(0, s.length - tail.length) : s;
+export default function MiddleName({ name, style = null, drop = "", onRename = null }) {
+  const full = String(name ?? ""), [edit, setEdit] = useState(null);
+  if (edit != null) {
+    const done = (keep) => { const v = edit.trim(); setEdit(null); if (keep && v && v !== full) onRename(v); };
+    return <input autoFocus value={edit} aria-label={tr("Name")} onChange={(e) => setEdit(e.target.value)} onBlur={() => done(true)}
+      onKeyDown={(e) => { if (e.key === "Enter") done(true); else if (e.key === "Escape") done(false); }} style={{ flex: 1, minWidth: 0, fontSize: "inherit", ...(style || {}) }} />;
+  }
+  const s = drop && full.startsWith(drop) ? full.slice(drop.length) : full, tail = nameTail(s), head = tail ? s.slice(0, s.length - tail.length) : s;
   return (
-    <span title={s} style={{ flex: 1, minWidth: 0, display: "flex", whiteSpace: "nowrap", ...(style || {}) }}>
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{head}</span>
-      {tail && <span style={{ flexShrink: 0 }}>{tail}</span>}
+    <span title={onRename ? tr("{name} (double-click to rename)", { name: full }) : full} onDoubleClick={onRename ? () => setEdit(full) : undefined} style={{ flex: 1, minWidth: 0, display: "flex", whiteSpace: "nowrap", ...(style || {}) }}>
+      {s !== full && <span style={{ flexShrink: 0 }}>…</span>}
+      {/* whiteSpace "pre": a flex item drops the space where head and tail meet ("Potassium(K) 50 m", found live for #4278) */}
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{head}</span>
+      {tail && <span style={{ flexShrink: 0, whiteSpace: "pre" }}>{tail}</span>}
     </span>
   );
 }

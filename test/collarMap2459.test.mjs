@@ -36,7 +36,7 @@ test("per hole: the highest value or the length-weighted mean; numbers in five q
   assert.equal(c.kind, "number");
   assert.equal(c.legend.length, 5);
   assert.equal(c.legend[0].label, "0 – 60 (7)"); // #3351: the holes in each class
-  assert.equal(c.legend[4].label, "230 – 290 (6)");
+  assert.equal(c.legend[4].label, "> 230 – 290 (6)"); // #4290 (5): a hole at 230 is in the class below
   assert.equal(c.colourOf(collars[0]), c.legend[0].colour);
   assert.equal(c.colourOf(collars[29]), c.legend[4].colour);
   assert.notEqual(c.legend[0].colour, c.legend[4].colour);

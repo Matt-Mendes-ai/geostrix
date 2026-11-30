@@ -16131,5 +16131,19 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "Furo vertical sobre o alvo, sem cota de colar: o colar mais próximo está a {d} (mais de {lim}). Digite a cota e o comprimento, ou carregue uma topografia.",
   "New pad Elev": "Cota do novo local",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "{n} linha(s) ignorada(s) (linhas {list}): longe demais de um colar para uma cota.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sem cota: o colar mais próximo está a {d}, mais de {lim}. Digite-a."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Sem cota: o colar mais próximo está a {d}, mais de {lim}. Digite-a.",
+  "Hole values": "Valores dos furos",
+  "Holes within a cell of each other count as one site.": "Furos a menos de uma célula entre si contam como um sítio.",
+  "{n} holes on {k} sites: few for a grid.": "{n} furos em {k} sítios: poucos para uma grade.",
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}, 1 a cada {k} mostrado)",
+  "\"{file}\" was not read: set Source CRS.": "\"{file}\" não foi lido: defina o SRC de origem.",
+  "{name} (double-click to rename)": "{name} (clique duplo para renomear)",
+  "Draped on the terrain.": "Drapeado no terreno.",
+  "Draw boundary": "Desenhar limite",
+  "Click the corners on the plan.": "Clique nos cantos sobre a planta.",
+  "{n} corners": "{n} cantos",
+  "Save boundary": "Salvar limite",
+  "Added \"{name}\" to Boundaries: {ha} ha.": "\"{name}\" adicionado a Limites: {ha} ha.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} de {total} furos compartilham um ponto de colar: combinados em uma célula.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "Movida {d} de EPSG:{src} ({label}) para o EPSG:{dst} do projeto: o mesmo deslocamento em toda a grade, então seus valores são mantidos."
 }

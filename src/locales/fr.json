@@ -16131,5 +16131,19 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "Sondage vertical au-dessus de la cible, sans altitude de collet : le collet le plus proche est à {d} (plus de {lim}). Tapez l'altitude et la longueur, ou chargez une topographie.",
   "New pad Elev": "Altitude du nouveau site",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "{n} ligne(s) ignorée(s) (lignes {list}) : trop loin d'un collet pour une altitude.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Pas d'altitude : le collet le plus proche est à {d}, plus de {lim}. Saisissez-la."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "Pas d'altitude : le collet le plus proche est à {d}, plus de {lim}. Saisissez-la.",
+  "Hole values": "Valeurs des sondages",
+  "Holes within a cell of each other count as one site.": "Les sondages à moins d'une cellule l'un de l'autre comptent comme un site.",
+  "{n} holes on {k} sites: few for a grid.": "{n} sondages sur {k} sites : peu pour une grille.",
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}, 1 sur {k} affiché)",
+  "\"{file}\" was not read: set Source CRS.": "« {file} » n'a pas été lu : définissez le SCR source.",
+  "{name} (double-click to rename)": "{name} (double-clic pour renommer)",
+  "Draped on the terrain.": "Drapé sur le terrain.",
+  "Draw boundary": "Dessiner une limite",
+  "Click the corners on the plan.": "Cliquez sur les coins dans le plan.",
+  "{n} corners": "{n} coins",
+  "Save boundary": "Enregistrer la limite",
+  "Added \"{name}\" to Boundaries: {ha} ha.": "« {name} » ajouté aux Limites : {ha} ha.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} sondages sur {total} partagent un point de collet : combinés dans une cellule.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "Déplacée de {d} de l'EPSG:{src} ({label}) vers l'EPSG:{dst} du projet : le même décalage partout, ses valeurs sont donc conservées."
 }

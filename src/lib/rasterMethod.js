@@ -24,8 +24,12 @@ const GUESS = [
   [/(^|[^a-z])(cond|conductance|conductivity|sigma)([^a-z]|$)/i, "em_cond"],
   [/(^|[^a-z])(eu|ura|uran|uranium)([^a-z]|$)/i, "rad_u"],
   [/(^|[^a-z])(eth|thor|thorium)([^a-z]|$)/i, "rad_th"],
-  [/(^|[^a-z])(potassium|k_pct|kpct)([^a-z]|$)/i, "rad_k"],
+  [/(^|[^a-z])(potassium|k_pct|kpct|k)([^a-z]|$)/i, "rad_k"], // k alone: TASKS.csv #4290 (11), a contractor's '…_K_25m.grd'
   [/(^|[^a-z])(tc|totcount|total_count|dose)([^a-z]|$)/i, "rad_tc"],
+  // TASKS.csv #4290 (11) — RTP, AS and 1VD grids were offered nothing (their kinds are in the list): before the plain magnetic names
+  [/(^|[^a-z])(rtp|rtpmag|redpole)([^a-z]|$)/i, "mag_rtp"],
+  [/(^|[^a-z])(as|asig|analytic|analyticsignal)([^a-z]|$)/i, "mag_as"],
+  [/(^|[^a-z])(1vd|fvd|vd1|dz)([^a-z]|$)/i, "mag_1vd"],
   [/(^|[^a-z])(mag|mags|magnetic|magnetics|tmi|rmi|tfi|igrf)([^a-z]|$)/i, "mag"], // before res: "mag_res" is a residual magnetic grid (#2862)
   [/(^|[^a-z])(chg|charg|chargeability|ip)([^a-z]|$)/i, "ip"],
   [/(^|[^a-z])(res|resist|resistivity|rho)([^a-z]|$)/i, "res"],

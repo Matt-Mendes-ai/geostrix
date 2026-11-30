@@ -105,6 +105,9 @@ export function rasterDrapeElevation({ collars = [], voxelModels = [], surfaceSa
 }
 
 // What the import notice says about it
+// TASKS.csv #4278 — a raster added on a project with a terrain is draped on it (store.jsx addRaster): the note said 'Placed flat at 579 m … 5 m above the
+// raster(s) imported before' for grids whose cards read 'Drape on terrain'. draped: the raster's drape mode will be the terrain's
+export const rasterPlacedNote = (d, draped) => (draped ? tr("Draped on the terrain.") : drapeElevationNote(d));
 export function drapeElevationNote(d) {
   const z = Math.round(d.z).toLocaleString();
   const stacked = (d.stacked ? " " + tr("It sits {m} m above the raster(s) imported before, so they do not overlap.", { m: d.stacked * STACK_STEP_M }) : "") // #1505

@@ -16131,5 +16131,19 @@
   "Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.": "ثقب رأسي فوق الهدف بلا ارتفاع للفوهة: أقرب فوهة على بعد {d} (أكثر من {lim}). اكتب الارتفاع والطول أو حمّل تضاريس.",
   "New pad Elev": "ارتفاع الموقع الجديد",
   "{n} row(s) skipped (lines {list}): too far from a collar for an Elev.": "تم تخطي {n} صف (الأسطر {list}): بعيد جدًا عن أي فوهة لاقتراح ارتفاع.",
-  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "لا ارتفاع: أقرب فوهة على بعد {d}، أكثر من {lim}. اكتبه."
+  "No Elev: the nearest collar is {d} away, over {lim}. Type it.": "لا ارتفاع: أقرب فوهة على بعد {d}، أكثر من {lim}. اكتبه.",
+  "Hole values": "قيم الثقوب",
+  "Holes within a cell of each other count as one site.": "الثقوب التي تبعد عن بعضها أقل من خلية تُعدّ موقعًا واحدًا.",
+  "{n} holes on {k} sites: few for a grid.": "{n} ثقوب في {k} مواقع: قليلة لشبكة.",
+  "{name} ({n}, 1 in {k} shown)": "{name} ({n}، يُعرض 1 من كل {k})",
+  "\"{file}\" was not read: set Source CRS.": "لم يُقرأ \"{file}\": حدّد نظام الإحداثيات المصدر.",
+  "{name} (double-click to rename)": "{name} (انقر مرتين لإعادة التسمية)",
+  "Draped on the terrain.": "مغطّى على التضاريس.",
+  "Draw boundary": "رسم حدّ",
+  "Click the corners on the plan.": "انقر على الزوايا في المسقط.",
+  "{n} corners": "{n} زوايا",
+  "Save boundary": "حفظ الحدّ",
+  "Added \"{name}\" to Boundaries: {ha} ha.": "أُضيف \"{name}\" إلى الحدود: {ha} هكتار.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} من {total} ثقوب تشترك في نقطة فوهة واحدة: مدمجة في خلية واحدة.",
+  "Moved {d} from EPSG:{src} ({label}) into the project's EPSG:{dst}: the same shift everywhere on it, so its values are kept.": "نُقلت {d} من EPSG:{src} ({label}) إلى EPSG:{dst} الخاص بالمشروع: الإزاحة نفسها في كل أنحائها، لذا احتُفظ بقيمها."
 }

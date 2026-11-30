@@ -13,6 +13,7 @@ import TerrainCard from "./TerrainCard.jsx";
 import RasterScene from "../../components/RasterScene.jsx"; // TASKS.csv #4051
 import DetailTilesToggle from "./DetailTilesToggle.jsx"; // #3252
 import MiddleName from "../../components/MiddleName.jsx"; // #2852
+import { sharedHeads } from "../../lib/middleName.js"; // #4278
 const RasterLegend = lazyPart(() => import("../../components/RasterLegend.jsx")); // TASKS.csv #2011; startup size: only where a raster is listed
 
 export default function RastersTerrainSection({ rasters, terrain, updateTerrain, updateRaster, removeRaster, openRowMenu, zoomToObject, terrainMeshRef, rasterMeshesRef, goToModule, lodTiles }) {
@@ -31,7 +32,7 @@ export default function RastersTerrainSection({ rasters, terrain, updateTerrain,
             {r.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
           </div>
           <Image size={14} style={{ color: "var(--color-text-secondary)", flexShrink: 0 }} />
-          <MiddleName name={r.name} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }} />{/* #2852 */}
+          <MiddleName name={r.name} drop={sharedHeads(rasters.map((x) => x.name)).get(String(r.name ?? "")) || ""} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }} />{/* #2852; drop: #4278 */}
           <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(rasterMeshesRef.current[r.id]), tr("Zoom to \"{name}\"", { name: r.name }))} />{/* #2080 */}
           <input
             type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85}

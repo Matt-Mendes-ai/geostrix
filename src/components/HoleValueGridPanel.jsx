@@ -6,7 +6,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
 import { gridSamples, logByDefault, samplePoints, suggestSampleGrid, MINCURV_MAX_CELLS } from "../lib/sampleGrid.js";
-import { holeValueSources, holeValueRows, perHoleValue, holeValueMeta, perHoleSpan, holeSamplesAt, perHoleCoded, placementAdvice } from "../lib/holeValueGrid.js"; // perHoleSpan, holeSamplesAt: #2745; perHoleCoded: #2991
+import { holeValueSources, holeValueRows, perHoleValue, holeValueMeta, perHoleSpan, holeSamplesAt, perHoleCoded, placementAdvice, holeSites, FEW_SITES } from "../lib/holeValueGrid.js"; // perHoleSpan, holeSamplesAt: #2745; perHoleCoded: #2991
 import { preferredElement } from "../lib/preferredElement.js"; // TASKS.csv #3353 (7) — opens on the lead commodity, not the suite's first element
 import { useLeadCommodity } from "../lib/useLeadCommodity.js";
 import { LAYER_META } from "../lib/layers.js"; // TASKS.csv #2991 — a built-in log's name
@@ -24,6 +24,17 @@ function codedMeta(layer, codes, st, vertical) {
   const c = `${layer} ${codes.join(" + ")}`;
   const what = st === "thick" ? `${c} thickness` : st === "topRL" ? `RL of the top of ${c}` : st === "baseRL" ? `RL of the base of ${c}` : `${vertical ? "vertical depth" : "depth"} to the ${st === "base" ? "base" : "top"} of ${c}`;
   return { unit: "m", what };
+}
+
+// TASKS.csv #4275 — the grid's range beside the holes' own: a grid of few holes need not reach the highest of them (IDW at nodes, not at the holes)
+const sig4 = (v) => Number(v.toPrecision(4)).toLocaleString();
+function rangeRows(values, samples) {
+  let gLo = Infinity, gHi = -Infinity, hLo = Infinity, hHi = -Infinity;
+  for (const v of values) if (Number.isFinite(v)) { if (v < gLo) gLo = v; if (v > gHi) gHi = v; }
+  for (const s of samples) { const v = s.values?.[KEY]; if (Number.isFinite(v)) { if (v < hLo) hLo = v; if (v > hHi) hHi = v; } }
+  if (!Number.isFinite(gHi) || !Number.isFinite(hHi)) return [];
+  const short = hHi > gHi * (1 + 1e-3) + 1e-9;
+  return [{ label: tr("Grid"), value: `${sig4(gLo)} – ${sig4(gHi)}` }, { label: tr("Hole values"), value: `${sig4(hLo)} – ${sig4(hHi)}`, level: short ? "some" : undefined }]; // short: the grid misses the highest hole
 }
 
 export default function HoleValueGridPanel() {
@@ -70,7 +81,11 @@ export default function HoleValueGridPanel() {
   const placed = (placeAt === "intercept" ? pIntercept : pCollar) || { samples: [], atCollar: 0, noRl: 0 };
   const samples = placed.samples;
   const log = st === "firstOver" || coded ? false : logChoice ?? logByDefault(source?.unit);
-  const suggestion = useMemo(() => (samples.length >= 3 ? suggestSampleGrid(samplePoints(samples, KEY).points) : null), [samples]);
+  const suggestion0 = useMemo(() => (samples.length >= 3 ? suggestSampleGrid(samplePoints(samples, KEY).points) : null), [samples]);
+  // TASKS.csv #4275 — the holes as sites at the cell; under FEW_SITES the blanking default is kept to the sites (lib/holeValueGrid.js holeSites)
+  const sites = useMemo(() => (suggestion0 ? holeSites(samples, Number(cell) > 0 ? Number(cell) : suggestion0.cellM) : null), [samples, cell, suggestion0]);
+  const fewSites = !!sites && sites.sites < FEW_SITES;
+  const suggestion = suggestion0 && fewSites && sites.blankM != null ? { ...suggestion0, blankM: Math.min(suggestion0.blankM, sites.blankM) } : suggestion0;
   // TASKS.csv #4093 (batch 5): grid_hole_values runs the pane's own Grid to raster, driven as a person would (components/useMcpValueGrid.js)
   useMcpHoleGrid(() => ({ collars, open, setOpen, sources, source, setSourceId, setLogChoice, setCodes, stat: st, setStat, setThreshold, setPlaceAtChoice, setDepthAs, method, setMethod, setCell, setBlank, msg, setMsg, rasters, done, busy: false }));
   if (!collars.length) return null;
@@ -104,6 +119,8 @@ export default function HoleValueGridPanel() {
       log && res.nonPositive ? { label: tr("Left out of the log10 grid"), value: res.nonPositive, level: "some", title: tr("Zero or negative values.") } : null,
       placeAt === "collar" && advice && advice.padHoles > 0 ? { label: tr("Holes sharing a collar point"), value: advice.padHoles.toLocaleString(), level: "some", title: tr("Their values are combined there, one cell for each pad.") } : null,
       placed.noRl ? { label: tr("Holes with no RL"), value: placed.noRl.toLocaleString(), level: "some", title: tr("No trace or collar elevation: left out.") } : null,
+      fewSites ? { label: tr("Sites"), value: sites.sites.toLocaleString(), level: "some" } : null,
+      ...rangeRows(grid.values, samples),
       collars.length > res.points ? { label: tr("Holes without a value"), value: (collars.length - res.points).toLocaleString(), level: "muted", title: tr("Not a zero.") } : null,
     ];
     setDone({ key: Date.now(), rows: rowsOut });
@@ -144,7 +161,7 @@ export default function HoleValueGridPanel() {
         <option value="along">{tr("Down the hole")}</option><option value="vertical">{tr("Vertical")}</option>
       </select></label>}
       <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={placeAt === "intercept" ? tr("Each is placed at the middle of its interval down the desurveyed hole.") : tr("Each is placed at its collar, not at the intercept.")}>{tr("{n} of {total} holes have a value.", { n: samples.length.toLocaleString(), total: collars.length.toLocaleString() })}{placeAt === "intercept" && placed.atCollar ? " " + tr("{m} have no trace and stay at the collar.", { m: placed.atCollar.toLocaleString() }) : ""}</div>
-      {advice && advice.padHoles > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: placeAt === "collar" && advice.apart > 0 ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{placeAt === "intercept" ? (placeAtChoice ? "" : tr("{n} of {total} holes share {k} collar points and their values part by over a cell, so they are placed at their intercepts.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString(), k: advice.pads.toLocaleString() })) : tr("{n} of {total} holes share {k} collar points: combined, one cell for each pad.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString(), k: advice.pads.toLocaleString() })}</div>}{/* TASKS.csv #3826 */}
+      {advice && advice.padHoles > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: placeAt === "collar" && advice.apart > 0 ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{placeAt === "intercept" ? (placeAtChoice ? "" : tr("{n} of {total} holes share {k} collar points and their values part by over a cell, so they are placed at their intercepts.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString(), k: advice.pads.toLocaleString() })) : advice.pads === 1 ? tr("{n} of {total} holes share one collar point: combined in one cell.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString() }) /* #4290 (6) */ : tr("{n} of {total} holes share {k} collar points: combined, one cell for each pad.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString(), k: advice.pads.toLocaleString() })}</div>}{/* TASKS.csv #3826 */}
     </div>
   );
   const howStep = () => (
@@ -156,6 +173,7 @@ export default function HoleValueGridPanel() {
         <label style={lbl}>{tr("Cell (m)")}<NumberInput allowEmpty min="1" value={cell} placeholder={suggestion ? String(suggestion.cellM) : ""} onChange={(v) => setCell(v == null ? "" : String(v))} style={inp} /></label>
         <label style={lbl}>{tr("Blank beyond (m)")}<NumberInput allowEmpty min="0" value={blank} placeholder={suggestion ? String(suggestion.blankM) : ""} onChange={(v) => setBlank(v == null ? "" : String(v))} style={inp} /></label>
       </div>
+      {fewSites && <div role="note" title={tr("Holes within a cell of each other count as one site.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("{n} holes on {k} sites: few for a grid.", { n: samples.length.toLocaleString(), k: sites.sites.toLocaleString() })}</div>}{/* TASKS.csv #4275 */}
       {st !== "firstOver" && !coded && <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-xs)", cursor: "pointer" }}><input type="checkbox" checked={log} onChange={(e) => setLogChoice(e.target.checked)} />{tr("Interpolate log10 of the values")}</label>}
     </div>
   );
