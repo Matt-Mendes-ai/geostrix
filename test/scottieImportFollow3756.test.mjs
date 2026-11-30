@@ -16,7 +16,7 @@ test("#3756 (1) surveyGapsOfRows: DH-23-299's shape (0, 339, then every 3 m) is 
   assert.equal(surveyGapsOfRows(rows.filter((r) => r.hole_id !== "DH-23-299")), null);
   assert.equal(surveyGapsOfRows([]), null); assert.equal(surveyGapsOfRows(null), null);
   const imp = read("../src/modules/viewer/importPipelineImpl.js");
-  assert.match(imp, /const sg = surveyGapsOfRows\(rows\);/);
+  assert.match(imp, /const sg = surveyGapsOfRows\(rows, /); // #4153: with the hole lengths
   assert.match(imp, /have a stretch with no survey station \(the widest: \{id\}, \{a\}–\{b\} m\)/);
   hasKeys([" {n} hole(s) have a stretch with no survey station (the widest: {id}, {a}–{b} m): the path there is interpolated, not measured. Data QC lists them."]);
 });
