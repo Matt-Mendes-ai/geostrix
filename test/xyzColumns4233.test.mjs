@@ -22,6 +22,9 @@ test("#4233 longitude / latitude only when that is all there is; a constant colu
   // an X column that holds one value (a header-only placeholder) gives way to the next candidate
   const flat = rows.map((r) => ({ ...r, X: 0 }));
   assert.deepEqual(guessXyColumns(["X", "Easting", "Y_WGS84", "TC"], flat.map((r) => ({ ...r, Easting: r.X_WGS84 }))), { x: "Easting", y: "Y_WGS84" });
+  // a sample from one north-south line holds one X: with no other X candidate, the name match stands (found live: the sample of a big file is its first line)
+  const ns = rows.map((r) => ({ ...r, X_WGS84: 500000 }));
+  assert.deepEqual(guessXyColumns(["GPSFix", "X_WGS84", "Y_WGS84", "TC"], ns), { x: "X_WGS84", y: "Y_WGS84" });
   // nothing that reads as a coordinate: nothing proposed (the picker asks), not a substring guess
   assert.deepEqual(guessXyColumns(["GPSFix", "Index", "Max", "TC"], rows), { x: "", y: "" });
 });

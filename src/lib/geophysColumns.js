@@ -111,9 +111,14 @@ export function guessXyColumns(headers, rows = []) {
   };
   const g = guessGeophysColumns(hs);
   if (g.x && g.y && varies(g.x) && varies(g.y)) return { x: g.x, y: g.y };
+  // a constant column gives way to a candidate that varies; when none does, the name match stands: a sample from one north-south line has one X
+  // (found live: a 52.6 MB line file's first 512 KB lie on its first line)
   const out = { x: "", y: "" }, taken = new Set();
   for (const role of ["x", "y"]) {
-    for (;;) { const { col } = pick(hs, role, taken); if (!col) break; taken.add(col); if (varies(col)) { out[role] = col; break; } }
+    const tried = [];
+    for (;;) { const { col } = pick(hs, role, taken); if (!col) break; taken.add(col); tried.push(col); if (varies(col)) { out[role] = col; break; } }
+    if (!out[role] && tried.length) out[role] = tried[0];
+    for (const c of tried) if (c !== out[role]) taken.delete(c);
   }
   return out;
 }
