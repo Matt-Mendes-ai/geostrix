@@ -8,6 +8,8 @@
 // Coordinates are the implicit-model API frame (east, north, up, origin-relative) — the same frame the
 // points were sent in. Pure: no three.js, no React.
 
+import { ABOVE_TOPS } from "./aboveTops.js"; // TASKS.csv #4264
+
 export function blockCellIndex(block, x, y, z) {
   const [xmin, xmax, ymin, ymax, zmin, zmax] = block.extent;
   const [nx, ny, nz] = block.resolution;
@@ -142,7 +144,7 @@ export function blockToCells(block, origin = { x: 0, y: 0, z: 0 }) {
 
 // The unit the model puts at each logged interval's midpoint: rows for an interval layer. `samples` =
 // [{hole_id, from, to, x, y, z (API frame), logged}]. Outside the model -> no row (nothing to say).
-export const ABOVE_TOPS = "above tops"; // short: it has to fit a strip-log column
+export { ABOVE_TOPS }; // TASKS.csv #4264 — the constant is in aboveTops.js: ViewerModule reads it without loading this file
 export function modelledIntervals(block, samples) {
   const out = [];
   samples.forEach((s) => {

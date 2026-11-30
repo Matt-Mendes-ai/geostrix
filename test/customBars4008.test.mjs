@@ -81,7 +81,7 @@ test("the choice is the layer's style (bar), kept by cleanLayerStyle; the choose
   assert.equal(cleanLayerStyle({ bar: false }, "interval"), null);
   const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
   assert.match(read("../src/components/TraceBarsChooser.jsx"), /numericCustomChoices\(custom\?\.layers\)/);
-  assert.match(read("../src/modules/viewer/ViewerParts.jsx"), /<MineralBarsChooser rows=\{rows\} style=\{style\} onStyle=\{onStyle\} custom=\{customBars\}/);
+  assert.match((read("../src/modules/viewer/ViewerParts.jsx") + read("../src/modules/viewer/ViewerPartsLate.jsx")), /<MineralBarsChooser rows=\{rows\} style=\{style\} onStyle=\{onStyle\} custom=\{customBars\}/);
   assert.match(read("../src/components/LayerStyleModal.jsx"), /target\.bars && <CustomBarRow/);
   assert.match(read("../src/lib/viewer/useTraceBars.js"), /cb\.customBars\(lay, \{ laneStart:/);
   assert.match(read("../src/modules/viewer/sectionPayload.js"), /custom: \{ layers: barLayers\(customLayers, customVisible, layerStyles\), styles: layerStyles \}/);

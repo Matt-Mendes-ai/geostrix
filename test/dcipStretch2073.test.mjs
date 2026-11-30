@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { rampRange } from "../src/lib/dcipSectionImage.js";
 const d = readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const v = readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const v = (readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8") + readFileSync(new URL("../src/modules/viewer/ViewerPartsLate.jsx", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 
 test("the on-screen section uses the exported image's range: 2nd-98th percentile of the seen cells, not their min-max", () => {
   const vals = Float64Array.from({ length: 100 }, (_, i) => (i === 0 ? 0.017 : i === 99 ? 8800 : 20 + i * 2));

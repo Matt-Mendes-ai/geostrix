@@ -32,7 +32,7 @@ test("(1) (2) (5) (6) (7) (8) (9) (10) (11) wiring", () => {
   const e = read("../src/components/EvidenceOverlayPane.jsx");
   assert.match(e, /Reads the Level \(\{band\}\), not the whole column\./);
   assert.match(e, /\(the holes where \{pick\}\)/);
-  assert.match(read("../src/modules/viewer/ViewerParts.jsx"), /model\.visible === false \? tr\("Hidden: /);
+  assert.match((read("../src/modules/viewer/ViewerParts.jsx") + read("../src/modules/viewer/ViewerPartsLate.jsx")), /model\.visible === false \? tr\("Hidden: /);
   assert.match(read("../src/modules/ViewerModule.jsx"), /if \(!pickHoleMode\) identify\.handleViewClick\(e\)/);
   assert.match(read("../src/components/EndInOreList.jsx"), /uLabel = gradeUnitLabel\(symbol, u\)/);
   for (const l of ["es", "pt", "fr", "ar"]) for (const k of ["model surfaces", "Use the suggested {m} m", "Azimuths read as grid north."]) assert.ok(JSON.parse(read(`../src/locales/${l}.json`))[k], `${l} ${k}`);

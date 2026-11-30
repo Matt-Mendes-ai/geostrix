@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const src = fs.readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8");
+const src = (fs.readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/ViewerPartsLate.jsx", import.meta.url), "utf8"));
 const box = fs.readFileSync(new URL("../src/components/VoxelRangeNumber.jsx", import.meta.url), "utf8");
 
 // the slider rule as written, on a linear model from 0.1 to 8801.23 (200 steps)

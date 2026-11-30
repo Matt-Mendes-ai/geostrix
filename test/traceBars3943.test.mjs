@@ -66,7 +66,7 @@ test("#3943 the mesh: one instanced quad set, placed in the screen plane by its 
 });
 
 test("#3943 wiring: the Mineralization panel, the Assays section, the hook, the markers give way to the bars", () => {
-  const parts = fs.readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8");
+  const parts = (fs.readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/ViewerPartsLate.jsx", import.meta.url), "utf8"));
   assert.match(parts, /<MineralBarsChooser rows=\{rows\}/);
   assert.match(parts, /const MineralBarsChooser = React\.lazy\(/); // its own chunk (startup size)
   const hook = fs.readFileSync(new URL("../src/lib/viewer/useTraceBars.js", import.meta.url), "utf8");
