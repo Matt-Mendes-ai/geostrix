@@ -2768,6 +2768,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const srcRows = inArea ? restrictRowsToHoles(numSrc ? srcData.assays : assays, visibleHoles) : (numSrc ? srcData.assays : assays); // #1741
         if (inArea && !srcRows.some((r) => r?.hole_id != null)) throw new Error(tr("None of the {n} hole(s) checked in the Holes list has {symbol} values (Model settings › Model area). Check the holes that hold them, or set Model area to Whole property.", { n: area.checked, symbol }));
         const srcAssays = numericIncludeQAQC ? srcRows : excludeQAQC(srcRows);
+        // TASKS.csv #4215 (Kendal review, a regression of #3788 by another door) — an element mostly below detection, shelled at or below its limit: said
+        const belowDl = numSrc ? null : belowDetection(srcAssays, symbol, unit, elementUnits);
+        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) jobNotices((q) => [...q, errorNotice(`"${taskLabel}": ` + belowCutoffText(symbol, belowDl, numericCutoff, unitL))]);
         // TASKS.csv #2417 / #2542 — the unsampled metres inside the sampled holes: not known (left out) or barren at a typed value; under
         // 60 % sampled the panel asks. Assay elements only (a downhole log or a layer field is read as logged).
         let unsFill = null, unsParams = null;
@@ -3254,9 +3257,6 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: NUMERIC_CELL_DEFAULT, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
         // TASKS.csv #2882 — the advice offered in the pane too, as a button (the over-budget hint's way, #625): that budget and the default cell
         if (budgetAdvice?.budget || cellRefit) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
-        // TASKS.csv #4215 (Kendal review, a regression of #3788 by another door) — an element mostly below detection, shelled at or below its limit: said
-        const belowDl = numSrc ? null : belowDetection(srcAssays, symbol, unit, elementUnits);
-        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) setNotices((p) => [...p, errorNotice(`"${label}": ` + belowCutoffText(symbol, belowDl, numericCutoff, unitL))]);
         if (gsBeyond && gsBeyond.inside && gsBeyond.share >= 0.05) setNotices((p) => [...p, (gsBeyond.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one hole spacing ({s} m) from any sample, so its shape there comes from the search and the cells, not assayed rock.", { label, p: Math.round(gsBeyond.share * 100), s: Math.round(gsSpacing) }))]); // #2757
         // #2059 — which holes it was modelled from, when not all of them
         if (inArea && area.checked < area.all) setNotices((p) => [...p, notice("\"{label}\" was modelled from the {n} hole(s) checked in the Holes list (Model settings › Model area); the other {m} were left out.", { label, n: area.checked, m: area.all - area.checked })]);
