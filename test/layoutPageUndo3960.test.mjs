@@ -66,7 +66,7 @@ test("wired: the store's quiet setter and the watcher's check; LayoutModule's th
   const s = read("lib/store.jsx");
   assert.match(s, /const setLayoutElementsQuietly = useLatestCallback\(\(updater\) => \{/);
   assert.match(s, /if \(!changed\) return pages;\n {6}sysLayoutPagesRef\.current = next;/, "a refresh that changes nothing changes no state");
-  assert.match(s, /if \(isQuietRefresh\(current, prevSnap, sysLayoutPagesRef\.current, \{ burst: !!undoBeforeBurst\.current, ownStep: undoOwnStep\.current \}\)\) \{\n {6}sysLayoutPagesRef\.current = null; setActiveTabDirty\(true\); undoPrevSnapshot\.current = current; return;/);
+  assert.match(s, /if \(isQuietRefresh\(current, prevSnap, sysLayoutPagesRef\.current, \{ burst: !!undoBeforeBurst\.current, ownStep: undoOwnStep\.current \}\)\) \{\r?\n {6}sysLayoutPagesRef\.current = null; markTabDirty\(\); undoPrevSnapshot\.current = current; return;/); // markTabDirty: #4266 — set only when not set
   // the check comes after the 'no change' return and before a burst is started
   const w = s.indexOf("if (isQuietRefresh(current, prevSnap"), noChange = s.indexOf("current[k] === prevSnap[k])) return; // no real change"), burst = s.indexOf("if (!undoBeforeBurst.current) { undoBeforeBurst.current = undoPrevSnapshot.current;");
   assert.ok(noChange > 0 && noChange < w && w < burst);
