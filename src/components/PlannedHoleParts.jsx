@@ -101,7 +101,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const siteSpacing = useMemo(() => (collarZ ? drilledSiteSpacing(collars) : null), [collarZ, collars]);
   const groundFill = useMemo(() => (collarZ && !groundAt ? collarFillGround(collarZ, siteSpacing) : ground), [collarZ, groundAt, siteSpacing, ground]);
   const fillAt = (x, y) => (collarZ && !groundAt ? collarFillAt(collarZ, siteSpacing, x, y) : null);
-  const farText = (f) => tr("No Elev offered: the nearest collar is {d} away, over 3 × the site spacing ({s} m). Type the Elev, or load a terrain.", { d: distanceText(f.nearestM), s: Math.round(f.spacing) });
+  const farText = (f) => tr("No Elev offered: the nearest collar is {d} away, over {lim}. Type the Elev, or load a terrain.", { d: distanceText(f.nearestM), lim: distanceText(f.farLimM) }); // #4265: a fixed limit (collarFill.js), not 3 site spacings
   // TASKS.csv #2251 / #2253 (review #2174, WA gold) — on a project drilled from underground the surface through the collars is a level between
   // drill positions, not the ground, and an uphole is a normal design: said so, in place of the surface-drilling wording
   const underground = useMemo(() => !groundAt && (collars?.length || 0) > 1 && collarsLookUnderground(collars, survey || []).underground, [groundAt, collars, survey]);
@@ -151,7 +151,9 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       } else if (holes.length) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");
       const groundWords = groundAt ? "the terrain under the hole" : "the ground interpolated between the nearest collars (no terrain)"; // the pattern's words
       holes.forEach((h) => { const { zFromGround, zSourceFile, ...rest } = h; onAdd({ ...rest, zSource: zFromGround ? `${groundAt ? groundWords : collarFillSource(fillAt(h.x, h.y))} (Elev blank in ${file.name})` : zSourceFile ? `${zSourceFile} (as written in ${file.name})` /* #3612 (6) — the note of the sheet this came from is kept */ : `imported from ${file.name}` }); }); // #3335 — the collar ground's distance and range
-      const sk = r.skipped.length ? " " + tr("{n} row(s) skipped (lines {list}): a missing or bad value.", { n: r.skipped.length, list: r.skipped.slice(0, 6).map((s) => `${s.row} (${s.why})`).join(", ") + (r.skipped.length > 6 ? ", …" : "") }) : "";
+      // TASKS.csv #4265 — a row left out because no collar is near enough to offer its Elev is not "a missing or bad value": said as what it is
+      const skFar = r.skipped.filter((s) => s.tooFar), skBad = r.skipped.filter((s) => !s.tooFar), lineList = (a) => a.slice(0, 6).map((s) => `${s.row} (${s.why})`).join(", ") + (a.length > 6 ? ", …" : "");
+      const sk = (skBad.length ? " " + tr("{n} row(s) skipped (lines {list}): a missing or bad value.", { n: skBad.length, list: lineList(skBad) }) : "") + (skFar.length ? " " + tr("{n} row(s) skipped (lines {list}): too far from a collar for an Elev.", { n: skFar.length, list: lineList(skFar) }) : "");
       const how = (r.usedFallback ? " " + tr("Every hole takes the form's Az {a}° / Dip {d}° (the file has no azimuth or dip column).", { a: Math.round(holes[0]?.azimuth * 10) / 10, d: holes[0]?.dip }) : "") + (r.verticalBlankAz ? " " + tr("{n} vertical row(s) with a blank azimuth read as azimuth 0.", { n: r.verticalBlankAz }) : "") + (r.zFromGround ? " " + (groundAt ? tr("{n} row(s) with a blank Elev took the terrain under the hole.", { n: r.zFromGround }) : tr("{n} row(s) with a blank Elev took the ground interpolated between the nearest collars (no terrain).", { n: r.zFromGround })) : ""); // #2963
       const up = r.lonePositive?.length && !r.allDipsPositive ? " " + tr("{n} hole(s) with a positive dip among negative ones were added as upward holes: {list}. Check them.", { n: r.lonePositive.length, list: r.lonePositive.slice(0, 6).join(", ") + (r.lonePositive.length > 6 ? ", …" : "") }) : ""; // #3348 (3)
       setImportMsg({ warn: !holes.length || r.skipped.length > 0 || !!up, text: tr("Added {n} planned hole(s) from {f}.", { n: holes.length, f: file.name }) + northNote + how + up + sk });
@@ -218,7 +220,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     let judged = r && r.source === "terrain" && !groundAt && !underground ? judgedCollarZ(null, collarZ, siteSpacing, r.x, r.y) : null;
     if (judged?.far) {
       if (draft.z !== "" && !isNaN(Number(draft.z))) { r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: null, surfaceZ: Number(draft.z) }); judged = null; }
-      else { setCollarNote({ warn: true, text: tr("No collar placed: the ground here is interpolated {d} from the nearest collar, over 3 × the site spacing ({s} m). Type the Elev, or load a terrain.", { d: distanceText(judged.f.nearestM), s: Math.round(judged.f.spacing) }) }); return; }
+      else { setCollarNote({ warn: true, text: tr("No collar placed: the ground here is interpolated {d} from the nearest collar, over {lim}. Type the Elev, or load a terrain.", { d: distanceText(judged.f.nearestM), lim: distanceText(judged.f.farLimM) }) }); return; }
     }
     if (!r) { setCollarNote({ warn: true, text: ground ? tr("No collar: a line through the target at this dip does not reach the terrain; the target may be above the ground.") : tr("No collar: with no terrain the typed Elev stands for the ground, and it must be above the target for a downward hole.") }); return; }
     const zOut = judged?.f?.coarse ? Math.round(r.z) : Math.round(r.z * 10) / 10; // #3335 / #3818 — past one site spacing, to the metre
@@ -320,7 +322,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           const withTargetXY = (p) => ({ ...p, x: Math.round(Number(target.x) * 10) / 10, y: Math.round(Number(target.y) * 10) / 10, azimuth: 0, dip: -90 });
           if (j.far) return (
             <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", marginTop: 6 }}>
-              <span style={{ flex: 1, color: "var(--color-warn-text)" }}>{tr("Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over 3 × {s} m). Type the Elev and length, or load a terrain.", { d: distanceText(j.f.nearestM), s: Math.round(j.f.spacing) })}</span>
+              <span style={{ flex: 1, color: "var(--color-warn-text)" }}>{tr("Vertical hole above the target, no collar Elev: the nearest collar is {d} away (over {lim}). Type the Elev and length, or load a terrain.", { d: distanceText(j.f.nearestM), lim: distanceText(j.f.farLimM) })}</span>
               <button onClick={() => { setDraft((p) => ({ ...withTargetXY(p), z: "", length: "" })); setZSource("typed"); setCollarNote(null); setUpward(false); setFromCollarId(""); }} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }} title={tr("Fills the E, N, azimuth and dip; the Elev and the length are left blank for you")}>{tr("Use")}</button>
             </div>
           );

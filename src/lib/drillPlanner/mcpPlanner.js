@@ -144,7 +144,8 @@ export function add_program_holes(a, s) {
   const ids = [...(s.collars || []).map((c) => c.hole_id), ...(s.plannedHoles || []).map((h) => h.name)], names = [];
   for (let i = 0; i < want.length; i++) { let n = nextHoleId(ids); if (!n) { let k = (s.plannedHoles || []).length + i + 1; while (ids.includes(`PLAN-${k}`)) k++; n = `PLAN-${k}`; } names.push(n); ids.push(n); }
   const added = want.map((h, k) => {
-    const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}` };
+    const np = (p.inputs?.newPads || []).find((q) => q.zSource && Math.hypot(q.x - h.x, q.y - h.y) < 1e-6); // TASKS.csv #4274 — a hole from a new pad carries how the pad's Elev was found (z_source)
+    const hole = { name: names[k], x: h.x, y: h.y, z: h.z, azimuth: h.azimuth, dip: h.dip, length: h.length, type: p.inputs?.type || "", programId: p.id, status: "proposed", ...(np ? { zSource: np.zSource } : {}), notes: `Suggested by the drill program (${p.rule}, #${h.order}, via ${p.by || "an AI app"}): ${h.why}` };
     // the prediction made with the suggestion, for this geometry (frozen with it)
     const pred = h.prediction ? { ...h.prediction, geometry: holeGeometryKey(hole) } : null;
     return { plannedId: s.addPlannedHole({ ...hole, ...(pred ? { prediction: pred } : {}) }), order: h.order, name: names[k] };
