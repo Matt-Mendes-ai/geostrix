@@ -124,7 +124,7 @@ test("#4158 (10) a step passed over shows a dash in the step bar, not a tick; a 
   const steps = [{ key: "a", label: "Ground", skipped: true }, { key: "b", label: "Data" }, { key: "c", label: "End" }];
   const html = renderToStaticMarkup(React.createElement(StepBar, { steps, at: 2, onAt: () => {}, label: "x" }));
   assert.equal((html.match(/✓/g) || []).length, 1, "only the step that was done");
-  assert.match(html, />–<\/span>Ground/, "the skipped one is a dash");
+  assert.match(html, />–<\/(span|button)>\s*Ground/, "the skipped one is a dash");
   const plain = renderToStaticMarkup(React.createElement(StepBar, { steps: steps.map((s) => ({ ...s, skipped: false })), at: 2, onAt: () => {}, label: "x" }));
   assert.equal((plain.match(/✓/g) || []).length, 2);
   assert.match(read("src/components/StartDialogs.jsx"), /label: tr\("Ground"\), skipped: ground === "skip"/);

@@ -16021,11 +16021,11 @@
   "A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.": "الميل الموجب يتجه إلى الأعلى (السالب = إلى الأسفل): سيرتفع هذا الثقب من الفوهة. لثقب ينزل بزاوية {d}° اكتب -{d}.",
   "The field and grid north are for the grid's place on Earth, so the project needs its coordinate system first.": "يعتمد المجال والشمال الشبكي على موقع الشبكة على الأرض، لذا يحتاج المشروع أولًا إلى نظام إحداثياته.",
   "{n} matched with spaces and hyphens in the id ignored.": "{n} تطابقت مع تجاهل المسافات والواصلات في المعرّف.",
-  "None of the {rows} certificate samples matches a loaded assay's sample id{v}. Certificates are joined to the drill samples by sample id.{surf}": "لا تطابق أي من عينات الشهادة البالغة {rows} معرّف عينة لتحليل محمّل{v}. تُربط الشهادات بعينات الثقوب عبر معرّف العينة.{surf}",
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} بيانات تحليل: فُتح في استيراد التحاليل في الجيوكيمياء، الذي يسأل أي الأعمدة عناصر. ليست تحاليل؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
   "{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "يبدو {name} جدول عينات سطحية (إحداثيات، بلا من / إلى، بلا معرّف ثقب)، لذا فُتح في استيراد العينات السطحية في الجيوكيمياء، حيث تختار العناصر. ليست عينات؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
   "Data credit": "مصدر البيانات",
   " For surface samples, use Surface QAQC.": " لعينات السطح، استخدم Surface QAQC.",
   "Values at half a '<' limit, unflagged: {list}.": "قيم عند نصف حد '<'، غير موسومة: {list}.",
-  "'>' values stored at the limit: {list}.": "قيم '>' مخزنة عند الحد: {list}."
+  "'>' values stored at the limit: {list}.": "قيم '>' مخزنة عند الحد: {list}.",
+  "None of the {rows} certificate samples matches a loaded assay's sample id{v}.{surf}": "لا تطابق أي من عينات الشهادة البالغة {rows} معرّف عينة لتحليل محمّل{v}.{surf}"
 }
