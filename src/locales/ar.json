@@ -16020,5 +16020,6 @@
   "Left out, no hole: {names}.": "مُستبعدة، بلا ثقب: {names}.",
   "{n} hole id(s) have no collar: {ids}.": "{n} من معرّفات الثقوب بلا فوهة: {ids}.",
   "Use the collars' ids: {list}.": "استخدام معرّفات الفوهات: {list}.",
-  "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد."
+  "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد.",
+  "Assays: not in yet.": "نتائج التحليل: لم تُضف بعد."
 }

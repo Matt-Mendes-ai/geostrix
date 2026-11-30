@@ -16020,5 +16020,6 @@
   "Left out, no hole: {names}.": "Omitidas, sem furo: {names}.",
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de furo não têm colar: {ids}.",
   "Use the collars' ids: {list}.": "Usar os ids dos colares: {list}.",
-  "Project CRS: not set.": "SRC do projeto: não definido."
+  "Project CRS: not set.": "SRC do projeto: não definido.",
+  "Assays: not in yet.": "Análises: ainda não carregadas."
 }
