@@ -2,6 +2,9 @@
 // offered to filter or colour holes by. A column whose values read as dates is stored as ISO dates (2018-11-14, which sort and compare), and its
 // year is added as a field of its own ('ENDDATE year'), which has few values. Pure, small: the collar import runs it.
 import { isDateHeader } from "./collarAttrs.js"; // TASKS.csv #4161
+import { t as tr } from "./i18n.js";
+// the sentence for dates whose day and month cannot be told apart (the assay and surface-sample imports say it the same way: one string)
+export const ambiguousDatesText = (fileName, cols) => tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day.", { fileName, cols: (cols || []).join(", ") });
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 const monthOf = (s) => { const t = String(s).toLowerCase(); return /^[a-z]{3,9}$/.test(t) ? MONTHS[t.slice(0, 3)] || null : null; }; // Nov, November, SEPT
 const yearOf = (y) => (y.length === 2 ? (Number(y) < 50 ? 2000 : 1900) + Number(y) : Number(y)); // a two-digit year: 1950-2049

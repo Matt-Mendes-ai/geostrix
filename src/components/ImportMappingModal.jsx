@@ -274,7 +274,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               {/* TASKS.csv #4261 (#4245) — a sample id with easting / northing and no hole: rock or soil samples (the SWIR flags of 193 rocks were offered as survey stations), added to the surface samples by their id */}
               {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && !looksLikeSurfaceStructures(modal.headers) && sampleTable && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                  <span style={{ flex: 1 }}>{tr("No hole column: a sample id with easting and northing reads as surface samples.")}</span>
+                  <span style={{ flex: 1 }}>{tr("No hole column: these read as surface samples.")}</span>
                   <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("geochem"); requestModuleAction("import-surface-file", { file }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Add to surface samples")}</button>
                 </div>
               )}

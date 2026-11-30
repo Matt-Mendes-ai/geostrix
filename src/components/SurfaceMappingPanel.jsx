@@ -367,9 +367,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       release();
     }
     // TASKS.csv #1248 — a file no branch above takes vanished without a word
-    for (const f of files) if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) failed.push(tr("{name}: a table, not a map layer. Sample points with coordinates (rock, soil, stream) go in Geochem > Surface samples; structural measurements in Outcrop structures.", { name: f.name })); // #1600
+    for (const f of files) if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) failed.push(tr("{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.", { name: f.name })); // #1600
     else if (!/\.(gpkg|zip|shp|shx|dbf|prj|cpg|sbn|sbx|qix|tab|map|id|dat|ind|mif|mid|gpx|geojson|json|kml|kmz|qml)$/i.test(f.name)) failed.push(tr("{name}: not a format this importer reads (.gpkg, .zip, .shp, .tab, .mif, .gpx, .geojson, .kml, .kmz).", { name: f.name }));
-    if (qmlFiles.length && !files.some((f) => /\.(gpkg|zip|shp|tab|mif)$/i.test(f.name))) failed.push(tr("A .qml on its own doesn't import anything — use the .qml button on a layer's card to apply it to an existing layer."));
+    if (qmlFiles.length && !files.some((f) => /\.(gpkg|zip|shp|tab|mif)$/i.test(f.name))) failed.push(tr("A .qml styles an existing layer: use the .qml button on its card."));
     setBusy(false);
     // #1325 — past a few layers the list is a wall of text: each layer's own note is under Map layers
     const summary = done.length > 6 ? tr("Imported {n} layers.", { n: layersAdded }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : done.length ? tr("Imported {done}.", { done: done.join("; ") }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : "";
@@ -668,8 +668,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         steps={[
           { key: "file", label: tr("File"), question: tr("Which map file?"), body: (<>
       {/* TASKS.csv #4261 (#4256 (10)) — what a project with no map file and no lithology log can do instead */}
-      {!mapLayers.length && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 6 }}>{tr("No map file? Maps > Geology (Macrostrat) draws the regional map for the project area.")}</div>}
-      {collars.length > 0 && !(layers.litho || []).length && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 6 }}>{tr("Subcrop from collars appears once the holes have a lithology log.")}</div>}
+      {!mapLayers.length && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 6 }}>{tr("No map file? Try Maps > Geology.")}</div>}
+      {collars.length > 0 && !(layers.litho || []).length && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 6 }}>{tr("Subcrop needs a lithology log.")}</div>}
       {/* TASKS.csv #1719 (review #1645, Copley) — the collars' top-of-hole lithology as a starting map */}
       {collars.length > 0 && (layers.litho || []).length > 0 && (
         <button onClick={() => makeSubcrop()} className="gs-btn gs-btn--block" style={{ marginTop: 6 }} title={tr("A point layer: each hole's first logged unit under its cover, coloured like the logs, with the hole and the depth of cover as attributes.")}>

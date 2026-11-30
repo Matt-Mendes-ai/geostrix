@@ -116,7 +116,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
           </>)}
           {["standards", "blanks", "duplicates", "limits"].includes(tab) && elementPick}
           {msg && <div style={{ ...note, color: msg.warn ? "var(--color-warn-text)" : "var(--color-text)" }}>{msg.text}</div>}
-          {flagOffer && <div style={note}><button type="button" className="gs-btn gs-btn--sm" data-flag-offer onClick={() => { const n = offerCount(flagOffer); setSurfaceSamples((prev) => applyFlags(prev, flagOffer)); setFlagOffer(null); setMsg({ text: tr("{n} result(s) marked below detection, as the certificates say.", { n }) }); }}>{tr("Mark {n} result(s) below detection (the certificates say '<')", { n: offerCount(flagOffer) })}</button></div>}
+          {flagOffer && <div style={note}><button type="button" className="gs-btn gs-btn--sm" data-flag-offer onClick={() => { const n = offerCount(flagOffer); setSurfaceSamples((prev) => applyFlags(prev, flagOffer)); setFlagOffer(null); setMsg({ text: tr("{n} result(s) marked below detection.", { n }) }); }}>{tr("Mark {n} below detection", { n: offerCount(flagOffer) })}</button></div>}
           {!records.length && <div style={note}>{tr("No QC results yet: add lab certificates, or import samples with a sample-type column.")}</div>}
           {tab === "rules" && (
             <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>

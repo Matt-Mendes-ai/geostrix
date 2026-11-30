@@ -36,6 +36,7 @@ import { elementColumnStats } from "../lib/assayColumnScan.js"; // TASKS.csv #21
 const ELEMENT_SCAN_CHUNKED_ROWS = 50000; // #2164 — below this the element columns are counted at once
 import { saveFile, loadSampleFiles } from "../lib/desktop.js"; // loadSampleFiles: TASKS.csv #391
 import { assayImportFindings } from "../lib/assayImportFindings.js"; // TASKS.csv #2498
+import { ambiguousDatesText } from "../lib/dateColumns.js"; // TASKS.csv #3200; #4161 — one sentence, two imports
 import { idsText } from "../lib/certificateFlags.js"; // TASKS.csv #4195
 import { duplicateParents } from "../lib/duplicateParents.js"; // TASKS.csv #4195
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, assayDateReaders } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
@@ -752,7 +753,7 @@ export default function GeochemModule() {
     const extraOffer = assayTextColumns(modal.headers || Object.keys(allRows[0] || {}), allRows, assayUsedColumns(mapping, qcCols, elements));
     const extraCols = chosenExtraColumns(modal, extraOffer), extraLeft = extraOffer.map((c) => c.col).filter((c) => !extraCols.includes(c));
     const assayDates = assayDateReaders(allRows, extraCols); // #4161 — a date column kept as ISO dates, with its year
-    if (assayDates.ambiguous.length) setNotices((p) => [...p, tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day.", { fileName: modal.fileName, cols: assayDates.ambiguous.join(", ") })]);
+    if (assayDates.ambiguous.length) setNotices((p) => [...p, ambiguousDatesText(modal.fileName, assayDates.ambiguous)]);
     const dupParent = duplicateParents(allRows, qcCols); // TASKS.csv #4195 — a duplicate with no parent column pairs with the sample just before it
     const tagQC = (out, r) => { Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols, assayDates.readers)); if (dupParent.has(r) && !out.parent_id) { out.parent_id = dupParent.get(r); } return out; };
     let rows = [];
@@ -964,7 +965,7 @@ export default function GeochemModule() {
       replaceHoles.length ? tr("Replaced the assays of {n} hole(s) whose sample intervals changed ({holes}).", { n: replaceHoles.length, holes: more(replaceHoles, 6) }) : null, // #530
       changed.length && !replaceHoles.length ? tr("{n} hole(s) kept their old intervals beside this file's different ones ({holes}) — Data QC lists the overlaps.", { n: changed.length, holes: more(changed, 6) }) : null, // #530
       skippedNoDepth ? tr("{n} row(s) skipped: no hole id, or a blank / non-numeric from or to depth.", { n: skippedNoDepth }) : null, // #508
-      dupParent.size ? tr("{n} duplicate(s) paired with the sample before them: the file names no parent.", { n: dupParent.size }) : null, // #4195
+      dupParent.size ? tr("{n} duplicate(s) paired with the sample before.", { n: dupParent.size }) : null, // #4195
       qcNoDepth.standard + qcNoDepth.blank + qcNoDepth.duplicate ? tr("{n} QC insert(s) without depths kept for QAQC ({s} standard(s), {b} blank(s), {d} duplicate(s)).", { n: qcNoDepth.standard + qcNoDepth.blank + qcNoDepth.duplicate, s: qcNoDepth.standard, b: qcNoDepth.blank, d: qcNoDepth.duplicate }) : null, // #1661
       methodJoined.size ? tr("Method columns joined (a sample's value from the first column that has one): {list}.", { list: [...methodJoined].map(([sym, m]) => `${sym} +${[...m.values()].reduce((t, n) => t + n, 0).toLocaleString()} (${[...m].map(([h, n]) => `${h} ${n.toLocaleString()}`).join(", ")})`).join("; ") }) : "", // #2328
       methodKept.size ? tr("Other method results kept beside the element's for QAQC > Method pairs: {list}.", { list: [...methodKept].map(([sym, m]) => `${sym}: ${[...m].map(([h, n]) => `${h} ${n.toLocaleString()}`).join(", ")}`).join("; ") }) : "", // #2629
@@ -1278,7 +1279,7 @@ export default function GeochemModule() {
       mineSrc ? mineSourceSentence(mineSourceOf(project), toEpsg).trim() : null, // #2684
       doReproject ? `Reprojected from EPSG:${fromEpsg} to the project's EPSG:${toEpsg}${reprojectFailed ? ` (${reprojectFailed} row(s) could not be converted and were skipped)` : ""}.` : null,
     ].filter(Boolean).join(" ");
-    if (sampleDates.ambiguous.length) setNotices((p) => [...p, tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day.", { fileName: modal.fileName, cols: sampleDates.ambiguous.join(", ") })]); // #3200, as collars (#3075)
+    if (sampleDates.ambiguous.length) setNotices((p) => [...p, ambiguousDatesText(modal.fileName, sampleDates.ambiguous)]); // #3200, as collars (#3075)
     const back = goBackAfterSurface(); // #3046 (1) — the notice says where the samples are seen
     setNotices((p) => [...p, back ? notice(chosen.length === 1 ? "Loaded {rows} surface samples (1 element): back on the Geological Mapping tab, where they are drawn.{v}" : "Loaded {rows} surface samples ({chosen} elements): back on the Geological Mapping tab, where they are drawn.{v}", { rows: rows.length, chosen: chosen.length, v: extra ? " " + extra : "" })
       : notice(chosen.length === 1 ? "Loaded {rows} surface samples (1 element). Switch to StrixViewer to see them.{v}" : "Loaded {rows} surface samples ({chosen} elements). Switch to StrixViewer to see them.{v}", /* #2201 */ { rows: rows.length, chosen: chosen.length, v: extra ? " " + extra : "" })]);

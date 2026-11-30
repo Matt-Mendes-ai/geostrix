@@ -157,12 +157,12 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               </select>
             </div>
           ))}
-          {holeEmpty && <div role="status" data-hole-empty style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{tr("{col} is empty on every row: only rows marked standard, blank or duplicate are kept (as QC).", { col: modal.mapping.hole_id })}</div>}
+          {holeEmpty && <div role="status" data-hole-empty style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{tr("{col} is empty: only QC rows are kept.", { col: modal.mapping.hole_id })}</div>}
 
           {/* TASKS.csv #1653 — pXRF points: every From equals its To */}
           {modal.isPxrf && pts.allPoints && (
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, marginTop: -2, marginBottom: 10 }}>
-              {tr("Every reading has From = To ({n} rows): they are points on core, and import as points (Data QC treats pXRF readings as screening points).", { n: pts.n.toLocaleString() })}
+              {tr("Every reading has From = To ({n} rows): they import as points.", { n: pts.n.toLocaleString() })}
               {pts.candidate && <>{" "}{tr("{col} looks like a To depth for each reading:", { col: pts.candidate })}{" "}<button type="button" onClick={() => setMapping("to", pts.candidate)} className="gs-btn gs-btn--sm" style={{ padding: "1px 8px", cursor: "pointer" }}>{tr("Use {col} as To", { col: pts.candidate })}</button></>}
             </div>
           )}
@@ -186,7 +186,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
           {extraOffer.length > 0 && (
             <details style={{ marginBottom: 10 }} open>
               <summary style={{ cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 6 }}>{tr("Extra fields (kept with each sample)")}</summary>
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 4 }}>{tr("Text columns: a ticked one is kept on each sample and offered as a domain in Grade statistics and Compositing.")}</div>
+              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 4 }}>{tr("Ticked columns are kept with each sample and offered as domains.")}</div>
               {extraOffer.map((c) => (
                 <label key={c.col} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 2 }}>
                   <input type="checkbox" checked={extraTicked.includes(c.col)} aria-label={tr("Keep {col} with each sample", { col: c.col })} onChange={() => onChange({ ...modal, extraCols: extraTicked.includes(c.col) ? extraTicked.filter((x) => x !== c.col) : extraOffer.map((o) => o.col).filter((x) => x === c.col || extraTicked.includes(x)) })} />

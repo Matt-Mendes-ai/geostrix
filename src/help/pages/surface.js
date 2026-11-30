@@ -33,7 +33,7 @@ export default [
       { says: "geology.map: no .DAT selected — imported without attributes, so it can't be styled by unit", do: "Import again with .TAB, .MAP, .ID and .DAT together." },
       { says: "geology.shp: no matching .dbf selected — imported without attributes, so it can't be styled by unit", do: "Import again with .shp, .dbf and .prj together.", more: "Or the .zip." },
       { says: "geology.shp: no categorized style found (only QGIS \"Categorized\" styles are read).", do: "Save a Categorized style from QGIS, or use Colour by.", more: "The .qml holds another kind of style (graduated, rule-based, single symbol)." },
-      { says: "A .qml on its own doesn't import anything — use the .qml button on a layer's card to apply it to an existing layer.", do: "Press .qml on the layer's card.", more: "Then pick the style." },
+      { says: "A .qml styles an existing layer: use the .qml button on its card.", do: "Press .qml on the layer's card.", more: "Then pick the style." },
       { says: "2 attribute table(s) have no map objects, so they were not added: Assays, Lab certificates. Import them from the tab their data belongs to.", do: "Import them where their data belongs.", more: "For example samples or drillhole data." },
     ],
     howto: {

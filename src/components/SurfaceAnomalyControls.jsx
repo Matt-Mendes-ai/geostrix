@@ -116,7 +116,7 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
           {result.classes.map((c) => { // TASKS.csv #4261 (#4244) — a class is a button: click it to hide or show its samples
             const off = hiddenOf(cfg).has(c.label);
             return (
-              <button data-btn-own="" key={c.label} type="button" aria-pressed={!off} title={tr("Click to hide or show this class")} onClick={() => set({ hiddenClasses: toggleHidden(cfg, c.label) })}
+              <button data-btn-own="" key={c.label} type="button" aria-pressed={!off} title={tr("Hide / show")} onClick={() => set({ hiddenClasses: toggleHidden(cfg, c.label) })}
                 style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--color-text-secondary)", fontSize: "var(--font-size-xs)", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit", opacity: off ? 0.45 : 1, textDecoration: off ? "line-through" : "none" }}>
                 <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.color, flexShrink: 0 }} />{tr(c.label)}
               </button>
