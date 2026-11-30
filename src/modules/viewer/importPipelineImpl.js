@@ -621,7 +621,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #3075 (#2900 (8)) — a column of dates (ENDDATE '14-Nov-18') stored as ISO dates, with its year as a field of its own to filter and colour
       // by; numeric dates whose day and month cannot be told apart are kept as written, and said
       const dateReaders = new Map(), ambiguousDates = [];
-      for (const c of attrCols) { const rd = dateColumnReader(ranked.rows.map((r) => r[c])); if (rd?.ambiguous) ambiguousDates.push(c); else if (rd) dateReaders.set(String(c).replace(/\s+/g, " ").trim(), rd); }
+      for (const c of attrCols) { const rd = dateColumnReader(ranked.rows.map((r) => r[c]), c); /* c: #4161 */ if (rd?.ambiguous) ambiguousDates.push(c); else if (rd) dateReaders.set(String(c).replace(/\s+/g, " ").trim(), rd); }
       const withDates = (a) => (dateReaders.size && a.attrs ? { attrs: withDateFields(a.attrs, dateReaders) } : a);
       let rows = ranked.rows.map((r) => applyCustomFields({
         // TASKS.csv #337 — num(): a blank cell is missing (NaN), not 0 (a blank RL used to put the collar at sea level).

@@ -36,7 +36,7 @@ import { elementColumnStats } from "../lib/assayColumnScan.js"; // TASKS.csv #21
 const ELEMENT_SCAN_CHUNKED_ROWS = 50000; // #2164 — below this the element columns are counted at once
 import { saveFile, loadSampleFiles } from "../lib/desktop.js"; // loadSampleFiles: TASKS.csv #391
 import { assayImportFindings } from "../lib/assayImportFindings.js"; // TASKS.csv #2498
-import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
+import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, assayDateReaders } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { equivalentFromInputs, suggestedBase } from "../lib/equivalentElement.js"; // TASKS.csv #3923 — the metal equivalent from typed prices
 import EquivalentBuilder from "../components/EquivalentBuilder.jsx";
@@ -748,7 +748,9 @@ export default function GeochemModule() {
     // TASKS.csv #3728 — the text columns kept with each sample (Zone, Target), as the dialog ticked them; the rest named in the notice
     const extraOffer = assayTextColumns(modal.headers || Object.keys(allRows[0] || {}), allRows, assayUsedColumns(mapping, qcCols, elements));
     const extraCols = chosenExtraColumns(modal, extraOffer), extraLeft = extraOffer.map((c) => c.col).filter((c) => !extraCols.includes(c));
-    const tagQC = (out, r) => Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols));
+    const assayDates = assayDateReaders(allRows, extraCols); // #4161 — a date column kept as ISO dates, with its year
+    if (assayDates.ambiguous.length) setNotices((p) => [...p, tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day.", { fileName: modal.fileName, cols: assayDates.ambiguous.join(", ") })]);
+    const tagQC = (out, r) => Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols, assayDates.readers));
     let rows = [];
     // TASKS.csv #508 — Number("") / Number(null) is 0, so a blank from or to used to become a phantom 0 m
     // interval (a real 2-3 m @ 10 g/t read as 5.5 g/t once averaged with it). Such rows are skipped and counted.
@@ -976,7 +978,7 @@ export default function GeochemModule() {
       // TASKS.csv #2498 — what the import met on the way: below-detection cells and their limits, per-cent values over 100, numeric columns
       // it did not read, sample types that are not drill intervals
       ...(() => {
-        const f = assayImportFindings({ rows, elements: chosen, unitOf: (s) => existingUnit[s] || importStoreUnit(chosen.find((e) => e.symbol === s) || {}), headers: format === "wide" ? modal.headers || [] : [], used: [...Object.values(mapping || {}), ...Object.values(qcCols || {})] /* #2764 — the QC columns (sample id, certificate) are read */, allRows, at: (r) => `${r[mapping.hole_id]} ${r[mapping.from]}-${r[mapping.to]} m` });
+        const f = assayImportFindings({ rows, elements: chosen, unitOf: (s) => existingUnit[s] || importStoreUnit(chosen.find((e) => e.symbol === s) || {}), headers: format === "wide" ? modal.headers || [] : [], used: [...Object.values(mapping || {}), ...Object.values(qcCols || {}), ...extraCols /* #4161: a kept date column is not "not imported" */] /* #2764 — the QC columns (sample id, certificate) are read */, allRows, at: (r) => `${r[mapping.hole_id]} ${r[mapping.from]}-${r[mapping.to]} m` });
         const list = (xs, k, fn) => xs.slice(0, k).map(fn).join(", ") + (xs.length > k ? ", …" : "");
         return [
           // TASKS.csv #3732 — an element whose flag column is read keeps the file's value (said above, with no limit: the file states none, and 2 x the value is a guess); only the

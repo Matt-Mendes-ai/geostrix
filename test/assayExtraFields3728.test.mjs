@@ -55,7 +55,7 @@ test("wiring: the dialog section, the commit's rows and the notice", () => {
   assert.match(modalSrc, /tr\("Extra fields \(kept with each sample\)"\)/);
   assert.match(modalSrc, /assayTextColumns\(modal\.headers \|\| \[\], modal\.allRows \|\| \[\], assayUsedColumns\(modal\.mapping, modal\.qc, modal\.elements\)\)/);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /const tagQC = \(out, r\) => Object\.assign\(out, qcFields\(r, qcCols\), assayAttrs\(r, extraCols\)\);/, "wide and long rows both go through tagQC");
+  assert.match(g, /const tagQC = \(out, r\) => Object\.assign\(out, qcFields\(r, qcCols\), assayAttrs\(r, extraCols, assayDates\.readers\)\);/, "wide and long rows both go through tagQC");
   assert.match(g, /tr\("Not imported \(text\): \{cols\}\.", \{ cols: extraLeft\.join\(", "\) \}\)/);
   assert.match(g, /tr\("Kept with each sample: \{cols\}/);
   for (const l of ["es", "pt", "fr", "ar"]) {

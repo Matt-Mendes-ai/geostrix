@@ -4,7 +4,9 @@
 // with each sample (row.attrs, as surface samples keep theirs), ticked by default when they hold few enough values to group by, and Grade
 // statistics and Compositing offer them as domains (customDomains.attributeDomainOptions). Pure.
 import { isElementColumn, isLoiHeader } from "./geochem.js";
-import { SURFACE_ATTR_MAX_DISTINCT, surfaceAttrs } from "./geochemColumns.js";
+import { SURFACE_ATTR_MAX_DISTINCT, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated } from "./geochemColumns.js";
+import { dateColumnReader } from "./dateColumns.js";
+import { isDateHeader } from "./collarAttrs.js"; // TASKS.csv #4161
 
 // a column is text when under 80 % of its filled cells (of the first 500 rows) read as numbers: numeric columns the import does not read are
 // named as 'numeric, not an element' (#2498)
@@ -24,22 +26,27 @@ export function assayUsedColumns(mapping = {}, qc = {}, elements = []) {
 export function assayTextColumns(headers, rows, used = new Set()) {
   const out = [];
   for (const h of headers || []) {
-    if (!h || used.has(h) || isElementColumn(h) || isLoiHeader(h) || !isTextColumn(rows, h)) continue;
+    if (!h || used.has(h) || isElementColumn(h) || isLoiHeader(h)) continue;
+    // TASKS.csv #4161 — a column of dates (an Excel serial, an ISO or '14-Nov-18' text) under a date header is offered as a field whatever its number of values, and kept as ISO dates
+    const date = isDateHeader(h) && !!dateColumnReader((rows || []).map((r) => r?.[h]), h)?.toIso;
+    if (!date && !isTextColumn(rows, h)) continue;
     const seen = new Set(); let n = 0;
     for (const r of rows || []) { const v = r?.[h]; if (v == null || String(v).trim() === "") continue; n++; if (seen.size <= SURFACE_ATTR_MAX_DISTINCT) seen.add(String(v).trim()); }
-    if (n) out.push({ col: h, n, distinct: seen.size });
+    if (n) out.push({ col: h, n, distinct: seen.size, ...(date ? { date: true } : {}) });
   }
   return out;
 }
 // ticked by default: a column with few enough values to group by (a zone, a target, a prospect); a column with more (a sample note) is offered
-export const defaultExtraColumns = (cols) => (cols || []).filter((c) => c.distinct <= SURFACE_ATTR_MAX_DISTINCT).map((c) => c.col);
+export const defaultExtraColumns = (cols) => (cols || []).filter((c) => c.date || c.distinct <= SURFACE_ATTR_MAX_DISTINCT).map((c) => c.col); // a date column: #4161
 // the dialog's choice (modal.extraCols) or the default, limited to the columns on offer
 export function chosenExtraColumns(modal, cols) {
   const offered = new Set((cols || []).map((c) => c.col));
   return (Array.isArray(modal?.extraCols) ? modal.extraCols : defaultExtraColumns(cols)).filter((c) => offered.has(c));
 }
 // one sample's kept fields -> { attrs } | {} (the surface samples' rule: trimmed text, the key on one line, 500 characters at most)
-export const assayAttrs = (row, cols) => (cols?.length ? surfaceAttrs(row, cols) : {});
+export const assayAttrs = (row, cols, readers) => (cols?.length ? (readers?.size ? surfaceAttrsDated(row, cols, readers) : surfaceAttrs(row, cols)) : {}); // readers: the date columns as ISO dates (#4161)
+// the kept columns that read as dates -> { readers, ambiguous } (lib/geochemColumns surfaceDateReaders: the collar and surface samples' rule)
+export const assayDateReaders = (rows, cols) => surfaceDateReaders(rows, cols);
 
 // TASKS.csv #3755 (follow-up of #3728) — the kept fields as the columns of every table of the assays: the names in first-seen order (a name that differs only in case
 // is the same field), at most MAX_ATTR_COLUMNS of them. -> [name]

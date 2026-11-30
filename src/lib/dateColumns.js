@@ -1,6 +1,7 @@
 // TASKS.csv #3075 (#2900 (8), WA review) — a collar file's dates (WAMEX ENDDATE '14-Nov-18') were kept as text: hundreds of distinct values, so never
 // offered to filter or colour holes by. A column whose values read as dates is stored as ISO dates (2018-11-14, which sort and compare), and its
 // year is added as a field of its own ('ENDDATE year'), which has few values. Pure, small: the collar import runs it.
+import { isDateHeader } from "./collarAttrs.js"; // TASKS.csv #4161
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 const monthOf = (s) => { const t = String(s).toLowerCase(); return /^[a-z]{3,9}$/.test(t) ? MONTHS[t.slice(0, 3)] || null : null; }; // Nov, November, SEPT
 const yearOf = (y) => (y.length === 2 ? (Number(y) < 50 ? 2000 : 1900) + Number(y) : Number(y)); // a two-digit year: 1950-2049
@@ -25,7 +26,16 @@ function readOne(raw) {
 
 // values: the column's cells -> { toIso(v) -> 'YYYY-MM-DD' | null, order: "iso" | "dmy" | "mdy" } when at least 90 % of the non-blank cells (and two
 // or more) read as dates in one order; { ambiguous: true } when they are numeric dates whose day and month cannot be told apart; else null
-export function dateColumnReader(values) {
+// TASKS.csv #4161 (Kendal review: Date_Submitted, an Excel serial, 45551) — a spreadsheet stores a date as the days since 1899-12-30. Read as a date only under a date
+// header (a column of 45551 could be anything), when every filled cell is a number from 1954 to 2064 (20000-60000).
+export const SERIAL_MIN = 20000, SERIAL_MAX = 60000;
+export const excelSerialIso = (n) => { const d = Math.floor(Number(n)); return Number.isFinite(d) && d >= SERIAL_MIN && d <= SERIAL_MAX ? new Date(Date.UTC(1899, 11, 30) + d * 86400000).toISOString().slice(0, 10) : null; };
+const isSerialText = (v) => /^\d{5}(\.\d+)?$/.test(String(v ?? "").trim()) && excelSerialIso(v) != null;
+export function dateColumnReader(values, header = "") {
+  if (header && isDateHeader(header)) {
+    const filled = (values || []).filter((v) => String(v ?? "").trim() !== "");
+    if (filled.length >= 2 && filled.every(isSerialText)) return { toIso: (v) => (isSerialText(v) ? excelSerialIso(v) : null), order: "serial" };
+  }
   let n = 0, ok = 0, numeric = 0, dayFirst = false, monthFirst = false;
   const parsed = [];
   for (const v of values || []) {
