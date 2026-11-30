@@ -143,18 +143,27 @@ export function standardGroups(assays, patterns = DEFAULT_QAQC_PATTERNS) {
 // self-referencing limits: a standard that reads consistently 8% high is IN control against its own
 // scatter but badly biased against its certified value — only the certificate shows that. The observed
 // mean / SD and the bias (%) are returned either way.
+// TASKS.csv #4229 (#4194 (8), Kendal review) — with its own mean and SD, one blank logged as a standard (Cu 28 ppm among results in the thousands) made the SD
+// 1,361 ppm (83 for the next standard), so the 2 SD band passed everything else. A result more than STRAY_FACTOR times above or below the group's median
+// is not scatter but another sample: it stays on the chart, flagged, and is left out of the mean and SD (`strays`, for the note). Needs STRAY_MIN results
+// (a median of three is no reference) and a positive median; a certificate's limits are not touched.
+export const STRAY_FACTOR = 5, STRAY_MIN = 5;
 export function standardSeries(rows, symbol, elementUnits, certified = null) {
   const points = rows.map((r, i) => ({ i, hole_id: r.hole_id, from: r.from, to: r.to, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits) })).filter((p) => p.value != null);
   const values = points.map((p) => p.value);
   const observed = controlLimits(values);
   if (!observed) return { points: [], limits: null };
   const cert = certified && Number.isFinite(certified.mean) && Number.isFinite(certified.sd) && certified.sd > 0 ? certified : null;
+  let strays = 0, ownBasis = observed;
+  const sorted = [...values].sort((a, b) => a - b), med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  const isStray = (v) => !cert && values.length >= STRAY_MIN && med > 0 && (v > med * STRAY_FACTOR || v < med / STRAY_FACTOR);
+  if (!cert && values.some(isStray)) { strays = values.filter(isStray).length; ownBasis = controlLimits(values.filter((v) => !isStray(v))) || observed; }
   const limits = cert
     ? { n: observed.n, mean: cert.mean, sd: cert.sd, ucl2: cert.mean + 2 * cert.sd, lcl2: cert.mean - 2 * cert.sd, ucl3: cert.mean + 3 * cert.sd, lcl3: cert.mean - 3 * cert.sd, certified: true }
-    : { ...observed, certified: false };
-  const flagged = points.map((p) => ({ ...p, outside2sd: p.value > limits.ucl2 || p.value < limits.lcl2, outside3sd: p.value > limits.ucl3 || p.value < limits.lcl3 }));
+    : { ...ownBasis, certified: false };
+  const flagged = points.map((p) => ({ ...p, outside2sd: p.value > limits.ucl2 || p.value < limits.lcl2, outside3sd: p.value > limits.ucl3 || p.value < limits.lcl3, ...(isStray(p.value) ? { stray: true } : {}) }));
   const biasPct = cert && cert.mean !== 0 ? ((observed.mean - cert.mean) / cert.mean) * 100 : null;
-  return { points: flagged, limits, observed, biasPct };
+  return { points: flagged, limits, observed, biasPct, strays };
 }
 
 // Blank rows for a given element, flagged against `threshold` (an absolute value in the element's

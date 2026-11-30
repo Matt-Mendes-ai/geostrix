@@ -16,7 +16,7 @@ test("#2033 — 'Standards (109 in 4 CRMs)': the insertions, then the groups; th
 test("#2036 — calculated elements: marked, out of the defaults, named in the CSV", () => {
   assert.match(c, /const calcSyms = new Set\(assayElements\.filter\(\(e\) => e\.calculated\)\.map\(\(e\) => e\.symbol\)\);/);
   assert.match(c, /correlationDefaults\(measuredOf\(syms\), 12,/);
-  assert.match(c, /\{calcSyms\.has\(s\) && <span title=\{tr\("Calculated from other elements/);
+  assert.match(c, /\{calcSyms\.has\(s\) && <span title=\{tr\("Calculated, not measured: correlates with its own elements/);
   assert.match(c, /# Calculated, not measured: /);
 });
 

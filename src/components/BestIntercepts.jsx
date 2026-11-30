@@ -592,7 +592,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                       : <th key={c} style={th} title={metalEquivalentFormula(meqMetals)}>{tr("{symbol}Eq ({unit})", { symbol, unit: dispUnit /* #3221 */ })}</th>))}
                     {shownExtras.map((s) => <React.Fragment key={s}>{sortTh(`extra:${s}`, weightedOn ? tr("Avg {s} ({v}, by length × density)", { s, v: s === symbol && pct ? dispUnit : gradeUnitLabel(s, elementUnits[s] || "ppm") }) : tr("Avg {s} ({v})", { s, v: s === symbol && pct ? dispUnit : gradeUnitLabel(s, elementUnits[s] || "ppm") /* #3221; #3236 — the unit shown; #3579 — one unit per metal (g/t, as the Element list says) */ }))}</React.Fragment>)}
                     {sortTh("samples", tr("Samples ≥ cutoff"), tr("The assay intervals in the intercept at or above the cutoff"))}{/* #1393 — it counts those only */}
-                    <th style={th} title={tr("Share of grade × length in the two richest samples (from four samples): high means a few carry the grade.")}>{tr("Metal in top 2 samples")}</th>{/* #3747 */}
+                    <th style={th} title={tr("Share of grade × length in the two richest samples (from four): high means a few carry it.")}>{tr("Metal in top 2 samples")}</th>{/* #3747 */}
                   </tr>
                 </thead>
                 <tbody>

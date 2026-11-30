@@ -27,6 +27,7 @@ import { t as tr, fmtNum } from "../lib/i18n.js";
 import { axisFig, axisTicks } from "../lib/numberFormat.js"; // TASKS.csv #3293 — axis ends in plain digits // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { gradeStatsRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
+import { isCompositeSymbol } from "../lib/compositeSources.js"; // TASKS.csv #4229
 import { sourceAssays } from "../lib/numericSources.js"; // TASKS.csv #3564 — a numeric interval layer (the density first) read as an element
 import { weightedProbPoints, weightedPercentile, capEffect, thinToPixels } from "../lib/probPlot.js"; // TASKS.csv #1388; thinToPixels: #1512
 import { normalQuantile, probabilityBreak, detectionStep } from "../lib/thresholds.js"; // probabilityBreak: #2675; detectionStep: #3876 (#3758)
@@ -425,7 +426,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
             {source === "surface"
               ? tr("Surface samples have no length: no weighting.")
               : weightingActive
-                ? tr("Length-weighted, {v} of core.", { v: overallStats ? `${overallStats.totalLength.toFixed(1)} m` : "—" })
+                ? (isCompositeSymbol(symbol) /* TASKS.csv #4229: composites are not core, and each counts its whole length */ ? <span title={tr("Each counts its whole length.")}>{tr("Length-weighted, {v} of composites.", { v: overallStats ? `${overallStats.totalLength.toFixed(1)} m` : "—" })}</span> : tr("Length-weighted, {v} of core.", { v: overallStats ? `${overallStats.totalLength.toFixed(1)} m` : "—" }))
                 : tr("NOT length-weighted{v}: a 0.3 m interval counts as much as a 3 m one.", { v: lengthWeighted ? tr(" (an interval has no usable length)") : "" })}
           </div>
       {!overallStats ? noValues : (

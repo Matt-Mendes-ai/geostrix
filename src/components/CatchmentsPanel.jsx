@@ -62,7 +62,7 @@ export default function CatchmentsPanel({ onClose }) {
     const vg = makeValueGrid(band, g.nx, g.ny, g.x0, g.yTop, g.dx, g.dy, (v) => !Number.isFinite(v));
     let valid = 0; for (let i = 0; i < vg.values.length; i++) if (Number.isFinite(vg.values[i])) valid++;
     addRaster({ name: `Catchments: ${opts.symbol} in ${opts.medium} (${a.thresholdLabel})`, bbox: [x0 - hx, y0 - hy, x1 + hx, y1 + hy], dataUrl: c.toDataURL("image/png"), drapeMode: "terrain", opacity: 0.8, grid: { ...vg, values: f32ToB64(vg.values), valid } });
-    setMsg(tr("Added the catchments as a map layer on the terrain: red = anomalous, orange = above background, blue = background. Its values are the catchment {band}, used by the Targeting evidence overlay and GeoTIFF export.", { band: band === prod ? tr("productivity") : tr("class") }));
+    setMsg(tr("Added the catchments as a map layer: red = anomalous, orange = above background, blue = background. Values are the catchment {band}, used by Targeting evidence and GeoTIFF export.", { band: band === prod ? tr("productivity") : tr("class") }));
   };
   // class / site rank / productivity per terrain node: the GeoTIFF bands (#854) and the map raster's values (#851)
   const cellBands = () => {
