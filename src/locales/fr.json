@@ -6121,7 +6121,7 @@
   "{n} result(s) of {symbol} marked '>' at {max}. Undo puts them back.": "{n} résultat(s) de {symbol} marqués '>' à {max}. Annuler les remet.",
   "{pct}% of {symbol} in \\\"{pop}\\\" is below detection.": "{pct} % de {symbol} dans « {pop} » est sous la détection.",
   "{shown} of {n} groups shown; the CSV has all.": "{shown} groupes sur {n} affichés ; le CSV les contient tous.",
-  "All domains together; means {v}. Without typed cut-offs: median, Q3 and P90.": "Tous les domaines ensemble ; moyennes {v}. Sans seuils saisis : médiane, Q3 et P90.",
+  "All domains together; means {v}. None typed: median, Q3, P90.": "Tous les domaines ensemble ; moyennes {v}. Aucun saisi : médiane, Q3 et P90.",
   "Surface samples have no length: no weighting.": "Les échantillons de surface n'ont pas de longueur : pas de pondération.",
   "Length-weighted, {v} of core.": "Pondéré par la longueur, {v} de carotte.",
   "NOT length-weighted{v}: a 0.3 m interval counts as much as a 3 m one.": "PAS pondéré par la longueur{v} : un intervalle de 0,3 m compte comme un de 3 m.",
@@ -16021,5 +16021,7 @@
   "{n} hole id(s) have no collar: {ids}.": "{n} id(s) de sondage n'ont pas de collet : {ids}.",
   "Use the collars' ids: {list}.": "Utiliser les id des collets : {list}.",
   "Project CRS: not set.": "SCR du projet : non défini.",
-  "Assays: not in yet.": "Analyses : pas encore chargées."
+  "Assays: not in yet.": "Analyses : pas encore chargées.",
+  "Read: {v}": "Lu : {v}",
+  "Ignored: {v}": "Ignoré : {v}"
 }

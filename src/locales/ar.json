@@ -6121,7 +6121,7 @@
   "{n} result(s) of {symbol} marked '>' at {max}. Undo puts them back.": "تم وسم {n} نتيجة لـ {symbol} بـ '>' عند {max}. التراجع يعيدها.",
   "{pct}% of {symbol} in \\\"{pop}\\\" is below detection.": "{pct}% من {symbol} في «{pop}» دون حد الكشف.",
   "{shown} of {n} groups shown; the CSV has all.": "عُرضت {shown} من {n} مجموعات؛ ملف CSV يحوي كلها.",
-  "All domains together; means {v}. Without typed cut-offs: median, Q3 and P90.": "كل النطاقات معًا؛ المتوسطات {v}. دون حدود قطع مكتوبة: الوسيط وQ3 وP90.",
+  "All domains together; means {v}. None typed: median, Q3, P90.": "كل النطاقات معًا؛ المتوسطات {v}. دون إدخال: الوسيط وQ3 وP90.",
   "Surface samples have no length: no weighting.": "عينات السطح بلا طول: لا ترجيح.",
   "Length-weighted, {v} of core.": "مرجّح بالطول، {v} من اللب.",
   "NOT length-weighted{v}: a 0.3 m interval counts as much as a 3 m one.": "غير مرجّح بالطول{v}: فترة 0.3 م تُحسب كفترة 3 م.",
@@ -16021,5 +16021,7 @@
   "{n} hole id(s) have no collar: {ids}.": "{n} من معرّفات الثقوب بلا فوهة: {ids}.",
   "Use the collars' ids: {list}.": "استخدام معرّفات الفوهات: {list}.",
   "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد.",
-  "Assays: not in yet.": "نتائج التحليل: لم تُضف بعد."
+  "Assays: not in yet.": "نتائج التحليل: لم تُضف بعد.",
+  "Read: {v}": "المقروء: {v}",
+  "Ignored: {v}": "متجاهَل: {v}"
 }
