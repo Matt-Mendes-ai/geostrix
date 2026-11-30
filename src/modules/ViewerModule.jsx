@@ -6922,8 +6922,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             {surfaceSamples.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "2px 0", fontSize: "var(--font-size-sm)" }}>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setLayerVisible((p) => ({ ...p, surface_samples: !p.surface_samples }))} title={layerVisible.surface_samples ? tr("Hide") : tr("Show")} style={{ cursor: "pointer", color: layerVisible.surface_samples ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>{layerVisible.surface_samples ? <Eye size={13} /> : <EyeOff size={13} />}</div>
-                <span style={{ flex: 1, minWidth: 0, color: "var(--color-text)" }}>{tr("{n} surface samples", { n: surfaceSamples.length.toLocaleString() })}</span>
-                <span style={{ color: "var(--color-text-muted)", flexShrink: 0 }}>{tr("kept a readable size at any zoom")}</span>
+                <span style={{ flexShrink: 0, whiteSpace: "nowrap", color: "var(--color-text)" }}>{tr("{n} surface samples", { n: surfaceSamples.length.toLocaleString() })}</span>{/* #4256 (1) — the count keeps its width; the note gives way, not the other way round */}
+                <span style={{ flex: 1, minWidth: 0, textAlign: "right", color: "var(--color-text-muted)" }}>{tr("kept a readable size at any zoom")}</span>
               </div>
             )}
             {surfaceSamples.length > 0 && <SurfacePlacementNotices counts={placementCounts} z={surfaceFlatZ} />}{/* #2485 (1) */}

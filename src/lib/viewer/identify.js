@@ -61,11 +61,13 @@ export function elevationSourceField(c) {
   const how = { median: tr("assumed: median"), zero: tr("assumed: 0 m"), terrain: tr("assumed: terrain") }[c?.zAssumed];
   return how ? [tr("Elevation source"), how] : null;
 }
+// TASKS.csv #4256 (5) — a field named like an identifier (Sample_ID, Station No) is a label, not a quantity: 60010605, not 60,010,605
+const ID_KEY = /(^|[^a-z])(id|no|num|number)$/i;
 export function attributeFields(row, skip = SKIP) {
   const out = [];
   for (const [k, v] of Object.entries(row || {})) {
     if (skip.has(k) || k.startsWith("_") || v == null || v === "" || typeof v === "object" || typeof v === "function") continue;
-    out.push([k, typeof v === "number" ? (Number.isInteger(v) && Math.abs(v) < 100000 ? String(v) /* #3689 — a year, a hole number, an EPSG code: 1984, not 1,984 */ : num(v, 4)) : String(v)]);
+    out.push([k, typeof v === "number" ? (Number.isInteger(v) && (Math.abs(v) < 100000 || ID_KEY.test(k)) ? String(v) /* #3689 — a year, a hole number, an EPSG code: 1984, not 1,984 */ : num(v, 4)) : String(v)]);
   }
   return out;
 }

@@ -649,7 +649,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   );
   const select = { ...numInput, flex: 1, minWidth: 0 };
 
-  const mapKey = mapLayers.length || null, structKey = surfaceStructures.length || null; // TASKS.csv #4070 part 3 — a layer or a set added opens the last step
+  const mapKey = mapLayers.length || null, structKey = surfaceStructures.reduce((n, s) => n + (s.rows?.length || 0), 0) || null; // TASKS.csv #4256 (7) — a reading added to an existing set is a new result too (the set count stayed 1: the pane stayed on its column check) // TASKS.csv #4070 part 3 — a layer or a set added opens the last step
   const pendingNow = !!pendingStruct;
   useEffect(() => { if (pendingNow) requestStep("structs", "columns"); }, [pendingNow]); // a file chosen (or a measurement typed) opens its column check
   return (
@@ -796,7 +796,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
               <>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setOpenLegend((p) => ({ ...p, [l.id]: !legendOpen }))} style={{ ...row, cursor: "pointer", color: "var(--color-text-secondary)" }}>
                   {legendOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                  <span>{l.styleBreaks?.length ? tr("Legend ({n} classes)", { n: l.categories.length }) : tr("Legend ({categories} {v})", { categories: l.categories.length, v: tr(l.categories.length === 1 ? "unit" : "units") })}</span>
+                  <span>{l.styleBreaks?.length ? tr("Legend ({n} classes)", { n: l.categories.length }) : tr("Legend ({categories} {v})", { categories: l.categories.length, v: tr(l.interpretation ? (l.categories.length === 1 ? "type" : "types") : l.categories.length === 1 ? "unit" : "units") /* #4256 (6) — three line types, not three units */ })}</span>
                   {!legendOpen && (
                     <span style={{ display: "flex", gap: 2, marginLeft: "auto", overflow: "hidden" }}>
                       {l.categories.slice(0, 14).map((c) => <span key={String(c.value)} style={{ width: 9, height: 9, borderRadius: 2, background: c.color, opacity: c.visible === false ? 0.25 : 1, flexShrink: 0 }} />)}
@@ -901,7 +901,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             {!pendingStruct && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Choose a file first.")}</div>}
       {pendingStruct && (
         <div style={card}>
-          <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
+          <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
+          {!pendingStruct.cols.dip && <div role="status" style={{ color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
           {[["x", tr("Easting")], ["y", tr("Northing")], ["z", tr("Elevation")], ["dip", tr("Dip")], ["dipDir", tr("Dip dir.")], ["strike", tr("Strike")], ["dipQuad", tr("Dip quadrant")], ["type", tr("Type")], ["station", tr("Station")], ["comment", tr("Comments")], ["group", tr("Area / zone")]].map(([k, label]) => ( /* station: #1442; dipQuad: #2083; group: #3843 */
             <div key={k} style={row}>
               <span style={lbl}>{label}</span>

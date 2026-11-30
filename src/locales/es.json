@@ -11420,7 +11420,7 @@
   "No structure picks or outcrop measurements yet": "Aún no hay estructuras de sondaje ni mediciones de afloramiento",
   "{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.": "{n} de estas mediciones se orientaron desde alfa / beta con beta medido desde la línea {ref} del sondaje, según se eligió al importarlas (un archivo de estructuras no lo dice). Si el testigo se hubiera marcado en la otra línea, cada una caería en otro lugar, a decenas de grados en algunos casos.",
   "Downhole: StrixViewer › Add layer › Structure planes.": "Sondaje: StrixViewer › Agregar capa › Planos estructurales.",
-  "Outcrop: Geological Mapping › Surface structures.": "Afloramiento: Mapeo geológico › Estructuras de superficie.",
+  "Outcrop: Geological Mapping › Outcrop structures.": "Afloramiento: Mapeo geológico › Estructuras de afloramiento.",
   "{n} alpha only (no beta): a plane needs both angles to be oriented": "{n} solo alfa (sin beta): un plano necesita ambos ángulos para orientarse",
   "Nothing is plotted, so there is nothing to export.": "No hay nada graficado, así que no hay nada que exportar.",
   "Disabled: this mean pools {n} structure types (faults, veins, bedding…), which is not one orientation. Pick one structure type first.": "Desactivado: esta media junta {n} tipos de estructura (fallas, vetas, estratificación…), que no son una sola orientación. Elija primero un tipo de estructura.",
@@ -16066,5 +16066,9 @@
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importe primero las longitudes de los pozos o los datos de desviación: ninguno de los {collars} collares cargados tiene longitud ni desviación, así que la grilla no tiene profundidad.",
   "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} muestra(s) de superficie están bajo el terreno (hasta {m} m): se dibujan sobre él.",
   "{z} m, under the terrain: drawn on it at {g} m": "{z} m, bajo el terreno: dibujada sobre él a {g} m",
-  "(recorded {z}Z, under the terrain)": "(registrada {z}Z, bajo el terreno)"
+  "(recorded {z}Z, under the terrain)": "(registrada {z}Z, bajo el terreno)",
+  "No dip column found.": "No se encontró columna de buzamiento.",
+  "{name}: {rows} row — check the columns": "{name}: {rows} fila — revise las columnas",
+  "type": "tipo",
+  "types": "tipos"
 }

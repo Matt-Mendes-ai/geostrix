@@ -246,7 +246,7 @@ export function anomalyLegendGroup(a) {
   if (!a) return null;
   const items = a.classes.map((c) => [c.label, c.color]);
   if (a.coherence) items.push(["small symbol: isolated anomaly", a.classes[a.classes.length - 1].color]);
-  items.push(["no value", a.noDataColor]);
+  if (!a.classOf?.length || Array.from(a.classOf).some((k) => !(k >= 0))) items.push(["no value", a.noDataColor]); // TASKS.csv #4256 (4) — not when every sample has a class
   return { key: "surface_anomaly", label: a.label, items, alwaysHead: true }; // the rule is printed even when it is the only group
 }
 

@@ -11420,7 +11420,7 @@
   "No structure picks or outcrop measurements yet": "Ainda não há estruturas de furo nem medições de afloramento",
   "{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.": "{n} destas medidas foram orientadas por alfa / beta com beta medido a partir da linha {ref} do furo, como escolhido na importação (um arquivo de estruturas não diz). Se o testemunho tivesse sido marcado na outra linha, cada uma cairia em outro lugar, a dezenas de graus em alguns casos.",
   "Downhole: StrixViewer › Add layer › Structure planes.": "Furo: StrixViewer › Adicionar camada › Planos estruturais.",
-  "Outcrop: Geological Mapping › Surface structures.": "Afloramento: Mapeamento geológico › Estruturas de superfície.",
+  "Outcrop: Geological Mapping › Outcrop structures.": "Afloramento: Mapeamento geológico › Estruturas de afloramento.",
   "{n} alpha only (no beta): a plane needs both angles to be oriented": "{n} só alfa (sem beta): um plano precisa dos dois ângulos para ser orientado",
   "Nothing is plotted, so there is nothing to export.": "Nada está plotado, então não há nada para exportar.",
   "Disabled: this mean pools {n} structure types (faults, veins, bedding…), which is not one orientation. Pick one structure type first.": "Desativado: esta média junta {n} tipos de estrutura (falhas, veios, acamamento…), que não são uma única orientação. Escolha primeiro um tipo de estrutura.",
@@ -16066,5 +16066,9 @@
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importe primeiro os comprimentos dos furos ou os dados de desvio: nenhuma das {collars} bocas carregadas tem comprimento ou desvio, então a grade não tem profundidade.",
   "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} amostra(s) de superfície estão abaixo do terreno (até {m} m): desenhadas sobre ele.",
   "{z} m, under the terrain: drawn on it at {g} m": "{z} m, abaixo do terreno: desenhada sobre ele a {g} m",
-  "(recorded {z}Z, under the terrain)": "(registrada {z}Z, abaixo do terreno)"
+  "(recorded {z}Z, under the terrain)": "(registrada {z}Z, abaixo do terreno)",
+  "No dip column found.": "Nenhuma coluna de mergulho encontrada.",
+  "{name}: {rows} row — check the columns": "{name}: {rows} linha — confira as colunas",
+  "type": "tipo",
+  "types": "tipos"
 }

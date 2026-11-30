@@ -1194,7 +1194,7 @@ export default function GeochemModule() {
     let twinNote = "";
     const twins = otherMediumTwins(surfaceSamples, rows);
     if (twins.n) {
-      const had = Object.entries(twins.media).map(([m, k]) => `${m} ${k}`).join(", ");
+      const had = Object.entries(twins.media).map(([m, k]) => `${m} (${k})`).join(", "); // TASKS.csv #4256 (11) — 'rock chip (193)', not 'rock chip 193'
       const newMedia = [...new Set([...twins.existing.keys()].map((r) => r.medium))].join(", ");
       if (await askConfirm(tr("{n} of these sample ids are already in the project at the same positions (within 1 m), as {had}; this import would add them as {media}.", { n: twins.n, had, media: newMedia }) + "\n\n" + tr("OK — update those samples (they keep their medium).") + "\n" + tr("Cancel — choose whether to add them as new samples."))) {
         rows = rows.map((r) => (twins.existing.has(r) ? { ...r, medium: twins.existing.get(r) } : r));
