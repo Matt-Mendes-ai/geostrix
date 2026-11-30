@@ -159,6 +159,10 @@ export default function GeochemModule() {
   // the first look at a project whose assays lack the diagram's elements entirely, the tab opens on the X-Y scatter instead.
   const assaySymSet = useMemo(() => new Set(assayElements.map((e) => e.symbol)), [assayElements]);
   const methodMissing = (key) => (GEOCHEM_METHODS[key]?.requires || []).filter((sym) => !assaySymSet.has(sym));
+  // TASKS.csv #4184 (first step; the source switch itself is #4203) — a classifier greyed for elements the DRILL assays lack, while the surface samples hold them all (rock chips with Zr, Nb, Y):
+  // say so, since the diagrams and classifiers read drill assays only
+  const surfaceSymSet = useMemo(() => new Set(surfaceElements.map((e) => e.symbol)), [surfaceElements]);
+  const needsReason = (key) => { const m = methodMissing(key); return tr("Needs {list} in the assays", { list: m.join(", ") }) + (m.length && m.every((x) => surfaceSymSet.has(x)) ? " " + tr("Surface samples have them, but classifiers read drill assays only.") : ""); };
   const openingChecked = useRef(false);
   useEffect(() => {
     if (openingChecked.current || !assayElements.length) return;
@@ -1437,9 +1441,9 @@ export default function GeochemModule() {
             <RibbonButton advanced /* #3907 (was Simple without drilling only: #2199) */ icon={Globe} label="Public data" tone="data" title="Public geochemistry: government stream-sediment surveys (BC RGS, Australia's NGSA and others) for the project area, with their licences" onClick={() => setPublicOpen(true)} />{/* TASKS.csv #846 */}
           </RibbonGroup>
           <RibbonGroup advanced label="Classify">
-            <RibbonButton icon={FlaskConical} label="AI / CCPI" tone="analyse" disabled={!assayElements.length || methodMissing("alteration_boxplot").length > 0} disabledReason={!assayElements.length ? "Import assays first" : tr("Needs {list} in the assays", { list: methodMissing("alteration_boxplot").join(", ") })} /* #2205 — greyed with its reason, not an error after the click */ title="Alteration from geochem (Ishikawa AI / CCPI box plot) — screening level" onClick={() => runMethod("alteration_boxplot")} />
-            <RibbonButton icon={GTriangle} label="Winchester" tone="analyse" disabled={!assayElements.length || methodMissing("litho_winchester").length > 0} disabledReason={!assayElements.length ? "Import assays first" : tr("Needs {list} in the assays", { list: methodMissing("litho_winchester").join(", ") })} /* #2205 — greyed with its reason, not an error after the click */ title="Lithology from immobile elements (Winchester & Floyd) — screening level" onClick={() => runMethod("litho_winchester")} />
-            <RibbonButton icon={GShapes} label="Jensen" tone="analyse" disabled={!assayElements.length || methodMissing("litho_jensen").length > 0} disabledReason={!assayElements.length ? "Import assays first" : tr("Needs {list} in the assays", { list: methodMissing("litho_jensen").join(", ") })} /* #2205 — greyed with its reason, not an error after the click */ title="Lithology (Jensen cation plot) — screening level" onClick={() => runMethod("litho_jensen")} />
+            <RibbonButton icon={FlaskConical} label="AI / CCPI" tone="analyse" disabled={!assayElements.length || methodMissing("alteration_boxplot").length > 0} disabledReason={!assayElements.length ? "Import assays first" : needsReason("alteration_boxplot")} /* #2205 — greyed with its reason, not an error after the click */ title="Alteration from geochem (Ishikawa AI / CCPI box plot) — screening level" onClick={() => runMethod("alteration_boxplot")} />
+            <RibbonButton icon={GTriangle} label="Winchester" tone="analyse" disabled={!assayElements.length || methodMissing("litho_winchester").length > 0} disabledReason={!assayElements.length ? "Import assays first" : needsReason("litho_winchester")} /* #2205 — greyed with its reason, not an error after the click */ title="Lithology from immobile elements (Winchester & Floyd) — screening level" onClick={() => runMethod("litho_winchester")} />
+            <RibbonButton icon={GShapes} label="Jensen" tone="analyse" disabled={!assayElements.length || methodMissing("litho_jensen").length > 0} disabledReason={!assayElements.length ? "Import assays first" : needsReason("litho_jensen")} /* #2205 — greyed with its reason, not an error after the click */ title="Lithology (Jensen cation plot) — screening level" onClick={() => runMethod("litho_jensen")} />
           </RibbonGroup>
           <RibbonGroup advanced /* #3907 (Calc. element was Simple with assays: #2723) */ label="Calculate">
             <RibbonButton icon={Sigma} label="Calc. element" tone="analyse" disabled={!assayElements.length && !surfaceElements.length} disabledReason="Import assays or surface samples first" active={!!calc} title="Add a calculated element from a formula (AI, CCPI, ratios...) — usable everywhere a real element is" onClick={() => setCalc((c) => (c ? null : { name: "", expr: "", unit: "index", msg: null, source: assayElements.length ? "assays" : "surface" }))} />{/* source: TASKS.csv #1799 */}
@@ -1698,7 +1702,7 @@ export default function GeochemModule() {
                 </span>
               );
             })()}
-            {colorMode === "hole" && plottedHoles.length > KEY_MAX && <span style={{ fontSize: "var(--font-size-xs)", color: "#55606e" }}>{tr("{n} holes, one colour each: too many for a key here (the exported figure lists them; filter the holes to read one)", { n: plottedHoles.length })}</span>}
+            {colorMode === "hole" && plottedHoles.length > KEY_MAX && <span style={{ fontSize: "var(--font-size-xs)", color: "#55606e" }}>{tr("{n} holes, one colour each: too many for a key (the exported figure lists them)", { n: plottedHoles.length })}</span>}
           </div>
           {/* TASKS.csv #619 — filter by logged lithology (the 3D View's lithology log, matched by largest overlap) */}
           <div data-lith-menu="" style={{ position: "relative", display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{tr("Lithology:")}<button type="button" onClick={() => setLithMenuOpen((o) => !o)} disabled={!hasLithLog || !assays.length} aria-expanded={lithMenuOpen} aria-haspopup="true"

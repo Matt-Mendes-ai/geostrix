@@ -9880,7 +9880,7 @@
   "{field} (also {others})": "{field} (también {others})",
   "{field} = (no value): {n} hole(s)": "{field} = (sin valor): {n} sondaje(s)",
   "+ {n} more (the exported figure lists them all)": "+ {n} más (la figura exportada los lista todos)",
-  "{n} holes, one colour each: too many for a key here (the exported figure lists them; filter the holes to read one)": "{n} sondajes, un color cada uno: demasiados para una leyenda aquí (la figura exportada los lista; filtre los sondajes para leer uno)",
+  "{n} holes, one colour each: too many for a key (the exported figure lists them)": "{n} sondajes, un color cada uno: demasiados para una leyenda (la figura exportada los lista)",
   "X–Y scatter (choose the axes)": "Dispersión X–Y (elija los ejes)",
   "{axis} axis": "Eje {axis}",
   "Downhole logs and custom fields (at each sample's depth)": "Registros de pozo y campos propios (a la profundidad de cada muestra)",
@@ -16047,5 +16047,6 @@
   "Read: {v}": "Leído: {v}",
   "Ignored: {v}": "Ignorado: {v}",
   "No stream samples.": "No hay muestras de arroyo.",
-  "No lithology logged: read every sample as volcanic?": "No hay litología registrada: ¿tomar cada muestra como volcánica?"
+  "No lithology logged: read every sample as volcanic?": "No hay litología registrada: ¿tomar cada muestra como volcánica?",
+  "Surface samples have them, but classifiers read drill assays only.": "Las muestras de superficie los tienen, pero los clasificadores leen solo ensayes de sondajes."
 }

@@ -9880,7 +9880,7 @@
   "{field} (also {others})": "{field} (وأيضاً {others})",
   "{field} = (no value): {n} hole(s)": "{field} = (بلا قيمة): {n} ثقب/ثقوب",
   "+ {n} more (the exported figure lists them all)": "+ {n} أخرى (يسردها الشكل المُصدَّر كلها)",
-  "{n} holes, one colour each: too many for a key here (the exported figure lists them; filter the holes to read one)": "{n} بئرًا، لون لكل منها: أكثر من أن تُعرض في مفتاح هنا (يسردها الشكل المُصدَّر؛ صفِّ الآبار لقراءة واحد)",
+  "{n} holes, one colour each: too many for a key (the exported figure lists them)": "{n} بئرًا، لون لكل منها: أكثر من أن تُعرض في مفتاح (يسردها الشكل المُصدَّر)",
   "X–Y scatter (choose the axes)": "مخطط انتشار X–Y (اختر المحورين)",
   "{axis} axis": "المحور {axis}",
   "Downhole logs and custom fields (at each sample's depth)": "سجلات البئر والحقول المخصّصة (عند عمق كل عينة)",
@@ -16047,5 +16047,6 @@
   "Read: {v}": "المقروء: {v}",
   "Ignored: {v}": "متجاهَل: {v}",
   "No stream samples.": "لا توجد عينات من الجداول.",
-  "No lithology logged: read every sample as volcanic?": "لا توجد ليثولوجيا مسجَّلة: هل تُعامل كل عينة على أنها بركانية؟"
+  "No lithology logged: read every sample as volcanic?": "لا توجد ليثولوجيا مسجَّلة: هل تُعامل كل عينة على أنها بركانية؟",
+  "Surface samples have them, but classifiers read drill assays only.": "عيّنات السطح تحتويها، لكن المصنِّفات تقرأ تحاليل الحفر فقط."
 }
