@@ -175,7 +175,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
                   </optgroup>
                 )}
               </select>
-              {choices.open.length > 0 && !unit && <div style={note} title={tr(OPEN_ROUTE, { n: choices.open.length })}>{tr("An open mesh has no inside to search.")}</div>}{/* #3348 (13) — not while a closed shell is chosen; #1564: the routes to a closed one are the tooltip (and the Help page) */}
+              {choices.open.length > 0 && !unit && <div style={note} title={tr(OPEN_ROUTE, { n: choices.open.length })}>{tr("An open mesh has no inside to search. Make a closed shell in Voxel ranges (All tools).")}</div>}{/* #3348 (13) — not while a closed shell is chosen; #1564: the routes to a closed one are the tooltip (and the Help page) */}
               {supportText && <div style={{ ...note, color: "var(--color-warn-text)" }}>{supportText}</div>}{/* #1725 */}
               {unit && !support && unit.type === "geophysical_shell" && <div style={note}>{tr("\"{name}\" was cut from a block model with no drillhole support per cell (imported or geophysical), so nothing here says how well drilled it is.", { name: unit.name })}</div>}{/* #2096 */}
             </>) },

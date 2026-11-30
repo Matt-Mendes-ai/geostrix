@@ -5370,7 +5370,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const r = voxelShell(model, { lo, hi, largestOnly });
     const fmtB = (v, open) => (Number.isFinite(v) ? String(+v.toPrecision(3)) : open);
     if (!r) { setNotices((p) => [...p, notice("No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).", { name: model.name, lo: fmtB(lo, "−∞"), hi: fmtB(hi, "∞") })]); return; }
-    const rangeText = Number.isFinite(lo) && Number.isFinite(hi) ? `${fmtB(lo)}–${fmtB(hi)}` : Number.isFinite(lo) ? `≥ ${fmtB(lo)}` : `≤ ${fmtB(hi)}`;
+    // TASKS.csv #4287 (7) — a Max at or above the model's highest block does not bound the shell: named '500–1140' for a model whose highest block is 1,136.3 (the box says Max 1136), it is '≥ 500'
+    const hiBinds = Number.isFinite(hi) && !(Number.isFinite(model.max) && hi >= model.max);
+    const rangeText = Number.isFinite(lo) && hiBinds ? `${fmtB(lo)}–${fmtB(hi)}` : Number.isFinite(lo) ? `≥ ${fmtB(lo)}` : `≤ ${fmtB(hi)}`;
     const kept = largestOnly && r.bodies > 1;
     const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}`;
     const closure = r.closingVertices > 0 ? "artificial" : "natural";

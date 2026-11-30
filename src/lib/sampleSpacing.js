@@ -4,7 +4,7 @@
 // hole, in 3D: 24 m there (upper quartile 53 m); 30 m over the whole property, where the collar sites give 48 m. Measured on up to 1,200 of
 // the samples (120 ms over Macpass's 31,433, 50 ms over Tom West's 4,214). samples: [{ hole_id, x, y, z }] (any one frame, metres).
 // -> { medianM, q3M, samples: how many found another hole within maxM } or null (fewer than two holes, or none within maxM of another)
-const MAX_QUERIES = 1200, NONE = []; // a median needs a sample of the samples, not all: kept quick for the pane (main thread)
+const MAX_QUERIES = 1200; // a median needs a sample of the samples, not all: kept quick for the pane (main thread)
 export function sampleSpacing(samples, { maxM = 250, queryHoles = null } = {}) { // beyond maxM another hole is no neighbour a block search would bridge; queryHoles (#3820): only these holes' samples ask, against every hole's
   const pts = (samples || []).filter((p) => p && p.hole_id != null && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
   if (pts.length < 2 || new Set(pts.map((p) => p.hole_id)).size < 2) return null;
@@ -12,10 +12,14 @@ export function sampleSpacing(samples, { maxM = 250, queryHoles = null } = {}) {
   const cell = 20;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const p of pts) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; if (p.z < z0) z0 = p.z; if (p.z > z1) z1 = p.z; }
-  const grid = new Map(), key = (i, j, k) => (i * 4096 + j) * 4096 + k; // i, j, k are offsets from the box corner, well under 4096 at maxM / cell
+  const key = (i, j, k) => (i * 4096 + j) * 4096 + k; // i, j, k are offsets from the box corner, well under 4096 at maxM / cell
   const ci = (v, v0) => Math.floor((v - v0) / cell);
-  for (const p of pts) { const k = key(ci(p.x, x0), ci(p.y, y0), ci(p.z, z0)); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
   const nx = ci(x1, x0), ny = ci(y1, y0), nz = ci(z1, z0), maxRing = Math.ceil(maxM / cell);
+  // TASKS.csv #4285 - the cells hold sample indexes in linked lists (head / next): a flat array of the box's cells when it is small, else a Map. A sparse project's
+  // rings read some twenty thousand empty cells per sample, and a Map read of each was a second of the Add hole click on Century (an array read is a tenth of that)
+  const NY = ny + 1, NZ = nz + 1, flat = (nx + 1) * NY * NZ <= 16e6, head = flat ? new Int32Array((nx + 1) * NY * NZ).fill(-1) : null, hmap = flat ? null : new Map(), nxt = new Int32Array(pts.length);
+  const first = flat ? (i, j, k) => head[(i * NY + j) * NZ + k] : (i, j, k) => { const v = hmap.get(key(i, j, k)); return v === undefined ? -1 : v; };
+  for (let n = 0; n < pts.length; n++) { const p = pts[n], i = ci(p.x, x0), j = ci(p.y, y0), k = ci(p.z, z0); if (flat) { const c = (i * NY + j) * NZ + k; nxt[n] = head[c]; head[c] = n; } else { const c = key(i, j, k), h = hmap.get(c); nxt[n] = h === undefined ? -1 : h; hmap.set(c, n); } }
   // a coarse maxM grid of which hole is in each cell (MANY for two or more): a sample with no other hole in its coarse cell or the 26 round it has
   // none within maxM and asks no rings (scanning 25 empty rings per isolated sample was most of the time on the whole of Macpass)
   const MANY = {}, coarse = new Map(), cc = (v, v0) => Math.floor((v - v0) / maxM);
@@ -27,21 +31,23 @@ export function sampleSpacing(samples, { maxM = 250, queryHoles = null } = {}) {
   };
   const step = Math.max(1, Math.ceil(pts.length / MAX_QUERIES)); // every step-th sample asks; all are candidates
   const d = [];
+  let best = Infinity, cur = null;
+  const look = (i, j, k) => {
+    for (let n = first(i, j, k); n >= 0; n = nxt[n]) {
+      const o = pts[n];
+      if (o.hole_id === cur.hole_id) continue;
+      const dd = (o.x - cur.x) ** 2 + (o.y - cur.y) ** 2 + (o.z - cur.z) ** 2;
+      if (dd < best * best) best = Math.sqrt(dd);
+    }
+  };
   for (let q = 0; q < pts.length; q += step) {
     const p = pts[q];
     if (queryHoles && !queryHoles.has(p.hole_id)) continue; // #3820 — a subset is measured against all the holes
     if (lonely(p)) continue;
     const i0 = ci(p.x, x0), j0 = ci(p.y, y0), k0 = ci(p.z, z0);
-    let best = Infinity;
+    best = Infinity; cur = p;
     for (let r = 0; r <= maxRing; r++) {
       if (best <= (r - 1) * cell) break; // nothing in this ring can be nearer
-      const look = (i, j, k) => {
-        for (const o of grid.get(key(i, j, k)) || NONE) {
-          if (o.hole_id === p.hole_id) continue;
-          const dd = (o.x - p.x) ** 2 + (o.y - p.y) ** 2 + (o.z - p.z) ** 2;
-          if (dd < best * best) best = Math.sqrt(dd);
-        }
-      };
       // the ring's shell only (the cells at Chebyshev distance r), inside the samples' box
       for (let i = Math.max(0, i0 - r); i <= Math.min(nx, i0 + r); i++) for (let j = Math.max(0, j0 - r); j <= Math.min(ny, j0 + r); j++) {
         if (Math.abs(i - i0) === r || Math.abs(j - j0) === r) { for (let k = Math.max(0, k0 - r); k <= Math.min(nz, k0 + r); k++) look(i, j, k); }

@@ -28,6 +28,28 @@ test("the median over holes, a turn across north, and what is left out", () => {
 
 test("the Target panel offers it with one click", () => {
   const p = fs.readFileSync("src/components/PlannedHoleTargeting.jsx", "utf8");
-  assert.match(p, /const ownDev = useMemo\(\(\) => surveyDeviation\(survey\), \[survey\]\);/);
+  assert.match(p, /const ownDev = useMemo\(\(\) => surveyDeviation\(survey, \{ collars \}\), \[survey, collars\]\);/);
   assert.match(p, /onUpdate\(hole\.id, \{ lift: \+ownDev\.lift\.toFixed\(2\), drift: \+ownDev\.drift\.toFixed\(2\) \}\)/);
+});
+
+// TASKS.csv #4284 (Kendal review) — the row at 0 m that is the collar table's own attitude is the set-up, not a measurement (synthetic holes)
+test("#4284 the set-up row at 0 m (the collar's attitude) is not a station: a hole needs two real ones, and the span is returned", () => {
+  const collars = [{ hole_id: "K1", azimuth: 270, dip: -60 }, { hole_id: "K2", azimuth: 100, dip: -55 }, { hole_id: "K3", azimuth: 0, dip: -50 }];
+  const rows = [
+    { hole_id: "K1", depth: 0, azimuth: 270, dip: 60 }, { hole_id: "K1", depth: 230, azimuth: 285.1, dip: 59 }, { hole_id: "K1", depth: 480, azimuth: 286, dip: 57 }, // the 15 deg step 270 -> 285.1 is not a drift
+    { hole_id: "K2", depth: 0, azimuth: 100, dip: 55 }, { hole_id: "K2", depth: 495, azimuth: 101, dip: 52 },                                             // ONE real station: not counted
+    { hole_id: "K3", depth: 40, azimuth: 0, dip: 50 }, { hole_id: "K3", depth: 340, azimuth: 3, dip: 47 },                                               // two stations, none at 0 m
+  ];
+  const withCollars = surveyDeviation(rows, { collars });
+  assert.equal(withCollars.holes, 2, "K2 has one real station");
+  assert.deepEqual([withCollars.spanMin, withCollars.spanMax], [250, 300]);
+  // K1 on its real stations: drift (286 - 285.1) / 250 * 100 = 0.36, lift (59 - 57) / 250 * 100 = 0.8; K3: drift 1, lift 1; the median of two is their mean
+  assert.ok(Math.abs(withCollars.drift - (0.36 + 1) / 2) < 1e-9 && Math.abs(withCollars.lift - (0.8 + 1) / 2) < 1e-9, JSON.stringify(withCollars));
+  // without the collars the 0 m rows are stations, as before: the 15 deg step is a drift of 3.1 / 100 m for K1 and K2 is counted
+  const legacy = surveyDeviation(rows);
+  assert.equal(legacy.holes, 3);
+  assert.ok(legacy.drift > withCollars.drift);
+  // a real station at 0 m that is NOT the collar's attitude (a gyro run from the collar) stays
+  const gyro = surveyDeviation([{ hole_id: "G", depth: 0, azimuth: 129.2, dip: 45.16 }, { hole_id: "G", depth: 280, azimuth: 130.6, dip: 43.78 }], { collars: [{ hole_id: "G", azimuth: 131, dip: -45 }] });
+  assert.equal(gyro.holes, 1);
 });

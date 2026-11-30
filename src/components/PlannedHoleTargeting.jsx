@@ -64,7 +64,7 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
 
   // TASKS.csv #524 — expected lift / drift (°/100 m, saved on the hole) and a tail past the target
   const lift = Number(hole.lift) || 0, drift = Number(hole.drift) || 0;
-  const ownDev = useMemo(() => surveyDeviation(survey), [survey]); // #1733
+  const ownDev = useMemo(() => surveyDeviation(survey, { collars }), [survey, collars]); // #1733; collars: #4284 (the set-up row at 0 m is not a station)
   const past = hole.pastTargetM == null ? 30 : Number(hole.pastTargetM) || 0;
   const deviated = hasDeviation(hole);
   const devSolved = useMemo(
@@ -148,7 +148,7 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
           </div>
           {/* TASKS.csv #1733 — the project's own lift / drift, one click */}
           {ownDev && <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.4 }}>
-            <span style={{ flex: 1 }}>{tr("This project's surveyed holes: lift {l}, drift {d} °/100 m (median of {n} inclined holes, first to last station).", { l: ownDev.lift.toFixed(2), d: ownDev.drift.toFixed(2), n: ownDev.holes })}</span>
+            <span style={{ flex: 1 }}>{tr("This project's surveyed holes: lift {l}, drift {d} °/100 m (median of {n} inclined holes, {a} to {b} m of survey).", { l: ownDev.lift.toFixed(2), d: ownDev.drift.toFixed(2), n: ownDev.holes, a: ownDev.spanMin, b: ownDev.spanMax })}</span>
             <button type="button" onClick={() => onUpdate(hole.id, { lift: +ownDev.lift.toFixed(2), drift: +ownDev.drift.toFixed(2) })} className="gs-btn gs-btn--sm">{tr("Use them")}</button>
           </div>}
           <div style={rowStyle}>

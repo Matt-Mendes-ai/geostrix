@@ -9,7 +9,14 @@ import { sampleSpacing } from "./sampleSpacing.js";
 
 const MAX_POINTS = 60000;
 export const SKIP_COLLAR_M = 20; // the fan's first metres: holes from one pad start together (0 m apart), which says nothing of how they cut the ground
-export function traceSpacing(traces, { stepM = 5, ids = null, skipM = SKIP_COLLAR_M } = {}) {
+// TASKS.csv #4285 - Add hole mounted the checks, which measured the hole spacing again (1 s on Century: the same drilled traces, the same answer): kept per traces Map
+const kept = new WeakMap();
+export function traceSpacing(traces, opts = {}) {
+  if (!(traces instanceof Map) || opts.ids || opts.stepM || opts.skipM != null) return traceSpacingOf(traces, opts);
+  if (!kept.has(traces)) kept.set(traces, traceSpacingOf(traces, opts));
+  return kept.get(traces);
+}
+function traceSpacingOf(traces, { stepM = 5, ids = null, skipM = SKIP_COLLAR_M } = {}) {
   const entries = traces instanceof Map ? [...traces] : (traces || []).map((t) => [t.hole_id, t.pts]);
   const want = ids ? new Set(ids) : null;
   const pts = [];
