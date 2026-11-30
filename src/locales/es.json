@@ -13504,7 +13504,7 @@
   "Recalculate": "Recalcular",
   "Recalculated {list} on the assays as they are now.": "Se recalculó {list} con los ensayes tal como están ahora.",
   "None is added for you: add the ones that are grades, such as AuEq or TREO, and leave out sample weight or recovery.": "No se agrega ninguna por usted: agregue las que son leyes, como AuEq o TREO, y deje fuera el peso de la muestra o la recuperación.",
-  "Not imported (numeric, not an element): {cols}. To add one as an assay (an equivalent such as AuEq, a total such as TREO), import the file again and add it under \"Other numeric columns in this file\" in the import dialog.": "No importadas (numéricas, no son elementos): {cols}. Para agregar una como ensaye (un equivalente como AuEq, un total como TREO), importe el archivo de nuevo y agréguela en \"Otras columnas numéricas en este archivo\" en el diálogo de importación.",
+  "Not imported (numeric, not an element): {cols}. To add one as an assay (AuEq, TREO), import the file again and add it under \"Other numeric columns in this file\".": "No importadas (numéricas, no son elementos): {cols}. Para agregar una como ensaye (AuEq, TREO), importe el archivo de nuevo y agréguela en \"Otras columnas numéricas en este archivo\".",
   "How far the click sits from the straight trend through all the clicks: the bend the fit makes there. A large one marks a click off the drawn line.": "Cuánto se aleja el clic de la tendencia recta que pasa por todos los clics: la curvatura que hace el ajuste allí. Un valor grande indica un clic fuera de la línea dibujada.",
   "Off the trend (m)": "Fuera de la tendencia (m)",
   "Fit at each point": "Ajustar en cada punto",
@@ -14500,7 +14500,7 @@
   "{n} interval(s) repeat in this file (often field or lab duplicates): all are kept; Data QC and Best Intercepts flag them as overlaps.": "{n} intervalo(s) se repiten en este archivo (a menudo duplicados de campo o de laboratorio): se conservan todos; Control de datos y Mejores intersecciones los marcan como traslapes.",
   "Oxide columns: {list}. A grade kept as oxide is read, typed, priced and exported as oxide; one kept as element is in element wt%. Diagrams convert both to oxides.": "Columnas de óxidos: {list}. Una ley conservada como óxido se lee, escribe, valoriza y exporta como óxido; una conservada como elemento queda en % en peso del elemento. Los diagramas convierten ambas a óxidos.",
   "Choose more codes, or a protolith: a least-altered box needs at least 5 lab samples with Na, K, Mg, Ca and Fe, and only {n} lie in {codes}.": "Elija más códigos o un protolito: una caja menos alterada necesita al menos 5 muestras de laboratorio con Na, K, Mg, Ca y Fe, y solo {n} están en {codes}.",
-  "Partial digestion: {list}. Immobile-element diagrams and classifiers need a total (fusion / lithium-borate) digestion: four-acid or aqua-regia leaves zircon undissolved, so Zr and Hf (partly Nb, Ta, Y, REE) read low.": "Digestión parcial: {list}. Los diagramas y clasificadores de elementos inmóviles requieren una digestión total (fusión / borato de litio): cuatro ácidos o agua regia no disuelven el circón, así que Zr y Hf (en parte Nb, Ta, Y, REE) salen bajos.",
+  "Partial digestion: {list}. Classifiers and immobile-element diagrams need a total digestion: four-acid or aqua regia leaves zircon, and aqua regia silicates, undissolved.": "Digestión parcial: {list}. Los clasificadores y diagramas de elementos inmóviles requieren una digestión total: cuatro ácidos o agua regia dejan sin disolver el circón, y el agua regia los silicatos.",
   "Portable XRF readings are screening numbers (zero-length points, 'not detected' zeros, bad readings), plotted apart from the lab assays unless you choose both.": "Las lecturas de XRF portátil son números de tamizaje (puntos de longitud cero, ceros de 'no detectado', lecturas erróneas): se grafican aparte de los ensayes de laboratorio salvo que elija ambos.",
   "{n} exact-duplicate raw interval (same hole, from/to and results: a double import) was counted once, not twice. Fix it at the source; Data QC lists them all.": "{n} intervalo en bruto duplicado exacto (mismo sondaje, desde/hasta y resultados: una importación doble) se contó una vez, no dos. Corríjalo en el origen; Control de datos los lista todos.",
   "{n} exact-duplicate raw intervals (same hole, from/to and results: double imports) were counted once, not twice. Fix them at the source; Data QC lists them all.": "{n} intervalos en bruto duplicados exactos (mismo sondaje, desde/hasta y resultados: importaciones dobles) se contaron una vez, no dos. Corríjalos en el origen; Control de datos los lista todos.",
@@ -16168,5 +16168,10 @@
   "Needs the target, azimuth and dip.": "Necesita el objetivo, el azimut y el buzamiento.",
   "No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.": "Ningún sondaje cabe: {t} de {n} son gemelos y {b} quedan fuera del alcance de la perforación. Suba el largo máx. o agregue un sitio.",
   "Write -62.5 with a point.": "Escriba -62.5 con punto.",
-  "Terrain here: {g} m.": "Topografía aquí: {g} m."
+  "Terrain here: {g} m.": "Topografía aquí: {g} m.",
+  "How were these assays digested?": "¿Cómo se digirieron estos ensayes?",
+  "Four-acid": "Cuatro ácidos",
+  "Aqua regia": "Agua regia",
+  "Fusion": "Fusión",
+  "Aqua regia leaves {list} short: the layer would show the digestion, not the rock. Write it anyway?": "El agua regia deja cortos {list}: la capa mostraría la digestión, no la roca. ¿Escribirla de todos modos?"
 }
