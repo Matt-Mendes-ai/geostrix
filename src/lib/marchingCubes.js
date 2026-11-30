@@ -138,6 +138,7 @@ export function marchingCubes(values, nx, ny, nz, isoLevel, opts = {}) {
   // means part of the resulting solid's boundary is a parameter choice, not a grade boundary, and the
   // UI has to say so before quoting a volume from it.
   let closingVertices = 0;
+  const wall = []; // TASKS.csv #4257 — 1 for a vertex on the closing wall, per vertex
   const cv = new Float64Array(8);
   const noData = new Uint8Array(8);
   const cornerIdx = new Int32Array(12);
@@ -173,7 +174,8 @@ export function marchingCubes(values, nx, ny, nz, isoLevel, opts = {}) {
             const [a, b] = EDGE_CORNERS[e];
             const va = cv[a], vb = cv[b];
             let t;
-            if (noData[a] || noData[b]) {
+            const onWall = noData[a] || noData[b] ? 1 : 0;
+            if (onWall) {
               // "outside" mode, edge from an estimated node to a no-data node: put the closing wall
               // halfway — i.e. on the estimated CELL's face (nodes are cell centers), exactly where
               // the equivalent block model's above-cutoff block ends. Not an interpolated position.
@@ -190,6 +192,7 @@ export function marchingCubes(values, nx, ny, nz, isoLevel, opts = {}) {
             const gz = k + ca[2] + t * (cb[2] - ca[2]);
             vi = vertices.length;
             vertices.push([origin.x + gx * spacing.x, origin.y + gy * spacing.y, origin.z + gz * spacing.z]);
+            wall.push(onWall);
             edgeVertex.set(key, vi);
           }
           cornerIdx[e] = vi;
@@ -204,5 +207,13 @@ export function marchingCubes(values, nx, ny, nz, isoLevel, opts = {}) {
       }
     }
   }
-  return { vertices, faces, skippedCubes, closingVertices };
+  // TASKS.csv #4257 — the wall's share of the surface by area as well as by vertices (a face counts by its share of wall vertices); one pass, only when closed
+  let area = 0, wallArea = 0;
+  if (closingVertices > 0) for (const [a, b, c] of faces) {
+    const p = vertices[a], q = vertices[b], r = vertices[c];
+    const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+    const A = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), w = wall[a] + wall[b] + wall[c];
+    area += A; if (w) wallArea += (A * w) / 3;
+  }
+  return { vertices, faces, skippedCubes, closingVertices, area, wallArea };
 }

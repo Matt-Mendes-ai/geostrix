@@ -95,7 +95,7 @@ export function shellPost(grid, post) {
     grades = { n: vs.length, sum: gs, w: gw, median: vs.length ? vs[Math.floor(vs.length / 2)] : null, atCut, values: Float64Array.from(vs) }; // values: for one median over every box
   }
   let hi = -Infinity; for (const v of grid.values) if (Number.isFinite(v) && v > hi) hi = v;
-  return { positions: smoothed, faces, closingVertices: mc.closingVertices || 0, skippedCubes: mc.skippedCubes || 0, vertexSupport, capped: cut.capped, reachCut: reached.cut, ...(env ? { envelope: { clean: cleaned?.report || null, coarsen, trianglesFine, grades } } : {}), ...(update ? { update } : {}), inShell, far: far ? { inside: far.inside, far: far.far } : null, ...(bodies ? { bodies: { ...bodies, farAt: bodies.farAt ? { inside: bodies.farAt.inside, far: bodies.farAt.far } : null } } : {}) /* #3785 */, sum, n, hi, ...(inside ? { inside } : {}) };
+  return { positions: smoothed, faces, closingVertices: mc.closingVertices || 0, skippedCubes: mc.skippedCubes || 0, area: mc.area || 0, wallArea: mc.wallArea || 0 /* #4257 */, vertexSupport, capped: cut.capped, reachCut: reached.cut, ...(env ? { envelope: { clean: cleaned?.report || null, coarsen, trianglesFine, grades } } : {}), ...(update ? { update } : {}), inShell, far: far ? { inside: far.inside, far: far.far } : null, ...(bodies ? { bodies: { ...bodies, farAt: bodies.farAt ? { inside: bodies.farAt.inside, far: bodies.farAt.far } : null } } : {}) /* #3785 */, sum, n, hi, ...(inside ? { inside } : {}) };
 }
 
 // the ground per column of the lattice a dense grid over `bounds` at `cellSize` will have (estimation.js: gridShape, origin at the lower bound plus
@@ -116,5 +116,5 @@ export function meshOfPost(post) {
   const P = post.positions, F = post.faces, vertices = new Array(P.length / 3), faces = new Array(F.length / 3);
   for (let i = 0; i < vertices.length; i++) vertices[i] = [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
   for (let i = 0; i < faces.length; i++) faces[i] = [F[3 * i], F[3 * i + 1], F[3 * i + 2]];
-  return { vertices, faces, closingVertices: post.closingVertices, skippedCubes: post.skippedCubes };
+  return { vertices, faces, closingVertices: post.closingVertices, skippedCubes: post.skippedCubes, area: post.area || 0, wallArea: post.wallArea || 0 };
 }

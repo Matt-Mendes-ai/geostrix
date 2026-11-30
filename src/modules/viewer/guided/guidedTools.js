@@ -14,6 +14,7 @@ import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
+import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
 import { faultPlan, minutesOf } from "../../../lib/auto/autoFault.js";
 import { gempyRate } from "../../../lib/gempyLimits.js";
@@ -367,24 +368,28 @@ export const GRADE = {
     // composites and the unsampled core (Macpass: 621,149 here, 735,652 in the run)
     const reasons = [...gs.reasons.filter((r) => r.field !== "box"), ...bm.reasons.filter((r) => r.field === "minHoles")];
     const notes = [...gs.notes, ...bm.notes];
-    if (ctx.gradeTrend) reasons.push({ field: "trend", text: tr("It follows the trend set with the trend helper.") });
-    else notes.push(tr("No trend is set, so the shell grows the same way in every direction."));
+    // TASKS.csv #4257 (Kendal review, #4230's follow-up) — the shell stopped where the estimate ran out (the search's reach round the samples at the cut-off), an open
+    // surface with no volume. It is closed there, as the pane's 'Close shell artificially' does: a virtual layer of no-data round the grid (lib/marchingCubes.js),
+    // no extra blocks and no second run, so it costs nothing on a small computer. The result says that part of the volume is the search's (the run's closure)
+    if (ctx.gradeTrend) reasons.push({ field: "trend", text: tr("It follows the trend helper's trend.") });
+    else notes.push(tr("No trend is set: the shell grows evenly in every direction."));
     // TASKS.csv #3920 — the unsampled core inside the sampled holes: barren by default at half the lowest grade; the user's own choice if made
     const saved = getUnsampledChoice("gradeShell", sym);
     if (saved?.mode === "unknown") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).") });
     else if (saved?.mode === "barren" && saved.value != null && saved.value !== "") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).", { v: saved.value, unit }) });
-    else if (saved?.mode !== "log") { const d = barrenDefault(ctx.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}). Change it in the grade shell pane.", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample carries a positive grade.") }); }
+    else if (saved?.mode !== "log") { const d = barrenDefault(ctx.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
     // the grade shell's own settings, in the order api.numeric lists them: metal, cut-off, cell across, cell height, search radius, holes
     return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, "", gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
   },
   prepare(api, v) {
     v.list.forEach((x, i) => api.numeric.set[i](x));
+    api.closeShell?.set(true); // #4257
     // TASKS.csv #3920 — never stop on the unsampled-metres question: an unfinished choice (barren with its value cleared, a log not picked) goes
     // back to the default, barren at half the lowest grade; a finished choice of the user's is kept
     const sym = v.list[0], c = getUnsampledChoice("gradeShell", sym);
     if (c && c.mode !== "unknown" && !(c.mode === "barren" && (c.value == null || unsampledReady("barren", c.value))) && !(c.mode === "log" && c.logKey && Number(c.factor) > 0)) setUnsampledChoice("gradeShell", sym, { mode: "barren", value: undefined });
   },
-  ready: (api, v) => v.list.every((x, i) => String(api.numeric.now[i]) === String(x)),
+  ready: (api, v) => v.list.every((x, i) => String(api.numeric.now[i]) === String(x)) && (!api.closeShell || api.closeShell.now === true), // #4257
   contacts: () => [],
   notes: () => [],
   // TASKS.csv #4204 — every shell made is an open sheet of a few faces: the card does not say 'Built' (GuidedTool)
@@ -404,10 +409,11 @@ export const GRADE = {
       // TASKS.csv #4204 (Kendal review) — an open sheet of 2 faces was given '360,000 m³ above the cut-off': a volume only for a closed shell, else what was built
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
+      else if (volumeWithheld(s)) out.push(tr("Closed at the search radius: no volume.")); // #4257 — the volume would be mostly the search radius's
       else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fmtNum(Number(vol.toPrecision(3))) }));
-      if (s.closure === "artificial") out.push(tr("Part of this shell is closed at the search radius, so its volume depends on that radius as well as on the grades."));
+      if (s.closure === "artificial" && !volumeWithheld(s)) out.push(tr("Part of this shell is closed at the search radius: its volume depends on that radius too."));
     }
-    out.push(tr("This is a picture of where the grade is, not a resource estimate. Tonnes and grade-tonnage are in All tools."));
+    out.push(tr("A picture of where the grade is, not a resource estimate. Tonnes are in All tools."));
     return out;
   },
   actions: [{ label: "Set a trend", run: (api) => api.openPane("settings") }],

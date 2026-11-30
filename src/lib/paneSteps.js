@@ -43,6 +43,12 @@ export function shapeSettings(shape) {
   return { shellMode: "auto" };
 }
 
+// TASKS.csv #4257 (Main, after #4204 / #4205) — a shell closed artificially at the search radius whose wall holds over WALL_WITHHOLD of its vertices or its area: its
+// volume is mostly the search radius's, not the grades', so no figure is printed (the guided card and the pane's Result). Below that share it is printed.
+export const WALL_WITHHOLD = 0.2; // Main: a fifth, so a shell near a quarter is clearly withheld
+export const wallShareOf = (surface) => Math.max(Number(surface?.params?.wallShare) || 0, Number(surface?.params?.wallAreaShare) || 0);
+export const volumeWithheld = (surface) => surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD;
+
 // step 4: the numbers of one shell from its record. surface: { params: { compositesInShell, beyondDrilling, ... }, surfaceSupportCounts }; volume: { volumeM3,
 // watertight } or null. -> { inside, above, insideLow, beyond, beyondLevel, interpolated, volumeM3, open, okCounts } (okCounts: #4112, a kriged shell)
 export function shellResult(surface, volume) {
@@ -55,7 +61,8 @@ export function shellResult(surface, volume) {
     inside: cs ? cs.inside : null, above: cs ? cs.above : null, insideLow: !!(cs && cs.above && cs.inside * 2 < cs.above),
     beyond, beyondLevel: beyond == null ? null : beyond >= 0.5 ? "high" : beyond >= 0.05 ? "some" : "low", // the run's own thresholds (#2757: a notice from 5 %, an error from 50 %)
     interpolated: total ? (Number(sc.interpolated) || 0) / total : null,
-    volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
+    volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) && !volumeWithheld(surface) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
+    withheld: volumeWithheld(surface), wallShare: p.wallShare != null || p.wallAreaShare != null ? wallShareOf(surface) : null, // #4257
     okCounts: p.okCounts || null,
     // TASKS.csv #4217 (Kendal review) — what the volume hangs on, from the run's own record (params.alongHoles, #3785 / #3876): the share held by one hole, and
     // the shell's runs down the holes against the runs at the cut-off (a shell much thicker than its runs: the cells, not the cut-off)
