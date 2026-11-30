@@ -81,7 +81,7 @@ test("add-ons are for the platform they are built for: geoML (a Windows build) i
 
 test("main.js uses the helpers; the Windows drive loop and PowerShell entry are no longer inline", () => {
   const m = read("electron/main.js");
-  assert.match(m, /const \{ frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport \} = require\("\.\/platformPaths\.js"\);/);
+  assert.match(m, /const \{ frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport, namespaceSandboxUnusable \} = require\("\.\/platformPaths\.js"\);/);
   assert.equal((m.match(/updateSupport\(process\.platform\)\.checks/g) || []).length, 3, "the startup check, the menu item and the check handler all ask it");
   assert.match(m, /frozenSidecarPath\(\{ platform: process\.platform, resourcesPath: process\.resourcesPath, packaged: app\.isPackaged, override: process\.env\.GEOSTRIX_FROZEN_SIDECAR \|\| "", exists: fs\.existsSync \}\)/);
   assert.match(m, /driveRoots\(\{ platform: process\.platform, exists: fs\.existsSync, readdir: fs\.readdirSync, home: app\.getPath\("home"\), user \}\)/);
@@ -282,4 +282,22 @@ test("sign-release.ps1: the release notes get a Linux paragraph only once the fi
   assert.match(p, /\$body -notmatch 'Linux beta'/, "once: a re-run does not add it twice");
   assert.match(p, /\$body\.TrimEnd\(\) \+ "`n`n" \+ \$linuxNote/, "the notes as they stand are kept");
   assert.doesNotMatch(note, /[^\x00-\x7F]/, "ASCII only: Windows PowerShell 5.1 reads this script as ANSI (#3916)");
+});
+
+test("namespaceSandboxUnusable: only on Linux, only when a setuid root chrome-sandbox sits beside the program AND the namespace probe fails; Windows and the other cases never decide", () => {
+  const { namespaceSandboxUnusable } = require("../electron/platformPaths.js");
+  const setuid = () => ({ mode: 0o104755, uid: 0 });
+  const probe = (status, error) => (cmd, args) => { assert.equal(cmd, "unshare"); assert.ok(args.includes("--net") && args.includes("--map-root-user")); return { status, error }; };
+  const base = { platform: "linux", execPath: "/opt/GeoStrix/geostrix", statSync: setuid, spawnSync: probe(1) };
+  assert.equal(namespaceSandboxUnusable(base), true, "helper there, probe fails");
+  assert.equal(namespaceSandboxUnusable({ ...base, spawnSync: probe(0) }), false, "namespaces work: Chromium's own choice is right");
+  assert.equal(namespaceSandboxUnusable({ ...base, statSync: () => ({ mode: 0o100755, uid: 0 }) }), false, "no setuid bit: nothing to fall back on");
+  assert.equal(namespaceSandboxUnusable({ ...base, statSync: () => ({ mode: 0o104755, uid: 1000 }) }), false, "setuid but not root's");
+  assert.equal(namespaceSandboxUnusable({ ...base, statSync: () => { throw new Error("ENOENT"); } }), false, "no chrome-sandbox (an AppImage run, a dev run)");
+  assert.equal(namespaceSandboxUnusable({ ...base, spawnSync: probe(null, new Error("ENOENT")) }), false, "no unshare to ask: do not decide");
+  let spawned = 0;
+  assert.equal(namespaceSandboxUnusable({ ...base, platform: "win32", spawnSync: () => { spawned++; return { status: 1 }; } }), false); assert.equal(spawned, 0, "Windows never spawns anything");
+  assert.equal(namespaceSandboxUnusable({ ...base, statSync: (p) => { assert.equal(p.replace(/\\/g, "/"), "/opt/GeoStrix/chrome-sandbox"); return setuid(); } }), true);
+  const m = read("electron/main.js");
+  assert.match(m, /if \(app\.isPackaged && namespaceSandboxUnusable\(\{ platform: process\.platform, execPath: process\.execPath, statSync: fs\.statSync, spawnSync: require\("child_process"\)\.spawnSync \}\)\) app\.commandLine\.appendSwitch\("disable-namespace-sandbox"\);/);
 });

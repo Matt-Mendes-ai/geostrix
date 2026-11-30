@@ -57,7 +57,8 @@ if (stay) {
   const exe = path.resolve(target);
   if (!existsSync(exe)) { check("the program exists", false, exe); finish(); }
   let log = "", exited = null;
-  const child = spawn(exe, sandboxOn ? ["--disable-gpu"] : ["--no-sandbox", "--disable-gpu"], { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" } });
+  const extra = (process.env.SMOKE_EXTRA_ARGS || "").split(/\s+/).filter(Boolean); // e.g. a diagnostic run with --disable-namespace-sandbox on the command line
+  const child = spawn(exe, [...(sandboxOn ? ["--disable-gpu"] : ["--no-sandbox", "--disable-gpu"]), ...extra], { stdio: ["ignore", "pipe", "pipe"], detached: true, env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" } });
   child.stdout.on("data", (d) => { log += d; }); child.stderr.on("data", (d) => { log += d; });
   child.on("exit", (code, sig) => { exited = { code, sig }; });
   child.on("error", (e) => { exited = { code: -1, sig: String(e.message) }; });
@@ -80,7 +81,9 @@ if (stay) {
     check("its renderer processes run sandboxed (a seccomp filter, no --no-sandbox)", sandboxed.length > 0 && sandboxed.every((p) => p.seccomp === "2" && !p.noSandboxFlag), JSON.stringify(sandboxed));
   } else if (sandboxOn) check("its renderer processes run sandboxed (a seccomp filter, no --no-sandbox)", false, "the program was not running");
   writeFileSync(path.join(outDir, "stay.log"), log);
-  killTree(child);
+  // SIGTERM to the program's own process (what `kill <pid>` does), not to its whole group: a sandboxed program has helper processes (the zygote), and killing them in the same
+  // instant made the main process end with SIGTRAP in linux-ci-5, which says nothing about how it quits when it is asked
+  try { child.kill("SIGTERM"); } catch (_) { /* gone */ }
   for (let i = 0; i < 12 && stayed && !exited; i++) await wait(1000); // SIGTERM: it must quit by itself, not be killed
   if (stayed) check("it quits when asked (SIGTERM)", !!exited, exited ? `code ${exited.code} ${exited.sig || ""}` : "still running after 12 s");
   killHard(child);

@@ -274,6 +274,14 @@ jobs:
           test "$mode" = "$want"
       - name: Start the INSTALLED program with the sandbox on
         run: xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox /usr/bin/geostrix 25 smoke-out
+      # linux-ci-5: 22.04 with the restriction on died with "credentials.cc: Permission denied" although chrome-sandbox was setuid root (Chromium tries the user-namespace sandbox first and
+      # never falls back). main.js now asks Chromium to skip that sandbox when the helper is there and the namespace probe fails, which may be too late in the start-up to count;
+      # THIS step starts the program with the switch on the COMMAND LINE, where Chromium surely reads it, so the two runs tell apart "the switch works but too late" from "it never works".
+      - name: Diagnostic, 22.04 with the restriction on - the same program with the switch on the command line
+        if: ${{ !cancelled() && matrix.os == 'ubuntu-22.04' && matrix.restrict == '1' }}
+        env:
+          SMOKE_EXTRA_ARGS: --disable-namespace-sandbox
+        run: xvfb-run -a --server-args="-screen 0 1366x768x24" node scripts/smoke-linux.mjs --stay --sandbox --record /usr/bin/geostrix 25 smoke-out/cli-switch | tee -a smoke-out/facts.md
       # the AppImage cannot install a setuid helper or an AppArmor profile, so on 24.04 its sandbox is expected to fail: this step only RECORDS what happens, for the release note
       - name: Record how the AppImage fares here (sandbox on, nothing installed)
         if: ${{ !cancelled() && matrix.os == 'ubuntu-24.04' && matrix.restrict == '1' }}

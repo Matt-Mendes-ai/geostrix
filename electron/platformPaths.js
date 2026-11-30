@@ -65,4 +65,18 @@ function updateSupport(platform) {
   return { checks: true, message: "" };
 }
 
-module.exports = { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport };
+// TASKS.csv #4092 phase 3 (an EXPERIMENT, linux-ci-6) — Chromium tries the user-namespace sandbox first. Where the kernel lets an ordinary user CREATE a user namespace but
+// grants it no capabilities inside (AppArmor's restriction on Ubuntu 24.04+, and 22.04's HWE kernel with the setting raised), that sandbox dies at start with
+// "credentials.cc: Permission denied" and Chromium never falls back to the setuid helper even though the .deb made one. When the helper IS there (setuid root, next to the
+// program) and the namespace probe fails, the answer is to tell Chromium to skip the namespace sandbox. `statSync` / `spawnSync` are injected so this runs anywhere.
+function namespaceSandboxUnusable({ platform, execPath, statSync, spawnSync }) {
+  if (platform !== "linux") return false;
+  try {
+    const st = statSync(path.join(path.dirname(execPath), "chrome-sandbox"));
+    if (!(st.mode & 0o4000) || st.uid !== 0) return false; // no setuid helper to fall back on: leave Chromium to decide
+  } catch (_) { return false; }
+  const r = spawnSync("unshare", ["--user", "--map-root-user", "--mount", "--net", "--pid", "--fork", "true"], { stdio: "ignore", timeout: 3000 });
+  return !r.error && r.status !== 0; // `unshare` missing or not runnable: do not decide
+}
+
+module.exports = { frozenSidecarPath, driveRoots, mcpConfigEntry, updateSupport, namespaceSandboxUnusable };
