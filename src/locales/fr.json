@@ -16140,5 +16140,6 @@
   "Click the corners on the plan.": "Cliquez sur les coins dans le plan.",
   "{n} corners": "{n} coins",
   "Save boundary": "Enregistrer la limite",
-  "Added \"{name}\" to Boundaries: {ha} ha.": "« {name} » ajouté aux Limites : {ha} ha."
+  "Added \"{name}\" to Boundaries: {ha} ha.": "« {name} » ajouté aux Limites : {ha} ha.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} sondages sur {total} partagent un point de collet : combinés dans une cellule."
 }

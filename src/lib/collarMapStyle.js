@@ -104,7 +104,7 @@ function viridis(t) {
   return hex([0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * f));
 }
 const qSorted = (s, p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
-const fmt = (v) => (Math.abs(v) >= 100 ? (Number.isInteger(v) ? v : +v.toFixed(1)).toLocaleString() /* #4289: a typed 1500.5 is not 1,501 */ : Number(v.toPrecision(3)).toLocaleString()); // 60, 1.23, 0.0123
+const fmt = (v) => (Math.abs(v) >= 100 ? (Number.isInteger(v) ? v : +v.toFixed(1)).toLocaleString() /* #4289: a typed 1500.5 is not 1,501 */ : v.toLocaleString(undefined, { maximumSignificantDigits: 3 }) /* #4290 (3): 0.00111, not 0.001 */); // 60, 1.23, 0.0123
 
 // values: Map(hole_id -> value) or a collar field. -> { colourOf(collar) -> colour | null, legend: [{ colour, label }], kind }
 // Numbers: five classes at the quintiles of the holes' values (viridis, low dark to high yellow); categories: one colour each, by count.
@@ -137,7 +137,8 @@ export function collarColouring(collars, { field = null, values = null, breaks: 
       classOf: (c) => { const v = num(valueOf(c)); return Number.isFinite(v) ? cls(v) : -1; }, // #3457 — the class a hole's value falls in (size by value)
       classes: k,
       colourOf: (c) => { const v = num(valueOf(c)); return Number.isFinite(v) ? colours[cls(v)] : null; },
-      legend: colours.map((colour, i) => ({ colour, label: `${fmt(edges[i])} – ${fmt(edges[i + 1])} (${counts[i].toLocaleString()})` })),
+      // TASKS.csv #4290 (5) — a hole at a break is in the class below it: the classes after the first start "> break"
+      legend: colours.map((colour, i) => ({ colour, label: edges[i] === edges[i + 1] ? `${fmt(edges[i])} (${counts[i].toLocaleString()})` /* #4290 (3): one value (a lab's below-limit code), not '0.001 – 0.001' */ : `${i > 0 ? "> " : ""}${fmt(edges[i])} – ${fmt(edges[i + 1])} (${counts[i].toLocaleString()})` })),
     };
   }
   const counts = new Map();

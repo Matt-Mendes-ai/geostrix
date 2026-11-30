@@ -720,12 +720,12 @@ export default function RasterModule({ embedded = false } = {}) {
                     <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (import a DEM under Maps → Terrain first)") : "" })}</span>
                   </label>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: r.drapeMode === "terrain" || r.drapeMode === "collars" ? 0.4 : 1 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Elev.")}</span>
-                    <NumberInput value={Math.round(r.elevation)} disabled={r.drapeMode === "terrain" || r.drapeMode === "collars"} onChange={(v) => updateRaster(r.id, { elevation: v })} style={numInput} />
+                    <span style={{ color: "var(--color-text-faint)", minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Elev.")}</span>
+                    <NumberInput value={Math.round(r.elevation * 10) / 10 /* #4290 (10) */} disabled={r.drapeMode === "terrain" || r.drapeMode === "collars"} onChange={(v) => updateRaster(r.id, { elevation: v })} style={numInput} />
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
-                    <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Opacity")}</span>
-                    <input type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85} onChange={(e) => updateRaster(r.id, { opacity: Number(e.target.value) })} style={{ flex: 1 }} />
+                    <span style={{ color: "var(--color-text-faint)", minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Opacity")}{/* #4290 (15): it ran into the slider at Larger */}</span>
+                    <input type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85} onChange={(e) => updateRaster(r.id, { opacity: Number(e.target.value) })} style={{ flex: 1, minWidth: 0 }} />
                   </div>
                   <MoreFold summary={tr("Fine-tune…")} style={{ marginTop: 6, marginBottom: 0 }} data-fine-tune={`raster-${r.id}`}>
                     {/* TASKS.csv #2447 — with no terrain, on the collar surface (a score map's default), drawn under the holes */}

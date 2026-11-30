@@ -22,7 +22,7 @@ test("#4289 breaks at or beyond the holes' values are left out of the legend, an
   const values = new Map(holes.map((h) => [h.hole_id, h.v]));
   const c = collarColouring(holes, { values, breaks: parseBreaks("0,5; 1500,5; 5000") });
   assert.deepEqual(c.outside, [0.5, 5000]);
-  assert.deepEqual(c.legend.map((l) => l.label), ["1,045 – 1,500.5 (1)", "1,500.5 – 2,080 (4)"]);
+  assert.deepEqual(c.legend.map((l) => l.label), ["1,045 – 1,500.5 (1)", "> 1,500.5 – 2,080 (4)"]);
 });
 
 test("#4289 the plan's box is marked when something is left out", () => {

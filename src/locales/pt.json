@@ -16140,5 +16140,6 @@
   "Click the corners on the plan.": "Clique nos cantos sobre a planta.",
   "{n} corners": "{n} cantos",
   "Save boundary": "Salvar limite",
-  "Added \"{name}\" to Boundaries: {ha} ha.": "\"{name}\" adicionado a Limites: {ha} ha."
+  "Added \"{name}\" to Boundaries: {ha} ha.": "\"{name}\" adicionado a Limites: {ha} ha.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} de {total} furos compartilham um ponto de colar: combinados em uma célula."
 }

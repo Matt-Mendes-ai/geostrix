@@ -22,6 +22,7 @@ import { figureSamples, colourFromStops } from "../lib/sampleGrid.js"; // TASKS.
 import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, readBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
 import { sampleColourChoices, sampleColouring, sampleDotRadius } from "../lib/sampleMapStyle.js"; // TASKS.csv #3883 (#3830) — the samples coloured / sized, with ids and a legend
 import { planTraces, highestAt, drawTraces } from "../lib/planTraces.js"; // TASKS.csv #3337 — the holes' traces in plan
+import { terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #4290 (2)
 import { planElevation } from "../lib/drapeElevation.js"; // TASKS.csv #4288 — a drawn boundary's level when there is no terrain
 import { surveysOnPlan, surveyOutlineBoundary, ringArea, surveyViewPoints, nearestSurveyReading, lineLabelPoints } from "../lib/planSurveys.js"; // #4276: thinned per view, line names, the reading under the cursor // TASKS.csv #3342 — the point surveys on the plan
 import { drawCallouts } from "../lib/collarCallouts.js"; // TASKS.csv #3397 — holes from one pad: one ring and a callout listing them
@@ -88,7 +89,9 @@ const lonLatText = (T, c) => {
 // TASKS.csv #2853 — the top visible grid's value at the cursor, after the E / N
 // TASKS.csv #4276 — the survey reading under the cursor: its survey, line and value
 const surveyHoverText = (h, meta) => (h ? `  ·  ${h.name}${h.line ? ` ${h.line}` : ""}${Number.isFinite(h.value) ? `: ${h.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${meta?.[h.key]?.units ? ` ${meta[h.key].units}` : ""}` : ""}` : "");
-const cursorValueText = (rasters, c) => { const t = topRasterValueAt(rasters, c.x, c.y); return t ? `  ·  ${t.name.length > 28 ? `…${t.name.slice(-27)}` : t.name}: ${t.value.toLocaleString(undefined, { maximumSignificantDigits: 4 })}${t.unit ? ` ${t.unit}` : ""}` : ""; };
+// TASKS.csv #4290 (1) — four significant figures read a 55,057.85 nT node as '55,060' on a grid whose whole range is 478 nT: every whole digit and one more
+const readoutNumber = (v) => v.toLocaleString(undefined, { maximumSignificantDigits: Math.min(10, Math.max(4, Math.floor(Math.log10(Math.abs(v) || 1)) + 2)) });
+const cursorValueText = (rasters, c) => { const t = topRasterValueAt(rasters, c.x, c.y); return t ? `  ·  ${t.name.length > 28 ? `…${t.name.slice(-27)}` : t.name}: ${readoutNumber(t.value)}${t.unit ? ` ${t.unit}` : ""}` : ""; };
 export default function MapsPlanView() {
   const { voxelModels = [], generatedSurfaces = [], rasters = [], terrain, mapLayers = [], boundaries = [], collars: allCollars = [], surfaceSamples = [], surfaceElements = [] /* #3883 (#3830) */, assays = [], assayElements = [], layers = {}, customLayers = [], project, survey = [], desurveyMethod, addLayoutImage, goToModule, mapLayoutPagesElements /* #3491 */, setNotices /* #3491 */, addBoundary, updateRaster, updateTerrain, geophysSurveys } = useStore(); // updateRaster, updateTerrain: #3463 // addBoundary: #3342 // addLayoutImage / goToModule: #3194 // assays: #2459; layers, customLayers: #2658; project: #2128; survey, desurveyMethod: #2991 (a coded RL figure)
   const scope = planScope(project, allCollars); // TASKS.csv #3604 — the set-up kept for the session
@@ -485,14 +488,18 @@ export default function MapsPlanView() {
     const d = drag.current;
     if (drawB && d && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 4) { const r = canvasRef.current.getBoundingClientRect(), p = toWorld(e.clientX - r.left, e.clientY - r.top); setDrawB((b) => ({ ...b, pts: [...b.pts, p] })); return; } // #4288 — a corner
     if (!measuring || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
-    const r = canvasRef.current.getBoundingClientRect(), p = toWorld(e.clientX - r.left, e.clientY - r.top);
+    const r = canvasRef.current.getBoundingClientRect(), p0 = toWorld(e.clientX - r.left, e.clientY - r.top);
+    // TASKS.csv #4290 (13) — a click within 8 px of a collar takes the collar (a click 8 m off measured 577 m for 572.5 m)
+    let p = p0, best = 8 * v.mPerPx;
+    for (const c of collars) { const d = Math.hypot(c.x - p0.x, c.y - p0.y); if (d <= best) { best = d; p = { x: c.x, y: c.y }; } }
     setMPts((q) => (q.length >= 2 ? [p] : [...q, p]));
   };
   const onMove = (e) => {
     const r = canvasRef.current.getBoundingClientRect();
     const wp = toWorld(e.clientX - r.left, e.clientY - r.top);
     setCursor(wp);
-    setStatusCursor({ x: wp.x, y: wp.y, z: null }); // #3467
+    const gz = terrain?.elevations ? terrainGroundAt(terrain, wp.x, wp.y) : NaN; // TASKS.csv #4290 (2) — the ground under the cursor, when a terrain is loaded
+    setStatusCursor({ x: wp.x, y: wp.y, z: Number.isFinite(gz) ? gz : null }); // #3467
     setSurveyHover(drag.current ? null : nearestSurveyReading(surveysDrawn.current, wp.x, wp.y, 6 * v.mPerPx)); // #4276 — within 6 px
     const d = drag.current;
     if (d) setView({ mPerPx: v.mPerPx, cx: d.cx - (e.clientX - d.x) * v.mPerPx, cy: d.cy + (e.clientY - d.y) * v.mPerPx });
@@ -710,7 +717,7 @@ export default function MapsPlanView() {
               <label style={{ display: "flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={!!sampleIds} onChange={(e) => setSampleIds(e.target.checked)} />{tr("Sample ids")}</label>
               {sampleCol && (
                 <div aria-label={tr("Sample legend")} style={{ display: "flex", flexDirection: "column", gap: 2, fontVariantNumeric: "tabular-nums" }}>
-                  <span style={{ fontWeight: 600 }}>{sampleChoices.find((c) => c.key === sampleBy)?.label}</span>
+                  <span style={{ fontWeight: 600 }}>{sampleChoices.find((c) => c.key === sampleBy)?.label}{(() => { const e = sampleBy.startsWith("el:") ? surfaceElements.find((x) => x.symbol === sampleBy.slice(3)) : null; return e?.unit ? ` (${gradeUnitLabel(e.symbol, e.unit)})` : ""; })() /* #4290 (3): the unit */}</span>
                   {sampleCol.legend.map((l, li) => <span key={l.label} title={l.other ? l.other.join(", ") : undefined} style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 2 * sampleDotRadius(li, sampleSized && sampleCol.kind === "number"), height: 2 * sampleDotRadius(li, sampleSized && sampleCol.kind === "number"), borderRadius: "50%", background: l.colour, flex: "none" }} />{l.label}</span>)}
                   {sampleCol.noValue > 0 && <span>{tr("A grey ring: no value ({n}).", { n: sampleCol.noValue.toLocaleString() })}</span>}
                 </div>

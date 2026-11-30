@@ -16140,5 +16140,6 @@
   "Click the corners on the plan.": "انقر على الزوايا في المسقط.",
   "{n} corners": "{n} زوايا",
   "Save boundary": "حفظ الحدّ",
-  "Added \"{name}\" to Boundaries: {ha} ha.": "أُضيف \"{name}\" إلى الحدود: {ha} هكتار."
+  "Added \"{name}\" to Boundaries: {ha} ha.": "أُضيف \"{name}\" إلى الحدود: {ha} هكتار.",
+  "{n} of {total} holes share one collar point: combined in one cell.": "{n} من {total} ثقوب تشترك في نقطة فوهة واحدة: مدمجة في خلية واحدة."
 }

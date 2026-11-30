@@ -3300,7 +3300,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             </label>
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: b.drapeMode === "terrain" ? 0.4 : 1 }}>
               <span style={{ color: "var(--color-text-faint)", width: 46, flexShrink: 0 }}>{tr("Elev.")}</span>
-              <NumberInput value={Math.round(b.elevation)} disabled={b.drapeMode === "terrain"} onChange={(v) => updateBoundary(b.id, { elevation: v })} style={numInput} />
+              <NumberInput value={Math.round(b.elevation * 10) / 10 /* #4290 (10): 558.5 showed 559 */} disabled={b.drapeMode === "terrain"} onChange={(v) => updateBoundary(b.id, { elevation: v })} style={numInput} />
             </div>
             </>)}
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
@@ -3420,7 +3420,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             </label>
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, opacity: c.drapeMode === "terrain" ? 0.4 : 1 }}>
               <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Elev.")}</span>
-              <NumberInput value={Math.round(c.elevation)} disabled={c.drapeMode === "terrain"} onChange={(v) => updateBoundary(c.id, { elevation: v })} style={{ ...numInput, flex: 1 }} />
+              <NumberInput value={Math.round(c.elevation * 10) / 10 /* #4290 (10) */} disabled={c.drapeMode === "terrain"} onChange={(v) => updateBoundary(c.id, { elevation: v })} style={{ ...numInput, flex: 1 }} />
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
               <span style={{ color: "var(--color-text-faint)", width: 60, flexShrink: 0 }}>{tr("Colour")}</span>
