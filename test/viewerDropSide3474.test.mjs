@@ -43,7 +43,6 @@ test("wiring: handleDrop pairs the side files and passes them to the raster impo
   assert.match(s, /grouped\.unmatched = grouped\.unmatched\.filter\(\(f\) => !sideUsed\.has\(f\)\);/);
   assert.match(s, /- sideInFiles \/\* #2901: read with their raster \*\//);
   assert.match(s, /const worldFile = side\.world \? rasterLib\.parseWorldFile\(await side\.world\.text\(\), side\.world\.name\) : null;/);
-  assert.match(s, /const xc = side\.xml \? geosoftXmlCrs\(await side\.xml\.text\(\)\) : null;/);
-  assert.match(s, /const pe = !xc && side\.prj \? guessEpsgFromPrjWkt\(await side\.prj\.text\(\)\) : null;/);
+  assert.match(s, /const \{ sideCrs, unread \} = await sideFileCrs\(side\);/); // #4277 — the .xml, the .prj, then a Geosoft .gi (lib/geosoftXml.js)
   assert.match(s, /tie: tieOf\(live\.project \|\| project\)[^\n]*, worldFile, sideCrs \}\);/);
 });

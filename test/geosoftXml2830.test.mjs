@@ -25,10 +25,12 @@ test("paired with its grid by name", () => {
 
 test("the raster pane pairs it and the import says where the CRS came from", () => {
   const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /accept="\.tif,\.tiff,\.gxf,\.grd,\.ers,\.tfw,\.tifw,\.tiffw,\.wld,\.xml,\.prj"/); // .prj: #2857
-  assert.match(m, /set\.images\.forEach\(\(\{ file, world, xml, prj \}\) => importRaster\(file, world, xml, prj\)\);/); // #2857 — paired in lib/rasterSideFiles.js (sideXmlFor there)
+  assert.match(m, /accept="\.tif,\.tiff,\.gxf,\.grd,\.ers,\.tfw,\.tifw,\.tiffw,\.wld,\.xml,\.prj,\.gi"/); // .prj: #2857; .gi: #4277
+  assert.match(m, /set\.images\.forEach\(\(\{ file, world, xml, prj, gi \}\) => importRaster\(file, world, xml, prj, null, gi\)\);/); // #2857 — paired in lib/rasterSideFiles.js (sideXmlFor there)
   assert.match(readFileSync(new URL("../src/lib/rasterSideFiles.js", import.meta.url), "utf8"), /const xml = sideXmlFor\(file, xmls\);/);
-  assert.match(m, /const xc = xml && !sourceEpsg \? geosoftXmlCrs\(await xml\.text\(\)\) : null;/);
+  // #4277 — the .xml, then the .prj, then a Geosoft .gi (lib/geosoftXml.js sideFileCrs), a Source CRS set by hand still first
+  assert.match(m, /const \{ sideCrs, unread \} = sourceEpsg \? \{ sideCrs: null, unread: null \} : await sideFileCrs\(\{ xml, prj, gi \}\);/);
+  assert.match(readFileSync(new URL("../src/lib/geosoftXml.js", import.meta.url), "utf8"), /const xc = xml \? geosoftXmlCrs\(await xml\.text\(\)\) : null;/);
   const r = readFileSync(new URL("../src/lib/raster.js", import.meta.url), "utf8");
   assert.match(r, /const sideUsed = !mineSrc && !parsed\.epsgTag && !!sideCrs\?\.epsg;/);
   assert.match(r, /tr\("CRS EPSG:\{epsg\} from \\"\{file\}\\"\.", \{ epsg: sideCrs\.epsg, file: sideCrs\.from \}\)/);
