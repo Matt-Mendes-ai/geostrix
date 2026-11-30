@@ -1725,7 +1725,6 @@
   "Not a readable GeoTIFF ({message}).": "Não é um GeoTIFF legível ({message}).",
   "\"{name}\" is not a TIFF, .gxf or .grd: a table goes to Geochem (surface samples) or StrixViewer (collars and logs).": "\"{name}\" não é um TIFF, .gxf ou .grd: uma tabela vai para Geoquímica (amostras de superfície) ou para o StrixViewer (bocas de furo e perfis).",
   "\"{name}\" is not a TIFF, .gxf or .grd file (its first bytes are not a TIFF header).": "\"{name}\" não é um arquivo TIFF, .gxf ou .grd (seus primeiros bytes não são um cabeçalho TIFF).",
-  "\"{name}\" is not a readable GeoTIFF ({message}).": "“{name}” não é um GeoTIFF legível ({message}).",
   "\"{name}\" has no readable georeferencing (bounding box) — it may be a plain, non-georeferenced TIFF.": "“{name}” não tem georreferência legível (retângulo envolvente) — pode ser um TIFF comum, sem georreferência.",
   "\"{name}\" has no readable elevation band.": "“{name}” não tem banda de elevação legível.",
   "No file selected.": "Nenhum arquivo selecionado.",
@@ -9433,7 +9432,6 @@
   "{n} sample(s) now take {symbol} from {m}.": "{n} amostra(s) agora tomam {symbol} de {m}.",
   "Other method results kept beside the element's for QAQC > Method pairs: {list}.": "Resultados de outros métodos guardados ao lado dos do elemento para QAQC > Pares de métodos: {list}.",
   "Not imported: {cols} (loss on ignition is not an element, and the assays do not keep it yet).": "Não importado: {cols} (a perda ao fogo não é um elemento, e as análises ainda não a guardam).",
-  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations: a terrain needs a single-band elevation grid. Import it under Maps > GeoTIFF / GXF to drape it as a map.": "\"{name}\" é uma imagem colorida ({bands} banda(s) de {bits} bits), não elevações: um terreno precisa de uma grade de elevação de banda única. Importe-a em Mapas > GeoTIFF / GXF para drapejá-la como mapa.",
   "The {n} collars over it sit a median {d} m {dir} this terrain: check its units and vertical datum before relying on it.": "Os {n} colares sobre ele ficam uma mediana de {d} m {dir} este terreno: verifique as unidades e o datum vertical antes de usá-lo.",
   "Colours run from the minimum to the maximum ({a} – {b}).": "As cores vão do mínimo ao máximo ({a} – {b}).",
   "Colours run from the 2nd to the 98th percentile ({a} – {b}); values beyond take the end colours (the full range is {min} – {max}).": "As cores vão do percentil 2 ao 98 ({a} – {b}); valores além disso recebem as cores das pontas (a faixa completa é {min} – {max}).",
@@ -16012,5 +16010,7 @@
   "drew holes in one colour": "desenhou os furos em uma só cor",
   "coloured holes by {field}": "coloriu os furos por {field}",
   "built the model from map '{name}'": "construiu o modelo a partir do mapa '{name}'",
-  "showed {layer} log": "mostrou o registro {layer}"
+  "showed {layer} log": "mostrou o registro {layer}",
+  "\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).": "“{name}” não é um terreno GeoTIFF, .grd, .gxf ou .ers ({message}).",
+  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "\"{name}\" é uma imagem colorida ({bands} banda(s) de {bits} bits), não elevações. Importe-a em Mapas para drapejá-la."
 }

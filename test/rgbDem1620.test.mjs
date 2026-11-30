@@ -10,7 +10,7 @@ const geo = (S, bits, format, extra = {}) => ({ width: 8, height: 6, SamplesPerP
 
 test("an 8-bit RGB picture is refused with a way forward; a float DEM is read", async () => {
   const rgb = new File([await writeArrayBuffer(new Uint8Array(8 * 6 * 3).fill(255), geo(3, 8, 1, { PhotometricInterpretation: 2 }))], "Resdepthslice-20m.tif");
-  await assert.rejects(parseDEMFiles([rgb], 26909), /colour picture \(3 band\(s\) of 8 bits\).*GeoTIFF \/ GXF/);
+  await assert.rejects(parseDEMFiles([rgb], 26909), /colour picture \(3 band\(s\) of 8 bits\).*under Maps to drape it/); // shortened for #4151's words
   const dem = new File([await writeArrayBuffer(Float32Array.from({ length: 48 }, (_, i) => 1500 + i), geo(1, 32, 3))], "dem.tif");
   const r = await parseDEMFiles([dem], 26909);
   assert.ok(r.elevations.length > 0 && Math.max(...r.elevations) > 1500);

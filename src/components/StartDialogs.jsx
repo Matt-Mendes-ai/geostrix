@@ -12,7 +12,7 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskPr
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the download lands only in the project it started in
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlow.js"; // shouldCloseStart: #3930
-import { groundFileKind, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, whatIsThis } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
+import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, whatIsThis } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
 import { fetchAreaBox } from "../lib/dataExtent.js";
@@ -96,7 +96,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   // step 1: a terrain file (GeoTIFF) through the terrain importer's parser; anything else waits for step 2
   const onGroundFiles = async (files) => {
     engaged.current = true;
-    const tifs = files.filter((f) => groundFileKind(f.name) === "terrain"), rest = files.filter((f) => groundFileKind(f.name) !== "terrain");
+    const { terrain: tifs, rest } = groundSplit(files); // #4151 — a .grd / .gxf / .ers too, with its side files
     if (rest.length) setCarried((c) => [...c, ...rest]);
     if (!tifs.length) { setNote({ text: tr(rest.length === 1 ? "That looks like a table or a map, not a terrain: it goes in the next step." : "Those look like tables or maps, not a terrain: they go in the next step.") }); return; }
     setBusy(true); setNote(null);
@@ -206,7 +206,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   const flow = [
     { key: "ground", label: tr("Ground"), primary: { label: noDrill ? tr("Next: your data") : tr("Next: your drilling"), onClick: next, attrs: { "data-start-next": "" } }, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
-          <DropArea busy={busy} accept=".tif,.tiff,.csv,.txt,.xlsx,.xls,.zip,.gpkg,.shp" onFiles={onGroundFiles} picture="terrain"
+          <DropArea busy={busy} accept=".tif,.tiff,.grd,.gxf,.ers,.csv,.txt,.xlsx,.xls,.zip,.gpkg,.shp" onFiles={onGroundFiles} picture="terrain"
             label={tr("Drop your terrain (DEM) here.")} />
           {noteLine(note)}
           {picker && (

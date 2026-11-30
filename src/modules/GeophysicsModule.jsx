@@ -2971,7 +2971,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         <input
           ref={terrainInput}
           type="file"
-          accept=".tif,.tiff"
+          accept=".tif,.tiff,.grd,.gxf,.ers,.xml,.prj" /* grids: TASKS.csv #4151 */
           multiple
           style={{ display: "none" }}
           onChange={(e) => { const files = e.target.files; importTerrain(files); e.target.value = ""; }}

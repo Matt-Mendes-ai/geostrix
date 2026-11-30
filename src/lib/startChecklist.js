@@ -12,9 +12,21 @@ import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #3
 // or "other" (a map, a picture…: also step 2, under 'Anything else')
 export function groundFileKind(name) {
   const n = String(name || "").toLowerCase();
-  if (/\.(tiff?)$/.test(n)) return "terrain";
+  if (/\.(tiff?|grd|gxf|ers)$/.test(n)) return "terrain"; // grd / gxf / ers: TASKS.csv #4151 (a contractor's terrain grid)
   if (/\.(csv|txt|tsv|xlsx?|xls)$/.test(n)) return "table";
   return "other";
+}
+// #4151 — the terrain files with their side files (a .prj, a Geosoft .xml or .gi, a world file, an ER Mapper data file) for step 1, the rest
+// for step 2: { terrain: [files], rest: [files] }
+export function groundSplit(files) {
+  const all = Array.from(files || []), low = (f) => String(f.name).toLowerCase(), stem = (n) => n.replace(/\.[^.]+$/, "");
+  const grids = all.filter((f) => groundFileKind(f.name) === "terrain");
+  const side = (f) => grids.some((g) => {
+    const n = low(f), gn = low(g), gs = stem(gn);
+    return n.startsWith(`${gn}.`) || (stem(n) === gs && /\.(prj|xml|gi|tfw|tifw|wld|aux)$/.test(n)) || (/\.ers$/.test(gn) && (n === gs || n === `${gs}.dat`));
+  });
+  const terrain = [...grids, ...all.filter((f) => !grids.includes(f) && side(f))]; // the grids first: the first one names the terrain
+  return { terrain, rest: all.filter((f) => !terrain.includes(f)) };
 }
 // one line on a terrain: its size, its lowest and highest ground (and the coordinate system, from crsWords)
 export function terrainSummary(t) {
@@ -86,7 +98,7 @@ export function parseEpsgInput(s) {
   return m ? Number(m[1]) : null;
 }
 // "What is this?": what the 3D view's drop reads (lib/../modules/viewer/importPipelineImpl.js handleDrop) and the files that come with them
-const KNOWN = /\.(csv|zip|gpkg|shp|shx|dbf|prj|cpg|qml|kml|kmz|xlsx|las|laz|tiff?|tfw|tifw|aux|xml|gxf|grd|ers|dxf|obj|ts|gp|pl|str|vo|vs|msh|chg|con|mod|den|sus|edi|xyz|tab|map|id|dat|ind|dfn)$/i;
+const KNOWN = /\.(csv|zip|gpkg|shp|shx|dbf|prj|cpg|qml|kml|kmz|xlsx|las|laz|tiff?|tfw|tifw|aux|xml|gxf|grd|gi|ers|dxf|obj|ts|gp|pl|str|vo|vs|msh|chg|con|mod|den|sus|edi|xyz|tab|map|id|dat|ind|dfn)$/i;
 // -> null for a file the import reads (it decides the rest), or { text, where } for one it can't place: what this step reads, and where it might go
 export function whatIsThis(name) {
   const n = String(name || "");

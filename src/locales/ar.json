@@ -1725,7 +1725,6 @@
   "Not a readable GeoTIFF ({message}).": "ملف GeoTIFF غير مقروء ({message}).",
   "\"{name}\" is not a TIFF, .gxf or .grd: a table goes to Geochem (surface samples) or StrixViewer (collars and logs).": "\"{name}\" ليس ملف TIFF أو .gxf أو .grd: الجدول يذهب إلى الجيوكيمياء (العينات السطحية) أو StrixViewer (الفوهات والسجلات).",
   "\"{name}\" is not a TIFF, .gxf or .grd file (its first bytes are not a TIFF header).": "\"{name}\" ليس ملف TIFF أو .gxf أو .grd (بايتاته الأولى ليست ترويسة TIFF).",
-  "\"{name}\" is not a readable GeoTIFF ({message}).": "«{name}» ليس ملف GeoTIFF مقروءًا ({message}).",
   "\"{name}\" has no readable georeferencing (bounding box) — it may be a plain, non-georeferenced TIFF.": "لا يحوي «{name}» إسنادًا جغرافيًا مقروءًا (المستطيل المحيط) — قد يكون TIFF عاديًا غير مُسند جغرافيًا.",
   "\"{name}\" has no readable elevation band.": "لا يحوي «{name}» نطاق ارتفاع مقروءًا.",
   "No file selected.": "لم يُحدد ملف.",
@@ -9433,7 +9432,6 @@
   "{n} sample(s) now take {symbol} from {m}.": "تأخذ الآن {n} عينة/عينات قيمة {symbol} من {m}.",
   "Other method results kept beside the element's for QAQC > Method pairs: {list}.": "نتائج طرق أخرى محفوظة بجانب نتائج العنصر لـ QAQC > أزواج الطرق: {list}.",
   "Not imported: {cols} (loss on ignition is not an element, and the assays do not keep it yet).": "لم يُستورد: {cols} (الفقد بالحرق ليس عنصراً، ولا تحفظه التحاليل بعد).",
-  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations: a terrain needs a single-band elevation grid. Import it under Maps > GeoTIFF / GXF to drape it as a map.": "\"{name}\" صورة ملوّنة ({bands} نطاق بعمق {bits} بت)، لا ارتفاعات: يحتاج الطبوغرافيا إلى شبكة ارتفاعات بنطاق واحد. استوردها من الخرائط > GeoTIFF / GXF لإكسائها كخريطة.",
   "The {n} collars over it sit a median {d} m {dir} this terrain: check its units and vertical datum before relying on it.": "تقع الفوهات الـ{n} فوقه بوسيط {d} م {dir} هذه الطبوغرافيا: تحقّق من وحداتها ومرجعها الرأسي قبل الاعتماد عليها.",
   "Colours run from the minimum to the maximum ({a} – {b}).": "تمتد الألوان من الحد الأدنى إلى الحد الأقصى ({a} – {b}).",
   "Colours run from the 2nd to the 98th percentile ({a} – {b}); values beyond take the end colours (the full range is {min} – {max}).": "تمتد الألوان من المئين الثاني إلى المئين الثامن والتسعين ({a} – {b})؛ وتأخذ القيم خارجه ألوان الطرفين (المدى الكامل {min} – {max}).",
@@ -16012,5 +16010,7 @@
   "drew holes in one colour": "رسم الثقوب بلون واحد",
   "coloured holes by {field}": "لوّن الثقوب حسب {field}",
   "built the model from map '{name}'": "بنى النموذج من الخريطة '{name}'",
-  "showed {layer} log": "أظهر سجل {layer}"
+  "showed {layer} log": "أظهر سجل {layer}",
+  "\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).": "«{name}» ليس تضاريس GeoTIFF أو ‎.grd أو ‎.gxf أو ‎.ers ({message}).",
+  "\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.": "\"{name}\" صورة ملوّنة ({bands} نطاق بعمق {bits} بت)، لا ارتفاعات. استوردها من الخرائط لإكسائها."
 }
