@@ -5727,7 +5727,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       }
     }
     const g = sectionFromCentre({ e, n, azimuth: Number(typedSection.azimuth) || 0, length: Number(typedSection.length) || 500 });
-    openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${g.azimuth.toFixed(0)}°`);
+    openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${+g.azimuth.toFixed(1)}°`); // #4292 (8) — 267.5 read '268'
   };
   // TASKS.csv #3681 — a hole's own row menu (right-click a hole): its buttons, Rename and Delete
   // in the collars, survey, every layer, the assays and the custom layers as one step (Undo restores it)

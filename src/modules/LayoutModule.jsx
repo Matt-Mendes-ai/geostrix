@@ -536,7 +536,7 @@ export default function LayoutModule() {
     {
       const tied = additions.reduce((page, a) => tieStarterFurniture(page, a), [...elements, ...additions, ...legends]), idle = dropIdleStarterMapFurniture(tied); // #1320; #3863 — a strip log is not a map: the starter's bar and arrow go
       setElements((els) => dropIdleStarterMapFurniture(additions.reduce((page, a) => tieStarterFurniture(page, a), [...els, ...additions, ...legends])).els);
-      if (idle.dropped.length) setExportNote({ text: tr("This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back)."), error: false });
+      if (idle.dropped.length) setExportNote({ text: tr("No map here: the starter scale bar and north arrow were removed (Undo restores them).") /* #4292 (9) — shorter: it ran past the window's edge */, error: false });
     }
     setSelected(additions[additions.length - 1]?.id ?? null);
     additions.forEach((img) => consumeLayoutImage(img.id));
@@ -961,7 +961,7 @@ export default function LayoutModule() {
     // TASKS.csv #2144 — a new text-bearing element takes the page's typeface (the one most of its elements use)
     if (LAYOUT_FONT_TYPES.has(base.type)) { const pf = pageFont(elements); if (pf && pf !== LAYOUT_DEFAULT_FONT) base.fontFamily = pf; }
     if (type !== "logo") setElements((els) => (type === "drillplan" ? tieStarterFurniture([...els, base], base) : base.type === "table" ? dropIdleStarterMapFurniture([...els, base]).els /* #3863 */ : [...els, base]));
-    if (base.type === "table" && dropIdleStarterMapFurniture([...elements, base]).dropped.length) setExportNote({ text: tr("This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back)."), error: false });
+    if (base.type === "table" && dropIdleStarterMapFurniture([...elements, base]).dropped.length) setExportNote({ text: tr("No map here: the starter scale bar and north arrow were removed (Undo restores them).") /* #4292 (9) — shorter: it ran past the window's edge */, error: false });
     setSelected(type !== "logo" ? id : null);
   };
   // TASKS.csv #3912 (redesign P9) — a one-click sheet: a new page, on the open page's paper, laid out by lib/layoutSheets.js from what the
@@ -986,11 +986,11 @@ export default function LayoutModule() {
     if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, stamp, more: sheetSrc.interceptsMore /* #4268 */, moreText: (n) => tr("… and {n} more intercept(s), not shown on this sheet", { n }) }); name = tr("Intercepts table"); }
     if (!res) { setExportNote({ text: tr("Nothing to lay out for this sheet yet."), error: true }); return { ok: false, error: SHEET_NEEDS[kind] || "Nothing to lay out for this sheet yet." }; }
     undoCheckpoint?.();
-    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements }], res.format || fmt); // a hole log: portrait
     // TASKS.csv #4281 — a cross-section copy whose text would print under 6.5 pt is taken again at the sheet's width by its section window (as the
-    // pane's button does); the window being closed leaves the pane's advice
+    // pane's button does; its new picture replaces the copy on the page added just below); the window being closed leaves the pane's advice
     const pic = kind === "section" ? res.elements.find((e) => e.type === "image") : null, pt = pic ? sectionTextPt(pic) : null;
     if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
+    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements }], res.format || fmt); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
   // TASKS.csv #3932 — an AI app's make_sheet (lib/mcpActions.js, only while 'Allow AI apps to make changes' is on): the same sheet as the button, its result handed back
@@ -1578,8 +1578,8 @@ export default function LayoutModule() {
               <label style={{ ...smallBtn, cursor: "pointer" }} title={tr("A locked element cannot be moved or resized (it can still be edited and deleted)")}><input type="checkbox" checked={!!sel.locked} onChange={(e) => updateSelected({ locked: e.target.checked })} />{tr("Lock")}</label>
             </div>
             {LAYOUT_FONT_TYPES.has(sel.type) && ( /* TASKS.csv #2144 — the typeface, this element's or the whole page's */
-              <div style={{ display: "flex", gap: 6, alignItems: "flex-end", marginBottom: 8 }}>
-                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: 1 }}>{tr("Typeface")}
+              <div style={{ display: "flex", flexWrap: "wrap" /* #4292 (10) — at a larger text size the button goes under the box ('Exo' for 'Exo 2') */, gap: 6, alignItems: "flex-end", marginBottom: 8 }}>
+                <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", flex: "1 1 9em" }}>{tr("Typeface")}
                   <select value={LAYOUT_FONTS.some((f) => f.label === sel.fontFamily) ? sel.fontFamily : LAYOUT_DEFAULT_FONT} onChange={(e) => updateSelected({ fontFamily: e.target.value === LAYOUT_DEFAULT_FONT ? undefined : e.target.value })} style={inp} title={tr("Exo 2 is the app's own font. The others are drawn and printed with the fonts this computer has.")}>
                     {LAYOUT_FONTS.map((f) => <option key={f.label} value={f.label} style={{ fontFamily: f.stack }}>{f.label}</option>)}
                   </select>
@@ -2279,10 +2279,10 @@ export default function LayoutModule() {
           <div style={{ position: "sticky", top: 0, left: 0, height: 0, zIndex: 6, display: "flex", justifyContent: "center", alignItems: "flex-start", pointerEvents: "none" }}>{/* flex-start: a zero-height row must not squash the card */}
             <div dir="auto" style={{ marginTop: 110, display: "flex", justifyContent: "center", alignItems: "flex-start", width: "100%" }}>
               <LayoutStartCard onClose={() => setStartCardClosed(true)} onMake={(k) => makeSheet(k)} onCurrentView={() => startViewportRender(null, "new")} sheets={[ // the ribbon's Sheets group, same conditions and words
-                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: "A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit." },
-                { kind: "section", label: "Cross-section", disabled: !sheetSrc.section, reason: "Send a section to Layout first (Snapshot in the section window)", title: "A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit." },
-                { kind: "log", label: "Hole log", disabled: !sheetSrc.log, reason: "Send a strip log to Layout first (Add to Layout in the strip log)", title: "A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit" },
-                { kind: "intercepts", label: "Intercepts table", disabled: !sheetSrc.intercepts, reason: "Put a Best intercepts table on a page first (Best intercepts in StrixViewer)", title: "A new page: the newest Best intercepts table, with a title and the data credit" },
+                { kind: "plan", label: "Plan map", disabled: !collars.length && !(plannedHoles || []).length, reason: "Import collars or plan a hole first", title: "A new page with a drill plan of every hole at a round scale, plus key, north arrow, scale bar, title and data credit.", need: "Needs collars" /* #4292 (11) — said under a disabled tile */ },
+                { kind: "section", label: "Cross-section", disabled: !sheetSrc.section, reason: "Send a section to Layout first (Snapshot in the section window)", title: "A new page with the newest section sent to Layout at a round scale, plus legend, north arrow, scale bar, title and data credit.", need: "Needs a section" },
+                { kind: "log", label: "Hole log", disabled: !sheetSrc.log, reason: "Send a strip log to Layout first (Add to Layout in the strip log)", title: "A new portrait page: the newest strip log sent to Layout at the page's height, with its legend, a title and the data credit", need: "Needs a strip log" },
+                { kind: "intercepts", label: "Intercepts table", disabled: !sheetSrc.intercepts, reason: "Put a Best intercepts table on a page first (Best intercepts in StrixViewer)", title: "A new page: the newest Best intercepts table, with a title and the data credit", need: "Needs a table" },
               ]} />
             </div>
           </div>
@@ -3174,7 +3174,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
       const star = (v, fromSurvey) => (v !== "" && fromSurvey ? `${v}*` : v); // #1483 — from the first survey station; #1771 each value its own flag
       const suspectZ = suspectIdsOf(ctx?.collars || []); // #3023 — #3004's rule over the whole project's collars
       rows = sl.rows.map((c) => [String(c.hole_id ?? ""), f(c.x, 0), f(c.y, 0), elevationCell(c, suspectZ) /* #3023: ‡ assumed, § suspect */, Math.abs(Number(c.dip)) >= 89.5 ? "—" /* #2615 — a vertical hole has no azimuth ('344*  -90*') */ : Number.isFinite(c.azSurvey) ? `${f(c.azimuth, 0)}†` /* #2133 */ : star(f(c.azimuth, 0), c.azFromSurvey ?? c.orientFromSurvey), star(Number.isFinite(c.dip) ? dipPrinted(c.dip, { downPositive: true }) /* TASKS.csv #3878 - one decimal */ : "", c.dipFromSurvey ?? c.orientFromSurvey) /* #1033 — negative = down, as imported */, f(c.length, 1), ...extra.map((k) => String(c.attrs?.[k] ?? "").trim())]); // extra: #2717
-      more = sl.after; head = sl.start > 0 || el.holeFilter ? tr("Rows {a}–{b} of {n}", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total }) + (el.holeFilter ? ` (${el.holeFilter})` : "") : null; nextRow = sl.end + 1;
+      more = sl.after; head = sl.start > 0 || el.holeFilter ? (sl.total && sl.start + 1 === sl.end ? tr("Row {a} of {n}", { a: sl.end, n: sl.total }) /* #4292 (4) — was 'Rows 5–5 of 5' */ : tr("Rows {a}–{b} of {n}", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total })) + (el.holeFilter ? ` (${el.holeFilter})` : "") : null; nextRow = sl.end + 1;
       if (sl.rows.some((c) => c.orientFromSurvey)) surveyNote = tr("* From the shallowest survey station: the collar record has none for that value.");
       // #3023 — what the elevation marks mean (and which holes carry them)
       for (const n of elevationNotes(sl.rows, suspectZ)) {

@@ -13000,7 +13000,6 @@
   "Show the surface samples on the plan": "Mostrar as amostras de superfície no plano",
   "Surface samples ({n})": "Amostras de superfície ({n})",
   "Classed by element or field in Geochem › Plan map.": "Classificadas por elemento ou campo em Geoquímica › Mapa em planta.",
-  "This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back).": "Esta folha não tem nenhum mapa, então a barra de escala e a seta norte da página inicial foram removidas (Desfazer as traz de volta).",
   "One page per section ({sections}): its name only, no drawing": "Uma página por seção ({sections}): só o nome, sem desenho",
   "No section drawing was added: only its name.": "Nenhum desenho de seção foi adicionado: só o nome.",
   "{n} hole(s) with an unlogged stretch between the cover and the first rock ({a}–{b} m) were left out: missing log is not cover ({ids}).": "{n} furo(s) com um trecho sem descrição entre a cobertura e a primeira rocha ({a}–{b} m) foram deixados de fora: descrição ausente não é cobertura ({ids}).",
@@ -16130,5 +16129,11 @@
   "Reload the app to restore your work from its autosave (at most a minute old).": "Recarregue o aplicativo para recuperar seu trabalho do salvamento automático (de no máximo um minuto atrás).",
   "Try to continue, or reload the window.": "Tente continuar ou recarregue a janela.",
   "The starter frame, title and north arrow were refitted to the new paper.": "A moldura, o título e a seta do norte iniciais foram reajustados ao novo papel.",
-  "Not restored: {names}": "Não restaurado: {names}"
+  "Not restored: {names}": "Não restaurado: {names}",
+  "No map here: the starter scale bar and north arrow were removed (Undo restores them).": "Não há mapa aqui: a barra de escala e a seta do norte iniciais foram removidas (Desfazer as restaura).",
+  "Row {a} of {n}": "Linha {a} de {n}",
+  "Needs collars": "Requer bocas de furo",
+  "Needs a section": "Requer uma seção",
+  "Needs a strip log": "Requer um perfil",
+  "Needs a table": "Requer uma tabela"
 }

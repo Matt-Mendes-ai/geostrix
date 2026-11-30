@@ -13000,7 +13000,6 @@
   "Show the surface samples on the plan": "Afficher les échantillons de surface sur le plan",
   "Surface samples ({n})": "Échantillons de surface ({n})",
   "Classed by element or field in Geochem › Plan map.": "Classés par élément ou champ dans Géochimie › Carte en plan.",
-  "This sheet holds no map, so the starter page's scale bar and north arrow were removed (Undo brings them back).": "Cette feuille ne contient aucune carte : la barre d'échelle et la flèche nord de la page de départ ont été retirées (Annuler les rétablit).",
   "One page per section ({sections}): its name only, no drawing": "Une page par coupe ({sections}) : son nom seulement, sans dessin",
   "No section drawing was added: only its name.": "Aucun dessin de coupe n'a été ajouté : seulement son nom.",
   "{n} hole(s) with an unlogged stretch between the cover and the first rock ({a}–{b} m) were left out: missing log is not cover ({ids}).": "{n} sondage(s) avec un tronçon non décrit entre le mort-terrain et la première roche ({a}–{b} m) ont été laissés de côté : un log manquant n'est pas du mort-terrain ({ids}).",
@@ -16130,5 +16129,11 @@
   "Reload the app to restore your work from its autosave (at most a minute old).": "Rechargez l'application pour récupérer votre travail depuis sa sauvegarde automatique (d'une minute au plus).",
   "Try to continue, or reload the window.": "Essayez de continuer ou rechargez la fenêtre.",
   "The starter frame, title and north arrow were refitted to the new paper.": "Le cadre, le titre et la flèche du nord de départ ont été réajustés au nouveau papier.",
-  "Not restored: {names}": "Non restauré : {names}"
+  "Not restored: {names}": "Non restauré : {names}",
+  "No map here: the starter scale bar and north arrow were removed (Undo restores them).": "Pas de carte ici : la barre d'échelle et la flèche du nord de départ ont été retirées (Annuler les rétablit).",
+  "Row {a} of {n}": "Ligne {a} sur {n}",
+  "Needs collars": "Requiert des collets",
+  "Needs a section": "Requiert une coupe",
+  "Needs a strip log": "Requiert un log",
+  "Needs a table": "Requiert un tableau"
 }

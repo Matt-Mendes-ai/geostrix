@@ -330,7 +330,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const tableW = Math.min(pageSize.w - 80, 560 + 70 * (shownExtras.length + (concCol ? 1 : 0)) + incW);
     // TASKS.csv #3854 — a page of its own gets the data credit along its foot (the store adds it): its table is planned above that line, not over it
     const credit = projectCredits(terrain, rasters, project?.dataCredit), newPage = credit ? [creditsElement(pageFmt, credit)] : [];
-    let plan = interceptTablePlan(layoutElements, pageSize, { total: results.length, w: tableW });
+    let plan = interceptTablePlan(dropIdleStarterMapFurniture([...layoutElements, { id: "__table", type: "table" }]).els.filter((e) => e.id !== "__table") /* #4292 (3) — the starter's bar and arrow, which a table removes, do not push it right */, pageSize, { total: results.length, w: tableW });
     const ownPage = plan.overlaps && typeof addLayoutPages === "function";
     if (ownPage) plan = interceptTablePlan(newPage, pageSize, { total: results.length, w: tableW });
     const columns = [tr("Hole"), tr("From (m)"), tr("To (m)"), tr("Length (m, downhole)") /* #3747 */, ...(twEnabled ? [tr("True width (m)")] : []), `${gradeSym} (${dispUnit}${weightedOn ? `, ${byDens}` : ""})` /* #3562 */, ...(topCutStored != null ? [tr("{symbol} cut to {cut} ({unit})", { symbol: gradeSym, cut: +shownBox(topCutStored).toPrecision(6), unit: dispUnit })] : []) /* #3747 */, tr("Grade × length ({unit} × m)", { unit: dispUnit }), ...(concCol ? [tr("Metal in the two richest samples (%)")] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => `${s} (${gradeUnitLabel(s, elementUnits[s])})`), ...(incOn ? [incHead] : [])]; // dispUnit: #1680; extras: #3019; incHead: #4283
