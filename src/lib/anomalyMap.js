@@ -22,6 +22,7 @@
 // values are skewed. TASKS.csv #1382 / #1401 (review #1352, Silvertip) — one medium at a time: the mean and SD are those of the
 // samples of the same medium, and a sample's neighbours are of its own medium. Pooled, soils beside mineralised rock chips
 // and regional streams made the whole soil line a 99 % hot spot.
+import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { isLabMetaField } from "./labMetaFields.js"; // TASKS.csv #2089
 import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
@@ -150,7 +151,8 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const sorted = [...counts].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
     const kept = sorted.slice(0, FIELD_CLASS_MAX), rest = sorted.slice(FIELD_CLASS_MAX);
     const index = new Map(kept.map(([v], i) => [v, i]));
-    classes = kept.map(([v, k], i) => ({ label: `${v} (${k})`, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }));
+    const codeColours = assignCodeColours(kept.map(([v]) => v)); // #4244 — a code's colour comes from the code, not its rank
+    classes = kept.map(([v, k]) => ({ label: `${v} (${k})`, color: codeColours.get(String(v).trim()) }));
     if (rest.length) classes.push({ label: `other (${rest.length} more values, ${rest.reduce((a, [, k]) => a + k, 0)} samples)`, color: "#9e9e9e" });
     samples.forEach((s, i) => { const v = textAttr(s, field); if (!v) return; const k = index.get(v); classOf[i] = k != null ? k : kept.length; });
     const missing = samples.filter((s) => !textAttr(s, field)).length;
@@ -235,7 +237,7 @@ export function textAttrFields(samples, { maxDistinct = 200 } = {}) {
 const textAttr = (s, field) => { const v = s.attrs?.[field]; const t = v == null ? "" : String(v).trim(); return t; };
 export const FIELD_CLASS_MAX = 24;
 // a categorical palette (colour-blind friendlier than a hash), reused across fields
-export const CATEGORY_COLORS = ["#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f", "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#bab0ac", "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf", "#393b79", "#637939", "#8c6d31", "#843c39"];
+export { CATEGORY_COLORS }; // TASKS.csv #4244 — the palette lives in codeColour.js, which picks a code's colour
 export function anomalyLegendGroup(a) {
   if (!a) return null;
   const items = a.classes.map((c) => [c.label, c.color]);

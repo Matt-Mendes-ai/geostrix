@@ -163,7 +163,7 @@ export function syncTextLabels(group, items, makeSprite, lift = 6) {
   return group.children.length;
 }
 const shortNum = (v) => (Math.abs(v) >= 100 ? String(Math.round(v)) : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(2) : String(+v.toPrecision(2)));
-// mode: "none" | "id" | "el:<symbol>" -> the label text, or null when the sample has nothing to say
+// mode: "none" | "id" | "el:<symbol>" | "f:<field>" -> the label text, or null when the sample has nothing to say
 // TASKS.csv #2641 — units (symbol -> unit): an element stored as its oxide ('% Li2O') is labelled with that unit, so a map label does not read
 // as the element; other elements keep the bare number
 const oxideUnit = (u) => /\b[A-Z][a-z]?\d*O\d*\b/.test(String(u || "")); // Li2O, Fe2O3, CaO, U3O8 in '% Li2O'
@@ -177,6 +177,7 @@ export function sampleLabelText(row, mode, units = null) {
     const t = Array.isArray(row.bdl) && row.bdl.includes(sym) ? `<${shortNum(2 * v)}` : shortNum(v);
     return oxideUnit(units?.[sym]) ? `${t} ${units[sym]}` : t; // #2641
   }
+  if (mode.startsWith("f:")) { const t = String(row.attrs?.[mode.slice(2)] ?? "").trim(); return t || null; } // TASKS.csv #4244 — a text field of the samples (Lith1, Lith2 ...)
   return null;
 }
 export const dipLabelText = (r) => (r && Number.isFinite(Number(r.dip)) ? String(Math.round(Number(r.dip))) : null);

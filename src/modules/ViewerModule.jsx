@@ -228,6 +228,7 @@ import { gradeText } from "../lib/gradeText.js"; // #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #4190 — a '<2' result is '<2' in the tip and the card's headline
 import { pickOnView } from "./viewer/pickGround.js"; // #2574; #2447
 import { worldPointOnGround, groundCollarsFor, groundToolPoint } from "./viewer/worldPoint.js";
+import { sampleLabelChoices } from "../lib/viewer/sampleLabelChoices.js"; // TASKS.csv #4244
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236 — the samples' elevations join the collars in the no-terrain ground
 import { seeThroughPlan, SEE_THROUGH } from "../lib/viewer/seeThrough.js"; // TASKS.csv #4177 // TASKS.csv #3838 — bare ground on the surface the map is drawn on
 import { withMarkerViewport } from "../lib/viewer/collarMarkerShader.js"; // TASKS.csv #3855 — the capture's pixel floors
@@ -5043,7 +5044,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!kind) return;
     const sizeNote = kind === "interval" ? tr("Default tube radius {radius} m.", { radius: meta.radius ?? MNLGY_RADIUS /* #3987 */ }) : kind === "plane" ? tr("Default disc radius 6 m.") : meta?.numeric ? tr("By default the marker grows with the value; this scales all of them.") : null;
     setStyleTarget({ key, kind, label: label || meta?.label || key, defaults: { opacity: kind === "interval" ? meta.opacity : kind === "plane" ? 0.55 : 1 }, sizeNote, colourKey: meta && !meta.numeric && key !== "geophys_pts" ? key : null,
-      labelChoices: key === "surface_samples" ? [["none", tr("No label")], ["id", tr("Sample ID")], ...(surfaceElements || []).map((e) => [`el:${e.symbol}`, e.symbol])] : null }); // labelChoices: TASKS.csv #1443
+      labelChoices: key === "surface_samples" ? sampleLabelChoices(surfaceElements, surfaceSamples) /* #4244 */ : null }); // labelChoices: TASKS.csv #1443
   };
   const openCustomStyle = (l) => {
     const intervals = (l.rows || []).filter((r) => r.to != null && !isNaN(r.to)).length;

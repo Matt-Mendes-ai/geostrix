@@ -18,6 +18,7 @@
 // finite texel size, chosen per layer below (~1 m/px, capped).
 import { graduatedClassKey } from "./mapGraduated.js"; // TASKS.csv #1600
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
+import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 
 // ---------- .qml (QGIS layer style) ----------
 
@@ -116,8 +117,9 @@ export function autoCategories(features, field, colorFor) {
     if (!seen.has(key)) seen.set(key, 0);
     seen.set(key, seen.get(key) + 1);
   });
+  const codeColours = assignCodeColours([...seen.keys()].filter((k) => k != null)); // TASKS.csv #4244 — a code's colour comes from the code: the same as on the rock chips and the drawn polygons
   return Array.from(seen.entries()).map(([value, count]) => ({
-    value, label: value == null ? "(no value)" : value, color: colorFor(value), outline: null, visible: true, count,
+    value, label: value == null ? "(no value)" : value, color: (value != null && codeColours.get(String(value).trim())) || colorFor(value), outline: null, visible: true, count,
   }));
 }
 
