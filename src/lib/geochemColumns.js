@@ -223,7 +223,7 @@ export function attrText(v) {
 export function surfaceDateReaders(rows, cols) {
   const readers = new Map(), ambiguous = [];
   for (const h of cols || []) {
-    const rd = dateColumnReader((rows || []).map((r) => attrText(r[h])));
+    const rd = dateColumnReader((rows || []).map((r) => attrText(r[h])), h); /* the header: an Excel serial under a date header, #4161 */
     if (rd?.ambiguous) ambiguous.push(h); else if (rd) readers.set(String(h).replace(/\s+/g, " ").trim(), rd);
   }
   return { readers, ambiguous };

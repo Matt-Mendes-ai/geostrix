@@ -32,6 +32,21 @@ export function isNumericField(features, field) {
   return filled > 0 && numeric >= filled * 0.9 && distinct.size > 12;
 }
 
+// TASKS.csv #4261 (#4246) — mostly numbers, though not by enough to be taken as numeric by itself: half the filled values read as numbers, three or more different ones. The card offers its
+// graduated classes on request (the data may be a measurement with some text in it, or a coded field the user wants as a ramp)
+export function isMostlyNumeric(features, field) {
+  let filled = 0, numeric = 0;
+  const distinct = new Set();
+  for (const f of features || []) {
+    const v = f.attributes?.[field];
+    if (v == null || v === "" || isNullText(v)) continue;
+    filled++;
+    const n = num(v);
+    if (Number.isFinite(n)) { numeric++; if (distinct.size < 3) distinct.add(n); }
+  }
+  return filled > 0 && numeric >= filled * 0.5 && distinct.size >= 3;
+}
+
 // An identifier: text, filled and different on every one of more than 20 features (a sample number). Colouring by it
 // makes one 'unit' per feature, so the layer's first colour field skips it (#1600).
 export function isIdField(features, field) {
@@ -84,8 +99,8 @@ export function graduatedCategories(features, field, breaks) {
 }
 
 // The style a field gets when chosen: graduated for a numeric one, else the caller's categories.
-export function graduatedStyle(features, field) {
-  if (!field || !isNumericField(features, field)) return null;
+export function graduatedStyle(features, field, force = false) { // force: #4261 — the user asked for classes of a mostly-numeric field
+  if (!field || !(force ? isMostlyNumeric(features, field) : isNumericField(features, field))) return null;
   const styleBreaks = suggestedBreaks(features, field);
   return styleBreaks.length ? { styleBreaks, categories: graduatedCategories(features, field, styleBreaks) } : null;
 }

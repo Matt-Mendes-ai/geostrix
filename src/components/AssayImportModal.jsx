@@ -12,8 +12,9 @@ import { pointReadings } from "../lib/pxrfPoints.js"; // TASKS.csv #1653
 import { pxrfSignature } from "../lib/pxrfSignature.js"; // TASKS.csv #2198
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2391 — the row filter of the drillhole import (#2330), here too
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
-import { assayTextColumns, assayUsedColumns, chosenExtraColumns } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
+import { assayTextColumns, assayUsedColumns, chosenExtraColumns, emptyColumn } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
+import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 
 const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — as the column matching's: above the other dialogs (60), below the CRS question (64)
 
@@ -26,6 +27,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // TASKS.csv #3728 — the text columns kept with each sample (Zone, Target): offered, the groupable ones ticked
   const extraOffer = useMemo(() => assayTextColumns(modal.headers || [], modal.allRows || [], assayUsedColumns(modal.mapping, modal.qc, modal.elements)), [modal.headers, modal.allRows, modal.mapping, modal.qc, modal.elements]);
   const extraTicked = chosenExtraColumns(modal, extraOffer);
+  const holeEmpty = useMemo(() => emptyColumn(modal.allRows, modal.mapping?.hole_id), [modal.allRows, modal.mapping?.hole_id]); // TASKS.csv #4195
   // TASKS.csv #3923 — the numeric columns that are not chemical elements (AuEq_gpt, TREO_ppm ...): offered as assays of their own, kept as supplied
   const others = useMemo(() => (modal.format === "wide" ? otherNumericColumns(modal.headers || [], modal.allRows || [], assayUsedColumns(modal.mapping, modal.qc, modal.elements)) : []), [modal.format, modal.headers, modal.allRows, modal.mapping, modal.qc, modal.elements]);
   const [showOthers, setShowOthers] = useState(null); // null: open when the file has an equivalent or a total, else closed
@@ -155,11 +157,12 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               </select>
             </div>
           ))}
+          {holeEmpty && <div role="status" data-hole-empty style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{tr("{col} is empty: only QC rows are kept.", { col: modal.mapping.hole_id })}</div>}
 
           {/* TASKS.csv #1653 — pXRF points: every From equals its To */}
           {modal.isPxrf && pts.allPoints && (
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, marginTop: -2, marginBottom: 10 }}>
-              {tr("Every reading has From = To ({n} rows): they are points on core, and import as points (Data QC treats pXRF readings as screening points).", { n: pts.n.toLocaleString() })}
+              {tr("Every reading has From = To ({n} rows): they import as points.", { n: pts.n.toLocaleString() })}
               {pts.candidate && <>{" "}{tr("{col} looks like a To depth for each reading:", { col: pts.candidate })}{" "}<button type="button" onClick={() => setMapping("to", pts.candidate)} className="gs-btn gs-btn--sm" style={{ padding: "1px 8px", cursor: "pointer" }}>{tr("Use {col} as To", { col: pts.candidate })}</button></>}
             </div>
           )}
@@ -183,7 +186,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
           {extraOffer.length > 0 && (
             <details style={{ marginBottom: 10 }} open>
               <summary style={{ cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 6 }}>{tr("Extra fields (kept with each sample)")}</summary>
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 4 }}>{tr("Text columns: a ticked one is kept on each sample and offered as a domain in Grade statistics and Compositing.")}</div>
+              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 4 }}>{tr("Ticked columns are kept with each sample and offered as domains.")}</div>
               {extraOffer.map((c) => (
                 <label key={c.col} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 2 }}>
                   <input type="checkbox" checked={extraTicked.includes(c.col)} aria-label={tr("Keep {col} with each sample", { col: c.col })} onChange={() => onChange({ ...modal, extraCols: extraTicked.includes(c.col) ? extraTicked.filter((x) => x !== c.col) : extraOffer.map((o) => o.col).filter((x) => x === c.col || extraTicked.includes(x)) })} />
@@ -422,7 +425,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
       </div>
     ) },
   ];
-  const heading = tr(modal.isPxrf ? "Import pXRF: {fileName}" : "Import assays: {fileName}", { fileName: modal.fileName });
+  const heading = tr(modal.isPxrf ? "Import pXRF: {fileName}" : "Import assays: {fileName}", { fileName: modalShown(modal) }) /* #4162 */;
   return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} reachAll width="min(720px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
     help={<DialogHelpCard page="import-assays" lines={[tr("A blank is not zero: it is left out of grades.")]} />} />;
 }

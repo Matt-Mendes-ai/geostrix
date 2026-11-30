@@ -15,6 +15,7 @@ import { crsName } from "../lib/reproject.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { commonestMedium } from "../lib/surfaceMedium.js"; // TASKS.csv #3731
+import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 
 // TASKS.csv #845 — every stream program (Matt: "Do all stream programs"): moss mats, heavy-mineral concentrates, BLEG and
 // stream waters are different measurements from active sediment and are kept as their own media (never ranked together)
@@ -228,7 +229,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
       </div>
     ) },
   ];
-  const heading = tr("Import surface samples: {fileName}", { fileName: modal.fileName });
+  const heading = tr("Import surface samples: {fileName}", { fileName: modalShown(modal) }) /* #4162 */;
   return <StepDialog title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} reachAll width="min(680px, 92vw)" />;
 }
 

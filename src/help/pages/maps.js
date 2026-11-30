@@ -73,7 +73,7 @@ export default [
     warnings: [
       { says: "geology.shp: none of its 412 features comes within reach of the project's holes and samples, so nothing was imported (check its CRS if it should).", do: "Set the Source CRS and import again.", more: "The whole layer lies far from the project, almost always because its coordinate system is missing or wrong." },
       { says: "geology.shp: no matching .dbf selected — imported without attributes, so it can't be styled by unit", do: "Import again with .shp, .dbf and .prj together.", more: "Or remove the layer first." },
-      { says: "A .qml on its own doesn't import anything — use the .qml button on a layer's card to apply it to an existing layer.", do: "Press .qml on the layer's card." },
+      { says: "A .qml styles an existing layer: use the .qml button on its card.", do: "Press .qml on the layer's card." },
       { says: "Enter the date the measurements were taken — the magnetic declination depends on it.", do: "Enter the date beside Measured on." },
       { says: "7 row(s) have a strike and dip direction that aren't 90° apart — the dip direction was used; check whether those strikes are left-hand-rule.", do: "Check the field convention.", more: "The dip directions used are still right." },
       { says: "Pick at least easting, northing, dip, and either dip direction or strike.", do: "Choose the missing columns." },

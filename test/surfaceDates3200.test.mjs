@@ -36,5 +36,5 @@ test("the surface import uses them and says when it cannot read the order", () =
   const g = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.ok(g.includes("const sampleDates = surfaceDateReaders(allRows, attrCols);"));
   assert.ok(g.includes("...surfaceAttrsDated(r, attrCols, sampleDates.readers),"));
-  assert.ok(g.includes('if (sampleDates.ambiguous.length) setNotices((p) => [...p, tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day."'));
+  assert.ok(g.includes('if (sampleDates.ambiguous.length) setNotices((p) => [...p, ambiguousDatesText(modal.fileName, sampleDates.ambiguous)'));
 });

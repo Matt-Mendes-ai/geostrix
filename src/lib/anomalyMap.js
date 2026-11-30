@@ -24,7 +24,8 @@
 // and regional streams made the whole soil line a 99 % hot spot.
 import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
-import { textAttrFields, textAttrFieldGroups } from "./textAttrFields.js"; // TASKS.csv #4263
+import { textAttrFields, textAttrFieldGroups, numericAttrValues } from "./textAttrFields.js"; // TASKS.csv #4263; numericAttrValues: #4261
+import { rampColours } from "./mapGraduated.js"; // TASKS.csv #4261
 import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
@@ -146,6 +147,19 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     anomalousFrom = 2;
     valueName = `${preset?.id || "custom"}_index_z`;
     label = `${preset?.label || "Custom"} index: mean robust z of ${els.join(", ") || "(none of its elements)"}${c.elements?.length ? " (edited)" : ""}${preset ? `; ${preset.ref}` : ""}; within ${groupLabelOf(groupBy)}`;
+  } else if (c.mode === "field" && c.field && numericAttrValues(samples, c.field)) { // TASKS.csv #4261 (#4245) — a measured number (MagSusc, a wavelength) as a ramp
+    const field = c.field, vals = numericAttrValues(samples, field).sort((a, b) => a - b);
+    const at = (p) => vals[Math.min(vals.length - 1, Math.round(p * (vals.length - 1)))], span = vals[vals.length - 1] - vals[0], step = span > 0 ? 10 ** (Math.floor(Math.log10(span)) - 2) : 1, nice = (x) => +(Math.round(x / step) * step).toFixed(9); // three figures of the data's own spread: 2,198.8 to 2,217.4 nm is not 2,200 and 2,210
+    const breaks = [...new Set([0.25, 0.5, 0.75, 0.9, 0.98].map((p) => nice(at(p))))].filter((b) => b > vals[0]).sort((a, b) => a - b);
+    const cls = (v) => { let k = 0; while (k < breaks.length && v >= breaks[k]) k++; return k; };
+    const cnt = new Array(breaks.length + 1).fill(0);
+    samples.forEach((s, i) => { const t = textAttr(s, field), v = t === "" ? NaN : Number(t); if (Number.isFinite(v)) { const k = cls(v); classOf[i] = k; cnt[k]++; } });
+    const colours = rampColours(breaks.length + 1);
+    classes = cnt.map((k, i) => ({ label: `${i === 0 ? `< ${breaks[0]}` : i === breaks.length ? `≥ ${breaks[i - 1]}` : `${breaks[i - 1]} – ${breaks[i]}`} (${k})`, color: colours[i] }));
+    const missing = samples.filter((s) => !Number.isFinite(Number(textAttr(s, field) || NaN))).length;
+    if (missing) notes.push({ text: "{n} of {m} samples have no {field}: drawn in the no-value colour.", params: { n: missing, m: n, field } });
+    label = `${field}: ${vals.length} value(s), in classes at the 25th, 50th, 75th, 90th and 98th percentiles`;
+    fieldName = field; textOf = samples.map((s) => textAttr(s, field));
   } else if (c.mode === "field" && c.field) { // TASKS.csv #1822 (review #1646, Kodiak) — a sample text field (lithology, alteration, mineral) as categorical classes
     const field = c.field, counts = new Map();
     samples.forEach((s) => { const v = textAttr(s, field); if (v) counts.set(v, (counts.get(v) || 0) + 1); });

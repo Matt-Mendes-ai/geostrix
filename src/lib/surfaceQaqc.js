@@ -94,7 +94,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   // TASKS.csv #4181 — the id as the sample table writes it, by its loose form (no spaces / hyphens / case): '600 10551' on a certificate is '60010551' in the table
   const byLoose = new Map(); for (const id of fieldIds) { const k = looseId(id); if (k && !byLoose.has(k)) byLoose.set(k, id); else if (k) byLoose.set(k, null); /* two table ids alike: no guess */ }
   let loose = 0;
-  const records = [], certificates = [], joined = {}, unclassified = [];
+  const records = [], certificates = [], joined = {}, unclassified = [], flagged = {}; // flagged: #4195 — a matched sample's '<' results, { id: { symbol: half the limit } }
   const finalizedValues = new Map(); // sample id -> values from a Finalized certificate (a lab duplicate's original)
   const isQcFile = (p) => /\bqc\b/i.test(p.meta?.status || "") || /qc\.csv$/i.test(p.meta?.file || "");
   parsed.filter((p) => !isQcFile(p)).forEach((p) => p.rows.forEach((r) => finalizedValues.set(String(r.sample_id).trim(), certValues(r, p.columns, elementUnits))));
@@ -118,8 +118,9 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
         continue;
       }
       entry.samples++;
-      if (fieldIds.has(id)) { joined[id] = cert; continue; }
-      { const own = byLoose.get(looseId(id)); if (own && !fieldIds.has(id)) { joined[own] = cert; loose++; continue; } } // #4181
+      const flagsOf = (own) => { if (v.bdl.length) flagged[own] = { ...(flagged[own] || {}), ...Object.fromEntries(v.bdl.map((s) => [s, v.values[s]])) }; }; // #4195
+      if (fieldIds.has(id)) { joined[id] = cert; flagsOf(id); continue; }
+      { const own = byLoose.get(looseId(id)); if (own && !fieldIds.has(id)) { joined[own] = cert; flagsOf(own); loose++; continue; } } // #4181
       const kind = classifyInsertName(id);
       if (kind) {
         const rec = { id: `${cert}|${id}|${records.length}`, sample_id: id, kind, source: "inserted", batch: cert, ...v };
@@ -136,7 +137,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   certificates.forEach((c) => { c.methods = Object.fromEntries(Object.entries(c.methods).map(([k, s]) => [k, [...s]])); });
   const counts = { standard: 0, blank: 0, duplicate: 0 };
   records.forEach((r) => counts[r.kind]++);
-  return { records, certificates, joined, unclassified, counts, loose }; // loose: #4181 — certificate samples matched only with spaces / hyphens ignored
+  return { records, certificates, joined, unclassified, counts, loose, flagged }; // loose: #4181 — certificate samples matched only with spaces / hyphens ignored
 }
 
 // Rows of a surface-sample FILE marked as QC by their sample-type value -> records (kept even without coordinates)

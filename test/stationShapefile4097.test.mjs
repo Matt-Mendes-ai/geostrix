@@ -18,7 +18,7 @@ test("the dialog sends a map file's points to Map layers, and only a table to Po
   for (const n of ["stations.csv", "stations.xlsx", "line.dat", "shp.csv"]) assert.ok(!MAP_FILE.test(n), n);
   assert.match(modal, /modal\.file && MAP_FILE\.test\(modal\.file\.name \|\| ""\) && \(/);
   assert.match(modal, /requestModuleAction\("import-as-map-layer", \{ file \}\)/);
-  assert.match(modal, /!MAP_FILE\.test\(modal\.file\.name \|\| ""\) && !looksLikeSurfaceStructures\(modal\.headers\) && looksLikeStationTable\(modal\.headers\)/, "a map file never gets the Point survey button");
+  assert.match(modal, /!MAP_FILE\.test\(modal\.file\.name \|\| ""\) && !looksLikeSurfaceStructures\(modal\.headers\) && !sampleTable && looksLikeStationTable\(modal\.headers\)/, "a map file never gets the Point survey button");
 });
 
 test("the action reaches the pipeline, which adds the points as a map layer", () => {

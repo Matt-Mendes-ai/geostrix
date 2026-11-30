@@ -49,7 +49,7 @@ import { canReadGpkgInPlace, tabSiblingShapefile } from "../lib/desktop.js"; // 
 import CoveringLayers from "./CoveringLayers.jsx"; // TASKS.csv #1823
 import MoreFold from "./MoreFold.jsx";
 import StepPane, { requestStep } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
-import { graduatedStyle, graduatedCategories, parseBreaks, isNumericField } from "../lib/mapGraduated.js"; // TASKS.csv #1600
+import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } from "../lib/mapGraduated.js"; // TASKS.csv #1600
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { tieOf, fileToLocal, bearingToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320
 import { structureIconSet, lineScaleOf } from "../lib/structureKmzIcons.js"; // TASKS.csv #3066 / #3068 — the USGS symbols replace #2681's strike icon (shared with the project KMZ)
@@ -367,9 +367,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       release();
     }
     // TASKS.csv #1248 — a file no branch above takes vanished without a word
-    for (const f of files) if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) failed.push(tr("{name}: a table, not a map layer. Sample points with coordinates (rock, soil, stream) go in Geochem > Surface samples; structural measurements in Outcrop structures.", { name: f.name })); // #1600
+    for (const f of files) if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) failed.push(tr("{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.", { name: f.name })); // #1600
     else if (!/\.(gpkg|zip|shp|shx|dbf|prj|cpg|sbn|sbx|qix|tab|map|id|dat|ind|mif|mid|gpx|geojson|json|kml|kmz|qml)$/i.test(f.name)) failed.push(tr("{name}: not a format this importer reads (.gpkg, .zip, .shp, .tab, .mif, .gpx, .geojson, .kml, .kmz).", { name: f.name }));
-    if (qmlFiles.length && !files.some((f) => /\.(gpkg|zip|shp|tab|mif)$/i.test(f.name))) failed.push(tr("A .qml on its own doesn't import anything — use the .qml button on a layer's card to apply it to an existing layer."));
+    if (qmlFiles.length && !files.some((f) => /\.(gpkg|zip|shp|tab|mif)$/i.test(f.name))) failed.push(tr("A .qml styles an existing layer: use the .qml button on its card."));
     setBusy(false);
     // #1325 — past a few layers the list is a wall of text: each layer's own note is under Map layers
     const summary = done.length > 6 ? tr("Imported {n} layers.", { n: layersAdded }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : done.length ? tr("Imported {done}.", { done: done.join("; ") }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : "";
@@ -442,8 +442,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     addMapLayer(layer);
     setMapMsg({ ok: true, text: tr("{name}: {n} polygon(s), {units} unit(s): each hole's area, cut back to {r} m (median hole spacing {s} m). Borders lie half-way between holes, not on mapped contacts: Model it takes no order from them.", { name, n: layer.features.length, units: layer.categories.length, r: reachM, s: Math.round(siteSpacingM(mergePads(c.pts).points) || 0) }) + (layer.padsMerged?.pads ? " " + tr("{n} pad(s) with holes within {m} m of each other count as one site each (the commoner unit); {d} of them met different units ({ex}).", { n: layer.padsMerged.pads, m: PAD_M, d: layer.padsMerged.disagree, ex: layer.padsMerged.examples.join("; ") || "-" }) : "") }); /* TASKS.csv #3848 */
   };
-  const changeStyleField = (layer, field) => {
-    const grad = graduatedStyle(layer.features, field); // TASKS.csv #1600 - a numeric field in classes
+  const changeStyleField = (layer, field, force = false) => {
+    const grad = graduatedStyle(layer.features, field, force); // TASKS.csv #1600 - a numeric field in classes
     updateMapLayer(layer.id, grad ? { styleField: field, ...grad } : { styleField: field, styleBreaks: null, categories: logCats(layer, autoCategories(layer.features, field, autoColorFor())) /* #2970 */ });
   };
   const setBreaks = (layer, text) => { // #1600
@@ -667,6 +667,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       <StepPane id="geomap" label={tr("Geology map")} start={mapLayers.length ? "result" : 0}
         steps={[
           { key: "file", label: tr("File"), question: tr("Which map file?"), body: (<>
+      {/* TASKS.csv #4261 (#4256 (10)) — what a project with no map file and no lithology log can do instead */}
+      {!mapLayers.length && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 6 }}>{tr("No map file? Try Maps > Geology.")}</div>}
+      {collars.length > 0 && !(layers.litho || []).length && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginTop: 6 }}>{tr("Subcrop needs a lithology log.")}</div>}
       {/* TASKS.csv #1719 (review #1645, Copley) — the collars' top-of-hole lithology as a starting map */}
       {collars.length > 0 && (layers.litho || []).length > 0 && (
         <button onClick={() => makeSubcrop()} className="gs-btn gs-btn--block" style={{ marginTop: 6 }} title={tr("A point layer: each hole's first logged unit under its cover, coloured like the logs, with the hole and the depth of cover as attributes.")}>
@@ -781,10 +784,10 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
                 <button onClick={() => eachValue(l)} title={tr("One colour per distinct value instead of classes")} className="gs-btn gs-btn--sm">{tr("Each value")}</button>
               </div>
             )}
-            {!l.styleBreaks?.length && l.categories?.length > 12 && isNumericField(l.features, l.styleField) && ( /* #1600 */
+            {!l.styleBreaks?.length && l.styleField && isMostlyNumeric(l.features, l.styleField) && ( /* #1600; #4261 — also a field with a few text cells or under 13 values */
               <div style={row}>
                 <span style={lbl} />
-                <button onClick={() => changeStyleField(l, l.styleField)} className="gs-btn gs-btn--sm">{tr("Graduated classes")}</button>
+                <button onClick={() => changeStyleField(l, l.styleField, true)} className="gs-btn gs-btn--sm">{tr("Graduated classes")}</button>
               </div>
             )}
             {l.geomType === "polygon" && (

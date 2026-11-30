@@ -26,7 +26,7 @@ test("#4128 the dialog offers it before the station-table pointer, only when no 
   const modal = read("../src/components/ImportMappingModal.jsx");
   assert.match(modal, /missingRequired\.some\(\(f\) => f\.key === "hole_id"\) && modal\.file && !MAP_FILE\.test\(modal\.file\.name \|\| ""\) && looksLikeSurfaceStructures\(modal\.headers\)/);
   assert.match(modal, /goToModule\("surface"\); handStructureFiles\(\[file\]\);/);
-  assert.match(modal, /!looksLikeSurfaceStructures\(modal\.headers\) && looksLikeStationTable\(modal\.headers\)/, "the two pointers never show together");
+  assert.match(modal, /!looksLikeSurfaceStructures\(modal\.headers\) && !sampleTable && looksLikeStationTable\(modal\.headers\)/, "the two pointers never show together");
   // not a module action: the first listener (the StrixViewer instance, same panel mounted) would consume it before the lazily mounted Geological Mapping one (found live)
   assert.match(read("../src/components/SurfaceMappingPanel.jsx"), /useEffect\(\(\) => \{ if \(handedFiles\?\.length\) \{ readStructCsv\(handedFiles\); onHandedTaken\?\.\(\); \} \}, \[handedFiles\]\);/);
   assert.match(read("../src/modules/ViewerModule.jsx"), /if \(mode !== "surface"\) return undefined; const run = \(\) => \{ const f = takeHandedStructureFiles\(\); if \(f\) \{ setHandedStructs\(f\); setToolPane\("sgStructs"\); \} \}; run\(\); return onStructureHandoff\(run\);/);

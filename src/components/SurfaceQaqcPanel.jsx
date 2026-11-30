@@ -23,6 +23,7 @@ import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every ex
 import { surfaceQaqcRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { flagsToOffer, applyFlags, offerCount, idsText } from "../lib/certificateFlags.js"; // TASKS.csv #4195
 
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3));
 const oneIn = (r) => (r == null ? "—" : `1:${Math.round(r)}`);
@@ -45,6 +46,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
   const [at, setAt] = useState(0);
   const [stdCode, setStdCode] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [flagOffer, setFlagOffer] = useState(null); // #4195 — the certificates' '<' results the matched samples do not carry yet
   const fileRef = useRef(null);
   const setSettings = (patch) => setSurfaceQc((prev) => { const q = prev || emptySurfaceQc(); return { ...q, settings: { ...qcSettings(q), ...patch } }; });
 
@@ -67,7 +69,8 @@ export default function SurfaceQaqcPanel({ onClose }) {
     });
     const joinedN = Object.keys(r.joined).length;
     if (joinedN) setSurfaceSamples((prev) => prev.map((s) => (r.joined[String(s.sample_id || "").trim()] ? { ...s, cert: r.joined[String(s.sample_id || "").trim()] } : s)));
-    setMsg({ warn: r.unclassified.length > 0 && !joinedN, text: tr("Read {n} certificate file(s): {std} standard, {blk} blank, {dup} duplicate results ({fresh} new); {joined} samples matched; {other} left out.", { n: parsed.length, std: r.counts.standard, blk: r.counts.blank, dup: r.counts.duplicate, fresh: fresh.length, joined: joinedN, other: r.unclassified.length }) + (r.loose ? " " + tr("{n} matched with spaces and hyphens in the id ignored.", { n: r.loose }) /* #4181 */ : "") + (skipped.length ? " " + tr("Not certificates: {files}.", { files: skipped.join(", ") }) : "") });
+    setMsg({ warn: r.unclassified.length > 0 && !joinedN, text: tr("Read {n} certificate file(s): {std} standard, {blk} blank, {dup} duplicate results ({fresh} new); {joined} samples matched; {other} left out.", { n: parsed.length, std: r.counts.standard, blk: r.counts.blank, dup: r.counts.duplicate, fresh: fresh.length, joined: joinedN, other: r.unclassified.length }) + (r.loose ? " " + tr("{n} matched with spaces and hyphens in the id ignored.", { n: r.loose }) /* #4181 */ : "") + (skipped.length ? " " + tr("Not certificates: {files}.", { files: skipped.join(", ") }) : "") + (r.unclassified.length ? " " + tr("Not matched: {ids}.", { ids: idsText(r.unclassified) }) /* #4195 */ : "") });
+    const offer = flagsToOffer(surfaceSamples, r.flagged); setFlagOffer(offer.length ? offer : null);
   };
 
   // ---- checks ----
@@ -113,6 +116,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
           </>)}
           {["standards", "blanks", "duplicates", "limits"].includes(tab) && elementPick}
           {msg && <div style={{ ...note, color: msg.warn ? "var(--color-warn-text)" : "var(--color-text)" }}>{msg.text}</div>}
+          {flagOffer && <div style={note}><button type="button" className="gs-btn gs-btn--sm" data-flag-offer onClick={() => { const n = offerCount(flagOffer); setSurfaceSamples((prev) => applyFlags(prev, flagOffer)); setFlagOffer(null); setMsg({ text: tr("{n} result(s) marked below detection.", { n }) }); }}>{tr("Mark {n} below detection", { n: offerCount(flagOffer) })}</button></div>}
           {!records.length && <div style={note}>{tr("No QC results yet: add lab certificates, or import samples with a sample-type column.")}</div>}
           {tab === "rules" && (
             <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 10, display: "flex", flexDirection: "column", gap: 8, fontSize: "var(--font-size-sm)" }}>

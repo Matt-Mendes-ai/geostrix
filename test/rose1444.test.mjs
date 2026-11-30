@@ -14,7 +14,7 @@ test("rose controls and drawing", () => {
   assert.ok(i > 0 && j > i, "Source before, outside the stereonet-only Projection");
   assert.ok(s.includes("roseMinDip > 0 ? filtered.filter((p) => Number(p.dip) >= roseMinDip) : filtered"));
   assert.ok(s.includes("x={pt(15, R * f).x + 3} y={pt(15, R * f).y - 2}"), "ring labels on the 15° radial");
-  assert.ok(s.includes('{view !== "rose" && (types.length > 1 || both) && ('));
+  assert.ok(s.includes('{view !== "rose" && (keyList.length > 1 || both) && ('));
 });
 
 test("the export caption says the dip filter", () => {
