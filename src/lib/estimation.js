@@ -788,13 +788,27 @@ function makeCellEstimator(samplePoints, opts = {}) {
 // z (by more than `tol`, half a cell, as before). Each hole's points are thinned to one every `step` m along it, which changes nothing
 // about which sides they lie on but keeps the test cheap; the walk goes nearest bucket first and stops once all six sides and two holes are
 // seen. With a domain rule, only the points of the block's domain count (undefined: no domain rule). -> (x, y, z, domain) => boolean
+// TASKS.csv #4213 (Kendal review: 5 holes at 3 drill sites) — two holes of one pad (a shared collar, or collars a few metres apart) are one drill site: a block
+// whose samples come from one pad only is not 'between holes'. Each hole's top sample stands for its collar; tops within padM of a site's first top join it, padM
+// as the Estimation dialog's drill-site count takes it (lib/holeSpacing.js: a tenth of the spacing, 3 to 25 m). -> Map(hole_id -> site index)
+export function drillSitesOf(byHole) {
+  const tops = [];
+  for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z) t = q; tops.push({ id, x: t.x, y: t.y }); }
+  const nn = tops.map((a) => { let best = Infinity; for (const o of tops) { const d = Math.hypot(o.x - a.x, o.y - a.y); if (d > 0.01 && d < best) best = d; } return best; }).filter(Number.isFinite).sort((u, v) => u - v);
+  const padM = nn.length ? Math.min(25, Math.max(3, nn[nn.length >> 1] / 10)) : 25;
+  const sites = [], siteOf = new Map();
+  for (const t of tops) { let k = sites.findIndex((s) => Math.hypot(s.x - t.x, s.y - t.y) <= padM); if (k < 0) { k = sites.length; sites.push({ x: t.x, y: t.y }); } siteOf.set(t.id, k); }
+  return siteOf;
+}
 function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = {}) {
   const byHole = new Map();
   for (const p of points) { if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue; let a = byHole.get(p.hole_id); if (!a) byHole.set(p.hole_id, (a = [])); a.push(p); }
+  const siteOf = drillSitesOf(byHole); // #4213 — 'two holes' is two drill sites
   const X = [], Y = [], Z = [], H = [], D = [];
   let hid = 0, xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity, zmin = Infinity, zmax = -Infinity;
   const s2 = Math.max(step, 1e-6) ** 2;
-  for (const arr of byHole.values()) {
+  for (const [holeId, arr] of byHole) {
+    hid = siteOf.get(holeId) ?? hid; // #4213 — the hole's drill site, not the hole
     // along the hole: by the distance from one end of it (the point farthest from the first)
     const a0 = arr[0]; let end = a0, far = -1;
     for (const q of arr) { const d = (q.x - a0.x) ** 2 + (q.y - a0.y) ** 2 + (q.z - a0.z) ** 2; if (d > far) { far = d; end = q; } }

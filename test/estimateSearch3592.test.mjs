@@ -47,5 +47,5 @@ test("wiring: the dialog's opening search from the samples first, the collar sit
   assert.match(m, /const sphereFromSpacing = searchFrom \? searchFromSpacingM\(searchFrom\.medianM\) : null;/);
   assert.match(m, /const searchFromSpacing = sphereFromSpacing \? \(ellTrend/); // #3684: proposed again unless typed
   assert.match(m, /const searchTouched = useRef\(!!\(saved && saved\.searchTyped\)\)/);
-  assert.match(m, /searchFrom\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m typical distance from a sample to the nearest sample of another hole/);
+  assert.match(m, /searchFrom\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m from a sample to the nearest sample of another hole/);
 });

@@ -11,6 +11,9 @@ import { t as tr } from "./i18n.js";
 
 const RESERVED = new Set(["and", "or", "not", "if"]);
 export const BLOCK_CALC_SLICE = 4096; // blocks between budget checks
+// TASKS.csv #4225 (Kendal review) — 'Cu + Mo * 4,5' answered 'Unexpected "," after the end of the expression': a comma between two digits is a decimal comma
+// when the formula calls no function (a function's arguments are the only commas the language has). -> the formula as it is read
+export const decimalCommaFormula = (f) => (/\(/.test(String(f ?? "")) ? String(f ?? "") : String(f ?? "").replace(/(\d),(\d)/g, "$1.$2"));
 export const MAX_CALC_INPUTS = 12;
 
 // a name the formula can use bare: letters, digits and _, not starting with a digit, not and / or / not / if

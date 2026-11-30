@@ -3,6 +3,7 @@
 // No default formula, price, factor or penalty (#264): the formula field starts empty and the help's examples are letters, not numbers.
 // Lazy-loaded from BlockCalculatorLauncher, so the startup JavaScript does not grow.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { decimalCommaFormula } from "../lib/blockCalc.js"; // TASKS.csv #4225
 import { X } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { sel } from "../lib/modalStyles.js";
@@ -52,7 +53,7 @@ export default function BlockCalculatorModal({ onClose }) {
   const run = async () => {
     setError(null); setResult(null); setAdded(null); setRunning(true); setProgress(null);
     const ac = new AbortController(); acRef.current = ac;
-    try { setResult(await blockCalc(picked.map((x) => ({ var: x.var, model: x.model })), formula, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ })); }
+    try { setResult(await blockCalc(picked.map((x) => ({ var: x.var, model: x.model })), decimalCommaFormula(formula) /* #4225 */, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ })); }
     catch (err) { if (!err.cancelled) setError(err.message); }
     finally { setRunning(false); acRef.current = null; }
   };
@@ -136,7 +137,7 @@ export default function BlockCalculatorModal({ onClose }) {
     { key: "formula", label: tr("Formula"), primary: { label: running ? (progress != null ? tr("Calculating… {p} %", { p: Math.round(progress * 100) }) : tr("Calculating…")) : tr("Calculate"), onClick: run, disabled: !ready }, render: () => (
       <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)" }}>
         <label style={{ display: "block", ...small, margin: "0 0 4px" }} htmlFor="blockcalc-formula">{tr("Formula")}</label>
-        <textarea id="blockcalc-formula" value={formula} onChange={(e) => { setFormula(e.target.value); changed(); }} rows={4} spellCheck={false} autoFocus style={{ ...sel, width: "100%", boxSizing: "border-box", fontFamily: "monospace", resize: "vertical" }} />
+        <textarea id="blockcalc-formula" value={formula} placeholder={picked.length > 1 ? `${picked[0].var} + ${picked[1].var}` : picked[0]?.var || ""} /* #4225 — the names it takes, no number (#264) */ onChange={(e) => { setFormula(e.target.value); changed(); }} rows={4} spellCheck={false} autoFocus style={{ ...sel, width: "100%", boxSizing: "border-box", fontFamily: "monospace", resize: "vertical" }} />
         {running && <button className="gs-btn" type="button" style={{ marginTop: 8 }} onClick={() => acRef.current?.abort()}>{tr("Cancel")}</button>}
       </div>
     ) },

@@ -14,6 +14,13 @@
 // percentile; the review's 'ratios within a third'), AND at least HOLE_SHARE of the holes run within HOLE_DEG of it. No one test is enough:
 // holes along a steep body (vertical holes through a 65° zone run 25° from it) still test it when the grades lie in a slab of their own, and a
 // plane near the drilling's is a real one when the holes cross it.
+// TASKS.csv #4212 (Kendal review: 5 holes from 3 pads) — the three-test AND let the drilling through by other doors: a cut-off below every sample (the plane
+// of all the composites, 0° from the drilling's, kept because only 2 of 5 holes ran within 30° of it), an element on its detection floor (Th: every sample),
+// and planes that 4 or 5 of the 5 holes run within 30° of. Now any of these alone makes it the drilling: near the drilling's plane when the plane's samples
+// are most of the area's (MOST_SAMPLES), most holes within HOLE_DEG of it (HOLES_IN, 3 holes or more; not when the grades lie flatter than the drilling's draws), or no plane at all (intermediate : minor spread under
+// NOT_PLANE: about as wide every way). Every caller goes through here: the Grade shell's plane and envelope searches (shellPlane.js, shellEnvelope.js,
+// via modellingRuns.js and estimatePlane.js for the Estimation dialog), the Trends panel and the trend candidates.
+export const MOST_SAMPLES = 0.8, HOLES_IN = 0.8, NOT_PLANE = 1.5;
 import { samplesTrend } from "./samplesTrend.js";
 import { poleOf } from "./trend.js";
 
@@ -94,6 +101,8 @@ export function planeVsDrilling(plane, allPts, n, { usedPts = null, padM = DRILL
   const within = ang.filter((a) => a <= holeDeg).length;
   const medianHoleDeg = ang.length ? ang[Math.floor((ang.length - 1) / 2)] : null;
   const near = angleDeg <= Math.max(drawDeg, floorDeg);
-  const drilling = near && !flatter && ang.length > 0 && within >= holeShare * ang.length;
-  return { drilling, angleDeg: r1(angleDeg), drawDeg: r1(drawDeg), floorDeg, near, flat: Number.isFinite(flat) ? r1(flat) : null, drawFlat: r1(drawFlat), flatter, all: { dip: all.dip, dipAzimuth: all.dipAzimuth, ratios: all.ratios, n: P.length }, holes: ang.length, within, medianHoleDeg: medianHoleDeg == null ? null : r1(medianHoleDeg), draws: got.length, n: m };
+  const mostSamples = U.length >= MOST_SAMPLES * P.length, holesIn = ang.length >= 3 && within >= HOLES_IN * ang.length; // #4212
+  const notPlane = Number.isFinite(flat) && flat < NOT_PLANE;
+  const drilling = notPlane || (holesIn && !flatter) || (near && (mostSamples || (!flatter && ang.length > 0 && within >= holeShare * ang.length))); // holesIn && !flatter: holes along a steep body still test it when the grades lie in a slab of their own
+  return { drilling, notPlane, mostSamples, holesIn, angleDeg: r1(angleDeg), drawDeg: r1(drawDeg), floorDeg, near, flat: Number.isFinite(flat) ? r1(flat) : null, drawFlat: r1(drawFlat), flatter, all: { dip: all.dip, dipAzimuth: all.dipAzimuth, ratios: all.ratios, n: P.length }, holes: ang.length, within, medianHoleDeg: medianHoleDeg == null ? null : r1(medianHoleDeg), draws: got.length, n: m };
 }
