@@ -1,6 +1,6 @@
 // TASKS.csv #3590 (startup trim) — the .prj matching, the raster resampling and reprojection, and the UTM-neighbour list moved out of reproject.js verbatim: the startup chunk carries every export a lazily-loaded
 // module imports from a module it also loads, so what only lazy code uses lives in its own file. reproject.js is unchanged otherwise.
-import { NAD83_CSRS_UTM, REGISTRY, converter, crsName, getProj4DefSync, listSupportedCrs } from "./reproject.js";
+import { NAD83_CSRS_UTM, REGISTRY, converter, crsName, csrsRealizationCode, getProj4DefSync, listSupportedCrs } from "./reproject.js";
 
 // TASKS.csv #223 (QGIS-specialist audit finding: shapefile import ignores the .prj sidecar entirely,
 // so an incorrectly-assumed CRS silently propagates) — a best-effort .prj (WKT) sniffer, not a real WKT
@@ -64,6 +64,8 @@ function guessEpsgFromAuthority(wkt) {
   const auth = [...String(wkt).toUpperCase().matchAll(/(?:AUTHORITY|ID)\[\s*"EPSG"\s*,\s*"?(\d{4,5})"?\s*\]/g)].map((m) => Number(m[1]));
   return auth.length && getProj4DefSync(auth[auth.length - 1]) ? auth[auth.length - 1] : null;
 }
+// #4147 — the realization a CSRS name carries: "NAD83(CSRS)V7", "NAD_1983_CSRS_V7", "CSRSV6" -> 7 / 7 / 6 (the name is upper-cased)
+const csrsRealization = (w) => Number(/CSRS\)?[_ ]?V([2-8])(?![0-9])/.exec(w)?.[1]) || null;
 function guessEpsgFromPrjName(wkt) {
   if (!wkt || typeof wkt !== "string") return null;
   const w = wkt.toUpperCase();
@@ -97,6 +99,9 @@ function guessEpsgFromPrjName(wkt) {
       if (w.includes("SAD_1969") || w.includes("SAD69") || w.includes("SOUTH_AMERICAN_1969")) return fromRegistry("SAD69", south ? "S" : "N");
       if (w.includes("ETRS")) return south ? null : fromRegistry("ETRS89", "N");
       if (w.includes("CSRS")) {
+        // #4147 — a named realization ("NAD83(CSRS)v7_UTM_Zone_9N") is that code (22709), not the plain CSRS one
+        const v = csrsRealization(w), vCode = v && !south ? csrsRealizationCode(v, zone) : null;
+        if (vCode) return vCode;
         // CSRS codes are an irregular series (see NAD83_CSRS_UTM above) — an unlisted zone is null, not a guess.
         const csrsCode = Object.entries(NAD83_CSRS_UTM).find(([, z]) => z === zone)?.[0];
         if (csrsCode) return Number(csrsCode);
@@ -143,7 +148,7 @@ function guessEpsgFromPrjName(wkt) {
     if (w.includes("GDA2020")) return 7844;
     if (w.includes("GDA_1994") || w.includes("GDA94")) return 4283;
     if (w.includes("ETRS")) return 4258;
-    if (w.includes("CSRS")) return 4617; // #415 — NAD83(CSRS) lon/lat (NRCan CDEM), before plain NAD83
+    if (w.includes("CSRS")) return csrsRealizationCode(csrsRealization(w)) || 4617; // #415; a realization: #4147 — NAD83(CSRS) lon/lat (NRCan CDEM), before plain NAD83
     if (w.includes("WGS_1984") || w.includes("WGS84")) return 4326;
     // GEOGCS datum names spell it out in full ("D_North_American_1983"/"GCS_North_American_1983"),
     // unlike a PROJCS's UTM-zone name which abbreviates to "NAD_1983" — check both spellings.
