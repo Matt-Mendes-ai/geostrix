@@ -24,7 +24,7 @@
 // and regional streams made the whole soil line a 99 % hot spot.
 import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
-import { isLabMetaField } from "./labMetaFields.js"; // TASKS.csv #2089
+import { textAttrFields, textAttrFieldGroups } from "./textAttrFields.js"; // TASKS.csv #4263
 import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
@@ -229,15 +229,6 @@ function groupLabelOf(groupBy) {
 }
 
 // The legend group of an anomaly map (lib/legendGroups.js shape): the rule as its label, one swatch per class
-// TASKS.csv #1822 — the text fields a sample set carries that a map can be coloured by: at least one value, at most `maxDistinct`
-// distinct (a free-text description is read in Identify, not drawn as 600 classes)
-export function textAttrFields(samples, { maxDistinct = 200 } = {}) {
-  const seen = new Map();
-  for (const s of samples || []) for (const [k, v] of Object.entries(s.attrs || {})) { const t = String(v ?? "").trim(); if (!t) continue; (seen.get(k) || seen.set(k, new Set()).get(k)).add(t); }
-  // TASKS.csv #4245 — and a 0 / 1 column (the SWIR mineral flags: White_mica, Chlorite, Epidote), which holds no text: present / absent as two classes. NULL / NA cells are no value in it
-  const isFlagSet = (set) => { const vals = [...set].filter((t) => !isNoValue(t)); return vals.length > 0 && vals.every((t) => t === "0" || t === "1"); };
-  return [...seen].filter(([, set]) => set.size >= 1 && set.size <= maxDistinct && ([...set].some((t) => !/^-?\d+(\.\d+)?$/.test(t)) || isFlagSet(set))).map(([k]) => k).sort();
-}
 const textAttr = (s, field) => { const v = s.attrs?.[field]; const t = v == null ? "" : String(v).trim(); return isNoValue(t) && t !== "" ? "" : t; }; // #4245: a null word is no value
 export const FIELD_CLASS_MAX = 24;
 // a categorical palette (colour-blind friendlier than a hash), reused across fields
@@ -250,18 +241,5 @@ export function anomalyLegendGroup(a) {
   return { key: "surface_anomaly", label: a.label, items, alwaysHead: true }; // the rule is printed even when it is the only group
 }
 
-// TASKS.csv #2089 (review #2013, Woodjam) — 'Colour by' offered ~160 fields, the lab's bookkeeping (ag_cert_num, ag_analysis_code, the LDL
-// flags, uuid, colour_rgb, sampled_tstamp) burying loc_meth / elev_meth / purpose / status. -> { main, other }: textAttrFields split so the
-// main list holds the fields that can tell samples apart; 'other' holds the lab columns (labMetaFields.js), a field with one value on every
-// sample, and one with a different value on every sample (of 10 or more): kept, offered after the others
-export function textAttrFieldGroups(samples, opts) {
-  const fields = textAttrFields(samples, opts), n = (samples || []).length;
-  const distinct = new Map(fields.map((f) => [f, new Set()])), filled = new Map(fields.map((f) => [f, 0]));
-  for (const s of samples || []) for (const f of fields) { const t = String(s.attrs?.[f] ?? "").trim(); if (t) { distinct.get(f).add(t); filled.set(f, filled.get(f) + 1); } }
-  const main = [], other = [];
-  for (const f of fields) {
-    const d = distinct.get(f).size, constant = d === 1 && filled.get(f) === n && n > 1, unique = n >= 10 && d === filled.get(f) && d === n;
-    (isLabMetaField(f) || constant || unique ? other : main).push(f);
-  }
-  return { main, other };
-}
+// TASKS.csv #4263 — textAttrFields / textAttrFieldGroups moved to textAttrFields.js (the 3D View's label choices read them at startup, and this file is not startup code)
+export { textAttrFields, textAttrFieldGroups };
