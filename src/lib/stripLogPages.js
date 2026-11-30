@@ -9,12 +9,17 @@
 // bottom of the hole. One key, on the first page. Nothing is drawn again, so the figure is the one the window made.
 import { b64ToBytes } from "./base64.js";
 export const PAD_TOP = 40; // mirrors components/StripLog.jsx (pinned by test/stripLogPages3372.test.mjs)
-export const PAD_BOTTOM = 30;
+// TASKS.csv #4291 (Kendal review, a regression of part of #3856) — the window's captions under the tracks grew to 34 px (#3900) and its colour keys
+// sit under them, while this said 30: the last page ran 1.1 m past the hole (605.8 m for 604.7) and each continuation page cut its captions.
+// A picture says its own (stripFootPx, components/StripLog.jsx); 34 for one sent before that.
+export const PAD_BOTTOM = 34;
 // TASKS.csv #3856 — what a slice's caption needs under it: its 8 px gap, its line (10 pt, about 16 px) and a few px to the credit line below
 export const CAPTION_CLEAR_PX = 28;
 // TASKS.csv #3856 — the header strip a continuation page copies from the picture's top: the window draws the first depth label (a '0' at the 0 m tick) from 3.5 px above the
 // 40 px header line to 3 px under it, so cutting at 40 printed the top of that '0' (half a digit, 9 mm above the real first tick); the strip stops above it
-export const HEAD_PX = PAD_TOP - 3.5;
+// #4291 — at 10 px (#3900) that label reaches 3.8 px above the line, and a track's range caption ('0–1') sat across the cut: the strip ends 4.5 px above the
+// line and the caption 5 px above it (StripLog.jsx)
+export const HEAD_PX = PAD_TOP - 4.5;
 const M_PER_PAGE_PX = 0.0254 / 96;
 
 // The band height from the SVG data URL's root viewBox (only the first few kB are decoded). -> { bandPx, width, height } or null
@@ -47,10 +52,11 @@ export function stripLogGeometry(el) {
   if (!box) return null;
   const naturalH = el.naturalH || box.height, naturalW = el.naturalW || box.width;
   const ppm = naturalH / el.depthHeightAtCaptureM; // depthHeightAtCaptureM = the whole picture's height / pxPerMeter (StripLog addToLayout)
-  const bodyTop = box.bandPx + PAD_TOP, bodyPx = naturalH - bodyTop - PAD_BOTTOM;
+  const foot = el.stripFootPx > 0 ? el.stripFootPx : PAD_BOTTOM; // #4291
+  const bodyTop = box.bandPx + PAD_TOP, bodyPx = naturalH - bodyTop - foot;
   if (!(ppm > 0) || !(bodyPx > 0)) return null;
   const d0 = rangeFromLabel(el.label);
-  return { naturalW, naturalH, bandPx: box.bandPx, ppm, bodyTop, bodyPx, d0, d1: d0 + bodyPx / ppm };
+  return { naturalW, naturalH, bandPx: box.bandPx, ppm, bodyTop, bodyPx, foot, d0, d1: d0 + bodyPx / ppm };
 }
 
 // The depth scale at which the log is `usableW` page px wide, rounded up to a round 1 : N (1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^n): the
@@ -91,7 +97,7 @@ export function splitStripLog(el, { pageW, pageH, denom, x = 40, y = 40, top = 4
   const k = el.depthHeightAtCaptureM / (denom * M_PER_PAGE_PX) / g.naturalH;
   const w = g.naturalW * k;
   if (x + w > pageW - right + 0.5) return { error: "too-wide", w };
-  const head = HEAD_PX, foot = PAD_BOTTOM; // head: #3856
+  const head = HEAD_PX, foot = g.foot; // head: #3856; foot: #4291
   const room = (from, extra) => Math.floor((pageH - from - bottom) / k - extra); // body px a page can take
   const firstRoom = room(y, g.bodyTop + foot), nextRoom = room(top, head + foot);
   if (!(nextRoom > g.ppm) || !(firstRoom > 0)) return { error: "too-tall-header" };
