@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { anomalyClasses, textAttrFields, FIELD_CLASS_MAX, CATEGORY_COLORS } from "../src/lib/anomalyMap.js";
+import { assignCodeColours } from "../src/lib/codeColour.js"; // TASKS.csv #4244
 import { surfaceAttrColumns, surfaceAttrs, SURFACE_ATTR_MAX_CHARS, isFreeTextHeader } from "../src/lib/geochem.js";
 import { mappedOfSample, surfaceSampleTip, sampleIdentifyFields } from "../src/lib/viewer/sampleTip.js";
 
@@ -24,7 +25,10 @@ test("#1822 colour by Lithology: one class per value (most common first), no-val
   const a = anomalyClasses(samples, { mode: "field", field: "Lithology" });
   assert.deepEqual(a.classes.map((c) => c.label), ["diorite (2)", "andesite (1)"]);
   assert.deepEqual([...a.classOf], [0, 0, 1, -1, -1]);
-  assert.equal(a.classes[0].color, CATEGORY_COLORS[0]);
+  // TASKS.csv #4244 wins over #1822's "most common first, first colour": a code takes its colour from the code (one code, one colour on the chips, a map layer and a drawn polygon), so the colours are the palette's, by code
+  const byCode = assignCodeColours(["diorite", "andesite"]);
+  assert.equal(a.classes[0].color, byCode.get("diorite")); assert.equal(a.classes[1].color, byCode.get("andesite"));
+  assert.ok(a.classes.every((c) => CATEGORY_COLORS.includes(c.color)) && a.classes[0].color !== a.classes[1].color);
   assert.equal(a.anomalousFrom, Infinity, "a category map has no anomalous class");
   assert.equal(a.label, "Lithology: 2 value(s)");
   assert.ok(a.notes.some((n) => n.text.includes("have no {field}") && n.params.n === 2));

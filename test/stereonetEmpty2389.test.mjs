@@ -11,7 +11,7 @@ test("no data from either source: the net says where it comes from", () => {
   assert.match(src, /const noData = !downholePicks\.length && !surfacePicks\.length;/);
   assert.match(src, /noData \? tr\("No structure picks or outcrop measurements yet"\)/);
   assert.match(src, /\{noData && <text x=\{CX\} y=\{CY \+ 12\}>\{tr\("Downhole: StrixViewer › Add layer › Structure planes\."\)\}/);
-  assert.match(src, /\{noData && <text x=\{CX\} y=\{CY \+ 28\}>\{tr\("Outcrop: Geological Mapping › Surface structures\."\)\}/);
+  assert.match(src, /\{noData && <text x=\{CX\} y=\{CY \+ 28\}>\{tr\("Outcrop: Geological Mapping › Outcrop structures\."\)\}/);
 });
 
 test("no mean-orientation line when there is nothing at all, Export still disabled", () => {

@@ -75,7 +75,7 @@ test("a drawn hit still wins; looking up, or with no collars to follow, the refe
 
 test("wiring: ViewerModule's pick, the section's two clicks and the unit polygon's note", () => {
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /groundCollarsRef\.current = groundCollarsFor\(terrain, collars\); \/\/ #3838/);
+  assert.match(v, /groundCollarsRef\.current = groundCollarsFor\(terrain, mapGround\); \/\/ #3838; mapGround: #4236/);
   assert.match(v, /const worldPointFromHits = useCallback\(\(raycaster, hits\) => worldPointOnGround\(raycaster\.ray, hits, originRef\.current, groundCollarsRef\.current\), \[\]\);/);
   assert.match(v, /const w = groundPointFromHits\(raycaster, pickHits\(raycaster\)\); \/\/ #3838/); // #4173: the ground tools' point (no trace at depth with no terrain)
   assert.doesNotMatch(v.slice(v.indexOf("const onSectionClick"), v.indexOf("const onSectionClick") + 800), /intersectPlane/);
