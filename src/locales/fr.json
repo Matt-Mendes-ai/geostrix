@@ -16075,5 +16075,6 @@
   "{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.": "{name} : pas de volume : {p} % se trouve à plus de {d} m des diagraphies, sa taille est donc celle de la recherche de {r} m.",
   "{name}: no volume: it holds only {n} of its {m} sample points.": "{name} : pas de volume : il ne contient que {n} de ses {m} points d'échantillon.",
   "{p} % of it is over {d} m from the logs.": "{p} % se trouve à plus de {d} m des diagraphies.",
-  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % se trouve à plus d'un espacement entre sondages ({s} m) des diagraphies."
+  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % se trouve à plus d'un espacement entre sondages ({s} m) des diagraphies.",
+  "{v} is logged in {n} holes, as another code is, over the most metres ({m} m).": "{v} est décrit dans {n} sondages, comme un autre code, et sur le plus de mètres ({m} m)."
 }

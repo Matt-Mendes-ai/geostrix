@@ -16075,5 +16075,6 @@
   "{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.": "{name}: لا حجم: {p} % منه أبعد من {d} م عن السجلات، فحجمه هو حجم البحث البالغ {r} م.",
   "{name}: no volume: it holds only {n} of its {m} sample points.": "{name}: لا حجم: لا يحوي إلا {n} من نقاط عيّناته الـ {m}.",
   "{p} % of it is over {d} m from the logs.": "{p} % منه أبعد من {d} م عن السجلات.",
-  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % منه أبعد من تباعد ثقب واحد ({s} م) عن السجلات."
+  "{p} % of it is over one hole spacing ({s} m) from the logs.": "{p} % منه أبعد من تباعد ثقب واحد ({s} م) عن السجلات.",
+  "{v} is logged in {n} holes, as another code is, over the most metres ({m} m).": "{v} مسجّل في {n} ثقوب، مثل رمز آخر، وعلى أكثر الأمتار ({m} م)."
 }

@@ -174,10 +174,11 @@ function altChoices(ctx) {
   const by = new Map();
   for (const r of ctx.alt || []) {
     if (isNotLogged(r.value) || isNotRecorded(r.value)) continue;
-    const k = String(r.value), e = by.get(k) || { holes: new Set(), rows: 0 };
-    e.holes.add(r.hole_id); e.rows++; by.set(k, e);
+    const k = String(r.value), e = by.get(k) || { holes: new Set(), rows: 0, m: 0 }, len = Number(r.to) - Number(r.from);
+    e.holes.add(r.hole_id); e.rows++; if (len > 0) e.m += len; by.set(k, e);
   }
-  return [...by].map(([code, e]) => ({ code, holes: e.holes.size, rows: e.rows })).sort((a, b) => b.holes - a.holes || a.code.localeCompare(b.code));
+  // TASKS.csv #4219 (Kendal review) — a tie on holes went to the first code by name (CHL, 87 m, over EP's 1,376 m in the same 5 holes): then the logged metres
+  return [...by].map(([code, e]) => ({ code, holes: e.holes.size, rows: e.rows, m: e.m })).sort((a, b) => b.holes - a.holes || b.m - a.m || a.code.localeCompare(b.code));
 }
 // TASKS.csv #4205 (Kendal review) — the card ended on 'Built: Alteration halo: CHL … see the messages under the sidebar' for a halo 99 % far from the logs. One halo's
 // record (modellingRuns.js runAlterationModel's params) -> the card's lines
@@ -204,8 +205,8 @@ export const ALTERATION = {
   expertPane: "alteration",
   feed: (ctx) => (altChoices(ctx).length ? null : tr("No alteration logged: an Alteration log is needed.")),
   suggest(ctx) {
-    const c = altChoices(ctx)[0];
-    return { value: c.code, reason: tr("{v} is logged in {n} holes, more than any other alteration.", { v: c.code, n: c.holes }) };
+    const [c, next] = altChoices(ctx);
+    return { value: c.code, reason: next?.holes === c.holes /* #4219 — not 'more than any other' on a tie */ ? tr("{v} is logged in {n} holes, as another code is, over the most metres ({m} m).", { v: c.code, n: c.holes, m: fmtNum(Math.round(c.m)) }) : tr("{v} is logged in {n} holes, more than any other alteration.", { v: c.code, n: c.holes }) };
   },
   choices: (ctx) => altChoices(ctx).map((c) => c.code),
   label: (k) => k,
