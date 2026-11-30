@@ -1600,6 +1600,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #4233 — X / Y at the .xyz doors: the CSV door's word match, never a constant column (lib/geophysColumns.js guessXyColumns); the substring
   // rule took 'GPSFix' for X and 'Lat_deg' for Y. A headerless file: Column 1, 2 (#3737)
   const xyGuess = (columns, rows, headerless = false) => (headerless ? { x: columns[0] || "", y: columns[1] || "" } : guessXyColumns(columns, rows));
+  // TASKS.csv #4241 (Kendal review) — a Geosoft .xyz with several radiometric channels took one per pass (and a second pass could only replace the first): the
+  // CSV door's channel boxes and ratio tick (#2395), each ticked channel its own 'file · channel' survey, from one read of the file
+  const xyzChannels = (columns, headerless) => { if (headerless) return {}; const vc = guessGeophysColumns(columns).valueCandidates || []; if (!isMultiRadiometric(vc)) return {}; const ch = radiometricChannels(vc); return { channels: ch.map((c) => c.col), channelPick: ch.map((c) => c.col), channelRatios: ratioJobs(ch).length > 0 }; };
   // TASKS.csv #1583 — the rover readings' signal quality (a GEM sq column) and an along-line despike, chosen in the picker:
   // a quality floor of 50 (the base-station reader's) when the file has such a column, the despike off until ticked
   // TASKS.csv #1351 — a CSV too big to read whole: its header and first rows choose the columns, the reading count is estimated from
@@ -1617,7 +1620,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const confirmStreamed = async () => {
     const p = xyzPending, st = p.stream;
     if (!p.xCol || !p.yCol || !p.valueCol) { setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") }); return; }
-    const keep = [...new Set([p.xCol, p.yCol, p.zCol, p.valueCol, p.lineCol, p.fidCol, p.labelCol, p.sqCol].filter(Boolean))];
+    const keep = [...new Set([p.xCol, p.yCol, p.zCol, p.valueCol, p.lineCol, p.fidCol, p.labelCol, p.sqCol, ...(p.channels || [])].filter(Boolean))]; // channels: #4241
     const label = tr("Reading {name}", { name: p.fileName });
     setXyzPending((q) => (q ? { ...q, streaming: true } : q));
     try {
@@ -1653,7 +1656,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const g = guessXyzChannels(columns, sample), estimate = Math.round((sample.length / Math.max(1, head.length)) * file.size);
         const { x: gx, y: gy } = xyGuess(columns, sample, headerless); // #4154 — the read-whole guesses (#3737, #3208); #4233
         if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
-        setXyzPending({ fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns),
+        setXyzPending({ fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns), ...xyzChannels(columns, headerless) /* #4241 */,
           stream: { file, kind: "xyz", columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } });
         setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
         return;
@@ -1678,6 +1681,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         header: gemHeaderInfo(text), // #610 — survey date / UTC offset, for matching base-station files
         headerEpsg: gemHeaderEpsg(text) || geosoftHeaderEpsg(text), // #1329; a Geosoft header: #2832
         ...cleaningDefaults(columns), // #1583
+        ...xyzChannels(columns, headerless), // #4241
       });
     } catch (err) {
       setXyzError({ info: false, text: tr("Could not parse {name}: {message}", { name: file.name, message: err.message }) });
@@ -1875,7 +1879,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const cleanedRows = cleaned.rows;
     // TASKS.csv #2395 — a multi-channel radiometric file: one survey per ticked channel (file · channel), and the eU/eTh, K/eTh ratios
     const rad = xyzPending.channels ? radiometricChannels(xyzPending.channels) : null;
-    const jobs = rad && xyzPending.source === "csv" ? [
+    const jobs = rad ? [ // #4241 — an .xyz file's channels too
       ...tickedChannels(xyzPending.channels, xyzPending.channelPick).map((c) => ({ src: channelKey(fileName, c.col), col: c.col, method: c.method })), // #2081 any kind of measurement; #2840 a column added under Value
       ...(xyzPending.channelRatios ? ratioJobs(rad).map((r) => ({ src: channelKey(fileName, r.label), ratio: r, method: r.method })) : []),
     ] : null;
@@ -1884,19 +1888,20 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const asPoints = (srcRows, col, src) => rowsToGeophysPoints(srcRows, { x: xCol, y: yCol, z: zCol, value: col, line: xyzPending.lineCol, fid: xyzPending.fidCol, label: xyzPending.labelCol })
       .map((r) => ({ ...r, _src: src }))
       .filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value));
-    let mapped = jobs
-      ? jobs.flatMap((j) => (j.ratio ? asPoints(cleanedRows.map((r) => ({ ...r, __ratio: ratioOf(r, j.ratio) })), "__ratio", j.src) : asPoints(cleanedRows, j.col, j.src)))
-      : xyzPending.source === "csv"
-      ? asPoints(cleanedRows, valueCol, fileName)
-      : cleanedRows
+    // an .xyz file's rows: its own line ids (#327); 'Tie nnnn' is labelled as it is, not 'Line Tie nnnn' (#4237)
+    const xyzPoints = (srcRows, col, src) => srcRows
       .map((r) => ({
         // TASKS.csv #365 — no z column means "elevation not recorded" (null), not the mean collar elevation.
-        x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[valueCol],
-        label: r._line !== null && r._line !== undefined ? `Line ${r._line}` : undefined,
+        x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[col],
+        label: r._line !== null && r._line !== undefined ? (/^tie\s/i.test(String(r._line)) ? String(r._line) : `Line ${r._line}`) : undefined,
         ...(r._line !== null && r._line !== undefined ? { line: String(r._line) } : {}), // #327
-        _src: fileName,
+        _src: src,
       }))
       .filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value));
+    const pointsOf = xyzPending.source === "csv" ? asPoints : xyzPoints;
+    let mapped = jobs
+      ? jobs.flatMap((j) => (j.ratio ? pointsOf(cleanedRows.map((r) => ({ ...r, __ratio: ratioOf(r, j.ratio) })), "__ratio", j.src) : pointsOf(cleanedRows, j.col, j.src)))
+      : pointsOf(cleanedRows, valueCol, fileName);
     // TASKS.csv #538 (found testing) — a GPS rover logs X = Y = 0 while it has no fix (Lawyers 2021-06-19: 5 readings,
     // 0 satellites); taken as real they sat 6,000 km from the survey and made its extent (and any grid) absurd.
     const noFix = mapped.filter((r) => r.x === 0 && r.y === 0).length;
@@ -1950,7 +1955,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const replacedN = replaceSurveyPoints(rows, mapped).replaced; // #600 — re-import replaces, does not double
     setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, mapped).rows }));
     if (jobs) for (const j of jobs) if (j.method && SURVEY_METHODS[j.method] && !geophysSurveys[keyOf(j.src)]?.method) updateGeophysSurvey(keyOf(j.src), surveyMetaFor(j.method, mapped.filter((r) => r._src === keyOf(j.src)).map((r) => r.value))); // #2395; #3323; a channel whose name says nothing: #2081
-    if (!jobs && valueCol !== NO_VALUE /* #3447 — no value, no method to guess */) { const g = methodWithHint(guessSurveyMethodFrom(valueCol, mapped.map((r) => r.label), { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint) /* #3400 */; if (g && !geophysSurveys[keyOf(fileName)]?.method) updateGeophysSurvey(keyOf(fileName), surveyMetaFor(g, mapped.map((r) => r.value))); } // #1151; hints: #1586; #3323
+    if (!jobs && valueCol !== NO_VALUE /* #3447 — no value, no method to guess */) { const g = methodWithHint(guessSurveyMethodFrom(valueCol, mapped.map((r) => r.label), { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint) /* #3400 */; const m0 = geophysSurveys[keyOf(fileName)]; if (g && (!m0?.method || (replacedN && (m0.fromColumn ? m0.fromColumn !== valueCol : m0.unitsGuessed)))) updateGeophysSurvey(keyOf(fileName), { ...surveyMetaFor(g, mapped.map((r) => r.value)), fromColumn: valueCol }); } // #1151; hints: #1586; #3323; #4241 — a replace from another column (fromColumn) re-sets a guessed method and unit
     if (valueCol === NO_VALUE) { updateGeophysSurvey(keyOf(fileName), { positionsOnly: true, units: "" }); reprojectNote += " " + tr("Positions only: it has no measured value, so every point is drawn in one colour and the survey cannot be gridded or inverted."); } // TASKS.csv #3447
     if (replacedN) reprojectNote += tr(" Replaced the {replacedN} point(s) of the earlier import of this file.", { replacedN: replacedN.toLocaleString() });
     const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey
