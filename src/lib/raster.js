@@ -960,7 +960,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
   const srcLabelTr = Number.isFinite(overrideEpsg) ? tr("the Source CRS you set") : sideUsed ? tr("the CRS in \"{file}\"", { file: sideCrs.from }) : tr("this file's own CRS tag");
   const SrcLabelTr = Number.isFinite(overrideEpsg) ? tr("The Source CRS you set") : sideUsed ? tr("The CRS in \"{file}\"", { file: sideCrs.from }) : tr("This file's own CRS tag");
 
-  let crsNote = "", tiedGrid = null;
+  let crsNote = "", tiedGrid = null, crsAssumed = false; // crsAssumed: #4158 (6) - the file named no CRS, so the note that says what was assumed must stay in view
   const sideNote = sideUsed ? " " + tr("CRS EPSG:{epsg} from \"{file}\".", { epsg: sideCrs.epsg, file: sideCrs.from }) : ""; // #2830
   // TASKS.csv #2587 / #2322 — a local-grid project tied to a real CRS: a file with a CRS comes INTO the grid through the tie
   const tied = tie && srcEpsg && !projEpsg && parsed.pixels && tieReaches(tie, srcEpsg) ? tieImageToLocal({ xmin: parsed.bbox[0], ymin: parsed.bbox[1], xmax: parsed.bbox[2], ymax: parsed.bbox[3], ...parsed.pixels }, tie, srcEpsg, maxSide) : null;
@@ -1012,6 +1012,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
     // at all, which is the same silence #287 is about — say which assumption is being made.
     crsNote = ` ${srcLabel[0].toUpperCase()}${srcLabel.slice(1)} says EPSG:${srcEpsg}, but this project has no EPSG set, so nothing could be cross-checked or reprojected — the raster is assumed to already be in the project's EPSG. Set the project CRS and import it again if it doesn't line up.`;
   } else if (!srcEpsg) {
+    crsAssumed = true;
     crsNote = isGxf
       ? " No CRS was given and GXF headers carry no CRS tag, so the grid's own coordinates are assumed to already be in the project's EPSG — if they're not, set \"Source CRS\" and import it again."
       : " This file has no readable CRS tag and no Source CRS was set, so its own coordinates are assumed to already be in the project's EPSG — if they're not, set \"Source CRS\" and import it again.";
@@ -1059,7 +1060,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
       msg += " " + (kc === "#ffffff" ? tr("{p} % of the picture is white background, shown transparent (the raster card can turn this off).", { p: pct }) : tr("{p} % of the picture is black background, shown transparent (the raster card can turn this off).", { p: pct }));
     }
   }
-  return { raster: { name: parsed.name, bbox, dataUrl, elevation: defaultElevation, ...(grid ? { grid } : {}), ...colour, ...key }, msg: msg + (isGxf ? "" : reducedImportNote(parsed.width, parsed.height, keepDetail)) };
+  return { raster: { name: parsed.name, bbox, dataUrl, elevation: defaultElevation, ...(grid ? { grid } : {}), ...colour, ...key }, msg: msg + (isGxf ? "" : reducedImportNote(parsed.width, parsed.height, keepDetail)), crsAssumed };
 }
 
 // TASKS.csv #203 — "We need options to export the generated SRTM, at least to geotiff." Once a

@@ -35,13 +35,13 @@ export function StepBar({ steps, at, onAt, label, reachAll = false }) {
   return (
     <div role="list" aria-label={label} style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid var(--color-border)", background: "var(--color-bg-subtle)" }}>
       {steps.map((s, i) => {
-        const on = i === at, done = i < at;
+        const on = i === at, done = i < at && !s.skipped; // skipped: a step the user passed over shows a dash, not the tick of a step done (#4158 (10)); it can still be gone back to
         return (
           <div key={s.key} role="listitem" aria-current={on ? "step" : undefined} style={{ flex: i < steps.length - 1 ? 1 : "none", display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-base)", color: on ? "var(--color-text)" : "var(--color-text-muted)", fontWeight: on ? 600 : 400 }}>
-            {(() => { const open = done || (reachAll && !on); const Chip = open ? "button" : "span"; return (
+            {(() => { const open = i < at || (reachAll && !on); const Chip = open ? "button" : "span"; return (
             <Chip {...(open ? { type: "button", onClick: () => onAt(i), "aria-label": s.label } : {})} style={{ width: 22, height: 22, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-sm)", cursor: open ? "pointer" : "default", padding: 0, font: "inherit",
               background: on ? "var(--btn-primary-bg)" : "var(--color-bg)", color: on ? "var(--btn-primary-text)" : done ? "var(--color-success-fg)" : "var(--color-text-muted)",
-              border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : done ? "var(--color-success-fg)" : "var(--color-border-light)"}` }}>{done ? "✓" : i + 1}</Chip>); })()}
+              border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : done ? "var(--color-success-fg)" : "var(--color-border-light)"}` }}>{done ? "✓" : i < at ? "–" : i + 1}</Chip>); })()}
             {s.label}{i < steps.length - 1 && <span style={{ flex: 1, height: 1, background: "var(--color-border-light)", marginInlineStart: 6 }} />}
           </div>
         );

@@ -1190,7 +1190,7 @@ export function StoreProvider({ children }) {
   const setProjectCurrency = useCallback((currency) => setProject((p) => { const { currency: _old, ...rest } = p; const c = String(currency ?? "").trim().slice(0, 8); return c ? { ...rest, currency: c } : rest; }), []);
   // TASKS.csv #4165 (store grant: Main's row) — the planned holes' drawn width in px (lib/plannedHoleWidth.js), kept with the project; the default (1) removes it
   const setProjectPlannedHoleWidth = useCallback((w) => setProject((p) => { const { plannedHoleWidth: _old, ...rest } = p; const n = clampPlannedWidth(w); return n === PLANNED_WIDTH_DEFAULT ? rest : { ...rest, plannedHoleWidth: n }; }), []);
-  const setProjectDataCredit = useCallback((dataCredit) => setProject((p) => { const { dataCredit: _old, ...rest } = p; return dataCredit ? { ...rest, dataCredit: String(dataCredit) } : rest; }), []);
+  const setProjectDataCredit = useCallback((dataCredit) => setProject((p) => { const { dataCredit: _old, ...rest } = p; return dataCredit && String(dataCredit).trim() ? { ...rest, dataCredit: String(dataCredit) } : rest; /* #4155: a blank field removes it */ }), []);
   const setDrillRates = useCallback((rates) => setProject((p) => ({ ...p, drillRates: (typeof rates === "function" ? rates(p.drillRates || {}) : rates) || null })), []); // TASKS.csv #2581 — $/m per hole type, kept with the project (a function: from the latest rates)
   // TASKS.csv #3962 (P3) — the drill programs (inputs and versions), kept with the project like the drill rates: project.drillPrograms = [...] (an older project has none: read as [])
   const setDrillPrograms = useCallback((progs) => setProject((p) => ({ ...p, drillPrograms: (typeof progs === "function" ? progs(p.drillPrograms || []) : progs) || [] })), []);

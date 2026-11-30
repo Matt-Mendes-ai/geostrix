@@ -1526,6 +1526,7 @@ export default function LayoutModule() {
         <label style={{ display: "block", marginTop: 14, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }} title={tr("Printed as {project} on every sheet (title and title block) and as the PDF's title. Blank: the file's name; saving or renaming the file does not change it.")}>{/* TASKS.csv #3611 / #3612 */}
           {tr("Project title")}<input type="text" value={project?.title ?? ""} placeholder={project?.name || ""} onChange={(e) => setProjectTitle(e.target.value)} style={{ ...inp, marginTop: 4 }} aria-label={tr("Project title")} />
         </label>
+        <DataCreditField style={{ marginTop: 10, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }} inputStyle={{ ...inp, marginTop: 4 }} />{/* TASKS.csv #4155 — printed by {credits}; the same field as Maps > Project CRS */}
         {!sel && multiSelected.size <= 1 && ( /* TASKS.csv #993 — the page's interactions, said once where they are used */
           <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 14 }}>
             {elements.length ? (<>{tr("Click an element to edit it, Ctrl+click for several.")}<MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("Drag handles to resize (Shift keeps the shape, Alt ignores guides); arrows nudge 1 mm, Shift+arrow 10 mm.")}</MoreFold></>) : tr("The sheet is empty: pick a sheet on the page.")}{/* #3939 */}

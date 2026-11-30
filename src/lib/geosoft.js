@@ -197,6 +197,8 @@ export function parseXYZ(text) {
     }
     const lineMatch = trimmed.match(/^Line\s+(\S+)/i);
     if (lineMatch) { currentLine = lineMatch[1]; continue; }
+    const tieMatch = trimmed.match(/^Tie\s+(\S+)\s*$/i); // TASKS.csv #4158 (9) - a tie line's header is a header, not a reading (seven of them were counted as rows of the Kendal magnetic file)
+    if (tieMatch) { currentLine = `Tie ${tieMatch[1]}`; continue; }
     const toks = xyzTokens(trimmed); // #1351
     if (!columns) {
       if (isNameRow(toks)) { plainHeader = toks; continue; } // a plain line of column names: a header candidate, never a data row

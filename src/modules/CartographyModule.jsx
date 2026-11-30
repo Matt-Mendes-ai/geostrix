@@ -18,6 +18,7 @@ import { useStore } from "../lib/store.jsx";
 import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components/Ribbon.jsx";
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2
 import MoreFold from "../components/MoreFold.jsx";
+import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
 import CrsPicker from "../components/CrsPicker.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
@@ -320,6 +321,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
               )
             )}
             </>) }]} />
+            <DataCreditField style={{ ...note, marginTop: 12 }} inputStyle={{ ...selectStyle, marginTop: 4 }} />{/* TASKS.csv #4155 — the project's data credit, typed once */}
             {project.crsSet !== false && project.epsg && <MoreFold summary={tr("Mine grid beside this CRS…")} data-more-minegrid=""><React.Suspense fallback={null}><MineGridPanel /></React.Suspense></MoreFold>}{/* #2586 — a mine grid beside the CRS */}
           </>
         )}
