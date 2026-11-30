@@ -57,6 +57,7 @@ import { codeOverlap, otherCodeSystem } from "../lib/codeOverlap.js"; // TASKS.c
 import { densityUnitDoubt } from "../lib/densityNote.js"; // TASKS.csv #3529
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 
 
 export const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — above the other dialogs (60), below the CRS question (64)
@@ -570,7 +571,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
       </div>
     ) },
   ];
-  const heading = tr("Import {fileName}", { fileName: modal.fileName });
+  const heading = tr("Import {fileName}", { fileName: modalShown(modal) }) /* #4162 */;
   return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} reachAll width="min(760px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
     help={<DialogHelpCard page={modal.target === "sg" ? "import-density" : "import-drillholes"} lines={[tr("Rows with no hole id, depth or value are left out: Data QC counts them.")]} />} />;
 }

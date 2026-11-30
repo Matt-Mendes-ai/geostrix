@@ -10,6 +10,7 @@ import { readZipEntries } from "./shapefile.js";
 import { toCsv, parseTableFile, parseTableText } from "./tabular.js";
 import { stackedHeader, stackTables, isIntervalTable, holeColumnIndex } from "./stackedHeader.js"; // TASKS.csv #4146
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { sheetDisplayName } from "./shownName.js"; // TASKS.csv #4162
 
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const unxml = (s) => String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) =>
@@ -120,7 +121,7 @@ export async function xlsxToCsvFiles(bytes, workbookName) {
   return list.map((p) => {
     // and the file's own name when the sheet carries it (it read 'X - X.csv' in the dialog, the notices and every row's source file); the sheet name stays after ' - ' otherwise: the import guesses the layer from it
     const name = p.merged && p.merged.sheets.length > 1 ? `${base} - assays.csv` : p.sheet === base ? `${base}.csv` : `${base} - ${p.sheet}.csv`;
-    return { name, sheet: p.sheet, rows: p.data.length, text: toCsv({ fields: p.headers, data: p.data }), ...(p.merged ? { merged: p.merged } : {}) };
+    return { name, display: sheetDisplayName(workbookName, p.merged && p.merged.sheets.length > 1 ? "assays" : p.sheet), sheet: p.sheet, rows: p.data.length, text: toCsv({ fields: p.headers, data: p.data }), ...(p.merged ? { merged: p.merged } : {}) };
   });
 }
 

@@ -14,6 +14,7 @@ import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2391 — the row fi
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
+import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 
 const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — as the column matching's: above the other dialogs (60), below the CRS question (64)
 
@@ -422,7 +423,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
       </div>
     ) },
   ];
-  const heading = tr(modal.isPxrf ? "Import pXRF: {fileName}" : "Import assays: {fileName}", { fileName: modal.fileName });
+  const heading = tr(modal.isPxrf ? "Import pXRF: {fileName}" : "Import assays: {fileName}", { fileName: modalShown(modal) }) /* #4162 */;
   return <StepDialog title={heading} onClose={onCancel} steps={flow} at={at} onAt={setAt} reachAll width="min(720px, 94vw)" zIndex={Z_IMPORT} /* TASKS.csv #3688 — above Data QC and the other dialogs (all 60) */
     help={<DialogHelpCard page="import-assays" lines={[tr("A blank is not zero: it is left out of grades.")]} />} />;
 }

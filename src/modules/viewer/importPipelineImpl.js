@@ -85,6 +85,7 @@ import { MACPASS_CREDIT } from "../../lib/sampleCredits.js"; // TASKS.csv #3496
 import { isTable } from "../../lib/rowTable.js"; import { publishedLayers } from "../../lib/tableFields.js"; // TASKS.csv #3140 step 2 — a big log layer held as columns
 import { busyUntilQuiet } from "../../lib/busyUntilQuiet.js"; // TASKS.csv #3539
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
+import { sheetFile, fileShown } from "../../lib/shownName.js"; // TASKS.csv #4162
 
 // TASKS.csv #3496 — the sample files whose dip sign the sample itself states (negative = down, with real up-holes: positive dips), by File object: the queue
 // goes in unseen on them although a dip is above 0 (#335 asks otherwise). Nothing a user drops is in it.
@@ -215,7 +216,7 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, notice("{name}: {features} added to Map layers (left panel; remove or hide it there), {crsNote}{v2}. Lines and polygons are map data, not drillhole tables.", { name: file.name, features: featureCountText(layer.features.length, layer.geomType) /* #1116 */, crsNote: layer.crsNote, v2: live.terrain ? tr(", draped on the terrain") : "" })]);
   };
   // one wording for a file the parser could not read (#4097: three places, one string)
-  const unreadNotice = (file, err) => notice("{name}: couldn't read {v}.", { name: file.name, v: err ? "file (" + err + ")" : tr("— no rows found") });
+  const unreadNotice = (file, err) => notice("{name}: couldn't read {v}.", { name: fileShown(file), v: err ? "file (" + err + ")" : tr("— no rows found") });
   const isMapGeometry = (meta) => meta?.vector && meta.vector.geomType && meta.vector.geomType !== "point";
   // TASKS.csv #4097 — a point map file with no hole column (a survey's station shapefile, found live in #4056): its dialog offered Geophysics >
   // Point survey, which reads no shapefile, so nothing happened. It goes to Map layers as points, as Geological Mapping imports it.
@@ -247,7 +248,7 @@ export function makeImportPipeline(ctx, h) {
       const codeGuess = codeColumnGuess(target, headers, data, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889 — no name matched: the file's one code column, said as a guess
       const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
       setImportModal({ ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "" });
-      if (meta?.note) setNotices((p) => [...p, `${file.name}:${meta.note}`]);
+      if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
     }, chosenLayer);
   };
   // TASKS.csv #288 — {file, forceTarget, options} while the layer picker is open, null otherwise.
@@ -1193,7 +1194,7 @@ export function makeImportPipeline(ctx, h) {
     requestModuleAction("import-assay-file", { files, returnTo: mode === "surface" && surfaceOnly ? "surface" : null }); // #1652 — all of them, in turn
     const surface = surfaceHandoffRef.current.has(files[0].name); surfaceHandoffRef.current.clear();
     setNotices((p) => [...p, surface ? notice("{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }) /* #2268 */ : notice("{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }), // the way out: #2185
-      ...(files.length > 1 ? [notice("{n} more assay file(s) follow in the Geochem import, one after another: {list}.", { n: files.length - 1, list: files.slice(1).map((f) => f.name).join(", ") })] : [])]);
+      ...(files.length > 1 ? [notice("{n} more assay file(s) follow in the Geochem import, one after another: {list}.", { n: files.length - 1, list: files.slice(1).map((f) => fileShown(f)).join(", ") })] : [])]);
   };
   // TASKS.csv #4164 — the dialog's "Assays" answer to "What is this?": the file goes to the Geochem assay import (when a drop is running, at the queue's end, as any assay table)
   const importAsAssays = (file) => { assayHandoffRef.current.push(file); if (!importActiveRef.current) handOverAssays(); };
@@ -1233,20 +1234,20 @@ export function makeImportPipeline(ctx, h) {
     // sample five builds, every hole desurveyed twice). A single file builds at once, as before. Each file restarts the hold's 30 s guard.
     if (total > 1) buildDefer?.hold?.();
     const doneCount = total - importQueueRef.current.length; // this file counts as "now processing"
-    setTaskProgress?.({ label: `Importing files (${doneCount}/${total}): ${file.name}`, pct: Math.round((doneCount / total) * 100) });
+    setTaskProgress?.({ label: `Importing files (${doneCount}/${total}): ${fileShown(file)}`, pct: Math.round((doneCount / total) * 100) });
     parseVectorFile(file, (data, err, meta) => {
       // TASKS.csv #288 — a multi-layer .zip/.gpkg in a multi-file drop opens the picker and pauses the
       // queue here; the picker's own onPick/onCancel resumes it (openImportModal -> mapping modal ->
       // commitImport/cancel -> processImportQueue), so the queue can't advance past an unanswered
       // question or double-import the same file.
-      if (meta?.layerOptions) { logQueue(file.name, "asked"); setLayerPicker({ file, options: meta.layerOptions }); return; } // logQueue: #3071
-      if (err || !data || !data.length) { logQueue(file.name, "unread"); setNotices((p) => [...p, unreadNotice(file, err)]); processImportQueue(); return; }
-      if (isMapGeometry(meta)) { logQueue(file.name, "map"); sendToMapLayers(file, meta.vector).then(() => processImportQueue()); return; } // #609; the queue goes on when this one is done (#3957)
+      if (meta?.layerOptions) { logQueue(fileShown(file), "asked"); setLayerPicker({ file, options: meta.layerOptions }); return; } // logQueue: #3071
+      if (err || !data || !data.length) { logQueue(fileShown(file), "unread"); setNotices((p) => [...p, unreadNotice(file, err)]); processImportQueue(); return; }
+      if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then(() => processImportQueue()); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
-      if (meta?.note) setNotices((p) => [...p, `${file.name}:${meta.note}`]);
+      if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
       if (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data)) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); // #1350 — to the Geochem import when the queue is done; #2016
-        logQueue(file.name, "geochem"); // #3071
+        logQueue(fileShown(file), "geochem"); // #3071
         processImportQueue();
         return;
       }
@@ -1285,17 +1286,17 @@ export function makeImportPipeline(ctx, h) {
         const comp = companionLayer(target, headers);
         const extras = target === "collars" ? [] : target === "survey" ? surveyMethodFields(headers, data) /* #2187 */ : queueExtraFields(target, headers, data, mapping, modalData, [modalData.perRowEpsgCol, comp?.column].filter(Boolean)); // #3544 (C2): the dialog's preset less these, not a second scan
         askCrsForCollars(modalData).then(() => new Promise((r) => setTimeout(r, 0)) /* #3544 (C1): the commit in its own task, not the parse's */).then(async () => {
-          logQueue(file.name, "imported"); // #3071
+          logQueue(fileShown(file), "imported"); // #3071
           await commitImportData({ ...modalData, customFields: extras, unseen: true }); // #615; unseen: #715 — no dialog, so its defaults are assumptions
           if (comp) await commitImportData({ ...modalData, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true });
           const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
-          if (said.length) setNotices((p) => [...p, `${file.name}: ${said.join("; ")}.`]);
+          if (said.length) setNotices((p) => [...p, `${fileShown(file)}: ${said.join("; ")}.`]);
           processImportQueue();
         });
       } else {
         const remaining = importQueueRef.current.length;
-        logQueue(file.name, "asked"); // #3071 — the dialog's Import or Cancel says which
-        setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name });
+        logQueue(fileShown(file), "asked"); // #3071 — the dialog's Import or Cancel says which
+        setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name, ...(file.shownName ? { shownName: remaining ? `${file.shownName} (${remaining} more queued)` : file.shownName } : {}) }); // shownName: #4162
       }
     });
   };
@@ -1442,7 +1443,7 @@ export function makeImportPipeline(ctx, h) {
           const { xlsxToCsvFilesAsync, mergedNote } = await import("../../lib/xlsx.js"); // #552; in a worker: #1671
           const sheets = await xlsxToCsvFilesAsync(new Uint8Array(await f.arrayBuffer()), f.name);
           setNotices((p) => [...p, notice("{name}: {sheets} sheet(s) with data — {v}. Each is imported like a CSV.", { name: f.name, sheets: sheets.length, v: sheets.map((s) => `${s.sheet} (${s.rows})`).join(", ") })]);
-          sheets.forEach((s) => expanded.push(new File([s.text], s.name, { type: "text/csv" })));
+          sheets.forEach((s) => expanded.push(sheetFile(s))); // #4162 — the key is the name, the workbook and sheet are what is shown
           { const m = sheets.find((x) => x.merged)?.merged; const mn = m ? mergedNote(m) : ""; if (mn) setNotices((p) => [...p, `${f.name}: ${mn}`]); } // TASKS.csv #4146 — the hole sheets read as one table, the QAQC / statistics sheets left out
         } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: could not read the workbook ({message}).", { name: f.name, message: err.message }))]); }
       }
