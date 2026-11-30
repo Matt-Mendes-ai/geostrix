@@ -183,7 +183,7 @@ export default [
       { name: "Re-run", what: "Runs the checks again on the data as it is now." },
     ],
     warnings: [
-      { says: "No survey station between 0 m and 339 m (68% of the hole; the stations are usually 3 m apart): the path there is interpolated between the two stations, not measured.", do: "Find the missing stations, or accept that part as interpolated.", more: "A gap is listed when it is over 50 m and over five times the hole's usual spacing. A survey that stops short of the hole's end has its own warning." },
+      { says: "No survey station between 0 m and 339 m (68% of the hole): the path there is interpolated, not measured.", do: "Find the missing stations, or accept that part as interpolated.", more: "A gap is listed when it is over 50 m and over five times the hole's usual spacing, or over 100 m and a quarter of the hole. A survey that stops short of the hole's end has its own warning." },
       { says: "Dogleg 4.2° over 10 m between 150 m and 160 m", do: "Check those stations for a typo or a bad shot; a real deflection is fine.", more: "Close stations scale a small angle into a large rate, so the rate is taken over at least 10 m." },
       { says: "No lithology, alteration, vein, structure or other log is in the project", more: "There are no logged contacts to model from.", do: "Import the logs, or model from assays and shells only." },
       { says: "37 unsampled gap(s) of more than 5 m lie between samples inside the sampled range", do: "Check the lab's sample list for those metres." },

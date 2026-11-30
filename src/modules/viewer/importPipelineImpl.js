@@ -89,6 +89,7 @@ import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 // goes in unseen on them although a dip is above 0 (#335 asks otherwise). Nothing a user drops is in it.
 const STATED_DIPS = new WeakSet();
 const STATED_AZ = new WeakSet(); // TASKS.csv #4094 — a sample survey whose azimuth_grid is the stated north: the other north columns beside it are kept, not asked about
+const SAMPLE_FILES = new WeakSet(); // TASKS.csv #4153 — a bundled sample's files: a queued one is not stopped to ask its north (the user did not make the file)
 
 // TASKS.csv #3692 — a survey or an interval log whose deepest depth per hole is about 3.28 times the collar length: probably feet (the dialog says so above Units)
 const depthUnitOf = (target, mapping, rows, collars) => {
@@ -373,7 +374,11 @@ export function makeImportPipeline(ctx, h) {
     const m = skipBlankValue(mapping, headers, rows);
     return ov ? { target, mapping: m, guessNote: ov } : { target, mapping: m };
   };
-  const azRefFor = (target, headers, rows) => { const d = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, rows) : null; if (d?.tools && !d.ref) return { azimuthToolsCol: d.col }; /* #3209 */ return d?.ref ? { azimuthRef: d.ref, azimuthRefFrom: d.col, ...(d.also ? { azimuthRefAlso: d.also } : {}), ...(d.share ? { azimuthRefShare: d.share } : {}) /* #3734 */ } : {}; }; // also: #2154
+  // TASKS.csv #4153 (Kendal review) — the north this project's earlier import of the same kind recorded (#3588 (6)): the default when the file does not say, so the question is asked once
+  const keptNorth = (target) => { const k = importStateRef.current?.project?.azimuthNorth?.[target]; return k?.ref ? { azimuthRef: k.ref, ...(k.date ? { azimuthDate: k.date } : {}) } : {}; };
+  // a table with azimuths, no north stated in the file and none recorded: the dialog asks (a queued one opens it)
+  const northToAsk = (target, mapping) => AZ_TARGETS.has(target) && (target !== "collars" || !!mapping?.azimuth) && !keptNorth(target).azimuthRef;
+  const azRefFor = (target, headers, rows) => { const d = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, rows) : null; if (d?.tools && !d.ref) return { azimuthToolsCol: d.col }; /* #3209 */ return d?.ref ? { azimuthRef: d.ref, azimuthRefFrom: d.col, ...(d.also ? { azimuthRefAlso: d.also } : {}), ...(d.share ? { azimuthRefShare: d.share } : {}) /* #3734 */ } : AZ_TARGETS.has(target) ? keptNorth(target) : {}; }; // also: #2154
   // TASKS.csv #2015 — a survey sheet's corrected azimuth column (grid when filled, else true north) is the one read
   const azColFor = (target, headers, rows, mapping) => { if (target === "structure" && mapping?.value) return { ...mapping, value: fullestTypeColumn(headers, rows, mapping.value) }; /* #2188 — the fullest of several *_StrucType columns */ if (target !== "survey" && target !== "collars") return mapping; /* collars: #2154 (Azimuth_MAG beside Azimuth_TRUE) */ const d = detectAzimuthRef(headers, rows); return d?.azimuthCol ? { ...mapping, azimuth: d.azimuthCol } : mapping; };
   // TASKS.csv #2341 — the file's columns this import did not read, named in the notice ("Add one under Extra fields to keep it")
@@ -844,7 +849,7 @@ export function makeImportPipeline(ctx, h) {
           ? tr(" {n} station(s) in {h} hole(s) point upward (a negative dip, read with positive = down): upholes, or a sign error in the file?", { n: up.length, h: upHoles.size })
           : tr(" {n} station(s) in {h} hole(s) point upward (a positive dip, read with negative = down): upholes, or a sign error in the file?", { n: up.length, h: upHoles.size });
         // TASKS.csv #3756 (1) — a stretch with no survey station (DH-23-299: 0 m, then 339 m) is said here too, not only when Data QC is opened
-        const sg = surveyGapsOfRows(rows);
+        const sg = surveyGapsOfRows(rows, new Map((importStateRef.current.collars || []).map((c) => [c.hole_id, Number(c.length)]))); // the lengths: #4153
         if (sg) svExtraNote += tr(" {n} hole(s) have a stretch with no survey station (the widest: {id}, {a}–{b} m): the path there is interpolated, not measured. Data QC lists them.", { n: sg.holes, id: sg.widest.hole_id, a: Math.round(sg.widest.from), b: Math.round(sg.widest.to) });
         const surveyed = new Set(replaced.rows.map((r) => r.hole_id)), cols = importStateRef.current.collars || [];
         const none = cols.filter((c) => !surveyed.has(c.hole_id)).map((c) => c.hole_id);
@@ -1253,7 +1258,7 @@ export function makeImportPipeline(ctx, h) {
       // #1647 — a stated north: true is converted unseen; magnetic (needs a date) or a mix of norths opens the dialog
       const azSeen = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, data) : null;
       const azDetected = azSeen?.also && STATED_AZ.has(file) && azSeen.ref === "grid" ? { ...azSeen, also: undefined } : azSeen; // #4094 — a sample's stated grid north: the other north columns are kept, not asked about
-      const azOk = !azDetected || (!azDetected.mixed && azDetected.ref !== "magnetic" && !azDetected.hint && !azDetected.also); // hint (#2015): gyros only, no corrected column: asked; also (#2154): two azimuth columns, asked
+      const azOk = !azDetected ? !northToAsk(target, mapping) || SAMPLE_FILES.has(file) /* #4153 */ : (!azDetected.mixed && azDetected.ref !== "magnetic" && !azDetected.hint && !azDetected.also); // hint (#2015): gyros only, no corrected column: asked; also (#2154): two azimuth columns, asked
       const guarded = guardGuess(target, mapping, headers, data, file.name); // #1649 — never unseen into another file's log
       // TASKS.csv #2893 — never unseen into a code layer whose codes this file shares none of (another code system: the dialog says so)
       const otherCodes = !LAYER_META[target]?.numeric && otherCodeSystem(codeOverlap(importStateRef.current.layers?.[target], data, mapping.value, mapping.hole_id));
@@ -1549,7 +1554,7 @@ export function makeImportPipeline(ctx, h) {
     setSampleLoading(true);
     try {
       const files = await loadSampleFiles(S.dir, S.files, { optional: S.optional || [] }); // optional: #3100
-      for (const f of files) { if (S.dipsStated?.includes(f.name)) STATED_DIPS.add(f); /* #3496 */ if (S.azStated?.includes(f.name)) STATED_AZ.add(f); /* #4094 */ }
+      for (const f of files) { SAMPLE_FILES.add(f); /* #4153 */ if (S.dipsStated?.includes(f.name)) STATED_DIPS.add(f); /* #3496 */ if (S.azStated?.includes(f.name)) STATED_AZ.add(f); /* #4094 */ }
       if (hasLithology(files.map((f) => f.name))) sampleLithOnly.begin(); // TASKS.csv #4039 — a sample with a lithology log opens showing Lithology only; the other layers load hidden (ended with its queue)
       const downloaded = S.noticeDownloaded && (await sampleStatus())[which] === "downloaded"; // #3100
       // TASKS.csv #617 — the sample's CRS is known: set it when the project's CRS was never chosen, instead of

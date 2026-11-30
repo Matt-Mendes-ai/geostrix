@@ -24,6 +24,7 @@ import { surveyAzimuthDipAt } from "./desurvey.js"; // TASKS.csv #1109
 import { surveyMethodByHole } from "./surveyMethod.js"; // TASKS.csv #2494
 import { surveyGapFinder } from "./surveyGaps.js"; // TASKS.csv #3730
 import { coverageInfos } from "./dataQcCoverage.js"; // TASKS.csv #2493
+import { belowDetectionInfos } from "./dataQcBelowDetection.js"; // TASKS.csv #4153
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TASKS.csv #3882 follow-up
 
@@ -159,6 +160,10 @@ export function gradesAtFn(assays, assayElements) {
   };
 }
 export const DOGLEG_MIN_DEG = 2, DOGLEG_ERROR_MIN_DEG = 5, DOGLEG_ERROR_DEFAULT = 20;
+// TASKS.csv #4153 — a station is the collar's set-up when it has the collar's azimuth and dip; it is 'off' the first measured station by more than these
+export const SETUP_OFF_AZ = 5, SETUP_OFF_DIP = 3;
+const near = (a, b) => Math.abs(((a - b + 540) % 360) - 180) <= 0.05;
+const sameAttitude = (s, c) => Number.isFinite(s.azimuth) && Number.isFinite(s.dip) && Number.isFinite(c.azimuth) && Number.isFinite(c.dip) && near(s.azimuth, c.azimuth) && Math.abs(Math.abs(s.dip) - Math.abs(c.dip)) <= 0.05;
 function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, doglegError = DOGLEG_ERROR_DEFAULT } = {}) { // TASKS.csv #3136 — pauses (yield) for the sliced run
   const issues = [];
   let tick = 0;
@@ -185,6 +190,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   const lengthOf = new Map(collars.map((c) => [c.hole_id, Number(c.length)]));
   const collarOnly = []; // TASKS.csv #2335 — holes surveyed at the collar only (see below)
   const gapsIn = surveyGapFinder(byHole); // #3730
+  const collarAt = new Map(collars.map((c) => [c.hole_id, c])); // #4153
   for (const [holeId, stations] of byHole) {
     if (++tick % HOLE_STEP === 0) yield;
     const sorted = [...stations].sort((a, b) => a.depth - b.depth);
@@ -206,11 +212,22 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     }
     { // TASKS.csv #3730 — a stretch with no station between two stations, far wider than this hole's (or the project's) usual spacing: the trace there is interpolated, not measured
       const finite = sorted.filter((x) => Number.isFinite(x.depth));
-      const found = gapsIn(finite);
+      // TASKS.csv #4153 (Kendal review) — a 0 m station that only repeats the collar's set-up, well off the first measured station (by more than a declination on one hole): the top
+      // of the hole is drawn from the set-up, and a set-up in another north than the survey's reads the same way. Said on the gap's line when the hole has one from 0 m.
+      let setUpNote = "";
+      const c = collarAt.get(holeId), top = finite[0], next = finite[1];
+      if (c && next && top.depth <= 1 && sameAttitude(top, c) && Number.isFinite(next.azimuth) && Number.isFinite(next.dip)) {
+        const dAz = Math.abs(((next.azimuth - top.azimuth + 540) % 360) - 180), dDip = Math.abs(Math.abs(next.dip) - Math.abs(top.dip));
+        if ((dAz > SETUP_OFF_AZ && Math.abs(top.dip) < 80) || dDip > SETUP_OFF_DIP) setUpNote = tr("The 0 m station is the collar's set-up, {az}° azimuth and {dip}° dip off the first shot ({d} m): check its north.", { az: +dAz.toFixed(1), dip: +dDip.toFixed(1), d: +next.depth.toFixed(1) });
+      }
+      const found = gapsIn(finite, eoh); // #4153 — the hole's length, for the share-of-hole rule
       if (found) {
         const w = found.widest, total = Number.isFinite(eoh) && eoh > 0 ? eoh : (finite.length ? finite[finite.length - 1].depth : NaN), pct = Number.isFinite(total) && total > 0 ? Math.round((100 * (w.to - w.from)) / total) : null;
-        pushIssue(issues, "warning", "Survey", holeId, tr("No survey station between {from} m and {to} m ({v}% of the hole; usually {usual} m apart): the path there is interpolated, not measured.", { from: +w.from.toFixed(1), to: +w.to.toFixed(1), v: pct ?? "?", usual: +found.usual.toFixed(1) }) + (found.gaps.length > 1 ? " " + tr("{n} gaps like this on this hole; this is the widest.", { n: found.gaps.length }) : ""));
+        const fromTop = setUpNote && found.gaps.some((g) => g.from <= 1);
+        pushIssue(issues, "warning", "Survey", holeId, tr("No survey station between {from} m and {to} m ({v}% of the hole): the path there is interpolated, not measured.", { from: +w.from.toFixed(1), to: +w.to.toFixed(1), v: pct ?? "?" }) + (found.gaps.length > 1 ? " " + tr("{n} gaps like this on this hole; this is the widest.", { n: found.gaps.length }) : "") + (fromTop ? " " + setUpNote : ""));
+        if (fromTop) setUpNote = "";
       }
+      if (setUpNote) pushIssue(issues, "warning", "Survey", holeId, setUpNote);
     }
     // Duplicate-depth stations.
     for (let i = 1; i < sorted.length; i++) {
@@ -241,7 +258,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
       }
     }
     if (sharpest) {
-      const msg = tr("Dogleg {dl}° over {dMD} m between {depth} m and {depth2} m ({dls}°/30 m{v}, over {v2}°/30 m) — check for a typo or a bad shot, or a real deflection (wedge).", { dl: sharpest.dl.toFixed(1), dMD: sharpest.dMD.toFixed(1), depth: sharpest.depth, depth2: sharpest.depth2, dls: sharpest.dls.toFixed(1), v: sharpest.dMD < 10 ? tr(", rated over 10 m") : "", v2: hardError ? doglegError : doglegWarn })
+      const msg = tr("Dogleg {dl}° over {dMD} m between {depth} m and {depth2} m ({dls}°/30 m{v}, over {v2}°/30 m): a typo, a bad shot or a real deflection (wedge)?", { dl: sharpest.dl.toFixed(1), dMD: sharpest.dMD.toFixed(1), depth: sharpest.depth, depth2: sharpest.depth2, dls: sharpest.dls.toFixed(1), v: sharpest.dMD < 10 ? tr(", rated over 10 m") : "", v2: hardError ? doglegError : doglegWarn })
         + (bends > 1 ? " " + tr("{n} bends on this hole are over {v}°/30 m; this is the sharpest.", { n: bends, v: doglegWarn }) : "");
       pushIssue(issues, hardError ? "error" : "warning", "Survey", holeId, msg);
       issues[issues.length - 1].minor = true; // sorted below the other issues of its severity (Data QC's list)
@@ -253,7 +270,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   }
   { // TASKS.csv #2494 (review #2486) — holes whose survey method column says every station is assumed (planned, nominal, collar set-up)
     const sm = surveyMethodByHole(survey);
-    if (sm?.assumed.length) pushIssue(issues, "info", "Survey", null, tr("{n} of {m} hole(s) have only assumed survey stations ({col}): their direction was not measured, so where they go below the collar is an assumption ({ids}).", { n: sm.assumed.length, m: sm.counted, col: sm.key, ids: sm.assumed.slice(0, 6).join(", ") + (sm.assumed.length > 6 ? ", …" : "") }));
+    if (sm?.assumed.length) pushIssue(issues, "info", "Survey", null, tr("{n} of {m} hole(s) have only assumed survey stations ({col}): their path is not measured ({ids}).", { n: sm.assumed.length, m: sm.counted, col: sm.key, ids: sm.assumed.slice(0, 6).join(", ") + (sm.assumed.length > 6 ? ", …" : "") }));
   }
   const noSurvey = collars.filter((c) => !byHole.has(c.hole_id));
   // TASKS.csv #339 — the straight-hole fallback has two silent failure modes (desurvey.js
@@ -270,11 +287,11 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   { const sus = suspectElevationIds(collars); if (sus.size) { const ok = collars.filter((c) => Number.isFinite(c.z) && !c.zAssumed && !sus.has(c.hole_id)).map((c) => c.z); const lo = arrMin(ok), hi = arrMax(ok);
     collars.filter((c) => sus.has(c.hole_id)).forEach((c) => pushIssue(issues, "warning", "Collars", c.hole_id, tr("Check the collar RL and re-import the collars: elevation {z} m is far from the other collars ({lo}–{hi} m), probably a missing value.", { z: Math.round(c.z), lo: Number.isFinite(lo) ? Math.round(lo) : "?", hi: Number.isFinite(hi) ? Math.round(hi) : "?" }))); } }
   const untraceable = noSurvey.filter((c) => !Number.isFinite(c.azimuth) || !Number.isFinite(c.dip));
-  untraceable.forEach((c) => pushIssue(issues, "warning", "Survey", c.hole_id, tr("Add the collar azimuth and dip, or a survey: with neither, it is drawn as an ASSUMED vertical hole (dashed), and everything on it is placed on that assumption.")));
+  untraceable.forEach((c) => pushIssue(issues, "warning", "Survey", c.hole_id, tr("Add the collar azimuth and dip, or a survey: it is drawn as an ASSUMED vertical hole (dashed).")));
   const traceable = noSurvey.filter((c) => !untraceable.includes(c));
   noSurvey.filter((c) => !(Number.isFinite(c.length) && c.length > 0)).forEach((c) => pushIssue(issues, "warning", "Survey", c.hole_id, tr("No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.")));
   if (traceable.length) {
-    pushIssue(issues, "info", "Survey", null, tr("{traceable} hole(s) have no survey data — using the straight-hole fallback (collar azimuth/dip/length). Real deviation, if any, isn't captured for {v}.", { traceable: traceable.length, v: traceable.length === 1 ? tr("this hole") : tr("these holes") }));
+    pushIssue(issues, "info", "Survey", null, tr("{traceable} hole(s) have no survey data: drawn straight from the collar azimuth, dip and length.", { traceable: traceable.length }));
   }
   // TASKS.csv #339 — dips are stored as degrees BELOW horizontal (import flips a negative-down file), so a
   // stored negative dip draws the hole upward. Right for an underground up-hole; for surface drilling it
@@ -499,7 +516,7 @@ function* validateAssaysSteps(assays, collarIds, holeLengths) { // #3136
     Object.keys(q).forEach((sym) => { if (q[sym] === ">") overRange.set(sym, (overRange.get(sym) || 0) + 1); });
   }
   overRange.forEach((count, sym) => {
-    pushIssue(issues, "warning", "Assays", null, tr(count === 1 ? "Re-assay {count} over-range {sym} value (lab \">x\") before any estimation: GeoStrix uses it at the ceiling x, which understates the grade, so no cap or estimate on it is defensible." : "Re-assay {count} over-range {sym} values (lab \">x\") before any estimation: GeoStrix uses them at the ceiling x, which understates the grade, so no cap or estimate on them is defensible.", { count, sym }));
+    pushIssue(issues, "warning", "Assays", null, tr(count === 1 ? "Re-assay {count} over-range {sym} value (lab \">x\") before any estimation: used at the ceiling x, it understates the grade." : "Re-assay {count} over-range {sym} values (lab \">x\") before any estimation: used at the ceiling x, they understate the grade.", { count, sym }));
   });
   for (const a of assays) {
     if (++tick % ROW_STEP === 0) yield;
@@ -745,6 +762,8 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
   const parts = [];
   parts.push(validateProject(project), validateCollars(collars, survey), validateCollarsVsTerrain(collars, terrain, terrainThreshold)); yield step(1);
   parts.push(yield* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn, doglegError })); yield step(2); // #545
+  // TASKS.csv #4153 (Kendal review) — the north the azimuths were read from, when no import recorded it (project.azimuthNorth, #3588 (6)): they are drawn as grid north
+  if (!project?.azimuthNorth?.survey && survey.some((s) => Number.isFinite(s.azimuth))) parts.push([{ severity: "info", category: "Survey", holeId: null, message: tr("No north is recorded for the survey azimuths: drawn as grid north.") }]);
   const gradesAt = gradesAtFn(assays, assayElements); // TASKS.csv #3569 — the sample's grades beside a density flag
   for (const [k, label, opt] of INTERVAL_CHECKS) { parts.push(yield* validateIntervalLayerSteps(layers[k] || [], label, collarIds, holeLengths, opt?.unit ? { ...opt, gradesAt, range: densityRange || opt.range /* #3587 — the project's density range */ } : opt)); }
   // TASKS.csv #3211 (#3195, Galore Creek) — the custom interval layers get the same checks (holes, from / to, reversed, overlaps, past the end of
@@ -768,6 +787,7 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
   const tail3 = [
     // TASKS.csv #2493 — holes missing from a layer most holes have, logs ending short of the hole, rows the imports left out (infos)
     ...coverageInfos({ collars, layers, assays: assays || [], lengths: checkableHoleLengths(collars, survey), project, customLayers }).map((i) => ({ severity: "info", ...i })),
+    ...belowDetectionInfos(assays || [], assayElements).map((i) => ({ severity: "info", ...i })), // TASKS.csv #4153
   ];
   const issues = [...parts.flat(), ...tail1, ...tail2, ...tail3];
 

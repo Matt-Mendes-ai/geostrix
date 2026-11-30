@@ -15,7 +15,7 @@ test("DH-23-299: 0 m, 339 m, then every 3 m to 491 m of a 497 m hole is named, w
   const out = validateSurveyAndTrajectory(collars, survey);
   const rows = out.filter((i) => i.holeId === "DH-23-299" && /No survey station between/.test(i.message));
   assert.equal(rows.length, 1);
-  assert.match(rows[0].message, /between 0 m and 339 m \(68% of the hole; usually 3 m apart\)/);
+  assert.match(rows[0].message, /between 0 m and 339 m \(68% of the hole\): /); // #4153: the 'usually 3 m apart' clause cut (less text)
   assert.equal(rows[0].severity, "warning");
   assert.equal(out.filter((i) => /No survey station between/.test(i.message)).length, 1, "the evenly surveyed holes are not flagged");
 });
@@ -31,8 +31,9 @@ test("two widest gaps: the widest is named and the count said", () => {
   assert.equal(f.gaps.length, 2); assert.deepEqual([f.widest.from, f.widest.to], [199, 400]);
 });
 test("a hole with few stations borrows the project's usual spacing; with no project spacing nothing is claimed", () => {
-  const by = new Map([["P1", stations("P1", every(0, 300, 3))], ["P2", stations("P2", every(0, 300, 3))], ["F", stations("F", [0, 150, 160])]]);
+  // #4153: 90 m (under the share-of-hole rule's 100 m), not 150 m: 150 m of 160 m is now said by that rule alone
+  const by = new Map([["P1", stations("P1", every(0, 300, 3))], ["P2", stations("P2", every(0, 300, 3))], ["F", stations("F", [0, 90, 100])]]);
   assert.ok(surveyGapFinder(by)(by.get("F")));
-  const lone = new Map([["F", stations("F", [0, 150, 160])]]);
+  const lone = new Map([["F", stations("F", [0, 90, 100])]]);
   assert.equal(surveyGapFinder(lone)(lone.get("F")), null);
 });

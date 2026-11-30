@@ -157,12 +157,14 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #2895 (review #2876, WA iron) — magnetic azimuths with no survey date: Import was enabled, the dialog closed and nothing
   // was imported (the commit refuses it), so the mapping had to be redone from a fresh drop. The button waits for the date instead.
   const needsDate = ["collars", "survey", "structure"].includes(modal.target) && modal.azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(modal.azimuthDate || "");
-  const blocked = missingRequired.length > 0 || needsDate || importCount(modal) === 0;
   // the Options notes that warn, each with the same condition as on the Options step (the units block shows only where there are lengths or collars;
   // the north block only for collars with an azimuth, surveys and structures)
   const unitsShown = (TARGET_SCHEMAS[modal.target]?.fields || []).some((f) => ["depth", "from", "to", "length", "z"].includes(f.key)) || modal.target === "collars";
   const northShown = ["collars", "survey", "structure"].includes(modal.target) && (modal.target !== "collars" || !!modal.mapping?.azimuth);
-  const optionLooks = [densityDoubt, uncollared, unitsShown && modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")), needsDate,
+  // TASKS.csv #4153 (Kendal review) — no north in the file and none recorded on the project: asked, not taken as grid north in silence (in BC magnetic north is ~18° off)
+  const needsNorth = northShown && !modal.azimuthRef;
+  const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
+  const optionLooks = [densityDoubt, uncollared, unitsShown && modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")), needsDate, needsNorth,
     northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic")].filter(Boolean).length;
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
@@ -496,7 +498,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--font-size-base)" }}>
                 {Object.entries(AZIMUTH_REFS).map(([k, text]) => (
                   <label key={k} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="azref" checked={(modal.azimuthRef || "grid") === k} onChange={() => onChange({ ...modal, azimuthRef: k })} /> {text}
+                    <input type="radio" name="azref" checked={modal.azimuthRef === k /* #4153 — none until chosen */} onChange={() => onChange({ ...modal, azimuthRef: k })} /> {text}
                   </label>
                 ))}
                 {trueTurn != null && <div role="note" style={{ marginLeft: 22, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{Math.abs(trueTurn) < 0.005 ? tr("At the project's collars true north and grid north coincide (no grid convergence): these azimuths are used as they are.") : tr(trueTurn > 0 ? "At the project's collars true north lies {deg}° east of grid north (the grid convergence): these azimuths are turned by +{deg}° to grid north." : "At the project's collars true north lies {deg}° west of grid north (the grid convergence): these azimuths are turned by −{deg}° to grid north.", { deg: Math.abs(trueTurn).toFixed(2) })}</div>}{/* #3302 */}
@@ -514,10 +516,10 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 })()}
                 {/* TASKS.csv #490 — which grid "grid north" is. Collars: the Source CRS above (their azimuths are
                     turned with their coordinates). Survey / structure files have no coordinates: pick the CRS here. */}
-                {(modal.azimuthRef || "grid") === "grid" && modal.target === "collars" && modal.sourceEpsg && !isMineSource(modal.sourceEpsg) /* #2811 */ && Number(modal.sourceEpsg) !== Number(projectEpsg) && (
+                {modal.azimuthRef === "grid" && modal.target === "collars" && modal.sourceEpsg && !isMineSource(modal.sourceEpsg) /* #2811 */ && Number(modal.sourceEpsg) !== Number(projectEpsg) && (
                   <div style={{ marginLeft: 22, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Grid north of the Source CRS above ({crs}): azimuths are turned to the project grid along with the coordinates.", { crs: crsName(modal.sourceEpsg) || `EPSG:${modal.sourceEpsg}` })}</div>
                 )}
-                {(modal.azimuthRef || "grid") === "grid" && modal.target !== "collars" && (
+                {modal.azimuthRef === "grid" && modal.target !== "collars" && (
                   <div style={{ marginLeft: 22, marginTop: 4 }}>
                     <SourceCrsField
                       label={tr("Grid of")} value={modal.azimuthGridEpsg || ""}
@@ -529,12 +531,13 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 )}
                 {modal.azimuthRef === "magnetic" && (
                   <label style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 22 }}>{tr("Survey date")}<input type="date" value={modal.azimuthDate || ""} onChange={(e) => onChange({ ...modal, azimuthDate: e.target.value })} style={{ ...sel, width: "auto" }} />
-                    <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("declination from IGRF-14 at each hole, plus grid convergence")}</span>
+                    <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("IGRF-14 declination plus grid convergence")}</span>
                   </label>
                 )}
               </div>
             </div>
           )}
+              {needsNorth && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("Not in the file: choose one.")}</div>}{/* #4153 */}
               {needsDate && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("Type the survey date above: magnetic azimuths need it to work out the declination.")}</div>}{/* #2895 */}
       </div>
     ) },

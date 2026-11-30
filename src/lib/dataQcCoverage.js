@@ -47,7 +47,11 @@ export function coverageInfos({ collars = [], layers = {}, assays = [], lengths 
   // TASKS.csv #3530 (Fireweed rehearsal, Macpass: no logs at all, 48 assayed intervals with no density, 6,489 regressed densities, 960 gaps between samples; none said)
   // (4) no log of any kind: the drillholes carry assays and densities only, so nothing to model contacts from
   // (said only once something other than collars is in: a project of collars alone has not got as far as logs)
-  if (ids.length && (assays.length || (layers?.sg || []).length) && !LOG_KEYS.some((k) => (layers?.[k] || []).length) && !(customLayers || []).some((l) => l?.rows?.length)) {
+  const noLog = !LOG_KEYS.some((k) => (layers?.[k] || []).length) && !(customLayers || []).some((l) => l?.rows?.length);
+  // TASKS.csv #4153 (Kendal review: assays and SWIR mineral logs, no lithology; nothing said, as (4) needs no log at all) — assays and logs, but no lithology log
+  if (ids.length && assays.length && !noLog && !(layers?.litho || []).length && !(layers?.litho_gc || []).length && !(customLayers || []).some((l) => l?.rows?.length && /lith|rock/i.test(String(l.name || ""))))
+    out.push({ category: "Logs", holeId: null, message: tr("No lithology log: unit models have no logged rock types.") });
+  if (ids.length && (assays.length || (layers?.sg || []).length) && noLog) {
     const hasA = assays.length > 0, hasD = (layers?.sg || []).length > 0, v = { n: ids.length.toLocaleString() };
     out.push({ category: "Logs", holeId: null, message: hasA && hasD ? tr("No lithology, alteration, vein, structure or other log is in the project: the {n} holes carry only assays and densities, so modelling tools have no logged contacts to build from.", v)
       : hasA ? tr("No lithology, alteration, vein, structure or other log is in the project: the {n} holes carry only assays, so modelling tools have no logged contacts to build from.", v)
