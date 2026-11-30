@@ -21,6 +21,7 @@ const LAZY = {
   "src/lib/unitVolumes.js": "unitShell and meshVolume (blockUnitStats stays in blockUnitStats.js)",
   "src/lib/voxelOverlap.js": "0.8 kB, only the Min / Max row",
   "src/components/VoxelRangeNumber.jsx": "0.4 kB, only the Min / Max row",
+  "src/lib/surfaceDiagramRows.js": "TASKS.csv #4203: the Geochem diagrams' view of the surface samples (GeochemModule is a lazy tab)",
 };
 
 test("#4264 the startup import graph has no static path to the modules that load on use", { timeout: 120000 }, async () => {

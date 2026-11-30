@@ -499,14 +499,14 @@ export function diagramExportRows(assays, diagram, elementUnits) {
   if (diagram.spider) {
     return assays.map((a) => {
       const profile = reeProfile(a, elementUnits, diagram.order, diagram.norm);
-      return { hole_id: a.hole_id, from: a.from, to: a.to, ...Object.fromEntries(profile.map((p) => [p.symbol, p.value ?? ""])) };
+      return { hole_id: a.hole_id, from: a.from, to: a.to, ...(a._surface ? { easting: a.x, northing: a.y } : {}) /* TASKS.csv #4203 */, ...Object.fromEntries(profile.map((p) => [p.symbol, p.value ?? ""])) };
     });
   }
   return assays.map((a) => {
     const p = diagram.project(a, elementUnits);
     // TASKS.csv #1212 — columns named after the axes: "CCPI", "AI", "SiO₂ (wt%)", not x and y
     const axis = (label, fallback) => String(label || fallback).split(" = ")[0];
-    return { hole_id: a.hole_id, from: a.from, to: a.to, [axis(diagram.xLabel, "x")]: p?.x ?? "", [axis(diagram.yLabel, "y")]: p?.y ?? "" };
+    return { hole_id: a.hole_id, from: a.from, to: a.to, ...(a._surface ? { easting: a.x, northing: a.y } : {}) /* TASKS.csv #4203: a surface sample's place */, [axis(diagram.xLabel, "x")]: p?.x ?? "", [axis(diagram.yLabel, "y")]: p?.y ?? "" };
   });
 }
 

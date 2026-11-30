@@ -27,5 +27,5 @@ test("runMethod asks before a volcanic classifier writes a layer on a project wi
 });
 
 test("the opening check puts a project with no lithology log on the X-Y scatter, not the VMS box plot (the other conditions are #2911's)", () => {
-  assert.match(g, /if \(diagramId === "boxplot" && \(!\(layers\?\.litho \|\| \[\]\)\.length \|\| noVolcanicCodes\(\(layers\?\.litho \|\| \[\]\)\.map\(\(r\) => r\.value\)\) \|\| BULK_COMMODITIES\.has\(leadFor\(assays, assayElements\)\)\)\) setDiagramId\("xy"\);/);
+  assert.match(g, /if \(diagramId === "boxplot" && \(diagSurface \|\| !\(layers\?\.litho \|\| \[\]\)\.length \|\| noVolcanicCodes\(\(layers\?\.litho \|\| \[\]\)\.map\(\(r\) => r\.value\)\) \|\| BULK_COMMODITIES\.has\(leadFor\(dAssays, dEls\)\)\)\) setDiagramId\("xy"\);/);
 });

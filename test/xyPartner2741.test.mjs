@@ -32,5 +32,5 @@ test("no pairs at all: the element with the most values; nothing to choose: null
 
 test("wired: Y from the samples shown, calculated elements left out", () => {
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /const partner = bestPartner\(sourceRows, two\[0\], assayElements\.filter\(\(e\) => !e\.calculated\)\.map\(\(e\) => e\.symbol\)\);/);
+  assert.match(g, /const partner = bestPartner\(sourceRows, two\[0\], dEls\.filter\(\(e\) => !e\.calculated\)\.map\(\(e\) => e\.symbol\)\);/);
 });
