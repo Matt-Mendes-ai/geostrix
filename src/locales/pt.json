@@ -4265,7 +4265,6 @@
   "Planned {name}: pierces {rl} m at {md} m": "Planejado {name}: atravessa {rl} m a {md} m",
   "{hole_id} pierces {rl} m at {md} m": "{hole_id} atravessa {rl} m a {md} m",
   "Level plan RL {rl} m (slab ±{half} m)": "Planta de nível cota {rl} m (faixa ±{half} m)",
-  "{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset. Hover a pierce point for its logs and assays.": "{pierceCount} {v} a {rl} m · {inSlab} {v2} na faixa · {voxelSlices} {v3} e {surfaceCuts} {v4} cortados · escala L / N igual · role para zoom, arraste para mover, clique duplo para redefinir. Passe o mouse sobre um ponto de cruzamento para ver perfis e análises.",
   "Click points on the plan; Save outline when done.": "Clique em pontos na planta; Salvar contorno ao terminar.",
   "Draw outline": "Desenhar contorno",
   "Save outline": "Salvar contorno",
@@ -12155,7 +12154,6 @@
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} de {count} intervalos ocultos pelo filtro de códigos (Filtro / legenda)",
   "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "Desfazer não conseguiu remover {symbol}: a tabela de análises mudou desde que ele foi adicionado, então ela foi deixada como está.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "Só arquivos .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, perfis .las, grades GeoTIFF / .gxf / .grd e arquivos .dxf / .obj podem ser soltos diretamente.",
-  "No drill lines found: the holes are not in lines. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "Nenhuma linha de sondagem encontrada: os furos não estão em linhas. Azimute pelo rumo mais comum entre colares vizinhos ({az}°).",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} furo",
   "{n} holes": "{n} furos",
@@ -12868,7 +12866,6 @@
   "An open mesh has no inside. For an imported isosurface cut off at its model's edge, make the shell from the block model itself (Targeting > Voxel ranges, on the Advanced ribbon > Shell at this range), which closes along the grid's edge; for a unit, build it as a closed volume in 3D Modelling (unit volumes, an envelope, a vein solid, or a solid linked from section outlines). For a Grade shell, tick \"Close shell artificially at the search-radius boundary\" in the Grade shell pane and run it again: the surface closes at the search radius, and its volume becomes an assumption.": "Uma malha aberta não tem interior. Para uma isossuperfície importada cortada na borda do seu modelo, faça o envelope a partir do próprio modelo de blocos (Alvos > Intervalos de voxels, na faixa Avançado > Envelope neste intervalo), que se fecha na borda da grade; para uma unidade, construa-a como volume fechado em Modelagem 3D (volumes de unidade, um envelope, um sólido de veio ou um sólido ligado a partir de contornos de seção). Para uma Grade shell, marque «Close shell artificially at the search-radius boundary» (Fechar a casca artificialmente no limite do raio de busca) no painel Grade shell e execute de novo: a superfície se fecha no raio de busca e seu volume passa a ser uma suposição.",
   "Position": "Posição",
   "half the {s} m pad spacing": "metade do espaçamento de plataformas de {s} m",
-  "No drill lines found: the holes are not in lines. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°).": "Nenhuma linha de perfuração encontrada: os furos não estão em linhas. Azimute pelo azimute de furo mais comum ({az}°: {n} de {of} furos a menos de 15°).",
   "unit not stated": "unidade não informada",
   "imported surface": "superfície importada",
   "Imported surfaces": "Superfícies importadas",
@@ -16039,5 +16036,11 @@
   "Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.": "Editando \"{v}\": arraste um vértice, Alt-clique para apagá-lo, clique na linha para adicionar um{v2}. Salvar contatos mantém.",
   "FGDC patterns (public domain). Automatic picks from the code, name or description; a choice is saved with the project.": "Padrões FGDC (domínio público). Automático escolhe pelo código, nome ou descrição; uma escolha é salva com o projeto.",
   "pale sleeve: path assumed": "faixa clara: trajeto presumido",
-  "Choose an element or a log.": "Escolha um elemento ou um perfil."
+  "Choose an element or a log.": "Escolha um elemento ou um perfil.",
+  "{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset.": "{pierceCount} {v} a {rl} m · {inSlab} {v2} na faixa · {voxelSlices} {v3} e {surfaceCuts} {v4} cortados · escala L / N igual · role para zoom, arraste para mover, clique duplo para redefinir.",
+  "No drill lines found. Azimuth along the commonest hole azimuth ({az}°: {n} of {of} holes within 15°).": "Nenhuma linha de perfuração encontrada. Azimute pelo azimute de furo mais comum ({az}°: {n} de {of} furos a menos de 15°).",
+  "No drill lines found. Azimuth from the commonest bearing between neighbouring collars ({az}°).": "Nenhuma linha de sondagem encontrada. Azimute pelo rumo mais comum entre colares vizinhos ({az}°).",
+  "Above the drilling (top collar {z} m).": "Acima da sondagem (boca mais alta {z} m).",
+  "Below the drilling (deepest end {z} m).": "Abaixo da sondagem (fundo mais profundo {z} m).",
+  "Too few holes for drill lines: set the azimuth.": "Poucos furos para linhas de sondagem: defina o azimute."
 }
