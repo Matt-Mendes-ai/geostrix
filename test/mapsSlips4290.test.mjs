@@ -35,7 +35,7 @@ test("#4290 the plan, the panes and the boxes", () => {
   assert.ok(p.includes("terrainGroundAt(terrain, wp.x, wp.y)"), "(2) the ground under the cursor");
   assert.ok(p.includes("let p = p0, best = 8 * v.mPerPx;"), "(13) Measure takes a collar within 8 px");
   assert.ok(p.includes("gradeUnitLabel(e.symbol, e.unit)"), "(3) the sample legend's unit");
-  assert.ok(src("components/HoleValueGridPanel.jsx").includes('tr("{n} of {total} holes share one collar point: combined in one cell."'), "(6)");
+  assert.ok(src("components/HoleValueGridPanel.jsx").includes('tr("{n} of {total} holes share one collar point."'), "(6)");
   assert.equal((src("modules/GeophysicsModule.jsx").match(/Math\.round\([bc]\.elevation \* 10\) \/ 10/g) || []).length, 2, "(10) 558.5 shows 558.5");
   assert.ok(src("modules/RasterModule.jsx").includes('minWidth: 46, whiteSpace: "nowrap", flexShrink: 0 }}>{tr("Opacity")}'), "(15)");
   assert.ok(src("components/MineGridPanel.jsx").includes('flex: 1, minWidth: 0, maxWidth: "100%"'), "(16)");

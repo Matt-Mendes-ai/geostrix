@@ -16,5 +16,5 @@ test("the pane prints the usual signed convergence with grid north as the subjec
   const c = readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(c, /tr\("· grid convergence here \{v\}\{convergence\}° \(grid north is \{v2\}° \{v3\} of true north\)", \{ v: -convergence >= 0 \? "\+" : "-"/);
   const p = readFileSync(new URL("../src/components/MapsPlanView.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(p, /title=\{tr\("Grid north: the plan is drawn on the project's grid/);
+  assert.match(p, /title=\{tr\("Grid north\. True north differs by the grid convergence/ /* shortened: #4294 */);
 });

@@ -6,5 +6,6 @@ import { drapeElevationNote } from "../src/lib/drapeElevation.js";
 
 test("#2468 the note says what the picture covers from above", () => {
   const t = drapeElevationNote({ source: "collars", above: 5, z: 352 });
-  assert.match(t, /^Placed flat at 352 m, 5 m above the highest collar under it: from the side no hole top is hidden, but seen from above it covers the collars, boundaries and lines below it; lower Elev\. or its opacity on its card to see them\.$/);
+  // TASKS.csv #4294 — shortened (the side view is in Help > GeoTIFF / GXF); what it covers from above and what to change stay
+  assert.match(t, /^Placed flat at 352 m, 5 m above the highest collar under it: from above it covers them; lower Elev\. or its opacity\.$/);
 });

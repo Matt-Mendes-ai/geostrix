@@ -36,6 +36,6 @@ test("#4275 enough sites: nothing changed", () => {
 test("#4275 the pane uses it and shows the grid's range beside the holes'", () => {
   const p = read("../src/components/HoleValueGridPanel.jsx");
   assert.ok(p.includes("holeSites(samples,"));
-  assert.ok(p.includes('tr("{n} holes on {k} sites: few for a grid."'));
+  assert.ok(p.includes('tr("{k} sites: few for a grid."'));
   assert.ok(p.includes("...rangeRows(grid.values, samples)"));
 });

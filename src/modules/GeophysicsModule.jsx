@@ -719,7 +719,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (!(await landed(job))) { setRasterError(null); return; } // TASKS.csv #3963 — into the project it started in (its message went with it)
       const drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: raster.bbox, rasters, fileName: file.name, stations: layers?.geophys_pts /* #2868 */ }); // #1856; #1505
       addRaster({ ...raster, elevation: drape.z });
-      setRasterError({ info: true, text: `${msg} ${rasterPlacedNote(drape, !!terrain && raster.drapeMode !== "flat")}${unread ? ` ${tr("\"{file}\" was not read: set Source CRS.", { file: unread })}` : ""}` }); // unread: #4277; TASKS.csv #4105 (words offset): the tip about the Raster tab is gone
+      setRasterError({ info: true, text: `${msg} ${rasterPlacedNote(drape, !!terrain && raster.drapeMode !== "flat")}${unread ? ` ${tr("\"{file}\" not read.", { file: unread })}` : ""}` }); // unread: #4277; TASKS.csv #4105 (words offset): the tip about the Raster tab is gone
     } catch (err) {
       if (job.gone) { setRasterError(null); return; } // #3963 — its project is gone and the banner said so
       setRasterError({ info: false, text: err.message });
