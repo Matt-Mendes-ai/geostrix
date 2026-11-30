@@ -216,6 +216,7 @@ import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, Laye
 const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.LayerQuickPanel }))); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
 const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.VoxelRangeRow }))); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
+import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { noticeText, noticeLevel, errorNotice, notice, appendNotice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
@@ -4163,7 +4164,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const buildGeophysPtsRef = useRef(buildGeophysPts);
   buildGeophysPtsRef.current = buildGeophysPts;
 
-  const surfaceInputs = [placedSurfaceSamples, layerVisible.surface_samples, layerStyles.surface_samples, surfaceAnomaly, surfaceDrawnIdx]; // #635 style, #843 anomaly map
+  const surfaceInputs = [placedSurfaceSamples, layerVisible.surface_samples, layerStyles.surface_samples, surfaceAnomaly, surfaceDrawnIdx, layerStyles.surface_anomaly?.hiddenClasses]; // #635 style, #843 anomaly map
   const surfaceBuiltRef = useRef(null);
   const buildSurfaceSamples = (forMpp) => { // forMpp: #4267 — a capture's own metres per px
     const g = layerGroupsRef.current.surface_samples;
@@ -4178,6 +4179,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const st = resolveLayerStyle(layerStyles.surface_samples, "point"); // TASKS.csv #635
     const proto = st.shape === "sphere" ? PROTO_SPHERE_8 : POINT_PROTO[st.shape];
     const an = surfaceAnomaly; // #843
+    const hiddenClasses = hiddenOf(layerStyles.surface_anomaly); // #4261
     // TASKS.csv #849 — a symbol in proportion to the program's extent: a fixed 1.8 m sphere is a fraction of a pixel over a
     // 20-30 km stream-sediment program (ARIS 42807Z: 21 x 28 km, nothing visible). 1.8 m stays the minimum (a soil grid
     // of ~1 km keeps its look); 1/250 of the extent's diagonal otherwise (~5-7 px across when the whole program fills the view).
@@ -4192,6 +4194,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       try {
         const j = surfaceDrawnIdx ? surfaceDrawnIdx[i] : i; // #1819 — classes are per surfaceSamples index
         const cl = an ? (j >= 0 ? an.classOf[j] : -1) : -2;
+        if (cl >= 0 && hiddenClasses.has(an.classes[cl].label)) return; // TASKS.csv #4261 — a class the legend hid
         const color = an ? (cl >= 0 ? an.classes[cl].color : an.noDataColor) : (st.color || colorForMedium(row.medium));
         const mesh = new PickStandIn(proto, { color, transparent: true, opacity: st.opacity, side: st.shape === "disc" ? THREE.DoubleSide : THREE.FrontSide }); // #312; #1500; transparent: #3046 (5)
         mesh.renderOrder = 7; // TASKS.csv #3046 (5) — DRAW_ORDER.lines (#2776): after a flat map drape

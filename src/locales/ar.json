@@ -16173,5 +16173,10 @@
   "{n} duplicate(s) paired with the sample before them: the file names no parent.": "تم إقران {n} من النسخ المكررة بالعيّنة التي تسبقها: الملف لا يحدد العيّنة الأصلية.",
   "Not matched: {ids}.": "غير مطابقة: {ids}.",
   "{n} result(s) marked below detection, as the certificates say.": "تم تعليم {n} من النتائج بأنها دون حد الكشف، كما تنص الشهادات.",
-  "Mark {n} result(s) below detection (the certificates say '<')": "تعليم {n} من النتائج دون حد الكشف (الشهادات تذكر '<')"
+  "Mark {n} result(s) below detection (the certificates say '<')": "تعليم {n} من النتائج دون حد الكشف (الشهادات تذكر '<')",
+  "Click to hide or show this class": "انقر لإخفاء هذه الفئة أو إظهارها",
+  "No map file? Maps > Geology (Macrostrat) draws the regional map for the project area.": "لا يوجد ملف خريطة؟ الخرائط > الجيولوجيا (Macrostrat) ترسم الخريطة الإقليمية لمنطقة المشروع.",
+  "Subcrop from collars appears once the holes have a lithology log.": "يظهر «التكشّف تحت الغطاء من فوهات الثقوب» عندما يكون لدى الثقوب سجل صخري.",
+  "No hole column: a sample id with easting and northing reads as surface samples.": "لا يوجد عمود للثقب: معرّف العيّنة مع الإحداثي الشرقي والشمالي يُقرأ كعيّنات سطحية.",
+  "Add to surface samples": "إضافة إلى العيّنات السطحية"
 }

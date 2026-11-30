@@ -12,6 +12,7 @@ import { toExportCsv, crsCell } from "../lib/tabular.js"; // TASKS.csv #1022 —
 import { anomalyClassRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import { useStore } from "../lib/store.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { hiddenOf, toggleHidden } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 
 export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSamples, surfaceElements, mapLayers, thresholds = [], result, drawn = [] }) {
   const cfg = { ...DEFAULT_ANOMALY, ...(cfg0 || {}) };
@@ -112,11 +113,15 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
       {result && (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <div style={{ color: "var(--color-text-secondary)", lineHeight: 1.35 }}>{result.label}</div>
-          {result.classes.map((c) => (
-            <div key={c.label} style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--color-text-secondary)", fontSize: "var(--font-size-xs)" }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.color, flexShrink: 0 }} />{tr(c.label)}
-            </div>
-          ))}
+          {result.classes.map((c) => { // TASKS.csv #4261 (#4244) — a class is a button: click it to hide or show its samples
+            const off = hiddenOf(cfg).has(c.label);
+            return (
+              <button data-btn-own="" key={c.label} type="button" aria-pressed={!off} title={tr("Click to hide or show this class")} onClick={() => set({ hiddenClasses: toggleHidden(cfg, c.label) })}
+                style={{ display: "flex", alignItems: "center", gap: 5, color: "var(--color-text-secondary)", fontSize: "var(--font-size-xs)", background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit", opacity: off ? 0.45 : 1, textDecoration: off ? "line-through" : "none" }}>
+                <span style={{ width: 9, height: 9, borderRadius: "50%", background: c.color, flexShrink: 0 }} />{tr(c.label)}
+              </button>
+            );
+          })}
           {result.notes.map((n) => <div key={n.text} style={{ color: "var(--color-warn-text)", fontSize: "var(--font-size-xs)", lineHeight: 1.35 }}>{tr(n.text, n.params)}</div>)}
           <button data-btn-own="" type="button" onClick={exportCsv} style={{ ...linkBtn, alignSelf: "flex-start" }}>{tr("Samples with classes (CSV)")}</button>{/* TASKS.csv #854 */}
         </div>

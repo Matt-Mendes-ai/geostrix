@@ -8,7 +8,8 @@ import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2
 import { X } from "./icons.js";
 import { LAYER_META } from "../lib/layers.js";
 import { TARGET_SCHEMAS, guessMapping } from "../lib/layersImport.js"; // TASKS.csv #3590
-import { alterationStyleFromName, blankShare } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182
+import { alterationStyleFromName, blankShare, isSurfaceSampleTable } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182; isSurfaceSampleTable: #4261
+import { qcColumns } from "../lib/assayQcColumns.js"; // TASKS.csv #4261 — a sample id column
 import { AZIMUTH_REFS, azimuthToGridOffset } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
 import { fitSimilarity, parseControlPoints } from "../lib/localGrid.js"; // TASKS.csv #412
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
@@ -166,6 +167,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #2895 (review #2876, WA iron) — magnetic azimuths with no survey date: Import was enabled, the dialog closed and nothing
   // was imported (the commit refuses it), so the mapping had to be redone from a fresh drop. The button waits for the date instead.
   const needsDate = ["collars", "survey", "structure"].includes(modal.target) && modal.azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(modal.azimuthDate || "");
+  const sampleTable = useMemo(() => isSurfaceSampleTable(modal.headers || []) && !!qcColumns(modal.headers || []).sample_id, [modal.headers]); // TASKS.csv #4261 — a sample id with easting / northing
   // the Options notes that warn, each with the same condition as on the Options step (the units block shows only where there are lengths or collars;
   // the north block only for collars with an azimuth, surveys and structures)
   const unitsShown = (TARGET_SCHEMAS[modal.target]?.fields || []).some((f) => ["depth", "from", "to", "length", "z"].includes(f.key)) || modal.target === "collars";
@@ -269,7 +271,14 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                   <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("surface"); handStructureFiles([file]); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Add to Outcrop structures")}</button>
                 </div>
               )}
-              {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && !looksLikeSurfaceStructures(modal.headers) && looksLikeStationTable(modal.headers) && (
+              {/* TASKS.csv #4261 (#4245) — a sample id with easting / northing and no hole: rock or soil samples (the SWIR flags of 193 rocks were offered as survey stations), added to the surface samples by their id */}
+              {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && !looksLikeSurfaceStructures(modal.headers) && sampleTable && (
+                <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+                  <span style={{ flex: 1 }}>{tr("No hole column: a sample id with easting and northing reads as surface samples.")}</span>
+                  <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("geochem"); requestModuleAction("import-surface-file", { file }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Add to surface samples")}</button>
+                </div>
+              )}
+              {missingRequired.some((f) => f.key === "hole_id") && modal.file && !MAP_FILE.test(modal.file.name || "") && !looksLikeSurfaceStructures(modal.headers) && !sampleTable && looksLikeStationTable(modal.headers) && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
                   <span style={{ flex: 1 }}>{tr("No hole column: if these are survey stations (X, Y and a measurement), import them under Geophysics > Point survey.")}</span>
                   <button type="button" onClick={() => { const file = modal.file; onCancel(); goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: [file] }); }} className="gs-btn gs-btn--sm" style={{ whiteSpace: "nowrap" }}>{tr("Import as survey stations")}</button>

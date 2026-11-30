@@ -16173,5 +16173,10 @@
   "{n} duplicate(s) paired with the sample before them: the file names no parent.": "{n} duplicado(s) emparejado(s) con la muestra anterior: el archivo no indica la muestra original.",
   "Not matched: {ids}.": "Sin correspondencia: {ids}.",
   "{n} result(s) marked below detection, as the certificates say.": "{n} resultado(s) marcado(s) bajo el límite de detección, como indican los certificados.",
-  "Mark {n} result(s) below detection (the certificates say '<')": "Marcar {n} resultado(s) bajo el límite de detección (los certificados dicen '<')"
+  "Mark {n} result(s) below detection (the certificates say '<')": "Marcar {n} resultado(s) bajo el límite de detección (los certificados dicen '<')",
+  "Click to hide or show this class": "Clic para ocultar o mostrar esta clase",
+  "No map file? Maps > Geology (Macrostrat) draws the regional map for the project area.": "¿Sin archivo de mapa? Mapas > Geología (Macrostrat) dibuja el mapa regional del área del proyecto.",
+  "Subcrop from collars appears once the holes have a lithology log.": "«Subafloramiento desde los collares» aparece cuando los sondajes tienen un registro litológico.",
+  "No hole column: a sample id with easting and northing reads as surface samples.": "Sin columna de sondaje: un id de muestra con este y norte se lee como muestras de superficie.",
+  "Add to surface samples": "Añadir a las muestras de superficie"
 }

@@ -102,6 +102,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
   const boundary = useMemo(() => (locate?.boundaries || []).find((b) => b.id === boundaryId)?.polylines || null, [locate, boundaryId]);
   const placed = useMemo(() => keepWhere(domainScoped, locate && { inView: viewOnly ? locate.inView : null, boundary, collarXY: locate.collarXY }, pointInBoundary), [domainScoped, locate, viewOnly, boundary]);
   const typed = useMemo(() => (typeFilter === "all" && areaFilter === "all" ? placed : placed.filter((p) => keepPick(p, typeFilter, areaFilter))), [placed, typeFilter, areaFilter]); // #3843: a class and an area
+  const keyList = useMemo(() => { const on = new Set(typed.map(typeKeyOf)); return typeList.filter((t) => on.has(t.key)); }, [typed, typeList]); // #4261 — the types of the picks on the net
   const qualityRes = useMemo(() => filterByQuality(typed, qualityMax === "" ? NaN : Number(qualityMax), qIndex), [typed, qualityMax, qIndex]); // #1545
   const filtered = qualityRes.kept;
 
@@ -565,9 +566,9 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
               : tr("A rose diagram needs at least one pick with a valid dip and dip direction.")}</div>}
         </div>
       </div>
-        {view !== "rose" && (types.length > 1 || both) && ( /* #1444 — a rose is one colour */
+        {view !== "rose" && (keyList.length > 1 || both) && ( /* #1444 — a rose is one colour; #4261 (#4256 (8)) — the key names the types plotted, not every type the picks hold */
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-            {typeList.map((t) => (
+            {keyList.map((t) => (
               <div key={t.key} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-xs)", color: "#55606e" }}>
                 <div style={{ width: 8, height: 8, borderRadius: 4, background: colorForStructure(t.label) }} />
                 {t.label}

@@ -7,10 +7,10 @@ import { textAttrFields, anomalyClasses } from "../src/lib/anomalyMap.js";
 const mk = (i) => ({ sample_id: `S${i}`, x: i * 10, y: 0, z: 0, medium: "rock", values: { Cu: 1 }, attrs: { White_mica: i % 3 ? "1" : "0", Chlorite: i % 4 === 0 ? "NULL" : String(i % 2), Wavelength: String(2200 + i * 0.37), Lith1: i % 2 ? "Vm" : "Pf", Count: "5" } });
 const samples = Array.from({ length: 40 }, (_, i) => mk(i));
 
-test("a 0 / 1 column is offered under Colour by, a measured number is not (yet a class per value)", () => {
+test("a 0 / 1 column is offered under Colour by, a measured number too (as a ramp, #4261)", () => {
   const f = textAttrFields(samples);
   assert.ok(f.includes("White_mica") && f.includes("Chlorite") && f.includes("Lith1"));
-  assert.ok(!f.includes("Wavelength"), "a measured number is not a field of classes");
+  assert.ok(f.includes("Wavelength"), "a measured number is a field, drawn as a ramp (#4261)");
   assert.ok(!f.includes("Count"), "a constant 5 is not a flag");
 });
 

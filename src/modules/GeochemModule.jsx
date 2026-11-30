@@ -277,6 +277,7 @@ export default function GeochemModule() {
   // this tab's own drop does (pxrf / xrf -> the pXRF import)
   const returnToRef = useRef(null); // TASKS.csv #3046 (1) — the tab a surface-sample drop came from (Surface Geology): back there after its dialog
   useModuleAction(["import-assay-file"], (_a, p) => { const fs = p?.files || (p?.file ? [p.file] : []); returnToRef.current = p?.returnTo || null; enqueueAssayFiles(fs); });
+  useModuleAction(["import-surface-file"], (_a, p) => { if (p?.file) handleSurfaceFile(p.file); }); // TASKS.csv #4261 — the mapping dialog's "Add to surface samples"
   const goBackAfterSurface = () => { const back = returnToRef.current; if (!back) return false; returnToRef.current = null; store.goToModule?.(back); return true; };
   // TASKS.csv #917 — assays straight from a database: this tab's Database button, or a table the 3D View's database
   // Browser panel recognized as assays and handed over
