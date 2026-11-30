@@ -16064,7 +16064,7 @@
   "Search radius {r} m: 2.5 times the {m} m from a sample to the nearest sample of another hole.": "نصف قطر البحث {r} م: 2.5 ضعف الـ{m} م من عينة إلى أقرب عينة في ثقب آخر.",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو سجلات المسح أولًا: لا توجد فوهة محمّلة لها طول أو مسح، فلا عمق للشبكة.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو بيانات المسح أولًا: لا توجد بين الفوهات المحمّلة الـ{collars} فوهة لها طول أو مسح، فلا عمق للشبكة.",
-  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it. Identify shows the recorded elevation.": "{n} من عينات السطح تقع تحت التضاريس (حتى {m} م): تُرسم عليها. تعرض أداة Identify الارتفاع المسجل.",
+  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} من عينات السطح تقع تحت التضاريس (حتى {m} م): تُرسم عليها.",
   "{z} m, under the terrain: drawn on it at {g} m": "{z} م، تحت التضاريس: تُرسم عليها عند {g} م",
   "(recorded {z}Z, under the terrain)": "(المسجل {z}Z، تحت التضاريس)"
 }

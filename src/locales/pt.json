@@ -16064,7 +16064,7 @@
   "Search radius {r} m: 2.5 times the {m} m from a sample to the nearest sample of another hole.": "Raio de busca {r} m: 2,5 vezes os {m} m de uma amostra até a amostra mais próxima de outro furo.",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importe primeiro os comprimentos dos furos ou os registros de desvio: nenhuma boca carregada tem comprimento ou desvio, então a grade não tem profundidade.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importe primeiro os comprimentos dos furos ou os dados de desvio: nenhuma das {collars} bocas carregadas tem comprimento ou desvio, então a grade não tem profundidade.",
-  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it. Identify shows the recorded elevation.": "{n} amostra(s) de superfície estão abaixo do terreno (até {m} m): desenhadas sobre ele. Identify mostra a elevação registrada.",
+  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} amostra(s) de superfície estão abaixo do terreno (até {m} m): desenhadas sobre ele.",
   "{z} m, under the terrain: drawn on it at {g} m": "{z} m, abaixo do terreno: desenhada sobre ele a {g} m",
   "(recorded {z}Z, under the terrain)": "(registrada {z}Z, abaixo do terreno)"
 }

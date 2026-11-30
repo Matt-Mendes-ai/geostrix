@@ -16064,7 +16064,7 @@
   "Search radius {r} m: 2.5 times the {m} m from a sample to the nearest sample of another hole.": "Rayon de recherche {r} m : 2,5 fois les {m} m d'un échantillon à l'échantillon le plus proche d'un autre sondage.",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les levés de déviation : aucun collet chargé n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
   "Import hole lengths or survey data first: none of the {collars} loaded collar(s) has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les données de déviation : aucun des {collars} collets chargés n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
-  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it. Identify shows the recorded elevation.": "{n} échantillon(s) de surface sont sous le terrain (jusqu'à {m} m) : dessinés sur celui-ci. Identify montre l'altitude enregistrée.",
+  "{n} surface sample(s) lie under the terrain (up to {m} m): drawn on it.": "{n} échantillon(s) de surface sont sous le terrain (jusqu'à {m} m) : dessinés sur celui-ci.",
   "{z} m, under the terrain: drawn on it at {g} m": "{z} m, sous le terrain : dessiné dessus à {g} m",
   "(recorded {z}Z, under the terrain)": "(enregistrée {z}Z, sous le terrain)"
 }
