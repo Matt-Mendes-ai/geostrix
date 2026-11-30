@@ -37,3 +37,8 @@ test("#4150 a flat point keeps the table's own z field; a point with a z of its 
   const withZ = shapefileFeaturesToRows({ features: [{ geometry: [[1, 2, 99]], parts: [[[1, 2, 99]]], attributes: { id: "A", z: 5 } }], geomType: "point" });
   assert.equal(withZ.rows[0].z, 99, "a 3D point's own z is the geometry's");
 });
+
+test("#4150 a PointZ whose z is 0 (found live on the real rock file) does not replace the table's own z field", () => {
+  const rows = shapefileFeaturesToRows({ features: [{ geometry: [[1, 2, 0]], parts: [[[1, 2, 0]]], attributes: { id: "A", z: 541.8 } }, { geometry: [[3, 4, 0]], parts: [[[3, 4, 0]]], attributes: { id: "B", z: null } }, { geometry: [[5, 6, 0]], parts: [[[5, 6, 0]]], attributes: { id: "C" } }], geomType: "point" }).rows;
+  assert.deepEqual(rows.map((r) => r.z), [541.8, null, 0], "the table's z (even blank) wins over a 0; with no z field the geometry's 0 is as it was");
+});

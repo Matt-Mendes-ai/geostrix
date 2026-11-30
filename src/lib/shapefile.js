@@ -727,7 +727,7 @@ export function shapefileFeaturesToRows({ features, geomType }) {
   const rows = features.map((f) => {
     const [x, y, z] = f.geometry[0] || [];
     const row = { ...f.attributes, x, y };
-    if (z !== undefined || !("z" in f.attributes)) row.z = z; // TASKS.csv #4150 — a flat point has no z of its own: the table's own z field (measured elevations) is kept, not replaced by undefined
+    if (!("z" in f.attributes) || (z !== undefined && z !== 0)) row.z = z; // TASKS.csv #4150 — a flat point (no z, or a PointZ whose z is 0: found live) has no z of its own: the table's own z field (measured elevations) is kept
     if (geomType !== "point" && f.geometry.length > 1) {
       const [x2, y2, z2] = f.geometry[f.geometry.length - 1];
       row.x2 = x2; row.y2 = y2; row.z2 = z2; // end vertex, kept alongside so a trace/interval's far end isn't discarded
