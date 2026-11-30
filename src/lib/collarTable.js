@@ -151,6 +151,26 @@ export function splitHalvesFit({ columns, rows, fontPt, widthPx, measure, minPt 
 // sheet: each half was given 50 % of the frame and its cells do not wrap. The text is sized so the tables fit the frame's width: the
 // widest text of each column (measure(text, px, bold) -> px; the headings bold), its cell padding (half the size a side) and the gap
 // between halves. Down to minPx; below that it says it does not fit. -> { fs, shrunk, fits }
+// TASKS.csv #3374 — a cell's text width in page px at `px` (canvas measureText at 100 px, scaled; kept per typeface, weight and text)
+const tableMeasureCache = new Map();
+let tableMeasureCtx = null;
+export function measureTableText(font) {
+  return (text, px, bold) => {
+    const key = `${font}|${bold ? 6 : 4}|${text}`;
+    let w = tableMeasureCache.get(key);
+    if (w == null) {
+      if (!tableMeasureCtx) tableMeasureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+      if (!tableMeasureCtx) return text.length * px * 0.55;
+      tableMeasureCtx.font = `${bold ? 600 : 400} 100px ${font}`;
+      w = tableMeasureCtx.measureText(text).width;
+      if (tableMeasureCache.size > 50000) tableMeasureCache.clear();
+      tableMeasureCache.set(key, w);
+    }
+    return (w * px) / 100;
+  };
+} // moved from LayoutModule.jsx: #4283
+// TASKS.csv #4283 — the page px a column's text needs at fsPx: its widest cell (or heading, bold) and the cell padding, with #3866's slack
+export const columnNeedPx = (heading, cells, fsPx, measure) => (Math.max(measure(String(heading ?? ""), fsPx, true), ...(cells || []).map((c) => measure(String(c ?? ""), fsPx, false))) + 2 * Math.round(fsPx * 0.5)) * 1.015;
 export function tableTextFit({ columns = [], parts = [], fsPx, widthPx, gap = 14, minPx = 0, measure }) {
   const need = (fs) => {
     const padX = Math.round(fs * 0.5);

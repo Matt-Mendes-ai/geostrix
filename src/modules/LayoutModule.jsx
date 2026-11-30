@@ -32,7 +32,7 @@ import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
-import { tableTextFit, collarTableCells, splitHalvesFit } from "../lib/collarTable.js"; // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411
+import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText } from "../lib/collarTable.js"; // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
 import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, continuationPageIndex, collarTableFieldChoices, defaultCollarTableFields, splitTableRows, suspectIdsOf, elevationCell, elevationNotes } from "../lib/collarTable.js"; // elevation*: #3023 // splitTableRows: #2770; // field columns: #2717; // continuationPageIndex: #2718 // TASKS.csv #1638; collarsWithSurveyAttitude: #2133
 import { fitDrillPlan, filterHoles, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
@@ -2814,24 +2814,6 @@ const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, proje
 const BOX_TYPES = new Set(["viewport", "image", "rect", "logo", "drillplan"]); // drillplan: TASKS.csv #3611 — W / H boxes beside X / Y
 const ASPECT_LOCKED = new Set(["image", "logo"]);
 const WIDTH_ONLY = new Set(["title", "text", "callout", "legend", "table", "titleblock"]); // titleblock: #1868
-// TASKS.csv #3374 — a cell's text width in page px at `px` (canvas measureText at 100 px, scaled; kept per typeface, weight and text)
-const tableMeasureCache = new Map();
-let tableMeasureCtx = null;
-function measureTableText(font) {
-  return (text, px, bold) => {
-    const key = `${font}|${bold ? 6 : 4}|${text}`;
-    let w = tableMeasureCache.get(key);
-    if (w == null) {
-      if (!tableMeasureCtx) tableMeasureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
-      if (!tableMeasureCtx) return text.length * px * 0.55;
-      tableMeasureCtx.font = `${bold ? 600 : 400} 100px ${font}`;
-      w = tableMeasureCtx.measureText(text).width;
-      if (tableMeasureCache.size > 50000) tableMeasureCache.clear();
-      tableMeasureCache.set(key, w);
-    }
-    return (w * px) / 100;
-  };
-}
 // TASKS.csv #3395 — how a legend lays out on its page: a sized box (a height or a column count, lib/legendFit legendBoxFit), else the page-led
 // flow of #1480 / #2134. Shared by the element and the export's pre-flight.
 function legendLayout(el, pageW = 1123, pageH = 794) {
