@@ -6782,7 +6782,7 @@
   "Snap sites within (m)": "ضبط المواقع ضمن (م)",
   "Stream catchments": "مستجمعات المجاري",
   "Streams from (km²)": "المجاري ابتداءً من (كم²)",
-  "Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells raised to fill depressions.": "تضاريس من {w} × {h} خلية بحجم {dx} × {dy} م، حُسب الجريان في {ms} م.ث؛ رُفعت {f} خلية لملء المنخفضات.",
+  "Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.": "تضاريس من {w} × {h} خلية بحجم {dx} × {dy} م، حُسب الجريان في {ms} م.ث؛ ملئت {f} خلية.",
   "anomalous upstream": "شاذ في أعلى المجرى",
   "Stream-sediment catchments from the terrain: dilution correction (Hawkes), drainage ranking, follow-up reaches": "مستجمعات رواسب الجداول من التضاريس: تصحيح التخفيف (Hawkes)، ترتيب المجاري، مقاطع المتابعة",
   "{n} site(s) lie outside the terrain and have no catchment.": "{n} موقع خارج التضاريس وبلا مستجمع.",
@@ -16023,5 +16023,6 @@
   "Project CRS: not set.": "نظام إحداثيات المشروع: غير محدد.",
   "Assays: not in yet.": "نتائج التحليل: لم تُضف بعد.",
   "Read: {v}": "المقروء: {v}",
-  "Ignored: {v}": "متجاهَل: {v}"
+  "Ignored: {v}": "متجاهَل: {v}",
+  "No stream samples.": "لا توجد عينات من الجداول."
 }

@@ -8,6 +8,8 @@ import { quantileSorted } from "./thresholds.js";
 import { pointInRings } from "./mapLayers.js";
 
 export const STREAM_MEDIA = ["stream sediment", "moss mat", "heavy mineral concentrate", "BLEG", "stream water"];
+// TASKS.csv #4192 — the media a project holds that were taken from a stream (the only ones a catchment means anything for); [] when it holds none
+export const streamMediaOf = (samples) => { const have = new Set((samples || []).map((s) => s.medium)); return STREAM_MEDIA.filter((m) => have.has(m)); };
 export const DEFAULT_CATCHMENT_OPTS = { medium: "stream sediment", symbol: null, snapM: 60, minAreaKm2: 0.5, background: "median", backgroundValue: null, anomalyFrom: "saved", percentile: 90, lithoLayer: null, lithoField: null };
 
 // samples: the project's surface samples; route: hydrology routeTerrain result; terrain; opts; ctx { units, thresholds, mapLayers }

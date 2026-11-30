@@ -43,7 +43,7 @@ test("#4070 each step names the next one, and the last does the job", () => {
   assert.match(d, /if \(!r\.error\) setAt\(1\);/);
   assert.match(d, /primary: written \? \{ label: tr\("Done"\), onClick: onClose \} : \{ label: tr\("Write \\"\{attr\}\\" to the samples", \{ attr: DOMAIN_ATTR \}\), onClick: write, disabled: !result \}/);
   const c = read("CatchmentsPanel.jsx");
-  assert.match(c, /\{ key: "sites", label: tr\("Sites"\), primary: \{ label: tr\("Next: anomaly"\), disabled: !route \}, hint: noRoute/);
+  assert.match(c, /\{ key: "sites", label: tr\("Sites"\), primary: \{ label: tr\("Next: anomaly"\), disabled: !route \|\| !media\.length \}, hint: noRoute/);
   assert.match(c, /\{ key: "anomaly", label: tr\("Anomaly"\), primary: \{ label: tr\("Next: ranking"\), disabled: !a \}/);
   assert.match(c, /\{ key: "ranking", label: tr\("Ranking"\), primary: \{ label: tr\("Show catchments on the map"\), onClick: showCatchments, disabled: !a \}/);
   assert.match(c, /\{ key: "terrain", label: tr\("Terrain"\), primary: \{ label: tr\("Close"\), onClick: onClose \}/, "no terrain: one step, Close alone");

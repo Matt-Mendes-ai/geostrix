@@ -6782,7 +6782,7 @@
   "Snap sites within (m)": "Caler les sites à moins de (m)",
   "Stream catchments": "Bassins versants",
   "Streams from (km²)": "Cours d'eau à partir de (km²)",
-  "Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells raised to fill depressions.": "Terrain de {w} × {h} cellules de {dx} × {dy} m, écoulements calculés en {ms} ms ; {f} cellules rehaussées pour combler les dépressions.",
+  "Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.": "Terrain de {w} × {h} cellules de {dx} × {dy} m, écoulements calculés en {ms} ms ; {f} cellules comblées.",
   "anomalous upstream": "anomal en amont",
   "Stream-sediment catchments from the terrain: dilution correction (Hawkes), drainage ranking, follow-up reaches": "Bassins des sédiments de ruisseau à partir du terrain : correction de dilution (Hawkes), classement des drainages, tronçons à suivre",
   "{n} site(s) lie outside the terrain and have no catchment.": "{n} site(s) hors du terrain, sans bassin.",
@@ -16023,5 +16023,6 @@
   "Project CRS: not set.": "SCR du projet : non défini.",
   "Assays: not in yet.": "Analyses : pas encore chargées.",
   "Read: {v}": "Lu : {v}",
-  "Ignored: {v}": "Ignoré : {v}"
+  "Ignored: {v}": "Ignoré : {v}",
+  "No stream samples.": "Aucun échantillon de ruisseau."
 }
