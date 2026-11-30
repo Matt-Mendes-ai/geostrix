@@ -119,7 +119,7 @@ export default function FaultBuilder(props) {
 
   const nOk = faults.filter((f) => f.spec?.ok).length;
   // TASKS.csv #4221 (Kendal review) — Build was off with no word until a dip was typed: the reason, beside it and as its tooltip
-  const buildWaits = faults.some((f) => f.spec && !f.spec.ok && f.spec.why === "no-orientation") ? tr("Build waits for a dip and dip direction (step 2): points on one line fix no strike.") : tr("Build waits for evidence given to a fault (step 1).");
+  const buildWaits = faults.some((f) => f.spec && !f.spec.ok && f.spec.why === "no-orientation") ? tr("Needs a dip (step 2).") : tr("Needs evidence (step 1).");
   const setSel = (id, patch) => setTraceSel((p) => p.map((q) => (q.id === id ? { ...q, ...patch } : q)));
   const dropLine = (id) => { setTraceSel((p) => p.filter((q) => q.id !== id)); setAssign((p) => { const { [id]: _gone, ...rest } = p; return rest; }); };
   const pickLine = (id) => {
@@ -151,7 +151,7 @@ export default function FaultBuilder(props) {
   ) : null;
   const kindRows = (<>
     {!items.length && !traceFailures.length && <div style={note}>{tr("No fault evidence yet.")}</div>}
-    {!items.length && <div data-fault-draw="" style={{ ...note, marginTop: 4 }}>{tr("Draw one on a section: Draw a section, click its two ends on the plan, then Fault › Draw fault in the Section window.")} <button type="button" className="gs-btn gs-btn--sm" onClick={() => requestModuleAction("draw-section", {})}>{tr("Draw a section")}</button></div>}{/* TASKS.csv #4221 */}
+    {!items.length && <div data-fault-draw="" style={{ marginTop: 4 }}><button type="button" className="gs-btn gs-btn--sm" title={tr("Then Fault › Draw fault in the Section window.")} onClick={() => requestModuleAction("draw-section", {})}>{tr("Draw a section")}</button></div>}{/* TASKS.csv #4221 — the how-to is in Help (Faults) */}
     {KINDS.filter((k) => byKind[k].length).map((k) => (
       <div key={k} data-fault-kind={k} style={{ marginTop: 4 }}>
         <label style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 500 }} title={!off[k] && LINE_KINDS.has(k) && byKind[k].length > 1 ? tr("Each line starts left out: give it its fault.") : undefined}>
@@ -221,7 +221,6 @@ export default function FaultBuilder(props) {
             <div style={{ fontWeight: 500 }}>{s.name}{s.params.faultEvidence.guess ? <>{" "}<span style={{ ...warn, marginLeft: 6 }}>{tr("a guess")}</span></> : null}</div>{/* #4221: 'Fault 1a guess' as text */}
             {fit && <div style={note}>{tr("Miss {t} m typical, {w} m worst ({points}).", { points: count(fit.points, "point"), t: fit.typicalMissM, w: fit.worstMissM })}</div>}
             {c && <div style={c.over ? warn : note}>{tr("{over} of {points} over {m} m off.", { over: c.over, points: count(c.n, "point"), m: c.at })}</div>}
-            {inStack && <div style={note}>{tr("In the Strat. stack's faults: build the stack there.")}</div>}{/* #4221 */}
             <div style={{ display: "flex", gap: 6, marginTop: 3 }}>
               <button type="button" className="gs-btn gs-btn--sm" onClick={() => check(s)}>{tr("Check")}</button>
               <button type="button" className="gs-btn gs-btn--sm" disabled={inStack} onClick={() => addToStack(s)}>{inStack ? tr("In the stack") : tr("Use in the stack")}</button>

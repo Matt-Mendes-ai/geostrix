@@ -6663,7 +6663,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                             : tr("No CRS is set for this project.") })}</div>
                       ) : s.params?.volumeWithheld ? ( /* TASKS.csv #1683 — a unit body that does not contain the intervals it was built from */
                         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>
-                          {s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume: {p} % of this halo is over {d} m from the logs, so its size is the {r} m search's. A shorter search (Fine-tune) keeps it near them.", { p: Math.round((s.params.farFromLogs?.share ?? 1) * 100), d: Math.round(s.params.farFromLogs?.beyondM ?? 50), r: Math.round(s.params.searchRadiusM ?? 0) })
+                          {s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume (far from the logs)") /* the shares: the Alteration pane's Result step */
                             : tr("Rebuild this body with a smaller cell and a search near the logged intervals: it holds only {n} of the {m} {code} sample points it was built from, so no volume or tonnage.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
                       ) : (
                       <>

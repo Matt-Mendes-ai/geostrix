@@ -18,7 +18,7 @@ test("#4218 Rock layers: a cover over one rock is not two layers", () => {
   const s = ROCK_LAYERS.suggest(ctx);
   assert.deepEqual(s.value, ["ROCK"]);
   assert.match(s.reason, /^Fewer than two rocks lie in a steady order/);
-  assert.equal(ROCK_LAYERS.check(ctx, ["UNS", "ROCK"]), "UNS is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.");
+  assert.equal(ROCK_LAYERS.check(ctx, ["UNS", "ROCK"]), "Only one rock under UNS.");
   // two rocks under the cover: as before
   const two = guidedCtx({ layers: { litho: twoRocks }, ...cover }, () => []);
   assert.deepEqual(ROCK_LAYERS.suggest(two).value, ["UNS", "ROCKA", "ROCKB"]);
@@ -29,7 +29,7 @@ test("#4218 Rock layers: a cover over one rock is not two layers", () => {
 
 test("#4218 the Implicit surface's last word is the reason when every start lies under the cover", () => {
   const r = read("../src/modules/viewer/modellingRuns.js");
-  assert.ok(r.includes(': underOvbSkipped ? notice("{unitName} has no top of its own: in every hole it starts right under the cover ({n} interval start(s)). That contact is the cover\'s base: build it with Cover and weathering.", { unitName, n: underOvbSkipped })'));
+  assert.ok(r.includes(': underOvbSkipped ? notice("{unitName} has no top of its own: every start is the cover\'s base.", { unitName, n: underOvbSkipped })'));
   // the counter it reads is the one #1684 fills, in the same function
   const f = r.slice(r.indexOf("const gatherLithoSurfaceSpec = "), r.indexOf("const gatherLithoSurfaceSpec = ") + 30000);
   assert.ok(f.includes("underOvbSkipped = skipped.underOverburden;") && f.indexOf("underOvbSkipped = 0") < f.indexOf(": underOvbSkipped ? notice("));

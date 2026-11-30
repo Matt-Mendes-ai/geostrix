@@ -30,7 +30,7 @@ test("#4224 (4) the trend helper: g/t for gold, the grade shell's element first"
 });
 
 test("#4224 (7) (8) (9) (14) (15) the wording slips", () => {
-  assert.ok(read("../src/modules/viewer/panes/VeinPane.jsx").includes('tr("Nothing to model yet: no Veins log and no cross-cutting lithology code. Veins logged in Lithology are modelled once their codes\' role is cross-cutting (Modelling codes).")'));
+  assert.ok(read("../src/modules/viewer/panes/VeinPane.jsx").includes('tr("No Veins log or cross-cutting code yet.")'));
   const f = read("../src/modules/viewer/FaultsPanel.jsx");
   assert.ok(f.includes('.join(", ").replace(/\\.$/, "")'));
   assert.equal(["Stereonet", "Core orient."].join(", ").replace(/\.$/, "") + ".", "Stereonet, Core orient.");
@@ -41,5 +41,5 @@ test("#4224 (7) (8) (9) (14) (15) the wording slips", () => {
   assert.ok(read("../src/components/SectionWindow.jsx").includes('drawing && kindPick === "fault" ? tr("Save fault")'));
   const g = read("../src/modules/viewer/guided/GuidedTool.jsx");
   assert.ok(g.includes("res0: api.modelResolution /* #4224 (15) */"));
-  assert.ok(g.includes('tr("Model settings › Detail is now {n} (it was {m}): this build set it.", { n: api.modelResolution, m: p.res0 })'));
+  assert.ok(g.includes('tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })'));
 });

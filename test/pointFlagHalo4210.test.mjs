@@ -37,16 +37,16 @@ test("#4210 each reading stands for the core half-way to its neighbours, no more
 
 test("#4210 the guided card names the point log instead of asking for an Alteration log", () => {
   const ctx = guidedCtx({ layers: {}, customLayers: [{ id: 1, name: "SWIR", rows: swir }] }, () => []);
-  assert.equal(ALTERATION.feed(ctx), "No alteration logged as intervals. SWIR holds point readings: build their halo in 3D Modelling > Alteration, Layer: SWIR.");
+  assert.equal(ALTERATION.feed(ctx), "SWIR: build its halo in 3D Modelling › Alteration.");
   assert.equal(ALTERATION.feed(guidedCtx({ layers: {} }, () => [])), "No alteration logged: an Alteration log is needed.");
   assert.match(read("../src/modules/viewer/guided/GuidedTool.jsx"), /custom: store\.customLayers \|\| \[\] \/\* #4210 \*\//, "the card's ctx and the AI's carry the same fields");
 });
 
 test("#4210 the pane offers the point log, its threshold and codes, says why it is empty; the run reads 'points:<id>'", () => {
   const pane = read("../src/modules/viewer/panes/AlterationPane.jsx");
-  assert.ok(pane.includes('{altPointLayers.map((c) => <option key={`p${c.id}`} value={`points:${c.id}`}>{tr("{name} (point readings)", { name: c.name })}</option>)}'));
-  assert.ok(pane.includes('<NumberInput aria-label={tr("Altered at or above")} value={altPoint.min}'));
-  assert.ok(pane.includes('{tr("{code} ({n} readings at or above {min})", { code: u, n: altLoggedM.get(u) || 0, min: altPoint.min })}'));
+  assert.ok(pane.includes('{altPointLayers.map((c) => <option key={`p${c.id}`} value={`points:${c.id}`}>{tr("{name} (points)", { name: c.name })}</option>)}'));
+  assert.ok(pane.includes('<NumberInput aria-label={tr("Altered from")} value={altPoint.min}'));
+  assert.ok(pane.includes('{tr("{code} ({n} ≥ {min})", { code: u, n: altLoggedM.get(u) || 0, min: altPoint.min })}'));
   assert.ok(pane.includes('{!altSourceCodes.length && !altPointLayers.length && <div'));
   assert.ok(pane.includes("altPoint ? { layer: altSource.layer, min: altPoint.min } /* #4210 */ :"));
   const panes = read("../src/modules/viewer/ModellingPanes.jsx");

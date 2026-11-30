@@ -13,14 +13,11 @@ const far = { name: "Alteration halo: EP", params: { tool: "alteration halo (ind
 const near = { name: "Alteration halo: SER", params: { tool: "alteration halo (indicator envelope)", target: "SER", generatedAt: "t2", searchRadiusM: 60, volumeM3: 2400000,
   farFromLogs: { share: 0.2, beyondM: 50 }, beyondDrilling: { share: 0.01, holeSpacingM: 50 }, samplesInside: { inside: 40, of: 40 }, volumeWithheld: false } };
 
-test("#4205 the guided card says the volume, or why there is none, and the two shares", () => {
-  assert.deepEqual(haloResult(far), [
-    "Alteration halo: EP: no volume: 99 % of it is over 50 m from the logs, so its size is the 602 m search's.",
-    "26 % of it is over one hole spacing (502 m) from the logs."]);
-  assert.deepEqual(haloResult(near), ["Alteration halo: SER: about 2,400,000 m³.", "20 % of it is over 50 m from the logs."]);
-  const unit = { name: "Envelope: P", params: { volumeWithheld: true, samplesInside: { inside: 3, of: 10 } } };
-  assert.deepEqual(haloResult(unit), ["Envelope: P: no volume: it holds only 3 of its 10 sample points."]);
-  assert.deepEqual(ALTERATION.result([far, near]).length, 4);
+test("#4205 the guided card says the volume, or that there is none (one line; the shares are in the Result step and Help)", () => {
+  assert.deepEqual(haloResult(far), ["Alteration halo: EP: no volume."]);
+  assert.deepEqual(haloResult(near), ["Alteration halo: SER: about 2,400,000 m³."]);
+  assert.deepEqual(haloResult({ name: "Envelope: P", params: { volumeWithheld: true, samplesInside: { inside: 3, of: 10 } } }), ["Envelope: P: no volume."]);
+  assert.deepEqual(ALTERATION.result([far, near]).length, 2);
 });
 
 test("#4205 the Result step reads the volume, or why it is withheld", () => {
@@ -30,7 +27,7 @@ test("#4205 the Result step reads the volume, or why it is withheld", () => {
   assert.deepEqual([b.volumeM3, b.withheld], [2400000, null]);
   assert.equal(alterationResult([{ name: "x", params: { tool: "unit body (indicator envelope)", volumeWithheld: true } }]).withheld, "samples");
   const pane = read("../src/modules/viewer/panes/AlterationPane.jsx");
-  assert.ok(pane.includes('ar.withheld ? { label: tr("Volume"), value: ar.withheld === "far" ? tr("None: mostly far from the logs") : tr("None: misses its own samples"), level: "high" }'));
+  assert.ok(pane.includes('ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Far from the logs") : tr("Misses its samples"), level: "high" }'));
 });
 
 test("#4205 the run: far from the logs at half or more means faint, no volume in the tooltip, the message or the list", () => {
@@ -38,9 +35,9 @@ test("#4205 the run: far from the logs at half or more means faint, no volume in
   assert.ok(r.includes("const farWithheld = !isCode && !withheld && !!farLogs.inside && farLogs.share >= 0.5;"));
   assert.ok(r.includes("if (farWithheld) { mesh.material.opacity = 0.25; mesh.material.depthWrite = false; }"));
   assert.ok(r.includes('...(farWithheld ? { volumeWithheld: true, volumeWithheldWhy: "far" } : vol.watertight && !withheld ? { volumeM3: roundVolume(vol.volumeM3) } : {}),'));
-  assert.ok(r.includes('m search${farWithheld ? `\\n${tr("No volume: mostly far from the logs")}`'));
-  assert.ok(r.includes('v5: farWithheld ? tr(", closed (no volume: mostly far from the logs)")'));
+  assert.ok(r.includes('m search${farWithheld ? `\\n${tr("No volume (far from the logs)")}`'));
+  assert.ok(r.includes('v5: farWithheld ? tr(", no volume (far from the logs)")'));
   // the farWithheld test comes after the far count it reads, and the record after both
   assert.ok(r.indexOf("const farLogs = farFromSamples(") < r.indexOf("const farWithheld =") && r.indexOf("const farWithheld =") < r.indexOf('volumeWithheldWhy: "far"'));
-  assert.ok(read("../src/modules/ViewerModule.jsx").includes('s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume: {p} % of this halo is over {d} m'));
+  assert.ok(read("../src/modules/ViewerModule.jsx").includes('s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume (far from the logs)")'));
 });

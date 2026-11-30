@@ -47,7 +47,7 @@ test("Vein / dyke: one step, Build vein as the action, the numbers in Result; th
   assert.ok(b.includes('key: "vein"'));
   assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="vein">/);
   reachable(b, ["runVeinModel(veinTarget)", "setVeinTarget(", "setVeinCellSize(", "setVeinSearchRadius(", "setVeinDip(", "setVeinDipDir(", "veinResult(implicitSurfaces)", 'tr("Cell size (m)")', 'tr("Search (m)")', 'tr("Dip (°)")', 'tr("Dip dir (°)")',
-    "The list holds the Veins log", "Nothing to model yet: no Veins log" /* #4224 (7): reworded */]);
+    "The list holds the Veins log", "No Veins log or cross-cutting code yet." /* #4224 (7): reworded, shortened */]);
 });
 
 test("Alteration: one step (the layer and its intensity floor, the code), Build halo as the action, the numbers in Result; the cell and search in Fine-tune", () => {

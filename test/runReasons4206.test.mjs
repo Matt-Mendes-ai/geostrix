@@ -15,13 +15,8 @@ test("#4206 after the run, the box and cells are the run's, the spacing named fo
   assert.ok(auto.ok && auto.values.spacingM === 200 && auto.values.atHalfDepth === false);
   assert.ok(auto.reasons.some((r) => r.field === "extent"));
   const made = [{ name: "Base of OB", params: { extent: [-800, 554, -400, 369, -215, 831], blockCellM: [135.4, 128.2, 130.7], contactFit: { meshCellM: 51 } } }];
-  assert.deepEqual(runReasons(auto, made), [
-    "The run's model box: 1,354 × 769 × 1,046 m, in cells of 135 × 128 × 131 m.", // metres(): whole metres from 100 m
-    "Its detail aims at cells half as wide as the drill sites are apart (200 m).",
-    "The surface is drawn on cells of about 51 m.",
-  ]);
-  // spacing measured at half depth (a survey given): said so
-  assert.match(runReasons({ ...auto, values: { ...auto.values, atHalfDepth: true } }, made)[1], /holes are apart at half depth \(200 m\)/);
+  assert.deepEqual(runReasons(auto, made), ["Box 1,354 × 769 × 1,046 m, cells 135 × 128 × 131 m."]); // metres(): whole metres from 100 m; one sentence (what the cells aim at: Help)
+  // the reasons that are not the box or the cells stay
   // no record of the run's box: the planned reasons, as before
   assert.deepEqual(runReasons(auto, [{ name: "x", params: {} }]), auto.reasons.map((r) => r.text));
 });

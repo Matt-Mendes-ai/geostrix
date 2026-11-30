@@ -30,8 +30,8 @@ const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 // relief (131 m RMS for picks spanning 72 m: they do not fix the surface between them) and close pairs of picks that tilt it. quality -> [sentence]
 export function explicitTrustNotes(q) {
   const out = [];
-  if (q?.looRmsM != null && q.reliefM != null && q.looRmsM > Math.max(5, q.reliefM)) out.push(tr("Each input predicted from the others misses by {rms} m RMS, more than the inputs' own relief ({r} m): they do not fix the surface between them.", { rms: q.looRmsM.toFixed(1), r: Math.round(q.reliefM) }));
-  if (q?.closePairs?.n) out.push(tr("{n} pair(s) of picks lie within {d} m of each other and differ by up to {dz} m in height, which tilts the surface between them: average each pair, or drop one.", { n: q.closePairs.n, d: Math.round(q.closePairs.withinM), dz: q.closePairs.maxDzM.toFixed(1) }));
+  if (q?.looRmsM != null && q.reliefM != null && q.looRmsM > Math.max(5, q.reliefM)) out.push(tr("Weak between the picks (leave-one-out {rms} m).", { rms: q.looRmsM.toFixed(1), r: Math.round(q.reliefM) }));
+  if (q?.closePairs?.n) out.push(tr("{n} close pair(s) of picks tilt it.", { n: q.closePairs.n, d: Math.round(q.closePairs.withinM), dz: q.closePairs.maxDzM.toFixed(1) }));
   return out;
 }
 

@@ -116,7 +116,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
     running.current = null;
     const p = r.p, made = (surfacesRef.current || []).filter((s) => !p.before.has(s.id));
     setOut(made.length
-      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Model settings › Detail is now {n} (it was {m}): this build set it.", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
+      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });
     setPhase(made.length ? "done" : "cannot");
   };
@@ -173,7 +173,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
           <div style={{ fontWeight: 600, marginTop: 6 }}>{tr("What I chose and why")}</div>
           <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>{out.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           {out.notes.map((n, i) => <div key={i} style={{ ...muted, marginTop: 6 }}>{n}</div>)}
-          <div style={{ ...muted, marginTop: 6 }}>{tr("How well it agrees with the logs: see the messages under the sidebar.")}</div>
+          <div style={{ ...muted, marginTop: 6 }}>{tr("Fit: see the messages under the sidebar.")}</div>
         </div>
       )}
       {phase === "cannot" && out?.verdict && (

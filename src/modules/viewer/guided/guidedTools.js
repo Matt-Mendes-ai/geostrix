@@ -57,7 +57,7 @@ export const ROCK_LAYERS = {
   choices(ctx) { const s = stackOrder(ctx.rows); return [...s.order, ...s.units.map((u) => u.unit).filter((u) => !s.order.includes(u))]; },
   ordered(ctx, picked) { const s = stackOrder(ctx.rows), rank = [...s.order, ...s.bodies, ...s.units.map((u) => u.unit)]; return [...picked].sort((a, b) => rank.indexOf(a) - rank.indexOf(b)); },
   check: (ctx, value) => (value.length < 2 ? tr("Tick at least two rocks: a layer is drawn between two of them.")
-    : value.filter((u) => !ctx.isCover?.(u)).length < 2 ? tr("{cover} is the cover, so one rock is left to layer: build the cover's base with Cover and weathering.", { cover: value.filter((u) => ctx.isCover?.(u)).join(", ") }) : null), // #4218
+    : value.filter((u) => !ctx.isCover?.(u)).length < 2 ? tr("Only one rock under {cover}.", { cover: value.filter((u) => ctx.isCover?.(u)).join(", ") }) : null), // #4218
   contacts: (ctx, value) => ctx.intercepts().filter((c) => value.includes(String(c.unit))),
   notes: (ctx, value) => { const c = value[0] ? coverOf(ctx, value[0]) : null; return c?.cover && c.onto.length > 1 ? [coverAdvice(value[0], c, { stack: true })] : []; }, // #3997
   run: (api, value) => api.runStackModel(value),
@@ -84,10 +84,10 @@ export const BODIES = {
   },
   choices: unitsByHoles,
   check: (ctx, value) => (!value ? tr("Choose a rock first.")
-    : BODY_ROLES.has(ctx.roleOf(value)) ? null : coverOf(ctx, value)?.cover ? coverAdvice(value, coverOf(ctx, value)) /* #3997 */ : tr("Mark {code} as an intrusion in 3D Modelling > Modelling codes, then build again: read as a layered rock, only its top would be drawn.", { code: value })),
+    : BODY_ROLES.has(ctx.roleOf(value)) ? null : coverOf(ctx, value)?.cover ? coverAdvice(value, coverOf(ctx, value)) /* #3997 */ : tr("Read as a layered rock, only {code}'s top would be drawn.", { code: value })),
   contacts: (ctx, value) => ctx.intercepts().filter((c) => String(c.unit) === value),
   notes: () => [],
-  fix: (ctx, value) => (value && !BODY_ROLES.has(ctx.roleOf(value)) && !coverOf(ctx, value)?.cover ? { role: "intrusion", label: tr("Read {code} as an intrusion and build", { code: value }) } : null), // #4211
+  fix: (ctx, value) => (value && !BODY_ROLES.has(ctx.roleOf(value)) && !coverOf(ctx, value)?.cover ? { role: "intrusion", label: tr("Use as intrusion", { code: value }) } : null), // #4211
   run: (api, value, ctx) => api.runImplicitModel(ctx.target(value)), // mcode:<code> when Modelling codes give it its role (live: RSO marked overburden)
   prefill: (api, value, ctx) => api.setImplicitTarget(ctx.target(value)),
 };
@@ -116,11 +116,11 @@ export const COVER = {
   },
   choices: unitsByHoles,
   check: (ctx, value) => (!value ? tr("Choose a code first.")
-    : ctx.isCover(value) ? null : tr("Mark {code} as overburden in 3D Modelling > Modelling codes, then build again: read as a rock, its top would be drawn, not its base.", { code: value })),
+    : ctx.isCover(value) ? null : tr("Read as a rock, {code}'s top would be drawn, not its base.", { code: value })),
   contacts: coverBases,
   // TASKS.csv #4211 (Kendal review) — the card named the cover, then refused until it was marked overburden in Modelling codes, a pane the Basic ribbon
   // does not show: the card sets the role itself (one Undo) and builds
-  fix: (ctx, value) => (value && !ctx.isCover(value) ? { role: "overburden", label: tr("Read {code} as the cover and build", { code: value }) } : null),
+  fix: (ctx, value) => (value && !ctx.isCover(value) ? { role: "overburden", label: tr("Use as cover", { code: value }) } : null),
   notes: (ctx) => (ctx.hasTerrain ? [] : [tr("No terrain in the project: the ground is taken from the collar heights.")]),
   run: (api, value, ctx) => api.runImplicitModel(ctx.target(value)), // mcode:<code> when Modelling codes give it its role (live: RSO marked overburden)
   prefill: (api, value, ctx) => api.setImplicitTarget(ctx.target(value)),
@@ -162,7 +162,7 @@ export const VEINS = {
   auto(ctx, value) {
     const v = veinLabel(value), n = value.startsWith("litho:") ? holesWith(ctx.rows, (r) => String(r.value) === v) : holesWith(ctx.veins, (r) => String(r.value) === v);
     const c = veinChoices(ctx).find((x) => x.key === value);
-    if (c && c.perHole > SET_PER_HOLE) return { ok: false, values: null, reasons: [], notes: [], verdict: [tr("Split {v} into single veins in Modelling codes, or show the set with an Alteration halo (All tools): it is logged about {k} times down each hole.", { v, k: fmtNum(Math.round(c.perHole)) })] };
+    if (c && c.perHole > SET_PER_HOLE) return { ok: false, values: null, reasons: [], notes: [], verdict: [tr("{v} is a vein set (about {k} per hole): split it in Modelling codes.", { v, k: fmtNum(Math.round(c.perHole)) })] };
     return n < 3
       ? { ok: false, values: null, reasons: [], notes: [], verdict: [tr("Only {n} holes cut {v}: a sheet needs three or more.", { n, v })] }
       : { ok: true, values: {}, reasons: [{ field: "holes", text: tr("{v} is cut in {n} holes: the sheet is drawn through those intercepts, with the thickness logged there.", { v, n }) }], notes: [], verdict: null };
@@ -191,32 +191,26 @@ function altChoices(ctx) {
 }
 // TASKS.csv #4205 (Kendal review) — the card ended on 'Built: Alteration halo: CHL … see the messages under the sidebar' for a halo 99 % far from the logs. One halo's
 // record (modellingRuns.js runAlterationModel's params) -> the card's lines
-const pctOf = (x) => Math.round(x * 100);
+// One line: the volume, or no volume and the share that withheld it (the shares and why: the Alteration pane's Result step and Help, less text: Main 2026-11-30)
 export function haloResult(s) {
-  const p = s?.params || {}, far = p.farFromLogs, out = [];
-  if (p.volumeWithheldWhy === "far") out.push(tr("{name}: no volume: {p} % of it is over {d} m from the logs, so its size is the {r} m search's.", { name: s.name, p: pctOf(far?.share ?? 1), d: Math.round(far?.beyondM ?? 50), r: Math.round(p.searchRadiusM ?? 0) }));
-  else if (p.volumeWithheld) out.push(tr("{name}: no volume: it holds only {n} of its {m} sample points.", { name: s.name, n: p.samplesInside?.inside ?? 0, m: p.samplesInside?.of ?? 0 }));
-  else {
-    if (Number.isFinite(p.volumeM3)) out.push(tr("{name}: about {v} m³.", { name: s.name, v: fmtNum(p.volumeM3) }));
-    if (far?.share >= 0.05) out.push(tr("{p} % of it is over {d} m from the logs.", { p: pctOf(far.share), d: Math.round(far.beyondM) }));
-  }
-  if (p.beyondDrilling?.share >= 0.05) out.push(tr("{p} % of it is over one hole spacing ({s} m) from the logs.", { p: pctOf(p.beyondDrilling.share), s: p.beyondDrilling.holeSpacingM }));
-  return out;
+  const p = s?.params || {};
+  if (p.volumeWithheld) return [tr("{name}: no volume.", { name: s.name })]; // why: the Result step's Volume row (its tooltip)
+  return Number.isFinite(p.volumeM3) ? [tr("{name}: about {v} m³.", { name: s.name, v: fmtNum(p.volumeM3) })] : [];
 }
 export const ALTERATION = {
   id: "alteration",
   title: "Alteration halo",
   line: "A halo round one alteration, from the holes that log it.",
-  sentence: "Builds the volume round one alteration code, closed between the holes by the other alteration logged.",
+  sentence: "Builds the volume round one alteration code.",
   question: "Which alteration?",
   multi: false,
   help: "alteration-modelling",
   expertPane: "alteration",
   // TASKS.csv #4210 — a point log of flags (SWIR minerals) is a halo source in the Alteration pane: named, rather than "an Alteration log is needed"
-  feed: (ctx) => { if (altChoices(ctx).length) return null; const p = pointFlagLayers(ctx.custom)[0]; return p ? tr("No alteration logged as intervals. {name} holds point readings: build their halo in 3D Modelling > Alteration, Layer: {name}.", { name: p.name }) : tr("No alteration logged: an Alteration log is needed."); },
+  feed: (ctx) => { if (altChoices(ctx).length) return null; const p = pointFlagLayers(ctx.custom)[0]; return p ? tr("{name}: build its halo in 3D Modelling › Alteration.", { name: p.name }) : tr("No alteration logged: an Alteration log is needed."); },
   suggest(ctx) {
     const [c, next] = altChoices(ctx);
-    return { value: c.code, reason: next?.holes === c.holes /* #4219 — not 'more than any other' on a tie */ ? tr("{v} is logged in {n} holes, as another code is, over the most metres ({m} m).", { v: c.code, n: c.holes, m: fmtNum(Math.round(c.m)) }) : tr("{v} is logged in {n} holes, more than any other alteration.", { v: c.code, n: c.holes }) };
+    return { value: c.code, reason: next?.holes === c.holes /* #4219 — no reason on a tie (the Grade card's rule, #4179); the order is by metres */ ? null : tr("{v} is logged in {n} holes, more than any other alteration.", { v: c.code, n: c.holes }) };
   },
   choices: (ctx) => altChoices(ctx).map((c) => c.code),
   label: (k) => k,
@@ -225,7 +219,7 @@ export const ALTERATION = {
     const all = altChoices(ctx), c = all.find((x) => x.code === value), n = c ? c.holes : 0;
     if (n < 3) return { ok: false, values: null, reasons: [], notes: [], verdict: [tr("Only {n} holes log {v}: a halo needs three or more.", { n, v: value })] };
     if (all.length < 2) return { ok: false, values: null, reasons: [], notes: [], verdict: [tr("Every alteration interval logged is {v}: with no other alteration logged, nothing closes the halo between the holes.", { v: value })] };
-    return { ok: true, values: {}, reasons: [{ field: "holes", text: tr("{v} is logged in {n} holes; the other alteration logged closes the halo between them.", { v: value, n }) }], notes: [], verdict: null };
+    return { ok: true, values: {}, reasons: [{ field: "holes", text: tr("{v} is logged in {n} holes.", { v: value, n }) }], notes: [], verdict: null };
   },
   prepare: () => {},
   ready: () => true,
@@ -259,7 +253,7 @@ export const FAULTS = {
   multi: false,
   help: "structural-modelling",
   expertPane: "structural",
-  feed: (ctx) => (faultChoices(ctx).length ? null : tr("No oriented structure measurements: this card builds a fault from picks with a dip and a dip direction. A fault drawn on a section, or a mapped line, is built in 3D Modelling › Faults.")), // #4221
+  feed: (ctx) => (faultChoices(ctx).length ? null : tr("No measured fault picks. Drawn faults: 3D Modelling › Faults.")), // #4221
   suggest(ctx) {
     const c = faultChoices(ctx)[0];
     return FAULT_WORDS.test(c.key)

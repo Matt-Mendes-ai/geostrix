@@ -12,8 +12,8 @@ const rows = ["DH-23-001", "DH-23-002", "DH-23-003"].flatMap((h) => [{ hole_id: 
 
 test("#4211 the Cover card offers to read the code as the cover when it is not yet; not once it is", () => {
   const ctx = guidedCtx({ layers: { litho: rows } }, () => []);
-  assert.match(COVER.check(ctx, "UNS"), /^Mark UNS as overburden/);
-  assert.deepEqual(COVER.fix(ctx, "UNS"), { role: "overburden", label: "Read UNS as the cover and build" });
+  assert.equal(COVER.check(ctx, "UNS"), "Read as a rock, UNS's top would be drawn, not its base.");
+  assert.deepEqual(COVER.fix(ctx, "UNS"), { role: "overburden", label: "Use as cover" });
   const set = guidedCtx({ layers: { litho: rows }, modellingCodes: { codes: [{ name: "UNS", role: "overburden" }] } }, () => []);
   assert.equal(COVER.check(set, "UNS"), null);
   assert.equal(COVER.fix(set, "UNS"), null);
@@ -23,7 +23,7 @@ test("#4211 the Cover card offers to read the code as the cover when it is not y
 test("#4211 Intrusions and bodies offers the intrusion role, but not for a cover rock (that advice stays)", () => {
   const ctx = guidedCtx({ layers: { litho: rows } }, () => []);
   assert.deepEqual(BODIES.fix(ctx, "DYK"), null, "a dyke's name gives it its role already");
-  assert.deepEqual(BODIES.fix(ctx, "ROCK"), { role: "intrusion", label: "Read ROCK as an intrusion and build" });
+  assert.deepEqual(BODIES.fix(ctx, "ROCK"), { role: "intrusion", label: "Use as intrusion" });
   assert.equal(BODIES.fix(ctx, "UNS"), null);
 });
 

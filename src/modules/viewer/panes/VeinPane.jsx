@@ -36,7 +36,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
             <StepPane id="vein" label={tr("Vein / dyke modelling")}
               steps={[
                 { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from its logged intervals as a midplane with a true thickness, so the hangingwall and footwall never cross. Runs in-app, no Python engine."), body: (<>
-        {vein_units.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("Nothing to model yet: no Veins log and no cross-cutting lithology code. Veins logged in Lithology are modelled once their codes' role is cross-cutting (Modelling codes).") /* #4224 (7) */}</div>}{/* #2226 */}
+        {vein_units.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("No Veins log or cross-cutting code yet.") /* #4224 (7) */}</div>}{/* #2226 */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <select aria-label={tr("Vein or dyke")} value={veinTarget} onChange={(e) => { setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: "" })); setLineMsg(""); }} style={{ width: 0, flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>
             <option value="">{tr("Choose a vein / dyke…")}</option>

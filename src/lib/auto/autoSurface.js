@@ -69,9 +69,7 @@ export function runReasons(auto, made) {
   const p = (made || []).map((s) => s?.params).find((q) => Array.isArray(q?.extent) && q.extent.length === 6 && Array.isArray(q.blockCellM) && q.blockCellM.length === 3);
   const keep = (auto?.reasons || []).filter((r) => !p || (r.field !== "extent" && r.field !== "resolution")).map((r) => r.text);
   if (!p) return keep;
-  const e = p.extent, c = p.blockCellM, s = auto?.values?.spacingM, out = [];
-  out.push(say("The run's model box: {bx} × {by} × {bz} m, in cells of {dx} × {dy} × {dz} m.", { bx: metres(e[1] - e[0]), by: metres(e[3] - e[2]), bz: metres(e[5] - e[4]), dx: metres(c[0]), dy: metres(c[1]), dz: metres(c[2]) }));
-  if (s > 0) out.push(auto.values.atHalfDepth ? say("Its detail aims at cells half as wide as the holes are apart at half depth ({s} m).", { s: metres(s) }) : say("Its detail aims at cells half as wide as the drill sites are apart ({s} m).", { s: metres(s) }));
-  if (p.contactFit?.meshCellM > 0) out.push(say("The surface is drawn on cells of about {m} m.", { m: metres(p.contactFit.meshCellM) }));
-  return [...out, ...keep];
+  // one sentence (less text: Main 2026-11-30); what the cells aim at and the mesh's own cells are in Help (modelling page, guided cards)
+  const e = p.extent, c = p.blockCellM;
+  return [say("Box {bx} × {by} × {bz} m, cells {dx} × {dy} × {dz} m.", { bx: metres(e[1] - e[0]), by: metres(e[3] - e[2]), bz: metres(e[5] - e[4]), dx: metres(c[0]), dy: metres(c[1]), dz: metres(c[2]) }), ...keep];
 }

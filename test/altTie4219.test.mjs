@@ -16,7 +16,7 @@ const rows = holes.flatMap((h) => [
 test("#4219 a tie on holes goes to the most logged metres, said as a tie", () => {
   const ctx = guidedCtx({ layers: { alt: rows } }, () => []);
   assert.deepEqual(ALTERATION.choices(ctx), ["EP", "WM", "CHL"]);
-  assert.deepEqual(ALTERATION.suggest(ctx), { value: "EP", reason: "EP is logged in 5 holes, as another code is, over the most metres (290 m)." });
+  assert.deepEqual(ALTERATION.suggest(ctx), { value: "EP", reason: null }); // a tie: no reason (the Grade card's rule, #4179); EP first by its 290 m
 });
 
 test("#4219 a code in more holes still wins, with the old reason", () => {

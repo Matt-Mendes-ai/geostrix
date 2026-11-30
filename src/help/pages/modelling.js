@@ -25,6 +25,8 @@ export default [
     warnings: [
       { says: "Add logs, a map or assays first.", means: "The first step found nothing to model from.", do: "Add data; the later steps wait for it." },
       { says: "Needs contacts in three logged holes.", means: "Rocks and order need three holes with logged contacts.", do: "Check the data, or draw the surfaces yourself." },
+      { says: "Box 1,354 × 769 × 1,046 m, cells 135 × 128 × 131 m.", means: "The run's own model box and cells, from its record. The detail aims at cells half as wide as the holes are apart (at half depth, from the survey); the surface itself is drawn on finer cells.", do: "Change these opens the form to go finer." }, // TASKS.csv #4206
+      { says: "One setting first. [Use as cover]", means: "The card named the cover, but Modelling codes reads it as a rock, whose top would be drawn.", do: "Use as cover sets its role (one Undo) and builds." }, // TASKS.csv #4211
     ],
     howto: { folded: true,
       sample: "WA lode gold",
@@ -303,6 +305,8 @@ export default [
       { says: "All of this surface's lines are on one section, so they cannot give it a shape across the sections. …", more: "Points on one plane cannot fix a surface across it.", do: "Draw on a second section, or pick holes off this one." },
       { says: "More than one pick on the same hole: NB23-004 (3 picks). …", more: "A contact crosses a hole once unless folded or faulted.", do: "Keep the shallowest pick; move a repeat to a lettered layer or another surface." },
       { says: "Leave-one-out: each input predicted from the others misses by 4.2 m RMS, worst 11 m (NB23-012).", more: "How well the inputs predict each other.", do: "Check the worst input first: often a mis-picked or mislabelled contact." },
+      { says: "Weak between the picks (leave-one-out 131.3 m).", more: "The miss is larger than the picks' own relief: they do not fix the surface between them.", do: "Add picks between them, or a dip guide." }, // TASKS.csv #4207
+      { says: "2 close pair(s) of picks tilt it.", more: "Picks closer than two cells (two holes from one pad) that differ in height tilt the surface between them.", do: "Average each pair, or drop one." },
       { says: "In 18 % of them the base is above the top (the surfaces cross: most often beyond the picks, where both are extrapolated).", more: "From Thickness between top and base: the unit's top and base cross.", do: "Shorten Extend beyond picks, or add picks where they cross." },
     ],
     howto: { folded: true,
@@ -381,7 +385,11 @@ export default [
       { name: "Fault evidence in this project", what: "Step 1: each kind of evidence with its count, ticked to use it; each item goes to a fault you name or is left out. Through the box a fault runs past its evidence: there it is extrapolated, not observed. A finite fault stops at an ellipse around its evidence plus the margin, reaching down dip at least half its length along strike; until another fault, it stops at that fault, on its evidence's side." },
       { name: "Check and Use in the stack", what: "Result step: Check counts the points farther than the distance from each built surface; Use in the stack offsets the units across it, and in the stack a fault runs through the whole box." },
     ],
-    warnings: [],
+    // TASKS.csv #4221 — the how-to the pane's empty state and Build used to say
+    warnings: [
+      { says: "No fault evidence yet. [Draw a section]", more: "Draw a fault on a section: press Draw a section, click its two ends on the plan, then Fault › Draw fault in the Section window and Save fault.", do: "Then build it here: step 2 asks for a dip, since points on one section fix no strike." },
+      { says: "Needs a dip (step 2).", more: "The fault's points lie on one line.", do: "Type its dip and dip direction in step 2." },
+    ],
     howto: { folded: true,
       sample: "WA lode gold",
       steps: [
@@ -462,12 +470,14 @@ export default [
       { name: "Run button (beside the list)", what: "Builds a closed alteration-halo envelope from the logged intervals." },
       { name: "Count logged rock with no alteration row as unaltered", gist: "tick it for logs of altered zones only", what: "For a log that records alteration only where seen: rock logged in Lithology between its rows counts as unaltered, closing the halo there.", choose: "Tick it when the log records altered zones only; off, that rock is unknown." },
       { name: "Only where … At least", what: "Only the intervals whose field is at or above this value become altered samples; the rest count as unaltered.", more: "How to choose: Set the intensity you call altered; (no filter) uses every logged interval." },
+      { name: "Layer: … (points), Altered from", what: "A point log (SWIR minerals as 0 / 1, or numbers) as the source: each field is a code; a reading at or above Altered from is altered, below it unaltered, a blank unknown.", more: "Each reading stands for the core half-way to its neighbours, at most half the hole's usual step, so a long gap stays unknown." }, // TASKS.csv #4210
       { name: "Cell size (m)", what: "Grid cell size for the interpolation; 0 is automatic (about 1/8 of the search radius).", more: "How to choose: Keep it below the thinnest altered interval you need to see." },
       { name: "Search (m)", what: "Search radius, and how far past the last altered sample the envelope may close; 0 is automatic.", more: "How to choose: Enough to join neighbouring holes that both log the halo, no more. Automatic is about 1.2 times the median hole spacing. A long search fills the gaps between distant holes." },
       { name: "Export", what: "Right-click the envelope under Generated surfaces: OBJ, DXF, GOCAD TSurf or OMF.", choose: "See Export: what goes where." },
     ],
     warnings: [
       { says: "No alteration intervals found for \"Sericite\" — nothing to model.", more: "No interval has that value, or none is left in the intercept set.", do: "Check the name and the intercept set in Model settings." },
+      { says: "Volume: Withheld (far from the logs).", more: "Half or more of the halo lies farther than 50 m (or a cell) from any logged interval: its size is the search's, so it is drawn faint with no volume. Result shows the share far from the logs and beyond the drilling.", do: "Shorten Search (Fine-tune), or model fewer, closer holes." }, // TASKS.csv #4205
       { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it on 0 for the automatic value." },
       { says: "The interpolated \"Sericite\" indicator never crosses 0.5 — no envelope to extract …", do: "Use a smaller cell or a larger search.", more: "Nowhere is the altered share high enough for an envelope. Thin intervals are averaged away in large cells." },
       { says: "No \"Sericite\" intervals fall inside domain \"Domain 1\" — nothing to model.", do: "Choose Whole property or another domain in Model settings." },

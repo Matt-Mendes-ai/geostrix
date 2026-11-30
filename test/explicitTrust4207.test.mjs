@@ -21,9 +21,9 @@ test("#4207 the inputs' relief and the close pairs are measured; the notes say w
   assert.deepEqual([q.closePairs.n, Math.round(q.closePairs.maxDzM)], [2, 4]);
   assert.ok(q.closePairs.withinM >= 20);
   const notes = explicitTrustNotes(q);
-  assert.match(notes.at(-1), /^2 pair\(s\) of picks lie within \d+ m of each other and differ by up to 4\.0 m in height, which tilts the surface between them: average each pair, or drop one\.$/);
+  assert.equal(notes.at(-1), "2 close pair(s) of picks tilt it.");
   // the leave-one-out sentence when the miss passes the relief (the run's own numbers, as the review's 131 m against 72 m)
-  assert.deepEqual(explicitTrustNotes({ looRmsM: 131.29, reliefM: 72.03 }), ["Each input predicted from the others misses by 131.3 m RMS, more than the inputs' own relief (72 m): they do not fix the surface between them."]);
+  assert.deepEqual(explicitTrustNotes({ looRmsM: 131.29, reliefM: 72.03 }), ["Weak between the picks (leave-one-out 131.3 m)."]);
   assert.deepEqual(explicitTrustNotes({ looRmsM: 4.2, reliefM: 72 }), []);
   assert.deepEqual(explicitTrustNotes({ looRmsM: 4, reliefM: 1 }), [], "a miss under 5 m is not said, whatever the relief");
 });
