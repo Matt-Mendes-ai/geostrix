@@ -17,8 +17,11 @@ export function rememberElement(tool, symbol) {
 }
 // symbols: the tool's element list (strings) -> the one to open on. lead (optional, #1523): the project's lead commodity
 // (leadCommodity), taken before the fixed order when the list has it
-export function preferredElement(symbols, tool = null, lead = null) {
-  const list = (symbols || []).filter(Boolean);
+// avoid (optional, TASKS.csv #4215): a Set / Map of elements that are mostly below detection, passed over unless nothing else is left
+export function preferredElement(symbols, tool = null, lead = null, avoid = null) {
+  const all = (symbols || []).filter(Boolean);
+  const kept = avoid?.size ? all.filter((s) => !avoid.has(s)) : all;
+  const list = kept.length ? kept : all;
   if (!list.length) return "";
   if (tool) { try { const last = localStorage.getItem(key(tool)); if (last && list.includes(last)) return last; } catch { /* no storage */ } }
   if (lead && list.includes(lead)) return lead;

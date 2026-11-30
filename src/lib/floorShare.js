@@ -38,6 +38,19 @@ export function flaggedOf(rows, symbol, unit = "ppm", units = {}) {
   let floor = null, best = 0; for (const [v, c] of counts) if (c > best) { best = c; floor = v; }
   return { share: k / n, floor, dl: floor == null ? null : floor * 2 };
 }
+// TASKS.csv #4208 / #4215 (Kendal review) — an element whose results are mostly below detection (thorium: all of them) has no grade to drive a trend or a
+// shell: its 'high' samples are the detection limit. The one reading, from the lab's '<' flags or the file's floor (whichever is larger). -> { share, dl } | null
+export const MOSTLY_BELOW = 0.5;
+export function belowDetection(rows, symbol, unit = "ppm", units = {}) {
+  const found = [flaggedOf(rows, symbol, unit, units), floorOf(rows, symbol, unit, units)].filter(Boolean).sort((a, b) => b.share - a.share)[0];
+  return found ? { share: found.share, dl: found.dl == null ? null : +found.dl.toPrecision(4) } : null;
+}
+// the elements of `symbols` with at least `minShare` of their results below detection -> Map symbol -> { share, dl }
+export function mostlyBelowDetection(rows, symbols, units = {}, minShare = MOSTLY_BELOW) {
+  const out = new Map();
+  for (const s of symbols || []) { const b = belowDetection(rows, s, units[s] || "ppm", units); if (b && b.share >= minShare) out.set(s, b); }
+  return out;
+}
 const isFlaggedBelow = (s, symbol) => !!(s?.bdl?.includes?.(symbol) || s?.qualifiers?.[symbol] === "<");
 
 // a calculated element's inputs on the floor: the rows whose value of any element the expression reads is on that element's floor

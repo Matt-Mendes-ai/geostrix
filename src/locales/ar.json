@@ -16053,5 +16053,6 @@
   "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need and import that.": "حجم {name} هو {mb} ميغابايت: قراءته كاملًا تجمّد النافذة دقائق وتحتاج عدة غيغابايت من الذاكرة. صدّر الجداول والمنطقة التي تحتاجها فقط واستوردها.",
   "Surface samples have them, but classifiers read drill assays only.": "عيّنات السطح تحتويها، لكن المصنِّفات تقرأ تحاليل الحفر فقط.",
   "No standards found.": "لم يُعثر على معايير.",
-  "Every {list} result is below detection.": "جميع نتائج {list} دون حد الكشف."
+  "Every {list} result is below detection.": "جميع نتائج {list} دون حد الكشف.",
+  "{pct}% of {symbol} results are below detection ({dl} {unit}): this cut-off is not a grade.": "{pct}% من نتائج {symbol} أقل من حد الكشف ({dl} {unit}): حد القطع هذا ليس عيارًا."
 }

@@ -16053,5 +16053,6 @@
   "{name} is {mb} MB: read whole, it would freeze the window for minutes and need several GB of memory. Export just the tables and the area you need and import that.": "{name} tem {mb} MB: lido inteiro, travaria a janela por minutos e precisaria de vários GB de memória. Exporte só as tabelas e a área de que precisa e importe isso.",
   "Surface samples have them, but classifiers read drill assays only.": "As amostras de superfície os têm, mas os classificadores leem só análises de furos.",
   "No standards found.": "Nenhum padrão encontrado.",
-  "Every {list} result is below detection.": "Todos os resultados de {list} estão abaixo do limite de detecção."
+  "Every {list} result is below detection.": "Todos os resultados de {list} estão abaixo do limite de detecção.",
+  "{pct}% of {symbol} results are below detection ({dl} {unit}): this cut-off is not a grade.": "{pct}% dos resultados de {symbol} estão abaixo do limite de detecção ({dl} {unit}): este teor de corte não é um teor."
 }
