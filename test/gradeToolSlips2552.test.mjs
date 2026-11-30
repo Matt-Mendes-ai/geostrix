@@ -16,7 +16,7 @@ test("#2552: a lithium project's tools open on Li (the lead commodity), not on A
   const est = read("src/components/GradeEstimationModal.jsx"), vg = read("src/components/VariogramModal.jsx"), mp = modellingPanesSource();
   assert.match(est, /keep\("symbol", preferredElement\(symbols, "estimate", lead\)/);
   assert.match(vg, /useState\(\(\) => preferredElement\(symbols, "variogram", lead\)/);
-  assert.match(mp, /setNumericSymbol\(preferredElement\(shellSymbols, "gradeShell", shellLead\)\)/);
+  assert.match(mp, /setNumericSymbol\(preferredElement\(shellSymbols, "gradeShell", shellLead, shellBelow\)\)/ /* #4215: not an element mostly below detection */);
   for (const s of [est, vg]) assert.match(s, /\{s\} \(\{gradeUnitLabel\(s, elementUnits\[s\] \|\| "ppm"\)\}\)/, "g/t for gold in ppm (#2429)");
 });
 
