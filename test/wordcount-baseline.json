@@ -6,8 +6,8 @@
     "tooltips": 12961,
     "infoPopups": 577,
     "notices": 15126,
-    "interface.other": 79761,
-    "interface.all": 108425,
+    "interface.other": 79773,
+    "interface.all": 108437,
     "help.page.data": 332,
     "help.page.everyday": 335,
     "help.page.geophysics": 984,
@@ -25,8 +25,8 @@
     "interface.area.Basic path": 15155,
     "interface.area.Geophysics": 11843,
     "interface.area.Modelling": 11831,
-    "interface.area.Targeting, Maps, Geological Mapping": 12936,
+    "interface.area.Targeting, Maps, Geological Mapping": 12938,
     "interface.area.Geochem": 4741,
-    "interface.area.Everything else (shared dialogs and library messages)": 17426
+    "interface.area.Everything else (shared dialogs and library messages)": 17436
   }
 }
