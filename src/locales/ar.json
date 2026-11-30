@@ -16129,5 +16129,6 @@
   "Select a survey file.": "حدّد ملف مسح.",
   "Reload the app to restore your work from its autosave (at most a minute old).": "أعد تحميل التطبيق لاستعادة عملك من الحفظ التلقائي (منذ دقيقة على الأكثر).",
   "Try to continue, or reload the window.": "حاول المتابعة أو أعد تحميل النافذة.",
-  "The starter frame, title and north arrow were refitted to the new paper.": "أُعيدت ملاءمة الإطار والعنوان وسهم الشمال الأوليّة للورق الجديد."
+  "The starter frame, title and north arrow were refitted to the new paper.": "أُعيدت ملاءمة الإطار والعنوان وسهم الشمال الأوليّة للورق الجديد.",
+  "Not restored: {names}": "لم تُستعَد: {names}"
 }

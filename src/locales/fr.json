@@ -16129,5 +16129,6 @@
   "Select a survey file.": "Sélectionnez un fichier de levé.",
   "Reload the app to restore your work from its autosave (at most a minute old).": "Rechargez l'application pour récupérer votre travail depuis sa sauvegarde automatique (d'une minute au plus).",
   "Try to continue, or reload the window.": "Essayez de continuer ou rechargez la fenêtre.",
-  "The starter frame, title and north arrow were refitted to the new paper.": "Le cadre, le titre et la flèche du nord de départ ont été réajustés au nouveau papier."
+  "The starter frame, title and north arrow were refitted to the new paper.": "Le cadre, le titre et la flèche du nord de départ ont été réajustés au nouveau papier.",
+  "Not restored: {names}": "Non restauré : {names}"
 }

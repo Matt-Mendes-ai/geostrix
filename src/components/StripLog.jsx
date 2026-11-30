@@ -54,7 +54,7 @@ const DEPTH_COL_W = 50;
 const PAD_TOP = 40;
 
 export default function StripLog({ holeId, assumedSpans = null /* #4174 */, collars, layers, assays, assayElements, colorFor, labelFor, assayColor, onClose, modelledLayers = [], onAddToLayout = null, onAdvice = null /* #1641 */, shownElements = [], patternOverride = null, onPatternChange = null, onOpenFence = null, legendOverride = null, initial = null, replaceElementId = null, assayClasses = null }) { // assayClasses: #3713 — (sym) -> the 3D View's class breaks [{ max, color }] or null // initial / replaceElementId: TASKS.csv #3873 (a) — the choices it was sent with, and the Layout element a new send replaces // onOpenFence: #3560 A0; legendOverride: A1
-  const [sideBySide, setSideBySide] = useState(false); // #3560 A1 // shownElements: TASKS.csv #1698; pattern*: #1995
+  const [sideBySide, setSideBySide] = useState(!!initial?.sideBySide); // #3560 A1; initial: #4282 // shownElements: TASKS.csv #1698; pattern*: #1995
   useEscapeKey(onClose); // TASKS.csv #238
   useFocusTrap(); // TASKS.csv #238
   const svgRef = useRef(null);
@@ -119,7 +119,11 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     }
     return out;
   }, [allCustom, holeId]);
-  const [customTracks, setCustomTracks] = useState([]);
+  // TASKS.csv #4282 (Kendal review) — 'Draw it again' reopened a log WITHOUT its custom-layer tracks (three SWIR tracks gone, and its Add to Layout
+  // replaced the sheet's picture with the rest): they are in the spec it was sent with (layer id : field) and come back; one whose layer or field
+  // is gone is named in the pane before the picture is replaced
+  const [customTracks, setCustomTracks] = useState(() => (Array.isArray(initial?.customTracks) ? initial.customTracks.filter((k) => typeof k === "string") : []));
+  const lostTracks = useMemo(() => customTracks.filter((k) => !customChoices.some((c) => c.key === k)).map((k) => { const [id, f] = k.split(":"); const l = allCustom.find((x) => x.id === id); return l ? (f === "value" ? String(l.name) : `${l.name} › ${f}`) : k; }), [customTracks, customChoices, allCustom]);
   const customTrackDefs = useMemo(() => customTracks.map((k) => customChoices.find((c) => c.key === k)).filter(Boolean).map((c) => {
     const depthOf = (r) => (Number.isFinite(Number(r.depth)) ? Number(r.depth) : Number(r.from));
     const holeRows = rowsWhere(rowsRefOf(c.layer), "hole_id", (h) => h === holeId); // #3140: this hole's rows only (a Table builds just these)
@@ -270,7 +274,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     // TASKS.csv #1641 (review #1497, Lawyers) — a depth range is part of the label: two sends of 21AGBDD007 (whole hole, 100-250 m) were both 'Strip log — 21AGBDD007'
     const rangeText = ranged ? `, ${Number(d0.toFixed(1))}-${Number(d1.toFixed(1))} m` : "";
     const addTo = onAddToLayout;
-    embedFigureFont(markup).catch(() => markup).then((m) => addTo({ label: `Strip log — ${holeId}${rangeText}` /* project data stays English */, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` /* #2610 — with the subset Exo 2 */, naturalW: fw, naturalH: fh, legendItems, depthHeightAtCaptureM: fh / pxPerMeter /* #1480 — Layout's depth scale */, keyDrawn: legendItems.length > 0 /* #2739 — the image draws its colour key: Layout need not add a second legend */, stripSpec: { holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter } /* #3873 (a) — what Layout reopens it with */, ...(replaceElementId ? { replaceElementId } : {}) }));
+    embedFigureFont(markup).catch(() => markup).then((m) => addTo({ label: `Strip log — ${holeId}${rangeText}` /* project data stays English */, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` /* #2610 — with the subset Exo 2 */, naturalW: fw, naturalH: fh, legendItems, depthHeightAtCaptureM: fh / pxPerMeter /* #1480 — Layout's depth scale */, keyDrawn: legendItems.length > 0 /* #2739 — the image draws its colour key: Layout need not add a second legend */, stripSpec: { holeId, assaySymbol, extraSymbols, logScale, rangeFrom, rangeTo, pxPerMeter, customTracks: customTracks.filter((k) => customChoices.some((c) => c.key === k)), sideBySide } /* #3873 (a) — what Layout reopens it with; custom tracks, side by side: #4282 */, ...(replaceElementId ? { replaceElementId } : {}) }));
     const ptAt = (h) => stripLogTextPt(h, Math.min(700 * (h / fw), 794 - 160)); // Layout: 700 px wide, at most the sheet height less margins (A4 landscape)
     const pt = ptAt(fh), pt1 = ptAt(fh - (d1 - d0) * (pxPerMeter - 1)); // the same log drawn at 1 px/m
     const wide = 700 * (fh / fw) <= 794 - 160; // Layout's 700 px width, not the sheet height, sets its size: many tracks
@@ -348,6 +352,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
             <option value="">{tr("+ track")}</option>
             {customChoices.filter((c) => !customTracks.includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>}
+          {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
           {customTracks.map((k) => { const c = customChoices.find((x) => x.key === k); return c ? <span key={k} style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "inline-flex", alignItems: "center", gap: 3, border: "1px solid #d9dce1", borderRadius: 4, padding: "2px 6px" }}>{c.label}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove track {v}", { v: c.label })} size={11} style={{ cursor: "pointer" }} onClick={() => setCustomTracks((p) => p.filter((x) => x !== k))} /></span> : null; })}
           <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("Log scale spreads trace-element grades and mag susc. Linear is proportional to the value.")}>
             <input type="checkbox" checked={logScale ?? shownSymbols.some((s) => !axisOf(s).linear)} onChange={(e) => setLogScale(e.target.checked)} />{" "}{tr("Log scale")}</label>
