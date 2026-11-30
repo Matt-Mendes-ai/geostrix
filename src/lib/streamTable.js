@@ -102,7 +102,8 @@ export async function streamXyzRows(blob, { columns, keep = columns, every = 1, 
     const t = raw.trim();
     if (!t || t.charCodeAt(0) === 47 /* / */) return;
     const lm = /^(Line|Tie)\s+(\S+)/i.exec(t);
-    if (lm) { let n = lineNames.get(lm[2]); if (n === undefined) { n = Array.from(lm[2]).join(""); lineNames.set(n, n); } current = n; return; }
+    // TASKS.csv #4237 — a tie line keeps its type, as parseXYZ does (#4158 (9)): 'Tie 10040' is not traverse 10040
+    if (lm) { const id = /^tie$/i.test(lm[1]) ? `Tie ${lm[2]}` : lm[2]; let n = lineNames.get(id); if (n === undefined) { n = Array.from(id).join(""); lineNames.set(n, n); } current = n; return; }
     const toks = xyzTokens(t); // #1351
     // TASKS.csv #2828 (GSC geophysics review, 2026-11-12) — a plain line that IS the column header parseXYZ found (a Geosoft export whose "/" lines only
     // describe the file) is the header, not a reading

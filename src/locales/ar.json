@@ -16103,5 +16103,6 @@
   "No dip column found.": "لم يُعثر على عمود الميل.",
   "{name}: {rows} row — check the columns": "{name}: صف واحد ({rows}) — تحقق من الأعمدة",
   "type": "نوع",
-  "types": "أنواع"
+  "types": "أنواع",
+  ", {n} traverse and {m} tie lines": "، {n} خطوط مسح و{m} خطوط ربط"
 }

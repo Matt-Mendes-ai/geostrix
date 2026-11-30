@@ -16103,5 +16103,6 @@
   "No dip column found.": "Nenhuma coluna de mergulho encontrada.",
   "{name}: {rows} row — check the columns": "{name}: {rows} linha — confira as colunas",
   "type": "tipo",
-  "types": "tipos"
+  "types": "tipos",
+  ", {n} traverse and {m} tie lines": ", {n} linhas de voo e {m} de controle"
 }

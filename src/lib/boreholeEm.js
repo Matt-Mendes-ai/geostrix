@@ -76,6 +76,9 @@ export function boreholeEmClues(columns, rows, headText = "") {
 
 // the sentence for 'Import survey .xyz' / 'Import CSV' (a table of points): a multi-channel EM file is not one; null when it has no decay channels
 export function emPointRefusal(name, columns, rows, headText = "") {
+  // TASKS.csv #4247 — a table with no names (parseXYZ's 'Column 1' … 'Column 32', #3737): the names are GeoStrix's own, so they say nothing of decay gates;
+  // the 32-column radiometric line file was refused as EM. The picker lets the user say which column is what.
+  if ((columns || []).length && columns.every((c) => /^Column \d+$/.test(String(c)))) return null;
   const d = emDecayChannels(columns);
   if (!d) return null;
   const bh = boreholeEmClues(columns, rows, headText);

@@ -16103,5 +16103,6 @@
   "No dip column found.": "No se encontró columna de buzamiento.",
   "{name}: {rows} row — check the columns": "{name}: {rows} fila — revise las columnas",
   "type": "tipo",
-  "types": "tipos"
+  "types": "tipos",
+  ", {n} traverse and {m} tie lines": ", {n} líneas de vuelo y {m} de control"
 }

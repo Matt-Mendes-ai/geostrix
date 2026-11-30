@@ -16103,5 +16103,6 @@
   "No dip column found.": "Aucune colonne de pendage trouvée.",
   "{name}: {rows} row — check the columns": "{name} : {rows} ligne — vérifiez les colonnes",
   "type": "type",
-  "types": "types"
+  "types": "types",
+  ", {n} traverse and {m} tie lines": ", {n} lignes de vol et {m} de contrôle"
 }
