@@ -16092,5 +16092,6 @@
   "Needs evidence (step 1).": "يلزم دليل (الخطوة 1).",
   "{name}: build its halo in 3D Modelling › Alteration.": "{name}: ابنِ هالتها في النمذجة ثلاثية الأبعاد › التحوّل.",
   "Only one rock under {cover}.": "صخرة واحدة فقط تحت {cover}.",
-  "{v} is a vein set (about {k} per hole): split it in Modelling codes.": "{v} مجموعة عروق (نحو {k} لكل ثقب): قسّمها في رموز النمذجة."
+  "{v} is a vein set (about {k} per hole): split it in Modelling codes.": "{v} مجموعة عروق (نحو {k} لكل ثقب): قسّمها في رموز النمذجة.",
+  ", {n} traverse and {m} tie lines": "، {n} خطوط مسح و{m} خطوط ربط"
 }

@@ -103,7 +103,8 @@ export function surveyStats(rows) {
     if (r.line != null && r.line !== "") s.lines.add(String(r.line));
     if (Number.isFinite(r.value)) { if (r.value < s.min) s.min = r.value; if (r.value > s.max) s.max = r.value; }
   }
-  return [...by.values()].map((s) => ({ ...s, lines: s.lines.size }));
+  // TASKS.csv #4237 — the tie lines among them ('Tie nnnn', parseXYZ / streamXyzRows), so the card says traverse and tie lines apart
+  return [...by.values()].map((s) => ({ ...s, lines: s.lines.size, ties: [...s.lines].filter((l) => /^tie\s/i.test(l)).length }));
 }
 
 // row -> { color, t } where t (0..1) is the row's place in its survey's range (drives the symbol size).

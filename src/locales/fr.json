@@ -16092,5 +16092,6 @@
   "Needs evidence (step 1).": "Il faut des indices (étape 1).",
   "{name}: build its halo in 3D Modelling › Alteration.": "{name} : construisez son halo dans Modélisation 3D › Altération.",
   "Only one rock under {cover}.": "Une seule roche sous {cover}.",
-  "{v} is a vein set (about {k} per hole): split it in Modelling codes.": "{v} est un réseau de veines (environ {k} par sondage) : divisez-le dans Codes de modélisation."
+  "{v} is a vein set (about {k} per hole): split it in Modelling codes.": "{v} est un réseau de veines (environ {k} par sondage) : divisez-le dans Codes de modélisation.",
+  ", {n} traverse and {m} tie lines": ", {n} lignes de vol et {m} de contrôle"
 }

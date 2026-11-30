@@ -16092,5 +16092,6 @@
   "Needs evidence (step 1).": "Falta evidência (passo 1).",
   "{name}: build its halo in 3D Modelling › Alteration.": "{name}: construa seu halo em Modelagem 3D › Alteração.",
   "Only one rock under {cover}.": "Só uma rocha sob {cover}.",
-  "{v} is a vein set (about {k} per hole): split it in Modelling codes.": "{v} é um conjunto de veios (cerca de {k} por furo): divida-o em Códigos modelagem."
+  "{v} is a vein set (about {k} per hole): split it in Modelling codes.": "{v} é um conjunto de veios (cerca de {k} por furo): divida-o em Códigos modelagem.",
+  ", {n} traverse and {m} tie lines": ", {n} linhas de voo e {m} de controle"
 }
