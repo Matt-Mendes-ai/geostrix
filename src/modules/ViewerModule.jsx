@@ -232,6 +232,7 @@ import { sampleLabelChoices } from "../lib/viewer/sampleLabelChoices.js"; // TAS
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236 — the samples' elevations join the collars in the no-terrain ground
 import { seeThroughPlan, SEE_THROUGH } from "../lib/viewer/seeThrough.js"; // TASKS.csv #4177 // TASKS.csv #3838 — bare ground on the surface the map is drawn on
 import { withMarkerViewport } from "../lib/viewer/collarMarkerShader.js"; // TASKS.csv #3855 — the capture's pixel floors
+import { sizeSymbolsFor } from "../lib/viewer/captureSymbols.js"; // TASKS.csv #4267 — and the point symbols'
 import { syncHoleLabels, declutterHoleLabels, withEveryLabel, syncTextLabels, sampleLabelItems, redeclutter } from "../lib/viewer/holeLabels.js"; // withEveryLabel: #1770; syncTextLabels: #1443
 import { PickStandIn, PICK_ONLY_LAYER } from "../lib/viewer/pickStandIn.js"; // TASKS.csv #1500
 import { syncBatchedInstances, buildLayerBatches, eachLayerMember, eachPickTarget, batchTag } from "../lib/viewer/layerBatches.js"; // moved out (size cap, #1084)
@@ -2813,11 +2814,19 @@ ${describeTrend(t)}` };
     // No disposal needed for orthoCamera even though it's discarded right after this — a THREE
     // camera holds no GPU resources (no geometry/material/texture), just plain JS-side matrices.
     let encoded, shotW = 0, shotH = 0, labelsOverlapping = 0;
+    // TASKS.csv #4267 — a true-scale capture sizes the point symbols for its own metres per frame px, not the live zoom's (lib/viewer/captureSymbols.js)
+    const gs = layerGroupsRef.current || {}, on = (g) => !!(g?.visible && g.children.length), geoMin = (m) => minSymbolRadiusM(m, GEOPHYS_MIN_PX);
+    const symbolsBack = orthoHalfH != null ? sizeSymbolsFor((2 * orthoHalfH) / outH, [
+      { on: on(gs.surface_samples), sizedFor: surfaceSymbolMppRef.current, size: (m) => buildSurfaceSamplesRef.current(m), back: () => buildSurfaceSamplesRef.current() },
+      { on: on(gs.geophys_pts) && !!geophysPtsLib, sizedFor: NaN, size: (m) => geophysPtsLib.resizeSurveyPts(gs.geophys_pts, geoMin(m)), back: () => geophysPtsLib.resizeSurveyPts(gs.geophys_pts, geoMin(geophysSymbolMppRef.current)) },
+      { on: !!surfStructGroupRef.current?.children.length, sizedFor: NaN, size: (m) => setStructureFloor(surfStructGroupRef.current, m) },
+    ]) : null;
     try {
       const shot = captureHiRes(renderer, mountW, mountH, () => { // #380 — print resolution
         const hl = layerGroupsRef.current?.hole_labels;
         fitScreenLabels(hl, renderCamera, outH, LABEL_PX); // #379; LABEL_PX: a capture is 16 px whatever the text size (#3900)
         fitScreenLabels(sectionLinesGroupRef.current?.userData.labels, renderCamera, outH, LABEL_PX); // #1126; #3246
+        for (const lg of [gs.sample_labels, gs.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]) if (lg?.visible && lg.children.length) { fitScreenLabels(lg, renderCamera, outH, LABEL_PX); declutterHoleLabels(lg, renderCamera, outW, outH); } // #4267 — thinned for the capture, not the live zoom
         fitContourLabels(boundaryGroupRef.current, renderCamera, outW, outH, false, LABEL_PX); // #1466 — sized for the capture; the live declutter kept
         renderer.clippingPlanes = slicePlanesRef.current; // #453 — the figure shows the slice you see
         // TASKS.csv #1770 — a drill plan labels every hole: the live view's declutter (#1294) must not hide one in the capture
@@ -2825,7 +2834,8 @@ ${describeTrend(t)}` };
         renderer.clippingPlanes = [];
       }, outW, outH, captureLongPx(req.elementW, req.elementH, CAPTURE_LONG_PX, req.dpi || undefined)); // #906 — at the frame's aspect; #1479: 300 dpi of the frame; #2303: the request's dpi
       encoded = shot.encoded; shotW = shot.width; shotH = shot.height;
-    } catch (err) { applyTheme(liveViewBeforeRender); resolveViewportRender({ requestId: req.requestId, error: err.message }); return; }
+    } catch (err) { symbolsBack?.(); applyTheme(liveViewBeforeRender); resolveViewportRender({ requestId: req.requestId, error: err.message }); return; }
+    symbolsBack?.();
     if (labelsOverlapping) setNotices((p) => [...p, notice("Layout capture: every hole is labelled, and {n} label(s) overlap another at this scale. A larger scale, or a shorter label mode, separates them.", { n: labelsOverlapping })]); // #1770
     // TASKS.csv #311 — from src/lib/figureScale.js, so the Layout scale bar and the in-viewport one derive the same metres per px.
     // Still exact (not approximate) when req.trueScale is set — see the orthographic branch above.
@@ -4152,7 +4162,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
   const surfaceInputs = [placedSurfaceSamples, layerVisible.surface_samples, layerStyles.surface_samples, surfaceAnomaly, surfaceDrawnIdx]; // #635 style, #843 anomaly map
   const surfaceBuiltRef = useRef(null);
-  const buildSurfaceSamples = () => {
+  const buildSurfaceSamples = (forMpp) => { // forMpp: #4267 — a capture's own metres per px
     const g = layerGroupsRef.current.surface_samples;
     if (!g) return;
     surfaceBuiltRef.current = surfaceInputs;
@@ -4172,7 +4182,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // TASKS.csv #1597 (review #1497, Lawyers) — a readable minimum on screen (6 px across) at the view's metres-per-pixel at the orbit
     // target: Lawyers' 4.1 m rock chips were 1-2 px specks beside 36.9 m soils at the 2 km scale. Rebuilt from the render loop when
     // the camera settles a factor of two away from the zoom this build was sized for.
-    const mpp = metresPerPixel(cameraRef.current, camState.current?.radius, mountRef.current?.clientHeight);
+    const mpp = forMpp > 0 ? forMpp : metresPerPixel(cameraRef.current, camState.current?.radius, mountRef.current?.clientHeight);
     surfaceSymbolMppRef.current = mpp;
     const minR = minSymbolRadiusM(mpp, 6);
     placedSurfaceSamples.forEach((row, i) => {
