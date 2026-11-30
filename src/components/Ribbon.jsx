@@ -53,10 +53,16 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
     el.removeAttribute("data-snug"); el.removeAttribute("data-tight"); el.removeAttribute("data-wrap");
     // TASKS.csv #1187, #1293 — narrower labelled buttons before any label is given up: 16 of Geochem's 27 tools were bare icons at 1,424 px
     if (el.scrollWidth > el.clientWidth + 1) el.setAttribute("data-snug", "");
-    for (let i = groups.length - 1; i >= 0 && el.scrollWidth > el.clientWidth + 1; i--) {
-      if (getComputedStyle(groups[i]).display === "none") continue; // hidden in Simple mode
-      groups[i].setAttribute("data-compact", "");
-    }
+    // TASKS.csv #4201 (the Kendal review's #4187: at Text size Larger 18 of Geochem's 29 tools were bare icons on a 1,920 px window) — for the people who chose the largest text, the names are not given up: the
+    // tools that do not fit go into their group's More menu first (every tool stays reachable), and a group is only reduced to icons when that was not enough
+    const compactGroups = () => {
+      for (let i = groups.length - 1; i >= 0 && el.scrollWidth > el.clientWidth + 1; i--) {
+        if (getComputedStyle(groups[i]).display === "none") continue; // hidden in Simple mode
+        groups[i].setAttribute("data-compact", "");
+      }
+    };
+    const keepLabels = textSizeNow === "larger";
+    if (!keepLabels) compactGroups();
     // TASKS.csv #1292 — Geochem has 27 tools: icon-only was still 114 px too wide at 1,024 px and ran under the mode toggle.
     // Tighter buttons, then (TASKS.csv #4074) a group's last tools into its More menu, never dropped. The second row this used to try
     // (data-wrap) sat under a band of fixed height, so its tools were cut off at 1,366 px: Jensen on the Geochem ribbon.
@@ -69,6 +75,7 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
         hideLast: (i) => hideLastTool(holders[i]),
       });
     }
+    if (keepLabels && el.scrollWidth > el.clientWidth + 1) compactGroups(); // the last resort at Larger: a group with no More menu
   };
   useLayoutEffect(() => {
     const el = innerRef.current;
