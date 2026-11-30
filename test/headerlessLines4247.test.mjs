@@ -31,3 +31,11 @@ test("#4247 the picker shows a nameless column's range", () => {
   assert.ok(g.includes("if (!cols.some((c) => /^Column \\d+$/.test(c))) return null;"));
   assert.ok(g.includes("{xyzPending.columns.map((c) => <option key={c} value={c}>{xyzRanges?.[c] ? `${c} (${xyzRanges[c]})` : c}</option>) /* #4247 */}"));
 });
+
+// found live: the nameless 32-column file then met the point door's EM check (#3804), which read 'Column 1' … 'Column 32' as 32 decay gates
+test("#4247 a nameless table is not judged EM by GeoStrix's own column names", async () => {
+  const { emPointRefusal } = await import("../src/lib/boreholeEm.js");
+  const cols = Array.from({ length: 32 }, (_, i) => `Column ${i + 1}`);
+  assert.equal(emPointRefusal("syn.xyz", cols, []), null);
+  assert.match(emPointRefusal("syn.xyz", ["X", "Y", ...Array.from({ length: 20 }, (_, i) => `CH${i + 1}`)], []) || "", /multi-channel EM file/, "named gates still are");
+});
