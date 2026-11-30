@@ -128,7 +128,8 @@ test("(9) the drill spacing at half the hole length: a fan from a pad is not 3 m
     survey.push({ hole_id: id, depth: 0, azimuth: az, dip: -45 }, { hole_id: id, depth: 200, azimuth: az, dip: -45 }, { hole_id: id, depth: 400, azimuth: az, dip: -45 });
   }));
   const atCollars = siteSpacing(holes).spacing, deep = depthSites(holes, survey), atDepth = siteSpacing(deep).spacing;
-  assert.ok(atCollars < 5 || atDepth > 10 * atCollars, `collars ${atCollars} m, at depth ${atDepth} m`);
+  assert.ok(atCollars > 50, `collars ${atCollars} m: a fan from a pad is one site (#4293: the pad rule), not 1.5 m between holes`); // before #4293 the collars read < 5 m and the depth points were the fix
+  assert.ok(atDepth !== atCollars, `collars ${atCollars} m, at depth ${atDepth} m`);
   assert.ok(atDepth > 50, `the holes are about ${atDepth} m apart where they cut the contacts`);
   // a hole with no length or no attitude stays at its collar; parallel holes keep the grid's spacing
   assert.deepEqual(depthSites([{ hole_id: "X", x: 1, y: 2 }], survey), [{ hole_id: "X", x: 1, y: 2 }]);
@@ -140,7 +141,8 @@ test("(9) the drill spacing at half the hole length: a fan from a pad is not 3 m
   const contacts = holes.map((h, i) => ({ hole_id: h.hole_id, x: h.x + i, y: h.y + 3 * i, z: -100 - i }));
   const flat = autoSurface({ collars: holes, contacts, hasLogs: true }), deepRun = autoSurface({ collars: holes, contacts, hasLogs: true, survey });
   assert.ok(flat.ok && deepRun.ok);
-  assert.ok(deepRun.values.cellsM[0] > flat.values.cellsM[0] || deepRun.values.extent[1] - deepRun.values.extent[0] >= flat.values.extent[1] - flat.values.extent[0], "the model box and cells follow the wider spacing");
+  // TASKS.csv #4293 — the collars give the sites' spacing (400 m), the depth points the spacing where the contacts are (222 m): the run with the survey sizes its cells by the latter
+  assert.ok(deepRun.values.cellsM[0] <= flat.values.cellsM[0], "the cells follow the spacing where the holes cut the contacts, not wider than the pads' own");
   assert.match(read("src/modules/viewer/guided/GuidedTool.jsx"), /maxResolution: QUICK_RESOLUTION, survey: ctx\.survey \}/);
   assert.match(read("src/modules/viewer/guided/guidedRun.js"), /maxResolution: QUICK_RESOLUTION, survey: ctx\.survey \}/);
 });

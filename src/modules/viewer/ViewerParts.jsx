@@ -50,6 +50,7 @@ export function ViewToolbar({
   const { collars: spacingCollars = [], assays: gAssays = [], assayElements: gEls = [], survey: gSurvey = [], layers: gLayers = {} } = useStore() || {};
   const [gradeIntOpen, setGradeIntOpen] = useState(false); // #1702
   const addDataRef = useRef(null); // TASKS.csv #3914
+  // TASKS.csv #4293 — the section window's own 2 m pad: its default buffer keeps drillSiteSpacing's 2 m rule (the 25 m grid case of #2517 relies on it), not the pad rule every other default takes (lib/siteYardstick.js)
   const spacing = useMemo(() => drillSiteSpacing(spacingCollars), [spacingCollars]);
   // TASKS.csv #2778 (Matt: b) — no collars: Simple shows 3D slice and Level plan instead of the drillhole tools
   const noHoles = !spacingCollars.length;

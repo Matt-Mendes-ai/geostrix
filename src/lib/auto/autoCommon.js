@@ -4,7 +4,7 @@
 // length, the grade distribution), never from a fixed default that would read as a fact (#264), and never from an assumed deposit style.
 // Each reason and verdict is a plain sentence through tr(). Pure and cheap: large inputs are thinned to SAMPLE_MAX evenly spaced items
 // first, so a choice takes well under a second. No screens here (the guided tools, batch P7, show the result and "Change these").
-import { drillSiteSpacing } from "../drillSpacing.js";
+import { siteYardstick } from "../siteYardstick.js"; // TASKS.csv #4293
 import { t as tr, fmtNum } from "../i18n.js";
 import { median } from "../arrayStats.js";
 
@@ -34,11 +34,11 @@ export const twoFigures = (v) => (fin(v) && v > 0 ? +v.toPrecision(2) : null);
 
 export const metres = (v) => fmtNum(v, { maximumFractionDigits: v < 10 ? 2 : v < 100 ? 1 : 0 });
 
-// the drill sites and their median spacing (collars within 2 m are one site: a fan from one pad counts once)
+// the drill sites and their median spacing (a fan from one pad counts once). TASKS.csv #4293 — by the one pad rule (lib/siteYardstick.js; this took collars within 2 m as a site, so a 2 m fan at each pad read 2 m); spacing stays null under 3 sites
 export function siteSpacing(collars) {
   const pts = (collars || []).filter((c) => fin(Number(c?.x)) && fin(Number(c?.y))).map((c) => ({ x: Number(c.x), y: Number(c.y) }));
-  const r = drillSiteSpacing(pts);
-  return { sites: r?.sites ?? new Set(pts.map((p) => `${Math.round(p.x / 2)},${Math.round(p.y / 2)}`)).size, spacing: r?.spacing ?? null };
+  const r = siteYardstick(pts);
+  return { sites: r?.sites ?? new Set(pts.map((p) => `${Math.round(p.x / 2)},${Math.round(p.y / 2)}`)).size, spacing: r && r.sites >= 3 ? r.spacingM : null };
 }
 
 // TASKS.csv #4037 (the guide's walk-through, Silvertip: holes fanned from five pads read 3 m apart at the collars, so 19 m cells were 'too coarse') —

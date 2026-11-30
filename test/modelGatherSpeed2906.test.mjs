@@ -24,13 +24,16 @@ let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 21474836
 test("the same median spacing as the all-pairs loop: random fields, fans at one spot, a line of holes, a bad coordinate", () => {
   for (let k = 0; k < 20; k++) {
     const n = 2 + Math.floor(rnd() * 300), wide = rnd() > 0.5;
-    const list = Array.from({ length: n }, () => ({ x: rnd() * (wide ? 5000 : 200), y: rnd() * (wide ? 300 : 4000) }));
-    for (let d = 0; d < n / 10; d++) list.push({ ...list[Math.floor(rnd() * n)] }); // fans: same collar
-    assert.equal(medianCollarSpacing(list), bruteSpacing(list), `set ${k}`);
+    // TASKS.csv #4293 — sites by the one pad rule (up to 25 m merge): the same answer as the all-pairs loop where no two collars are within 30 m (fans at one collar still repeat a spot)
+    const list = [];
+    for (let q = 0; q < n; q++) { const c = { x: rnd() * (wide ? 5000 : 200), y: rnd() * (wide ? 300 : 4000) }; if (list.every((o) => Math.hypot(o.x - c.x, o.y - c.y) > 30)) list.push(c); }
+    for (let d = 0; d < n / 10; d++) list.push({ ...list[Math.floor(rnd() * list.length)] }); // fans: same collar
+    assert.equal(medianCollarSpacing(list), bruteSpacing(list.filter((c, i) => list.findIndex((o) => o.x === c.x && o.y === c.y) === i)), `set ${k}`); // a site counts once, however many collars it has
   }
   const line = Array.from({ length: 50 }, (_, i) => ({ x: 1000, y: i * 25 }));
   assert.equal(medianCollarSpacing(line), 25);
-  assert.equal(medianCollarSpacing([{ x: 0, y: 0 }, { x: NaN, y: 1 }, { x: 3, y: 4 }]), bruteSpacing([{ x: 0, y: 0 }, { x: NaN, y: 1 }, { x: 3, y: 4 }]));
+  assert.equal(medianCollarSpacing([{ x: 0, y: 0 }, { x: NaN, y: 1 }, { x: 300, y: 400 }]), 500, "a bad coordinate is left out");
+  assert.equal(medianCollarSpacing([{ x: 0, y: 0 }, { x: 3, y: 4 }]), null, "two collars 5 m apart are one pad (#4293)");
   assert.equal(medianCollarSpacing([{ x: 1, y: 1 }, { x: 1, y: 1 }]), null);
   assert.equal(medianCollarSpacing([{ x: 1, y: 1 }]), null);
 });

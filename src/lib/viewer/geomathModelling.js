@@ -1,6 +1,7 @@
 // TASKS.csv #3590 (startup trim) — the anisotropy, spacing, run and clustering helpers of the modelling tools moved out of geomath.js verbatim: the startup chunk carries every export a lazily-loaded
 // module imports from a module it also loads, so what only lazy code uses lives in its own file. geomath.js is unchanged otherwise.
 import { searchEllipsoidBasis, searchEllipsoidDistSq } from "./geomath.js";
+import { siteSpacingM } from "../siteYardstick.js"; // TASKS.csv #4293
 const toRad = (d) => (d * Math.PI) / 180;
 
 
@@ -99,38 +100,9 @@ export function anisoWarpDirection(dip, azimuth, basis, scales) {
 // every hole, interpolates it onto a grid, and takes the 0.5 iso-surface — the standard implicit way to
 // get a closed envelope, and the same pipeline the numeric grade-shell tool already uses.
 
-// Median nearest-neighbour horizontal distance between collars — the natural length scale of a
-// drillhole property, used to auto-pick a halo search radius/cell size that suits the actual hole
-// spacing instead of a hardcoded metre value that's wrong on all but one property size.
-// TASKS.csv #2906 (WA iron review) — was an all-pairs loop (6,292 collars: ~40 M distances, 8 s of a frozen window, once per unit of a stack):
-// now the collars sorted along their longer plan axis and each one's neighbours scanned only while the gap on that axis is under the best
-// distance so far, kept per collar array (the store's arrays are replaced, never mutated). The same answer: plan distance, a collar at the
-// same spot not a neighbour, the upper median.
-const spacingCache = new WeakMap();
-export function medianCollarSpacing(collarList) {
-  if (!collarList || collarList.length < 2) return null;
-  if (spacingCache.has(collarList)) return spacingCache.get(collarList);
-  const p = collarList.filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y));
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const c of p) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y); }
-  const ax = x1 - x0 >= y1 - y0 ? "x" : "y";
-  const s = p.slice().sort((a, b) => a[ax] - b[ax]), nn = [];
-  for (let i = 0; i < s.length; i++) {
-    let best = Infinity;
-    for (let dir = -1; dir <= 1; dir += 2) {
-      for (let j = i + dir; j >= 0 && j < s.length; j += dir) {
-        if (Math.abs(s[j][ax] - s[i][ax]) >= best) break;
-        const dx = s[i].x - s[j].x, dy = s[i].y - s[j].y, d = Math.sqrt(dx * dx + dy * dy);
-        if (d > 0 && d < best) best = d;
-      }
-    }
-    if (Number.isFinite(best)) nn.push(best);
-  }
-  nn.sort((a, b) => a - b);
-  const out = nn.length ? nn[Math.floor(nn.length / 2)] : null;
-  spacingCache.set(collarList, out);
-  return out;
-}
+// TASKS.csv #4293 — the natural length scale of a drillhole property, used to auto-pick a halo search radius / cell size: the median distance from a drill SITE to the next, by the one pad rule
+// (lib/siteYardstick.js; this measured holes, so a fan of collars on one pad read 2 m and the halo radius sat on its 15 m floor). #2906's speed: the shared helper is grid-hashed and kept per collars array.
+export const medianCollarSpacing = (collarList) => siteSpacingM(collarList);
 
 // Auto search radius / cell size for the halo, from the hole spacing. Radius ~1.2x the median spacing
 // so neighbouring holes actually inform each other's cells (below ~1x, holes interpolate in isolation
@@ -165,7 +137,8 @@ export function autoHaloParams(collarList, traces = null) {
   const collarSpacing = medianCollarSpacing(collarList);
   const holes = traces ? new Set((collarList || []).map((c) => c.hole_id)) : null;
   const tSp = traces ? traceSpacing(traces, holes) : null;
-  const fromTraces = tSp != null && (collarSpacing == null || collarSpacing < 0.25 * tSp);
+  // TASKS.csv #4293 — the collar spacing is the spacing of the drill SITES now (a fan on one pad is one site), so 'the collars cluster' is said by the traces: the holes are under half the sites' spacing apart where they cut the contacts
+  const fromTraces = tSp != null && (collarSpacing == null || tSp < 0.5 * collarSpacing);
   const spacing = fromTraces ? tSp : collarSpacing;
   const radius = Math.min(1000, Math.max(15, (spacing || 60) * 1.2));
   const cell = Math.min(50, Math.max(1, radius / 8));

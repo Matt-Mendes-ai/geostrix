@@ -4,7 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { collarSubcrop, holeStartCodes, roleWithCodes } from "../src/lib/collarSubcrop.js";
-import { subcropOutlines, outlineLayer, medianSpacing, defaultReach } from "../src/lib/subcropOutlines.js";
+import { subcropOutlines, outlineLayer, defaultReach } from "../src/lib/subcropOutlines.js";
+import { siteSpacingM } from "../src/lib/siteYardstick.js"; // TASKS.csv #4293 — the one spacing yardstick
 import { extractMapContacts } from "../src/lib/mapLayers.js";
 
 const collars = [], litho = [];
@@ -35,7 +36,7 @@ test("cover marked: the first unit under it, with its depth of cover; at a depth
 
 test("outlines: one cell per hole, cut back to the reach; one contact between the two units; a polygon layer with a unit field", () => {
   const pts = collarSubcrop({ collars, litho, survey: [], roleOf: roleWithCodes({ codes: [{ name: "ALU", role: "overburden" }, { name: "CLA", role: "overburden" }] }) });
-  assert.equal(medianSpacing(pts), 40); assert.equal(defaultReach(pts), 80);
+  assert.equal(siteSpacingM(pts), 40); assert.equal(defaultReach(pts), 80);
   const area = (r) => { let s = 0; for (let i = 0; i < r.length - 1; i++) s += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return Math.abs(s / 2); };
   const cells = subcropOutlines(pts, { reachM: 80 });
   assert.equal(cells.length, 25);
