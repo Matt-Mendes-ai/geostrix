@@ -263,6 +263,7 @@ import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
 import { useUnitSource } from "./viewer/useUnitSource.js"; // TASKS.csv #2378
 import { wheelZoom } from "./viewer/wheelZoom.js"; // #2368
 import { createOrthoTop, activeCameraHandle, holdTopPhi, atTop } from "./viewer/orthoTop.js"; // TASKS.csv #4262 — a flat map view (orthographic Top) while a drawing tool is on
+import { shownRasterIds } from "../lib/shownRasters.js"; // TASKS.csv #4304 — the rasters a capture drew
 import { renderWithLabelsUnclipped, markOutOfSlab } from "../lib/viewer/sliceLabels.js"; // TASKS.csv #4262 — labels are not cut by the 3D slice (#4227 (5))
 import { makeWheelAnchors, wheelBoxes, sceneFloor } from "./viewer/wheelAnchors.js"; // TASKS.csv #3247; #3669; sceneFloor: #3927
 import { useDrillLineDefaults } from "./viewer/drillLines.js"; // #2366
@@ -947,6 +948,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // implicitGroupRef: they're driven by the store's `rasters` list (persisted, unlike implicit
   // surfaces), not by the frequent layer-visibility/filter churn that rebuilds layerGroupsRef.
   const rasterGroupRef = useRef(null);
+  const rastersNowRef = useRef(rasters); rastersNowRef.current = rasters; // TASKS.csv #4304 — the rasters a capture drew (doCaptureViewportRender)
   const rasterMeshesRef = useRef({}); // id -> THREE.Mesh
   // Boundary polylines (Geosoft .ply import) — own group/refs, same reasoning as rasters above: driven
   // by the store's persisted `boundaries` list, not by layer-visibility churn.
@@ -2893,6 +2895,7 @@ ${describeTrend(t)}` };
       // bundle a theme saves), kept on the viewport so Layout's "Load from view" works for it
       viewState: theme ? null : (req.exitView || req.viewState || liveViewBeforeRender), // #1644 — an atlas page keeps its template's; exitView: #3138
       samplesUnplaced: unplacedForCaptureRef.current, // TASKS.csv #1864 — surface samples over a void of the terrain: in no frame
+      shownRasters: shownRasterIds(rastersNowRef.current), // TASKS.csv #4304 — the rasters this picture drew, for Layout's 'Load from view'
     }), (err) => resolveViewportRender({ requestId: req.requestId, error: err.message }));
     // Hopping back to "layout" now happens in store.jsx's own result-effect (right after it applies
     // this result to layoutElements), not here — that effect also covers the "Theme not found"/

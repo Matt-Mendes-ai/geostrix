@@ -969,6 +969,7 @@ export function StoreProvider({ children }) {
         viewState: res.viewState || null, // #948 — a theme-less capture's own view settings, for its legend
         capturedAt: Date.now(), // TASKS.csv #2471 — when; a bound legend loaded from an older capture is out of step
         samplesUnplaced: res.samplesUnplaced || 0, // TASKS.csv #1864
+        ...(Array.isArray(res.shownRasters) ? { shownRasters: res.shownRasters } : {}), // TASKS.csv #4304 — the rasters it drew
         ...(viewportPendingRequest.withLegend ? { wantLegend: true } : {}), // TASKS.csv #4227 (12b) — the 3D view's Snapshot: Layout adds the legend of what it shows
         rotation: 0, frameWidth: 1, frameColor: "#1a2028" /* #966: the page ink, colors.text */, frameStyle: "solid", refreshing: false,
       });
@@ -984,7 +985,7 @@ export function StoreProvider({ children }) {
       setLayoutSelectRequest(id);
     } else {
       applyEls((els) => els.map((el) => el.id === targetElementId
-        ? { ...el, capturedAt: Date.now() /* #2471 */, src: res.src, aspect, worldHeightAtTarget: res.worldHeightAtTarget, cameraAzimuthDeg: res.cameraAzimuthDeg, ve: res.ve > 1 ? res.ve : 1 /* #2628 */, trueScale: !!res.trueScale, targetWorld: res.targetWorld || null, planView: !!res.planView, refreshing: false, viewState: res.viewState || null, samplesUnplaced: res.samplesUnplaced || 0, // viewState: #948; samplesUnplaced: #1864
+        ? { ...el, capturedAt: Date.now() /* #2471 */, src: res.src, aspect, worldHeightAtTarget: res.worldHeightAtTarget, cameraAzimuthDeg: res.cameraAzimuthDeg, ve: res.ve > 1 ? res.ve : 1 /* #2628 */, trueScale: !!res.trueScale, targetWorld: res.targetWorld || null, planView: !!res.planView, refreshing: false, viewState: res.viewState || null, samplesUnplaced: res.samplesUnplaced || 0, shownRasters: Array.isArray(res.shownRasters) ? res.shownRasters : undefined /* #4304 */, // viewState: #948; samplesUnplaced: #1864
             // TASKS.csv #906 — the capture was rendered at the frame's own aspect (reqW x reqH page px), so the frame keeps
             // the size the user gave it and the image fills it; capW / capH remember that size, and a later resize shows
             // the image at ITS size until the next refresh, so the scale on the page never changes under the user's feet.
