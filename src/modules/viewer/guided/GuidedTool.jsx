@@ -192,7 +192,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
       )}
       <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
         {!feedWhy && <button type="button" className="gs-btn gs-btn--sm" onClick={change} title={tr("Open the full form, filled in with these choices")}>{tr("Change these")}</button>}
-        {(tool.actions || []).map((a) => <button key={a.label} type="button" className="gs-btn gs-btn--sm" onClick={() => a.run(api)}>{tr(a.label)}</button>)}
+        {(tool.actions || []).filter((a) => !a.when || (!feedWhy && a.when(ctx, value))).map((a) => <button key={a.label} type="button" className="gs-btn gs-btn--sm" onClick={() => a.run(api, value, ctx)}>{tr(a.label)}</button>)}{/* #4307: when / value / ctx */}
         <button type="button" className="gs-btn gs-btn--sm" onClick={() => openHelp(tool.help)}>{tr("Help")}</button>
         <button type="button" className="gs-btn gs-btn--sm" onClick={back}>{tr("Start here")}</button>
       </div>
