@@ -620,6 +620,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const slicePlanesRef = useRef([]);
   const sliceLabelGroups = () => { const g = layerGroupsRef.current || {}; return [g.hole_labels, g.sample_labels, g.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]; }; // #4262
   const layerGroupsRef = useRef({});
+  const traceBarsRef = useRef(null), barPickRef = useRef(null); // TASKS.csv #4298 — the trace bars' group; barPick.js, loaded with the first bars
   const raycasterRef = useRef(new THREE.Raycaster());
   const headlightRef = useRef(null); // TASKS.csv #308 — the scene's DirectionalLight, repositioned to follow the camera in updateCamera()
   // Restore the camera angle/distance/target from wherever it was left last time this component was
@@ -2292,6 +2293,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       // hover tooltip on layer objects — real bug fixed here: intersectObjects() is given the raw
       // mesh children directly, and Raycaster skips only an object whose OWN .visible is false: a hidden layer's intervals were
       // hit-tested and gave the wrong tooltip. Only visible groups' children count here (as rendered).
+      // TASKS.csv #4298 — a custom layer's bar lane: its layer, field and depth (a bar is placed in the shader; no ray meets it)
+      if (traceBarsRef.current?.children.length) { const bp = barPickRef.current; if (!bp) import("../lib/viewer/barPick.js").then((m) => { barPickRef.current = m; }); else { const bi = bp.barItemAt(traceBarsRef.current, orthoTop.camera(), rect, e.clientX, e.clientY, originRef.current); if (bi) { setTooltip({ x: e.clientX, y: e.clientY, text: bp.barTip(bi) }); return; } } }
       const layerHit = firstVisibleLayerHit(hoverHits);
       if (layerHit && layerHit.object.userData?.tip) setTooltip({ x: e.clientX, y: e.clientY, text: tipWithMeaning(layerHit.object, layerGroupsRef.current, codeDictRef.current) }); // + the code's meaning: #2816
       else if (hoverHits[0]?.object.userData?.boundaryTip && hoverHits[0].object.visible !== false && hoverHits[0].object.parent?.visible !== false) setTooltip({ x: e.clientX, y: e.clientY, text: hoverHits[0].object.userData.boundaryTip }); // #2673 — a boundary part's name
@@ -4083,7 +4086,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const sameInputs = (a, b) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
   const clearGroup = (g) => { if (!g) return; while (g.children.length) { const c = g.children.pop(); if (!c.geometry?.userData?.sharedProto) c.geometry?.dispose?.(); c.material?.map?.dispose?.(); c.material?.dispose?.(); c.dispose?.(); } };
   const assayInputs = [assays, assayDisplayElements, assayStyle, assayElements, assayVisible, collars, assaySource, layerStyles.assay]; // assaySource: #1695; layerStyles.assay: #3943 bars
-  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend }); // TASKS.csv #3943 / #4008 / #4196
+  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend, holdRef: traceBarsRef }); // TASKS.csv #3943 / #4008 / #4196
   const assayBuiltRef = useRef(null);
   const assayKeptRef = useRef(new Map()); // #3117 — each element's markers, kept while its inputs are the same
   const buildAssaySpheres = () => {

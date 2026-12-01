@@ -54,6 +54,7 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 0.9 } = {}) {
   const mid = new Float32Array(n * 3), dir = new Float32Array(n * 3), bar = new Float32Array(n * 3), col = new Float32Array(n * 3);
   const c = new THREE.Color(), cols = new Map();
   let k = 0;
+  const kept = []; // TASKS.csv #4298 — the bars that landed on a trace, in instance order (a click names one)
   for (const b of bars) {
     const look = lookOf(b.hole_id);
     const a = look?.at(b.from), z = look?.at(b.to);
@@ -67,6 +68,7 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 0.9 } = {}) {
     bar.set([len, b.lane, b.f], k * 3);
     if (!cols.has(b.lane)) { c.set(colourOf(b.lane)); cols.set(b.lane, [c.r, c.g, c.b]); }
     col.set(cols.get(b.lane), k * 3);
+    kept.push(b);
     k++;
   }
   if (!k) return null;
@@ -86,6 +88,7 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 0.9 } = {}) {
   mesh.frustumCulled = false; // placed in the shader: the geometry's own bounds say nothing
   mesh.raycast = () => {}; // not picked: its quad sits at the origin until the shader places it
   mesh.userData.traceBars = k;
+  mesh.userData.barPick = { n: k, mid: mid.subarray(0, k * 3), dir: dir.subarray(0, k * 3), bar: bar.subarray(0, k * 3), bars: kept }; // #4298 — what barPick.js places on screen
   return mesh;
 }
 export const disposeTraceBars = (mesh) => { if (!mesh) return; mesh.geometry?.dispose?.(); mesh.material?.dispose?.(); };

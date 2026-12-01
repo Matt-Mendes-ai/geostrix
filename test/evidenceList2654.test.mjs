@@ -28,7 +28,7 @@ test("groups in the order they first appear; an unknown kind goes to Other", () 
 test("the pane: a search over a long list, grouped options", () => {
   const p = fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8");
   assert.match(p, /\{sources\.length > 15 && <input type="search" value=\{evQuery\}/);
-  assert.match(p, /groupSources\(filterSources\(sources, evQuery\)\)\.map\(\(\[g, list\]\) => <optgroup key=\{g\} label=\{tr\(g\)\}>/);
+  assert.match(p, /groupSources\(filterSources\(sources, evQuery\)\)\.map\(\(\[g, list\]\) => <optgroup key=\{g\} label=\{`\$\{tr\(g\)\} \(\$\{list\.length\}\)`/);
   // every group name has its translations
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(fs.readFileSync(`src/locales/${lang}.json`, "utf8"));

@@ -8,6 +8,7 @@ import { collarAttrChoices, collarsWithPick } from "../lib/holeFilter.js"; // TA
 import { Download, Layers } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
+import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #4297 (9) — the occurrences open on the lead commodity
 import { pickDefaultReachM, drilledSiteSpacing, occurrenceHoles /* #2964 */, notEvidenceCode, CODE_MIN_ROWS /* #3346 */, surveyColumns /* #3421 */ } from "../lib/evidenceSources.js"; // TASKS.csv #1179; #1451; drilledSiteSpacing: #2949
 import { drilledCollars } from "../lib/collarStatus.js"; // TASKS.csv #2097
 import { mainClusters } from "../lib/dataClusters.js"; // TASKS.csv #1449 / #1450
@@ -59,6 +60,7 @@ import { solidFootprintEvidence } from "../lib/evidence.js"; // TASKS.csv #1567
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids = [], solidMesh = null, checkedHoleIds = null }) { // onPlanTo: #1456; solids, solidMesh: #1567; checkedHoleIds: #3344
   const { rasters = [], mapLayers = [], surfaceSamples = [], surfaceElements = [], terrain, collars = [], survey = [], assays = [], assayElements = [], layers: projectLayers, customLayers = [], voxelModels = [], project, addRaster, updateRaster, updateVoxelModel, evidenceOverlay, setEvidenceOverlay, geophysSurveys = {} } = useStore();
+  const lead = useLeadCommodity();
   const units = useMemo(() => Object.fromEntries(surfaceElements.map((e) => [e.symbol, e.unit])), [surfaceElements]);
   const assayUnits = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]);
   const [layers, setLayers] = useState([]); // [{ id, kind, label, ref, shape, low, high, values }]
@@ -256,8 +258,10 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
       out.push({ key: `vox:min:${m.id ?? m.name}`, label: tr("Block model: {name} (lowest in each column)", { name: modelListName(m, voxelModels) /* #1839 */ }), kind: "voxel", ref: m.id ?? m.name, how: "min" });
       out.push({ key: `vox:mean:${m.id ?? m.name}`, label: tr("Block model: {name} (mean in each column)", { name: modelListName(m, voxelModels) /* #1839 */ }), kind: "voxel", ref: m.id ?? m.name, how: "mean" }); // #1831
     });
-    if (traces.size) labElements.forEach((e) => out.push({ key: `grade:${e.symbol}`, label: tr("Drillholes: {sym} grade along the holes", { sym: e.symbol }), kind: "grade", ref: e.symbol })); // #1723: lab assays only
-    if (traces.size) labElements.forEach((e) => out.push({ key: `gtpick:${e.symbol}`, label: tr("Drillholes: {sym} grade × thickness or metres above a cut-off, per hole…", { sym: e.symbol }), kind: "gtpick", ref: e.symbol })); // #2653 — asks its cut-off first
+    // TASKS.csv #4297 (10) — the lead commodity's entries first: 37 elements of a 214-entry list are not found by scrolling (the search is the other way in)
+    const gradeEls = lead ? [...labElements].sort((a, b) => (b.symbol === lead) - (a.symbol === lead)) : labElements;
+    if (traces.size) gradeEls.forEach((e) => out.push({ key: `grade:${e.symbol}`, label: tr("Drillholes: {sym} grade along the holes", { sym: e.symbol }), kind: "grade", ref: e.symbol })); // #1723: lab assays only
+    if (traces.size) gradeEls.forEach((e) => out.push({ key: `gtpick:${e.symbol}`, label: tr("Drillholes: {sym} grade × thickness or metres above a cut-off, per hole…", { sym: e.symbol }), kind: "gtpick", ref: e.symbol })); // #2653 — asks its cut-off first
     if (traces.size) pxrfElements.forEach((e) => out.push({ key: `pxrf:${e.symbol}`, label: tr("Drillholes: {sym} pXRF along the holes (screening readings, not assays)", { sym: e.symbol }), kind: "pxrf", ref: e.symbol })); // #1723
     structureCodes(structurePicks, traces).forEach((code) => out.push({ key: `pick:${code}`, label: tr("Distance to logged structure: {code}", { code }), kind: "pick", ref: code }));
     if (traces.size) out.push({ key: "drilled", label: tr("Distance to drilling (hole traces, in plan)"), kind: "drilled", ref: "traces" }); // #1456 — far from every hole = untested
@@ -268,7 +272,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     numericLayerSources.filter((s) => s.name).forEach((s) => out.push({ key: `gtlpick:${s.ref}`, label: tr("Drillholes: {name} × thickness or metres above a cut-off, per hole…", { name: s.name }), kind: "gtpick", ref: s.ref, name: s.name })); // #2781
     out.push(...codedSources); // #1455 / #1728 — distance to a logged code, a mineral's percent
     return out;
-  }, [valueRasters, mapLayers, surfaceElements, units, geophysPts, voxelModels, traces, labElements, pxrfElements, structurePicks, numericLayerSources, codedSources, solids, solidMesh, cleanAssays]);
+  }, [valueRasters, mapLayers, surfaceElements, units, geophysPts, voxelModels, traces, labElements, lead, pxrfElements, structurePicks, numericLayerSources, codedSources, solids, solidMesh, cleanAssays]);
   // #1567 — rasters that are pictures (RGB, no values) cannot be evidence: said, so three geophysics maps on screen and none in the list is explained
   const pictureRasters = useMemo(() => rasters.filter((r) => !r.grid && !isOverlayOutput(r)), [rasters]);
 
@@ -629,7 +633,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
         {sources.length > 15 && <input type="search" value={evQuery} onChange={(e) => setEvQuery(e.target.value)} placeholder={tr("Search the {n} evidence sources…", { n: sources.length })} aria-label={tr("Search the evidence sources")} style={{ ...sel, width: "100%" }} />}{/* #2654 */}
         <select value="" onChange={(e) => { const k = e.target.value; if (k.startsWith("gtpick:")) setGtPick({ symbol: k.slice(7), how: "gt", cut: "" }); else if (k.startsWith("gtlpick:")) { const s0 = sources.find((x) => x.key === k); setGtPick({ layer: { ref: s0.ref, name: s0.name }, how: "gt", cut: "" }); } /* #2781 */ else addLayer(k); }} style={sel} aria-label={tr("Add evidence")} disabled={!grid || !sources.length}>
           <option value="">{evQuery.trim() ? tr("+ add evidence… ({n} found)", { n: filterSources(sources, evQuery).length }) : tr("+ add evidence…")}</option>
-          {groupSources(filterSources(sources, evQuery)).map(([g, list]) => <optgroup key={g} label={tr(g)}>{list.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>)}{/* #2654 — grouped, searched */}
+          {groupSources(filterSources(sources, evQuery)).map(([g, list]) => <optgroup key={g} label={`${tr(g)} (${list.length})` /* #4297 (10) — how long each part is */}>{list.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</optgroup>)}{/* #2654 — grouped, searched */}
         </select>
         {gtPick && (() => { // TASKS.csv #2653 — the cut-off first (none is chosen for you), then the card
           const u = assayUnits[gtPick.symbol] || "ppm", cut = gtPick.cut === "" ? NaN : Number(gtPick.cut), ok = Number.isFinite(cut) && cut >= 0;
@@ -719,7 +723,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
             </>) },
             { key: "occurrences", label: tr("Occurrences"), question: tr("Known occurrences? (optional)"), body: (<>
         <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-          <select value={training.source} onChange={(e) => { const source = e.target.value, list = source === "collars" ? labElements : source === "samples" ? surfaceElements : null; setTraining((t) => ({ ...t, source, ...(source === "collars" && list?.length ? { symbol: occurrenceSymbol(layers, list, t.symbol) } /* #2656 — the first grade card's element */ : list && list.length && !list.some((x) => x.symbol === t.symbol) ? { symbol: list[0].symbol } : {}) })); }} style={sel} aria-label={tr("Known occurrences")}>{/* symbol: #1836 — a surface element for samples, a lab element for holes */}
+          <select value={training.source} onChange={(e) => { const source = e.target.value, list = source === "collars" ? labElements : source === "samples" ? surfaceElements : null; setTraining((t) => ({ ...t, source, ...(source === "collars" && list?.length ? { symbol: occurrenceSymbol(layers, list, t.symbol, lead) } /* #2656 — the first grade card's element; #4297 (9): else the lead commodity */ : list && list.length && !list.some((x) => x.symbol === t.symbol) ? { symbol: occurrenceSymbol([], list, t.symbol, lead) } : {}) })); }} style={sel} aria-label={tr("Known occurrences")}>{/* symbol: #1836 — a surface element for samples, a lab element for holes */}
             <option value="none">{tr("none")}</option>
             {pointLayers.length > 0 && <option value="layer">{tr("a point map layer")}</option>}
             {collars.length > 0 && labElements.length > 0 && <option value="collars">{tr("drillholes with a grade")}</option>}{/* #1723: lab grades */}

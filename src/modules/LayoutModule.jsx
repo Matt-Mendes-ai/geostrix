@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { customLegendGroups } from "../lib/customColour.js"; // TASKS.csv #2472
+import { customBarLegendGroups } from "../lib/customBars.js"; // TASKS.csv #4298
 import RibbonMenu from "../components/RibbonMenu.jsx"; // TASKS.csv #3928
 import { Ribbon, RibbonGroup, RibbonButton } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
@@ -1364,6 +1365,8 @@ export default function LayoutModule() {
       // TASKS.csv #2472 (review #2325) — the custom layers the view draws (a stratigraphic unit, a gamma log): the 3D legend lists them and
       // the sheet's did not; the same builder, its rows narrowed to the frame's holes
       ...customLegendGroups(frameHoles ? customLayers.map((l) => ({ ...l, rows: inFrame(l.rows) })) : customLayers, theme.customVisible || viewerUiState?.customVisible || {}, theme.layerStyles || viewerUiState?.layerStyles || {}),
+      // TASKS.csv #4298 — the custom layers' bar lanes (#4196), after the Mineralization layer's own bars, as the 3D legend lists them
+      ...(() => { const st = theme.layerStyles || viewerUiState?.layerStyles || {}, mb = layerVisible.mnlgy && Array.isArray(st.mnlgy?.bars) ? st.mnlgy.bars.length : 0; return customBarLegendGroups(customLayers, theme.customVisible || viewerUiState?.customVisible || {}, st, mb); })(),
       // TASKS.csv #1482 — the numeric logs the view colours its holes by (RQD, recovery, SG, mag susc), as the 3D legend shows them
       ...(() => { const sym = theme.numericSymbology || viewerUiState?.numericSymbology || {}, clips = numericClips(layers); return numericLayerLegendGroups({ layers: frameLayers, layerVisible, colorOf: numericLayerColorFn(sym, clips), symbology: sym, clips }); })(), // frameLayers: #2134 (the clips stay the whole project's, as the 3D view colours)
       // TASKS.csv #948 — the Surface Geology map: surface samples as the 3D view colours them, map layers, boundaries

@@ -23,6 +23,7 @@ import { derivedValue } from "../blockModelExport.js"; // TASKS.csv #3523
 import { assumedSpanAt } from "./unsurveyedTail.js"; // TASKS.csv #3761
 import { terrainGroundAt } from "./geomath.js"; // TASKS.csv #4177
 import { dipPrinted } from "../dipText.js"; // TASKS.csv #4197
+import { barItemAt } from "./barPick.js"; // TASKS.csv #4298 — a click on a custom layer's bar lane
 
 const num = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : String(v ?? ""));
 const metres = (v) => `${num(v, 2)} m`;
@@ -337,7 +338,8 @@ export function identifyAt(r, clientX, clientY) {
   const rasterIds = byObject(r.rasterMeshesRef), mapIds = byObject(r.mapLayerMeshesRef), setIds = byObject(r.surfStructObjsRef);
   const groups = new Map(Object.entries(r.layerGroupsRef.current).map(([k, g]) => [g, k]));
   const kinds = r.kinds.map(([ref, label]) => [ref.current, label]);
-  return describeHits(hits, {
+  const barItem = barItemAt(r.sceneRef?.current?.getObjectByName("trace_bars"), camera, rect, clientX, clientY, r.originRef.current, r.rlOffset, gridRlOf); // #4298 — a bar is placed in the shader: no ray finds it
+  const items = describeHits(hits, {
     origin: r.originRef.current,
     rlOffset: r.rlOffset, // TASKS.csv #2809 — the mine grid's RL datum, when the project has one
     rayDirection: rc.ray.direction,
@@ -360,6 +362,7 @@ export function identifyAt(r, clientX, clientY) {
     kindOf: (o) => { for (let n = o.parent; n; n = n.parent) { const k = kinds.find(([g]) => g === n); if (k) return k[1]; } return null; },
     tolerance: (h) => (6 * 2 * h.distance * Math.tan(((camera.fov || 45) * Math.PI) / 360)) / rect.height, // 6 screen pixels at the hit, in metres
   });
+  return barItem ? [barItem, ...items] : items;
 }
 
 // TASKS.csv #2938 (review #2876, WA iron) — an assay's elements came in sampleTip's fixed metal order (Cu, Au, Ag, Zn, Pb ...), so on an

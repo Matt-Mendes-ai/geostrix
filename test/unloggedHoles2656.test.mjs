@@ -24,5 +24,5 @@ test("the pane: the note on a zone card, the default on choosing drillhole occur
   const p = fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8");
   assert.match(p, /\{l\.kind === "zone" && \(\(\) => \{/);
   assert.match(p, /const u = unloggedHoles\(rows, traces\);/);
-  assert.match(p, /source === "collars" && list\?\.length \? \{ symbol: occurrenceSymbol\(layers, list, t\.symbol\) \}/);
+  assert.match(p, /source === "collars" && list\?\.length \? \{ symbol: occurrenceSymbol\(layers, list, t\.symbol, lead\) \}/);
 });
