@@ -12,7 +12,9 @@ const RELEASES = "https://github.com/Matt-Mendes-ai/geostrix/releases/latest";
 test("every page has the Linux block, hidden by default, with the fallback links, the command and one line each", () => {
   for (const p of PAGES) {
     const h = read(p);
-    assert.equal((h.match(/data-linux hidden/g) || []).length, 1, `${p}: one block, hidden until download.js shows it`);
+    // two: the Download section's block and (Matt, 2026-11-30) one line under the hero's Download button, both hidden until download.js shows them
+    assert.equal((h.match(/data-linux hidden/g) || []).length, 2, `${p}: two blocks, hidden until download.js shows them`);
+    assert.match(h, /<div class="dl-note hero-linux" data-linux hidden>Linux \((beta|bêta|تجريبي)\) ?: <a data-linux-deb [^>]*>[^<]*(<bdi dir="ltr">\.deb<\/bdi>|\.deb)<\/a> · <a data-linux-appimage /, `${p}: the hero's one-line Linux link`);
     assert.match(h, new RegExp(`<a data-linux-deb href="${RELEASES}">`), `${p}: the .deb link falls back to the latest release page`);
     assert.match(h, new RegExp(`<a data-linux-appimage href="${RELEASES}">`));
     assert.match(h, /<code data-linux-cmd>sudo apt install \.\/GeoStrix-…-linux-beta\.deb<\/code>/, `${p}: the install command`);

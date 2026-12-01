@@ -77,6 +77,9 @@ header.site .lang .flag { width: 20px; height: 15px; border-radius: 2px; box-sha
 .hero h1 { font-size: 44px; line-height: 1.15; margin: 0 0 16px; }
 .hero h1 span { color: var(--orange); }
 .hero p.lead { font-size: 19px; color: #d7dee5; margin: 0 0 28px; }
+.hero .hero-linux { margin-top: 6px; }
+.hero .hero-linux a { color: var(--orange); }
+.hero .hero-linux a:hover, .hero .hero-linux a:focus-visible { color: #fff; }
 .hero img.shot { border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1); }
 .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 17px; }
 .btn.primary { background: var(--orange); color: #1a1205; }
