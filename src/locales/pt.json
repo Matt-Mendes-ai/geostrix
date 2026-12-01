@@ -9460,7 +9460,7 @@
   "Holes with no result for this element are hollow rings.": "Os furos sem resultado para este elemento aparecem como anéis vazios.",
   "Drawn from the collars, not the 3D view: traces run straight from each collar's azimuth, dip and length. Insert > Scale bar binds to it.": "Desenhado a partir das bocas, não da vista 3D: os traços seguem em linha reta o azimute, a inclinação e o comprimento de cada boca. Insert > Scale bar vincula-se a ele.",
   "{g} (ribbon {n} of {t}, from the left)": "{g} (faixa {n} de {t}, a partir da esquerda)",
-  "+ {n} longer description(s) not listed (over {c} characters)": "+ {n} descrição(ões) mais longa(s) não listada(s) (mais de {c} caracteres)",
+  "+ {n} description(s) over {c} characters": "+ {n} descrição(ões) com mais de {c} caracteres",
   "Ribbons on each hole, left to right: {list}": "Faixas em cada furo, da esquerda para a direita: {list}",
   "This tool builds from the map and the outcrop measurements only: the {n} drillhole(s) are not used. To fit the logged contacts and the mapped ones together, use Explicit surface: its \"From the geological map\" section adds the map contacts to the hole picks.": "Esta ferramenta constrói apenas a partir do mapa e das medidas de afloramento: os {n} furo(s) não são usados. Para ajustar juntos os contatos descritos e os mapeados, use Explicit surface: a seção \"From the geological map\" acrescenta os contatos do mapa aos picks dos furos.",
   "None of the {m} drillhole(s) has a lithology log, so this tool builds from the map and the outcrop measurements only.": "Nenhum dos {m} furos tem descrição litológica, então esta ferramenta usa só o mapa e as medições de afloramento.",
@@ -16200,5 +16200,6 @@
   "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† Azimute do colar a mais de 0.5° da estação mais rasa (norte de quadrícula): {list}. O arquivo pode usar outro norte, ou o azimute planejado.",
   "North not recorded: read as grid.": "Norte não registrado: lido como o da grade.",
   "Print the hole id": "Imprimir o id do furo",
-  "{n} page(s) had no room for the hole id.": "{n} página(s) sem espaço para o id do furo."
+  "{n} page(s) had no room for the hole id.": "{n} página(s) sem espaço para o id do furo.",
+  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}, ≤ {d} m de diluição"
 }

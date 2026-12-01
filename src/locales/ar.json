@@ -9460,7 +9460,7 @@
   "Holes with no result for this element are hollow rings.": "الثقوب التي ليس لها نتيجة لهذا العنصر تظهر حلقات فارغة.",
   "Drawn from the collars, not the 3D view: traces run straight from each collar's azimuth, dip and length. Insert > Scale bar binds to it.": "مرسوم من الفوهات لا من العرض ثلاثي الأبعاد: تمتد المسارات مستقيمة وفق سمت كل فوهة وميلها وطولها. Insert > Scale bar يرتبط به.",
   "{g} (ribbon {n} of {t}, from the left)": "{g} (الشريط {n} من {t}، من اليسار)",
-  "+ {n} longer description(s) not listed (over {c} characters)": "+ {n} وصف أطول غير مدرج (أكثر من {c} حرفاً)",
+  "+ {n} description(s) over {c} characters": "+ {n} وصف بأكثر من {c} حرفاً",
   "Ribbons on each hole, left to right: {list}": "الأشرطة على كل ثقب من اليسار إلى اليمين: {list}",
   "This tool builds from the map and the outcrop measurements only: the {n} drillhole(s) are not used. To fit the logged contacts and the mapped ones together, use Explicit surface: its \"From the geological map\" section adds the map contacts to the hole picks.": "تبني هذه الأداة من الخريطة وقياسات المكاشف فقط: لا تُستخدم الثقوب الـ{n}. لملاءمة التماسات المسجلة والمرسومة معاً استخدم Explicit surface: يضيف قسم \"From the geological map\" فيه تماسات الخريطة إلى نقاط الثقوب.",
   "None of the {m} drillhole(s) has a lithology log, so this tool builds from the map and the outcrop measurements only.": "لا يوجد سجل صخري لأي من الثقوب الـ {m}، فتعتمد هذه الأداة على الخريطة وقياسات المكاشف فقط.",
@@ -16200,5 +16200,6 @@
   "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† سمت الفوهة يبعد أكثر من 0.5° عن أقل محطة عمقًا (شمال الشبكة): {list}. قد يستخدم الملف شمالًا آخر أو السمت المخطط.",
   "North not recorded: read as grid.": "الشمال غير مسجَّل: يُقرأ كشمال الشبكة.",
   "Print the hole id": "اطبع معرّف الثقب",
-  "{n} page(s) had no room for the hole id.": "{n} صفحة بلا مساحة لمعرّف الثقب."
+  "{n} page(s) had no room for the hole id.": "{n} صفحة بلا مساحة لمعرّف الثقب.",
+  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}، ≤ {d} م تخفيف"
 }

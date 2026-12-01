@@ -53,7 +53,7 @@ export function groupSectionLegend(items, ribbons = null) {
     // (mV/V)'): a one-model section came to Layout keyed by five bare numbers. A lone category group (lithology) stays bare, as before.
     if (g && (multi || / — |\(.+\)/.test(g))) out.push([where(g), null, { heading: true }]);
     out.push(...list);
-    if (long.get(g)) out.push([tr("+ {n} longer description(s) not listed (over {c} characters)", { n: long.get(g), c: LONG_VALUE }), null, { note: true }]);
+    if (long.get(g)) out.push([tr("+ {n} description(s) over {c} characters", { n: long.get(g), c: LONG_VALUE }), null, { note: true }]);
   }
   // TASKS.csv #3377 — a ramp drawn as a ribbon (specific gravity, RQD) is numbered like the others: '(ribbon 1 of 6, from the left)'
   for (const [label, , opt] of ramps) { const rr = rampRows(opt.ramp); if (rr.length) out.push([opt.ramp.unit ? where(label).replace(label, `${label} (${opt.ramp.unit})`) /* TASKS.csv #3529 — 'Specific gravity (t/m³) (ribbon 1 of 6 ...)' */ : where(label), null, { heading: true }], ...rr); }

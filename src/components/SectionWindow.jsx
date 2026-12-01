@@ -24,7 +24,7 @@ import { flushSync } from "react-dom"; // TASKS.csv #1090 — render at print si
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2210
 import { gradeText } from "../lib/gradeText.js"; // TASKS.csv #2515
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 — g/t for a precious metal stored in ppm in the top-grade labels
-import { sectionIntercepts, gradeBarAxis, gradeBarFrac } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860
+import { sectionIntercepts, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction, zoomText, isFit, keepZoom, keptZoom, WHEEL_STEP, BUTTON_STEP } from "../lib/sectionZoom.js"; // TASKS.csv #4009 — the zoom
@@ -259,7 +259,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const surveyKeys = (data?.scatterCounts?.legends || []).map((g) => ({ id: g.key, name: g.label, legend: g }));
   const mapIds = useMemo(() => chosenMapIds(labels, data?.maps), [labels, data?.maps]); // TASKS.csv #4041 — the map layers this section shows
   const ovModel = useMemo(() => overviewWithMaps(data?.overview, data?.maps, mapIds), [data?.overview, data?.maps, mapIds]);
-  const keyRows = (withModels) => (data ? groupSectionLegend([...sectionAssayLegend(data.points, data.assayLegend), ...shownLegendItems, ...(data.barKeyRows || []) /* #4002 — the bars' scale */, ...mapKeyRows(data.maps, chosenMapIds(labels, data.maps)) /* #4041 */, ...sectionMineralLegend(data.intervals, data.points, LAYER_META.mnlgy.label), ...sectionModelLegend(data.surfaceTraces, withModels ? [...(data.voxelSlices || []), ...surveyKeys] : [], tr("Model surfaces"))], ribbonOrder(data.intervals)) : []);
+  const cutoffRows = useMemo(() => (gradeLabelMode === "intercepts" && data?.points ? interceptKeyRows(sectionIntercepts(data.points, { cutoffs: interceptCutoffs })) : []), [gradeLabelMode, interceptCutoffs, data?.points]); // TASKS.csv #4303 — the labels' cut-off in the key
+  const keyRows = (withModels) => (data ? [...groupSectionLegend([...sectionAssayLegend(data.points, data.assayLegend), ...shownLegendItems, ...(data.barKeyRows || []) /* #4002 — the bars' scale */, ...mapKeyRows(data.maps, chosenMapIds(labels, data.maps)) /* #4041 */, ...sectionMineralLegend(data.intervals, data.points, LAYER_META.mnlgy.label), ...sectionModelLegend(data.surfaceTraces, withModels ? [...(data.voxelSlices || []), ...surveyKeys] : [], tr("Model surfaces"))], ribbonOrder(data.intervals)), ...cutoffRows] : []);
   const [showKey, setShowKey] = useState(() => { try { return localStorage.getItem("geostrix.sectionKey") !== "0"; } catch { return true; } });
   const toggleKey = () => setShowKey((v) => { try { localStorage.setItem("geostrix.sectionKey", v ? "0" : "1"); } catch { /* private mode */ } return !v; });
   const exportOpts = () => (showKey ? { furniture: sectionKeyFurniture(keyRows(true)) } : {});
@@ -1483,7 +1484,7 @@ function darker(hex) {
 }
 // TASKS.csv #2523 — the section's key under the drawing: the grouped rows a Layout snapshot carries (#1128), switchable
 function SectionKey({ rows, shown, onToggle }) {
-  const list = (rows || []).filter((r) => r && (r[1] != null || r[2]?.heading));
+  const list = (rows || []).filter((r) => r && (r[1] != null || r[2]?.heading || r[2]?.note)); // note: #4303 (the intercepts' cut-off)
   if (!list.length) return null;
   return (
     <div style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "#55606e" }}>
@@ -1492,6 +1493,7 @@ function SectionKey({ rows, shown, onToggle }) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginTop: 4 }} aria-label={tr("Section key")}>
           {list.map(([label, color, opt], i) => (opt?.heading
             ? <span key={i} style={{ flexBasis: "100%", fontWeight: 600, color: "#1a2028", marginTop: i ? 4 : 0 }}>{label}</span>
+            : opt?.note ? <span key={i} style={{ fontStyle: "italic" }}>{label}</span>
             : <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span style={{ width: 12, height: 10, borderRadius: 2, background: color, border: "1px solid #d9dce1" }} />{label}</span>))}
         </div>
       )}

@@ -5,6 +5,7 @@
 // are OVERVIEW_PX across. Order as Maps draws them: the rasters, then the map layers. Never throws: a layer that fails is left out.
 import { lineOf, polygonSpans, lineTicks, stripSpans } from "./sectionMaps.js";
 import { drawMapLayer } from "./mapLayers.js";
+import { rasterLegendGroups } from "./legendGroups.js"; // TASKS.csv #4303 — a value grid's colour bar for the section's key
 
 export const PICK_PX = 1024, OVERVIEW_PX = 256;
 
@@ -71,7 +72,9 @@ export async function buildSectionMaps({ section, profile = null, overview = nul
         if (!pic) continue;
         const legend = Array.isArray(r.legend?.units) ? r.legend.units : Array.isArray(r.legend) ? r.legend : null;
         const spans = meet(r.bbox, lineBox) ? stripSpans(pic.px, r.bbox, section, range, { keyColour: !r.grid ? r.keyColour : null, legend }) : [];
-        layers.push({ id: `raster:${r.id}`, name: r.name || "Raster", kind: "raster", visible: r.visible !== false, opacity: r.opacity ?? 0.85, credit: r.provenance?.credit || r.credit || null, spans, png: ext && meet(r.bbox, ext) ? rasterPng(pic.img, r.bbox, ext) : null });
+        // TASKS.csv #4303 — a value grid's band (magnetics, an IDW grid) has colours and no unit names: its colour bar, named as the plan's key names it
+        const bar = legend ? null : rasterLegendGroups([{ ...r, visible: true }])[0], ramp = bar?.ramp?.colors?.length ? { ramp: bar.ramp, keyName: bar.label } : {};
+        layers.push({ id: `raster:${r.id}`, name: r.name || "Raster", kind: "raster", visible: r.visible !== false, opacity: r.opacity ?? 0.85, credit: r.provenance?.credit || r.credit || null, spans, ...ramp, png: ext && meet(r.bbox, ext) ? rasterPng(pic.img, r.bbox, ext) : null });
       } catch { /* left out */ }
     }
     for (const l of mapLayers || []) {

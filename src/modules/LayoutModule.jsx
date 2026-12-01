@@ -82,7 +82,7 @@ import { frameTest, samplesInFrame, mapLayersInFrame } from "../lib/legendFrame.
 import { LAYOUT_FONTS, LAYOUT_FONT_TYPES, LAYOUT_DEFAULT_FONT, layoutFontStack, pageFont, withPageFont } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
 import { toggleColumnBreak, clearColumnBreaks, hasColumnBreaks, startsColumn, carryColumnBreaks, legendGroupsOf, keepGroups, splitLegendByGroup, joinLegends, moveLegendRow } from "../lib/legendColumns.js"; // TASKS.csv #3959 (split / join: part B)
-import { legendFit, legendRowH, legendLabelW, legendBoxSize, legendBoxFit, isLegendBox } from "../lib/legendFit.js"; // TASKS.csv #2134; row rules and box: #2869; a sized box: #3395
+import { legendFit, legendRowH, legendLabelW, legendBoxSize, legendBoxFit, isLegendBox, rowChunks } from "../lib/legendFit.js"; // rowChunks: #4303; // TASKS.csv #2134; row rules and box: #2869; a sized box: #3395
 import { scoreRasterLegendGroups, isScoreRaster } from "../lib/viewer/scoreRasterLegend.js"; // TASKS.csv #2794
 import { holeAttitudeAssumed } from "../lib/desurvey.js"; // TASKS.csv #2134 — the notice counts the assumed-vertical holes
 import { freeSpot, spotIsFree, growInPlace /* #3865 */, starterBand, spotInBand /* #3857 */, placeCollarTable, elementBox, copyOffset, followResize /* #2483 */ } from "../lib/layoutPlace.js"; // copyOffset: #2715 // elementBox: #1870 // TASKS.csv #1484 — new items into free space; #2135 the collar table
@@ -3140,18 +3140,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
           {opt?.value && <span style={{ fontSize: printPx(printPt.caption), color: "#55606e" }}>{opt.value}</span>}{/* TASKS.csv #3402 (#3332) — a mineral's range of values, as the 3D legend shows it */}
         </div>
       );
-    return (
-      <div style={{ ...wrap, background: "#fff", border: frameBorder(el, "1px solid #ccc"), padding: "8px 12px", minWidth: 150 * legendCols, width: box ? el.w || undefined : legendCols > 1 ? undefined : el.w || undefined, boxSizing: "border-box", ...(boxH ? { height: boxH, overflow: "hidden", display: "flex", flexDirection: "column" } : {}) }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
-        {handles}
-        {handles && onLegendCols && ( /* TASKS.csv #3959 — the columns, right on the selected legend */
-          <div role="group" aria-label={tr("Legend columns")} data-legend-cols-sheet="" onMouseDown={(e) => e.stopPropagation()} style={{ position: "absolute", top: -28, left: 0, display: "flex", gap: 2, padding: 2, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, boxShadow: "0 1px 4px rgba(0,0,0,0.15)", zIndex: 5 }}>
-            <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", padding: "0 4px", alignSelf: "center" }}>{tr("Columns")}</span>
-            {[1, 2, 3, 4].map((n) => <button data-btn-own="" key={n} type="button" aria-pressed={Number(el.legendCols) === n} onClick={(e) => { e.stopPropagation(); onLegendCols(el, n); }} style={{ minWidth: 22, padding: "1px 4px", fontSize: "var(--font-size-sm)", fontWeight: Number(el.legendCols) === n ? 700 : 400, border: "1px solid var(--color-border)", borderRadius: 3, background: Number(el.legendCols) === n ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{n}</button>)}
-          </div>
-        )}
-        <div style={{ fontSize: printPx(printPt.body), fontWeight: 700, color: INK, marginBottom: 6, fontFamily: FONT, flexShrink: 0 }}>{tr("Legend")}</div>
-        <div style={legendCols > 1 || box ? { columnCount: legendCols, columnGap: 18, columnFill: boxH ? "auto" : "balance", ...(boxH ? { flex: 1, minHeight: 0 } : {}) } : undefined}>
-          {rowsOf.map((ix) => {
+    const legendEntry = (ix) => { // one row, or a heading with its first row, with its grip on the sheet (#3959)
             const body = ix.length > 1
               ? <div key={ix[0]} style={{ breakInside: "avoid", ...(startsColumn(legendItems[ix[0]]) ? { breakBefore: "column" } : {}) /* #3959 */ }}>{legendRow(legendItems[ix[0]], ix[0])}{legendRow(legendItems[ix[1]], ix[1])}</div>
               : startsColumn(legendItems[ix[0]]) ? <div key={ix[0]} style={{ breakBefore: "column" }}>{legendRow(legendItems[ix[0]], ix[0])}</div> /* #3959 — the user's column break */
@@ -3168,7 +3157,21 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
                 {body}
               </div>
             );
-          })}
+    };
+    return (
+      <div style={{ ...wrap, background: "#fff", border: frameBorder(el, "1px solid #ccc"), padding: "8px 12px", minWidth: 150 * legendCols, width: box ? el.w || undefined : legendCols > 1 ? undefined : el.w || undefined, boxSizing: "border-box", ...(boxH ? { height: boxH, overflow: "hidden", display: "flex", flexDirection: "column" } : {}) }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
+        {handles}
+        {handles && onLegendCols && ( /* TASKS.csv #3959 — the columns, right on the selected legend */
+          <div role="group" aria-label={tr("Legend columns")} data-legend-cols-sheet="" onMouseDown={(e) => e.stopPropagation()} style={{ position: "absolute", top: -28, left: 0, display: "flex", gap: 2, padding: 2, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, boxShadow: "0 1px 4px rgba(0,0,0,0.15)", zIndex: 5 }}>
+            <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", padding: "0 4px", alignSelf: "center" }}>{tr("Columns")}</span>
+            {[1, 2, 3, 4].map((n) => <button data-btn-own="" key={n} type="button" aria-pressed={Number(el.legendCols) === n} onClick={(e) => { e.stopPropagation(); onLegendCols(el, n); }} style={{ minWidth: 22, padding: "1px 4px", fontSize: "var(--font-size-sm)", fontWeight: Number(el.legendCols) === n ? 700 : 400, border: "1px solid var(--color-border)", borderRadius: 3, background: Number(el.legendCols) === n ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{n}</button>)}
+          </div>
+        )}
+        <div style={{ fontSize: printPx(printPt.body), fontWeight: 700, color: INK, marginBottom: 6, fontFamily: FONT, flexShrink: 0 }}>{tr("Legend")}</div>
+        <div style={legendCols > 1 || box ? { columnCount: legendCols, columnGap: 18, columnFill: boxH ? "auto" : "balance", ...(boxH ? { flex: 1, minHeight: 0 } : {}) } : undefined}>
+          {rowChunks(rowsOf, legendLay.blocks).map((ch) => (ch.whole
+            ? <div key={`g${ch.rows[0][0]}`} data-legend-group="" style={{ breakInside: "avoid", ...(startsColumn(legendItems[ch.rows[0][0]]) ? { breakBefore: "column" } : {}) }}>{ch.rows.map((ix) => legendEntry(ix))}</div> /* TASKS.csv #4303 — a group in one column */
+            : legendEntry(ch.rows[0])))}
         </div>
       </div>
     );

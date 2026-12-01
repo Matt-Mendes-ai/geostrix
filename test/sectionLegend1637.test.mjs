@@ -17,12 +17,12 @@ test("legend: headings say which ribbon; long values left out with a note", () =
   const heads = rows.filter((r) => r[2]?.heading).map((r) => r[0]);
   assert.ok(heads.includes("Lithology (ribbon 2 of 3, from the left)"), heads.join(" | "));
   assert.ok(!rows.some((r) => r[0] === longText));
-  assert.ok(rows.some((r) => r[2]?.note && /1 longer description/.test(r[0])));
+  assert.ok(rows.some((r) => r[2]?.note && /\+ 1 description\(s\) over 64 characters/.test(r[0]))); // #4303: shorter
   assert.deepEqual(groupSectionLegend(rows), rows, "safe to apply twice");
 });
 
 test("wired: the section header names the ribbons; the snapshot legend gets the order", () => {
   const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   assert.match(s, /Ribbons on each hole, left to right: \{list\}/);
-  assert.match(s, /ribbonOrder\(data\.intervals\)\) : \[\]\);/); // #2523: in keyRows, used by the snapshot
+  assert.match(s, /ribbonOrder\(data\.intervals\)\), \.\.\.cutoffRows\] : \[\]\);/); // #2523: in keyRows, used by the snapshot; cutoffRows: #4303
 });
