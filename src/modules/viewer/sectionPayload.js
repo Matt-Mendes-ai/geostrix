@@ -6,7 +6,7 @@ import { LAYER_META, colorForVoxelValue } from "../../lib/layers.js";
 import { alphaOnlyFan, meanPole } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
 import { assayLegendGroups, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
-import { barLayers } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars
+import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
 import { corridorRuns, mdInRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
 import { corridorScatter } from "../../lib/sectionScatter.js"; // TASKS.csv #1807
 import { plannedWidthOf } from "../../lib/plannedHoleWidth.js"; // TASKS.csv #4165
@@ -157,7 +157,7 @@ export function makeSectionPayload(c) {
         // no `shown`: the 3D view draws the chosen minerals whatever the code chips say (useTraceBars is not given mnlgyShown), so a layer whose every code is off (the
         // tubes hidden, only the wide-form fields drawn as bars) still shows its bars here (TASKS.csv #4008: the section read "0 intervals" and drew none)
         mnlgy: { rows: layers.mnlgy, chosen: layerStyles?.mnlgy?.bars, on: mnOn, codeColour: (v) => effectiveColor("mnlgy", v) },
-        custom: { layers: barLayers(customLayers, customVisible, layerStyles), styles: layerStyles }, // #4008 — shown in 3D, as the 3D view's lanes after the minerals
+        custom: { layers: barLanes(customLayers, customVisible, layerStyles), styles: layerStyles }, // #4008 — shown in 3D, as the 3D view's lanes after the minerals
         assay: { on: !!layerStyles?.assay?.bars && points.some((p) => p.assay), rows: assays, syms: assayDisplayElements, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), hue: (s) => assayHue(s, assayElements) } });
     })();
     if (barSets.assayLanes) { const looked = withAssayBarLook(points, barSets.assayLanes); points.length = 0; points.push(...looked); }

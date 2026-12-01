@@ -6,7 +6,7 @@ import { MAX_BARS, mineralBars, assayBarScale, mineralBarColour } from "./traceB
 import { customBars, customBarColour } from "./customBars.js"; // TASKS.csv #4008
 
 const fmt = (v) => String(+Number(v).toPrecision(3));
-const scaleText = (s) => `▮ = ${fmt(s.full)}${s.unit ? ` ${s.unit}` : ""}`;
+const scaleText = (s) => (s.flag ? "▮ = present" : `▮ = ${fmt(s.full)}${s.unit ? ` ${s.unit}` : ""}`); // a 0 / 1 flag lane: present (#4196)
 
 // mnlgy: { rows, chosen, on, shown(row), codeColour(code) } -> the 3D view's Mineralization bars on the holes in holeIds, clipped by clip(hole, from, to)
 // to the runs inside the buffer; assay: { on, rows, syms, units, hue(sym) } -> each drawn element's lane, colour and full bar.
@@ -29,7 +29,7 @@ export function sectionBarSets({ holeIds, clip = null, mnlgy = null, assay = nul
   if (custom?.layers?.length) {
     const laneStart = mineral ? mineral.lanes.length : 0, { bars, scale } = customBars(custom.layers, { laneStart, shown: (h) => holeIds.has(h) });
     if (scale.length) {
-      const lanes = scale.map((s) => ({ id: s.id, label: s.label, full: s.full, unit: s.unit, colour: customBarColour(custom.layers.find((l) => `custom:${l.id}` === s.id), s.lane, custom.styles) }));
+      const lanes = scale.map((s) => ({ id: s.id, label: s.label, full: s.full, unit: s.unit, flag: s.flag, colour: customBarColour(s.layer, s.lane, custom.styles, s.field) })); // #4196: a lane is a layer's field
       const kept = clip ? bars.flatMap((b) => clip(b.hole_id, b.from, b.to).map(([from, to]) => ({ ...b, from, to }))) : bars;
       // the lanes of the layers that drew nothing are left out, so lane numbers stay the position in `lanes`
       const at = new Map(scale.map((s, i) => [s.lane, laneStart + i]));

@@ -3,13 +3,18 @@
 import React from "react";
 import { t as tr } from "../lib/i18n.js";
 
-export default function CustomBarRow({ style, onChange, row, lbl }) {
+const FlagBarsRow = React.lazy(() => import("./FlagBarsRow.jsx")); // TASKS.csv #4196 — a layer's 0 / 1 columns as lanes (loads with this row)
+
+export default function CustomBarRow({ style, onChange, row, lbl, layer = null, value = true }) {
   return (
-    <div style={row}>
+    <>
+    {value && <div style={row}>
       <span style={lbl}>{tr("Bars")}</span>
       <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer", fontSize: "var(--font-size-sm)" }}>
-        <input type="checkbox" checked={!!style?.bar} onChange={(e) => onChange({ bar: e.target.checked ? true : null })} />{tr("A bar beside the trace, its length following the value")}
+        <input type="checkbox" checked={!!style?.bar} onChange={(e) => onChange({ bar: e.target.checked ? true : null })} />{tr("Bar length follows the value")}
       </label>
-    </div>
+    </div>}
+    {layer && <React.Suspense fallback={null}><FlagBarsRow layer={layer} style={style} onChange={onChange} row={row} lbl={lbl} /></React.Suspense>}
+    </>
   );
 }

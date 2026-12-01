@@ -78,7 +78,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
           <span style={{ width: 40, textAlign: "right", color: "var(--color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>×{size.toFixed(2)}</span>
         </div>
         {target.key === "mnlgy" && <MineralSlicesRow rows={layers?.mnlgy} style={style} onChange={onChange} row={row} lbl={lbl} /> /* TASKS.csv #3990 */}
-        {target.bars && <CustomBarRow style={style} onChange={onChange} row={row} lbl={lbl} /> /* TASKS.csv #4008 */}
+        {(target.bars || customLayer) && <CustomBarRow style={style} onChange={onChange} row={row} lbl={lbl} value={!!target.bars} layer={customLayer} /> /* TASKS.csv #4008; #4196: a layer's 0 / 1 columns */}
         {target.key === "mnlgy" && <WidthByRow rows={layers?.mnlgy} style={style} onChange={onChange} row={row} lbl={lbl} select={{ flex: 1, padding: "4px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" }} /> /* TASKS.csv #3942 */}
         </>}
         {target.sizeNote && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-6px 0 10px 82px" }}>{target.sizeNote}</div>}

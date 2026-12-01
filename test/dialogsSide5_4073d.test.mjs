@@ -81,7 +81,7 @@ test("the layer Style panel stays a floating, draggable panel beside the live 3D
     assert.equal(s.split(k).length, 2, `${k}: only in the fold`);
   }
   const reach = ["onChange({ shape: e.target.value })", "target.labelChoices && (", "onChange({ label: e.target.value })", 'onChange={slide("size")}', 'onChange={slide("opacity")}', "}, 150);", "<MineralSlicesRow rows={layers?.mnlgy}",
-    "target.bars && <CustomBarRow", 'target.key === "mnlgy" && <WidthByRow', "target.sizeNote &&", "onChange({ dipPin: e.target.checked ? true : null })", "onChange({ color: null })", 'onChange({ color: st.color || "#e8901a" })',
+    "(target.bars || customLayer) && <CustomBarRow", 'target.key === "mnlgy" && <WidthByRow', "target.sizeNote &&", "onChange({ dipPin: e.target.checked ? true : null })", "onChange({ color: null })", 'onChange({ color: st.color || "#e8901a" })',
     "onChange({ color: e.target.value })", 'colourBy: e.target.value === "value" ? null : e.target.value', 'onChange={numIn("rampMin")}', 'onChange={numIn("rampMax")}', "rampScale: e.target.value || null",
     'customLayer?.defaultRampScale ? tr("as the model: {scale}"', 'onChange={numIn("classes")}', "onClick={target.onEditColours}", "onClick={onReset}", "onClick={onClose}", 'title={tr("Drag to move")}',
     'tr("Original colours")', 'tr("By value (legend colours)")'];

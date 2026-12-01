@@ -68,5 +68,5 @@ export const mineralBarColour = (id, lane, codeColour) => (String(id).startsWith
 // the legend's bar scale: one row per chosen item, its colour and the value a full bar stands for -> a legend group
 const fmt = (v) => String(+Number(v).toPrecision(3));
 export function barLegendGroup(key, title, scale, colourOf) {
-  return { key, label: title, items: scale.map((s, i) => [s.label, colourOf(s.id, i), { kind: "line", value: `▮ = ${fmt(s.full)}${s.unit ? ` ${s.unit}` : ""}` }]) }; // a line swatch: a bar
+  return { key, label: title, items: scale.map((s, i) => [s.label, colourOf(s.id, i), { kind: "line", value: s.flag ? "▮ = present" : `▮ = ${fmt(s.full)}${s.unit ? ` ${s.unit}` : ""}` }]) }; // a line swatch: a bar (a 0 / 1 flag lane: present, #4196)
 }

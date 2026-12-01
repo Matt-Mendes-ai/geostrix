@@ -72,6 +72,7 @@ export function cleanLayerStyle(style, kind) {
   if (Array.isArray(s.bars) && s.bars.length) out.bars = s.bars.filter((x) => typeof x === "string" && x).slice(0, 6).map((x) => x.slice(0, 120));
   else if (s.bars === true) out.bars = true;
   if (s.bar === true) out.bar = true; // TASKS.csv #4008 — a numeric custom layer drawn as a bar beside the trace
+  if (Array.isArray(s.barFields) && s.barFields.length) out.barFields = [...new Set(s.barFields.filter((x) => typeof x === "string" && x))].slice(0, 6).map((x) => x.slice(0, 120)); // TASKS.csv #4196 — a layer's 0 / 1 columns drawn as bar lanes
   if (s.dipPin === true && kind === "plane") out.dipPin = true; // TASKS.csv #4038 - the Structure planes' pin down each disc's dip (off by default: discs only)
   if (s.slices === true) out.slices = true; // TASKS.csv #3990 — a Mineralization layer's intervals cut into one wedge per mineral
   return Object.keys(out).length ? out : null;

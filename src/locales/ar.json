@@ -14928,7 +14928,6 @@
   "Every alteration interval logged is {v}: with no other alteration logged, nothing closes the halo between the holes.": "كل فترات التحول المسجلة هي {v}: بلا تحول آخر مسجل، لا شيء يغلق الهالة بين الثقوب.",
   "built the vein '{name}'": "بنى العرق '{name}'",
   "built the alteration halo '{name}'": "بنى هالة التحول '{name}'",
-  "A bar beside the trace, its length following the value": "شريط بجانب المسار، يتبع طوله القيمة",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "تكبير (أو العجلة)؛ حرّك بالزر الأوسط أو بالمسافة + سحب",
   "Fit the whole section (or double-click empty ground)": "ملاءمة المقطع كاملًا (أو نقر مزدوج على مساحة فارغة)",
   "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "منظر من الأعلى والشمال إلى الأعلى (T). وأيضًا B: من الأسفل؛ N وS وE وW: أفقيًا من ذلك الجانب",
@@ -16185,5 +16184,8 @@
   "A .qml styles an existing layer: use the .qml button on its card.": "ملف ‎.qml وحده لا يستورد شيئًا — استخدم زر ‎.qml في بطاقة طبقة لتطبيقه على طبقة موجودة.",
   "Every reading has From = To ({n} rows): they import as points.": "لكل قراءة «من» = «إلى» ({n} صف): إنها نقاط على اللب وتُستورد نقاطاً (يعامل فحص البيانات قراءات pXRF كنقاط فرز).",
   "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: جدول وليس طبقة خريطة. نقاط العينات ذات الإحداثيات (صخور، تربة، رواسب) تُستورد من Geochem > Surface samples؛ والقياسات البنيوية من Outcrop structures.",
-  "The NAD83 to NAD83(CSRS) shift is approximate (about 1 m).": "الإزاحة من NAD83 إلى NAD83(CSRS) تقريبية (نحو 1 م)."
+  "The NAD83 to NAD83(CSRS) shift is approximate (about 1 m).": "الإزاحة من NAD83 إلى NAD83(CSRS) تقريبية (نحو 1 م).",
+  "Bar length follows the value": "شريط بجانب المسار، يتبع طوله القيمة",
+  "Flag bars": "أشرطة المؤشر",
+  "Flags": "المؤشرات"
 }

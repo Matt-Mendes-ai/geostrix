@@ -862,6 +862,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // overrides; styleTarget = the layer whose Style dialog is open; rowMenu = the right-click menu of a non-interval row.
   const [layerStyles, setLayerStyles] = useState({});
   const [styleTarget, setStyleTarget] = useState(null); // { key, kind, label, defaults, categoriesKey }
+  const [customBarLegend, setCustomBarLegendRaw] = useState([]); // TASKS.csv #4196 — the bar lanes' legend group, set by useTraceBars
+  const setCustomBarLegend = useCallback((g) => setCustomBarLegendRaw((p) => (!p.length && !g.length ? p : g)), []);
   const [solidToolsFor, setSolidToolsFor] = useState(null); // TASKS.csv #1950 / #1951 — the surface record the Solid tools dialog is open for
   const [rowMenu, setRowMenu] = useState(null); // { x, y, title, items: [{ label, onClick } | "-"] }
   const setLayerStyle = useCallback((key, kind, patch) => setLayerStyles((p) => {
@@ -1703,6 +1705,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       ...importedSurfaceLegendGroups(implicitSurfaces, (id) => surfaceHex(implicitMeshesRef.current[id])), // #3762
       ...numericLayerLegendGroups({ layers, layerVisible, isRowVisible, colorOf: numericLayerColor, symbology: numericSymbology, clips: numericClip }), // #1398 — the RQD / recovery / SG / mag susc ramps
       ...customLegendGroups(customLayers, customVisible, layerStyles), // #1697
+      ...customBarLegend, // TASKS.csv #4196 — the custom layers' bar lanes (3D bars: useTraceBars reports them)
       // TASKS.csv #4174 — the pale sleeve on a stretch with no survey station (#3761) had no legend line
       ...((tracesRef.current || []).some((t) => t.assumed?.length && visibleHoles[t.hole_id] !== false) ? [{ key: "assumed_path", translated: true, label: tr("Survey"), items: [[tr("pale sleeve: path assumed"), "#c9d3df"]], alwaysHead: true }] : []),
     ];
@@ -1718,7 +1721,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const geo = geophysLegendGroups({ rows: layers?.geophys_pts, visible: !!layerVisible.geophys_pts, surveys: geophysSurveys, stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, label: LAYER_META.geophys_pts?.label || "Geophysics points" });
     if (bare) groups.unshift(...geo); else groups.push(...geo); // TASKS.csv #3325 — beside the Geophysics sidebar the survey ramps lead (the hole ramps took all six)
     return mode === "surface" && surfFirst.length ? [...surfFirst, ...groups.filter((g) => !surfFirst.includes(g))] : groups; // #3046 (3)
-  }, [mode /* #3046 */, bare /* #3325 */, rasters, sampleLegendGroup, mapLayers, boundaries, layerStyles, figureOverlay.enabled, layerVisible, layers, categoryFilter, visibleHoles, effectiveLabel, effectiveColor, assayVisible, assayDisplayElements, assayStyle, assays, assayElements, voxelModels, geophysSurveys, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax, numericLayerColor, isRowVisible, collars, customLayers, customVisible, holeScheme, holeColourBy, surfaceStructures, layoutPages /* #3296 */, implicitSurfaces /* #3762 */, tracesSeq /* #4174 — the traces' unsurveyed spans */, project?.displayUnits /* #4191 (4) — 'Show in %' kept 'Cu (ppm)' in the legend */]); // #1398; collars: #1813; holeScheme: #1504; surfaceStructures: #3092
+  }, [mode /* #3046 */, bare /* #3325 */, rasters, sampleLegendGroup, mapLayers, boundaries, layerStyles, figureOverlay.enabled, layerVisible, layers, categoryFilter, visibleHoles, effectiveLabel, effectiveColor, assayVisible, assayDisplayElements, assayStyle, assays, assayElements, voxelModels, geophysSurveys, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax, numericLayerColor, isRowVisible, collars, customLayers, customVisible, holeScheme, holeColourBy, surfaceStructures, layoutPages /* #3296 */, implicitSurfaces /* #3762 */, tracesSeq /* #4174 — the traces' unsurveyed spans */, project?.displayUnits /* #4191 (4) — 'Show in %' kept 'Cu (ppm)' in the legend */, customBarLegend /* #4196 */]); // #1398; collars: #1813; holeScheme: #1504; surfaceStructures: #3092
 
   // TASKS.csv #453 — the 3D slice's planes over the drilled extent: vertical (azimuth, position) or horizontal (elevation); thickness 0 = a half-space
   const sliceExtent = useMemo(() => {
@@ -4063,7 +4066,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const sameInputs = (a, b) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
   const clearGroup = (g) => { if (!g) return; while (g.children.length) { const c = g.children.pop(); if (!c.geometry?.userData?.sharedProto) c.geometry?.dispose?.(); c.material?.map?.dispose?.(); c.material?.dispose?.(); c.dispose?.(); } };
   const assayInputs = [assays, assayDisplayElements, assayStyle, assayElements, assayVisible, collars, assaySource, layerStyles.assay]; // assaySource: #1695; layerStyles.assay: #3943 bars
-  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles } }); // TASKS.csv #3943 / #4008
+  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend }); // TASKS.csv #3943 / #4008 / #4196
   const assayBuiltRef = useRef(null);
   const assayKeptRef = useRef(new Map()); // #3117 — each element's markers, kept while its inputs are the same
   const buildAssaySpheres = () => {
@@ -5257,7 +5260,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <LayerQuickPanel rows={layers[key] || []} meta={meta} layerKey={key} categoryFilter={categoryFilter[key] || new Set()} colorOf={effectiveColor} labelOf={effectiveLabel}
           onToggleCategory={(v) => toggleCategory(key, v)} onIsolate={(v) => isolateCategory(key, v)} onRemoveSource={(src) => removeLayerSource(key, src)}
           numericSym={numericSymbology[key]} style={layerStyles[key]} onStyle={(p) => setLayerStyle(key, styleKindFor(key) || "point", p)}
-          customBars={key === "mnlgy" ? { layers: customLayers, styles: layerStyles, set: (id, bar) => setLayerStyle(`custom:${id}`, "interval", { bar: bar || null }) } : null} /* #4008 */
+          customBars={key === "mnlgy" ? { layers: customLayers, styles: layerStyles, set: (id, bar) => setLayerStyle(`custom:${id}`, "interval", { bar: bar || null }), setFields: (id, barFields, kind) => setLayerStyle(`custom:${id}`, kind || "point", { barFields }) } : null} /* #4008; #4196 */
           onNumericSymChange={(next) => setNumericSymbology((p) => { const n = { ...p }; if (next) n[key] = next; else delete n[key]; return n; })} />
       </LayerRow>
     );
