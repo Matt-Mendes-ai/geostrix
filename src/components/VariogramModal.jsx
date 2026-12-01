@@ -67,8 +67,8 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   // TASKS.csv #1744 — only elements with a lab value; #2552 / #2429 — the element last used here, else the project's lead commodity
   const symbols = useMemo(() => { const has = new Set(); for (const a of excludeQAQC(labAssays(assays || []))) for (const k in a.values || {}) if (Number.isFinite(a.values[k])) has.add(k); return assayElements.map((e) => e.symbol).filter((s) => has.has(s)); }, [assayElements, assays]);
   const lead = useLeadCommodity();
-  const [symbol, setSymbolRaw] = useState(() => preferredElement(symbols, "variogram", lead) || symbols[0] || "Au");
-  const setSymbol = (v) => { setSymbolRaw(v); rememberElement("variogram", v); };
+  const [symbol, setSymbolRaw] = useState(() => preferredElement(symbols, "grade", lead) || symbols[0] || "Au");
+  const setSymbol = (v) => { setSymbolRaw(v); rememberElement("grade", v); }; // #4232 (1)
   const unit = elementUnits[symbol] || "ppm";
   const [sentToEst, setSentToEst] = useState(null); // TASKS.csv #3273
   // TASKS.csv #3273 — a semivariance with separators and its squared unit (the review read 'nugget 22800000' with none); transformed values have no grade unit

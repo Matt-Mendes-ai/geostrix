@@ -74,8 +74,13 @@ export function fillUnsampled(assays, collars, symbol, unit, elementUnits, value
   const fills = [];
   let filledM = 0;
   const holesFilled = new Set();
+  // TASKS.csv #4232 (11) (Kendal review) — not above a hole's first sample of ANY element: nothing sampled from the collar down is casing or
+  // overburden, not core judged barren (7.8 to 16.8 m at the top of each hole were filled at half the lowest grade). It stays not known. Core
+  // sampled there for another element is core, and is filled as before.
+  const topOf = new Map();
+  for (const a of assays || []) { const f = Number(a?.from); if (a?.hole_id != null && Number.isFinite(f) && !(f >= (topOf.get(a.hole_id) ?? Infinity))) topOf.set(a.hole_id, f); }
   for (const h of coverage(assays, collars, symbol, unit, elementUnits)) {
-    let at = 0;
+    let at = Math.max(0, topOf.get(h.hole_id) ?? 0);
     const gap = (from, to) => {
       if (to - from <= EPS) return;
       fills.push({ hole_id: h.hole_id, from, to, values: { [symbol]: native }, unsampledFill: true });
