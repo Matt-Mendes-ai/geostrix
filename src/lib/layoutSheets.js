@@ -143,6 +143,45 @@ export function logSheet({ format = null, credit = "", source, stamp = 0, end = 
   return { elements: [titleEl(title, frame), pic, note, legendEl(items, frame, stamp)].filter(Boolean) };
 }
 
+// TASKS.csv #4305 (Kendal review, #4292 5; design note docs/ideas/layout-sheet-fitting.md 1.2) — a Plan map made on A4 and switched to Letter kept its plan and legend where A4 put them. A one-click sheet page now carries
+// page.sheet = { kind, stamp[, end] } (saved with the page; an older page has none and keeps today's behaviour), and a paper change lays the sheet's own elements out again: the pure builders above are run
+// for the OLD paper and the NEW one from the same sources, and an element the sheet made (known by its id) whose box still equals what the old paper gave moves to what the new paper gives. One the user moved,
+// sized or changed stays where it is. The north arrow, bar and credit are the starter furniture: refitStarterOf (layoutCredits.js) moves those. Only geometry is taken: no row, text or picture changes.
+export const SHEET_FURNITURE = new Set(["north", "scale", "credits"]);
+const BOX_KEYS = ["x", "y", "w", "h"];
+const sameBox = (el, was) => BOX_KEYS.every((k) => was[k] == null || Math.abs((Number(el[k]) || 0) - Number(was[k])) <= 1);
+const sameFit = (el, was) => Number(el.scale) === Number(was.scale) && Math.abs((el.centre?.x ?? 0) - (was.centre?.x ?? 0)) < 0.5 && Math.abs((el.centre?.y ?? 0) - (was.centre?.y ?? 0)) < 0.5;
+// the sheet's elements for `format`, from the page's own elements (a picture or table copy is its own source) -> [element] | null (the source is gone)
+export function sheetLayout(sheet, { format, credit = "", elements = [], collars = [], traces = null, presets = [] }) {
+  const stamp = sheet?.stamp, by = (id) => (elements || []).find((e) => e?.id === id);
+  if (sheet?.kind === "plan") {
+    const plan = by(`drillplan_${stamp}`);
+    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked })?.elements || null : null;
+  }
+  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp })?.elements || null : null; }
+  if (sheet?.kind === "log") { const src = by(`image_${stamp}`); return src ? logSheet({ format, credit, source: src, stamp, end: sheet.end ?? null })?.elements || null : null; }
+  if (sheet?.kind === "intercepts") { const src = by(`table_${stamp}`); return src ? interceptsSheet({ format, credit, source: src, stamp })?.elements || null : null; }
+  return null;
+}
+// -> { elements, refitted } (refitted: how many moved; `elements` itself when none did, so a state setter given it as an updater leaves the state alone)
+export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
+  if (!sheet?.kind) return { elements, refitted: 0 };
+  const was = sheetLayout(sheet, { ...ctx, format: oldFormat, elements }), now = sheetLayout(sheet, { ...ctx, format: newFormat, elements });
+  if (!was || !now) return { elements, refitted: 0 };
+  const wasBy = new Map(was.map((e) => [e.id, e])), nowBy = new Map(now.map((e) => [e.id, e]));
+  let refitted = 0;
+  const out = (elements || []).map((el) => {
+    const w = wasBy.get(el?.id), n = nowBy.get(el?.id);
+    if (SHEET_FURNITURE.has(el?.id) || !w || !n || !sameBox(el, w)) return el;
+    const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
+    if (el.type === "drillplan" && n.scale != null && sameFit(el, w)) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
+    if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo))) return el; // already there: no change, no new object
+    refitted++;
+    return { ...el, ...geo };
+  });
+  return refitted ? { elements: out, refitted } : { elements, refitted: 0 };
+}
+
 // Intercepts table: the newest Best intercepts table at the top of the page, as wide as it was; no map, so no north arrow or scale bar. -> { elements } | null
 // #4268 — a short title (the table's own heading carries the cut-off); a first piece whose last row said 'Continued on the next page' says instead
 // how many rows the sheet leaves out (`more`, worded by `moreText(n)`: the page module's language), as a table that did not fit does

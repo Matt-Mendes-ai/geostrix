@@ -16110,7 +16110,7 @@
   "Classification layers always use the drill assays.": "تستخدم طبقات التصنيف دائمًا تحاليل ثقوب الحفر.",
   "Reload the app to restore your work from its autosave (at most a minute old).": "أعد تحميل التطبيق لاستعادة عملك من الحفظ التلقائي (منذ دقيقة على الأكثر).",
   "Try to continue, or reload the window.": "حاول المتابعة أو أعد تحميل النافذة.",
-  "The starter frame, title and north arrow were refitted to the new paper.": "أُعيدت ملاءمة الإطار والعنوان وسهم الشمال الأوليّة للورق الجديد.",
+  "Refitted to the new paper.": "تم الضبط على الورق الجديد.",
   "Not restored: {names}": "لم تُستعَد: {names}",
   "No map here: the starter scale bar and north arrow were removed (Undo restores them).": "لا خريطة هنا: أُزيل شريط المقياس وسهم الشمال الأوليّان (التراجع يعيدهما).",
   "Row {a} of {n}": "الصف {a} من {n}",

@@ -30,7 +30,7 @@ import { minMax, LAYER_META } from "../lib/layers.js";
 import { categoryLegendGroups, assayLegendGroups, voxelLegendGroups, rasterLegendGroups, legendGroupsToItems, LEGEND_CATEGORY_KEYS, mapLayerLegendGroups, boundaryLegendGroups, swatchShape, capLegendGroups, outcropLegendGroup } from "../lib/legendGroups.js"; // TASKS.csv #725; #948; #1633; outcropLegendGroup: #1437
 import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — shared with the 3D viewport's scale bar
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
-import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet, fillFrame, northInBand } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
+import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
 import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText, collarWholeFit, isTailRow } from "../lib/collarTable.js"; // collarWholeFit / isTailRow: #4302 // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
@@ -364,8 +364,12 @@ export default function LayoutModule() {
     const r = refitStockTemplate(elements, f);
     const oldFormat = pageFormatOf(activePage), credit = creditsRef.current; // #3657 — the starter's north arrow, scale bar and credit follow the paper
     setLayoutPageFormat(activeLayoutPageId, f);
-    setElements((prev) => { const t = refitStockTemplate(prev || [], f), base = t.refitted ? t.elements : prev || []; const out = refitStarterOf(base, oldFormat, f, credit); return out === (prev || []) ? prev : out; }); // #3702 — functional, on the elements as they are
-    setFormatNote(r.refitted ? tr("The starter frame, title and north arrow were refitted to the new paper.") : "");
+    // TASKS.csv #4305 — a one-click sheet lays its own elements out again for the new paper (lib/layoutSheets.js refitSheet); the plan needs the holes it was fitted to
+    const sheet = activePage?.sheet || null;
+    const sheetCtx = sheet?.kind === "plan" ? { collars: [...checkedOnly(collars, holeVisibilityNow()), ...plannedAsCollars(plannedHoles)], traces: planTraces(collars, survey, project?.desurveyMethod), presets: SCALE_PRESETS } : { presets: SCALE_PRESETS };
+    const sr = sheet ? refitSheet(elements, sheet, oldFormat, f, { credit, ...sheetCtx }) : { refitted: 0 };
+    setElements((prev) => { const t = refitStockTemplate(prev || [], f), s = sheet ? refitSheet(t.refitted ? t.elements : prev || [], sheet, oldFormat, f, { credit, ...sheetCtx }) : null, base = s?.refitted ? s.elements : t.refitted ? t.elements : prev || []; const out = refitStarterOf(base, oldFormat, f, credit); return out === (prev || []) ? prev : out; }); // #3702 — functional, on the elements as they are
+    setFormatNote(r.refitted || sr.refitted ? tr("Refitted to the new paper.") : "");
   };
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const dragState = useRef(null);
@@ -994,7 +998,7 @@ export default function LayoutModule() {
     // pane's button does; its new picture replaces the copy on the page added just below); the window being closed leaves the pane's advice
     const pic = kind === "section" ? res.elements.find((e) => e.type === "image") : null, pt = pic ? sectionTextPt(pic) : null;
     if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
-    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements }], res.format || fmt); // a hole log: portrait
+    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
   // TASKS.csv #3932 — an AI app's make_sheet (lib/mcpActions.js, only while 'Allow AI apps to make changes' is on): the same sheet as the button, its result handed back

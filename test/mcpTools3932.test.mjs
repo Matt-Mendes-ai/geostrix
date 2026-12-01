@@ -131,5 +131,5 @@ test("#3932 make_sheet: through Layout's own makeSheet (the tab comes forward), 
   // Layout's side: the same makeSheet as the ribbon's buttons, its result handed back
   const lm = read("../src/modules/LayoutModule.jsx");
   assert.match(lm, /useModuleAction\(\["mcp-make-sheet"\], \(_a, p\) => \{ let r; try \{ r = \["plan", "section", "log", "intercepts"\]\.includes\(p\?\.kind\) \? makeSheet\(p\.kind\)/);
-  assert.match(lm, /const ids = addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements \}\], res\.format \|\| fmt\);[^\n]*\n\s+return \{ ok: true, name, ids \};/);
+  assert.match(lm, /const ids = addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements, sheet: [^\n]*? \/\* #4305 [^\n]*?\*\/ \}\], res\.format \|\| fmt\);[^\n]*\n\s+return \{ ok: true, name, ids \};/);
 });
