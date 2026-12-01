@@ -15,13 +15,14 @@ export const barColour = (lane) => CATEGORICAL_SAFE_COLORS[lane % CATEGORICAL_SA
 
 // custom: { layers, visible, styles } (#4008) — the numeric custom layers drawn as bars (each layer's style `bar`), in lanes after the minerals
 // onLegend(groups) (#4196) — the custom layers' bar scale as a legend group ([] when none are drawn)
-export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayOn, assayShown, assayElements, custom, onLegend }) {
+export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayOn, assayShown, assayElements, custom, onLegend, holdRef }) {
   const groupRef = useRef(null);
   const ensure = () => {
     const parent = groupsRef.current?.holes?.parent;
     if (!parent) return null;
     if (!groupRef.current) { groupRef.current = new THREE.Group(); groupRef.current.name = "trace_bars"; }
     if (groupRef.current.parent !== parent) parent.add(groupRef.current);
+    if (holdRef) holdRef.current = groupRef.current; // #4298 — the hover tooltip finds the bars here
     return groupRef.current;
   };
   const minChosen = mnlgyStyle?.bars, asOn = !!assayStyle?.bars;
@@ -50,7 +51,7 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
       const first = wantMin ? Math.min(minChosen.length, max) : 0, lay = cb.barLanes(custom.layers, custom.visible, custom.styles, Math.max(0, max - first)), { bars, scale } = cb.customBars(lay, { laneStart: first });
       const colourOf = (lane) => { const s = scale.find((x) => x.lane === lane) || scale[0]; return s ? cb.customBarColour(s.layer, s.lane, custom.styles, s.field) : barColour(lane); };
       const m = traceBarsMesh(bars, lookOf, colourOf); // #4196: a lane is a layer's field
-      if (m) { m.name = "custom_bars"; g.add(m); }
+      if (m) { m.name = "custom_bars"; m.userData.barLanes = scale; g.add(m); } // barLanes: what a click on a lane names (#4298)
       if (scale.length) onLegend?.([barLegendGroup("custom_bars", "Custom layer bars", scale, (id) => colourOf(scale.find((x) => x.id === id).lane))]);
     }
     if (wantAssay) {

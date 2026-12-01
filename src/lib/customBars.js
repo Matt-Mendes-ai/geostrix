@@ -8,7 +8,7 @@
 import { isNumericLayer } from "./domainLayers.js";
 import { rowsOf } from "./rowTable.js";
 import { CATEGORICAL_SAFE_COLORS } from "./layers.js";
-import { MAX_BARS } from "./traceBarsData.js";
+import { MAX_BARS, barLegendGroup } from "./traceBarsData.js";
 import { customFields, customScaleDefault } from "./customColour.js";
 
 export const customStyleKey = (id) => `custom:${id}`;
@@ -31,10 +31,10 @@ export function fieldRows(layer, field = "value", points = false) {
   }
   for (const [hole_id, list] of pts) {
     list.sort((a, b) => a.d - b.d);
-    list.forEach((p, i) => {
+    list.forEach((p, i) => { // `at`: the depth a short bar stands for (#4298)
       const before = i ? (p.d - list[i - 1].d) / 2 : null, after = i < list.length - 1 ? (list[i + 1].d - p.d) / 2 : null;
       const lo = Math.max(0.05, Math.min(POINT_HALF_MAX, before ?? after ?? POINT_HALF_LONE)), hi = Math.max(0.05, Math.min(POINT_HALF_MAX, after ?? before ?? POINT_HALF_LONE));
-      out.push({ hole_id, from: p.d - lo, to: p.d + hi, v: p.v });
+      out.push({ hole_id, from: p.d - lo, to: p.d + hi, v: p.v, at: p.d });
     });
   }
   return out;
@@ -86,6 +86,12 @@ export function barLanes(customLayers, visible, styles, max = MAX_BARS) {
 // the colour of a custom layer's bar: its style colour when it has one, else the colour-blind-safe palette by lane (a flag field always the palette: its siblings share the layer's style)
 export const customBarColour = (layer, lane, styles, field = "value") => (field === "value" && styles?.[customStyleKey(layer.id)]?.color) || CATEGORICAL_SAFE_COLORS[Math.max(0, lane) % CATEGORICAL_SAFE_COLORS.length];
 
+// TASKS.csv #4298 — the lanes' legend group as the 3D view draws it, for the Layout sheet (which has no bar mesh to report it): [] with no lane
+export function customBarLegendGroups(customLayers, visible, styles, laneStart = 0, max = MAX_BARS) {
+  const { scale } = customBars(barLanes(customLayers, visible, styles, Math.max(0, max - laneStart)), { laneStart });
+  return scale.length ? [barLegendGroup("custom_bars", "Custom layer bars", scale, (id) => { const s = scale.find((x) => x.id === id); return customBarColour(s.layer, s.lane, styles, s.field); })] : [];
+}
+
 // layers: barLayers(...) or barLanes(...); laneStart: the lanes the minerals take first; shown(hole_id) optional
 // -> { bars: [{ hole_id, from, to, lane, f, v }], scale: [{ id, label, full, unit, lane, layer, field, flag }] }  (f = value / the layer's scale, capped at 1; flag: a 0 / 1 lane, 'present')
 export function customBars(layers, { laneStart = 0, shown = null } = {}) {
@@ -101,7 +107,7 @@ export function customBars(layers, { laneStart = 0, shown = null } = {}) {
     const lane = laneStart + i, full = s.unit ? fullOf.get(s.unit.toLowerCase()) : p98(s.rows.filter((r) => r.v > 0).map((r) => r.v));
     if (!(full > 0)) return;
     scale.push({ id: laneKey(s.l.id, s.field), label: s.field === "value" ? s.l.name || s.l.id : s.field, full, unit: s.unit, lane, layer: s.l, field: s.field, flag: !s.unit && s.rows.every((r) => r.v === 0 || r.v === 1) });
-    for (const r of s.rows) { if (!(r.v > 0) || (shown && !shown(r.hole_id))) continue; bars.push({ hole_id: r.hole_id, from: r.from, to: r.to, lane, f: Math.min(1, r.v / full), v: r.v }); }
+    for (const r of s.rows) { if (!(r.v > 0) || (shown && !shown(r.hole_id))) continue; bars.push({ hole_id: r.hole_id, from: r.from, to: r.to, lane, f: Math.min(1, r.v / full), v: r.v, ...(r.at != null ? { at: r.at } : {}) }); }
   });
   return { bars, scale };
 }
