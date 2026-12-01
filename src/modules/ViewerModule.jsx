@@ -7158,7 +7158,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
         <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
-          <div data-section-armed="" role="status" style={{ position: "absolute", top: 12, left: 12, fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Start point set — click the end point") : tr("Draw section: click its two ends (Esc cancels).")}</div>
+          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Start point set — click the end point") : tr("Draw section: click its two ends (Esc cancels).")}</div>
         )}
         {/* TASKS.csv #298 — the toast is now a real ARIA live region, so setNotices() messages reach a
             screen-reader user instead of only sighted ones. Two details matter here:
