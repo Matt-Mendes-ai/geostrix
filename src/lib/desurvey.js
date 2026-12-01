@@ -188,10 +188,13 @@ function stationsWithInclination(collar, survey, assumeVertical = false) {
 // TASKS.csv #2371 (review #2325, WA uranium: 430 holes, one station each at depth 0, dip -90) — every method gives the same straight trace
 // when each hole keeps one attitude down its survey (a hole with no survey is straight too), so switching the method changes nothing.
 // -> true when some hole's survey has two stations of different attitude (a vertical station's azimuth does not count)
+// TASKS.csv #4299 — the test as two exports: two stations hold one attitude, and a hole's survey bends (a station of another attitude than its first)
+export const sameAttitude = (a, b) => Number(a.dip) === Number(b.dip) && (Math.abs(Number(a.dip)) === 90 || Number(a.azimuth) === Number(b.azimuth));
+export const stationsBend = (stations) => (stations || []).length > 1 && stations.some((s) => !sameAttitude(stations[0], s));
 export function desurveyMatters(collars, survey) {
   if (!survey?.length) return false;
   const holes = new Set((collars || []).map((c) => String(c.hole_id))), first = new Map();
-  const same = (a, b) => Number(a.dip) === Number(b.dip) && (Math.abs(Number(a.dip)) === 90 || Number(a.azimuth) === Number(b.azimuth));
+  const same = sameAttitude;
   for (const r of survey) {
     const id = String(r.hole_id);
     if (!holes.has(id)) continue;

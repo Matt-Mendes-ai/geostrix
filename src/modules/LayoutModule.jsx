@@ -64,6 +64,7 @@ import { printPt, printPx, colors } from "../lib/theme.js"; // TASKS.csv #585 �
 // pages keep their look) and the sidebar edits them in pt.
 const INK = colors.text;
 const PX_PER_PT = 96 / 72;
+import { collarAzimuthLabels } from "../lib/azimuthNorthText.js"; // TASKS.csv #4299
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import LayoutStartCard from "../components/LayoutStartCard.jsx"; // TASKS.csv #3939 — the first screen, pictures first
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
@@ -116,6 +117,7 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
+const azimuthHeading = (grid) => (grid ? tr("Azimuth (grid)") : tr("Azimuth")); // TASKS.csv #4299 — the collar table's heading says grid only when a north was recorded
 const asEvent = (fn) => (v) => fn({ target: { value: v == null ? "" : String(v) } });
 let handledPrintSeq = null;
 // TASKS.csv #2303 — an export waiting for its print pass (this module unmounts while the 3D View renders the viewports at 300 dpi)
@@ -1290,7 +1292,7 @@ export default function LayoutModule() {
   // TASKS.csv #1483 — a collar with no azimuth / dip of its own (Silvertip's) takes its shallowest survey station's, marked so
   useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
   const tableCollars = useMemo(() => collarsWithSurveyAttitude(collars, survey), [collars, survey]); // #1483 / #1771 / #2133 (lib/collarTable.js)
-  const textCtx = useMemo(() => ({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */ }), [elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey]);
+  const textCtx = useMemo(() => ({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */ }), [elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey]);
 
   // "Each viewport and cross section need an option to assign a scale bar to it" — previously there
   // was only ever ONE scale-bar element on a page (onSyncScaleBar found-or-created the single
@@ -1654,7 +1656,7 @@ export default function LayoutModule() {
               const sl = collarTableSlice(sortedCollars(tableCollars || []), { firstRow: sel.firstRow, maxRows: sel.maxRows, filter: sel.holeFilter });
               const conts = sl.after > 0 ? continuationTables(sel, sl.total) : [];
               // TASKS.csv #3411 — not offered when its two halves cannot fit the doubled frame even at 5 pt: said here, not under the frame afterwards
-              const extraCols = (sel.extraCols || []).filter(Boolean), tableCols = [tr("Hole"), tr("Easting"), tr("Northing"), tr("Elev. (m)"), tr("Azimuth (grid)"), tr("Dip"), tr("Depth (m)"), ...extraCols];
+              const extraCols = (sel.extraCols || []).filter(Boolean), tableCols = [tr("Hole"), tr("Easting"), tr("Northing"), tr("Elev. (m)"), azimuthHeading(collarAzimuthLabels(project?.azimuthNorth).grid) /* #4299 */, tr("Dip"), tr("Depth (m)"), ...extraCols];
               const noSplit = sel.split !== 2 && !splitHalvesFit({ columns: tableCols, rows: collarTableCells(collarTableSlice(sortedCollars(tableCollars || []), { firstRow: sel.firstRow, maxRows: (Number(sel.maxRows) || 40) * 2, filter: sel.holeFilter }).rows, extraCols), fontPt: sel.fontPt || printPt.small, widthPx: Math.min(A4.w - 80, (Number(sel.w) || 520) * 2) - 12 - 2 * (Number(sel.frameWidth) || 0), measure: measureTableText(layoutFontStack(sel.fontFamily)) }).fits;
               const choices = collarTableFieldChoices(tableCollars);
               const rowsStep = (<>
@@ -2819,7 +2821,7 @@ const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, proje
             {/* TASKS.csv #3656 — an element far past the sheet made the print engine shrink EVERY page to fit its width (74.4 % when one reached x 1509 px): the page's elements sit in a box of its own size that clips, which the engine honours, where overflow:hidden on the page itself it does not (measured in Electron's printToPDF) */}
             {/* TASKS.csv #3703 — the clip alone held only on the LAST page: an element past the right edge of any page with another page after it still shrank every page (by sheet width / its left edge + 1 px). contain: strict on the box stops it on every page (measured); an element wholly outside the sheet, which could not print anyway, is not laid out at all */}
             <div className="ge-print-clip" style={{ position: "absolute", inset: 0, overflow: "hidden", contain: "strict" }}>
-            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={{ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ }} />)}
+            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={{ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ }} />)}
             </div>
           </div>
         );
@@ -3173,14 +3175,15 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     if (el.source === "collars") {
       const cs = sortedCollars(ctx?.collars || []);
       const f = (v, d) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v).toFixed(d) : "");
+      const azLabels = collarAzimuthLabels(ctx?.azimuthNorth); // #4299
       const extra = (el.extraCols || []).filter(Boolean); // #2717 — collar fields as extra columns (hole type, programme…), as the file names them
-      columns = [tr("Hole"), tr("Easting"), tr("Northing"), tr("Elev. (m)"), tr("Azimuth (grid)") /* #1771 — GeoStrix keeps grid azimuths */, tr("Dip"), tr("Depth (m)"), ...extra];
+      columns = [tr("Hole"), tr("Easting"), tr("Northing"), tr("Elev. (m)"), azimuthHeading(azLabels.grid) /* #1771 — GeoStrix keeps grid azimuths; #4299 — said so when a north was recorded */, tr("Dip"), tr("Depth (m)"), ...extra];
       const sl = collarTableSlice(cs, { firstRow: el.firstRow, maxRows: el.maxRows, filter: el.holeFilter }); // #1638
       const star = (v, fromSurvey) => (v !== "" && fromSurvey ? `${v}*` : v); // #1483 — from the first survey station; #1771 each value its own flag
       const suspectZ = suspectIdsOf(ctx?.collars || []); // #3023 — #3004's rule over the whole project's collars
       rows = sl.rows.map((c) => [String(c.hole_id ?? ""), f(c.x, 0), f(c.y, 0), elevationCell(c, suspectZ) /* #3023: ‡ assumed, § suspect */, Math.abs(Number(c.dip)) >= 89.5 ? "—" /* #2615 — a vertical hole has no azimuth ('344*  -90*') */ : Number.isFinite(c.azSurvey) ? `${f(c.azimuth, 0)}†` /* #2133 */ : star(f(c.azimuth, 0), c.azFromSurvey ?? c.orientFromSurvey), star(Number.isFinite(c.dip) ? dipPrinted(c.dip, { downPositive: true }) /* TASKS.csv #3878 - one decimal */ : "", c.dipFromSurvey ?? c.orientFromSurvey) /* #1033 — negative = down, as imported */, f(c.length, 1), ...extra.map((k) => String(c.attrs?.[k] ?? "").trim())]); // extra: #2717
       more = sl.after; head = sl.start > 0 || el.holeFilter ? (sl.total && sl.start + 1 === sl.end ? tr("Row {a} of {n}", { a: sl.end, n: sl.total }) /* #4292 (4) — was 'Rows 5–5 of 5' */ : tr("Rows {a}–{b} of {n}", { a: sl.total ? sl.start + 1 : 0, b: sl.end, n: sl.total })) + (el.holeFilter ? ` (${el.holeFilter})` : "") : null; nextRow = sl.end + 1;
-      if (sl.rows.some((c) => c.orientFromSurvey)) surveyNote = tr("* From the shallowest survey station: the collar record has none for that value.");
+      if (sl.rows.some((c) => c.orientFromSurvey)) surveyNote = tr("* From the shallowest survey station: not in the collar record.");
       // #3023 — what the elevation marks mean (and which holes carry them)
       for (const n of elevationNotes(sl.rows, suspectZ)) {
         const ids = n.ids.slice(0, 6).join(", ") + (n.ids.length > 6 ? ` +${n.ids.length - 6}` : "");
@@ -3191,7 +3194,8 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
       }
       // #2133 — a collar azimuth that disagrees with the survey: the collar file's north reference, or a planned azimuth
       const differs = sl.rows.filter((c) => Number.isFinite(c.azSurvey));
-      if (differs.length) surveyNote = (surveyNote ? surveyNote + " " : "") + tr("† The collar azimuth, over 0.5° from the shallowest survey station (grid north): {list}. The collar file may use another north, or the planned azimuth.", { list: differs.slice(0, 6).map((c) => `${c.hole_id} ${f(c.azSurvey, 1)}`).join(", ") + (differs.length > 6 ? ` (+${differs.length - 6})` : "") });
+      if (azLabels.note) surveyNote = (surveyNote ? surveyNote + " " : "") + azLabels.note; // #4299
+      if (differs.length) surveyNote = (surveyNote ? surveyNote + " " : "") + tr("† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.", { list: differs.slice(0, 6).map((c) => `${c.hole_id} ${f(c.azSurvey, 1)}`).join(", ") + (differs.length > 6 ? ` (+${differs.length - 6})` : "") });
     }
     // TASKS.csv #1869 — the surface samples with one element, highest first (a rock-chip / soil results table on a pre-drilling project)
     if (el.source === "samples") {

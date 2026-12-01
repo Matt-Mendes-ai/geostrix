@@ -8344,7 +8344,7 @@
   "Grades capped at {cap} {unit} before estimating.": "قُصّت المحتويات عند {cap} {unit} قبل التقدير.",
   "Open Planned holes aimed at the zone's point farthest from the drilling: choose a collar, then Solve": "افتح الثقوب المخططة موجّهة إلى نقطة المنطقة الأبعد عن الحفر: اختر فوهة ثم حُلّ",
   "Azimuth (grid)": "السمت (الشبكة)",
-  "* From the shallowest survey station: the collar record has none for that value.": "* من أضحل محطة مسح: لا يحتوي سجل الفوهة على هذه القيمة.",
+  "* From the shallowest survey station: not in the collar record.": "* من أقل محطة مسح عمقًا: غير موجود في سجل الفوهة.",
   "No drillholes to export: load collars first.": "لا توجد ثقوب حفر لتصديرها: حمّل الفوهات أولًا.",
   "Classes are computed on all {n} samples; {m} of them are not drawn (no elevation, off the terrain).": "تُحسب الفئات على جميع العينات البالغ عددها {n}؛ و{m} منها غير مرسومة (بلا ارتفاع، خارج التضاريس).",
   "Not offered: {list}. Geophysical, categorical and estimation-quality models are not grades.": "غير معروضة: {list}. النماذج الجيوفيزيائية والفئوية ونماذج جودة التقدير ليست محتويات.",
@@ -13839,7 +13839,7 @@
   "{n} surface samples are not in this frame: they lie over a terrain void. Geochem > Plan map draws every sample by X / Y.": "{n} عيّنات سطحية ليست في هذا الإطار: تقع فوق فراغ في التضاريس. Geochem > Plan map يرسم كل عيّنة بـX / Y.",
   "Fit this view's drillholes (or surface samples / boundaries) to the frame at a round scale, centred, and refresh": "لاءم ثقوب هذا العرض (أو العيّنات السطحية / الحدود) مع الإطار بمقياس مستدير، متمركزة، ثم حدّث",
   "Fit the visible block models (else surface samples, map layers or boundaries) to the frame at a round scale, centred, and refresh": "لاءم نماذج الكتل الظاهرة (وإلا العيّنات السطحية أو طبقات الخرائط أو الحدود) مع الإطار بمقياس مستدير، متمركزة، ثم حدّث",
-  "† The collar azimuth, over 0.5° from the shallowest survey station (grid north): {list}. The collar file may use another north, or the planned azimuth.": "† سمت الفوهة، بفارق يزيد على 0.5° عن أقرب محطة مسح للسطح (شمال الشبكة): {list}. قد يستخدم ملف الفوهات شمالاً آخر، أو السمت المخطط.",
+  "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† سمت الفوهة يبعد أكثر من 0.5° عن أقل محطة عمقًا (شمال الشبكة): {list}. قد يستخدم الملف شمالًا آخر أو السمت المخطط.",
   "One point per line: local easting, northing, then its easting and northing in the CRS above (a pin or hole surveyed in both).": "نقطة لكل سطر: الشرقي والشمالي المحليان، ثم شرقيها وشماليها في النظام أعلاه (علامة أو ثقب مُسح في الاثنين).",
   "GeoStrix places every file, terrain and online map with this CRS: a collar CSV doesn't name its CRS, and the numbers can't tell UTM zones apart.": "يضع GeoStrix كل ملف وتضاريس وخريطة إنترنت بهذا النظام: ملف CSV للفوهات لا يذكر نظامه، والأرقام لا تميّز نطاقات UTM.",
   "Everything stays in the grid's metres and later files are not asked again. Downloads, basemaps, Macrostrat, true / magnetic north and CRS exports wait for a CRS.": "يبقى كل شيء بأمتار الشبكة ولا يُسأل عن الملفات اللاحقة. التنزيلات والخرائط الأساسية وMacrostrat والشمال الحقيقي / المغناطيسي وصادرات النظام تنتظر نظام إحداثيات.",
@@ -16189,5 +16189,6 @@
   "Zoom to the holes (everything: right-click, Zoom to fit all)": "تكبير إلى الآبار (الكل: انقر بالزر الأيمن، ثم ملاءمة الكل في العرض)",
   "Top view, north up (T). B: bottom; N, S, E, W: level": "منظر من الأعلى والشمال إلى الأعلى (T). B: من الأسفل؛ N وS وE وW: أفقيًا",
   "Flat map": "خريطة مستوية",
-  "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر."
+  "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر.",
+  "North not recorded: read as grid.": "الشمال غير مسجَّل: يُقرأ كشمال الشبكة."
 }

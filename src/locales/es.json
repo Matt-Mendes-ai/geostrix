@@ -8344,7 +8344,7 @@
   "Grades capped at {cap} {unit} before estimating.": "Leyes cortadas a {cap} {unit} antes de estimar.",
   "Open Planned holes aimed at the zone's point farthest from the drilling: choose a collar, then Solve": "Abrir Sondajes planificados apuntando al punto de la zona más alejado de la perforación: elija un collar y luego Resolver",
   "Azimuth (grid)": "Azimut (cuadrícula)",
-  "* From the shallowest survey station: the collar record has none for that value.": "* De la estación de levantamiento más somera: el registro del collar no tiene ese valor.",
+  "* From the shallowest survey station: not in the collar record.": "* De la estación de levantamiento más somera: no está en el registro del collar.",
   "No drillholes to export: load collars first.": "No hay sondajes que exportar: cargue primero los collares.",
   "Classes are computed on all {n} samples; {m} of them are not drawn (no elevation, off the terrain).": "Las clases se calculan sobre las {n} muestras; {m} de ellas no se dibujan (sin elevación, fuera del terreno).",
   "Not offered: {list}. Geophysical, categorical and estimation-quality models are not grades.": "No se ofrecen: {list}. Los modelos geofísicos, categóricos y de calidad de estimación no son leyes.",
@@ -13839,7 +13839,7 @@
   "{n} surface samples are not in this frame: they lie over a terrain void. Geochem > Plan map draws every sample by X / Y.": "{n} muestras de superficie no están en este marco: caen sobre un vacío del terreno. Geochem > Plan map dibuja cada muestra por X / Y.",
   "Fit this view's drillholes (or surface samples / boundaries) to the frame at a round scale, centred, and refresh": "Ajustar los sondajes de esta vista (o las muestras de superficie / límites) al marco a una escala redonda, centrados, y actualizar",
   "Fit the visible block models (else surface samples, map layers or boundaries) to the frame at a round scale, centred, and refresh": "Ajustar los modelos de bloques visibles (si no, muestras de superficie, capas de mapa o límites) al marco a una escala redonda, centrados, y actualizar",
-  "† The collar azimuth, over 0.5° from the shallowest survey station (grid north): {list}. The collar file may use another north, or the planned azimuth.": "† El azimut del collar, a más de 0.5° de la estación de levantamiento más somera (norte de cuadrícula): {list}. El archivo de collares puede usar otro norte, o el azimut planificado.",
+  "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† Azimut del collar a más de 0.5° de la estación más somera (norte de cuadrícula): {list}. El archivo puede usar otro norte, o el azimut planificado.",
   "One point per line: local easting, northing, then its easting and northing in the CRS above (a pin or hole surveyed in both).": "Un punto por línea: este y norte locales, luego su este y norte en el CRS de arriba (un hito o sondaje medido en ambos).",
   "GeoStrix places every file, terrain and online map with this CRS: a collar CSV doesn't name its CRS, and the numbers can't tell UTM zones apart.": "GeoStrix ubica cada archivo, terreno y mapa en línea con este CRS: un CSV de collares no indica su CRS, y los números no distinguen zonas UTM.",
   "Everything stays in the grid's metres and later files are not asked again. Downloads, basemaps, Macrostrat, true / magnetic north and CRS exports wait for a CRS.": "Todo queda en los metros de la grilla y no se pregunta de nuevo por otros archivos. Descargas, mapas base, Macrostrat, norte verdadero / magnético y exportaciones con CRS esperan un CRS.",
@@ -16189,5 +16189,6 @@
   "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom a los sondajes (todo: clic derecho, Encuadrar todo)",
   "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista desde arriba, norte arriba (T). B: desde abajo; N, S, E, W: a nivel",
   "Flat map": "Mapa plano",
-  "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor."
+  "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor.",
+  "North not recorded: read as grid.": "Norte no registrado: se lee como el de la cuadrícula."
 }
