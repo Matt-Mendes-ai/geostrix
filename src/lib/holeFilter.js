@@ -176,10 +176,12 @@ function plain(collars, filter) {
 }
 
 // The collar fields worth offering as a pick: 2 to 30 distinct values over the holes. -> [{ key, values: [...] }]
+// TASKS.csv #4297 (9) — not a field of whole dates ('date_collared = 2024-09-05' beside 'the drilling': a day picks one hole); its year field stays
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function collarAttrChoices(collars, maxValues = 30) {
   const by = new Map();
   for (const c of collars || []) for (const [k, v] of Object.entries(c?.attrs || {})) { const s = String(v ?? "").trim(); if (!s) continue; if (!by.has(k)) by.set(k, new Set()); if (by.get(k).size <= maxValues) by.get(k).add(s); }
-  return [...by.entries()].filter(([, s]) => s.size >= 2 && s.size <= maxValues).map(([key, s]) => ({ key, values: [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
+  return [...by.entries()].filter(([, s]) => s.size >= 2 && s.size <= maxValues && ![...s].every((v) => DAY.test(v))).map(([key, s]) => ({ key, values: [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
 }
 
 // TASKS.csv #2536 — the holes whose collars lie in an E / N range (bounds in either order). -> { ids, width, height }

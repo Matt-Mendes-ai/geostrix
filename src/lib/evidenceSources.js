@@ -695,11 +695,13 @@ export function unloggedHoles(rows, traces) {
   for (const r of rows || []) if (traces.has(r?.hole_id)) logged.add(r.hole_id);
   return { none: traces.size - logged.size, total: traces.size };
 }
-// the occurrence element: the first grade card's element when it is one of the offered list, else the list's first (#2656)
-export function occurrenceSymbol(layers, list, current = null) {
+// the occurrence element: the first grade card's element when it is one of the offered list, else the project's lead commodity (#4297 (9): it opened on Au for a Cu-Mo project),
+// else the current one, else the list's first (#2656)
+export function occurrenceSymbol(layers, list, current = null, lead = null) {
   const syms = (list || []).map((e) => e.symbol);
   const card = (layers || []).find((l) => l.kind === "grade" && syms.includes(l.ref));
   if (card) return card.ref;
+  if (lead && syms.includes(lead)) return lead;
   return syms.includes(current) ? current : syms[0] || "";
 }
 

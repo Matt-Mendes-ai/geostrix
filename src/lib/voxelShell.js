@@ -6,6 +6,7 @@
 import { rectilinearGrid } from "./voxelFaces.js";
 import { marchingCubes } from "./marchingCubes.js";
 import { median } from "./arrayStats.js"; // TASKS.csv #1114
+import { oneHoleBlock } from "./modelSupport.js"; // TASKS.csv #4297 (10) — one hole by the rule the planned-hole check uses
 
 // the interval of `edges` (sorted boundaries) that holds x, or -1
 function intervalOf(edges, x) {
@@ -63,7 +64,7 @@ export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly =
   const supportCounts = { interpolated: 0, extrapolated: 0, unsupported: 0 };
   for (const c of cells) if (inside(c.value)) {
     cellsInside++; cellVolumeM3 += c.dx * c.dy * c.dz;
-    if (Number.isFinite(c.nHoles)) { withHoles++; if (c.nHoles === 1) singleHoleCells++; }
+    if (Number.isFinite(c.nHoles) || Number.isFinite(c.holeShare)) { withHoles++; if (oneHoleBlock(c)) singleHoleCells++; } // #4297 (10): a block one hole carries 95 % of counts, as in the planned-hole check (it counted nHoles = 1 only: 0 % beside 3 %)
     if (c.support in supportCounts) { withSupport++; supportCounts[c.support]++; }
   }
   if (!cellsInside) return null;
