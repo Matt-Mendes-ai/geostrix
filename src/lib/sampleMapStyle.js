@@ -1,7 +1,7 @@
 // TASKS.csv #3883 (#3830) — the surface samples on the Maps plan coloured or sized by an element or a field (a Zone, the medium), with their ids and a
 // legend: the Collars panel's treatment (lib/collarMapStyle.js collarColouring: quintile classes for a value, a colour per category, over 16 grouped),
 // for samples. Pure: the plan draws. samples: store.surfaceSamples ({ sample_id, x, y, medium, values: { sym }, attrs }); elements: store.surfaceElements.
-import { collarColourFields, collarColouring } from "./collarMapStyle.js";
+import { collarColourFields, collarColouring, HEAT_ANCHORS } from "./collarMapStyle.js";
 
 const flat = (s, i) => ({ hole_id: i, ...(s?.attrs && typeof s.attrs === "object" ? s.attrs : {}), medium: s?.medium ?? "" });
 
@@ -17,8 +17,8 @@ export function sampleColouring(samples, by, { breaks = null } = {}) {
   if (!by || !(samples || []).length) return null;
   const items = samples.map(flat);
   const c = by.startsWith("el:")
-    ? collarColouring(items, { values: new Map(samples.map((s, i) => [i, s?.values?.[by.slice(3)]]).filter(([, v]) => Number.isFinite(v))), breaks })
-    : collarColouring(items, { field: by.slice(2), breaks });
+    ? collarColouring(items, { values: new Map(samples.map((s, i) => [i, s?.values?.[by.slice(3)]]).filter(([, v]) => Number.isFinite(v))), breaks, anchors: HEAT_ANCHORS })
+    : collarColouring(items, { field: by.slice(2), breaks, anchors: HEAT_ANCHORS });
   if (!c) return null;
   return { ...c, colourOfIndex: (i) => c.colourOf(items[i]), classOfIndex: (i) => (c.classOf ? c.classOf(items[i]) : -1) };
 }

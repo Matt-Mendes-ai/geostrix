@@ -51,7 +51,11 @@ export function boundaryFeatures(b) {
   }
   const lines = (b.polylines || []).map((pl) => pl.map((p) => [num(p.x), num(p.y), num(b.elevation) || 0]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))).filter((p) => p.length >= 2);
   if (!lines.length) return { features: [], geomType: "polygon" };
-  const closed = (b.closedFlags || []).length ? lines.every((_, i) => b.closedFlags[i] !== false) : true;
+  // TASKS.csv #4294 (12) — a CAD polyline that comes back to its first vertex but carries no 'closed' bit (a block drawn with its last segment on the first point)
+  // was written as a LineString: a line of 4 or more vertices that ends where it starts is a ring. The flags are indexed against b.polylines, so the lines kept here are matched through it.
+  const keptIdx = (b.polylines || []).map((pl, i) => [pl.map((p) => [num(p.x), num(p.y)]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y)), i]).filter(([l]) => l.length >= 2);
+  const ringed = (l) => l.length >= 4 && l[0][0] === l[l.length - 1][0] && l[0][1] === l[l.length - 1][1];
+  const closed = (b.closedFlags || []).length ? lines.every((l, k) => b.closedFlags[keptIdx[k]?.[1] ?? k] !== false || ringed(lines[k])) : true;
   const attributes = { name: b.name || "", kind: b.kind || "boundary" };
   const dxfLayerOf = () => b.name || "BOUNDARY"; // #1060
   if (closed && lines.every((l) => l.length >= 3)) return { features: [{ geometry: lines[0], parts: lines, attributes }], geomType: "polygon", dxfLayerOf };

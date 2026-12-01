@@ -24,7 +24,6 @@
   "Export PDF": "Exportar PDF",
   "Export the whole project as one KMZ for Google Earth: every layer with a map position, in folders, with its colours and classes": "Exportar todo o projeto como um KMZ para o Google Earth: cada camada com posição no mapa, em pastas, com suas cores e classes",
   "Export project as KMZ": "Exportar projeto como KMZ",
-  "(none in this project)": "(nenhum neste projeto)",
   "Drillholes: collars, traces, logs, assays and planned holes": "Furos: colares, traços, perfis, análises e furos planejados",
   "Surface: samples, structures, map layers and boundaries": "Superfície: amostras, estruturas, camadas de mapa e limites",
   "Mine design: design lines and strings": "Projeto de mina: linhas e polilinhas de projeto",
@@ -15579,7 +15578,6 @@
   "QC samples": "Amostras de QC",
   "Suggested types: check them against the lab's QC list.": "Tipos sugeridos: confira-os com a lista de QC do laboratório.",
   "Parts": "Partes",
-  "Tiles not on this computer are read from the source.": "Os blocos que não estão neste computador são lidos da fonte.",
   "BC samples": "Amostras de BC",
   "BC's terms keep it out of the installer: it is downloaded from {host} ({size} MB) and kept on this computer.": "Os termos de BC o deixam fora do instalador: ele é baixado de {host} ({size} MB) e guardado neste computador.",
   "By collar elevation, a line across is one level only in vertical holes.": "Pela cota da boca do furo, uma linha horizontal é um mesmo nível apenas em furos verticais.",
@@ -16191,5 +16189,8 @@
   "Flat map": "Mapa plano",
   "Clicks land on the ground under the cursor.": "Os cliques caem no terreno sob o cursor.",
   "{k} of the {m} inputs lie in the kept block.": "{k} das {m} entradas estão no bloco mantido.",
-  "Draw section: click its two ends (Esc cancels).": "Desenhar uma seção: clique nas duas extremidades (Esc cancela)."
+  "Draw section: click its two ends (Esc cancels).": "Desenhar uma seção: clique nas duas extremidades (Esc cancela).",
+  "{n} unticked assay element(s) stay out.": "{n} elemento(s) de análise sem marca no StrixViewer ficam de fora.",
+  "(none here)": "(nenhum neste projeto)",
+  "Missing tiles are read online.": "Os blocos que não estão neste computador são lidos da fonte."
 }

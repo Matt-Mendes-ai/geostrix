@@ -24,7 +24,6 @@
   "Export PDF": "تصدير PDF",
   "Export the whole project as one KMZ for Google Earth: every layer with a map position, in folders, with its colours and classes": "تصدير المشروع كاملاً في ملف KMZ واحد لـ Google Earth: كل طبقة لها موقع على الخريطة، في مجلدات، بألوانها وفئاتها",
   "Export project as KMZ": "تصدير المشروع بصيغة KMZ",
-  "(none in this project)": "(لا شيء في هذا المشروع)",
   "Drillholes: collars, traces, logs, assays and planned holes": "ثقوب الحفر: الفوهات والمسارات والتسجيلات والتحاليل والثقوب المخططة",
   "Surface: samples, structures, map layers and boundaries": "السطح: العينات والبنى وطبقات الخريطة والحدود",
   "Mine design: design lines and strings": "تصميم المنجم: خطوط التصميم وسلاسله",
@@ -15579,7 +15578,6 @@
   "QC samples": "عينات ضبط الجودة",
   "Suggested types: check them against the lab's QC list.": "الأنواع المقترحة: تحقق منها مقابل قائمة ضبط الجودة لدى المختبر.",
   "Parts": "الأجزاء",
-  "Tiles not on this computer are read from the source.": "تُقرأ البلاطات غير الموجودة على هذا الحاسوب من المصدر.",
   "BC samples": "عينات كولومبيا البريطانية",
   "BC's terms keep it out of the installer: it is downloaded from {host} ({size} MB) and kept on this computer.": "تُبقيه شروط كولومبيا البريطانية خارج برنامج التثبيت: يُنزَّل من {host} ({size} ميغابايت) ويُحفظ على هذا الحاسوب.",
   "By collar elevation, a line across is one level only in vertical holes.": "حسب ارتفاع فوهة الثقب، لا يمثّل الخط الأفقي مستوى واحدًا إلا في ثقوب الحفر الرأسية.",
@@ -16191,5 +16189,8 @@
   "Flat map": "خريطة مستوية",
   "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر.",
   "{k} of the {m} inputs lie in the kept block.": "{k} من {m} مدخلات تقع في الكتلة المحتفظ بها.",
-  "Draw section: click its two ends (Esc cancels).": "رسم مقطع: انقر طرفيه (Esc للإلغاء)."
+  "Draw section: click its two ends (Esc cancels).": "رسم مقطع: انقر طرفيه (Esc للإلغاء).",
+  "{n} unticked assay element(s) stay out.": "{n} من عناصر التحليل غير المحددة في StrixViewer تبقى خارج الملف.",
+  "(none here)": "(لا شيء في هذا المشروع)",
+  "Missing tiles are read online.": "تُقرأ البلاطات غير الموجودة على هذا الحاسوب من المصدر."
 }

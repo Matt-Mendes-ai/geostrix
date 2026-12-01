@@ -2962,8 +2962,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             confirmLabel="Use this area" onClose={() => setProjAreaPicker(false)} onConfirm={(bbox) => { setProjArea(bbox); setProjAreaPicker(false); }} />
         )}
         {projectZPoints.points.length >= 3 && zBoth && ( /* TASKS.csv #3381 */
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("From")}
-            <select value={zSource} onChange={(e) => setZSource(e.target.value)} aria-label={tr("Elevations the terrain is built from")} style={{ flex: 1, minWidth: 0 }}>
+          <label style={{ display: "flex", flexWrap: "wrap" /* #4294 (8) */, alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("From")}
+            <select value={zSource} onChange={(e) => setZSource(e.target.value)} aria-label={tr("Elevations the terrain is built from")} style={{ flex: "1 1 200px", minWidth: 0 }}>
               <option value="both">{tr("Samples and collars ({s} + {c})", { s: projectZPoints.samples.toLocaleString(), c: projectZPoints.collars.toLocaleString() })}</option>
               <option value="collars">{tr("Collars only ({c}): surveyed, usually", { c: projectZPoints.collars.toLocaleString() })}</option>
               <option value="samples">{tr("Samples only ({s}): GPS heights are rough", { s: projectZPoints.samples.toLocaleString() })}</option>
@@ -2971,11 +2971,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </label>
         )}
         {projectZPoints.points.length >= 3 && ( /* TASKS.csv #3338 */
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}
+          <label style={{ display: "flex", flexWrap: "wrap" /* #4294 (8): 'm from a point' kept with its box, not a word a line */, alignItems: "center", gap: 6, marginTop: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}
             title={tr("Grid cells further than this from every sample or collar are left without ground. Blank: five times their typical spacing, and at least 500 m.")}>
             {tr("Ground reaches at most")}
-            <NumberInput allowEmpty min={0} step={50} value={reachText} placeholder={tr("auto")} onChange={(v) => setReachText((v == null ? "" : String(v)))} aria-label={tr("Ground reaches at most (m from a sample or collar)")} style={{ ...numInput, flex: "0 0 80px" }} />
-            {tr("m from a point")}
+            <NumberInput allowEmpty min={0} step={50} value={reachText} placeholder={tr("auto")} onChange={(v) => setReachText((v == null ? "" : String(v)))} aria-label={tr("Ground reaches at most (m from a sample or collar)")} wrapStyle={{ flex: "0 0 80px", minWidth: 0 /* #4294 (8): on the wrapper; on the input it made the box 80 px tall */ }} style={{ ...numInput, flex: "0 0 auto" }} />
+            <span style={{ whiteSpace: "nowrap" }}>{tr("m from a point")}</span>
           </label>
         )}
         {projectZPoints.collarsOut.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{collarsOutNote(projectZPoints.collarsOut)}</div>}{/* TASKS.csv #2987 */}
@@ -3204,9 +3204,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </label>
         )}
         {/* TASKS.csv #814 — online elevation model */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+        <div style={{ display: "flex", flexWrap: "wrap" /* #4294 (8) */, alignItems: "center", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
           <span style={{ flexShrink: 0 }}>{tr("Online source")}</span>
-          <select value={terrainSource} onChange={(e) => setTerrainSource(e.target.value)} style={{ ...numInput, width: "auto", flex: 1 }} aria-label={tr("Online source")}
+          <select value={terrainSource} onChange={(e) => setTerrainSource(e.target.value)} style={{ ...numInput, width: "auto", flex: "1 1 200px" }} aria-label={tr("Online source")}
             title={tr("Copernicus GLO-30 (default): global ≈ 30 m, with forest. AWS Terrain Tiles: to ≈ 5 m, checked for cones. NRCan MRDEM-30: bare earth; HRDEM: 1 m lidar.")}>
             <option value="copernicus">{tr("Copernicus GLO-30 (≈ 30 m)")}</option>{/* TASKS.csv #3882 — the default, so first */}
             <option value="aws">{tr("AWS Terrain Tiles (SRTM / CDEM blend)")}</option>

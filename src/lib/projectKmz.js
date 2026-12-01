@@ -44,6 +44,12 @@ export const KMZ_PARTS = [
   { key: "models", label: "3D models: generated surfaces, block models and terrain" }, // #3087 part 2
   { key: "rasters", label: "Rasters and grids" },
 ];
+// TASKS.csv #4294 (12) — the assay elements the KMZ writes: those ticked in StrixViewer and those with grade classes of their own; the dialog counts the rest before saving
+export function kmzAssayElements(assayElements, ui = {}) {
+  const shown = new Set(ui.assayVisible === false ? [] : ui.assayDisplayElements || []);
+  const els = (assayElements || []).filter((e) => shown.has(e.symbol) || ui.assayStyle?.[e.symbol]?.breaks?.length);
+  return { els, shown, leftOut: (assayElements || []).length - els.length };
+}
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const num = (v) => (typeof v === "number" ? v : v == null || v === "" ? NaN : Number(v));
 // TASKS.csv #3836 — an angle written to two decimals ('106.60342752645522' was the file's 105.71 plus the convergence); the numbers the traces are drawn from are untouched
@@ -337,9 +343,7 @@ export function buildProjectKml(ctx, opts) {
       w.close();
     }
     // assays: the elements the view shows (ticked) and those with grade classes of their own (unticked)
-    const shownEls = new Set(ui.assayVisible === false ? [] : ui.assayDisplayElements || []);
-    const els = (ctx.assayElements || []).filter((e) => shownEls.has(e.symbol) || ui.assayStyle?.[e.symbol]?.breaks?.length);
-    const leftOut = (ctx.assayElements || []).length - els.length;
+    const { els, shown: shownEls, leftOut } = kmzAssayElements(ctx.assayElements, ui);
     if (leftOut > 0) counts.skipped.push({ kind: "assays", n: leftOut });
     if (els.length && (ctx.assays || []).length) {
       w.open("Assays");
@@ -611,8 +615,7 @@ export function estimateProjectKmz(ctx) {
   coords += (ctx.survey || []).length;
   for (const k of DRILLHOLE_LAYER_KEYS) coords += 2 * (ctx.layers?.[k] || []).length;
   for (const L of ctx.customLayers || []) coords += 2 * layerRowCount(L);
-  const shownEls = new Set(ui.assayVisible === false ? [] : ui.assayDisplayElements || []);
-  const nEls = (ctx.assayElements || []).filter((e) => shownEls.has(e.symbol) || ui.assayStyle?.[e.symbol]?.breaks?.length).length;
+  const nEls = kmzAssayElements(ctx.assayElements, ui).els.length;
   coords += 2 * nEls * (ctx.assays || []).length;
   const ns = (ctx.surfaceSamples || []).length; coords += ns; marks += ns;
   for (const s of ctx.surfaceStructures || []) { coords += (s.rows || []).length; marks += (s.rows || []).length; }

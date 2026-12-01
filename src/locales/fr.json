@@ -24,7 +24,6 @@
   "Export PDF": "Exporter en PDF",
   "Export the whole project as one KMZ for Google Earth: every layer with a map position, in folders, with its colours and classes": "Exporter tout le projet en un KMZ pour Google Earth : chaque couche ayant une position sur la carte, en dossiers, avec ses couleurs et ses classes",
   "Export project as KMZ": "Exporter le projet en KMZ",
-  "(none in this project)": "(aucun dans ce projet)",
   "Drillholes: collars, traces, logs, assays and planned holes": "Sondages : collets, tracés, diagraphies, analyses et sondages prévus",
   "Surface: samples, structures, map layers and boundaries": "Surface : échantillons, structures, couches de carte et limites",
   "Mine design: design lines and strings": "Conception minière : lignes et polylignes de conception",
@@ -15579,7 +15578,6 @@
   "QC samples": "Échantillons de CQ",
   "Suggested types: check them against the lab's QC list.": "Types suggérés : vérifiez-les avec la liste de CQ du laboratoire.",
   "Parts": "Parties",
-  "Tiles not on this computer are read from the source.": "Les tuiles absentes de cet ordinateur sont lues depuis la source.",
   "BC samples": "Échantillons de la C.-B.",
   "BC's terms keep it out of the installer: it is downloaded from {host} ({size} MB) and kept on this computer.": "Les conditions de la C.-B. l'excluent du programme d'installation : il est téléchargé depuis {host} ({size} Mo) et conservé sur cet ordinateur.",
   "By collar elevation, a line across is one level only in vertical holes.": "Par altitude du collet, une ligne horizontale n'est un même niveau que dans les sondages verticaux.",
@@ -16191,5 +16189,8 @@
   "Flat map": "Carte à plat",
   "Clicks land on the ground under the cursor.": "Les clics tombent sur le sol sous le curseur.",
   "{k} of the {m} inputs lie in the kept block.": "{k} des {m} entrées se trouvent dans le bloc gardé.",
-  "Draw section: click its two ends (Esc cancels).": "Dessiner une coupe : cliquez ses deux extrémités (Échap annule)."
+  "Draw section: click its two ends (Esc cancels).": "Dessiner une coupe : cliquez ses deux extrémités (Échap annule).",
+  "{n} unticked assay element(s) stay out.": "{n} élément(s) d'analyse non cochés dans StrixViewer restent exclus.",
+  "(none here)": "(aucun dans ce projet)",
+  "Missing tiles are read online.": "Les tuiles absentes de cet ordinateur sont lues depuis la source."
 }

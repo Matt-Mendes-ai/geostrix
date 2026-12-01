@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { backdropProps } from "../lib/modalStyles.js";
-import { KMZ_PARTS } from "../lib/projectKmz.js";
+import { KMZ_PARTS, kmzAssayElements } from "../lib/projectKmz.js";
 import { t as tr } from "../lib/i18n.js";
 
 const PREF = "geostrix.kmzParts";
@@ -44,6 +44,8 @@ export default function ProjectKmzDialog({ store, onExport, onClose }) {
   const lodChoices = [5, 2, 1, 0.5, 0.3].filter((p) => finest != null && p >= finest * 0.99 && (!(coarsest > 0) || p < coarsest));
   const [lodPx, setLodPx] = useState("");
   const toggle = (k) => setPicked((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  // TASKS.csv #4294 (12) — the assay elements StrixViewer neither shows nor classes stay out of the file: said here, not only after saving
+  const assaysOut = (store.assays || []).length ? kmzAssayElements(store.assayElements, store.viewerUiState || {}).leftOut : 0;
   const chosen = KMZ_PARTS.filter((p) => picked.has(p.key) && present[p.key]);
   const go = () => {
     try { localStorage.setItem(PREF, JSON.stringify({ off: KMZ_PARTS.map((p) => p.key).filter((k) => !picked.has(k)) })); } catch { /* private window */ }
@@ -66,7 +68,8 @@ export default function ProjectKmzDialog({ store, onExport, onClose }) {
         {KMZ_PARTS.map((p) => (
           <label key={p.key} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "var(--font-size-base)", color: present[p.key] ? "var(--color-text)" : "var(--color-text-muted)" }}>
             <input type="checkbox" checked={picked.has(p.key) && present[p.key]} disabled={!present[p.key]} onChange={() => toggle(p.key)} aria-label={tr(p.label)} />
-            <span>{tr(p.label)}{present[p.key] ? "" : ` ${tr("(none in this project)")}`}</span>
+            <span>{tr(p.label)}{present[p.key] ? "" : ` ${tr("(none here)")}`}
+              {p.key === "drillholes" && assaysOut > 0 && picked.has(p.key) && present[p.key] && <div role="note" data-assays-out="" style={note}>{tr("{n} unticked assay element(s) stay out.", { n: assaysOut })}</div>}</span>
           </label>
         ))}
         {picked.has("rasters") && present.rasters && lodChoices.length > 0 && (
@@ -78,7 +81,7 @@ export default function ProjectKmzDialog({ store, onExport, onClose }) {
                 {lodChoices.map((p) => <option key={p} value={p}>{tr("{px} m", { px: p })}</option>)}
               </select>
             </label>
-            {lodPx !== "" && <div role="note" style={note}>{tr("Tiles not on this computer are read from the source.")}</div>}
+            {lodPx !== "" && <div role="note" style={note}>{tr("Missing tiles are read online.")}</div>}
           </>
         )}{/* TASKS.csv #3252 phase 4 */}
       </div>

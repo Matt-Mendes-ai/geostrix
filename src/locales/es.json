@@ -24,7 +24,6 @@
   "Export PDF": "Exportar PDF",
   "Export the whole project as one KMZ for Google Earth: every layer with a map position, in folders, with its colours and classes": "Exportar todo el proyecto como un KMZ para Google Earth: cada capa con posición en el mapa, en carpetas, con sus colores y clases",
   "Export project as KMZ": "Exportar proyecto como KMZ",
-  "(none in this project)": "(ninguno en este proyecto)",
   "Drillholes: collars, traces, logs, assays and planned holes": "Sondajes: collares, trazas, registros, ensayes y sondajes planificados",
   "Surface: samples, structures, map layers and boundaries": "Superficie: muestras, estructuras, capas de mapa y límites",
   "Mine design: design lines and strings": "Diseño minero: líneas y polilíneas de diseño",
@@ -15579,7 +15578,6 @@
   "QC samples": "Muestras de QC",
   "Suggested types: check them against the lab's QC list.": "Tipos sugeridos: verifíquelos con la lista de QC del laboratorio.",
   "Parts": "Partes",
-  "Tiles not on this computer are read from the source.": "Los mosaicos que no están en esta computadora se leen desde la fuente.",
   "BC samples": "Muestras de BC",
   "BC's terms keep it out of the installer: it is downloaded from {host} ({size} MB) and kept on this computer.": "Las condiciones de BC lo dejan fuera del instalador: se descarga desde {host} ({size} MB) y se guarda en este equipo.",
   "By collar elevation, a line across is one level only in vertical holes.": "Por cota del collar, una línea horizontal es un mismo nivel solo en sondajes verticales.",
@@ -16191,5 +16189,8 @@
   "Flat map": "Mapa plano",
   "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor.",
   "{k} of the {m} inputs lie in the kept block.": "{k} de las {m} entradas están en el bloque conservado.",
-  "Draw section: click its two ends (Esc cancels).": "Dibujar una sección: haga clic en sus dos extremos (Esc cancela)."
+  "Draw section: click its two ends (Esc cancels).": "Dibujar una sección: haga clic en sus dos extremos (Esc cancela).",
+  "{n} unticked assay element(s) stay out.": "{n} elemento(s) de ensaye sin marcar en StrixViewer quedan fuera.",
+  "(none here)": "(ninguno en este proyecto)",
+  "Missing tiles are read online.": "Los mosaicos que no están en esta computadora se leen desde la fuente."
 }

@@ -30,10 +30,10 @@ const D = {
       "Showing the first 1,500 of {shown} — filter by type to see the rest.", "Cannot be placed: give its original sample", "Suggested types: check them against the lab's QC list."],
     folded: ["GeoStrix suggests a type for each sample that is only in the certificates:", "nothing is classified until you import.", "A drill sample without a certificate: a certificate not given, or a sample id written differently."] },
   ProjectKmzDialog: { steps: ["parts"],
-    reach: ["toggle(p.key)", "disabled={!present[p.key]}", 'tr("(none in this project)")', 'picked.has("rasters") && present.rasters && lodChoices.length > 0 &&', "setLodPx(e.target.value)", 'tr("As fetched")',
+    reach: ["toggle(p.key)", "disabled={!present[p.key]}", 'tr("(none here)")', 'picked.has("rasters") && present.rasters && lodChoices.length > 0 &&', "setLodPx(e.target.value)", 'tr("As fetched")',
       "localStorage.setItem(PREF, JSON.stringify({ off:", "onExport(new Set(chosen.map((p) => p.key)), { lodPixelM:", "onClick: go, disabled: !chosen.length", "overlayProps={backdropProps(onClose)}",
       "export function kmzPartsPresent", "export function pickedFromPref"],
-    seen: ['{lodPx !== "" && <div role="note" style={note}>{tr("Tiles not on this computer are read from the source.")}</div>}'],
+    seen: ['{lodPx !== "" && <div role="note" style={note}>{tr("Missing tiles are read online.")}</div>}'],
     folded: ["hidden layers come unticked in Google Earth.", "one picture of at most 8,192 px a side per raster."] },
 };
 

@@ -98,9 +98,11 @@ export function perHoleAssay(assays, element, stat = "max") {
 }
 
 const hex = (rgb) => "#" + rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
-function viridis(t) {
-  const n = VIRIDIS_ANCHORS.length - 1, s = Math.min(n - 1, Math.max(0, Math.floor(t * n))), f = t * n - s;
-  const a = VIRIDIS_ANCHORS[s], b = VIRIDIS_ANCHORS[s + 1];
+// TASKS.csv #4294 (4) — the samples are drawn over the rasters, which use viridis: samples take a warm ramp (pale yellow to dark red) so a dot stays readable on a grid
+export const HEAT_ANCHORS = [[255, 237, 160], [254, 178, 76], [253, 141, 60], [240, 59, 32], [189, 0, 38], [110, 0, 60]];
+function viridis(t, anchors = VIRIDIS_ANCHORS) {
+  const n = anchors.length - 1, s = Math.min(n - 1, Math.max(0, Math.floor(t * n))), f = t * n - s;
+  const a = anchors[s], b = anchors[s + 1];
   return hex([0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * f));
 }
 const qSorted = (s, p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
@@ -113,7 +115,7 @@ const fmt = (v) => (Math.abs(v) >= 100 ? (Number.isInteger(v) ? v : +v.toFixed(1
 // (cutoffTable.js readCutoffs, #4186): a comma between two digit runs is a decimal mark, a list is ';', spaces or ', '; a token mixing the marks is rejected
 export const readBreaks = (text) => { const { values, rejected } = readCutoffs(text); return { values: [...new Set(values)].sort((a, b) => a - b).slice(0, 12), rejected }; };
 export const parseBreaks = (text) => readBreaks(text).values;
-export function collarColouring(collars, { field = null, values = null, breaks: typed = null } = {}) {
+export function collarColouring(collars, { field = null, values = null, breaks: typed = null, anchors = VIRIDIS_ANCHORS } = {}) {
   const valueOf = values ? (c) => values.get(c.hole_id) : (c) => collarFieldValue(c, field); // #2984 — attrs too
   const vals = (collars || []).map(valueOf).filter((v) => v !== "" && v != null);
   if (!vals.length) return null;
@@ -125,7 +127,7 @@ export function collarColouring(collars, { field = null, values = null, breaks: 
     // #4289 — a typed break at or beyond the lowest / highest hole value made an upside-down class ('1,045 – 5 (0)'): left out, and said (outside)
     const outside = typed?.length ? typed.filter((b) => !(b > s[0] && b < s[s.length - 1])) : [];
     const breaks = typed?.length ? typed.filter((b, i, a) => b > s[0] && b < s[s.length - 1] && (i === 0 || b > a[i - 1])) : [0.2, 0.4, 0.6, 0.8].map((p) => qSorted(s, p)).filter((b, i, a) => i === 0 || b > a[i - 1]);
-    const k = breaks.length + 1, colours = Array.from({ length: k }, (_, i) => viridis(k === 1 ? 0.5 : i / (k - 1)));
+    const k = breaks.length + 1, colours = Array.from({ length: k }, (_, i) => viridis(k === 1 ? 0.5 : i / (k - 1), anchors));
     const cls = (v) => { let i = 0; while (i < breaks.length && v > breaks[i]) i++; return i; };
     const edges = [s[0], ...breaks, s[s.length - 1]];
     // TASKS.csv #3351 — the holes in each class, and those with no value (the grey rings)
