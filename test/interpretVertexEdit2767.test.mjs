@@ -47,5 +47,5 @@ test("wiring: the pane's pencil, the drag hook and ViewerModule's view refs", ()
   const h = readFileSync(new URL("../src/components/useInterpretVertexEdit.js", import.meta.url), "utf8");
   assert.match(h, /view\.dragHook\.current = \(e\) => \{\s*const vi = nearest\(e\);[\s\S]*?if \(vi < 0 && mi < 0\) return false;/); // #2784: a midpoint handle claims the press too
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /view: \{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef \}, snapCtx: \(\) => \(\{ traces: tracesRef\.current, layers, visible: layerVisible \}\)/);
+  assert.match(v, /view: \{ scene: sceneRef, camera: activeCameraRef \/\* #4262 \*\/, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef \}, snapCtx: \(\) => \(\{ traces: tracesRef\.current, layers, visible: layerVisible \}\)/);
 });

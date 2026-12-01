@@ -73,5 +73,5 @@ test("#4005 the wiring: one hook on the view, the buttons use the same views, th
   const s = read("src/components/ShortcutsModal.jsx");
   assert.match(s, /\["T \/ B \(pointer over the 3D view\)"/); assert.match(s, /\["N \/ S \/ E \/ W \(pointer over the 3D view\)"/);
   assert.match(read("src/help/pages/everyday.js"), /T, B, N, S, E and W jump to the top, the bottom, or level from that side/);
-  for (const lang of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${lang}.json`)); assert.ok(d["Bottom view (B)"], lang); assert.ok(d["Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side"], lang); }
+  for (const lang of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${lang}.json`)); assert.ok(d["Bottom view (B)"], lang); assert.ok(d["Top view, north up (T). B: bottom; N, S, E, W: level"], lang); }
 });

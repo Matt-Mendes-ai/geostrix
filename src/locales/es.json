@@ -5349,7 +5349,6 @@
   "Dismiss message": "Descartar mensaje",
   "Editing Layout viewport — drag to orbit, scroll to zoom": "Editando la ventana gráfica de la Lámina — arrastre para orbitar, rueda para zoom",
   "Update Viewport & Return to Layout": "Actualizar ventana gráfica y volver a la Lámina",
-  "Drag a rectangle to zoom in — right-click to cancel": "Arrastre un rectángulo para acercar — clic derecho para cancelar",
   "Hide {holeId}": "Ocultar {holeId}",
   "{label} menu": "Menú de {label}",
   "Hide layer": "Ocultar capa",
@@ -9803,7 +9802,6 @@
   " Downloads one more band.": " Descarga una banda más.",
   "2. Feature": "2. Rasgo",
   "{v} @ {azimuth}° grid, {h} in plan (Δelev {v2}{vert} m)": "{v} @ {azimuth}° de cuadrícula, {h} en planta (Δelev {v2}{vert} m)",
-  "Zoom to the holes (to include everything shown: right-click the view, Zoom to fit all)": "Zoom a los sondajes (para incluir todo lo que se muestra: clic derecho en la vista, Encuadrar todo)",
   "1 label left out: no room": "1 etiqueta omitida: sin espacio",
   "{n} labels left out: no room": "{n} etiquetas omitidas: sin espacio",
   "The interval layers and assay elements shown in StrixViewer are offered here: turn one on there (Recovery %, or an element under Assays) to colour the plan by it": "Aquí se ofrecen las capas de intervalos y los elementos de ensaye que se muestran en StrixViewer: active uno allí (Recuperación %, o un elemento en Ensayes) para colorear el plano con él",
@@ -14930,7 +14928,6 @@
   "built the alteration halo '{name}'": "construyó el halo de alteración '{name}'",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "Acercar (o la rueda); desplace con el botón central o Espacio + arrastrar",
   "Fit the whole section (or double-click empty ground)": "Ajustar toda la sección (o doble clic en terreno vacío)",
-  "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "Vista desde arriba, norte arriba (T). También B: desde abajo; N, S, E, W: a nivel, desde ese lado",
   "Bottom view (B)": "Vista desde abajo (B)",
   "Oriented fault picks": "Mediciones de falla orientadas",
   "Logged fault intervals": "Intervalos de falla registrados",
@@ -16187,5 +16184,10 @@
   "The NAD83 to NAD83(CSRS) shift is approximate (about 1 m).": "El desplazamiento de NAD83 a NAD83(CSRS) es aproximado (alrededor de 1 m).",
   "Bar length follows the value": "Una barra junto a la traza, de largo según el valor",
   "Flag bars": "Barras de indicador",
-  "Flags": "Indicadores"
+  "Flags": "Indicadores",
+  "Drag a rectangle to zoom; right-click cancels": "Arrastre un rectángulo para acercar; clic derecho cancela",
+  "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom a los sondajes (todo: clic derecho, Encuadrar todo)",
+  "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista desde arriba, norte arriba (T). B: desde abajo; N, S, E, W: a nivel",
+  "Flat map": "Mapa plano",
+  "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor."
 }
