@@ -14,7 +14,8 @@ const dispose = (m) => { m?.geometry?.dispose?.(); m?.material?.dispose?.(); };
 export const barColour = (lane) => CATEGORICAL_SAFE_COLORS[lane % CATEGORICAL_SAFE_COLORS.length];
 
 // custom: { layers, visible, styles } (#4008) — the numeric custom layers drawn as bars (each layer's style `bar`), in lanes after the minerals
-export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayOn, assayShown, assayElements, custom }) {
+// onLegend(groups) (#4196) — the custom layers' bar scale as a legend group ([] when none are drawn)
+export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayOn, assayShown, assayElements, custom, onLegend }) {
   const groupRef = useRef(null);
   const ensure = () => {
     const parent = groupsRef.current?.holes?.parent;
@@ -24,17 +25,18 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
     return groupRef.current;
   };
   const minChosen = mnlgyStyle?.bars, asOn = !!assayStyle?.bars;
-  const customOn = custom ? Object.keys(custom.styles || {}).filter((k) => k.startsWith("custom:") && custom.styles[k]?.bar).join("|") + "#" + (custom.layers || []).map((l) => l.id + (custom.visible?.[l.id] === false ? "-" : "")).join(",") : "";
+  const customOn = custom ? Object.keys(custom.styles || {}).filter((k) => k.startsWith("custom:") && (custom.styles[k]?.bar || custom.styles[k]?.barFields?.length)).map((k) => k + (custom.styles[k].barFields || []).join(",")).join("|") + "#" + (custom.layers || []).map((l) => l.id + (custom.visible?.[l.id] === false ? "-" : "")).join(",") : "";
   const wantCustom = !!customOn.split("#")[0];
   useEffect(() => {
     const g = ensure();
     if (!g) return undefined;
     while (g.children.length) dispose(g.children.pop());
+    onLegend?.([]);
     const wantMin = !!(minChosen?.length && mnlgyOn), wantAssay = !!(asOn && assayOn && assaySyms?.length);
     if (!wantMin && !wantAssay && !wantCustom) return undefined;
     let gone = false;
     // the bars' code (the mesh, its shader, the bar data) loads with the first bar chosen (startup size)
-    Promise.all([import("./traceBars.js"), import("../traceBarsData.js"), wantCustom ? import("../customBars.js") : null]).then(([{ traceBarsMesh }, { mineralBars, assayBars }, cb]) => {
+    Promise.all([import("./traceBars.js"), import("../traceBarsData.js"), wantCustom ? import("../customBars.js") : null]).then(([{ traceBarsMesh }, { mineralBars, assayBars, barLegendGroup }, cb]) => {
     if (gone) return;
     const max = isLight() ? LIGHT_MAX_BARS : MAX_BARS;
     const looks = new Map(), traceOf = new Map((tracesRef.current || []).map((t) => [t.hole_id, t.pts]));
@@ -45,9 +47,11 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
       if (m) { m.name = "mnlgy_bars"; g.add(m); }
     }
     if (wantCustom && cb) { // #4008 — numeric custom layers: a lane each, after the minerals
-      const lay = cb.barLayers(custom.layers, custom.visible, custom.styles, max), { bars } = cb.customBars(lay, { laneStart: wantMin ? Math.min(minChosen.length, max) : 0 });
-      const first = wantMin ? Math.min(minChosen.length, max) : 0, m = traceBarsMesh(bars, lookOf, (lane) => cb.customBarColour(lay[lane - first] || lay[0], lane, custom.styles));
+      const first = wantMin ? Math.min(minChosen.length, max) : 0, lay = cb.barLanes(custom.layers, custom.visible, custom.styles, Math.max(0, max - first)), { bars, scale } = cb.customBars(lay, { laneStart: first });
+      const colourOf = (lane) => { const s = scale.find((x) => x.lane === lane) || scale[0]; return s ? cb.customBarColour(s.layer, s.lane, custom.styles, s.field) : barColour(lane); };
+      const m = traceBarsMesh(bars, lookOf, colourOf); // #4196: a lane is a layer's field
       if (m) { m.name = "custom_bars"; g.add(m); }
+      if (scale.length) onLegend?.([barLegendGroup("custom_bars", "Custom layer bars", scale, (id) => colourOf(scale.find((x) => x.id === id).lane))]);
     }
     if (wantAssay) {
       const { bars } = assayBars(assays, assaySyms, { shown: assayShown, max });

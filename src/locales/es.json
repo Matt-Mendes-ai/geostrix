@@ -14928,7 +14928,7 @@
   "Every alteration interval logged is {v}: with no other alteration logged, nothing closes the halo between the holes.": "Todos los intervalos de alteración registrados son {v}: sin otra alteración registrada, nada cierra el halo entre los sondajes.",
   "built the vein '{name}'": "construyó la veta '{name}'",
   "built the alteration halo '{name}'": "construyó el halo de alteración '{name}'",
-  "A bar beside the trace, its length following the value": "Una barra junto a la traza, de largo según el valor",
+  "Bar length follows the value": "Una barra junto a la traza, de largo según el valor",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "Acercar (o la rueda); desplace con el botón central o Espacio + arrastrar",
   "Fit the whole section (or double-click empty ground)": "Ajustar toda la sección (o doble clic en terreno vacío)",
   "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "Vista desde arriba, norte arriba (T). También B: desde abajo; N, S, E, W: a nivel, desde ese lado",
@@ -16184,5 +16184,7 @@
   "Ticked columns are kept with each sample and offered as domains.": "Columnas de texto: una marcada se guarda en cada muestra y se ofrece como dominio en Estadísticas de leyes y Composición.",
   "A .qml styles an existing layer: use the .qml button on its card.": "Un .qml por sí solo no importa nada — use el botón .qml de la tarjeta de una capa para aplicarlo a una capa existente.",
   "Every reading has From = To ({n} rows): they import as points.": "Cada lectura tiene Desde = Hasta ({n} filas): son puntos en el testigo y se importan como puntos (el control de datos trata las lecturas pXRF como puntos de cribado).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: es una tabla, no una capa de mapa. Los puntos de muestreo con coordenadas (roca, suelo, sedimento) van en Geochem > Surface samples; las mediciones estructurales, en Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: es una tabla, no una capa de mapa. Los puntos de muestreo con coordenadas (roca, suelo, sedimento) van en Geochem > Surface samples; las mediciones estructurales, en Outcrop structures.",
+  "Flag bars": "Barras de indicador",
+  "Flags": "Indicadores"
 }

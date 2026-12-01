@@ -14928,7 +14928,7 @@
   "Every alteration interval logged is {v}: with no other alteration logged, nothing closes the halo between the holes.": "Todos os intervalos de alteração registrados são {v}: sem outra alteração registrada, nada fecha o halo entre os furos.",
   "built the vein '{name}'": "construiu o veio '{name}'",
   "built the alteration halo '{name}'": "construiu o halo de alteração '{name}'",
-  "A bar beside the trace, its length following the value": "Uma barra ao lado do traço, com comprimento segundo o valor",
+  "Bar length follows the value": "Uma barra ao lado do traço, com comprimento segundo o valor",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "Ampliar (ou a roda); mova com o botão do meio ou Espaço + arrastar",
   "Fit the whole section (or double-click empty ground)": "Ajustar toda a seção (ou clique duplo em área vazia)",
   "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "Vista de cima, norte para cima (T). Também B: de baixo; N, S, E, W: na horizontal, desse lado",
@@ -16184,5 +16184,7 @@
   "Ticked columns are kept with each sample and offered as domains.": "Colunas de texto: uma marcada fica em cada amostra e é oferecida como domínio em Estatísticas de teores e Composição.",
   "A .qml styles an existing layer: use the .qml button on its card.": "Um .qml sozinho não importa nada — use o botão .qml no cartão de uma camada para aplicá-lo a uma camada existente.",
   "Every reading has From = To ({n} rows): they import as points.": "Cada leitura tem De = Até ({n} linhas): são pontos no testemunho e são importadas como pontos (o controle de dados trata leituras pXRF como pontos de triagem).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: é uma tabela, não uma camada de mapa. Pontos de amostragem com coordenadas (rocha, solo, sedimento) vão em Geochem > Surface samples; medidas estruturais, em Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: é uma tabela, não uma camada de mapa. Pontos de amostragem com coordenadas (rocha, solo, sedimento) vão em Geochem > Surface samples; medidas estruturais, em Outcrop structures.",
+  "Flag bars": "Barras de indicador",
+  "Flags": "Indicadores"
 }

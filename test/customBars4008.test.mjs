@@ -82,11 +82,11 @@ test("the choice is the layer's style (bar), kept by cleanLayerStyle; the choose
   const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
   assert.match(read("../src/components/TraceBarsChooser.jsx"), /numericCustomChoices\(custom\?\.layers\)/);
   assert.match((read("../src/modules/viewer/ViewerParts.jsx") + read("../src/modules/viewer/ViewerPartsLate.jsx")), /<MineralBarsChooser rows=\{rows\} style=\{style\} onStyle=\{onStyle\} custom=\{customBars\}/);
-  assert.match(read("../src/components/LayerStyleModal.jsx"), /target\.bars && <CustomBarRow/);
-  assert.match(read("../src/lib/viewer/useTraceBars.js"), /cb\.customBars\(lay, \{ laneStart:/);
-  assert.match(read("../src/modules/viewer/sectionPayload.js"), /custom: \{ layers: barLayers\(customLayers, customVisible, layerStyles\), styles: layerStyles \}/);
+  assert.match(read("../src/components/LayerStyleModal.jsx"), /\(target\.bars \|\| customLayer\) && <CustomBarRow/);
+  assert.match(read("../src/lib/viewer/useTraceBars.js"), /cb\.customBars\(lay, \{ laneStart: first/);
+  assert.match(read("../src/modules/viewer/sectionPayload.js"), /custom: \{ layers: barLanes\(customLayers, customVisible, layerStyles\), styles: layerStyles \}/);
   const vm = read("../src/modules/ViewerModule.jsx");
-  assert.match(vm, /custom: \{ layers: customLayers, visible: customVisible, styles: layerStyles \} \}\); \/\/ TASKS\.csv #3943 \/ #4008/);
+  assert.match(vm, /custom: \{ layers: customLayers, visible: customVisible, styles: layerStyles \}, onLegend: setCustomBarLegend \}\); \/\/ TASKS\.csv #3943 \/ #4008/);
   assert.match(vm, /customLayers, customVisible,/);
   assert.match(vm, /customBars=\{key === "mnlgy"/);
 });
