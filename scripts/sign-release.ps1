@@ -168,7 +168,9 @@ function Get-LinuxBeta([string]$tag, [string]$files, [string]$repo, [string]$ver
   while ($true) {
     $listed = (Probe { gh run list --repo $repo --workflow linux.yml --limit 30 --json databaseId,headBranch,event,status,conclusion }).out | Out-String
     $runs = @()
-    if ($listed.Trim()) { $runs = @($listed | ConvertFrom-Json) }
+    # Windows PowerShell 5.1's ConvertFrom-Json emits a JSON array as ONE object, so @() alone gave a one-item list holding every run and
+    # the filter below matched them all (v0.2.19 read 'success success failure ...'); piping through ForEach-Object enumerates the runs
+    if ($listed.Trim()) { $runs = @(($listed | ConvertFrom-Json) | ForEach-Object { $_ }) }
     $run = $runs | Where-Object { $_.headBranch -eq $tag -and $_.event -eq "push" } | Select-Object -First 1
     $mins = ((Get-Date) - $t0).TotalMinutes
     if ($run -and $run.status -eq "completed") { break }
