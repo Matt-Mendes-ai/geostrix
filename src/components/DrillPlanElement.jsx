@@ -114,7 +114,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   if (keyRows) {
     const pts = planPoints([...g.holes, ...planned]);
     // TASKS.csv #3864 — the key's bottom-right corner stops above the plan's own captions: the traces line and the room for the unlabelled-holes note (#3858), at the captions' size
-    const capFont = Math.max(6, fontPx - 1), capLines = (traceCaption({ surveyed: g.holes.filter((hh) => hh.surveyed).length, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length, method }) ? 1 : 0) + 1;
+    const capFont = Math.max(6, fontPx - 1), capLines = (traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length, method }) ? 1 : 0) + 1;
     const bottomClear = Math.ceil(GRID_INSET + capLines * (capFont + 4) + capFont + 2);
     const place = (b) => ({ ...b, ...emptiestCorner([...g.holes, ...planned], g.w, g.h, b.w, b.h, pts, { bottomClear }) });
     keyBox = place(keyAt(fontPx));
@@ -127,7 +127,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */ };
   let labels = placeLabels(toLabel, { ...placeOpts, avoid: labelAvoid });
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
-  const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.surveyed).length, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method });
+  const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method });
   const keyOriginal = { title: colouringRaw.title || "", note: colouringRaw.note || "", rows: (colouringRaw.key || []).map((k) => k.label) }; // #3415 — the plan's own wording, for the sidebar's boxes
   // TASKS.csv #3858 — the holes left with no label are named on the sheet (the count was in the panel only): at most six ids, then how many more. The note
   // and the trace caption sit at the bottom right (DrillPlanElement), so the labels are placed again clear of them

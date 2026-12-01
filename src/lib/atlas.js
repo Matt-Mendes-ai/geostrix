@@ -11,7 +11,7 @@
 import { buildStripLogDataUrl } from "./striplogSvg.js";
 import { utmGridReady, metresPerPagePx } from "./layoutGeometry.js"; // TASKS.csv #1644
 import { DIAGRAM_W, DIAGRAM_H } from "./northDiagram.js"; // TASKS.csv #2478
-import { elementBox } from "./layoutPlace.js"; // TASKS.csv #3233
+import { elementBox, freeSpot } from "./layoutPlace.js"; // TASKS.csv #3233; freeSpot: #4300
 import { dipPrinted } from "./dipText.js"; // TASKS.csv #3878
 import { textLines } from "./creditLine.js"; // TASKS.csv #3875
 import { printPx, printPt } from "./theme.js"; // TASKS.csv #3875
@@ -202,13 +202,25 @@ export const withoutTextHeights = (list, synthetic) => list.map((el, i) => { if 
 export const isStripLogImage = (el) => el?.type === "image" && /^strip log\b/i.test(String(el.label || "").trim());
 // TASKS.csv #2136 — a collar with no depth has no trace: its page would show a point and an empty log
 export const tracedCollar = (c) => Number(c?.length) > 0;
-async function buildOneHolePage(holeId, templateElements, { collars, layers, includeStripLog, legendOverride, page, assayTracks = null, lithoPatterns = false }) { // assayTracks: #1480; lithoPatterns: #1995
+// TASKS.csv #4300 (Kendal review, #4292 6) — a template with no {hole_id} text gave pages that differed only by their name: the page prints its hole id as a heading when asked (the dialog's tick, on
+// when the template has no token). The heading is a bold text at the first clear spot from the top-left margin; placed BEFORE the strip log, which then keeps clear of it. -> the element, or null (no clear spot)
+export const HOLE_HEADING = { w: 360, h: 34, fontSize: Math.round(14 * (96 / 72)) };
+export function holeIdHeading(elements, page = { w: 1123, h: 794 }) {
+  const { w, h, fontSize } = HOLE_HEADING, spot = freeSpot(elements, w, h, page), c = { x: spot.x, y: spot.y, w, h };
+  const touches = (elements || []).some((e) => { const b = elementBox(e); return Math.min(c.x + c.w, b.x + b.w) - Math.max(c.x, b.x) > 0 && Math.min(c.y + c.h, b.y + b.h) - Math.max(c.y, b.y) > 0 && b.w > 0 && b.h > 0; });
+  return touches ? null : { id: "hole_id", type: "text", text: "{hole_id}", x: c.x, y: c.y, w, fontSize, bold: true };
+}
+async function buildOneHolePage(holeId, templateElements, { collars, layers, includeStripLog, legendOverride, page, assayTracks = null, lithoPatterns = false, holeHeading = false }) { // assayTracks: #1480; lithoPatterns: #1995
   const values = holeAtlasValues(holeId, collars, layers);
   // TASKS.csv #2136 (review #2013) — the template's own strip log (another hole's, 'Strip log — TF24-126') was copied onto every page beside
   // the page's own: with strip logs on, the template's are left out
   const fromTemplate = includeStripLog ? templateElements.filter((el) => !isStripLogImage(el)) : templateElements;
   let elements = markHoleOnViewports(fromTemplate.map((el) => substituteElement(el, values)), collars.find((c) => c.hole_id === holeId)); // #1644
-  let stripLogFailed = false, noStripLog = false, textPt = null, narrowed = 0, overlapping = 0; // noStripLog: #3710
+  let stripLogFailed = false, noStripLog = false, textPt = null, narrowed = 0, overlapping = 0, noHeading = false; // noStripLog: #3710
+  if (holeHeading) { // #4300 — the hole id as the page's heading (text heights as drawn, so a tall template text counts)
+    const sized = withTextHeights(elements), head = holeIdHeading(sized.list, page || undefined);
+    if (head) elements = [...elements, { ...head, text: substituteTokens(head.text, values) }]; else noHeading = true;
+  }
   if (includeStripLog) {
     // TASKS.csv #1080 — one hole's strip log failing (a rasterize error) no longer aborts the whole atlas: its page is
     // added without the image and counted in the result notice
@@ -223,7 +235,7 @@ async function buildOneHolePage(holeId, templateElements, { collars, layers, inc
     }
   }
   noStripLog = includeStripLog && !stripLogFailed && !elements.some(isStripLogImage); // TASKS.csv #3710 — the hole has no log, no density and no assay track chosen: the page has no strip log, and the result says so
-  return { name: substituteTokens("{{hole_id}}", values), elements, stripLogFailed, noStripLog, textPt, narrowed, overlapping };
+  return { name: substituteTokens("{{hole_id}}", values), elements, stripLogFailed, noStripLog, textPt, narrowed, overlapping, noHeading };
 }
 
 function buildOneSectionPage(section, templateElements) {
@@ -234,10 +246,10 @@ function buildOneSectionPage(section, templateElements) {
 
 // The main entry point — `mode` is "hole" or "section", `items` is the list of hole_ids or section
 // objects to generate one page each for. Returns [{name, elements}], ready for store.addLayoutPages().
-export async function generateAtlasPages({ mode, items, templateElements, collars, layers, includeStripLog, legendOverride = null, page = null, assayTracks = null, lithoPatterns = false }) {
+export async function generateAtlasPages({ mode, items, templateElements, collars, layers, includeStripLog, legendOverride = null, page = null, assayTracks = null, lithoPatterns = false, holeHeading = false }) {
   if (mode === "hole") {
     const pages = [];
-    for (const holeId of items) pages.push(await buildOneHolePage(holeId, templateElements, { collars, layers, includeStripLog, legendOverride, page, assayTracks, lithoPatterns }));
+    for (const holeId of items) pages.push(await buildOneHolePage(holeId, templateElements, { collars, layers, includeStripLog, legendOverride, page, assayTracks, lithoPatterns, holeHeading }));
     return pages;
   }
   return items.map((section) => buildOneSectionPage(section, templateElements));

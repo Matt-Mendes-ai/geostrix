@@ -7,7 +7,7 @@ import { holeVisibilityNow } from "./holeVisibilityShare.js"; // TASKS.csv #3605
 import { plannedTrace, hasDeviation } from "./plannedTrace.js"; // TASKS.csv #3602
 import { collarsMatchingList } from "./holeFilter.js"; // TASKS.csv #2141; #3357 — the 3D View's Holes list rules (exact values, OR within a field)
 import { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js";
-import { desurveyHole, normalizeDesurveyMethod, DESURVEY_METHODS } from "./desurvey.js"; // TASKS.csv #3367 (desurvey.js imports nothing)
+import { desurveyHole, normalizeDesurveyMethod, DESURVEY_METHODS, stationsBend } from "./desurvey.js"; // TASKS.csv #3367 (desurvey.js imports nothing)
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
 export { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js"; // TASKS.csv #3159 — moved there for the startup code
 
@@ -38,18 +38,20 @@ export function planTraces(collars, survey, method) {
     const stations = by.get(String(c.hole_id ?? ""));
     if (!stations?.length || !finite(c)) continue;
     const t = desurveyHole({ ...c, z: Number.isFinite(c.z) ? c.z : 0 }, stations, method);
-    if (t.length > 1) { const path = t.map((q) => [q.x, q.y]); Object.defineProperty(path, "mds", { value: t.map((q) => q.md) }); out.set(String(c.hole_id), path); } // mds: #3858 — where an intercept lies along it
+    if (t.length > 1) { const path = t.map((q) => [q.x, q.y]); Object.defineProperty(path, "mds", { value: t.map((q) => q.md) }); Object.defineProperty(path, "bent", { value: stationsBend(stations) }) /* #4299 — one station is a straight line, whatever the method */; out.set(String(c.hole_id), path); } // mds: #3858 — where an intercept lies along it
   }
   planMemo.set(collars, { survey, method, out });
   return out;
 }
 // the sheet's line on how the traces were drawn (English: it is printed with the plan, as the grid caption is). surveyed / straight:
 // the drilled holes in the frame drawn each way; planned: planned holes shown; method: the project's desurvey method id
-export function traceCaption({ surveyed = 0, straight = 0, planned = 0, plannedDeviated = 0, method = null } = {}) { // plannedDeviated: #3602
+// TASKS.csv #4299 (Kendal review) — a hole with ONE survey station is a straight line from it, not a trace 'along the survey': `one` counts those apart from `surveyed` (the holes whose survey bends)
+export function traceCaption({ surveyed = 0, straight = 0, one = 0, planned = 0, plannedDeviated = 0, method = null } = {}) { // plannedDeviated: #3602
   const m = (DESURVEY_METHODS.find((x) => x.id === normalizeDesurveyMethod(method))?.label || "minimum curvature").toLowerCase();
   const parts = [];
-  if (surveyed && !straight) parts.push(`Traces along the downhole surveys (${m})`);
-  else if (surveyed) parts.push(`Traces along the downhole surveys (${m}); ${straight} hole(s) with no survey straight from the collar azimuth and dip`);
+  const noSurvey = `${straight} hole(s) with no survey straight from the collar azimuth and dip`, oneStation = `${one} hole(s) with one survey station straight from it`;
+  if (surveyed) parts.push([`Traces along the downhole surveys (${m})`, ...(one ? [oneStation] : []), ...(straight ? [noSurvey] : [])].join("; "));
+  else if (one) parts.push([oneStation, ...(straight ? [noSurvey] : [])].join("; "));
   else if (straight) parts.push("Traces straight from each collar's azimuth and dip (no downhole surveys)");
   // TASKS.csv #3602 — a planned hole with lift or drift is drawn along its planned trace (as the 3D view, sections and the rig export have it), not straight
   if (planned) parts.push(plannedDeviated >= planned ? "planned holes along their planned trace (lift / drift)" : plannedDeviated ? "planned holes along their planned trace where they have lift or drift, else straight from their design" : "planned holes straight from their design");
@@ -312,7 +314,7 @@ export function drillPlanGeometry(el, collars, traces = null) {
       [ax, ay] = toPx(p.x0, p.y0); [bx, by] = toPx(p.x1, p.y1);
       if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > w || Math.max(ay, by) < 0 || Math.min(ay, by) > h) continue;
     }
-    holes.push({ id: String(c.hole_id ?? ""), series: holeSeries(c.hole_id), ax, ay, bx, by, path, mds: t?.mds || null, length: Number(c.length) || 0 /* #3858 */, surveyed: !!t, inside: ax >= 0 && ax <= w && ay >= 0 && ay <= h });
+    holes.push({ id: String(c.hole_id ?? ""), series: holeSeries(c.hole_id), ax, ay, bx, by, path, mds: t?.mds || null, length: Number(c.length) || 0 /* #3858 */, surveyed: !!t, bent: !!t?.bent /* #4299 */, inside: ax >= 0 && ax <= w && ay >= 0 && ay <= h });
   }
   return { w, h, ppm, holes };
 }

@@ -55,6 +55,22 @@ function frameOf(format, legendW, credit, title = "") {
   const right = legendW > 0 ? legendW + GAP : 0, top = TOP + (titleLines(title, w - 2 * M) - 1) * TITLE_LINE;
   return { page: { w, h }, s, x: M, y: top, w: w - 2 * M - right, h: s.scale.y - 12 - top };
 }
+// TASKS.csv #4301 (Kendal review, #4292 7; design note 1.4) — 'Fill the page' took the page inside 10 mm margins, so the title ran along the frame's top line and the north arrow sat on the plan's easting labels.
+// The frame is now the room the page's furniture leaves: the sheets' own frame (under the title, above the scale bar and credit, beside a legend at the right), and an arrow in the frame's top band moves
+// just under the easting labels. A page with no title keeps the 10 mm rule (null). `legend`: a legend at the right-hand side narrows the frame by its width. -> { frame: { x, y, w, h }, north: { x, y } } | null
+export const NORTH_W = 54, NORTH_H = 70, EASTING_BAND = 24; // the arrow's fixed size (LayoutModule), and the plan's easting labels along the frame's top (DrillPlanElement)
+export function fillFrame({ format = null, credit = "", elements = [], selectedId = null }) {
+  const title = (elements || []).find((e) => e?.type === "title");
+  if (!title) return null;
+  const { w: pageW } = pagePx(format);
+  const legend = (elements || []).find((e) => e?.type === "legend" && e.id !== selectedId && (Number(e.x) || 0) >= pageW / 2 && Number(e.w) > 0);
+  const f = frameOf(format, legend ? Number(legend.w) : 0, credit, String(title.text || ""));
+  const frame = { x: f.x, y: f.y, w: Math.round(f.w), h: Math.round(f.h) };
+  return { frame, north: { x: Math.round(frame.x + frame.w - NORTH_W - 8), y: Math.round(frame.y + EASTING_BAND + 2) } };
+}
+// the arrow that sits in the frame's top band (over the easting labels) -> true: it is moved to fillFrame's north
+export const northInBand = (el, frame) => el?.type === "north" && (Number(el.x) || 0) + NORTH_W > frame.x && (Number(el.x) || 0) < frame.x + frame.w && (Number(el.y) || 0) < frame.y + EASTING_BAND && (Number(el.y) || 0) + NORTH_H > frame.y;
+
 const titleEl = (text, frame) => ({ id: "title", type: "title", x: M, y: 30, text, w: frame ? frame.page.w - 2 * M : 600 }); // #4268 — the page's width (was 600 px)
 const legendEl = (items, frame, idSuffix) => {
   if (!items?.length) return null;
