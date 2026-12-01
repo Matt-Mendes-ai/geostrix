@@ -16184,5 +16184,6 @@
   "Ticked columns are kept with each sample and offered as domains.": "Columnas de texto: una marcada se guarda en cada muestra y se ofrece como dominio en Estadísticas de leyes y Composición.",
   "A .qml styles an existing layer: use the .qml button on its card.": "Un .qml por sí solo no importa nada — use el botón .qml de la tarjeta de una capa para aplicarlo a una capa existente.",
   "Every reading has From = To ({n} rows): they import as points.": "Cada lectura tiene Desde = Hasta ({n} filas): son puntos en el testigo y se importan como puntos (el control de datos trata las lecturas pXRF como puntos de cribado).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: es una tabla, no una capa de mapa. Los puntos de muestreo con coordenadas (roca, suelo, sedimento) van en Geochem > Surface samples; las mediciones estructurales, en Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: es una tabla, no una capa de mapa. Los puntos de muestreo con coordenadas (roca, suelo, sedimento) van en Geochem > Surface samples; las mediciones estructurales, en Outcrop structures.",
+  "The NAD83 to NAD83(CSRS) shift is approximate (about 1 m).": "El desplazamiento de NAD83 a NAD83(CSRS) es aproximado (alrededor de 1 m)."
 }

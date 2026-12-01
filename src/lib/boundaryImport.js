@@ -9,7 +9,7 @@ import { guessEpsgFromPrjWkt } from "./reprojectMore.js"; // TASKS.csv #3590 // 
 // KML said nothing, another CRS read 'reprojected from EPSG:20351 to EPSG:28351' in bare codes, and the AGD84 datum-shift caveat was never
 // shown. One shape now: the CRS the file declared, by name, what was done, and the datum caveat when a datum shift was applied.
 export const crsLabel = (c) => { const n = crsName(Number(c)); return n ? `${n} (EPSG:${c})` : `EPSG:${c}`; };
-const withDatum = (note, ...codes) => { const d = codes.map((c) => datumNote(c)).find(Boolean); return d ? `${note}; ${String(d).replace(/\.\s*$/, "")}` : note; };
+const withDatum = (note, ...codes) => { const d = [datumNote(codes[0], codes[1]), ...codes.slice(1).map((c) => datumNote(c))].find(Boolean); return d ? `${note}; ${String(d).replace(/\.\s*$/, "")}` : note; }; // [0] with [1]: #4159
 import { t as tr } from "./i18n.js"; // TASKS.csv #1974 — the CRS notes in the interface language
 import { readsAsMineGrid, mineToProject, kmFromCollars, partsBox, isMineSource, mineSourceNote } from "./mineGrid.js"; // TASKS.csv #2586; isMineSource, mineSourceNote: #2684
 import { fileToLocal } from "./localGridTie.js"; // TASKS.csv #2587

@@ -169,8 +169,22 @@ export const REGISTRY = new Map(); // code -> { def, name }
   reg(2193, `+proj=tmerc +lat_0=0 +lon_0=173 +k=0.9996 +x_0=1600000 +y_0=10000000 ${GRS80_ZERO} +units=m +no_defs`, "NZGD2000 / New Zealand Transverse Mercator 2000");
 }
 
-// TASKS.csv #489 — a warning for CRSs whose datum shift to WGS 84 is an approximation (null for the rest).
-export function datumNote(epsg) {
+// TASKS.csv #4159 — original NAD83 (26909, 4269, 3005) and NAD83(CSRS) (3156, 4617, 3153) meet through WGS 84 by two approximations (a
+// null shift on one side, EPSG:1946 on the other): about 1.3 m in BC, while the real difference varies by place (NRCan's NTv2 grid, not
+// included; Matt chose the note). A conversion between the two says so; the transform is unchanged.
+const nadFrame = (c) => { const n = crsName(c) || ""; return /^NAD83\(CSRS/.test(n) ? "csrs" : /^NAD83($|[ /])/.test(n) ? "nad83" : null; };
+export function nadCsrsNote(a, b) {
+  const f = nadFrame(a), g = nadFrame(b);
+  return f && g && f !== g ? tr("The NAD83 to NAD83(CSRS) shift is approximate (about 1 m).") : null;
+}
+
+// TASKS.csv #489 — a warning for CRSs whose datum shift to WGS 84 is an approximation (null for the rest). #4159: with `to`, the
+// conversion's own caveat (NAD83 <-> NAD83(CSRS)) follows.
+export function datumNote(epsg, to) {
+  const n = datumNoteOf(epsg), p = to == null ? null : nadCsrsNote(epsg, to);
+  return n && p ? `${n} ${p}` : n || p;
+}
+function datumNoteOf(epsg) {
   const c = Number(epsg);
   if (c === 4267 || (c >= 26701 && c <= 26722)) {
     // TASKS.csv #299 — the shift itself. #489 sweep against PROJ: within ~12 m of PROJ's local choice in zones 9-12N, ~31 m in 7-8N, up to ~200 m

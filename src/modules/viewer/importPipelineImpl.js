@@ -15,7 +15,7 @@ import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
 import { errorNotice, notice, appendNotice } from "../../lib/notices.js"; // TASKS.csv #739 — caught errors show as errors whatever their wording
 import * as THREE from "three";
-import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName } from "../../lib/reproject.js";
+import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
 import { guessEpsgFromPrjWkt } from "../../lib/reprojectMore.js"; // TASKS.csv #3590
 import { surveyAzimuthDipAt, holeAttitudeAssumed } from "../../lib/desurvey.js"; // holeAttitudeAssumed: #2014
 import { fillMissingCollarZ, settleAssumedZ, zOptional } from "../../lib/collarElevation.js"; // TASKS.csv #2169; zOptional: #3955
@@ -733,6 +733,8 @@ export function makeImportPipeline(ctx, h) {
         if (unreprojectedCount) parts.push(tr("left {unreprojectedCount} row(s) unchanged{v}", { unreprojectedCount, v: badEpsgs.length ? tr(" (unrecognized EPSG:{badEpsgs})", { badEpsgs: badEpsgs.join("/") }) : tr(" (no source CRS given)") }));
         if (turned) parts.push(tr("turned {turned} grid azimuth(s) to the project grid (up to {maxTurn}°)", { turned, maxTurn: maxTurn.toFixed(2) }));
         reprojectNote = parts.length ? tr(" On import: {parts}.", { parts: parts.join("; ") }) : "";
+        const nc = okEpsgs.map((e) => nadCsrsNote(e, toEpsg)).find(Boolean); // TASKS.csv #4159
+        if (nc) reprojectNote += ` ${nc}`;
       }
       rows = rows.map(({ _rowEpsg, ...rest }) => rest);
       // TASKS.csv #2169 — collars with no elevation: the terrain at the collar, else the median collar elevation, else 0 m, flagged

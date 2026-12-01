@@ -22,7 +22,7 @@ import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4
 import CrsPicker from "../components/CrsPicker.jsx";
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
-import { crsName, isMetricProjectedEpsg, pointTransform, getProj4DefSync, isGeographicCrs, datumNote, crsAreaOf, loadEpsgRegistry, onEpsgRegistry } from "../lib/reproject.js"; // datumNote: #2467; area, registry: #3339
+import { crsName, isMetricProjectedEpsg, pointTransform, getProj4DefSync, isGeographicCrs, datumNote, nadCsrsNote, crsAreaOf, loadEpsgRegistry, onEpsgRegistry } from "../lib/reproject.js"; // datumNote: #2467; area, registry: #3339
 import { crsMapArea, inCrsArea, areaText } from "../lib/crsMapArea.js"; // TASKS.csv #3339
 import { trueNorthBearingInGridDeg } from "../lib/inversion.js";
 import { parseTableFile, toExportCsv } from "../lib/tabular.js";
@@ -109,7 +109,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     return run(async () => {
     const report = await reprojectProjectTo(to, { rotateAzimuths: rotate });
     if (report?.cancelled) { setMsg(null); return; } // #2620 — a section's unsaved lines were kept
-    setMsg({ ok: true, text: tr("{v} Undo history was cleared.", { v: reportText(report, `Moved the project from ${nameOf(from)} to ${nameOf(to)}`) }) });
+    const nc = nadCsrsNote(from, to); // TASKS.csv #4159
+    setMsg({ ok: true, text: tr("{v} Undo history was cleared.", { v: reportText(report, `Moved the project from ${nameOf(from)} to ${nameOf(to)}`) }) + (nc ? ` ${nc}` : "") });
     setNewCrs(null);
     });
   };
@@ -132,7 +133,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
       } catch { after = null; }
     }
     const report = await reprojectObjectTo({ kind: obj.kind, id: obj.id }, fromMine ? MINE_SOURCE : Number(objFrom), { rotateAzimuths: rotate });
-    const dn = fromMine ? "" : datumNote(objFrom) || datumNote(project.epsg); // TASKS.csv #2467 — the datum shift applied, said (AGD84 -> GDA94: EPSG's national fit, ~1 m)
+    const dn = fromMine ? "" : datumNote(objFrom, project.epsg) || datumNote(project.epsg); // with the project: #4159 // TASKS.csv #2467 — the datum shift applied, said (AGD84 -> GDA94: EPSG's national fit, ~1 m)
     const movedNote = before && after ? " " + tr("Its middle moved from {from} to {to}: {d}.", { from: eastNorth(before), to: eastNorth(after), d: distanceText(distanceM(before, after)) }) : ""; // TASKS.csv #3503
     setMsg({ ok: true, text: reportText(report, `${obj.label} moved from ${fromMine ? `the mine grid${fileGrid?.name ? ` (${fileGrid.name})` : ""}` : nameOf(objFrom)} into the project CRS, ${nameOf(project.epsg)}`) + movedNote + (dn ? ` ${dn}` : "") });
   });

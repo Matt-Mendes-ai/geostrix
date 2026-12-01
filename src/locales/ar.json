@@ -16184,5 +16184,6 @@
   "Ticked columns are kept with each sample and offered as domains.": "أعمدة نصية: يُحفظ العمود المحدَّد على كل عينة ويُعرض كمجال في إحصاءات المحتوى والتركيب.",
   "A .qml styles an existing layer: use the .qml button on its card.": "ملف ‎.qml وحده لا يستورد شيئًا — استخدم زر ‎.qml في بطاقة طبقة لتطبيقه على طبقة موجودة.",
   "Every reading has From = To ({n} rows): they import as points.": "لكل قراءة «من» = «إلى» ({n} صف): إنها نقاط على اللب وتُستورد نقاطاً (يعامل فحص البيانات قراءات pXRF كنقاط فرز).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: جدول وليس طبقة خريطة. نقاط العينات ذات الإحداثيات (صخور، تربة، رواسب) تُستورد من Geochem > Surface samples؛ والقياسات البنيوية من Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: جدول وليس طبقة خريطة. نقاط العينات ذات الإحداثيات (صخور، تربة، رواسب) تُستورد من Geochem > Surface samples؛ والقياسات البنيوية من Outcrop structures.",
+  "The NAD83 to NAD83(CSRS) shift is approximate (about 1 m).": "الإزاحة من NAD83 إلى NAD83(CSRS) تقريبية (نحو 1 م)."
 }
