@@ -5,6 +5,7 @@ import { computeBestIntercepts } from "./geochem.js";
 import { p90Cutoff } from "./drillPlan.js";
 import { gradeUnitLabel } from "./geochemColumns.js";
 import { fmtSig3 } from "./numberFormat.js";
+import { t as tr } from "./i18n.js"; // TASKS.csv #4303 — the key's cut-off line
 
 // The axis of an element's grade bars on the section: linear from 0 when its positive values span under two decades (as the strip log's
 // assayAxis), else log from its lowest positive value. -> { log, lo, hi }
@@ -40,10 +41,19 @@ export function sectionIntercepts(points, { cutoffs = {}, dilution = 2, minLengt
     if (cutoff == null) continue;
     const comps = computeBestIntercepts(rows, sym, u, { [sym]: u }, { cutoff, maxInternalDilution: dilution, minLength });
     const unit = gradeUnitLabel(sym, u);
-    comps.map((c) => ({ hole_id: c.hole_id, sym, from: Number(c.from), to: Number(c.to), length: Number(c.length), grade: Number(c.avgGrade), cutoff }))
+    comps.map((c) => ({ hole_id: c.hole_id, sym, from: Number(c.from), to: Number(c.to), length: Number(c.length), grade: Number(c.avgGrade), cutoff, unit, dilution /* unit, dilution: #4303, for the key */ }))
       .filter((c) => Number.isFinite(c.length) && Number.isFinite(c.grade))
       .map((c) => ({ ...c, gt: c.length * c.grade, text: `${c.length.toFixed(2)} m @ ${fmtSig3(c.grade)} ${unit} ${sym}` }))
       .sort((p, q) => q.gt - p.gt).slice(0, top).forEach((c) => out.push(c));
   }
   return out;
+}
+
+// TASKS.csv #4303 (sheet-fitting R5; Kendal review #4281) — the cut-off of the 'm @ grade' labels was printed nowhere (the box only said
+// 'Cu cut-off (P90)'): the key says it, one line per element drawn. intercepts: sectionIntercepts' list -> legend rows (none without one)
+export function interceptKeyRows(intercepts) {
+  const seen = new Map();
+  for (const c of intercepts || []) if (!seen.has(c.sym) && Number.isFinite(c.cutoff)) seen.set(c.sym, c);
+  if (!seen.size) return [];
+  return [[tr("Intercepts"), null, { heading: true }], ...[...seen.values()].map((c) => [tr("{sym} ≥ {c} {u}, ≤ {d} m dilution", { sym: c.sym, c: fmtSig3(c.cutoff), u: c.unit || "", d: c.dilution ?? 2 }), null, { note: true }])];
 }

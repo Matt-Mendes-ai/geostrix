@@ -26,6 +26,42 @@ export function legendBoxSize(items) {
   const content = Math.max(126, ...list.map((it) => (it?.[2]?.heading || it?.[2]?.ramp || it?.[2]?.image || it?.[2]?.note ? 0 : 28) + legendLabelW(it)));
   return { w: Math.ceil(content + 26), h: Math.ceil(16 + printPx(printPt.body) * 1.25 + 6 + list.reduce((a, it) => a + legendRowH(it), 0)) };
 }
+// TASKS.csv #4303 (sheet-fitting R5; Kendal review #4281) — a group stays in one column: its heading and every row up to the next heading are
+// one block when they fit a column (colH). The Cross-section sheet's key put the SWIR group's class '1' alone in a second column, beside the
+// copper key. A group taller than a column keeps the blocks of before (the heading with its first row, then row by row). A user's column
+// break (#3959) inside a group starts a new block there. -> [{ from, to, h, brk, whole }] (whole: a group kept together, which the legend
+// element wraps so the columns never split it)
+export function legendBlocks(list, heights, colH = Infinity) {
+  const blocks = [];
+  for (let i = 0; i < list.length;) {
+    const brk = startsColumn(list[i]);
+    if (list[i]?.[2]?.heading && i + 1 < list.length) {
+      let j = i + 1, h = heights[i];
+      while (j < list.length && !list[j]?.[2]?.heading && !(j > i + 1 && startsColumn(list[j]))) { h += heights[j]; j++; }
+      if (j - i > 2 && h <= colH) { blocks.push({ from: i, to: j, h, brk, whole: true }); i = j; continue; }
+      blocks.push({ from: i, to: i + 2, h: heights[i] + heights[i + 1], brk }); i += 2; continue;
+    }
+    blocks.push({ from: i, to: i + 1, h: heights[i], brk }); i++;
+  }
+  return blocks;
+}
+// the first k blocks poured into n columns of colH: the column reached (c), the height used in it, and the items shown
+function pourBlocks(blocks, colH, n, k = blocks.length) {
+  let c = 0, used = 0, shown = 0;
+  for (let j = 0; j < k; j++) {
+    if (used > 0 && (used + blocks[j].h > colH || blocks[j].brk)) { c++; used = 0; } // brk: #3959
+    if (c >= n) break;
+    used += blocks[j].h; shown = blocks[j].to; // a block taller than a column alone is drawn and clipped by the box
+  }
+  return { c, used, shown };
+}
+// the rows shown when they do not all fit: the note row needs its own room, in the last column or a column still empty after the rows
+function withNoteRoom(blocks, colH, n, shown, noteH) {
+  let k = blocks.findIndex((bl) => bl.to > shown);
+  if (k < 0) k = blocks.length;
+  for (; k > 0; k--) { const f = pourBlocks(blocks, colH, n, k); if (f.c < n - 1 || f.used + noteH <= colH) break; }
+  return k > 0 ? blocks[k - 1].to : 0;
+}
 // TASKS.csv #3395 (Matt: "we should have options to resize legend not only the width but also the height. And split the legend into columns")
 // — a legend with a height (boxH, page px) or a chosen column count (cols 1-4) is a box: its rows fill the columns top to bottom (a group
 // heading kept with its first row, a row never split), the columns share its width (boxW), and only what the box still cannot hold is
@@ -35,36 +71,18 @@ export const isLegendBox = (el) => Number(el?.h) > 0 || [1, 2, 3, 4].includes(Nu
 export function legendBoxFit(items, { boxW = null, boxH = null, cols = null, pageH = 794, y = 0, margin = 30, rowH, labelW, maxCols = 4, gap = 18, pad = 24, head = 40, noteH = 16 } = {}) {
   const list = items || [];
   const heights = list.map(rowH);
-  const blocks = []; // a heading with the row after it: a column never ends on a heading
-  for (let i = 0; i < list.length; i++) {
-    // TASKS.csv #3959 — brk: the block's first row starts a new column (the user's 'Start a new column here')
-    if (list[i]?.[2]?.heading && i + 1 < list.length) { blocks.push({ to: i + 2, h: heights[i] + heights[i + 1], brk: startsColumn(list[i]) }); i++; }
-    else blocks.push({ to: i + 1, h: heights[i], brk: startsColumn(list[i]) });
-  }
   const colH = Math.max(20, (Number(boxH) > 0 ? Number(boxH) : pageH - y - margin) - head);
-  // the first k blocks poured into columns of colH: the column reached (c), its height used, and the items shown in n columns
-  const fill = (n, k = blocks.length) => {
-    let c = 0, used = 0, shown = 0;
-    for (let j = 0; j < k; j++) {
-      if (used > 0 && (used + blocks[j].h > colH || blocks[j].brk)) { c++; used = 0; } // brk: #3959
-      if (c >= n) break;
-      used += blocks[j].h; shown = blocks[j].to; // a block taller than a column alone is drawn and clipped by the box
-    }
-    return { c, used, shown };
-  };
+  // a column never ends on a heading; #3959 brk: the user's 'Start a new column here'; #4303: a group that fits a column is one block
+  const blocks = legendBlocks(list, heights, colH);
+  const fill = (n, k = blocks.length) => pourBlocks(blocks, colH, n, k);
   const width = Number(boxW) > 0 ? Number(boxW) : null;
   const across = width ? Math.max(1, Math.floor((width - pad + gap) / (150 + gap))) : maxCols;
   let n = [1, 2, 3, 4].includes(Number(cols)) ? Number(cols) : 0;
   if (!n) { n = 1; while (n < Math.min(maxCols, across) && fill(n).shown < list.length) n++; }
   let shown = fill(n).shown;
-  if (shown < list.length) { // the note row needs its own room: in the last column, or a column still empty after the rows
-    let k = blocks.findIndex((bl) => bl.to > shown);
-    if (k < 0) k = blocks.length;
-    for (; k > 0; k--) { const f = fill(n, k); if (f.c < n - 1 || f.used + noteH <= colH) break; }
-    shown = k > 0 ? blocks[k - 1].to : 0;
-  }
+  if (shown < list.length) shown = withNoteRoom(blocks, colH, n, shown, noteH);
   const labelCol = Math.max(150, ...list.map((it) => 28 + labelW(it)));
-  return { cols: n, shown, left: list.length - shown, box: true, colW: width ? (width - pad - gap * (n - 1)) / n : labelCol };
+  return { cols: n, shown, left: list.length - shown, box: true, colW: width ? (width - pad - gap * (n - 1)) / n : labelCol, blocks };
 }
 export function legendFit(items, { x = 0, y = 0, pageW = 1123, pageH = 794, margin = 30, rowH, labelW, maxCols = 4, gap = 18, pad = 24, head = 40 } = {}) {
   const list = items || [];
@@ -75,14 +93,27 @@ export function legendFit(items, { x = 0, y = 0, pageW = 1123, pageH = 794, marg
   const colW = Math.max(150, ...list.map((it) => 28 + labelW(it)));
   const across = Math.max(1, Math.floor((pageW - x - margin - pad + gap) / (colW + gap)));
   const want = Math.min(maxCols, Math.max(1, Math.ceil(total / room)));
-  const cols = Math.min(want, across);
-  const cap = cols * (room - head);
-  let used = 0, shown = 0;
-  for (; shown < list.length; shown++) { if (used + heights[shown] > cap) break; used += heights[shown]; }
-  if (shown === list.length) return { cols, shown, left: 0 };
-  // room for the note row: drop rows until it fits (and never end on a group heading)
-  const noteH = 16;
-  while (shown > 0 && used + noteH > cap) { shown--; used -= heights[shown]; }
-  while (shown > 0 && list[shown - 1]?.[2]?.heading) { shown--; }
-  return { cols, shown, left: list.length - shown };
+  // TASKS.csv #4303 — the rows poured into the columns as blocks (a group that fits a column is one block), as the element draws them: one
+  // more column when the groups need it, within the room
+  const colH = room - head, blocks = legendBlocks(list, heights, colH);
+  let cols = Math.min(want, across);
+  while (cols < Math.min(maxCols, across) && pourBlocks(blocks, colH, cols).shown < list.length) cols++;
+  let shown = pourBlocks(blocks, colH, cols).shown;
+  if (shown === list.length) return { cols, shown, left: 0, blocks };
+  shown = withNoteRoom(blocks, colH, cols, shown, 16); // room for the note row (a column never ends on a group heading: blocks)
+  return { cols, shown, left: list.length - shown, blocks };
+}
+// TASKS.csv #4303 — the legend element's rows ([i] or [heading, first row], as it pairs them) gathered by the fit's blocks: a whole group is
+// one chunk, drawn in one wrapper the columns do not split. -> [{ whole, rows: [[i] | [i, i + 1]] }]
+export function rowChunks(rowsOf, blocks) {
+  const whole = new Map((blocks || []).filter((b) => b.whole).map((b) => [b.from, b.to]));
+  const out = [];
+  for (let k = 0; k < rowsOf.length;) {
+    const to = whole.get(rowsOf[k][0]);
+    if (to == null) { out.push({ whole: false, rows: [rowsOf[k++]] }); continue; }
+    const rows = [];
+    while (k < rowsOf.length && rowsOf[k][0] < to) rows.push(rowsOf[k++]);
+    out.push({ whole: true, rows });
+  }
+  return out;
 }

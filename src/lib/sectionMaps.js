@@ -8,6 +8,7 @@
 //     picture's own colours, its transparent colour skipped), as spans; a raster with a legend (Macrostrat's) names its units by colour.
 // The overview pane draws the same layers under the section line, as small pictures made in the main window (one per layer, over the pane's
 // extent). Which layers show is the section's own choice (labels.maps, saved with it), else the layers visible in Maps.
+import { rampRows } from "./sectionLegend.js"; // TASKS.csv #4303 — a value grid's band keyed as five value swatches
 export const STRIP_MAX = 400, STRIP_MIN = 50, LEGEND_TOL = 24;
 
 const isHex = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
@@ -151,6 +152,8 @@ export const shortCredit = (credit) => (credit ? String(credit).split(/\.\s/)[0]
 export function creditsOf(layers) { return [...new Set((layers || []).map((l) => shortCredit(l.credit)).filter(Boolean))]; }
 
 // the key's rows for the shown layers: "<layer>: <unit>" with its colour, each once (groupSectionLegend groups them under the layer's name)
+// TASKS.csv #4303 (Kendal review #4281) — a value grid's band names no unit: three viridis bands along the ground line had no key, beside a
+// SWIR key in the same colours. Such a band is keyed by its colour bar (l.ramp, from the build) as five value swatches, as a model's ramp is
 export function mapKeyRows(maps, chosen, max = 30) {
   const out = [];
   for (const l of shownMapLayers(maps, chosen)) {
@@ -159,6 +162,7 @@ export function mapKeyRows(maps, chosen, max = 30) {
       if (!s.label || seen.has(s.label) || seen.size >= max) continue;
       seen.add(s.label); out.push([`${l.name}: ${s.label}`, s.colour]);
     }
+    if (!seen.size && l.ramp && l.spans?.length) { const name = String(l.keyName || l.name).replace(/: /g, " – "); for (const [v, c] of rampRows(l.ramp)) out.push([`${name}: ${v}`, c]); }
   }
   return out;
 }
