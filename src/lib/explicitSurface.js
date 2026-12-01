@@ -343,7 +343,53 @@ export function trendInPlane(trend, F) {
 
 // extent (TASKS.csv #2921): "box" (the inputs' extent plus the margin, a rectangle: 66-70 % of a seeded top on the WA iron block was
 // extrapolation) or "hull" (the inputs' outline plus the margin: the mesh is cut there, and the extrapolated share counts only what is kept)
-export function fitExplicitSurface(points, { margin = null, marginBasis = "short", resolution = 80, groundAt = null, mergeTol = 0.5, frame = "auto", trend = null, extent = "box" } = {}) {
+export function fitExplicitSurface(points, opts = {}) {
+  return opts.follow ? fitBelowGround(points, opts) : fitSurface(points, opts);
+}
+
+// TASKS.csv #4258 (Kendal review, Modelling A) — 'Follow the terrain': a base of cover or weathering picked 3 to 16 m down five holes came out
+// above the ground over 57 % of its rectangle and 62 m deep elsewhere, because the elevations were interpolated, not the depths. Here each
+// input becomes its depth below the ground, the depth is fitted over the map, and each vertex hangs that far under the terrain (never above
+// it: a negative depth is taken at the ground). groundAt is the ground, not a cut; vertices off the terrain are dropped. The fit's figures
+// (leave-one-out, relief, overshoot) are then in metres of depth.
+function fitBelowGround(points, { groundAt, ...opts }) {
+  if (!groundAt) throw new Error(tr("Follow the terrain needs a terrain."));
+  const deep = [];
+  let off = 0;
+  for (const p of points) { const g = groundAt(p.x, p.y); if (Number.isFinite(g)) deep.push({ ...p, z: g - p.z }); else off++; }
+  const fewer = () => new Error(tr("Fewer than 3 inputs lie over the terrain."));
+  if (deep.length < 3) throw fewer();
+  const res = fitSurface(deep, { ...opts, frame: "map", groundAt: null });
+  // the spline swings between close inputs that disagree (two holes of a pad: 54 m deep from picks 6 to 16 m down): a depth is held within
+  // the inputs' own range, and how much of the surface that touched is said
+  // an input above the ground (the terrain and the collars disagree) does not set the floor: held at 0 m the surface lies in the terrain's own
+  // faces and flickers through it
+  let lo = Infinity, hi = -Infinity;
+  for (const p of deep) { if (p.z > 0) lo = Math.min(lo, p.z); hi = Math.max(hi, p.z); }
+  if (!Number.isFinite(lo)) lo = 0;
+  hi = Math.max(lo, hi);
+  const P = res.positions, nv = P.length / 3, keep = new Int32Array(nv).fill(-1), pos = [];
+  let held = 0;
+  for (let k = 0; k < nv; k++) {
+    const g = groundAt(P[3 * k], P[3 * k + 1]);
+    if (!Number.isFinite(g)) continue;
+    const d = P[3 * k + 2], dd = Math.min(hi, Math.max(lo, d));
+    if (Math.abs(dd - d) > 0.05) held++;
+    keep[k] = pos.length / 3; pos.push(P[3 * k], P[3 * k + 1], g - dd);
+  }
+  const idx = [];
+  for (let t = 0; t < res.indices.length; t += 3) {
+    const a = keep[res.indices[t]], b = keep[res.indices[t + 1]], c = keep[res.indices[t + 2]];
+    if (a >= 0 && b >= 0 && c >= 0) idx.push(a, b, c);
+  }
+  if (!idx.length) throw fewer();
+  const warnings = [...res.warnings];
+  if (off) warnings.push(tr("{n} input(s) off the terrain were left out.", { n: off }));
+  if (held) warnings.push(tr("{p} % held within the inputs' depths ({a} to {b} m).", { p: Math.max(1, Math.round((100 * held) / nv)), a: lo.toFixed(1), b: hi.toFixed(1) }));
+  return { ...res, positions: Float64Array.from(pos), indices: Uint32Array.from(idx), warnings, follow: { lo, hi, heldPct: (100 * held) / nv }, groundCut: 0 };
+}
+
+function fitSurface(points, { margin = null, marginBasis = "short", resolution = 80, groundAt = null, mergeTol = 0.5, frame = "auto", trend = null, extent = "box" } = {}) {
   const warnings = [];
   const pts = [];
   for (const p of points) if (!pts.some((q) => dist3(p, q) < mergeTol)) pts.push(p); // a repeated pick is one constraint
@@ -362,7 +408,7 @@ export function fitExplicitSurface(points, { margin = null, marginBasis = "short
       if (Math.hypot(uvw[i][0] - uvw[j][0], uvw[i][1] - uvw[j][1]) < mergeTol) { keep[j] = false; conflicts++; worst = Math.max(worst, Math.abs(uvw[i][2] - uvw[j][2])); }
     }
   }
-  if (conflicts) warnings.push(tr("{n} point(s) straight above or below another point (up to {d} m apart) were left out: one surface cannot pass through both. If the surface really folds back, model it as two surfaces.", { n: conflicts, d: worst.toFixed(1) }));
+  if (conflicts) warnings.push(tr("{n} point(s) straight above or below another point (up to {d} m apart) were left out: one surface cannot pass through both.", { n: conflicts, d: worst.toFixed(1) }));
   const used = pts.filter((_, i) => keep[i]);
   uvw = uvw.filter((_, i) => keep[i]);
   // collinear in the plane (e.g. one section line only): the surface is not defined sideways
@@ -442,7 +488,7 @@ export function fitExplicitSurface(points, { margin = null, marginBasis = "short
     quality.beyondPct = kept ? (100 * outside) / kept : 0;
     if (quality.overshootM > Math.max(10, 0.2 * (wmax - wmin))) {
       const [x, y] = quality.overshootAt;
-      warnings.push(tr("Check the inputs near E {e}, N {n}: between them the surface swings {d} m beyond them, usually two inputs that disagree (a pick and a section line, or a pick on the wrong contact). The leave-one-out figure names the worst one.", { d: quality.overshootM.toFixed(0), e: x.toFixed(0), n: y.toFixed(0) }));
+      warnings.push(tr("Check the inputs near E {e}, N {n}: between them the surface swings {d} m beyond them, usually two inputs that disagree. The leave-one-out figure names the worst one.", { d: quality.overshootM.toFixed(0), e: x.toFixed(0), n: y.toFixed(0) }));
     }
     if (!quality.looSkipped) {
       const e = thinPlateLoo(UA, VA, W); // #881: in the trend's coordinates

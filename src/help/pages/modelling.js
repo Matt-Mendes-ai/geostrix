@@ -307,7 +307,7 @@ export default [
       { says: "Leave-one-out: each input predicted from the others misses by 4.2 m RMS, worst 11 m (NB23-012).", more: "How well the inputs predict each other.", do: "Check the worst input first: often a mis-picked or mislabelled contact." },
       { says: "Weak between the picks (leave-one-out 131.3 m).", more: "The miss is larger than the picks' own relief: they do not fix the surface between them.", do: "Add picks between them, or a dip guide." }, // TASKS.csv #4207
       { says: "2 close pair(s) of picks tilt it.", more: "Picks closer than two cells (two holes from one pad) that differ in height tilt the surface between them.", do: "Average each pair, or drop one." },
-      { says: "In 18 % of them the base is above the top (the surfaces cross: most often beyond the picks, where both are extrapolated).", more: "From Thickness between top and base: the unit's top and base cross.", do: "Shorten Extend beyond picks, or add picks where they cross." },
+      { says: "In 18 % of them the base is above the top (the surfaces cross).", more: "From Thickness between top and base: the unit's top and base cross, most often beyond the picks, where both are extrapolated.", do: "Shorten Extend beyond picks, or add picks where they cross." },
     ],
     howto: { folded: true,
       sample: "Harry",
