@@ -39,10 +39,10 @@ test("the export check lists the pages by name, the open page from its live elem
 
 test("wired: Fill the page sends the plan to the back; the export asks about a hidden credit; keys in every language", () => {
   const l = read("../src/modules/LayoutModule.jsx");
-  assert.match(l, /updateSelected\(\{ x: 10 \* PX_PER_MM, y: 10 \* PX_PER_MM, w: A4\.w - 20 \* PX_PER_MM, h: A4\.h - 20 \* PX_PER_MM \}\); reorderSelected\("back"\);/);
+  assert.match(l, /updateSelected\(fit \? fit\.frame : \{ x: 10 \* PX_PER_MM, y: 10 \* PX_PER_MM, w: A4\.w - 20 \* PX_PER_MM, h: A4\.h - 20 \* PX_PER_MM \}\);[^\n]*reorderSelected\("back"\);/); // #4301: the room the furniture leaves, else 10 mm
   assert.match(l, /const hidden = pagesWithHiddenCredit\(toCheck, activeLayoutPageId, elements\);/);
   for (const k of [
-    "The frame fills the page inside 10 mm margins, behind the title, north arrow, scale bar, title block and credit.",
+    "The frame fills the room the title, scale bar and credit leave, behind them.",
     "Send the element over \"{page}\"'s data credit to the back (or move it) so the data owner is credited. Export without the credit?",
     "Send the elements over the data credit of {n} pages ({list}) to the back (or move them) so the data owner is credited. Export without the credit?",
   ]) for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lang}.json`))[k], `${lang}: ${k.slice(0, 40)}`);
