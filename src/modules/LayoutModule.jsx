@@ -77,6 +77,7 @@ import { groupSectionLegend } from "../lib/sectionLegend.js"; // TASKS.csv #1127
 import { firstLegendGroups, rankLegendGroups, legendGroupCount } from "../lib/legendGroups.js"; // rank / count: #1482 // TASKS.csv #1224
 import { numericLayerLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv #1482 — the RQD / recovery / SG / mag susc ramps
 import { geophysLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv #2878
+import { rastersOfView } from "../lib/shownRasters.js"; // TASKS.csv #4304 — the rasters a viewport drew
 import { frameTest, samplesInFrame, mapLayersInFrame } from "../lib/legendFrame.js"; // TASKS.csv #2134
 import { LAYOUT_FONTS, LAYOUT_FONT_TYPES, LAYOUT_DEFAULT_FONT, layoutFontStack, pageFont, withPageFont } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
@@ -1334,7 +1335,8 @@ export default function LayoutModule() {
   // full unit list, since that list can grow after the theme was saved) to build the item list.
   // TASKS.csv #1633 — frameHoles (holesInFrame of the bound frame, or null): only the holes the frame shows give categories
   // perGroup (TASKS.csv #3021): the codes listed per layer, a number or "all" (the legend's codesPerLayer; 12 by default, as before)
-  const legendFromView = (theme, { frameHoles = null, frame = null, perGroup = 12, orders = null } = {}) => { // orders: #3130
+  const legendFromView = (theme, { frameHoles = null, frame = null, perGroup = 12, orders = null, shown = null } = {}) => { // orders: #3130; shown: #4304 (the viewport's shownRasters)
+    const viewRasters = rastersOfView(rasters, shown); // TASKS.csv #4304 — the rasters the capture drew (an older viewport: those shown now, as before)
     // TASKS.csv #2134 — the frame filters the surface samples and the map layers too: none inside drops the group, and the media /
     // classes are those found inside
     const sampleGroup = (() => {
@@ -1361,7 +1363,7 @@ export default function LayoutModule() {
       ...assayLegendGroups({ withNote: true /* #3588 (2) */, assays: inFrame(assays), assayElements, assayVisible: theme.assayVisible !== false, assayDisplayElements: theme.assayDisplayElements || (theme.assayDisplayElement ? [theme.assayDisplayElement] : []), assayStyle: theme.assayStyle || {}, displayUnits: project?.displayUnits /* #3236 */ }),
       // #2794 — score maps (Targeting's overlays sent to the map) as their ramp, as the 3D legend has them (#2670); #2860 — a picture raster
       // (colours, no values, no colour bar attached) by name, where it was left out and a view of pictures only gave a grey 'Item' row
-      ...voxelLegendGroups(voxelModels), ...rasterLegendGroups((rasters || []).filter((r) => !isScoreRaster(r)), { pictureNote: tr("picture: colours only, no values") }), ...scoreRasterLegendGroups(rasters), // #1236
+      ...voxelLegendGroups(voxelModels), ...rasterLegendGroups(viewRasters.filter((r) => !isScoreRaster(r)), { pictureNote: tr("picture: colours only, no values") }), ...scoreRasterLegendGroups(viewRasters), // #1236; viewRasters: #4304
       // TASKS.csv #2472 (review #2325) — the custom layers the view draws (a stratigraphic unit, a gamma log): the 3D legend lists them and
       // the sheet's did not; the same builder, its rows narrowed to the frame's holes
       ...customLegendGroups(frameHoles ? customLayers.map((l) => ({ ...l, rows: inFrame(l.rows) })) : customLayers, theme.customVisible || viewerUiState?.customVisible || {}, theme.layerStyles || viewerUiState?.layerStyles || {}),
@@ -1410,9 +1412,9 @@ export default function LayoutModule() {
     const theme = themes.find((t) => t.id === vp.themeId) || (!vp.themeId && vp.viewState ? { ...vp.viewState, name: tr("the current view") } : null);
     if (!theme) { say(tr("Rebind this viewport to a theme in its panel, or resave the theme, then sync again: its saved theme is gone (renamed or deleted).")); return; }
     const frameHoles = holesInFrame(vp, collars); // #1633 — a top-down true-scale frame: what it shows; else the whole view
-    const { groups, items } = legendFromView(theme, { frameHoles, frame: frameTest(vp), perGroup: perGroup ?? legend.codesPerLayer ?? (isLegendBox(legend) ? "all" : 12) /* #3395 — a sized box shows what fits */, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, legendId) /* #3130 */ }); // frame: #2134; perGroup: #3021
+    const { groups, items } = legendFromView(theme, { frameHoles, frame: frameTest(vp), perGroup: perGroup ?? legend.codesPerLayer ?? (isLegendBox(legend) ? "all" : 12) /* #3395 — a sized box shows what fits */, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, legendId) /* #3130 */, shown: vp.shownRasters /* #4304 */ }); // frame: #2134; perGroup: #3021
     if (!items.length && auto && legend.autoLoad) { setElementsQuietly((els) => els.filter((el) => el.id !== legendId)); return; } // #4227 (12b) — nothing in the view has a legend: no empty box
-    if (!items.length) { setElements((els) => els.map((el) => el.id === legendId ? { ...el, ...stamp([]) } : el)); setSyncNotice(tr("Nothing that view shows has a legend: no visible category layer, assay classes, block model, surface samples, map layer or boundary.")); return; }
+    if (!items.length) { setElements((els) => els.map((el) => el.id === legendId ? { ...el, ...stamp([]) } : el)); setSyncNotice(tr("Nothing that view shows has a legend: no category layer, assay classes, block model, surface samples, map layer, raster or boundary.") /* #4304: rasters too */); return; }
     setElements((els) => els.map((el) => el.id === legendId ? { ...el, ...stamp(items), loadedGroups: groups.map((g) => g.label) /* #3130 */ } : el));
     setSyncNotice(tr(groups.length === 1 ? "Loaded {n} legend group from \"{name}\"." : "Loaded {n} legend groups from \"{name}\".", { n: groups.length, name: theme.name })
       + (frameHoles ? tr(" Categories from the {h} of {all} holes inside the frame.", { h: frameHoles.size, all: collars.length }) : "")

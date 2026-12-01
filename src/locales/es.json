@@ -5662,7 +5662,7 @@
   "GeoPackage export: unsupported geometry type \"{type}\".": "Exportación GeoPackage: tipo de geometría no admitido «{type}».",
   "Structural zones": "Zonas estructurales",
   "Intensity (optional)": "Intensidad (opcional)",
-  "Nothing that view shows has a legend: no visible category layer, assay classes, block model, surface samples, map layer or boundary.": "Nada de lo que muestra esa vista tiene leyenda: ninguna capa de categorías, clases de ensaye, modelo de bloques, muestras de superficie, capa de mapa ni límite visible.",
+  "Nothing that view shows has a legend: no category layer, assay classes, block model, surface samples, map layer, raster or boundary.": "Nada de lo que muestra esa vista tiene leyenda: ninguna capa de categorías, clases de ensaye, modelo de bloques, muestras de superficie, capa de mapa, ráster ni límite.",
   "Loaded {n} legend group from \"{name}\".": "Se cargó {n} grupo de leyenda de «{name}».",
   "Loaded {n} legend groups from \"{name}\".": "Se cargaron {n} grupos de leyenda de «{name}».",
   "Colour scale": "Escala de colores",

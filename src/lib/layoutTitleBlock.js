@@ -129,7 +129,7 @@ export function parseTemplateFile(text, fallbackName = "Template") {
 // is left out, and a viewport keeps its frame, place, size and settings but not its picture or the camera that took it, so
 // it shows '(not rendered yet)' until a refresh draws it from the project it is loaded into. Logos and pictures the user
 // added stay. Links to a left-out element are cleared. -> { elements, dropped (snapshots left out), cleared (viewport pictures) }
-const VIEWPORT_CAPTURE = ["src", "worldHeightAtTarget", "cameraAzimuthDeg", "targetWorld", "viewState", "samplesUnplaced", "markHole", "refreshing", "planView", "capturedFixedScale"];
+const VIEWPORT_CAPTURE = ["src", "worldHeightAtTarget", "cameraAzimuthDeg", "targetWorld", "viewState", "samplesUnplaced", "markHole", "refreshing", "planView", "capturedFixedScale", "shownRasters" /* #4304 */];
 export const isDataSnapshot = (el) => el?.type === "image" && !!(el.sectionTabId || el.planMap || el.worldWidthAtCaptureM || el.legendItems?.length || el.depthHeightAtCaptureM);
 // TASKS.csv #3709 — what described ONE picture goes with it. A template saved from a section sheet kept that section's scale bar (marked 200 m, so 275 m long at the next section's scale), its 'Looking N' label and its legend, all
 // linked to nothing: the next section sat beside two legends and a bar that measured 27 % short. Left as the starter page has them, the next picture ties to them (tieStarterFurniture): the bar back to its untouched 100 m,

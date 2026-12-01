@@ -5662,7 +5662,7 @@
   "GeoPackage export: unsupported geometry type \"{type}\".": "تصدير GeoPackage: نوع هندسة غير مدعوم «{type}».",
   "Structural zones": "النطاقات البنيوية",
   "Intensity (optional)": "الشدة (اختياري)",
-  "Nothing that view shows has a legend: no visible category layer, assay classes, block model, surface samples, map layer or boundary.": "لا شيء مما يعرضه ذلك العرض له مفتاح: لا طبقة فئات ظاهرة ولا فئات تحليل ولا نموذج كتل ولا عينات سطحية ولا طبقة خريطة ولا حدود.",
+  "Nothing that view shows has a legend: no category layer, assay classes, block model, surface samples, map layer, raster or boundary.": "لا شيء مما يعرضه ذلك العرض له مفتاح: لا طبقة فئات ولا فئات تحليل ولا نموذج كتل ولا عينات سطحية ولا طبقة خريطة ولا صورة نقطية ولا حدود.",
   "Loaded {n} legend group from \"{name}\".": "حُمّل {n} مجموعة مفتاح من «{name}».",
   "Loaded {n} legend groups from \"{name}\".": "حُمّلت {n} مجموعات مفتاح من «{name}».",
   "Colour scale": "مقياس الألوان",
