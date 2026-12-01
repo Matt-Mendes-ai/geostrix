@@ -62,7 +62,7 @@ export function buildLayer(parsed, { sourceName, projectEpsg, qml, sourceOverrid
     crsNote = `brought into the local grid through its tie to EPSG:${tie.epsg} (from EPSG:${src})`;
   } else if (src && dst && src !== dst && getProj4DefSync(src) && getProj4DefSync(dst)) {
     transform = (x, y) => { const r = reprojectXY(x, y, src, dst); return r ? [r.x, r.y] : [x, y]; };
-    const datum = datumNote(src); // #1244 — NAD27 and the like: how good the shift is
+    const datum = datumNote(src, dst); // #1244 — NAD27 and the like: how good the shift is; with dst, NAD83 <-> CSRS (#4159)
     crsNote = `reprojected ${crsLabel(src)} → ${crsLabel(dst)}${datum ? ` ⚠ ${datum}` : ""}`; // names: #2774
   } else if (src && dst && src !== dst) {
     crsNote = `source ${crsLabel(src)} could not be reprojected — assumed to already match ${crsLabel(dst)}`;

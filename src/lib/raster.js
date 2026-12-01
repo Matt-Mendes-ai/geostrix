@@ -24,7 +24,7 @@ import { sideFileCrs } from "./geosoftXml.js"; // sideFileCrs: #4277
 import GeoTIFF, { fromArrayBuffer } from "geotiff"; // GeoTIFF.fromSource: #1351
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { f32ToB64, b64ToF32 } from "./inversion.js"; // TASKS.csv #326 — compact grid values
-import { getProj4Def, getProj4DefSync, reprojectXY, isGeographicCrs, isMetricProjectedEpsg } from "./reproject.js";
+import { getProj4Def, getProj4DefSync, reprojectXY, isGeographicCrs, isMetricProjectedEpsg, nadCsrsNote } from "./reproject.js"; // nadCsrsNote: #4159
 import { reprojectGrid, reprojectImageRGBA, bilinearSample, guessEpsgFromPrjWkt } from "./reprojectMore.js"; // TASKS.csv #3590 // isGeographicCrs: #1862; isMetricProjectedEpsg: #2127
 import { arrMin, arrMax, percentileSorted } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); #740 percentileSorted
 import { fillNoData, noDataNote } from "./demFill.js"; // TASKS.csv #421
@@ -1008,7 +1008,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
     // NAD83(CSRS) / UTM 9N moves every node by the same 1.3 m) is moved, not resampled: resampling keeps only its picture (#326), and a contractor's
     // grids, once their .gi was read, lost their values for a metre
     bbox = [parsed.bbox[0] + shift.dx, parsed.bbox[1] + shift.dy, parsed.bbox[2] + shift.dx, parsed.bbox[3] + shift.dy];
-    crsNote = " " + tr("Moved {d} into EPSG:{dst}; values kept.", { d: isMetricProjectedEpsg(projEpsg) ? `${(Math.round(Math.hypot(shift.dx, shift.dy) * 10) / 10).toLocaleString()} m` : sizeText(Math.hypot(shift.dx, shift.dy), projEpsg), src: srcEpsg, label: srcLabelTr, dst: projEpsg });
+    crsNote = " " + tr("Moved {d} into EPSG:{dst}; values kept.", { d: isMetricProjectedEpsg(projEpsg) ? `${(Math.round(Math.hypot(shift.dx, shift.dy) * 10) / 10).toLocaleString()} m` : sizeText(Math.hypot(shift.dx, shift.dy), projEpsg), src: srcEpsg, label: srcLabelTr, dst: projEpsg }) + (nadCsrsNote(srcEpsg, projEpsg) ? ` ${nadCsrsNote(srcEpsg, projEpsg)}` : ""); // #4159
   } else if (srcEpsg && projEpsg && srcEpsg !== projEpsg) {
     const fromDef = getProj4DefSync(srcEpsg), toDef = getProj4DefSync(projEpsg);
     if (fromDef && toDef && parsed.pixels) {
@@ -1017,7 +1017,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
       const rp = await reprojectPictureOffThread({ xmin, ymin, xmax, ymax, width, height, data }, fromDef, toDef, keepDetail); // #3188 — in the import worker
       bbox = rp.bbox; px = rp;
       dataUrl = rp.dataUrl;
-      crsNote = ` Reprojected from EPSG:${srcEpsg} (${srcLabel}) into the project's EPSG:${projEpsg} on import — the numbers of its corner changed by ${sizeText(Math.hypot(rp.bbox[0] - xmin, rp.bbox[1] - ymin), projEpsg)} as a result.`;
+      crsNote = ` Reprojected from EPSG:${srcEpsg} (${srcLabel}) into the project's EPSG:${projEpsg} on import — the numbers of its corner changed by ${sizeText(Math.hypot(rp.bbox[0] - xmin, rp.bbox[1] - ymin), projEpsg)} as a result.${nadCsrsNote(srcEpsg, projEpsg) ? ` ${nadCsrsNote(srcEpsg, projEpsg)}` : ""}`; // #4159
     } else {
       crsNote = ` Warning: ${srcLabel} says EPSG:${srcEpsg}, which doesn't match the project's EPSG:${projEpsg}, but ${!parsed.pixels ? "this raster's pixels couldn't be re-sampled" : `EPSG:${!fromDef ? srcEpsg : projEpsg} isn't one GeoStrix can reproject`} — it was imported at its own raw coordinates, so it will NOT line up with your drillholes.`;
     }
