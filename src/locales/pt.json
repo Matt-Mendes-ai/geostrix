@@ -5349,7 +5349,7 @@
   "Dismiss message": "Dispensar mensagem",
   "Editing Layout viewport — drag to orbit, scroll to zoom": "Editando a janela de visualização da Prancha — arraste para orbitar, role para zoom",
   "Update Viewport & Return to Layout": "Atualizar janela de visualização e voltar à Prancha",
-  "Drag a rectangle to zoom in — right-click to cancel": "Arraste um retângulo para aproximar — clique direito para cancelar",
+  "Drag a rectangle to zoom; right-click cancels": "Arraste um retângulo para aproximar; clique direito cancela",
   "Hide {holeId}": "Ocultar {holeId}",
   "{label} menu": "Menu de {label}",
   "Hide layer": "Ocultar camada",
@@ -9803,7 +9803,7 @@
   " Downloads one more band.": " Baixa uma banda a mais.",
   "2. Feature": "2. Feição",
   "{v} @ {azimuth}° grid, {h} in plan (Δelev {v2}{vert} m)": "{v} @ {azimuth}° de quadrícula, {h} em planta (Δelev {v2}{vert} m)",
-  "Zoom to the holes (to include everything shown: right-click the view, Zoom to fit all)": "Zoom nos furos (para incluir tudo o que está visível: clique com o botão direito na vista, Enquadrar tudo)",
+  "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom nos furos (tudo: clique direito, Enquadrar tudo)",
   "1 label left out: no room": "1 rótulo omitido: sem espaço",
   "{n} labels left out: no room": "{n} rótulos omitidos: sem espaço",
   "The interval layers and assay elements shown in StrixViewer are offered here: turn one on there (Recovery %, or an element under Assays) to colour the plan by it": "Aqui são oferecidas as camadas de intervalos e os elementos de análise mostrados no StrixViewer: ative um lá (Recuperação %, ou um elemento em Análises) para colorir a planta por ele",
@@ -14931,7 +14931,7 @@
   "A bar beside the trace, its length following the value": "Uma barra ao lado do traço, com comprimento segundo o valor",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "Ampliar (ou a roda); mova com o botão do meio ou Espaço + arrastar",
   "Fit the whole section (or double-click empty ground)": "Ajustar toda a seção (ou clique duplo em área vazia)",
-  "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "Vista de cima, norte para cima (T). Também B: de baixo; N, S, E, W: na horizontal, desse lado",
+  "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista de cima, norte para cima (T). B: de baixo; N, S, E, W: na horizontal",
   "Bottom view (B)": "Vista de baixo (B)",
   "Oriented fault picks": "Medidas de falha orientadas",
   "Logged fault intervals": "Intervalos de falha descritos",
@@ -16184,5 +16184,7 @@
   "Ticked columns are kept with each sample and offered as domains.": "Colunas de texto: uma marcada fica em cada amostra e é oferecida como domínio em Estatísticas de teores e Composição.",
   "A .qml styles an existing layer: use the .qml button on its card.": "Um .qml sozinho não importa nada — use o botão .qml no cartão de uma camada para aplicá-lo a uma camada existente.",
   "Every reading has From = To ({n} rows): they import as points.": "Cada leitura tem De = Até ({n} linhas): são pontos no testemunho e são importadas como pontos (o controle de dados trata leituras pXRF como pontos de triagem).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: é uma tabela, não uma camada de mapa. Pontos de amostragem com coordenadas (rocha, solo, sedimento) vão em Geochem > Surface samples; medidas estruturais, em Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: é uma tabela, não uma camada de mapa. Pontos de amostragem com coordenadas (rocha, solo, sedimento) vão em Geochem > Surface samples; medidas estruturais, em Outcrop structures.",
+  "Flat map": "Mapa plano",
+  "Clicks land on the ground under the cursor.": "Os cliques caem no terreno sob o cursor."
 }

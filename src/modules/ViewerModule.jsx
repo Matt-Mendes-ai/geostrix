@@ -262,6 +262,8 @@ import { useModelling } from "./viewer/useModelling.js";
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
 import { useUnitSource } from "./viewer/useUnitSource.js"; // TASKS.csv #2378
 import { wheelZoom } from "./viewer/wheelZoom.js"; // #2368
+import { createOrthoTop, activeCameraHandle, holdTopPhi, atTop } from "./viewer/orthoTop.js"; // TASKS.csv #4262 — a flat map view (orthographic Top) while a drawing tool is on
+import { renderWithLabelsUnclipped, markOutOfSlab } from "../lib/viewer/sliceLabels.js"; // TASKS.csv #4262 — labels are not cut by the 3D slice (#4227 (5))
 import { makeWheelAnchors, wheelBoxes, sceneFloor } from "./viewer/wheelAnchors.js"; // TASKS.csv #3247; #3669; sceneFloor: #3927
 import { useDrillLineDefaults } from "./viewer/drillLines.js"; // #2366
 import { useSliceModelFace } from "./viewer/useSliceModelFace.js"; // #3765
@@ -607,12 +609,16 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const resizeFnRef = useRef(null);
   const sceneRef = useRef(null);
   const cameraRef = useRef(null);
+  const orthoTopRef = useRef(null); // TASKS.csv #4262 — viewer/orthoTop.js; activeCameraRef: the camera to pick and project with
+  const [activeCameraRef] = useState(() => activeCameraHandle(cameraRef, orthoTopRef)); // itself ref-shaped: .current IS the camera (found live: a useRef around it handed the raycaster the handle)
+  const [flatMapOn, setFlatMapOn] = useState(false); const flatBackRef = useRef(null); // the tilt the "Flat map" offer left, put back when the tool closes
   const rendererRef = useRef(null);
   // TASKS.csv #453 — interactive 3D slice (clipping). Planes are applied only while the MAIN scene renders
   // (renderer.clippingPlanes), so the compass, the axis gizmo and helpers drawn afterwards are never cut.
   // Planes live in scene coordinates: x = east - origin, y = elevation - origin, z = -(north - origin).
   const [slice3d, setSlice3d] = useState({ on: false, mode: "vertical", azimuth: 0, pos: 0.5, thickness: 50 });
   const slicePlanesRef = useRef([]);
+  const sliceLabelGroups = () => { const g = layerGroupsRef.current || {}; return [g.hole_labels, g.sample_labels, g.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]; }; // #4262
   const layerGroupsRef = useRef({});
   const raycasterRef = useRef(new THREE.Raycaster());
   const headlightRef = useRef(null); // TASKS.csv #308 — the scene's DirectionalLight, repositioned to follow the camera in updateCamera()
@@ -1224,6 +1230,16 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // second chance to run once the scene actually exists — otherwise a project opened while the Viewer
   // tab isn't mounted could permanently miss rebuilding its custom CSV layers into the 3D scene.
   const [sceneReady, setSceneReady] = useState(0);
+  // TASKS.csv #4262 — Draw section, Measure, Interpret lines and unit polygons hold a flat map view (orthographic) while the view is at Top;
+  // started in an oblique view, the tool offers it ("Flat map") and puts the tilt back when it closes
+  const drawTool = !!(sectionMode || measureMode || interpret.on);
+  useEffect(() => {
+    const ctl = orthoTopRef.current; if (!ctl) return;
+    ctl.setTool(drawTool);
+    if (!drawTool && flatBackRef.current != null) { const cs = camState.current; if (atTop(cs)) cs.phi = flatBackRef.current; flatBackRef.current = null; cameraRef.current?.__update?.(); }
+    lastActivityRef.current = Date.now();
+  }, [drawTool, sceneReady]);
+  const goFlatMap = () => { const cs = camState.current; flatBackRef.current = cs.phi; cs.phi = 0.02; cameraRef.current?.__update?.(); };
   // TASKS.csv #83 — which generated surface's type/relationships editor is expanded (one at a time,
   // same pattern as #66's layer-row inline expand).
   const [expandedSurfaceId, setExpandedSurfaceId] = useState(null);
@@ -1942,7 +1958,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // (raycastWorldPoint, the shared raycast-and-convert helper, went with #4173: its last caller, Interpret, takes groundPointFromHits)
   // TASKS.csv #1876 — the world point under a client (x, y): what the design-string pane's clicks land on
   const worldPointAtClient = useCallback((clientX, clientY) => {
-    const mount = mountRef.current, cam = cameraRef.current;
+    const mount = mountRef.current, cam = activeCameraRef.current;
     if (!mount || !cam) return null;
     const rect = mount.getBoundingClientRect();
     const raycaster = new THREE.Raycaster();
@@ -1957,6 +1973,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // Far plane bumped alongside the zoom max below — a camera can't see past its far plane, so
     // raising how far out the wheel can zoom is pointless without raising this too.
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000000); cameraRef.current = camera;
+    const orthoTop = createOrthoTop(camera, camState, setFlatMapOn); orthoTopRef.current = orthoTop; // #4262
     // TASKS.csv #236 (software-design-specialist audit finding) — preserveDrawingBuffer:true forces
     // the browser to retain the WebGL drawing buffer after every single presented frame, a real,
     // permanent per-frame cost (extra memory bandwidth, and it can block certain GPU-side present-path
@@ -2107,6 +2124,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       // rAF loop (see ViewportFigureOverlay's header), so an idle or purely-rendering frame does no
       // overlay work at all, and the callback itself skips the DOM write unless the bar changed.
       figureOverlaySignalRef.current?.();
+      orthoTop.update(); // #4262 — the flat map camera follows the orbit
     };
     updateCamera(); camera.__update = updateCamera;
 
@@ -2124,7 +2142,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const resize = () => {
       const w = mount.clientWidth, h = mount.clientHeight;
       if (!w || !h) return;
-      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); lastActivityRef.current = Date.now();
+      camera.aspect = w / h; camera.updateProjectionMatrix(); orthoTop.update(); renderer.setSize(w, h); lastActivityRef.current = Date.now();
       figureOverlaySignalRef.current?.(true); // TASKS.csv #311 — metres-per-pixel depends on the canvas height: the `true` invalidates the overlay's cached height (its only invalidation point)
     };
     resize(); const ro = new ResizeObserver(resize); ro.observe(mount);
@@ -2246,7 +2264,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
           const panUp = new THREE.Vector3().crossVectors(right, viewDir).normalize();
           cs.target.addScaledVector(right, -dx * sp);
           cs.target.addScaledVector(panUp, -dy * sp);
-        } else { cs.theta -= dx * 0.006; cs.phi = Math.max(0.02, Math.min(Math.PI - 0.02, cs.phi - dy * 0.006)); }
+        } else { cs.theta -= dx * 0.006; cs.phi = holdTopPhi(orthoTop, cs.phi, Math.max(0.02, Math.min(Math.PI - 0.02, cs.phi - dy * 0.006))); } // #4262 — the map turns, never tilts
         updateCamera();
         return;
       }
@@ -2258,7 +2276,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       // see the comment on raycastWorldPoint's definition for the full history (this used to be
       // terrain-only, which is what the "Z stuck at a fixed number" report was tracing back to).
       const mxN = (mx / rect.width) * 2 - 1, myN = -(my / rect.height) * 2 + 1;
-      raycasterRef.current.setFromCamera(new THREE.Vector2(mxN, myN), camera);
+      raycasterRef.current.setFromCamera(new THREE.Vector2(mxN, myN), orthoTop.camera()); // #4262
       // TASKS.csv #304 — one raycast, two answers (see firstVisibleLayerHit above and pickHits'
       // own comment): the status-bar readout wants the nearest hit of any kind, the tooltip wants
       // the nearest hit belonging to a visible layer group. Previously these were two full
@@ -2281,7 +2299,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // property — a true Infinity isn't meaningful here since floating-point precision and the
     // camera's far plane both have real limits regardless.
     const wheelAnchorsFor = makeWheelAnchors(); // #3247 — the holes' points a missed zoom ray falls back on
-    const onWheel = (e) => { e.preventDefault(); wheelZoom(e, renderer.domElement, camera, raycasterRef.current, camState.current, (rc) => firstVisibleLayerHit(pickHits(rc))?.point, { anchors: () => wheelAnchorsFor(tracesRef.current, visibleHolesRef.current), boxes: () => wheelBoxes([voxelGroupRef.current, omfGroupRef.current, layerGroupsRef.current.geophys_pts, layerGroupsRef.current.surface_samples]) /* #3669; point clouds and surface samples: #3671 */ }); updateCamera(); }; // #2368 toward the cursor
+    const onWheel = (e) => { e.preventDefault(); wheelZoom(e, renderer.domElement, orthoTop.camera() /* #4262 */, raycasterRef.current, camState.current, (rc) => firstVisibleLayerHit(pickHits(rc))?.point, { anchors: () => wheelAnchorsFor(tracesRef.current, visibleHolesRef.current), boxes: () => wheelBoxes([voxelGroupRef.current, omfGroupRef.current, layerGroupsRef.current.geophys_pts, layerGroupsRef.current.surface_samples]) /* #3669; point clouds and surface samples: #3671 */ }); updateCamera(); }; // #2368 toward the cursor
     const onContextMenuEvt = (e) => {
       e.preventDefault();
       const rd = rightDrag.onMenu(Date.now(), { clientX: e.clientX, clientY: e.clientY }); if (rd !== "open") return; // #2043 — no menu after a right-drag (pan)
@@ -2289,7 +2307,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       if (pickHoleModeRef.current) { setPickHoleMode(false); return; } // right-click cancels an armed planned-hole pick
       const rect = renderer.domElement.getBoundingClientRect();
       const mx = ((e.clientX - rect.left) / rect.width) * 2 - 1, my = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycasterRef.current.setFromCamera(new THREE.Vector2(mx, my), camera);
+      raycasterRef.current.setFromCamera(new THREE.Vector2(mx, my), orthoTop.camera()); // #4262
       const menuHit = firstVisibleLayerHit(pickHits(raycasterRef.current)); // TASKS.csv #304 — same single-raycast path as hover
       if (menuHit && menuHit.object.userData?.tip) {
         const tip = menuHit.object.userData.tip;
@@ -2369,12 +2387,14 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       // it, so there's no separate "restart the loop on reveal" code path to ever miss — see the
       // reveal effect below for why a resize is still needed when this bail lifts.
       if (!visibleRef.current) { raf = requestAnimationFrame(animate); return; }
+      const camera = orthoTop.camera(); // #4262 — this frame draws with the flat map camera while a drawing tool holds the Top view (shadows the perspective one)
       const now = Date.now(), cp = camera.position, sig = cp.x + cp.y * 3 + cp.z * 7 + camera.zoom;
       if (sig !== tipSigRef.current) { tipSigRef.current = sig; setTooltip(null); } // TASKS.csv #3775 (2) — a hover tip does not outlive a camera move
       const quietFor = now - lastActivityRef.current;
       const interval = quietFor > DEEP_IDLE_AFTER_MS ? DEEP_IDLE_FRAME_INTERVAL_MS : quietFor > IDLE_AFTER_MS ? IDLE_FRAME_INTERVAL_MS : 0;
       if (now - lastFrameAtRef.current >= interval) {
         resortTransparentVoxels(now);
+        markOutOfSlab(sliceLabelGroups(), slicePlanesRef.current); // #4262 — the labels outside the slab give their room to those inside it
         { const hl = layerGroupsRef.current?.hole_labels; if (hl?.visible && hl.children.length) { fitScreenLabels(hl, camera, mount.clientHeight); declutterHoleLabels(hl, camera, mount.clientWidth, mount.clientHeight); } }
         for (const name of ["outcrop_labels", "sample_labels"]) { const lg = layerGroupsRef.current?.[name]; if (lg?.visible && lg.children.length) { fitScreenLabels(lg, camera, mount.clientHeight); declutterHoleLabels(lg, camera, mount.clientWidth, mount.clientHeight); } } // #1443
         { const ag = layerGroupsRef.current?.assay; if (ag?.visible && ag.children.length) assayLodTick(ag, assayKeptRef.current, metresPerPixel(camera, camState.current?.radius, mount.clientHeight)); } // #3144
@@ -2403,9 +2423,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
         fitContourLabels(boundaryGroupRef.current, camera, mount.clientWidth, mount.clientHeight); // #1466 / #1622
         renderer.setViewport(0, 0, mount.clientWidth, mount.clientHeight);
         renderer.setScissorTest(false);
-        renderer.clippingPlanes = slicePlanesRef.current; // #453 — main scene only
-        renderer.render(scene, camera);
-        renderer.clippingPlanes = [];
+        // #453 — the slice clips the main scene only; #4262 — the labels sit it out and are drawn after, whole (lib/viewer/sliceLabels.js)
+        renderWithLabelsUnclipped(renderer, camera, sliceLabelGroups(), slicePlanesRef.current, () => renderer.render(scene, camera));
         compass.renderEachFrame(renderer, mount);
         axisGizmo.renderEachFrame(renderer, mount);
         lastFrameAtRef.current = now;
@@ -2830,10 +2849,8 @@ ${describeTrend(t)}` };
         fitScreenLabels(sectionLinesGroupRef.current?.userData.labels, renderCamera, outH, LABEL_PX); // #1126; #3246
         for (const lg of [gs.sample_labels, gs.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]) if (lg?.visible && lg.children.length) { fitScreenLabels(lg, renderCamera, outH, LABEL_PX); declutterHoleLabels(lg, renderCamera, outW, outH, LABEL_PX, undefined, { force: true /* #4227: it waited for a still camera, so it never ran here */, against: lg === sectionLinesGroupRef.current?.userData.labels ? hl : null }); } // #4267 — thinned for the capture, not the live zoom
         fitContourLabels(boundaryGroupRef.current, renderCamera, outW, outH, false, LABEL_PX); // #1466 — sized for the capture; the live declutter kept
-        renderer.clippingPlanes = slicePlanesRef.current; // #453 — the figure shows the slice you see
         // TASKS.csv #1770 — a drill plan labels every hole: the live view's declutter (#1294) must not hide one in the capture
-        labelsOverlapping = withEveryLabel(hl, renderCamera, outW, outH, () => withMarkerViewport(outH, () => renderer.render(scene, renderCamera)) /* #3855 */, LABEL_PX); // outW x outH: the frame fitScreenLabels sized the labels against
-        renderer.clippingPlanes = [];
+        labelsOverlapping = withEveryLabel(hl, renderCamera, outW, outH, () => renderWithLabelsUnclipped(renderer, renderCamera, sliceLabelGroups(), slicePlanesRef.current /* #453: the figure shows the slice you see; #4262: its labels whole */, () => withMarkerViewport(outH, () => renderer.render(scene, renderCamera)) /* #3855 */), LABEL_PX); // outW x outH: the frame fitScreenLabels sized the labels against
       }, outW, outH, captureLongPx(req.elementW, req.elementH, CAPTURE_LONG_PX, req.dpi || undefined)); // #906 — at the frame's aspect; #1479: 300 dpi of the frame; #2303: the request's dpi
       encoded = shot.encoded; shotW = shot.width; shotH = shot.height;
     } catch (err) { symbolsBack?.(); applyTheme(liveViewBeforeRender); resolveViewportRender({ requestId: req.requestId, error: err.message }); return; }
@@ -3103,7 +3120,7 @@ ${describeTrend(t)}` };
   // meshes) — it just asks "which of these picks are in domain X". Deliberately the SAME
   // filterRowsByDomain the GemPy orientation feed uses (#89/#231), so a domain means one thing app-wide
   // and a pick can't be inside "Fault block A" for modelling but outside it for QC.
-  const stereonetLocate = () => (stereonetOpen ? makeStereonetLocate(cameraRef.current, mountRef.current, originRef.current, boundaries, collars) : null); // TASKS.csv #3843
+  const stereonetLocate = () => (stereonetOpen ? makeStereonetLocate(activeCameraRef.current, mountRef.current, originRef.current, boundaries, collars) : null); // TASKS.csv #3843
   const domainStereonetFilter = useCallback(
     (rows, domainId) => filterRowsByDomain(rows, tracesRef.current, (s) => s.depth, domainId || ""),
     [domains, implicitSurfaces]
@@ -4444,16 +4461,16 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // was wired up — see the TASKS.csv #145 notes for the numbers.
   // TASKS.csv #1324 — what is under a click
   const codeDictRef = useRef(codeDictionary); codeDictRef.current = codeDictionary; // #2816 — for the mount-once hover handler
-  const identify = useIdentify({ collars, mountRef, cameraRef, sceneRef, pickHits, lastActivityRef, originRef, tracesRef, layerGroupsRef, rasterMeshesRef, mapLayerMeshesRef, surfStructObjsRef, mapLayerGroupRef, surfStructGroupRef, terrainMeshRef, terrain /* #4177 */, rasters, mapLayers, surfaceStructures, codeDictionary /* #2816 */, assays /* #2938 */, voxelModels /* #3178 — a set's members at the picked block */, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])),
+  const identify = useIdentify({ collars, mountRef, cameraRef: activeCameraRef /* #4262 */, sceneRef, pickHits, lastActivityRef, originRef, tracesRef, layerGroupsRef, rasterMeshesRef, mapLayerMeshesRef, surfStructObjsRef, mapLayerGroupRef, surfStructGroupRef, terrainMeshRef, terrain /* #4177 */, rasters, mapLayers, surfaceStructures, codeDictionary /* #2816 */, assays /* #2938 */, voxelModels /* #3178 — a set's members at the picked block */, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])),
     layerLabel: (k) => tr(LAYER_META[k]?.label || customLayers.find((l) => l.id === k)?.name || { assay: "Assays", geophys_pts: "Geophysics points", surface_samples: "Surface samples", holes: "Drillholes" /* #2041 */ }[k] || k),
     kinds: [[implicitGroupRef, tr("Generated surfaces")], [omfGroupRef, tr("OMF objects")], [plannedGroupRef, tr("Planned holes")], [boundaryGroupRef, tr("Boundaries")]], rlOffset: rlOffsetOf(project) /* #2809 */ });
   identifyStopRef.current = () => { if (!identify.on) return false; identify.stop(); return true; };
-  const meshSelect = useMeshSelect({ implicitMeshesRef, implicitGroupRef, omfMeshesRef, implicitSurfaces, setImplicitSurfaces, surfaceGrave, surfacesNowRef, pickHits, mountRef, cameraRef, mcDownRef, lastActivityRef, toggleImplicitSurface, removeImplicitSurface, setExpandedSurfaceId, expandedSurfaceId, omfObjects, updateOmfObject, removeOmfObject, fitBox, setExplicitSurfaces }); // TASKS.csv #3991
+  const meshSelect = useMeshSelect({ implicitMeshesRef, implicitGroupRef, omfMeshesRef, implicitSurfaces, setImplicitSurfaces, surfaceGrave, surfacesNowRef, pickHits, mountRef, cameraRef: activeCameraRef /* #4262 */, mcDownRef, lastActivityRef, toggleImplicitSurface, removeImplicitSurface, setExpandedSurfaceId, expandedSurfaceId, omfObjects, updateOmfObject, removeOmfObject, fitBox, setExplicitSurfaces }); // TASKS.csv #3991
   const sculpt = useSculpt({
     surfaces: implicitSurfaces, // so sculpt mode can't be left pointing at a surface that no longer exists
     meshesRef: implicitMeshesRef,
     groupRef: implicitGroupRef,
-    mountRef, cameraRef, originRef,
+    mountRef, cameraRef: activeCameraRef /* #4262 */, originRef,
     setImplicitSurfaces, setNotices,
     onGeometryEdited: useCallback((id) => { delete surfaceGeomCacheRef.current[id]; }, []),
   });
@@ -5301,7 +5318,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const rect = mountRef.current.getBoundingClientRect();
     const { x: mx, y: my } = viewNdc(e, rect, mcDownRef.current); // #2803 — the press's own point
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(new THREE.Vector2(mx, my), cameraRef.current);
+    raycaster.setFromCamera(new THREE.Vector2(mx, my), activeCameraRef.current);
     const w = groundPointFromHits(raycaster, pickHits(raycaster)); // #3838 — what is under the cursor (bare ground: the surface the map is drawn on), not the reference level; #4173 — not a trace at depth
     if (!w) return;
     const world = { x: w.x, y: w.y };
@@ -5324,7 +5341,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const rect = mountRef.current.getBoundingClientRect();
     const { x: mx, y: my } = viewNdc(e, rect, mcDownRef.current); // #2803 — the press's own point
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(new THREE.Vector2(mx, my), cameraRef.current);
+    raycaster.setFromCamera(new THREE.Vector2(mx, my), activeCameraRef.current);
     const hits = pickHits(raycaster), found = worldPointFromHits(raycaster, hits); // the status bar's nearest-feature raycast; plane: true off everything (#2807)
     const world = snapMeasurePoint(found, hits, tracesRef.current, { shift: e.shiftKey }); // #3643 — on a hole's own drawing the point is on its axis (Shift: the surface)
     if (!world) return;
@@ -5336,7 +5353,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const rect = mountRef.current.getBoundingClientRect();
     const { x: mx, y: my } = viewNdc(e, rect, mcDownRef.current); // #2803 — the press's own point
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(new THREE.Vector2(mx, my), cameraRef.current);
+    raycaster.setFromCamera(new THREE.Vector2(mx, my), activeCameraRef.current);
     const hits = pickHits(raycaster), world = pickOnView(raycaster.ray, hits, (h) => worldPointFromHits(raycaster, h), terrain ? null : collars, originRef.current); // #1453; #2574; #2447
     if (!world) return;
     setPickedHolePoint(world);
@@ -5348,9 +5365,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!interpretRef.current.on) return;
     const rect = mountRef.current.getBoundingClientRect();
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, cameraRef.current);
+    raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, activeCameraRef.current);
     const lvl = interpretRef.current.level; // TASKS.csv #3972 — drawing on a level: the click on that plane, the vertex at its RL
-    const world = await snapInterpretClick(Number.isFinite(lvl) ? rayAtLevel(raycaster.ray, lvl, originRef.current) : groundPointFromHits(raycaster, pickHits(raycaster)) /* #4173 */, raycaster.ray, { on: interpretOpen === true && interpretRef.current.snap !== false /* lines only, not unit polygons */, traces: tracesRef.current, layers, visible: layerVisible, origin: originRef.current, camera: cameraRef.current, heightPx: rect.height }); // #2630
+    const world = await snapInterpretClick(Number.isFinite(lvl) ? rayAtLevel(raycaster.ray, lvl, originRef.current) : groundPointFromHits(raycaster, pickHits(raycaster)) /* #4173 */, raycaster.ray, { on: interpretOpen === true && interpretRef.current.snap !== false /* lines only, not unit polygons */, traces: tracesRef.current, layers, visible: layerVisible, origin: originRef.current, camera: activeCameraRef.current, heightPx: rect.height }); // #2630
     if (!world) return;
     if (Number.isFinite(lvl)) world.z = lvl;
     const at = Date.now();
@@ -5401,7 +5418,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
     const rect = mountRef.current.getBoundingClientRect();
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, cameraRef.current);
+    raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, activeCameraRef.current);
     const hit = pickHits(raycaster).find((h) => h.object.userData?.lithoRow && h.object.parent?.visible !== false);
     if (!hit) return;
     const row = hit.object.userData.lithoRow;
@@ -5423,7 +5440,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
     const rect = mountRef.current.getBoundingClientRect();
     const raycaster = new THREE.Raycaster();
-    raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, cameraRef.current);
+    raycaster.setFromCamera(viewNdc(e, rect, mcDownRef.current) /* #2803 */, activeCameraRef.current);
     explicitClickRef.current(pickHits(raycaster).filter((h) => h.object.parent?.visible !== false), raycaster);
   }, [explicitPickFor, mode, pickHits]);
   // the picks of every explicit surface, in its colour, while the Modelling tab is shown
@@ -5827,7 +5844,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const openInterpret = (kind) => { if (interpretOpen) stopInterpret(); setInterpretOpen((v) => (v === kind ? false : kind)); };
   const interpretPane = interpretOpen && (<Suspense fallback={null}>{React.createElement(interpretOpen === "polygon" ? UnitPolygonPane : InterpretPane, { drawing: interpret, presetSurvey: interpret.survey,
     onStart: () => { setRectZoomMode(false); setSectionMode(false); setMeasureMode(null); setMeasurePts([]); setPickHoleMode(false); if (identify.on) identify.stop(); /* #4129 */ setInterpret((s) => ({ ...s, on: true, points: [], ring: interpretOpen === "polygon" /* #2682 */ })); },
-    onUndo: () => setInterpret((s) => ({ ...s, points: s.points.slice(0, -1) })), onSnap: (v) => setInterpret((s) => ({ ...s, snap: v })) /* #2630 */, onLevel: (v) => setInterpret((s) => ({ ...s, level: Number.isFinite(v) ? v : null })), sliceRL: slice3d.on && slice3d.mode === "horizontal" && sliceExtent ? sliceExtent.y0 + slice3d.pos * (sliceExtent.y1 - sliceExtent.y0) + originRef.current.z : null /* #3972 */, view: { scene: sceneRef, camera: cameraRef, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef }, snapCtx: () => ({ traces: tracesRef.current, layers, visible: layerVisible }) /* #2767 */, onCancel: stopInterpret, onDone: stopInterpret, onClose: () => { setInterpretOpen(false); stopInterpret(); } })}</Suspense>);
+    onUndo: () => setInterpret((s) => ({ ...s, points: s.points.slice(0, -1) })), onSnap: (v) => setInterpret((s) => ({ ...s, snap: v })) /* #2630 */, onLevel: (v) => setInterpret((s) => ({ ...s, level: Number.isFinite(v) ? v : null })), sliceRL: slice3d.on && slice3d.mode === "horizontal" && sliceExtent ? sliceExtent.y0 + slice3d.pos * (sliceExtent.y1 - sliceExtent.y0) + originRef.current.z : null /* #3972 */, view: { scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, dragHook: viewDragHookRef, origin: originRef, activity: lastActivityRef }, snapCtx: () => ({ traces: tracesRef.current, layers, visible: layerVisible }) /* #2767 */, onCancel: stopInterpret, onDone: stopInterpret, onClose: () => { setInterpretOpen(false); stopInterpret(); } })}</Suspense>);
   const assayChipCounts = useMemo(() => assayValueCounts(assays), [assays]); // #2374
   // TASKS.csv #3908 — the api the guided card (Model > Start here) gets; #3932 batch 2: an AI app's build_surface / build_grade_shell use it
   const guidedApi = { runStackModel, runImplicitModel, runVeinModel, runStructuralModel, runNumericModel, runAlterationModel /* #3932 batch 3 */, meshOf: (id) => implicitMeshesRef.current[id], numeric: { now: [numericSymbol, numericCutoff, numericCellSize, numericCellHeight, numericSearchRadius, numericMinHoles], set: [setNumericSymbol, setNumericCutoff, setNumericCellSize, setNumericCellHeight, setNumericSearchRadius, setNumericMinHoles] }, closeShell: { now: numericCloseShell, set: setNumericCloseShell } /* #4257 */, removeSurfaces /* #4260 (10) — a card built again replaces its own */, computeIntercepts, modelResolution, setModelResolution, busy: implicitBusy || veinBusy || numericBusy || alterationBusy, surfaces: implicitSurfaces, setStackUnits, setImplicitTarget, setVeinTarget, setAlterationTarget /* #4011 */, setStructuralTarget, openPane: (p, keep) => { if (!keep) setGuided(null); if (mode === "modelling") setToolPane(p); else { pendingPaneRef.current = p; goToModule("modelling"); } }, notices, openQc: () => setQcModalOpen(true), showResult: () => setSurfaceSolidsOpen(true), lastFit: lastLithBlock?.matchedPct ?? null }; // keep, notices, openQc, showResult: #4035, the guide; lastFit: #4037, its step 7
@@ -6961,10 +6978,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {sidebarTab === "minedesign" && toolPane === "pit" && <Suspense fallback={null}><PitShellPane surfaces={implicitSurfaces} onAdd={addUndrilledSolid} onToggle={toggleImplicitSurface} onRemove={removeImplicitSurface} onZoomTo={zoomToSurface} /* #1498 */ onClose={() => setToolPane(null)} /></Suspense>}
         {sidebarTab === "minedesign" && toolPane === "nested" && <Suspense fallback={null}><NestedPitsPane surfaces={implicitSurfaces} onAdd={addUndrilledSolid} onToggle={toggleImplicitSurface} onRemove={removeImplicitSurface} onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1875 */}
         {sidebarTab === "minedesign" && toolPane === "pitdesign" && <Suspense fallback={null}><PitDesignPane surfaces={implicitSurfaces} worldPositionsOf={worldPositionsOfSurface} onZoomTo={zoomToSurface} onAdd={addUndrilledSolid} onToggle={toggleImplicitSurface} onRemove={removeImplicitSurface} onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1874 */}
-        {sidebarTab === "minedesign" && toolPane === "strings" && <Suspense fallback={null}><DesignStringsPane view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1942 */ surfaceZAt={surfaceZAt} /* #1955 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1876 */}
+        {sidebarTab === "minedesign" && toolPane === "strings" && <Suspense fallback={null}><DesignStringsPane view={{ scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1942 */ surfaceZAt={surfaceZAt} /* #1955 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1876 */}
         {sidebarTab === "minedesign" && toolPane === "dump" && <Suspense fallback={null}><DumpPane surfaces={implicitSurfaces} onAdd={addUndrilledSolid} onToggle={toggleImplicitSurface} onRemove={removeImplicitSurface} onZoomTo={zoomToSurface} /* #2285 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1880 */}
         {sidebarTab === "minedesign" && toolPane === "stopes" && <Suspense fallback={null}><StopesPane onAdd={addUndrilledSolid} onRemove={removeImplicitSurface} /* #1887 */ stopes={stopeSurfaces} onShow={showSurfaces} onRemoveMany={removeSurfaces} /* #1968 */ surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} /* #1964 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1879 */}
-        {sidebarTab === "minedesign" && toolPane === "lines" && <Suspense fallback={null}><DesignLinesPane view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient /* #1878 */, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1954 */ onClose={() => setToolPane(null)} /></Suspense>}
+        {sidebarTab === "minedesign" && toolPane === "lines" && <Suspense fallback={null}><DesignLinesPane view={{ scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient /* #1878 */, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1954 */ onClose={() => setToolPane(null)} /></Suspense>}
         {sidebarTab === "targeting" && (<>
         {toolPane === "ranges" && (<>
         {paneHeader("Voxel value ranges", Box, "view")}
@@ -7126,9 +7143,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {identify.on && <Suspense fallback={null}><IdentifyPanel result={identify.result} onShow={identify.show} onClose={identify.stop} onZoom={(pt) => zoomToPoint(pt)} onStripLog={setStripLogHoleId} /></Suspense>}
         {guided && (mode === "view" || mode === "modelling") && <Suspense fallback={null}><GuidedTool tool={guided} setTool={setGuided} api={guidedApi} /></Suspense>}{/* TASKS.csv #3908; #4035: 3D Modelling too */}
         <div style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 6 }}>{/* #1300 — 8 px below the compass card */}
-          <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "t"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side")}>{tr("Top")}</button>{/* #1200 — north up, as a map */}
+          {drawTool && !flatMapOn && <button data-btn-own="" onClick={goFlatMap} style={miniBtn} title={tr("Clicks land on the ground under the cursor.")}>{tr("Flat map")}</button>}{/* TASKS.csv #4262 */}
+          <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "t"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Top view, north up (T). B: bottom; N, S, E, W: level")}>{tr("Top")}</button>{/* #1200 — north up, as a map */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "b"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Bottom view (B)")}>{tr("Bottom")}</button>
-          <button data-btn-own="" onClick={fitButton} style={miniBtn} title={mode === "surface" ? tr("Zoom to fit all") : tr("Zoom to the holes (to include everything shown: right-click the view, Zoom to fit all)")} aria-label={mode === "surface" ? tr("Zoom to fit all") : tr("Zoom to the holes")}>{tr("Fit")}</button>{/* #567 — the keyboard / visible path the notices pointed to */}
+          <button data-btn-own="" onClick={fitButton} style={miniBtn} title={mode === "surface" ? tr("Zoom to fit all") : tr("Zoom to the holes (everything: right-click, Zoom to fit all)")} aria-label={mode === "surface" ? tr("Zoom to fit all") : tr("Zoom to the holes")}>{tr("Fit")}</button>{/* #567 — the keyboard / visible path the notices pointed to */}
           <ViewVeSelect figureOverlay={figureOverlay} setFigureOverlay={setFigureOverlay} />
         </div>
         {/* TASKS.csv #189 — the old "■ East ■ Elevation ■ North" text legend used to render here;
@@ -7183,7 +7201,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           </div>
         )}
         {rectZoomMode && !rectVisual && (
-          <div style={{ position: "absolute", top: 12, left: 12, fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{tr("Drag a rectangle to zoom in — right-click to cancel")}</div>
+          <div style={{ position: "absolute", top: 12, left: 12, fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{tr("Drag a rectangle to zoom; right-click cancels")}</div>
         )}
         {rectVisual && (
           <div style={{ position: "absolute", left: rectVisual.x, top: rectVisual.y, width: rectVisual.w, height: rectVisual.h, border: "1.5px dashed var(--color-info)", background: "rgba(74,155,224,0.12)", pointerEvents: "none" }} />

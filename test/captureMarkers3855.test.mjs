@@ -37,5 +37,5 @@ test("the capture's own frame height while it renders, the live one back after (
   assert.throws(() => withMarkerViewport(2400, () => { throw new Error("x"); }));
   assert.equal(COLLAR_MARKER_UNIFORMS.uViewportH.value, 800);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /withEveryLabel\(hl, renderCamera, outW, outH, \(\) => withMarkerViewport\(outH, \(\) => renderer\.render\(scene, renderCamera\)\) \/\* #3855 \*\//);
+  assert.match(v, /withEveryLabel\(hl, renderCamera, outW, outH, \(\) => renderWithLabelsUnclipped\([^\n]*, \(\) => withMarkerViewport\(outH, \(\) => renderer\.render\(scene, renderCamera\)\) \/\* #3855 \*\/\)/); // #4262: inside the slice's two passes
 });

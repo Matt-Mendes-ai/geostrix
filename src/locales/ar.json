@@ -5349,7 +5349,7 @@
   "Dismiss message": "إغلاق الرسالة",
   "Editing Layout viewport — drag to orbit, scroll to zoom": "تحرير نافذة عرض التخطيط — اسحب للتدوير، مرر للتكبير",
   "Update Viewport & Return to Layout": "تحديث نافذة العرض والعودة إلى التخطيط",
-  "Drag a rectangle to zoom in — right-click to cancel": "اسحب مستطيلًا للتكبير — انقر بالزر الأيمن للإلغاء",
+  "Drag a rectangle to zoom; right-click cancels": "اسحب مستطيلًا للتكبير؛ النقر بالزر الأيمن يلغي",
   "Hide {holeId}": "إخفاء {holeId}",
   "{label} menu": "قائمة {label}",
   "Hide layer": "إخفاء الطبقة",
@@ -9803,7 +9803,7 @@
   " Downloads one more band.": " يُنزّل نطاقًا إضافيًا.",
   "2. Feature": "2. السمة",
   "{v} @ {azimuth}° grid, {h} in plan (Δelev {v2}{vert} m)": "{v} @ {azimuth}° شبكي، {h} في المسقط (Δالمنسوب {v2}{vert} م)",
-  "Zoom to the holes (to include everything shown: right-click the view, Zoom to fit all)": "تكبير إلى الآبار (لتضمين كل ما هو معروض: انقر بزر الماوس الأيمن على العرض، ثم ملاءمة الكل في العرض)",
+  "Zoom to the holes (everything: right-click, Zoom to fit all)": "تكبير إلى الآبار (الكل: انقر بالزر الأيمن، ثم ملاءمة الكل في العرض)",
   "1 label left out: no room": "حُذفت تسمية واحدة: لا مكان",
   "{n} labels left out: no room": "حُذفت {n} تسميات: لا مكان",
   "The interval layers and assay elements shown in StrixViewer are offered here: turn one on there (Recovery %, or an element under Assays) to colour the plan by it": "تُعرض هنا طبقات الفترات وعناصر التحليل الظاهرة في StrixViewer: فعّل أحدها هناك (نسبة الاستخلاص %، أو عنصرًا ضمن التحاليل) لتلوين المسقط به",
@@ -14931,7 +14931,7 @@
   "A bar beside the trace, its length following the value": "شريط بجانب المسار، يتبع طوله القيمة",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "تكبير (أو العجلة)؛ حرّك بالزر الأوسط أو بالمسافة + سحب",
   "Fit the whole section (or double-click empty ground)": "ملاءمة المقطع كاملًا (أو نقر مزدوج على مساحة فارغة)",
-  "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "منظر من الأعلى والشمال إلى الأعلى (T). وأيضًا B: من الأسفل؛ N وS وE وW: أفقيًا من ذلك الجانب",
+  "Top view, north up (T). B: bottom; N, S, E, W: level": "منظر من الأعلى والشمال إلى الأعلى (T). B: من الأسفل؛ N وS وE وW: أفقيًا",
   "Bottom view (B)": "منظر من الأسفل (B)",
   "Oriented fault picks": "قياسات صدوع موجَّهة",
   "Logged fault intervals": "فترات صدوع مسجلة",
@@ -16184,5 +16184,7 @@
   "Ticked columns are kept with each sample and offered as domains.": "أعمدة نصية: يُحفظ العمود المحدَّد على كل عينة ويُعرض كمجال في إحصاءات المحتوى والتركيب.",
   "A .qml styles an existing layer: use the .qml button on its card.": "ملف ‎.qml وحده لا يستورد شيئًا — استخدم زر ‎.qml في بطاقة طبقة لتطبيقه على طبقة موجودة.",
   "Every reading has From = To ({n} rows): they import as points.": "لكل قراءة «من» = «إلى» ({n} صف): إنها نقاط على اللب وتُستورد نقاطاً (يعامل فحص البيانات قراءات pXRF كنقاط فرز).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: جدول وليس طبقة خريطة. نقاط العينات ذات الإحداثيات (صخور، تربة، رواسب) تُستورد من Geochem > Surface samples؛ والقياسات البنيوية من Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name}: جدول وليس طبقة خريطة. نقاط العينات ذات الإحداثيات (صخور، تربة، رواسب) تُستورد من Geochem > Surface samples؛ والقياسات البنيوية من Outcrop structures.",
+  "Flat map": "خريطة مستوية",
+  "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر."
 }

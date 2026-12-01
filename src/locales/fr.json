@@ -5349,7 +5349,7 @@
   "Dismiss message": "Fermer le message",
   "Editing Layout viewport — drag to orbit, scroll to zoom": "Modification de la fenêtre de mise en page — glisser pour orbiter, molette pour zoomer",
   "Update Viewport & Return to Layout": "Mettre à jour la fenêtre et revenir à la mise en page",
-  "Drag a rectangle to zoom in — right-click to cancel": "Tracez un rectangle pour zoomer — clic droit pour annuler",
+  "Drag a rectangle to zoom; right-click cancels": "Tracez un rectangle pour zoomer ; clic droit annule",
   "Hide {holeId}": "Masquer {holeId}",
   "{label} menu": "Menu {label}",
   "Hide layer": "Masquer la couche",
@@ -9803,7 +9803,7 @@
   " Downloads one more band.": " Télécharge une bande de plus.",
   "2. Feature": "2. Absorption",
   "{v} @ {azimuth}° grid, {h} in plan (Δelev {v2}{vert} m)": "{v} @ {azimuth}° grille, {h} en plan (Δaltitude {v2}{vert} m)",
-  "Zoom to the holes (to include everything shown: right-click the view, Zoom to fit all)": "Zoom sur les sondages (pour inclure tout ce qui est affiché : clic droit dans la vue, Ajuster tout à la vue)",
+  "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom sur les sondages (tout : clic droit, Ajuster tout à la vue)",
   "1 label left out: no room": "1 étiquette omise : pas de place",
   "{n} labels left out: no room": "{n} étiquettes omises : pas de place",
   "The interval layers and assay elements shown in StrixViewer are offered here: turn one on there (Recovery %, or an element under Assays) to colour the plan by it": "Les couches d’intervalles et les éléments d’analyse affichés dans StrixViewer sont proposés ici : activez-en un là-bas (Récupération %, ou un élément sous Analyses) pour colorer le plan selon lui",
@@ -14931,7 +14931,7 @@
   "A bar beside the trace, its length following the value": "Une barre à côté de la trace, sa longueur suivant la valeur",
   "Zoom in (or the wheel); pan with the middle button or Space + drag": "Zoom avant (ou la molette) ; déplacez avec le bouton central ou Espace + glisser",
   "Fit the whole section (or double-click empty ground)": "Ajuster toute la coupe (ou double-clic sur une zone vide)",
-  "Top view, north up (T). Also B: bottom; N, S, E, W: level, from that side": "Vue du dessus, nord en haut (T). Aussi B : du dessous ; N, S, E, W : à l'horizontale, de ce côté",
+  "Top view, north up (T). B: bottom; N, S, E, W: level": "Vue du dessus, nord en haut (T). B : du dessous ; N, S, E, W : à l'horizontale",
   "Bottom view (B)": "Vue du dessous (B)",
   "Oriented fault picks": "Mesures de faille orientées",
   "Logged fault intervals": "Intervalles de faille décrits",
@@ -16184,5 +16184,7 @@
   "Ticked columns are kept with each sample and offered as domains.": "Colonnes de texte : une colonne cochée est gardée sur chaque échantillon et proposée comme domaine dans Statistiques des teneurs et Composites.",
   "A .qml styles an existing layer: use the .qml button on its card.": "Un .qml seul n'importe rien — utilisez le bouton .qml sur la carte d'une couche pour l'appliquer à une couche existante.",
   "Every reading has From = To ({n} rows): they import as points.": "Chaque lecture a De = À ({n} lignes) : ce sont des points sur la carotte, importés comme points (le contrôle des données traite les lectures pXRF comme des points de criblage).",
-  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name} : une table, pas une couche cartographique. Les points d'échantillonnage avec coordonnées (roche, sol, sédiment) vont dans Geochem > Surface samples ; les mesures structurales dans Outcrop structures."
+  "{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.": "{name} : une table, pas une couche cartographique. Les points d'échantillonnage avec coordonnées (roche, sol, sédiment) vont dans Geochem > Surface samples ; les mesures structurales dans Outcrop structures.",
+  "Flat map": "Carte à plat",
+  "Clicks land on the ground under the cursor.": "Les clics tombent sur le sol sous le curseur."
 }

@@ -1,6 +1,6 @@
 # An orthographic Top view while a drawing tool is on (TASKS.csv #4262)
 
-**Status:** design note, no code. Sized by side 5 on 2026-11-30, at Main's request.
+**Status:** built by side 5 on 2026-11-30 (see "As built" at the end). Sized the same day, at Main's request.
 
 ## Why
 
@@ -61,3 +61,19 @@ Picking that relies on hitting a label sprite would need the label layer enabled
 
 About 2 days and Medium risk. The reads of `cameraRef.current` are spread across the viewer, and three of the five family rows were
 regressions from that same area. It wants its own row and a strong-model session, not a Low slot.
+
+## As built
+
+- `src/modules/viewer/orthoTop.js`: the controller. Draw section, Measure, Interpret lines and unit polygons turn it on; it holds the flat map
+  view only while the view is at Top (phi at most 0.0205). The orthographic camera sits straight above the target at the orbit radius, with
+  the perspective camera's metres per pixel at the target. It has no vertical exaggeration, like the capture's camera.
+- Started in an oblique view, a tool offers "Flat map" beside Top / Bottom / Fit. Taking it puts the view at Top, and closing the tool puts
+  the tilt back. The orbit drag turns the map but never tilts it while the flat map view holds.
+- The render loop, hover, the context menu, wheel zoom and every click raycast use the active camera. So do Identify, mesh select, the sculpt
+  tool, the design panes and the Interpret panes (`activeCameraRef`, itself ref-shaped).
+- The Layout capture is unchanged: it builds its own cameras.
+- `src/lib/viewer/sliceLabels.js`: the labels. Hole, sample, outcrop and section-end labels sit out the clipped pass and are drawn after it,
+  whole, with depth kept. Labels whose anchor lies outside the slab are hidden, and they also sit out the declutter. Found live: without
+  that, a slab's labels were thinned out in favour of ones the slice then hid. The capture draws its labels the same way.
+- Live check, on a scratch profile: Century (no terrain) and Rouyn-Noranda (terrain), a line and a unit polygon on each. Every click
+  landed within 0.5 px of the ground under the cursor, collar clicks included. Interpret's own snapping to a nearby vertex is separate.

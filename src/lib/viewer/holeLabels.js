@@ -142,7 +142,8 @@ export function declutterHoleLabels(group, camera, width, height, labelPx = scre
   st.done = true;
   // TASKS.csv #1533 (review #1497, Lawyers) — a label of a hole hidden in the Holes list stays hidden (it was shown again here each
   // idle frame: 95 labels of hidden holes on screen); its first tip line is the hole id, as the visibleHoles effect reads it
-  const hidden = (sp) => sp.userData?.holeHidden === true;
+  // TASKS.csv #4262 — and with the 3D slice on, a label whose hole lies outside the slab (sliceLabels.js): it took the room of one inside it
+  const hidden = (sp) => sp.userData?.holeHidden === true || sp.userData?.outOfSlab === true;
   // dropFarLabels: #3588 (7); #3760 — against the labels on screen, a hidden hole's label (never drawn) deciding nothing
   const boxes = labelBoxes(group, camera, width, height, labelPx).map((b, i) => (hidden(group.children[i]) ? null : b));
   const taken = against?.visible && against.children.length ? labelBoxes(against, camera, width, height, labelPx).filter((b, i) => b && against.children[i].visible).map((b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.h / 2, y1: b.y + b.h / 2 })) : [];
