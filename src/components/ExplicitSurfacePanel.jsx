@@ -119,7 +119,7 @@ function upsertMesh(sc, def, res, info) {
   const params = { tool: info.tin ? "triangulated points (Delaunay in plan through the picks and line vertices: no fit, no smoothing, nothing beyond the points)" : "explicit surface (thin-plate spline exactly through hand-picked contacts)", picks: info.picks, sectionLines: info.lines, sections: info.sections, lineSpacingM: info.spacing ? Math.round(info.spacing * 10) / 10 : null, points: res.n,
     mapContacts: (def.mapContacts || []).map((c) => c.units.join(" | ")), mapLines: info.mapLines || 0, dipGuide: info.guideLines ? { depthM: def.dipGuide?.depth, lines: info.guideLines, constructed: true } : null, // #817
     drawnLines: info.drawnLines || 0, importedLines: info.importedLines || 0, downholeGuide: info.downholeGuide || null, // #1056
-    frame: res.frame.steep ? `over its best-fit plane (dip ${res.frame.dip.toFixed(1)}°)` : "elevation over the map", maxMisfitM: Number(res.residualMax.toExponential(2)), marginM: Math.round(res.margin),
+    frame: res.follow ? `depth below the terrain, held within ${res.follow.lo.toFixed(1)}-${res.follow.hi.toFixed(1)} m` /* #4258 */ : res.frame.steep ? `over its best-fit plane (dip ${res.frame.dip.toFixed(1)}°)` : "elevation over the map", maxMisfitM: Number(res.residualMax.toExponential(2)), marginM: Math.round(res.margin),
     // TASKS.csv #857 / #870 — the quality figures (maxMisfitM is only solver health: the fit at the inputs is exact by construction)
     looRmsM: res.quality.looRmsM == null ? null : Number(res.quality.looRmsM.toFixed(2)), looObserved: res.quality.looObserved ?? null, looConstructed: res.quality.looConstructed ?? null, looMaxM: res.quality.looMaxM == null ? null : Number(res.quality.looMaxM.toFixed(2)),
     overshootM: Number(res.quality.overshootM.toFixed(1)), extrapolatedPct: Math.round(res.quality.beyondPct), furthestFromInputM: Math.round(res.quality.furthestM), cutAtTerrain: res.groundCut > 0, builtAt: new Date().toISOString(),
@@ -786,7 +786,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           setStatus({ ok: true, built: true, text: tr("Triangulated {n} point(s) as they are into {t} triangle(s), in {ms} ms: no fit, no smoothing, nothing beyond the points.", { n: tin.stats.points, t: tin.stats.triangles, ms: Math.round(performance.now() - t0) }) + (tin.stats.longDropped ? ` ${tr("{k} triangle(s) with an edge over {m} m (ten times the median) were left out: they would have bridged a gap nobody measured.", { k: tin.stats.longDropped, m: Math.round(tin.stats.maxEdgeM) })}` : "") + (tin.stats.given > tin.stats.points ? ` ${tr("{d} point(s) shared a plan position with another and were dropped.", { d: tin.stats.given - tin.stats.points })}` : "") });
           return;
         }
-        const res = await fitExplicitSurfaceAsync(ep.points, { margin: def.margin, marginBasis: def.boundedBy ? "long" : "short" /* #1013 */, resolution: def.resolution || 80, frame, trend, extent: def.extent === "hull" ? "hull" : "box" /* #2921 */ }, def.cutAtTerrain && hasTerrain ? terrain : null, trimReq); // trend: #881
+        const res = await fitExplicitSurfaceAsync(ep.points, { margin: def.margin, marginBasis: def.boundedBy ? "long" : "short" /* #1013 */, resolution: def.resolution || 80, frame, trend, extent: def.extent === "hull" ? "hull" : "box" /* #2921 */, follow: def.shape === "ground" /* #4258 */ }, (def.cutAtTerrain || def.shape === "ground") && hasTerrain ? terrain : null, trimReq); // trend: #881
         clearTimeout(slow);
         if (!res || wantKey.current !== key) return; // the inputs changed while it was building: a newer build is on its way
         if (!(await landed(job)) || wantKey.current !== key) return; // TASKS.csv #3953 — only into the project it was built for (shown again: still the build it asks for?)
@@ -801,7 +801,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           else {
             const lab = faultSideLabels(res.trim.normalZ);
             trimNote = tr("Trimmed at the fault \"{f}\"; kept: {side}.", { f: fname, side: def.boundedBy.side > 0 ? lab.plus : lab.minus })
-              + (res.trim.unresolvedEdges ? ` ${tr("The fault ends inside the surface: {n} edge(s) near its tip were left whole (no cut point exists beyond the fault).", { n: res.trim.unresolvedEdges })}` : "");
+              + (res.trim.unresolvedEdges ? ` ${tr("The fault ends inside the surface: {n} edge(s) near its tip were left whole.", { n: res.trim.unresolvedEdges })}` : "");
           }
           // TASKS.csv #941 — inputs on the side cut away were left out of the fit; name them (the first few)
           const off = res.trim?.offSide || [];
@@ -866,11 +866,11 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(""); // TASKS.csv #4207 — in the short status, not only the tooltip
         const short = first + blockNote + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
         setStatus({ ok: true, built: true, short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
-          frame: res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."),
+          frame: res.follow ? tr("Fits the depth below the ground.") : res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."), // follow: #4258
           cut: res.groundCut ? tr(" Cut at the terrain.") : "",
         }) + (() => { const dxf = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length, drawn = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId !== "dxf").length; return (drawn ? ` ${tr("Includes {n} line(s) digitized on section images.", { n: drawn })}` : "") + (dxf ? ` ${tr("Includes {k} string(s) imported from DXF.", { k: dxf })}` : ""); })() /* #1959 — a DXF string is not a digitized line */ + (ep.mapLines ? ` ${tr("Includes {m} mapped contact line(s){g}.", { m: ep.mapLines, g: ep.guideLines ? tr(" and {g} dip guide line(s) (constructed, {d} m down-dip)", { g: ep.guideLines, d: Number(def.dipGuide?.depth) || 100 }) : "" })}` : "")
           + (ep.lineTolM > 0 ? ` ${tr("To keep the build fast, the section lines were simplified to within {t} m ({k} of {n} vertices kept, corners and ends included).", { t: ep.lineTolM, k: ep.lineVerticesKept, n: ep.lineVerticesIn })}` : "")
-          + (ep.downhole?.noContactTypes ? ` ${tr("Downhole dip guide: the structure log has no contact or bedding code, so no guide is applied. Choose the type that records the contact.")}` : "")
+          + (ep.downhole?.noContactTypes ? ` ${tr("Downhole dip guide: the structure log has no contact or bedding code, so no guide is applied.")}` : "")
           + (ep.downhole?.used.length ? ` ${tr("{n} pick(s) take the core attitude within {w} m: constructed lines {r} m along dip and strike ({u} pick(s) on holes had no reading).", { n: ep.downhole.used.length, w: Number(def.downholeGuide?.windowM) || 3, r: Number(def.downholeGuide?.reachM) || 25, u: ep.downhole.unmatched })} ${tr("Readings used: {types}.", { types: guideTypeCounts(ep.downhole.used) })}` : ep.downhole && !ep.downhole.noContactTypes ? ` ${tr("Downhole dip guide: no structure reading of that type within {w} m of any pick on a hole.", { w: Number(def.downholeGuide?.windowM) || 3 })}` : "") // #1002
           + (ep.extraTolM > 0 ? ` ${tr("To keep the build fast, the map lines were simplified to within {t} m (ends and corners kept).", { t: ep.extraTolM })}` : "") // TASKS.csv #869
           + (res.trend ? ` ${tr("Follows the trend {name}: {r} times smoother along {az}° than across.", { name: trend?.name || "", r: res.trend.ratio.toFixed(1), az: Math.round(res.trend.azimuthDeg) })}` : "") // #881
@@ -922,13 +922,13 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
       let solid = null;
       if (!r || (r.dipDeg != null && r.dipDeg >= STEEP_DIP_DEG)) { try { solid = vs.veinSolidFromSurfaces(top, base); } catch { solid = null; } if (!(solid?.nodes > 0)) solid = null; }
       if (solid) return tr("{layer}: true thickness {min} to {max} m, mean {mean} m, measured across the walls as the vein solid measures it (they dip about {d}°{v}), over {n} points {c} m apart.", { layer: name, min: solid.thickness.min.toFixed(1), max: solid.thickness.max.toFixed(1), mean: solid.thickness.mean.toFixed(1), d: Math.round(solid.dip), v: r ? tr("; the vertical thickness is {v} m on average", { v: r.mean.toFixed(1) }) : "", n: solid.nodes, c: solid.cellM.toFixed(0) }) + atHoles
-        + (r?.negativePct > 0 && (crossing = true) ? ` ${tr("In {p} % of them the base is above the top (the surfaces cross: most often beyond the picks, where both are extrapolated).", { p: r.negativePct < 1 ? r.negativePct.toFixed(1) : Math.round(r.negativePct) })}` : "");
+        + (r?.negativePct > 0 && (crossing = true) ? ` ${tr("In {p} % of them the base is above the top (the surfaces cross).", { p: r.negativePct < 1 ? r.negativePct.toFixed(1) : Math.round(r.negativePct) })}` : "");
       if (!r) return tr("{layer}: the top and the base do not overlap anywhere.", { layer: name });
       // TASKS.csv #3771 — a steep pair (the explicit surface's own steep rule): the thickness NORMAL to the surfaces, said, with the vertical one beside it; else the vertical thickness as before
       const steep = r.true && r.dipDeg != null && r.dipDeg >= STEEP_DIP_DEG;
       return (steep ? tr("{layer}: true thickness {min} to {max} m, mean {mean} m, measured normal to the surfaces (they dip about {d}°; the vertical thickness is {v} m on average), over {n} columns of {c} m.", { layer: name, min: r.true.min.toFixed(1), max: r.true.max.toFixed(1), mean: r.true.mean.toFixed(1), d: Math.round(r.dipDeg), v: r.mean.toFixed(1), n: r.true.columns, c: r.cellM.toFixed(0) })
         : tr("{layer}: vertical thickness {min} to {max} m, mean {mean} m, over {n} columns of {c} m.", { layer: name, min: r.min.toFixed(1), max: r.max.toFixed(1), mean: r.mean.toFixed(1), n: r.columns, c: r.cellM.toFixed(0) }))
-        + atHoles + (r.negativePct > 0 && (crossing = true) ? ` ${tr("In {p} % of them the base is above the top (the surfaces cross: most often beyond the picks, where both are extrapolated).", { p: r.negativePct < 1 ? r.negativePct.toFixed(1) : Math.round(r.negativePct) })}` : "");
+        + atHoles + (r.negativePct > 0 && (crossing = true) ? ` ${tr("In {p} % of them the base is above the top (the surfaces cross).", { p: r.negativePct < 1 ? r.negativePct.toFixed(1) : Math.round(r.negativePct) })}` : "");
     });
     setThickNote({ text: parts.join(" "), crossing });
   };
@@ -1354,10 +1354,10 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           <span style={{ width: 120, flexShrink: 0 }}>{tr("Shape")}</span>
           <select value={def.shape || "legacy"} onChange={(e) => update({ shape: e.target.value })} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Shape")}>
             {!def.shape && <option value="legacy">{tr("As built (best-fit plane)")}</option>}
-            <option value="auto">{tr("Automatic")}</option><option value="map">{tr("Elevation over the map")}</option><option value="plane">{tr("Over its own plane (steep)")}</option>
+            <option value="auto">{tr("Automatic")}</option><option value="map">{tr("Elevation over the map")}</option><option value="plane">{tr("Over its own plane (steep)")}</option><option value="ground">{tr("Follow the terrain")}</option>{/* TASKS.csv #4258 */}
           </select>
         </div>
-        {def.shape && def.shape !== "legacy" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 6px 126px", lineHeight: 1.35 }}>{def.shape === "map" ? tr("Elevation over the map: one height per map point; flat-lying to moderately dipping.") : def.shape === "plane" ? tr("Over its own plane: steep contacts, dykes and faults.") : tr("Automatic: chosen from the lines on sections and the picks.")}</div>}{/* #892 */}
+        {def.shape && def.shape !== "legacy" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-2px 0 6px 126px", lineHeight: 1.35 }}>{def.shape === "ground" ? tr("Fits the depth below the ground.") : def.shape === "map" ? tr("Elevation over the map: one height per map point; flat-lying to moderately dipping.") : def.shape === "plane" ? tr("Over its own plane: steep contacts, dykes and faults.") : tr("Automatic: chosen from the lines on sections and the picks.")}</div>}{/* #892 */}
         {/* TASKS.csv #1958 — a point file or a pit survey as it is: a TIN, not a fitted surface */}
         <label style={{ ...row, cursor: "pointer" }} title={tr("An unsmoothed TIN through every pick and line vertex; nothing beyond them.")}>
           <input type="checkbox" checked={!!def.tin} onChange={(e) => update({ tin: e.target.checked })} />{tr("Triangulate the points as they are (no fit, no extrapolation)")}
