@@ -33,7 +33,7 @@ import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet, fillFrame, northInBand } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
-import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText } from "../lib/collarTable.js"; // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
+import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText, collarWholeFit, isTailRow } from "../lib/collarTable.js"; // collarWholeFit / isTailRow: #4302 // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
 import { rampTickLabels, endLabelsFit } from "../lib/legendScale.js"; // TASKS.csv #4280 — a colour bar's tick labels that fit
 import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, continuationPageIndex, collarTableFieldChoices, defaultCollarTableFields, splitTableRows, suspectIdsOf, elevationCell, elevationNotes } from "../lib/collarTable.js"; // elevation*: #3023 // splitTableRows: #2770; // field columns: #2717; // continuationPageIndex: #2718 // TASKS.csv #1638; collarsWithSurveyAttitude: #2133
 import { fitDrillPlan, filterHoles, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
@@ -1642,8 +1642,9 @@ export default function LayoutModule() {
               const lookStep = (<>
                 <label style={{ ...lab, flex: "none" }}>{tr("Table title")}<input value={sel.title || ""} onChange={(e) => updateSelected({ title: e.target.value })} style={inp} /></label>
                 <label style={{ ...lab, flex: "none" }}>{tr("Note under the table")}<textarea rows={3} value={sel.note || ""} onChange={(e) => updateSelected({ note: e.target.value })} style={{ ...inp, resize: "vertical", fontFamily: "inherit" }} /></label>{/* TASKS.csv #936 */}
-                <label style={{ ...lab, flex: "none" }}>{tr("Text size (pt)")}<NumberInput min="5" max="14" step="0.5" value={sel.fontPt || printPt.small} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(14, Number(e.target.value) || printPt.small)) }))} style={inp} /></label>
+                <label style={{ ...lab, flex: "none" }}>{tr("Text size (pt)")}<NumberInput min="5" max="14" step="0.5" value={sel.fontPt || printPt.small} onChange={asEvent((e) => updateSelected({ fontPt: Math.max(5, Math.min(14, Number(e.target.value) || printPt.small)), fitPt: undefined, wrapHead: undefined, fitFails: undefined /* #4302 — a size chosen by hand is not capped by the one the send worked out */ }))} style={inp} /></label>
                 {!collarsSrc && !samplesSrc && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{keptText}</div>}
+                {sel.fitFails && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Too wide: drop a column.")}</div>}{/* TASKS.csv #4302 */}
               </>);
               const fine = (<MoreFold summary={tr("Fine-tune…")} data-fine-tune="table"><FrameControls sel={sel} updateSelected={updateSelected} /></MoreFold>);
               const samplesStep = samplesSrc && ( /* TASKS.csv #1869 — the element, a threshold, the rows */
@@ -1696,7 +1697,7 @@ export default function LayoutModule() {
                     { key: "text", label: tr("Text"), question: tr("What does it say?"), body: lookStep },
                   ]}
                   action={conts.length > 0 ? { label: tr("Continue on {n} new page(s)", { n: conts.length }), step: 2, attrs: { "data-table-continue": "" },
-                    onClick: () => addPagesOnPaper(addLayoutPages, setLayoutPageFormat, conts.map((t, i) => ({ name: `${activePage?.name || tr("Collars")} (${i + 2})`, elements: [t], batch: `collars_${sel.id}` })), activePage?.format /* #3370 — the table's own paper */) } : undefined} />
+                    onClick: () => addPagesOnPaper(addLayoutPages, setLayoutPageFormat, conts.map((t, i) => ({ name: `${activePage?.name || tr("Collars")} (${i + 2})`, elements: [{ ...t, wholeFit: true /* #4302 */ }], batch: `collars_${sel.id}` })), activePage?.format /* #3370 — the table's own paper */) } : undefined} />
               );
             })()}
             {sel.type === "scale" && (() => { // TASKS.csv #1635 — what the bar measures
@@ -3213,8 +3214,13 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     const tableParts = el.source === "collars" ? splitTableRows(rows, el.split) : [rows]; // #2770
     // TASKS.csv #3374 — the text sized so the table (both halves of a split one) fits the frame's width, down to 5 pt (lib/collarTable tableTextFit)
     const fsSet = printPx(el.fontPt || printPt.small), frameW = (Number(el.w) || 520) - 12 - 2 * (Number(el.frameWidth) || 0);
-    const textFit = tableTextFit({ columns, parts: tableParts, fsPx: fsSet, widthPx: frameW, gap: 14, minPx: printPx(5), measure: measureTableText(FONT) });
-    const fs = textFit.fs, cell = { padding: `${Math.round(fs * 0.25)}px ${Math.round(fs * 0.5)}px`, borderBottom: "1px solid #c9ced4" /* #999 — 0.26 mm on paper like the scale bar; 0.5 px vanished on screen at Fit zoom */, whiteSpace: "nowrap", lineHeight: 1.2 /* #3854 — the row height lib/collarTable.js plans with ('normal' drew 17 px rows where it planned 16.2, and a full page ran 20 px into the credit line) */ };
+    // TASKS.csv #4302 — one size over every piece of a table: a Best intercepts table carries its fitPt (decided over all its rows when it was sent) and a continued collar table (wholeFit) works it out from
+    // its whole list; each piece takes the smaller of that and its own fit, so a narrower frame still wins. A table with neither prints as before (5 pt floor, no wrapped headings, 'carries on' in a cell)
+    const whole = el.wholeFit && el.source === "collars" ? collarWholeFit({ sorted: sortedCollars(ctx?.collars || []), filter: el.holeFilter, columns, extra: (el.extraCols || []).filter(Boolean), split: el.split === 2, frameW, fontPt: el.fontPt || printPt.small, measure: measureTableText(FONT) }) : null;
+    const fitPtSet = Number(el.fitPt) > 0 ? el.fitPt : whole ? whole.pt : null, newFit = fitPtSet != null, wrapHead = !!(el.wrapHead || whole?.wrap);
+    const fitParts = newFit && el.source === "static" ? tableParts.map((p) => p.filter((r) => !isTailRow(r))) : tableParts; // a 'carries on' line spans the table: it is not a column's width
+    const textFit = tableTextFit({ columns, parts: fitParts, fsPx: fsSet, widthPx: frameW, gap: 14, minPx: printPx(5), measure: measureTableText(FONT), wrapHeads: wrapHead });
+    const fs = newFit ? Math.min(textFit.fs, printPx(fitPtSet)) : textFit.fs, cell = { padding: `${Math.round(fs * 0.25)}px ${Math.round(fs * 0.5)}px`, borderBottom: "1px solid #c9ced4" /* #999 — 0.26 mm on paper like the scale bar; 0.5 px vanished on screen at Fit zoom */, whiteSpace: "nowrap", lineHeight: 1.2 /* #3854 — the row height lib/collarTable.js plans with ('normal' drew 17 px rows where it planned 16.2, and a full page ran 20 px into the credit line) */ };
     const numeric = columns.map((_, j) => (el.align?.[j] ? el.align[j] === "right" /* TASKS.csv #3866 — set by the table's maker */ : rows.length > 0 && rows.every((r) => r[j] === "" || /^[-+≥<>]?[\d.,]+[*†‡§]?$/.test(String(r[j]))))); // \*: #1483; †: #2133; ‡ §: #3023
     return (
       <div style={{ ...wrap, width: el.w || 520, background: "#fff", border: frameBorder(el), padding: 6, boxSizing: "border-box", fontFamily: FONT, color: "#1a2028" }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
@@ -3224,9 +3230,11 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
         <div style={tableParts.length > 1 ? { display: "flex", gap: 14, alignItems: "flex-start" } : undefined}>
         {tableParts.map((part, pi) => (
           <table key={pi} style={{ width: tableParts.length > 1 ? (textFit.shrunk ? "auto" : "50%") /* #3374 — sized to fit: each half its own width */ : "100%", borderCollapse: "collapse", fontSize: fs, fontVariantNumeric: "tabular-nums", tableLayout: "auto" }}>
-            <thead><tr>{columns.map((h, j) => <th key={j} style={{ ...cell, textAlign: numeric[j] ? "right" : "left", fontWeight: 600, borderBottom: "1px solid #1a2028" }}>{h}</th>)}</tr></thead>
+            <thead><tr>{columns.map((h, j) => <th key={j} style={{ ...cell, textAlign: numeric[j] ? "right" : "left", fontWeight: 600, borderBottom: "1px solid #1a2028", ...(wrapHead ? { whiteSpace: "normal", verticalAlign: "bottom" } : {}) }}>{h}</th>)}</tr></thead>
             <tbody>
-              {part.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} style={{ ...cell, textAlign: numeric[j] ? "right" : "left" }}>{v}</td>)}</tr>)}
+              {part.map((r, i) => (newFit && el.source === "static" && isTailRow(r)
+                ? <tr key={i}><td colSpan={Math.max(1, columns.length)} style={{ ...cell, color: "#555", fontStyle: "italic", textAlign: "left" }}>{r[0]}</td></tr>
+                : <tr key={i}>{r.map((v, j) => <td key={j} style={{ ...cell, textAlign: numeric[j] ? "right" : "left" }}>{v}</td>)}</tr>))}
               {!rows.length && pi === 0 && <tr><td colSpan={Math.max(1, columns.length)} style={{ ...cell, color: "#777" }}>{el.source === "collars" ? (el.holeFilter ? (String(el.holeFilter).includes("=") ? tr("No hole has {f} in its collar fields.", { f: el.holeFilter }) /* #3027 */ : tr("No hole id contains \"{f}\".", { f: el.holeFilter })) : (() => { const k = holesWithoutCollars(ctx?.collars, ctx?.assays, ctx?.layers); return k ? tr("No collars: {n} hole(s) have assays or logs but no collar coordinates.", { n: k.toLocaleString() }) : tr("No collars in the project yet."); })() /* #1869 */) : el.source === "samples" ? (el.symbol ? tr("No sample has a {s} value{v}.", { s: el.symbol, v: el.threshold != null ? tr(" at or above {t}", { t: el.threshold }) : "" }) : tr("Pick an element for the table.")) : tr("No rows.")}</td></tr>}
               {more > 0 && pi === tableParts.length - 1 && el.source === "samples" && <tr><td colSpan={columns.length} style={{ ...cell, color: "#555", fontStyle: "italic" }}>{tr("… and {n} more sample(s)", { n: more.toLocaleString() })}</td></tr>}{/* #1869 */}
               {more > 0 && pi === tableParts.length - 1 && el.source !== "samples" && <tr><td colSpan={columns.length} style={{ ...cell, color: "#555", fontStyle: "italic" }}>{print ? (ctx?.continuedOn?.(el, nextRow) ? tr("Continued on page {p}", { p: ctx.continuedOn(el, nextRow) }) /* #2718 — its continuation is in this export */ : tr("… {n} more hole(s), from row {r}", { n: more, r: nextRow })) /* #2480 — the editing hint is for the screen, not the paper */ : tr("… and {n} more hole(s), from row {r}: a table with that First row, or Continue on new pages", { n: more, r: nextRow })}</td></tr>}

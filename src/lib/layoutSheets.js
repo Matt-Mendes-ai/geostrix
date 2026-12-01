@@ -10,6 +10,7 @@ import { fitDrillPlan } from "./drillPlan.js";
 import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture } from "./layoutLinks.js";
+import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / '… and n more' (moved there by #4302)
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
 export const PLAIN_PLAN_KEY = [["Drillhole: collar and trace", "#1a2028"]]; // printed page text, English as the other page items
@@ -20,7 +21,6 @@ const M = 40, TOP = 90, GAP = 16; // the page margin, the frame's top (under the
 // 98 intercepts, the log's 400-605 m). Now a split log is laid out from its first page (at its depth scale; `logEnd`: the deepest page's end, for the
 // sheet's note), and a Best intercepts table from its first piece (the best rows and the caveat note); `interceptsMore` counts the rows its
 // continuation pages hold.
-const isTailRow = (r) => Array.isArray(r) && r.length > 1 && r.slice(1).every((c) => c === ""); // 'Continued on the next page' / '… and n more'
 export function sheetSources(pages) {
   const out = { section: null, log: null, logEnd: null, intercepts: null, interceptsMore: 0 };
   const firstSlice = new Map(), logEnd = new Map(), tables = new Map(), contRows = new Map(), copies = {};

@@ -37,6 +37,6 @@ test("the text is fitted with 1.5 % of slack: a table that just fits the measure
 test("wiring: the intercept table sets each column's alignment; the sheet honours it", () => {
   const b = read("../src/components/BestIntercepts.jsx"), l = read("../src/modules/LayoutModule.jsx");
   assert.match(b, /const align = columns\.map\(\(_, j\) => \(j === 0 \|\| \(incOn && j === columns\.length - 1\) \? "left" : "right"\)\);/);
-  assert.match(b, /source: "static", align, x: plan\.x/);
+  assert.match(b, /source: "static", fitPt: fit\.pt, [^\n]*align, x: plan\.x/); // fitPt: #4302
   assert.match(l, /el\.align\?\.\[j\] \? el\.align\[j\] === "right"/);
 });

@@ -16200,5 +16200,6 @@
   "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† سمت الفوهة يبعد أكثر من 0.5° عن أقل محطة عمقًا (شمال الشبكة): {list}. قد يستخدم الملف شمالًا آخر أو السمت المخطط.",
   "North not recorded: read as grid.": "الشمال غير مسجَّل: يُقرأ كشمال الشبكة.",
   "Print the hole id": "اطبع معرّف الثقب",
-  "{n} page(s) had no room for the hole id.": "{n} صفحة بلا مساحة لمعرّف الثقب."
+  "{n} page(s) had no room for the hole id.": "{n} صفحة بلا مساحة لمعرّف الثقب.",
+  "Too wide: drop a column.": "عريض جدًا: احذف عمودًا."
 }

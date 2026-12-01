@@ -31,7 +31,7 @@ import { interceptRows, optionalInterceptColumns } from "../lib/drillReportExpor
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import { cutoffOnElementChange, rememberInterceptCutoff } from "../lib/interceptCutoff.js"; // TASKS.csv #2513; remember: #3069
 import { interceptTablePlan, interceptCount, columnFormat, spreadFormat, continuationRanges, sortIntercepts, filterIntercepts } from "../lib/interceptTable.js"; // continuationRanges: #2708; sort, filter: #3565
-import { columnNeedPx, measureTableText } from "../lib/collarTable.js"; // TASKS.csv #4283 — the Including column measured
+import { columnNeedPx, measureTableText, tableFitPt } from "../lib/collarTable.js"; // tableFitPt: #4302 — // TASKS.csv #4283 — the Including column measured
 import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #4283
 import { holeTotalRows } from "../lib/drillReportExport.js"; // TASKS.csv #3699
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay, unitSlug } from "../lib/displayUnits.js"; // TASKS.csv #3236
@@ -362,7 +362,10 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const stamp = Date.now();
     // TASKS.csv #3866 — one alignment for a column through the document: the numbers right, the hole and the 'Including' text left (a column was right-aligned only on a page where every cell was a bare number: '3.70+' made it left)
     const align = columns.map((_, j) => (j === 0 || (incOn && j === columns.length - 1) ? "left" : "right"));
-    const table = { id: `table_${stamp}`, type: "table", source: "static", align, x: plan.x, y: plan.y /* #2479 — a free spot (was 60, 60 over the title); a second send takes the next free spot */, w: tableW /* #3019 */, fontPt: 7, frameWidth: 1,
+    // TASKS.csv #4302 (Kendal review) — ONE text size over every row of every page (each piece used to size itself, so a table printed 6.52 pt on its first two pages and 7.00 on its third); the pieces copy it.
+    // 7 pt down to a 6 pt floor, then the headings wrap; past that the table says it does not fit (its pane: drop a column)
+    const fit = tableFitPt({ columns, rows: allRows, nominalPt: 7, widthPx: tableW - 12 - 2, measure: measureTableText(layoutFontStack()) });
+    const table = { id: `table_${stamp}`, type: "table", source: "static", fitPt: fit.pt, ...(fit.wrap ? { wrapHead: true } : {}), ...(fit.fits ? {} : { fitFails: true }), align, x: plan.x, y: plan.y /* #2479 — a free spot (was 60, 60 over the title); a second send takes the next free spot */, w: tableW /* #3019 */, fontPt: 7, frameWidth: 1,
       title: tr("Best intercepts: {from}", { from }), from, note, columns, rows: plan.more > 0 ? [...rows, cont ? carriesOn : tail(tr("… and {n} more intercept(s), not shown on this sheet", { n: plan.more })) /* #2608 — the sheet's reader has no CSV */] : rows };
     // #2708 — the continuation tables, one per new page, at the top-left margin; the caveats stay on the first table
     const ranges = cont ? continuationRanges(plan.shown, results.length, pageSize, { w: tableW, elements: newPage /* #3854 */ }) : [];

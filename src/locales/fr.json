@@ -16200,5 +16200,6 @@
   "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† Azimut du collet à plus de 0.5° de la station la moins profonde (nord du quadrillage) : {list}. Le fichier peut utiliser un autre nord, ou l'azimut prévu.",
   "North not recorded: read as grid.": "Nord non enregistré : lu comme celui de la grille.",
   "Print the hole id": "Imprimer l'id du sondage",
-  "{n} page(s) had no room for the hole id.": "{n} page(s) sans place pour l'id du sondage."
+  "{n} page(s) had no room for the hole id.": "{n} page(s) sans place pour l'id du sondage.",
+  "Too wide: drop a column.": "Trop large : retirez une colonne."
 }

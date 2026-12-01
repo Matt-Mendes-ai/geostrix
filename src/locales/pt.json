@@ -16200,5 +16200,6 @@
   "† Collar azimuth over 0.5° from the shallowest station (grid north): {list}. The file may use another north, or the planned azimuth.": "† Azimute do colar a mais de 0.5° da estação mais rasa (norte de quadrícula): {list}. O arquivo pode usar outro norte, ou o azimute planejado.",
   "North not recorded: read as grid.": "Norte não registrado: lido como o da grade.",
   "Print the hole id": "Imprimir o id do furo",
-  "{n} page(s) had no room for the hole id.": "{n} página(s) sem espaço para o id do furo."
+  "{n} page(s) had no room for the hole id.": "{n} página(s) sem espaço para o id do furo.",
+  "Too wide: drop a column.": "Larga demais: remova uma coluna."
 }

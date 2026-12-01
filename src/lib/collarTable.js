@@ -171,13 +171,20 @@ export function measureTableText(font) {
 } // moved from LayoutModule.jsx: #4283
 // TASKS.csv #4283 — the page px a column's text needs at fsPx: its widest cell (or heading, bold) and the cell padding, with #3866's slack
 export const columnNeedPx = (heading, cells, fsPx, measure) => (Math.max(measure(String(heading ?? ""), fsPx, true), ...(cells || []).map((c) => measure(String(c ?? ""), fsPx, false))) + 2 * Math.round(fsPx * 0.5)) * 1.015;
-export function tableTextFit({ columns = [], parts = [], fsPx, widthPx, gap = 14, minPx = 0, measure }) {
+// TASKS.csv #4302 — wrapHeads: a heading may wrap onto two lines, so it needs its wider half (split at the space nearest its middle), not its whole width
+const headNeed = (h, fs, measure, wrap) => {
+  const s = String(h ?? "");
+  if (!wrap || !s.includes(" ")) return measure(s, fs, true);
+  const mid = s.length / 2, at = [...s.matchAll(/ /g)].map((m) => m.index).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+  return Math.max(measure(s.slice(0, at), fs, true), measure(s.slice(at + 1), fs, true));
+};
+export function tableTextFit({ columns = [], parts = [], fsPx, widthPx, gap = 14, minPx = 0, measure, wrapHeads = false }) {
   const need = (fs) => {
     const padX = Math.round(fs * 0.5);
     let total = gap * Math.max(0, parts.length - 1);
     for (const rows of parts) {
       columns.forEach((h, j) => {
-        let m = measure(String(h ?? ""), fs, true);
+        let m = headNeed(h, fs, measure, wrapHeads);
         for (const r of rows) { const w = measure(String(r?.[j] ?? ""), fs, false); if (w > m) m = w; }
         total += m + 2 * padX;
       });
@@ -192,4 +199,30 @@ export function tableTextFit({ columns = [], parts = [], fsPx, widthPx, gap = 14
   let fs = Math.max(minPx, (fsPx * widthPx) / n0);
   for (let k = 0; k < 4 && fs > minPx; k++) { const n = needS(fs); if (n <= widthPx) break; fs = Math.max(minPx, (fs * widthPx) / n); }
   return { fs, shrunk: true, fits: needS(fs) <= widthPx + 0.5 };
+}
+
+// TASKS.csv #4302 (Kendal review: one Best intercepts table printed 6.52 pt on its first two pages and 7.00 on its third; design note docs/ideas/layout-sheet-fitting.md 1.1) — a table's text
+// size is decided ONCE over every row of every piece (each piece sized itself, and the pieces' widest cells differ), and the pieces copy it. Nominal size first; narrower down to the 6 pt floor;
+// then the headings may wrap onto two lines; below that it does not fit and says so (the pane: drop a column). rows: every piece's rows, 'carries on' lines left out (a tail row spans the table).
+// -> { pt, wrap, fits }
+export const TABLE_FLOOR_PT = 6;
+// a collar table that carries on over pages (wholeFit, stamped by 'Continue on new pages'): its size from the whole filtered list, not the slice a page shows, so every page prints the same. The cells are the
+// worst case (every mark present: collarTableCells), so a page never needs more than this; a split table's halves each take half the frame. Kept per collars array and settings.
+const wholeMemo = new WeakMap();
+export function collarWholeFit({ sorted, filter = "", columns, extra = [], split = false, frameW, fontPt, measure }) {
+  const k = JSON.stringify([filter, columns, extra, split, Math.round(frameW), fontPt]), hit = wholeMemo.get(sorted);
+  if (hit && hit.k === k) return hit.v;
+  const rows = collarTableCells(collarTableSlice(sorted, { firstRow: 1, maxRows: Math.max(1, sorted.length), filter }).rows, extra);
+  const v = tableFitPt({ columns, rows, nominalPt: fontPt, widthPx: split ? (frameW - 14) / 2 : frameW, measure });
+  wholeMemo.set(sorted, { k, v });
+  return v;
+}
+export const isTailRow = (r) => Array.isArray(r) && r.length > 1 && r.slice(1).every((c) => c === ""); // 'Continued on the next page' / '… and n more': the first cell only
+export function tableFitPt({ columns = [], rows = [], nominalPt = 7, widthPx, measure, floorPt = TABLE_FLOOR_PT }) {
+  const fit = (wrapHeads) => tableTextFit({ columns, parts: [rows.filter((r) => !isTailRow(r))], fsPx: printPx(nominalPt), widthPx, gap: 14, minPx: printPx(Math.min(floorPt, nominalPt)), measure, wrapHeads });
+  const pt = (px) => Math.round(((px * 72) / 96) * 100) / 100;
+  const a = fit(false);
+  if (a.fits) return { pt: pt(a.fs), wrap: false, fits: true };
+  const b = fit(true);
+  return { pt: pt(b.fs), wrap: true, fits: b.fits };
 }
