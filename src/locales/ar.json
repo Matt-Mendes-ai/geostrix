@@ -16180,7 +16180,7 @@
   "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر.",
   "{k} of the {m} inputs lie in the kept block.": "{k} من {m} مدخلات تقع في الكتلة المحتفظ بها.",
   "Draw section: click its two ends (Esc cancels).": "رسم مقطع: انقر طرفيه (Esc للإلغاء).",
-  "{n} unticked assay element(s) stay out.": "{n} من عناصر التحليل غير المحددة في StrixViewer تبقى خارج الملف.",
+  "{n} unticked assay element(s) stay out.": "{n} من عناصر التحليل غير المحددة تبقى خارج الملف.",
   "(none here)": "(لا شيء في هذا المشروع)",
   "Missing tiles are read online.": "تُقرأ البلاطات غير الموجودة على هذا الحاسوب من المصدر.",
   "The fault ends inside the surface: {n} edge(s) near its tip were left whole.": "ينتهي الصدع داخل السطح: تُركت {n} حافة قرب طرفه كاملة.",

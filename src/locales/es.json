@@ -16180,7 +16180,7 @@
   "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor.",
   "{k} of the {m} inputs lie in the kept block.": "{k} de las {m} entradas están en el bloque conservado.",
   "Draw section: click its two ends (Esc cancels).": "Dibujar una sección: haga clic en sus dos extremos (Esc cancela).",
-  "{n} unticked assay element(s) stay out.": "{n} elemento(s) de ensaye sin marcar en StrixViewer quedan fuera.",
+  "{n} unticked assay element(s) stay out.": "{n} elemento(s) de ensaye sin marcar quedan fuera.",
   "(none here)": "(ninguno en este proyecto)",
   "Missing tiles are read online.": "Los mosaicos que no están en esta computadora se leen desde la fuente.",
   "The fault ends inside the surface: {n} edge(s) near its tip were left whole.": "La falla termina dentro de la superficie: {n} arista(s) cerca de su extremo quedaron enteras.",
