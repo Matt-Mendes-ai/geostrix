@@ -3476,7 +3476,7 @@
   "One area with too few composites at the cut-off for a plane kept the sphere.": "Una zona con muy pocos compósitos en la ley de corte para un plano conservó la esfera.",
   "{k} areas with too few composites at the cut-off for a plane kept the sphere.": "{k} zonas con muy pocos compósitos en la ley de corte para un plano conservaron la esfera.",
   "Search along the composites' plane": "Buscar a lo largo del plano de los compósitos",
-  "Draw section: the view turned to Top. Click the section's two ends on the plan.": "Dibujar sección: la vista pasó a la vista superior (Arriba). Haga clic en los dos extremos de la sección en la planta.",
+  "Draw section: the view turned to Top.": "Dibujar sección: la vista pasó a la vista superior (Arriba).",
   "the value": "el valor",
   "Colour the intervals by the value, or by a text column the import kept (a method, a flag); each of its values can be hidden": "Colorear los intervalos por el valor, o por una columna de texto que la importación conservó (un método, una marca); cada uno de sus valores se puede ocultar",
   "{hole} (collar {m} m beyond the left end)": "{hole} (collar {m} m más allá del extremo izquierdo)",
@@ -6970,7 +6970,7 @@
   "Too many points to build quickly: {n} ({picks} picks, {v} line points) against a limit of {max}. Remove some picks, or draw fewer or shorter lines.": "Demasiados puntos para construir rápido: {n} ({picks} picks, {v} puntos de línea) frente a un límite de {max}. Quite algunos picks o dibuje menos líneas o líneas más cortas.",
   "To keep the build fast, the section lines were simplified to within {t} m ({k} of {n} vertices kept, corners and ends included).": "Para que la construcción sea rápida, las líneas de sección se simplificaron con una tolerancia de {t} m (se conservaron {k} de {n} vértices, incluidos esquinas y extremos).",
   "To keep the build fast, the map lines were simplified to within {t} m (ends and corners kept).": "Para que la construcción sea rápida, las líneas del mapa se simplificaron con una tolerancia de {t} m (se conservaron extremos y esquinas).",
-  "Explicit surfaces are not sculpted: the next rebuild from the picks would undo it. Move, add or remove picks in the Explicit surface pane instead.": "Las superficies explícitas no se esculpen: la siguiente reconstrucción a partir de los picks lo desharía. Mueva, agregue o quite picks en el panel Superficie explícita.",
+  "Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.": "Las superficies explícitas no se esculpen (una reconstrucción lo desharía): edite sus picks en el panel Superficie explícita.",
   "{n} manual sculpt(s) of the previous surface were discarded by this rebuild.": "Esta reconstrucción descartó {n} edición(es) manual(es) de la superficie anterior.",
   "{unit} {v} ± {b} Mm³": "{unit} {v} ± {b} Mm³",
   "(to the box base at {z} m)": "(hasta la base de la caja a {z} m)",
@@ -14113,7 +14113,7 @@
   "A new block model from a formula over block models on the same blocks. A block that lacks a value in any model the formula reads is left out, not set to zero.": "Un nuevo modelo de bloques a partir de una fórmula sobre modelos de bloques en los mismos bloques. Un bloque al que le falta valor en algún modelo que lee la fórmula se omite, no se pone en cero.",
   "Picked on \"{model}\": the block there is {prop} {v}. The pick sits on the block's face as drawn, not on an interpolated value.": "Punto en \"{model}\": el bloque ahí tiene {prop} {v}. El punto queda en la cara del bloque tal como se dibuja, no sobre un valor interpolado.",
   "Draw the contact on a second section, or pick it on holes off this one: with every line on one section, the surface has no shape across sections.": "Dibuje el contacto en una segunda sección, o márquelo en sondajes fuera de esta: con todas las líneas en una sola sección, la superficie no tiene forma entre secciones.",
-  "{n} input(s) beyond the fault were left out of this block's surface ({list}): move them to the other block's surface, or check the fault.": "{n} entrada(s) al otro lado de la falla se dejaron fuera de la superficie de este bloque ({list}): muévalas a la superficie del otro bloque o revise la falla.",
+  "{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.": "{n} entrada(s) al otro lado de la falla se dejaron fuera ({list}): muévalas a la superficie del otro bloque.",
   "Check {holes}: {a} of this surface's hole picks lie above \"{upper}\" (worst {d} m); there {x} is logged above {u}, or under a unit not in the pile.": "Revise {holes}: {a} de las selecciones en sondajes de esta superficie quedan sobre \"{upper}\" (la peor a {d} m); ahí {x} está registrada sobre {u}, o bajo una unidad fuera de la pila.",
   "Add the zero-thickness picks to \"{upper}\", or check {holes}: {a} of this surface's hole picks lie above it (worst {d} m), where it passes under a logged top of {x}.": "Agregue las selecciones de espesor cero a \"{upper}\" o revise {holes}: {a} de las selecciones en sondajes de esta superficie quedan sobre ella (la peor a {d} m), donde pasa bajo un techo registrado de {x}.",
   "Out of order: tick \"Keep under {upper}\". This surface rises above it at {a} of {c} places (worst {d} m, near E {e}, N {nn}); {k} of {n} holes logging both put {u} above {x}.": "Fuera de orden: marque \"Mantener bajo {upper}\". Esta superficie sube sobre ella en {a} de {c} lugares (la peor a {d} m, cerca de E {e}, N {nn}); {k} de {n} sondajes que registran ambas ponen {u} sobre {x}.",
@@ -16189,5 +16189,7 @@
   "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom a los sondajes (todo: clic derecho, Encuadrar todo)",
   "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista desde arriba, norte arriba (T). B: desde abajo; N, S, E, W: a nivel",
   "Flat map": "Mapa plano",
-  "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor."
+  "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor.",
+  "{k} of the {m} inputs lie in the kept block.": "{k} de las {m} entradas están en el bloque conservado.",
+  "Draw section: click its two ends (Esc cancels).": "Dibujar una sección: haga clic en sus dos extremos (Esc cancela)."
 }

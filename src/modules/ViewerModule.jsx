@@ -1446,7 +1446,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   useModuleAction(["open-data-qc"], () => setQcModalOpen(true)); // TASKS.csv #4178 — the start card's 'Check my data' line opens it (Data QC is not on the Basic ribbon)
   useModuleAction(["import-collars", "draw-section"], (a) => {
     if (a === "import-collars") { fileInputs.current.collar?.click(); return; }
-    setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); setSectionMode(true); sectionPts.current = []; setSectionPreview(null);
+    setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); sectionTopView(camState.current, cameraRef.current, setNotices); setSectionMode(true); sectionPts.current = []; setSectionPreview(null); // top view: #4259, as the toolbar (#3574)
   });
 
   // TASKS.csv #237 sub-item (3) — single resolver for every numeric-layer colour lookup, so the 3D
@@ -6782,7 +6782,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                   {/* TASKS.csv #879 — an explicit surface is rebuilt from its picks on every edit, which would silently undo a
                       sculpt while its hand-edit stamp stayed: it is edited through its picks instead */}
                   {s.type === "explicit_surface"
-                    ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 6 }}>{tr("Explicit surfaces are not sculpted: the next rebuild from the picks would undo it. Move, add or remove picks in the Explicit surface pane instead.")}</div>
+                    ? <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 6 }}>{tr("Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.")}</div>
                     : <SculptPanel surface={s} sculpt={sculpt} pBtn={pBtn} smallSel={smallSel} />}
                   {s.closure !== "closed" && !["unit_volume", "vein_solid", "explicit_wireframe"].includes(s.type) && ( // TASKS.csv #895 — an offset copy (open surfaces; an imported sheet too)
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }} title={tr("A copy of this surface moved along its normal (a true thickness, positive = its upper side) or vertically, e.g. a hangingwall from a footwall plus the vein's width.")}>
@@ -7157,8 +7157,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             technique CompassRose uses), a real camera-synced N/E/Z arrow-triad drawn directly onto
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
         <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
-        {sectionMode && sectionPreview && (
-          <div style={{ position: "absolute", top: 12, left: 12, fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{tr("Start point set — click the end point")}</div>
+        {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
+          <div data-section-armed="" role="status" style={{ position: "absolute", top: 12, left: 12, fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Start point set — click the end point") : tr("Draw section: click its two ends (Esc cancels).")}</div>
         )}
         {/* TASKS.csv #298 — the toast is now a real ARIA live region, so setNotices() messages reach a
             screen-reader user instead of only sighted ones. Two details matter here:

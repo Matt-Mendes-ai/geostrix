@@ -3476,7 +3476,7 @@
   "One area with too few composites at the cut-off for a plane kept the sphere.": "احتفظت منطقة فيها مركّبات قليلة جدًا عند حد القطع بالكرة لعدم كفايتها لمستوى.",
   "{k} areas with too few composites at the cut-off for a plane kept the sphere.": "احتفظت {k} مناطق فيها مركّبات قليلة جدًا عند حد القطع بالكرة لعدم كفايتها لمستوى.",
   "Search along the composites' plane": "البحث على امتداد مستوى المركّبات",
-  "Draw section: the view turned to Top. Click the section's two ends on the plan.": "رسم مقطع: تحوّل العرض إلى العرض العلوي (الأعلى). انقر طرفي المقطع على المسقط.",
+  "Draw section: the view turned to Top.": "رسم مقطع: تحوّل العرض إلى العرض العلوي (الأعلى).",
   "the value": "القيمة",
   "Colour the intervals by the value, or by a text column the import kept (a method, a flag); each of its values can be hidden": "تلوين الفترات حسب القيمة، أو حسب عمود نصي احتفظ به الاستيراد (طريقة، علامة)؛ ويمكن إخفاء كل قيمة من قيمه",
   "{hole} (collar {m} m beyond the left end)": "{hole} (الفوهة على بعد {m} م بعد الطرف الأيسر)",
@@ -6970,7 +6970,7 @@
   "Too many points to build quickly: {n} ({picks} picks, {v} line points) against a limit of {max}. Remove some picks, or draw fewer or shorter lines.": "عدد النقاط أكبر من أن يُبنى بسرعة: {n} ({picks} نقطة ملتقطة، {v} نقطة خطوط) مقابل حد قدره {max}. احذف بعض النقاط الملتقطة، أو ارسم خطوطًا أقل أو أقصر.",
   "To keep the build fast, the section lines were simplified to within {t} m ({k} of {n} vertices kept, corners and ends included).": "لإبقاء البناء سريعًا، بُسِّطت خطوط المقاطع ضمن {t} م (أُبقي {k} من {n} رأسًا، بما فيها الزوايا والأطراف).",
   "To keep the build fast, the map lines were simplified to within {t} m (ends and corners kept).": "لإبقاء البناء سريعًا، بُسِّطت خطوط الخريطة ضمن {t} م (مع إبقاء الأطراف والزوايا).",
-  "Explicit surfaces are not sculpted: the next rebuild from the picks would undo it. Move, add or remove picks in the Explicit surface pane instead.": "لا تُنحت الأسطح الصريحة: فإعادة البناء التالية من النقاط الملتقطة ستلغي ذلك. انقل النقاط الملتقطة أو أضفها أو احذفها في لوحة السطح الصريح بدلًا من ذلك.",
+  "Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.": "لا تُنحت الأسطح الصريحة (إعادة البناء ستلغي ذلك): عدّل نقاطها الملتقطة في لوحة السطح الصريح.",
   "{n} manual sculpt(s) of the previous surface were discarded by this rebuild.": "تجاهلت إعادة البناء هذه {n} تعديلًا يدويًا على السطح السابق.",
   "{unit} {v} ± {b} Mm³": "{unit} {v} ± {b} مليون م³",
   "(to the box base at {z} m)": "(حتى قاعدة الصندوق عند {z} م)",
@@ -14113,7 +14113,7 @@
   "A new block model from a formula over block models on the same blocks. A block that lacks a value in any model the formula reads is left out, not set to zero.": "نموذج كتل جديد من معادلة على نماذج كتل على الكتل نفسها. الكتلة التي تنقصها قيمة في أي نموذج تقرؤه المعادلة تُستبعد ولا تُجعل صفرًا.",
   "Picked on \"{model}\": the block there is {prop} {v}. The pick sits on the block's face as drawn, not on an interpolated value.": "نقطة على \"{model}\": الكتلة هناك {prop} {v}. تقع النقطة على وجه الكتلة كما هي مرسومة، لا على قيمة مستكملة.",
   "Draw the contact on a second section, or pick it on holes off this one: with every line on one section, the surface has no shape across sections.": "ارسم الحدّ على مقطع ثانٍ، أو حدده على ثقوب خارج هذا المقطع: ما دامت كل الخطوط على مقطع واحد فلا شكل للسطح عبر المقاطع.",
-  "{n} input(s) beyond the fault were left out of this block's surface ({list}): move them to the other block's surface, or check the fault.": "{n} من المدخلات خلف الصدع استُبعدت من سطح هذه الكتلة ({list}): انقلها إلى سطح الكتلة الأخرى أو تحقق من الصدع.",
+  "{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.": "{n} من المدخلات خلف الصدع استُبعدت ({list}): انقلها إلى سطح الكتلة الأخرى.",
   "Check {holes}: {a} of this surface's hole picks lie above \"{upper}\" (worst {d} m); there {x} is logged above {u}, or under a unit not in the pile.": "افحص {holes}: {a} من نقاط هذا السطح على الثقوب تقع فوق \"{upper}\" (أسوأها {d} م)؛ هناك سُجلت {x} فوق {u}، أو تحت وحدة خارج التتابع.",
   "Add the zero-thickness picks to \"{upper}\", or check {holes}: {a} of this surface's hole picks lie above it (worst {d} m), where it passes under a logged top of {x}.": "أضف نقاط السماكة الصفرية إلى \"{upper}\"، أو افحص {holes}: {a} من نقاط هذا السطح على الثقوب تقع فوقه (أسوأها {d} م)، حيث يمر تحت قمة مسجلة لـ {x}.",
   "Out of order: tick \"Keep under {upper}\". This surface rises above it at {a} of {c} places (worst {d} m, near E {e}, N {nn}); {k} of {n} holes logging both put {u} above {x}.": "خارج الترتيب: فعّل \"أبقه تحت {upper}\". يرتفع هذا السطح فوقه في {a} من {c} موضعًا (أسوأها {d} م، قرب E {e}، N {nn})؛ و{k} من {n} ثقبًا تسجل الاثنتين تضع {u} فوق {x}.",
@@ -16189,5 +16189,7 @@
   "Zoom to the holes (everything: right-click, Zoom to fit all)": "تكبير إلى الآبار (الكل: انقر بالزر الأيمن، ثم ملاءمة الكل في العرض)",
   "Top view, north up (T). B: bottom; N, S, E, W: level": "منظر من الأعلى والشمال إلى الأعلى (T). B: من الأسفل؛ N وS وE وW: أفقيًا",
   "Flat map": "خريطة مستوية",
-  "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر."
+  "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر.",
+  "{k} of the {m} inputs lie in the kept block.": "{k} من {m} مدخلات تقع في الكتلة المحتفظ بها.",
+  "Draw section: click its two ends (Esc cancels).": "رسم مقطع: انقر طرفيه (Esc للإلغاء)."
 }

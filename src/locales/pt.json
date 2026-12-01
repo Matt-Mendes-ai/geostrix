@@ -3476,7 +3476,7 @@
   "One area with too few composites at the cut-off for a plane kept the sphere.": "Uma área com poucos compósitos no teor de corte para um plano manteve a esfera.",
   "{k} areas with too few composites at the cut-off for a plane kept the sphere.": "{k} áreas com poucos compósitos no teor de corte para um plano mantiveram a esfera.",
   "Search along the composites' plane": "Buscar ao longo do plano dos compósitos",
-  "Draw section: the view turned to Top. Click the section's two ends on the plan.": "Desenhar seção: a vista passou para Topo. Clique nas duas pontas da seção na planta.",
+  "Draw section: the view turned to Top.": "Desenhar seção: a vista passou para Topo.",
   "the value": "o valor",
   "Colour the intervals by the value, or by a text column the import kept (a method, a flag); each of its values can be hidden": "Colorir os intervalos pelo valor, ou por uma coluna de texto que a importação manteve (um método, uma marcação); cada um dos seus valores pode ser ocultado",
   "{hole} (collar {m} m beyond the left end)": "{hole} (boca {m} m além da extremidade esquerda)",
@@ -6970,7 +6970,7 @@
   "Too many points to build quickly: {n} ({picks} picks, {v} line points) against a limit of {max}. Remove some picks, or draw fewer or shorter lines.": "Pontos demais para construir rapidamente: {n} ({picks} picks, {v} pontos de linha) contra um limite de {max}. Remova alguns picks ou desenhe menos linhas ou linhas mais curtas.",
   "To keep the build fast, the section lines were simplified to within {t} m ({k} of {n} vertices kept, corners and ends included).": "Para manter a construção rápida, as linhas de seção foram simplificadas com tolerância de {t} m ({k} de {n} vértices mantidos, incluindo cantos e extremidades).",
   "To keep the build fast, the map lines were simplified to within {t} m (ends and corners kept).": "Para manter a construção rápida, as linhas do mapa foram simplificadas com tolerância de {t} m (extremidades e cantos mantidos).",
-  "Explicit surfaces are not sculpted: the next rebuild from the picks would undo it. Move, add or remove picks in the Explicit surface pane instead.": "Superfícies explícitas não são esculpidas: a próxima reconstrução a partir dos picks desfaria isso. Mova, adicione ou remova picks no painel Superfície explícita.",
+  "Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.": "Superfícies explícitas não são esculpidas (uma reconstrução desfaria isso): edite seus picks no painel Superfície explícita.",
   "{n} manual sculpt(s) of the previous surface were discarded by this rebuild.": "Esta reconstrução descartou {n} edição(ões) manual(is) da superfície anterior.",
   "{unit} {v} ± {b} Mm³": "{unit} {v} ± {b} Mm³",
   "(to the box base at {z} m)": "(até a base da caixa a {z} m)",
@@ -14113,7 +14113,7 @@
   "A new block model from a formula over block models on the same blocks. A block that lacks a value in any model the formula reads is left out, not set to zero.": "Um novo modelo de blocos a partir de uma fórmula sobre modelos de blocos nos mesmos blocos. Um bloco sem valor em algum modelo que a fórmula lê fica de fora, não é posto em zero.",
   "Picked on \"{model}\": the block there is {prop} {v}. The pick sits on the block's face as drawn, not on an interpolated value.": "Ponto em \"{model}\": o bloco ali tem {prop} {v}. O ponto fica na face do bloco como desenhado, não sobre um valor interpolado.",
   "Draw the contact on a second section, or pick it on holes off this one: with every line on one section, the surface has no shape across sections.": "Desenhe o contato numa segunda seção, ou marque-o em furos fora desta: com todas as linhas numa única seção, a superfície não tem forma entre as seções.",
-  "{n} input(s) beyond the fault were left out of this block's surface ({list}): move them to the other block's surface, or check the fault.": "{n} entrada(s) do outro lado da falha foram deixadas fora da superfície deste bloco ({list}): mova-as para a superfície do outro bloco ou verifique a falha.",
+  "{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.": "{n} entrada(s) do outro lado da falha foram deixadas de fora ({list}): mova-as para a superfície do outro bloco.",
   "Check {holes}: {a} of this surface's hole picks lie above \"{upper}\" (worst {d} m); there {x} is logged above {u}, or under a unit not in the pile.": "Verifique {holes}: {a} das escolhas em furos desta superfície ficam acima de \"{upper}\" (a pior a {d} m); ali {x} está registrada acima de {u}, ou abaixo de uma unidade fora da pilha.",
   "Add the zero-thickness picks to \"{upper}\", or check {holes}: {a} of this surface's hole picks lie above it (worst {d} m), where it passes under a logged top of {x}.": "Adicione as escolhas de espessura zero a \"{upper}\" ou verifique {holes}: {a} das escolhas em furos desta superfície ficam acima dela (a pior a {d} m), onde ela passa abaixo de um topo registrado de {x}.",
   "Out of order: tick \"Keep under {upper}\". This surface rises above it at {a} of {c} places (worst {d} m, near E {e}, N {nn}); {k} of {n} holes logging both put {u} above {x}.": "Fora de ordem: marque \"Manter abaixo de {upper}\". Esta superfície sobe acima dela em {a} de {c} lugares (a pior a {d} m, perto de E {e}, N {nn}); {k} de {n} furos que registram ambas põem {u} acima de {x}.",
@@ -16189,5 +16189,7 @@
   "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom nos furos (tudo: clique direito, Enquadrar tudo)",
   "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista de cima, norte para cima (T). B: de baixo; N, S, E, W: na horizontal",
   "Flat map": "Mapa plano",
-  "Clicks land on the ground under the cursor.": "Os cliques caem no terreno sob o cursor."
+  "Clicks land on the ground under the cursor.": "Os cliques caem no terreno sob o cursor.",
+  "{k} of the {m} inputs lie in the kept block.": "{k} das {m} entradas estão no bloco mantido.",
+  "Draw section: click its two ends (Esc cancels).": "Desenhar uma seção: clique nas duas extremidades (Esc cancela)."
 }

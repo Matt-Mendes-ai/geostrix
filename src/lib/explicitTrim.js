@@ -62,8 +62,20 @@ export function fitBoundedSurface(points, fit, fault, side) {
   fault = of;
   const { keep, off } = inputsBySide(points, fault, side);
   if (off.length && keep.length < 3) throw new Error(tr("Only {k} of this surface's {n} inputs lie on the kept side of the fault: check the side chosen, or the fault.", { k: keep.length, n: points.length }));
-  const res = trimAtFault(fit(off.length ? keep : points), fault, side);
-  return { ...res, trim: { ...res.trim, offSide: off } };
+  const used = off.length ? keep : points;
+  const res = trimAtFault(fit(used), fault, side);
+  return { ...res, trim: { ...res.trim, offSide: off, ...(res.trim.changed ? { inBlock: inputsOnMesh(used, res), inputs: used.length } : {}) } };
+}
+
+// TASKS.csv #4259 — 'Built through 5 points' when 2 of the 5 lay in the kept block (the others beside the fault's end, kept by the fit, their
+// part trimmed away): the inputs within half a cell of the kept mesh. The fit passes through its inputs, so off the mesh means trimmed away.
+export function inputsOnMesh(points, res) {
+  const q = buildMeshQuery(res.positions, res.indices);
+  if (!q) return 0;
+  const tol = Math.max(1, 0.5 * (Number(res.cell) || 0));
+  let k = 0;
+  for (const p of points) { const near = closestPointOnMesh(q, p); if (near && near.distance <= tol) k++; }
+  return k;
 }
 
 // res: fitExplicitSurface's { positions, indices, ... } (world); fault: { positions, indices } (world); side: +1 / -1.
