@@ -37,5 +37,5 @@ test("#4207 the pane's short status carries the notes, not only its tooltip", ()
   const p = read("../src/components/ExplicitSurfacePanel.jsx");
   assert.ok(p.includes("const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(\"\");"));
   assert.ok(p.includes("{ p: Math.round(q.beyondPct) })}` + trust;"));
-  assert.ok(p.includes("text: first + loo + trust + beyond"));
+  assert.ok(p.includes("text: first + blockNote + loo + trust + beyond")); // blockNote: #4259
 });

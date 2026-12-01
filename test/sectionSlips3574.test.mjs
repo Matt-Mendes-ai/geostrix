@@ -40,6 +40,6 @@ test("the wiring", () => {
   assert.match(s, /m = \[5, 2, 1\]\.map\(\(k\) => k \* p10\)\.find\(\(v\) => v <= want\) \|\| p10/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    assert.ok(j["Draw section: the view turned to Top. Click the section's two ends on the plan."], l);
+    assert.ok(j["Draw section: the view turned to Top."], l);
   }
 });

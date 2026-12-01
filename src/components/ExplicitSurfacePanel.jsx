@@ -807,7 +807,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           const off = res.trim?.offSide || [];
           if (off.length) {
             const names = [...new Set(off.map((p) => (p.hole ? tr("{hole} at {md} m", { hole: p.hole, md: Number(p.md).toFixed(1) }) : p.src === "pick" ? tr("a 3D point") : p.src === "section" ? tr("a line on section {s}", { s: p.ref }) : tr("a line point"))))];
-            trimNote += ` ${tr("{n} input(s) beyond the fault were left out of this block's surface ({list}): move them to the other block's surface, or check the fault.", { n: off.length, list: names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : "") })}`;
+            trimNote += ` ${tr("{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.", { n: off.length, list: names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : "") })}`;
           }
         }
         // TASKS.csv #2921 — the order against the next top up, from the holes: held at or under it (zero thickness where it is lower), or checked
@@ -861,9 +861,11 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         const beyond = ` ${tr("{p} % of the surface lies beyond the inputs and is extrapolated (up to {d} m from the nearest).", { p: Math.round(q.beyondPct), d: Math.round(q.furthestM) })}${res.supportHull && q.beyondPct >= 0.5 ? ` ${tr("The extrapolated part is drawn darker.")}` : ""}`; // #977
         // TASKS.csv #4070 — the status is long (every thing that went into the build): the pane shows the first sentence and how much is extrapolated; the whole text (the leave-one-out miss, what went in) is its tooltip
         const first = tr("Built through {n} points ({picks} picks, {lines} section lines) in {ms} ms.", { n: res.n, picks: ep.picks, lines: ep.lines, ms });
+        // TASKS.csv #4259 — a fault-bounded surface: how many of its inputs the kept block holds, beside the fit's count
+        const blockNote = res.trim?.inBlock < res.trim?.inputs ? ` ${tr("{k} of the {m} inputs lie in the kept block.", { k: res.trim.inBlock, m: res.trim.inputs })}` : "";
         const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(""); // TASKS.csv #4207 — in the short status, not only the tooltip
-        const short = first + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
-        setStatus({ ok: true, built: true, short, text: first + loo + trust + beyond + " " + tr("{frame}{cut}", {
+        const short = first + blockNote + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
+        setStatus({ ok: true, built: true, short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
           frame: res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."),
           cut: res.groundCut ? tr(" Cut at the terrain.") : "",
         }) + (() => { const dxf = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length, drawn = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId !== "dxf").length; return (drawn ? ` ${tr("Includes {n} line(s) digitized on section images.", { n: drawn })}` : "") + (dxf ? ` ${tr("Includes {k} string(s) imported from DXF.", { k: dxf })}` : ""); })() /* #1959 — a DXF string is not a digitized line */ + (ep.mapLines ? ` ${tr("Includes {m} mapped contact line(s){g}.", { m: ep.mapLines, g: ep.guideLines ? tr(" and {g} dip guide line(s) (constructed, {d} m down-dip)", { g: ep.guideLines, d: Number(def.dipGuide?.depth) || 100 }) : "" })}` : "")

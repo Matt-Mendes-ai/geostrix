@@ -3476,7 +3476,7 @@
   "One area with too few composites at the cut-off for a plane kept the sphere.": "Une zone avec trop peu de composites à la teneur de coupure pour un plan a gardé la sphère.",
   "{k} areas with too few composites at the cut-off for a plane kept the sphere.": "{k} zones avec trop peu de composites à la teneur de coupure pour un plan ont gardé la sphère.",
   "Search along the composites' plane": "Rechercher le long du plan des composites",
-  "Draw section: the view turned to Top. Click the section's two ends on the plan.": "Dessiner une coupe : la vue est passée en vue de dessus (Haut). Cliquez les deux extrémités de la coupe sur le plan.",
+  "Draw section: the view turned to Top.": "Dessiner une coupe : la vue est passée en vue de dessus (Haut).",
   "the value": "la valeur",
   "Colour the intervals by the value, or by a text column the import kept (a method, a flag); each of its values can be hidden": "Colorer les intervalles par la valeur, ou par une colonne de texte conservée à l'import (une méthode, un indicateur) ; chacune de ses valeurs peut être masquée",
   "{hole} (collar {m} m beyond the left end)": "{hole} (collet {m} m au-delà de l'extrémité gauche)",
@@ -6970,7 +6970,7 @@
   "Too many points to build quickly: {n} ({picks} picks, {v} line points) against a limit of {max}. Remove some picks, or draw fewer or shorter lines.": "Trop de points pour construire rapidement : {n} ({picks} pointés, {v} points de ligne) pour une limite de {max}. Retirez des pointés, ou tracez moins de lignes ou des lignes plus courtes.",
   "To keep the build fast, the section lines were simplified to within {t} m ({k} of {n} vertices kept, corners and ends included).": "Pour garder la construction rapide, les lignes de coupe ont été simplifiées à {t} m près ({k} sommets conservés sur {n}, coins et extrémités compris).",
   "To keep the build fast, the map lines were simplified to within {t} m (ends and corners kept).": "Pour garder la construction rapide, les lignes de la carte ont été simplifiées à {t} m près (extrémités et coins conservés).",
-  "Explicit surfaces are not sculpted: the next rebuild from the picks would undo it. Move, add or remove picks in the Explicit surface pane instead.": "Les surfaces explicites ne se sculptent pas : la prochaine reconstruction à partir des pointés l'annulerait. Déplacez, ajoutez ou retirez des pointés dans le panneau Surface explicite.",
+  "Explicit surfaces are not sculpted (a rebuild would undo it): edit picks in the Explicit surface pane.": "Les surfaces explicites ne se sculptent pas (une reconstruction l'annulerait) : modifiez leurs pointés dans le panneau Surface explicite.",
   "{n} manual sculpt(s) of the previous surface were discarded by this rebuild.": "Cette reconstruction a abandonné {n} retouche(s) manuelle(s) de la surface précédente.",
   "{unit} {v} ± {b} Mm³": "{unit} {v} ± {b} Mm³",
   "(to the box base at {z} m)": "(jusqu'à la base de la boîte à {z} m)",
@@ -14113,7 +14113,7 @@
   "A new block model from a formula over block models on the same blocks. A block that lacks a value in any model the formula reads is left out, not set to zero.": "Un nouveau modèle de blocs à partir d'une formule sur des modèles de blocs aux mêmes blocs. Un bloc sans valeur dans l'un des modèles lus par la formule est omis, pas mis à zéro.",
   "Picked on \"{model}\": the block there is {prop} {v}. The pick sits on the block's face as drawn, not on an interpolated value.": "Pointé sur « {model} » : le bloc à cet endroit vaut {prop} {v}. Le pointé est sur la face du bloc tel que dessiné, pas sur une valeur interpolée.",
   "Draw the contact on a second section, or pick it on holes off this one: with every line on one section, the surface has no shape across sections.": "Dessinez le contact sur une deuxième coupe, ou pointez-le sur des sondages hors de celle-ci : avec toutes les lignes sur une seule coupe, la surface n'a pas de forme d'une coupe à l'autre.",
-  "{n} input(s) beyond the fault were left out of this block's surface ({list}): move them to the other block's surface, or check the fault.": "{n} entrée(s) de l'autre côté de la faille ont été laissées hors de la surface de ce bloc ({list}) : déplacez-les vers la surface de l'autre bloc, ou vérifiez la faille.",
+  "{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.": "{n} entrée(s) de l'autre côté de la faille ont été laissées de côté ({list}) : déplacez-les vers la surface de l'autre bloc.",
   "Check {holes}: {a} of this surface's hole picks lie above \"{upper}\" (worst {d} m); there {x} is logged above {u}, or under a unit not in the pile.": "Vérifiez {holes} : {a} des points de sondage de cette surface se trouvent au-dessus de « {upper} » (le pire à {d} m) ; là, {x} est loguée au-dessus de {u}, ou sous une unité hors de la pile.",
   "Add the zero-thickness picks to \"{upper}\", or check {holes}: {a} of this surface's hole picks lie above it (worst {d} m), where it passes under a logged top of {x}.": "Ajoutez les points d'épaisseur nulle à « {upper} », ou vérifiez {holes} : {a} des points de sondage de cette surface se trouvent au-dessus (le pire à {d} m), là où elle passe sous un toit logué de {x}.",
   "Out of order: tick \"Keep under {upper}\". This surface rises above it at {a} of {c} places (worst {d} m, near E {e}, N {nn}); {k} of {n} holes logging both put {u} above {x}.": "Hors d'ordre : cochez « Garder sous {upper} ». Cette surface passe au-dessus en {a} des {c} endroits (le pire à {d} m, près de E {e}, N {nn}) ; {k} des {n} sondages qui loguent les deux placent {u} au-dessus de {x}.",
@@ -16189,5 +16189,7 @@
   "Zoom to the holes (everything: right-click, Zoom to fit all)": "Zoom sur les sondages (tout : clic droit, Ajuster tout à la vue)",
   "Top view, north up (T). B: bottom; N, S, E, W: level": "Vue du dessus, nord en haut (T). B : du dessous ; N, S, E, W : à l'horizontale",
   "Flat map": "Carte à plat",
-  "Clicks land on the ground under the cursor.": "Les clics tombent sur le sol sous le curseur."
+  "Clicks land on the ground under the cursor.": "Les clics tombent sur le sol sous le curseur.",
+  "{k} of the {m} inputs lie in the kept block.": "{k} des {m} entrées se trouvent dans le bloc gardé.",
+  "Draw section: click its two ends (Esc cancels).": "Dessiner une coupe : cliquez ses deux extrémités (Échap annule)."
 }

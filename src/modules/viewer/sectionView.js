@@ -9,7 +9,7 @@ export function sectionTopView(cs, cam, setNotices) {
   if (!cs || !(cs.phi > 0.1)) return false;
   cs.theta = 0; cs.phi = 0.02;
   cam?.__update?.();
-  setNotices?.((p) => [...p, notice("Draw section: the view turned to Top. Click the section's two ends on the plan.")]);
+  setNotices?.((p) => [...p, notice("Draw section: the view turned to Top.")]);
   return true;
 }
 
