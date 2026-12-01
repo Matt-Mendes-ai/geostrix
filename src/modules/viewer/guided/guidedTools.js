@@ -9,6 +9,7 @@
 //         contacts(ctx, value) -> the contacts autoSurface sizes the model from, check(ctx, value) -> null | why it cannot,
 //         notes(ctx, value) -> [sentence], run(api, value), prefill(api, value) }
 import { stackOrder, suggestBody, suggestCover, coverAdvice } from "../../../lib/auto/autoUnits.js";
+import { coverExplicitDef } from "../../../lib/coverExplicit.js"; // TASKS.csv #4307
 import { codedRuns, collarCover } from "../../../lib/modellingCodes.js"; // TASKS.csv #3997
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
@@ -125,6 +126,9 @@ export const COVER = {
   notes: (ctx) => (ctx.hasTerrain ? [] : [tr("No terrain in the project: the ground is taken from the collar heights.")]),
   run: (api, value, ctx) => api.runImplicitModel(ctx.target(value)), // mcode:<code> when Modelling codes give it its role (live: RSO marked overburden)
   prefill: (api, value, ctx) => api.setImplicitTarget(ctx.target(value)),
+  // TASKS.csv #4307 — the other route: an Explicit surface that follows the terrain, the cover bases already in it as picks; the Explicit pane builds it
+  actions: [{ label: "Follow the terrain", when: (ctx, value) => !!value && ctx.isCover(value) && coverBases(ctx, value).length >= 3,
+    run: (api, value, ctx) => { const def = coverExplicitDef({ code: value, contacts: coverBases(ctx, value), defs: api.explicitDefs }); if (def) { api.prefillExplicit(def); api.openPane("explicit"); } } }],
 };
 
 // TASKS.csv #3909 (batch P7b) — thin sheets with a thickness: the Vein / dyke run on a Veins log value, or on a lithology code the run reads as a
