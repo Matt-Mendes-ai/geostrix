@@ -31,8 +31,8 @@ test("a table that fits keeps its size; one too wide even at 5 pt says so", () =
 
 test("wired: the table's text, its halves, the badge, the pre-flight, a title named", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /const textFit = tableTextFit\(\{ columns, parts: tableParts, fsPx: fsSet, widthPx: frameW, gap: 14, minPx: printPx\(5\), measure: measureTableText\(FONT\) \}\);/);
-  assert.match(m, /const fs = textFit\.fs, cell = /);
+  assert.match(m, /const textFit = tableTextFit\(\{ columns, parts: fitParts, fsPx: fsSet, widthPx: frameW, gap: 14, minPx: printPx\(5\), measure: measureTableText\(FONT\), wrapHeads: wrapHead \}\);/);
+  assert.match(m, /const fs = newFit \? Math\.min\(textFit\.fs, printPx\(fitPtSet\)\) : textFit\.fs, cell = /);
   assert.match(m, /width: tableParts\.length > 1 \? \(textFit\.shrunk \? "auto" : "50%"\)/);
   assert.match(m, /e\.querySelectorAll\("text, td, th"\)/);
   assert.match(m, /const ELEMENT_KIND_NAMES = \{ title: "Title"/);
