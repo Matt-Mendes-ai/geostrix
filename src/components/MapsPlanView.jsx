@@ -317,9 +317,12 @@ export default function MapsPlanView() {
       ys.forEach((y) => { const py = Math.round(Y(y)) + 0.5; ctx.moveTo(0, py); ctx.lineTo(size.w, py); });
       ctx.stroke();
       ctx.font = `${labelPx("xs")}px sans-serif`; ctx.fillStyle = "rgba(30,40,52,0.7)"; ctx.textBaseline = "top";
-      xs.forEach((x) => ctx.fillText(gridLabel(x, "E"), X(x) + 3, 3));
+      // TASKS.csv #4294 (7) — an edge label under a panel (the Collars chip, the tool row) moves to the panel's edge, not under it
+      const panels = [...(wrapRef.current?.children || [])].filter((el) => el.tagName !== "CANVAS" && el.offsetWidth > 0 && el.offsetHeight > 0).map((el) => ({ x0: el.offsetLeft, y0: el.offsetTop, x1: el.offsetLeft + el.offsetWidth, y1: el.offsetTop + el.offsetHeight }));
+      const fh = labelPx("xs") + 2;
+      xs.forEach((x) => { const t = gridLabel(x, "E"), w = ctx.measureText(t).width, px = X(x) + 3; let py = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py < r.y1 && py + fh > r.y0) py = r.y1 + 2; ctx.fillText(t, px, py); });
       ctx.textBaseline = "bottom";
-      ys.forEach((y) => ctx.fillText(gridLabel(y, "N"), 3, Y(y) - 2));
+      ys.forEach((y) => { const t = gridLabel(y, "N"), w = ctx.measureText(t).width, py = Y(y) - 2; let px = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py - fh < r.y1 && py > r.y0) px = r.x1 + 3; ctx.fillText(t, px, py); });
     }
     ctx.lineJoin = "round";
     if (showLonLat && project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg)) { // #3466
@@ -398,7 +401,7 @@ export default function MapsPlanView() {
       if (!Number.isFinite(s.x)) return; const px = X(s.x), py = Y(s.y); if (px < -8 || py < -8 || px > size.w + 8 || py > size.h + 8) return;
       const col = sampleCol ? sampleCol.colourOfIndex(i) : colorForMedium(s.medium), r = sampleDotRadius(sampleCol ? sampleCol.classOfIndex(i) : -1, sampleSized && sampleCol?.kind === "number");
       ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832);
-      if (col) { ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = "rgba(255,255,255,0.85)"; } else { ctx.lineWidth = 1.2; ctx.strokeStyle = "#8a929c"; }
+      if (col) { ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = sampleCol ? "rgba(40,32,24,0.55)" /* #4294 (4): the pale end of the warm ramp stays seen on a white map */ : "rgba(255,255,255,0.85)"; } else { ctx.lineWidth = 1.2; ctx.strokeStyle = "#8a929c"; }
       ctx.stroke();
       if (sampleIds && s.sample_id != null && s.sample_id !== "") sampleLabels.push({ x: px + r + 2, y: py - 6, text: String(s.sample_id) });
     });

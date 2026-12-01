@@ -894,7 +894,7 @@ export default function RasterModule({ embedded = false } = {}) {
               const p = bbox ? planLatestFetch(bbox, satLevel, naip ? NAIP_FINEST_M : undefined, { naip }) : null; // #837; naip: #3251 — Full in up to 2 x 2 pictures
               const outlined = !!optionForBox(satAreaOptions, bbox)?.outline?.length; // #3954
               return (
-                <span style={{ display: "flex", alignItems: "center", gap: 8, marginRight: 10, fontSize: "var(--font-size-sm)", color: "#5a6472" }}>
+                <span style={{ display: "flex", flexWrap: "wrap" /* #4294 (9) */, alignItems: "center", gap: 8, marginRight: 10, fontSize: "var(--font-size-sm)", color: "#5a6472" }}>
                   {outlined && <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={clipSat} onChange={(e) => setClipSat(e.target.checked)} />{tr("Clip to the outline")}</label>}
                   <select value={satSource} onChange={(e) => setSatSource(e.target.value)} aria-label={tr("Imagery source")} style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)", maxWidth: 300 }}
                     title={naip ? tr("USDA NAIP aerial imagery: public domain, the USA only, usually 0.6 m, flown every few years, so it can be older than Sentinel-2.") : tr("Latest clear Sentinel-2 scene — Copernicus data, free for any use with attribution")}>{/* TASKS.csv #816 / #837 / #838 */}
@@ -920,7 +920,7 @@ export default function RasterModule({ embedded = false } = {}) {
                     const n = levelsAtNative(bbox, naip ? NAIP_FINEST_M : undefined);
                     if (!n) return null;
                     const level = tr("{label} resolution", { label: SAT_LEVELS[n.reached].label });
-                    return <span role="note" style={{ flexBasis: "100%", lineHeight: 1.4 }}>{naip
+                    return <span role="note" style={{ flexBasis: "100%", lineHeight: 1.4, whiteSpace: "normal" }}>{naip
                       ? tr("{level} already reaches NAIP's own pixels for an area this size: the higher levels would give the same picture.", { level })
                       : tr("Sentinel-2's pixels are 10 m, and {level} already fetches them for an area this size. For finer detail, import an orthophoto as a GeoTIFF (Maps > GeoTIFF / GXF).", { level })}</span>;
                   })()}

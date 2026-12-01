@@ -371,10 +371,20 @@ export default function BasemapView({
         )}
         {center && (collarLonLat.length > 0 || (areaOptions || []).length > 0) && ( /* #1629 — the project's own reference, offline or not */
           <svg width={size.w} height={size.h} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }} aria-label={tr("Project collars and layer extents")}>
-            {(areaOptions || []).map((o) => { const a = lonLatToWorldPx(o.bboxLonLat[0], o.bboxLonLat[3], zoom), b = lonLatToWorldPx(o.bboxLonLat[2], o.bboxLonLat[1], zoom); return (
-              <g key={o.id}><rect x={a.wx + offsetX} y={a.wy + offsetY} width={Math.max(1, b.wx - a.wx)} height={Math.max(1, b.wy - a.wy)} fill="none" stroke="#5a6472" strokeWidth="1" strokeDasharray="4 3" />
-                <text x={a.wx + offsetX + 3} y={a.wy + offsetY + 11} fontSize="10" fill="#3d4652" style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: 2.5 }}>{o.label}</text></g>
-            ); })}
+            {(() => { // TASKS.csv #4294 (9) — outlines that share a corner printed their names on top of each other: a name that would overlap one placed drops a line
+              const placed = [];
+              return (areaOptions || []).map((o) => {
+                const a = lonLatToWorldPx(o.bboxLonLat[0], o.bboxLonLat[3], zoom), b = lonLatToWorldPx(o.bboxLonLat[2], o.bboxLonLat[1], zoom);
+                const lx = a.wx + offsetX + 3, w = String(o.label).length * 5.6;
+                let ly = a.wy + offsetY + 11;
+                while (placed.some((q) => lx < q.x1 && lx + w > q.x0 && Math.abs(ly - q.y) < 12) && ly < a.wy + offsetY + 11 + 12 * 8) ly += 12;
+                placed.push({ x0: lx, x1: lx + w, y: ly });
+                return (
+                  <g key={o.id}><rect x={a.wx + offsetX} y={a.wy + offsetY} width={Math.max(1, b.wx - a.wx)} height={Math.max(1, b.wy - a.wy)} fill="none" stroke="#5a6472" strokeWidth="1" strokeDasharray="4 3" />
+                    <text x={lx} y={ly} fontSize="10" fill="#3d4652" style={{ paintOrder: "stroke", stroke: "#fff", strokeWidth: 2.5 }}>{o.label}</text></g>
+                );
+              });
+            })()}
             {collarLonLat.map(([lo, la], i) => { const p = lonLatToWorldPx(lo, la, zoom); return <circle key={i} cx={p.wx + offsetX} cy={p.wy + offsetY} r="2.5" fill="#1a2028" stroke="#fff" strokeWidth="0.8" />; })}
           </svg>
         )}
@@ -445,7 +455,7 @@ export default function BasemapView({
             </select>
           )}
           <div style={{ flex: 1 }} />
-          {extraControls && <div style={{ whiteSpace: "nowrap" }}>{extraControls(bbox, { setArea: pickAreaFromLayer /* #3251 — a smaller area at full resolution */ })}</div>}{/* #1629 — on its own, wrapping the bar, not squeezed into a column */}
+          {extraControls && <div style={{ whiteSpace: "nowrap", maxWidth: "100%" /* #4294 (9): a long note wraps inside the dialog */ }}>{extraControls(bbox, { setArea: pickAreaFromLayer /* #3251 — a smaller area at full resolution */ })}</div>}{/* #1629 — on its own, wrapping the bar, not squeezed into a column */}
           {bbox && (
             <div style={{ fontSize: "var(--font-size-sm)", color: "#5a6472", marginRight: 10 }} title={`≈ ${(bbox[2] - bbox[0]).toFixed(3)}° × ${(bbox[3] - bbox[1]).toFixed(3)}°`}>
               {areaSizeText(bbox) /* #1765 / #2469 — on the ground, as Macrostrat's dialog says it; the degrees in the tooltip */}
