@@ -79,7 +79,7 @@ test("wired: the strip-log window, Atlas, and the 3D View's legend edits", () =>
   const a = readFileSync(new URL("../src/lib/atlas.js", import.meta.url), "utf8");
   assert.match(a, /buildStripLogDataUrl\(\{ holeId, collars, layers, legendOverride, lithoPatterns,/);
   const g = readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
-  assert.match(g, /generateAtlasPages\(\{ mode, items: \[chosen\[i\]\], templateElements, collars, layers, includeStripLog, legendOverride, page, assayTracks, lithoPatterns \}\)/);
+  assert.match(g, /generateAtlasPages\(\{ mode, items: \[chosen\[i\]\], templateElements, collars, layers, includeStripLog, legendOverride, page, assayTracks, lithoPatterns, holeHeading \}\)/);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.ok(v.includes("patternOverride={legendOverride.litho} onPatternChange={(v, p) => setLegendOverride((o) => ({ ...o, litho: { ...(o.litho || {}), [v]: { ...(o.litho?.[v] || {}), pattern: p } } }))}"));
 });
