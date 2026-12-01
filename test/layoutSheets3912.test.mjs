@@ -60,7 +60,7 @@ test("#3912 the sources: the newest of each kind across the pages", () => {
 
 test("#3912 wiring: a sheet is a new page through the store's addLayoutPages (which adds the data credit); the Sheets group leads the ribbon", () => {
   const m = read("../src/modules/LayoutModule.jsx");
-  assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements \}\], (res\.format \|\| )?fmt\);/);
+  assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements, sheet: [^\n]*? \/\* #4305 [^\n]*?\*\/ \}\], (res\.format \|\| )?fmt\);/);
   assert.ok(m.indexOf('<RibbonGroup label="Sheets">') < m.indexOf('<RibbonGroup label="Insert">'));
   assert.match(m, /<RibbonButton icon=\{MapPinned\} label="Plan map" tone="output"[^\n]*onClick=\{\(\) => makeSheet\("plan"\)\}/);
   assert.match(read("../src/lib/store.jsx"), /const credited = creditedNow\(rawPages\), pages = credited \|\| rawPages;/);
@@ -76,7 +76,7 @@ test("#3912 wiring: Cross-section lays out the newest section sent to Layout, an
 test("#3912 wiring: Hole log lays out the newest strip log on portrait paper", () => {
   const m = read("../src/modules/LayoutModule.jsx");
   assert.match(m, /if \(kind === "log"\) \{ res = logSheet\(\{ format: \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}, credit: credits, source: sheetSrc\.log, stamp, end: sheetSrc\.logEnd[^)]*\}\); name = tr\("Hole log"\); if \(res\) res\.format = \{ \.\.\.pageFormatOf\(activePage\), orientation: "portrait" \}; \}/);
-  assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements \}\], res\.format \|\| fmt\);/);
+  assert.match(m, /addPagesOnPaper\(addLayoutPages, setLayoutPageFormat, \[\{ name, elements: res\.elements, sheet: [^\n]*? \/\* #4305 [^\n]*?\*\/ \}\], res\.format \|\| fmt\);/);
   assert.match(m, /label="Hole log" tone="output" disabled=\{!sheetSrc\.log\}[^\n]*onClick=\{\(\) => makeSheet\("log"\)\}/);
 });
 

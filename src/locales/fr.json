@@ -16110,7 +16110,7 @@
   "Classification layers always use the drill assays.": "Les couches de classification utilisent toujours les analyses de sondages.",
   "Reload the app to restore your work from its autosave (at most a minute old).": "Rechargez l'application pour récupérer votre travail depuis sa sauvegarde automatique (d'une minute au plus).",
   "Try to continue, or reload the window.": "Essayez de continuer ou rechargez la fenêtre.",
-  "The starter frame, title and north arrow were refitted to the new paper.": "Le cadre, le titre et la flèche du nord de départ ont été réajustés au nouveau papier.",
+  "Refitted to the new paper.": "Ajusté au nouveau papier.",
   "Not restored: {names}": "Non restauré : {names}",
   "No map here: the starter scale bar and north arrow were removed (Undo restores them).": "Pas de carte ici : la barre d'échelle et la flèche du nord de départ ont été retirées (Annuler les rétablit).",
   "Row {a} of {n}": "Ligne {a} sur {n}",
