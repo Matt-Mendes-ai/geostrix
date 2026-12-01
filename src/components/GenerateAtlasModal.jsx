@@ -23,6 +23,7 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
   // TASKS.csv #1644 — a large project opens with nothing ticked (446 holes opened as 'Generate 446 pages')
   const [selectedIds, setSelectedIds] = useState(() => { const t = collars.filter(tracedCollar); return new Set(t.length > 50 ? [] : t.map((c) => c.hole_id)); }); // traced: #2136
   const [includeStripLog, setIncludeStripLog] = useState(true);
+  const [printId, setPrintId] = useState(true); // TASKS.csv #4300 — the hole id as a heading, offered when the template has no {hole_id} text
   // TASKS.csv #1644 — each page's top-down map re-captured on its hole, at the template's scale (one 3D render per page)
   const { requestViewportBatch, customLayers = [], viewerUiState } = useStore(); // customLayers: #2477; viewerUiState: #3710
   const hasPlanMap = templateElements.some((el) => el.type === "viewport" && utmGridReady(el));
@@ -79,6 +80,7 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
 
   // TASKS.csv #1777 — the mode's tokens, in single braces like the page's own placeholders (or the older double ones)
   const hasPlaceholders = templateElements.some((el) => hasAtlasTokens(el.text, mode === "hole" ? HOLE_TOKENS : SECTION_TOKENS));
+  const holeHeading = mode === "hole" && !hasPlaceholders && printId; // #4300
 
   const generate = async () => {
     const chosen = items.filter((it) => selectedIds.has(itemKey(it)));
@@ -94,13 +96,13 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
         ? await (async () => {
             const out = [];
             for (let i = 0; i < chosen.length; i++) {
-              const [pg] = await generateAtlasPages({ mode, items: [chosen[i]], templateElements, collars, layers, includeStripLog, legendOverride, page, assayTracks, lithoPatterns });
+              const [pg] = await generateAtlasPages({ mode, items: [chosen[i]], templateElements, collars, layers, includeStripLog, legendOverride, page, assayTracks, lithoPatterns, holeHeading });
               out.push(pg);
               setProgress({ done: i + 1, total: chosen.length });
             }
             return out;
           })()
-        : await generateAtlasPages({ mode, items: chosen, templateElements, collars, layers, includeStripLog, legendOverride, page });
+        : await generateAtlasPages({ mode, items: chosen, templateElements, collars, layers, includeStripLog, legendOverride, page, holeHeading });
       // #1478 — a long hole squeezed onto one page prints its depth labels too small to read: said, with the size
       const smallest = Math.min(...pages.map((pg) => pg.textPt).filter(Number.isFinite));
       const smallText = Number.isFinite(smallest) && smallest < 6 ? ` ${tr("Use a larger page, or the strip log window for a full-size log: the longest strip log prints its labels at about {pt} pt here.", { pt: smallest.toFixed(1) })}` : "";
@@ -113,7 +115,8 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
       const noLog = pages.filter((pg) => pg.noStripLog).length; // TASKS.csv #3710 — pages made with no strip log, counted in the notice
       // #1772 — what making room for the strip log did to the template's elements
       const narrowedPages = pages.filter((pg) => pg.narrowed > 0).length, coveredPages = pages.filter((pg) => pg.overlapping > 0).length;
-      const room = (narrowedPages ? ` ${tr("The elements beside the strip log were narrowed on {n} page(s) to make room; a map keeps its scale and shows less ground.", { n: narrowedPages })}` : "")
+      const noHeadPages = pages.filter((pg) => pg.noHeading).length; // #4300
+      const room = (noHeadPages ? ` ${tr("{n} page(s) had no room for the hole id.", { n: noHeadPages })}` : "") + (narrowedPages ? ` ${tr("The elements beside the strip log were narrowed on {n} page(s) to make room; a map keeps its scale and shows less ground.", { n: narrowedPages })}` : "")
         + (coveredPages ? ` ${tr("On {n} page(s) the strip log still covers part of the template: move it, or leave a free column at the side of the template.", { n: coveredPages })}` : "");
       if (pages.length) { try { localStorage.setItem("geostrix.atlasMsPerPage", String(Math.round((performance.now() - runStart) / pages.length))); } catch { /* no storage: no estimate next time */ } } // #2607
       setRanOn(selectedIds); // #3180
@@ -153,9 +156,9 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
           {mode === "hole" && untraced > 0 && <div style={{ fontSize: "var(--font-size-sm)", opacity: 0.75 }}>{tr("{n} collar(s) with no depth (no trace) are left out of the list: their pages would show a point and an empty log.", { n: untraced })}</div>}{/* #2136 */}
           {mode === "hole" && includeStripLog && templateElements.some(isStripLogImage) && <div style={{ fontSize: "var(--font-size-sm)", opacity: 0.75 }}>{tr("The template's own strip log is left off the generated pages: each page gets its own hole's.")}</div>}{/* #2136 */}
           {mode === "section" && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("To put a section's drawing on a page, use 'Snapshot to Layout' in its window: a section page only takes the section's name.")}</div>}{/* TASKS.csv #3862 (Scottie Gold review) — 'Generated 1 page(s).' gave a sheet named for the section with no picture of it */}
-          {!hasPlaceholders && (
-            <div style={{ fontSize: "var(--font-size-sm)", color: "#a95a3a" }}>{tr("Add a text with e.g. {v3} for per-item text: the current page has no {v} placeholders, so the pages differ only by name{v2}.", { v: "{token}", v2: mode === "hole" && includeStripLog ? tr(" (and its strip log image)") : "", v3: mode === "hole" ? "{hole_id}" : "{name}" })}</div>
-          )}
+          {mode === "section" && !hasPlaceholders && (
+            <div style={{ fontSize: "var(--font-size-sm)", color: "#a95a3a" }}>{tr("Add a text with {v3}: the pages differ only by name.", { v3: "{name}" })}</div>
+          )}{/* TASKS.csv #4300 — for holes the page-heading tick above answers this */}
       </div>
     ) },
     { key: "items", label: tr("Items"), primary: mode === "hole" ? { label: tr("Next: content"), disabled: !selectedCount } : generateStep, render: () => (
@@ -197,6 +200,10 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }} title={tr("Redraw each page's map centred on its hole at the template's scale (about a second a page). Off: every page shows the template's map, its hole marked.")}>
               <input type="checkbox" checked={centreMaps} onChange={(e) => setCentreMaps(e.target.checked)} />{tr("Centre each page's map on its hole")}</label>
           )}
+          {mode === "hole" && !hasPlaceholders && (
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }}>
+              <input type="checkbox" checked={printId} onChange={(e) => setPrintId(e.target.checked)} />{tr("Print the hole id")}</label>
+          )}{/* TASKS.csv #4300 — replaces the orange 'add a text' line for holes */}
           {mode === "hole" && (
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }}>
               <input type="checkbox" checked={includeStripLog} onChange={(e) => setIncludeStripLog(e.target.checked)} />{tr("Add a strip log image to each page (the logs that hole has: lithology, alteration, veins, RQD …)")}{/* TASKS.csv #2311 — a track only where the hole has rows (#3141) */}</label>

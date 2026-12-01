@@ -4131,7 +4131,6 @@
   "{n} collar(s) with no depth (no trace) are left out of the list: their pages would show a point and an empty log.": "{n} collar(es) sin profundidad (sin traza) quedan fuera de la lista: sus páginas mostrarían un punto y un registro vacío.",
   "The template's own strip log is left off the generated pages: each page gets its own hole's.": "El registro de la plantilla se deja fuera de las páginas generadas: cada página lleva el de su sondaje.",
   "{{token}}": "{{token}}",
-  " (and its strip log image)": " (y su imagen de registro gráfico)",
   "{{hole_id}}": "{{hole_id}}",
   "One page per drillhole ({holeIds})": "Una página por sondaje ({holeIds})",
   "One page per section ({sections})": "Una página por sección ({sections})",
@@ -13803,7 +13802,7 @@
   "The elements beside the strip log were narrowed on {n} page(s) to make room; a map keeps its scale and shows less ground.": "Los elementos junto al registro gráfico se angostaron en {n} lámina(s) para hacer espacio; un mapa conserva su escala y muestra menos terreno.",
   "Make one Layout page per item below from the CURRENT page; each {v} in a text or title is filled in per item. Tokens here: {v2}.": "Crear una lámina por elemento de abajo a partir de la lámina ACTUAL; cada {v} en un texto o título se rellena por elemento. Tokens aquí: {v2}.",
   "To put a section's drawing on a page, use 'Snapshot to Layout' in its window: a section page only takes the section's name.": "Para poner el dibujo de una sección en una lámina, use 'Snapshot to Layout' en su ventana: una lámina de sección solo toma el nombre de la sección.",
-  "Add a text with e.g. {v3} for per-item text: the current page has no {v} placeholders, so the pages differ only by name{v2}.": "Agregue un texto con p. ej. {v3} para texto por elemento: la lámina actual no tiene marcadores {v}, así que las láminas solo difieren en el nombre{v2}.",
+  "Add a text with {v3}: the pages differ only by name.": "Añada un texto con {v3}: las páginas solo se distinguen por el nombre.",
   "Redraw each page's map centred on its hole at the template's scale (about a second a page). Off: every page shows the template's map, its hole marked.": "Redibujar el mapa de cada lámina centrado en su sondaje a la escala de la plantilla (cerca de un segundo por lámina). Desactivado: cada lámina muestra el mapa de la plantilla, con su sondaje marcado.",
   "Choose an assay track above: {n} of the selected holes has no logs or density, so its page would have no strip log.": "Elija una pista de ensayes arriba: {n} de los sondajes elegidos no tiene registros ni densidad, así que su lámina no tendría registro gráfico.",
   "Choose an assay track above: {n} of the selected holes have no logs or density, so their pages would have no strip log.": "Elija una pista de ensayes arriba: {n} de los sondajes elegidos no tienen registros ni densidad, así que sus láminas no tendrían registro gráfico.",
@@ -16190,5 +16189,7 @@
   "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista desde arriba, norte arriba (T). B: desde abajo; N, S, E, W: a nivel",
   "Flat map": "Mapa plano",
   "Clicks land on the ground under the cursor.": "Los clics caen en el terreno bajo el cursor.",
-  "North not recorded: read as grid.": "Norte no registrado: se lee como el de la cuadrícula."
+  "North not recorded: read as grid.": "Norte no registrado: se lee como el de la cuadrícula.",
+  "Print the hole id": "Imprimir el id del sondaje",
+  "{n} page(s) had no room for the hole id.": "{n} página(s) sin espacio para el id del sondaje."
 }

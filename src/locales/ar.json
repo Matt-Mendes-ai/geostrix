@@ -4131,7 +4131,6 @@
   "{n} collar(s) with no depth (no trace) are left out of the list: their pages would show a point and an empty log.": "{n} فوهة/فوهات بلا عمق (بلا مسار) مستبعدة من القائمة: كانت صفحاتها ستُظهر نقطة وسجلاً فارغاً.",
   "The template's own strip log is left off the generated pages: each page gets its own hole's.": "يُستبعد سجل القالب من الصفحات المولّدة: تحصل كل صفحة على سجل ثقبها.",
   "{{token}}": "{{token}}",
-  " (and its strip log image)": " (وصورة سجل الشريط الخاصة به)",
   "{{hole_id}}": "{{hole_id}}",
   "One page per drillhole ({holeIds})": "صفحة لكل ثقب ({holeIds})",
   "One page per section ({sections})": "صفحة لكل مقطع ({sections})",
@@ -13803,7 +13802,7 @@
   "The elements beside the strip log were narrowed on {n} page(s) to make room; a map keeps its scale and shows less ground.": "ضُيّقت العناصر بجانب السجل الشريطي في {n} صفحة لإفساح المكان؛ وتحتفظ الخريطة بمقياسها وتُظهر أرضاً أقل.",
   "Make one Layout page per item below from the CURRENT page; each {v} in a text or title is filled in per item. Tokens here: {v2}.": "أنشئ صفحة تخطيط لكل عنصر أدناه من الصفحة الحالية؛ ويُملأ كل {v} في نص أو عنوان لكل عنصر. الرموز هنا: {v2}.",
   "To put a section's drawing on a page, use 'Snapshot to Layout' in its window: a section page only takes the section's name.": "لوضع رسم مقطع على صفحة، استخدم 'Snapshot to Layout' في نافذته: صفحة المقطع تأخذ اسم المقطع فقط.",
-  "Add a text with e.g. {v3} for per-item text: the current page has no {v} placeholders, so the pages differ only by name{v2}.": "أضف نصاً فيه مثلاً {v3} لنص خاص بكل عنصر: لا عناصر نائبة {v} في الصفحة الحالية، فلا تختلف الصفحات إلا بالاسم{v2}.",
+  "Add a text with {v3}: the pages differ only by name.": "أضف نصًا يحتوي {v3}: الصفحات تختلف بالاسم فقط.",
   "Redraw each page's map centred on its hole at the template's scale (about a second a page). Off: every page shows the template's map, its hole marked.": "أعد رسم خريطة كل صفحة متمركزة على ثقبها بمقياس القالب (نحو ثانية لكل صفحة). معطّل: تُظهر كل صفحة خريطة القالب مع تعليم ثقبها.",
   "Choose an assay track above: {n} of the selected holes has no logs or density, so its page would have no strip log.": "اختر مسار تحاليل أعلاه: {n} من الثقوب المختارة بلا سجلات ولا كثافة، فلن يكون في صفحته سجل شريطي.",
   "Choose an assay track above: {n} of the selected holes have no logs or density, so their pages would have no strip log.": "اختر مسار تحاليل أعلاه: {n} من الثقوب المختارة بلا سجلات ولا كثافة، فلن يكون في صفحاتها سجل شريطي.",
@@ -16190,5 +16189,7 @@
   "Top view, north up (T). B: bottom; N, S, E, W: level": "منظر من الأعلى والشمال إلى الأعلى (T). B: من الأسفل؛ N وS وE وW: أفقيًا",
   "Flat map": "خريطة مستوية",
   "Clicks land on the ground under the cursor.": "تقع النقرات على الأرض تحت المؤشر.",
-  "North not recorded: read as grid.": "الشمال غير مسجَّل: يُقرأ كشمال الشبكة."
+  "North not recorded: read as grid.": "الشمال غير مسجَّل: يُقرأ كشمال الشبكة.",
+  "Print the hole id": "اطبع معرّف الثقب",
+  "{n} page(s) had no room for the hole id.": "{n} صفحة بلا مساحة لمعرّف الثقب."
 }

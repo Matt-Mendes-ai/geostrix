@@ -4131,7 +4131,6 @@
   "{n} collar(s) with no depth (no trace) are left out of the list: their pages would show a point and an empty log.": "{n} colar(es) sem profundidade (sem traço) ficam fora da lista: suas páginas mostrariam um ponto e um perfil vazio.",
   "The template's own strip log is left off the generated pages: each page gets its own hole's.": "O perfil do modelo fica fora das páginas geradas: cada página recebe o do seu furo.",
   "{{token}}": "{{token}}",
-  " (and its strip log image)": " (e a imagem do perfil gráfico)",
   "{{hole_id}}": "{{hole_id}}",
   "One page per drillhole ({holeIds})": "Uma página por furo ({holeIds})",
   "One page per section ({sections})": "Uma página por seção ({sections})",
@@ -13803,7 +13802,7 @@
   "The elements beside the strip log were narrowed on {n} page(s) to make room; a map keeps its scale and shows less ground.": "Os elementos ao lado do perfil foram estreitados em {n} prancha(s) para abrir espaço; um mapa mantém a escala e mostra menos terreno.",
   "Make one Layout page per item below from the CURRENT page; each {v} in a text or title is filled in per item. Tokens here: {v2}.": "Criar uma prancha por item abaixo a partir da prancha ATUAL; cada {v} num texto ou título é preenchido por item. Tokens aqui: {v2}.",
   "To put a section's drawing on a page, use 'Snapshot to Layout' in its window: a section page only takes the section's name.": "Para pôr o desenho de uma seção numa prancha, use 'Snapshot to Layout' na janela dela: uma prancha de seção só recebe o nome da seção.",
-  "Add a text with e.g. {v3} for per-item text: the current page has no {v} placeholders, so the pages differ only by name{v2}.": "Adicione um texto com ex. {v3} para texto por item: a prancha atual não tem marcadores {v}, então as pranchas só diferem no nome{v2}.",
+  "Add a text with {v3}: the pages differ only by name.": "Adicione um texto com {v3}: as páginas só se distinguem pelo nome.",
   "Redraw each page's map centred on its hole at the template's scale (about a second a page). Off: every page shows the template's map, its hole marked.": "Redesenhar o mapa de cada prancha centrado no seu furo na escala do modelo (cerca de um segundo por prancha). Desligado: cada prancha mostra o mapa do modelo, com o furo marcado.",
   "Choose an assay track above: {n} of the selected holes has no logs or density, so its page would have no strip log.": "Escolha uma trilha de análises acima: {n} dos furos escolhidos não tem logs nem densidade, então a prancha ficaria sem perfil.",
   "Choose an assay track above: {n} of the selected holes have no logs or density, so their pages would have no strip log.": "Escolha uma trilha de análises acima: {n} dos furos escolhidos não têm logs nem densidade, então as pranchas ficariam sem perfil.",
@@ -16190,5 +16189,7 @@
   "Top view, north up (T). B: bottom; N, S, E, W: level": "Vista de cima, norte para cima (T). B: de baixo; N, S, E, W: na horizontal",
   "Flat map": "Mapa plano",
   "Clicks land on the ground under the cursor.": "Os cliques caem no terreno sob o cursor.",
-  "North not recorded: read as grid.": "Norte não registrado: lido como o da grade."
+  "North not recorded: read as grid.": "Norte não registrado: lido como o da grade.",
+  "Print the hole id": "Imprimir o id do furo",
+  "{n} page(s) had no room for the hole id.": "{n} página(s) sem espaço para o id do furo."
 }
