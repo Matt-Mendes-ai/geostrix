@@ -263,7 +263,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const col = asColumns ? {
     x: new Float64Array(cap), y: new Float64Array(cap), z: new Float64Array(cap), value: new Float64Array(cap),
     nSamples: new Uint16Array(cap), nHoles: new Uint16Array(cap), holeShare: new Float64Array(cap).fill(NaN), // holeShare: #1617 (Float64: the cells built from columns equal the object cells)
-    ...(wantSupport ? { support: new Uint8Array(cap).fill(255), supportIndex: new Float64Array(cap), nearestSampleM: new Float64Array(cap) } : {}),
+    ...(wantSupport ? { support: new Uint8Array(cap).fill(255), supportIndex: new Float64Array(cap), nearestSampleM: new Float64Array(cap), oneSided: new Uint8Array(cap) /* #4231 */ } : {}),
     ...(method === "ok" ? { kv: new Float64Array(cap) } : {}), // #709 — kriging variance
     beyond: new Uint8Array(cap), // #2417
     ...(opts.unsampledPoints?.length ? { nearUnsampled: new Uint8Array(cap) } : {}), // #2596
@@ -326,7 +326,7 @@ export function estimateBlockModel(samplePoints, opts) {
           col.x[n] = cx; col.y[n] = cy; col.z[n] = cz; col.value[n] = r.value; col.nSamples[n] = r.nSamples; col.nHoles[n] = r.nHoles;
           col.holeShare[n] = r.nHoles === 1 ? 1 : r.domShare ?? NaN; // #1617 — the dominant hole's share, for the pit's single-hole count
           if (col.kv) col.kv[n] = r.kv ?? NaN;
-          if (r.support) { col.support[n] = SUPPORT_CODES[r.support.cls]; col.supportIndex[n] = r.support.index; col.nearestSampleM[n] = nearestM(r.support, cx, cy, cz); }
+          if (r.support) { col.support[n] = SUPPORT_CODES[r.support.cls]; col.supportIndex[n] = r.support.index; col.nearestSampleM[n] = nearestM(r.support, cx, cy, cz); if (r.support.oneSided) col.oneSided[n] = 1; } // oneSided: #4231
           n++;
           continue;
         }
@@ -341,6 +341,7 @@ export function estimateBlockModel(samplePoints, opts) {
           cell.support = r.support.cls;
           cell.supportIndex = r.support.index;
           cell.nearestSampleM = nearestM(r.support, cx, cy, cz);
+          if (r.support.oneSided) cell.oneSided = true; // #4231 — between holes, but estimated from one side
         }
         cells.push(cell);
       }
@@ -448,14 +449,15 @@ export const DOMINANT_SHARE = 0.95;
 // except after a volume trim (#1410: inside or outside cannot be told, so they are not counted). -> { singleHoleCells, dominatedCells,
 // supportCounts (or undefined when the run did not classify support) }
 export function retallyKeptCells(cells, { method, supportCounts, dropUnsupported = false } = {}) {
-  let singleHoleCells = 0, dominatedCells = 0;
+  let singleHoleCells = 0, dominatedCells = 0, oneSidedKept = 0;
   const sc = supportCounts ? { interpolated: 0, extrapolated: 0, unsupported: dropUnsupported ? 0 : supportCounts.unsupported || 0, searchLimited: 0 } : undefined;
   for (const c of cells) {
     if (c.nHoles === 1) singleHoleCells++;
     else if (method !== "nn" && c.nHoles > 1 && c.holeShare >= DOMINANT_SHARE) dominatedCells++;
     if (sc && (c.support === SUPPORT_INTERPOLATED || c.support === SUPPORT_EXTRAPOLATED)) sc[c.support]++;
+    if (c.oneSided === true && c.support === SUPPORT_INTERPOLATED) oneSidedKept++; // #4231
   }
-  if (sc) { sc.searchLimited = Math.min(supportCounts.searchLimited || 0, sc.extrapolated); if (supportCounts.oneSided != null) sc.oneSided = Math.min(supportCounts.oneSided, sc.interpolated); } // oneSided: #3275, only for counts that carry it (a run saved before has none)
+  if (sc) { sc.searchLimited = Math.min(supportCounts.searchLimited || 0, sc.extrapolated); if (supportCounts.oneSided != null) sc.oneSided = oneSidedKept; } // #4231 — the kept blocks' own flags (both callers pass a fresh run's blocks) // oneSided: #3275, only for counts that carry it (a run saved before has none)
   return { singleHoleCells, dominatedCells, supportCounts: sc };
 }
 // TASKS.csv #1573 (review #1497, Lawyers) — a "second hole" counts toward min distinct holes only when it carries a material
@@ -663,6 +665,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
   const bracketMax = Math.max(maxSamples, Math.min(64, maxSamples * 4));
   const gather = makeNeighbourGatherer(samplePoints, wantSupport ? { ...opts, maxSamples: bracketMax } : opts);
   const holeBr = wantSupport && opts.holeBracket !== false ? makeHoleBracketer(samplePoints, { searchRadius: opts.searchRadius, step: Math.max(bracketTol, 1), tol: bracketTol }) : null; // #3275
+  const sitesOf = siteCounter(samplePoints, minHoles); // #4231
 
   const shareIds = [], shareW = []; // #676 — scratch for the dominant-hole share, reused across blocks
   const MV = opts.memberValues?.length && method !== "ok" ? opts.memberValues : null; // #3163
@@ -698,7 +701,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
     // cell of its nearest composite: with holes ~200 m apart no second hole carries 5 % there, so the blocks the holes pass through were left
     // empty (41 of 321) while blocks far out were kept. Such a block counts every hole in reach, and #1617's share flags it one-hole.
     const holes = useMaterialRule(minHoles, wantMaterial, opts.nearHoleM, used) ? materialHoles(used, power ?? 2) : new Set(used.map((s) => s.hole_id));
-    if (holes.size < minHoles) return null;
+    if (sitesOf(holes, used) < minHoles) return null; // #4231 — holes of one pad whose samples here lie together count once
 
     let value, mlsMode = null, okRes = null;
     if (method === "nn") {
@@ -792,13 +795,49 @@ function makeCellEstimator(samplePoints, opts = {}) {
 // TASKS.csv #4213 (Kendal review: 5 holes at 3 drill sites) — two holes of one pad (a shared collar, or collars a few metres apart) are one drill site: a block
 // whose samples come from one pad only is not 'between holes'. Each hole's top sample stands for its collar; tops within padM of a site's first top join it, padM
 // as the Estimation dialog's drill-site count takes it (lib/holeSpacing.js: a tenth of the spacing, 3 to 25 m). -> Map(hole_id -> site index)
-export function drillSitesOf(byHole) {
+export function drillSitesOf(byHole) { return sitesAndPad(byHole).siteOf; }
+function sitesAndPad(byHole) {
   const tops = [];
   for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z) t = q; tops.push({ id, x: t.x, y: t.y }); }
   const padM = padRuleM(tops); // TASKS.csv #4293 — the one pad rule (this took the median nearest-top distance over every pair: all-pairs, and its own edge cases)
   const sites = [], siteOf = new Map();
   for (const t of tops) { let k = sites.findIndex((s) => Math.hypot(s.x - t.x, s.y - t.y) <= padM); if (k < 0) { k = sites.length; sites.push({ x: t.x, y: t.y }); } siteOf.set(t.id, k); }
-  return siteOf;
+  return { siteOf, padM };
+}
+// TASKS.csv #4231 (Kendal review; Main's rule B, 2026-11-30) — Min distinct holes: holes of one pad count once where the samples they give the
+// block lie within the pad distance of each other. The rule is about samples that are not independent: near a shared collar two holes sample
+// the same rock, while fans spread apart at depth keep counting as separate holes (counting pads outright cost the open Macpass sample, fanned
+// from underground stations, 57 of its 468 drilled blocks at a 40 m search).
+// -> (Set of hole ids, used: the block's samples used [{ hole_id, p }]) => the holes counted (holes.size when minHoles is 1 or no two share a pad)
+export function siteCounter(samplePoints, minHoles) {
+  const bySize = (holes) => holes.size;
+  if (!(minHoles > 1)) return bySize;
+  const byHole = new Map();
+  const X = (p) => p.wx ?? p.x, Y = (p) => p.wy ?? p.y, Z = (p) => p.wz ?? p.z; // the real frame under a trend
+  for (const p of samplePoints) { if (!Number.isFinite(X(p)) || !Number.isFinite(Y(p)) || !Number.isFinite(Z(p))) continue; let a = byHole.get(p.hole_id); if (!a) byHole.set(p.hole_id, (a = [])); a.push({ x: X(p), y: Y(p), z: Z(p) }); }
+  const { siteOf, padM } = sitesAndPad(byHole);
+  if (new Set(siteOf.values()).size === siteOf.size) return bySize;
+  const pad2 = padM * padM, bySite = new Map(), pts = new Map();
+  const near = (a, b) => { for (const p of a) for (const q of b) if ((X(p) - X(q)) ** 2 + (Y(p) - Y(q)) ** 2 + (Z(p) - Z(q)) ** 2 <= pad2) return true; return false; };
+  return (holes, used = []) => {
+    bySite.clear();
+    for (const h of holes) { const s = siteOf.get(h); if (s === undefined) continue; let a = bySite.get(s); if (!a) bySite.set(s, (a = [])); a.push(h); }
+    let n = holes.size, shared = false;
+    for (const hs of bySite.values()) if (hs.length > 1) shared = true;
+    if (!shared) return n;
+    pts.clear();
+    for (const u of used) { const p = u.p || u; let a = pts.get(u.hole_id); if (!a) pts.set(u.hole_id, (a = [])); a.push(p); }
+    for (const hs of bySite.values()) {
+      if (hs.length < 2) continue;
+      // groups of the pad's holes whose samples here lie within the pad distance (joined pairwise): each group counts once
+      const grp = hs.map((_, i) => i), root = (i) => { while (grp[i] !== i) i = grp[i] = grp[grp[i]]; return i; };
+      for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) {
+        const ri = root(i), rj = root(j);
+        if (ri !== rj && near(pts.get(hs[i]) || [], pts.get(hs[j]) || [])) { grp[rj] = ri; n--; }
+      }
+    }
+    return n;
+  };
 }
 function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = {}) {
   const byHole = new Map();
@@ -1000,6 +1039,7 @@ export function makeSupportClassifier(samplePoints, opts = {}) {
   const bracketMax = Math.max(maxSamples, Math.min(64, maxSamples * 4));
   const gather = makeNeighbourGatherer(samplePoints, { ...opts, maxSamples: bracketMax });
   const holeBr = opts.holeBracket !== false ? makeHoleBracketer(samplePoints, { searchRadius, step: Math.max(bracketTol, 1), tol: bracketTol }) : null; // #3275
+  const sitesOf = siteCounter(samplePoints, minHoles); // #4231 — the estimator's rule
   const none = {
     cls: SUPPORT_UNSUPPORTED, code: 0, nearest: Infinity, nSamples: 0, nHoles: 0,
     nOctants: 0, bracketed: { x: false, y: false, z: false }, dataBracketed: false,
@@ -1019,7 +1059,7 @@ export function makeSupportClassifier(samplePoints, opts = {}) {
     }
     const used = selectUsed(candidates, maxSamples, minHoles, maxPerHole); // #642 — the estimator's own selection
     const holes = useMaterialRule(minHoles, wantMaterial, opts.nearHoleM, used) ? materialHoles(used, 2) : new Set(used.map((s) => s.hole_id)); // #1573 / #3255 — the estimator's rule, so the support class describes the same estimate
-    if (holes.size < minHoles) return none;
+    if (sitesOf(holes, used) < minHoles) return none; // #4231
     return supportFrom(candidates, used, holes, cx, cy, cz, bracketTol, bracketMax, searchRadius, false, holeBr ? holeBr(cx, cy, cz, cellDom) : null); // holeBr: #3275
   };
 }

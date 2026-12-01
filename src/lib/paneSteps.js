@@ -7,10 +7,11 @@ import { arrMax } from "./arrayStats.js"; // #371 — no spread into Math.max
 //   4 Result   — the run's own record (params) in numbers: composites inside, the share beyond the drilling, the surface's data support
 
 // rows: assay rows { values: { [symbol]: number } }; symbols: the elements to count -> [{ symbol, n }], most samples first (ties keep the given order)
-export function elementCounts(rows, symbols) {
+// lead (TASKS.csv #4232 (1)): the project's lead commodity, first whatever its count (the Kendal buttons were 'Au, Ag, Al, As, B', every element on 1,220)
+export function elementCounts(rows, symbols, lead = null) {
   const n = new Map((symbols || []).map((s) => [s, 0]));
   for (const r of rows || []) for (const s of n.keys()) if (Number.isFinite(r?.values?.[s])) n.set(s, n.get(s) + 1);
-  return [...n].map(([symbol, k], i) => ({ symbol, n: k, i })).sort((a, b) => b.n - a.n || a.i - b.i).map(({ symbol, n: k }) => ({ symbol, n: k }));
+  return [...n].map(([symbol, k], i) => ({ symbol, n: k, i })).sort((a, b) => (b.symbol === lead) - (a.symbol === lead) || b.n - a.n || a.i - b.i).map(({ symbol, n: k }) => ({ symbol, n: k }));
 }
 
 // the positive values, sorted -> { p75, p90, p95 } at 3 significant figures (P90: the same rank the pane's proposal uses), null when there are none

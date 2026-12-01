@@ -384,7 +384,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
                 {inst.phase === "download" && <button type="button" className="gs-btn gs-btn--sm" onClick={() => addonCancelInstall()}>{tr("Cancel")}</button>}
               </>
             ) : (
-              <button type="button" className={`gs-btn gs-btn--block${modelableHoles > 0 ? " gs-btn--primary" : ""}`} /* gs-primary-alt: the Install step, before its confirmation (#688); #1845: not the primary action with nothing to model */ disabled={!st.url} onClick={() => setConfirmInstall(true)}>{tr("Install predictive modelling…")}</button>
+              <button type="button" className={`gs-btn gs-btn--block${modelableHoles > 0 ? " gs-btn--primary" : ""}`} /* gs-primary-alt: the Install step, before its confirmation (#688); #1845: not the primary action with nothing to model */ disabled={!st.url} onClick={() => setConfirmInstall(true)}>{tr("Install geoML…")}</button>
             )}
           </div>
           {!st.url && !st.browser && <div style={{ marginTop: 6 }}>{tr("The add-on isn't available here yet.")}</div>}

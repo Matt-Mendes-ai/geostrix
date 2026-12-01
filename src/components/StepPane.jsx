@@ -60,7 +60,7 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
             return (
               <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off} onClick={() => setAt(i)} data-btn-own=""
                 title={off ? result.offTitle || tr("Not yet") : s.label} aria-label={`${i + 1}. ${s.label}`}
-                style={{ flex: 1, minWidth: 0, height: 24, borderRadius: 12, cursor: off ? "default" : "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600, padding: "0 4px",
+                style={{ flex: on ? "1 0 auto" : 1, minWidth: on ? 0 : 24, height: 24, borderRadius: 12, cursor: off ? "default" : "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600, padding: on ? "0 8px" : "0 4px", /* TASKS.csv #4232 (8): "3 Sha…" at Text size Larger */
                   overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                   border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : "var(--color-border)"}`,
                   background: on ? "var(--btn-primary-bg)" : off ? "var(--color-bg-subtle)" : "var(--color-bg)",
@@ -114,7 +114,7 @@ export function StepChoices({ value, options, onChange, label, columns = 1 }) {
             style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 6, textAlign: "start", padding: "5px 8px", borderRadius: 6, cursor: o.disabled ? "default" : "pointer",
               background: on ? "var(--color-bg-subtle)" : "var(--color-bg)", color: o.disabled ? "var(--color-text-faint)" : "var(--color-text)", fontSize: "var(--font-size-sm)",
               border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : "var(--color-border)"}`, minWidth: 0 }}>
-            <span style={{ fontWeight: on ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.label}</span>
+            <span style={{ fontWeight: on ? 600 : 400, minWidth: 0, overflowWrap: "anywhere" /* #4232 (8): "Along …" */ }}>{o.label}</span>
             {o.sub != null && <span style={{ ...muted, flexShrink: 0 }}>{o.sub}</span>}
           </button>
         );

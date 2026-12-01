@@ -44,7 +44,7 @@ test("every block of twelve configurations is the same as before the rewrite (va
   for (const [k, o] of Object.entries(cfgs)) {
     const r = estimateBlockModel(pts, { ...base, ...o });
     const h = createHash("sha256");
-    for (const c of r.cells) { const { support, ...rest } = c; h.update(JSON.stringify(rest, r10)); } // support: #3275, pinned apart
+    for (const c of r.cells) { const { support, oneSided, ...rest } = c; h.update(JSON.stringify(rest, r10)); } // support: #3275, pinned apart; oneSided (#4231) is part of it
     h.update(JSON.stringify({ e: r.blocksEstimated, s: r.blocksSkipped, sh: r.singleHoleCells, d: r.dominatedCells, bc: r.beyondCounts, pb: r.piercedBlocks, ok: r.okCounts }, r10));
     assert.deepEqual({ hash: h.digest("hex").slice(0, 16), blocks: r.blocksEstimated }, BEFORE[k], k);
   }

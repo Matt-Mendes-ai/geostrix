@@ -115,6 +115,8 @@ export function autoCutoffs(cells, { element = null, unit = null } = {}) {
 // table gave 110 Mt @ 0.73 % Zn from a model 98 % extrapolated, up to 300 m from nine fan holes, and never said so: the volume shares
 // in blocks the estimate classed "interpolated" and informed by one hole are in each row (null when the model carries no support).
 // interpolatedOnly: count only the blocks classed interpolated.
+// TASKS.csv #4231 (Kendal review) — a block between holes but estimated from samples on one side (cell.oneSided, #3275) is not counted
+// interpolated: one row read 'Interpolated 100 %' beside 'Beyond the samples 52 %'.
 // TASKS.csv #2417 / #2542 — beyondKnown (the model's estimate flagged its blocks, params.beyondFlagged): beyondShare, the share of the
 // metal (grade x volume) in blocks above or below every sample that informs them
 // TASKS.csv #2550 — densityOf(cell): a density per block (by a logged code, lib/densityByCode.js); tonnes, metal and the mean grade (then
@@ -125,11 +127,12 @@ export function autoCutoffs(cells, { element = null, unit = null } = {}) {
 // density (2.53 t/m3 read off a rock of 2.71). A row in which no block has a density keeps every block, volume-weighted, with no tonnes.
 // TASKS.csv #2721 — logKnown (the estimate filled unsampled metres from a picked log): logShare, the share of the metal from that log's
 // readings (cell.fromLog, about the inverse-distance share of each block's informing samples), apart from any typed-barren metres
+const surrounded = (c) => c.support === "interpolated" && c.oneSided !== true; // #4231
 export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null, interpolatedOnly = false, beyondKnown = false, densityOf = null, logKnown = false } = {}) {
   const m = metalOf(unit), rho = Number(density) > 0 ? Number(density) : null;
   const hasSupport = cells.some((c) => typeof c.support === "string"), hasHoles = cells.some((c) => Number.isFinite(c.nHoles));
-  const blocks = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0 && (!interpolatedOnly || c.support === "interpolated"))
-    .map((c) => ({ v: c.value, vol: blockVolume(c), interp: c.support === "interpolated", one: c.nHoles === 1, out: !!c.beyond, lg: c.fromLog || 0 /* #2721 */, rho: densityOf ? densityOf(c) : rho }));
+  const blocks = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0 && (!interpolatedOnly || surrounded(c)))
+    .map((c) => ({ v: c.value, vol: blockVolume(c), interp: surrounded(c), one: c.nHoles === 1, out: !!c.beyond, lg: c.fromLog || 0 /* #2721 */, rho: densityOf ? densityOf(c) : rho }));
   return [...cutoffs].sort((a, b) => a - b).map((cutoff) => {
     let n = 0, vol = 0, gv = 0, vi = 0, v1 = 0, gvo = 0, gvl = 0, t = 0, gt = 0;
     for (const b of blocks) if (b.v >= cutoff) { n++; vol += b.vol; gv += b.v * b.vol; if (b.interp) vi += b.vol; if (b.one) v1 += b.vol; if (b.out) gvo += b.v * b.vol; gvl += b.v * b.vol * b.lg; if (b.rho > 0) { t += b.vol * b.rho; gt += b.v * b.vol * b.rho; } }

@@ -313,7 +313,7 @@ export default function ModellingPanes(props) {
   const shellLead = useLeadCommodity();
   useEffect(() => {
     if (!shellSymbols.length || findNumericSource(numericSymbol, { layers, customLayers: customLayersAll })) return;
-    if (!numericSymbol || !shellSymbols.includes(numericSymbol)) setNumericSymbol(preferredElement(shellSymbols, "gradeShell", shellLead, shellBelow)); // #4215 — not an element that is mostly below detection
+    if (!numericSymbol || !shellSymbols.includes(numericSymbol)) setNumericSymbol(preferredElement(shellSymbols, "grade", shellLead, shellBelow)); // #4215 — not an element that is mostly below detection
   }, [shellSymbols, shellLead]); // once per element list (the choice itself stays the user's)
   // TASKS.csv #3272 (Galore Creek review) — the Grade shell opened on a porphyry at a 1 ppm Cu cutoff (the cutoff was proposed only on an element
   // change, never for the element it opened on), a cap from all 46 assayed holes while it ran on the 14 checked ones (P99 22,900 against
@@ -432,8 +432,8 @@ export default function ModellingPanes(props) {
     const base = ns ? sourceAssays(ns, { layers, customLayers: customLayersAll }).assays : null;
     const src = ns ? (modelArea === "checked" ? restrictRowsToHoles(base, visibleHoles) : base) : rows;
     const vals = src.map((a) => a.values?.[ns ? ns.symbol : numericSymbol]).filter((x) => Number.isFinite(x) && x > 0).sort((x, y) => x - y);
-    return { counts: elementCounts(rows, shellSymbols), vals, quick: quickCutoffs(vals) };
-  }, [toolPane, shellAreaAssays, shellSymbols, numericSymbol, numericIncludeQAQC, layers, customLayersAll, storeProject?.logValidRange, modelArea, visibleHoles]);
+    return { counts: elementCounts(rows, shellSymbols, shellLead), vals, quick: quickCutoffs(vals) }; // shellLead: #4232 (1)
+  }, [toolPane, shellAreaAssays, shellSymbols, shellLead, numericSymbol, numericIncludeQAQC, layers, customLayersAll, storeProject?.logValidRange, modelArea, visibleHoles]);
   const [altSource, setAltSource] = useState({ layer: "alt", field: "", min: "" });
   const altCustomLayers = useMemo(() => customLayersAll.filter((c) => (c.rows || []).some((r) => r.value != null && r.value !== "" && !Number.isFinite(Number(r.value)))), [customLayersAll]);
   const altPointLayers = useMemo(() => (toolPane === "alteration" ? pointFlagLayers(customLayersAll) : []), [toolPane, customLayersAll]); // #4210

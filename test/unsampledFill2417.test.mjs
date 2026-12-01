@@ -38,8 +38,9 @@ test("the share of the sampled holes' metres that carry the element; ask under 6
 
 test("barren: the gaps of every hole carrying the element filled at the typed value, in the element's stored unit", () => {
   const f = fillUnsampled(assays, collars, "Li", "ppm", eu, 50); // 50 ppm typed, Li stored in %
-  assert.equal(f.filledM, 80 + 4); // A: 0-20, 30-50, 60-100; C: 0-4
-  assert.equal(f.holesFilled, 2);
+  assert.equal(f.filledM, 80); // A: 0-20 (core sampled for Cu), 30-50, 60-100; C: 0-4 has no sample of anything, so stays not known (#4232 (11))
+  assert.equal(f.holesFilled, 1);
+  assert.ok(!f.fills.some((r) => r.hole_id === "C"));
   assert.ok(!f.fills.some((r) => r.hole_id === "B"));
   assert.deepEqual(f.fills.filter((r) => r.hole_id === "A").map((r) => [r.from, r.to]), [[0, 20], [30, 50], [60, 100]]);
   assert.ok(f.fills.every((r) => Math.abs(r.values.Li - 0.005) < 1e-12 && r.unsampledFill));

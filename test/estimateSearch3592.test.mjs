@@ -39,7 +39,8 @@ test("Macpass Tom West, Zn: the search from the samples (60 m, not 40 m) fills m
   assert.deepEqual(was, PIN.was, "the old opening, 40 m");
   assert.deepEqual(now, PIN.now, "from the samples, 60 m");
 });
-const PIN = { was: { drilled: 732, hit: 468, holesWithout: 26, holes: 126 }, now: { drilled: 732, hit: 599, holesWithout: 11, holes: 126 } };
+// TASKS.csv #4231 — holes of one pad whose samples lie together count once (Min holes 2): hit 468 -> 456 at 40 m and 599 -> 587 at 60 m, holes without a block unchanged
+const PIN = { was: { drilled: 732, hit: 456, holesWithout: 26, holes: 126 }, now: { drilled: 732, hit: 587, holesWithout: 11, holes: 126 } };
 
 test("wiring: the dialog's opening search from the samples first, the collar sites as the fallback; the note says which", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
@@ -47,5 +48,5 @@ test("wiring: the dialog's opening search from the samples first, the collar sit
   assert.match(m, /const sphereFromSpacing = searchFrom \? searchFromSpacingM\(searchFrom\.medianM\) : null;/);
   assert.match(m, /const searchFromSpacing = sphereFromSpacing \? \(ellTrend/); // #3684: proposed again unless typed
   assert.match(m, /const searchTouched = useRef\(!!\(saved && saved\.searchTyped\)\)/);
-  assert.match(m, /searchFrom\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m from a sample to the nearest sample of another hole/);
+  assert.match(m, /searchFrom\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the sample spacing \(\{m\} m to the nearest sample of another hole/);
 });

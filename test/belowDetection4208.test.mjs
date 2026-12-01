@@ -41,7 +41,7 @@ test("wiring: the trend helper's elements and samples, the shell's default, its 
   assert.match(mp, /const shellBelow = useMemo\(\(\) => mostlyBelowDetection\(excludeQAQC\(shellAreaAssays\), shellSymbols,/);
   assert.match(mp, /const trendSymbols = useMemo\(\(\) => \{ const list = shellSymbols\.filter\(\(s\) => !shellBelow\.has\(s\)\),/); // #4224 (4) (side 2) puts the lead first in the same memo
   assert.match(mp, /if \(shellBelow\.has\(sym\)\) return null;/);
-  assert.match(mp, /preferredElement\(shellSymbols, "gradeShell", shellLead, shellBelow\)/);
+  assert.match(mp, /preferredElement\(shellSymbols, "grade", shellLead, shellBelow\)/);
   assert.match(mp, /\.\.\.\(!ns && shellBelow\.get\(next\) \? \{ below: shellBelow\.get\(next\) \} : \{\}\)/);
   assert.match(rd("../src/modules/viewer/panes/SettingsPane.jsx"), /sampleElements=\{trendSymbols\}[\s\S]*sampleElements=\{trendSymbols\}/);
   assert.match(rd("../src/modules/viewer/panes/GradeShellPane.jsx"), /shellBelow\?\.get\(sym\) && Number\.isFinite\(numericCutoff\) && numericCutoff <= shellBelow\.get\(sym\)\.dl && <div role="status" data-below-detection[^>]*>\{belowCutoffText\(sym, shellBelow\.get\(sym\),/); // a visible line under the share, not the question's tooltip

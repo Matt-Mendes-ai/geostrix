@@ -44,11 +44,11 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
           // TASKS.csv #1736 (review #1645, Copley) — a cap and a cutoff belong to their element: Au's 0.078 cap and Cu's 1000 cutoff were kept
           // across a switch. The cap is cleared; the cutoff is proposed as the new element's P90 of lab assays (pXRF left out).
           const pickElement = (next) => {
-            setNumericSymbol(next); setNumericCapValue(NaN); shellCapAuto.current = { symbol: null, value: null }; /* #3650 — a pick is never an emptied box */ if (!findNumericSource(next, { layers, customLayers: customLayersAll })) rememberElement("gradeShell", next); // #2552
+            setNumericSymbol(next); setNumericCapValue(NaN); shellCapAuto.current = { symbol: null, value: null }; /* #3650 — a pick is never an emptied box */ if (!findNumericSource(next, { layers, customLayers: customLayersAll })) rememberElement("grade", next); // #2552; #4232 (1): the key the grade tools share
             proposeShellCutoff(next); // #3272 — the holes the run uses; logValidRange (#3116) is applied inside
           };
           const cutUnit = PRECIOUS_METALS.has(sym) && unit === "ppm" ? "g/t" : unit;
-          const top = (shellStep?.counts || []).filter((c) => c.n > 0).slice(0, 5), rest = symbols.filter((s) => !top.some((c) => c.symbol === s));
+          const ranked = (shellStep?.counts || []).filter((c) => c.n > 0), top5 = ranked.slice(0, 5), cur = ranked.find((c) => c.symbol === sym), top = cur && !top5.includes(cur) ? [...top5.slice(0, 4), cur] : top5 /* #4232 (1): the element in use is always a button */, rest = symbols.filter((s) => !top.some((c) => c.symbol === s));
           const above = shareAbove(shellStep?.vals, numericCutoff), quick = shellStep?.quick;
           const gt = trendFor("gradeShell"), flatOn = Number(numericFlatReach) > 0;
           const setShape = (k) => { const s = shapeSettings(k); setShellMode(s.shellMode); if (s.planeSearch != null) setShellPlaneSearch(s.planeSearch); };
@@ -125,7 +125,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
                 <StepNumbers rows={[
                   { label: tr("Volume"), value: res.withheld ? tr("Withheld") /* #4257 */ : res.volumeM3 != null ? `${Number(res.volumeM3.toPrecision(3)).toLocaleString()} m³` /* #4226 (9) */ : tr("open"), title: res.withheld ? tr("Closed at the search radius: no volume.") : res.open ? tr("Open where the data runs out: no volume (Fine-tune: close it)") : undefined },
                   res.above ? { label: tr("Composites inside"), value: `${res.inside.toLocaleString()} / ${res.above.toLocaleString()}`, level: res.insideLow ? "high" : null, title: tr("Composites at or above the cut-off that the shell holds") } : null,
-                  res.beyond != null ? { label: tr("Beyond the drilling"), value: pct(res.beyond), level: res.beyondLevel === "low" ? null : res.beyondLevel, title: tr("Share of its volume over one hole spacing from any sample") } : null,
+                  res.beyond != null ? { label: tr("Beyond the drilling"), value: pct(res.beyond), level: res.beyondLevel === "low" ? null : res.beyondLevel, title: tr("Share of its volume over one sample spacing from any sample") } : null,
                   res.interpolated != null ? { label: tr("Surface interpolated"), value: pct(res.interpolated), level: res.interpolated < 0.5 ? "some" : null, title: tr("Surface share between samples of two or more holes") } : null,
                   res.oneHole != null ? { label: tr("On one hole"), value: pct(res.oneHole), level: res.oneHole >= 0.25 ? "high" : res.oneHole >= 0.05 ? "some" : null } : null, /* TASKS.csv #4217 */
                   res.runsIn != null && res.runsAt != null ? { label: tr("Runs inside / at cut-off"), value: `${res.runsIn} / ${res.runsAt} m`, level: res.thick ? "some" : null } : null, /* #4217 */
@@ -159,7 +159,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
                 </label>
               </div>
               {numericBudgetHint?.ranAt && numericCellSize === NUMERIC_CELL_DEFAULT && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("The last run used {c} m cells: {cs} m cells did not fit its {b}-block budget. A larger budget below gives smaller cells; the box keeps {cs} m.", { c: numericBudgetHint.ranAt, cs: NUMERIC_CELL_DEFAULT, b: (numericBudgetHint.ranBudget || 0).toLocaleString() })}</div>}{/* TASKS.csv #3651 */}
-              {shellSearchSet && numericSearchRadius === shellSearchSet.r && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{shellSearchSet.at === "samples" ? tr("Search radius {r} m: 2.5 times the {m} m from a sample to the nearest sample of another hole.", shellSearchSet) : tr("Search radius {r} m: 2.5 times the {m} m typical spacing, so a block between two holes reaches both.", shellSearchSet)}</div>}
+              {shellSearchSet && numericSearchRadius === shellSearchSet.r && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{shellSearchSet.at === "samples" ? tr("Search radius {r} m: 2.5 times the sample spacing ({m} m to the nearest sample of another hole).", shellSearchSet) : tr("Search radius {r} m: 2.5 times the {m} m typical spacing, so a block between two holes reaches both.", shellSearchSet)}</div>}
               {!trendFor("gradeShell") && !(Number(numericFlatReach) > 0) && <>{/* TASKS.csv #3673 — the envelope (the default) or the tight shell */}
                 <div style={{ display: "flex", gap: 6, marginBottom: 4 }}>
                   <label style={{ ...miniField, flex: 2 }} title={tr("Automatic: per drilled area, Envelope where a third or more of the composites reach the cut-off, Tight otherwise. Envelope: one or a few smooth bodies that keep the dilution between good intervals. Tight: follows the composites closely; at a low cut-off it breaks into many bodies.")}>{tr("Shell")}

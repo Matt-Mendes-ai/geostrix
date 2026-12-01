@@ -84,5 +84,5 @@ test("#2422: the dialog passes the trend's vertical reach and the restricting so
   assert.match(m, /const reachRz = flatTrend \? flatReach : ellTrend && reachRadius \? verticalReach\(reachRadius, \{ basis: trendBasis\(ellTrend\), scales: trendSearchScales\(ellTrend\) \}\) : null;/); // #3679: the plane too
   assert.match(m, /rz: reachRz, \.\.\.\(ellTrend && !flatTrend \? \{ metric: \{ basis: trendBasis\(ellTrend\), scales: trendSearchScales\(ellTrend\) \} \} : \{\}\) \/\* #2696[^*]*\*\/, \.\.\.\(reachSolid \? \{ solid: reachSolid \} : \{\}\)/); // #2696: and the trend's metric
   assert.match(m, /reachArgs\.rz, reachArgs\.metric \?\? null \/\* #2696 \*\/, reachSolid\?\.key \?\? null,/); // a new solid is a new count; a new trend too (#2696)
-  assert.ok(m.includes('tr(", {n} within reach of the drilling inside \\"{name}\\" (only those can be estimated, and only those count)"'));
+  assert.ok(m.includes('tr(", {n} in reach of the drilling inside \\"{name}\\" (the budget counts these); about {k} inside it are kept"')); // #4232 (10)
 });

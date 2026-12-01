@@ -25,7 +25,7 @@ test("with no collar length, the deepest logged interval gives it (WA exports ca
 
 test("off by default; with the tick, those holes too, over their whole length", () => {
   const off = fillUnsampled(assays, collars, "Cu", "ppm", { Cu: "ppm" }, 5);
-  assert.equal(off.filledM, 40, "A's gaps: 0-10 and 20-50");
+  assert.equal(off.filledM, 30, "A's gap 20-50; 0-10 has no sample of anything (#4232 (11): casing or overburden, not known)");
   assert.equal(off.unassayedHoles, undefined);
   assert.ok(!off.fills.some((f) => f.hole_id === "B"));
   const on = fillUnsampled(assays, collars, "Cu", "ppm", { Cu: "ppm" }, 5, { alsoUnassayed: true });
@@ -33,7 +33,7 @@ test("off by default; with the tick, those holes too, over their whole length", 
   assert.equal(on.unassayedM, 40);
   const b = on.fills.find((f) => f.hole_id === "B");
   assert.deepEqual([b.from, b.to, b.values.Cu, b.unassayedHole], [0, 40, 5, true]);
-  assert.equal(on.filledM, 40, "filledM stays the sampled holes' gaps; the whole-hole fills are counted apart");
+  assert.equal(on.filledM, 30, "filledM stays the sampled holes' gaps; the whole-hole fills are counted apart");
 });
 
 test("the choice, its run and its result line", () => {
