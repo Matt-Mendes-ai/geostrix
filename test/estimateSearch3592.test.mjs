@@ -39,7 +39,8 @@ test("Macpass Tom West, Zn: the search from the samples (60 m, not 40 m) fills m
   assert.deepEqual(was, PIN.was, "the old opening, 40 m");
   assert.deepEqual(now, PIN.now, "from the samples, 60 m");
 });
-const PIN = { was: { drilled: 732, hit: 468, holesWithout: 26, holes: 126 }, now: { drilled: 732, hit: 599, holesWithout: 11, holes: 126 } };
+// TASKS.csv #4231 — holes of one pad whose samples lie together count once (Min holes 2): hit 468 -> 456 at 40 m and 599 -> 587 at 60 m, holes without a block unchanged
+const PIN = { was: { drilled: 732, hit: 456, holesWithout: 26, holes: 126 }, now: { drilled: 732, hit: 587, holesWithout: 11, holes: 126 } };
 
 test("wiring: the dialog's opening search from the samples first, the collar sites as the fallback; the note says which", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");

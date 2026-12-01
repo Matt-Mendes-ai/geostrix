@@ -355,7 +355,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
           <thead><tr>
             <th style={th}>{unitL ? tr("Cutoff ({unit})", { unit: unitL }) : tr("Cutoff")}</th><th style={th}>{tr("Blocks")}</th><th style={th}>{tr("Volume (m³)")}</th><th style={th}>{unitL ? tr("Mean grade ({unit})", { unit: unitL }) : tr("Mean grade")}</th>
-            {/* TASKS.csv #4214 — the support before the tonnes: they were behind the dialog's scroll bar */}{hasSupport && <th style={th} title={tr("Share of the volume in blocks the estimate classed interpolated (between holes, from at least two)")}>{tr("Interpolated")}</th>}
+            {/* TASKS.csv #4214 — the support before the tonnes: they were behind the dialog's scroll bar */}{hasSupport && <th style={th} title={tr("Volume share in blocks between holes, surrounded by their samples")}>{tr("Interpolated")}</th>}
             {beyondKnown && <th style={th} title={tr("Share of the metal in blocks wholly above or below every sample informing them: grade carried up or down the holes past their samples")}>{tr("Beyond the samples")}</th>}
             {tonnesOn && <th style={th}>{tr("Tonnes")}</th>}{tonnesOn && mcols.map((c) => <th key={c.key} style={th}>{element ? memberMetalLabel(c, element) : tr(c.label, c.args)}</th>)/* #3286 (4) */}
             {compQ && <th style={th} title={tr("Share of informing composites (by length) at or above this cut-off, against the share of blocks: more blocks than composites means the estimate spread the grade.")}>{tr("Composites / blocks")}</th>}{/* #3784 */}

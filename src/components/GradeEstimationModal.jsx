@@ -1174,7 +1174,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               {!modelTrend && flatReach > 0 && !flatTrend && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", fontWeight: 400 }}>{searchRadius > 0 ? tr("Less than the search radius, or it is a sphere.") : tr("A flat search needs a search radius.")}</span>}
             </label>
             {/* TASKS.csv #258 */}
-            <label style={fieldLabel} title={tr("A block is estimated only if at least this many different holes lie within its search radius. With 1, one intercept fills a whole search sphere, its continuity assumed; two or three is usual. Each hole then supplies at most max samples / min holes of a block's samples.")}>{tr("Min distinct holes per block")}<NumberInput min="1" step="1" value={minHoles} onChange={(n) => setMinHoles(Math.round(n))} style={inp} />
+            <label style={fieldLabel} title={tr("A block is estimated only if at least this many different holes lie within its search radius; holes of one pad count once where their samples lie close together. With 1, one intercept fills a whole search sphere; two or three is usual.")}>{tr("Min distinct holes per block")}<NumberInput min="1" step="1" value={minHoles} onChange={(n) => setMinHoles(Math.round(n))} style={inp} />
             </label>
             {minHoles > 1 && ( // TASKS.csv #1573 (review #1497, Lawyers)
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer", flex: "1 1 100%" }} title={tr("A hole with under 5 % of the inverse-distance weight does not count as a second hole, so the block waits for real support.")}>
