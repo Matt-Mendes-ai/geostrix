@@ -166,6 +166,9 @@ function parseScintrex(text) {
 // on white space, as before. Numbers in these files never carry a comma.
 export const xyzTokens = (s) => (s.indexOf(",") >= 0 ? s.split(",").map((t) => t.trim()) : s.split(/\s+/));
 
+// TASKS.csv #4310 — a date field (2023/06/24, 2023-06-24, 24/06/2023, 24-06-2023): part of a reading's row, but not a reading (read as a null)
+export const isXyzDate = (t) => /^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(t) || /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(t);
+
 export function parseXYZ(text) {
   if (/^\s*\$\$DATA\$\$/.test(text)) { const d = parseDollarData(text); if (d) return d; } // #1326
   if (/^\/!\s*Mag_Data:/m.test(text)) { const d = parseScintrex(text); if (d) return d; }
@@ -188,7 +191,8 @@ export function parseXYZ(text) {
   const isNameRow = (toks) => toks.length >= 3 && toks.every((t) => t !== "" && t !== "*" && !Number.isFinite(Number(t)) && !t.includes(":"));
   // TASKS.csv #4247 (Kendal review) — a Geosoft line file with no channel-name line (168,135 readings, 32 columns under 'Line' / 'Tie' headers) could be read by
   // no door: the headerless fallback (#3737) took 3 to 12 plain numbers only. Under a line header it takes up to 64 columns, '*' nulls and clock times too
-  const numberish = (t) => t !== "" && (Number.isFinite(Number(t)) || t === "*" || /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(t));
+  // TASKS.csv #4310 (re-test) — and dates: the delivered radiometric file has '2023/06/24' in column 3 of every row, so no row qualified and it was refused
+  const numberish = (t) => t !== "" && (Number.isFinite(Number(t)) || t === "*" || /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(t) || isXyzDate(t));
   const headerlessRow = (toks) => (currentLine != null ? toks.length >= 3 && toks.length <= 64 && toks.every(numberish) && toks.some((t) => Number.isFinite(Number(t))) : toks.length >= 3 && toks.length <= 12 && toks.every((t) => t !== "" && Number.isFinite(Number(t))));
   for (const raw of lines) {
     const trimmed = raw.trim();
@@ -228,7 +232,7 @@ export function parseXYZ(text) {
     const row = { _line: currentLine };
     for (let i = 0; i < columns.length; i++) {
       const tok = toks[i];
-      if (tok === undefined || tok === "*" || tok === "") { row[columns[i]] = null; continue; } // "": an empty comma field (#1351)
+      if (tok === undefined || tok === "*" || tok === "" || isXyzDate(tok)) { row[columns[i]] = null; continue; } // "": an empty comma field (#1351); a date is no reading (#4310: parseFloat read 2023/06/24 as 2023)
       // TASKS.csv #610 — a clock time ("10:46:26.0") is seconds of the day; parseFloat read it as the hour (10)
       const v = tok.includes(":") ? parseClock(tok) : parseFloat(tok);
       row[columns[i]] = Number.isFinite(v) ? v : null;

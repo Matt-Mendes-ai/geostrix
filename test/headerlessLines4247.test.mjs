@@ -21,6 +21,26 @@ test("#4247 32 unnamed columns under a Line header: Column 1 … Column 32, cloc
   assert.deepEqual(r.rows.map((x) => x._line), ["10", "10", "Tie 20"]);
 });
 
+// TASKS.csv #4310 (re-test) — the delivered file's own shape: 32 comma fields with a date in column 3 of every row; the date made every row 'not a reading' and
+// the file was refused at every .xyz door. A date is now a field of the row, read as a null; a named DATE column no longer reads 2023/06/24 as 2023.
+test("#4310 a date column under a Line header: the file opens, the date is a null", () => {
+  const dated = (i, d) => Array.from({ length: 32 }, (_, k) => (k === 2 ? d : k === 3 ? `16:51:${10 + i}.0` : k === 29 ? 500000 + i * 10 : k === 31 ? 6000000 + i * 5 : (k + i / 10).toFixed(2))).join(",");
+  for (const d of ["2023/06/24", "2023-06-24", "24/06/2023", "24-06-2023"]) {
+    const r = parseXYZ(["Line 10", dated(0, d), dated(1, d), "Tie 20", dated(2, d), ""].join("\n"));
+    assert.equal(r.headerless, true, d);
+    assert.equal(r.columns.length, 32, d);
+    assert.equal(r.rows.length, 3, d);
+    assert.equal(r.rows[0]["Column 3"], null, `${d} is no reading`);
+    assert.equal(r.rows[1]["Column 4"], 16 * 3600 + 51 * 60 + 11, "the clock time beside it still reads");
+    assert.equal(r.rows[2]["Column 30"], 500020);
+    assert.equal(r.rows[2]["Column 32"], 6000010);
+  }
+  const named = parseXYZ("/ X Y DATE K\nLine 1\n500000 6000000 2023/06/24 1.5\n500010 6000005 2023/06/24 1.6\n");
+  assert.equal(named.rows[0].DATE, null);
+  assert.equal(named.rows[1].K, 1.6);
+  assert.throws(() => parseXYZ("2023/06/24 1 2\n2023/06/25 3 4\n"), /No column header line found/, "with no line header the plain-number rule holds");
+});
+
 test("#4247 with no line header the old rule holds: 3 to 12 plain numbers", () => {
   assert.throws(() => parseXYZ([row(0), row(1)].join("\n")), /No column header line found/);
   assert.equal(parseXYZ("1 2 3\n4 5 6\n").headerless, true);
