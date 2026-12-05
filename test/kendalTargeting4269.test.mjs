@@ -113,7 +113,7 @@ test("#4287 (4) (5) (6) (12) the planned collar slips: the pattern's wording fol
   assert.match(read("src/components/PlannedHolePattern.jsx"), /typeof groundLabel !== "function" && placed\.some\(\(h\) => h\.zSource !== groundLabel\)/);
   const p = read("src/components/PlannedHoleParts.jsx");
   assert.match(p, /setCollarNote\(\{ warn: true, text: farText\(fc\) \}\); setPickInForm\(false\);/);
-  assert.match(p, /lastSolved\.current && Number\(draft\.x\) === lastSolved\.current\[0\] && Number\(draft\.y\) === lastSolved\.current\[1\]\) setDraft\(\(p\) => \(\{ \.\.\.p, x: "", y: "", z: "" \}\)\)/);
+  assert.match(p, /lastSolved\.current && Number\(draft\.x\) === lastSolved\.current\[0\] && Number\(draft\.y\) === lastSolved\.current\[1\]\) \{ setDraft\(\(p\) => \(\{ \.\.\.p, x: "", y: "", z: "" \}\)\)/); // #4311: and its z_source with it
   assert.match(p, /Terrain here: \{g\} m\./);
 });
 

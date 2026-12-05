@@ -40,3 +40,7 @@ export function collarFillSource(f) {
   if (!f || f.nearestM == null) return "the ground interpolated between the nearest collars (no terrain)";
   return `the ground interpolated between the nearest collars (no terrain; nearest collar ${distanceText(f.nearestM)} away, collars used ${Math.round(f.zMin)} to ${Math.round(f.zMax)} m${f.coarse ? ", to the metre" : ""})`;
 }
+// TASKS.csv #4311 / #4312 — whose Elev is in the planned collar's box, from its z_source words: the user's (typed), a collar's own, or one the app read off the
+// ground at that E / N. Only a typed one stands for the ground in a solve; a ground one goes when its E / N change.
+export const elevKind = (zSource) => (zSource === "typed" || zSource === "solved at the typed elevation" ? "typed" : /^collar /.test(zSource) ? "collar" : "ground");
+export const typedElevOf = (z, zSource) => (elevKind(zSource) === "typed" && z !== "" && z != null ? Number(z) : NaN);

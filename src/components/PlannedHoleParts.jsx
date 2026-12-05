@@ -17,7 +17,7 @@ import { costByType, fixedCosts, FIXED_KEYS, collarHoleTypes } from "../lib/dril
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2581 — the rates are kept with the project
 import { collarGround, collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2100 — the ground between the collars when there is no terrain; underground: #2251 / #2253
 import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
-import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818
+import { collarFillAt, collarFillGround, collarFillSource, distanceText, judgedCollarZ, elevKind, typedElevOf } from "../lib/collarFill.js"; // TASKS.csv #3335; judgedCollarZ: #3818; elevKind: #4311
 import { nextHoleId } from "../lib/holeSeries.js"; // TASKS.csv #3347
 
 const PlannedHoleTargeting = lazyModal(() => import("./PlannedHoleTargeting.jsx")); // TASKS.csv #119
@@ -177,6 +177,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const set = (k, v) => setDraft((p) => ({ ...p, [k]: v }));
   // TASKS.csv #2257 — a typed collar is a new one: the notes about the solved / picked one (above the collar, the picked Elev) go
   const editCollar = (k, v) => { set(k, v); setCollarNote(null); setUpward(false); setPickInForm(false); };
+  // TASKS.csv #4311 — an Elev read off the ground belongs to its E / N: it goes when they change, and the ground at the new place is offered and judged afresh
+  const dropGroundElev = (k, v) => { if (elevKind(zSource) === "ground" && String(v) !== String(draft[k])) { set("z", ""); setZSource("typed"); } };
   const lastAppliedPick = useRef(null);
   const [pickInForm, setPickInForm] = useState(false); // #1838 — the pick's no-terrain note belongs to a pick that is in the form
   useEffect(() => {
@@ -224,18 +226,19 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   };
   // TASKS.csv #1835 — the other way round: keep the dip and azimuth, move the collar to where that line through the target meets
   // the terrain (or the typed Elev when no terrain is loaded)
-  const collarReady = targetReady && Number(draft.dip) < 0 && !isNaN(Number(draft.azimuth)) && !!azOffset && (!!ground || (draft.z !== "" && !isNaN(Number(draft.z)))); // ground: #2100
+  const typedElev = typedElevOf(draft.z, zSource); // #4311 / #4312 — an Elev the app filled does not stand for a typed one
+  const collarReady = targetReady && Number(draft.dip) < 0 && !isNaN(Number(draft.azimuth)) && !!azOffset && (!!ground || Number.isFinite(typedElev)); // ground: #2100
   const solveCollar = () => {
     if (!collarReady) return;
     const az = wrap360(Number(draft.azimuth) + azOffset.offset); // grid
-    let r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: ground || null, surfaceZ: draft.z === "" ? NaN : Number(draft.z) }); // ground: #2100 — the collars' ground without a terrain
+    let r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: ground || null, surfaceZ: typedElev }); // ground: #2100 — the collars' ground without a terrain
     // TASKS.csv #3818 — the collars' ground is judged where the line meets it, as the collar boxes judge it (#3335): past three site spacings it says nothing, so the
     // typed Elev is used if there is one, else no collar is placed; past one spacing the Elev is to the metre; the distance goes into z_source
     let judged = r && r.source === "terrain" && !groundAt && !underground ? judgedCollarZ(null, collarZ, siteSpacing, r.x, r.y) : null;
     if (judged?.far) {
-      if (draft.z !== "" && !isNaN(Number(draft.z))) { r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: null, surfaceZ: Number(draft.z) }); judged = null; }
+      if (Number.isFinite(typedElev)) { r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: null, surfaceZ: typedElev }); judged = null; }
       else { // #4287 (6): the E / N of the previous solve are not left in the boxes, offered an Elev under a new target
-        if (lastSolved.current && Number(draft.x) === lastSolved.current[0] && Number(draft.y) === lastSolved.current[1]) setDraft((p) => ({ ...p, x: "", y: "", z: "" }));
+        if (lastSolved.current && Number(draft.x) === lastSolved.current[0] && Number(draft.y) === lastSolved.current[1]) { setDraft((p) => ({ ...p, x: "", y: "", z: "" })); setZSource("typed"); }
         setCollarNote({ warn: true, text: tr("No collar placed: the ground here is interpolated {d} from the nearest collar, over {lim}. Type the Elev, or load a terrain.", { d: distanceText(judged.f.nearestM), lim: distanceText(judged.f.farLimM) }) }); return; }
     }
     if (!r) { setCollarNote({ warn: true, text: ground ? tr("No collar: a line through the target at this dip does not reach the terrain; the target may be above the ground.") : tr("No collar: with no terrain the typed Elev stands for the ground, and it must be above the target for a downward hole.") }); return; }
@@ -284,9 +287,9 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           title={tr("Fill E/N/Elev below from an existing real collar, to design a new hole starting there")} />
       )}
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
-        <NumField label="E" value={draft.x} onChange={(v) => editCollar("x", v)} />
-        <NumField label="N" value={draft.y} onChange={(v) => editCollar("y", v)} />
-        <NumField label={tr("Elev")} value={draft.z} onChange={(v) => { editCollar("z", v); setZSource("typed"); }} />{/* zSource: #1835; editCollar: #2257 */}
+        <NumField label="E" value={draft.x} onChange={(v) => { dropGroundElev("x", v); editCollar("x", v); }} />
+        <NumField label="N" value={draft.y} onChange={(v) => { dropGroundElev("y", v); editCollar("y", v); }} />
+        <NumField label={tr("Elev")} value={draft.z} onChange={(v) => { if (String(v) !== String(draft.z)) setZSource("typed"); editCollar("z", v); }} />{/* zSource: #1835; editCollar: #2257; leaving the box unchanged types nothing: #4311 */}
       </div>
       {/* TASKS.csv #2451 — a typed E / N with no Elev: the ground there, offered (the terrain, else the collar surface the pick and the solver use) */}
       {zOffer && (
@@ -383,7 +386,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       </div>
       {importMsg && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: importMsg.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4, marginBottom: 5 }}>{importMsg.text}</div>}
       {/* TASKS.csv #2449 — a line or grid of holes from the E / N above, with the Az / Dip / Length above */}
-      <PlannedHolePattern start={{ x: draft.x, y: draft.y, z: draft.z }} orient={!isNaN(Number(draft.azimuth)) && draft.azimuth !== "" && !isNaN(Number(draft.dip)) && draft.dip !== "" && Number(draft.length) > 0 && azOffset && gridAz != null ? { azimuth: azRef === "grid" ? Number(draft.azimuth) : gridAz, dip: Number(draft.dip), length: Number(draft.length) } : null}
+      <PlannedHolePattern start={{ x: draft.x, y: draft.y, z: elevKind(zSource) === "ground" ? "" : draft.z }} startSource={elevKind(zSource) === "collar" ? `${zSource} (the pattern's start Elev)` : undefined} orient={!isNaN(Number(draft.azimuth)) && draft.azimuth !== "" && !isNaN(Number(draft.dip)) && draft.dip !== "" && Number(draft.length) > 0 && azOffset && gridAz != null ? { azimuth: azRef === "grid" ? Number(draft.azimuth) : gridAz, dip: Number(draft.dip), length: Number(draft.length) } : null}
         ground={underground ? null : groundFill} groundLabel={groundAt ? "the terrain under the hole" : (x, y) => collarFillSource(fillAt(x, y))} onAdd={onAdd} btn={miniBtn} />{/* #3335 — the collar ground as judged; each hole's own words */}
       </MoreFold>} />
     {/* TASKS.csv #3962 — with no planned hole yet the pane shows no checks, where the panel otherwise sits: the drill program must be reachable
