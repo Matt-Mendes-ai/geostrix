@@ -7740,7 +7740,7 @@
   "Snapped to {hole} at {md} m.": "Ajustado a {hole} a {md} m.",
   "Snapped to the collar of {hole}.": "Ajustado al collar de {hole}.",
   "Snap to holes and logged contacts": "Ajustar a sondajes y contactos registrados",
-  "{n} point(s), {m} m. Click to add a point; double-click or Finish to end the line.": "{n} punto(s), {m} m. Haga clic para agregar un punto; doble clic o Terminar para cerrar la línea.",
+  "{n} point(s), {m} m. Click to add; double-click or Finish to end.": "{n} punto(s), {m} m. Clic para agregar; doble clic o Terminar para cerrar.",
   "A line needs at least two points.": "Una línea necesita al menos dos puntos.",
   "Added \"{name}\" to \"{layer}\" ({m} m).": "Se agregó «{name}» a «{layer}» ({m} m).",
   "Lines in \"{layer}\"": "Líneas en «{layer}»",
@@ -16202,5 +16202,6 @@
   "{n} page(s) had no room for the hole id.": "{n} página(s) sin espacio para el id del sondaje.",
   "Too wide: drop a column.": "Demasiado ancha: quite una columna.",
   "+ {n} description(s) over {c} characters": "+ {n} descripción(es) de más de {c} caracteres",
-  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}, ≤ {d} m de dilución"
+  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}, ≤ {d} m de dilución",
+  "Snapped to {label}.": "Ajustado a {label}."
 }
