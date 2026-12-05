@@ -27,6 +27,7 @@ import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 �
 import { sectionIntercepts, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { drawnZRange } from "../lib/sectionExtent.js"; // TASKS.csv #4315
 import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction, zoomText, isFit, keepZoom, keptZoom, WHEEL_STEP, BUTTON_STEP } from "../lib/sectionZoom.js"; // TASKS.csv #4009 — the zoom
 import { lazyPart } from "../lib/lazyModal.jsx";
 import SectionMapBands from "./SectionMapBands.jsx"; // TASKS.csv #4041
@@ -515,10 +516,13 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   useEffect(() => { setStepping(false); }, [rawData]);
   useEffect(() => (stepping ? onSectionData(() => setStepping(false)) : undefined), [stepping]); // the step opened in another tab of this window
   useEffect(() => { if (!stepping) return undefined; const t = setTimeout(() => setStepping(false), 5000); return () => clearTimeout(t); }, [stepping]);
+  // TASKS.csv #4315 — Length / Top / Bottom (blank = Auto): saved with the section by the main window, which recuts it and sends it back; Fit then shows all of it
+  const rlOffW = Number.isFinite(data?.rlOffset) ? data.rlOffset : 0;
+  const setExtent = (k, v) => { const cur = data?.section?.[k] ?? null, next = v == null ? null : k === "lengthM" ? v : v - rlOffW; if (next === cur || !data?.id) return; setZoom(FIT); stepTo({ id: data.id, extent: { [k]: next } }); };
   const stepTo = (msg) => { if (!msg.refresh) stepVE = { ve: vExag, kind: kindPick, unit: unitPick, at: Date.now() }; setStepping(true); sendSectionContacts(msg); }; // stepVE: #2933; kind / unit: #3054
   const toolbarRef = useRef(null), toolbarHeight = useRef(0);
   useLayoutEffect(() => { if (!drawing && toolbarRef.current) toolbarHeight.current = toolbarRef.current.offsetHeight; });
-  if (!data) return <div style={{ padding: 20, color: "#55606e", fontFamily: "'Exo 2', system-ui, sans-serif" }}>{tr("Waiting for section data…")}</div>;
+  if (!data) return <div style={{ padding: 20, color: "#55606e", fontFamily: "'Exo 2', system-ui, sans-serif" }}>{tr("Waiting for data…")}</div>;
 
   return (
     <div style={{ height: tabId ? "100%" : "100vh", background: "#ffffff", color: "#1a2028", fontFamily: "'Exo 2', system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
@@ -606,7 +610,14 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
               onChange={(v) => { if (v > 0 && v !== data.section?.corridor) sendSectionContacts({ id: data.id, corridor: v }); }}
               style={{ width: 52, fontSize: "var(--font-size-sm)" }} aria-label={tr("Buffer ±")} />{" m"}
           </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Vertical exaggeration — 1x is true scale (vertical and horizontal axes at the same real-world-units-per-pixel)")}>{tr("VE")}<NumberInput min={0.1} max={MAX_SECTION_VE} step={0.5} value={vExag ?? null} onChange={(v) => setVExag(v)} style={{ width: 46, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 4, color: "#1a2028", fontSize: "var(--font-size-sm)", padding: "3px 5px" }} />
+          {/* TASKS.csv #4315 — the drawn extent; blank (the placeholder): Auto */}
+          <span data-section-extent="" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }}>
+            {[["lengthM", "Length", data.section?.lengthM, 50], ["zTop", "Top", data.section?.zTop, 10], ["zBottom", "Bottom", data.section?.zBottom, 10]].map(([k, label, v, step]) => (
+              <label key={k} style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr(label)}
+                <NumberInput allowEmpty min={k === "lengthM" ? 1 : null} step={step} value={v == null ? null : k === "lengthM" ? v : v + rlOffW} placeholder={tr("Auto")} onChange={(n) => setExtent(k, n)} style={{ width: 52, fontSize: "var(--font-size-sm)" }} />
+              </label>))}{" m"}
+          </span>
+          <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Vertical exaggeration — 1x is true scale")}>{tr("VE")}<NumberInput min={0.1} max={MAX_SECTION_VE} step={0.5} value={vExag ?? null} onChange={(v) => setVExag(v)} style={{ width: 46, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 4, color: "#1a2028", fontSize: "var(--font-size-sm)", padding: "3px 5px" }} />
             ×
           </label>
           <span data-zoom-controls="" style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>{/* TASKS.csv #4009 */}
@@ -824,8 +835,10 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   // TASKS.csv #2979 (#2483, WA uranium) — a hole inside an end cap but past A or B (NND5033, 90 m past B) was clipped by the frame while
   // its name floated beyond the axes. The distance axis now spans the holes' in-buffer runs too (before A: negative, past B: over the
   // line's length), and the corner coordinates are the frame's ends; a section with every hole between A and B is drawn as before.
+  if (!(section.lengthM > 0)) { // TASKS.csv #4315 — a Length set in the window is the drawn width, exactly
   holes.forEach((h) => { for (const p of h.trace) { if (h.runs && !h.runs.some(([m0, m1]) => p.md >= m0 && p.md <= m1)) continue; const l = (p.x - ax) * ux + (p.y - ay) * uy; if (l < minL) minL = l; if (l > maxL) maxL = l; } });
   { const m = 0.02 * (maxL - minL); if (minL < 0) minL -= m; if (maxL > len) maxL += m; } // a widened end off the frame line
+  }
   contacts.forEach((c) => c.points.forEach((p) => { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }));
   // TASKS.csv #112 — elevation profile from SRTM. Fold the topographic profile into the same
   // min/max-elevation pass everything else uses, so the ground surface is never clipped off the top
@@ -840,6 +853,9 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   scatter.forEach((p) => { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }); // #1807 — the geophysics points and samples in the corridor
   if (showSectionImages) sectionImages.forEach((im) => [im.tl, im.tr, im.bl].forEach(([, z]) => { minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); })); // #631
   // TASKS.csv #2363 — the opening VE from the section's length and its unpadded height (before the fallback below)
+  // TASKS.csv #4315 — Top / Bottom set in the window are drawn exactly (else the data's range, padded); the opening VE reads the range drawn
+  const zSet = drawnZRange(minZ, maxZ, section.zTop, section.zBottom);
+  if (isFinite(minZ)) { if (Number.isFinite(section.zTop)) maxZ = zSet.maxZ; if (Number.isFinite(section.zBottom)) minZ = zSet.minZ; }
   const autoVE = isFinite(minZ) ? defaultSectionVE(len, maxZ - minZ, typeof window !== "undefined" ? plotAspect(window.innerWidth, window.innerHeight, document.querySelector(".ge-section-toolbar")?.offsetHeight) : null) : null; // the window's shape: #2933
   autoVERef.current = autoVE;
   const vExag = vExagIn ?? autoVE ?? 1;
@@ -855,9 +871,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   for (const sym of new Set(points.filter((r) => r.assay && r.assay.f == null /* #4002 — the 3D view's bars: its own linear scale, keyed */).map((r) => r.assay.sym))) barAxis[sym] = gradeBarAxis(points.filter((r) => r.assay?.sym === sym).map((r) => r.assay.value));
   const logBars = Object.entries(barAxis).filter(([, a]) => a.log).map(([sym, a]) => { const u = points.find((r) => r.assay?.sym === sym)?.assay?.u; return `${sym} ${gradeText(a.lo)}–${gradeText(a.hi)}${u ? ` ${gradeUnitLabel(sym, u)}` : ""}`; });
   if (logBars.length) subtitleLines.push(...wrapText(tr("Grade bars on a log scale: {list}", { list: logBars.join(" · ") }), Math.floor((W - 2 * PAD) / (0.56 * fs(10)))));
-  if (!isFinite(minZ)) { minZ = 0; maxZ = 100; }
-  const zPad = (maxZ - minZ) * 0.08 || 10;
-  minZ -= zPad; maxZ += zPad;
+  minZ = zSet.minZ; maxZ = zSet.maxZ;
 
   // TASKS.csv #15 — vertical exaggeration. hScale is the true, fixed horizontal scale (px per real
   // meter along the section) — SECTION_W's fixed width divided by the section's real length. vScale
