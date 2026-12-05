@@ -8,6 +8,8 @@ import { LAYER_META } from "../../lib/layers.js"; // TASKS.csv #3652
 
 const cache = new WeakMap();
 const groundOf = (collars) => { if (!cache.has(collars)) cache.set(collars, collarGround(collars)); return cache.get(collars); };
+// TASKS.csv #4313 — the collar surface's elevation at (x, y) (project coordinates), or NaN: the ground the flat map view is sized at with no terrain
+export const collarSurfaceAt = (collars, x, y) => { const g = collars?.length ? groundOf(collars) : null; return g ? g(x, y) : NaN; };
 
 // ray: a THREE.Ray in scene coordinates (scene y = elevation - origin.z, scene z = -(northing - origin.y)); world: a picked point in project
 // coordinates ({ x, y, z, on }); collars: the project's (null = a terrain is loaded); origin: the scene origin -> the point on the collar surface
