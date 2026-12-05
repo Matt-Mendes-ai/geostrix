@@ -7740,7 +7740,7 @@
   "Snapped to {hole} at {md} m.": "تم الالتقاط إلى {hole} عند {md} م.",
   "Snapped to the collar of {hole}.": "تم الالتقاط إلى فوهة {hole}.",
   "Snap to holes and logged contacts": "الالتقاط إلى الثقوب والتماسات المسجلة",
-  "{n} point(s), {m} m. Click to add a point; double-click or Finish to end the line.": "{n} نقطة، {m} م. انقر لإضافة نقطة؛ انقر مرتين أو إنهاء لإنهاء الخط.",
+  "{n} point(s), {m} m. Click to add; double-click or Finish to end.": "{n} نقطة، {m} م. انقر للإضافة؛ انقر مرتين أو إنهاء للإنهاء.",
   "A line needs at least two points.": "يحتاج الخط إلى نقطتين على الأقل.",
   "Added \"{name}\" to \"{layer}\" ({m} m).": "أُضيف «{name}» إلى «{layer}» ({m} م).",
   "Lines in \"{layer}\"": "الخطوط في «{layer}»",
@@ -16202,5 +16202,6 @@
   "{n} page(s) had no room for the hole id.": "{n} صفحة بلا مساحة لمعرّف الثقب.",
   "Too wide: drop a column.": "عريض جدًا: احذف عمودًا.",
   "+ {n} description(s) over {c} characters": "+ {n} وصف بأكثر من {c} حرفاً",
-  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}، ≤ {d} م تخفيف"
+  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}، ≤ {d} م تخفيف",
+  "Snapped to {label}.": "تم الالتقاط إلى {label}."
 }

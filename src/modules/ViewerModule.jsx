@@ -230,6 +230,7 @@ import { gradeText } from "../lib/gradeText.js"; // #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #4190 — a '<2' result is '<2' in the tip and the card's headline
 import { pickOnView } from "./viewer/pickGround.js"; // #2574; #2447
 import { worldPointOnGround, groundCollarsFor, groundToolPoint } from "./viewer/worldPoint.js";
+import { collarSurfaceAt } from "./viewer/pickGround.js"; // TASKS.csv #4313
 import { sampleLabelChoices } from "../lib/viewer/sampleLabelChoices.js"; // TASKS.csv #4244
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236 — the samples' elevations join the collars in the no-terrain ground
 import { seeThroughPlan, SEE_THROUGH } from "../lib/viewer/seeThrough.js"; // TASKS.csv #4177 // TASKS.csv #3838 — bare ground on the surface the map is drawn on
@@ -1941,6 +1942,15 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // reference level (plane: true) — viewer/worldPoint.js. Split out of raycastWorldPoint so the hover handler can reuse its hit list.
   const groundCollarsRef = useRef(null); const mapGround = useMemo(() => mapGroundRows(collars, surfaceSamples, terrain), [collars, surfaceSamples, terrain]); // #4236 — the rows the no-terrain ground is built from
   groundCollarsRef.current = groundCollarsFor(terrain, mapGround); // #3838; mapGround: #4236
+  // TASKS.csv #4313 — the ground under the view centre, where the flat map view matches the perspective one: the terrain, else the surface a bare-ground
+  // click lands on (the collar surface, #3838), else the reference level (scene y 0), as worldPointOnGround falls back
+  const orthoGroundRef = useRef(null);
+  orthoGroundRef.current = (cs) => {
+    const o = originRef.current; if (!o || !cs?.target) return null;
+    const E = cs.target.x + o.x, N = o.y - cs.target.z;
+    const z = terrain ? terrainGroundAt(terrain, E, N) : groundCollarsRef.current ? collarSurfaceAt(groundCollarsRef.current, E, N) : NaN;
+    return Number.isFinite(z) ? z - o.z : 0;
+  };
   // TASKS.csv #4177 — holes under an opaque terrain on first sight: the terrain (and the images draped on it at their default) half see-through, once per terrain
   useEffect(() => {
     if (!terrain || !tracesRef.current?.length) return;
@@ -1979,7 +1989,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // Far plane bumped alongside the zoom max below — a camera can't see past its far plane, so
     // raising how far out the wheel can zoom is pointless without raising this too.
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000000); cameraRef.current = camera;
-    const orthoTop = createOrthoTop(camera, camState, setFlatMapOn); orthoTopRef.current = orthoTop; // #4262
+    const orthoTop = createOrthoTop(camera, camState, setFlatMapOn, (cs) => orthoGroundRef.current?.(cs) ?? null); orthoTopRef.current = orthoTop; // #4262; the ground: #4313
     // TASKS.csv #236 (software-design-specialist audit finding) — preserveDrawingBuffer:true forces
     // the browser to retain the WebGL drawing buffer after every single presented frame, a real,
     // permanent per-frame cost (extra memory bandwidth, and it can block certain GPU-side present-path

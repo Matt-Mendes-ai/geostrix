@@ -112,7 +112,7 @@ test("#4262 with no slice the frame is one pass, as before", () => {
 
 test("#4262 wiring: the view renders, picks and projects with the active camera; the capture keeps the slice and its labels whole", () => {
   const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /const orthoTop = createOrthoTop\(camera, camState, setFlatMapOn\); orthoTopRef\.current = orthoTop;/);
+  assert.match(v, /const orthoTop = createOrthoTop\(camera, camState, setFlatMapOn, \(cs\) => orthoGroundRef\.current\?\.\(cs\) \?\? null\); orthoTopRef\.current = orthoTop;/);
   // the handle is itself ref-shaped: activeCameraRef.current must be a camera, never the handle (found live: a useRef around it gave every click the raycaster's default ray)
   assert.match(v, /const \[activeCameraRef\] = useState\(\(\) => activeCameraHandle\(cameraRef, orthoTopRef\)\);/);
   assert.ok(!/activeCameraRef\.current\.current|activeCameraRef = useRef/.test(v));

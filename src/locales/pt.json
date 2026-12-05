@@ -7740,7 +7740,7 @@
   "Snapped to {hole} at {md} m.": "Ajustado a {hole} a {md} m.",
   "Snapped to the collar of {hole}.": "Ajustado ao colar de {hole}.",
   "Snap to holes and logged contacts": "Ajustar a furos e contatos registrados",
-  "{n} point(s), {m} m. Click to add a point; double-click or Finish to end the line.": "{n} ponto(s), {m} m. Clique para adicionar um ponto; duplo clique ou Concluir para encerrar a linha.",
+  "{n} point(s), {m} m. Click to add; double-click or Finish to end.": "{n} ponto(s), {m} m. Clique para adicionar; duplo clique ou Concluir para encerrar.",
   "A line needs at least two points.": "Uma linha precisa de pelo menos dois pontos.",
   "Added \"{name}\" to \"{layer}\" ({m} m).": "“{name}” adicionada a “{layer}” ({m} m).",
   "Lines in \"{layer}\"": "Linhas em “{layer}”",
@@ -16202,5 +16202,6 @@
   "{n} page(s) had no room for the hole id.": "{n} página(s) sem espaço para o id do furo.",
   "Too wide: drop a column.": "Larga demais: remova uma coluna.",
   "+ {n} description(s) over {c} characters": "+ {n} descrição(ões) com mais de {c} caracteres",
-  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}, ≤ {d} m de diluição"
+  "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}, ≤ {d} m de diluição",
+  "Snapped to {label}.": "Ajustado a {label}."
 }
