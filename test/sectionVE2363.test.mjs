@@ -22,5 +22,5 @@ test("SectionWindow starts from null, takes the section's own value once, and th
   const fn = s.slice(s.indexOf("function SectionSVG("));
   const def = fn.indexOf("const vExag = vExagIn ?? autoVE ?? 1;");
   assert.ok(def > 0 && fn.indexOf("const subtitleLines") > def, "the subtitle is worked out after the VE");
-  assert.ok(fn.indexOf("defaultSectionVE(len, maxZ - minZ)") < fn.indexOf("const zPad"), "from the unpadded height");
+  assert.ok(fn.indexOf("defaultSectionVE(len, maxZ - minZ)") < fn.indexOf("minZ = zSet.minZ; maxZ = zSet.maxZ;"), "from the unpadded height"); // the padding: lib/sectionExtent.js drawnZRange (#4315)
 });

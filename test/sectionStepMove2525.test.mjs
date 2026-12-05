@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 test("#2525 a stepped, empty section moves; one with contacts is kept and a new one made", () => {
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /if \(s\.stepped && !\(s\.contacts \|\| \[\]\)\.length\) \{ const next = \{ \.\.\.s, \.\.\.r\.create, corridor: s\.corridor, name: steppedSectionName\(s\.name, r\.offset\) \}; upsertSection\(next\); reopenSection\(next\); return; \}/);
-  assert.match(v, /openDefinedSection\(\{ \.\.\.r\.create, corridor: s\.corridor \}, steppedSectionName\(s\.name, r\.offset\), \{ stepped: true, stepM: Math\.abs\(r\.offset\) \}\);/);
+  assert.match(v, /openDefinedSection\(\{ \.\.\.r\.create, corridor: s\.corridor \}, steppedSectionName\(s\.name, r\.offset\), \{ stepped: true, stepM: Math\.abs\(r\.offset\), \.\.\.extentOf\(s\) \}\);/); // extentOf: #4315, a step keeps Length / Top / Bottom
   assert.match(v, /contacts: \[\], \.\.\.\(extra \|\| \{\}\) \};/);
   assert.match(v, /s\.stepped && s\.stepM > 0 && by !== "buffer" \? stepSection\(s, sections, step, \{ fallback: s\.stepM, exact: true \}\)/, "it keeps its own step length");
 });

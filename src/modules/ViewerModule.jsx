@@ -5707,15 +5707,17 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const a = { x: s.ax, y: s.ay }, b = { x: s.bx, y: s.by };
     const { holes, intervals, points, planes, elevationProfile, legendItems, assayLegend /* #1769 */, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, s.corridor, s.holeAsked ? { ...(s.scope || {}), holeAsked: s.holeAsked } : (s.scope || {}), s.id); // scatter: #1807; holeAsked: #3680
     const sectionImgs = await sectionImagesFor(a, b, s.corridor);
-    openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor }, holes, intervals, points, planes, assayLegend, contacts: s.contacts || [], labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
+    openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor, lengthM: s.lengthM, zTop: s.zTop, zBottom: s.zBottom /* #4315 */ }, holes, intervals, points, planes, assayLegend, contacts: s.contacts || [], labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings(s, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections), ...(quiet ? { refreshOnly: true, ifOpen: true } : {}) }); // #519 — the neighbouring sections' strings; outlineNames: #874; quiet: #876
   }, [structurePicksWithHoleAttitude, layers, layerVisible, customLayers, customVisible, assays, assayVisible, assayDisplayElements, assayStyle, assayRowShown /* #2362 */, isRowVisible, layerStyles /* #4002 — the bars */, effectiveColor, effectiveLabel, numericLayerColor, litho_units, sectionUnitTags, terrain, voxelModels, implicitSurfaces, plannedHoles, sections, sectionImages, lastLithBlock, pierceSurfaces, placedSurfaceSamples, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax /* #1807 */, mapLayers, rasters /* #4041 */]); // pierceSurfaces: #1010
 
   // TASKS.csv #876 — the section window's ‹ › (previous / next parallel section) and Refresh
   const sectionStepRef = useRef(null);
-  sectionStepRef.current = async ({ id, step, refresh, by, corridor, offsetM }) => { // offsetM: #3977, dragged on the overview
+  sectionStepRef.current = async ({ id, step, refresh, by, corridor, offsetM, extent }) => { // offsetM: #3977, dragged on the overview
     const s = (sections || []).find((x) => x.id === id);
     if (!s) return;
+    const { withSectionExtent, extentOf } = await import("../lib/sectionExtent.js"); // TASKS.csv #4315 — Length / Top / Bottom set in the window
+    if (extent) { const next = withSectionExtent(s, extent); upsertSection(next); reopenSection(next); return; }
     // TASKS.csv #1131 — the buffer changed in the section window: saved with the section and the window redrawn
     if (corridor != null) { const c = Math.max(1, Math.min(5000, Number(corridor) || 0)); const next = { ...s, corridor: c }; upsertSection(next); reopenSection(next); return; }
     if (refresh) { reopenSection(s); return; }
@@ -5728,7 +5730,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const { steppedSectionName } = await import("../lib/sectionDigitise.js"); // #1131 — one total offset in the name
     // #2525 — a section a step made, with nothing digitised on it, moves with the next step instead of leaving one more saved section behind
     if (s.stepped && !(s.contacts || []).length) { const next = { ...s, ...r.create, corridor: s.corridor, name: steppedSectionName(s.name, r.offset) }; upsertSection(next); reopenSection(next); return; }
-    openDefinedSection({ ...r.create, corridor: s.corridor }, steppedSectionName(s.name, r.offset), { stepped: true, stepM: Math.abs(r.offset) });
+    openDefinedSection({ ...r.create, corridor: s.corridor }, steppedSectionName(s.name, r.offset), { stepped: true, stepM: Math.abs(r.offset), ...extentOf(s) }); // extentOf: #4315
   };
   useEffect(() => {
     const on = (e) => sectionStepRef.current?.(e.detail || {});
