@@ -36,6 +36,6 @@ test("bad or missing inputs, too many holes, and the next free number", () => {
 
 test("the add form offers it", () => {
   const f = fs.readFileSync("src/components/PlannedHoleParts.jsx", "utf8");
-  assert.match(f, /<PlannedHolePattern start=\{\{ x: draft\.x, y: draft\.y, z: draft\.z \}\}/);
+  assert.match(f, /<PlannedHolePattern start=\{\{ x: draft\.x, y: draft\.y, z: elevKind\(zSource\) === "ground" \? "" : draft\.z \}\}/); // #4311: an Elev read off the ground is not the pattern's
   assert.match(f, /ground=\{underground \? null : groundFill\}/);
 });

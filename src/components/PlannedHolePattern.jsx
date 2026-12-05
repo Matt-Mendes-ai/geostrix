@@ -19,8 +19,8 @@ const Field = ({ label, value, onChange, type = "number", placeholder }) => (
 );
 
 // start: { x, y, z } as typed in the form (strings or numbers); orient: { azimuth (grid), dip, length } or null when not valid;
-// ground(x, y) -> z | NaN or null; groundLabel: the z_source words for it; onAdd(hole) as the form's; btn: the form's button style
-export default function PlannedHolePattern({ start, orient, ground, groundLabel, onAdd, btn }) {
+// ground(x, y) -> z | NaN or null; groundLabel: the z_source words for it; startSource: those for the start Elev (#4311: a typed one or a collar's); onAdd(hole) as the form's; btn: the form's button style
+export default function PlannedHolePattern({ start, startSource = "typed (the pattern's start Elev)", orient, ground, groundLabel, onAdd, btn }) {
   const { plannedHoles = [], collars = [] } = useStore();
   // TASKS.csv #3433 — the project's own hole series (GC23-0956 ... GC23-0988 -> GC23-, 989, 4 digits) offered as the prefix and the first number, as the single-hole form does (#3347)
   const series = useMemo(() => holeSeries([...collars.map((c) => c.hole_id), ...plannedHoles.map((h) => h.name)]), [collars, plannedHoles]);
@@ -36,7 +36,7 @@ export default function PlannedHolePattern({ start, orient, ground, groundLabel,
   const pat = useMemo(() => holePattern({ x: num(start.x), y: num(start.y), bearingDeg: num(p.bearing), spacing: num(p.spacing), count: num(p.count), lineCount: p.lines === "" ? 1 : num(p.lines), lineSpacing: num(p.lineSpacing), prefix, firstNumber: first, minWidth: inSeries ? Math.max(2, series.width) : 2 }), [start.x, start.y, p, prefix, first]);
   const typedZ = num(start.z);
   // each hole's Elev: the ground under it, else the typed Elev; a hole with neither is not added
-  const placed = useMemo(() => pat.holes.map((h) => { const g = ground ? ground(h.x, h.y) : NaN; return Number.isFinite(g) ? { ...h, z: Math.round(g * 10) / 10, zSource: typeof groundLabel === "function" ? groundLabel(h.x, h.y) : groundLabel /* #3335 — each hole's own words */ } : Number.isFinite(typedZ) ? { ...h, z: typedZ, zSource: "typed (the pattern's start Elev)" } : { ...h, z: null }; }), [pat, ground, groundLabel, typedZ]);
+  const placed = useMemo(() => pat.holes.map((h) => { const g = ground ? ground(h.x, h.y) : NaN; return Number.isFinite(g) ? { ...h, z: Math.round(g * 10) / 10, zSource: typeof groundLabel === "function" ? groundLabel(h.x, h.y) : groundLabel /* #3335 — each hole's own words */ } : Number.isFinite(typedZ) ? { ...h, z: typedZ, zSource: startSource } : { ...h, z: null }; }), [pat, ground, groundLabel, typedZ, startSource]);
   const noZ = placed.filter((h) => h.z == null).length;
   const ready = !pat.error && placed.length > 0 && !noZ && !!orient;
   const add = () => {
