@@ -14,6 +14,8 @@ import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #600
 import { crsName } from "../lib/reproject.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
+import { percentColumnsReadingPpm } from "../lib/percentAsPpm.js"; // TASKS.csv #4309 — the assay import's #3197 check
+import AssayImportPercentNote from "./AssayImportPercentNote.jsx";
 import { commonestMedium } from "../lib/surfaceMedium.js"; // TASKS.csv #3731
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 
@@ -31,6 +33,8 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   const svClashKey = svClashes.map((e) => `${e.symbol}:${e.header}:${e.unit}`).join("|");
   const svOver = useMemo(() => conversionsOver100(modal.allRows || [], modal.elements.filter((e) => e.checked && svUnits[e.symbol] && svUnits[e.symbol] !== e.unit)), [modal.allRows, svClashKey, svUnits]); // svClashKey stands for the clashes
   const svLast = modal.elements.filter((e) => e.checked && e.asLastTime);
+  // TASKS.csv #4309 — a surface file's _pct columns holding ppm went in as per cent with no word: the same check as the assay import (file and public-survey rows)
+  const pctAsPpm = useMemo(() => percentColumnsReadingPpm(modal.allRows || [], modal.elements.filter((e) => e.checked)), [modal.allRows, modal.elements]);
   const checkedCount = modal.elements.filter((e) => e.checked).length;
   // TASKS.csv #2728 — the columns that will not be kept as sample attributes (too many different values), named before the import
   const leftOut = useMemo(() => surfaceAttrLeftOut(modal.headers, modal.allRows, modal.mapping, modal.elements, modal.attrExclude), [modal.headers, modal.allRows, modal.mapping, modal.elements, modal.attrExclude]);
@@ -44,6 +48,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   // unitChosen: #3217 — kept on the project's element, so the next import of the file opens with it; a change is the user's, not last time's
   const setUnit = (sym, unit) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...e, unit, unitChosen: true, asLastTime: e.asLastTime && e.unit === unit } : e) });
   const setHeader = (sym, header) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...e, header, asLastTime: e.asLastTime && e.header === header } : e) });
+  const setUnits = (syms, unit) => onChange({ ...modal, elements: modal.elements.map((e) => syms.includes(e.symbol) ? { ...e, unit, unitChosen: true, asLastTime: e.asLastTime && e.unit === unit } : e) }); // #4309
   const removeEl = (sym) => onChange({ ...modal, elements: modal.elements.filter((e) => e.symbol !== sym) });
   const addElement = () => {
     const sym = addSymbol.trim();
@@ -68,7 +73,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   const unmapped = required.filter(([key]) => !modal.mapping[key]).map(([, lbl]) => lbl);
   const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y /* TASKS.csv #847 — Z is optional since #606 */ };
   const mapHint = unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : "";
-  const looksLine = () => svOver.length > 0 && (
+  const looksLine = () => (svOver.length > 0 || pctAsPpm.length > 0) && ( // #4309
     <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 10px" }}>
       <span style={{ flex: 1 }}>{tr("One thing needs a look before you import.")}</span>
       <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(2)}>{tr("Elements")}</button>
@@ -182,6 +187,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
         {svOver.length > 0 && ( /* TASKS.csv #3217 */
           <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-text)", margin: "0 0 6px", lineHeight: 1.45 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: svOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>
         )}
+        <AssayImportPercentNote list={pctAsPpm} onUse={(syms) => setUnits(syms, "ppm")} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 280, overflowY: "auto", padding: 4, border: "1px solid var(--color-border)", borderRadius: 6 }}>
           {modal.elements.map((e) => (
             <div key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: e.checked ? "var(--color-bg-subtle)" : "transparent", borderRadius: 5 }}>

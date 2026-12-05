@@ -31,5 +31,5 @@ test("once the user picks a unit, or for an oxide or LOI, nothing is flagged", (
 test("the assay dialog shows it beside the unit menus and offers ppm for them all", () => {
   const s = readFileSync(new URL("../src/components/AssayImportModal.jsx", import.meta.url), "utf8");
   assert.match(s, /percentColumnsReadingPpm\(modal\.allRows \|\| \[\], modal\.elements\.filter\(\(e\) => e\.checked\)\)/);
-  assert.match(s, /onClick=\{\(\) => setUnits\(pctAsPpm\.map\(\(o\) => o\.symbol\), "ppm"\)\}/);
+  assert.match(s, /<AssayImportPercentNote list=\{pctAsPpm\} onUse=\{\(syms\) => setUnits\(syms, "ppm"\)\} \/>/); // #4309: the line is shared with the surface import
 });

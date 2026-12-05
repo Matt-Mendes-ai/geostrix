@@ -2,6 +2,7 @@ import { QC_COLUMN_KEYS } from "../lib/assayQcColumns.js"; // TASKS.csv #1184
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "./icons.js";
 import { percentColumnsReadingPpm, ppmColumnsReadingPpb } from "../lib/percentAsPpm.js"; // TASKS.csv #3197; ppb: #3294
+import AssayImportPercentNote from "./AssayImportPercentNote.jsx"; // TASKS.csv #4309 — the line shared with the surface import
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { isElementColumn, inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, unitAssumed, repeatColumns, numberedRepeatCandidates, oxideOfHeader, keepsOxide, importStoreUnit, oxidesOver100, LOI } from "../lib/geochem.js"; // LOI: #2887; // importStoreUnit, oxidesOver100: #2490 // numberedRepeatCandidates: #2350 // repeatColumns: #2194; oxide basis: #2487
 import { scanAssayColumns, negativeSummary, zeroCount, blankCount } from "../lib/assayColumnScan.js"; // TASKS.csv #2164
@@ -239,12 +240,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               <button type="button" onClick={() => setUnits(ppmAsPpb.map((o) => o.symbol), "ppb")} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "1px 8px" }}>{ppmAsPpb.length > 1 ? tr("Read these {n} as ppb", { n: ppmAsPpb.length }) : tr("Read {header} as ppb", { header: ppmAsPpb[0].header })}</button>
             </div>
           )}
-          {pctAsPpm.length > 0 && (
-            <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "4px 0", lineHeight: 1.45 }}>
-              {tr("Pick ppm below if right: these columns read in per cent run far past 100 % ({list}). Or:", { list: pctAsPpm.map((o) => tr("{header} (median {median} %, up to {max} %)", { header: o.header, median: Math.round(o.median).toLocaleString(), max: Math.round(o.max).toLocaleString() })).join(", ") })}{" "}
-              <button type="button" onClick={() => setUnits(pctAsPpm.map((o) => o.symbol), "ppm")} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "1px 8px" }}>{pctAsPpm.length > 1 ? tr("Read these {n} as ppm", { n: pctAsPpm.length }) : tr("Read {header} as ppm", { header: pctAsPpm[0].header })}</button>
-            </div>
-          )}
+          <AssayImportPercentNote list={pctAsPpm} onUse={(syms) => setUnits(syms, "ppm")} />
           {over100.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "4px 0", lineHeight: 1.45 }}>{over100.map((o) => tr("{header} has {n} value(s) over 100 % (impossible as wt%): {hole} {from}-{to} m = {value}. Check those samples; the column stays in per cent.", { header: o.header, n: o.n, hole: o.example.hole ?? "?", from: o.example.from ?? "?", to: o.example.to ?? "?", value: o.example.value })).join(" ")}</div>}{/* TASKS.csv #2490 */}
           {oxideEls.length > 0 && ( /* TASKS.csv #2487 */
             <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "4px 0", lineHeight: 1.45 }}>
