@@ -28,6 +28,7 @@ import { sectionIntercepts, gradeBarAxis, gradeBarFrac, interceptKeyRows } from 
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { drawnZRange } from "../lib/sectionExtent.js"; // TASKS.csv #4315
+import { edgeAt, edgeValue, outlineRect, EDGE_KEY, EDGE_CURSOR } from "../lib/sectionEdgeDrag.js"; // TASKS.csv #4316
 import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction, zoomText, isFit, keepZoom, keptZoom, WHEEL_STEP, BUTTON_STEP } from "../lib/sectionZoom.js"; // TASKS.csv #4009 — the zoom
 import { lazyPart } from "../lib/lazyModal.jsx";
 import SectionMapBands from "./SectionMapBands.jsx"; // TASKS.csv #4041
@@ -449,6 +450,9 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const [zoomWin, setZoomWin] = useState(null); // the window on the overview: { l0, l1, k } or null
   const onZoomWindow = (w) => setZoomWin((p) => (!w && !p ? p : w && p && Math.abs(p.l0 - w.l0) < 1e-6 && Math.abs(p.l1 - w.l1) < 1e-6 ? p : w));
   const bodyRef = useRef(null), spaceRef = useRef(false), panRef = useRef(null), movedRef = useRef(false);
+  // TASKS.csv #4316 — a plot edge being dragged ({ edge, g, x, y, value }), the outline drawn meanwhile (screen px) and what a release sets (#4315's setExtent)
+  const edgeRef = useRef(null), extentRef = useRef(null);
+  const [edgeDrag, setEdgeDrag] = useState(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const modeRef = useRef(false); modeRef.current = drawing || planning || !!editingId;
   // the plot's rectangle and the drawing's size on screen, from the SVG itself (its clip path is the plot frame, in the drawing's units)
@@ -468,7 +472,31 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       const p = unitPoint(info, e), f = plotFraction(p.x, p.y, info.plot), step = Math.min(2, Math.max(0.5, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016))));
       setZoom(zoomBy(zoomRef.current, Number.isFinite(step) ? step : WHEEL_STEP, f.px, f.pz));
     };
+    // TASKS.csv #4316 — the plot's edges: at Fit, with no drawing tool, pan or Space held, a pointer within 6 px of an edge resizes the section
+    const edgeInfo = (e) => {
+      if (modeRef.current || spaceRef.current || !isFit(zoomRef.current)) return null;
+      const info = plotInfo(), g = geomRef.current?.fit;
+      if (!info || !g || !info.svg.contains(e.target)) return null;
+      const p = unitPoint(info, e), edge = edgeAt(p, info.plot, 6 / info.unitPx);
+      return edge ? { info, g, p, edge } : null;
+    };
+    const hoverEdge = (e) => {
+      const svg = svgRef.current, h = svg && !e.buttons ? edgeInfo(e) : null, c = h ? EDGE_CURSOR[h.edge] : "", was = svg?.dataset.edgeCursor || "";
+      if (!svg || was === c) return;
+      if (!was) svg.dataset.cursorWas = svg.style.cursor;
+      svg.style.cursor = c || svg.dataset.cursorWas || "default"; svg.dataset.edgeCursor = c;
+    };
+    const showEdge = (info, ed) => { const r = outlineRect(ed.edge, ed.value, ed.g), m = info.ctm; setEdgeDrag({ left: m.a * r.x0 + m.e, top: m.d * r.y0 + m.f, width: m.a * (r.x1 - r.x0), height: m.d * (r.y1 - r.y0), edge: ed.edge, value: ed.value }); };
+    const endEdge = (commit) => {
+      const ed = edgeRef.current; edgeRef.current = null; setEdgeDrag(null);
+      if (commit && movedRef.current && ed?.value != null) extentRef.current?.(EDGE_KEY[ed.edge], ed.value, true); // the payload is rebuilt once, on release
+      setTimeout(() => { movedRef.current = false; }, 0);
+    };
     const onDown = (e) => {
+      if (e.button === 0 && !spaceRef.current) {
+        const h = edgeInfo(e);
+        if (h) { e.preventDefault(); e.stopPropagation(); edgeRef.current = { edge: h.edge, g: h.g, x: e.clientX, y: e.clientY, value: null }; movedRef.current = false; try { el.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ } return; }
+      }
       const pan = e.button === 1 || (e.button === 0 && spaceRef.current);
       if (!pan) return;
       const info = plotInfo();
@@ -479,34 +507,39 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       try { el.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
     };
     const onMove = (e) => {
+      const ed = edgeRef.current;
+      if (ed) { const info = plotInfo(); if (!info) return; if (Math.abs(e.clientX - ed.x) + Math.abs(e.clientY - ed.y) > 2) movedRef.current = true; if (movedRef.current) { ed.value = edgeValue(ed.edge, unitPoint(info, e), ed.g); showEdge(info, ed); } return; }
       const d = panRef.current;
-      if (!d) return;
+      if (!d) { hoverEdge(e); return; }
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) movedRef.current = true;
       setZoom(panBy(d.view, dx / d.plotPx.w, -dy / d.plotPx.h));
     };
-    const onUp = () => { if (panRef.current) { panRef.current = null; setTimeout(() => { movedRef.current = false; }, 0); } };
+    const onUp = () => { if (edgeRef.current) { endEdge(true); return; } if (panRef.current) { panRef.current = null; setTimeout(() => { movedRef.current = false; }, 0); } };
+    const onCancel = () => { if (edgeRef.current) endEdge(false); else onUp(); };
     // a pan must not draw a point: the mouse events of a Space-drag and the click after it stop here
     const swallow = (e) => { if (spaceRef.current || panRef.current || (movedRef.current && e.type === "click") || e.button === 1) { e.stopPropagation(); if (e.type !== "click") e.preventDefault(); } };
     const onDbl = (e) => {
+      const h = edgeInfo(e); if (h) { extentRef.current?.(EDGE_KEY[h.edge], null); return; } // #4316 — a double-click on an edge: that value back to Auto
       if (modeRef.current || isFit(zoomRef.current)) return;
       if (e.target?.closest?.("button, [role='button'], input, select, [data-iv], [data-mb], [data-snap]")) return;
       if (plotInfo()?.svg.contains(e.target)) setZoom(FIT);
     };
     const keyDown = (e) => {
+      if (e.key === "Escape" && edgeRef.current) { e.preventDefault(); e.stopPropagation(); endEdge(false); return; } // #4316 — Escape cancels an edge drag
       if (e.code !== "Space" || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName || "") || e.target?.isContentEditable) return;
       if (!spaceRef.current) { spaceRef.current = true; setSpaceDown(true); }
       if (el.contains(e.target) || e.target === document.body) e.preventDefault(); // Space does not scroll the section while panning
     };
     const keyUp = (e) => { if (e.code === "Space") { spaceRef.current = false; setSpaceDown(false); } };
     el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("pointerdown", onDown, true); el.addEventListener("pointermove", onMove); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
+    el.addEventListener("pointerdown", onDown, true); el.addEventListener("pointermove", onMove); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onCancel);
     for (const t of ["mousedown", "mouseup", "click", "auxclick"]) el.addEventListener(t, swallow, true);
     el.addEventListener("dblclick", onDbl);
     window.addEventListener("keydown", keyDown); window.addEventListener("keyup", keyUp);
     return () => {
       el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("pointerdown", onDown, true); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("pointerdown", onDown, true); el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onCancel);
       for (const t of ["mousedown", "mouseup", "click", "auxclick"]) el.removeEventListener(t, swallow, true);
       el.removeEventListener("dblclick", onDbl);
       window.removeEventListener("keydown", keyDown); window.removeEventListener("keyup", keyUp);
@@ -518,7 +551,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   useEffect(() => { if (!stepping) return undefined; const t = setTimeout(() => setStepping(false), 5000); return () => clearTimeout(t); }, [stepping]);
   // TASKS.csv #4315 — Length / Top / Bottom (blank = Auto): saved with the section by the main window, which recuts it and sends it back; Fit then shows all of it
   const rlOffW = Number.isFinite(data?.rlOffset) ? data.rlOffset : 0;
-  const setExtent = (k, v) => { const cur = data?.section?.[k] ?? null, next = v == null ? null : k === "lengthM" ? v : v - rlOffW; if (next === cur || !data?.id) return; setZoom(FIT); stepTo({ id: data.id, extent: { [k]: next } }); };
+  const setExtent = (k, v, elevation = false) => { const cur = data?.section?.[k] ?? null, next = v == null ? null : k === "lengthM" || elevation ? v : v - rlOffW; if (next === cur || !data?.id) return; setZoom(FIT); stepTo({ id: data.id, extent: { [k]: next } }); }; // elevation: #4316, a dragged edge's value (not RL)
+  extentRef.current = setExtent;
   const stepTo = (msg) => { if (!msg.refresh) stepVE = { ve: vExag, kind: kindPick, unit: unitPick, at: Date.now() }; setStepping(true); sendSectionContacts(msg); }; // stepVE: #2933; kind / unit: #3054
   const toolbarRef = useRef(null), toolbarHeight = useRef(0);
   useLayoutEffect(() => { if (!drawing && toolbarRef.current) toolbarHeight.current = toolbarRef.current.offsetHeight; });
@@ -744,6 +778,9 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         </div>
       )}
 
+      {edgeDrag && <div data-edge-outline={edgeDrag.edge} style={{ position: "fixed", left: edgeDrag.left, top: edgeDrag.top, width: edgeDrag.width, height: edgeDrag.height, border: "1.5px dashed #b8860b", pointerEvents: "none", zIndex: 6, boxSizing: "border-box" }}>{/* TASKS.csv #4316 — the new extent while an edge is dragged */}
+        <span style={{ position: "absolute", left: edgeDrag.edge === "right" ? "auto" : 4, right: edgeDrag.edge === "right" ? 4 : "auto", top: edgeDrag.edge === "bottom" ? "auto" : 4, bottom: edgeDrag.edge === "bottom" ? 4 : "auto", background: "#ffffff", color: "#8a6a1f", fontSize: "var(--font-size-sm)", padding: "1px 4px", borderRadius: 3 }}>{`${edgeDrag.edge === "left" || edgeDrag.edge === "right" ? edgeDrag.value : edgeDrag.value + rlOffW} m`}</span>
+      </div>}
       <div ref={bodyRef} className={`ge-section-body${fitWhole ? " ge-section-fit" : ""}`} style={{ flex: 1, overflow: "auto", padding: 16, ...(spaceDown && !isFit(zoom) ? { cursor: panRef.current ? "grabbing" : "grab" } : {}) }}>
         {fitWhole && <style>{"@media screen { .ge-section-fit > svg { max-height: calc(100vh - 250px); height: auto; } }"}</style>}{/* #3259 — not in print */}
         {/* TASKS.csv #1230 — over the section's title margin, not in the toolbar: wrapping there moved the section ~23 px under the cursor as the first click was aimed */}
@@ -893,7 +930,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   const inPlot = ([x, y]) => x >= PAD - 0.5 && x <= W - PAD + 0.5 && y >= PAD - 0.5 && y <= H - PAD + 0.5;
   // Mirrored out for snapshotToLayout (see that function's comment) — a plain ref write, not state,
   // since nothing here needs to re-render when it changes.
-  if (geomRef) geomRef.current = { hScale: hScale0, ve: vExag }; // ve: #2363, the VE drawn; the fitted scale (#4009)
+  if (geomRef) geomRef.current = { hScale: hScale0, ve: vExag, fit: printing ? geomRef.current?.fit : { pad: PAD, H, L0: minL, L1: maxL, Z0: minZ, Z1: maxZ, hScale: hScale0, vScale: vScale0 } }; // ve: #2363, the VE drawn; the fitted scale (#4009); fit: #4316, the screen drawing's frame for the edge drags
 
   const sx = (l) => PAD + (l - win.L0) * hScale; // win.L0 is minL at fit (#2979)
   const sz = (z) => H - PAD - (z - win.Z0) * vScale;

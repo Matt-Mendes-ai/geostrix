@@ -81,7 +81,7 @@ test("wired: SectionSVG maps through the zoom window (exports and print at fit),
   const w = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   assert.match(w, /const win = windowOf\(printing \? null : zoom, minL, maxL, minZ, maxZ\);/, "an export (printing) draws the fitted section");
   assert.match(w, /const hScale = hScale0 \* win\.k, vScale = vScale0 \* win\.k;/, "both scales: the VE is unchanged");
-  assert.match(w, /geomRef\.current = \{ hScale: hScale0, ve: vExag \}/, "Layout's snapshot scale is the fitted one");
+  assert.match(w, /geomRef\.current = \{ hScale: hScale0, ve: vExag, fit: /, "Layout's snapshot scale is the fitted one"); // fit: #4316, the frame for the edge drags
   assert.match(w, /const H = Math\.max\(200, Math\.round\(\(maxZ - minZ\) \* vScale0\) \+ 2 \* PAD\);/, "the drawing's size is the fitted one");
   assert.match(w, /radius: 12 \/ \(pxPerUnit > 0 \? pxPerUnit : 1\)/, "the snap distance in screen pixels");
   assert.match(w, /onWheel[\s\S]*zoomBy\(zoomRef\.current,/); assert.match(w, /addEventListener\("wheel", onWheel, \{ passive: false \}\)/);
