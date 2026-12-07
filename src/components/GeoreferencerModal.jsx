@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #488
-import { Upload, Trash2, MapPin } from "./icons.js";
+import { Upload, Trash2 } from "./icons.js";
+import ImageTiePointCanvas from "./ImageTiePointCanvas.jsx"; // TASKS.csv #4317 — zoom / pan / drag points, as the section georeferencer (#632)
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { fitAffine, residuals, georeferenceImage, collarControlXY } from "../lib/georef.js"; // collarControlXY: TASKS.csv #1763
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1763 — the project's collars
@@ -38,7 +39,6 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const fileInput = useRef(null);
-  const canvasRef = useRef(null);
 
   const displayScale = img ? Math.min(1, DISPLAY_MAX / Math.max(img.width, img.height)) : 1;
   const dispW = img ? Math.round(img.width * displayScale) : 0;
@@ -69,13 +69,9 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
     bitmap.src = url;
   };
 
-  const onCanvasClick = (e) => {
-    if (!img) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const px = Math.round((e.clientX - rect.left) / displayScale);
-    const py = Math.round((e.clientY - rect.top) / displayScale);
-    setPoints((p) => [...p, { id: `cp_${Date.now()}_${p.length}`, px, py, x: "", y: "" }]);
-  };
+  // TASKS.csv #4317 (a user, via LinkedIn: "we cannot zoom in or zoom out to pick up the right point") — a whole map sheet shown at 700 px put
+  // several source pixels under one screen pixel; the points are now placed on #632's zoomable canvas, in fractional source pixels
+  const addPoint = (px, py) => setPoints((p) => [...p, { id: `cp_${Date.now()}_${p.length}`, px, py, x: "", y: "" }]);
 
   const updatePoint = (id, patch) => setPoints((p) => p.map((pt) => (pt.id === id ? { ...pt, ...patch } : pt)));
   const removePoint = (id) => setPoints((p) => p.filter((pt) => pt.id !== id));
@@ -176,21 +172,8 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
     </>) },
     { key: "points", label: tr("Points"), primary: { label: tr("Next: fit"), disabled: !fit }, hint: points.length > 0 && usablePoints.length < 3 ? tr("Need at least 3 points with valid coordinates to fit a transform.") : "", render: () => (<>
       {img && (
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey}
-          onClick={onCanvasClick}
-          style={{ position: "relative", width: dispW, height: dispH, cursor: "crosshair", border: "1px solid var(--color-border)", background: "#ececec", alignSelf: "flex-start" }}
-        >
-          <canvas
-            width={dispW} height={dispH}
-            style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-            ref={(c) => { canvasRef.current = c; if (c) { const ctx = c.getContext("2d"); ctx.clearRect(0, 0, dispW, dispH); ctx.drawImage(img.bitmap, 0, 0, dispW, dispH); } }}
-          />
-          {points.map((p, i) => (
-            <div key={p.id} style={{ position: "absolute", left: p.px * displayScale - 8, top: p.py * displayScale - 16, pointerEvents: "none", color: "var(--color-danger-alt)" }}>
-              <MapPin size={18} fill="#d9534f" />
-              <span style={{ position: "absolute", left: 16, top: 0, fontSize: "var(--font-size-xs)", background: "var(--color-bg)", padding: "0 3px", borderRadius: 3, color: "var(--color-text)" }}>{i + 1}</span>
-            </div>
-          ))}
+        <div style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+          <ImageTiePointCanvas image={img} points={points} maxSize={DISPLAY_MAX} onAdd={addPoint} onMove={(id, px, py) => updatePoint(id, { px, py })} />
         </div>
       )}
       <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
