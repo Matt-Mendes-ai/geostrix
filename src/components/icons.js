@@ -135,6 +135,7 @@ export const PenTool = memoIcon(L.PenTool); // TASKS.csv #892 — the Explicit s
 export const Square = memoIcon(L.Square);
 export const SquareSplitVertical = memoIcon(L.SquareSplitVertical);
 export const Star = memoIcon(L.Star);
+export const Highlighter = memoIcon(L.Highlighter); // TASKS.csv #4319 — highlighted holes
 export const Target = memoIcon(L.Target);
 export const Sparkles = memoIcon(L.Sparkles); // TASKS.csv #638 — the Predictive tab
 export const TerminalSquare = memoIcon(L.TerminalSquare);

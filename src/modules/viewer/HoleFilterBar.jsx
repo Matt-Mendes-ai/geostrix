@@ -2,13 +2,14 @@
 import { t as tr } from "../../lib/i18n.js";
 import { holesForFilter, collarAttrChoices, visibilityPatch } from "../../lib/holeFilter.js"; // collars / attrs: #1504; collar-field text: #1703
 import { useMemo } from "react";
+import { Highlighter } from "../../components/icons.js"; // TASKS.csv #4319
 import { useStore } from "../../lib/store.jsx"; // TASKS.csv #3742
 import { collarTwinGroups, mergeCollarTwins, twinGroupText } from "../../lib/attrTwins.js"; // TASKS.csv #3742
 import { LAYER_META } from "../../lib/layers.js"; // TASKS.csv #3690
 import { holeFieldPicks, holesWithoutField, noValuePick } from "../../lib/viewer/holeFieldPicks.js"; // TASKS.csv #3074
 
 
-export default function HoleFilterBar({ collars, filter, setFilter, visibleHoles, setVisibleHoles, colourBy = "", setColourBy = null, holeSets = null, onApplied = null }) { // colourBy: #1504; holeSets: #3554
+export default function HoleFilterBar({ collars, filter, setFilter, visibleHoles, setVisibleHoles, colourBy = "", setColourBy = null, holeSets = null, onApplied = null, onHighlight = null }) { // colourBy: #1504; holeSets: #3554; onHighlight: #4319
   const ids = collars.map((c) => c.hole_id);
   const none = holesWithoutField(collars, filter), found = none ? { holes: none, byField: false } : holesForFilter(collars, filter, { holeSets }); // #1504; none: #3074 — "drill_type=RC" picks by a collar field; #1703 — or text in one
   const shown = found.holes.map((c) => c.hole_id);
@@ -62,12 +63,15 @@ export default function HoleFilterBar({ collars, filter, setFilter, visibleHoles
         <button className="gs-btn gs-btn--sm" style={{ flex: 1, minWidth: 0 }} type="button" onClick={() => apply("show")} title={tr("Show every hole listed below")}>{tr("Check {n}", { n: shown.length })}</button>
         <button className="gs-btn gs-btn--sm" style={{ flex: 1, minWidth: 0 }} type="button" onClick={() => apply("hide")} title={tr("Hide every hole listed below")}>{tr("Uncheck {n}", { n: shown.length })}</button>
         <button className="gs-btn gs-btn--sm" style={{ flex: 1, minWidth: 0 }} type="button" onClick={() => apply("only")} title={tr("Show the holes listed below and hide all the others")}>{tr("Only these")}</button>
+        {onHighlight && filter.trim() && shown.length > 0 && ( /* TASKS.csv #4319 — highlight the holes listed */
+          <button className="gs-btn gs-btn--sm" style={{ flex: "none" }} type="button" onClick={() => onHighlight(shown)} title={tr("Highlight {n}", { n: shown.length })}><Highlighter size={12} /></button>
+        )}
       </div>
       <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3 }}>{tr("{ticked} of {total} checked", { ticked, total: ids.length })}</div>
       {!shown.length && filter.trim() && ( /* TASKS.csv #3554 — nothing listed: say what the box reads (it said nothing for 'year>=2017') */
-        <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 2, lineHeight: 1.4 }}>{found.hint?.kind === "set" ? tr("No data called {name} here: has:assays, no:assays, or the name of a layer of this project.", { name: found.hint.names.join(", ") }) : tr("No hole matches. Type part of a hole id, field=value, a test such as year>=2017, length>300 or year=2017..2023, or has:assays / no:assays.")}</div>
+        <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 2, lineHeight: 1.4 }}>{found.hint?.kind === "set" ? tr("No data called {name}: use has:assays, no:assays or a layer name.", { name: found.hint.names.join(", ") }) : tr("No hole matches. Try part of an id, field=value, year>=2017, year=2017..2023 or has:assays.")}</div>
       )}
-      {found.byField && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("No hole id contains this text: listing the {n} hole(s) with it in a collar field.", { n: shown.length })}</div>}{/* #1703 */}
+      {found.byField && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("No hole id has this text: {n} hole(s) with it in a collar field.", { n: shown.length })}</div>}{/* #1703 */}
     </div>
   );
 }

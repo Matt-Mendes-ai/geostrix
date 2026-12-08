@@ -1159,7 +1159,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
       )}
       {data.maps && <SectionMapBands layers={shownMapLayers(data.maps, chosenMapIds(labels, data.maps))} profile={elevationProfile} sx={sx} sz={sz} fs={fs} top={PAD} bottom={H - PAD} left={PAD} clipId={plotClipId} />}{/* TASKS.csv #4041 — the map layers along the line */}
 
-      {holes.map((h, hi) => {
+      {(holes.some((h) => h.highlighted) ? [...holes.filter((h) => !h.highlighted), ...holes.filter((h) => h.highlighted)] : holes).map((h, hi) => { /* TASKS.csv #4319 — a highlighted hole drawn last, on top */
         const pts = h.trace.map((p) => [sx(along(p.x, p.y)), sz(p.z)]);
         // TASKS.csv #499 — solid only where the hole is inside the corridor; the rest is projected onto the
         // section from further away, so it is drawn faint and dashed (and carries no data: the main window
@@ -1178,6 +1178,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
         return (
           <g key={hi} clipPath={`url(#${plotClipId})`}>{/* #1205 — a hole at the start of the line ran over the elevation axis */}
             {sleeves.map((seg, si) => <polyline key={`as${si}`} data-assumed="" points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c9d3df" strokeWidth={Math.max(6, holeWidth + 4)} strokeOpacity="0.8" strokeLinecap="round"><title>{`${h.hole_id}: ${tr("no survey station: {list} m, path assumed", { list: `${Math.round(h.assumed[si].from)}–${Math.round(h.assumed[si].to)}` })}`}</title></polyline>)}
+            {h.highlighted && solid.map((seg, si) => <polyline key={`hl${si}`} data-highlighted="" points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#ff1fa8" strokeWidth={Math.max(5, holeWidth + 4)} strokeOpacity="0.6" strokeLinecap="round" />)}{/* TASKS.csv #4319 — the highlighted hole's halo, under its trace and intervals */}
             {runs && <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#9aa5b3" strokeWidth="1" strokeDasharray="4 3"><title>{tr("{hole_id}: outside the ±{corridor} m buffer — projected onto the section, no data drawn here", { hole_id: h.hole_id, corridor: section.corridor })}</title></polyline>}
             {solid.map((seg, si) => <polyline key={si} points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#445064" strokeWidth="1.2"><title>{`${h.hole_id}${off ? tr(": {off} from the section line", { off }) + " " + tr("(+ is away from the viewer, − towards)") /* TASKS.csv #3775 (5) — which side is plus */ : ""}`}</title></polyline>)}
             {/* TASKS.csv #897 — the offset in view, not only in the tooltip, when the hole is more than 5 m off the section */}
@@ -1448,8 +1449,8 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
           const offEnd = (q) => { const l = along(q.x, q.y); return l < minL ? { side: "left", m: Math.round(minL - l) } : l > maxL ? { side: "right", m: Math.round(l - maxL) } : null; };
           const collarOff = firstIn !== first ? offEnd(first) : null;
           const collarText = !collarOff ? h.hole_id : collarOff.side === "left" ? tr("{hole} (collar {m} m beyond the left end)", { hole: h.hole_id, m: collarOff.m }) : tr("{hole} (collar {m} m beyond the right end)", { hole: h.hole_id, m: collarOff.m });
-          if (labels.mode === "collar" || labels.mode === "both") items.push({ key: `${h.hole_id}|collar`, text: collarText, ax: at(firstIn)[0], ay: at(firstIn)[1], dir: -1, color: "#1a2028" });
-          if (labels.mode === "end" || labels.mode === "both") items.push({ key: `${h.hole_id}|end`, text: show.eoh ? tr("{hole} · EOH {v} m", { hole: h.hole_id, v: Math.round(last.md ?? 0) }) : h.hole_id /* #3968 */, ax: at(lastIn)[0], ay: at(lastIn)[1], dir: 1, color: "#1a2028" });
+          if (labels.mode === "collar" || labels.mode === "both") items.push({ key: `${h.hole_id}|collar`, text: collarText, ax: at(firstIn)[0], ay: at(firstIn)[1], dir: -1, color: h.highlighted ? "#c8007a" : "#1a2028" /* #4319 */ });
+          if (labels.mode === "end" || labels.mode === "both") items.push({ key: `${h.hole_id}|end`, text: show.eoh ? tr("{hole} · EOH {v} m", { hole: h.hole_id, v: Math.round(last.md ?? 0) }) : h.hole_id /* #3968 */, ax: at(lastIn)[0], ay: at(lastIn)[1], dir: 1, color: h.highlighted ? "#c8007a" : "#1a2028" });
         });
         plannedHoles.forEach((ph) => {
           const t = ph.trace;
@@ -1482,7 +1483,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
                   }}>
                   {lead && <><line x1={b.ax} y1={b.ay} x2={lx} y2={ly} stroke="#7a8494" strokeWidth="0.7" /><circle cx={b.ax} cy={b.ay} r="1.6" fill="#7a8494" /></>}
                   <rect x={b.x - b.w / 2} y={b.y - b.h + 1} width={b.w} height={b.h + 1} fill="#ffffff" fillOpacity="0.85" />{/* TASKS.csv #3872 — always: the stroked halo it replaces ran under every collar name */}
-                  <text x={b.x} y={b.y - 1} fill={color[b.key]} fontSize={fs(9)} textAnchor="middle">{b.text}<title>{tr("Drag to move this label")}</title></text>
+                  <text x={b.x} y={b.y - 1} fill={color[b.key]} fontSize={fs(9)} fontWeight={color[b.key] === "#c8007a" ? 700 : undefined /* #4319 — a highlighted hole */} textAnchor="middle">{b.text}<title>{tr("Drag to move this label")}</title></text>
                 </g>
               );
             })}

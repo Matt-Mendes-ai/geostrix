@@ -13,7 +13,8 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 // the dialog just never appeared for the user to type into in the first place. This is a real in-app
 // modal replacement, used the same way across every call site (see ViewerModule's askPrompt/promptState
 // and LayoutModule's own copy of the same pattern).
-export default function PromptModal({ title, defaultValue = "", confirmLabel = "OK", onConfirm, onCancel }) {
+// multiline (TASKS.csv #4319): a box for a pasted list (lines kept); Ctrl+Enter confirms
+export default function PromptModal({ title, defaultValue = "", confirmLabel = "OK", onConfirm, onCancel, multiline = false }) {
   useFocusTrap(); // TASKS.csv #238 — the one modal-shaped component that hadn't gotten this yet
   const [value, setValue] = useState(defaultValue);
   const inputRef = useRef(null);
@@ -25,16 +26,17 @@ export default function PromptModal({ title, defaultValue = "", confirmLabel = "
     <div style={overlay}>
       <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-text)", marginBottom: 10, fontWeight: 600 }}>{title}</div>
-        <input
-          ref={inputRef}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") onConfirm(value);
+        {React.createElement(multiline ? "textarea" : "input", {
+          ref: inputRef,
+          value,
+          rows: multiline ? 6 : undefined,
+          onChange: (e) => setValue(e.target.value),
+          onKeyDown: (e) => {
+            if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey)) onConfirm(value);
             if (e.key === "Escape") onCancel();
-          }}
-          style={inputStyle}
-        />
+          },
+          style: multiline ? { ...inputStyle, fontSize: "var(--font-size-base)", resize: "vertical" } : inputStyle,
+        })}
         <div style={{ display: "flex", gap: 8, marginTop: 14, justifyContent: "flex-end" }}>
           <button className="gs-btn" onClick={onCancel}>{tr("Cancel")}</button>
           <button className="gs-btn gs-btn--primary" onClick={() => onConfirm(value)}>{tr(confirmLabel)}</button>

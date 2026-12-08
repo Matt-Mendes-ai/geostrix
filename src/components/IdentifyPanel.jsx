@@ -9,7 +9,7 @@ import { plainLith } from "../lib/lithText.js"; // TASKS.csv #3936: a Macrostrat
 
 const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" };
 
-export default function IdentifyPanel({ result, onShow, onClose, onZoom, onStripLog }) {
+export default function IdentifyPanel({ result, onShow, onClose, onZoom, onStripLog, onHighlight = null }) { // onHighlight: TASKS.csv #4319
   const items = result?.items || [], it = items[result?.shown ?? 0];
   return (
     <div role="region" aria-label={tr("Identify")} style={{ position: "absolute", ...IDENTIFY_PANEL, maxHeight: "calc(100% - 24px)", display: "flex", flexDirection: "column", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 4px 18px rgba(0,0,0,0.18)", color: "var(--color-text)", fontSize: "var(--font-size-base)", zIndex: 5 }}>
@@ -18,8 +18,8 @@ export default function IdentifyPanel({ result, onShow, onClose, onZoom, onStrip
         <button data-btn-own="" type="button" onClick={onClose} aria-label={tr("Close")} title={tr("Close (Esc)")} style={{ border: "none", background: "transparent", cursor: "pointer", color: "var(--color-text-secondary)", padding: 0, display: "flex" }}><X size={15} /></button>
       </div>
       <div style={{ overflow: "auto", padding: "8px 10px" }} aria-live="polite">
-        {!result && <div style={small}>{tr("Click anything in the 3D view to see which layer it belongs to and its details. Dragging still moves the view.")}</div>}
-        {result && !it && <div style={small}>{tr("Nothing here. Only what is showing can be identified.")}</div>}
+        {!result && <div style={small}>{tr("Click anything in the 3D view to see its layer and details; dragging still orbits.")}</div>}
+        {result && !it && <div style={small}>{tr("Nothing here. Only shown items can be identified.")}</div>}
         {it && (
           <>
             <div style={{ ...small, textTransform: "uppercase", letterSpacing: "0.06em" }}>{it.layer}</div>
@@ -39,6 +39,7 @@ export default function IdentifyPanel({ result, onShow, onClose, onZoom, onStrip
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
               <button type="button" className="gs-btn gs-btn--sm" onClick={() => onZoom(it.point)}>{tr("Zoom here")}</button>
               {it.hole && <button type="button" className="gs-btn gs-btn--sm" onClick={() => onStripLog(it.hole)}>{tr("Strip log")}</button>}
+              {it.hole && onHighlight && <button type="button" className="gs-btn gs-btn--sm" onClick={() => onHighlight(it.hole)}>{tr("Highlight")}</button>}
               <button type="button" className="gs-btn gs-btn--sm" onClick={() => copyText(identifyText(it))}>{tr("Copy")}</button>
             </div>
           </>
