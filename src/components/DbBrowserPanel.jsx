@@ -208,8 +208,9 @@ function PgTreeNode({ profile, live, connectDb, disconnectDb, onImportRows }) {
         <div style={{ paddingLeft: 18 }}>
           {!live && (
             <div style={{ display: "flex", gap: 4, marginBottom: 6, alignItems: "center" }}>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={pwSaved ? tr("Saved — just Connect") : tr("Password")} style={pwInp} aria-label={tr("Password for {name}", { name: profile.name })}
-                onKeyDown={(e) => { if (e.key === "Enter") doConnect(); }} />
+              {/* TASKS.csv #4318 — a SQL Server Windows login signs in as this Windows account: no password box */}
+              {!(profile.engine === "mssql" && profile.auth !== "sql") && <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={pwSaved ? tr("Saved — just Connect") : tr("Password")} style={pwInp} aria-label={tr("Password for {name}", { name: profile.name })}
+                onKeyDown={(e) => { if (e.key === "Enter") doConnect(); }} />}
               <button onClick={doConnect} disabled={connecting} className="gs-btn gs-btn--sm">{connecting ? <Loader2 size={12} className="spin" /> : tr("Connect")}</button>
             </div>
           )}

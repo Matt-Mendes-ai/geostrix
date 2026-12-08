@@ -969,6 +969,14 @@ function friendlyDbError(err, config) {
   // message is empty, so the user saw just "AggregateError". Use the inner errors' codes / messages.
   const inner = Array.isArray(err?.errors) && err.errors.length ? err.errors : null;
   const raw = inner ? inner.map((e) => e.message || e.code || String(e)).filter((m, i, a) => a.indexOf(m) === i).join("; ") : (err.message || String(err));
+  if (config.engine === "mssql") { // TASKS.csv #4318 — err.code: the SqlException number from electron/mssqlWorker.cs
+    const n = Number(err?.code);
+    if (err?.code === "clm") return `${raw} GeoStrix reads SQL Server through PowerShell, which needs its full language mode: ask your IT team.`;
+    if (n === 18456) return config.auth === "sql" ? `${raw} — the server rejected this SQL login and password.` : `${raw} — the server does not let this Windows account in: ask the database administrator for access (as for acQuire).`;
+    if (n === 4060) return `${raw} — database "${config.database}" doesn't exist there, or this login can't open it.`;
+    if ([-1, 2, 26, 40, 52, 53, 258].includes(n)) return `${raw} — check the server name (server\\instance, as in the ODBC data source), that SQL Server is running, and the network or VPN.`;
+    return raw;
+  }
   if (/ECONNREFUSED/.test(raw)) {
     const engineLabel = config.engine === "mysql" ? "MySQL/MariaDB" : "Postgres";
     return `${raw} — nothing is accepting connections at ${config.host}:${config.port}. Double check the host/port match what DBeaver uses for this same connection, and that ${engineLabel} is actually running and reachable from this machine (a local firewall or VPN can block this even when DBeaver on the same network works).`;
@@ -1135,12 +1143,17 @@ const { DB_STATEMENT_TIMEOUT_MS, pgConfig, mysqlConfig } = require("./dbConfig.j
 const { createDbCredentialStore } = require("./dbCredentials.js"); // TASKS.csv #621
 let dbCredStore = null;
 const dbCreds = () => (dbCredStore ||= createDbCredentialStore({ safeStorage, dir: app.getPath("userData") }));
+// TASKS.csv #4318 — SQL Server: the database, the login (DOMAIN\user for a Windows login) and the version; tables and views of every schema
+const MSSQL_TEST = "SELECT DB_NAME() AS db, SUSER_SNAME() AS usr, @@VERSION AS ver";
+const MSSQL_TABLES = "SELECT TABLE_SCHEMA AS table_schema, TABLE_NAME AS table_name, TABLE_TYPE AS table_type FROM INFORMATION_SCHEMA.TABLES ORDER BY TABLE_SCHEMA, TABLE_NAME";
 function testConnectionQuery(config) {
+  if (config.engine === "mssql") return MSSQL_TEST;
   return config.engine === "mysql"
     ? "SELECT DATABASE() as db, CURRENT_USER() as usr, VERSION() as ver"
     : "SELECT current_database() as db, current_user as usr, version() as ver";
 }
 function listTablesQuery(config) {
+  if (config.engine === "mssql") return MSSQL_TABLES;
   return config.engine === "mysql"
     // TASKS.csv #349 — aliased: MySQL 8 returns information_schema column labels in UPPER case
     // (TABLE_SCHEMA...), so row.table_schema was undefined and the browser listed nameless tables.
@@ -1155,6 +1168,7 @@ function listTablesQuery(config) {
 // its own 'error' listener (a dropped connection fires that event on the raw client/connection, not
 // on this wrapper).
 async function makeDbClient(config) {
+  if (config.engine === "mssql") return require("./mssqlClient.js").makeMssqlClient(config, { timeoutS: DB_STATEMENT_TIMEOUT_MS / 1000 }); // #4318 — loaded only when picked
   if (config.engine === "mysql") {
     const mysql = require("mysql2/promise");
     const conn = await mysql.createConnection(mysqlConfig(config));
@@ -1207,7 +1221,9 @@ ipcMain.handle("db-connect", async (_e, config) => {
   // password always wins. The saved one never goes back to the renderer.
   const typed = !!config.password;
   let usedSaved = false;
-  if (!typed) { const saved = dbCreds().get(config); if (saved) { config = { ...config, password: saved }; usedSaved = true; } }
+  const windowsLogin = config.engine === "mssql" && config.auth !== "sql"; // #4318 — the signed-in Windows account: no password at all
+  if (windowsLogin) config = { ...config, auth: "windows", user: "", password: "", rememberPassword: false };
+  if (!typed && !windowsLogin) { const saved = dbCreds().get(config); if (saved) { config = { ...config, password: saved }; usedSaved = true; } }
   try {
     db = await makeDbClient(config);
     const res = await db.query(testConnectionQuery(config));

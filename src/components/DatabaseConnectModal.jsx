@@ -13,6 +13,8 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const asEvent = (fn) => (v) => fn({ target: { value: v == null ? "" : String(v) } });
+// TASKS.csv #4318 — SQL Server is read through Windows' own PowerShell and .NET (electron/mssqlClient.js): offered on Windows only
+const ON_WINDOWS = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent || "");
 
 // TASKS.csv #925 / #921 — clicking a table imports ALL of it through the Browser panel's guard rails (count first,
 // confirm when large, chunked cursor reads: lib/useTablePull.js). It used to write `SELECT * ... LIMIT 500` into the
@@ -24,7 +26,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
   // (Matt confirmed MySQL as the priority engine over SQL Server/Oracle/SQLite). "postgres" stays the
   // default for a brand-new form and is what an old saved connection profile with no engine field at
   // all falls back to, so nothing about an existing saved Postgres connection changes.
-  const DEFAULT_PORT = { postgres: 5432, mysql: 3306 };
+  const DEFAULT_PORT = { postgres: 5432, mysql: 3306, mssql: "" }; // #4318 — SQL Server's port may stay empty (a named instance or LocalDB finds its own)
   const [config, setConfig] = useState({ name: "", engine: "postgres", host: "localhost", port: 5432, database: "", user: "", password: "", ssl: false });
   const [status, setStatus] = useState(null); // {ok, error, info}
   const [testing, setTesting] = useState(false);
@@ -60,7 +62,12 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
     const saved = dbConnections.find((c) => c.name === name);
     if (saved) setConfig((p) => ({ ...p, engine: "postgres", ...saved, password: "" }));
   };
-  const setEngine = (engine) => setConfig((p) => ({ ...p, engine, port: p.port === DEFAULT_PORT[p.engine] ? DEFAULT_PORT[engine] : p.port }));
+  const tsqlStart = initialSql.replace(/^SELECT \* FROM (\S+) LIMIT (\d+);$/i, "SELECT TOP ($2) * FROM $1;"); // #4318 — T-SQL has TOP, not LIMIT
+  const setEngine = (engine) => {
+    setConfig((p) => ({ ...p, engine, port: String(p.port) === String(DEFAULT_PORT[p.engine]) ? DEFAULT_PORT[engine] : p.port, ...(engine === "mssql" && !p.auth ? { auth: "windows" } : {}) }));
+    setSql((q) => (q === initialSql || q === tsqlStart ? (engine === "mssql" ? tsqlStart : initialSql) : q));
+  };
+  const windowsLogin = config.engine === "mssql" && config.auth !== "sql"; // #4318 — the signed-in Windows account: no user or password
 
   const test = async () => {
     const problem = profileProblem(config); // #1267
@@ -126,6 +133,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
               <select aria-label={tr("Database type")} value={config.engine} onChange={(e) => setEngine(e.target.value)} style={sel}>
                 <option value="postgres">{tr("PostgreSQL")}</option>
                 <option value="mysql">{tr("MySQL / MariaDB")}</option>
+                {(ON_WINDOWS || config.engine === "mssql") && <option value="mssql">{tr("SQL Server")}</option>}
               </select>
             </Field>
             <Field label={tr("Host")}>
@@ -137,16 +145,28 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
             <Field label={tr("Database")}>
               <input value={config.database} onChange={(e) => set("database", e.target.value)} style={inp} />
             </Field>
-            <Field label={tr("User")}>
-              <input value={config.user} onChange={(e) => set("user", e.target.value)} style={inp} />
-            </Field>
-            <Field label={tr("Password")}>
-              <input type="password" value={config.password} onChange={(e) => set("password", e.target.value)} style={inp}
-                placeholder={pw.saved ? tr("Saved on this computer — leave empty") : ""} aria-describedby="db-pw-note" />
-            </Field>
+            {config.engine === "mssql" && (
+              <Field label={tr("Authentication")}>
+                <select aria-label={tr("Authentication")} value={windowsLogin ? "windows" : "sql"} onChange={(e) => set("auth", e.target.value)} style={sel}>
+                  <option value="windows">{tr("Windows login")}</option>
+                  <option value="sql">{tr("SQL login")}</option>
+                </select>
+              </Field>
+            )}
+            {!windowsLogin && (
+              <>
+                <Field label={tr("User")}>
+                  <input value={config.user} onChange={(e) => set("user", e.target.value)} style={inp} />
+                </Field>
+                <Field label={tr("Password")}>
+                  <input type="password" value={config.password} onChange={(e) => set("password", e.target.value)} style={inp}
+                    placeholder={pw.saved ? tr("Saved on this computer — leave empty") : ""} aria-describedby="db-pw-note" />
+                </Field>
+              </>
+            )}
           </div>
           {/* TASKS.csv #621 — opt-in remembered password */}
-          <div id="db-pw-note" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 6 }}>
+          {!windowsLogin && <div id="db-pw-note" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 6 }}>
             {pw.saved ? (
               <>
                 <span style={{ flex: 1 }}>{tr("A password is saved on this computer for this login (encrypted with your Windows account). Leave the box empty to use it.")}</span>
@@ -160,7 +180,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
             ) : (
               <span>{tr("The password is used for this session only (remembering it needs the desktop app with an OS key store).")}</span>
             )}
-          </div>
+          </div>}
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginTop: 6, marginBottom: 10 }}>
             <input type="checkbox" checked={config.ssl} onChange={(e) => set("ssl", e.target.checked)} />{" "}{tr("Use SSL (server certificate is verified)")}</label>
           {/* TASKS.csv #348 — verification is the default; skipping it is an explicit, labelled choice. */}
@@ -176,7 +196,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
           </button>
 
           {liveEntry && !status && (
-            <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-base)", background: "#12241a", border: "1px solid #2d5a3d", color: "var(--color-success-text)" }}>{tr("Already connected as \"{name}\". It stays open in the Browser panel, so the password is not asked again this session unless you disconnect there.", { name: config.name })}</div>
+            <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-base)", background: "#12241a", border: "1px solid #2d5a3d", color: "var(--color-success-text)" }}>{tr("Already connected as \"{name}\": it stays open in the Browser panel until you disconnect.", { name: config.name })}</div>
           )}
           {status && (
             <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-base)", background: status.ok ? "#12241a" : "#2a1a1a", border: `1px solid ${status.ok ? "#2d5a3d" : "var(--color-danger-border-strong)"}`, color: status.ok ? "var(--color-success-text)" : "var(--color-danger-text)" }}>

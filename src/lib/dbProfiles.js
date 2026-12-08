@@ -5,7 +5,7 @@
 // A profile never holds a password (DatabaseConnectModal strips it; a remembered password is OS-encrypted in userData,
 // #621); KEEP drops anything else too.
 const KEY = "geostrix-db-connection-profiles";
-const KEEP = ["name", "engine", "host", "port", "database", "user", "ssl", "sslInsecure", "rememberPassword"];
+const KEEP = ["name", "engine", "auth", "host", "port", "database", "user", "ssl", "sslInsecure", "rememberPassword"]; // auth: SQL Server's "windows" | "sql" (#4318)
 
 // TASKS.csv #1267 — what a connection needs before a socket is opened: a blank form used to reach the driver as the Windows
 // user on localhost:5432 and come back as "SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string". The message
@@ -13,10 +13,12 @@ const KEEP = ["name", "engine", "host", "port", "database", "user", "ssl", "sslI
 export function profileProblem(p) {
   const blank = (k) => !String(p?.[k] ?? "").trim();
   if (blank("host")) return "Enter the host (the server's name or address).";
+  // TASKS.csv #4318 — SQL Server: the port may be left empty (a named instance or LocalDB finds its own), and a Windows login has no user name
+  const mssql = p?.engine === "mssql";
   const port = Number(p?.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return "Enter the port (1-65535).";
+  if (!(mssql && blank("port")) && (!Number.isInteger(port) || port < 1 || port > 65535)) return "Enter the port (1-65535).";
   if (blank("database")) return "Enter the database name.";
-  if (blank("user")) return "Enter the user name.";
+  if (blank("user") && !(mssql && p?.auth !== "sql")) return "Enter the user name.";
   return null;
 }
 
