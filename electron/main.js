@@ -971,7 +971,7 @@ function friendlyDbError(err, config) {
   const raw = inner ? inner.map((e) => e.message || e.code || String(e)).filter((m, i, a) => a.indexOf(m) === i).join("; ") : (err.message || String(err));
   if (config.engine === "mssql") { // TASKS.csv #4318 — err.code: the SqlException number from electron/mssqlWorker.cs
     const n = Number(err?.code);
-    if (err?.code === "clm") return `${raw} GeoStrix reads SQL Server through PowerShell, which needs its full language mode: ask your IT team.`;
+    if (err?.detail) console.warn("[SQL Server]", err.code, err.detail); // a policy stopped the worker (mssqlClient.js BLOCKED): the dialog has its one line
     if (n === 18456) return config.auth === "sql" ? `${raw} — the server rejected this SQL login and password.` : `${raw} — the server does not let this Windows account in: ask the database administrator for access (as for acQuire).`;
     if (n === 4060) return `${raw} — database "${config.database}" doesn't exist there, or this login can't open it.`;
     if ([-1, 2, 26, 40, 52, 53, 258].includes(n)) return `${raw} — check the server name (server\\instance, as in the ODBC data source), that SQL Server is running, and the network or VPN.`;

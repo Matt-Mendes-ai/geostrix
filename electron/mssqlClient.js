@@ -41,6 +41,21 @@ function asObjects(fields, rows) {
   return (rows || []).map((r) => { const o = {}; for (let i = 0; i < fields.length; i++) o[fields[i]] = r[i]; return o; });
 }
 
+// TASKS.csv #4318 (Main's addition) — a work computer's policy can stop the worker before it answers: PowerShell in Constrained Language mode
+// (AppLocker / WDAC), Add-Type refused or its compiler blocked, or powershell.exe itself not allowed to run. Each is one plain line in the
+// dialog; what PowerShell said is kept on the error (detail) for the log, not shown.
+const BLOCKED = {
+  clm: "PowerShell on this computer runs in Constrained Language mode (a company policy such as AppLocker), which stops GeoStrix's SQL Server reader: ask your IT team to allow it.",
+  compile: "PowerShell on this computer would not build GeoStrix's SQL Server reader (often a company policy such as AppLocker, or an antivirus rule): ask your IT team to allow it.",
+  start: "Windows PowerShell did not start GeoStrix's SQL Server reader on this computer (a company policy may block it): ask your IT team to allow it.",
+};
+function blockedError(code, detail) {
+  const e = new Error(BLOCKED[code]);
+  e.code = code;
+  e.detail = String(detail || "").slice(0, 2000);
+  return e;
+}
+
 function workerError(msg) {
   const e = new Error(msg.error || "SQL Server error.");
   if (msg.code != null) e.code = msg.code;
@@ -64,10 +79,12 @@ function lineSplitter(onLine) {
 }
 
 // config: { host, port?, database, auth: "windows" | "sql", user?, password?, ssl?, sslInsecure? } -> the common { raw, query, end } client
-// (main.js) plus openCursor / fetch / closeCursor for the table import (dbGuard.js). spawnFn / source / platform: for tests.
-async function makeMssqlClient(config, { spawnFn = spawn, source = null, platform = process.platform, timeoutS = 120, connectTimeoutS = 20 } = {}) {
+// (main.js) plus openCursor / fetch / closeCursor for the table import (dbGuard.js). spawnFn / source / platform / boot: for tests.
+async function makeMssqlClient(config, { spawnFn = spawn, source = null, platform = process.platform, timeoutS = 120, connectTimeoutS = 20, boot = BOOT } = {}) {
   if (platform !== "win32") throw new Error("SQL Server connections need GeoStrix on Windows.");
-  const child = spawnFn(powershellPath(), ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded(BOOT)], { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+  let child;
+  try { child = spawnFn(powershellPath(), ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded(boot)], { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] }); }
+  catch (e) { throw blockedError("start", e.message); }
   const raw = new EventEmitter();
   const pending = new Map();
   let nextId = 0, ready = null, closed = false, stderr = "";
@@ -80,7 +97,7 @@ async function makeMssqlClient(config, { spawnFn = spawn, source = null, platfor
   child.stdout.on("data", lineSplitter((line) => {
     let msg;
     try { msg = JSON.parse(line); } catch { return; } // not ours (PowerShell noise)
-    if (ready && msg.id == null) { const r = ready; ready = null; if (msg.ok) r.resolve(); else r.reject(workerError(msg)); return; }
+    if (ready && msg.id == null) { const r = ready; ready = null; if (msg.ok) r.resolve(); else r.reject(BLOCKED[msg.code] ? blockedError(msg.code, msg.error) : workerError(msg)); return; }
     const p = pending.get(String(msg.id));
     if (!p) return;
     pending.delete(String(msg.id));
@@ -92,11 +109,12 @@ async function makeMssqlClient(config, { spawnFn = spawn, source = null, platfor
     if (closed) return;
     closed = true;
     const tail = stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(" ");
+    if (ready) fail(blockedError("start", `${why} ${stderr}`.trim())); // gone before its first answer: PowerShell never ran the worker
     fail(new Error(`The SQL Server connection stopped${why ? ` (${why})` : ""}.${tail ? ` ${tail}` : ""}`));
     if (raw.listenerCount("error")) raw.emit("error", new Error("SQL Server worker exited.")); // main.js listens once connected
   };
   child.on("error", (e) => onGone(e.message));
-  child.on("exit", (code) => onGone(code ? `exit ${code}` : ""));
+  child.on("close", (code) => onGone(code ? `exit ${code}` : "")); // close, not exit: after the last line it wrote has been read
   child.stdin.on("error", () => {}); // a write after the worker died: its exit handler has already answered
 
   const send = (obj) => { if (!closed) child.stdin.write(`${JSON.stringify(obj)}\n`); };
@@ -126,4 +144,4 @@ async function makeMssqlClient(config, { spawnFn = spawn, source = null, platfor
   };
 }
 
-module.exports = { makeMssqlClient, asObjects, lineSplitter, powershellPath, BOOT };
+module.exports = { makeMssqlClient, asObjects, lineSplitter, powershellPath, BOOT, BLOCKED };

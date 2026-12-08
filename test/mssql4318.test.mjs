@@ -116,10 +116,10 @@ function fakeSpawn(answer) {
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
-    child.kill = () => setImmediate(() => child.emit("exit", 1));
+    child.kill = () => setImmediate(() => child.emit("close", 1));
     let buf = "";
     child.stdin = new EventEmitter();
-    child.stdin.end = () => setImmediate(() => child.emit("exit", 0));
+    child.stdin.end = () => setImmediate(() => child.emit("close", 0));
     child.stdin.write = (s) => {
       buf += s;
       let i;
@@ -158,7 +158,7 @@ test("#4318 the worker client: password on standard input only, rows as objects,
 test("#4318 the worker client: a failed sign-in rejects; a worker that dies rejects what waits and tells main", async () => {
   const bad = fakeSpawn((m) => (m.host ? { ok: false, error: "Login failed for user 'X'.", code: 18456 } : null));
   await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { spawnFn: bad.spawnFn, platform: "win32", source: "//" }), (e) => e.code === 18456);
-  const dying = fakeSpawn((m, child) => { if (m.host) return { ok: true }; setImmediate(() => child.emit("exit", 3)); return null; });
+  const dying = fakeSpawn((m, child) => { if (m.host) return { ok: true }; setImmediate(() => child.emit("close", 3)); return null; });
   const c = await makeMssqlClient({ host: "SRV", database: "d" }, { spawnFn: dying.spawnFn, platform: "win32", source: "//" });
   let told = false;
   c.raw.on("error", () => { told = true; });
@@ -175,6 +175,35 @@ test("#4318 on Windows the real worker compiles in Windows PowerShell and report
     assert.match(e.message, /SQL Server|network/i);
     return true;
   });
+});
+
+// Main's addition: a work PC's policy (Constrained Language mode, AppLocker, an antivirus rule) stops the worker before it answers. Each case is
+// one plain line for the dialog, with what PowerShell said kept as detail, never shown.
+const STACK = "Add-Type : Cannot add type. Definition of new types is not supported in this language mode.\r\nAt line:7 char:7\r\n+ try { Add-Type -TypeDefinition $src ...\r\n    + CategoryInfo          : PermissionDenied: (:) [Add-Type], PSNotSupportedException\r\n    + FullyQualifiedErrorId : CannotDefineNewType,Microsoft.PowerShell.Commands.AddTypeCommand";
+const oneLine = (e, code) => {
+  assert.equal(e.code, code);
+  assert.ok(!/\r|\n|CategoryInfo|At line|FullyQualifiedErrorId/.test(e.message), e.message);
+  assert.match(e.message, /IT team/);
+  return true;
+};
+test("#4318 a policy that stops the worker gives one plain line: Constrained Language, refused compile, PowerShell not run", async () => {
+  const clm = fakeSpawn((m) => (m.host ? { ok: false, code: "clm", error: "PowerShell is in Constrained Language mode on this computer." } : null));
+  await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { spawnFn: clm.spawnFn, platform: "win32", source: "//" }), (e) => oneLine(e, "clm") && /Constrained Language/.test(e.message));
+  const comp = fakeSpawn((m) => (m.host ? { ok: false, code: "compile", error: STACK } : null));
+  await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { spawnFn: comp.spawnFn, platform: "win32", source: "//" }), (e) => oneLine(e, "compile") && e.detail.includes("CannotDefineNewType"));
+  // powershell.exe blocked by AppLocker: it exits at once with a message on standard error and never answers
+  const gone = fakeSpawn(() => null);
+  const spawnGone = (...a) => { const c = gone.spawnFn(...a); setImmediate(() => { c.stderr.emit("data", Buffer.from(`This program is blocked by group policy.\r\n${STACK}`)); c.emit("close", 1); }); return c; };
+  await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { spawnFn: spawnGone, platform: "win32", source: "//" }), (e) => oneLine(e, "start") && /group policy/.test(e.detail));
+  const throws = () => { throw Object.assign(new Error("spawn EACCES"), { code: "EACCES" }); };
+  await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { spawnFn: throws, platform: "win32", source: "//" }), (e) => oneLine(e, "start"));
+});
+
+test("#4318 on Windows, real PowerShell in Constrained Language mode and a refused compile give those lines", { skip: !win && "Windows PowerShell only", timeout: 60000 }, async () => {
+  const { BOOT, BLOCKED } = require("../electron/mssqlClient.js");
+  // the language mode a policy would set, set by the session itself before GeoStrix's boot runs
+  await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { boot: `$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'\n${BOOT}` }), (e) => oneLine(e, "clm") && e.message === BLOCKED.clm);
+  await assert.rejects(makeMssqlClient({ host: "SRV", database: "d" }, { source: "this is not C#" }), (e) => oneLine(e, "compile") && e.detail.length > 0);
 });
 
 // SQL Server Express LocalDB (Microsoft's free local server), when this computer has it. The test database is made and dropped through a plain
