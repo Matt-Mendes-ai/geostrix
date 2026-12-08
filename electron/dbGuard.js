@@ -32,8 +32,75 @@ function guardedQuery(entry, sql, opts = {}) {
   return p;
 }
 
+// TASKS.csv #4318 — SQL Server has no read-only session or transaction to put a statement in, and one T-SQL batch can hold several statements
+// with no semicolon between them ("SELECT 1 DELETE FROM t"). So the SQL box takes one SELECT / WITH and nothing that writes, read on the text
+// with its strings, quoted / bracketed names and comments blanked out; the worker (electron/mssqlWorker.cs) then runs it inside a transaction
+// it always rolls back. A word below used as a bare column name must be bracketed ([Set]). null when the statement may run.
+const MSSQL_WRITES = /(?<![\w@#$])(insert|update|delete|merge|drop|alter|create|truncate|exec|execute|grant|revoke|deny|commit|rollback|begin|save|into|set|declare|dbcc|backup|restore|shutdown|kill|use|openrowset|openquery|opendatasource|reconfigure|bulk|writetext|updatetext|waitfor|go|print|raiserror|throw|goto|return|if|while)(?![\w@#$])/i;
+function blankSqlServerText(sql) {
+  let out = "", i = 0;
+  const s = String(sql ?? "");
+  while (i < s.length) {
+    const c = s[i], d = s[i + 1];
+    if (c === "-" && d === "-") { const e = s.indexOf("\n", i); i = e === -1 ? s.length : e; out += " "; continue; }
+    if (c === "/" && d === "*") { // T-SQL block comments nest
+      let depth = 1; i += 2;
+      while (i < s.length && depth) { if (s[i] === "/" && s[i + 1] === "*") { depth++; i += 2; } else if (s[i] === "*" && s[i + 1] === "/") { depth--; i += 2; } else i++; }
+      if (depth) return null;
+      out += " "; continue;
+    }
+    const close = c === "'" ? "'" : c === '"' ? '"' : c === "[" ? "]" : null;
+    if (close) {
+      i++;
+      for (;;) {
+        if (i >= s.length) return null;
+        if (s[i] === close) { if (s[i + 1] === close) { i += 2; continue; } i++; break; }
+        i++;
+      }
+      out += " x "; continue;
+    }
+    out += c; i++;
+  }
+  return out;
+}
+function sqlServerReadOnlyProblem(sql) {
+  const b = blankSqlServerText(sql);
+  if (b == null) return "A quote, bracket or comment is not closed.";
+  const t = b.trim().replace(/;\s*$/, "");
+  if (!t) return "Type a SELECT statement.";
+  if (t.includes(";")) return "SQL Server runs one statement at a time here.";
+  if (!/^(select|with)(?![\w@#$])/i.test(t)) return "SQL Server is read here with SELECT (or WITH ... SELECT) only.";
+  const w = t.match(MSSQL_WRITES);
+  if (w) return `"${w[1].toUpperCase()}" is not allowed: SQL Server is read with SELECT only. Bracket a column named so ([${w[1]}]).`;
+  return null;
+}
+// the table import's plan (src/lib/dbSql.js chunkedReadPlan, "mssql"): the PostgreSQL cursor's statements, read here, not sent to the server
+const MSSQL_OPEN = /^DECLARE geostrix_import_cursor CURSOR FOR (SELECT \* FROM \[(?:[^\]]|\]\])*\]\.\[(?:[^\]]|\]\])*\]);$/;
+const MSSQL_FETCH = /^FETCH FORWARD (\d+) FROM geostrix_import_cursor;$/;
+async function sqlServerQueryNow(entry, s, importStep) {
+  const c = entry.client;
+  if (importStep) {
+    if (!entry.importTxn) {
+      if (s !== "BEGIN READ ONLY;") throw new Error("The table import's transaction is not open.");
+      entry.importTxn = true;
+      return { rows: [], fields: [], rowCount: 0 };
+    }
+    let m;
+    if ((m = s.match(MSSQL_OPEN))) return c.openCursor(m[1]);
+    if ((m = s.match(MSSQL_FETCH))) return c.fetch(Number(m[1]));
+    if (s === "CLOSE geostrix_import_cursor;") return c.closeCursor();
+    if (/^rollback;?$/i.test(s)) { entry.importTxn = false; return c.closeCursor(); }
+    throw new Error("The table import may not change the transaction or session.");
+  }
+  if (entry.importTxn) throw new Error("A table import is running on this connection (Browser panel) — wait for it to finish or cancel it there, then run this again.");
+  const problem = sqlServerReadOnlyProblem(s);
+  if (problem) throw new Error(problem);
+  return c.query(s);
+}
+
 async function guardedQueryNow(entry, sql, { importStep = false } = {}) {
   const s = String(sql ?? "").trim();
+  if (entry.safeConfig?.engine === "mssql") return sqlServerQueryNow(entry, s, importStep); // #4318
   const mysql = entry.safeConfig?.engine === "mysql";
   const q = (text) => entry.client.query(text);
   if (importStep) {
@@ -58,4 +125,4 @@ async function guardedQueryNow(entry, sql, { importStep = false } = {}) {
   }
 }
 
-module.exports = { guardedQuery, IMPORT_BEGIN };
+module.exports = { guardedQuery, IMPORT_BEGIN, sqlServerReadOnlyProblem };

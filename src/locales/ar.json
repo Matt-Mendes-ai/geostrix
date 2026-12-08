@@ -14362,7 +14362,7 @@
   "Finds a non-oriented structure's true dip/dip direction from a second structure on the same core run whose true attitude you know (a field/outcrop reading). Alpha and beta of both are measured against the SAME scribed line, as logged.": "يستعيد الميل/اتجاه الميل الحقيقي لبنية غير موجهة من بنية ثانية في الشوط نفسه من اللب تعرف وضعيتها الحقيقية (قراءة حقلية/منكشف). تُقاس ألفا وبيتا لكليهما مقابل الخط المرسوم نفسه، كما سُجّل.",
   "Connects to the database directly, not through DBeaver. The password is used for this session only unless you tick \"Remember the password\" (then it is kept encrypted on this computer, never in the project file). Once connected, it stays open in the Browser panel for the session, so you are not asked again until you disconnect.": "يتصل مباشرة بقاعدة البيانات، لا عبر DBeaver. تُستخدم كلمة المرور لهذه الجلسة فقط ما لم تحدد «تذكر كلمة المرور» (فتُحفظ مشفرة على هذا الحاسوب، لا في ملف المشروع أبدًا). بعد الاتصال يبقى مفتوحًا في لوحة المتصفح طوال الجلسة، فلن تُسأل مجددًا حتى تقطع الاتصال.",
   "GeoStrix opens the database read-only, one statement at a time, and stops any query after 2 minutes. This guards against accidental changes but is not a security boundary: for a real guarantee, connect as a database user with read permission only.": "يفتح GeoStrix قاعدة البيانات للقراءة فقط، عبارة واحدة في كل مرة، ويوقف أي استعلام بعد دقيقتين. يحمي هذا من التغييرات العرضية لكنه ليس حاجزًا أمنيًا: لضمان حقيقي اتصل كمستخدم قاعدة بيانات لديه صلاحية القراءة فقط.",
-  "Already connected as \"{name}\". It stays open in the Browser panel, so the password is not asked again this session unless you disconnect there.": "متصل مسبقًا باسم «{name}». يبقى مفتوحًا في لوحة المتصفح، فلن تُسأل عن كلمة المرور مجددًا في هذه الجلسة ما لم تقطع الاتصال هناك.",
+  "Already connected as \"{name}\": it stays open in the Browser panel until you disconnect.": "متصل مسبقًا باسم «{name}»: يبقى مفتوحًا في لوحة المتصفح حتى تقطع الاتصال.",
   "Click a table to import all of it (a table over {n} rows asks first). Use the query box below for your own SQL.": "انقر على جدول لاستيراده كاملًا (الجدول الذي يزيد على {n} صف يسأل أولًا). استخدم مربع الاستعلام أدناه لاستعلام SQL الخاص بك.",
   "Use a coordinate system in metres. In latitude and longitude ({name}), with elevations in metres, terrain draws as spikes and distances and volumes come out wrong.": "استخدم نظام إحداثيات بالأمتار. بخطوط الطول والعرض ({name}) مع ارتفاعات بالأمتار، تظهر التضاريس كقمم حادة وتخطئ المسافات والأحجام.",
   "Each hole's best intercept as grade × length, by Best intercepts' rule (the cut-off, at most this internal dilution, at least this length). No cut-off typed: the element's 90th percentile. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "أفضل تقاطع لكل ثقب بصيغة المحتوى × الطول، وفق قاعدة أفضل التقاطعات (حد القطع، وتخفيف داخلي لا يتجاوز هذا، وطول لا يقل عن هذا). إن لم يُكتب حد قطع: المئين 90 للعنصر. تنقسم فئات المفتاح عند المئين 50 و75 و90 لثقوب الخريطة.",
@@ -16203,5 +16203,9 @@
   "Too wide: drop a column.": "عريض جدًا: احذف عمودًا.",
   "+ {n} description(s) over {c} characters": "+ {n} وصف بأكثر من {c} حرفاً",
   "{sym} ≥ {c} {u}, ≤ {d} m dilution": "{sym} ≥ {c} {u}، ≤ {d} م تخفيف",
-  "Snapped to {label}.": "تم الالتقاط إلى {label}."
+  "Snapped to {label}.": "تم الالتقاط إلى {label}.",
+  "SQL Server": "SQL Server",
+  "Authentication": "المصادقة",
+  "Windows login": "تسجيل دخول Windows",
+  "SQL login": "تسجيل دخول SQL"
 }
