@@ -8,7 +8,7 @@ import { useShowOnLoad } from "./viewer/useShowOnLoad.js"; // #3588 (1)
 import { azimuthNorthText } from "../lib/azimuthNorthText.js"; // #3588 (6)
 import { plannedWidthOf } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 const HoleFilterBar = lazyPart(() => import("./viewer/HoleFilterBar.jsx")); // TASKS.csv #4075 — startup size: drawn once the project has two or more holes
-import { useSurfaceChecks } from "./viewer/useSurfaceChecks.js"; import { useMcpViewActions } from "./viewer/useMcpViewActions.js"; import { useMcpModelActions } from "./viewer/useMcpModelActions.js"; /* #3932 */ import HiddenHolesNote from "./viewer/HiddenHolesNote.jsx"; import { publishHoleVisibility } from "../lib/holeVisibilityShare.js"; // #3555; #3605
+import { useSurfaceChecks } from "./viewer/useSurfaceChecks.js"; import { useMcpViewActions } from "./viewer/useMcpViewActions.js"; import { useMcpModelActions } from "./viewer/useMcpModelActions.js"; /* #3932 */ import HiddenHolesNote from "./viewer/HiddenHolesNote.jsx"; import { useHoleHighlight } from "./viewer/useHoleHighlight.js"; import { savedHighlight, parseHoleIds } from "../lib/holeHighlight.js"; const HighlightChip = lazyPart(() => import("./viewer/HighlightChip.jsx")); /* #4319 */ import { publishHoleVisibility } from "../lib/holeVisibilityShare.js"; // #3555; #3605
 import { holesForFilter, holeSetsOf, fenceTracesOf } from "../lib/holeFilter.js"; // #1504; #1703; #3554; #3561
 import { holesWithoutField } from "../lib/viewer/holeFieldPicks.js"; // #3074
 import { holeColourScheme, applyHoleColours, holeColourLegendGroup } from "../lib/viewer/holeColours.js"; // #1504
@@ -919,6 +919,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [rebuildSeq, setRebuildSeq] = useState(0);
   const [tracesSeq, setTracesSeq] = useState(0); // TASKS.csv #888 — bumped once the hole traces are rebuilt (a survey / collar / desurvey change)
   useVeSuggestion({ tracesRef, tracesSeq, ve: veOf(figureOverlay.ve), projectKey: collars.length ? `${project?.name || ""}|${collars.length}` : null, setNotices }); // TASKS.csv #3063
+  const hl = useHoleHighlight({ sceneRef, layerGroupsRef, tracesRef, visibleHolesRef, lastActivityRef, deps: [tracesSeq, categoryFilter, numericRange, legendOverride, numericSymbology, layerStyles] }); const hlTickRef = useRef(null); hlTickRef.current = hl.tick; // TASKS.csv #4319 — highlighted holes
   const holeColouredRef = useRef(false); // TASKS.csv #1504 — skip the pass while nothing is or was coloured
 
   // Persistent locator mini-map (TASKS.csv, user request) — an OpenStreetMap orientation aid docked in
@@ -934,7 +935,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // actual cause of "Group feature is not working, can't create group layers": addLayerGroup itself
   // was always fine, the prompt just never appeared for a name to be typed into).
   const [promptState, setPromptState] = useState(null); // { title, defaultValue, onSubmit } | null
-  const askPrompt = (title, defaultValue, onSubmit) => setPromptState({ title, defaultValue: defaultValue || "", onSubmit });
+  const askPrompt = (title, defaultValue, onSubmit, multiline = false) => setPromptState({ title, defaultValue: defaultValue || "", onSubmit, multiline }); // multiline: #4319
 
   // ---- Implicit surface modelling (TASKS.csv #29, first pass — see comment above runImplicitModel
   // below for what this does and doesn't do yet). Meshes live in their own group (implicitGroupRef),
@@ -1649,6 +1650,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     setModelArea(s.modelArea === "checked" ? "checked" : "all"); // #2535 — saved with the project
     setHoleFilter(s.holeFilter || ""); // #3624
     setFenceArea(s.fenceArea || null); // #3971 — saved with the project, so a rerun uses the same box
+    hl.setHighlighted(savedHighlight(s.highlightedHoles)); hl.setDimOthers(s.dimOthers !== false); // #4319
   }, [viewerUiStateSeq, viewerUiState, lastCamState]);
 
   // Push local UI state up to the store on every relevant change, so it's captured whenever
@@ -1669,6 +1671,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       gridConfig,
       bgColor,
       holeLabelMode,
+      highlightedHoles: hl.highlighted, dimOthers: hl.dimOthers, // #4319
       figureOverlay, // TASKS.csv #311
       layerStyles, // TASKS.csv #635
       holeFilter, camera: savedCamera, // #3624 — the rule that made the checks; the camera
@@ -1677,7 +1680,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     };
     setViewerUiState(ui);
     if (baselineFor.current !== hydratedFor) { baselineFor.current = hydratedFor; markViewerUiBaseline?.(ui, hydratedFor); } // #1656 — this project's own styling
-  }, [hydratedFor, viewerUiStateSeq, layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, setViewerUiState, markViewerUiBaseline, modelArea, holeFilter, savedCamera, fenceArea]);
+  }, [hydratedFor, viewerUiStateSeq, hl.highlighted, hl.dimOthers /* #4319 */, layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, setViewerUiState, markViewerUiBaseline, modelArea, holeFilter, savedCamera, fenceArea]);
 
   // Applies bgColor to the live three.js scene whenever it changes — separate from the push-to-store
   // effect above since this one needs sceneRef.current (set up in the big scene-setup effect further
@@ -2414,6 +2417,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
         resortTransparentVoxels(now);
         markOutOfSlab(sliceLabelGroups(), slicePlanesRef.current); // #4262 — the labels outside the slab give their room to those inside it
         { const hl = layerGroupsRef.current?.hole_labels; if (hl?.visible && hl.children.length) { fitScreenLabels(hl, camera, mount.clientHeight); declutterHoleLabels(hl, camera, mount.clientWidth, mount.clientHeight); } }
+        hlTickRef.current?.(camera, mount.clientWidth, mount.clientHeight); // #4319
         for (const name of ["outcrop_labels", "sample_labels"]) { const lg = layerGroupsRef.current?.[name]; if (lg?.visible && lg.children.length) { fitScreenLabels(lg, camera, mount.clientHeight); declutterHoleLabels(lg, camera, mount.clientWidth, mount.clientHeight); } } // #1443
         { const ag = layerGroupsRef.current?.assay; if (ag?.visible && ag.children.length) assayLodTick(ag, assayKeptRef.current, metresPerPixel(camera, camState.current?.radius, mount.clientHeight)); } // #3144
         for (const k in layerGroupsRef.current) { const g = layerGroupsRef.current[k]; if (g?.visible && g.userData.logLod) logLodTick(g, metresPerPixel(camera, camState.current?.radius, mount.clientHeight), tracesRef.current, visibleHolesRef.current); } // #2802
@@ -4905,11 +4909,13 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   useEffect(() => { applyLegendOverrideColors(); }, [applyLegendOverrideColors]);
 
   const holesHiddenRef = useRef(false); // #1500 — none hidden now or last pass
+  const hlRefresh = hl.refresh;
   // TASKS.csv #3253 (Galore review, after #2930) — the checked holes applied to everything drawn: run when the checks change AND at the end of
   // every rebuild (the drillhole build: Desurvey, Refresh view, imports; the assay markers: an element chip; the hole labels: their mode),
   // which drew the unchecked holes again while the list still said '16 of 70 checked'. Reads the checks through visibleHolesRef.
   const applyHoleVisibility = useCallback(() => {
     const groups = layerGroupsRef.current, visibleHoles = visibleHolesRef.current;
+    hlRefresh(); // #4319 — after each rebuild (its new materials dimmed, the copies taken again) and each check
     const anyHidden = Object.values(visibleHoles).some((v) => v === false);
     if (!anyHidden && !holesHiddenRef.current) return;
     holesHiddenRef.current = anyHidden;
@@ -4924,7 +4930,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     syncLayerBatches(); // TASKS.csv #312
     redeclutter(groups.hole_labels); // #3098
     applyCategoryVisibility(); // #2930 — the category filters again, on top of the holes (it ANDs both)
-  }, [syncLayerBatches, applyCategoryVisibility]);
+  }, [syncLayerBatches, applyCategoryVisibility]); // hlRefresh: stable (refs only)
   const applyHoleVisibilityRef = useRef(applyHoleVisibility); applyHoleVisibilityRef.current = applyHoleVisibility; // #3253 — for the builders
   useEffect(() => { applyHoleVisibility(); }, [visibleHoles, applyHoleVisibility]);
 
@@ -5655,7 +5661,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // (on use, like sectionDigitise.js #903), not at startup; this already returned a promise
   const openSectionOrSay = async (sent) => { const payload = { ...sent, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
   // TASKS.csv #759 — the section payload and its model backdrop, in viewer/sectionPayload.js since #3996 (loaded with the first section)
-  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels })(...args);
+  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
 
   // TASKS.csv #525 — a LEVEL PLAN: what the plane z = rl cuts and the slab rl ± half holds (hole runs, logs, assays, structures, pierces,
   // block-model cells, model surfaces, planned holes), as a section draws them (layerPrimitivesFor). #3137 — built a slice at a time in
@@ -5777,10 +5783,19 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   };
   // TASKS.csv #3681 — a hole's own row menu (right-click a hole): its buttons, Rename and Delete
   // in the collars, survey, every layer, the assays and the custom layers as one step (Undo restores it)
+  // TASKS.csv #4319 — ids pasted from anywhere (commas, spaces, lines), matched exactly; Zoom to frames the highlighted holes shown
+  const pasteHighlight = () => askPrompt(tr("Hole ids to highlight"), "", (text) => {
+    const { found, missing } = parseHoleIds(text, collars.map((c) => c.hole_id));
+    if (found.length) hl.highlight(found, true);
+    if (missing.length) setNotices((p) => [...p, notice(missing.length === 1 ? "Not found: {ids}" : "{n} not found: {ids}", { n: missing.length, ids: missing.slice(0, 8).join(", ") + (missing.length > 8 ? ", …" : "") })]);
+  }, true);
+  const zoomToHighlighted = () => { const t = tracesRef.current.filter((x) => hl.lit.has(String(x.hole_id)) && visibleHoles[x.hole_id] !== false && x.pts?.length).map((x) => x.pts); if (t.length) fitView(t); };
   const openHoleMenu = (e, holeId) => openRowMenu(e, holeId, [
     { label: tr("Zoom to {hole_id}", { hole_id: holeId }), onClick: () => zoomToHole(holeId) },
     { label: tr("Section through {hole_id}", { hole_id: holeId }), onClick: () => openHoleSection(holeId) },
     { label: tr("Strip log — {hole_id}", { hole_id: holeId }), onClick: () => setStripLogHoleId(holeId) },
+    { label: hl.lit.has(String(holeId)) ? tr("Unhighlight") : tr("Highlight"), onClick: () => hl.highlight(holeId) }, // #4319
+    { label: tr("Highlight ids…"), onClick: pasteHighlight },
     "-",
     { label: tr("Rename hole…"), onClick: () => askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, (name) => {
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
@@ -7054,8 +7069,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
                 finding; finding one hole by ID in a 200+ hole project by eye alone was the real
                 usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
-            {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} />}
-            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} />{/* #2173 */}
+            {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} onHighlight={(ids) => hl.highlight(ids, true) /* #4319 */} />}
+            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} />{/* #2173; lit: #4319 */}
           </>
         )}
 
@@ -7161,7 +7176,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           />
         )}
         {meshSelect.bar}{/* TASKS.csv #3991 */}
-        {identify.on && <Suspense fallback={null}><IdentifyPanel result={identify.result} onShow={identify.show} onClose={identify.stop} onZoom={(pt) => zoomToPoint(pt)} onStripLog={setStripLogHoleId} /></Suspense>}
+        {identify.on && <Suspense fallback={null}><IdentifyPanel result={identify.result} onShow={identify.show} onClose={identify.stop} onZoom={(pt) => zoomToPoint(pt)} onStripLog={setStripLogHoleId} onHighlight={(h) => hl.highlight(h, true) /* #4319 */} /></Suspense>}
         {guided && (mode === "view" || mode === "modelling") && <Suspense fallback={null}><GuidedTool tool={guided} setTool={setGuided} api={guidedApi} /></Suspense>}{/* TASKS.csv #3908; #4035: 3D Modelling too */}
         <div style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 6 }}>{/* #1300 — 8 px below the compass card */}
           {drawTool && !flatMapOn && <button data-btn-own="" onClick={goFlatMap} style={miniBtn} title={tr("Clicks land on the ground under the cursor.")}>{tr("Flat map")}</button>}{/* TASKS.csv #4262 */}
@@ -7175,6 +7190,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             technique CompassRose uses), a real camera-synced N/E/Z arrow-triad drawn directly onto
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
         <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
+        {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
           <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Start point set — click the end point") : tr("Draw section: click its two ends (Esc cancels).")}</div>
         )}
@@ -7238,6 +7254,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                 <div style={{ padding: "6px 10px", color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", whiteSpace: "pre-line", maxWidth: 360, overflowWrap: "anywhere", borderBottom: "1px solid var(--color-border)", marginBottom: 4 }}>{contextMenu.hit.tip}</div>{/* #3280 (5) — a long code meaning made it 715 px wide */}
                 <ContextItem label={tr("Zoom here")} onClick={() => { zoomToPoint(contextMenu.hit.point); setContextMenu(null); }} />
                 <ContextItem label={tr("Hide {holeId}", { holeId: contextMenu.hit.holeId })} onClick={() => { toggleHole(contextMenu.hit.holeId); setContextMenu(null); }} />
+                {collars.some((c) => String(c.hole_id) === contextMenu.hit.holeId) && <ContextItem label={hl.lit.has(contextMenu.hit.holeId) ? tr("Unhighlight") : tr("Highlight")} onClick={() => { hl.highlight(contextMenu.hit.holeId); setContextMenu(null); }} />}{/* #4319 */}
                 <ContextItem label={tr("Copy details")} onClick={() => { copyText(contextMenu.hit.tip); setContextMenu(null); }} />
                 <ContextItem label={tr("Zoom to selected area…")} onClick={() => { setSectionMode(false); setMeasureMode(null); setRectZoomMode(true); setContextMenu(null); }} />
                 <ContextItem label={tr("Zoom to the holes")} onClick={() => { zoomToHoles(); setContextMenu(null); }} />
@@ -7653,6 +7670,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <PromptModal
           title={promptState.title}
           defaultValue={promptState.defaultValue}
+          multiline={promptState.multiline}
           onCancel={() => setPromptState(null)}
           onConfirm={(value) => { promptState.onSubmit(value); setPromptState(null); }}
         />

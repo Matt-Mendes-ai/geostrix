@@ -4,7 +4,7 @@
 import { openDataTable } from "../../lib/dataTableRequests.js"; // TASKS.csv #3563
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { windowRange } from "../../lib/listWindow.js"; // TASKS.csv #3893
-import { Bookmark, BookmarkPlus, ChevronDown, ChevronUp, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, ListFilter, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, Trash2, Upload, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette } from "../../components/icons.js";
+import { Bookmark, BookmarkPlus, ChevronDown, ChevronUp, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, ListFilter, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, Trash2, Upload, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette, Highlighter } from "../../components/icons.js";
 import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES } from "../../components/Ribbon.jsx";
 import { AddDataIcon, ModelIcon, GridIcon, FigureIcon, ThemesIcon, Slice3dIcon, DrawSectionIcon, FenceIcon, SectionImageIcon, LevelPlanIcon, IdentifyIcon, MeasureIcon, BestInterceptsIcon, GeologyIcon, SnapshotIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #3958
 import HoverToolInfo from "../../components/HoverToolInfo.jsx";
@@ -160,7 +160,7 @@ export function ViewToolbar({
           )}
         </div>
         <div className="ge-ribbon-cell ge-adv">
-          <HoverToolInfo title={tr("Themes")} text={tr("Save this view as a named theme: reload it in one click, or bind it to a Layout Viewport.")} suppress={openPopover === "themes"}>
+          <HoverToolInfo title={tr("Themes")} text={tr("Save this view as a named theme to reload or use in a Layout Viewport.")} suppress={openPopover === "themes"}>
             <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "themes" ? "active" : ""}`} aria-expanded={openPopover === "themes"} aria-haspopup="dialog" onClick={() => toggle("themes")}><ThemesIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{tr("Themes")}</span></button>
           </HoverToolInfo>
           {openPopover === "themes" && (
@@ -211,7 +211,7 @@ export function ViewToolbar({
       </RibbonGroup>
       <RibbonGroup label="Sections">
         <div className="ge-ribbon-cell">
-          <HoverToolInfo title={tr("Draw cross-section")} text={sectionMode ? tr("Active: click 2 points on the plan to cut the section; click again to cancel.") : tr("Click two points on the plan to cut a vertical section; it opens in its own window.")}>
+          <HoverToolInfo title={tr("Draw cross-section")} text={sectionMode ? tr("Active: click 2 points on the plan; click again to cancel.") : tr("Click two points on the plan to cut a vertical section; it opens in its own window.")}>
             <button data-btn-own="" className={`ge-ribbon-btn ${sectionMode ? "active" : ""}`} aria-pressed={!!(sectionMode)} onClick={onToggleSection}><DrawSectionIcon size={22} color={RIBBON_TONES.section} /><span className="ge-ribbon-label">{tr("Draw section")}</span></button>
           </HoverToolInfo>
         </div>
@@ -243,7 +243,7 @@ export function ViewToolbar({
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">
-          <HoverToolInfo title={tr("Data table")} text={tr("The assays and logs as a table: sort and filter. Read only: fix values in the source file.")}>
+          <HoverToolInfo title={tr("Data table")} text={tr("Assays and logs as a sortable table. Read only: edit the source file.")}>
             <button data-btn-own="" className="ge-ribbon-btn" onClick={() => openDataTable({})}><Rows3 size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Data table")}</span></button>{/* TASKS.csv #3563 */}
           </HoverToolInfo>
         </div>
@@ -375,7 +375,8 @@ export function holesById(holes) {
   idSorted.src = holes; idSorted.out = holes.slice().sort((a, b) => ID_ORDER.compare(String(a.hole_id), String(b.hole_id)));
   return idSorted.out;
 }
-export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, onOpenStripLog, onSection, onZoom, onMenu }) {
+// lit / onHighlight (TASKS.csv #4319): the highlighted holes (a Set) and the row's highlight toggle
+export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, onOpenStripLog, onSection, onZoom, onMenu, lit = null, onHighlight = null }) {
   const holes = holesById(given);
   const boxRef = useRef(null);
   const [ts] = useTextSize(), rowH = holeRowH(ts);
@@ -397,7 +398,7 @@ export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, o
       {padTop > 0 && <div aria-hidden="true" style={{ height: padTop }} />}
       {holes.slice(start, end).map((c) => (
         <div role="listitem" key={c.hole_id}>
-          <HoleRow rowH={rowH} hole_id={c.hole_id} visible={visibleHoles[c.hole_id]} onToggle={onToggle} onOpenStripLog={onOpenStripLog} onSection={onSection} onZoom={onZoom} onMenu={onMenu} />
+          <HoleRow rowH={rowH} hole_id={c.hole_id} visible={visibleHoles[c.hole_id]} onToggle={onToggle} onOpenStripLog={onOpenStripLog} onSection={onSection} onZoom={onZoom} onMenu={onMenu} lit={!!lit?.has(String(c.hole_id))} onHighlight={onHighlight} />
         </div>
       ))}
       {padBottom > 0 && <div aria-hidden="true" style={{ height: padBottom }} />}
@@ -405,11 +406,20 @@ export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, o
   );
 }
 
-export const HoleRow = React.memo(function HoleRow({ rowH = HOLE_ROW_H, hole_id, visible, onToggle, onOpenStripLog, onSection, onZoom, onMenu }) {
+export const HoleRow = React.memo(function HoleRow({ rowH = HOLE_ROW_H, hole_id, visible, onToggle, onOpenStripLog, onSection, onZoom, onMenu, lit = false, onHighlight = null }) {
   return (
     <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onToggle(hole_id)} onContextMenu={onMenu ? (e) => onMenu(e, hole_id) : undefined} /* #3681 — the row's menu */ style={{ display: "flex", alignItems: "center", gap: 8, height: rowH, boxSizing: "border-box" /* #3893: the window needs one row height */, padding: "0 8px", borderRadius: 5, cursor: "pointer", fontSize: "var(--font-size-base)", color: visible === false ? "var(--color-text-disabled)" : "var(--color-text)" }}>
       {visible === false ? <EyeOff size={12} /> : <Eye size={12} />}
       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={hole_id}>{hole_id}</span>
+      {onHighlight && ( /* TASKS.csv #4319 — highlight this hole in the 3D view */
+        <span role="button" tabIndex={0} onKeyDown={activateOnKey} aria-pressed={lit}
+          onClick={(e) => { e.stopPropagation(); onHighlight(hole_id); }}
+          title={tr("Highlight {hole_id}", { hole_id })}
+          style={{ display: "flex", alignItems: "center", color: lit ? "#d6007a" : "var(--color-text-muted)", padding: 2, borderRadius: 4 }}
+        >
+          <Highlighter size={12} />
+        </span>
+      )}
       {onZoom && ( /* TASKS.csv #393 — zoom the 3D view to this hole */
         <span role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Zoom to {hole_id}", { hole_id })}
           onClick={(e) => { e.stopPropagation(); onZoom(hole_id); }}
