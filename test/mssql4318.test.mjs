@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { quoteIdent, countSql, selectSql, chunkedReadPlan } from "../src/lib/dbSql.js";
 import { profileProblem, cleanProfile } from "../src/lib/dbProfiles.js";
 
@@ -209,7 +211,14 @@ test("#4318 on Windows, real PowerShell in Constrained Language mode and a refus
 // SQL Server Express LocalDB (Microsoft's free local server), when this computer has it. The test database is made and dropped through a plain
 // SqlClient connection of its own (statements GeoStrix's guard keeps out of the SQL box), then read the way GeoStrix reads it.
 const LOCALDB = "(localdb)\\MSSQLLocalDB";
-const hasLocalDb = (() => { if (!win) return false; try { execFileSync("sqllocaldb", ["info"], { stdio: "pipe", windowsHide: true }); return true; } catch { return false; } })();
+// SqlLocalDB.exe is not on PATH after its installer: also look in the SQL Server tools folders (found in the live check)
+const hasLocalDb = (() => {
+  if (!win) return false;
+  const works = (exe) => { try { execFileSync(exe, ["info"], { stdio: "pipe", windowsHide: true }); return true; } catch { return false; } };
+  if (works("sqllocaldb")) return true;
+  const root = join(process.env.ProgramFiles || "C:/Program Files", "Microsoft SQL Server");
+  try { return readdirSync(root).some((v) => works(join(root, v, "Tools", "Binn", "SqlLocalDB.exe"))); } catch { return false; }
+})();
 function adminExec(database, sql) {
   const ps = `$c = New-Object System.Data.SqlClient.SqlConnection('Data Source=${LOCALDB};Integrated Security=True;Initial Catalog=${database};Connect Timeout=60'); $c.Open(); $m = $c.CreateCommand(); $m.CommandText = [Console]::In.ReadToEnd(); [void]$m.ExecuteNonQuery(); $c.Close()`;
   execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", ps], { input: sql, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], timeout: 120000 });
@@ -253,3 +262,21 @@ test("#4318 LocalDB: Windows login, tables and a view listed, a SELECT on the vi
   }
 });
 
+
+// found in the live check: a refused / failed query went to `status`, which only the Connection step shows, and switched Run query off
+test("#4318 the Data step shows why a query failed and keeps Run query on", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../src/components/DatabaseConnectModal.jsx", import.meta.url), "utf8");
+  assert.match(s, /else setQueryError\(res\.error\)/);
+  assert.doesNotMatch(s, /setStatus\(\{ ok: false, error: res\.error \}\)/);
+  assert.match(s, /disabled=\{running \|\| !\(status\?\.ok \|\| liveEntry\)\}/);
+  assert.match(s, /\{queryError && <div role="alert"/);
+});
+
+test("#4318 a MySQL or Postgres connection on SQL Server's port 1433 is pointed at the SQL Server engine", () => {
+  const { sqlServerPortHint } = require("../electron/dbConfig.js");
+  assert.match(sqlServerPortHint({ engine: "mysql", port: 1433 }), /choose SQL Server/);
+  assert.match(sqlServerPortHint({ engine: "postgres", port: "1433" }), /1433/);
+  assert.equal(sqlServerPortHint({ engine: "mysql", port: 3306 }), "");
+  assert.equal(sqlServerPortHint({ engine: "mssql", port: 1433 }), "");
+});

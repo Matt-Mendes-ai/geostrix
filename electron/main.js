@@ -964,7 +964,10 @@ ipcMain.handle("autosave-clear", async () => {
 // the overwhelming majority of "can't connect" reports, and the raw Node error message alone (no
 // context) is the kind of thing a non-Node-developer geologist has no way to act on. Always keeps the
 // original err.message too, never replaces it — the hint is additive, not a guess presented as fact.
-function friendlyDbError(err, config) {
+// TASKS.csv #4318 — a MySQL or Postgres connection to port 1433 (SQL Server's) waits for a greeting SQL Server never sends: it times out or is reset,
+// and the generic hint blames the firewall. Said once, after whichever message the error gets.
+function friendlyDbError(err, config) { return friendlyDbErrorText(err, config) + sqlServerPortHint(config); }
+function friendlyDbErrorText(err, config) {
   // TASKS.csv #621 — "localhost" tries IPv6 and IPv4; when both fail Node throws an AggregateError whose own
   // message is empty, so the user saw just "AggregateError". Use the inner errors' codes / messages.
   const inner = Array.isArray(err?.errors) && err.errors.length ? err.errors : null;
@@ -1139,7 +1142,7 @@ ipcMain.handle("geochem-fetch", async (_e, { url, form = null, binary = false } 
   return { ok: res.ok, status: res.status, contentType: res.contentType, ...(binary ? { bytes: res.buffer } : { text: res.buffer.toString("utf8") }) }; // bytes: #922
 });
 
-const { DB_STATEMENT_TIMEOUT_MS, pgConfig, mysqlConfig } = require("./dbConfig.js"); // TASKS.csv #348
+const { DB_STATEMENT_TIMEOUT_MS, pgConfig, mysqlConfig, sqlServerPortHint } = require("./dbConfig.js"); // TASKS.csv #348
 const { createDbCredentialStore } = require("./dbCredentials.js"); // TASKS.csv #621
 let dbCredStore = null;
 const dbCreds = () => (dbCredStore ||= createDbCredentialStore({ safeStorage, dir: app.getPath("userData") }));

@@ -33,6 +33,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
   const [sql, setSql] = useState(initialSql);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null); // {rows, fields}
+  const [queryError, setQueryError] = useState(null); // #4318 — why the last Run query failed (the Data step shows it)
   const [tables, setTables] = useState(null);
   // TASKS.csv #12 — saved query library, not just the last-typed SQL. Cross-project, cross-connection
   // (a saved query is just text — it's up to the user to point it at a compatible schema), so this is
@@ -92,12 +93,14 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
 
   const run = async () => {
     const id = liveEntry?.id;
-    if (!id) { setStatus({ ok: false, error: "Not connected — click Test connection first." }); return; }
-    setRunning(true);
+    if (!id) { setQueryError("Not connected — click Test connection first."); return; }
+    setRunning(true); setQueryError(null);
     const res = await dbLiveQuery(id, sql);
     setRunning(false);
     if (res.ok) setResult(res);
-    else setStatus({ ok: false, error: res.error });
+    // TASKS.csv #4318 (live check) — a refused or failed query was written to `status`, which only the Connection step shows, and it also switched Run query off
+    // until the connection was tested again: so the guard's reason was never seen. It is shown under the query now and Run stays on.
+    else setQueryError(res.error);
   };
 
   const useResults = () => {
@@ -256,13 +259,14 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
             </div>
           )}
           <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-            <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={running || !status?.ok}>
+            <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={running || !(status?.ok || liveEntry)}>
               <Play size={14} /> {running ? tr("Running…") : tr("Run query")}
             </button>
             <button className="gs-btn gs-btn--icon" onClick={() => setSavePromptOpen(true)} disabled={!sql.trim()} title={tr("Save this query for reuse across projects/connections")}>
               <Save size={14} />
             </button>
           </div>
+          {queryError && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-danger-text)", lineHeight: 1.45 }}>{queryError}</div>}
           {savePromptOpen && (
             <PromptModal
               title={tr("Save query as…")}
