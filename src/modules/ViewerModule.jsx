@@ -61,6 +61,7 @@ import { openSectionWindow, saveFile, copyText, loadSampleFiles } from "../lib/d
 import { sampleProjectName } from "../lib/sampleProjectName.js"; // TASKS.csv #1218
 import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
 import SampleList from "./viewer/SampleList.jsx"; // TASKS.csv #4094 — the samples as one table (replaces #3541's buttons)
+import ManualLink from "../components/ManualLink.jsx"; // TASKS.csv #4321
 import { sampleListFor, askSampleDownload } from "../lib/sampleCards.js"; // TASKS.csv #1346; askSampleDownload: #3133; emptyCardSamples: #3948
 import { symbolRadiusByMedium } from "../lib/viewer/surfaceSymbols.js"; // TASKS.csv #1346
 import { sectionFromCentre, sectionThroughHole, fenceExtentPoints } from "../lib/sectionDefs.js"; // fenceLinesWithData (#2040): through lib/fenceBox.js (#3971), loaded with the series
@@ -7147,6 +7148,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             // TASKS.csv #3948 — Macpass (filled) and Mount Raymond in view, each with its description (#3541); the rest under a closed "More samples"
             wide
             secondary={<SampleList key={mode} rows={sampleList.rows} first={sampleList.first} onLoad={loadSample} loading={sampleLoading} />}
+            footnote={<ManualLink />}
           >
             <EmptyViewerBody mode={mode} />{/* #1448 */}
           </EmptyState>

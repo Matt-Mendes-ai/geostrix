@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>Traga seus próprios arquivos de furos — GeoStrix</title>
+  <meta name="description" content="Carregue bocas de furo, levantamentos, logs e análises de arquivos CSV.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+  <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="x-default" href="https://geostrix.com/help/tutorial-import-your-files.html">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">Ir para o conteúdo</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/pt-br/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
+      <nav>
+        <a class="hide-xs" href="/pt-br/#features">Recursos</a>
+        <a href="/pt-br/#download">Baixar</a>
+        <a class="hide-sm" href="/pt-br/#support">Suporte</a>
+        <a class="hide-xs" href="/pt-br/help/">Manual</a>
+        <a class="hide-sm" href="/pt-br/contact.html">Contato</a>
+      </nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        <a href="/help/tutorial-import-your-files.html" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
+        <a href="/es/help/tutorial-import-your-files.html" hreflang="es" lang="es" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
+        <a href="/pt-br/help/tutorial-import-your-files.html" hreflang="pt-BR" lang="pt-BR" aria-current="true" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
+        <a href="/fr/help/tutorial-import-your-files.html" hreflang="fr" lang="fr" title="Français"><img class="flag" src="/img/flags/fr.svg" width="20" height="15" alt=""><span class="code">FR</span></a>
+        <a href="/ar/help/tutorial-import-your-files.html" hreflang="ar" lang="ar" title="العربية"><img class="flag" src="/img/flags/sa.svg" width="20" height="15" alt=""><span class="code">AR</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="Conteúdo"><p class="side-head"><a href="/pt-br/help/">Manual do usuário</a></p>
+<p class="side-head">Tutoriais</p>
+<ol><li><a href="/pt-br/help/tutorial-open-a-sample.html">Instale o GeoStrix e abra um exemplo</a></li><li><a href="/pt-br/help/tutorial-import-your-files.html" aria-current="page">Traga seus próprios arquivos de furos</a></li><li><a href="/pt-br/help/tutorial-view-and-logs.html">Veja os furos em 3D e leia um log em coluna</a></li><li><a href="/pt-br/help/tutorial-sections-and-layout.html">Corte uma seção e exporte uma folha da Prancha</a></li><li><a href="/pt-br/help/tutorial-build-a-model.html">Construa um modelo 3D a partir da sua sondagem</a></li><li><a href="/pt-br/help/tutorial-find-anomalies.html">Encontre anomalias nas análises</a></li><li><a href="/pt-br/help/tutorial-plan-a-hole.html">Planeje um furo</a></li></ol>
+<p class="side-head">Ferramentas, por área</p>
+<ul><li><a href="/pt-br/help/getting-started.html">Primeiros passos</a></li><li><a href="/pt-br/help/strixviewer.html">StrixViewer</a></li><li><a href="/pt-br/help/geochem.html">Geoquímica</a></li><li><a href="/pt-br/help/geophysics.html">Geofísica</a></li><li><a href="/pt-br/help/maps.html">Mapas</a></li><li><a href="/pt-br/help/layout.html">Prancha</a></li><li><a href="/pt-br/help/3d-modelling.html">Modelagem 3D</a></li><li><a href="/pt-br/help/geological-mapping.html">Mapeamento geológico</a></li><li><a href="/pt-br/help/targeting.html">Alvos</a></li></ul></aside>
+      <div class="body">
+<article class="tutorial" id="import-your-files"><h1>Tutorial 2: Traga seus próprios arquivos de furos</h1><p class="lead">Carregue bocas de furo, levantamentos, logs e análises de arquivos CSV.</p><p class="note">Exemplo: os arquivos de seis furos na pasta de recursos do GeoStrix, em sample_data. São inventados para testes, não são dados reais.</p><ol class="steps2"><li><p>Clique em Novo na barra superior para um projeto vazio. Os cinco arquivos são collars.csv, survey.csv, litho.csv, alt.csv e assay_wide.csv. Seus próprios arquivos funcionam do mesmo jeito.</p></li><li><p>Clique em Bocas dos furos na barra lateral e escolha collars.csv. O GeoStrix adivinha as colunas e mostra uma prévia. Confira ID do furo, Leste, Norte e Elevação.</p><figure class="shot"><img src="/help/img/t2-columns.webp" alt="A janela Importar bocas, etapa Colunas." loading="lazy" decoding="async"/></figure></li><li><p>Clique em Opções. Diga como os azimutes são medidos (aqui, norte de quadrícula) e qual sistema de coordenadas o arquivo usa (aqui, NAD83(CSRS) / UTM zona 9N). Importar fica cinza até você escolher. Depois clique em Importar 6 linhas.</p><figure class="shot"><img src="/help/img/t2-options.webp" alt="A janela Importar bocas, etapa Opções." loading="lazy" decoding="async"/></figure></li><li><p>Adicione o levantamento do mesmo jeito com survey.csv. Depois adicione litho.csv e alt.csv: solte cada arquivo na visão 3D, ou use Adicionar dados. O GeoStrix diz que tipo de dados encontrou. Confira e clique em Importar.</p><figure class="shot"><img src="/help/img/t2-loaded.webp" alt="Seis furos com litologia e alteração." loading="lazy" decoding="async"/></figure></li><li><p>Abra a aba Geoquímica. Clique em Análises e escolha assay_wide.csv. Confira ID do furo, De e Até.</p><figure class="shot"><img src="/help/img/t2-geochem-empty.webp" alt="A aba Geoquímica antes de qualquer análise." loading="lazy" decoding="async"/></figure></li><li><p>O GeoStrix encontra 13 elementos. Clique em Importar 13 elementos.</p><figure class="shot"><img src="/help/img/t2-assays.webp" alt="A janela Importar análises." loading="lazy" decoding="async"/></figure></li><li><p>Foram carregados 955 intervalos de análise. O gráfico mostra ouro contra prata, uma cor para cada furo.</p><figure class="shot"><img src="/help/img/t2-assays-loaded.webp" alt="Um gráfico de ouro contra prata." loading="lazy" decoding="async"/></figure></li><li><p>Clique em Salvar na barra superior para guardar o projeto. Clique em Todas as ferramentas e depois em Controle de dados para procurar erros no que você carregou.</p></li></ol><p class="done">Seus arquivos estão em um só projeto. Os tutoriais 3 e 4 o usam.</p><p class="pager"><a href="/pt-br/help/tutorial-open-a-sample.html">← Tutorial anterior</a> · <a href="/pt-br/help/tutorial-view-and-logs.html">Próximo tutorial →</a></p><p class="related"><b>Páginas relacionadas:</b> <a href="/pt-br/help/strixviewer.html#import-drillholes">Importar dados de furos</a> · <a href="/pt-br/help/geochem.html#import-assays">Importar análises</a> · <a href="/pt-br/help/strixviewer.html#data-qc">QA/QC dos dados de furos</a> · <a href="/pt-br/help/getting-started.html#save-recovery">Salvar, salvamento automático e recuperação; Desfazer</a></p></article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Matt Mendes · GeoStrix é software livre (MIT)</span>
+      <a href="/pt-br/">Início</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de assinatura de código</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <span class="right">Este site não usa cookies.</span>
+    </div>
+  </footer>
+</body>
+</html>

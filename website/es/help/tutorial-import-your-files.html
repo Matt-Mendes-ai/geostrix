@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>Traiga sus propios archivos de sondajes — GeoStrix</title>
+  <meta name="description" content="Cargue collares, levantamientos, registros y ensayes desde archivos CSV.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+  <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="x-default" href="https://geostrix.com/help/tutorial-import-your-files.html">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/es/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
+      <nav>
+        <a class="hide-xs" href="/es/#features">Funciones</a>
+        <a href="/es/#download">Descargar</a>
+        <a class="hide-sm" href="/es/#support">Soporte</a>
+        <a class="hide-xs" href="/es/help/">Manual</a>
+        <a class="hide-sm" href="/es/contact.html">Contacto</a>
+      </nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        <a href="/help/tutorial-import-your-files.html" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
+        <a href="/es/help/tutorial-import-your-files.html" hreflang="es" lang="es" aria-current="true" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
+        <a href="/pt-br/help/tutorial-import-your-files.html" hreflang="pt-BR" lang="pt-BR" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
+        <a href="/fr/help/tutorial-import-your-files.html" hreflang="fr" lang="fr" title="Français"><img class="flag" src="/img/flags/fr.svg" width="20" height="15" alt=""><span class="code">FR</span></a>
+        <a href="/ar/help/tutorial-import-your-files.html" hreflang="ar" lang="ar" title="العربية"><img class="flag" src="/img/flags/sa.svg" width="20" height="15" alt=""><span class="code">AR</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="Contenido"><p class="side-head"><a href="/es/help/">Manual de usuario</a></p>
+<p class="side-head">Tutoriales</p>
+<ol><li><a href="/es/help/tutorial-open-a-sample.html">Instale GeoStrix y abra un ejemplo</a></li><li><a href="/es/help/tutorial-import-your-files.html" aria-current="page">Traiga sus propios archivos de sondajes</a></li><li><a href="/es/help/tutorial-view-and-logs.html">Mire los sondajes en 3D y lea un registro en columna</a></li><li><a href="/es/help/tutorial-sections-and-layout.html">Corte una sección y exporte una hoja de Lámina</a></li><li><a href="/es/help/tutorial-build-a-model.html">Construya un modelo 3D a partir de sus sondajes</a></li><li><a href="/es/help/tutorial-find-anomalies.html">Encuentre anomalías en los ensayes</a></li><li><a href="/es/help/tutorial-plan-a-hole.html">Planifique un sondaje</a></li></ol>
+<p class="side-head">Herramientas, por área</p>
+<ul><li><a href="/es/help/getting-started.html">Primeros pasos</a></li><li><a href="/es/help/strixviewer.html">StrixViewer</a></li><li><a href="/es/help/geochem.html">Geoquímica</a></li><li><a href="/es/help/geophysics.html">Geofísica</a></li><li><a href="/es/help/maps.html">Mapas</a></li><li><a href="/es/help/layout.html">Lámina</a></li><li><a href="/es/help/3d-modelling.html">Modelado 3D</a></li><li><a href="/es/help/geological-mapping.html">Mapeo geológico</a></li><li><a href="/es/help/targeting.html">Objetivos</a></li></ul></aside>
+      <div class="body">
+<article class="tutorial" id="import-your-files"><h1>Tutorial 2: Traiga sus propios archivos de sondajes</h1><p class="lead">Cargue collares, levantamientos, registros y ensayes desde archivos CSV.</p><p class="note">Ejemplo: los archivos de seis sondajes en la carpeta de recursos de GeoStrix, en sample_data. Son inventados para pruebas, no datos reales.</p><ol class="steps2"><li><p>Pulse Nuevo en la barra superior para un proyecto vacío. Los cinco archivos son collars.csv, survey.csv, litho.csv, alt.csv y assay_wide.csv. Sus propios archivos funcionan igual.</p></li><li><p>Pulse Collares en la barra lateral y elija collars.csv. GeoStrix adivina las columnas y muestra una vista previa. Revise ID de sondaje, Este, Norte y Elevación.</p><figure class="shot"><img src="/help/img/t2-columns.webp" alt="La ventana Importar collars, paso Columnas." loading="lazy" decoding="async"/></figure></li><li><p>Pulse Opciones. Indique cómo se miden los azimuts (aquí, norte de cuadrícula) y qué sistema de coordenadas usa el archivo (aquí, NAD83(CSRS) / UTM zona 9N). Importar sigue en gris hasta que elija. Luego pulse Importar 6 filas.</p><figure class="shot"><img src="/help/img/t2-options.webp" alt="La ventana Importar collars, paso Opciones." loading="lazy" decoding="async"/></figure></li><li><p>Añada el levantamiento de la misma forma con survey.csv. Luego añada litho.csv y alt.csv: arrastre cada archivo a la vista 3D, o use Añadir datos. GeoStrix nombra el tipo de datos que encontró. Revíselo y pulse Importar.</p><figure class="shot"><img src="/help/img/t2-loaded.webp" alt="Seis sondajes con litología y alteración." loading="lazy" decoding="async"/></figure></li><li><p>Abra la pestaña Geoquímica. Pulse Ensayes y elija assay_wide.csv. Revise ID de sondaje, Desde y Hasta.</p><figure class="shot"><img src="/help/img/t2-geochem-empty.webp" alt="La pestaña Geoquímica antes de cargar ensayes." loading="lazy" decoding="async"/></figure></li><li><p>GeoStrix encuentra 13 elementos. Pulse Importar 13 elementos.</p><figure class="shot"><img src="/help/img/t2-assays.webp" alt="La ventana Importar ensayes." loading="lazy" decoding="async"/></figure></li><li><p>Se cargaron 955 intervalos de ensaye. El gráfico muestra oro contra plata, un color por sondaje.</p><figure class="shot"><img src="/help/img/t2-assays-loaded.webp" alt="Un gráfico de oro contra plata." loading="lazy" decoding="async"/></figure></li><li><p>Pulse Guardar en la barra superior para conservar el proyecto. Pulse Todas las herramientas y luego Control de datos para buscar errores en lo que cargó.</p></li></ol><p class="done">Sus archivos están en un solo proyecto. Los tutoriales 3 y 4 lo usan.</p><p class="pager"><a href="/es/help/tutorial-open-a-sample.html">← Tutorial anterior</a> · <a href="/es/help/tutorial-view-and-logs.html">Siguiente tutorial →</a></p><p class="related"><b>Páginas relacionadas:</b> <a href="/es/help/strixviewer.html#import-drillholes">Importar datos de sondajes</a> · <a href="/es/help/geochem.html#import-assays">Importar ensayes</a> · <a href="/es/help/strixviewer.html#data-qc">QA/QC de datos de sondajes</a> · <a href="/es/help/getting-started.html#save-recovery">Guardar, autoguardado y recuperación; Deshacer</a></p></article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Matt Mendes · GeoStrix es software libre (MIT)</span>
+      <a href="/es/">Inicio</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de firma de código</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <span class="right">Este sitio no usa cookies.</span>
+    </div>
+  </footer>
+</body>
+</html>

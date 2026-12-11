@@ -14,7 +14,7 @@
 //   node scripts/drive-electron.mjs file "input[type=file]" C:\path\to\file.csv   (several: "a.TAB|a.MAP|a.ID|a.DAT")
 //   node scripts/drive-electron.mjs accept                 (accept a window.confirm / alert, which otherwise freezes the page)
 //   node scripts/drive-electron.mjs front                  (bring the window forward: a hidden window throttles timers and rAF)
-//   node scripts/drive-electron.mjs shot out.png
+//   node scripts/drive-electron.mjs shot out.png          (out.webp saves a WebP at CDP_SHOT_QUALITY, default 70, and CDP_SHOT_SCALE=0.7 a smaller picture: the user manual's screenshots, TASKS.csv #4321)
 // CDP_TIMEOUT_MS (default 60000, #3169): a command whose answer does not come in that time exits 3 saying so, instead of waiting for ever (a page held by a
 // native dialog or a long task answers nothing: try `accept` or `front`; `evalnow` is Runtime.evaluate without awaitPromise, which still answers when a promise would not).
 // CDP_VIEWPORT=1024x700 emulates that window size during the command. CDP_PORT (default 9333) picks the port; CDP_HASH targets a window by its #/route (e.g. "section" for a section window).
@@ -83,7 +83,13 @@ if (cmd === "eval" || cmd === "evalnow") {
 } else if (cmd === "front") {
   console.log(JSON.stringify(await send("Page.bringToFront")));
 } else if (cmd === "shot") {
-  const r = await send("Page.captureScreenshot", { format: "png" });
+  const webp = /\.webp$/i.test(arg || "");
+  const shotArgs = webp ? { format: "webp", quality: Number(process.env.CDP_SHOT_QUALITY || 70) } : { format: "png" };
+  if (process.env.CDP_SHOT_SCALE) { // a smaller picture of the whole window (without the badge a CDP_VIEWPORT size adds to the corner)
+    const v = (await send("Page.getLayoutMetrics", {})).result.cssVisualViewport;
+    shotArgs.clip = { x: 0, y: 0, width: v.clientWidth, height: v.clientHeight, scale: Number(process.env.CDP_SHOT_SCALE) };
+  }
+  const r = await send("Page.captureScreenshot", shotArgs);
   fs.writeFileSync(arg, Buffer.from(r.result.data, "base64"));
   console.log("saved", arg);
 } else {

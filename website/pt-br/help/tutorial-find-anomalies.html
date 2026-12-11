@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>Encontre anomalias nas análises — GeoStrix</title>
+  <meta name="description" content="Leia as estatísticas de teores e as melhores interseções, e depois combine evidências em um mapa.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+  <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-find-anomalies.html">
+  <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-find-anomalies.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-find-anomalies.html">
+  <link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/help/tutorial-find-anomalies.html">
+  <link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/help/tutorial-find-anomalies.html">
+  <link rel="alternate" hreflang="x-default" href="https://geostrix.com/help/tutorial-find-anomalies.html">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">Ir para o conteúdo</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/pt-br/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
+      <nav>
+        <a class="hide-xs" href="/pt-br/#features">Recursos</a>
+        <a href="/pt-br/#download">Baixar</a>
+        <a class="hide-sm" href="/pt-br/#support">Suporte</a>
+        <a class="hide-xs" href="/pt-br/help/">Manual</a>
+        <a class="hide-sm" href="/pt-br/contact.html">Contato</a>
+      </nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        <a href="/help/tutorial-find-anomalies.html" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
+        <a href="/es/help/tutorial-find-anomalies.html" hreflang="es" lang="es" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
+        <a href="/pt-br/help/tutorial-find-anomalies.html" hreflang="pt-BR" lang="pt-BR" aria-current="true" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
+        <a href="/fr/help/tutorial-find-anomalies.html" hreflang="fr" lang="fr" title="Français"><img class="flag" src="/img/flags/fr.svg" width="20" height="15" alt=""><span class="code">FR</span></a>
+        <a href="/ar/help/tutorial-find-anomalies.html" hreflang="ar" lang="ar" title="العربية"><img class="flag" src="/img/flags/sa.svg" width="20" height="15" alt=""><span class="code">AR</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="Conteúdo"><p class="side-head"><a href="/pt-br/help/">Manual do usuário</a></p>
+<p class="side-head">Tutoriais</p>
+<ol><li><a href="/pt-br/help/tutorial-open-a-sample.html">Instale o GeoStrix e abra um exemplo</a></li><li><a href="/pt-br/help/tutorial-import-your-files.html">Traga seus próprios arquivos de furos</a></li><li><a href="/pt-br/help/tutorial-view-and-logs.html">Veja os furos em 3D e leia um log em coluna</a></li><li><a href="/pt-br/help/tutorial-sections-and-layout.html">Corte uma seção e exporte uma folha da Prancha</a></li><li><a href="/pt-br/help/tutorial-build-a-model.html">Construa um modelo 3D a partir da sua sondagem</a></li><li><a href="/pt-br/help/tutorial-find-anomalies.html" aria-current="page">Encontre anomalias nas análises</a></li><li><a href="/pt-br/help/tutorial-plan-a-hole.html">Planeje um furo</a></li></ol>
+<p class="side-head">Ferramentas, por área</p>
+<ul><li><a href="/pt-br/help/getting-started.html">Primeiros passos</a></li><li><a href="/pt-br/help/strixviewer.html">StrixViewer</a></li><li><a href="/pt-br/help/geochem.html">Geoquímica</a></li><li><a href="/pt-br/help/geophysics.html">Geofísica</a></li><li><a href="/pt-br/help/maps.html">Mapas</a></li><li><a href="/pt-br/help/layout.html">Prancha</a></li><li><a href="/pt-br/help/3d-modelling.html">Modelagem 3D</a></li><li><a href="/pt-br/help/geological-mapping.html">Mapeamento geológico</a></li><li><a href="/pt-br/help/targeting.html">Alvos</a></li></ul></aside>
+      <div class="body">
+<article class="tutorial" id="find-anomalies"><h1>Tutorial 6: Encontre anomalias nas análises</h1><p class="lead">Leia as estatísticas de teores e as melhores interseções, e depois combine evidências em um mapa.</p><p class="note">Exemplos: WA lode gold e depois WA zinc-copper. <span lang="en" dir="auto">Drillhole data from the WAMEX database, © State of Western Australia (Department of Energy, Mines, Industry Regulation and Safety) 2024, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; the department does not endorse GeoStrix.</span></p><ol class="steps2"><li><p>Com WA lode gold aberto, vá para Geoquímica e clique em Estatística de teores.</p><figure class="shot"><img src="/help/img/t6-gradestats.webp" alt="A janela Estatística de teores." loading="lazy" decoding="async"/></figure></li><li><p>Escolha Au e clique em Próximo. A etapa Distribuição mostra como os teores se espalham. Clique em Próximo mais duas vezes para chegar a Teores de corte.</p><figure class="shot"><img src="/help/img/t6-distribution.webp" alt="A distribuição dos teores de ouro." loading="lazy" decoding="async"/></figure></li><li><p>Leia a tabela. Com 0.28 g/t, 10.6 % das amostras têm 84.3 % do ouro.</p><figure class="shot"><img src="/help/img/t6-cutoffs.webp" alt="A tabela de teores de corte." loading="lazy" decoding="async"/></figure></li><li><p>Feche a janela e clique em Melhores interseções. O teor de corte começa em 0.3 g/t. Defina Diluição interna máx. e Comprimento mín. conforme a sua largura de lavra. A tabela ordena as interseções de cada furo.</p><figure class="shot"><img src="/help/img/t6-intercepts.webp" alt="A tabela de Melhores interseções." loading="lazy" decoding="async"/></figure></li><li><p>Veja a última coluna, Metal nas 2 mais altas. Uma proporção alta significa que uma ou duas amostras respondem por quase toda a interseção: confira-as com os certificados.</p></li><li><p>Agora combine evidências. Clique em Novo e abra WA zinc-copper. Vá para Alvos, clique em Sobreposição de evidências e, em Área, escolha as amostras de superfície.</p><figure class="shot"><img src="/help/img/t6-area.webp" alt="A Sobreposição de evidências, etapa Área." loading="lazy" decoding="async"/></figure></li><li><p>Clique em Próximo. Em + adicionar evidência…, escolha Amostras: Zn (z robusto) e depois o índice de sulfeto maciço vulcanogênico (VMS). Cada cartão tem um Alcance, um sentido e os valores de 0 e 1. Eles partem dos seus próprios dados.</p><figure class="shot"><img src="/help/img/t6-evidence.webp" alt="Dois cartões de evidência." loading="lazy" decoding="async"/></figure></li><li><p>Abra Ajuste fino… e deixe Combinar em OR fuzzy (máx). Clique em Próximo e depois em Calcular. O resultado diz quantas células foram pontuadas: aqui 204 de 126,500, porque as amostras de superfície cobrem pouco desta área.</p><figure class="shot"><img src="/help/img/t6-result.webp" alt="O resultado da sobreposição." loading="lazy" decoding="async"/></figure></li><li><p>Clique em Escore fuzzy → mapa para desenhá-lo na visão 3D. A lista dá os escores mais altos. Um escore é uma classificação, não a chance de achar um depósito. Planejar um furo até aqui inicia um furo planejado (tutorial 7).</p></li></ol><p class="done">Você tem estatísticas de teores, interseções ordenadas e um mapa de evidências.</p><p class="pager"><a href="/pt-br/help/tutorial-build-a-model.html">← Tutorial anterior</a> · <a href="/pt-br/help/tutorial-plan-a-hole.html">Próximo tutorial →</a></p><p class="related"><b>Páginas relacionadas:</b> <a href="/pt-br/help/geochem.html#grade-statistics">Estatística de teores</a> · <a href="/pt-br/help/geochem.html#best-intercepts">Melhores interseções</a> · <a href="/pt-br/help/targeting.html#evidence-overlay">Sobreposição de evidências</a></p></article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Matt Mendes · GeoStrix é software livre (MIT)</span>
+      <a href="/pt-br/">Início</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de assinatura de código</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <span class="right">Este site não usa cookies.</span>
+    </div>
+  </footer>
+</body>
+</html>
