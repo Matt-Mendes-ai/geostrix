@@ -1,0 +1,115 @@
+// TASKS.csv #4321 — the user manual (website/help/ in five languages and a PDF) is generated from the in-app Help (src/help/content.js) by
+// scripts/build-manual.mjs. A Help edit that is not followed by `node scripts/build-manual.mjs` fails here, so the manual and the Help never drift.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { stale, buildFiles } from "../scripts/build-manual.mjs";
+import { PAGES } from "../src/help/content.js";
+import { TUTORIALS } from "../scripts/manual/tutorials.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+const DIRS = { en: "website/", es: "website/es/", pt: "website/pt-br/", fr: "website/fr/", ar: "website/ar/" };
+
+test("#4321 the generated pages equal what is on disk (run: node scripts/build-manual.mjs)", async () => {
+  const bad = await stale();
+  assert.deepEqual(bad, [], `stale generated files: ${bad.slice(0, 5).join(", ")} — run: node scripts/build-manual.mjs --pdf`);
+});
+
+test("#4321 every Help page is in every language's manual, each with its area page; Arabic is right to left", async () => {
+  const { files } = await buildFiles();
+  for (const [code, dir] of Object.entries(DIRS)) {
+    assert.ok(files[`${dir}help/index.html`], `${code} index`);
+    const all = Object.entries(files).filter(([f]) => f.startsWith(`${dir}help/`) && f.endsWith(".html")).map(([, t]) => t).join("\n");
+    for (const p of PAGES) assert.ok(all.includes(`id="${p.id}"`), `${code}: page ${p.id} is missing`);
+    assert.match(files[`${dir}help/index.html`], code === "ar" ? /<html lang="ar" dir="rtl">/ : new RegExp(`<html lang="${code === "pt" ? "pt-BR" : code}"`), `${code} html tag`);
+    for (const t of TUTORIALS) assert.ok(files[`${dir}help/tutorial-${t.id}.html`], `${code}: tutorial ${t.id}`);
+  }
+});
+
+test("#4321 the pages are CSP-clean: no inline style, no script, no inline handler", async () => {
+  const { files } = await buildFiles();
+  for (const [rel, text] of Object.entries(files)) {
+    if (!rel.includes("/help/") || !rel.endsWith(".html")) continue;
+    assert.ok(!/\sstyle=/.test(text), `${rel} has an inline style`);
+    assert.ok(!/<script/i.test(text), `${rel} has a script`);
+    assert.ok(!/\son[a-z]+=/i.test(text), `${rel} has an inline handler`);
+  }
+});
+
+test("#4321 links inside the manual resolve (pages, anchors and screenshots)", async () => {
+  const { files } = await buildFiles();
+  const anchors = (text) => new Set([...text.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const [rel, text] of Object.entries(files)) {
+    if (!rel.includes("/help/") || !rel.endsWith(".html")) continue;
+    for (const m of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      const u = m[1];
+      if (/^(https?:|mailto:|#)/.test(u)) { if (u === "#main") assert.ok(anchors(text).has("main"), `${rel} #main`); continue; }
+      const [p, hash] = u.split("#");
+      const target = p.endsWith("/") ? `website${p}index.html` : `website${p}`;
+      if (p.startsWith("/help/img/")) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
+      if (/\.(png|ico|webp|css|pdf|svg)$/.test(p)) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
+      const t = files[target] ?? (fs.existsSync(path.join(ROOT, target)) ? read(target) : null);
+      assert.ok(t != null, `${rel}: ${u} points at a page that is not there`);
+      if (hash) assert.ok(anchors(t).has(hash), `${rel}: ${u} points at a missing anchor`);
+    }
+  }
+});
+
+test("#4321 tutorials: every screenshot exists, is a small WebP, and no restricted BC sample is used", () => {
+  assert.equal(TUTORIALS.length, 7);
+  const ids = new Set(PAGES.map((p) => p.id));
+  for (const t of TUTORIALS) {
+    assert.ok(t.title && t.lead && t.sample && t.done && t.steps.length >= 5, `${t.id} is complete`);
+    for (const r of t.related) assert.ok(ids.has(r), `${t.id}: related page ${r} is not a Help page`);
+    for (const s of t.steps) {
+      assert.ok(s.text && !/\s$/.test(s.text), `${t.id}: a step has no text`);
+      if (!s.shot) continue;
+      assert.ok(s.alt, `${t.id}: ${s.shot} has no alt text`);
+      const f = path.join(ROOT, "website/help/img", s.shot);
+      assert.ok(fs.existsSync(f), `${t.id}: ${s.shot} is missing`);
+      assert.ok(s.shot.endsWith(".webp") && fs.readFileSync(f).subarray(8, 12).toString() === "WEBP", `${s.shot} is not WebP`);
+      assert.ok(fs.statSync(f).size < 100_000, `${s.shot} is ${fs.statSync(f).size} bytes: keep screenshots under 100 kB`);
+    }
+    const text = JSON.stringify(t);
+    assert.ok(!/harry|silvertip|perk.?rocky|woodjam/i.test(text), `${t.id} names a BC sample that GeoStrix may not ship (TASKS.csv #3100)`);
+    if (/Macpass/.test(text)) assert.ok(t.credit && /Macpass/i.test(t.credit), `${t.id} uses Macpass without its credit line`);
+    if (/WA /.test(text)) assert.ok(/Creative Commons Attribution 4\.0/.test(t.credit || "") && /does not endorse/.test(t.credit), `${t.id} uses a WA sample without its licence and non-endorsement line`);
+  }
+  const imgs = fs.readdirSync(path.join(ROOT, "website/help/img"));
+  const used = new Set(TUTORIALS.flatMap((t) => t.steps.map((s) => s.shot)).filter(Boolean));
+  assert.deepEqual(imgs.filter((f) => !used.has(f)), [], "an image no tutorial uses is shipped on the website");
+  assert.ok(imgs.reduce((n, f) => n + fs.statSync(path.join(ROOT, "website/help/img", f)).size, 0) < 1_500_000, "the screenshots together are over 1.5 MB");
+});
+
+test("#4321 every manual string has an es, pt, fr and ar translation", async () => {
+  const { site } = await buildFiles();
+  assert.deepEqual(site.missingTranslations(), [], "add these to scripts/manual/locales/*.json (English text is the key)");
+});
+
+test("#4321 the find-it links: start-screen card, Help menu, website nav and download sections", () => {
+  const link = read("src/components/ManualLink.jsx"), main = read("electron/main.js");
+  const dirs = (s) => JSON.stringify([...s.matchAll(/(\w+): "([^"]*\/)"/g)].map((m) => [m[1], m[2]]));
+  const a = link.match(/MANUAL_DIRS = (\{[^}]*\})/)[1], b = main.match(/const MANUAL_DIRS = (\{[^}]*\})/)[1];
+  assert.equal(dirs(a), dirs(b), "src/components/ManualLink.jsx and electron/main.js disagree about the manual folders");
+  assert.match(read("src/modules/ViewerModule.jsx"), /<ManualLink \/>/);
+  assert.match(main, /L\("User manual \(online\)"\)/);
+  for (const dir of Object.values(DIRS)) {
+    for (const f of ["index.html", "contact.html", "privacy.html"]) {
+      const t = read(`${dir}${f}`);
+      assert.match(t, /href="\/(?:[a-z-]+\/)?help\/"/, `${dir}${f} has no Manual link in the nav`);
+    }
+    assert.ok(read(`${dir}index.html`).includes("https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf"), `${dir}index.html does not link the PDF release asset`);
+    assert.ok(!/GeoStrix-User-Manual\.pdf/.test(read(`${dir}index.html`).replace("releases/latest/download/GeoStrix-User-Manual.pdf", "")), `${dir}index.html links a PDF that is not the release asset`);
+  }
+  const map = read("website/sitemap.xml");
+  assert.ok(map.includes("https://geostrix.com/help/") && map.includes("https://geostrix.com/ar/help/tutorial-plan-a-hole.html"));
+});
+
+test("#4321 the manual is not in the app bundle (the app stays small)", () => {
+  assert.ok(!fs.readFileSync(path.join(ROOT, "package.json"), "utf8").includes("website/help"), "package.json mentions website/help");
+  const files = JSON.parse(read("package.json")).build?.files || [];
+  assert.ok(!files.some((f) => /website|scripts\/manual/.test(String(f)) && !String(f).startsWith("!")), "electron-builder packs the website or the generator");
+});

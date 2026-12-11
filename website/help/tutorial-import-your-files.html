@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>Bring in your own drillhole files — GeoStrix</title>
+  <meta name="description" content="Load collars, surveys, logs and assays from CSV files.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+  <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/help/tutorial-import-your-files.html">
+  <link rel="alternate" hreflang="x-default" href="https://geostrix.com/help/tutorial-import-your-files.html">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
+      <nav>
+        <a class="hide-xs" href="/#features">Features</a>
+        <a href="/#download">Download</a>
+        <a class="hide-sm" href="/#support">Support</a>
+        <a class="hide-xs" href="/help/">Manual</a>
+        <a class="hide-sm" href="/contact.html">Contact</a>
+      </nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        <a href="/help/tutorial-import-your-files.html" hreflang="en" lang="en" aria-current="true" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
+        <a href="/es/help/tutorial-import-your-files.html" hreflang="es" lang="es" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
+        <a href="/pt-br/help/tutorial-import-your-files.html" hreflang="pt-BR" lang="pt-BR" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
+        <a href="/fr/help/tutorial-import-your-files.html" hreflang="fr" lang="fr" title="Français"><img class="flag" src="/img/flags/fr.svg" width="20" height="15" alt=""><span class="code">FR</span></a>
+        <a href="/ar/help/tutorial-import-your-files.html" hreflang="ar" lang="ar" title="العربية"><img class="flag" src="/img/flags/sa.svg" width="20" height="15" alt=""><span class="code">AR</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="Contents"><p class="side-head"><a href="/help/">User manual</a></p>
+<p class="side-head">Tutorials</p>
+<ol><li><a href="/help/tutorial-open-a-sample.html">Install GeoStrix and open a sample</a></li><li><a href="/help/tutorial-import-your-files.html" aria-current="page">Bring in your own drillhole files</a></li><li><a href="/help/tutorial-view-and-logs.html">Look at the holes in 3D and read a strip log</a></li><li><a href="/help/tutorial-sections-and-layout.html">Cut a section and export a Layout sheet</a></li><li><a href="/help/tutorial-build-a-model.html">Build a 3D model from your drilling</a></li><li><a href="/help/tutorial-find-anomalies.html">Find anomalies in the assays</a></li><li><a href="/help/tutorial-plan-a-hole.html">Plan a drillhole</a></li></ol>
+<p class="side-head">Tools, by area</p>
+<ul><li><a href="/help/getting-started.html">Getting started</a></li><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></aside>
+      <div class="body">
+<article class="tutorial" id="import-your-files"><h1>Tutorial 2: Bring in your own drillhole files</h1><p class="lead">Load collars, surveys, logs and assays from CSV files.</p><p class="note">Sample: the six-hole files in GeoStrix&#x27;s resources folder, under sample_data. They are made up for testing, not real data.</p><ol class="steps2"><li><p>Press New in the top bar for an empty project. The five files are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv. Your own files work the same way.</p></li><li><p>Press Collars in the sidebar and pick collars.csv. GeoStrix guesses the columns and shows a preview. Check Hole ID, Easting, Northing and Elevation.</p><figure class="shot"><img src="/help/img/t2-columns.webp" alt="The Import collars window, Columns step." loading="lazy" decoding="async"/></figure></li><li><p>Press Options. Say how azimuths are measured (here, grid north) and which coordinate system the file uses (here, NAD83(CSRS) / UTM zone 9N). Import stays grey until you have chosen. Then press Import 6 rows.</p><figure class="shot"><img src="/help/img/t2-options.webp" alt="The Import collars window, Options step." loading="lazy" decoding="async"/></figure></li><li><p>Add the survey the same way with survey.csv. Then add litho.csv and alt.csv: drop each file on the 3D view, or use Add data. GeoStrix names the kind of data it found. Check it, then press Import.</p><figure class="shot"><img src="/help/img/t2-loaded.webp" alt="Six holes with lithology and alteration." loading="lazy" decoding="async"/></figure></li><li><p>Open the Geochem tab. Press Assays and pick assay_wide.csv. Check Hole ID, From and To.</p><figure class="shot"><img src="/help/img/t2-geochem-empty.webp" alt="The Geochem tab before any assays." loading="lazy" decoding="async"/></figure></li><li><p>GeoStrix finds 13 elements. Press Import 13 elements.</p><figure class="shot"><img src="/help/img/t2-assays.webp" alt="The Import assays window." loading="lazy" decoding="async"/></figure></li><li><p>955 assay intervals are loaded. The chart plots gold against silver, one colour for each hole.</p><figure class="shot"><img src="/help/img/t2-assays-loaded.webp" alt="A chart of gold against silver." loading="lazy" decoding="async"/></figure></li><li><p>Press Save in the top bar to keep the project. Press All tools, then Data QC, to look for mistakes in what you loaded.</p></li></ol><p class="done">Your files are in one project. Tutorials 3 and 4 use it.</p><p class="pager"><a href="/help/tutorial-open-a-sample.html">← Previous tutorial</a> · <a href="/help/tutorial-view-and-logs.html">Next tutorial →</a></p><p class="related"><b>Related pages:</b> <a href="/help/strixviewer.html#import-drillholes">Import drillhole data</a> · <a href="/help/geochem.html#import-assays">Import assays</a> · <a href="/help/strixviewer.html#data-qc">Drillhole data QA/QC</a> · <a href="/help/getting-started.html#save-recovery">Save, autosave and recovery; Undo</a></p></article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Matt Mendes · GeoStrix is free software (MIT)</span>
+      <a href="/">Home</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Code signing policy</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <span class="right">This site uses no cookies.</span>
+    </div>
+  </footer>
+</body>
+</html>

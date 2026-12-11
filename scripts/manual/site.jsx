@@ -1,0 +1,330 @@
+// TASKS.csv #4321 — the user manual: the app's own Help (src/help) rendered to static pages (website/help, website/<lang>/help) and to one book for the PDF.
+// Bundled by scripts/build-manual.mjs (esbuild), because the Help is JSX. Nothing here is in the app: it runs at build time, in Node.
+// Pure: buildSite() returns every file as text, so the staleness test can compare it with what is on disk.
+//
+// What is the same in every language: the bodies of the tool pages. In the app they are English for now ("tool names and button labels follow the
+// interface's language"), so the manual shows them in English and says so; the areas, the tool titles, the labels of the pictures and the headings come
+// from the app's own dictionaries (src/locales) and from scripts/manual/locales (the manual's words). The First steps screens are translated in full.
+//
+// The site's content-security-policy allows no inline style, so every style="" in the rendered diagrams becomes a class in help.css.
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PAGES } from "../../src/help/content.js";
+import { FIRST_STEPS } from "../../src/help/guide.js";
+import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
+import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
+import { DropPicture } from "../../src/components/DropDiagram.jsx";
+import { t as tr, useDictionary } from "../../src/lib/i18n.js";
+import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
+import appCss from "../../src/styles/app.css";
+import tmplCss from "./help.css";
+import es from "../../src/locales/es.json";
+import pt from "../../src/locales/pt.json";
+import fr from "../../src/locales/fr.json";
+import ar from "../../src/locales/ar.json";
+import mes from "./locales/es.json";
+import mpt from "./locales/pt.json";
+import mfr from "./locales/fr.json";
+import mar from "./locales/ar.json";
+import { TUTORIALS } from "./tutorials.js";
+
+// code: the app's language code; dir: the folder on the site; html: <html lang>
+export const LANGS = [
+  { code: "en", dir: "", html: "en", name: "English", flag: "ca.svg", short: "EN", rtl: false },
+  { code: "es", dir: "es", html: "es", name: "Español", flag: "mx.png", short: "ES", rtl: false },
+  { code: "pt", dir: "pt-br", html: "pt-BR", name: "Português (Brasil)", flag: "br.svg", short: "PT", rtl: false },
+  { code: "fr", dir: "fr", html: "fr", name: "Français", flag: "fr.svg", short: "FR", rtl: false },
+  { code: "ar", dir: "ar", html: "ar", name: "العربية", flag: "sa.svg", short: "AR", rtl: true },
+];
+const APP = { en: null, es, pt, fr, ar }, MAN = { en: {}, es: mes, pt: mpt, fr: mfr, ar: mar };
+const SITE = "https://geostrix.com";
+export const PDF_URL = "https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf"; // a release asset, not a file in the repository (scripts/build-manual.mjs --pdf --out)
+
+// ---- words ---------------------------------------------------------------------------------------------------------------------------------
+let cur = LANGS[0];
+const fill = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
+// the manual's own words first, then the app's dictionary (through tr), else the English itself
+const missing = new Set(); // "es: English text" for each manual string without a translation (test/manual4321.test.mjs wants none)
+export const missingTranslations = () => [...missing].sort();
+const mt = (key, v) => {
+  if (cur.code !== "en" && MAN[cur.code][key] == null && !APP[cur.code]?.[key]) missing.add(`${cur.code}: ${key}`);
+  return fill(MAN[cur.code][key] ?? tr(key), v);
+};
+const setLang = (L) => { cur = L; useDictionary(L.code, APP[L.code]); };
+
+// ---- links ---------------------------------------------------------------------------------------------------------------------------------
+const base = (L) => (L.dir ? `/${L.dir}` : "");
+const helpUrl = (L, file = "") => `${base(L)}/help/${file}`;
+export const slugOf = (area) => area.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const AREAS = [...new Set(PAGES.map((p) => p.area))];
+const areaOfPage = new Map(PAGES.map((p) => [p.id, p.area]));
+const pageUrl = (L, id) => `${helpUrl(L, `${slugOf(areaOfPage.get(id))}.html`)}#${id}`;
+
+// ---- styles: inline style="" -> a class in help.css ------------------------------------------------------------------------------------------
+const styles = new Map(); // css text -> class name
+const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+function classify(html) {
+  return html.replace(/<([a-zA-Z][\w:-]*)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)(\s*\/?)>/g, (m, tag, attrs, end) => {
+    if (!/\sstyle="/.test(attrs)) return m;
+    let css = "", cls = "";
+    const rest = attrs.replace(/\sstyle="([^"]*)"/, (_, c) => { css = unesc(c); return ""; }).replace(/\sclass="([^"]*)"/, (_, c) => { cls = c; return ""; });
+    if (!css) return `<${tag}${cls ? ` class="${cls}"` : ""}${rest}${end}>`;
+    let name = styles.get(css);
+    if (!name) { name = `s${hash(css)}`; styles.set(css, name); }
+    return `<${tag} class="${cls ? `${cls} ` : ""}${name}"${rest}${end}>`;
+  });
+}
+const rootVars = () => { // the app's design tokens, as help.css needs them (colours, shadows, text sizes)
+  const out = [];
+  for (const m of appCss.matchAll(/:root\s*\{([^}]*)\}/g)) for (const d of m[1].matchAll(/(--(?:color|shadow|font-size|tier)[\w-]*)\s*:\s*([^;]+);/g)) out.push(`  ${d[1]}: ${d[2].trim()};`);
+  return out;
+};
+const helpCss = () => {
+  const rules = [...styles].map(([css, name]) => [name, css]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([name, css]) => `.manual .${name} { ${css}; }`);
+  return tmplCss.replace(/\r\n/g, "\n").replace("/*TOKENS*/", `:root {\n${rootVars().join("\n")}\n}`).replace("/*STYLES*/", rules.join("\n"));
+};
+
+// ---- the diagrams, as the Help draws them ----------------------------------------------------------------------------------------------------
+function Picture({ picture, pid }) {
+  if (!picture) return null;
+  if (picture.help && HELP_PICTURES[picture.help]) {
+    const P = HELP_PICTURES[picture.help];
+    return (
+      <figure className="fig" data-help-picture={picture.help}>
+        <div role="img" aria-label={picture.alt} dir="ltr"><P.Pic id={`hp${pid}`} /></div>
+        <figcaption className="legend">{P.legend.map(([kind, label]) => <span key={label}><i aria-hidden="true" style={SWATCH[kind]} />{tr(label)}</span>)}</figcaption>
+      </figure>
+    );
+  }
+  if (picture.diagram && DIAGRAMS[picture.diagram]) { const D = DIAGRAMS[picture.diagram]; return <figure className="fig" role="img" aria-label={picture.alt}><D /></figure>; }
+  const drops = (picture.drop || []).slice(0, 2);
+  if (!drops.length) return null;
+  return <figure className="fig drops" role="img" aria-label={picture.alt} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
+}
+
+// ---- one tool page -------------------------------------------------------------------------------------------------------------------------
+const EN = { lang: "en", dir: "auto" };
+function Related({ ids, L }) {
+  const list = (ids || []).filter((id) => areaOfPage.has(id));
+  if (!list.length) return null;
+  const titleOf = (id) => PAGES.find((p) => p.id === id)?.title || id;
+  return <p className="related"><b>{mt("Related pages")}:</b> {list.map((id, i) => <React.Fragment key={id}>{i ? " · " : ""}<a href={pageUrl(L, id)}>{tr(titleOf(id))}</a></React.Fragment>)}</p>;
+}
+function ToolPage({ p, L, headingTag = "h2" }) {
+  const H = headingTag, Sub = headingTag === "h2" ? "h3" : "h4";
+  const fields = p.fields || [], warnings = p.warnings || [];
+  const sample = p.howto?.sample && !/^(any|your own)/i.test(p.howto.sample) ? p.howto.sample : null;
+  return (
+    <section id={p.id} className="tool" data-tool={p.id}>
+      <H>{tr(p.title)}</H>
+      {p.guide ? <FirstSteps /> : (<>
+        <div {...EN}>
+          <p className="line">{p.line || p.summary}</p>
+        </div>
+        <Picture picture={p.picture} pid={p.id} />
+        {p.cautions?.length > 0 && <ul className="cautions" {...EN}>{p.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
+        {p.line && p.summary && (<><Sub>{mt("What it does")}</Sub><div {...EN}><p>{p.summary}</p>{p.more && <p>{p.more}</p>}</div></>)}
+        {!p.line && p.more && <div {...EN}><p>{p.more}</p></div>}
+        {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...EN}>{x.text} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{x.to}</a> : x.to}</span></React.Fragment>)}</p>}
+        {fields.length > 0 && (<>
+          <Sub>{mt("Settings")}</Sub>
+          <dl className="fields">{fields.map((f, i) => (
+            <div key={i} {...EN}><dt>{f.name}</dt><dd>{f.what}{f.choose && <span className="choose"> <b>{tr("How to choose:")}</b> {f.choose}</span>}{f.more && <span className="more"> {f.more}</span>}</dd></div>
+          ))}</dl>
+        </>)}
+        {warnings.length > 0 && (<>
+          <Sub>{mt("Messages")}</Sub>
+          <p className="note">{tr("The names and numbers in a message are examples.")}</p>
+          {warnings.map((w, i) => (
+            <blockquote key={i} className="message" {...EN}>
+              <p className="says">“{w.says}”</p>
+              {w.means && <p>{w.means}</p>}
+              {w.do && <p><b>{tr("What to do:")}</b> {w.do}</p>}
+              {w.more && <p className="more">{w.more}</p>}
+            </blockquote>
+          ))}
+        </>)}
+        {p.notFor?.length > 0 && (<><Sub>{tr("What it is not")}</Sub><ul {...EN}>{p.notFor.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
+        {p.howto?.steps?.length > 0 && (<><Sub>{sample ? tr("How to: on the {sample} sample", { sample }) : tr("How to")}</Sub><ol className="walk" {...EN}>{p.howto.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>)}
+      </>)}
+      <Related ids={p.related} L={L} />
+    </section>
+  );
+}
+// the First steps guide, as its own screens
+function FirstSteps() {
+  return (
+    <ol className="screens">
+      {FIRST_STEPS.map((s, i) => {
+        const D = DIAGRAMS[s.diagram];
+        return (
+          <li key={i}>
+            <h3>{tr(s.title)}</h3>
+            {D && <figure className="fig" role="img" aria-label={tr(s.alt)}><D /></figure>}
+            <p>{tr(s.text)}</p>
+            {s.credit === "macpass" && <p className="note" lang="en" dir="auto">{MACPASS_CREDIT}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ---- the tutorials -------------------------------------------------------------------------------------------------------------------------
+const TUT_SLUG = (t) => `tutorial-${t.id}`;
+const tutUrl = (L, t) => helpUrl(L, `${TUT_SLUG(t)}.html`);
+export const shotPath = (name) => `/help/img/${name}`;
+function Tutorial({ t, L, i }) {
+  const tt = (k) => mt(k);
+  return (
+    <article className="tutorial" id={t.id}>
+      <h1>{mt("Tutorial {n}", { n: i + 1 })}: {tt(t.title)}</h1>
+      <p className="lead">{tt(t.lead)}</p>
+      {t.sample && <p className="note">{tt(t.sample)}{t.credit && <> <span lang="en" dir="auto">{t.credit}</span></>}</p>}
+      <ol className="steps2">
+        {t.steps.map((s, k) => (
+          <li key={k}>
+            <p>{tt(s.text)}</p>
+            {s.shot && <figure className="shot"><img src={shotPath(s.shot)} alt={tt(s.alt || s.text)} loading="lazy" decoding="async" /></figure>}
+          </li>
+        ))}
+      </ol>
+      {t.done && <p className="done">{tt(t.done)}</p>}
+      <p className="pager">{i > 0 && <a href={tutUrl(L, TUTORIALS[i - 1])}>← {mt("Previous tutorial")}</a>}{i > 0 && i < TUTORIALS.length - 1 ? " · " : ""}{i < TUTORIALS.length - 1 && <a href={tutUrl(L, TUTORIALS[i + 1])}>{mt("Next tutorial")} →</a>}</p>
+      <Related ids={t.related} L={L} />
+    </article>
+  );
+}
+
+// ---- the shell: the site's own header and footer, from its contact page ------------------------------------------------------------------------
+const contactOf = (L, read) => read(L.dir ? `website/${L.dir}/contact.html` : "website/contact.html");
+function chrome(L, read) {
+  const html = contactOf(L, read);
+  const norm = (s) => s.replace(/(src|href)="(?!https?:|\/|#|mailto:)/g, `$1="/`);
+  const nav = /<nav>([\s\S]*?)<\/nav>/.exec(html)[1].replace(/\saria-current="page"/g, "");
+  const brand = /<a class="brand"[\s\S]*?<\/a>/.exec(html)[0];
+  const foot = /<footer class="site">[\s\S]*?<\/footer>/.exec(html)[0];
+  return { nav: norm(nav), brand: norm(brand), foot: norm(foot), html };
+}
+const langSwitch = (L, file) => LANGS.map((x) => `<a href="${helpUrl(x, file)}" hreflang="${x.html}" lang="${x.html}"${x === L ? ' aria-current="true"' : ""} title="${x.name}"><img class="flag" src="/img/flags/${x.flag}" width="20" height="15" alt=""><span class="code">${x.short}</span></a>`).join("\n        ");
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function shell(L, read, { file, title, description, body, side }) {
+  const c = chrome(L, read);
+  const alt = LANGS.map((x) => `  <link rel="alternate" hreflang="${x.html}" href="${SITE}${helpUrl(x, file)}">`).join("\n");
+  return `<!doctype html>
+<html lang="${L.html}"${L.rtl ? ' dir="rtl"' : ""}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>${esc(title)} — GeoStrix</title>
+  <meta name="description" content="${esc(description)}">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+${alt}
+  <link rel="alternate" hreflang="x-default" href="${SITE}${helpUrl(LANGS[0], file)}">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">${esc(mt("Skip to content"))}</a>
+  <header class="site">
+    <div class="wrap">
+      ${c.brand}
+      <nav>${c.nav}</nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        ${langSwitch(L, file)}
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="${esc(mt("Contents"))}">${side}</aside>
+      <div class="body">
+${body}
+      </div>
+    </div>
+  </main>
+
+  ${c.foot}
+</body>
+</html>
+`;
+}
+
+function sideNav(L, current) {
+  const a = (href, text, key) => `<li><a href="${href}"${key === current ? ' aria-current="page"' : ""}>${esc(text)}</a></li>`;
+  return `<p class="side-head"><a href="${helpUrl(L)}"${current === "index" ? ' aria-current="page"' : ""}>${esc(mt("User manual"))}</a></p>
+<p class="side-head">${esc(mt("Tutorials"))}</p>
+<ol>${TUTORIALS.map((t, i) => a(tutUrl(L, t), mt(t.title), t.id)).join("")}</ol>
+<p class="side-head">${esc(mt("Tools, by area"))}</p>
+<ul>${AREAS.map((area) => a(helpUrl(L, `${slugOf(area)}.html`), tr(area), area)).join("")}</ul>`;
+}
+const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc(mt("The pages for each tool are in English for now. The areas, tool titles and headings follow your language, as GeoStrix does."))}</p>`);
+
+// ---- the pages -----------------------------------------------------------------------------------------------------------------------------
+function indexBody(L) {
+  return `<h1>${esc(mt("User manual"))}</h1>
+<p class="lead">${esc(mt("How to use GeoStrix, step by step, and what every tool does. It is made from the Help inside GeoStrix (press F1), so the two always agree."))}</p>
+<p class="actions"><a class="btn primary" href="${PDF_URL}">${esc(mt("Download the PDF"))}</a></p>
+${englishNotice(L)}
+<h2>${esc(mt("Tutorials"))}</h2>
+<p>${esc(mt("Seven short walk-throughs on sample projects. Do them in order, or pick the one you need."))}</p>
+<ol class="cards">${TUTORIALS.map((t) => `<li><a href="${tutUrl(L, t)}">${esc(mt(t.title))}</a><span>${esc(mt(t.lead))}</span></li>`).join("")}</ol>
+<h2>${esc(mt("Tools, by area"))}</h2>
+${AREAS.map((area) => `<h3><a href="${helpUrl(L, `${slugOf(area)}.html`)}">${esc(tr(area))}</a></h3>
+<ul class="toollist">${PAGES.filter((p) => p.area === area).map((p) => `<li><a href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || "")}</span></li>`).join("")}</ul>`).join("\n")}`;
+}
+const render = (el) => classify(renderToStaticMarkup(el));
+
+// every file of the site: { "website/help/index.html": "..." }; read(path) gives the text of a file of the repository
+export function buildSite(read) {
+  styles.clear();
+  const files = {};
+  for (const L of LANGS) {
+    setLang(L);
+    const out = (file, args) => { files[`website${base(L)}/help/${file}`] = shell(L, read, { file, ...args }); };
+    out("index.html", { title: mt("User manual"), description: mt("How to use GeoStrix, step by step, and what every tool does."), body: indexBody(L), side: sideNav(L, "index") });
+    for (const area of AREAS) {
+      const pages = PAGES.filter((p) => p.area === area);
+      const body = `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
+<ul class="toc">${pages.map((p) => `<li><a href="#${p.id}">${esc(tr(p.title))}</a></li>`).join("")}</ul>
+${pages.map((p) => render(<ToolPage p={p} L={L} />)).join("\n")}`;
+      out(`${slugOf(area)}.html`, { title: tr(area), description: mt("What each tool does, each setting, and how to choose a value."), body, side: sideNav(L, area) });
+    }
+    TUTORIALS.forEach((t, i) => out(`${TUT_SLUG(t)}.html`, { title: mt(t.title), description: mt(t.lead), body: render(<Tutorial t={t} L={L} i={i} />), side: sideNav(L, t.id) }));
+  }
+  files["website/help/help.css"] = helpCss();
+  return files;
+}
+
+// the whole manual as one document, for the PDF (English): a cover, the contents, the tutorials, then every area.
+// assets: { help, site } - the URLs (file:) of website/help and website/ the book's pictures are read from; pg: { chapter id: page number } for the contents
+export function buildBook({ version, assets }) {
+  styles.clear();
+  setLang(LANGS[0]);
+  const L = LANGS[0];
+  const tut = TUTORIALS.map((t, i) => ({ id: `tut-${t.id}`, title: `${mt("Tutorial {n}", { n: i + 1 })}: ${mt(t.title)}`, html: render(<Tutorial t={t} L={L} i={i} />) }));
+  const areas = AREAS.map((area) => ({ id: `area-${slugOf(area)}`, title: tr(area), html: `<h1>${esc(tr(area))}</h1>
+${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} />)).join("\n")}` }));
+  const chapters = [...tut, ...areas];
+  const fixLinks = (html) => html
+    .replace(/href="\/help\/tutorial-([\w-]+)\.html(?:#[\w-]*)?"/g, (m, name) => `href="#tut-${name}"`)
+    .replace(/href="\/help\/[\w-]+\.html#([\w-]+)"/g, (m, id) => `href="#${id}"`)
+    .replace(/src="\/help\/img\//g, `src="${assets.help}/img/`)
+    .replace(/ loading="lazy"/g, ""); // a lazy image in a hidden print window never loads, and the print waits for it forever
+  const toc = (pg) => { const item = (c) => `<li><a href="#${c.id}"><span class="t">${esc(c.title)}</span><span class="pg">${pg?.[c.id] ?? ""}</span></a></li>`; return `<li class="grp">${esc(mt("Tutorials"))}</li>${tut.map(item).join("")}<li class="grp">${esc(mt("Tools, by area"))}</li>${areas.map(item).join("")}`; };
+  const body = chapters.map((c) => `<section class="chapter" id="${c.id}">${fixLinks(c.html)}</section>`).join("\n");
+  return {
+    chapters: chapters.map((c) => ({ id: c.id, title: c.title })),
+    html: (pg) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GeoStrix ${esc(mt("User manual"))}</title><style>${helpCss()}</style></head>
+<body class="manual book">
+<section class="cover"><img src="${assets.site}/img/icon-128.png" alt="" width="120" height="120"><h1>Geo<span>Strix</span></h1><p class="cover-title">${esc(mt("User manual"))}</p><p class="cover-sub">${esc(mt("How to use GeoStrix, step by step, and what every tool does."))}</p><p class="cover-ver">${version ? esc(mt("Version {v}", { v: version })) : ""}</p><p class="cover-url">geostrix.com/help</p></section>
+<section class="contents"><h1>${esc(mt("Contents"))}</h1><ul>${toc(pg)}</ul></section>
+${body}
+</body></html>`,
+  };
+}

@@ -61,3 +61,7 @@ sample_data/perk_rocky/*
 # Cloudflare wrangler dev (local test files)
 .wrangler/
 .dev.vars
+
+# the user manual PDF is a release asset (scripts/build-manual.mjs --pdf --out <file>), never committed (TASKS.csv #4321)
+website/help/*.pdf
+*GeoStrix-User-Manual.pdf
