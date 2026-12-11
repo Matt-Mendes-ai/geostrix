@@ -132,7 +132,9 @@ that phrasing), that's a flag this task deserves a *real* verification pass now 
   **downloaded on request** from the Province's public servers and converted on the user's computer by the same code, then kept in
   `<userData>/sample_data` (`%APPDATA%/GeoStrix/sample_data` on Windows); the installer does not ship them. `woodjam/` (TASKS.csv #637, a fully
   real project, ARIS 41597: 19 holes from 2023 with logs, surveys, oriented structures and assays, six IP lines, the ZTEM 3D inversion as OMF; a
-  1.94 GB package) is not offered by the app at all: build it locally with `scripts/samples/build-woodjam.mjs` if you have the package. All four
+  1.94 GB package) is downloaded on request from a copy GeoStrix hosts (TASKS.csv #4322, Matt's decision 2026-12-11): the GitHub prerelease
+  `sample-woodjam-1` (asset `geostrix-sample-woodjam-1.zip`, 10 MB, SHA-256 pinned in `electron/sampleSources.js`), built with
+  `scripts/samples/build-woodjam.mjs` from the package; a new build needs a new tag and hash, never a replaced asset. All four
   folders are gitignored, so a fresh clone has none of them; a test that needs one uses `test/helpers/bcSample.mjs` (`bcSampleDir`, `bcSkip`),
   which looks in `sample_data/<name>` and then in `$GEOSTRIX_BC_SAMPLES/<name>` (point it at the userData `sample_data` folder after the app
   downloaded them) and SKIPS, saying why, when it finds nothing — each such test also has a synthetic case that always runs. Never commit those
