@@ -9,7 +9,7 @@ import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { fenceFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
-import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, sectionTilePx } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
+import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, sectionTilePx, patternKey } from "../lib/lithoPatterns.js"; // TASKS.csv #1995; patternKey: #4320
 import { buildBentPanel } from "../lib/fenceBent.js"; // TASKS.csv #3560 B3
 import { numericTrackSources, numericTrackRows, trackFraction } from "../lib/fenceTrack.js"; // TASKS.csv #2786
 
@@ -157,7 +157,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
   useEffect(() => {
     if (!patternsOn || !fencePatternCodes) return undefined;
     let live = true;
-    loadPatternTiles(fencePatternCodes.split(",").map(Number)).then((t) => { if (live) setTiles(t); });
+    loadPatternTiles(fencePatternCodes.split(",").map(patternKey)) /* #4320 — "u…": a user's pattern */.then((t) => { if (live) setTiles(t); });
     return () => { live = false; };
   }, [patternsOn, fencePatternCodes]);
   const patternOf = (v) => { if (showSrc && showSrc.key !== "litho") return null; const p = patternByCode[v]; return patternsOn && p != null && tiles[p] ? patternFill(p, colorForLithology(v)) : null; }; // FGDC patterns are lithology's only (#1745)
