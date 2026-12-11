@@ -2,22 +2,33 @@
 // Province's written permission (ARIS digital data has no open licence: the BC Data Catalogue lists it "Access Only"), so the installer
 // leaves out Harry, Perk-Rocky, Silvertip and Woodjam. On request, the first three are downloaded from the Province's public servers and
 // converted on this computer with the same steps that made the copies in the repo (each sample's README; scripts/samples/build-*.mjs call
-// these converters too), into <userData>/sample_data/<dir>. Woodjam is not offered: its ARIS package is 1.94 GB (Matt, 2026-11-12).
+// these converters too), into <userData>/sample_data/<dir>. TASKS.csv #4322 — Woodjam's ARIS package is 1.94 GB, so GeoStrix hosts a copy
+// prepared by scripts/samples/build-woodjam.mjs (Matt's decision, 2026-12-11): an asset of the prerelease "sample-woodjam-1" on the app's own
+// GitHub repository (never an app update: test/samplePrerelease4322), checked against its pinned SHA-256 before anything is unzipped.
 // Plain Node (CommonJS), no Electron: the main process and the build scripts use it, and the tests run it.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
 
-// what is downloaded for each sample; bytes: the size the server reported on 2026-11-12 (said before asking)
+// what is downloaded for each sample; bytes: the size the server reported on 2026-11-12 (said before asking); sha256: the one file that may
+// arrive (#4322: a copy GeoStrix prepared, so its bytes are known; BC's packages may change and are not pinned)
 const SAMPLE_DOWNLOADS = {
   perk: { dir: "perk_rocky", report: "42317", url: "https://apps.nrs.gov.bc.ca/pub/aris/Report/42317Z.zip/", bytes: 18055542 },
   silvertip: { dir: "silvertip", report: "42807", url: "https://apps.nrs.gov.bc.ca/pub/aris/Report/42807Z.zip/", bytes: 15244094 },
   harry: { dir: "harry_property", report: "37584", url: "https://cmscontent.nrs.gov.bc.ca/geoscience/PublicationCatalogue/GeoFile/BCGS_GF2025-11.zip", bytes: 77992695, geofile: "2025-11" },
+  woodjam: { dir: "woodjam", report: "41597", url: "https://github.com/Matt-Mendes-ai/geostrix/releases/download/sample-woodjam-1/geostrix-sample-woodjam-1.zip", bytes: 10455501,
+    sha256: "764985f03e3104ad03b5ffc24bedcb1c2bed5cf335ef3cd6ee617fb1e2779ab2" },
 };
-// the samples that are BC ARIS data (not shipped); woodjam has no download
+// TASKS.csv #4322 — the prepared Woodjam copy: these files and no others are unpacked (the folder build-woodjam.mjs writes, its README included)
+const WOODJAM_FILES = ["README.md", "collars.csv", "survey.csv", "litho.csv", "alt.csv", "vein.csv", "mnlgy.csv", "geotech.csv", "magsusc.csv", "sg.csv", "structure.csv", "assays.csv",
+  "ip/109N.dat", "ip/112N.dat", "ip/115N.dat", "ip/118N.dat", "ip/6200E.dat", "ip/6400E.dat", "ip/2357GPS_All.txt", "ztem_inversion_2023.omf"];
+// the samples that are BC ARIS data (not shipped)
 const BC_SAMPLES = { harry: "harry_property", woodjam: "woodjam", perk: "perk_rocky", silvertip: "silvertip" };
-const SAMPLE_HOSTS = new Set(["apps.nrs.gov.bc.ca", "cmscontent.nrs.gov.bc.ca"]);
+// every hop of a download must be one of these (https only, main.js): the Province's servers, and since #4322 GitHub, whose release asset
+// link answers 302 to a signed URL on release-assets.githubusercontent.com (seen 2026-12-11; that host, not objects.githubusercontent.com)
+const SAMPLE_HOSTS = new Set(["apps.nrs.gov.bc.ca", "cmscontent.nrs.gov.bc.ca", "github.com", "release-assets.githubusercontent.com"]);
+const sha256Of = (buf) => require("crypto").createHash("sha256").update(buf).digest("hex");
 // a file each complete sample folder has (the bundled copy, or a converted download)
 const MARKER = { harry_property: "collars.csv", woodjam: "collars.csv", perk_rocky: "PR_Master_StrPoint_Oct17_2024.TAB", silvertip: "collars.csv" };
 const SOURCE_FILE = "_source.json"; // written last by a conversion: its presence says the folder is complete
@@ -190,12 +201,18 @@ function sampleState(dir, bundledRoot, userRoot) {
 function convertDownload(id, zipBuf, userRoot, tmpDir, { now = new Date() } = {}) {
   const src = SAMPLE_DOWNLOADS[id];
   if (!src) throw new Error("No download for this sample.");
+  // #4322 — a pinned file is checked before it is opened: anything else (a changed or damaged asset) is refused and nothing is kept
+  if (src.sha256 && sha256Of(zipBuf) !== src.sha256) throw new Error("The downloaded file is not the expected one (its checksum differs); nothing was kept.");
   const zip = readZip(zipBuf), outDir = path.join(userRoot, src.dir), work = `${outDir}.part`;
   fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(work, { recursive: true });
   const write = (name, data) => fs.writeFileSync(path.join(work, name), data);
   let files;
-  if (id === "perk") files = convertPerk((rel) => zip.read(rel), write);
+  if (id === "woodjam") {
+    files = WOODJAM_FILES;
+    fs.mkdirSync(path.join(work, "ip"), { recursive: true });
+    for (const name of files) write(name, zip.read(name)); // a missing entry stops it ("… is not in the downloaded package")
+  } else if (id === "perk") files = convertPerk((rel) => zip.read(rel), write);
   else if (id === "silvertip") files = convertSilvertip((rel) => zip.read(rel).toString("utf8"), write);
   else {
     const gpkg = zip.names.find((n) => /\.gpkg$/i.test(n));
@@ -205,11 +222,11 @@ function convertDownload(id, zipBuf, userRoot, tmpDir, { now = new Date() } = {}
     fs.writeFileSync(tmp, zip.read(gpkg));
     try { files = convertHarry(tmp, write); } finally { fs.rmSync(tmp, { force: true }); }
   }
-  const source = { sample: id, report: src.report, ...(src.geofile ? { geofile: src.geofile } : {}), url: src.url, downloaded: now.toISOString(), files };
+  const source = { sample: id, report: src.report, ...(src.geofile ? { geofile: src.geofile } : {}), url: src.url, ...(src.sha256 ? { sha256: src.sha256 } : {}), downloaded: now.toISOString(), files };
   fs.writeFileSync(path.join(work, SOURCE_FILE), JSON.stringify(source, null, 2));
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.renameSync(work, outDir); // the folder appears complete, or not at all
   return { files, source };
 }
 
-module.exports = { SAMPLE_DOWNLOADS, BC_SAMPLES, SAMPLE_HOSTS, MARKER, SOURCE_FILE, PERK_LAYERS, readZip, convertPerk, convertSilvertip, convertHarry, sampleState, convertDownload, csvText };
+module.exports = { SAMPLE_DOWNLOADS, BC_SAMPLES, SAMPLE_HOSTS, MARKER, SOURCE_FILE, PERK_LAYERS, WOODJAM_FILES, sha256Of, readZip, convertPerk, convertSilvertip, convertHarry, sampleState, convertDownload, csvText };

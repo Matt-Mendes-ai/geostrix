@@ -16323,5 +16323,7 @@
   "Porphyritic rock (2nd option)": "Rocha porfirítica (2ª opção)",
   "Vitrophyre": "Vitrófiro",
   "{n} applied": "{n} aplicados",
-  "User manual": "Manual do usuário"
+  "User manual": "Manual do usuário",
+  "From BC's public assessment report {report}, prepared for GeoStrix; kept on this computer once downloaded.": "Do relatório de avaliação público da BC {report}, preparado para o GeoStrix; mantido neste computador depois de baixado.",
+  "Downloaded from {host} ({size} MB).": "Baixado de {host} ({size} MB)."
 }

@@ -133,13 +133,13 @@ test("Harry: report 37584's collars, lithology and assays from the drillhole dat
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("wiring: the Province's two servers only, every hop; the menu and cards; the renderer's fallback, its event and the dialog", () => {
-  assert.deepEqual([...ss.SAMPLE_HOSTS].sort(), ["apps.nrs.gov.bc.ca", "cmscontent.nrs.gov.bc.ca"]);
+test("wiring: the Province's two servers (and GitHub for Woodjam, #4322) only, every hop; the menu and cards; the renderer's fallback, its event and the dialog", () => {
+  assert.deepEqual([...ss.SAMPLE_HOSTS].sort(), ["apps.nrs.gov.bc.ca", "cmscontent.nrs.gov.bc.ca", "github.com", "release-assets.githubusercontent.com"]);
   for (const s of Object.values(ss.SAMPLE_DOWNLOADS)) assert.ok(ss.SAMPLE_HOSTS.has(new URL(s.url).hostname), s.url);
-  assert.equal(ss.SAMPLE_DOWNLOADS.woodjam, undefined, "Woodjam (1.94 GB) is not offered");
+  assert.equal(new URL(ss.SAMPLE_DOWNLOADS.woodjam.url).hostname, "github.com", "#4322: Woodjam from the copy GeoStrix hosts");
   const m = src("electron/main.js");
   assert.match(m, /allowHost: \(h\) => h\.protocol === "https:" && sampleSources\.SAMPLE_HOSTS\.has\(h\.hostname\)/);
-  assert.match(m, /\.\.\.\(st\.woodjam === "missing" \? \[\] : \[\{ label: L\("Woodjam/);
+  assert.match(m, /\{ label: L\("Woodjam \(19 drillholes, IP lines, ZTEM\)"\) \+ \(st\.woodjam === "missing" \? "…" : ""\)/); // #4322 — listed like Harry
   assert.match(m, /new Worker\(path\.join\(__dirname, "sampleWorker\.js"\)/);
   assert.match(m, /const forced = !app\.isPackaged && process\.env\.GEOSTRIX_SAMPLE_DATA_DIR;/);
   const d = src("src/lib/desktop.js");
@@ -158,10 +158,10 @@ test("wiring: the Province's two servers only, every hop; the menu and cards; th
   assert.match(src("scripts/samples/build-silvertip.mjs"), /convertSilvertip\(/); assert.match(src("scripts/samples/build-harry.mjs"), /convertHarry\(gpkg/); assert.match(src("scripts/samples/build-perk-rocky.mjs"), /convertPerk\(/);
 });
 
-test("the cards and the dialog give the same size; Woodjam has no card where it is missing, the others say they download", async () => {
+test("the cards and the dialog give the same size; a sample not on this computer says it downloads (Woodjam too since #4322)", async () => {
   const { BC_SAMPLE_INFO } = await import("../src/lib/bcSamples.js");
   for (const [id, info] of Object.entries(BC_SAMPLE_INFO)) { assert.equal(info.bytes, ss.SAMPLE_DOWNLOADS[id].bytes, id); assert.equal(info.report, ss.SAMPLE_DOWNLOADS[id].report, id); assert.equal(info.host, new URL(ss.SAMPLE_DOWNLOADS[id].url).hostname, id); }
   const c = src("src/lib/sampleCards.js");
   assert.match(c, /size: Math\.round\(info\.bytes \/ 1048576\)/);
-  assert.match(c, /return ordered\.filter\(\(c\) => !\(c\.id === "woodjam" && missing\("woodjam"\)\)\);/);
+  assert.doesNotMatch(c, /c\.id === "woodjam" && missing\("woodjam"\)/, "#4322: Woodjam is offered where it is missing too");
 });

@@ -16323,5 +16323,7 @@
   "Porphyritic rock (2nd option)": "صخر بورفيري (الخيار الثاني)",
   "Vitrophyre": "فيتروفير",
   "{n} applied": "طُبّق {n}",
-  "User manual": "دليل المستخدم"
+  "User manual": "دليل المستخدم",
+  "From BC's public assessment report {report}, prepared for GeoStrix; kept on this computer once downloaded.": "من تقرير التقييم العام {report} لكولومبيا البريطانية، وقد أُعدّ لـ GeoStrix؛ ويُحفظ على هذا الحاسوب بعد تنزيله.",
+  "Downloaded from {host} ({size} MB).": "يُنزَّل من {host} ({size} ميغابايت)."
 }

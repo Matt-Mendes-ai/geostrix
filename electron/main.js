@@ -1534,7 +1534,8 @@ function sampleStatus() {
 }
 ipcMain.handle("sample-status", async () => sampleStatus());
 ipcMain.on("sample-status-sync", (e) => { try { e.returnValue = sampleStatus(); } catch (_) { e.returnValue = {}; } });
-// download (the Province's public servers only, every hop: SAMPLE_HOSTS), then convert in a worker; progress as "sample-download-progress"
+// download (the Province's public servers, and GitHub for Woodjam's prepared copy, #4322: every hop one of SAMPLE_HOSTS), then convert in a
+// worker (a pinned SHA-256 is checked there before unzipping); progress as "sample-download-progress"
 let sampleJob = null; // { id, ctrl, worker }
 ipcMain.handle("sample-download", async (e, id) => {
   const src = sampleSources.SAMPLE_DOWNLOADS[id];
@@ -1548,7 +1549,8 @@ ipcMain.handle("sample-download", async (e, id) => {
     const res = await guardedFetch(src.url, { timeoutMs: 30 * 60 * 1000, maxBytes: 200 * 1024 * 1024, signal: ctrl.signal, allowHost: (h) => h.protocol === "https:" && sampleSources.SAMPLE_HOSTS.has(h.hostname),
       onProgress: (received, total) => { const now = Date.now(); if (now - last > 200) { last = now; send({ phase: "download", received, total: total || src.bytes }); } } });
     if (res.cancelled) return { ok: false, cancelled: true };
-    if (!res.ok) return { ok: false, offline: /^Network error|Timed out/.test(res.message || ""), error: res.message || `The server answered ${res.status}.` };
+    // #4322 — offline, the name lookup fails first ("Could not resolve github.com (ENOTFOUND)", netGuard's checkUrl): that is offline too
+    if (!res.ok) return { ok: false, offline: /^Network error|Timed out|^Could not resolve/.test(res.message || ""), error: res.message || `The server answered ${res.status}.` };
     fs.mkdirSync(path.dirname(zipPath), { recursive: true });
     fs.writeFileSync(zipPath, res.buffer);
     send({ phase: "convert" });
@@ -1615,7 +1617,7 @@ function buildMenu() {
         { label: L("Open Project…"), accelerator: "CmdOrCtrl+O", click: () => mainWindow?.webContents.send("menu", "open-project") },
         // TASKS.csv #1120 — the bundled samples were reachable only from an empty project's 3D View card
         // TASKS.csv #3100 — the BC samples are not shipped: one not on this computer opens with "…" (it asks to download it first);
-        // Woodjam is listed only where it is bundled (a dev run): its ARIS package is 1.94 GB
+        // #4322 — Woodjam too, from the copy GeoStrix hosts (it was listed only where bundled: its ARIS package is 1.94 GB)
         { label: L("Open Sample Project"), submenu: ((st) => [
           { label: L("WA lode gold (66 drillholes, oriented structures)"), click: () => mainWindow?.webContents.send("menu", "sample:wa_gold") }, // TASKS.csv #3107
           { label: L("Macpass zinc-lead-silver, Yukon (559 drillholes, assays, bulk density)"), click: () => mainWindow?.webContents.send("menu", "sample:yk_macpass") }, // TASKS.csv #3496
@@ -1629,7 +1631,7 @@ function buildMenu() {
           { label: L("Carbo Creek, Queensland (3 drillholes, IP, ground EM)"), click: () => mainWindow?.webContents.send("menu", "sample:gsq_carbo_creek") }, // TASKS.csv #4056
           { label: L("Silvertip (9 deep drillholes, soils, streams)") + (st.silvertip === "missing" ? "…" : ""), click: () => mainWindow?.webContents.send("menu", "sample:silvertip") }, // TASKS.csv #1346
           { label: L("Harry property (37 drillholes, assays)") + (st.harry === "missing" ? "…" : ""), click: () => mainWindow?.webContents.send("menu", "sample:harry") },
-          ...(st.woodjam === "missing" ? [] : [{ label: L("Woodjam (19 drillholes, IP lines, ZTEM)"), click: () => mainWindow?.webContents.send("menu", "sample:woodjam") }]),
+          { label: L("Woodjam (19 drillholes, IP lines, ZTEM)") + (st.woodjam === "missing" ? "…" : ""), click: () => mainWindow?.webContents.send("menu", "sample:woodjam") },
           { label: L("Rouyn-Noranda, Quebec (geology, structures, 280 drillhole traces)"), click: () => mainWindow?.webContents.send("menu", "sample:qc_rouyn_noranda") }, // TASKS.csv #3107
           { label: L("WA lead-silver-zinc (99 drillholes, assays)"), click: () => mainWindow?.webContents.send("menu", "sample:wa_lead_zinc") }, // TASKS.csv #3107
           { label: L("WA palaeochannel uranium (430 drillholes, gamma log)"), click: () => mainWindow?.webContents.send("menu", "sample:wa_uranium") }, // TASKS.csv #2168

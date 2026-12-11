@@ -1,5 +1,6 @@
 // TASKS.csv #3100 — what the download dialog says about each BC sample (the server side is electron/sampleSources.js: the same reports,
-// URLs and sizes). Woodjam has no download (its ARIS package is 1.94 GB): where it is not bundled it is not offered at all.
+// URLs and sizes). TASKS.csv #4322 — Woodjam (its ARIS package is 1.94 GB) is a copy GeoStrix prepared and hosts on GitHub (hosted: the dialog
+// does not say it comes from the Province's server).
 import { t as tr } from "./i18n.js";
 
 export const BC_SAMPLE_INFO = {
@@ -8,4 +9,5 @@ export const BC_SAMPLE_INFO = {
   perk: { name: "Perk-Rocky", report: "42317", host: "apps.nrs.gov.bc.ca", bytes: 18055542,
     note: () => tr("The report's mapping layers are downloaded; the terrain (Copernicus DEM) is included in GeoStrix.") },
   silvertip: { name: "Silvertip", report: "42807", host: "apps.nrs.gov.bc.ca", bytes: 15244094, note: null },
+  woodjam: { name: "Woodjam", report: "41597", host: "github.com", bytes: 10455501, hosted: true, note: null },
 };

@@ -277,10 +277,10 @@ export default [
       { says: "The run would need about 9.4 GB of memory at its peak; this computer can spare about 6.1 GB right now. …", more: "… Use every 2nd current position or a larger cell, or close other programs. The 3D run is over this computer's free memory.", do: "Or leave a line out, then Estimate again." },
     ],
     howto: { folded: true,
-      sample: "your own IP lines",
+      sample: "Woodjam", // TASKS.csv #4322 — offered again (a download): its six IP lines are kept in the project, placed from the survey's GPS file
       steps: [
-        "No bundled sample has IP lines: in Geophysics > IP / Resistivity, load your line and its GPS file.",
-        "Choose it in Lines in this project.",
+        "File > Open Sample Project > Woodjam (it downloads first), then Geophysics > IP / Resistivity.",
+        "Choose 109N in Lines in this project.",
         "Check the pseudosection and the Line placed note.",
         "Enter the resistivity and chargeability uncertainties.",
         "Invert; read the verdicts and the Data fit residuals.",
