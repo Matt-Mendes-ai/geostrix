@@ -2,7 +2,8 @@ import { fillLanes } from "../lib/stripLanes.js"; // TASKS.csv #1254
 import { keyLayout } from "../lib/stripKeyLayout.js"; // TASKS.csv #4189
 import { isCalculatedMethod, densityLo, fitPxPerMetre, openRange, FIT_MIN_PX, FIT_MAX_PX } from "../lib/stripDensity.js"; // TASKS.csv #3558 / #3559
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, FGDC_PATTERNS, patternForUnit } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
+import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, patternForUnit } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
+import StripLogPatterns from "./StripLogPatterns.jsx"; // TASKS.csv #4320
 import { X, Download } from "./icons.js";
 import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForStructure, colorForWeathering } from "../lib/layers.js"; // weathering: #2162
 import { logFrac, valueRange, recoveryMax, alphaTick, holeStructures } from "../lib/stripTracks.js"; // TASKS.csv #1400
@@ -86,6 +87,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     return () => { live = false; };
   }, [patternsOn, patternByCode]);
   const patternOf = (v) => (patternsOn && tiles[patternByCode[v]] ? patternByCode[v] : null);
+  const lithoCodes = useMemo(() => Object.keys(patternByCode), [patternByCode]); // #4320 — a pattern set applies to every code of the project
   const [rangeFrom, setRangeFrom] = useState(initial?.rangeFrom ?? "");
   const [rangeTo, setRangeTo] = useState(initial?.rangeTo ?? "");
   const shownSymbols = [assaySymbol, ...extraSymbols].filter(Boolean).filter((s, i, a) => a.indexOf(s) === i).slice(0, 5); // #3141 — five, as the Atlas (#3024)
@@ -371,26 +373,9 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           {onAddToLayout && <button onClick={addToLayout} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("The log as drawn here, on the Layout page, with its colour tracks as a legend")}>{tr("Add to Layout")}</button>}
         </div>
         {patternsOn && litho.length > 0 && ( /* TASKS.csv #1995 — each code's pattern, and a way to change it (saved with the project's legend) */
-          <details style={{ padding: "4px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
-            <summary style={{ cursor: "pointer" }}>{tr("Lithology patterns (FGDC): which pattern each code gets")}</summary>
-            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "3px 8px", alignItems: "center", margin: "6px 0" }}>
-              {[...new Set(litho.map((r) => r.value))].map((v) => {
-                const auto = patternForUnit(v, lithoName(v), (layers.litho || []).find((r) => r.value === v && r.description)?.description);
-                const o = patternOverride?.[v]?.pattern;
-                return (
-                  <React.Fragment key={v}>
-                    <span title={lithoName(v)}>{v}{(() => { const m = meaningOf({ key: "litho" }, v, lithoName(v)); return m ? <span style={{ color: "var(--color-text-muted)" }}>{` ${m}`}</span> : null; })()}</span>{/* #2821 */}
-                    <select value={o === undefined || o === null ? "auto" : String(o)} aria-label={tr("Pattern for {code}", { code: v })} disabled={!onPatternChange} onChange={(e) => onPatternChange?.(v, e.target.value === "auto" ? null : e.target.value)} style={selStyle}>
-                      <option value="auto">{auto ? tr("Automatic: {v}", { v: `${auto} ${tr(FGDC_PATTERNS[auto])}` }) : tr("Automatic: none")}</option>
-                      <option value="">{tr("None (colour only)")}</option>
-                      {Object.entries(FGDC_PATTERNS).map(([c, n]) => <option key={c} value={c}>{`${c} ${tr(n)}`}</option>)}
-                    </select>
-                  </React.Fragment>
-                );
-              })}
-            </div>
-            <div>{tr("FGDC patterns (public domain). Automatic picks from the code, name or description; a choice is saved with the project.")}</div>
-          </details>
+            <StripLogPatterns style={{ padding: "4px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-sm)", color: "#55606e" }} allCodes={lithoCodes} override={patternOverride} onChange={(v, p) => onPatternChange?.(v, p)} rows={[...new Set(litho.map((r) => r.value))].map((v) => ({ /* TASKS.csv #4320 — the whole chart, searchable, and the user's own patterns */
+              v, colour: fill("litho", LAYER_META.litho.colorFn, v), auto: patternForUnit(v, lithoName(v), (layers.litho || []).find((r) => r.value === v && r.description)?.description),
+              label: <span title={lithoName(v)}>{v}{(() => { const m = meaningOf({ key: "litho" }, v, lithoName(v)); return m ? <span style={{ color: "var(--color-text-muted)" }}>{` ${m}`}</span> : null; })()}</span> /* #2821 */ }))} />
         )}
         {pngNote && <div role="status" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "#7a4a1f", background: "#fdf4e6", borderBottom: "1px solid #edd9b7" }}>{pngNote}</div>}
 

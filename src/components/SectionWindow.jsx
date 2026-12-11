@@ -19,7 +19,7 @@ import { sectionHeaderLayout, stackEndLabels } from "../lib/sectionHeader.js"; /
 import { signedOffset } from "../lib/sectionCorridor.js"; // TASKS.csv #1231
 import { colors, printPt, printPx, PLACED_W } from "../lib/theme.js"; // TASKS.csv #1121 — colors.planned, the planned-hole colour of every view; print scale: #1090
 import { plannedStroke, plannedDash } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
-import { loadPatternTiles, patternDefs, patternFill, sectionTilePx } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
+import { loadPatternTiles, patternDefs, patternFill, sectionTilePx, registerCustomRecipes } from "../lib/lithoPatterns.js"; // TASKS.csv #1995; recipes: #4320
 import { flushSync } from "react-dom"; // TASKS.csv #1090 — render at print size for an export, synchronously
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2210
 import { gradeText } from "../lib/gradeText.js"; // TASKS.csv #2515
@@ -148,7 +148,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // shows a sliver of a tile, so the box says to widen the holes. A per-user preference, like the hole width.
   const [patternsOn, setPatternsOnState] = useState(() => { try { return localStorage.getItem("geostrix.sectionPatterns") === "1"; } catch { return false; } });
   const setPatternsOn = (on) => { setPatternsOnState(on); try { localStorage.setItem("geostrix.sectionPatterns", on ? "1" : "0"); } catch { /* private window */ } };
-  const patternCodes = useMemo(() => [...new Set((rawData?.intervals || []).map((r) => r.pat).filter((c) => c != null))].sort(), [rawData]);
+  const patternCodes = useMemo(() => { registerCustomRecipes(rawData?.patternRecipes); /* #4320 — the user's patterns, sent with the payload */ return [...new Set((rawData?.intervals || []).map((r) => r.pat).filter((c) => c != null))].sort(); }, [rawData]);
   const [patternTiles, setPatternTiles] = useState({});
   useEffect(() => {
     if (!patternsOn || !patternCodes.length) return undefined;
