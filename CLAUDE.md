@@ -116,6 +116,10 @@ that phrasing), that's a flag this task deserves a *real* verification pass now 
   Read/Grep rather than reading it front-to-back, and lean on its extensive inline comments (many
   reference specific TASKS.csv ids) to orient before editing.
 - `src/components/*` — modals, panels, and small reusable pieces.
+- `src/help/` — the offline Help (F1). The user manual on geostrix.com (`website/help/` and `website/<lang>/help/`) is generated
+  from it by `scripts/build-manual.mjs` (TASKS.csv #4321): after any Help edit run `node scripts/build-manual.mjs` (Node only) and
+  commit the pages, or `test/manual4321.test.mjs` fails. The PDF is never committed: it is a release asset, built at each release with
+  `node scripts/build-manual.mjs --pdf --out <file>` (needs Electron) and uploaded as `GeoStrix-User-Manual.pdf`.
 - `src/lib/*.js` — pure logic: geometry/desurvey math, shapefile/GeoPackage/OMF parsing,
   reprojection, geochem stats, voxel handling, etc. These are the easiest things to unit-verify in
   plain Node before touching any UI.
