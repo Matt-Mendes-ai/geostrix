@@ -25,4 +25,6 @@ function mysqlConfig(config) {
     connectTimeout: 8000,
   };
 }
-module.exports = { DB_STATEMENT_TIMEOUT_MS, dbSsl, pgConfig, mysqlConfig };
+// TASKS.csv #4318 — see friendlyDbError (main.js): the line added to an error from a MySQL / Postgres connection on SQL Server's own port
+const sqlServerPortHint = (config) => (config && config.engine !== "mssql" && Number(config.port) === 1433 ? " — Port 1433 is SQL Server's: choose SQL Server as the engine." : "");
+module.exports = { DB_STATEMENT_TIMEOUT_MS, dbSsl, pgConfig, mysqlConfig, sqlServerPortHint };
