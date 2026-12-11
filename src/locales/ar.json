@@ -14217,7 +14217,6 @@
   "Weights of evidence over the {n} drilled cells (with a {sym} sample, in {h} holes): {d} with a sample at or over the cut-off (in {hh} holes), {m} without. Undrilled ground is not counted as barren; the posterior is the chance a hole drilled in a cell would meet the cut-off.": "أوزان الدليل على {n} خلية محفورة (فيها عينة {sym}، في {h} ثقبًا): {d} فيها عينة عند حد القطع أو فوقه (في {hh} ثقبًا)، و{m} بدونها. لا تُحسب الأرض غير المحفورة عقيمة؛ والاحتمال اللاحق هو فرصة أن يبلغ ثقب يُحفر في خلية حد القطع.",
   "Added \"{name}\" to the map, flat at elevation {z} m above the block models (no terrain or holes). Change it under Maps; values export as GeoTIFF from Raster.": "أُضيف \"{name}\" إلى الخريطة، مسطحًا عند الارتفاع {z} م فوق نماذج الكتل (بلا تضاريس ولا ثقوب). غيّره من الخرائط؛ وتُصدَّر القيم بصيغة GeoTIFF من النقطية.",
   "Added \"{name}\" to the map, flat at elevation {z} m below the deepest hole (no terrain). Change it under Maps; values export as GeoTIFF from Raster.": "أُضيف \"{name}\" إلى الخريطة مسطحًا عند منسوب {z} م أسفل أعمق ثقب (بلا تضاريس). غيّره من الخرائط؛ وتُصدَّر القيم بصيغة GeoTIFF من النقطية.",
-  "Plan view: each evidence is one value per map cell. The score ranks places in plan; the depth to drill comes from the holes and models.": "مسقط أفقي: كل دليل قيمة واحدة لكل خلية خريطة. ترتب الدرجة المواقع في المسقط؛ أما عمق الحفر فيأتي من الثقوب والنماذج.",
   "Intervals at or above the cut-off, by Best intercepts' rules (2 m dilution, no minimum), summed per hole; an assayed hole with none is 0.": "الفواصل عند حد القطع أو فوقه بقواعد أفضل التقاطعات (2 م تخفيف، بلا حد أدنى)، مجموعة لكل ثقب؛ والثقب المحلَّل بلا أي منها قيمته 0.",
   "A multiband satellite scene needs a band ratio first: make one under Maps > Spectral index and it is listed here.": "تحتاج صورة القمر الصناعي متعددة النطاقات أولًا إلى نسبة نطاقات: أنشئ واحدة من الخرائط > المؤشر الطيفي وتظهر هنا.",
   "Nothing here can be used as evidence yet: add a raster with values, map layer, surface samples, geophysics survey, block model, assays or structures.": "لا يوجد هنا بعد ما يمكن استخدامه كدليل: أضف نقطية ذات قيم أو طبقة خريطة أو عينات سطحية أو مسحًا جيوفيزيائيًا أو نموذج كتل أو تحاليل أو بنى.",
@@ -14232,7 +14231,6 @@
   "Points the other way: occurrences sit where this evidence is LOW (C/s {s}), but the card favours high, so the fuzzy score counts it against them.": "تشير في الاتجاه المعاكس: تقع المكامن حيث يكون هذا الدليل منخفضاً (C/s {s})، لكن البطاقة تفضّل المرتفع، فتحسبه الدرجة الضبابية ضدها.",
   "The score exists only within {reach} m of the holes the cards read: it ranks drilled ground, not untested targets. Add a surface evidence to score beyond them.": "لا توجد الدرجة إلا ضمن {reach} م من الثقوب التي تقرؤها البطاقات: إنها ترتب الأرض المحفورة لا الأهداف غير المختبرة. أضف دليلاً سطحياً للتقييم خارجها.",
   "Treat the score as a ranking of where to look, not a probability of a deposit. Weights rest on few points (± shown), assume independent layers, and are circular when occurrences are the drilled targets.": "اعتبر الدرجة ترتيبًا لأماكن البحث لا احتمالًا لوجود راسب. الأوزان تستند إلى نقاط قليلة (± معروض)، وتفترض طبقات مستقلة، وتصبح دائرية عندما تكون التواجدات هي الأهداف المحفورة.",
-  "Some score the same (a plateau of equal cells) and are ranked by the mean score around them: treat their order as a tie.": "بعضها بالدرجة نفسها (هضبة من خلايا متساوية) ويُرتَّب بمتوسط درجة الخلايا المحيطة بها: اعتبر ترتيبها تعادلًا.",
   "Opens Planned holes at this easting and northing; type the target elevation there, as the score is in plan with no depth. For a depth from a block model, add its card here or run Undrilled zones on its grade shell (Voxel ranges).": "يفتح الثقوب المخططة عند هذا الشرق والشمال؛ اكتب منسوب الهدف هناك، فالدرجة في المسقط ولا عمق لها. للحصول على عمق من نموذج كتل، أضف بطاقته هنا أو شغّل المناطق غير المحفورة على غلاف رتبه (نطاقات الفوكسل).",
   "\"{name}\" rests on one hole: {p}% of its cells rely on it{e}. Its uncovered parts are where the shell is least known, not where grade is expected.": "\"{name}\" يستند إلى ثقب واحد: {p}% من خلاياه تعتمد عليه{e}. أجزاؤه غير المغطاة هي حيث الغلاف أقل معرفة، لا حيث يُتوقع المحتوى.",
   "No drillholes yet: every part of a unit is undrilled. Plan holes (Targeting > Planned holes) and count them here to see what they leave untested.": "لا توجد ثقوب حفر بعد: كل جزء من الوحدة غير محفور. خطّط ثقوباً (الاستهداف > الثقوب المخططة) واحتسبها هنا لترى ما تتركه دون اختبار.",
@@ -16323,5 +16321,8 @@
   "Porphyritic rock (2nd option)": "صخر بورفيري (الخيار الثاني)",
   "Vitrophyre": "فيتروفير",
   "{n} applied": "طُبّق {n}",
-  "User manual": "دليل المستخدم"
+  "User manual": "دليل المستخدم",
+  "Plan view: each evidence is one value per map cell. Depth comes from the holes and models.": "مسقط أفقي: كل دليل قيمة واحدة لكل خلية خريطة. أما العمق فيأتي من الثقوب والنماذج.",
+  "Some score the same, ranked by the mean score around them: a tie.": "بعضها بالدرجة نفسها، مرتبة بمتوسط درجة الخلايا المحيطة بها: تعادل.",
+  "Most {sym} values are one number (a detection limit): pick another element.": "معظم قيم {sym} رقم واحد (حد الكشف): اختر عنصرًا آخر."
 }

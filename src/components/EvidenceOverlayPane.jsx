@@ -356,12 +356,20 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const src = given || sources.find((s) => s.key === key); if (!src) return; // given: #2653
     // #1449 — sample evidence starts on the medium with the most samples when there are several (changeable on the card)
     const medium = (src.kind === "element" || src.kind === "index") && media.length > 1 ? media[0] : null;
-    const pick = medium != null ? { field: "medium", value: medium, reach: reachOf(src, medium) } : src.kind === "grade" || src.kind === "pxrf" || src.kind === "numeric" ? { reach: drillReach } /* #2644 — the first values at the card's own reach */ : {};
-    const values = computeValues(src, pick);
+    let pick = medium != null ? { field: "medium", value: medium, reach: reachOf(src, medium) } : src.kind === "grade" || src.kind === "pxrf" || src.kind === "numeric" ? { reach: drillReach } /* #2644 — the first values at the card's own reach */ : {};
+    let values = computeValues(src, pick);
     if (!values) { setMsg(noGridText()); return; }
+    // TASKS.csv #4323 — Edinburgh Park's soil Au, Ag, Mo, Sb … sit at a detection limit (more than half one number, no robust z), so a card
+    // that starts on the soils had no values though the rocks and streams have them: it starts on the next medium (then all of them) that has some
+    if (medium != null && !values.some(Number.isFinite)) {
+      for (const p of [...media.slice(1).map((m) => ({ field: "medium", value: m, reach: reachOf(src, m) })), { reach: reachOf(src) }]) {
+        const v = computeValues(src, p); if (v?.some(Number.isFinite)) { pick = p; values = v; break; }
+      }
+    }
     const finite = values.filter(Number.isFinite);
-    if (!finite.length) { // #3819 — an index names why: elements missing, or with no spread
-      const why = src.kind === "index" ? indexNote(indexReport(surfaceSamples, src.ref, units), tr) : "";
+    if (!finite.length) { // #3819 — an index names why: elements missing, or with no spread; #4323 — an element too, when no sample has a robust z
+      const why = src.kind === "index" ? indexNote(indexReport(surfaceSamples, src.ref, units), tr)
+        : src.kind === "element" && !sampleValues(surfaceSamples, { kind: "element", symbol: src.ref }, units).some((q) => Number.isFinite(q.value)) ? tr("Most {sym} values are one number (a detection limit): pick another element.", { sym: src.ref }) : "";
       setMsg(tr("\"{name}\" has no values over the grid.", { name: src.label }) + (why ? ` ${why}` : "")); return;
     }
     finite.sort(); // TASKS.csv #1281 — one numeric sort of the typed copy, not a comparator sort per quantile (a third of the stall)
@@ -770,7 +778,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
             </>)}
             {drillOnly && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The score exists only within {reach} m of the holes the cards read: it ranks drilled ground, not untested targets. Add a surface evidence to score beyond them.", { reach: Math.round(drillPad) })}{/* #3348 (10) — it said all {n} holes when the grade cards read fewer */}</div>}{/* #1727 */}
             <MoreFold summary={tr("Details")} data-fine-tune="evidence-details">
-        <div style={note}>{tr("Plan view: each evidence is one value per map cell. The score ranks places in plan; the depth to drill comes from the holes and models.")}{drillZ && layers.some((l) => DRILL_KINDS.has(l.kind)) ? " " + tr("The drillhole evidence here comes from holes between {top} and {bottom} m RL.", { top: Math.round(drillZ[1]).toLocaleString(), bottom: Math.round(drillZ[0]).toLocaleString() }) : ""}</div>
+        <div style={note}>{tr("Plan view: each evidence is one value per map cell. Depth comes from the holes and models.")}{drillZ && layers.some((l) => DRILL_KINDS.has(l.kind)) ? " " + tr("The drillhole evidence here comes from holes between {top} and {bottom} m RL.", { top: Math.round(drillZ[1]).toLocaleString(), bottom: Math.round(drillZ[0]).toLocaleString() }) : ""}</div>
             <div style={note}>{tr("Fuzzy score on {v} of {n} cells (the rest lack evidence).", /* #1734 */ { v: result.nValid.toLocaleString(), n: result.n.toLocaleString() })}{result.fewMisses ? " " + tr("{h} of the {n} drilled cells hold a hole over the cut-off: weights of evidence need at least 3 without one to weigh against.", { h: result.fewMisses.hits, n: result.fewMisses.drilled }) : ""}{result.fewPoints != null ? " " + tr(result.fewPoints === 1 ? "Only {k} occurrence cell: weights of evidence need at least 3." : "Only {k} occurrence cells: weights of evidence need at least 3.", { k: result.fewPoints }) /* #1734 */ + (result.cover && result.cover.inGrid < result.cover.points ? " " + tr(result.cover.inGrid === 0 ? "All {n} occurrence point(s) lie outside this grid: choose an Area that holds them (every source, or the surface samples)." : "{m} of the {n} occurrence point(s) lie outside this grid.", { n: result.cover.points.toLocaleString(), m: (result.cover.points - result.cover.inGrid).toLocaleString() }) : result.cover && result.cover.droppedCells > 0 ? " " + tr("{d} occurrence cell(s) lie where an evidence has no value and are not used.", { d: result.cover.droppedCells.toLocaleString() }) : "") /* #2103 */ : ""}</div>
             {!result.wofe && result.wofeNone && ( /* TASKS.csv #2098 */
               <div style={{ ...note, color: "var(--color-warn-text)", marginTop: 4 }}>{tr("Weights of evidence: no card gives a weight with these {d} occurrence cells: {list}.", { d: result.wofeNone.ND, list: result.wofeNone.rows.map((r) => `${r.label} (${r.ndHere ?? 0} of them where it has a value)`).join("; ") })}</div>
@@ -849,7 +857,7 @@ function TopPlaces({ score, grid, onPlanTo, note, pBtn, posterior = false, cardP
     <div style={{ marginTop: 4 }}>
       <div style={{ color: "var(--color-text-secondary)" }}>{posterior ? tr("Highest posterior (at least {d} m apart):", { d: Math.round(5 * Math.max(grid.dx, grid.dy)) }) : tr("Highest fuzzy scores (at least {d} m apart):", { d: Math.round(5 * Math.max(grid.dx, grid.dy)) })}</div>
       {levelSet(level) && <div style={note}>{levelUsed ? tr("Read at {band} (the Level).", { band: levelBandText(level) }) : tr("The Level ({band}) was not used: none of these cards reads elevations.", { band: levelBandText(level) })}</div>}{/* #3333 */}{/* #2326 */}
-      {top.some((c) => c.tied) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Some score the same (a plateau of equal cells) and are ranked by the mean score around them: treat their order as a tie.")}</div>}{/* #2255 */}
+      {top.some((c) => c.tied) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Some score the same, ranked by the mean score around them: a tie.")}</div>}{/* #2255 */}
       {top.map((c, k) => (
         <div key={k} style={{ ...note, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", color: "var(--color-text-secondary)" }}>
           <span style={{ flex: "1 1 120px", minWidth: 0 }}>{tr("{k}. {score} at E {x}, N {y}", { k: k + 1, score: fmt(c.score, 3), x: Math.round(c.x).toLocaleString(), y: Math.round(c.y).toLocaleString() })}{c.tied ? " " + tr("(tied)") : ""}</span>
