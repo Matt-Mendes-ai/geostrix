@@ -34,7 +34,7 @@ export async function askSampleDownload(which, statusOf = sampleStatus, dispatch
 //   wa_zinc_copper 32 holes with alteration and sulphide logs, plus soils and stream sediments
 //   silvertip      9 deep holes with real logs, oriented core and assays, rock / soil / stream samples — rich, but a BC download
 //   harry          37 holes with assays (some interval layers synthesized) — a BC download
-//   woodjam        19 holes, IP and ZTEM — only where a copy exists (never downloaded)
+//   woodjam        19 holes, IP and ZTEM — a 10 MB download of the copy GeoStrix hosts (#4322)
 //   qc_rouyn_noranda  geology, 299 structures and 280 hole traces on a terrain (no logs or assays)
 //   wa_lead_zinc   99 holes with assays and SG, plain logs
 //   wa_uranium     430 shallow holes and a gamma log: a specialised flat covered deposit, and heavier
@@ -80,20 +80,21 @@ export function sampleCardsFor(mode) {
   cards.push({ id: "gsq_altia_south" });
   cards.push({ id: "gsq_black_mountain" });
   cards.push({ id: "gsq_carbo_creek" });
-  // #3100 — a BC sample not on this computer says it downloads first (its title: from where, how big); Woodjam is not offered then
+  // #3100 — a BC sample not on this computer says it downloads first (its title: from where, how big); #4322 Woodjam (hosted) keeps "Open
+  // Woodjam": its row's download size says it, and its dialog where from
   // TASKS.csv #4094 — a row's tooltip is its name: what the long titles said (what the sample holds, where it is from, what to try) is the table's own columns and the source line below it
   for (const c of cards) c.title = tr("Open {name}", { name: SAMPLE_CONTENTS[c.id]?.name || c.id });
-  for (const c of cards) { const info = BC_SAMPLE_INFO[c.id]; if (info && missing(c.id)) { c.title = tr("Not included in the installer (BC's terms): downloads report {report}'s data from BC's public servers ({size} MB) after asking, converts it on this computer and keeps it.", { report: info.report, size: Math.round(info.bytes / 1048576) }); } } // the dialog's sizes (MB of 2^20 bytes)
+  for (const c of cards) { const info = BC_SAMPLE_INFO[c.id]; if (info && !info.hosted && missing(c.id)) { c.title = tr("Not included in the installer (BC's terms): downloads report {report}'s data from BC's public servers ({size} MB) after asking, converts it on this computer and keeps it.", { report: info.report, size: Math.round(info.bytes / 1048576) }); } } // the dialog's sizes (MB of 2^20 bytes)
   // TASKS.csv #3192 — ranked from the most useful to the least (SAMPLE_RANK); the mapping samples lead on Surface Geology (#3107), by id,
   // so a sample added later is not dropped from either list (an id not ranked goes last)
   const rank = (c) => { const i = SAMPLE_RANK.indexOf(c.id); return i < 0 ? SAMPLE_RANK.length : i; };
   const ranked = cards.map((c, i) => [c, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([c]) => c);
   const lead = SURFACE_LEAD.map((id) => ranked.find((c) => c.id === id)).filter(Boolean);
   const ordered = mode === "surface" ? [...lead, ...ranked.filter((c) => !lead.includes(c))] : ranked;
-  return ordered.filter((c) => !(c.id === "woodjam" && missing("woodjam")));
+  return ordered;
 }
 
-// TASKS.csv #3100 — the BC samples are not in the installer (BC's terms): downloaded on first opening (Woodjam is not offered there)
+// TASKS.csv #3100 — the BC samples are not in the installer (BC's terms): downloaded on first opening (Woodjam since #4322, from GitHub)
 // TASKS.csv #3192 — the samples in SAMPLE_RANK's order (the BC downloads together, where Silvertip ranks); #2829 Blake River, #3107 the
 // open samples, #3100 the BC downloads
 // TASKS.csv #3541 — one line per sample (the empty state shows it with its line breaks), not fifteen descriptions run together; the Macpass credit stays on its own sample's line
@@ -124,7 +125,7 @@ SOURCE_LINE.harry = SOURCE_LINE.perk = SOURCE_LINE.silvertip;
 SOURCE_LINE.woodjam = () => tr("Woodjam (BC assessment report 41597): 19 diamond holes from 2023, six IP lines and the ZTEM 3D inversion — nothing synthesized.");
 export const sampleSource = (id) => (SOURCE_LINE[id] ? SOURCE_LINE[id]() : "");
 // the whole list at once (the order of the old footnote), for the tests and the licence page
-export const sampleFootnote = () => [tr("No data of your own yet? Try a sample project."), ...["wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "gsq_edinburgh_park", "gsq_cloncurry", "gsq_altia_south", "gsq_black_mountain", "gsq_carbo_creek", "silvertip", "qc_rouyn_noranda", "wa_lead_zinc", "wa_uranium", "mount_raymond", "fi_lapland", "blake", "osborne", "geomet"].map(sampleSource)].join("\n");
+export const sampleFootnote = () => [tr("No data of your own yet? Try a sample project."), ...["wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "gsq_edinburgh_park", "gsq_cloncurry", "gsq_altia_south", "gsq_black_mountain", "gsq_carbo_creek", "silvertip", "woodjam", "qc_rouyn_noranda", "wa_lead_zinc", "wa_uranium", "mount_raymond", "fi_lapland", "blake", "osborne", "geomet"].map(sampleSource)].join("\n");
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // TASKS.csv #4094 (Matt, 2026-11-25: "better organize them", chose "the list") — what each sample really holds, for the empty 3D View's table. The six icons are
@@ -143,8 +144,8 @@ export const SAMPLE_CONTENTS = {
   wa_iron: { name: "WA iron", style: "iron", dir: "wa_iron", mb: 1, has: { holes: { files: ["collars.csv"], n: 147 }, assays: { files: ["assays.csv"], n: 4157 }, geophysics: { files: ["tmi_80m.tif", "logs.csv"] } }, facts: [["holes", 147], ["logs"], ["densityGamma"], ["magnetics"]] },
   wa_zinc_copper: { name: "WA zinc-copper", style: "volcanic", dir: "wa_zinc_copper", mb: 0.2, has: { holes: { files: ["collars.csv"], n: 32 }, assays: { files: ["assays.csv"], n: 1550 }, surface: { files: ["soils.csv", "streams.csv"], n: 157 } }, facts: [["holes", 32], ["assays"], ["soilsStreams", 203]] },
   silvertip: { name: "Silvertip", style: "agpbzn", dir: "silvertip", mb: 1.1, has: { holes: { files: ["collars.csv"], n: 9 }, assays: { files: ["assays.csv"], n: 1339 }, geophysics: { files: ["magsusc.csv"] }, surface: { files: ["rocks.csv", "soils.csv", "streams.csv"] } }, facts: [["deepHoles", 9], ["assays"], ["surfaceSamples", 606]] },
-  // Woodjam is offered only where a copy exists (it is never downloaded: its ARIS package is 1.94 GB); its size is the copy's, not listed
-  woodjam: { name: "Woodjam", style: "ipZtem", dir: "woodjam", mb: null, has: { holes: { files: ["collars.csv"], n: 19 }, assays: { files: ["assays.csv"] }, geophysics: { files: ["ztem_inversion_2023.omf"] } }, facts: [["holes", 19], ["assays"], ["ipLines", 6], ["ztem"]] },
+  // #4322 — Woodjam is downloaded from the copy GeoStrix hosts (its ARIS package is 1.94 GB): 12.2 MB on disk, a 10 MB download
+  woodjam: { name: "Woodjam", style: "ipZtem", dir: "woodjam", mb: 12.2, has: { holes: { files: ["collars.csv"], n: 19 }, assays: { files: ["assays.csv"] }, geophysics: { files: ["ztem_inversion_2023.omf"] } }, facts: [["holes", 19], ["assays"], ["ipLines", 6], ["ztem"]] },
   harry: { name: "Harry", style: "gold", dir: "harry_property", mb: 0.6, has: { holes: { files: ["collars.csv"], n: 37 }, assays: { files: ["assay_wide.csv"], n: 6297 } }, facts: [["holes", 37], ["assays"]] },
   qc_rouyn_noranda: { name: "Rouyn-Noranda", style: "camp", dir: "qc_rouyn_noranda", mb: 0.7, has: { holes: { files: ["collars.csv"], n: 280, traces: true }, mapping: { files: ["geology.zip"] }, terrain: { files: ["terrain_cdem_30m.tif"] } }, facts: [["structures", 299], ["traces", 280], ["geology"]] },
   wa_lead_zinc: { name: "WA lead-zinc", style: "carbonate", dir: "wa_lead_zinc", mb: 0.7, has: { holes: { files: ["collars.csv"], n: 99 }, assays: { files: ["assays.csv"], n: 5970 } }, facts: [["holes", 99], ["assays"], ["sg"]] },

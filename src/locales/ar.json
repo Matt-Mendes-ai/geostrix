@@ -16324,5 +16324,7 @@
   "User manual": "دليل المستخدم",
   "Plan view: each evidence is one value per map cell. Depth comes from the holes and models.": "مسقط أفقي: كل دليل قيمة واحدة لكل خلية خريطة. أما العمق فيأتي من الثقوب والنماذج.",
   "Some score the same, ranked by the mean score around them: a tie.": "بعضها بالدرجة نفسها، مرتبة بمتوسط درجة الخلايا المحيطة بها: تعادل.",
-  "Most {sym} values are one number (a detection limit): pick another element.": "معظم قيم {sym} رقم واحد (حد الكشف): اختر عنصرًا آخر."
+  "Most {sym} values are one number (a detection limit): pick another element.": "معظم قيم {sym} رقم واحد (حد الكشف): اختر عنصرًا آخر.",
+  "From BC's public assessment report {report}, prepared for GeoStrix; kept on this computer once downloaded.": "من تقرير التقييم العام {report} لكولومبيا البريطانية، وقد أُعدّ لـ GeoStrix؛ ويُحفظ على هذا الحاسوب بعد تنزيله.",
+  "Downloaded from {host} ({size} MB).": "يُنزَّل من {host} ({size} ميغابايت)."
 }

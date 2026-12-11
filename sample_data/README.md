@@ -36,7 +36,8 @@ GeoStrix's samples from BC's public assessment reports are no longer in this rep
 copyright terms do not let GeoStrix redistribute assessment-report data. Harry (report 37584), Perk-Rocky (42317) and
 Silvertip (42807) are downloaded from the Province's public servers the first time they are opened in the app, after it
 says where from and how big, and are converted on the computer with the same code that built them
-(`electron/sampleSources.js`). Woodjam (41597) is not offered: its data package is 1.94 GB. `perk_rocky/` keeps only
+(`electron/sampleSources.js`). Woodjam's (41597) data package is 1.94 GB, so the app downloads a copy GeoStrix prepared with
+`scripts/samples/build-woodjam.mjs` and hosts on its GitHub releases (TASKS.csv #4322). `perk_rocky/` keeps only
 its Copernicus terrain, which GeoStrix may share.
 
 ## `synthetic_geophysics/` — simulated geophysics

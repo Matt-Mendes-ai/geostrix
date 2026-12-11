@@ -16324,5 +16324,7 @@
   "User manual": "Manual de usuario",
   "Plan view: each evidence is one value per map cell. Depth comes from the holes and models.": "Vista en planta: cada evidencia es un valor por celda del mapa. La profundidad viene de los sondajes y modelos.",
   "Some score the same, ranked by the mean score around them: a tie.": "Algunas puntúan igual, ordenadas por el puntaje medio de las celdas vecinas: un empate.",
-  "Most {sym} values are one number (a detection limit): pick another element.": "La mayoría de los valores de {sym} son un mismo número (un límite de detección): elija otro elemento."
+  "Most {sym} values are one number (a detection limit): pick another element.": "La mayoría de los valores de {sym} son un mismo número (un límite de detección): elija otro elemento.",
+  "From BC's public assessment report {report}, prepared for GeoStrix; kept on this computer once downloaded.": "Del informe de evaluación público de BC {report}, preparado para GeoStrix; se guarda en esta computadora una vez descargado.",
+  "Downloaded from {host} ({size} MB).": "Se descarga de {host} ({size} MB)."
 }

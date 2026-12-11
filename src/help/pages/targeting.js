@@ -272,11 +272,11 @@ export default [
       { says: "The range holds 3 separate bodies, all in this shell: tick Largest body only for the main one.", do: "Tick Largest body only and make the shell again." },
     ],
     howto: {
-      sample: "WA lode gold",
+      sample: "Woodjam", // TASKS.csv #4322 — back on the ZTEM inversion (Woodjam is offered again, as a download)
       steps: [
-        "File > Open Sample Project > WA lode gold.",
-        "Switch to Advanced. Estimate Au into a block model (3D Modelling > Estimation), then open Targeting > Voxel ranges.",
-        "Raise Min to a grade you would follow up; watch the cell count.",
+        "File > Open Sample Project > Woodjam (it downloads first).",
+        "Switch to Advanced, then Targeting > Voxel ranges.",
+        "On the ZTEM inversion, raise Min to keep the most conductive cells; watch the cell count.",
         "Tick Largest body only and press Shell at this range; read the notice.",
         "Open Planned holes: the checks give each hole's metres in the band.",
       ],
