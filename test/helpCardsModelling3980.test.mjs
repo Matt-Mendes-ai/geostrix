@@ -88,12 +88,12 @@ test("the card draws: the picture, the cautions, the Cover chip as plain text, a
   const More = ({ text }) => (text ? React.createElement("details", null, text) : null);
   const html = (id) => renderToStaticMarkup(React.createElement(CardPage, { page: pageById(id), onOpen() {}, pageExists: (x) => !!pageById(x), More, backButton: null, related: null }));
   const is = html("implicit-surface");
-  assert.match(is, /data-help-picture="support"/);
+  assert.match(is, /role="img" aria-label="In section: a dot where the unit starts below a younger one/); // TASKS.csv #4520 — its own figure
   assert.match(is, /data-help-chip="stratigraphic-stack"/);
   assert.match(is, /Model &gt; Cover and weathering/);
   assert.equal((is.match(/data-help-chip="/g) || []).length, 1, "the Cover route is not a link: no page of its own");
   assert.doesNotMatch(is, /<details[^>]* open/);
-  assert.equal((is.match(/<li [^>]*><svg/g) || []).length, 2, "two cautions, each with its icon");
+  assert.equal((is.match(/<li [^>]*><svg/g) || []).length, 1, "one caution, the protective one, with its icon"); // TASKS.csv #4519
   const ge = html("grade-estimation");
   assert.equal((ge.match(/<li [^>]*><svg/g) || []).length, 4, "four protective cautions in view");
   const ms = html("model-settings");
