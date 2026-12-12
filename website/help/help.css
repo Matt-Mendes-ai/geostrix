@@ -124,6 +124,17 @@
 .manual ol.screens { list-style: none; padding: 0; counter-reset: sc; }
 .manual ol.screens > li { counter-increment: sc; margin: 0 0 18px; }
 .manual ol.screens > li h3::before { content: counter(sc) ". "; color: var(--link); }
+.manual .keys-head { font-size: 15px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; text-transform: none; }
+.manual dl.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.manual dl.keys > div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; }
+.manual dl.keys dt { font-weight: 700; }
+.manual dl.keys dd { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
+.manual ol.strip { list-style: none; counter-reset: sp; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; padding: 0; margin: 12px 0 14px; }
+.manual ol.strip > li { counter-increment: sp; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); padding: 8px 10px; font-size: 15px; line-height: 1.35; }
+.manual ol.strip > li::before { content: counter(sp); font-weight: 700; color: var(--link); margin-inline-end: 6px; }
+.manual details.fold { margin: 8px 0 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.manual details.fold > summary { cursor: pointer; font-weight: 600; font-size: 16px; padding: 4px 0; }
+.manual details.fold[open] > summary { margin-bottom: 6px; }
 .manual .related { color: var(--muted); font-size: 16px; margin-top: 14px; }
 .manual .side + .body figure.shot { margin: 8px 0 16px; }
 .manual ol.steps2 { list-style: none; counter-reset: st; padding: 0; margin: 0 0 18px; }
@@ -154,8 +165,10 @@
 .manual .s13y5byg { fill:var(--color-tier-advanced-bg);stroke:var(--color-border); }
 .manual .s1459j9s { fill:var(--color-accent);fill-opacity:0.6;stroke:none;stroke-width:1; }
 .manual .s14gl4j7 { fill:url(#hpreproject-layert); }
+.manual .s14iqrtt { fill:url(#hpomffl); }
 .manual .s14oo4up { fill:url(#hpexplicit-surfacer); }
 .manual .s14rp0z5 { fill:#c0504d; }
+.manual .s14rp2uz { fill:none;stroke:var(--color-text-muted);stroke-width:0.7;stroke-opacity:0.5; }
 .manual .s15802n9 { background:var(--color-bg);border:1px solid var(--color-border); }
 .manual .s15g6n1s { fill:url(#hpexplicit-surfacehatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .s15jigwu { fill:url(#hpgrade-tonnageam);stroke:var(--color-text-muted);stroke-width:1; }
@@ -223,6 +236,8 @@
 .manual .s1iv36oy { stroke:var(--color-text-muted); }
 .manual .s1iyk98h { fill:url(#hpfdem-1dr); }
 .manual .s1j2rdx4 { fill:url(#hpimplicit-surfaceh); }
+.manual .s1jakmqe { fill:url(#hpplanned-drillholesfm);stroke:var(--color-text-muted);stroke-width:1; }
+.manual .s1jf206y { stroke:var(--color-danger-solid);stroke-width:2.6;stroke-linecap:round; }
 .manual .s1jgvncf { background:var(--color-tier-basic);border-radius:999px; }
 .manual .s1ji09qx { fill:url(#hpmag-grav-inversionl); }
 .manual .s1jirpch { fill:url(#hpmag-grav-inversiont); }
@@ -261,6 +276,7 @@
 .manual .s1qvgzsn { background:none;border-top:2px dashed var(--color-text);height:0;margin-top:6px; }
 .manual .s1r9vg63 { fill:url(#hpmag-grav-inversionr); }
 .manual .s1rqaai2 { fill:var(--color-bg-subtle);stroke:var(--color-border); }
+.manual .s1s06x0a { fill:url(#hpgrade-shellfam);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1sb9ig5 { fill:var(--color-info);fill-opacity:0.3220022458282223;stroke:none;stroke-width:1; }
 .manual .s1sc2f87 { fill:none;fill-opacity:1;stroke:var(--color-text);stroke-width:0.6; }
 .manual .s1sdxtd { fill:var(--color-accent);fill-opacity:1;stroke:none;stroke-width:1; }
@@ -270,14 +286,20 @@
 .manual .s1szu9hq { fill:url(#hpimplicit-surfacer); }
 .manual .s1tot1lu { display:block;max-height:96px; }
 .manual .s1tvcfjl { fill:var(--color-info);fill-opacity:0.3189767688158994;stroke:none;stroke-width:1; }
+.manual .s1tw0zd8 { fill:none;stroke:var(--color-info);stroke-width:1.4; }
 .manual .s1txg34y { fill:var(--color-accent);fill-opacity:0.273;stroke:none;stroke-width:1; }
+.manual .s1u3fdub { fill:url(#hpomffr); }
 .manual .s1ufvfz0 { fill:var(--color-tier-basic-bg);stroke:var(--color-border); }
+.manual .s1ui7b9q { fill:url(#hppoint-surveyfl); }
 .manual .s1ul5jw5 { fill:url(#hpmag-grav-inversionh); }
 .manual .s1usnr0z { fill:var(--color-tier-basic);fill-opacity:0.78;stroke:var(--color-tier-basic);stroke-width:1.2; }
 .manual .s1uy6390 { fill:var(--color-info);fill-opacity:0.3805998290789603;stroke:none;stroke-width:1; }
+.manual .s1v4d3y7 { fill:url(#hpgrade-shellfbm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1vdskik { fill:url(#hpgrade-estimationt); }
 .manual .s1vek044 { fill:url(#hpgrade-estimationl); }
+.manual .s1vg86dj { stroke:var(--color-text-muted);stroke-width:0.7;stroke-opacity:0.45; }
 .manual .s1vgjbme { direction:ltr; }
+.manual .s1vgwgh4 { stroke:var(--color-text-muted);stroke-width:0.7;stroke-opacity:0.35; }
 .manual .s1vjxc0i { fill:var(--color-text-muted);fill-opacity:0.32;stroke:none;stroke-width:1; }
 .manual .s1vkstpg { display:grid;grid-template-columns:repeat(auto-fill, minmax(96px, 1fr));gap:6px;list-style:none;padding:0;margin:0; }
 .manual .s1vvmpsh { fill:var(--color-accent);fill-opacity:0.3;stroke:none;stroke-width:1; }
@@ -287,6 +309,7 @@
 .manual .s1wt9x7d { border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg-subtle);padding:6px 8px;font-size:var(--font-size-sm);color:var(--color-text);line-height:1.3; }
 .manual .s1x0u72e { fill:var(--color-accent);fill-opacity:0.192;stroke:none;stroke-width:1; }
 .manual .s1x38cyg { fill:none;fill-opacity:1;stroke:var(--color-text);stroke-width:1.6; }
+.manual .s1xd6md9 { fill:url(#hpomffh); }
 .manual .s1xf91xq { fill:url(#hpgeology-mapt); }
 .manual .s1xpxwpg { fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke:var(--color-text); }
 .manual .s1xsnyqb { fill:url(#hptem-linesr); }
@@ -302,8 +325,10 @@
 .manual .s3t0fdn { fill:var(--color-tier-basic);fill-opacity:0.22;stroke:none;stroke-width:1; }
 .manual .s3vuvri { fill:url(#hpundrilled-zonesl); }
 .manual .s4aymwy { fill:var(--color-danger-solid);fill-opacity:0.5;stroke:none;stroke-width:1; }
+.manual .s4p4gbp { fill:none;stroke:var(--color-danger-solid);stroke-width:1.4; }
 .manual .s4qke5b { fill:var(--color-accent);fill-opacity:0.8174954128971124;stroke:none;stroke-width:1; }
 .manual .s4vpoy3 { fill:url(#hpreproject-layerl); }
+.manual .s52i5ft { fill:url(#hpomfft); }
 .manual .s5owcbh { background:none;border-inline-end:3px solid var(--color-tier-basic);border-top:2px solid var(--color-tier-basic);border-bottom:2px solid var(--color-tier-basic); }
 .manual .s60z31j { fill:var(--color-accent);fill-opacity:0.29000000000000004;stroke:none;stroke-width:1; }
 .manual .s64r9gd { fill:url(#hpgeotiff-gxfh); }
@@ -380,11 +405,13 @@
 .manual .sm68v6i { stop-color:var(--color-bg);stop-opacity:1; }
 .manual .sm6gclx { background:var(--color-text-muted);opacity:0.3; }
 .manual .sm71od5 { fill:var(--color-accent);fill-opacity:0.8999999999999999;stroke:none;stroke-width:1; }
+.manual .smcwhy1 { fill:url(#hpimport-drillholesfm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .smnigx8 { fill:none;stroke:var(--color-tier-basic);stroke-width:1.2;stroke-dasharray:2 1.5; }
 .manual .smv019f { fill:url(#hpdcipr); }
 .manual .sn163sl { display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px; }
 .manual .sn5e847 { fill:var(--color-accent);fill-opacity:0.885;stroke:none;stroke-width:1; }
 .manual .sn5nqwz { background:repeating-linear-gradient(45deg, var(--color-text-muted) 0 1.2px, var(--color-bg) 1.2px 4px); }
+.manual .snauy24 { fill:url(#hppoint-surveyfr); }
 .manual .sno4xy9 { fill:url(#hpgrade-shelll); }
 .manual .snofdh2 { fill:url(#hpgrade-shellhatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .so24hxr { fill:var(--color-accent);fill-opacity:0.3075;stroke:none;stroke-width:1; }
@@ -394,6 +421,7 @@
 .manual .sotqc47 { fill:var(--color-accent);fill-opacity:0.5;stroke:none;stroke-width:1; }
 .manual .sp152fq { fill:var(--color-text);fill-opacity:0.85;stroke:none;stroke-width:1; }
 .manual .sp7q4mm { fill:var(--color-danger-solid);fill-opacity:0.32;stroke:none;stroke-width:1; }
+.manual .sp8i4jr { fill:var(--color-info);fill-opacity:1;stroke:none;stroke-width:1; }
 .manual .spiz578 { fill:var(--color-tier-basic);fill-opacity:0.18;stroke:none;stroke-width:1; }
 .manual .sprq93n { stroke:var(--color-text-muted);stroke-width:1.2; }
 .manual .spzctwy { fill:var(--color-tier-basic);fill-opacity:1;stroke:none;stroke-width:1; }
@@ -409,6 +437,7 @@
 .manual .sskv0xc { fill:var(--color-info);fill-opacity:0.95;stroke:var(--color-bg);stroke-width:0.6; }
 .manual .ssoeay4 { fill:var(--color-accent);fill-opacity:0.46499999999999997;stroke:none;stroke-width:1; }
 .manual .ssxk0gt { fill:none;fill-opacity:1;stroke:var(--color-text);stroke-width:2; }
+.manual .st17yx1 { stroke:var(--color-info);stroke-width:2.6;stroke-linecap:round; }
 .manual .stdkjkd { font-size:var(--font-size-sm);fill:var(--color-text); }
 .manual .stves2p { fill:var(--color-accent);fill-opacity:0.6320261327379145;stroke:none;stroke-width:1; }
 .manual .stz2qeu { fill:var(--color-text-muted);fill-opacity:0.43;stroke:none;stroke-width:1; }
@@ -416,15 +445,19 @@
 .manual .suh1a02 { fill:var(--color-tier-basic);fill-opacity:0.95;stroke:var(--color-bg);stroke-width:1.2; }
 .manual .suwpjg { fill:var(--color-bg);stroke:var(--color-border); }
 .manual .suxcj5u { display:grid;gap:6px; }
+.manual .sv1yovq { fill:url(#hppoint-surveyft); }
 .manual .svpmkj0 { fill:url(#hpundrilled-zonesr); }
 .manual .sw5loj8 { stroke:var(--color-danger-solid);stroke-width:4;stroke-linecap:round; }
 .manual .swg0fuw { fill:var(--color-danger-solid);fill-opacity:0.08;stroke:var(--color-danger-solid);stroke-width:1.4;stroke-dasharray:4 3; }
+.manual .swnwlfs { stroke:var(--color-text);stroke-width:2.6;stroke-linecap:round; }
 .manual .swsyui2 { font-size:var(--font-size-xs);fill:var(--color-text-muted); }
 .manual .swvs537 { stroke:var(--color-text);stroke-width:1.4; }
 .manual .swwak28 { fill:url(#hpalteration-modellingt); }
 .manual .sx0o9vq { fill:url(#hpreproject-filet); }
 .manual .sx1fpha { fill:url(#hpreproject-filel); }
 .manual .sx4e0ay { fill:var(--color-info);fill-opacity:0.3058111796289837;stroke:none;stroke-width:1; }
+.manual .sx7xtmq { fill:url(#hppoint-surveyfh); }
+.manual .sxhhcmi { fill:var(--color-tier-basic);fill-opacity:0.16;stroke:none;stroke-width:1; }
 .manual .sxnoo8i { fill:var(--color-accent);fill-opacity:0.4;stroke:none;stroke-width:1; }
 .manual .sxz0fjq { fill:url(#hpgeology-mapl); }
 .manual .sy376fh { fill:var(--color-accent);fill-opacity:0.7;stroke:none;stroke-width:1; }
@@ -457,6 +490,8 @@
 .book figure.shot img { max-width: 100%; max-height: 120mm; width: auto; box-shadow: none; }
 .book a { color: inherit; text-decoration: none; }
 .book .pager, .book .actions { display: none; }
+.book details.fold > summary { list-style: none; break-after: avoid; }
+.book details.fold > summary::-webkit-details-marker { display: none; }
 .book .cover { height: 270mm; overflow: hidden; break-after: page; color: #fff; padding: 70mm 30mm 0; box-sizing: border-box; }
 .book .cover h1 { font-size: 54pt; margin: 14pt 0 0; color: #fff; }
 .book .cover h1 span { color: #e8901a; }

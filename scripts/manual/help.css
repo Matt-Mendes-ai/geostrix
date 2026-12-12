@@ -61,6 +61,17 @@
 .manual ol.screens { list-style: none; padding: 0; counter-reset: sc; }
 .manual ol.screens > li { counter-increment: sc; margin: 0 0 18px; }
 .manual ol.screens > li h3::before { content: counter(sc) ". "; color: var(--link); }
+.manual .keys-head { font-size: 15px; margin: 16px 0 6px; color: var(--muted); font-weight: 600; text-transform: none; }
+.manual dl.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.manual dl.keys > div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; }
+.manual dl.keys dt { font-weight: 700; }
+.manual dl.keys dd { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
+.manual ol.strip { list-style: none; counter-reset: sp; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; padding: 0; margin: 12px 0 14px; }
+.manual ol.strip > li { counter-increment: sp; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); padding: 8px 10px; font-size: 15px; line-height: 1.35; }
+.manual ol.strip > li::before { content: counter(sp); font-weight: 700; color: var(--link); margin-inline-end: 6px; }
+.manual details.fold { margin: 8px 0 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.manual details.fold > summary { cursor: pointer; font-weight: 600; font-size: 16px; padding: 4px 0; }
+.manual details.fold[open] > summary { margin-bottom: 6px; }
 .manual .related { color: var(--muted); font-size: 16px; margin-top: 14px; }
 .manual .side + .body figure.shot { margin: 8px 0 16px; }
 .manual ol.steps2 { list-style: none; counter-reset: st; padding: 0; margin: 0 0 18px; }
@@ -97,6 +108,8 @@
 .book figure.shot img { max-width: 100%; max-height: 120mm; width: auto; box-shadow: none; }
 .book a { color: inherit; text-decoration: none; }
 .book .pager, .book .actions { display: none; }
+.book details.fold > summary { list-style: none; break-after: avoid; }
+.book details.fold > summary::-webkit-details-marker { display: none; }
 .book .cover { height: 270mm; overflow: hidden; break-after: page; color: #fff; padding: 70mm 30mm 0; box-sizing: border-box; }
 .book .cover h1 { font-size: 54pt; margin: 14pt 0 0; color: #fff; }
 .book .cover h1 span { color: #e8901a; }
