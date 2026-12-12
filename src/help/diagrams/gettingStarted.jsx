@@ -8,7 +8,6 @@ import { t as tr } from "../../lib/i18n.js";
 const svgText = (size = "sm") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
 const muted = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
 const ltr = { direction: "ltr" };
-const ink = { stroke: "var(--color-text)" };
 const box = { fill: "var(--color-bg-subtle)", stroke: "var(--color-border)" };
 
 // an arrow from (x1, y1) to (x2, y2) with a small head at the end
