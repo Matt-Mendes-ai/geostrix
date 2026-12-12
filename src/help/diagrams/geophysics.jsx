@@ -302,13 +302,13 @@ function ternaryCells(n) {
   return out;
 }
 
-// G13 (#4405) — the EM chooser: which of the four buttons opens which file
+// G13 (#4405) — the EM chooser; #4608 — each button, the data it takes and what you get (the page's chips link each button's page)
 function EmChooser() {
-  return <Table cols={[tr("Your EM data"), tr("Button")]} rows={[
-    [tr("Ground or airborne TEM lines"), tr("TEM line data")],
-    [tr("Downhole TEM or PEM"), tr("Borehole EM")],
-    [tr("DUALEM or GEM-2 soundings"), tr("FDEM 1D")],
-    [tr("One TEM channel in a table"), tr("Point survey")],
+  return <Table cols={[tr("Button"), tr("Your EM data"), tr("You get")]} rows={[
+    [tr("TEM line data"), tr("Ground or airborne TEM lines"), tr("Decays, tau map, 1D models")],
+    [tr("Borehole EM"), tr("Downhole TEM or PEM"), tr("Profiles down each hole")],
+    [tr("FDEM 1D"), tr("DUALEM or GEM-2 soundings"), tr("Conductivity with depth")],
+    [tr("TEM: one channel as points…"), tr("One TEM channel in a table"), tr("A point survey to grid")],
   ]} />;
 }
 

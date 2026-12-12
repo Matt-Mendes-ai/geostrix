@@ -47,7 +47,7 @@ test("the protective cautions are in view (1D depths, one model of many, depth o
   assert.match(cautions("tem-lines"), /presets are approximate, not the real waveform/);
   assert.match(cautions("terrain"), /in forest it reads the canopy top/);
   assert.match(cautions("terrain"), /do not move the collars/);
-  assert.match(cautions("em-surveys"), /1d model is wrong under a 3d conductor/);
+  assert.equal(cautions("em-surveys"), "", "#4608: the chooser inverts nothing; the 1D caution is on TEM line data and FDEM 1D"); assert.match(cautions("fdem-1d"), /1d/);
   assert.match(cautions("gravity"), /observed gravity is not an anomaly yet/);
   assert.match(cautions("radiometrics"), /a surface signal, not a rock map/);
   assert.match(cautions("omf"), /omf v2 files are not read/);
@@ -66,7 +66,7 @@ test("'Use instead' chips: the plan's routes, each a link to a page that exists 
   assert.deepEqual(to("block-models"), ["point-survey", "mag-grav-inversion", "omf"]);
   assert.deepEqual(to("mag-grav-inversion"), ["block-models", "downhole-logs"], "#4571: the downhole log chip is a link");
   assert.deepEqual(to("dcip"), ["block-models"]);
-  assert.deepEqual(to("em-surveys"), ["tem-lines", "fdem-1d", "mt-soundings"], "the chooser: three links");
+  assert.deepEqual(to("em-surveys"), ["tem-lines", "borehole-em", "fdem-1d", "point-survey"], "#4608: the chooser, its four buttons, each a link");
   assert.deepEqual(to("omf"), ["block-models"]);
   assert.deepEqual(to("mt-soundings"), ["block-models"]);
   for (const id of GEO) for (const x of pageById(id).instead || []) if (x.page) assert.ok(pageById(x.page), `${id}: ${x.page}`);

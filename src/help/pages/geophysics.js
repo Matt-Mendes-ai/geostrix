@@ -210,30 +210,24 @@ export default [
     id: "em-surveys",
     area: "Geophysics",
     title: "Electromagnetic surveys (EM)",
-    // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
+    // TASKS.csv #3981 — the card (#3967's plan, section 8); #4608 — a chooser: the line, the four choices once (the chips link each page), the
+    // table of what each takes and gives; the 1D caution stays on TEM line data and FDEM 1D, the pages that invert
     line: "Picks the kind of EM survey to read. EM maps conductors.",
-    picture: { diagram: "geoEmChooser", alt: "A table: the kind of EM data you have, and the button of the EM chooser that opens it." }, // TASKS.csv #4405
+    picture: { diagram: "geoEmChooser", alt: "A table: each button of the EM chooser, the data it takes and what you get." }, // TASKS.csv #4405, #4608
     shot: { src: "geophysics/em-chooser.webp", alt: "The EM chooser: 1, TEM line data; 2, Borehole EM; 3, FDEM 1D; 4, TEM: one channel as points." }, // TASKS.csv #4609 — captured from a test Electron on the bundled sample
-    cautions: ["A 1D model is wrong under a 3D conductor."],
-    instead: [{ text: "Time-domain lines", to: "TEM line data", page: "tem-lines" }, { text: "Ground loop-loop", to: "FDEM 1D", page: "fdem-1d" }, { text: "MT / AMT", to: "its own button", page: "mt-soundings" }],
-    keys: ["TEM line data: channels, decays, decay constant…", "Borehole EM…", "FDEM 1D: ground loop-loop (DUALEM, GEM-2)…"],
+    cautions: [],
+    instead: [{ text: "Time-domain lines", to: "TEM line data", page: "tem-lines" }, { text: "Downhole TEM, PEM", to: "Borehole EM", page: "borehole-em" }, { text: "Loop-loop soundings", to: "FDEM 1D", page: "fdem-1d" }, { text: "One channel in a table", to: "Point survey", page: "point-survey" }], // #4608: the chooser, each choice a link
     strip: ["Open Altia South", "EM", "Borehole EM…"],
     summary: "Picks the kind of EM survey to read. EM maps conductors: massive sulphide, graphite, clay, salt water.",
-    more: "EM measures how well the ground conducts electricity. A 1D model assumes flat-lying layers: under a plate or a pipe it is wrong in place and value. Time-domain (TEM) line data opens in TEM line data (every channel along a line, the decay at a station, the decay constant mapped); frequency-domain loop-loop soundings (DUALEM, GEM-2, or an Aarhus Workbench export) open in FDEM 1D.",
-    notFor: [], // TASKS.csv #4546: both said by the caution and Use instead
-    fields: [
-      { name: "TEM line data: channels, decays, decay constant…", gist: "time-domain lines", what: "Time-domain EM lines (SkyTEM, Workbench or Geosoft .xyz, CSV): channels, decays, the decay constant mapped." },
-      { name: "Borehole EM…", gist: "downhole TEM and PEM", what: "Downhole time-domain EM (Maxwell and SMARTem tables, Crone PEM): the channels down each hole and the decay at a depth." },
-      { name: "FDEM 1D: ground loop-loop (DUALEM, GEM-2)…", gist: "conductivity with depth", what: "Frequency-domain readings along lines: conductivity against depth under each sounding, a 1D inversion." },
-      { name: "TEM: one channel as points…", gist: "one channel, as points", what: "One channel already in a table (dB/dt, B-field or a decay constant) imported as a point survey." },
-    ],
+    more: "EM measures how well the ground conducts electricity.",
+    notFor: [],
+    fields: [], // TASKS.csv #4608: the four buttons are the chips and the table; each button's page has its settings
     warnings: [],
     howto: { folded: true,
       sample: "Altia South", // TASKS.csv #4403 — bundled, with downhole EM
       steps: [
         "File > Open Sample Project > Altia South.",
-        "Geophysics > EM.",
-        "Press Borehole EM…: the sample's holes are listed.",
+        "Geophysics > EM > Borehole EM…, and pick a hole: its channels down the hole.",
       ],
     },
     related: ["tem-lines", "borehole-em", "fdem-1d", "point-survey", "mt-soundings"],
