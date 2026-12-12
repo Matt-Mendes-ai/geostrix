@@ -12,22 +12,20 @@ import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { pageById, searchPages } = await import("../src/help/content.js");
-const FILES = { maps: ["boundaries", "map-layers", "claims", "web-layers"], surface: ["geology-map", "outcrop-structures"], layout: ["layout", "layout-title-block", "maps-plan-view"], view: ["slice-3d", "section-by-coordinates", "slice-series", "section-window", "unit-polygons", "interpretation-lines"] }; // #4003: the section window's own card, between the section pages and the polygons
+const FILES = { maps: ["boundaries", "map-layers", "claims", "web-layers"], surface: ["geology-map", "outcrop-structures"], layout: ["layout", "layout-title-block", "maps-plan-view"], view: ["section-window", "section-by-coordinates", "slice-series", "slice-3d", "unit-polygons", "interpretation-lines"] }; // #4346: the section window's card (Draw section) first, the other ways to cut after it
 const IDS = Object.values(FILES).flat();
 
 // the cautions each page keeps in view, by their key words (all in one caution); a page not listed has none
 const CAUTIONS = {
   "interpretation-lines": [["your interpretation", "nothing is picked"]],
   "maps-plan-view": [["where a hole goes", "not what it hit"], ["degrees", "not to scale", "crs"]],
-  "section-by-coordinates": [["dashed", "projected", "no data"]], // #4003: the buffer's projected holes (the long form is the message on the page)
-  "slice-series": [["dashed", "projected", "no data"]],
   "section-window": [["dashed", "projected", "no data"]],
   claims: [["checks no registry", "status current"]],
   "web-layers": [["wms", "a picture", "no values"]],
   layout: [["scale bar", "only for the view it is assigned to"]],
   "layout-title-block": [["several scales", "a scale bar on each view"]],
 };
-const STRIPS = ["map-layers", "geology-map", "outcrop-structures", "layout"]; // the walk-throughs that were in view (not folded)
+const STRIPS = ["map-layers", "geology-map", "outcrop-structures", "layout", "section-window", "section-by-coordinates", "slice-series", "slice-3d", "interpretation-lines"]; // #4347, #4579; #4344-#4346, #4446, #4450, #4577, #4578: the section pages show a strip of their steps; // the walk-throughs that were in view (not folded)
 const diagrams = [...readFileSync(path.join(here, "..", "src", "help", "diagrams", "index.jsx"), "utf8").match(/export const DIAGRAMS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]);
 const drops = [...readFileSync(path.join(here, "..", "src", "components", "DropDiagram.jsx"), "utf8").matchAll(/^ {2}(\w+): \(id\) =>/gm)].map((m) => m[1]);
 // batch B's Help pictures (#3978): their names in pictures.jsx
@@ -79,7 +77,7 @@ test("#3982 each page's protective cautions are in view (K2), and still said in 
     assert.deepEqual(first, p.cautions || [], `${id}: its cautions are seen first`);
   }
   // the long form of each caution is still on its page (Not for, a setting, or More)
-  assert.ok(pageById("interpretation-lines").notFor.some((s) => /every line is your interpretation/.test(s)));
+  assert.match(pageById("interpretation-lines").cautions.join(" "), /every line is your interpretation/i); // #4579: What it is not repeated the caution and is gone
   assert.ok(pageById("maps-plan-view").notFor.some((s) => /not what it hit/.test(s)) && pageById("maps-plan-view").notFor.some((s) => /not to scale in metres/.test(s)));
   assert.ok(pageById("claims").notFor.some((s) => /does not check a registry/.test(s)) && pageById("claims").fields.find((f) => f.name === "Status").choose.includes("does not check it"));
   assert.ok(pageById("web-layers").notFor.some((s) => /picture, with no values/.test(s)));

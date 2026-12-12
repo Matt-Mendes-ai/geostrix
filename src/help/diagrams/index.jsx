@@ -5,6 +5,8 @@
 // direction (Arabic reads them right to left); the spatial ones are SVG in a dir="ltr" box and never mirror. No screenshots.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { GEOCHEM_DIAGRAMS as GD } from "./geochem.jsx"; // TASKS.csv #4351 — the Geochem pages
+import { SECTION_DIAGRAMS as SD } from "./sections.jsx"; // TASKS.csv #4344 — the section pages
 import { GETTING_STARTED_DIAGRAMS as GS } from "./gettingStarted.jsx"; // TASKS.csv #4333 — the figures of the manual review (Getting started, 3D view)
 
 const card = { border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", padding: "6px 8px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.3 };
@@ -171,4 +173,4 @@ function SurfaceShellBlock() {
   );
 }
 
-export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable };
+export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable, sectionLine: SD.sectionLine, fenceLines: SD.fenceLines, slabPlan: SD.slabPlan, sectionWindow: SD.sectionWindow, assayFormats: GD.assayFormats, interceptAnatomy: GD.interceptAnatomy, compositeEnds: GD.compositeEnds, qaqcPanels: GD.qaqcPanels, levelSurveys: GD.levelSurveys, surveyPlanner: GD.surveyPlanner };

@@ -45,7 +45,7 @@ import output from "./pages/output.js"; // TASKS.csv #3622 — Export, and Save 
 import { MINE_DESIGN_ENABLED } from "../lib/features.js"; // TASKS.csv #3897
 import { FIRST_STEPS } from "./guide.js"; // TASKS.csv #3887
 
-const ALL_PAGES = [...start, ...data, ...everyday, ...output, ...geophysics, ...maps, ...layout, ...mineDesign, ...modelling, ...tonnage, ...view, ...surface, ...targeting];
+const ALL_PAGES = [...start, ...everyday, ...data, ...output, ...geophysics, ...maps, ...layout, ...mineDesign, ...modelling, ...tonnage, ...view, ...surface, ...targeting];
 // TASKS.csv #3897 — with Mine Design switched off its pages are not listed, searched or offered as related pages. pageById still finds
 // them, so the switched-off panes' own "?" (and PANE_HELP) keep a page for the day the switch goes back on.
 const shownIds = new Set(ALL_PAGES.filter((p) => MINE_DESIGN_ENABLED || p.area !== "Mine Design").map((p) => p.id));

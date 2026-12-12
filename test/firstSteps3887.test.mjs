@@ -53,7 +53,7 @@ test("the page is in Help, first under Getting started, and its screens are sear
   const i = PAGES.findIndex((p) => p.id === FIRST_STEPS_ID);
   assert.ok(i >= 0 && PAGES[i].guide && PAGES[i].area === "Getting started");
   assert.equal(PAGES.filter((p) => p.area === "Getting started")[0].id, FIRST_STEPS_ID);
-  assert.equal(searchPages("Left-drag turns the view")[0]?.page.id, FIRST_STEPS_ID);
+  assert.equal(searchPages("Switch a layer on in the sidebar")[0]?.page.id, FIRST_STEPS_ID);
   assert.match(read("src/components/HelpPane.jsx"), /\{page\.guide && <FirstSteps \/>\}/);
 });
 

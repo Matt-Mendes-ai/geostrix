@@ -138,4 +138,33 @@ export default [
     },
     related: ["layout", "map-layers", "boundaries", "claims"],
   },
+  {
+    // TASKS.csv #4348 / #4455 (the manual review): the per-hole grid, moved off Import assays, beside the plan view it is in
+    id: "grid-hole-values",
+    area: "Maps",
+    title: "Grid a value per hole",
+    line: "One value from each hole, spread to a grid between the holes.",
+    picture: { drop: ["grid"], alt: "A grid coloured by one value per hole." },
+    cautions: ["A few holes only spread a few values: do not read it as a map."],
+    instead: [{ text: "Surface samples", to: "Grid an element", page: "grid-element" }],
+    keys: ["What", "Where"],
+    summary: "Takes one value from each hole (the highest, a length-weighted mean, a depth to a threshold, a coded log's thickness) and grids it at the collars or the intercepts.",
+    more: "Holes that share a collar point are combined in one cell. Holes within a cell of each other count as one site; under 5 sites the grid only spreads a few values, so Blank beyond is kept to the sites. The Result sets the grid's range beside the holes' own: a grid of few holes need not reach the highest of them.",
+    notFor: [],
+    fields: [
+      { name: "What", gist: "which value from each hole", what: "The value taken from each hole: the highest, a length-weighted mean, a depth to a threshold or a coded log's thickness.", more: "How to choose: The one your question needs, such as the thickest cover or the best grade." },
+      { name: "Where", gist: "at the collar or the intercept", what: "Where each hole's value is placed: at the collar, or at the intercept.", more: "How to choose: At the intercept for a dipping body." },
+    ],
+    warnings: [],
+    howto: { folded: true,
+      sample: "Macpass",
+      steps: [
+        "Open the Macpass sample and the Maps tab, then Plan view of the drillholes.",
+        "Find Grid a per-hole value in the Collars panel.",
+        "Under What, pick the highest value of Zn; under Where, the collar.",
+        "Pick a method and press Grid to raster.",
+      ],
+    },
+    related: ["maps-plan-view", "grid-element"],
+  },
 ];

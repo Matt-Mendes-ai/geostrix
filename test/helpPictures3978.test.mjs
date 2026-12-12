@@ -44,7 +44,7 @@ test("the legend's labels are in every language", () => {
 test("the pictures are in the pages the plan names (as far as those pages are cards)", () => {
   assert.equal(pageById("grade-shell").picture.help, "support");
   assert.equal(pageById("grade-shell").figure.help, "cutoff");
-  assert.equal(pageById("best-intercepts").picture.help, "composite");
+  assert.equal(pageById("best-intercepts").picture.diagram, "interceptAnatomy"); // #4351
   assert.equal(pageById("point-survey").figure.help, "lands");
   assert.equal(pageById("undrilled-zones").picture.help, "support");
   assert.equal(pageById("planned-drillholes").figure.help, "norths");
