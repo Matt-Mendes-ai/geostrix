@@ -10,6 +10,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PAGES as ALL_HELP_PAGES } from "../../src/help/content.js";
+import { AREA_SHOTS } from "./areaShots.js";
 import { FIRST_STEPS, FIRST_STEPS_NEXT } from "../../src/help/guide.js";
 import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
 import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
@@ -118,6 +119,8 @@ function Picture({ picture, pid }) {
 
 // TASKS.csv #4321 — a screenshot the page names (`shot`, src/help/content.js): the image links to its full-size file, so a phone can open it larger
 export const shotsOf = (p) => [].concat(p.shot || []);
+// an area's own screenshot (scripts/manual/areaShots.js, TASKS.csv #4406), under its heading on the area page and in the PDF chapter
+export const areaShotHtml = (area) => (AREA_SHOTS[area] ? render(<Shots shots={[AREA_SHOTS[area]]} />) : "");
 function Shots({ shots }) {
   return <>{shots.map((s) => <figure className="shot" key={s.src}><a href={shotPath(s.src)}><img src={shotPath(s.src)} alt={mt(s.alt)} loading="lazy" decoding="async" /></a></figure>)}</>;
 }
@@ -406,6 +409,7 @@ export const glossaryHtml = (area) => (GLOSSARY[area] ? `<h2>${esc(mt("Words use
 <dl class="glossary">${GLOSSARY[area].map(([w, d]) => `<div><dt>${esc(mt(w))}</dt><dd>${esc(mt(d))}</dd></div>`).join("")}</dl>` : "");
 function areaBody(L, area, pages) {
   return `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
+${areaShotHtml(area)}
 <ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>
 ${glossaryHtml(area)}`;
 }
@@ -459,7 +463,7 @@ export function buildBook({ version, assets, kind = "all" }) {
   const tut = kind === "reference" ? [] : TUTORIALS.map((t, i) => ({ id: `tut-${t.id}`, title: `${mt("Tutorial {n}", { n: i + 1 })}: ${mt(t.title)}`, html: render(<Tutorial t={t} L={L} i={i} />) }));
   const areas = AREAS.map((area) => {
     const pages = PAGES.filter((p) => p.area === area && !(part === "detail" && p.guide));
-    return { id: `area-${slugOf(area)}`, title: tr(area), tools: pages.map((p) => ({ id: p.id, title: tr(p.title) })), html: `<h1>${esc(tr(area))}</h1>\n${pages.map((p) => render(<ToolPage p={p} L={L} part={part} />)).join("\n")}\n${glossaryHtml(area)}` };
+    return { id: `area-${slugOf(area)}`, title: tr(area), tools: pages.map((p) => ({ id: p.id, title: tr(p.title) })), html: `<h1>${esc(tr(area))}</h1>\n${areaShotHtml(area)}${pages.map((p) => render(<ToolPage p={p} L={L} part={part} />)).join("\n")}\n${glossaryHtml(area)}` };
   });
   const chapters = [...tut, ...areas];
   const outline = [...tut, ...areas.flatMap((a) => [a, ...a.tools])]; // in the order of the document: the bookmarks are matched to it (build-manual.mjs bookPages)
