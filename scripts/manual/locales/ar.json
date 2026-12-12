@@ -1489,5 +1489,8 @@
  "The new block is selected: the sidebar lists its rows. Project holds {project}, Scale {scale}, Grid / coordinate system {crs}.": "يكون الجدول الجديد محددًا: يعرض الشريط الجانبي صفوفه. يحمل Project القيمة {project}، وScale القيمة {scale}، وGrid / coordinate system القيمة {crs}.",
  "Type a title in the first row's value.": "اكتب عنوانًا في قيمة الصف الأول.",
  "Read the page: the block shows the project's name, the scale and the EPSG code.": "اقرأ الصفحة: يعرض الجدول اسم المشروع والمقياس ورمز EPSG.",
- "With All tools, Save template keeps the block for the next report.": "مع كل الأدوات، يحفظ حفظ القالب الجدول للتقرير التالي."
+ "With All tools, Save template keeps the block for the next report.": "مع كل الأدوات، يحفظ حفظ القالب الجدول للتقرير التالي.",
+ "Getting Started (PDF, English, 5.5 MB)": "البدء (PDF، بالإنجليزية، 5.5 ميغابايت)",
+ "Reference (PDF, English, 1.9 MB)": "المرجع (PDF، بالإنجليزية، 1.9 ميغابايت)",
+ "Full manual (PDF, English, 6.9 MB)": "الدليل الكامل (PDF، بالإنجليزية، 6.9 ميغابايت)"
 }

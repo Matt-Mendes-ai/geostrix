@@ -108,8 +108,14 @@ test("#4321 the find-it links: start-screen card, Help menu, website nav and dow
       const t = read(`${dir}${f}`);
       assert.match(t, /href="\/(?:[a-z-]+\/)?help\/"/, `${dir}${f} has no Manual link in the nav`);
     }
-    assert.ok(read(`${dir}index.html`).includes("https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf"), `${dir}index.html does not link the PDF release asset`);
-    assert.ok(!/GeoStrix-User-Manual\.pdf/.test(read(`${dir}index.html`).replace("releases/latest/download/GeoStrix-User-Manual.pdf", "")), `${dir}index.html links a PDF that is not the release asset`);
+    for (const f of ["GeoStrix-Getting-Started.pdf", "GeoStrix-Reference.pdf", "GeoStrix-User-Manual.pdf"]) {
+      assert.ok(read(`${dir}index.html`).includes(`https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/${f}`), `${dir}index.html does not link ${f}`);
+      assert.ok(read(`${dir}help/index.html`).includes(`https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/${f}`), `${dir}help/index.html does not link ${f}`);
+    }
+    for (const page of [`${dir}index.html`, `${dir}help/index.html`]) {
+      const links = [...read(page).matchAll(/href="([^"]*\.pdf)"/g)].map((m) => m[1]);
+      assert.ok(links.every((u) => /^https:\/\/github\.com\/Matt-Mendes-ai\/geostrix\/releases\/latest\/download\/GeoStrix-(Getting-Started|Reference|User-Manual)\.pdf$/.test(u)), `${page} links a PDF that is not a release asset`);
+    }
   }
   const map = read("website/sitemap.xml");
   assert.ok(map.includes("https://geostrix.com/help/") && map.includes("https://geostrix.com/ar/help/tutorial-plan-a-hole.html"));
