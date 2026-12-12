@@ -105,15 +105,15 @@ function Picture({ picture, pid }) {
     const P = HELP_PICTURES[picture.help];
     return (
       <figure className="fig" data-help-picture={picture.help}>
-        <div role="img" aria-label={picture.alt} dir="ltr"><P.Pic id={`hp${pid}`} /></div>
+        <div role="img" aria-label={T(picture.alt)} dir="ltr"><P.Pic id={`hp${pid}`} /></div>
         <figcaption className="legend">{P.legend.map(([kind, label]) => <span key={label}><i aria-hidden="true" style={SWATCH[kind]} />{tr(label)}</span>)}</figcaption>
       </figure>
     );
   }
-  if (picture.diagram && DIAGRAMS[picture.diagram]) { const D = DIAGRAMS[picture.diagram]; return <figure className="fig" role="img" aria-label={picture.alt}><D /></figure>; }
+  if (picture.diagram && DIAGRAMS[picture.diagram]) { const D = DIAGRAMS[picture.diagram]; return <figure className="fig" role="img" aria-label={T(picture.alt)}><D /></figure>; }
   const drops = (picture.drop || []).slice(0, 2);
   if (!drops.length) return null;
-  return <figure className="fig drops" role="img" aria-label={picture.alt} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
+  return <figure className="fig drops" role="img" aria-label={T(picture.alt)} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
 }
 
 // TASKS.csv #4321 — a screenshot the page names (`shot`, src/help/content.js): the image links to its full-size file, so a phone can open it larger
@@ -124,6 +124,11 @@ function Shots({ shots }) {
 
 // ---- one tool page -------------------------------------------------------------------------------------------------------------------------
 const EN = { lang: "en", dir: "auto" };
+// TASKS.csv #4426 — the in-view layer of a tool page (the line, the cautions, the key settings' gists, the steps, the pictures' alts) is translated when the manual's
+// locale has the sentence; any other text stays English and says so (lang="en"). Control names are never translated: the screenshots show the English interface.
+const tv = (s) => (cur.code === "en" ? undefined : MAN[cur.code]?.[s]);
+const T = (s) => tv(s) ?? s;
+const A = (s) => (tv(s) === undefined ? EN : {});
 function Related({ ids, L }) {
   const list = (ids || []).filter((id) => areaOfPage.has(id));
   if (!list.length) return null;
@@ -146,22 +151,22 @@ function ToolPage({ p, L, headingTag = "h2", part }) {
       <H>{tr(p.title)}</H>
       {p.guide ? (card && <FirstSteps />) : (<>
         {part === "detail" && p.where && <p className="where" {...EN}>Where: {p.where}</p>}
-        {card && <><div {...EN}>
-          <p className="line">{p.line || p.summary}</p>
-          {p.where && <p className="where">Where: {p.where}</p>}{/* TASKS.csv #4370 */}
+        {card && <><div>
+          <p className="line" {...A(p.line || p.summary)}>{T(p.line || p.summary)}</p>
+          {p.where && <p className="where" {...EN}>Where: {p.where}</p>}{/* TASKS.csv #4370 */}
         </div>
         <Picture picture={p.picture} pid={p.id} />
         <Shots shots={shotsOf(p)} />
-        {p.cautions?.length > 0 && <ul className="cautions" {...EN}>{p.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
-        {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...EN}>{x.text} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{x.to}</a> : x.to}</span></React.Fragment>)}</p>}
+        {p.cautions?.length > 0 && <ul className="cautions">{p.cautions.map((c, i) => <li key={i} {...A(c)}>{T(c)}</li>)}</ul>}
+        {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...A(x.text)}>{T(x.text)} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{tr(x.to)}</a> : tr(x.to)}</span></React.Fragment>)}</p>}
         {keys.length > 0 && (<>
           <h3 className="keys-head">{mt("Key settings")}</h3>
-          <dl className="keys">{keys.map((f) => <div key={f.name} {...EN}><dt>{f.name}</dt><dd>{f.gist}</dd></div>)}</dl>
+          <dl className="keys">{keys.map((f) => <div key={f.name}><dt {...EN}>{f.name}</dt><dd {...A(f.gist)}>{T(f.gist)}</dd></div>)}</dl>
         </>)}
         {p.figure?.help && HELP_PICTURES[p.figure.help] && <Picture picture={p.figure} pid={`${p.id}f`} />}
         {strip.length > 0
-          ? <ol className="strip" {...EN}>{strip.map((s, i) => <li key={i}>{s}</li>)}</ol>
-          : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>)}
+          ? <ol className="strip">{strip.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol>
+          : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk">{steps.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol></>)}
         </>}
         {folds && <>
         {p.line && p.summary && <Fold name="more" summary={mt("What it does")}><div {...EN}><p>{p.summary}</p>{p.more && <p>{p.more}</p>}</div></Fold>}
@@ -187,7 +192,7 @@ function ToolPage({ p, L, headingTag = "h2", part }) {
           </Fold>
         )}
         {p.notFor?.length > 0 && <Fold name="notfor" summary={tr("What it is not")}><ul {...EN}>{p.notFor.map((s, i) => <li key={i}>{s}</li>)}</ul></Fold>}
-        {strip.length > 0 && steps.length > 0 && <Fold name="howto" summary={howHead}><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></Fold>}
+        {strip.length > 0 && steps.length > 0 && <Fold name="howto" summary={howHead}><ol className="walk">{steps.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol></Fold>}
         </>}
       </>)}
       <Related ids={p.related} L={L} />
