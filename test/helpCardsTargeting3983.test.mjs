@@ -23,7 +23,7 @@ test("the protective cautions are in view (one hole / extrapolated / not a resou
   assert.match(cautions("evidence-overlay"), /change a membership and the ranking changes/);
   assert.match(cautions("evidence-overlay"), /drillhole evidence alone ranks drilled ground, not new targets/);
   assert.match(cautions("undrilled-zones"), /untested ground, not a resource or a target ranking/);
-  assert.match(cautions("undrilled-zones"), /distance is to the hole trace, not the samples/);
+  assert.match(cautions("undrilled-zones"), /distance is to the hole trace, (not the samples|assayed or not)/); // the manual review (#4478) reworded it; the protective point stays
   assert.match(cautions("planned-drillholes"), /a planned hole is a design, not a prediction/);
   assert.match(cautions("planned-drillholes"), /blocks from one hole or extrapolated are not an intercept/); // PROTECTIVE: PlannedHoleParts
   assert.match(cautions("voxel-ranges"), /target outline, not a geological contact/);
