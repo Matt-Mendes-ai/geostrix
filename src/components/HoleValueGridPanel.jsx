@@ -183,7 +183,7 @@ export default function HoleValueGridPanel() {
       {open && !sources.length && <div style={{ fontSize: "var(--font-size-xs)", marginTop: 4 }}>{tr("No assays or numeric downhole logs.")}</div>}
       {open && source && (
         <div style={{ marginTop: 6, padding: 8, border: "1px solid var(--color-border)", borderRadius: 6 }}>
-          <StepPane id="maps-hole-value" helpPage="import-assays" label={tr("Grid a per-hole value")}
+          <StepPane id="maps-hole-value" helpPage="grid-element" label={tr("Grid a per-hole value")}
             steps={[{ key: "what", label: tr("What"), body: whatStep() }, { key: "where", label: tr("Where"), body: whereStep() }, { key: "how", label: tr("How"), body: howStep() }]}
             action={{ label: tr("Grid to raster"), onClick: run, disabled: samples.length < 3, attrs: { "data-grid-run": "", "data-mcp": "hole-grid-run" } }}
             message={msg ? { text: msg.text, level: msg.err ? "error" : "info" } : null}

@@ -10,6 +10,7 @@ import { GEOCHEM_DIAGRAMS as GD } from "./geochem.jsx"; // TASKS.csv #4351 — t
 import { SECTION_DIAGRAMS as SD } from "./sections.jsx"; // TASKS.csv #4344 — the section pages
 import { GETTING_STARTED_DIAGRAMS as GS } from "./gettingStarted.jsx"; // TASKS.csv #4333 — the figures of the manual review (Getting started, 3D view)
 import { MODELLING_DIAGRAMS as M } from "./modelling.jsx"; // TASKS.csv #4384-#4599 — the 3D Modelling tools' own figures
+import { MAPS_DIAGRAMS as MP } from "./maps.jsx"; // TASKS.csv #4371 — the Maps tools' own figures
 
 const card = { border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", padding: "6px 8px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.3 };
 const num = { fontWeight: 700, color: "var(--color-accent-dark)", marginInlineEnd: 4 };
@@ -180,3 +181,4 @@ export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFen
   implicitTop: M.ImplicitTop, erodeConformable: M.ErodeConformable, explicitPicks: M.ExplicitPicks, mapBlock: M.MapBlock,
   stereoCluster: M.StereoCluster, faultExtents: M.FaultExtents, veinWalls: M.VeinWalls, alterationHalo: M.AlterationHalo, geomlBand: M.GeomlBand,
   estimationSearch: M.EstimationSearch, gtPlanLong: M.GtPlanLong, blockCalc: M.BlockCalc, unsampledThree: M.UnsampledThree, variogramCurve: M.VariogramCurve };
+Object.assign(DIAGRAMS, MP); // on its own line so a merge of the long DIAGRAMS line above cannot drop these
