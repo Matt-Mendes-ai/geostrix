@@ -149,6 +149,7 @@ function ToolPage({ p, L, headingTag = "h2", part }) {
   return (
     <section id={p.id} className="tool" data-tool={p.id}>
       <H>{tr(p.title)}</H>
+      {card && p.tutorial && (() => { const t = TUTORIALS.find((x) => x.id === p.tutorial), n = TUTORIALS.indexOf(t) + 1; return <p className="newhere">{mt("New here?")} <a href={tutUrl(L, t)}>{mt("Tutorial {n}", { n })}: {mt(t.title)}</a></p>; })()}{/* TASKS.csv #4501 */}
       {p.guide ? (card && <FirstSteps />) : (<>
         {part === "detail" && p.where && <p className="where" {...EN}>Where: {p.where}</p>}
         {card && <><div>
