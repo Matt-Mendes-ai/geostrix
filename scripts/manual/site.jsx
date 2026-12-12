@@ -9,7 +9,7 @@
 // The site's content-security-policy allows no inline style, so every style="" in the rendered diagrams becomes a class in help.css.
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PAGES } from "../../src/help/content.js";
+import { PAGES as ALL_HELP_PAGES } from "../../src/help/content.js";
 import { FIRST_STEPS } from "../../src/help/guide.js";
 import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
 import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
@@ -28,6 +28,11 @@ import mfr from "./locales/fr.json";
 import mar from "./locales/ar.json";
 import { TUTORIALS } from "./tutorials.js";
 import helpJs from "./help-client.txt";
+
+// TASKS.csv #4423 — three overlapping starts become one: the manual's start page and the tutorials replace the in-app First steps, "Using GeoStrix Help" (the
+// pane, the ? button and F1 do nothing on a web page) and First project (the ground of tutorials 1 and 2). They stay in the app.
+export const WEB_HIDDEN = new Set(["first-steps", "help-start", "first-project"]);
+export const PAGES = ALL_HELP_PAGES.filter((p) => !WEB_HIDDEN.has(p.id));
 
 // code: the app's language code; dir: the folder on the site; html: <html lang>
 export const LANGS = [
@@ -307,7 +312,7 @@ function sideNav(L, current, tool) {
 <p class="side-head">${esc(mt("Tutorials"))}</p>
 <ol>${TUTORIALS.map((t) => a(tutUrl(L, t), mt(t.title), t.id)).join("")}</ol>
 <p class="side-head">${esc(mt("Tools, by area"))}</p>
-<ul>${[AREAS[0]].map(area).join("")}</ul>
+<ul>${[AREAS[0]].map(area).join("")}${a(helpUrl(L, TERMS_FILE), mt("Coming from other software"), "terms")}</ul>
 <p class="side-tier basic">${esc(mt("Basic"))}</p>
 <ul>${AREAS.filter((x) => BASIC.has(x)).map(area).join("")}</ul>
 <p class="side-tier adv">${esc(mt("Advanced"))}</p>
@@ -316,17 +321,53 @@ function sideNav(L, current, tool) {
 const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc(mt("The pages for each tool are in English for now. The areas, tool titles and headings follow your language, as GeoStrix does."))}</p>`);
 
 // ---- the pages -----------------------------------------------------------------------------------------------------------------------------
+// TASKS.csv #4330 — the start page: the six steps as one picture (each box opens the tutorial that teaches it), three ways in, the tutorials, the nine areas as cards
+const SIX = [["Add data", "2", "import-your-files"], ["Check it", "2", "import-your-files"], ["Look in 3D", "3", "view-and-logs"], ["Sections and logs", "3–4", "sections-and-layout"], ["Lay out a page", "4", "sections-and-layout"], ["Export", "4", "sections-and-layout"]];
+export const TERMS_FILE = "coming-from-other-software.html";
 function indexBody(L) {
+  const tutOf = (id) => TUTORIALS.find((t) => t.id === id);
   return `<h1>${esc(mt("User manual"))}</h1>
 <p class="lead">${esc(mt("How to use GeoStrix, step by step, and what every tool does. It is made from the Help inside GeoStrix (press F1), so the two always agree."))}</p>
-<p class="actions"><a class="btn primary" href="${PDF_URL}">${esc(mt("Download the PDF"))}</a></p>
+${searchBox(L)}
 ${englishNotice(L)}
+<ol class="six" aria-label="${esc(mt("Six steps"))}">${SIX.map(([label, n, id]) => `<li><a href="${tutUrl(L, tutOf(id))}"><b>${esc(mt(label))}</b><span>${esc(mt("Tutorial {n}", { n }))}</span></a></li>`).join("")}</ol>
+<ul class="ways">
+<li><a href="${tutUrl(L, TUTORIALS[0])}"><b>${esc(mt("New to GeoStrix"))}</b><span>${esc(mt("Start with tutorial 1: install GeoStrix and open a sample."))}</span></a></li>
+<li><a href="${helpUrl(L, TERMS_FILE)}"><b>${esc(mt("Coming from other software"))}</b><span>${esc(mt("What things are called here, and where they are."))}</span></a></li>
+<li><a href="#tools"><b>${esc(mt("Look up a tool"))}</b><span>${esc(mt("Search above, or pick an area below."))}</span></a></li>
+</ul>
 <h2>${esc(mt("Tutorials"))}</h2>
-<p>${esc(mt("Seven short walk-throughs on sample projects. Do them in order, or pick the one you need."))}</p>
 <ol class="cards">${TUTORIALS.map((t) => `<li><a href="${tutUrl(L, t)}">${esc(mt(t.title))}</a><span>${esc(mt(t.lead))}</span></li>`).join("")}</ol>
-<h2>${esc(mt("Tools, by area"))}</h2>
-${AREAS.map((area) => `<h3><a href="${helpUrl(L, `${slugOf(area)}.html`)}">${esc(tr(area))}</a></h3>
-<ul class="toollist">${PAGES.filter((p) => p.area === area).map((p) => `<li><a href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || "")}</span></li>`).join("")}</ul>`).join("\n")}`;
+<h2 id="tools">${esc(mt("Tools, by area"))}</h2>
+<ul class="areacards">${AREAS.map((area) => `<li class="${area === AREAS[0] ? "start" : BASIC.has(area) ? "basic" : "adv"}"><a href="${areaUrl(L, area)}"><b>${esc(tr(area))}</b><span>${esc(mt(pagesOf(area).length === 1 ? "{n} tool" : "{n} tools", { n: pagesOf(area).length }))}</span></a></li>`).join("")}</ul>
+<p class="actions"><a class="btn primary" href="${PDF_URL}">${esc(mt("Download the PDF"))}</a></p>`;
+}
+
+// TASKS.csv #4331 — what things are called here. The middle column holds general industry words only; no other program's menu names are claimed
+// (a user of each program should check them before any are added). Columns 1 and 2 are the manual's words (scripts/manual/locales); column 3 is a link.
+const TERMS = [
+  ["Load a drillhole database", "Collars, survey, assays: a drillhole database", "import-drillholes"],
+  ["Add rock or alteration logs", "Interval table, lithology log", "import-drillholes"],
+  ["See the project in 3D", "3D scene, 3D view", "view-basics"],
+  ["Cut a vertical slice", "Cross-section, slice", "section-window"],
+  ["Plot one hole's log", "Strip log, downhole log", "view-basics"],
+  ["Join samples into longer intervals", "Composites", "downhole-compositing"],
+  ["List the best intersections", "Intercept table", "best-intercepts"],
+  ["Limit the effect of very high grades", "Top cut, capping", "grade-estimation"],
+  ["Draw a shape around grade above a cut-off", "Isosurface, grade shell, wireframe", "grade-shell"],
+  ["Fill blocks with grades", "Grade estimate, block model", "grade-estimation"],
+  ["Model rock units", "Geological model, implicit model", "guided-model"],
+  ["Add terrain and map layers", "Basemap, imagery, GIS layers", "map-layers"],
+  ["Print a page", "Plot layout, plot sheet", "layout"],
+  ["Hand the model to another program", "Export: OMF, CSV, DXF", "export-formats"],
+  ["Choose where to drill next", "Targeting, prospectivity", "evidence-overlay"],
+];
+function termsBody(L) {
+  return `<h1>${esc(mt("Coming from other software"))}</h1>
+<p class="lead">${esc(mt("The same job has different names in different programs. Here is what the jobs are called, and where each one is in GeoStrix."))}</p>
+<div class="tablewrap"><table class="terms"><thead><tr><th scope="col">${esc(mt("You want to…"))}</th><th scope="col">${esc(mt("Often called"))}</th><th scope="col">${esc(mt("In GeoStrix"))}</th></tr></thead>
+<tbody>${TERMS.map(([want, called, id]) => `<tr><th scope="row">${esc(mt(want))}</th><td>${esc(mt(called))}</td><td><a href="${pageUrl(L, id)}">${esc(tr(areaOfPage.get(id)))} › ${esc(tr(PAGES.find((p) => p.id === id).title))}</a></td></tr>`).join("")}</tbody></table></div>
+<p class="note">${esc(mt("The middle column uses general words. Other programs may use their own names for the same job."))}</p>`;
 }
 const render = (el) => classify(renderToStaticMarkup(el));
 
@@ -360,6 +401,7 @@ export function buildSite(read) {
   for (const L of LANGS) {
     setLang(L);
     const out = (file, args) => { files[`website${base(L)}/help/${file}`] = shell(L, read, { file, ...args }); };
+    out(TERMS_FILE, { title: mt("Coming from other software"), description: mt("The same job has different names in different programs. Here is what the jobs are called, and where each one is in GeoStrix."), body: termsBody(L), side: sideNav(L, "terms") });
     out("index.html", { title: mt("User manual"), description: mt("How to use GeoStrix, step by step, and what every tool does."), body: indexBody(L), side: sideNav(L, "index") });
     for (const area of AREAS) {
       const pages = pagesOf(area);

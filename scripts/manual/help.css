@@ -102,6 +102,35 @@
 .manual .toolcards .card-title { font-weight: 700; font-size: 18px; text-decoration: none; }
 .manual .toolcards .card-title::after { content: ""; position: absolute; inset: 0; }
 .manual .toolcards li > span { display: block; color: var(--muted); font-size: 15px; line-height: 1.4; margin-top: 2px; }
+/* the start page (#4330) and the terms page (#4331) */
+.manual ol.six { list-style: none; counter-reset: sx; display: flex; flex-wrap: nowrap; gap: 6px; padding: 0; margin: 18px 0 18px; }
+.manual ol.six li { counter-increment: sx; flex: 1 1 0; min-width: 0; position: relative; }
+.manual ol.six li:not(:last-child)::after { content: "→"; position: absolute; inset-inline-end: -11px; top: 50%; transform: translateY(-50%); color: var(--muted); z-index: 1; }
+:lang(ar) .manual ol.six li:not(:last-child)::after { content: "←"; }
+.manual ol.six a { display: block; height: 100%; box-sizing: border-box; text-decoration: none; color: var(--ink); background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 8px; text-align: center; }
+.manual ol.six a:hover { border-color: var(--link); }
+.manual ol.six a::before { content: counter(sx); display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto 6px; border-radius: 50%; background: var(--orange); color: #1a1205; font-weight: 700; }
+.manual ol.six b { display: block; font-size: 16px; line-height: 1.25; }
+.manual ol.six span { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+.manual ul.ways { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.manual ul.ways a { display: block; height: 100%; box-sizing: border-box; text-decoration: none; color: var(--ink); border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.manual ul.ways a:hover { border-color: var(--link); }
+.manual ul.ways b { display: block; font-size: 19px; margin-bottom: 4px; }
+.manual ul.ways span { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.manual ul.areacards { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.manual ul.areacards a { display: block; text-decoration: none; color: var(--ink); border: 1px solid var(--line); border-inline-start-width: 6px; border-radius: 8px; padding: 10px 12px; }
+.manual ul.areacards li.basic a { border-inline-start-color: #276b43; }
+.manual ul.areacards li.adv a { border-inline-start-color: #1d5fa8; }
+.manual ul.areacards li.start a { border-inline-start-color: var(--orange); }
+.manual ul.areacards a:hover { background: var(--bg-soft); }
+.manual ul.areacards b { display: block; font-size: 17px; }
+.manual ul.areacards span { color: var(--muted); font-size: 14px; }
+.manual .tablewrap { overflow-x: auto; margin: 0 0 12px; }
+.manual table.terms { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+.manual table.terms th, .manual table.terms td { text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.manual table.terms thead th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.manual table.terms tbody th { font-weight: 600; }
+:lang(ar) .manual table.terms thead th { letter-spacing: 0; text-transform: none; }
 .manual .related { color: var(--muted); font-size: 16px; margin-top: 14px; }
 .manual .side + .body figure.shot { margin: 8px 0 16px; }
 .manual ol.steps2 { list-style: none; counter-reset: st; padding: 0; margin: 0 0 18px; }
@@ -117,6 +146,9 @@
   .manual .side-full { display: none; }
   .manual .side-fold { display: block; }
   .manual .toc { columns: 1; }
+  .manual ol.six { flex-wrap: wrap; }
+  .manual ol.six li { flex: 1 1 140px; }
+  .manual ol.six li:not(:last-child)::after { content: none; }
 }
 /* the diagrams' own styles, one class each */
 /*STYLES*/

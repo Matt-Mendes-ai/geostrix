@@ -25,7 +25,7 @@ export const TUTORIALS = [
       { text: "Press F1 at any time to open Help inside GeoStrix. Help, then User manual (online), opens this manual." },
     ],
     done: "You have a drilled project on screen. The next tutorials use your own files.",
-    related: ["first-project", "view-basics", "save-recovery"],
+    related: ["view-basics", "save-recovery"],
   },
   {
     id: "import-your-files",

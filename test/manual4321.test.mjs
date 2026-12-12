@@ -19,11 +19,12 @@ test("#4321 the generated pages equal what is on disk (run: node scripts/build-m
 });
 
 test("#4321 every Help page is in every language's manual, each with its area page; Arabic is right to left", async () => {
-  const { files } = await buildFiles();
+  const { files, site } = await buildFiles();
   for (const [code, dir] of Object.entries(DIRS)) {
     assert.ok(files[`${dir}help/index.html`], `${code} index`);
+    assert.ok(files[`${dir}help/${site.TERMS_FILE}`], `${code} terms page`);
     const all = Object.entries(files).filter(([f]) => f.startsWith(`${dir}help/`) && f.endsWith(".html")).map(([, t]) => t).join("\n");
-    for (const p of PAGES) assert.ok(all.includes(`id="${p.id}"`), `${code}: page ${p.id} is missing`);
+    for (const p of PAGES.filter((x) => !site.WEB_HIDDEN.has(x.id))) assert.ok(all.includes(`id="${p.id}"`), `${code}: page ${p.id} is missing`);
     assert.match(files[`${dir}help/index.html`], code === "ar" ? /<html lang="ar" dir="rtl">/ : new RegExp(`<html lang="${code === "pt" ? "pt-BR" : code}"`), `${code} html tag`);
     for (const t of TUTORIALS) assert.ok(files[`${dir}help/tutorial-${t.id}.html`], `${code}: tutorial ${t.id}`);
   }
