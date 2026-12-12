@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
   <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-open-a-sample.html">
   <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-open-a-sample.html">
   <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-open-a-sample.html">
@@ -40,13 +41,32 @@
 
   <main id="main">
     <div class="wrap help">
-      <aside class="side" aria-label="المحتويات"><p class="side-head"><a href="/ar/help/">دليل المستخدم</a></p>
+      <aside class="side" aria-label="المحتويات">
+        <div class="search" data-index="/ar/help/search-index.json" data-empty="لا توجد أداة مطابقة.">
+          <input type="search" placeholder="ابحث في الدليل" aria-label="ابحث في الدليل" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>
+        <div class="side-full"><p class="side-head"><a href="/ar/help/">دليل المستخدم</a></p>
 <p class="side-head">الدروس</p>
 <ol><li><a href="/ar/help/tutorial-open-a-sample.html" aria-current="page">ثبّت GeoStrix وافتح مثالًا</a></li><li><a href="/ar/help/tutorial-import-your-files.html">أحضر ملفات حفرك الخاصة</a></li><li><a href="/ar/help/tutorial-view-and-logs.html">شاهد الحفر بالأبعاد الثلاثة واقرأ سجلًا عمودياً</a></li><li><a href="/ar/help/tutorial-sections-and-layout.html">اقطع مقطعًا وصدّر ورقة تخطيط</a></li><li><a href="/ar/help/tutorial-build-a-model.html">ابنِ نموذجًا ثلاثي الأبعاد من حفرك</a></li><li><a href="/ar/help/tutorial-find-anomalies.html">ابحث عن الشذوذات في التحاليل</a></li><li><a href="/ar/help/tutorial-plan-a-hole.html">خطّط ثقبًا</a></li></ol>
 <p class="side-head">الأدوات بحسب المنطقة</p>
-<ul><li><a href="/ar/help/getting-started.html">البدء</a></li><li><a href="/ar/help/strixviewer.html">StrixViewer</a></li><li><a href="/ar/help/geochem.html">الجيوكيمياء</a></li><li><a href="/ar/help/geophysics.html">الجيوفيزياء</a></li><li><a href="/ar/help/maps.html">الخرائط</a></li><li><a href="/ar/help/layout.html">التخطيط</a></li><li><a href="/ar/help/3d-modelling.html">النمذجة ثلاثية الأبعاد</a></li><li><a href="/ar/help/geological-mapping.html">رسم الخرائط الجيولوجية</a></li><li><a href="/ar/help/targeting.html">الاستهداف</a></li></ul></aside>
+<ul><li><a href="/ar/help/getting-started.html">البدء</a></li></ul>
+<p class="side-tier basic">أساسي</p>
+<ul><li><a href="/ar/help/strixviewer.html">StrixViewer</a></li><li><a href="/ar/help/maps.html">الخرائط</a></li><li><a href="/ar/help/layout.html">التخطيط</a></li></ul>
+<p class="side-tier adv">متقدم</p>
+<ul><li><a href="/ar/help/geological-mapping.html">رسم الخرائط الجيولوجية</a></li><li><a href="/ar/help/3d-modelling.html">النمذجة ثلاثية الأبعاد</a></li><li><a href="/ar/help/geochem.html">الجيوكيمياء</a></li><li><a href="/ar/help/geophysics.html">الجيوفيزياء</a></li><li><a href="/ar/help/targeting.html">الاستهداف</a></li></ul></div>
+        <details class="side-fold"><summary>المحتويات</summary><p class="side-head"><a href="/ar/help/">دليل المستخدم</a></p>
+<p class="side-head">الدروس</p>
+<ol><li><a href="/ar/help/tutorial-open-a-sample.html" aria-current="page">ثبّت GeoStrix وافتح مثالًا</a></li><li><a href="/ar/help/tutorial-import-your-files.html">أحضر ملفات حفرك الخاصة</a></li><li><a href="/ar/help/tutorial-view-and-logs.html">شاهد الحفر بالأبعاد الثلاثة واقرأ سجلًا عمودياً</a></li><li><a href="/ar/help/tutorial-sections-and-layout.html">اقطع مقطعًا وصدّر ورقة تخطيط</a></li><li><a href="/ar/help/tutorial-build-a-model.html">ابنِ نموذجًا ثلاثي الأبعاد من حفرك</a></li><li><a href="/ar/help/tutorial-find-anomalies.html">ابحث عن الشذوذات في التحاليل</a></li><li><a href="/ar/help/tutorial-plan-a-hole.html">خطّط ثقبًا</a></li></ol>
+<p class="side-head">الأدوات بحسب المنطقة</p>
+<ul><li><a href="/ar/help/getting-started.html">البدء</a></li></ul>
+<p class="side-tier basic">أساسي</p>
+<ul><li><a href="/ar/help/strixviewer.html">StrixViewer</a></li><li><a href="/ar/help/maps.html">الخرائط</a></li><li><a href="/ar/help/layout.html">التخطيط</a></li></ul>
+<p class="side-tier adv">متقدم</p>
+<ul><li><a href="/ar/help/geological-mapping.html">رسم الخرائط الجيولوجية</a></li><li><a href="/ar/help/3d-modelling.html">النمذجة ثلاثية الأبعاد</a></li><li><a href="/ar/help/geochem.html">الجيوكيمياء</a></li><li><a href="/ar/help/geophysics.html">الجيوفيزياء</a></li><li><a href="/ar/help/targeting.html">الاستهداف</a></li></ul></details>
+      </aside>
       <div class="body">
-<article class="tutorial" id="open-a-sample"><h1>الدرس 1: ثبّت GeoStrix وافتح مثالًا</h1><p class="lead">من المثبّت إلى مشروع محفور على الشاشة.</p><p class="note">المثال: Macpass. <span lang="en" dir="auto">Drilling data courtesy of Fireweed Metals Corp., Macpass Project, Yukon (fireweedmetals.com). Used with permission; see Fireweed&#x27;s data disclaimer.</span></p><ol class="steps2"><li><p>اذهب إلى geostrix.com واضغط التنزيل لنظام Windows. حجم المثبّت نحو 240 MB.</p></li><li><p>شغّل المثبّت. إذا قال Windows إنه حمى جهازك، اضغط مزيد من المعلومات ثم التشغيل على أي حال. من دون صلاحيات مدير، اختر لي فقط.</p></li><li><p>شغّل GeoStrix. في المرة الأولى تقول نافذة لنبدأ مشروعًا! اضغط جرّب مثالًا.</p><figure class="shot"><img src="/help/img/t1-welcome.webp" alt="نافذة التشغيل الأول." loading="lazy" decoding="async"/></figure></li><li><p>يسرد العرض ثلاثي الأبعاد مشاريع الأمثلة. Macpass مختار مسبقًا. اضغط افتح Macpass.</p><figure class="shot"><img src="/help/img/t1-start.webp" alt="قائمة مشاريع الأمثلة." loading="lazy" decoding="async"/></figure></li><li><p>انتظر بضع ثوانٍ. تظهر 559 حفرة. ائتمان البيانات في شريط الحالة في الأسفل.</p><figure class="shot"><img src="/help/img/t1-opened.webp" alt="حفر Macpass في العرض ثلاثي الأبعاد." loading="lazy" decoding="async"/></figure></li><li><p>اسحب بزر الفأرة الأيسر لتدوير العرض. مرّر العجلة للتقريب. اضغط ملاءمة لرؤية كل الحفر من جديد.</p></li><li><p>اضغط F1 في أي وقت لفتح المساعدة داخل GeoStrix. مساعدة ثم دليل المستخدم (على الإنترنت) يفتح هذا الدليل.</p></li></ol><p class="done">لديك مشروع محفور على الشاشة. تستخدم الدروس التالية ملفاتك الخاصة.</p><p class="pager"><a href="/ar/help/tutorial-import-your-files.html">الدرس التالي →</a></p><p class="related"><b>صفحات ذات صلة:</b> <a href="/ar/help/getting-started.html#first-project">المشروع الأول</a> · <a href="/ar/help/strixviewer.html#view-basics">أساسيات العرض ثلاثي الأبعاد</a> · <a href="/ar/help/getting-started.html#save-recovery">الحفظ والحفظ التلقائي والاسترداد؛ التراجع</a></p></article>
+<article class="tutorial" id="open-a-sample"><h1>الدرس 1: ثبّت GeoStrix وافتح مثالًا</h1><p class="lead">من المثبّت إلى مشروع محفور على الشاشة.</p><p class="note">المثال: Macpass. <span lang="en" dir="auto">Drilling data courtesy of Fireweed Metals Corp., Macpass Project, Yukon (fireweedmetals.com). Used with permission; see Fireweed&#x27;s data disclaimer.</span></p><ol class="steps2"><li><p>اذهب إلى geostrix.com واضغط التنزيل لنظام Windows. حجم المثبّت نحو 240 MB.</p></li><li><p>شغّل المثبّت. إذا قال Windows إنه حمى جهازك، اضغط مزيد من المعلومات ثم التشغيل على أي حال. من دون صلاحيات مدير، اختر لي فقط.</p></li><li><p>شغّل GeoStrix. في المرة الأولى تقول نافذة لنبدأ مشروعًا! اضغط جرّب مثالًا.</p><figure class="shot"><img src="/help/img/t1-welcome.webp" alt="نافذة التشغيل الأول." loading="lazy" decoding="async"/></figure></li><li><p>يسرد العرض ثلاثي الأبعاد مشاريع الأمثلة. Macpass مختار مسبقًا. اضغط افتح Macpass.</p><figure class="shot"><img src="/help/img/t1-start.webp" alt="قائمة مشاريع الأمثلة." loading="lazy" decoding="async"/></figure></li><li><p>انتظر بضع ثوانٍ. تظهر 559 حفرة. ائتمان البيانات في شريط الحالة في الأسفل.</p><figure class="shot"><img src="/help/img/t1-opened.webp" alt="حفر Macpass في العرض ثلاثي الأبعاد." loading="lazy" decoding="async"/></figure></li><li><p>اسحب بزر الفأرة الأيسر لتدوير العرض. مرّر العجلة للتقريب. اضغط ملاءمة لرؤية كل الحفر من جديد.</p></li><li><p>اضغط F1 في أي وقت لفتح المساعدة داخل GeoStrix. مساعدة ثم دليل المستخدم (على الإنترنت) يفتح هذا الدليل.</p></li></ol><p class="done">لديك مشروع محفور على الشاشة. تستخدم الدروس التالية ملفاتك الخاصة.</p><p class="pager"><a href="/ar/help/tutorial-import-your-files.html">الدرس التالي →</a></p><p class="related"><b>صفحات ذات صلة:</b> <a href="/ar/help/getting-started/first-project.html">المشروع الأول</a> · <a href="/ar/help/strixviewer/view-basics.html">أساسيات العرض ثلاثي الأبعاد</a> · <a href="/ar/help/getting-started/save-recovery.html">الحفظ والحفظ التلقائي والاسترداد؛ التراجع</a></p></article>
       </div>
     </div>
   </main>

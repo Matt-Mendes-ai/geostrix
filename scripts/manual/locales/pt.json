@@ -115,5 +115,9 @@
  "You have a planned hole, checked against the drilling and ready to export.": "Você tem um furo planejado, conferido com a sondagem e pronto para exportar.",
  "You have a section on a page you can print.": "Você tem uma seção em uma página que pode imprimir.",
  "You have grade statistics, ranked intercepts and an evidence map.": "Você tem estatísticas de teores, interseções ordenadas e um mapa de evidências.",
- "Your files are in one project. Tutorials 3 and 4 use it.": "Seus arquivos estão em um só projeto. Os tutoriais 3 e 4 o usam.","Key settings": "Ajustes principais"
+ "Your files are in one project. Tutorials 3 and 4 use it.": "Seus arquivos estão em um só projeto. Os tutoriais 3 e 4 o usam.","Key settings": "Ajustes principais",
+ "Previous tool": "Ferramenta anterior",
+ "Next tool": "Próxima ferramenta",
+ "Search the manual": "Buscar no manual",
+ "No tool matches.": "Nenhuma ferramenta corresponde."
 }

@@ -27,6 +27,7 @@ import mpt from "./locales/pt.json";
 import mfr from "./locales/fr.json";
 import mar from "./locales/ar.json";
 import { TUTORIALS } from "./tutorials.js";
+import helpJs from "./help-client.txt";
 
 // code: the app's language code; dir: the folder on the site; html: <html lang>
 export const LANGS = [
@@ -56,9 +57,16 @@ const setLang = (L) => { cur = L; useDictionary(L.code, APP[L.code]); };
 const base = (L) => (L.dir ? `/${L.dir}` : "");
 const helpUrl = (L, file = "") => `${base(L)}/help/${file}`;
 export const slugOf = (area) => area.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const AREAS = [...new Set(PAGES.map((p) => p.area))];
+// TASKS.csv #4424 — the areas as the app's tabs are: Getting started, then the Basic tabs (StrixViewer, Maps, Layout), then the Advanced ones
+const AREA_ORDER = ["Getting started", "StrixViewer", "Maps", "Layout", "Geological Mapping", "3D Modelling", "Geochem", "Geophysics", "Targeting"];
+const BASIC = new Set(["StrixViewer", "Maps", "Layout"]);
+const AREAS = [...new Set(PAGES.map((p) => p.area))].sort((a, b) => (AREA_ORDER.indexOf(a) + 1 || 99) - (AREA_ORDER.indexOf(b) + 1 || 99));
 const areaOfPage = new Map(PAGES.map((p) => [p.id, p.area]));
-const pageUrl = (L, id) => `${helpUrl(L, `${slugOf(areaOfPage.get(id))}.html`)}#${id}`;
+const pagesOf = (area) => PAGES.filter((p) => p.area === area);
+// TASKS.csv #4325 — one page per tool: /help/<area>/<tool>.html (the area page is its index: /help/<area>.html)
+const areaUrl = (L, area) => helpUrl(L, `${slugOf(area)}.html`);
+const toolFile = (id) => `${slugOf(areaOfPage.get(id))}/${id}.html`;
+const pageUrl = (L, id) => helpUrl(L, toolFile(id));
 
 // ---- styles: inline style="" -> a class in help.css ------------------------------------------------------------------------------------------
 const styles = new Map(); // css text -> class name
@@ -226,6 +234,12 @@ function chrome(L, read) {
 const langSwitch = (L, file) => LANGS.map((x) => `<a href="${helpUrl(x, file)}" hreflang="${x.html}" lang="${x.html}"${x === L ? ' aria-current="true"' : ""} title="${x.name}"><img class="flag" src="/img/flags/${x.flag}" width="20" height="15" alt=""><span class="code">${x.short}</span></a>`).join("\n        ");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// TASKS.csv #4326 — the search box: drawn only when /help/help.js runs (the page adds class "js"); without it the area pages list every tool
+const searchBox = (L) => `<div class="search" data-index="${helpUrl(L, "search-index.json")}" data-empty="${esc(mt("No tool matches."))}">
+          <input type="search" placeholder="${esc(mt("Search the manual"))}" aria-label="${esc(mt("Search the manual"))}" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>`;
+
 function shell(L, read, { file, title, description, body, side }) {
   const c = chrome(L, read);
   const alt = LANGS.map((x) => `  <link rel="alternate" hreflang="${x.html}" href="${SITE}${helpUrl(x, file)}">`).join("\n");
@@ -240,6 +254,7 @@ function shell(L, read, { file, title, description, body, side }) {
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
 ${alt}
   <link rel="alternate" hreflang="x-default" href="${SITE}${helpUrl(LANGS[0], file)}">
 </head>
@@ -257,7 +272,11 @@ ${alt}
 
   <main id="main">
     <div class="wrap help">
-      <aside class="side" aria-label="${esc(mt("Contents"))}">${side}</aside>
+      <aside class="side" aria-label="${esc(mt("Contents"))}">
+        ${searchBox(L)}
+        <div class="side-full">${side}</div>
+        <details class="side-fold"><summary>${esc(mt("Contents"))}</summary>${side}</details>
+      </aside>
       <div class="body">
 ${body}
       </div>
@@ -270,13 +289,22 @@ ${body}
 `;
 }
 
-function sideNav(L, current) {
-  const a = (href, text, key) => `<li><a href="${href}"${key === current ? ' aria-current="page"' : ""}>${esc(text)}</a></li>`;
+// current: "index" | a tutorial id | an area name; tool: the tool's id when one is open (its area's tools are listed under it, and only then)
+function sideNav(L, current, tool) {
+  const a = (href, text, key, cls) => `<li${cls ? ` class="${cls}"` : ""}><a href="${href}"${key === current || key === tool ? ' aria-current="page"' : ""}>${esc(text)}</a></li>`;
+  const area = (x) => {
+    const open = x === current;
+    return a(areaUrl(L, x), tr(x), x) + (open ? `<li class="sub"><ul>${pagesOf(x).map((p) => a(pageUrl(L, p.id), tr(p.title), p.id)).join("")}</ul></li>` : "");
+  };
   return `<p class="side-head"><a href="${helpUrl(L)}"${current === "index" ? ' aria-current="page"' : ""}>${esc(mt("User manual"))}</a></p>
 <p class="side-head">${esc(mt("Tutorials"))}</p>
-<ol>${TUTORIALS.map((t, i) => a(tutUrl(L, t), mt(t.title), t.id)).join("")}</ol>
+<ol>${TUTORIALS.map((t) => a(tutUrl(L, t), mt(t.title), t.id)).join("")}</ol>
 <p class="side-head">${esc(mt("Tools, by area"))}</p>
-<ul>${AREAS.map((area) => a(helpUrl(L, `${slugOf(area)}.html`), tr(area), area)).join("")}</ul>`;
+<ul>${[AREAS[0]].map(area).join("")}</ul>
+<p class="side-tier basic">${esc(mt("Basic"))}</p>
+<ul>${AREAS.filter((x) => BASIC.has(x)).map(area).join("")}</ul>
+<p class="side-tier adv">${esc(mt("Advanced"))}</p>
+<ul>${AREAS.filter((x) => x !== AREAS[0] && !BASIC.has(x)).map(area).join("")}</ul>`;
 }
 const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc(mt("The pages for each tool are in English for now. The areas, tool titles and headings follow your language, as GeoStrix does."))}</p>`);
 
@@ -295,6 +323,29 @@ ${AREAS.map((area) => `<h3><a href="${helpUrl(L, `${slugOf(area)}.html`)}">${esc
 }
 const render = (el) => classify(renderToStaticMarkup(el));
 
+// TASKS.csv #4325 — an area page is the index of its tools: a card each (its picture, title and line), in the order of the pages. A card's id is the tool's id,
+// so an old link, /help/<area>.html#<tool>, still lands on it (help.js opens the tool's page from it).
+function areaBody(L, area, pages) {
+  return `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
+<ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>`;
+}
+// a tool's own page, with the tool before and after it in its area
+function toolBody(L, area, pages, i) {
+  const prev = pages[i - 1], next = pages[i + 1];
+  return `<p class="crumbs"><a href="${areaUrl(L, area)}">${esc(tr(area))}</a></p>
+${englishNotice(L)}
+${render(<ToolPage p={pages[i]} L={L} headingTag="h1" />)}
+<p class="pager">${prev ? `<a href="${pageUrl(L, prev.id)}">← ${esc(mt("Previous tool"))}: ${esc(tr(prev.title))}</a>` : ""}${prev && next ? " · " : ""}${next ? `<a href="${pageUrl(L, next.id)}">${esc(mt("Next tool"))}: ${esc(tr(next.title))} →</a>` : ""}</p>`;
+}
+
+// TASKS.csv #4326 — what /help/help.js searches: each tool's title and area (in this language), and the English words of its page, lower-cased. The
+// folded "more" paragraphs are left out (they are long and say again what the line and the settings say).
+function searchIndex(L) {
+  const body = (p) => [p.summary, p.picture?.alt, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []),
+    ...(p.fields || []).flatMap((f) => [f.name, f.gist, f.what]), ...(p.warnings || []).map((w) => w.says), ...(p.howto?.steps || [])].filter(Boolean).join(" ");
+  return JSON.stringify(PAGES.map((p) => ({ u: pageUrl(L, p.id), t: tr(p.title), a: tr(p.area), l: p.line || p.summary || "", b: body(p).toLowerCase().replace(/\s+/g, " ") })));
+}
+
 // every file of the site: { "website/help/index.html": "..." }; read(path) gives the text of a file of the repository
 export function buildSite(read) {
   styles.clear();
@@ -304,15 +355,15 @@ export function buildSite(read) {
     const out = (file, args) => { files[`website${base(L)}/help/${file}`] = shell(L, read, { file, ...args }); };
     out("index.html", { title: mt("User manual"), description: mt("How to use GeoStrix, step by step, and what every tool does."), body: indexBody(L), side: sideNav(L, "index") });
     for (const area of AREAS) {
-      const pages = PAGES.filter((p) => p.area === area);
-      const body = `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
-<ul class="toc">${pages.map((p) => `<li><a href="#${p.id}">${esc(tr(p.title))}</a></li>`).join("")}</ul>
-${pages.map((p) => render(<ToolPage p={p} L={L} />)).join("\n")}`;
-      out(`${slugOf(area)}.html`, { title: tr(area), description: mt("What each tool does, each setting, and how to choose a value."), body, side: sideNav(L, area) });
+      const pages = pagesOf(area);
+      out(`${slugOf(area)}.html`, { title: tr(area), description: mt("What each tool does, each setting, and how to choose a value."), body: areaBody(L, area, pages), side: sideNav(L, area) });
+      pages.forEach((p, i) => out(toolFile(p.id), { title: tr(p.title), description: p.line || p.summary || "", body: toolBody(L, area, pages, i), side: sideNav(L, area, p.id) }));
     }
     TUTORIALS.forEach((t, i) => out(`${TUT_SLUG(t)}.html`, { title: mt(t.title), description: mt(t.lead), body: render(<Tutorial t={t} L={L} i={i} />), side: sideNav(L, t.id) }));
   }
   files["website/help/help.css"] = helpCss();
+  files["website/help/help.js"] = helpJs;
+  for (const L of LANGS) { setLang(L); files[`website${base(L)}/help/search-index.json`] = searchIndex(L); }
   return files;
 }
 
@@ -328,7 +379,8 @@ ${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} /
   const chapters = [...tut, ...areas];
   const fixLinks = (html) => html
     .replace(/href="\/help\/tutorial-([\w-]+)\.html(?:#[\w-]*)?"/g, (m, name) => `href="#tut-${name}"`)
-    .replace(/href="\/help\/[\w-]+\.html#([\w-]+)"/g, (m, id) => `href="#${id}"`)
+    .replace(/href="\/help\/[\w-]+\/([\w-]+)\.html"/g, (m, id) => `href="#${id}"`)
+    .replace(/href="\/help\/([\w-]+)\.html"/g, (m, slug) => `href="#area-${slug}"`)
     .replace(/src="\/help\/img\//g, `src="${assets.help}/img/`)
     .replace(/<details class="fold"/g, '<details class="fold" open') // TASKS.csv #4324: a closed fold prints nothing
     .replace(/ loading="lazy"/g, ""); // a lazy image in a hidden print window never loads, and the print waits for it forever

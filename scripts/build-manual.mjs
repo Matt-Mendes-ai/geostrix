@@ -24,7 +24,7 @@ export async function loadSite() {
   const out = path.join(os.tmpdir(), `geostrix-manual-${process.pid}-${Date.now()}.cjs`);
   await esbuild.build({
     entryPoints: [path.join(ROOT, "scripts/manual/site.jsx")], bundle: true, platform: "node", format: "cjs", outfile: out, logLevel: "error",
-    loader: { ".js": "jsx", ".css": "text", ".json": "json" }, define: { "import.meta.env": "{}" }, absWorkingDir: ROOT,
+    loader: { ".js": "jsx", ".css": "text", ".txt": "text", ".json": "json" }, define: { "import.meta.env": "{}" }, absWorkingDir: ROOT,
   });
   try { return require(out); } finally { setTimeout(() => fs.rm(out, { force: true }, () => {}), 2000).unref(); }
 }

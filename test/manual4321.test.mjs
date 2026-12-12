@@ -29,12 +29,13 @@ test("#4321 every Help page is in every language's manual, each with its area pa
   }
 });
 
-test("#4321 the pages are CSP-clean: no inline style, no script, no inline handler", async () => {
+test("#4321 the pages are CSP-clean: no inline style, no inline script, no inline handler (#4326: only /help/help.js, from the site itself)", async () => {
   const { files } = await buildFiles();
   for (const [rel, text] of Object.entries(files)) {
     if (!rel.includes("/help/") || !rel.endsWith(".html")) continue;
     assert.ok(!/\sstyle=/.test(text), `${rel} has an inline style`);
-    assert.ok(!/<script/i.test(text), `${rel} has a script`);
+    for (const m of text.matchAll(/<script[^>]*>/gi)) assert.equal(m[0], '<script src="/help/help.js" defer>', `${rel} has a script other than /help/help.js`);
+    assert.ok(!/<script[^>]*>\s*\S/i.test(text.replace(/<script src="\/help\/help\.js" defer><\/script>/g, "")), `${rel} has an inline script`);
     assert.ok(!/\son[a-z]+=/i.test(text), `${rel} has an inline handler`);
   }
 });
