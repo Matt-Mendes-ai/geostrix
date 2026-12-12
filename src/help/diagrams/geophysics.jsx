@@ -187,7 +187,7 @@ function FdemSection() {
       <rect x={14} y={26} width={36} height={6} rx={2} style={fill("text")} />
       <circle cx={18} cy={29} r={4} style={fill("accent")} /><circle cx={46} cy={29} r={4} style={fill("accent")} />
       <line x1={32} y1={36} x2={32} y2={58} style={ink(1.2, "accent-dark")} />
-      <text x={32} y={16} textAnchor="middle" style={svgText()}>{tr("Sensor height")}</text>
+      <text x={4} y={16} style={svgText()}>{tr("Sensor height")}</text>
       <line x1={70} y1={44} x2={310} y2={44} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 2" }} />
       {xs.map((x, i) => <circle key={`m${i}`} cx={x + 15} cy={i === 5 ? 30 : 44 + (i % 3) - 1} r={3} style={fill(i === 5 ? "danger-solid" : "text")} />)}
       <text x={314} y={47} style={muted()}>1</text>
