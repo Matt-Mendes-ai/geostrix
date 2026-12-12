@@ -26,12 +26,12 @@ export const PANE_HELP = {
   "Borehole EM (downhole)": "borehole-em", // TASKS.csv #4064
   // Maps
   "Boundaries": "boundaries",
-  "Map layers & outcrop structures": "map-layers",
   "Mineral claims / tenure": "claims",
   "Web layers (WMS / WFS)": "web-layers",
-  "Project CRS": "project-crs",
-  "Reproject a layer": "reproject-layer",
-  "Reproject a file": "reproject-file",
+  "Reproject a layer": "coordinates", // TASKS.csv #4491 — the three coordinate panes open one page, titled by the last key
+  "Reproject a file": "coordinates",
+  "Project CRS": "coordinates",
+  "Coordinates (Project CRS, A layer, A file)": "coordinates",
   "GeoTIFF / GXF": "geotiff-gxf",
   // Mine Design
   "Pit shell": "pit-shell",

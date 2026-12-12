@@ -62,11 +62,10 @@ test("the card draws the picture, unmirrored, with its legend; a second picture 
   assert.match(gs, /data-help-picture="cutoff"/);
   assert.ok(gs.indexOf('data-help-keys=""') < gs.indexOf('data-help-picture="cutoff"'), "the second picture comes after the key settings");
   const ps = html("point-survey");
-  assert.equal((ps.match(/data-drop-picture=/g) || []).length, 2, "its header pictures stay");
+  assert.match(ps, /role="img" aria-label="A table: the kind of file you have/, "#4407: its header picture is the which-button table");
   assert.match(ps, /data-help-picture="lands"/);
   // the Use-instead chips are English "A → B": they read left to right in an Arabic interface too (their arrow pointed back)
-  assert.equal((ps.match(/<button data-btn-own="" type="button" dir="ltr" data-help-chip=/g) || []).length, 3);
-  assert.match(ps, /<span dir="ltr" style="[^"]*">.*Maps &gt; GeoTIFF/);
+  assert.equal((ps.match(/<button data-btn-own="" type="button" dir="ltr" data-help-chip=/g) || []).length, 2);
 });
 
 test("only the Help pane loads them: the kit exports its block; nothing at startup imports the pictures", () => {

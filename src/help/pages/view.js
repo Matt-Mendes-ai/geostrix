@@ -232,6 +232,6 @@ export default [
         "The line shows under Lines in the pane, with its length.",
       ],
     },
-    related: ["unit-polygons", "map-layers", "point-survey", "terrain"],
+    related: ["unit-polygons", "geology-map", "point-survey", "terrain"],
   },
 ];

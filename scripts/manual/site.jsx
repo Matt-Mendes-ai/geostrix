@@ -365,7 +365,7 @@ const TERMS = [
   ["Draw a shape around grade above a cut-off", "Isosurface, grade shell, wireframe", "grade-shell"],
   ["Fill blocks with grades", "Grade estimate, block model", "grade-estimation"],
   ["Model rock units", "Geological model, implicit model", "guided-model"],
-  ["Add terrain and map layers", "Basemap, imagery, GIS layers", "map-layers"],
+  ["Add terrain and map layers", "Basemap, imagery, GIS layers", "terrain"],
   ["Print a page", "Plot layout, plot sheet", "layout"],
   ["Hand the model to another program", "Export: OMF, CSV, DXF", "export-formats"],
   ["Choose where to drill next", "Targeting, prospectivity", "evidence-overlay"],
