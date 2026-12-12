@@ -9,10 +9,24 @@ const { pageById, PAGES } = await import("../src/help/content.js");
 const GEO = ["downhole-logs", "mt-soundings", "fdem-1d", "block-models", "mag-grav-inversion", "dcip", "terrain", "cell-budget", "omf", "magnetics", "gravity", "radiometrics", "em-surveys", "tem-lines"];
 const cautions = (id) => (pageById(id).cautions || []).join(" | ").toLowerCase();
 
-test("every Geophysics page is a card (with the pilot, Point survey), none with a strip: their walk-throughs were folded", () => {
-  for (const id of [...GEO, "point-survey"]) { const p = pageById(id); assert.ok(p.line, `${id} is a card page`); assert.equal(p.area, "Geophysics"); }
-  for (const id of GEO) { assert.equal(pageById(id).strip, undefined, `${id}: no strip`); assert.ok(pageById(id).howto.folded, `${id}: the walk-through is folded, so it stays behind More`); }
+test("every Geophysics page is a card (with the pilot, Point survey), each with a strip of 3-4 short steps; the full walk-through stays folded", () => {
+  for (const id of [...GEO, "point-survey"]) { const p = pageById(id); assert.ok(p.line, `${id} is a card page`); assert.equal(p.area, id === "terrain" ? "Maps" : "Geophysics", id); } // #4419: Terrain opens from Maps
+  for (const id of GEO) {
+    const p = pageById(id);
+    assert.ok(p.strip?.length >= 3 && p.strip.length <= 4 && p.strip.every((s) => s.split(" ").length <= 5), `${id}: a strip (#4324: the card's steps)`);
+    assert.ok(p.howto.folded, `${id}: the walk-through is folded, so it stays behind More`);
+  }
   assert.equal(PAGES.filter((p) => p.area === "Geophysics" && !p.line).length, 0);
+});
+
+test("#4419 the area in the ribbon's order: Surveys, then Models, then Drillholes", () => {
+  assert.deepEqual(PAGES.filter((p) => p.area === "Geophysics").map((p) => p.id), ["point-survey", "magnetics", "gravity", "radiometrics", "dcip", "em-surveys", "tem-lines", "borehole-em",
+    "fdem-1d", "mt-soundings", "mag-grav-inversion", "block-models", "cell-budget", "omf", "downhole-logs"]);
+});
+
+test("#4404 a walk-through whose button Basic tools hides starts with All tools; none says Advanced mode", () => {
+  for (const id of ["mag-grav-inversion", "omf", "cell-budget"]) { assert.match(pageById(id).howto.steps[0], /^Press All tools/, id); assert.equal(pageById(id).strip[0], "Press All tools", id); }
+  for (const p of PAGES.filter((x) => x.area === "Geophysics")) assert.doesNotMatch(JSON.stringify(p), /Advanced mode/, p.id);
 });
 
 test("the protective cautions are in view (1D depths, one model of many, depth of investigation, regional, no tonnage, canopy, the ground)", () => {
@@ -54,11 +68,15 @@ test("'Use instead' chips: the plan's routes, each a link to a page that exists 
   for (const id of GEO) for (const x of pageById(id).instead || []) if (x.page) assert.ok(pageById(x.page), `${id}: ${x.page}`);
 });
 
-test("pictures: the depth of investigation (N2) on the inversion pages, the kit elsewhere, the lands-here picture beside OMF's message", () => {
-  for (const id of ["mt-soundings", "fdem-1d", "mag-grav-inversion", "dcip", "tem-lines"]) assert.equal(pageById(id).picture.help, "depth", id);
+test("#4405 pictures: each tool its own labelled drawing (no picture on more than two tools); the lands-here picture beside OMF's message", async () => {
+  const want = { "point-survey": "geoWhichButton", "mag-grav-inversion": "geoStationHeights", dcip: "geoDcipLine", terrain: "geoTerrainCanopy", "tem-lines": "geoTemDecay", "borehole-em": "geoBoreholeEm",
+    "mt-soundings": "geoMtViews", "fdem-1d": "geoFdemSection", "cell-budget": "geoCellMerge", omf: "geoOmfRoutes", magnetics: "geoMagProfile", radiometrics: "geoRadioCover", "em-surveys": "geoEmChooser" };
+  const src = (await import("node:fs")).readFileSync(new URL("../src/help/diagrams/geophysics.jsx", import.meta.url), "utf8"); // plain Node does not load .jsx
+  for (const [id, d] of Object.entries(want)) { assert.equal(pageById(id).picture.diagram, d, id); assert.ok(src.includes(` ${d}: `), `${d} is registered`); }
   assert.deepEqual(pageById("downhole-logs").picture.drop, ["log", "plot"]);
-  assert.deepEqual(pageById("terrain").picture.drop, ["terrain"]);
-  for (const id of ["magnetics", "gravity", "radiometrics"]) assert.deepEqual(pageById(id).picture.drop, ["points"], id);
+  const uses = {};
+  for (const p of PAGES.filter((x) => x.area === "Geophysics")) { const k = JSON.stringify({ ...p.picture, alt: undefined }); uses[k] = (uses[k] || 0) + 1; }
+  for (const [k, n] of Object.entries(uses)) assert.ok(n <= 2, `${k} on ${n} tools`);
   assert.equal(pageById("omf").figure.help, "lands");
   for (const id of GEO) assert.ok(pageById(id).picture.alt.length > 20, `${id}: an alt sentence`);
 });

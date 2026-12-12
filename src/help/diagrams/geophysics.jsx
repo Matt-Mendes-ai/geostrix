@@ -154,4 +154,136 @@ function BoreholeEm() {
   );
 }
 
-export const GEO_DIAGRAMS = { geoWhichButton: WhichButton, geoStationHeights: StationHeights, geoDcipLine: DcipLine, geoTerrainCanopy: TerrainCanopy, geoTemDecay: TemDecay, geoBoreholeEm: BoreholeEm };
+// G7 (#4551) — MT: what the tool shows, left to right: the pseudosection, one station's curves, the depth points under the stations
+function MtViews() {
+  const shade = (i, j) => Math.max(0, 1 - Math.hypot(i - 3, j - 3.2) / 3.4);
+  return (
+    <Box w={330} h={130}>
+      {Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, j) => <rect key={`${i}${j}`} x={8 + i * 14} y={22 + j * 12} width={14} height={12} style={fill("danger-solid", 0.12 + 0.8 * shade(i, j))} />))}
+      <rect x={50} y={22} width={14} height={72} style={ink(1.6, "accent-dark")} />
+      <text x={50} y={14} textAnchor="middle" style={svgText()}>{tr("Pseudosection")}</text>
+      <text x={50} y={110} textAnchor="middle" style={muted()}>{tr("period down")}</text>
+      <path d="M100 58 L120 58" style={ink(1.4, "text-muted")} /><path d="M116 54 L122 58 L116 62" style={ink(1.4, "text-muted")} />
+      <rect x={128} y={22} width={84} height={72} style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <path d={path([[132, 40], [150, 44], [168, 56], [186, 70], [208, 76]])} style={ink(1.6, "info")} />
+      <path d={path([[132, 46], [150, 52], [168, 60], [186, 66], [208, 68]])} style={ink(1.6, "danger-solid")} />
+      <text x={170} y={14} textAnchor="middle" style={svgText()}>{tr("Station curves")}</text>
+      <text x={170} y={110} textAnchor="middle" style={muted()}>{tr("xy, yx apart: 3D")}</text>
+      <path d="M218 58 L238 58" style={ink(1.4, "text-muted")} /><path d="M234 54 L240 58 L234 62" style={ink(1.4, "text-muted")} />
+      <line x1={246} y1={24} x2={324} y2={24} style={ink(1.4, "text-muted")} />
+      {[256, 274, 292, 310].map((x, k) => [0, 1, 2, 3, 4].map((d) => <circle key={`${x}${d}`} cx={x} cy={32 + d * 13} r={3} style={fill("danger-solid", 0.2 + 0.7 * shade(k + 1, d + 1))} />))}
+      <text x={285} y={14} textAnchor="middle" style={svgText()}>{tr("Depth points")}</text>
+      <text x={285} y={110} textAnchor="middle" style={muted()}>{tr("1D: a first look")}</text>
+    </Box>
+  );
+}
+
+// G8 (#4553) — FDEM 1D: the carried instrument and its height, the layered section, the depth of investigation, pale below it
+function FdemSection() {
+  const xs = Array.from({ length: 8 }, (_, i) => 70 + i * 30);
+  const doi = xs.map((x, i) => [x + 15, 104 - 12 * Math.sin(i * 0.8)]);
+  return (
+    <Box w={330} h={160}>
+      <rect x={14} y={26} width={36} height={6} rx={2} style={fill("text")} />
+      <circle cx={18} cy={29} r={4} style={fill("accent")} /><circle cx={46} cy={29} r={4} style={fill("accent")} />
+      <line x1={32} y1={36} x2={32} y2={58} style={ink(1.2, "accent-dark")} />
+      <text x={32} y={16} textAnchor="middle" style={svgText()}>{tr("Sensor height")}</text>
+      <line x1={4} y1={60} x2={326} y2={60} style={ink(2, "text")} />
+      {xs.map((x, i) => [0, 1, 2, 3, 4].map((l) => <rect key={`${i}${l}`} x={x} y={60 + l * 16} width={30} height={16} style={fill("danger-solid", 0.1 + 0.16 * ((l + i) % 5))} />))}
+      <path d={`${path(doi)} L325 140 L70 140 Z`} style={fill("bg", 0.7)} />
+      <path d={path(doi)} style={ink(1.6)} />
+      <text x={66} y={78} textAnchor="end" style={svgText()}>{tr("Layers")}</text>
+      <text x={66} y={110} textAnchor="end" style={svgText()}>{tr("DOI")}</text>
+      <text x={196} y={154} textAnchor="middle" style={muted()}>{tr("below: not data")}</text>
+    </Box>
+  );
+}
+
+// G9 (#4564) — the cell budget: a model as in the file, merged 2 x 2 x 2 into one for the 3D view; the same volume
+function CellMerge() {
+  const cube = (x0, n, label, sub) => {
+    const s = 72 / n, out = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push(<rect key={`${i}${j}`} x={x0 + i * s} y={24 + j * s} width={s} height={s} style={{ ...fill("info", 0.25 + 0.6 * (((i * 7 + j * 3) % n) / n)), stroke: "var(--color-bg)", strokeWidth: 0.6 }} />);
+    return <g>{out}<path d={`M${x0} 24 L${x0 + 14} 12 L${x0 + 86} 12 L${x0 + 72} 24 Z M${x0 + 72} 24 L${x0 + 86} 12 L${x0 + 86} 84 L${x0 + 72} 96 Z`} style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <text x={x0 + 40} y={114} textAnchor="middle" style={svgText()}>{label}</text><text x={x0 + 40} y={128} textAnchor="middle" style={muted()}>{sub}</text></g>;
+  };
+  return (
+    <Box w={330} h={134}>
+      {cube(30, 8, tr("As in the file"), tr("many small cells"))}
+      <path d="M140 60 L188 60" style={ink(1.6, "text-muted")} /><path d="M182 55 L190 60 L182 65" style={ink(1.6, "text-muted")} />
+      <text x={164} y={50} textAnchor="middle" style={muted()}>{tr("2×2×2 into one")}</text>
+      {cube(210, 4, tr("In the 3D view"), tr("same volume"))}
+    </Box>
+  );
+}
+
+// G10 (#4566) — OMF: what each kind of object in a v1 file becomes, and what is skipped
+function OmfRoutes() {
+  const rows = [[tr("Points"), tr("3D view")], [tr("Lines"), tr("3D view")], [tr("Surfaces"), tr("3D view")], [tr("Volumes"), tr("Block models")], [tr("Grid surfaces, v2"), tr("Skipped")]];
+  return (
+    <Box w={330} h={150}>
+      <path d="M10 40 L44 40 L54 50 L54 110 L10 110 Z" style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <text x={32} y={80} textAnchor="middle" style={svgText()}>.omf</text>
+      <text x={32} y={128} textAnchor="middle" style={muted()}>v1</text>
+      {rows.map(([a, b], i) => { const y = 18 + i * 28, skip = i === 4; return (
+        <g key={i}>
+          <path d={`M56 75 L130 ${y}`} style={{ ...ink(1.2, skip ? "border" : "text-muted"), strokeDasharray: skip ? "4 3" : undefined }} />
+          <text x={136} y={y + 4} style={svgText()}>{a}</text>
+          <text x={324} y={y + 4} textAnchor="end" style={skip ? muted() : { ...svgText(), fontWeight: 700 }}>{b}</text>
+        </g>); })}
+    </Box>
+  );
+}
+
+// G11 (#4603) — Profile of a line: the chosen line among its neighbours, a spike (noise) and a step (levelling)
+function MagProfile() {
+  const X = (i) => 30 + i * 9.5;
+  const base = (i) => 96 - 40 * Math.exp(-(((i - 15) / 5) ** 2));
+  const line = Array.from({ length: 31 }, (_, i) => [X(i), base(i) - (i === 24 ? 34 : 0)]);
+  return (
+    <Box w={330} h={150}>
+      <line x1={30} y1={12} x2={30} y2={120} style={ink(1, "text-muted")} />
+      <line x1={30} y1={120} x2={320} y2={120} style={ink(1, "text-muted")} />
+      <path d={path(Array.from({ length: 31 }, (_, i) => [X(i), base(i) + 10]))} style={ink(1, "border")} />
+      <path d={path(Array.from({ length: 31 }, (_, i) => [X(i), base(i) - 28]))} style={{ ...ink(1, "border"), strokeDasharray: "3 2" }} />
+      <path d={path(line)} style={ink(2.2, "accent-dark")} />
+      <text x={X(15)} y={44} textAnchor="middle" style={svgText()}>{tr("The chosen line")}</text>
+      <text x={X(24) + 6} y={56} style={svgText()}>{tr("Spike: noise")}</text>
+      <text x={X(3)} y={60} style={muted()}>{tr("Step: levelling")}</text>
+      <text x={X(3)} y={112} style={muted()}>{tr("Neighbours")}</text>
+      <text x={175} y={140} textAnchor="middle" style={muted()}>{tr("distance along the line")}</text>
+      <text x={12} y={66} transform="rotate(-90 12 66)" textAnchor="middle" style={muted()}>nT</text>
+    </Box>
+  );
+}
+
+// G12 (#4607) — radiometrics: the signal comes from the top few tens of centimetres; cover weakens it, water stops it
+function RadioCover() {
+  const wave = (x, y0, n) => Array.from({ length: n }, (_, k) => <path key={k} d={`M${x + k * 12} ${y0} q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12`} style={ink(1.4, "danger-solid")} />);
+  return (
+    <Box w={330} h={150}>
+      <rect x={4} y={86} width={322} height={44} style={fill("bg-subtle")} />
+      {Array.from({ length: 27 }, (_, k) => <line key={k} x1={8 + k * 12} y1={128} x2={20 + k * 12} y2={90} style={ink(0.6, "border")} />)}
+      <rect x={114} y={74} width={104} height={12} style={fill("tier-basic", 0.5)} />
+      <rect x={222} y={70} width={104} height={16} style={fill("info", 0.45)} />
+      {wave(30, 82, 3)}{wave(160, 70, 1)}
+      <text x={56} y={18} textAnchor="middle" style={svgText()}>{tr("Outcrop: strong")}</text>
+      <text x={166} y={18} textAnchor="middle" style={svgText()}>{tr("Cover: weak")}</text>
+      <text x={274} y={18} textAnchor="middle" style={svgText()}>{tr("Water: none")}</text>
+      <text x={165} y={145} textAnchor="middle" style={muted()}>{tr("only the top 30 cm")}</text>
+    </Box>
+  );
+}
+
+// G13 (#4405) — the EM chooser: which of the four buttons opens which file
+function EmChooser() {
+  return <Table cols={[tr("Your EM data"), tr("Button")]} rows={[
+    [tr("Ground or airborne TEM lines"), tr("TEM line data")],
+    [tr("Downhole TEM or PEM"), tr("Borehole EM")],
+    [tr("DUALEM or GEM-2 soundings"), tr("FDEM 1D")],
+    [tr("One TEM channel in a table"), tr("Point survey")],
+  ]} />;
+}
+
+export const GEO_DIAGRAMS = { geoWhichButton: WhichButton, geoStationHeights: StationHeights, geoDcipLine: DcipLine, geoTerrainCanopy: TerrainCanopy, geoTemDecay: TemDecay, geoBoreholeEm: BoreholeEm,
+  geoMtViews: MtViews, geoFdemSection: FdemSection, geoCellMerge: CellMerge, geoOmfRoutes: OmfRoutes, geoMagProfile: MagProfile, geoRadioCover: RadioCover, geoEmChooser: EmChooser };

@@ -97,14 +97,13 @@ test("the card renders K1-K6: picture and line, cautions, chips (a link when the
   const ps = html("point-survey");
   assert.match(ps, /class="ge-card"/);
   assert.match(ps, /data-help-line=""[^>]*>Imports values measured at points/);
-  assert.equal((ps.match(/data-drop-picture=/g) || []).length, 2, "points, then grid");
+  assert.match(ps, /role="img" aria-label="A table: the kind of file you have/, "#4407: the which-button table heads the area");
   assert.match(ps, /data-help-cautions=""/);
-  assert.equal((ps.match(/data-help-chip="/g) || []).length, 3, "three chips open a page");
-  assert.match(ps, /Maps &gt; GeoTIFF \/ GXF<\/span><\/span>/, "the fourth has no page: plain");
+  assert.equal((ps.match(/data-help-chip="/g) || []).length, 2, "two chips, each opens a page (#4407: the table holds the other routes)");
   assert.equal((ps.match(/<dt /g) || []).length, 3 + pageById("point-survey").fields.length, "three key settings, and every setting in its fold");
   assert.doesNotMatch(ps, /<details[^>]* open/, "every fold closed");
   for (const f of ["settings", "messages", "more"]) assert.match(ps, new RegExp(`<details data-help-fold="${f}"`));
-  assert.doesNotMatch(ps, /data-help-strip/);
+  assert.match(ps, /data-help-strip=""/, "#4403: a strip on the Osborne sample");
   const bi = html("best-intercepts");
   assert.match(bi, /data-help-strip=""/);
   assert.match(bi, /How to: on the Macpass sample/);
