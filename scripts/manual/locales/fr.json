@@ -1489,5 +1489,8 @@
  "The new block is selected: the sidebar lists its rows. Project holds {project}, Scale {scale}, Grid / coordinate system {crs}.": "Le nouveau cartouche est sélectionné : la barre latérale liste ses lignes. Project contient {project}, Scale {scale} et Grid / coordinate system {crs}.",
  "Type a title in the first row's value.": "Tapez un titre dans la valeur de la première ligne.",
  "Read the page: the block shows the project's name, the scale and the EPSG code.": "Lisez la page : le cartouche montre le nom du projet, l'échelle et le code EPSG.",
- "With All tools, Save template keeps the block for the next report.": "Avec Tous les outils, Enregistrer le modèle garde le cartouche pour le prochain rapport."
+ "With All tools, Save template keeps the block for the next report.": "Avec Tous les outils, Enregistrer le modèle garde le cartouche pour le prochain rapport.",
+ "Getting Started (PDF, English, 5.5 MB)": "Pour commencer (PDF, en anglais, 5,5 Mo)",
+ "Reference (PDF, English, 1.9 MB)": "Référence (PDF, en anglais, 1,9 Mo)",
+ "Full manual (PDF, English, 6.9 MB)": "Manuel complet (PDF, en anglais, 6,9 Mo)"
 }

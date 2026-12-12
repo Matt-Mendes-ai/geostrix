@@ -21,7 +21,8 @@
 .manual h3 { font-size: 20px; margin: 22px 0 6px; }
 .manual h4 { font-size: 17px; margin: 18px 0 4px; }
 .manual .lead { font-size: 19px; color: var(--muted); margin: 0 0 18px; }
-.manual .actions { margin: 0 0 24px; }
+.manual .actions { margin: 0 0 24px; display: flex; flex-wrap: wrap; gap: 10px; }
+.manual .actions .btn:not(.primary) { border: 1px solid var(--link); color: var(--link); }
 .manual .btn.primary { display: inline-block; }
 .manual .notice-en { border-inline-start: 4px solid var(--orange); background: #fff8ee; padding: 10px 14px; border-radius: 6px; font-size: 15px; color: #4a3a22; margin: 0 0 18px; }
 .manual .cards { list-style: none; counter-reset: c; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; }

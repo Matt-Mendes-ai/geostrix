@@ -45,7 +45,13 @@ export const LANGS = [
 ];
 const APP = { en: null, es, pt, fr, ar }, MAN = { en: {}, es: mes, pt: mpt, fr: mfr, ar: mar };
 const SITE = "https://geostrix.com";
-export const PDF_URL = "https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf"; // a release asset, not a file in the repository (scripts/build-manual.mjs --pdf --out)
+const PDF_BASE = "https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/"; // release assets, not files in the repository (scripts/build-manual.mjs --pdf --out; TASKS.csv #4428)
+// The two parts of the manual and the whole book, as published with v0.2.26; the sizes are those of that release (they are in the labels, so a reader knows what a download costs).
+export const PDFS = [
+  { file: "GeoStrix-Getting-Started.pdf", label: "Getting Started (PDF, English, 5.5 MB)" },
+  { file: "GeoStrix-Reference.pdf", label: "Reference (PDF, English, 1.9 MB)" },
+  { file: "GeoStrix-User-Manual.pdf", label: "Full manual (PDF, English, 6.9 MB)" },
+].map((p) => ({ ...p, url: PDF_BASE + p.file }));
 
 // ---- words ---------------------------------------------------------------------------------------------------------------------------------
 let cur = LANGS[0];
@@ -363,7 +369,7 @@ ${englishNotice(L)}
 <ol class="cards">${TUTORIALS.map((t) => `<li><a href="${tutUrl(L, t)}">${esc(mt(t.title))}</a><span>${esc(mt(t.lead))}</span></li>`).join("")}</ol>
 <h2 id="tools">${esc(mt("Tools, by area"))}</h2>
 <ul class="areacards">${AREAS.map((area) => `<li class="${area === AREAS[0] ? "start" : BASIC.has(area) ? "basic" : "adv"}"><a href="${areaUrl(L, area)}"><b>${esc(tr(area))}</b><span>${esc(mt(pagesOf(area).length === 1 ? "{n} tool" : "{n} tools", { n: pagesOf(area).length }))}</span></a></li>`).join("")}</ul>
-<p class="actions"><a class="btn primary" href="${PDF_URL}">${esc(mt("Download the PDF"))}</a></p>`;
+<p class="actions">${PDFS.map((f, i) => `<a class="${i < 2 ? "btn primary" : "btn"}" href="${f.url}">${esc(mt(f.label))}</a>`).join(" ")}</p>`;
 }
 
 // TASKS.csv #4331 — what things are called here. The middle column holds general industry words only; no other program's menu names are claimed

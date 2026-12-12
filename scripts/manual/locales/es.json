@@ -1489,5 +1489,8 @@
  "The new block is selected: the sidebar lists its rows. Project holds {project}, Scale {scale}, Grid / coordinate system {crs}.": "El cuadro nuevo queda seleccionado: la barra lateral lista sus filas. Project contiene {project}, Scale {scale} y Grid / coordinate system {crs}.",
  "Type a title in the first row's value.": "Escriba un título en el valor de la primera fila.",
  "Read the page: the block shows the project's name, the scale and the EPSG code.": "Lea la página: el cuadro muestra el nombre del proyecto, la escala y el código EPSG.",
- "With All tools, Save template keeps the block for the next report.": "Con Todas las herramientas, Guardar plantilla conserva el cuadro para el próximo informe."
+ "With All tools, Save template keeps the block for the next report.": "Con Todas las herramientas, Guardar plantilla conserva el cuadro para el próximo informe.",
+ "Getting Started (PDF, English, 5.5 MB)": "Primeros pasos (PDF, en inglés, 5.5 MB)",
+ "Reference (PDF, English, 1.9 MB)": "Referencia (PDF, en inglés, 1.9 MB)",
+ "Full manual (PDF, English, 6.9 MB)": "Manual completo (PDF, en inglés, 6.9 MB)"
 }
