@@ -202,3 +202,7 @@
 .book .contents .grp { font-weight: 700; margin-top: 10pt; font-size: 12pt; color: #8a6a1f; }
 .book .contents li.area a { font-weight: 600; margin-top: 3pt; }
 .book .contents li.tool a { padding-block: 0.8pt; padding-inline-start: 14pt; font-size: 9.5pt; }
+.manual dl.glossary { margin: 0 0 24px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+.manual dl.glossary > div { display: contents; }
+.manual dl.glossary dt { font-weight: 600; }
+.manual dl.glossary dd { margin: 0; }

@@ -359,5 +359,20 @@
  "The top of the geostrix.com page, drawn to show the Download for Windows button, ringed.": "La parte superior de la página geostrix.com, dibujada para mostrar el botón Download for Windows, marcado.",
  "The Windows message Windows protected your PC, drawn in two steps: More info ringed 1, then Run anyway ringed 2.": "El mensaje de Windows Windows protected your PC, dibujado en dos pasos: More info marcado 1 y luego Run anyway marcado 2.",
  "The top bar of GeoStrix, with New ringed, above a drawn list of the five practice files: collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv.": "La barra superior de GeoStrix, con New marcado, sobre una lista dibujada de los cinco archivos de práctica: collars.csv, survey.csv, litho.csv, alt.csv y assay_wide.csv.",
- "New here?": "¿Primera vez?"
+ "New here?": "¿Primera vez?",
+ "Run the installer. Windows may warn about a new app. Press More info: it names the signer, Open Source Developer Matheus Mendes de Albuquerque. Then press Run anyway. With no administrator rights, choose Only for me.": "Ejecute el instalador. Windows puede advertir sobre una aplicación nueva. Pulse Más información: nombra al firmante, Open Source Developer Matheus Mendes de Albuquerque. Luego pulse Ejecutar de todas formas. Sin derechos de administrador, elija Solo para mí.",
+ "The Windows message Windows protected your PC, drawn in two steps: More info ringed 1, then the signer named and Run anyway ringed 2.": "El mensaje de Windows Windows protected your PC, dibujado en dos pasos: More info marcado 1 y luego el firmante nombrado y Run anyway marcado 2.",
+ "Words used here": "Palabras usadas aquí",
+ "Membership": "Pertenencia",
+ "How strongly one layer says a cell is a target, from 0 to 1.": "Qué tan fuerte indica una capa que una celda es un blanco, de 0 a 1.",
+ "Fuzzy AND / OR": "AND / OR difuso",
+ "AND takes the lowest membership, so every layer must agree; OR takes the highest, so one layer is enough.": "AND toma la pertenencia más baja, así que todas las capas deben coincidir; OR toma la más alta, así que basta una capa.",
+ "Weights of evidence": "Pesos de evidencia",
+ "A measure of how much more often known occurrences sit on a layer than elsewhere.": "Una medida de cuánto más seguido están los indicios conocidos sobre una capa que en otros lugares.",
+ "Posterior": "Probabilidad posterior",
+ "The chance of an occurrence in a cell once the evidence is counted; it needs known occurrences.": "La probabilidad de un indicio en una celda una vez contada la evidencia; requiere indicios conocidos.",
+ "P10 / P50 / P90": "P10 / P50 / P90",
+ "Low, middle and high outcomes: one run in ten falls below the P10 and one in ten above the P90.": "Resultados bajo, medio y alto: una corrida de cada diez queda debajo del P10 y una de cada diez sobre el P90.",
+ "Variogram": "Variograma",
+ "How quickly two samples stop resembling each other as they get further apart.": "Qué tan rápido dos muestras dejan de parecerse a medida que se alejan."
 }

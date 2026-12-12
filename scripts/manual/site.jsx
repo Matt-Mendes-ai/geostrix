@@ -393,9 +393,21 @@ const render = (el) => classify(renderToStaticMarkup(el));
 
 // TASKS.csv #4325 — an area page is the index of its tools: a card each (its picture, title and line), in the order of the pages. A card's id is the tool's id,
 // so an old link, /help/<area>.html#<tool>, still lands on it (help.js opens the tool's page from it).
+// TASKS.csv #4484 — the words a Targeting reader meets, in one line each (web and PDF only, not in the app's Help); shown under the Targeting tool cards
+const GLOSSARY = { Targeting: [
+  ["Membership", "How strongly one layer says a cell is a target, from 0 to 1."],
+  ["Fuzzy AND / OR", "AND takes the lowest membership, so every layer must agree; OR takes the highest, so one layer is enough."],
+  ["Weights of evidence", "A measure of how much more often known occurrences sit on a layer than elsewhere."],
+  ["Posterior", "The chance of an occurrence in a cell once the evidence is counted; it needs known occurrences."],
+  ["P10 / P50 / P90", "Low, middle and high outcomes: one run in ten falls below the P10 and one in ten above the P90."],
+  ["Variogram", "How quickly two samples stop resembling each other as they get further apart."],
+] };
+export const glossaryHtml = (area) => (GLOSSARY[area] ? `<h2>${esc(mt("Words used here"))}</h2>
+<dl class="glossary">${GLOSSARY[area].map(([w, d]) => `<div><dt>${esc(mt(w))}</dt><dd>${esc(mt(d))}</dd></div>`).join("")}</dl>` : "");
 function areaBody(L, area, pages) {
   return `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
-<ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>`;
+<ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>
+${glossaryHtml(area)}`;
 }
 // a tool's own page, with the tool before and after it in its area
 function toolBody(L, area, pages, i) {
@@ -447,7 +459,7 @@ export function buildBook({ version, assets, kind = "all" }) {
   const tut = kind === "reference" ? [] : TUTORIALS.map((t, i) => ({ id: `tut-${t.id}`, title: `${mt("Tutorial {n}", { n: i + 1 })}: ${mt(t.title)}`, html: render(<Tutorial t={t} L={L} i={i} />) }));
   const areas = AREAS.map((area) => {
     const pages = PAGES.filter((p) => p.area === area && !(part === "detail" && p.guide));
-    return { id: `area-${slugOf(area)}`, title: tr(area), tools: pages.map((p) => ({ id: p.id, title: tr(p.title) })), html: `<h1>${esc(tr(area))}</h1>\n${pages.map((p) => render(<ToolPage p={p} L={L} part={part} />)).join("\n")}` };
+    return { id: `area-${slugOf(area)}`, title: tr(area), tools: pages.map((p) => ({ id: p.id, title: tr(p.title) })), html: `<h1>${esc(tr(area))}</h1>\n${pages.map((p) => render(<ToolPage p={p} L={L} part={part} />)).join("\n")}\n${glossaryHtml(area)}` };
   });
   const chapters = [...tut, ...areas];
   const outline = [...tut, ...areas.flatMap((a) => [a, ...a.tools])]; // in the order of the document: the bookmarks are matched to it (build-manual.mjs bookPages)
