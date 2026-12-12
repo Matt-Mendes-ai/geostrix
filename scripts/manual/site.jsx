@@ -9,7 +9,7 @@
 // The site's content-security-policy allows no inline style, so every style="" in the rendered diagrams becomes a class in help.css.
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PAGES } from "../../src/help/content.js";
+import { PAGES as ALL_HELP_PAGES } from "../../src/help/content.js";
 import { FIRST_STEPS } from "../../src/help/guide.js";
 import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
 import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
@@ -27,6 +27,12 @@ import mpt from "./locales/pt.json";
 import mfr from "./locales/fr.json";
 import mar from "./locales/ar.json";
 import { TUTORIALS } from "./tutorials.js";
+import helpJs from "./help-client.txt";
+
+// TASKS.csv #4423 — three overlapping starts become one: the manual's start page and the tutorials replace the in-app First steps, "Using GeoStrix Help" (the
+// pane, the ? button and F1 do nothing on a web page) and First project (the ground of tutorials 1 and 2). They stay in the app.
+export const WEB_HIDDEN = new Set(["first-steps", "help-start", "first-project"]);
+export const PAGES = ALL_HELP_PAGES.filter((p) => !WEB_HIDDEN.has(p.id));
 
 // code: the app's language code; dir: the folder on the site; html: <html lang>
 export const LANGS = [
@@ -56,9 +62,16 @@ const setLang = (L) => { cur = L; useDictionary(L.code, APP[L.code]); };
 const base = (L) => (L.dir ? `/${L.dir}` : "");
 const helpUrl = (L, file = "") => `${base(L)}/help/${file}`;
 export const slugOf = (area) => area.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const AREAS = [...new Set(PAGES.map((p) => p.area))];
+// TASKS.csv #4424 — the areas as the app's tabs are: Getting started, then the Basic tabs (StrixViewer, Maps, Layout), then the Advanced ones
+const AREA_ORDER = ["Getting started", "StrixViewer", "Maps", "Layout", "Geological Mapping", "3D Modelling", "Geochem", "Geophysics", "Targeting"];
+const BASIC = new Set(["StrixViewer", "Maps", "Layout"]);
+const AREAS = [...new Set(PAGES.map((p) => p.area))].sort((a, b) => (AREA_ORDER.indexOf(a) + 1 || 99) - (AREA_ORDER.indexOf(b) + 1 || 99));
 const areaOfPage = new Map(PAGES.map((p) => [p.id, p.area]));
-const pageUrl = (L, id) => `${helpUrl(L, `${slugOf(areaOfPage.get(id))}.html`)}#${id}`;
+const pagesOf = (area) => PAGES.filter((p) => p.area === area);
+// TASKS.csv #4325 — one page per tool: /help/<area>/<tool>.html (the area page is its index: /help/<area>.html)
+const areaUrl = (L, area) => helpUrl(L, `${slugOf(area)}.html`);
+const toolFile = (id) => `${slugOf(areaOfPage.get(id))}/${id}.html`;
+const pageUrl = (L, id) => helpUrl(L, toolFile(id));
 
 // ---- styles: inline style="" -> a class in help.css ------------------------------------------------------------------------------------------
 const styles = new Map(); // css text -> class name
@@ -103,6 +116,12 @@ function Picture({ picture, pid }) {
   return <figure className="fig drops" role="img" aria-label={picture.alt} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
 }
 
+// TASKS.csv #4321 — a screenshot the page names (`shot`, src/help/content.js): the image links to its full-size file, so a phone can open it larger
+export const shotsOf = (p) => [].concat(p.shot || []);
+function Shots({ shots }) {
+  return <>{shots.map((s) => <figure className="shot" key={s.src}><a href={shotPath(s.src)}><img src={shotPath(s.src)} alt={mt(s.alt)} loading="lazy" decoding="async" /></a></figure>)}</>;
+}
+
 // ---- one tool page -------------------------------------------------------------------------------------------------------------------------
 const EN = { lang: "en", dir: "auto" };
 function Related({ ids, L }) {
@@ -129,6 +148,7 @@ function ToolPage({ p, L, headingTag = "h2" }) {
           <p className="line">{p.line || p.summary}</p>
         </div>
         <Picture picture={p.picture} pid={p.id} />
+        <Shots shots={shotsOf(p)} />
         {p.cautions?.length > 0 && <ul className="cautions" {...EN}>{p.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
         {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...EN}>{x.text} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{x.to}</a> : x.to}</span></React.Fragment>)}</p>}
         {keys.length > 0 && (<>
@@ -202,7 +222,8 @@ function Tutorial({ t, L, i }) {
         {t.steps.map((s, k) => (
           <li key={k}>
             <p>{tt(s.text)}</p>
-            {s.shot && <figure className="shot"><img src={shotPath(s.shot)} alt={tt(s.alt || s.text)} loading="lazy" decoding="async" /></figure>}
+            {s.file && <p className="download"><a className="btn" href={`/help/${s.file.href}`}>{tt(s.file.label)}</a></p>}
+            {s.shot && <figure className="shot"><a href={shotPath(s.shot)}><img src={shotPath(s.shot)} alt={tt(s.alt || s.text)} loading="lazy" decoding="async" /></a></figure>}
           </li>
         ))}
       </ol>
@@ -226,6 +247,12 @@ function chrome(L, read) {
 const langSwitch = (L, file) => LANGS.map((x) => `<a href="${helpUrl(x, file)}" hreflang="${x.html}" lang="${x.html}"${x === L ? ' aria-current="true"' : ""} title="${x.name}"><img class="flag" src="/img/flags/${x.flag}" width="20" height="15" alt=""><span class="code">${x.short}</span></a>`).join("\n        ");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// TASKS.csv #4326 — the search box: drawn only when /help/help.js runs (the page adds class "js"); without it the area pages list every tool
+const searchBox = (L) => `<div class="search" data-index="${helpUrl(L, "search-index.json")}" data-empty="${esc(mt("No tool matches."))}">
+          <input type="search" placeholder="${esc(mt("Search the manual"))}" aria-label="${esc(mt("Search the manual"))}" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>`;
+
 function shell(L, read, { file, title, description, body, side }) {
   const c = chrome(L, read);
   const alt = LANGS.map((x) => `  <link rel="alternate" hreflang="${x.html}" href="${SITE}${helpUrl(x, file)}">`).join("\n");
@@ -240,6 +267,7 @@ function shell(L, read, { file, title, description, body, side }) {
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
 ${alt}
   <link rel="alternate" hreflang="x-default" href="${SITE}${helpUrl(LANGS[0], file)}">
 </head>
@@ -257,7 +285,11 @@ ${alt}
 
   <main id="main">
     <div class="wrap help">
-      <aside class="side" aria-label="${esc(mt("Contents"))}">${side}</aside>
+      <aside class="side" aria-label="${esc(mt("Contents"))}">
+        ${searchBox(L)}
+        <div class="side-full">${side}</div>
+        <details class="side-fold"><summary>${esc(mt("Contents"))}</summary>${side}</details>
+      </aside>
       <div class="body">
 ${body}
       </div>
@@ -270,30 +302,98 @@ ${body}
 `;
 }
 
-function sideNav(L, current) {
-  const a = (href, text, key) => `<li><a href="${href}"${key === current ? ' aria-current="page"' : ""}>${esc(text)}</a></li>`;
+// current: "index" | a tutorial id | an area name; tool: the tool's id when one is open (its area's tools are listed under it, and only then)
+function sideNav(L, current, tool) {
+  const a = (href, text, key, cls) => `<li${cls ? ` class="${cls}"` : ""}><a href="${href}"${key === current || key === tool ? ' aria-current="page"' : ""}>${esc(text)}</a></li>`;
+  const area = (x) => {
+    const open = x === current;
+    return a(areaUrl(L, x), tr(x), x) + (open ? `<li class="sub"><ul>${pagesOf(x).map((p) => a(pageUrl(L, p.id), tr(p.title), p.id)).join("")}</ul></li>` : "");
+  };
   return `<p class="side-head"><a href="${helpUrl(L)}"${current === "index" ? ' aria-current="page"' : ""}>${esc(mt("User manual"))}</a></p>
 <p class="side-head">${esc(mt("Tutorials"))}</p>
-<ol>${TUTORIALS.map((t, i) => a(tutUrl(L, t), mt(t.title), t.id)).join("")}</ol>
+<ol>${TUTORIALS.map((t) => a(tutUrl(L, t), mt(t.title), t.id)).join("")}</ol>
 <p class="side-head">${esc(mt("Tools, by area"))}</p>
-<ul>${AREAS.map((area) => a(helpUrl(L, `${slugOf(area)}.html`), tr(area), area)).join("")}</ul>`;
+<ul>${[AREAS[0]].map(area).join("")}${a(helpUrl(L, TERMS_FILE), mt("Coming from other software"), "terms")}</ul>
+<p class="side-tier basic">${esc(mt("Basic"))}</p>
+<ul>${AREAS.filter((x) => BASIC.has(x)).map(area).join("")}</ul>
+<p class="side-tier adv">${esc(mt("Advanced"))}</p>
+<ul>${AREAS.filter((x) => x !== AREAS[0] && !BASIC.has(x)).map(area).join("")}</ul>`;
 }
 const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc(mt("The pages for each tool are in English for now. The areas, tool titles and headings follow your language, as GeoStrix does."))}</p>`);
 
 // ---- the pages -----------------------------------------------------------------------------------------------------------------------------
+// TASKS.csv #4330 — the start page: the six steps as one picture (each box opens the tutorial that teaches it), three ways in, the tutorials, the nine areas as cards
+const SIX = [["Add data", "2", "import-your-files"], ["Check it", "2", "import-your-files"], ["Look in 3D", "3", "view-and-logs"], ["Sections and logs", "3–4", "sections-and-layout"], ["Lay out a page", "4", "sections-and-layout"], ["Export", "4", "sections-and-layout"]];
+export const TERMS_FILE = "coming-from-other-software.html";
 function indexBody(L) {
+  const tutOf = (id) => TUTORIALS.find((t) => t.id === id);
   return `<h1>${esc(mt("User manual"))}</h1>
 <p class="lead">${esc(mt("How to use GeoStrix, step by step, and what every tool does. It is made from the Help inside GeoStrix (press F1), so the two always agree."))}</p>
-<p class="actions"><a class="btn primary" href="${PDF_URL}">${esc(mt("Download the PDF"))}</a></p>
+${searchBox(L)}
 ${englishNotice(L)}
+<ol class="six" aria-label="${esc(mt("Six steps"))}">${SIX.map(([label, n, id]) => `<li><a href="${tutUrl(L, tutOf(id))}"><b>${esc(mt(label))}</b><span>${esc(mt("Tutorial {n}", { n }))}</span></a></li>`).join("")}</ol>
+<ul class="ways">
+<li><a href="${tutUrl(L, TUTORIALS[0])}"><b>${esc(mt("New to GeoStrix"))}</b><span>${esc(mt("Start with tutorial 1: install GeoStrix and open a sample."))}</span></a></li>
+<li><a href="${helpUrl(L, TERMS_FILE)}"><b>${esc(mt("Coming from other software"))}</b><span>${esc(mt("What things are called here, and where they are."))}</span></a></li>
+<li><a href="#tools"><b>${esc(mt("Look up a tool"))}</b><span>${esc(mt("Search above, or pick an area below."))}</span></a></li>
+</ul>
 <h2>${esc(mt("Tutorials"))}</h2>
-<p>${esc(mt("Seven short walk-throughs on sample projects. Do them in order, or pick the one you need."))}</p>
 <ol class="cards">${TUTORIALS.map((t) => `<li><a href="${tutUrl(L, t)}">${esc(mt(t.title))}</a><span>${esc(mt(t.lead))}</span></li>`).join("")}</ol>
-<h2>${esc(mt("Tools, by area"))}</h2>
-${AREAS.map((area) => `<h3><a href="${helpUrl(L, `${slugOf(area)}.html`)}">${esc(tr(area))}</a></h3>
-<ul class="toollist">${PAGES.filter((p) => p.area === area).map((p) => `<li><a href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || "")}</span></li>`).join("")}</ul>`).join("\n")}`;
+<h2 id="tools">${esc(mt("Tools, by area"))}</h2>
+<ul class="areacards">${AREAS.map((area) => `<li class="${area === AREAS[0] ? "start" : BASIC.has(area) ? "basic" : "adv"}"><a href="${areaUrl(L, area)}"><b>${esc(tr(area))}</b><span>${esc(mt(pagesOf(area).length === 1 ? "{n} tool" : "{n} tools", { n: pagesOf(area).length }))}</span></a></li>`).join("")}</ul>
+<p class="actions"><a class="btn primary" href="${PDF_URL}">${esc(mt("Download the PDF"))}</a></p>`;
+}
+
+// TASKS.csv #4331 — what things are called here. The middle column holds general industry words only; no other program's menu names are claimed
+// (a user of each program should check them before any are added). Columns 1 and 2 are the manual's words (scripts/manual/locales); column 3 is a link.
+const TERMS = [
+  ["Load a drillhole database", "Collars, survey, assays: a drillhole database", "import-drillholes"],
+  ["Add rock or alteration logs", "Interval table, lithology log", "import-drillholes"],
+  ["See the project in 3D", "3D scene, 3D view", "view-basics"],
+  ["Cut a vertical slice", "Cross-section, slice", "section-window"],
+  ["Plot one hole's log", "Strip log, downhole log", "view-basics"],
+  ["Join samples into longer intervals", "Composites", "downhole-compositing"],
+  ["List the best intersections", "Intercept table", "best-intercepts"],
+  ["Limit the effect of very high grades", "Top cut, capping", "grade-estimation"],
+  ["Draw a shape around grade above a cut-off", "Isosurface, grade shell, wireframe", "grade-shell"],
+  ["Fill blocks with grades", "Grade estimate, block model", "grade-estimation"],
+  ["Model rock units", "Geological model, implicit model", "guided-model"],
+  ["Add terrain and map layers", "Basemap, imagery, GIS layers", "map-layers"],
+  ["Print a page", "Plot layout, plot sheet", "layout"],
+  ["Hand the model to another program", "Export: OMF, CSV, DXF", "export-formats"],
+  ["Choose where to drill next", "Targeting, prospectivity", "evidence-overlay"],
+];
+function termsBody(L) {
+  return `<h1>${esc(mt("Coming from other software"))}</h1>
+<p class="lead">${esc(mt("The same job has different names in different programs. Here is what the jobs are called, and where each one is in GeoStrix."))}</p>
+<div class="tablewrap"><table class="terms"><thead><tr><th scope="col">${esc(mt("You want to…"))}</th><th scope="col">${esc(mt("Often called"))}</th><th scope="col">${esc(mt("In GeoStrix"))}</th></tr></thead>
+<tbody>${TERMS.map(([want, called, id]) => `<tr><th scope="row">${esc(mt(want))}</th><td>${esc(mt(called))}</td><td><a href="${pageUrl(L, id)}">${esc(tr(areaOfPage.get(id)))} › ${esc(tr(PAGES.find((p) => p.id === id).title))}</a></td></tr>`).join("")}</tbody></table></div>
+<p class="note">${esc(mt("The middle column uses general words. Other programs may use their own names for the same job."))}</p>`;
 }
 const render = (el) => classify(renderToStaticMarkup(el));
+
+// TASKS.csv #4325 — an area page is the index of its tools: a card each (its picture, title and line), in the order of the pages. A card's id is the tool's id,
+// so an old link, /help/<area>.html#<tool>, still lands on it (help.js opens the tool's page from it).
+function areaBody(L, area, pages) {
+  return `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
+<ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>`;
+}
+// a tool's own page, with the tool before and after it in its area
+function toolBody(L, area, pages, i) {
+  const prev = pages[i - 1], next = pages[i + 1];
+  return `<p class="crumbs"><a href="${areaUrl(L, area)}">${esc(tr(area))}</a></p>
+${englishNotice(L)}
+${render(<ToolPage p={pages[i]} L={L} headingTag="h1" />)}
+<p class="pager">${prev ? `<a href="${pageUrl(L, prev.id)}">← ${esc(mt("Previous tool"))}: ${esc(tr(prev.title))}</a>` : ""}${prev && next ? " · " : ""}${next ? `<a href="${pageUrl(L, next.id)}">${esc(mt("Next tool"))}: ${esc(tr(next.title))} →</a>` : ""}</p>`;
+}
+
+// TASKS.csv #4326 — what /help/help.js searches: each tool's title and area (in this language), and the English words of its page, lower-cased. The
+// folded "more" paragraphs are left out (they are long and say again what the line and the settings say).
+function searchIndex(L) {
+  const body = (p) => [p.summary, p.picture?.alt, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []),
+    ...(p.fields || []).flatMap((f) => [f.name, f.gist, f.what]), ...(p.warnings || []).map((w) => w.says), ...(p.howto?.steps || [])].filter(Boolean).join(" ");
+  return JSON.stringify(PAGES.map((p) => ({ u: pageUrl(L, p.id), t: tr(p.title), a: tr(p.area), l: p.line || p.summary || "", b: body(p).toLowerCase().replace(/\s+/g, " ") })));
+}
 
 // every file of the site: { "website/help/index.html": "..." }; read(path) gives the text of a file of the repository
 export function buildSite(read) {
@@ -302,17 +402,18 @@ export function buildSite(read) {
   for (const L of LANGS) {
     setLang(L);
     const out = (file, args) => { files[`website${base(L)}/help/${file}`] = shell(L, read, { file, ...args }); };
+    out(TERMS_FILE, { title: mt("Coming from other software"), description: mt("The same job has different names in different programs. Here is what the jobs are called, and where each one is in GeoStrix."), body: termsBody(L), side: sideNav(L, "terms") });
     out("index.html", { title: mt("User manual"), description: mt("How to use GeoStrix, step by step, and what every tool does."), body: indexBody(L), side: sideNav(L, "index") });
     for (const area of AREAS) {
-      const pages = PAGES.filter((p) => p.area === area);
-      const body = `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
-<ul class="toc">${pages.map((p) => `<li><a href="#${p.id}">${esc(tr(p.title))}</a></li>`).join("")}</ul>
-${pages.map((p) => render(<ToolPage p={p} L={L} />)).join("\n")}`;
-      out(`${slugOf(area)}.html`, { title: tr(area), description: mt("What each tool does, each setting, and how to choose a value."), body, side: sideNav(L, area) });
+      const pages = pagesOf(area);
+      out(`${slugOf(area)}.html`, { title: tr(area), description: mt("What each tool does, each setting, and how to choose a value."), body: areaBody(L, area, pages), side: sideNav(L, area) });
+      pages.forEach((p, i) => out(toolFile(p.id), { title: tr(p.title), description: p.line || p.summary || "", body: toolBody(L, area, pages, i), side: sideNav(L, area, p.id) }));
     }
     TUTORIALS.forEach((t, i) => out(`${TUT_SLUG(t)}.html`, { title: mt(t.title), description: mt(t.lead), body: render(<Tutorial t={t} L={L} i={i} />), side: sideNav(L, t.id) }));
   }
   files["website/help/help.css"] = helpCss();
+  files["website/help/help.js"] = helpJs.replace(/\r\n/g, "\n"); // the template may check out with CRLF: the same bytes on every computer
+  for (const L of LANGS) { setLang(L); files[`website${base(L)}/help/search-index.json`] = searchIndex(L); }
   return files;
 }
 
@@ -328,8 +429,9 @@ ${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} /
   const chapters = [...tut, ...areas];
   const fixLinks = (html) => html
     .replace(/href="\/help\/tutorial-([\w-]+)\.html(?:#[\w-]*)?"/g, (m, name) => `href="#tut-${name}"`)
-    .replace(/href="\/help\/[\w-]+\.html#([\w-]+)"/g, (m, id) => `href="#${id}"`)
-    .replace(/src="\/help\/img\//g, `src="${assets.help}/img/`)
+    .replace(/href="\/help\/[\w-]+\/([\w-]+)\.html"/g, (m, id) => `href="#${id}"`)
+    .replace(/href="\/help\/([\w-]+)\.html"/g, (m, slug) => `href="#area-${slug}"`)
+    .replace(/(src|href)="\/help\/img\//g, `$1="${assets.help}/img/`)
     .replace(/<details class="fold"/g, '<details class="fold" open') // TASKS.csv #4324: a closed fold prints nothing
     .replace(/ loading="lazy"/g, ""); // a lazy image in a hidden print window never loads, and the print waits for it forever
   const toc = (pg) => { const item = (c) => `<li><a href="#${c.id}"><span class="t">${esc(c.title)}</span><span class="pg">${pg?.[c.id] ?? ""}</span></a></li>`; return `<li class="grp">${esc(mt("Tutorials"))}</li>${tut.map(item).join("")}<li class="grp">${esc(mt("Tools, by area"))}</li>${areas.map(item).join("")}`; };

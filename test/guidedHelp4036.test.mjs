@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { countHelpPage } from "../scripts/word-count.mjs";
 import { PAGES, pageById, searchPages } from "../src/help/content.js";
 import { PANE_HELP, helpIdForPane } from "../src/lib/help.js";
-import { FIRST_STEPS } from "../src/help/guide.js";
+import { FIRST_STEPS_NEXT } from "../src/help/guide.js";
 import { GUIDE_STEPS } from "../src/lib/guide/guideSteps.js";
 
 const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -37,8 +37,8 @@ test("#4036 the step view has a Help button beside Skip that opens the card", ()
   for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`src/locales/${lang}.json`))["Help"], lang);
 });
 
-test("#4036 First steps' model screen sends the person to the guide (the Model button's Start here), and still says a model is not a resource estimate", () => {
-  const s = FIRST_STEPS.find((x) => x.diagram === "buildModel");
+test("#4036 First steps' model line (under the six steps, #4332) sends the person to the guide (the Model button's Start here), and still says a model is not a resource estimate", () => {
+  const s = FIRST_STEPS_NEXT;
   assert.match(s.text, /opens a guide/); assert.match(s.text, /seven steps/); assert.match(s.text, /not a resource estimate/);
   assert.equal(s.button.act, "guided");
   assert.match(read("src/help/FirstSteps.jsx"), /requestModuleAction\("guided-open", \{ tool: "start" \}\)/);

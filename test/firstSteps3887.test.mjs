@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { FIRST_STEPS, FIRST_STEPS_ID } from "../src/help/guide.js";
+import { FIRST_STEPS, FIRST_STEPS_NEXT, FIRST_STEPS_ID } from "../src/help/guide.js";
 import { PAGES, searchPages } from "../src/help/content.js";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -18,12 +18,12 @@ test("six screens, each at most 40 words, about 250 in all", () => {
   assert.ok(total <= 280, `${total} words`);
 });
 
-test("each screen's diagram is one of the Help diagrams; five buttons, each on a route the app has", () => {
+test("each screen's diagram is one of the Help diagrams; three buttons (and the model guide's), each on a route the app has", () => {
   const diagrams = read("src/help/diagrams/index.jsx").match(/export const DIAGRAMS = \{([^}]*)\}/)[1].split(",").map((x) => x.split(":")[0].trim());
   for (const s of FIRST_STEPS) assert.ok(diagrams.includes(s.diagram), s.diagram);
-  assert.equal(FIRST_STEPS.filter((s) => s.button).length, 5);
+  assert.equal(FIRST_STEPS.filter((s) => s.button).length, 3); // #4332: add data (the example), draw a section, open Layout; the model guide is FIRST_STEPS_NEXT
   const app = read("src/App.jsx"), fsx = read("src/help/FirstSteps.jsx");
-  for (const { button } of FIRST_STEPS.filter((s) => s.button)) {
+  for (const { button } of [...FIRST_STEPS.filter((s) => s.button), FIRST_STEPS_NEXT]) {
     const a = button.act;
     if (a === "start") { assert.match(fsx, /act === "start"\) requestModuleAction\("open-start-dialog"\)/); assert.match(app, /useModuleAction\(\["open-start-dialog"\]/); }
     else if (a === "guided") { assert.match(fsx, /menu\("module-viewer"\); requestModuleAction\("guided-open", \{ tool: "start" \}\)/); assert.match(read("src/modules/ViewerModule.jsx"), /useModuleAction\(\["guided-open"\]/); }
@@ -36,6 +36,7 @@ test("each screen's diagram is one of the Help diagrams; five buttons, each on a
 
 test("every string is translated in es / pt / fr / ar", () => {
   const keys = FIRST_STEPS.flatMap((s) => [s.title, s.text, s.alt, s.button?.label]).filter(Boolean);
+  keys.push(FIRST_STEPS_NEXT.text, FIRST_STEPS_NEXT.button.label);
   keys.push("First steps", "Guide", "Screen {i} of {n}", "Your logs", "One question", "A model", "New here? First steps, in six screens",
     "New here? First steps shows the everyday path in six screens.", PAGES.find((p) => p.id === FIRST_STEPS_ID).summary);
   for (const [l, d] of LANGS) for (const k of keys) assert.ok(d[k], `${l}: ${k}`);
@@ -45,14 +46,14 @@ test("the Macpass screen shows Fireweed's credit, and the model screen says it i
   for (const s of FIRST_STEPS) if (/Macpass/.test(s.text) || s.button?.act === "sample:yk_macpass") assert.equal(s.credit, "macpass", s.title);
   assert.match(read("src/help/FirstSteps.jsx"), /s\.credit === "macpass" && <div data-guide-credit="" lang="en" dir="auto" [^>]*>\{MACPASS_CREDIT\}<\/div>/); // as Fireweed wrote it, in its own direction in Arabic
   assert.match(read("src/lib/sampleCredits.js"), /Fireweed Metals Corp\./);
-  assert.ok(FIRST_STEPS.some((s) => s.diagram === "buildModel" && /not a resource estimate/.test(s.text)));
+  assert.match(FIRST_STEPS_NEXT.text, /not a resource estimate/); // #4332: the model guide is the line under the six steps
 });
 
 test("the page is in Help, first under Getting started, and its screens are searched", () => {
   const i = PAGES.findIndex((p) => p.id === FIRST_STEPS_ID);
   assert.ok(i >= 0 && PAGES[i].guide && PAGES[i].area === "Getting started");
   assert.equal(PAGES.filter((p) => p.area === "Getting started")[0].id, FIRST_STEPS_ID);
-  assert.equal(searchPages("green tabs and blue tabs")[0]?.page.id, FIRST_STEPS_ID);
+  assert.equal(searchPages("Left-drag turns the view")[0]?.page.id, FIRST_STEPS_ID);
   assert.match(read("src/components/HelpPane.jsx"), /\{page\.guide && <FirstSteps \/>\}/);
 });
 

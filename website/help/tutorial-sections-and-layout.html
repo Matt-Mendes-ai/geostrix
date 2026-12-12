@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
   <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-sections-and-layout.html">
   <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-sections-and-layout.html">
   <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-sections-and-layout.html">
@@ -40,13 +41,32 @@
 
   <main id="main">
     <div class="wrap help">
-      <aside class="side" aria-label="Contents"><p class="side-head"><a href="/help/">User manual</a></p>
+      <aside class="side" aria-label="Contents">
+        <div class="search" data-index="/help/search-index.json" data-empty="No tool matches.">
+          <input type="search" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>
+        <div class="side-full"><p class="side-head"><a href="/help/">User manual</a></p>
 <p class="side-head">Tutorials</p>
 <ol><li><a href="/help/tutorial-open-a-sample.html">Install GeoStrix and open a sample</a></li><li><a href="/help/tutorial-import-your-files.html">Bring in your own drillhole files</a></li><li><a href="/help/tutorial-view-and-logs.html">Look at the holes in 3D and read a strip log</a></li><li><a href="/help/tutorial-sections-and-layout.html" aria-current="page">Cut a section and export a Layout sheet</a></li><li><a href="/help/tutorial-build-a-model.html">Build a 3D model from your drilling</a></li><li><a href="/help/tutorial-find-anomalies.html">Find anomalies in the assays</a></li><li><a href="/help/tutorial-plan-a-hole.html">Plan a drillhole</a></li></ol>
 <p class="side-head">Tools, by area</p>
-<ul><li><a href="/help/getting-started.html">Getting started</a></li><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></aside>
+<ul><li><a href="/help/getting-started.html">Getting started</a></li><li><a href="/help/coming-from-other-software.html">Coming from other software</a></li></ul>
+<p class="side-tier basic">Basic</p>
+<ul><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li></ul>
+<p class="side-tier adv">Advanced</p>
+<ul><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></div>
+        <details class="side-fold"><summary>Contents</summary><p class="side-head"><a href="/help/">User manual</a></p>
+<p class="side-head">Tutorials</p>
+<ol><li><a href="/help/tutorial-open-a-sample.html">Install GeoStrix and open a sample</a></li><li><a href="/help/tutorial-import-your-files.html">Bring in your own drillhole files</a></li><li><a href="/help/tutorial-view-and-logs.html">Look at the holes in 3D and read a strip log</a></li><li><a href="/help/tutorial-sections-and-layout.html" aria-current="page">Cut a section and export a Layout sheet</a></li><li><a href="/help/tutorial-build-a-model.html">Build a 3D model from your drilling</a></li><li><a href="/help/tutorial-find-anomalies.html">Find anomalies in the assays</a></li><li><a href="/help/tutorial-plan-a-hole.html">Plan a drillhole</a></li></ol>
+<p class="side-head">Tools, by area</p>
+<ul><li><a href="/help/getting-started.html">Getting started</a></li><li><a href="/help/coming-from-other-software.html">Coming from other software</a></li></ul>
+<p class="side-tier basic">Basic</p>
+<ul><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li></ul>
+<p class="side-tier adv">Advanced</p>
+<ul><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></details>
+      </aside>
       <div class="body">
-<article class="tutorial" id="sections-and-layout"><h1>Tutorial 4: Cut a section and export a Layout sheet</h1><p class="lead">Draw a section across the holes and put it on a page.</p><p class="note">Sample: the project from tutorial 2.</p><ol class="steps2"><li><p>On StrixViewer, press Top, then Draw section. A hint says to click the two ends of the section.</p><figure class="shot"><img src="/help/img/t4-plan.webp" alt="The plan view with Draw section on." loading="lazy" decoding="async"/></figure></li><li><p>Click one end of the line, then the other, across the holes.</p></li><li><p>The section opens in its own window. Data within the buffer of the line are drawn on it. Holes farther away are dashed. Change Buffer to change what counts.</p><figure class="shot"><img src="/help/img/t4-section.webp" alt="The section window." loading="lazy" decoding="async"/></figure></li><li><p>Press Snapshot to Layout.</p></li><li><p>Open the Layout tab and press Cross-section. GeoStrix makes a page with a title, the section, a legend and a scale bar.</p><figure class="shot"><img src="/help/img/t4-layout.webp" alt="A Layout page with the section." loading="lazy" decoding="async"/></figure></li><li><p>Change the title in the sidebar, or click an element to move or resize it. Press Export PDF, or Export PNG, in the ribbon.</p></li></ol><p class="done">You have a section on a page you can print.</p><p class="pager"><a href="/help/tutorial-view-and-logs.html">← Previous tutorial</a> · <a href="/help/tutorial-build-a-model.html">Next tutorial →</a></p><p class="related"><b>Related pages:</b> <a href="/help/strixviewer.html#section-window">Section window</a> · <a href="/help/layout.html#layout">Layout</a> · <a href="/help/layout.html#layout-title-block">Title block and tokens</a></p></article>
+<article class="tutorial" id="sections-and-layout"><h1>Tutorial 4: Cut a section and export a Layout sheet</h1><p class="lead">Draw a section across the holes and put it on a page.</p><p class="note">Sample: the project from tutorial 2.</p><ol class="steps2"><li><p>On StrixViewer, press Top, then Draw section. A hint says to click the two ends of the section.</p><figure class="shot"><a href="/help/img/t4-plan.webp"><img src="/help/img/t4-plan.webp" alt="The plan view with Draw section on." loading="lazy" decoding="async"/></a></figure></li><li><p>Click one end of the line, then the other, across the holes.</p></li><li><p>The section opens in its own window. Data within the buffer of the line are drawn on it. Holes farther away are dashed. Change Buffer to change what counts.</p><figure class="shot"><a href="/help/img/t4-section.webp"><img src="/help/img/t4-section.webp" alt="The section window." loading="lazy" decoding="async"/></a></figure></li><li><p>Press Snapshot to Layout.</p></li><li><p>Open the Layout tab and press Cross-section. GeoStrix makes a page with a title, the section, a legend and a scale bar.</p><figure class="shot"><a href="/help/img/t4-layout.webp"><img src="/help/img/t4-layout.webp" alt="A Layout page with the section." loading="lazy" decoding="async"/></a></figure></li><li><p>Change the title in the sidebar, or click an element to move or resize it. Press Export PDF, or Export PNG, in the ribbon.</p></li></ol><p class="done">You have a section on a page you can print.</p><p class="pager"><a href="/help/tutorial-view-and-logs.html">← Previous tutorial</a> · <a href="/help/tutorial-build-a-model.html">Next tutorial →</a></p><p class="related"><b>Related pages:</b> <a href="/help/strixviewer/section-window.html">Section window</a> · <a href="/help/layout/layout.html">Layout</a> · <a href="/help/layout/layout-title-block.html">Title block and tokens</a></p></article>
       </div>
     </div>
   </main>

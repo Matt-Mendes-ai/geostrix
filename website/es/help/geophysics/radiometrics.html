@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>Levantamiento radiométrico (CSV / XYZ) — GeoStrix</title>
+  <meta name="description" content="Imports K, eTh, eU and total count, each a survey.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
+  <link rel="alternate" hreflang="en" href="https://geostrix.com/help/geophysics/radiometrics.html">
+  <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/geophysics/radiometrics.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/geophysics/radiometrics.html">
+  <link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/help/geophysics/radiometrics.html">
+  <link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/help/geophysics/radiometrics.html">
+  <link rel="alternate" hreflang="x-default" href="https://geostrix.com/help/geophysics/radiometrics.html">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/es/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
+      <nav>
+        <a class="hide-xs" href="/es/#features">Funciones</a>
+        <a href="/es/#download">Descargar</a>
+        <a class="hide-sm" href="/es/#support">Soporte</a>
+        <a class="hide-xs" href="/es/help/">Manual</a>
+        <a class="hide-sm" href="/es/contact.html">Contacto</a>
+      </nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        <a href="/help/geophysics/radiometrics.html" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
+        <a href="/es/help/geophysics/radiometrics.html" hreflang="es" lang="es" aria-current="true" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
+        <a href="/pt-br/help/geophysics/radiometrics.html" hreflang="pt-BR" lang="pt-BR" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
+        <a href="/fr/help/geophysics/radiometrics.html" hreflang="fr" lang="fr" title="Français"><img class="flag" src="/img/flags/fr.svg" width="20" height="15" alt=""><span class="code">FR</span></a>
+        <a href="/ar/help/geophysics/radiometrics.html" hreflang="ar" lang="ar" title="العربية"><img class="flag" src="/img/flags/sa.svg" width="20" height="15" alt=""><span class="code">AR</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="Contenido">
+        <div class="search" data-index="/es/help/search-index.json" data-empty="Ninguna herramienta coincide.">
+          <input type="search" placeholder="Buscar en el manual" aria-label="Buscar en el manual" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>
+        <div class="side-full"><p class="side-head"><a href="/es/help/">Manual de usuario</a></p>
+<p class="side-head">Tutoriales</p>
+<ol><li><a href="/es/help/tutorial-open-a-sample.html">Instale GeoStrix y abra un ejemplo</a></li><li><a href="/es/help/tutorial-import-your-files.html">Traiga sus propios archivos de sondajes</a></li><li><a href="/es/help/tutorial-view-and-logs.html">Mire los sondajes en 3D y lea un registro en columna</a></li><li><a href="/es/help/tutorial-sections-and-layout.html">Corte una sección y exporte una hoja de Lámina</a></li><li><a href="/es/help/tutorial-build-a-model.html">Construya un modelo 3D a partir de sus sondajes</a></li><li><a href="/es/help/tutorial-find-anomalies.html">Encuentre anomalías en los ensayes</a></li><li><a href="/es/help/tutorial-plan-a-hole.html">Planifique un sondaje</a></li></ol>
+<p class="side-head">Herramientas, por área</p>
+<ul><li><a href="/es/help/getting-started.html">Primeros pasos</a></li><li><a href="/es/help/coming-from-other-software.html">Si viene de otro programa</a></li></ul>
+<p class="side-tier basic">Básico</p>
+<ul><li><a href="/es/help/strixviewer.html">StrixViewer</a></li><li><a href="/es/help/maps.html">Mapas</a></li><li><a href="/es/help/layout.html">Lámina</a></li></ul>
+<p class="side-tier adv">Avanzado</p>
+<ul><li><a href="/es/help/geological-mapping.html">Mapeo geológico</a></li><li><a href="/es/help/3d-modelling.html">Modelado 3D</a></li><li><a href="/es/help/geochem.html">Geoquímica</a></li><li><a href="/es/help/geophysics.html" aria-current="page">Geofísica</a></li><li class="sub"><ul><li><a href="/es/help/geophysics/point-survey.html">Levantamiento de puntos (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/magnetics.html">Levantamiento magnético (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/gravity.html">Levantamiento gravimétrico (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/radiometrics.html" aria-current="page">Levantamiento radiométrico (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/dcip.html">Línea de resistividad DC / IP (2D, SimPEG)</a></li><li><a href="/es/help/geophysics/em-surveys.html">Levantamientos electromagnéticos (EM)</a></li><li><a href="/es/help/geophysics/tem-lines.html">Datos de líneas TEM (multicanal)</a></li><li><a href="/es/help/geophysics/borehole-em.html">EM de sondaje (en el pozo)</a></li><li><a href="/es/help/geophysics/fdem-1d.html">FDEM 1D (DUALEM, GEM-2)</a></li><li><a href="/es/help/geophysics/mt-soundings.html">Sondeos MT / AMT (.edi)</a></li><li><a href="/es/help/geophysics/mag-grav-inversion.html">Inversión mag / gravimétrica (SimPEG)</a></li><li><a href="/es/help/geophysics/block-models.html">Vóxeles / modelos de bloques</a></li><li><a href="/es/help/geophysics/cell-budget.html">Presupuesto de celdas de la vista 3D</a></li><li><a href="/es/help/geophysics/omf.html">Open Mining Format (.omf)</a></li><li><a href="/es/help/geophysics/downhole-logs.html">Registros de sondaje</a></li></ul></li><li><a href="/es/help/targeting.html">Objetivos</a></li></ul></div>
+        <details class="side-fold"><summary>Contenido</summary><p class="side-head"><a href="/es/help/">Manual de usuario</a></p>
+<p class="side-head">Tutoriales</p>
+<ol><li><a href="/es/help/tutorial-open-a-sample.html">Instale GeoStrix y abra un ejemplo</a></li><li><a href="/es/help/tutorial-import-your-files.html">Traiga sus propios archivos de sondajes</a></li><li><a href="/es/help/tutorial-view-and-logs.html">Mire los sondajes en 3D y lea un registro en columna</a></li><li><a href="/es/help/tutorial-sections-and-layout.html">Corte una sección y exporte una hoja de Lámina</a></li><li><a href="/es/help/tutorial-build-a-model.html">Construya un modelo 3D a partir de sus sondajes</a></li><li><a href="/es/help/tutorial-find-anomalies.html">Encuentre anomalías en los ensayes</a></li><li><a href="/es/help/tutorial-plan-a-hole.html">Planifique un sondaje</a></li></ol>
+<p class="side-head">Herramientas, por área</p>
+<ul><li><a href="/es/help/getting-started.html">Primeros pasos</a></li><li><a href="/es/help/coming-from-other-software.html">Si viene de otro programa</a></li></ul>
+<p class="side-tier basic">Básico</p>
+<ul><li><a href="/es/help/strixviewer.html">StrixViewer</a></li><li><a href="/es/help/maps.html">Mapas</a></li><li><a href="/es/help/layout.html">Lámina</a></li></ul>
+<p class="side-tier adv">Avanzado</p>
+<ul><li><a href="/es/help/geological-mapping.html">Mapeo geológico</a></li><li><a href="/es/help/3d-modelling.html">Modelado 3D</a></li><li><a href="/es/help/geochem.html">Geoquímica</a></li><li><a href="/es/help/geophysics.html" aria-current="page">Geofísica</a></li><li class="sub"><ul><li><a href="/es/help/geophysics/point-survey.html">Levantamiento de puntos (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/magnetics.html">Levantamiento magnético (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/gravity.html">Levantamiento gravimétrico (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/radiometrics.html" aria-current="page">Levantamiento radiométrico (CSV / XYZ)</a></li><li><a href="/es/help/geophysics/dcip.html">Línea de resistividad DC / IP (2D, SimPEG)</a></li><li><a href="/es/help/geophysics/em-surveys.html">Levantamientos electromagnéticos (EM)</a></li><li><a href="/es/help/geophysics/tem-lines.html">Datos de líneas TEM (multicanal)</a></li><li><a href="/es/help/geophysics/borehole-em.html">EM de sondaje (en el pozo)</a></li><li><a href="/es/help/geophysics/fdem-1d.html">FDEM 1D (DUALEM, GEM-2)</a></li><li><a href="/es/help/geophysics/mt-soundings.html">Sondeos MT / AMT (.edi)</a></li><li><a href="/es/help/geophysics/mag-grav-inversion.html">Inversión mag / gravimétrica (SimPEG)</a></li><li><a href="/es/help/geophysics/block-models.html">Vóxeles / modelos de bloques</a></li><li><a href="/es/help/geophysics/cell-budget.html">Presupuesto de celdas de la vista 3D</a></li><li><a href="/es/help/geophysics/omf.html">Open Mining Format (.omf)</a></li><li><a href="/es/help/geophysics/downhole-logs.html">Registros de sondaje</a></li></ul></li><li><a href="/es/help/targeting.html">Objetivos</a></li></ul></details>
+      </aside>
+      <div class="body">
+<p class="crumbs"><a href="/es/help/geophysics.html">Geofísica</a></p>
+<p class="notice-en">Por ahora, las páginas de cada herramienta están en inglés. Las áreas, los títulos de las herramientas y los encabezados siguen su idioma, igual que GeoStrix.</p>
+<section id="radiometrics" class="tool" data-tool="radiometrics"><h1>Levantamiento radiométrico (CSV / XYZ)</h1><div lang="en" dir="auto"><p class="line">Imports K, eTh, eU and total count, each a survey.</p></div><figure class="fig" role="img" aria-label="A cross-section over the same rock: outcrop gives a strong signal, cover a weak one, water none; only the top 30 cm is read."><div class="s1vgjbme" dir="ltr"><svg viewBox="0 0 330 150" width="100%" aria-hidden="true"><rect class="scszb90" x="4" y="86" width="322" height="44"></rect><line class="s143a4of" x1="8" y1="128" x2="20" y2="90"></line><line class="s143a4of" x1="20" y1="128" x2="32" y2="90"></line><line class="s143a4of" x1="32" y1="128" x2="44" y2="90"></line><line class="s143a4of" x1="44" y1="128" x2="56" y2="90"></line><line class="s143a4of" x1="56" y1="128" x2="68" y2="90"></line><line class="s143a4of" x1="68" y1="128" x2="80" y2="90"></line><line class="s143a4of" x1="80" y1="128" x2="92" y2="90"></line><line class="s143a4of" x1="92" y1="128" x2="104" y2="90"></line><line class="s143a4of" x1="104" y1="128" x2="116" y2="90"></line><line class="s143a4of" x1="116" y1="128" x2="128" y2="90"></line><line class="s143a4of" x1="128" y1="128" x2="140" y2="90"></line><line class="s143a4of" x1="140" y1="128" x2="152" y2="90"></line><line class="s143a4of" x1="152" y1="128" x2="164" y2="90"></line><line class="s143a4of" x1="164" y1="128" x2="176" y2="90"></line><line class="s143a4of" x1="176" y1="128" x2="188" y2="90"></line><line class="s143a4of" x1="188" y1="128" x2="200" y2="90"></line><line class="s143a4of" x1="200" y1="128" x2="212" y2="90"></line><line class="s143a4of" x1="212" y1="128" x2="224" y2="90"></line><line class="s143a4of" x1="224" y1="128" x2="236" y2="90"></line><line class="s143a4of" x1="236" y1="128" x2="248" y2="90"></line><line class="s143a4of" x1="248" y1="128" x2="260" y2="90"></line><line class="s143a4of" x1="260" y1="128" x2="272" y2="90"></line><line class="s143a4of" x1="272" y1="128" x2="284" y2="90"></line><line class="s143a4of" x1="284" y1="128" x2="296" y2="90"></line><line class="s143a4of" x1="296" y1="128" x2="308" y2="90"></line><line class="s143a4of" x1="308" y1="128" x2="320" y2="90"></line><line class="s143a4of" x1="320" y1="128" x2="332" y2="90"></line><rect class="s1mljrdk" x="114" y="74" width="104" height="12"></rect><rect class="s1e41ucb" x="222" y="70" width="104" height="16"></rect><path class="sb5pq49" d="M30 82 q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12"></path><path class="sb5pq49" d="M42 82 q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12"></path><path class="sb5pq49" d="M54 82 q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12"></path><path class="sb5pq49" d="M160 70 q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12"></path><text class="s1qjqhoc" x="56" y="18" text-anchor="middle">Afloramiento: fuerte</text><text class="s1qjqhoc" x="166" y="18" text-anchor="middle">Cobertura: débil</text><text class="s1qjqhoc" x="274" y="18" text-anchor="middle">Agua: nada</text><text class="swsyui2" x="165" y="145" text-anchor="middle">solo los 30 cm superiores</text></svg></div></figure><ul class="cautions" lang="en" dir="auto"><li>A surface signal, not a rock map: cover and water absorb it.</li></ul><h3 class="keys-head">Ajustes clave</h3><dl class="keys"><div lang="en" dir="auto"><dt>Import each ticked channel as its own survey</dt><dd>one survey per channel</dd></div><div lang="en" dir="auto"><dt>Also make the ratio surveys</dt><dd>eU / eTh and K / eTh</dd></div></dl><ol class="strip" lang="en" dir="auto"><li>Open Radiometrics</li><li>Import your .xyz</li><li>Tick the channels</li></ol><details class="fold" data-fold="more"><summary>Qué hace</summary><div lang="en" dir="auto"><p>Imports K, eTh, eU and total count, each a survey: potassium highs can mark potassic alteration; thorium and uranium, granites.</p><p>Geophysics &gt; Radiometrics opens the Point survey importer set to radiometrics. A gamma-ray spectrometer counts the potassium, thorium and uranium in the top few tens of centimetres of rock and soil: potassic alteration around porphyry and epithermal systems shows as potassium highs (and high K / eTh). Cover, water and wet ground absorb the gamma rays, so a low can be soil or swamp. In Maps, three grids make a K-eTh-eU ternary image.</p></div></details><details class="fold" data-fold="settings"><summary>Todos los ajustes (3)</summary><dl class="fields"><div lang="en" dir="auto"><dt>Import each ticked channel as its own survey</dt><dd>Each radiometric channel in the .xyz becomes a survey, with its method and units.<span class="more"> How to choose: Leave out the raw windows. The raw windows are uncorrected.</span></dd></div><div lang="en" dir="auto"><dt>Also make the ratio surveys</dt><dd>eU / eTh and K / eTh from the same stations.<span class="more"> How to choose: K / eTh for alteration, eU / eTh for uranium.</span></dd></div><div lang="en" dir="auto"><dt>Method (on the survey&#x27;s card)</dt><dd>The channel&#x27;s (K, eTh, eU or total count); total count by default.<span class="more"> Total count when the column says nothing. Correct it from the survey report if a channel was named oddly.</span></dd></div></dl></details><details class="fold" data-fold="notfor"><summary>Qué no es</summary><ul lang="en" dir="auto"><li>A surface signal, not a rock map: cover and water absorb gamma rays.</li><li>Grids go in through Maps &gt; GeoTIFF / GXF.</li></ul></details><details class="fold" data-fold="howto"><summary>Cómo hacerlo</summary><ol class="walk" lang="en" dir="auto"><li>Geophysics &gt; Radiometrics &gt; Import survey .xyz (one or many)…, and pick your file.</li><li>Tick the channels, then Import.</li><li>Colour or grid each survey; build a ternary image in Maps.</li></ol></details><p class="related"><b>Páginas relacionadas:</b> <a href="/es/help/geophysics/point-survey.html">Levantamiento de puntos (CSV / XYZ)</a></p></section>
+<p class="pager"><a href="/es/help/geophysics/gravity.html">← Herramienta anterior: Levantamiento gravimétrico (CSV / XYZ)</a> · <a href="/es/help/geophysics/dcip.html">Herramienta siguiente: Línea de resistividad DC / IP (2D, SimPEG) →</a></p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Matt Mendes · GeoStrix es software libre (MIT)</span>
+      <a href="/es/">Inicio</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de firma de código</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <span class="right">Este sitio no usa cookies.</span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -39,26 +39,30 @@ test("'Use instead' chips: the plan's routes, each a link to a page that exists"
   assert.deepEqual(to("import-density"), ["downhole-logs"]);
   assert.deepEqual(to("view-basics"), ["import-drillholes"]);
   assert.deepEqual(to("export-formats"), ["save-recovery"]);
-  assert.deepEqual(to("first-project"), [undefined], "'their own dialogs' is not one page");
+  assert.deepEqual(to("first-project"), [], "#4433: the chip that named no dialog is gone");
   for (const id of C1) for (const x of pageById(id).instead || []) if (x.page) assert.ok(pageById(x.page), `${id}: ${x.page}`);
 });
 
 test("a step strip only where the walk-through was in view (not folded) in the page as it was", () => {
   const strip = (id) => pageById(id).strip;
-  assert.deepEqual(strip("first-project"), ["Open Macpass", "Run Data QC", "Open Geochem", "Start your own"]);
+  assert.deepEqual(strip("first-project"), ["Open Macpass", "All tools", "Data QC", "Open Geochem"]); // #4335: All tools before Data QC
+  assert.deepEqual(strip("your-own-files"), ["New Project", "Add data", "Assays", "Save"]); // #4336
+  assert.deepEqual(strip("export-formats"), ["Open Macpass", "Export tables", "Read provenance.txt", "Export OMF", "Read the message"]); // #4337
+  assert.deepEqual(strip("help-start"), ["Open a sample", "All tools", "Click the ?"]); // #4430
   assert.deepEqual(strip("view-basics"), ["Open Macpass", "Turn on Zn", "Filter holes", "Open a strip log"]);
   assert.deepEqual(strip("downhole-compositing"), ["Pick Zn", "Read the table", "Set a cap", "Keep as a layer"]);
   assert.deepEqual(strip("grade-statistics"), ["Pick Zn", "Tick Log scale", "Set a cut-off"]);
   assert.deepEqual(strip("qaqc"), ["Import QC assays", "Read the counts", "Pick an element", "Enter the limit"]);
-  for (const id of ["import-drillholes", "import-assays", "import-density", "data-qc", "export-formats", "save-recovery", "help-start"]) assert.equal(strip(id), undefined, `${id}: its walk-through stays folded`);
-  for (const id of ["first-project", "view-basics", "downhole-compositing", "grade-statistics", "qaqc"]) assert.ok(pageById(id).strip.length >= 3 && pageById(id).strip.length <= pageById(id).howto.steps.length, `${id}: a short strip of its walk-through`);
+  for (const id of ["import-drillholes", "import-assays", "import-density", "data-qc", "save-recovery"]) assert.equal(strip(id), undefined, `${id}: its walk-through stays folded`);
+  for (const id of ["first-project", "your-own-files", "export-formats", "help-start", "view-basics", "downhole-compositing", "grade-statistics", "qaqc"]) assert.ok(pageById(id).strip.length >= 3 && pageById(id).strip.length <= pageById(id).howto.steps.length, `${id}: a short strip of its walk-through`);
 });
 
 test("the pictures: N12 on Save, N13 on QAQC, the existing kit on the rest, the three norths beside the azimuth setting", () => {
   assert.equal(pageById("save-recovery").picture.help, "save");
   assert.equal(pageById("qaqc").picture.help, "control");
   assert.equal(pageById("downhole-compositing").picture.help, "composite");
-  assert.equal(pageById("first-project").picture.diagram, "workflow");
+  assert.equal(pageById("first-project").picture.diagram, "dataCheck"); // #4434 (the screenshot is still to come)
+  assert.equal(pageById("export-formats").picture.diagram, "exportTable"); // #4338
   assert.equal(pageById("help-start").picture.diagram, "basicAdvanced");
   assert.equal(pageById("import-drillholes").picture.diagram, "filesWhere");
   assert.equal(pageById("import-drillholes").figure.help, "norths");

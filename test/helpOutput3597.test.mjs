@@ -24,12 +24,13 @@ test("search finds them by the words a geologist types", () => {
   for (const q of ["title block", "paper size", "Tabloid", "scale bar", "credit", "{credits}", "convergence", "export pdf", "letter", "north arrow", "legend"]) assert.ok(top(q).some((i) => ["layout", "layout-title-block"].includes(i)), q);
   for (const q of ["hole ids", "collar colours", "plan view"]) assert.ok(top(q).includes("maps-plan-view"), q);
   for (const q of ["export", "leapfrog", "micromine", "shapefile", "dxf", "kmz", "omf", "geoh5", "dip"]) assert.ok(top(q).includes("export-formats"), q);
-  for (const q of ["autosave", "recover", "undo", "crash", "language", "save"]) assert.ok(top(q).includes("save-recovery"), q);
+  for (const q of ["autosave", "recover", "undo", "crash", "save"]) assert.ok(top(q).includes("save-recovery"), q);
+  assert.ok(top("language").includes("help-start"), "language: the setting moved to Using GeoStrix Help (#4436)");
 });
 
 test("the rules are the app's own: the 60 s autosave, the dip sign, the OMF's numbers-only, the title block tokens, the paper sizes", () => {
   const s = JSON.stringify(pageById("save-recovery")), e = JSON.stringify(pageById("export-formats")), l = JSON.stringify(pageById("layout")), tb = JSON.stringify(pageById("layout-title-block"));
-  assert.match(s, /Every 60 seconds/); assert.match(s, /Recovered unsaved work/); assert.match(s, /Rasters, terrain, block models and generated surfaces are not undoable/);
+  assert.match(s, /Every 60 seconds/); assert.match(s, /Recovered unsaved work/); assert.match(s, /does not cover rasters, terrain, block models or generated surfaces/); // #4436: said as "Undo covers ... does not cover"
   assert.match(e, /negative = down/); assert.match(e, /epsg column/); assert.match(e, /provenance\.txt/); assert.match(e, /numbers only/);
   for (const sz of ["A4", "A3", "A2", "A1", "A0", "Letter", "Legal", "Tabloid"]) assert.ok(l.includes(sz), sz);
   for (const tok of ["{project}", "{date}", "{page}", "{pages}", "{pagename}", "{scale}", "{crs}", "{credits}", "{north}", "{convergence}"]) assert.ok(tb.includes(tok), tok);

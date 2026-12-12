@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { stale, buildFiles } from "../scripts/build-manual.mjs";
+import { stale, buildFiles, PRACTICE_ZIP, PRACTICE_FILES } from "../scripts/build-manual.mjs";
+import { readZip } from "../scripts/manual/zip.mjs";
 import { PAGES } from "../src/help/content.js";
 import { TUTORIALS } from "../scripts/manual/tutorials.js";
 
@@ -19,22 +20,24 @@ test("#4321 the generated pages equal what is on disk (run: node scripts/build-m
 });
 
 test("#4321 every Help page is in every language's manual, each with its area page; Arabic is right to left", async () => {
-  const { files } = await buildFiles();
+  const { files, site } = await buildFiles();
   for (const [code, dir] of Object.entries(DIRS)) {
     assert.ok(files[`${dir}help/index.html`], `${code} index`);
+    assert.ok(files[`${dir}help/${site.TERMS_FILE}`], `${code} terms page`);
     const all = Object.entries(files).filter(([f]) => f.startsWith(`${dir}help/`) && f.endsWith(".html")).map(([, t]) => t).join("\n");
-    for (const p of PAGES) assert.ok(all.includes(`id="${p.id}"`), `${code}: page ${p.id} is missing`);
+    for (const p of PAGES.filter((x) => !site.WEB_HIDDEN.has(x.id))) assert.ok(all.includes(`id="${p.id}"`), `${code}: page ${p.id} is missing`);
     assert.match(files[`${dir}help/index.html`], code === "ar" ? /<html lang="ar" dir="rtl">/ : new RegExp(`<html lang="${code === "pt" ? "pt-BR" : code}"`), `${code} html tag`);
     for (const t of TUTORIALS) assert.ok(files[`${dir}help/tutorial-${t.id}.html`], `${code}: tutorial ${t.id}`);
   }
 });
 
-test("#4321 the pages are CSP-clean: no inline style, no script, no inline handler", async () => {
+test("#4321 the pages are CSP-clean: no inline style, no inline script, no inline handler (#4326: only /help/help.js, from the site itself)", async () => {
   const { files } = await buildFiles();
   for (const [rel, text] of Object.entries(files)) {
     if (!rel.includes("/help/") || !rel.endsWith(".html")) continue;
     assert.ok(!/\sstyle=/.test(text), `${rel} has an inline style`);
-    assert.ok(!/<script/i.test(text), `${rel} has a script`);
+    for (const m of text.matchAll(/<script[^>]*>/gi)) assert.equal(m[0], '<script src="/help/help.js" defer>', `${rel} has a script other than /help/help.js`);
+    assert.ok(!/<script[^>]*>\s*\S/i.test(text.replace(/<script src="\/help\/help\.js" defer><\/script>/g, "")), `${rel} has an inline script`);
     assert.ok(!/\son[a-z]+=/i.test(text), `${rel} has an inline handler`);
   }
 });
@@ -50,7 +53,7 @@ test("#4321 links inside the manual resolve (pages, anchors and screenshots)", a
       const [p, hash] = u.split("#");
       const target = p.endsWith("/") ? `website${p}index.html` : `website${p}`;
       if (p.startsWith("/help/img/")) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
-      if (/\.(png|ico|webp|css|pdf|svg)$/.test(p)) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
+      if (/\.(png|ico|webp|css|pdf|svg|zip)$/.test(p)) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
       const t = files[target] ?? (fs.existsSync(path.join(ROOT, target)) ? read(target) : null);
       assert.ok(t != null, `${rel}: ${u} points at a page that is not there`);
       if (hash) assert.ok(anchors(t).has(hash), `${rel}: ${u} points at a missing anchor`);
@@ -78,8 +81,10 @@ test("#4321 tutorials: every screenshot exists, is a small WebP, and no restrict
     if (/Macpass/.test(text)) assert.ok(t.credit && /Macpass/i.test(t.credit), `${t.id} uses Macpass without its credit line`);
     if (/WA /.test(text)) assert.ok(/Creative Commons Attribution 4\.0/.test(t.credit || "") && /does not endorse/.test(t.credit), `${t.id} uses a WA sample without its licence and non-endorsement line`);
   }
-  const imgs = fs.readdirSync(path.join(ROOT, "website/help/img"));
-  const used = new Set(TUTORIALS.flatMap((t) => t.steps.map((s) => s.shot)).filter(Boolean));
+  // the pictures: the tutorials' (img/<name>.webp) and the pages' own (`shot`, img/<area>/<name>.webp, src/help/content.js)
+  const walk = (d, rel = "") => fs.readdirSync(path.join(d, rel), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d, `${rel}${e.name}/`) : [`${rel}${e.name}`]));
+  const imgs = walk(path.join(ROOT, "website/help/img"));
+  const used = new Set([...TUTORIALS.flatMap((t) => t.steps.map((s) => s.shot)), ...PAGES.flatMap((p) => [].concat(p.shot || []).map((x) => x.src))].filter(Boolean));
   assert.deepEqual(imgs.filter((f) => !used.has(f)), [], "an image no tutorial uses is shipped on the website");
   assert.ok(imgs.reduce((n, f) => n + fs.statSync(path.join(ROOT, "website/help/img", f)).size, 0) < 1_500_000, "the screenshots together are over 1.5 MB");
 });
@@ -112,4 +117,28 @@ test("#4321 the manual is not in the app bundle (the app stays small)", () => {
   assert.ok(!fs.readFileSync(path.join(ROOT, "package.json"), "utf8").includes("website/help"), "package.json mentions website/help");
   const files = JSON.parse(read("package.json")).build?.files || [];
   assert.ok(!files.some((f) => /website|scripts\/manual/.test(String(f)) && !String(f).startsWith("!")), "electron-builder packs the website or the generator");
+});
+
+test("#4321 a Help page's `shot` (website and PDF only): the file exists, is a cropped small WebP, has an alt the manual translates, and the app does not carry it", async () => {
+  const { site, files } = await buildFiles();
+  for (const p of PAGES) for (const x of [].concat(p.shot || [])) {
+    assert.ok(x.src && /^[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(x.src), `${p.id}: shot.src must be <area>/<name>.webp under website/help/img/`);
+    assert.ok(x.alt && x.alt.length > 15, `${p.id}: ${x.src} has no alt text`);
+    const f = path.join(ROOT, "website/help/img", x.src);
+    assert.ok(fs.existsSync(f), `${p.id}: ${x.src} is missing`);
+    assert.equal(fs.readFileSync(f).subarray(8, 12).toString(), "WEBP", `${x.src} is not WebP`);
+    assert.ok(fs.statSync(f).size < 100_000, `${x.src}: keep screenshots under 100 kB`);
+    assert.ok(files[`website/help/${site.slugOf(p.area)}/${p.id}.html`].includes(`src="/help/img/${x.src}"`), `${p.id}: ${x.src} is not on its page`);
+  }
+  assert.deepEqual(site.missingTranslations(), [], "a shot's alt needs es, pt, fr and ar text in scripts/manual/locales");
+  assert.ok(!/shot/.test(read("src/help/CardPage.jsx")), "the in-app Help must ignore `shot`");
+});
+
+test("#4329 Tutorial 2's practice files: one ZIP of the five made-up CSVs, the same as sample_data, linked from step 1", async () => {
+  const zip = readZip(fs.readFileSync(path.join(ROOT, PRACTICE_ZIP)));
+  assert.deepEqual(zip.map((f) => f.name).sort(), [...PRACTICE_FILES].sort());
+  for (const f of zip) assert.equal(f.data.toString("utf8"), read(`sample_data/${f.name}`), `${f.name} differs from sample_data`);
+  assert.ok(fs.statSync(path.join(ROOT, PRACTICE_ZIP)).size < 200_000, "the practice files ZIP is over 200 kB");
+  const { files } = await buildFiles();
+  for (const dir of Object.values(DIRS)) assert.ok(files[`${dir}help/tutorial-import-your-files.html`].includes('href="/help/files/geostrix-practice-files.zip"'), `${dir}: tutorial 2 does not link the practice files`);
 });
