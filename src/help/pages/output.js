@@ -49,6 +49,7 @@ export default [
     // TASKS.csv #3979 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Save keeps your work; autosave keeps a crash copy; Ctrl+Z undoes.",
     picture: { help: "save", alt: "A file for the saved project, a clock for the autosave copy, and an arrow for undo." },
+    shot: { src: "getting-started/save-recovery-banner.webp", alt: "The banner across the top of the window after a crash: Recovered unsaved work from a previous session, with Restore (ringed 1) and Discard… (ringed 2)." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Autosave is a crash copy, not a saved project.", "Undo does not cover rasters, terrain, block models or generated surfaces.", "Database passwords are never saved with a project."],
     keys: ["Save Project / Save Project As…", "Recovered unsaved work", "Undo and Redo"],
     summary: "Autosave writes a recovery copy every 60 seconds while work has changed; Save Project writes your own file.",

@@ -12,6 +12,7 @@ export default [
     title: "Sections: draw one and read it",
     line: "Draw section: click two points; a window opens.",
     picture: { diagram: "sectionWindow", alt: "A section window: three controls on top (Buffer ±, VE, Snapshot to Layout) over the holes; a hole outside the buffer is drawn dashed." },
+    shot: { src: "strixviewer/section-window.webp", alt: "A section window on the WA lode gold sample with a 25 m buffer: two holes on the section, and Buffer ± (ringed 1), Plan a hole (ringed 2) and Snapshot to Layout (ringed 3)." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["A dashed hole is outside the buffer: projected, with no data."],
     instead: [{ text: "Numbers", to: "By coordinates", page: "section-by-coordinates" }, { text: "Parallel", to: "Fence series", page: "slice-series" }],
     keys: ["Buffer ±", "VE", "Snapshot to Layout"],
@@ -199,6 +200,7 @@ export default [
     // says All tools, the quoted messages are the pane's own words, the first What it is not repeated the caution and is gone
     line: "Draws faults, contacts and lineaments over a survey, as a map layer.",
     picture: { drop: ["map"], alt: "Contacts and a structure drawn on a map over the ground." },
+    shot: { src: "geological-mapping/interpretation-lines.webp", alt: "The Interpretation lines pane on the Blake River gravity sample with two lines drawn, Lineament 1 and Fault 1, listed with their lengths and coloured in the legend." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Every line is your interpretation: nothing is picked for you."],
     instead: [{ text: "Polygons", to: "Unit polygons", page: "unit-polygons" }],
     keys: ["Line type", "Confidence"],

@@ -9,6 +9,7 @@ export default [
     // the two messages that stop a reader are cautions, the file types are one list, the rest of the messages are folded; a screenshot of a layer's controls waits for the screenshot field
     line: "Imports geology map layers, draped on the terrain and coloured by unit.",
     picture: { help: "lands", alt: "A geology map in the right coordinate system lands on the holes; a zone off, it lands far from them." }, // N3 (#3978): check where it lands
+    shot: { src: "geological-mapping/geology-map-layer.webp", alt: "The Geology map pane on the Mount Raymond sample: the Map units (CGM 71) layer card with Drape on terrain, Opacity, Colour by MAP_UNIT, .qml (ringed 1) and Legend (ringed 2), beside the map draped in the view." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Nothing imported: check the Source CRS.", "No unit colours: select the .dbf or .DAT too."],
     instead: [{ text: "Strike and dip", to: "Outcrop structures", page: "outcrop-structures" }],
     keys: ["Import map layer…", "Colour by / .qml"],
