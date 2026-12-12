@@ -165,13 +165,14 @@ export default [
       { says: "The range holds 3 separate bodies, all in this shell: tick Largest body only for the main one.", do: "Tick Largest body only and make the shell again." },
     ],
     howto: {
-      sample: "Woodjam", // TASKS.csv #4322 — back on the ZTEM inversion (Woodjam is offered again, as a download)
+      sample: "WA lode gold", // TASKS.csv #4369 — a bundled sample, with its own estimate, so nothing is downloaded
       steps: [
-        "File > Open Sample Project > Woodjam (it downloads first).",
+        "File > Open Sample Project > WA lode gold.",
+        "3D Modelling > Estimation > Estimate grade into block model…: Next three times, then Run estimation, then Add as block model.",
         "Switch to All tools, then Targeting > Voxel ranges.",
-        "On the ZTEM inversion, raise Min to keep the most conductive cells; watch the cell count.",
-        "Tick Largest body only and press Shell at this range; read the notice.",
-        "Open Planned holes: the checks give each hole's metres in the band.",
+        "Type 0.5 in Min: the cell count drops (1,092 of 28,692).",
+        "Press Shell at this range; read the notice.",
+        "Planned holes: the checks give each hole's metres in the band.",
       ],
     },
     related: ["block-models", "omf", "grade-estimation", "undrilled-zones", "planned-drillholes", "evidence-overlay"],
@@ -227,13 +228,14 @@ export default [
       { says: "Conditional independence check: the posterior predicts 22 occurrences for 30 known (ratio 0.73, under 0.85): the layers double-count.", do: "Drop one of the evidences that measure the same thing." },
     ],
     howto: {
-      sample: "Silvertip",
+      sample: "WA zinc-copper", // TASKS.csv #4363 — a bundled sample, nothing downloaded
       steps: [
-        "File > Open Sample Project > Silvertip.",
-        "Targeting > Evidence overlay. Set Area to the surface samples.",
-        "+ add evidence… > Samples: Carbonate replacement (CRD / manto) Ag–Pb–Zn index; check its Reach.",
-        "Add it again on stream sediment, then set each card's 0 = and 1 =.",
-        "Compute (Combine, under Fine-tune…, starts on gamma: leave it), then Fuzzy score → map and compare it with the drilling.",
+        "File > Open Sample Project > WA zinc-copper.",
+        "Targeting > Evidence overlay. Leave Area on every source, then Next.",
+        "+ add evidence… > Samples: Zn (robust z); add Samples: Cu (robust z) the same way; Next.",
+        "Leave Known occurrences on none and press Compute (Combine, under Fine-tune…, starts on gamma: leave it).",
+        "Read Cells scored: only cells that have every evidence are scored.",
+        "Press Fuzzy score → map, then read Highest fuzzy scores.",
       ],
     },
     related: ["voxel-ranges", "undrilled-zones", "planned-drillholes", "block-models", "point-survey"],
