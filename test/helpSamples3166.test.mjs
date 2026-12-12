@@ -8,13 +8,13 @@ import { PAGES } from "../src/help/content.js";
 
 const menu = fs.readFileSync(new URL("../electron/main.js", import.meta.url), "utf8");
 
-test("only the voxel-range how-to names Woodjam or its ZTEM model (#4322; #4559: DC / IP moved to the bundled Black Mountain)", () => {
+test("no how-to names Woodjam or its ZTEM model (#4322; #4559: DC / IP moved to the bundled Black Mountain; #4369: Voxel ranges runs on WA lode gold, with its own estimate)", () => {
   const named = PAGES.filter((p) => /Woodjam|ZTEM/.test(JSON.stringify(p))).map((p) => p.id).sort();
-  assert.deepEqual(named, ["voxel-ranges"]);
+  assert.deepEqual(named, []);
 });
 
 test("every how-to's sample is one File > Open Sample Project lists, or the reader's own data", () => {
-  const offered = new Set(["Macpass zinc-lead-silver", "Blake River gravity", "Osborne magnetics", "Black Mountain", "Carbo Creek", "Altia South", "Woodjam", "Harry", "Silvertip", "Perk-Rocky", "WA lode gold", "WA bedded iron", "Century", "Blake River", "Mount Raymond", "Edinburgh Park", "Rouyn-Noranda", "WA palaeochannel uranium"]); // #4403: the bundled Geophysics samples
+  const offered = new Set(["Macpass zinc-lead-silver", "Blake River gravity", "Osborne magnetics", "Black Mountain", "Carbo Creek", "Altia South", "Woodjam", "Harry", "Silvertip", "Perk-Rocky", "WA lode gold", "WA zinc-copper", "WA bedded iron", "Century", "Blake River", "Mount Raymond", "Edinburgh Park", "Rouyn-Noranda", "WA palaeochannel uranium"]); // #4403: the bundled Geophysics samples
   for (const name of offered) assert.ok(menu.includes(`L("${name}`) || menu.includes(name), `the menu offers ${name}`);
   for (const p of PAGES) {
     // the sample field also names outside data (a USGS release, a contractor's survey): the steps the reader follows are what is checked
@@ -29,9 +29,10 @@ test("the eight rewritten how-tos", () => {
   const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
   for (const id of ["slice-3d", "section-by-coordinates", "slice-series", "undrilled-zones", "planned-drillholes"]) assert.equal(byId[id]?.howto?.sample, "WA lode gold", id);
   assert.match(byId["undrilled-zones"].howto.steps[1], /grade shell/i); // the walk-through rewrite (#4479) says "Make a grade shell"
-  // #4322 — back on Woodjam: its ZTEM inversion, its IP lines
-  assert.equal(byId["voxel-ranges"].howto.sample, "Woodjam");
-  assert.match(byId["voxel-ranges"].howto.steps[2], /ZTEM inversion/);
+  // #4369 — Voxel ranges walks through a block model made here from WA lode gold's assays (nothing to download); #4363 — Evidence overlay on WA zinc-copper
+  assert.equal(byId["voxel-ranges"].howto.sample, "WA lode gold");
+  assert.match(byId["voxel-ranges"].howto.steps[1], /Estimation/);
+  assert.equal(byId["evidence-overlay"].howto.sample, "WA zinc-copper");
   assert.equal(byId.dcip.howto.sample, "Black Mountain"); // #4559: bundled, its lines placed
   assert.match(byId.dcip.howto.steps[2], /Lines in this project/);
 });
