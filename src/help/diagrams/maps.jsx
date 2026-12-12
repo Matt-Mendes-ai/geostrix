@@ -126,8 +126,8 @@ function ClaimBox() {
           </g>
         ))}
         <text x={10} y={146} style={muted()}>☑ {tr("Drape on terrain")}</text>
-        {claim(230, 110, "var(--color-success-solid, #2e9e5b)", tr("Active"))}
-        {claim(340, 80, "var(--color-warning-solid, #e8901a)", tr("Pending"))}
+        {claim(230, 110, "var(--color-success-fg)", tr("Active"))}
+        {claim(340, 80, "var(--color-accent)", tr("Pending"))}
         {claim(420, 90, "var(--color-danger-solid)", tr("Expired"))}
         {[[260, 66], [290, 90], [318, 62], [276, 112]].map((h, i) => <circle key={i} cx={h[0]} cy={h[1]} r={3.2} style={{ fill: "var(--color-text)" }} />)}
       </svg>
