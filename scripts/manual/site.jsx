@@ -336,7 +336,7 @@ function sideNav(L, current, tool) {
 <p class="side-tier adv">${esc(mt("Advanced"))}</p>
 <ul>${AREAS.filter((x) => x !== AREAS[0] && !BASIC.has(x)).map(area).join("")}</ul>`;
 }
-const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc(mt("The pages for each tool are in English for now. The areas, tool titles and headings follow your language, as GeoStrix does."))}</p>`);
+const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc(mt("A tool's card and steps are in your language. The detail behind the folds is in English for now. Control names stay in English, as the screens do."))}</p>`);
 
 // ---- the pages -----------------------------------------------------------------------------------------------------------------------------
 // TASKS.csv #4330 — the start page: the six steps as one picture (each box opens the tutorial that teaches it), three ways in, the tutorials, the nine areas as cards
