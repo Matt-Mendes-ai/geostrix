@@ -50,7 +50,7 @@ export default [
         "Read Interpolated first, then the tonnes; Export CSV.",
       ],
     },
-    related: ["grade-estimation", "block-calculator", "unsampled-metres", "pit-shell", "block-models"],
+    related: ["grade-estimation", "block-calculator", "unsampled-metres", "pit-shell", "block-models", "grade-statistics", "export-formats"],
   },
   {
     id: "block-calculator",
@@ -93,7 +93,7 @@ export default [
         "Name it ZnEq, type the unit %, and press Add block model.",
       ],
     },
-    related: ["grade-estimation", "grade-tonnage", "block-models"],
+    related: ["grade-estimation", "grade-tonnage", "block-models", "export-formats"],
   },
   {
     id: "unsampled-metres",
