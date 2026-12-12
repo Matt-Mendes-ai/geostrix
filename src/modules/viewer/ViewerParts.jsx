@@ -253,7 +253,7 @@ export function ViewToolbar({
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell ge-adv">{/* TASKS.csv #3914 — a specialist report: Advanced */}
-          <HoverToolInfo title={tr("Boundary intercepts")} text={boundaryDisabled ? `${boundaryWhy || tr("Load some lithology/alteration interval data first.")} ` + tr("Review each unit boundary as a 3D point: exclude it or mark it soft before a surface.") : tr("Review each unit boundary as a 3D point: exclude it or mark it soft before a surface.")}>
+          <HoverToolInfo title={tr("Contact picks")} text={boundaryDisabled ? `${boundaryWhy || tr("Load some lithology/alteration interval data first.")} ` + tr("Review each unit boundary as a 3D point: exclude it or mark it soft before a surface.") : tr("Review each unit boundary as a 3D point: exclude it or mark it soft before a surface.")}>
             <button data-btn-own="" className={`ge-ribbon-btn${boundaryDisabled ? " is-disabled" : ""}`} onClick={boundaryDisabled ? undefined : onBoundaryIntercepts} aria-disabled={boundaryDisabled || undefined}><Milestone size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Contact picks")}</span></button>{/* #1702 — was "Intercepts" */}
           </HoverToolInfo>
         </div>

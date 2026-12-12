@@ -10,6 +10,7 @@ import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Spac
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { usePrompt } from "./usePrompt.jsx"; // TASKS.csv #1779
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { openHelp } from "../lib/help.js"; // TASKS.csv #4611 — the "?" card links to the Contact picks page
 
 // TASKS.csv #84 — geological architecture layer 3 (drillhole -> geological-boundary intercepts as
 // explicit control points). `intercepts` is computed fresh by ViewerModule's computeIntercepts() every
@@ -106,7 +107,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
   // TASKS.csv #4073 (Matt: "similar for all pop up windows"; "too wordy … cut, don't just cap") — a StepDialog of ONE step (a table to review, not a
   // sequence of questions): the counts, the filters, the set editor and the table, Export CSV the gold primary and Close the way out. What the picks are,
   // what unticking and soft do, and what a set is moved from the intro and the two Mores into the Help card; one short line says what a click does.
-  const heading = tr("Boundary intercepts"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
+  const heading = tr("Contact picks"); // the dialog's name, seen (a JSX title= would count it as a tooltip)
   const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
   const help = (
     <details open>
@@ -115,6 +116,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
       <div style={{ ...note, marginTop: 6 }}>{tr("Untick one to keep it out of a surface without changing the imported data. Click the circle to make a point \"soft\": the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.")}</div>
       <div style={{ ...note, marginTop: 6 }}><b>{tr("Intercept sets")}</b>{" "}{tr("A named subset of these picks, so a unit that repeats in the pile can be modelled as the separate surfaces it is, not as one.")}</div>
       <div style={{ ...note, marginTop: 6 }}>{tr("Build a set here, then choose it on the Modelling tab to restrict a run to it. Sets are saved with the project and exclude nothing: a pick left out of the active set is just not used by that run.")}</div>
+      <button type="button" data-btn-own="" data-dialog-help-page="contact-picks" onClick={() => openHelp("contact-picks")} style={{ background: "none", border: "none", padding: 0, marginTop: 6, color: "var(--color-info)", cursor: "pointer", font: "inherit", fontSize: "var(--font-size-sm)" }}>{tr("More")}</button>
     </details>
   );
   const steps = [

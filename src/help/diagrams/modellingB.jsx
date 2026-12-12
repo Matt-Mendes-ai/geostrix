@@ -64,9 +64,9 @@ function ContactPicksFig() {
         : p === soft
           ? <g key={p.k}>{dot(p.x, p.y, "var(--color-accent)", 3, `s${p.k}`)}<circle cx={p.x} cy={p.y} r={6.5} style={{ ...ink(1.2, "accent"), strokeDasharray: "2 2" }} /></g>
           : dot(p.x, p.y, "var(--color-accent)", 3.2, p.k)))}
-      {dot(232, 28, "var(--color-accent)", 3.2, "l1")}<T x={244} y={31} a="start">{tr("Top of an interval")}</T>
-      <circle cx={232} cy={54} r={4} style={{ fill: "var(--color-bg)", stroke: "var(--color-text-muted)", strokeWidth: 1.2 }} /><T x={244} y={57} a="start">{tr("Left out")}</T>
-      {dot(232, 80, "var(--color-accent)", 3, "l3")}<circle cx={232} cy={80} r={6.5} style={{ ...ink(1.2, "accent"), strokeDasharray: "2 2" }} /><T x={244} y={83} a="start">{tr("Soft")}</T>
+      {dot(204, 28, "var(--color-accent)", 3.2, "l1")}<T x={214} y={31} a="start">{tr("Top of an interval")}</T>
+      <circle cx={204} cy={54} r={4} style={{ fill: "var(--color-bg)", stroke: "var(--color-text-muted)", strokeWidth: 1.2 }} /><T x={214} y={57} a="start">{tr("Left out")}</T>
+      {dot(204, 80, "var(--color-accent)", 3, "l3")}<circle cx={204} cy={80} r={6.5} style={{ ...ink(1.2, "accent"), strokeDasharray: "2 2" }} /><T x={214} y={83} a="start">{tr("Soft")}</T>
     </Box>
   );
 }
