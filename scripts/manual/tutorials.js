@@ -79,7 +79,7 @@ export const TUTORIALS = [
   },
   {
     id: "build-a-model",
-    title: "Build a 3D model from your drilling",
+    title: "Make a grade shell from your drilling",
     lead: "Make a gold shell from the assays in one step.",
     sample: "Sample: WA lode gold.",
     credit: WA_CREDIT,
