@@ -169,8 +169,8 @@ export default [
       sample: "any",
       steps: [
         "Press Geochem > Import > Surface samples and pick the file.",
-        "On Columns, check the x, y and Sample medium columns and the CRS, then press Next.",
-        "On Elements, tick what you need and read each unit, then press Import.",
+        "Check Easting (X), Northing (Y), Sample medium and QC type, and the CRS.",
+        "Under Elements, tick what you need, read each unit, then press Import.",
       ],
     },
     related: ["import-assays", "level-surveys", "survey-planner", "grid-element"],
@@ -196,8 +196,8 @@ export default [
       sample: "Macpass",
       steps: [
         "Open the Macpass sample, switch to All tools and press Geochem > Calculate > Calc. element.",
-        "Type 100*Zn/(Zn+Pb) as the formula, or pick a preset.",
-        "Name it, then press Add.",
+        "Type 100*Zn/(Zn+Pb) as the formula, or pick one from Preset…, then press Next.",
+        "Type a name, pick a unit, then press Add.",
       ],
     },
     related: ["import-assays", "grade-statistics"],

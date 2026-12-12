@@ -184,7 +184,7 @@ export default [
         "Switch to All tools.",
         "Press Top for a top view.",
         "Press Geological Mapping > Draw > Unit polygons.",
-        "Press New layer…, then type a name.",
+        "Leave Layer at New layer…; its name box starts as Geology (drawn).",
         "Type the unit's name in Unit.",
         "Press Draw a polygon, then click each corner in order.",
         "Double-click to close: the polygon fills with the unit's colour and is listed with its area.",

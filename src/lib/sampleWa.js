@@ -131,7 +131,9 @@ export function waSurface(text, medium) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || String(r.x ?? "").trim() === "" || String(r.y ?? "").trim() === "") continue; // a blank coordinate is not 0 (#4094: Edinburgh Park's 43 standards have none and landed at 0, 0, millions of metres away)
     const { values, qualifiers } = valuesOf(r, elements);
     const bdl = Object.keys(qualifiers).filter((s) => qualifiers[s] === "<");
-    samples.push({ sample_id: String(r.sample_id || "").trim(), x, y, z: Number.isFinite(z) ? z : null, medium: String(r.medium || medium), values, ...(bdl.length ? { bdl } : {}) });
+    // TASKS.csv #4332 — a lab batch or sieve mesh column stays on the sample, so Level surveys can tell two batches apart (Edinburgh Park's stream sediments came in two)
+    const attrs = {}; for (const k of ["batch", "mesh"]) { const v = String(r[k] ?? "").trim(); if (v) attrs[k] = v; }
+    samples.push({ sample_id: String(r.sample_id || "").trim(), x, y, z: Number.isFinite(z) ? z : null, medium: String(r.medium || medium), values, ...(bdl.length ? { bdl } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) });
   }
   return { samples, elements: withValues(elements, samples) };
 }
