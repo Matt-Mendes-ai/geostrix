@@ -16543,5 +16543,21 @@
   "z is the ground": "z est le sol",
   "z is the sensor": "z est le capteur",
   "Misfit": "Écart",
-  "Coordinates (Project CRS, A layer, A file)": "Coordonnées (SCR du projet, Une couche, Un fichier)"
+  "Coordinates (Project CRS, A layer, A file)": "Coordonnées (SCR du projet, Une couche, Un fichier)",
+  "Evidence layers": "Couches de preuves",
+  "Membership, 0 to 1": "Appartenance, de 0 à 1",
+  "Covered within the distance": "Couvert dans la distance",
+  "Undrilled zone": "Zone non sondée",
+  "Drilled hole": "Sondage réalisé",
+  "Too close": "Trop près",
+  "Candidate holes": "Sondages candidats",
+  "Suggested holes": "Sondages suggérés",
+  "Below the line": "Sous la ligne",
+  "Cells in the range": "Cellules dans la plage",
+  "Cells outside it": "Cellules hors de celle-ci",
+  "Evidence layers become a membership between 0 and 1, and the memberships make a score on a grid: the darkest cells, away from the holes, are where to look.": "Les couches de preuves deviennent une appartenance entre 0 et 1, et les appartenances forment un score sur une grille : les cellules les plus foncées, loin des sondages, sont les endroits à regarder.",
+  "A section of a modelled unit: a covered band round each hole, the part no band reaches marked as an undrilled zone, and a planned hole aimed at it.": "Une coupe d'une unité modélisée : une bande couverte autour de chaque sondage, la partie qu'aucune bande n'atteint marquée comme zone non sondée, et un sondage planifié qui la vise.",
+  "A section of a planned hole: the collar, the dip, a cross at the target with a shell round it, a drilled hole beside it and the spacing between them.": "Une coupe d'un sondage planifié : le collet, le pendage, une croix sur la cible avec une enveloppe autour, un sondage réalisé à côté et l'espacement entre les deux.",
+  "Pads round a target with their candidate holes, the best few drawn thick, and a ranked table with a line under the last worthwhile hole.": "Des plateformes autour d'une cible avec leurs sondages candidats, les meilleurs tracés en gras, et un tableau classé avec une ligne sous le dernier sondage qui vaut la peine.",
+  "A block model, then only the cells in a range, then a shell round the main body.": "Un modèle de blocs, puis seulement les cellules d'une plage, puis une enveloppe autour du corps principal."
 }

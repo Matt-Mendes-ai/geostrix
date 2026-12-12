@@ -8,7 +8,7 @@ export default [
     title: "Planned drillholes",
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Designs holes before drilling: typed, picked, from a collar, or solved to a target.",
-    picture: { drop: ["plan", "holes"], alt: "A collar on the plan becomes a planned hole to a target." }, // N9 when it is drawn (batch B)
+    picture: { help: "planned", alt: "A section of a planned hole: the collar, the dip, a cross at the target with a shell round it, a drilled hole beside it and the spacing between them." }, // TASKS.csv #4366
     figure: { help: "norths", alt: "Grid, true and magnetic north on a map, with the angles between them." }, // N4, beside Azimuth from: TASKS.csv #3978
     cautions: ["A planned hole is a design, not a prediction.", "Blocks from one hole or extrapolated are not an intercept."],
     instead: [{ text: "Targets", to: "Evidence overlay", page: "evidence-overlay" }, { text: "Targets", to: "Undrilled zones", page: "undrilled-zones" }, { text: "Targets", to: "Voxel ranges", page: "voxel-ranges" }],
@@ -76,7 +76,7 @@ export default [
     title: "Undrilled zones",
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Parts of a modelled unit farther than a distance from every hole.",
-    picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978 (N9 is not drawn yet)
+    picture: { help: "covered", alt: "A section of a modelled unit: a covered band round each hole, the part no band reaches marked as an undrilled zone, and a planned hole aimed at it." }, // TASKS.csv #4364 (the support picture, N1, stays on the grade-shell page)
     cautions: ["Untested ground, not a resource or a target ranking.", "Distance is to the hole trace, assayed or not."],
     instead: [{ text: "Where grade is", to: "Grade shell", page: "grade-shell" }, { text: "Where grade is", to: "Grade estimation", page: "grade-estimation" }],
     keys: ["Covered within (m of a hole)", "Count planned holes as drilled (4)", "Plan a hole to here"],
@@ -130,7 +130,7 @@ export default [
     title: "Voxel value ranges",
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Shows only a block model's cells between a Min and a Max.",
-    picture: { drop: ["grid"], alt: "A block model with only the cells between a Min and a Max shown." },
+    picture: { help: "range", alt: "A block model, then only the cells in a range, then a shell round the main body." }, // TASKS.csv #4483
     cautions: ["A property's shell is a target outline, not a geological contact."],
     instead: [{ text: "Loading models", to: "Block models", page: "block-models" }, { text: "Combining evidence", to: "Evidence overlay", page: "evidence-overlay" }],
     keys: ["Min / Max (slider and box)", "Largest body only", "Shell at this range → generated surfaces"],
@@ -177,7 +177,7 @@ export default [
     title: "Evidence overlay",
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Combines evidence on one grid into a score: a ranking, not a deposit probability.",
-    picture: { drop: ["points", "grid"], alt: "Samples, geophysics and structures on one grid become a coloured score." }, // N10 when it is drawn (batch B)
+    picture: { help: "evidence", alt: "Evidence layers become a membership between 0 and 1, and the memberships make a score on a grid: the darkest cells, away from the holes, are where to look." }, // TASKS.csv #4362
     cautions: ["Change a membership and the ranking changes.", "Drillhole evidence alone ranks drilled ground, not new targets."],
     keys: ["+ add evidence…", "0 = / 1 =", "Combine (and γ)"],
     strip: ["Add evidence", "Set the ramps", "Compute", "Score to map"],
@@ -240,7 +240,7 @@ export default [
     title: "Drill program",
     // TASKS.csv #3962 (P2) — the suggested program, under Probable grade in Planned drillholes (Review data\Drill planner\design.md 1.3-1.5, 3)
     line: "Suggests holes from your pads, the best value per dollar first.",
-    picture: { drop: ["plan", "holes"], alt: "Pads on the plan, and the suggested holes from them into the target." },
+    picture: { help: "program", alt: "Pads round a target with their candidate holes, the best few drawn thick, and a ranked table with a line under the last worthwhile hole." }, // TASKS.csv #4481
     cautions: [
       "Exploration targeting, not a resource estimate: per-hole grade × metres only, no tonnes.",
       "A suggestion, not an optimum: the rule is your choice, and you decide.",

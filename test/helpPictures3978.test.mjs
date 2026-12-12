@@ -18,8 +18,8 @@ const React = (await import("react")).default, { renderToStaticMarkup } = await 
 const { HELP_PICTURES, SWATCH } = await import(pathToFileURL(picsFile).href);
 const { pageById, PAGES } = await import("../src/help/content.js");
 
-test("eight pictures (N1-N6, and N12 and N13 of #3979), each an SVG with no word in it and colours from tokens only", () => {
-  assert.deepEqual(Object.keys(HELP_PICTURES), ["support", "depth", "lands", "norths", "cutoff", "composite", "save", "control"]);
+test("thirteen pictures (N1-N6, N12 and N13 of #3979, and the five of the Targeting pages, #4362 #4364 #4366 #4481 #4483), each an SVG with no word in it and colours from tokens only", () => {
+  assert.deepEqual(Object.keys(HELP_PICTURES), ["support", "depth", "lands", "norths", "cutoff", "composite", "save", "evidence", "covered", "planned", "program", "range", "control"]);
   for (const [id, { Pic, legend }] of Object.entries(HELP_PICTURES)) {
     const svg = renderToStaticMarkup(React.createElement(Pic, { id: `t${id}` }));
     assert.match(svg, /^<svg viewBox="0 0 224 122"/, id);
@@ -46,7 +46,7 @@ test("the pictures are in the pages the plan names (as far as those pages are ca
   assert.equal(pageById("grade-shell").figure.help, "cutoff");
   assert.equal(pageById("best-intercepts").picture.diagram, "interceptAnatomy"); // #4351
   assert.equal(pageById("point-survey").figure.help, "lands");
-  assert.equal(pageById("undrilled-zones").picture.help, "support");
+  assert.equal(pageById("undrilled-zones").picture.help, "covered"); // #4364 (was the support picture)
   assert.equal(pageById("planned-drillholes").figure.help, "norths");
   for (const p of PAGES) for (const f of [p.picture, p.figure]) if (f?.help) { assert.ok(HELP_PICTURES[f.help], `${p.id}: ${f.help}`); assert.ok(f.alt, `${p.id}: alt`); }
 });
