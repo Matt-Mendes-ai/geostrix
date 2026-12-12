@@ -284,6 +284,7 @@
 .manual .s1aboynl { background:var(--color-bg);border:1.5px dashed var(--color-text-muted); }
 .manual .s1ad60at { fill:#c0504d;stroke:var(--color-border);stroke-width:1; }
 .manual .s1ajaudw { font-size:var(--font-size-lg);fill:var(--color-text); }
+.manual .s1aplowt { fill:none;stroke:var(--color-text-muted);stroke-width:1;stroke-dasharray:2 3; }
 .manual .s1aw09y2 { fill:url(#ddR4ar); }
 .manual .s1azdzky { fill:url(#ddR2ah); }
 .manual .s1b1m1qn { fill:url(#hpcborehole-eml); }

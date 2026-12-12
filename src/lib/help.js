@@ -51,10 +51,12 @@ export const PANE_HELP = {
   "Explicit surface": "explicit-surface",
   "Structural modelling": "structural-modelling",
   "Faults": "faults", // TASKS.csv #4006 — every fault tool in one pane
+  "Stereonet": "stereonet", // TASKS.csv #4506 — a page of its own (manual review)
   "Vein / dyke modelling": "vein-dyke",
   "Alteration modelling": "alteration-modelling",
   "Grade shell": "grade-shell",
   "Grade estimation": "grade-estimation",
+  "Variogram": "variogram", // TASKS.csv #4506
   "Grade × thickness": "grade-thickness", // TASKS.csv #3121 — opened from the Grade estimation pane; F1 and the Help search find it
   "geoML models": "geoml",
   "Section correlation": "section-correlation",
