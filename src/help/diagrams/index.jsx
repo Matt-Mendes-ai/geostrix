@@ -6,6 +6,7 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { GEO_DIAGRAMS } from "./geophysics.jsx"; // TASKS.csv #4405 — the Geophysics tools' own pictures
+import { GEOB_DIAGRAMS } from "./geophysicsB.jsx"; // TASKS.csv #4554-#4558 — the block-model, inversion and DC / IP figures
 import { MAPPING_DIAGRAMS as MD } from "./mapping.jsx"; // TASKS.csv #4467, #4358 — Geological Mapping
 import { GEOCHEM_DIAGRAMS as GD } from "./geochem.jsx"; // TASKS.csv #4351 — the Geochem pages
 import { SECTION_DIAGRAMS as SD } from "./sections.jsx"; // TASKS.csv #4344 — the section pages
@@ -182,4 +183,4 @@ export const DIAGRAMS = { ...GEO_DIAGRAMS, workflow: Workflow, filesWhere: Files
   implicitTop: M.ImplicitTop, erodeConformable: M.ErodeConformable, explicitPicks: M.ExplicitPicks, mapBlock: M.MapBlock,
   stereoCluster: M.StereoCluster, faultExtents: M.FaultExtents, veinWalls: M.VeinWalls, alterationHalo: M.AlterationHalo, geomlBand: M.GeomlBand,
   estimationSearch: M.EstimationSearch, gtPlanLong: M.GtPlanLong, blockCalc: M.BlockCalc, unsampledThree: M.UnsampledThree, variogramCurve: M.VariogramCurve };
-Object.assign(DIAGRAMS, MP); // on its own line so a merge of the long DIAGRAMS line above cannot drop these
+Object.assign(DIAGRAMS, MP, GEOB_DIAGRAMS); // on its own line so a merge of the long DIAGRAMS line above cannot drop these

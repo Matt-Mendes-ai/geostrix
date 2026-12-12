@@ -20,7 +20,7 @@
 //     line,                     // K1: the card's one line, at most 15 words (the summary moves under More)
 //     picture: { help | diagram | drop: [ids], alt }, // K1: one of the cards' own pictures (help: diagrams/pictures.jsx, #3978), a Help diagram, or
 //                               // one or two style-A block pictures (components/DropDiagram.jsx)
-//     figure: { help, alt },    // #3978: a second picture under the key settings, where the plan puts one beside a setting
+//     figure: { help | diagram, alt } or an array of them, // #3978: a second picture under the key settings, where the plan puts one beside a setting (#4556: a Help diagram, or several)
 //     cautions: [string],       // K2: one-line cautions, always in view (a protective one never folds)
 //     instead: [{ text, to, page }], // K3: "Use instead" chips; page: a Help page id, when there is one
 //     keys: [field name],       // K4: two to four settings in view, each with a `gist` on its field (at most 8 words)
@@ -82,7 +82,7 @@ function pageText(p) {
   const body = [
     ...(p.notFor || []),
     p.diagram?.alt, p.more, // #3899
-    p.line, p.where, p.picture?.alt, p.figure?.alt /* #3978 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
+    p.line, p.where, p.picture?.alt, ...[].concat(p.figure || []).map((f) => f.alt) /* #3978, #4556 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
     ...(p.fields || []).flatMap((f) => [f.name, f.what, f.choose, f.more]),
     ...(p.warnings || []).flatMap((w) => [w.says, w.means, w.do, w.more]),
     ...(p.howto?.steps || []),

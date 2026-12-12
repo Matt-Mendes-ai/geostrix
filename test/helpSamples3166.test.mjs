@@ -28,7 +28,7 @@ test("every how-to's sample is one File > Open Sample Project lists, or the read
 test("the eight rewritten how-tos", () => {
   const byId = Object.fromEntries(PAGES.map((p) => [p.id, p]));
   for (const id of ["slice-3d", "section-by-coordinates", "slice-series", "undrilled-zones", "planned-drillholes"]) assert.equal(byId[id]?.howto?.sample, "WA lode gold", id);
-  assert.match(byId["undrilled-zones"].howto.steps[1], /Grade shell/);
+  assert.match(byId["undrilled-zones"].howto.steps[1], /grade shell/i); // the walk-through rewrite (#4479) says "Make a grade shell"
   // #4322 — back on Woodjam: its ZTEM inversion, its IP lines
   assert.equal(byId["voxel-ranges"].howto.sample, "Woodjam");
   assert.match(byId["voxel-ranges"].howto.steps[2], /ZTEM inversion/);
