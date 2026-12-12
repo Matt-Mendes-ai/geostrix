@@ -254,6 +254,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // on-screen size, when larger, is kept. The figure is re-laid out at that size (labels placed for it, margins grown),
   // exported, and the screen size restored, all before the next paint.
   const [printScale, setPrintScale] = useState(null);
+  const [printSpan, setPrintSpan] = useState(null); // TASKS.csv #4612 — the metres along the line a Cross-section sheet asked the snapshot to span
   // TASKS.csv #2523 (review #2486) — the section had no key in the window or its PNG / SVG / PDF (only a Layout snapshot carried one).
   // #1128 kept the legend out of the drawing so Layout can move and edit it: the drawing and the snapshot stay as they are; the key is shown
   // under the drawing (switchable, remembered) and drawn as a band in the exported copy only. models: block models are keyed by BlockModelKey.
@@ -272,15 +273,22 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     flushSync(() => setPrintScale(+need.toFixed(3)));
     try { return fn(); } finally { setPrintScale(null); }
   };
-  const snapshotToLayout = ({ textFactor = 1, replaceElementId = null, round = 0 } = {}) => atPrintSize(() => {
+  const snapshotToLayout = ({ textFactor = 1, replaceElementId = null, round = 0, worldWidthM = null } = {}) => atPrintSize(() => {
     const svgEl = svgRef.current;
-    const dims = svgDims();
-    if (!svgEl || !dims) return;
+    if (!svgEl || !svgDims()) return;
     // #1089 — the same figure as the SVG / PNG export (font, size, white ground); #2604 — its print floor for the frame Layout
     // places it in (PLACED_W / textFactor page px), the one atPrintSize laid the labels out for
-    const markup = ovInset(exportSvgMarkup(svgEl, { placedW: PLACED_W / (Number(textFactor) > 0 ? Number(textFactor) : 1) }).markup); // ovInset: #3977
-    const figW = overviewRef.current?.width?.(markup) || dims.w; // #3977 — the inset beside it widens the figure
-    const hScale = geomRef.current.hScale;
+    const drawn = () => { const d = svgDims(), mk = ovInset(exportSvgMarkup(svgRef.current, { placedW: PLACED_W / (Number(textFactor) > 0 ? Number(textFactor) : 1) }).markup); /* ovInset: #3977 */ return { dims: d, markup: mk, figW: overviewRef.current?.width?.(mk) || d.w /* #3977 — the inset beside it widens the figure */, hScale: geomRef.current.hScale, span: geomRef.current.span }; };
+    let fig = drawn();
+    // TASKS.csv #4612 — a Cross-section sheet asks for a strip of worldWidthM metres (the figure's full width, margins included): the figure stays
+    // SECTION_W px wide, so its metres grow with the span along the line alone; one pass measures, the second draws the span that gives them.
+    // Never narrower than the section as drawn.
+    const wantW = Number(worldWidthM) > 0 ? Number(worldWidthM) : null;
+    if (wantW && fig.hScale > 0 && fig.span > 0) {
+      const span = fig.span * (wantW / (fig.figW / fig.hScale));
+      if (span > fig.span * 1.001) { flushSync(() => setPrintSpan(span)); fig = drawn(); }
+    }
+    const { dims, markup, figW, hScale } = fig;
     // #2610 — the payload is built now (at the print size); the font goes in before it is sent
     const send = (p) => embedFigureFont(markup).catch(() => markup).then((m) => sendSectionSnapshot({ ...p, src: `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}` }));
     send({
@@ -291,6 +299,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale
       // bar the same way it already does for viewport snapshots (worldHeightAtTarget).
       worldWidthAtCaptureM: hScale ? figW / hScale : null,
+      stripWorldWidthM: wantW, // TASKS.csv #4612 — the strip the sheet asked for, sent back with each text-size retake
       verticalExaggeration: geomRef.current.ve || vExag || 1, // TASKS.csv #944 — Layout states it beside the section's plot scale
       // TASKS.csv #1489 — the section line's azimuth (start -> end), as the subtitle computes it, for 'Looking N..E' on the page
       sectionAzimuth: data?.section ? Number(data.section.azimuth ?? ((Math.atan2(data.section.bx - data.section.ax, data.section.by - data.section.ay) * 180) / Math.PI + 360) % 360) : null,
@@ -303,13 +312,14 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       // #759; grouped under layer headings: #1127 / #1128; #1475 — the grade classes drawn first, the mineralization last
       legendItems: keyRows(true), // models: #1373; ribbons: #1637; one builder with the window's key: #2523
     });
+    if (wantW) setPrintSpan(null);
     setSnapped(true);
     setTimeout(() => setSnapped(false), 1800);
   }, textFactor);
   // TASKS.csv #1485 — Layout's "Re-snapshot with the text at print size": the latest snapshotToLayout, through a ref
   const resnapRef = useRef(null);
   resnapRef.current = snapshotToLayout;
-  useEffect(() => onSectionResnap((m) => { if (m && tabId && m.tabId === tabId) resnapRef.current?.({ textFactor: m.textFactor, replaceElementId: m.elementId, round: m.round || 0 }); }), [tabId]);
+  useEffect(() => onSectionResnap((m) => { if (m && tabId && m.tabId === tabId) resnapRef.current?.({ textFactor: m.textFactor, replaceElementId: m.elementId, round: m.round || 0, worldWidthM: m.stripWorldWidthM || null /* #4612 */ }); }), [tabId]);
 
   // A drawn contact is always the UPPER contact of a specific litho unit — not a freeform-named line —
   // so the unit is picked BEFORE drawing starts, from the real litho vocabulary this property actually
@@ -793,7 +803,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           </div>
         )}
         {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
-        <SectionSVG gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
+        <SectionSVG gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />
         <BlockModelKey slices={[...(data.voxelSlices || []), ...surveyKeys]} />{/* #3430: the surveys' ramps too */}
@@ -825,7 +835,7 @@ function measureLabel(size, font) {
   };
 }
 
-function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
+function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, printSpanM = null /* #4612 */, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
   const plotClipId = `sectionPlotArea${useId().replace(/:/g, "")}`, patId = `${plotClipId}p`; // patId: #1995 // #1303 — a hidden tab's clip path would hide this one's drawing
   const fs = (n) => +(n * textScale).toFixed(2); // TASKS.csv #1129 — every label at the chosen text size
   // TASKS.csv #1134 — depth / EOH / offset / planned-hole labels are collected while the holes are drawn and placed in one
@@ -876,6 +886,12 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   holes.forEach((h) => { for (const p of h.trace) { if (h.runs && !h.runs.some(([m0, m1]) => p.md >= m0 && p.md <= m1)) continue; const l = (p.x - ax) * ux + (p.y - ay) * uy; if (l < minL) minL = l; if (l > maxL) maxL = l; } });
   { const m = 0.02 * (maxL - minL); if (minL < 0) minL -= m; if (maxL > len) maxL += m; } // a widened end off the frame line
   }
+  // TASKS.csv #4612 — a Cross-section sheet's snapshot spans more of the line, centred on the drawn section, at the same depth and VE: the ends
+  // carry the axes, the grid and the ground (elevationProfileWide), so they read as section, not blank paper. Only while printing.
+  const spanWide = printing && Number(printSpanM) > maxL - minL;
+  if (spanWide) { const c = (minL + maxL) / 2; minL = c - printSpanM / 2; maxL = c + printSpanM / 2; }
+  const wideGround = spanWide && data.elevationProfileWide?.length > 1 ? data.elevationProfileWide.filter((p) => p.d >= minL && p.d <= maxL) : null;
+  const groundPts = wideGround && elevationProfile?.length > 1 ? [...wideGround.filter((p) => p.d < elevationProfile[0].d), ...elevationProfile, ...wideGround.filter((p) => p.d > elevationProfile[elevationProfile.length - 1].d)] : elevationProfile; // the fine profile between A and B
   contacts.forEach((c) => c.points.forEach((p) => { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }));
   // TASKS.csv #112 — elevation profile from SRTM. Fold the topographic profile into the same
   // min/max-elevation pass everything else uses, so the ground surface is never clipped off the top
@@ -930,7 +946,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   const inPlot = ([x, y]) => x >= PAD - 0.5 && x <= W - PAD + 0.5 && y >= PAD - 0.5 && y <= H - PAD + 0.5;
   // Mirrored out for snapshotToLayout (see that function's comment) — a plain ref write, not state,
   // since nothing here needs to re-render when it changes.
-  if (geomRef) geomRef.current = { hScale: hScale0, ve: vExag, fit: printing ? geomRef.current?.fit : { pad: PAD, H, L0: minL, L1: maxL, Z0: minZ, Z1: maxZ, hScale: hScale0, vScale: vScale0 } }; // ve: #2363, the VE drawn; the fitted scale (#4009); fit: #4316, the screen drawing's frame for the edge drags
+  if (geomRef) geomRef.current = { hScale: hScale0, span: maxL - minL /* #4612 */, ve: vExag, fit: printing ? geomRef.current?.fit : { pad: PAD, H, L0: minL, L1: maxL, Z0: minZ, Z1: maxZ, hScale: hScale0, vScale: vScale0 } }; // ve: #2363, the VE drawn; the fitted scale (#4009); fit: #4316, the screen drawing's frame for the edge drags
 
   const sx = (l) => PAD + (l - win.L0) * hScale; // win.L0 is minL at fit (#2979)
   const sz = (z) => H - PAD - (z - win.Z0) * vScale;
@@ -1147,14 +1163,14 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
           {scatter.map((p, i) => <circle key={`sc${i}`} cx={sx(p.d)} cy={sz(p.z)} r={p.kind === "sample" ? 3 : 2.2} fill={p.color} stroke={p.kind === "sample" ? "#1a2028" : "none"} strokeWidth={0.6}><title>{p.label}</title></circle>)}
         </g>
       )}
-      {elevationProfile && elevationProfile.length > 1 && (
+      {groundPts && groundPts.length > 1 && (
         <g>
           {/* TASKS.csv #3949 — Matt: "Let's make the DEM display as a line only on the cross section, remove the light brown fill, no fill." */}
           <polyline
-            points={elevationProfile.map((p) => `${sx(p.d)},${sz(p.z)}`).join(" ")}
+            points={groundPts.map((p) => `${sx(p.d)},${sz(p.z)}`).join(" ")}
             fill="none" stroke={colors.terrainLine} strokeWidth="1.6"
           />
-          {show.ground && <>{haloBox(groundLabel, W - PAD - 4, sz(elevationProfile[elevationProfile.length - 1].z) - 6, fs(9.5), "end")}<text x={W - PAD - 4} y={sz(elevationProfile[elevationProfile.length - 1].z) - 6} fill="#55606e" fontSize={fs(9.5)} textAnchor="end">{groundLabel}</text></>}{/* #3968 */}
+          {show.ground && <>{haloBox(groundLabel, W - PAD - 4, sz(groundPts[groundPts.length - 1].z) - 6, fs(9.5), "end")}<text x={W - PAD - 4} y={sz(groundPts[groundPts.length - 1].z) - 6} fill="#55606e" fontSize={fs(9.5)} textAnchor="end">{groundLabel}</text></>}{/* #3968 */}
         </g>
       )}
       {data.maps && <SectionMapBands layers={shownMapLayers(data.maps, chosenMapIds(labels, data.maps))} profile={elevationProfile} sx={sx} sz={sz} fs={fs} top={PAD} bottom={H - PAD} left={PAD} clipId={plotClipId} />}{/* TASKS.csv #4041 — the map layers along the line */}

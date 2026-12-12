@@ -170,7 +170,7 @@ export function makeSectionPayload(c) {
     // above the drillhole traces. null (not an empty array) when there's no terrain loaded, so
     // SectionWindow.jsx can tell "no terrain" apart from "terrain but this line is entirely off its
     // coverage" (the latter still returns an array, just possibly a short/partial one).
-    let elevationProfile = null;
+    let elevationProfile = null, elevationProfileWide = null; // elevationProfileWide: TASKS.csv #4612
     const showTerrain = scope.showTerrain != null ? scope.showTerrain : true;
     if (terrain && showTerrain) {
       const dist = Math.hypot(b.x - a.x, b.y - a.y);
@@ -190,6 +190,16 @@ export function makeSectionPayload(c) {
         if (Number.isFinite(el)) pts.push({ d: dist * t, z: el });
       }
       elevationProfile = pts;
+      // TASKS.csv #4612 — the ground past both ends, coarser (at most 800 points, never finer than the DEM): drawn only when a Cross-section sheet asks
+      // the snapshot for a wider strip than the line, so its ends read as section. Never in the depth range (the section keeps its own).
+      const E = 2 * Math.max(dist, 100), WSTEPS = Math.max(50, Math.min(800, Math.ceil((dist + 2 * E) / Math.max(cell, 1e-6)))), wide = [];
+      for (let i = 0; dist > 0 && i <= WSTEPS; i++) {
+        const d = -E + ((dist + 2 * E) * i) / WSTEPS, x = a.x + ((b.x - a.x) * d) / dist, y = a.y + ((b.y - a.y) * d) / dist;
+        if (x < txmin || x > txmax || y < tymin || y > tymax) continue;
+        const el = terrainGroundAt(terrain, x, y);
+        if (Number.isFinite(el)) wide.push({ d, z: el });
+      }
+      elevationProfileWide = wide;
     }
 
     // User request: "we need the legend to update matching the cross section" — a Layout legend bound
@@ -269,7 +279,7 @@ export function makeSectionPayload(c) {
     if (modelBackdrop) modelBackdrop.legend.forEach((it) => legendItems.push(it));
     const assayLegend = barSets.assayLanes ? [] /* #4002 — bars in the elements' hues: their scale is keyed instead */ : assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits }); // #3236 // #1475 — the section window keys the grades it draws
     const scatter = corridorScatter({ geophysPts: layerVisible.geophys_pts ? layers.geophys_pts : null, geophysStyle: { stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, surveys: geophysSurveys /* #1587 */ }, samples: layerVisible.surface_samples ? placedSurfaceSamples : null }, a, b, corridor); // #1807
-    return { azimuth, holes, intervals, points, planes, elevationProfile, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    return { azimuth, holes, intervals, points, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }
