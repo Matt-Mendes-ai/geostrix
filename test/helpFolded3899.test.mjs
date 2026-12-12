@@ -18,9 +18,9 @@ test("#3899 the walk-throughs of the four pages are folded, First project's is n
   const mods = ["modelling", "tonnage", "data", "view"];
   for (const m of mods) {
     const pages = (await import(`../src/help/pages/${m}.js`)).default;
-    for (const p of pages) if (p.howto) assert.equal(!!p.howto.folded, p.id !== "first-project", `${m}: ${p.id}`);
+    for (const p of pages) if (p.howto) assert.equal(!!p.howto.folded, !["first-project", "your-own-files"].includes(p.id), `${m}: ${p.id}`); // #4336: the walk-through pages show theirs
   }
-  assert.equal(pageById("first-project").howto.folded, undefined);
+  assert.equal(pageById("first-project").howto.folded, undefined); assert.equal(pageById("your-own-files").howto.folded, undefined);
 });
 
 test("#3899 a folded walk-through counts behind More, and the search still finds its words", async () => {

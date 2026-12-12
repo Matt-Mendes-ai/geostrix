@@ -14,7 +14,7 @@ test("only the IP and voxel-range how-tos name Woodjam or its ZTEM model (#4322)
 });
 
 test("every how-to's sample is one File > Open Sample Project lists, or the reader's own data", () => {
-  const offered = new Set(["Macpass" /* TASKS.csv #4400 */, "Woodjam", "Harry", "Silvertip", "Perk-Rocky", "WA lode gold", "WA bedded iron", "Century", "Blake River", "Mount Raymond", "Rouyn-Noranda", "WA palaeochannel uranium"]);
+  const offered = new Set(["Macpass zinc-lead-silver", "Macpass" /* TASKS.csv #4400 */, "Woodjam", "Harry", "Silvertip", "Perk-Rocky", "WA lode gold", "WA bedded iron", "Century", "Blake River", "Mount Raymond", "Rouyn-Noranda", "WA palaeochannel uranium"]);
   for (const name of offered) assert.ok(menu.includes(`L("${name}`) || menu.includes(name), `the menu offers ${name}`);
   for (const p of PAGES) {
     // the sample field also names outside data (a USGS release, a contractor's survey): the steps the reader follows are what is checked

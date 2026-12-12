@@ -7,7 +7,7 @@ import { t as tr } from "../lib/i18n.js";
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { MACPASS_CREDIT } from "../lib/sampleCredits.js";
 import { DIAGRAMS } from "./diagrams/index.jsx";
-import { FIRST_STEPS } from "./guide.js";
+import { FIRST_STEPS, FIRST_STEPS_NEXT } from "./guide.js";
 
 const menu = (action) => { try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: action })); } catch { /* no window */ } };
 export function runGuideAction(act) {
@@ -32,6 +32,11 @@ export default function FirstSteps() {
         <button className="gs-btn" type="button" disabled={i === 0} onClick={() => setI(i - 1)}>{tr("Back")}</button>
         <span aria-hidden="true" style={{ display: "flex", gap: 4 }}>{FIRST_STEPS.map((_, k) => <span key={k} style={{ width: 7, height: 7, borderRadius: "50%", background: k === i ? "var(--color-accent)" : "var(--color-border)" }} />)}</span>
         <button className="gs-btn" type="button" disabled={i === n - 1} onClick={() => setI(i + 1)}>{tr("Next")}</button>
+      </div>
+      {/* TASKS.csv #4332 — the model guide is what comes after the six steps, not a seventh */}
+      <div data-guide-next="" style={{ marginTop: 14, paddingTop: 8, borderTop: "1px solid var(--color-border-subtle)" }}>
+        <p style={{ margin: "0 0 6px", lineHeight: 1.45 }}>{tr(FIRST_STEPS_NEXT.text)}</p>
+        <button className="gs-btn" type="button" data-guide-act={FIRST_STEPS_NEXT.button.act} onClick={() => runGuideAction(FIRST_STEPS_NEXT.button.act)}>{tr(FIRST_STEPS_NEXT.button.label)}</button>
       </div>
     </section>
   );
