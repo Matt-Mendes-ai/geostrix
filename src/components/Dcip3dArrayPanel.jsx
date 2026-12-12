@@ -95,7 +95,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
       uncertainty: { resistivityPercent: req.uncertainty.percent, resistivityFloor: req.uncertainty.floor, fileErrorsAsFloors: !!req.uncertainty.floorPerReadingPercent,
         ...(req.ipUncertainty ? { chargeabilityPercent: req.ipUncertainty.percent, chargeabilityFloor: req.ipUncertainty.floor, chargeabilityUnit: ipUnitLabel, fileErrorsAsFloors: !!req.ipUncertainty.floorPerReadingMvV } : {}) },
       ...(req.chargeability ? { chargeability: o.ipUnits === "mVV" ? `Mx (ms) x 1000 / ${parsed.mxWindowMs[1] - parsed.mxWindowMs[0]} ms window = mV/V` : "Mx in ms as the file gives it (the decay integrated over the window): comparable with a contractor model made from the same Mx", ...(req.ipUse ? { readingsLeftOutOfIp: req.ipUse.filter((v) => !v).length } : {}) } : {}),
-      interpretation: "One smooth 3D model fitting the readings to the stated uncertainty. In each column, cells below the deepest one the data see (support at or above the cutoff) are left out of the block model: below that the values are the regularization's extrapolation.",
+      interpretation: "One smooth 3D model fitting the readings to the stated uncertainty. In each column, cells below the deepest one the data see (support at or above the cut-off) are left out of the block model: below that the values are the regularization's extrapolation.",
     };
     const base = file.name.replace(/\.[^.]+$/, "");
     const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({name})", { name: base }), dcip3d: true }, {
@@ -180,7 +180,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
                       </div>
                       <div style={row}><span style={lbl}>{tr("IP uncertainty")}</span><NumberInput allowEmpty min={0} value={o.ipPct} placeholder="%" onChange={(v) => set("ipPct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Chargeability uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.ipFloor} placeholder={tr("floor {u}", { u: ipUnitLabel })} onChange={(v) => set("ipFloor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Chargeability uncertainty floor")} /></div>
             </>)}
-            <div style={row} title={tr("Cells below the deepest one whose support (0-1) reaches this are left out of the block models: below it the values are extrapolated, not data.")}><span style={lbl}>{tr("Support cutoff")}</span><NumberInput allowEmpty min={0} max={1} step={0.005} value={o.cutoff} onChange={(v) => set("cutoff", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Support cutoff")} /></div>
+            <div style={row} title={tr("Cells below the deepest one whose support (0-1) reaches this are left out of the block models: below it the values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.005} value={o.cutoff} onChange={(v) => set("cutoff", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Support cut-off")} /></div>
             <VoxelChoice o={o} setO={setO} lbl={lbl} row={row} />{/* #1978 */}
           </MoreFold>
           {plan && (

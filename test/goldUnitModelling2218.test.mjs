@@ -22,5 +22,5 @@ test("the shell run, the estimation result and grade-tonnage label with the disp
   const est = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   for (const s of ["unitLabel={gradeUnitLabel(symbol, unit)}", "gradeUnitLabel(symbol, result.params.capUnit)", "unit={gradeUnitLabel(symbol, unit) /* #2218: display only */}"]) assert.ok(est.includes(s), s);
   const gt = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
-  assert.ok(gt.includes('tr("Cutoffs ({unit})", { unit: unitL || tr("no unit stated") })') && gt.includes('tr("cutoff ({unit})", { unit: unitL || "?" })'));
+  assert.ok(gt.includes('tr("Cut-offs ({unit})", { unit: unitL || tr("no unit stated") })') && gt.includes('tr("cut-off ({unit})", { unit: unitL || "?" })'));
 });

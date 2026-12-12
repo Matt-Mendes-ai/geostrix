@@ -196,7 +196,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
           <option value="">{tr("— none —")}</option>
           {blockModels.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select></label>
-        {bm && <label style={rowLabel}>{tr("Cutoff ({unit})", { unit: bmUnit || "—" })}<NumberInput allowEmpty value={bmCut} onChange={(v) => setBmCut(v == null ? "" : String(v))} placeholder={tr("none")} style={{ ...sel, width: 90 }} aria-label={tr("Cutoff of the block model")} /></label>}
+        {bm && <label style={rowLabel}>{tr("Cut-off ({unit})", { unit: bmUnit || "—" })}<NumberInput allowEmpty value={bmCut} onChange={(v) => setBmCut(v == null ? "" : String(v))} placeholder={tr("none")} style={{ ...sel, width: 90 }} aria-label={tr("Cut-off of the block model")} /></label>}
       </div>)}
     </div>
   );
@@ -268,7 +268,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
             <div style={note}>{tr("Nearest point on surface: {x}, {y}, {z}", { x: pointResult.worldNearest.x.toFixed(1), y: pointResult.worldNearest.y.toFixed(1), z: pointResult.worldNearest.z.toFixed(1) })}</div>
           </>
         )}
-        {bm && <div style={{ fontSize: "var(--font-size-base)", lineHeight: 1.7 }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cutoff") : tr("below the cutoff")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}</>}</div>}
+        {bm && <div style={{ fontSize: "var(--font-size-base)", lineHeight: 1.7 }}>{bmPoint === undefined ? null : !bmPoint ? tr("The point is outside every block of \"{name}\".", { name: bm.name }) : <>{tr("Block value at the point: {v} {unit}", { v: +Number(bmPoint.value).toPrecision(5), unit: bmUnit })}{bmCutoff != null ? " · " + (Number(bmPoint.value) >= bmCutoff ? tr("at or above the cut-off") : tr("below the cut-off")) : ""}{bmPoint.support ? " · " + tr("support: {s}", { s: bmPoint.support }) : ""}</>}</div>}
       </div>
     </div>
   );

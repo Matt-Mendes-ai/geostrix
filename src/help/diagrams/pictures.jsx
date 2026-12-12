@@ -322,7 +322,7 @@ export const HELP_PICTURES = {
   depth: { Pic: Depth, legend: [["ink", "Stations"], ["line", "Depth of investigation"], ["pale", "Below it: not data"], ["ghost", "Another model that fits"]] },
   lands: { Pic: Lands, legend: [["ok", "Lands on your holes"], ["bad", "A zone off: far from them"]] },
   norths: { Pic: Norths, legend: [["ink", "Grid north"], ["info", "True north"], ["danger", "Magnetic north"]] },
-  cutoff: { Pic: Cutoff, legend: [["above", "At or above the cutoff"], ["below", "Below it"], ["line", "The cutoff"]] },
+  cutoff: { Pic: Cutoff, legend: [["above", "At or above the cut-off"], ["below", "Below it"], ["line", "The cut-off"]] },
   composite: { Pic: Composite, legend: [["grade", "Samples: uneven lengths"], ["above", "Equal composites"], ["gap", "No sample"], ["endPiece", "Short end piece"], ["intercept", "Intercept, with internal dilution"]] },
   save: { Pic: SaveIcons, legend: [["ink", "Save: your project file"], ["info", "Autosave: a crash copy"], ["above", "Undo: the last edit"]] },
   evidence: { Pic: Evidence, legend: [["data", "Evidence layers"], ["ramp", "Membership, 0 to 1"], ["score", "Score"], ["ink", "Drillholes"]] },

@@ -65,7 +65,7 @@ test("#4614 every Grade-tonnage table: the header counts the cells of every row,
     for (const n of t.rows) assert.equal(n, t.header, `a row of ${n} cells under the header ${t.headText}`);
   }
   const [bench, main] = ts;
-  assert.ok(/Bench floor/.test(bench.headText) && /Cutoff/.test(main.headText));
+  assert.ok(/Bench floor/.test(bench.headText) && /Cut-off/.test(main.headText));
   // every optional column is really on in the main table, so the count above covers them
   for (const col of ["Interpolated", "Beyond the samples", "Tonnes", "Composites / blocks", "From the log", "Mean Pb"]) assert.ok(main.headText.includes(col), `main table has ${col}`);
   assert.ok(bench.headText.includes("Interpolated") && bench.headText.includes("Mean Pb"), "the bench table has its support and member columns");

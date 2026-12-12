@@ -448,7 +448,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                 <option value="">{tr("As stored ({unit})", { unit: unitL })}</option>
                 {DISPLAY_UNITS.filter((u) => u !== unitL).map((u) => <option key={u} value={u}>{u}</option>)}
               </select></label>}{/* TASKS.csv #3236 */}
-            <label style={fieldLabel}>{tr("Cutoff ({unit})", { unit: dispUnit /* #3221 */ })}<NumberInput value={shownBox(cutoff)} onChange={(v) => { setCutoff(toStored(v ?? 0)); setSuggested(null); setCutoffNote(null); }} style={inp} title={suggested != null && cutoff === suggested ? tr("Suggested: this element's 90th percentile. Set the cutoff you report at.") : undefined} />
+            <label style={fieldLabel}>{tr("Cut-off ({unit})", { unit: dispUnit /* #3221 */ })}<NumberInput value={shownBox(cutoff)} onChange={(v) => { setCutoff(toStored(v ?? 0)); setSuggested(null); setCutoffNote(null); }} style={inp} title={suggested != null && cutoff === suggested ? tr("Suggested: this element's 90th percentile. Set the cut-off you report at.") : undefined} />
             </label>
             {suggested != null && cutoff === suggested && (() => { const med = quantileOf(symbol, 0.5, 2), q3 = quantileOf(symbol, 0.75, 2), p90Exact = quantileRaw(symbol, 0.9); return ( /* TASKS.csv #3223 — said beside the box, not only in its tooltip */
               <div role="status" style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>
@@ -464,9 +464,9 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                 <option value="">{tr("{n} populations, highest first…", { n: offers.length })}</option>
                 {offers.map((o) => <option key={o.key} value={o.key}>{`${o.population ? `${o.population.split(": ").pop()} ` : ""}${+shownBox(Number(o.value)).toPrecision(4)}`}</option>)}
               </select>}
-              {offers.length <= 4 && offers.map((o) => <button className="gs-btn gs-btn--sm" key={o.key} type="button" onClick={() => { setCutoff(o.value); setSuggested(null); }} title={tr("{rule}{pop}, decided {date}. Click to use it as the cutoff.", { rule: o.rule, pop: o.population ? ` (${o.population})` : "", date: o.decided })}>{o.population ? `${o.population.split(": ").pop()} ` : ""}{+shownBox(Number(o.value)).toPrecision(4)}</button>)}
+              {offers.length <= 4 && offers.map((o) => <button className="gs-btn gs-btn--sm" key={o.key} type="button" onClick={() => { setCutoff(o.value); setSuggested(null); }} title={tr("{rule}{pop}, decided {date}. Click to use it as the cut-off.", { rule: o.rule, pop: o.population ? ` (${o.population})` : "", date: o.decided })}>{o.population ? `${o.population.split(": ").pop()} ` : ""}{+shownBox(Number(o.value)).toPrecision(4)}</button>)}
             </div> : null; })()}
-            <label style={fieldLabel} title={tr("Below-cutoff core between two above-cutoff samples still folded into one intercept, diluting its grade.")}>{tr("Max internal dilution (m)")}<NumberInput min="0" value={maxInternalDilution} onChange={(v) => setMaxInternalDilution(Math.max(0, v ?? 0))} style={inp} />
+            <label style={fieldLabel} title={tr("Below-cut-off core between two above-cut-off samples still folded into one intercept, diluting its grade.")}>{tr("Max internal dilution (m)")}<NumberInput min="0" value={maxInternalDilution} onChange={(v) => setMaxInternalDilution(Math.max(0, v ?? 0))} style={inp} />
             </label>
             <label style={fieldLabel}>{tr("Min length (m)")}<NumberInput min="0" value={minLength} onChange={(v) => setMinLength(Math.max(0, v ?? 0))} style={inp} />
             </label>
@@ -480,7 +480,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
               <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples (standards/blanks/duplicates) in this report")}</label>
           )}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-            <label style={fieldLabel} title={tr("'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.")}>{tr("Including at ≥")}<NumberInput allowEmpty min="0" value={includeCutoff === "" ? null : shownBox(Number(includeCutoff))} placeholder={tr("off")} onChange={(v) => setIncludeCutoff(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Including cutoff")} />
+            <label style={fieldLabel} title={tr("'Including' sub-intercepts at this higher cut-off, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.")}>{tr("Including at ≥")}<NumberInput allowEmpty min="0" value={includeCutoff === "" ? null : shownBox(Number(includeCutoff))} placeholder={tr("off")} onChange={(v) => setIncludeCutoff(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Including cut-off")} />
             </label>
             <label style={fieldLabel} title={tr("A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.")}>{tr("Top cut ≤")}<NumberInput allowEmpty min="0" value={topCutKept === "" ? null : shownBox(Number(topCutKept))} placeholder={tr("uncut")} onChange={(v) => setTopCut(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Top cut")} />{/* #3747 */}
             </label>
@@ -582,7 +582,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
           {perHole && results.length > 0 ? null : symbols.length === 0 ? (
             <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No assay elements loaded — import assays first.")}</div>
           ) : results.length === 0 ? (
-            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{holeFilter.trim() && ranked.length > 0 ? tr("No intercept is in a hole whose name contains \"{text}\".", { text: holeFilter.trim() }) : (() => { const top = quantileRaw(symbol, 1); return top != null && Number(cutoff) > top ? tr("No sample reaches the cut-off: the highest is {top} {unit}.", { top: +dg(top).toPrecision(3), unit: dispUnit }) /* #4191 (7) — 1000 typed in % mode, above every sample */ : tr("No intervals meet these criteria — try a lower cutoff or shorter minimum length."); })()}</div>
+            <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{holeFilter.trim() && ranked.length > 0 ? tr("No intercept is in a hole whose name contains \"{text}\".", { text: holeFilter.trim() }) : (() => { const top = quantileRaw(symbol, 1); return top != null && Number(cutoff) > top ? tr("No sample reaches the cut-off: the highest is {top} {unit}.", { top: +dg(top).toPrecision(3), unit: dispUnit }) /* #4191 (7) — 1000 typed in % mode, above every sample */ : tr("No intervals meet these criteria — try a lower cut-off or shorter minimum length."); })()}</div>
           ) : (
             <div ref={scrollRef} onScroll={onScroll} style={{ overflow: "auto", maxHeight: 380, minHeight: 180, flexShrink: 0 }}>{/* #1183: the controls above scroll away; the table keeps its rows */}
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
@@ -602,7 +602,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                       ? <th key={c} style={th}>{tr("Including (≥ {includeCutoff})", { includeCutoff: `${shownBox(Number(includeCutoff))} ${dispUnit}` /* #3221 */ })}</th>
                       : <th key={c} style={th} title={metalEquivalentFormula(meqMetals)}>{tr("{symbol}Eq ({unit})", { symbol, unit: dispUnit /* #3221 */ })}</th>))}
                     {shownExtras.map((s) => <React.Fragment key={s}>{sortTh(`extra:${s}`, weightedOn ? tr("Avg {s} ({v}, by length × density)", { s, v: s === symbol && pct ? dispUnit : gradeUnitLabel(s, elementUnits[s] || "ppm") }) : tr("Avg {s} ({v})", { s, v: s === symbol && pct ? dispUnit : gradeUnitLabel(s, elementUnits[s] || "ppm") /* #3221; #3236 — the unit shown; #3579 — one unit per metal (g/t, as the Element list says) */ }))}</React.Fragment>)}
-                    {sortTh("samples", tr("Samples ≥ cutoff"), tr("The assay intervals in the intercept at or above the cutoff"))}{/* #1393 — it counts those only */}
+                    {sortTh("samples", tr("Samples ≥ cut-off"), tr("The assay intervals in the intercept at or above the cut-off"))}{/* #1393 — it counts those only */}
                     <th style={th} title={tr("Share of grade × length in the two richest samples (from four): high means a few carry it.")}>{tr("Metal in top 2 samples")}</th>{/* #3747 */}
                   </tr>
                 </thead>

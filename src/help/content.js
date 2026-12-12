@@ -100,7 +100,7 @@ const count = (hay, needle) => { let n = 0, i = hay.indexOf(needle); while (i >=
 // match as well, while a page of another tab that matches far better (a title hit against a body mention) still wins.
 // -> [{ page, score, snippet }] best first
 export function searchPages(query, pages = PAGES, opts = {}) {
-  const words = String(query || "").toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}./%+-]/gu, "")).filter((w) => w.length > 1);
+  const words = String(query || "").toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}./%+-]/gu, "").replace(/^cutoff(s?)$/, "cut-off$1") /* #4573: the pages say cut-off; a geologist may still type cutoff */).filter((w) => w.length > 1);
   if (!words.length) return [];
   const out = [];
   for (const p of pages) {

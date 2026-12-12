@@ -39,6 +39,6 @@ test("wired: the Including call passes minLength 0 (not the parent's), the toolt
   assert.match(b, /No minimum length\.\"\)/);
   assert.match(b, /same dilution rule, no minimum length, attached to the containing intercept/);
   assert.match(b, /computeBestIntercepts\(A, S, unit, U, \{ cutoff, maxInternalDilution, minLength, densityAt, topCut: topCutStored \}\)/, "the parent intercepts still use the Min length");
-  const key = "'Including' sub-intercepts at this higher cutoff, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.";
+  const key = "'Including' sub-intercepts at this higher cut-off, inside their intercept (42 m @ 1.2, including 6 m @ 5.1). No minimum length.";
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(d[key], l); assert.equal(d[key.replace(" No minimum length.", "")], undefined, `${l}: the old key is gone`); }
 });

@@ -16,7 +16,7 @@ test("#4073 every setting of the grade-tonnage dialog is in its step", () => ass
 
 test("#4073 on the shared shell: three steps, Export CSV the one primary, still resizable", () => {
   assert.ok(m.includes('<StepDialog title={tr("Grade-tonnage: {name}", { name: model.name })}'));
-  for (const k of ['tr("Cutoffs")', 'tr("Report")', 'tr("Result")', 'tr("Next: report")', 'tr("Next: result")', 'tr("Export CSV")']) assert.ok(m.includes(k), k);
+  for (const k of ['tr("Cut-offs")', 'tr("Report")', 'tr("Result")', 'tr("Next: report")', 'tr("Next: result")', 'tr("Export CSV")']) assert.ok(m.includes(k), k);
   assert.ok(m.includes("onClick: exportCsv, disabled: !rows.length"));
   assert.ok(!m.includes("gs-btn--primary") && !m.includes("useFocusTrap") && !m.includes("useEscapeKey"));
   assert.ok(m.includes('panelStyle={{ minWidth: "min(480px, 94vw)", maxWidth: "96vw", resize: "horizontal"'));
@@ -28,4 +28,4 @@ test("#4073 not a resource estimate: the one sentence seen first, the exploratio
   assert.ok(help.includes("<details open>") && help.includes("tr(EXPLORATION_TARGET_CAUTION)") && help.includes('openHelp("grade-tonnage")') && m.includes("help={helpCard}"));
 });
 
-test("#4073 its new messages are in every language", () => assert.deepEqual(localeMissing(["Cutoffs", "Next: report", "Next: result", "Report", "Result", "Cautions and details", "Fine-tune…", "Why", "Help"]), []));
+test("#4073 its new messages are in every language", () => assert.deepEqual(localeMissing(["Cut-offs", "Next: report", "Next: result", "Report", "Result", "Cautions and details", "Fine-tune…", "Why", "Help"]), []));
