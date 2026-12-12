@@ -15,6 +15,9 @@ export const TUTORIALS = [
     title: "Install GeoStrix and open a sample",
     lead: "From the installer to a drilled project on screen.",
     sample: "Sample: Macpass.",
+    need: "A Windows computer with internet. The Macpass sample comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t1-opened.webp", text: "A drilled project on screen." },
     credit: MACPASS_CREDIT,
     steps: [
       { text: "Go to geostrix.com and press Download for Windows. The installer is about 240 MB." },
@@ -33,6 +36,9 @@ export const TUTORIALS = [
     title: "Bring in your own drillhole files",
     lead: "Load collars, surveys, logs and assays from CSV files.",
     sample: "Sample: six made-up holes, as five CSV files. They are for testing, not real data.",
+    need: "The five practice files, from the zip in step 1.",
+    minutes: 15,
+    get: { shot: "t2-assays-loaded.webp", text: "Collars, logs and assays in one project." },
     steps: [
       { text: "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.", file: { href: "files/geostrix-practice-files.zip", label: "Download the practice files (zip, 5 files)" }, shot: "t2-new.webp", alt: "The top bar of GeoStrix, with New ringed." },
       { text: "Press Collars in the sidebar and pick collars.csv. GeoStrix guesses the columns and shows a preview. Check Hole ID, Easting, Northing and Elevation.", shot: "t2-columns.webp", alt: "The Import collars window, with the column mapping ringed." },
@@ -51,6 +57,9 @@ export const TUTORIALS = [
     title: "Look at the holes in 3D and read a strip log",
     lead: "Colour the holes by a grade, then read one hole as a log.",
     sample: "Sample: the project from tutorial 2.",
+    need: "The project from tutorial 2.",
+    minutes: 10,
+    get: { shot: "t3-striplog.webp", text: "The strip log of one hole." },
     steps: [
       { text: "Open the StrixViewer tab. Drag with the left mouse button to turn the holes. Scroll to zoom. Top, Bottom and Fit set the view.", shot: "t3-views.webp", alt: "The view buttons Top, Bottom and Fit, with Top ringed." },
       { text: "Under Assays in the sidebar, press Au. The holes are coloured by gold grade, and a legend shows the classes.", shot: "t3-colour.webp", alt: "The sidebar with Au chosen under Assays, and the holes coloured by gold grade with a legend." },
@@ -67,6 +76,9 @@ export const TUTORIALS = [
     title: "Cut a section and export a Layout sheet",
     lead: "Draw a section across the holes and put it on a page.",
     sample: "Sample: the project from tutorial 2.",
+    need: "The project from tutorial 2.",
+    minutes: 10,
+    get: { shot: "t4-layout.webp", text: "A cross-section on a page, ready to export as PDF." },
     steps: [
       { text: "On StrixViewer, press Top, then Draw section. A hint says to click the two ends of the section.", shot: "t4-draw.webp", alt: "The plan view with the hint to click the two ends of the section." },
       { text: "Click one end of the line, then the other, across the holes.", shot: "t4-plan.webp", alt: "The plan view with the two ends of the section marked 1 and 2, across the holes." },
@@ -83,6 +95,9 @@ export const TUTORIALS = [
     title: "Make a grade shell from your drilling",
     lead: "Make a gold shell from the assays in one step.",
     sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 5,
+    get: { shot: "t5-built.webp", text: "A gold shell around the holes." },
     credit: WA_CREDIT,
     steps: [
       { text: "Press New. On the 3D view, choose WA lode gold and press Open WA lode gold. It has 66 holes with logs and gold assays.", shot: "t5-sample.webp", alt: "The list of sample projects, with WA lode gold chosen and Open WA lode gold ringed." },
@@ -101,6 +116,9 @@ export const TUTORIALS = [
     title: "Read the grades and the best intercepts",
     lead: "Grade statistics, then the intercepts of each hole.",
     sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t6-cutoffs.webp", text: "Grade statistics and a ranked list of intercepts." },
     credit: WA_CREDIT,
     steps: [
       { text: "With WA lode gold open, go to Geochem and press Grade stats.", shot: "t6-gradestats.webp", alt: "The Geochem ribbon, with Grade stats ringed." },
@@ -117,6 +135,9 @@ export const TUTORIALS = [
     title: "Combine evidence on a map",
     lead: "Score the ground from soil samples, on a map you can read.",
     sample: "Sample: Century.",
+    need: "The Century sample, which comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t6-map.webp", text: "A map of the evidence over the soil lines." },
     credit: CENTURY_CREDIT,
     steps: [
       { text: "Press New. On the 3D view, choose Century and press Open Century. It has 37 holes, 730 soil samples and a magnetic grid." },
@@ -134,6 +155,9 @@ export const TUTORIALS = [
     title: "Plan a drillhole",
     lead: "Start a planned hole from a collar, check it against the drilling, and export it.",
     sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 8,
+    get: { shot: "t7-view.webp", text: "A planned hole, checked against the drilling and ready to export." },
     credit: WA_CREDIT,
     steps: [
       { text: "With WA lode gold open, go to Targeting and press Planned holes. The pane has three steps: Collar, Direction and Holes." },

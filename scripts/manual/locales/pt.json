@@ -230,5 +230,22 @@
  "Planned hole checks sit below it. They say how close it comes to existing holes and which modelled surfaces it crosses. A hole that starts on an existing collar says it is on the same pad.": "As verificações do furo planejado ficam abaixo. Elas dizem quão perto ele passa dos furos existentes e quais superfícies modeladas ele cruza. Um furo que parte de um colar existente diz que está na mesma plataforma.",
  "The Planned hole checks, with the card for 19STDD023 ringed.": "As verificações do furo planejado, com o cartão de 19STDD023 destacado.",
  "The Probable grade section, with Predict 1 planned hole ringed.": "A seção Probable grade, com Predict 1 planned hole destacado.",
- "The ribbon buttons CSV, KML and GPX, numbered 1, 2 and 3.": "Os botões da faixa CSV, KML e GPX, numerados 1, 2 e 3."
+ "The ribbon buttons CSV, KML and GPX, numbered 1, 2 and 3.": "Os botões da faixa CSV, KML e GPX, numerados 1, 2 e 3.",
+ "You need": "Você precisa",
+ "You get": "Você obtém",
+ "About {n} minutes": "Cerca de {n} minutos",
+ "A Windows computer with internet. The Macpass sample comes with GeoStrix.": "Um computador com Windows e internet. O exemplo Macpass vem com o GeoStrix.",
+ "A drilled project on screen.": "Um projeto com furos na tela.",
+ "The five practice files, from the zip in step 1.": "Os cinco arquivos de prática, do zip da etapa 1.",
+ "Collars, logs and assays in one project.": "Colares, descrições e análises em um projeto.",
+ "The project from tutorial 2, or the Macpass sample.": "O projeto do tutorial 2, ou o exemplo Macpass.",
+ "The strip log of one hole.": "O log de coluna de um furo.",
+ "The project from tutorial 2.": "O projeto do tutorial 2.",
+ "A cross-section on a page, ready to export as PDF.": "Uma seção em uma página, pronta para exportar como PDF.",
+ "The WA lode gold sample, which comes with GeoStrix.": "O exemplo WA lode gold, que vem com o GeoStrix.",
+ "A gold shell around the holes.": "Um envoltório de ouro em volta dos furos.",
+ "Grade statistics and a ranked list of intercepts.": "Estatísticas de teor e uma lista ordenada de interseções.",
+ "The Century sample, which comes with GeoStrix.": "O exemplo Century, que vem com o GeoStrix.",
+ "A map of the evidence over the soil lines.": "Um mapa das evidências sobre as linhas de solo.",
+ "A planned hole, checked against the drilling and ready to export.": "Um furo planejado, conferido com a sondagem e pronto para exportar."
 }

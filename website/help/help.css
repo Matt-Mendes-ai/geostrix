@@ -204,6 +204,15 @@
 .manual ol.steps2 > li p { margin: 2px 0 8px; }
 .manual figure.shot img { border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(20, 40, 30, 0.1); }
 .manual .done { background: #eef6f0; border-inline-start: 4px solid #276b43; padding: 10px 14px; border-radius: 6px; }
+.manual dl.strip3 { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0; margin: 0 0 22px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.manual dl.strip3 > div { padding: 10px 14px; border-inline-end: 1px solid var(--line); }
+.manual dl.strip3 > div:last-child { border-inline-end: 0; }
+.manual dl.strip3 dt { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.manual dl.strip3 dd { margin: 0; font-size: 15px; }
+.manual dl.strip3 dd img { display: block; width: 180px; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 4px; }
+.manual dl.strip3 dd span { color: var(--muted); font-size: 14px; }
+.manual .note.credit { font-size: 13px; margin-top: 22px; }
+@media (max-width: 880px) { .manual dl.strip3 { grid-template-columns: 1fr; } .manual dl.strip3 > div { border-inline-end: 0; border-bottom: 1px solid var(--line); } .manual dl.strip3 > div:last-child { border-bottom: 0; } }
 .manual .pager { margin-top: 24px; font-size: 16px; }
 @media (max-width: 880px) {
   .manual .wrap.help { grid-template-columns: 1fr; gap: 16px; }
