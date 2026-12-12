@@ -44,7 +44,7 @@ export default [
         "Press Snapshot to Layout.",
       ],
     },
-    related: ["section-by-coordinates", "slice-series", "strip-log", "section-correlation", "planned-drillholes", "layout"],
+    related: ["section-by-coordinates", "slice-series", "strip-log", "layout"],
   },
   {
     id: "section-by-coordinates",
@@ -53,7 +53,7 @@ export default [
     // TASKS.csv #3982 — the card; #4344 / #4447 / #4448 — the plan figure, a blank centre is the view's centre (with Fit first), the quoted message is the window's
     line: "Opens a vertical section from a centre, an azimuth and a length.",
     picture: { diagram: "sectionLine", alt: "In plan: a section is one line through the holes, set by its centre, its azimuth clockwise from north and its length; the buffer is a band either side, and holes outside it are projected." },
-    instead: [{ text: "Two clicks", to: "Draw section", page: "section-window" }, { text: "One hole", to: "its scissors" }],
+    instead: [{ text: "Two clicks", to: "Draw section", page: "section-window" }, { text: "One hole", to: "scissors button" }],
     keys: ["Centre E / Centre N", "Azimuth (°)", "Length (m)"],
     strip: ["Open WA lode gold", "Press Fit", "Set Azimuth and Length", "Open section"],
     summary: "Opens a vertical section from a centre, an azimuth and a length, in the section window with the nearby holes, logs, models and surfaces.",
@@ -117,7 +117,7 @@ export default [
         "Open a section from the Cross-sections list in the sidebar.",
       ],
     },
-    related: ["section-window", "section-by-coordinates", "slice-3d", "block-models", "section-correlation"],
+    related: ["section-window", "section-by-coordinates", "slice-3d", "block-models"],
   },
   {
     id: "slice-3d",
@@ -135,7 +135,7 @@ export default [
     fields: [
       { name: "Vertical slab / Horizontal (level plan)", gist: "a slab at a strike, or a level", what: "A vertical cut at a strike, or a horizontal cut at an elevation.", more: "How to choose: Vertical along your drill sections; horizontal to step through the levels." },
       { name: "Thickness (m)", gist: "0 keeps one whole side", what: "The width of the slab kept; 0 keeps one whole side of the cut.", more: "How to choose: About the drill-section spacing." },
-      { name: "Slice the view / On", what: "Turns the cut on and off.", more: "How to choose: Off before a figure of the whole project." },
+      { name: "Slice the view / On", what: "Turns the cut on and off.", more: "Turn it off before a figure of the whole project." },
       { name: "Az", what: "The strike of the vertical cut, 0 to 180°.", more: "How to choose: The strike of your drill sections." },
       { name: "Position slider", what: "Moves the cut across the drilling; the line under it gives its place." },
     ],

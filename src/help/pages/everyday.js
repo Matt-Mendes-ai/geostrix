@@ -32,7 +32,7 @@ export default [
         "Press Top to look straight down, then Fit to frame the holes.",
       ],
     },
-    related: ["colour-filter-holes", "identify-measure", "strip-log", "section-window"],
+    related: ["colour-filter-holes", "section-window", "grade-statistics", "layout"],
   },
   {
     id: "colour-filter-holes",
