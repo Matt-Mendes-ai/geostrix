@@ -199,3 +199,5 @@
 .book .contents li a { display: flex; justify-content: space-between; gap: 12pt; padding: 2.5pt 0; border-bottom: 1px dotted #c7ccd3; }
 .book .contents .pg { font-variant-numeric: tabular-nums; }
 .book .contents .grp { font-weight: 700; margin-top: 10pt; font-size: 12pt; color: #8a6a1f; }
+.book .contents li.area a { font-weight: 600; margin-top: 3pt; }
+.book .contents li.tool a { padding-block: 0.8pt; padding-inline-start: 14pt; font-size: 9.5pt; }

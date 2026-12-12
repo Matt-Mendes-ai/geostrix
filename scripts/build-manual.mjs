@@ -3,7 +3,7 @@
 //   node scripts/build-manual.mjs            write the pages
 //   node scripts/build-manual.mjs            write the pages (Node only, a second: this is all a Help edit needs; test/manual4321.test.mjs fails until you run it)
 //   node scripts/build-manual.mjs --check    list what is stale and exit 1 (the test does this in the test run)
-//   node scripts/build-manual.mjs --pdf --out <file.pdf>   also print the PDF to <file.pdf> (needs Electron; about a minute). The PDF is NOT committed: it is
+//   node scripts/build-manual.mjs --pdf --out <file.pdf> [--part guide|reference]   also print the PDF to <file.pdf> (needs Electron; about a minute). The PDF is NOT committed: it is
 //     built and uploaded as a release asset (GeoStrix-User-Manual.pdf) at each release, and the website links https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf
 // The pages are GENERATED: edit src/help, scripts/manual or the site's contact pages (the header and footer come from them), then run this.
 import fs from "node:fs";
@@ -37,14 +37,15 @@ async function bookPages(pdfPath, chapters) {
   const pg = {}, outline = (await doc.getOutline()) || [];
   // Chromium writes a heading's text twice into its bookmark and, when the heading wraps, glues the lines together: so a bookmark belongs to the chapter whose first 24 letters it starts with
   const key = (t) => t.replace(/\s+/g, "").slice(0, 24);
-  const walk = async (items) => { for (const it of items) { const c = chapters.find((x) => key(it.title).startsWith(key(x.title)) && !(x.id in pg)); if (c && Array.isArray(it.dest)) pg[c.id] = (await doc.getPageIndex(it.dest[0])) + 1; if (it.items?.length) await walk(it.items); } };
+  // the longest matching title wins, so "Section window" is not taken for "Section" (TASKS.csv #4428: the contents now list every tool)
+  const walk = async (items) => { for (const it of items) { const c = chapters.filter((x) => key(it.title).startsWith(key(x.title)) && !(x.id in pg)).sort((a, b) => key(b.title).length - key(a.title).length)[0]; if (c && Array.isArray(it.dest)) pg[c.id] = (await doc.getPageIndex(it.dest[0])) + 1; if (it.items?.length) await walk(it.items); } };
   await walk(outline);
   return { pg, pages: doc.numPages };
 }
-export async function buildPdf(outFile) {
+export async function buildPdf(outFile, kind = "all") {
   const { site } = await buildFiles(); // sets up the styles; the book is built after the pages
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "geostrix-book-"));
-  const book = site.buildBook({ version: JSON.parse(read("package.json")).version, assets: { help: pathToFileURL(path.join(ROOT, "website/help")).href, site: pathToFileURL(path.join(ROOT, "website")).href } });
+  const book = site.buildBook({ kind, version: JSON.parse(read("package.json")).version, assets: { help: pathToFileURL(path.join(ROOT, "website/help")).href, site: pathToFileURL(path.join(ROOT, "website")).href } });
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; // set by some hosts: Electron would then run as plain Node
   const print = (pg, name) => {
     const html = path.join(dir, `${name}.html`), pdf = path.join(dir, `${name}.pdf`);
@@ -134,7 +135,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     if (args.includes("--pdf")) {
       const out = args[args.indexOf("--out") + 1];
       if (!out || out.startsWith("--")) { console.error("usage: node scripts/build-manual.mjs --pdf --out <file.pdf>"); process.exit(2); }
-      const r = await buildPdf(out); console.log(`pdf: ${r.pages} pages, ${(r.bytes / 1e6).toFixed(2)} MB, ${path.resolve(out)}`);
+      const part = args.includes("--part") ? args[args.indexOf("--part") + 1] : "all"; // TASKS.csv #4428: guide | reference | all
+      if (!["all", "guide", "reference"].includes(part)) { console.error("--part is guide, reference or all"); process.exit(2); }
+      const r = await buildPdf(out, part); console.log(`pdf: ${r.pages} pages, ${(r.bytes / 1e6).toFixed(2)} MB, ${path.resolve(out)}`);
     }
   }
 }
