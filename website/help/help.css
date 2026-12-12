@@ -216,11 +216,12 @@
   .manual ol.six li:not(:last-child)::after { content: none; }
 }
 /* the diagrams' own styles, one class each */
-.manual .s108c3du { fill:url(#hpalteration-modellingr); }
+.manual .s10egmvd { fill:none;stroke:var(--color-text);stroke-width:1.6; }
 .manual .s10i2k62 { fill:var(--color-accent);fill-opacity:0.7880013074099033;stroke:none;stroke-width:1; }
 .manual .s10unqqd { background:var(--color-info); }
 .manual .s10uqji7 { fill:url(#hpboundariesh); }
 .manual .s112b40c { fill:url(#ddR2ar); }
+.manual .s1157eoy { fill:none;stroke:var(--color-text-muted);stroke-width:1;stroke-dasharray:3 3; }
 .manual .s1197l81 { fill:var(--color-info);fill-opacity:0.42888971783508933;stroke:none;stroke-width:1; }
 .manual .s11aowr0 { fill:url(#hpcreproject-layerh); }
 .manual .s11if1n9 { fill:none;stroke:var(--color-text);stroke-width:1.2; }
@@ -235,9 +236,11 @@
 .manual .s12rveo4 { fill:url(#ddR1l); }
 .manual .s12v6o04 { stroke:var(--color-accent-dark);stroke-width:4;stroke-linecap:round; }
 .manual .s12x36uz { fill:url(#hpcreproject-filel); }
+.manual .s13062f2 { stroke:var(--color-text-muted);stroke-dasharray:2 3; }
 .manual .s136cnt3 { fill:none;stroke:var(--color-text);stroke-width:1.8; }
 .manual .s13gqbcm { fill:url(#hpundrilled-zonest); }
 .manual .s13kez1w { fill:url(#hpcqaqcm);stroke:var(--color-text-muted);stroke-width:1; }
+.manual .s13xuc4i { fill:none;stroke:var(--color-accent);stroke-width:1.8; }
 .manual .s13y5byg { fill:var(--color-tier-advanced-bg);stroke:var(--color-border); }
 .manual .s1459j9s { fill:var(--color-accent);fill-opacity:0.6;stroke:none;stroke-width:1; }
 .manual .s14fj2wx { fill:#d9b44a;stroke:var(--color-border);stroke-width:1; }
@@ -274,12 +277,13 @@
 .manual .s18v09pb { fill:url(#hpproject-crsl); }
 .manual .s18vc01b { fill:none;stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s190py2b { fill:url(#hpfdem-1dl); }
+.manual .s1946xn8 { stroke:var(--color-text-muted);stroke-dasharray:4 3; }
 .manual .s19f71ps { fill:url(#ddR1h); }
-.manual .s19grpk5 { fill:url(#hpalteration-modellinghatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .s19kw99s { fill:url(#hpsave-recoverym);stroke:var(--color-text-muted);stroke-width:1; }
-.manual .s19z45vd { fill:url(#hpunsampled-metresm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1a7f689 { fill:var(--color-danger-solid);fill-opacity:1;stroke:var(--color-bg);stroke-width:1; }
 .manual .s1aboynl { background:var(--color-bg);border:1.5px dashed var(--color-text-muted); }
+.manual .s1ad60at { fill:#c0504d;stroke:var(--color-border);stroke-width:1; }
+.manual .s1ajaudw { font-size:var(--font-size-lg);fill:var(--color-text); }
 .manual .s1aw09y2 { fill:url(#ddR4ar); }
 .manual .s1azdzky { fill:url(#ddR2ah); }
 .manual .s1b1m1qn { fill:url(#hpcborehole-eml); }
@@ -312,7 +316,6 @@
 .manual .s1fl6c10 { fill:var(--color-accent);fill-opacity:0.22199999999999998;stroke:none;stroke-width:1; }
 .manual .s1g076tf { fill:var(--color-accent);fill-opacity:0.9;stroke:none;stroke-width:1; }
 .manual .s1g1d2kf { fill:url(#hpmt-soundingsh); }
-.manual .s1g2bqfk { fill:url(#hpcunsampled-metresm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1g2flx9 { fill:var(--color-info);fill-opacity:0.3121755343231559;stroke:none;stroke-width:1; }
 .manual .s1g8vbli { fill:url(#hpmap-layerst); }
 .manual .s1gikshp { fill:url(#hpgrade-shellh); }
@@ -326,7 +329,6 @@
 .manual .s1h4er71 { fill:#8fa7c9;stroke:var(--color-border);stroke-width:1; }
 .manual .s1h5z34y { stop-color:var(--color-text-muted);stop-opacity:0.14; }
 .manual .s1h9hopq { fill:url(#hpcmt-soundingst); }
-.manual .s1hi8ydn { fill:url(#hpcgrade-estimationr); }
 .manual .s1ho3yx2 { fill:var(--color-accent);fill-opacity:0.4475;stroke:none;stroke-width:1; }
 .manual .s1huenb0 { background:var(--color-text); }
 .manual .s1hvcch4 { fill:#8fa7c9;stroke:var(--color-border); }
@@ -338,6 +340,8 @@
 .manual .s1ioy2tj { fill:#d9b44a;stroke:var(--color-danger-solid);stroke-width:2; }
 .manual .s1iv36oy { stroke:var(--color-text-muted); }
 .manual .s1iyk98h { fill:url(#hpfdem-1dr); }
+.manual .s1j46wrc { fill:none;stroke:var(--color-text);stroke-width:2.2; }
+.manual .s1j4mmls { fill:none;stroke:var(--color-text);stroke-width:2; }
 .manual .s1jakmqe { fill:url(#hpplanned-drillholesfm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1jb04tw { fill:url(#hpcmag-grav-inversionh); }
 .manual .s1jf206y { stroke:var(--color-danger-solid);stroke-width:2.6;stroke-linecap:round; }
@@ -350,7 +354,6 @@
 .manual .s1kx9bvy { fill:url(#hpweb-layerst); }
 .manual .s1ky59b9 { fill:url(#hpbest-interceptsm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1l5hb5v { fill:#7aa95c;stroke:var(--color-bg); }
-.manual .s1ldlqxy { fill:url(#hpgrade-estimationr); }
 .manual .s1ldnocq { fill:url(#hpcgeotiff-gxft); }
 .manual .s1lig7ey { fill:url(#hpcboundariest); }
 .manual .s1llpkqj { stop-color:var(--color-text-muted);stop-opacity:0.26; }
@@ -360,18 +363,21 @@
 .manual .s1lzwvzq { fill:var(--color-bg);fill-opacity:1;stroke:none;stroke-width:1; }
 .manual .s1m44atd { fill:url(#hpcclaimsl); }
 .manual .s1mah2fp { fill:var(--color-text); }
-.manual .s1mtl709 { fill:url(#hpgrade-estimationhatch);stroke:var(--color-accent-dark);stroke-width:1; }
+.manual .s1mzlfgh { fill:#b48ac4; }
 .manual .s1n27vw2 { fill:var(--color-tier-basic);fill-opacity:0.14;stroke:var(--color-text-muted);stroke-width:1.1; }
+.manual .s1n8vhsu { fill:var(--color-bg);stroke:var(--color-danger-solid);stroke-width:1.6; }
 .manual .s1n90djd { fill:url(#hpgrade-shellt); }
 .manual .s1n9mpgw { fill:url(#hpclaimst); }
-.manual .s1nlipg8 { fill:url(#hpalteration-modellingl); }
+.manual .s1nij0cx { fill:none;stroke:var(--color-accent);stroke-width:2.2; }
 .manual .s1nlyzsr { fill:url(#hpundrilled-zoneshatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .s1nq1ce7 { fill:var(--color-tier-basic);fill-opacity:0.62;stroke:none;stroke-width:1; }
 .manual .s1nwov2o { fill:var(--color-info);fill-opacity:0.35626461051750513;stroke:none;stroke-width:1; }
 .manual .s1nxeivr { fill:var(--color-info);fill-opacity:0.3517130178963436;stroke:none;stroke-width:1; }
 .manual .s1o9ojsj { fill:url(#hpcmap-layerst); }
+.manual .s1p2x3rh { fill:none;stroke:var(--color-text);stroke-width:1.2;stroke-dasharray:4 3; }
 .manual .s1p5d86q { fill:var(--color-bg);fill-opacity:1;stroke:var(--color-info);stroke-width:3; }
 .manual .s1p6e61t { fill:none;stroke:var(--color-danger-solid);stroke-width:1.8;stroke-dasharray:4 3; }
+.manual .s1pgfe92 { fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-dasharray:4 3; }
 .manual .s1po5b44 { fill:url(#hpgeology-mapr); }
 .manual .s1pqe4z1 { fill:url(#hpdciph); }
 .manual .s1pr6sgk { fill:var(--color-text-muted);fill-opacity:1;stroke:none;stroke-width:1; }
@@ -384,11 +390,9 @@
 .manual .s1qsg2b3 { stop-color:var(--color-bg);stop-opacity:0.95; }
 .manual .s1qu7poq { fill:url(#hpgeology-maph); }
 .manual .s1qvgzsn { background:none;border-top:2px dashed var(--color-text);height:0;margin-top:6px; }
-.manual .s1r9d65h { fill:url(#hpcalteration-modellingl); }
 .manual .s1r9vg63 { fill:url(#hpmag-grav-inversionr); }
 .manual .s1rdt4ny { fill:url(#hpctem-linest); }
 .manual .s1ream2g { fill:url(#hpcfdem-1dt); }
-.manual .s1rkq2qx { fill:url(#hpcgrade-estimationl); }
 .manual .s1rqaai2 { fill:var(--color-bg-subtle);stroke:var(--color-border); }
 .manual .s1ryp0lq { fill:url(#hpcgeotiff-gxfh); }
 .manual .s1s06x0a { fill:url(#hpgrade-shellfam);stroke:var(--color-text-muted);stroke-width:1; }
@@ -401,6 +405,7 @@
 .manual .s1sljok { fill:var(--color-accent);fill-opacity:0.213;stroke:none;stroke-width:1; }
 .manual .s1suo189 { fill:var(--color-info);fill-opacity:0.5;stroke:none;stroke-width:1; }
 .manual .s1sy5enr { fill:url(#hpcsave-recoverym);stroke:var(--color-text-muted);stroke-width:1; }
+.manual .s1tc1rza { fill:none;stroke:var(--color-info);stroke-width:1.2; }
 .manual .s1tk9qtg { fill:url(#hpcfdem-1dh); }
 .manual .s1tot1lu { display:block;max-height:96px; }
 .manual .s1tvcfjl { fill:var(--color-info);fill-opacity:0.3189767688158994;stroke:none;stroke-width:1; }
@@ -416,17 +421,15 @@
 .manual .s1usnr0z { fill:var(--color-tier-basic);fill-opacity:0.78;stroke:var(--color-tier-basic);stroke-width:1.2; }
 .manual .s1uy6390 { fill:var(--color-info);fill-opacity:0.3805998290789603;stroke:none;stroke-width:1; }
 .manual .s1v4d3y7 { fill:url(#hpgrade-shellfbm);stroke:var(--color-text-muted);stroke-width:1; }
-.manual .s1vdskik { fill:url(#hpgrade-estimationt); }
-.manual .s1vek044 { fill:url(#hpgrade-estimationl); }
 .manual .s1vg86dj { stroke:var(--color-text-muted);stroke-width:0.7;stroke-opacity:0.45; }
 .manual .s1vgjbme { direction:ltr; }
 .manual .s1vgwgh4 { stroke:var(--color-text-muted);stroke-width:0.7;stroke-opacity:0.35; }
 .manual .s1vh9tw9 { fill:#8fa7c9; }
+.manual .s1vi2arz { fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-dasharray:2 2; }
 .manual .s1vjxc0i { fill:var(--color-text-muted);fill-opacity:0.32;stroke:none;stroke-width:1; }
 .manual .s1vvaryp { fill:url(#ddR2h); }
 .manual .s1vvmpsh { fill:var(--color-accent);fill-opacity:0.3;stroke:none;stroke-width:1; }
 .manual .s1w69vfj { fill:none;stroke:var(--color-tier-basic);stroke-width:1.4; }
-.manual .s1waodsu { fill:url(#hpcgrade-estimationhatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .s1wb9rv5 { fill:url(#hpcgeology-maph); }
 .manual .s1wdi396 { fill:var(--color-selected-bg);stroke:var(--color-border); }
 .manual .s1wl1fly { fill:url(#hpcgrade-shelll); }
@@ -456,6 +459,7 @@
 .manual .s3fucu2 { fill:url(#hpctem-linesh); }
 .manual .s3t0fdn { fill:var(--color-tier-basic);fill-opacity:0.22;stroke:none;stroke-width:1; }
 .manual .s3vuvri { fill:url(#hpundrilled-zonesl); }
+.manual .s4558xr { fill:none;stroke:var(--color-danger-solid);stroke-width:1.6; }
 .manual .s4aymwy { fill:var(--color-danger-solid);fill-opacity:0.5;stroke:none;stroke-width:1; }
 .manual .s4eoi66 { fill:url(#hpcdcipr); }
 .manual .s4p4gbp { fill:none;stroke:var(--color-danger-solid);stroke-width:1.4; }
@@ -474,6 +478,7 @@
 .manual .s745pd7 { fill:url(#hpproject-crsh); }
 .manual .s7i9ynw { fill:url(#hpreproject-filer); }
 .manual .s7kvmt0 { fill:url(#hpcgrade-shellr); }
+.manual .s7s774w { stroke:#b48ac4; }
 .manual .s7uzb2f { fill:#9aa3ad;stroke:var(--color-border); }
 .manual .s7wkkj9 { fill:url(#ddR2t); }
 .manual .s81dlu0 { fill:url(#ddR4at); }
@@ -500,9 +505,9 @@
 .manual .sbsq90g { text-align:start;font-weight:600;color:var(--color-text);padding:3px 6px;border-bottom:1px solid var(--color-border);white-space:nowrap; }
 .manual .sbu3dbh { fill:none;fill-opacity:1;stroke:var(--color-tier-basic);stroke-width:2.2; }
 .manual .sc5s8zs { fill:url(#hpcdciph); }
+.manual .sc9hpv { fill:none;stroke:var(--color-danger-solid);stroke-width:1.4;stroke-dasharray:3 2; }
 .manual .scbo2qw { fill:url(#hpdownhole-compositinggap);stroke:var(--color-text-muted);stroke-width:0.8; }
 .manual .scm1l4l { fill:url(#hpcborehole-emr); }
-.manual .sctqrrw { fill:url(#hpcunsampled-metresgap);stroke:var(--color-text-muted);stroke-width:0.8; }
 .manual .scv6ui1 { fill:url(#hpgeotiff-gxft); }
 .manual .sd3klra { fill:var(--color-info);fill-opacity:0.5264568411893914;stroke:none;stroke-width:1; }
 .manual .sd9gux8 { fill:#d9b44a;stroke:var(--color-border); }
@@ -512,20 +517,22 @@
 .manual .sdy4km0 { fill:var(--color-info);fill-opacity:0.62;stroke:none;stroke-width:1; }
 .manual .seaii8b { fill:url(#hpmt-soundingsl); }
 .manual .seevbqs { fill:url(#hpcdcipt); }
-.manual .seg46g5 { fill:url(#hpunsampled-metresgap);stroke:var(--color-text-muted);stroke-width:0.8; }
 .manual .seojtk7 { fill:none;stroke:var(--color-text);stroke-width:1.4;stroke-dasharray:4 3; }
 .manual .serowdl { fill:#4f7d4a;stroke:var(--color-border);stroke-width:1; }
 .manual .setp2ga { fill:url(#hpweb-layersh); }
+.manual .seuakqw { fill:none;stroke:var(--color-accent);stroke-width:1.4;stroke-dasharray:4 3; }
 .manual .sey6tbd { fill:url(#hpreproject-layerr); }
 .manual .sf3waft { fill:url(#hpdcipt); }
 .manual .sf4nq1d { fill:url(#hpdcipl); }
 .manual .sf80rx7 { fill:var(--color-danger-solid);fill-opacity:0.95;stroke:var(--color-bg);stroke-width:0.6; }
 .manual .sfcei61 { fill:url(#hpcdownhole-compositingm);stroke:var(--color-text-muted);stroke-width:1; }
+.manual .sfnmucg { fill:#c0504d;stroke:#c0504d;stroke-width:1.2; }
 .manual .sftywb7 { fill:var(--color-danger-solid); }
 .manual .sfxg3dp { fill:url(#hpcclaimsh); }
 .manual .sg3qcie { stop-color:var(--color-text-muted);stop-opacity:0.5; }
 .manual .sg6tgof { fill:url(#hpcundrilled-zonesr); }
 .manual .sgf0c86 { fill:url(#hpcproject-crsr); }
+.manual .sgj77op { fill:var(--color-bg);stroke:var(--color-text-muted); }
 .manual .sgkgdbo { background:none;border:1.5px dashed var(--color-text); }
 .manual .sgnzw0e { fill:url(#hpmap-layersl); }
 .manual .sgqi2c0 { fill:var(--color-text-muted);fill-opacity:0.16;stroke:none;stroke-width:1; }
@@ -545,16 +552,15 @@
 .manual .sje5kys { fill:var(--color-info);fill-opacity:0.5700486447839272;stroke:none;stroke-width:1; }
 .manual .sjptx0l { fill:url(#hpcdownhole-compositinggap);stroke:var(--color-text-muted);stroke-width:0.8; }
 .manual .sjqt9fi { background:var(--color-tier-basic);opacity:0.8; }
+.manual .sjrj9yc { fill:var(--color-info); }
 .manual .sjv4gwc { stop-color:var(--color-text-muted);stop-opacity:0.38; }
 .manual .sk7j961 { fill:var(--color-info);fill-opacity:0.3087632042292263;stroke:none;stroke-width:1; }
 .manual .skcgnky { fill:var(--color-tier-basic);fill-opacity:0.52;stroke:none;stroke-width:1; }
 .manual .skm3qmf { fill:url(#hpfdem-1dh); }
 .manual .skqbmas { fill:var(--color-accent-dark);fill-opacity:0.9;stroke:none;stroke-width:1; }
 .manual .skr0hvj { stroke:var(--color-tier-basic);stroke-width:1.4; }
-.manual .sks25kw { fill:url(#hpgrade-estimationh); }
 .manual .skvfo7u { fill:url(#hpcmag-grav-inversionr); }
 .manual .sl75kv6 { fill:url(#hpcundrilled-zoneshatch);stroke:var(--color-accent-dark);stroke-width:1; }
-.manual .sle1vb9 { fill:url(#hpcgrade-estimationh); }
 .manual .slh0phy { fill:url(#hpweb-layersl); }
 .manual .slj2326 { stop-color:var(--color-text-muted);stop-opacity:0.36; }
 .manual .sll56r7 { fill:none;stroke:var(--color-text-muted);stroke-width:1.2; }
@@ -579,6 +585,7 @@
 .manual .sno4xy9 { fill:url(#hpgrade-shelll); }
 .manual .snofdh2 { fill:url(#hpgrade-shellhatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .so24hxr { fill:var(--color-accent);fill-opacity:0.3075;stroke:none;stroke-width:1; }
+.manual .so4klhe { fill:none;stroke:var(--color-info);stroke-width:1.4;stroke-dasharray:4 3; }
 .manual .sob7yqr { fill:none;stroke:var(--color-text);stroke-width:1.2;stroke-dasharray:3 2; }
 .manual .soczmll { fill:url(#hpmt-soundingsr); }
 .manual .soetqtz { fill:#d9b44a;stroke:var(--color-bg); }
@@ -591,19 +598,17 @@
 .manual .spiz578 { fill:var(--color-tier-basic);fill-opacity:0.18;stroke:none;stroke-width:1; }
 .manual .sprq93n { stroke:var(--color-text-muted);stroke-width:1.2; }
 .manual .spzctwy { fill:var(--color-tier-basic);fill-opacity:1;stroke:none;stroke-width:1; }
+.manual .spzfb5 { fill:var(--color-bg);stroke:var(--color-border);stroke-width:1; }
 .manual .sq2byzl { fill:var(--color-info);fill-opacity:0.5625609837833464;stroke:none;stroke-width:1; }
-.manual .sqb97t8 { fill:url(#hpalteration-modellingh); }
 .manual .sqf75ss { fill:url(#hpcproject-crst); }
 .manual .sqfylec { fill:url(#hpcproject-crsl); }
-.manual .sqkpmsf { fill:url(#hpcalteration-modellingr); }
 .manual .sqlcmp7 { stroke:var(--color-accent); }
 .manual .sqvonvj { stroke:var(--color-text-muted);stroke-width:1.6; }
+.manual .sqw8hjk { fill:none;stroke:var(--color-border);stroke-width:1; }
 .manual .sr35blu { fill:url(#hpclaimsr); }
 .manual .srm9w8o { fill:#7aa95c;stroke:var(--color-border); }
-.manual .srohqkd { fill:url(#hpcalteration-modellingt); }
 .manual .srr3dhw { fill:url(#hpcmt-soundingsr); }
 .manual .srugk9y { fill:url(#hpctem-linesl); }
-.manual .srzun5t { fill:url(#hpcgrade-estimationt); }
 .manual .ss2rf0z { background:var(--color-accent); }
 .manual .ssdoqxr { fill:var(--color-accent);fill-opacity:0.647;stroke:none;stroke-width:1; }
 .manual .sshj991 { stroke:var(--color-accent);stroke-width:4;stroke-linecap:round; }
@@ -614,10 +619,10 @@
 .manual .stdkjkd { font-size:var(--font-size-sm);fill:var(--color-text); }
 .manual .stves2p { fill:var(--color-accent);fill-opacity:0.6320261327379145;stroke:none;stroke-width:1; }
 .manual .stz2qeu { fill:var(--color-text-muted);fill-opacity:0.43;stroke:none;stroke-width:1; }
-.manual .stznu9e { fill:url(#hpcalteration-modellinghatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .suh1a02 { fill:var(--color-tier-basic);fill-opacity:0.95;stroke:var(--color-bg);stroke-width:1.2; }
 .manual .suofiyq { fill:url(#hpcgeotiff-gxfl); }
 .manual .sut820y { fill:url(#hpcboundariesl); }
+.manual .suug8zd { fill:none;stroke:var(--color-danger-solid);stroke-width:2;stroke-dasharray:3 3; }
 .manual .suwpjg { fill:var(--color-bg);stroke:var(--color-border); }
 .manual .sv1yovq { fill:url(#hppoint-surveyft); }
 .manual .svpaouv { fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-dasharray:5 4; }
@@ -628,21 +633,21 @@
 .manual .swnwlfs { stroke:var(--color-text);stroke-width:2.6;stroke-linecap:round; }
 .manual .swsyui2 { font-size:var(--font-size-xs);fill:var(--color-text-muted); }
 .manual .swvs537 { stroke:var(--color-text);stroke-width:1.4; }
-.manual .swwak28 { fill:url(#hpalteration-modellingt); }
 .manual .sx0o9vq { fill:url(#hpreproject-filet); }
 .manual .sx1fpha { fill:url(#hpreproject-filel); }
 .manual .sx4e0ay { fill:var(--color-info);fill-opacity:0.3058111796289837;stroke:none;stroke-width:1; }
 .manual .sx7xtmq { fill:url(#hppoint-surveyfh); }
 .manual .sxfqbcn { fill:url(#ddR2r); }
 .manual .sxhhcmi { fill:var(--color-tier-basic);fill-opacity:0.16;stroke:none;stroke-width:1; }
+.manual .sxhhmmo { fill:none;stroke:var(--color-danger-solid);stroke-width:2.4; }
 .manual .sxnoo8i { fill:var(--color-accent);fill-opacity:0.4;stroke:none;stroke-width:1; }
+.manual .sxv5bqn { font-size:var(--font-size-sm);fill:var(--color-text);font-family:monospace; }
 .manual .sxvpb93 { fill:url(#hpcgeology-mapr); }
 .manual .sxz0fjq { fill:url(#hpgeology-mapl); }
 .manual .sy1cg3h { fill:none;stroke:var(--color-info);stroke-width:1.4;stroke-dasharray:5 3; }
 .manual .sy376fh { fill:var(--color-accent);fill-opacity:0.7;stroke:none;stroke-width:1; }
 .manual .sy37cxf { stop-color:var(--color-text-muted);stop-opacity:0; }
 .manual .sy9r6gu { fill:var(--color-danger-solid);fill-opacity:0.9;stroke:none;stroke-width:1; }
-.manual .syexbm1 { fill:url(#hpcalteration-modellingh); }
 .manual .syhjii { fill:url(#hpcbest-interceptsm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .syi6uwj { fill:url(#hpgrade-tonnagebm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .syj3zfy { fill:var(--color-info);fill-opacity:0.445295180089078;stroke:none;stroke-width:1; }
@@ -650,9 +655,11 @@
 .manual .syp2w0w { fill:url(#ddR4al); }
 .manual .syra8kp { fill:url(#hpcmap-layersr); }
 .manual .syrn53n { fill:none;stroke:var(--color-text-muted);stroke-width:0.6;stroke-opacity:0.35; }
+.manual .sz5f8si { fill:none;stroke:var(--color-danger-solid);stroke-width:2.2; }
 .manual .sz5i6xf { fill:url(#hpcweb-layersl); }
 .manual .sz9bghp { fill:#d9b44a; }
 .manual .szsxn8l { fill:var(--color-accent);fill-opacity:0.5875;stroke:none;stroke-width:1; }
+.manual .szuhfhf { fill:none;stroke:var(--color-text);stroke-width:1.4; }
 
 /* ---- the book (the PDF): the same pages on paper, from scripts/manual/pdf-main.cjs. A named page, so printing a web page from a browser is left alone ---- */
 @page book {
