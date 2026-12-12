@@ -9,6 +9,7 @@ import { MAPPING_DIAGRAMS as MD } from "./mapping.jsx"; // TASKS.csv #4467, #435
 import { GEOCHEM_DIAGRAMS as GD } from "./geochem.jsx"; // TASKS.csv #4351 — the Geochem pages
 import { SECTION_DIAGRAMS as SD } from "./sections.jsx"; // TASKS.csv #4344 — the section pages
 import { GETTING_STARTED_DIAGRAMS as GS } from "./gettingStarted.jsx"; // TASKS.csv #4333 — the figures of the manual review (Getting started, 3D view)
+import { MODELLING_DIAGRAMS as M } from "./modelling.jsx"; // TASKS.csv #4384-#4599 — the 3D Modelling tools' own figures
 
 const card = { border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", padding: "6px 8px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.3 };
 const num = { fontWeight: 700, color: "var(--color-accent-dark)", marginInlineEnd: 4 };
@@ -174,4 +175,5 @@ function SurfaceShellBlock() {
   );
 }
 
-export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable, sectionLine: SD.sectionLine, fenceLines: SD.fenceLines, slabPlan: SD.slabPlan, sectionWindow: SD.sectionWindow, assayFormats: GD.assayFormats, interceptAnatomy: GD.interceptAnatomy, compositeEnds: GD.compositeEnds, qaqcPanels: GD.qaqcPanels, levelSurveys: GD.levelSurveys, surveyPlanner: GD.surveyPlanner, polygonSteps: MD.polygonSteps, strikeDipSymbol: MD.strikeDipSymbol };
+export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable, sectionLine: SD.sectionLine, fenceLines: SD.fenceLines, slabPlan: SD.slabPlan, sectionWindow: SD.sectionWindow, assayFormats: GD.assayFormats, interceptAnatomy: GD.interceptAnatomy, compositeEnds: GD.compositeEnds, qaqcPanels: GD.qaqcPanels, levelSurveys: GD.levelSurveys, surveyPlanner: GD.surveyPlanner, polygonSteps: MD.polygonSteps, strikeDipSymbol: MD.strikeDipSymbol,
+  whichModel: M.WhichModel, modelArea: M.ModelArea, lithoGroups: M.LithoGroups, autoNumber: M.AutoNumber };

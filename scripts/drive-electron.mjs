@@ -14,6 +14,7 @@
 //   node scripts/drive-electron.mjs file "input[type=file]" C:\path\to\file.csv   (several: "a.TAB|a.MAP|a.ID|a.DAT")
 //   node scripts/drive-electron.mjs accept                 (accept a window.confirm / alert, which otherwise freezes the page)
 //   node scripts/drive-electron.mjs front                  (bring the window forward: a hidden window throttles timers and rAF)
+//   node scripts/drive-electron.mjs shotclip out.webp "text:Strip log" "text:Strip log"   (cropped to a control, ringed: the manual's step pictures, #4321)
 //   node scripts/drive-electron.mjs shot out.png          (out.webp saves a WebP at CDP_SHOT_QUALITY, default 70, and CDP_SHOT_SCALE=0.7 a smaller picture: the user manual's screenshots, TASKS.csv #4321)
 // CDP_TIMEOUT_MS (default 60000, #3169): a command whose answer does not come in that time exits 3 saying so, instead of waiting for ever (a page held by a
 // native dialog or a long task answers nothing: try `accept` or `front`; `evalnow` is Runtime.evaluate without awaitPromise, which still answers when a promise would not).
@@ -92,8 +93,42 @@ if (cmd === "eval" || cmd === "evalnow") {
   const r = await send("Page.captureScreenshot", shotArgs);
   fs.writeFileSync(arg, Buffer.from(r.result.data, "base64"));
   console.log("saved", arg);
+} else if (cmd === "shotclip") {
+  // TASKS.csv #4321 (the manual's step pictures): a picture cropped to the part of the window a step is about, with the control to press ringed in orange.
+  //   node scripts/drive-electron.mjs shotclip out.webp "<crop>" ["<ring>|<ring>"]     (rings are numbered 1, 2 ... when there are two)
+  // <crop> is one or more of them joined by + (a "rect:x,y,w,h" in CSS px too); <ring> and each crop part are a CSS selector, "text:Some label" or "rect:x,y,w,h" (the visible button, link, tab or summary whose text starts so). The crop is the union of the matches
+  // plus CDP_PAD px (default 16); CDP_SHOT_SCALE (default 1) and CDP_SHOT_QUALITY (default 70) as for shot. The rings are removed again afterwards.
+  const [crop, rings] = [process.argv[4], process.argv[5]];
+  const expr = `(async () => {
+    const find = (q) => { const t = q.startsWith("text:") ? q.slice(5).trim().toLowerCase() : null;
+      const els = t ? [...document.querySelectorAll("button,a,[role=tab],summary,label,h1,h2,h3,[role=button]")].filter((e) => (e.textContent || "").trim().toLowerCase().startsWith(t) || (e.getAttribute("aria-label") || "").toLowerCase().startsWith(t) || (e.title || "").toLowerCase().startsWith(t)) : [...document.querySelectorAll(q)];
+      const vis = (l) => l.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      const got = vis(els); if (got.length || !t) return got;
+      return vis([...document.querySelectorAll("div,span,p,li,td,th,label")].filter((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().toLowerCase().startsWith(t))); }; // a text of its own, for a heading or a cell
+    const box = (els) => { const r = els.map((e) => e.getBoundingClientRect()); const x0 = Math.min(...r.map((q) => q.left)), y0 = Math.min(...r.map((q) => q.top)), x1 = Math.max(...r.map((q) => q.right)), y1 = Math.max(...r.map((q) => q.bottom)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+    const c = []; for (const q of ${JSON.stringify(crop)}.split("+")) { const m = q.startsWith("rect:") ? null : find(q); if (q.startsWith("rect:")) { const [x, y, w, h] = q.slice(5).split(",").map(Number); c.push({ getBoundingClientRect: () => ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h }) }); } else if (!m.length) return { error: "no crop match: " + q }; else c.push(...m); }
+    const out = { crop: box(c), rings: [] }; const mk = [];
+    const list = ${JSON.stringify(rings || "")}.split("|").filter(Boolean);
+    for (let i = 0; i < list.length; i++) { let b; if (list[i].startsWith("rect:")) { const [x, y, w, h] = list[i].slice(5).split(",").map(Number); b = { x, y, w, h }; } else { const m = find(list[i]); if (!m.length) return { error: "no ring match: " + list[i] }; b = box([m[0]]); } out.rings.push(b);
+      const d = document.createElement("div"); d.setAttribute("data-shot-ring", "");
+      d.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;border:3px solid #e8901a;border-radius:8px;box-shadow:0 0 0 2px rgba(255,255,255,.85);left:" + (b.x - 4) + "px;top:" + (b.y - 4) + "px;width:" + (b.w + 8) + "px;height:" + (b.h + 8) + "px";
+      document.body.appendChild(d); mk.push(d);
+      if (list.length > 1) { const n = document.createElement("div"); n.setAttribute("data-shot-ring", ""); n.textContent = String(i + 1);
+        n.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;width:22px;height:22px;border-radius:50%;background:#e8901a;color:#1a1205;font:700 13px system-ui;display:grid;place-items:center;left:" + (b.x - 14) + "px;top:" + (b.y - 14) + "px";
+        document.body.appendChild(n); mk.push(n); } }
+    return out; })()`;
+  const info = (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result.result.value;
+  if (!info || info.error) { console.error(info?.error || "no answer"); process.exit(1); }
+  const pad = Number(process.env.CDP_PAD || 16), v = (await send("Page.getLayoutMetrics", {})).result.cssVisualViewport;
+  const x = Math.max(0, info.crop.x - pad), y = Math.max(0, info.crop.y - pad);
+  const w = Math.min(v.clientWidth - x, info.crop.w + 2 * pad), h = Math.min(v.clientHeight - y, info.crop.h + 2 * pad);
+  const webp = /\.webp$/i.test(arg || "");
+  const r = await send("Page.captureScreenshot", { format: webp ? "webp" : "png", quality: Number(process.env.CDP_SHOT_QUALITY || 70), clip: { x, y, width: w, height: h, scale: Number(process.env.CDP_SHOT_SCALE || 1) } });
+  await send("Runtime.evaluate", { expression: "document.querySelectorAll('[data-shot-ring]').forEach((e) => e.remove())" });
+  fs.writeFileSync(arg, Buffer.from(r.result.data, "base64"));
+  console.log("saved", arg, `${Math.round(w)}x${Math.round(h)}`);
 } else {
-  console.error("commands: eval | evalnow | click | key | type | file | accept | front | shot");
+  console.error("commands: eval | evalnow | click | key | type | file | accept | front | shot | shotclip");
   process.exitCode = 2;
 }
 ws.close();

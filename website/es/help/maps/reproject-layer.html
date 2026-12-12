@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2a33">
+  <title>Reproyectar una capa — GeoStrix</title>
+  <meta name="description" content="Moves a layer imported in the wrong CRS.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
+  <link rel="alternate" hreflang="en" href="https://geostrix.com/help/maps/reproject-layer.html">
+  <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/maps/reproject-layer.html">
+  <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/maps/reproject-layer.html">
+  <link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/help/maps/reproject-layer.html">
+  <link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/help/maps/reproject-layer.html">
+  <link rel="alternate" hreflang="x-default" href="https://geostrix.com/help/maps/reproject-layer.html">
+</head>
+<body class="manual">
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/es/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
+      <nav>
+        <a class="hide-xs" href="/es/#features">Funciones</a>
+        <a href="/es/#download">Descargar</a>
+        <a class="hide-sm" href="/es/#support">Soporte</a>
+        <a class="hide-xs" href="/es/help/">Manual</a>
+        <a class="hide-sm" href="/es/contact.html">Contacto</a>
+      </nav>
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
+        <a href="/help/maps/reproject-layer.html" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
+        <a href="/es/help/maps/reproject-layer.html" hreflang="es" lang="es" aria-current="true" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
+        <a href="/pt-br/help/maps/reproject-layer.html" hreflang="pt-BR" lang="pt-BR" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
+        <a href="/fr/help/maps/reproject-layer.html" hreflang="fr" lang="fr" title="Français"><img class="flag" src="/img/flags/fr.svg" width="20" height="15" alt=""><span class="code">FR</span></a>
+        <a href="/ar/help/maps/reproject-layer.html" hreflang="ar" lang="ar" title="العربية"><img class="flag" src="/img/flags/sa.svg" width="20" height="15" alt=""><span class="code">AR</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap help">
+      <aside class="side" aria-label="Contenido">
+        <div class="search" data-index="/es/help/search-index.json" data-empty="Ninguna herramienta coincide.">
+          <input type="search" placeholder="Buscar en el manual" aria-label="Buscar en el manual" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>
+        <div class="side-full"><p class="side-head"><a href="/es/help/">Manual de usuario</a></p>
+<p class="side-head">Tutoriales</p>
+<ol><li><a href="/es/help/tutorial-open-a-sample.html">Instale GeoStrix y abra un ejemplo</a></li><li><a href="/es/help/tutorial-import-your-files.html">Traiga sus propios archivos de sondajes</a></li><li><a href="/es/help/tutorial-view-and-logs.html">Mire los sondajes en 3D y lea un registro en columna</a></li><li><a href="/es/help/tutorial-sections-and-layout.html">Corte una sección y exporte una hoja de Lámina</a></li><li><a href="/es/help/tutorial-build-a-model.html">Construya un modelo 3D a partir de sus sondajes</a></li><li><a href="/es/help/tutorial-find-anomalies.html">Encuentre anomalías en los ensayes</a></li><li><a href="/es/help/tutorial-plan-a-hole.html">Planifique un sondaje</a></li></ol>
+<p class="side-head">Herramientas, por área</p>
+<ul><li><a href="/es/help/getting-started.html">Primeros pasos</a></li><li><a href="/es/help/coming-from-other-software.html">Si viene de otro programa</a></li></ul>
+<p class="side-tier basic">Básico</p>
+<ul><li><a href="/es/help/strixviewer.html">StrixViewer</a></li><li><a href="/es/help/maps.html" aria-current="page">Mapas</a></li><li class="sub"><ul><li><a href="/es/help/maps/boundaries.html">Límites</a></li><li><a href="/es/help/maps/map-layers.html">Capas de mapa y estructuras de afloramiento</a></li><li><a href="/es/help/maps/claims.html">Concesiones mineras / tenencia</a></li><li><a href="/es/help/maps/web-layers.html">Capas web (WMS / WFS)</a></li><li><a href="/es/help/maps/project-crs.html">SRC del proyecto</a></li><li><a href="/es/help/maps/reproject-layer.html" aria-current="page">Reproyectar una capa</a></li><li><a href="/es/help/maps/reproject-file.html">Reproyectar un archivo</a></li><li><a href="/es/help/maps/geotiff-gxf.html">GeoTIFF / GXF</a></li><li><a href="/es/help/maps/maps-plan-view.html">Vista en planta de los sondajes</a></li></ul></li><li><a href="/es/help/layout.html">Lámina</a></li></ul>
+<p class="side-tier adv">Avanzado</p>
+<ul><li><a href="/es/help/geological-mapping.html">Mapeo geológico</a></li><li><a href="/es/help/3d-modelling.html">Modelado 3D</a></li><li><a href="/es/help/geochem.html">Geoquímica</a></li><li><a href="/es/help/geophysics.html">Geofísica</a></li><li><a href="/es/help/targeting.html">Objetivos</a></li></ul></div>
+        <details class="side-fold"><summary>Contenido</summary><p class="side-head"><a href="/es/help/">Manual de usuario</a></p>
+<p class="side-head">Tutoriales</p>
+<ol><li><a href="/es/help/tutorial-open-a-sample.html">Instale GeoStrix y abra un ejemplo</a></li><li><a href="/es/help/tutorial-import-your-files.html">Traiga sus propios archivos de sondajes</a></li><li><a href="/es/help/tutorial-view-and-logs.html">Mire los sondajes en 3D y lea un registro en columna</a></li><li><a href="/es/help/tutorial-sections-and-layout.html">Corte una sección y exporte una hoja de Lámina</a></li><li><a href="/es/help/tutorial-build-a-model.html">Construya un modelo 3D a partir de sus sondajes</a></li><li><a href="/es/help/tutorial-find-anomalies.html">Encuentre anomalías en los ensayes</a></li><li><a href="/es/help/tutorial-plan-a-hole.html">Planifique un sondaje</a></li></ol>
+<p class="side-head">Herramientas, por área</p>
+<ul><li><a href="/es/help/getting-started.html">Primeros pasos</a></li><li><a href="/es/help/coming-from-other-software.html">Si viene de otro programa</a></li></ul>
+<p class="side-tier basic">Básico</p>
+<ul><li><a href="/es/help/strixviewer.html">StrixViewer</a></li><li><a href="/es/help/maps.html" aria-current="page">Mapas</a></li><li class="sub"><ul><li><a href="/es/help/maps/boundaries.html">Límites</a></li><li><a href="/es/help/maps/map-layers.html">Capas de mapa y estructuras de afloramiento</a></li><li><a href="/es/help/maps/claims.html">Concesiones mineras / tenencia</a></li><li><a href="/es/help/maps/web-layers.html">Capas web (WMS / WFS)</a></li><li><a href="/es/help/maps/project-crs.html">SRC del proyecto</a></li><li><a href="/es/help/maps/reproject-layer.html" aria-current="page">Reproyectar una capa</a></li><li><a href="/es/help/maps/reproject-file.html">Reproyectar un archivo</a></li><li><a href="/es/help/maps/geotiff-gxf.html">GeoTIFF / GXF</a></li><li><a href="/es/help/maps/maps-plan-view.html">Vista en planta de los sondajes</a></li></ul></li><li><a href="/es/help/layout.html">Lámina</a></li></ul>
+<p class="side-tier adv">Avanzado</p>
+<ul><li><a href="/es/help/geological-mapping.html">Mapeo geológico</a></li><li><a href="/es/help/3d-modelling.html">Modelado 3D</a></li><li><a href="/es/help/geochem.html">Geoquímica</a></li><li><a href="/es/help/geophysics.html">Geofísica</a></li><li><a href="/es/help/targeting.html">Objetivos</a></li></ul></details>
+      </aside>
+      <div class="body">
+<p class="crumbs"><a href="/es/help/maps.html">Mapas</a></p>
+<p class="notice-en">Por ahora, las páginas de cada herramienta están en inglés. Las áreas, los títulos de las herramientas y los encabezados siguen su idioma, igual que GeoStrix.</p>
+<section id="reproject-layer" class="tool" data-tool="reproject-layer"><h1>Reproyectar una capa</h1><div lang="en" dir="auto"><p class="line">Moves a layer imported in the wrong CRS.</p></div><figure class="fig" data-help-picture="lands"><div role="img" aria-label="A layer in the wrong coordinate system lands far from the holes; reprojected, it lands on them." dir="ltr"><svg class="s16x7aca" viewBox="0 0 224 122" width="100%" aria-hidden="true"><defs><linearGradient id="hpreproject-layert" x1="0" y1="0" x2="0.3" y2="1"><stop class="sm68v6i" offset="0"></stop><stop class="sjv4gwc" offset="1"></stop></linearGradient><linearGradient id="hpreproject-layerl" x1="0" y1="0" x2="0" y2="1"><stop class="s1h5z34y" offset="0"></stop><stop class="slj2326" offset="1"></stop></linearGradient><linearGradient id="hpreproject-layerr" x1="0" y1="0" x2="0" y2="1"><stop class="s1llpkqj" offset="0"></stop><stop class="sg3qcie" offset="1"></stop></linearGradient><radialGradient id="hpreproject-layerh" cx="0.5" cy="0.5" r="0.5" fx="0.3" fy="0.7"><stop class="s1qsg2b3" offset="0"></stop><stop class="s1i9xhwu" offset="0.55"></stop><stop class="sy37cxf" offset="1"></stop></radialGradient><clipPath id="hpreproject-layerc"><rect x="0" y="0" width="100" height="100"></rect></clipPath></defs><ellipse class="sgqi2c0" cx="112" cy="115" rx="96" ry="6"></ellipse><path class="s4vpoy3" d="M18 46 L108 70 L108 112 L18 88 Z"></path><path class="sotqc47" d="M18 46 L108 70 L108 83.86 L18 59.86 Z"></path><path class="shmrvli" d="M18 59.86 L108 83.86 L108 96.03999999999999 L18 72.03999999999999 Z"></path><path class="stz2qeu" d="M18 72.03999999999999 L108 96.03999999999999 L108 112 L18 88 Z"></path><path class="sey6tbd" d="M108 70 L206 46 L206 88 L108 112 Z"></path><path class="sxnoo8i" d="M108 70 L206 46 L206 61.96 L108 85.96000000000001 Z"></path><path class="s16qdwc9" d="M108 85.96000000000001 L206 61.96 L206 75.4 L108 99.4 Z"></path><path class="s15ym7ez" d="M108 99.4 L206 75.4 L206 88 L108 112 Z"></path><path class="s14gl4j7" d="M18 46 L116 22 L206 46 L108 70 Z"></path><g transform="matrix(0.9 0.24 0.98 -0.24 18 46)"><g clip-path="url(#hpreproject-layerc)"><ellipse class="s16mk9a7" cx="34" cy="62" rx="30" ry="24"></ellipse><ellipse class="s16mk9a7" cx="72" cy="30" rx="26" ry="20"></ellipse><ellipse class="syrn53n" cx="34" cy="62" rx="20" ry="15"></ellipse><ellipse class="syrn53n" cx="72" cy="30" rx="17" ry="12"></ellipse></g></g><path class="s1wt3ume" d="M18 46 L116 22 L206 46 L108 70 Z"></path><path class="s1lob1jr" d="M18 46 L108 70 L108 112 L18 88 Z"></path><path class="s1lob1jr" d="M108 70 L206 46 L206 88 L108 112 Z"></path><path class="s236qp3" d="M122 40 L150 29 L190 33 L186 48 L150 53 Z"></path><g><ellipse class="spzctwy" cx="132" cy="38" rx="3" ry="1.7"></ellipse><line class="skr0hvj" x1="132" y1="38" x2="133" y2="31"></line></g><g><ellipse class="spzctwy" cx="160" cy="44" rx="3" ry="1.7"></ellipse><line class="skr0hvj" x1="160" y1="44" x2="161" y2="37"></line></g><g><ellipse class="spzctwy" cx="176" cy="36" rx="3" ry="1.7"></ellipse><line class="skr0hvj" x1="176" y1="36" x2="177" y2="29"></line></g><circle class="spzctwy" cx="200" cy="30" r="7"></circle><path class="s1evm6sx" d="M196.5 30 l2.5 2.6 l4.6 -5"></path><path class="swg0fuw" d="M8 14 L36 3 L76 7 L72 22 L36 27 Z"></path><path class="s1dwjs9y" d="M78 14 Q100 6 122 22"></path><path class="s316u5v" d="M117 20 l5 2.4 l-1.2 -5.2"></path><circle class="s1bm5z9c" cx="12" cy="10" r="7"></circle><path class="s11zk53x" d="M9 7 l6 6 M15 7 l-6 6"></path></svg></div><figcaption class="legend"><span><i class="s1jgvncf" aria-hidden="true"></i>Cae sobre sus sondajes</span><span><i class="s1gr26ki" aria-hidden="true"></i>Una zona desplazada: lejos de ellos</span></figcaption></figure><ul class="cautions" lang="en" dir="auto"><li>Give the CRS the numbers are in.</li></ul><h3 class="keys-head">Ajustes clave</h3><dl class="keys"><div lang="en" dir="auto"><dt>Layer to reproject</dt><dd>the misplaced layer</dd></div><div lang="en" dir="auto"><dt>Really in</dt><dd>its true CRS</dd></div></dl><h3 class="keys-head">Cómo hacerlo</h3><ol class="walk" lang="en" dir="auto"><li>Maps &gt; A layer.</li><li>Choose the layer and the CRS its numbers really are in.</li><li>Reproject, then check where it lands.</li></ol><details class="fold" data-fold="more"><summary>Qué hace</summary><div lang="en" dir="auto"><p>Moves one loaded layer, survey, voxel model, surface or raster into the project CRS, from the CRS its numbers really are in.</p><p>The project needs a CRS first.
+
+If the project works in a local mine grid, the layer can be said to be in that grid.</p></div></details><details class="fold" data-fold="settings"><summary>Todos los ajustes (3)</summary><dl class="fields"><div lang="en" dir="auto"><dt>Layer to reproject</dt><dd>The loaded layer, survey, voxel model, surface or raster to move.</dd></div><div lang="en" dir="auto"><dt>Really in</dt><dd>The CRS the layer&#x27;s numbers are in, or the project&#x27;s mine grid.<span class="choose"> <b>Cómo elegir:</b> The CRS the data was made in, from its source or report.</span></dd></div><div lang="en" dir="auto"><dt>Reproject into the project CRS</dt><dd>Moves the layer. Nothing else in the project changes.</dd></div></dl></details><details class="fold" data-fold="messages"><summary>Mensajes (1)</summary><p class="note">Los nombres y las cifras de un mensaje son ejemplos.</p><blockquote class="message" lang="en" dir="auto"><p class="says">“The project&#x27;s coordinate system is not chosen yet, so there is no CRS to reproject a layer into.”</p><p><b>Qué hacer:</b> Choose it under Project CRS first.</p></blockquote></details><details class="fold" data-fold="notfor"><summary>Qué no es</summary><ul lang="en" dir="auto"><li>A file you do not want in the project: use Reproject a file, which writes a copy.</li></ul></details><p class="related"><b>Páginas relacionadas:</b> <a href="/es/help/maps/project-crs.html">SRC del proyecto</a> · <a href="/es/help/maps/reproject-file.html">Reproyectar un archivo</a> · <a href="/es/help/maps/boundaries.html">Límites</a></p></section>
+<p class="pager"><a href="/es/help/maps/project-crs.html">← Herramienta anterior: SRC del proyecto</a> · <a href="/es/help/maps/reproject-file.html">Herramienta siguiente: Reproyectar un archivo →</a></p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Matt Mendes · GeoStrix es software libre (MIT)</span>
+      <a href="/es/">Inicio</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de firma de código</a>
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <span class="right">Este sitio no usa cookies.</span>
+    </div>
+  </footer>
+</body>
+</html>
