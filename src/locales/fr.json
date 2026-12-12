@@ -16541,5 +16541,6 @@
   "xy, yx apart: 3D": "xy, yx écartées : 3D",
   "z ignored": "z ignoré",
   "z is the ground": "z est le sol",
-  "z is the sensor": "z est le capteur"
+  "z is the sensor": "z est le capteur",
+  "Coordinates (Project CRS, A layer, A file)": "Coordonnées (SCR du projet, Une couche, Un fichier)"
 }

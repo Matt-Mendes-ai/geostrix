@@ -16541,5 +16541,6 @@
   "xy, yx apart: 3D": "xy, yx separadas: 3D",
   "z ignored": "z ignorada",
   "z is the ground": "z es el suelo",
-  "z is the sensor": "z es el sensor"
+  "z is the sensor": "z es el sensor",
+  "Coordinates (Project CRS, A layer, A file)": "Coordenadas (CRS del proyecto, Una capa, Un archivo)"
 }
