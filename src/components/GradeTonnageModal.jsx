@@ -4,7 +4,7 @@ import { readCutoffs } from "../lib/cutoffTable.js"; // TASKS.csv #4225
 // the user lists (or quantiles of the values) and a density the user enters (no default, as #264), with the
 // exploration-target cautionary statement beside it and a stamped CSV. The sums are lib/gradeTonnage.js.
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Download } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
@@ -243,6 +243,10 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const inp = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-base)" };
   // TASKS.csv #4073 — the dialog as steps on the shared StepDialog (Cutoffs, Report, Result): what to count, where, then the table and curve with Export CSV as the one gold primary.
   const [stepAt, setStepAt] = useState(0);
+  // TASKS.csv #4615 — the Result step opens as wide as its tables (10 columns need about 940 px; the dialog opened at 640 and hid half of them
+  // behind a scroll bar), never wider than the window, so a 1366 px laptop shows it whole; the resize corner (#3594) still works
+  const resultRef = useRef(null);
+  const [resultW, setResultW] = useState(null);
   const col = { display: "flex", flexDirection: "column", gap: 8, width: "100%" };
   const helpCard = (
     <details open>
@@ -326,7 +330,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         </CautionFold>
       </div>) },
     { key: "result", label: tr("Result"), primary: { label: <><Download size={14} /> {tr("Export CSV")}</>, onClick: exportCsv, disabled: !rows.length }, render: () => (
-      <div style={col}>
+      <div style={col} ref={resultRef}>
         {byBench && benchRows.length > 0 && (
           <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 10 }}>
             <thead><tr>
@@ -433,5 +437,13 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         </div>
       </div>) },
   ];
-  return <StepDialog title={tr("Grade-tonnage: {name}", { name: model.name })} width="min(640px, 94vw)" panelStyle={{ minWidth: "min(480px, 94vw)", maxWidth: "96vw", resize: "horizontal" /* #3594: drag its corner wider for a set's metal columns */ }} onClose={onClose} steps={steps} at={stepAt} onAt={setStepAt} help={helpCard} />;
+  const onResult = steps[Math.max(0, Math.min(steps.length - 1, stepAt))]?.key === "result";
+  useLayoutEffect(() => {
+    const box = resultRef.current, panel = box?.closest("[data-step-dialog]");
+    if (!onResult || !box || !panel) return;
+    const natural = (t) => { const w = t.style.width; t.style.width = "max-content"; const n = t.offsetWidth; t.style.width = w; return n; }; // its width with no cell wrapped
+    const over = Math.max(0, ...[...box.querySelectorAll("table")].map((t) => natural(t) - box.clientWidth));
+    if (over > 1) setResultW(Math.ceil(panel.offsetWidth + over + 2)); // the panel's width plus what the widest table overflows by
+  }, [onResult, rows, resultW]);
+  return <StepDialog title={tr("Grade-tonnage: {name}", { name: model.name })} width={onResult && resultW ? `min(${resultW}px, 96vw)` : "min(640px, 94vw)"} panelStyle={{ minWidth: "min(480px, 94vw)", maxWidth: "96vw", resize: "horizontal" /* #3594: drag its corner wider for a set's metal columns */ }} onClose={onClose} steps={steps} at={stepAt} onAt={setStepAt} help={helpCard} />;
 }
