@@ -79,8 +79,10 @@ test("#4321 tutorials: every screenshot exists, is a small WebP, and no restrict
     if (/Macpass/.test(text)) assert.ok(t.credit && /Macpass/i.test(t.credit), `${t.id} uses Macpass without its credit line`);
     if (/WA /.test(text)) assert.ok(/Creative Commons Attribution 4\.0/.test(t.credit || "") && /does not endorse/.test(t.credit), `${t.id} uses a WA sample without its licence and non-endorsement line`);
   }
-  const imgs = fs.readdirSync(path.join(ROOT, "website/help/img"));
-  const used = new Set(TUTORIALS.flatMap((t) => t.steps.map((s) => s.shot)).filter(Boolean));
+  // the pictures: the tutorials' (img/<name>.webp) and the pages' own (`shot`, img/<area>/<name>.webp, src/help/content.js)
+  const walk = (d, rel = "") => fs.readdirSync(path.join(d, rel), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d, `${rel}${e.name}/`) : [`${rel}${e.name}`]));
+  const imgs = walk(path.join(ROOT, "website/help/img"));
+  const used = new Set([...TUTORIALS.flatMap((t) => t.steps.map((s) => s.shot)), ...PAGES.flatMap((p) => [].concat(p.shot || []).map((x) => x.src))].filter(Boolean));
   assert.deepEqual(imgs.filter((f) => !used.has(f)), [], "an image no tutorial uses is shipped on the website");
   assert.ok(imgs.reduce((n, f) => n + fs.statSync(path.join(ROOT, "website/help/img", f)).size, 0) < 1_500_000, "the screenshots together are over 1.5 MB");
 });
@@ -113,4 +115,19 @@ test("#4321 the manual is not in the app bundle (the app stays small)", () => {
   assert.ok(!fs.readFileSync(path.join(ROOT, "package.json"), "utf8").includes("website/help"), "package.json mentions website/help");
   const files = JSON.parse(read("package.json")).build?.files || [];
   assert.ok(!files.some((f) => /website|scripts\/manual/.test(String(f)) && !String(f).startsWith("!")), "electron-builder packs the website or the generator");
+});
+
+test("#4321 a Help page's `shot` (website and PDF only): the file exists, is a cropped small WebP, has an alt the manual translates, and the app does not carry it", async () => {
+  const { site, files } = await buildFiles();
+  for (const p of PAGES) for (const x of [].concat(p.shot || [])) {
+    assert.ok(x.src && /^[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(x.src), `${p.id}: shot.src must be <area>/<name>.webp under website/help/img/`);
+    assert.ok(x.alt && x.alt.length > 15, `${p.id}: ${x.src} has no alt text`);
+    const f = path.join(ROOT, "website/help/img", x.src);
+    assert.ok(fs.existsSync(f), `${p.id}: ${x.src} is missing`);
+    assert.equal(fs.readFileSync(f).subarray(8, 12).toString(), "WEBP", `${x.src} is not WebP`);
+    assert.ok(fs.statSync(f).size < 100_000, `${x.src}: keep screenshots under 100 kB`);
+    assert.ok(files[`website/help/${site.slugOf(p.area)}/${p.id}.html`].includes(`src="/help/img/${x.src}"`), `${p.id}: ${x.src} is not on its page`);
+  }
+  assert.deepEqual(site.missingTranslations(), [], "a shot's alt needs es, pt, fr and ar text in scripts/manual/locales");
+  assert.ok(!/shot/.test(read("src/help/CardPage.jsx")), "the in-app Help must ignore `shot`");
 });
