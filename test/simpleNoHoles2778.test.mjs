@@ -13,8 +13,8 @@ test("the Simple set follows whether the project has collars", () => {
   assert.match(src, /<RibbonButton advanced=\{!noHoles\} icon=\{LevelPlanIcon\} label="Level plan"/);
   // TASKS.csv #3908 — Data QC is Advanced with or without holes now (the Model button keeps the Basic list at nine)
   assert.match(src, /<div className="ge-ribbon-cell ge-adv">\{\/\* TASKS\.csv #3908 — Advanced, so Model keeps the Basic list at nine \(ribbonTiers3903\) \*\/\}\n\s+<HoverToolInfo title=\{tr\("Run data QC"\)\}/);
-  // TASKS.csv #3914 — Boundary intercepts is Advanced with or without holes now (test/ribbonTiers3903)
-  assert.match(src, /<div className="ge-ribbon-cell ge-adv">\{\/\* TASKS\.csv #3914 — a specialist report: Advanced \*\/\}\n\s+<HoverToolInfo title=\{tr\("Boundary intercepts"\)\}/);
+  // TASKS.csv #3914 — Contact picks is Advanced with or without holes now (test/ribbonTiers3903)
+  assert.match(src, /<div className="ge-ribbon-cell ge-adv">\{\/\* TASKS\.csv #3914 — a specialist report: Advanced \*\/\}\n\s+<HoverToolInfo title=\{tr\("Contact picks"\)\}/);
   assert.match(src, /<RibbonButton advanced=\{noHoles\} icon=\{BestInterceptsIcon\} label="Best intercepts"/);
 });
 

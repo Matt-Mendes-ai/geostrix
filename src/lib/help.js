@@ -45,7 +45,6 @@ export const PANE_HELP = {
   "Model settings": "model-settings",
   "Guided modelling": "guided-model", // TASKS.csv #4036 - the guide behind the Model button (a card, not a pane; the Help button on its step view opens it)
   "Cover and weathering": "cover-weathering", // TASKS.csv #4611 - the Model menu's guided tool; its Help button opens the page
-  "Boundary intercepts": "contact-picks", // TASKS.csv #4611 - the dialog's own heading; the page is titled by the ribbon button, below
   "Contact picks": "contact-picks",
   "Domains": "domains", // TASKS.csv #4611 - the fault blocks list under the 3D Modelling panes
   "Lithology groups": "lithology-groups",
