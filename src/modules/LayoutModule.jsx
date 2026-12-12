@@ -459,10 +459,10 @@ export default function LayoutModule() {
         // TASKS.csv #3022 (review #2876) — not rounded to whole pixels: the scale is read back from the width, and a rounded width turned a
         // picked 1 : 5,000 into '1 : 5,002 along the section'
         const w = denom && world ? sectionWidthForScale({ worldWidthAtCaptureM: world }, denom) : el.w;
-        const upd = { ...el, src: img.src, naturalW: img.naturalW, naturalH: img.naturalH, aspect, w, h: w / aspect, textFactor: img.textFactor || 1, legendItems: img.legendItems || el.legendItems, worldWidthAtCaptureM: world };
+        const upd = { ...el, src: img.src, naturalW: img.naturalW, naturalH: img.naturalH, aspect, w, h: w / aspect, textFactor: img.textFactor || 1, legendItems: img.legendItems || el.legendItems, worldWidthAtCaptureM: world, stripWorldWidthM: img.stripWorldWidthM ?? el.stripWorldWidthM /* #4612 */ };
         next.set(el.id, upd);
         const pt = sectionTextPt(upd), round = Number(img.resnapRound) || 0;
-        if (pt != null && Math.abs(pt - 7) > 0.7 && round < 3 && upd.sectionTabId) { sendSectionResnap({ tabId: upd.sectionTabId, elementId: upd.id, textFactor: +((upd.textFactor * 7) / pt).toFixed(3), round: round + 1 }); again++; }
+        if (pt != null && Math.abs(pt - 7) > 0.7 && round < 3 && upd.sectionTabId) { sendSectionResnap({ tabId: upd.sectionTabId, elementId: upd.id, textFactor: +((upd.textFactor * 7) / pt).toFixed(3), round: round + 1, stripWorldWidthM: upd.stripWorldWidthM /* #4612 — the sheet's strip stays */ }); again++; }
       }
       // TASKS.csv #3373 (review #3195) — the re-drawn picture grew from 60.8 x 167.6 to 77.7 x 184.4 mm in place, under its bound legend and with
       // its bound scale bar over the section's own distance axis: its furniture below / right of it moves with its new edge, as when a scale is
@@ -997,7 +997,10 @@ export default function LayoutModule() {
     // TASKS.csv #4281 — a cross-section copy whose text would print under 6.5 pt is taken again at the sheet's width by its section window (as the
     // pane's button does; its new picture replaces the copy on the page added just below); the window being closed leaves the pane's advice
     const pic = kind === "section" ? res.elements.find((e) => e.type === "image") : null, pt = pic ? sectionTextPt(pic) : null;
-    if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
+    // TASKS.csv #4612 — a tall section left the frame's width half empty: its window draws the wider strip that fills it at the same round scale (and
+    // the text for that width); with the window closed the sheet stays as it was laid out
+    if (pic?.sectionTabId && res.widen) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor({ w: res.widen.w }), stripWorldWidthM: res.widen.worldWidthM });
+    else if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
     const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
@@ -2600,7 +2603,7 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
       ]} />
       {showPt && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
         sel.sectionTabId
-          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel) }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block" title={tr("Snapshot again with the text at print size")}>{tr("Re-snapshot with the text at print size")}</button>
+          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block" title={tr("Snapshot again with the text at print size")}>{tr("Re-snapshot with the text at print size")}</button>
           : <div style={note}>{tr("Open the section again and snapshot it from there to get the text at print size.")}</div>
       )}
       {resnapNote && <div style={note}>{resnapNote}</div>}

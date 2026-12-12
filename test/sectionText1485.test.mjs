@@ -19,11 +19,11 @@ test("#1485 the caption prints at 7 pt at the placed width, 2.9 pt at the review
 
 test("#1485 the section window answers a re-snapshot request, Layout replaces the picture and offers the button", () => {
   const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
-  assert.ok(s.includes("onSectionResnap((m) => { if (m && tabId && m.tabId === tabId) resnapRef.current?.({ textFactor: m.textFactor, replaceElementId: m.elementId, round: m.round || 0 }); })"));
+  assert.ok(s.includes("onSectionResnap((m) => { if (m && tabId && m.tabId === tabId) resnapRef.current?.({ textFactor: m.textFactor, replaceElementId: m.elementId, round: m.round || 0, worldWidthM: m.stripWorldWidthM || null /* #4612 */ }); })")); // TASKS.csv #4612 — and a sheet's strip
   assert.ok(s.includes("sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null"));
   const l = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.ok(l.includes("const replacing = pendingLayoutImages.filter((img) => img.replaceElementId && elements.some((el) => el.id === img.replaceElementId));"));
-  assert.ok(l.includes('tr("Re-snapshot with the text at print size")') && l.includes("sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel) })"));
+  assert.ok(l.includes('tr("Re-snapshot with the text at print size")') && l.includes("sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ })") /* TASKS.csv #4612 — a sheet's strip goes with the retake */);
   const d = readFileSync(new URL("../src/lib/desktop.js", import.meta.url), "utf8");
   assert.ok(d.includes('const RESNAP_CHANNEL = "geox-section-resnap"'));
 });

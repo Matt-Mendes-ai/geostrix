@@ -32,7 +32,7 @@ test("#4172 a zoomed section clips everything drawn in data coordinates to the f
   const open = s.indexOf('<g data-zoom-clip=""'), close = s.indexOf("</g>{/* #4172 */}");
   assert.ok(open > 0 && close > open);
   const inside = s.slice(open, close);
-  for (const part of ["elevationProfile && elevationProfile.length > 1", "{points.map((row, i) => {", "{plannedHoles.map((ph, i) => {", "labels.mode !== \"off\"", "<g pointerEvents=\"none\">"]) assert.ok(inside.includes(part), part);
+  for (const part of ["groundPts && groundPts.length > 1" /* TASKS.csv #4612 */, "{points.map((row, i) => {", "{plannedHoles.map((ph, i) => {", "labels.mode !== \"off\"", "<g pointerEvents=\"none\">"]) assert.ok(inside.includes(part), part);
   assert.ok(!inside.includes("Distance along section (m)"), "the axis titles stay outside");
 });
 

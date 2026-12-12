@@ -45,7 +45,7 @@ test("the print floor follows the placement it is given; the default placement i
 
 test("the section window's Layout snapshot passes the frame it is laid out for (PLACED_W / textFactor)", () => {
   const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
-  assert.match(s, /exportSvgMarkup\(svgEl, \{ placedW: PLACED_W \/ \(Number\(textFactor\) > 0 \? Number\(textFactor\) : 1\) \}\)/);
+  assert.match(s, /exportSvgMarkup\(svgRef\.current, \{ placedW: PLACED_W \/ \(Number\(textFactor\) > 0 \? Number\(textFactor\) : 1\) \}\)/); // TASKS.csv #4612 — read again after the wider strip is drawn
   // and atPrintSize scales the label size by the same factor
   assert.match(s, /\(\(printPx\(printPt\.caption\) \* \(SECTION_W \/ PLACED_W\)\) \/ 9\) \* \(Number\(textFactor\) > 0 \? Number\(textFactor\) : 1\)/);
 });

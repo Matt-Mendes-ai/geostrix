@@ -25,7 +25,7 @@ test("the short name of each terrain source a fetch records", () => {
 test("the section window draws the ground as a line, labelled with the source; ViewerModule sends it", () => {
   const w = read("../src/components/SectionWindow.jsx");
   assert.doesNotMatch(w, /#e8dfc8/, "the fill under the ground is gone");
-  assert.match(w, /<polyline\s+points=\{elevationProfile\.map/, "the line stays");
+  assert.match(w, /<polyline\s+points=\{groundPts\.map/, "the line stays"); // TASKS.csv #4612 — groundPts: the profile, with the ground past the ends on a sheet\'s wider strip
   assert.match(w, /const groundLabel = data\.groundSource \? tr\("Ground surface \(\{source\}\)", \{ source: data\.groundSource \}\) : tr\("Ground surface"\);/);
   assert.doesNotMatch(w, /Ground surface \(SRTM\)/);
   const v = read("../src/modules/ViewerModule.jsx");

@@ -10,6 +10,7 @@ import { fitDrillPlan } from "./drillPlan.js";
 import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture } from "./layoutLinks.js";
+import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
 import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / '… and n more' (moved there by #4302)
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
@@ -121,8 +122,13 @@ export function sectionSheet({ format = null, credit = "", source, presets, stam
   const key = !box ? null : L.under ? { id: `legend_${stamp}`, type: "legend", items, x: M, y: Math.round(frame.y + h + GAP), w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - Math.round(frame.y + h + GAP)) }
     : { id: `legend_${stamp}`, type: "legend", items, x: frame.page.w - M - keyW, y: keyY, w: keyW, h: Math.min(keyH, frame.s.scale.y - 12 - keyY) };
   const els = [titleEl(title, frame), pic, ...furniture(frame), key].filter(Boolean);
-  return { elements: tieStarterFurniture(els, pic) };
+  // TASKS.csv #4612 — a tall section at the largest round scale its height allows left half the frame's width empty (1 : 5,000 because 1 : 2,500
+  // was too tall). widen: the strip of section, in metres, that fills the frame's width at that same scale; the page module asks the section window
+  // to draw that much of the line (the same depth and VE), and the picture that comes back keeps the scale and spans the frame
+  const widen = L.fit && L.room.w - L.fit.w > SHEET_WIDEN_MIN * L.room.w ? { worldWidthM: L.room.w * L.fit.n * M_PER_PAGE_PX, w: L.room.w, n: L.fit.n } : null;
+  return { elements: tieStarterFurniture(els, pic), widen };
 }
+export const SHEET_WIDEN_MIN = 0.05; // #4612 — under 5 % of the frame spare, the picture stays as it is
 
 // Hole log: the newest strip-log picture filling the page's height (its depth axis is its scale; nothing on it is a map, so no north arrow or
 // map scale bar), its legend beside it. Portrait paper. -> { elements, portrait: true } | null
