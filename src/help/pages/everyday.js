@@ -29,7 +29,7 @@ export default [
       { name: "Right-click menu", what: "A right-click on the view or a sidebar row opens its actions.", more: "How to choose: Shift+F10 or the Menu key from the keyboard." },
       { name: "Strip log", what: "A hole's log: depth down the page, logs as colour, density and assays as bars.", more: "How to choose: Open it from the button on a hole's row; set the depth range to the interval of interest. Fit scales a long hole to the window; Sampled draws only the sampled depths; Add to Layout puts it on a page. For several holes side by side, use the Several holes: Fence diagram button in the strip log (also 3D Modelling > Fence diagram)." },
       { name: "Draw section", what: "Click two points on the view to draw a section (Ctrl+Shift+C).", more: "How to choose: Across the target's strike, buffer about half the section spacing." },
-      { name: "Data table and Data QC", what: "The table lists every row to sort and filter; Data QC lists what is wrong or missing.", more: "How to choose: Find a doubtful value in Data QC, open it in the table, fix the file." },
+      { name: "Data table and Data QC", what: "The table lists every row to sort and filter; Data QC lists what is wrong or missing.", more: "How to choose: Data QC is under All tools (Measure & check). Find a doubtful value in Data QC, open it in the table, fix the file." },
     ],
     warnings: [
       { says: "Drill holes in 3D", do: "Drop a collar file on the view, or open a sample from the buttons below." },

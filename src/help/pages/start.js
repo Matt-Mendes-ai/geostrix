@@ -5,7 +5,7 @@ export default [
     id: "first-steps",
     area: "Getting started",
     title: "First steps",
-    summary: "The everyday path in six screens: your files, the 3D view, sections, a model and a printed sheet.",
+    summary: "Six steps: add data, check it, look in 3D, sections and logs, lay out a page, export.", // TASKS.csv #4332 — the same six words as the screens and the workflow diagram
     guide: true,
     notFor: [], fields: [], warnings: [],
     related: ["first-project", "help-start"],
@@ -14,32 +14,32 @@ export default [
     id: "help-start",
     area: "Getting started",
     title: "Using GeoStrix Help",
-    // TASKS.csv #3979 — the card (#3967's plan, section 8); the summary and the rest are in its folds
-    line: "One page per tool: what it does, its settings and its messages.",
+    // TASKS.csv #4430 / #4431 / #4574 — one caution (it was said three times), the Search line folded into the Help menu entry (the manual has no search
+    // box, and F1 opens the open tool's page before the list), the Language setting moved here from Save, the related pages First steps and First project
+    line: "Press ? in a tool's header, or open Help > GeoStrix Help.",
     picture: { diagram: "basicAdvanced", alt: "The tabs in two groups: Basic holds StrixViewer, Maps and Layout; Advanced holds the specialist tabs." },
     cautions: ["Help never picks numbers for you: each page says how to choose."],
-    keys: ["? in a tool's header", "Help > GeoStrix Help (F1)", "Search"],
-    summary: "One page per tool: what it does, each field and how to choose a value, the messages it shows, and a short walk-through.",
-    more: "Help never chooses numbers for you: where a page talks about a value, it says how to pick one from your data (hole spacing, block size, line spacing). The pages are in English for now; tool names and button labels follow the interface's language.",
-    notFor: [
-      "A choice of numbers for your project: each page says how to pick one, not which one.",
-    ],
+    keys: ["? in a tool's header", "Help > GeoStrix Help"],
+    strip: ["Open a sample", "All tools", "Click the ?"],
+    summary: "Press ? in a tool's header for its page; Help > GeoStrix Help has the list of pages and the search box.",
+    more: "Where a page talks about a value, it says how to pick one from your data. On the website, each tab is one page: use the list at the side, or your browser's Find (Ctrl+F). The pages are in English for now; tool names and button labels follow the interface's language.",
+    notFor: [],
     fields: [
       { name: "? in a tool's header", gist: "opens that tool's page", what: "Opens that tool's page beside it." },
-      { name: "Help > GeoStrix Help (F1)", gist: "the list of every page", what: "Opens the list of pages, grouped by tab." },
-      { name: "Search", gist: "finds any word you type", what: "Finds the pages that hold every word you type, best first.", more: "How to choose: Type the word as it reads on screen." },
-      { name: "Basic tools / All tools (top right of the ribbon)", what: "Basic tools shows the everyday tools; All tools shows every one.", more: "How to choose: If a page names a tool you cannot see, switch to All tools." },
+      { name: "Help > GeoStrix Help", gist: "the list of pages, and search", what: "Opens the list of pages, grouped by tab, and the search box. F1 does the same when no tool is open; with a tool open it shows that tool's page.", more: "Search finds the pages that hold every word you type, best first." },
+      { name: "Basic tools / All tools (top right of the ribbon)", gist: "All tools shows every tool", what: "Basic tools shows the everyday tools; All tools shows every one.", more: "How to choose: If a page names a tool you cannot see, switch to All tools." },
+      { name: "Language", gist: "the interface's language", what: "Changes the interface's language; remembered on this computer.", more: "English, Español, Português (Brasil), Français and العربية (right to left), in the list at the right end of the status bar." },
     ],
     warnings: [],
     howto: {
-      sample: "any",
+      sample: "Macpass",
       steps: [
-        "Open a sample: File > Open Sample Project, then any of them (Macpass, WA palaeochannel uranium, Mount Raymond, Rouyn-Noranda).",
-        "Open a tool from the ribbon, for example Geophysics > Block models.",
-        "Click the ? in the tool's header to read its page beside it.",
-        "Press F1 for the list of pages and the search box.",
+        "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
+        "Switch to All tools (top right of the ribbon).",
+        "Press StrixViewer > View > 3D slice, then click the ? in the pane's header: its page opens beside it.",
+        "Help > GeoStrix Help opens the list of pages and the search box.",
       ],
     },
-    related: ["first-project", "block-models"],
+    related: ["first-steps", "first-project"],
   },
 ];
