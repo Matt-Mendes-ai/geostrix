@@ -126,7 +126,7 @@ export default [
     title: "Radiometric survey (CSV / XYZ)",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Imports K, eTh, eU and total count, each a survey.",
-    picture: { diagram: "geoRadioCover", alt: "A cross-section over the same rock: outcrop gives a strong signal, cover a weak one, water none; only the top 30 cm is read." }, // TASKS.csv #4607
+    picture: { diagram: "geoRadioCover", alt: "A cross-section over the same rock: outcrop gives a strong signal, cover a weak one, water none; only the top 30 cm is read. Below it, the ternary image's colours: red K, green eTh, blue eU, white all three high, dark cover or water." }, // TASKS.csv #4607; #4606: the ternary image's colours
     cautions: ["A surface signal, not a rock map."],
     keys: ["Import each ticked channel as its own survey", "Also make the … ratio survey(s)"],
     summary: "Imports K, eTh, eU and total count, each a survey: potassium highs can mark potassic alteration; thorium and uranium, granites.",
@@ -144,8 +144,9 @@ export default [
       sample: "your own radiometric .xyz (no sample has one)",
       steps: [
         "Geophysics > Radiometrics > Import survey .xyz (one or many)…, and pick your file.",
-        "Tick the channels, then Import.",
-        "Colour or grid each survey; build a ternary image in Maps.",
+        "Tick K, eTh and eU (leave out the raw count windows), then Import.", // TASKS.csv #4606: four steps, ending on the ternary image
+        "On each survey, press Grid to raster.",
+        "In Maps, open Radiometric ternary image (K-eTh-eU)…, pick the three grids and press Build the ternary image.",
       ],
     },
     related: ["point-survey", "gravity", "geotiff-gxf"], // TASKS.csv #4571, #4606: it ends in Maps; #4568: Gravity has the methods table

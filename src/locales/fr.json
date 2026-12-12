@@ -16595,5 +16595,10 @@
   "Felsic intrusions, cover": "Intrusions felsiques, couverture",
   "Surface K, eTh, eU": "K, eTh, eU de surface",
   "Potassic alteration": "Altération potassique",
-  "Water, thick cover": "Eau, couverture épaisse"
+  "Water, thick cover": "Eau, couverture épaisse",
+  "Red: K, potassic alteration": "Rouge : K, altération potassique",
+  "Green: eTh": "Vert : eTh",
+  "Blue: eU": "Bleu : eU",
+  "White: all three high": "Blanc : les trois élevés",
+  "Dark: cover or water": "Sombre : couverture ou eau"
 }

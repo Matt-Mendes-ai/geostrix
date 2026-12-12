@@ -265,7 +265,7 @@ function MagProfile() {
 function RadioCover() {
   const wave = (x, y0, n) => Array.from({ length: n }, (_, k) => <path key={k} d={`M${x + k * 12} ${y0} q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12`} style={ink(1.4, "danger-solid")} />);
   return (
-    <Box w={330} h={150}>
+    <Box w={330} h={282}>
       <rect x={4} y={86} width={322} height={44} style={fill("bg-subtle")} />
       {Array.from({ length: 27 }, (_, k) => <line key={k} x1={8 + k * 12} y1={128} x2={20 + k * 12} y2={90} style={ink(0.6, "border")} />)}
       <rect x={114} y={74} width={104} height={12} style={fill("tier-basic", 0.5)} />
@@ -275,8 +275,31 @@ function RadioCover() {
       <text x={166} y={18} textAnchor="middle" style={svgText()}>{tr("Cover: weak")}</text>
       <text x={274} y={18} textAnchor="middle" style={svgText()}>{tr("Water: none")}</text>
       <text x={165} y={145} textAnchor="middle" style={muted()}>{tr("only the top 30 cm")}</text>
+      {/* TASKS.csv #4606 — then the K-eTh-eU ternary image the page ends on (Maps): red K, green eTh, blue eU, as RasterModule's makeTernary paints it.
+          The fills are the image's own colours, not theme colours, so they are literal. */}
+      {ternaryCells(8).map(({ d, rgb }, k) => <path key={`t${k}`} d={d} fill={rgb} />)}
+      <path d="M75 172 L20 262 L130 262 Z" style={ink(1)} />
+      <text x={75} y={168} textAnchor="middle" style={svgText()}>K</text>
+      <text x={14} y={274} style={svgText()}>eTh</text>
+      <text x={124} y={274} style={svgText()}>eU</text>
+      {[["rgb(230,40,40)", tr("Red: K, potassic alteration")], ["rgb(40,190,60)", tr("Green: eTh")], ["rgb(50,90,230)", tr("Blue: eU")], ["rgb(255,255,255)", tr("White: all three high")], ["rgb(40,40,40)", tr("Dark: cover or water")]].map(([c, label], k) => (
+        <g key={`k${k}`}><rect x={160} y={180 + k * 18} width={10} height={10} fill={c} style={{ stroke: "var(--color-border)" }} /><text x={176} y={189 + k * 18} style={svgText()}>{label}</text></g>
+      ))}
     </Box>
   );
+}
+// #4606 — the triangle cut into n² small triangles, each the colour of its centre: K at the top, eTh bottom left, eU bottom right, scaled so the
+// brightest channel is full (the centre, equal parts, is white)
+function ternaryCells(n) {
+  const A = [75, 172], B = [20, 262], C = [130, 262], out = [];
+  const at = (i, j) => { const a = 1 - (i + j) / n, b = i / n, c = j / n; return [a * A[0] + b * B[0] + c * C[0], a * A[1] + b * B[1] + c * C[1]]; };
+  const colour = (pts) => { const w = pts.reduce((s, [i, j]) => [s[0] + 1 - (i + j) / n, s[1] + i / n, s[2] + j / n], [0, 0, 0]); const m = Math.max(...w); return `rgb(${w.map((v) => Math.round(255 * v / m)).join(",")})`; };
+  for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
+    const up = [[i, j], [i + 1, j], [i, j + 1]];
+    out.push({ d: path(up.map(([p, q]) => at(p, q))) + " Z", rgb: colour(up) });
+    if (i + j < n - 1) { const dn = [[i + 1, j], [i + 1, j + 1], [i, j + 1]]; out.push({ d: path(dn.map(([p, q]) => at(p, q))) + " Z", rgb: colour(dn) }); }
+  }
+  return out;
 }
 
 // G13 (#4405) — the EM chooser: which of the four buttons opens which file
