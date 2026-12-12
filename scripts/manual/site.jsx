@@ -111,10 +111,16 @@ function Related({ ids, L }) {
   const titleOf = (id) => PAGES.find((p) => p.id === id)?.title || id;
   return <p className="related"><b>{mt("Related pages")}:</b> {list.map((id, i) => <React.Fragment key={id}>{i ? " · " : ""}<a href={pageUrl(L, id)}>{tr(titleOf(id))}</a></React.Fragment>)}</p>;
 }
+// TASKS.csv #4324 — a tool as the Help card shows it (src/help/CardPage.jsx): the line, the picture, the cautions, "Use instead", the key settings with their
+// gist, the steps; then closed folds for the rest, each with its count. Nothing is dropped. The book (PDF) opens the folds (buildBook).
+function Fold({ name, summary, children }) { return <details className="fold" data-fold={name}><summary>{summary}</summary>{children}</details>; }
 function ToolPage({ p, L, headingTag = "h2" }) {
-  const H = headingTag, Sub = headingTag === "h2" ? "h3" : "h4";
+  const H = headingTag;
   const fields = p.fields || [], warnings = p.warnings || [];
+  const keys = (p.keys || []).map((name) => fields.find((f) => f.name === name)).filter(Boolean);
   const sample = p.howto?.sample && !/^(any|your own)/i.test(p.howto.sample) ? p.howto.sample : null;
+  const steps = p.howto?.steps || [], strip = p.strip || [];
+  const howHead = sample ? tr("How to: on the {sample} sample", { sample }) : tr("How to");
   return (
     <section id={p.id} className="tool" data-tool={p.id}>
       <H>{tr(p.title)}</H>
@@ -124,29 +130,39 @@ function ToolPage({ p, L, headingTag = "h2" }) {
         </div>
         <Picture picture={p.picture} pid={p.id} />
         {p.cautions?.length > 0 && <ul className="cautions" {...EN}>{p.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
-        {p.line && p.summary && (<><Sub>{mt("What it does")}</Sub><div {...EN}><p>{p.summary}</p>{p.more && <p>{p.more}</p>}</div></>)}
-        {!p.line && p.more && <div {...EN}><p>{p.more}</p></div>}
         {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...EN}>{x.text} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{x.to}</a> : x.to}</span></React.Fragment>)}</p>}
-        {fields.length > 0 && (<>
-          <Sub>{mt("Settings")}</Sub>
-          <dl className="fields">{fields.map((f, i) => (
-            <div key={i} {...EN}><dt>{f.name}</dt><dd>{f.what}{f.choose && <span className="choose"> <b>{tr("How to choose:")}</b> {f.choose}</span>}{f.more && <span className="more"> {f.more}</span>}</dd></div>
-          ))}</dl>
+        {keys.length > 0 && (<>
+          <h3 className="keys-head">{mt("Key settings")}</h3>
+          <dl className="keys">{keys.map((f) => <div key={f.name} {...EN}><dt>{f.name}</dt><dd>{f.gist}</dd></div>)}</dl>
         </>)}
-        {warnings.length > 0 && (<>
-          <Sub>{mt("Messages")}</Sub>
-          <p className="note">{tr("The names and numbers in a message are examples.")}</p>
-          {warnings.map((w, i) => (
-            <blockquote key={i} className="message" {...EN}>
-              <p className="says">“{w.says}”</p>
-              {w.means && <p>{w.means}</p>}
-              {w.do && <p><b>{tr("What to do:")}</b> {w.do}</p>}
-              {w.more && <p className="more">{w.more}</p>}
-            </blockquote>
-          ))}
-        </>)}
-        {p.notFor?.length > 0 && (<><Sub>{tr("What it is not")}</Sub><ul {...EN}>{p.notFor.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
-        {p.howto?.steps?.length > 0 && (<><Sub>{sample ? tr("How to: on the {sample} sample", { sample }) : tr("How to")}</Sub><ol className="walk" {...EN}>{p.howto.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>)}
+        {p.figure?.help && HELP_PICTURES[p.figure.help] && <Picture picture={p.figure} pid={`${p.id}f`} />}
+        {strip.length > 0
+          ? <ol className="strip" {...EN}>{strip.map((s, i) => <li key={i}>{s}</li>)}</ol>
+          : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>)}
+        {p.line && p.summary && <Fold name="more" summary={mt("What it does")}><div {...EN}><p>{p.summary}</p>{p.more && <p>{p.more}</p>}</div></Fold>}
+        {!p.line && p.more && <div {...EN}><p>{p.more}</p></div>}
+        {fields.length > 0 && (
+          <Fold name="settings" summary={tr("All settings ({n})", { n: fields.length })}>
+            <dl className="fields">{fields.map((f, i) => (
+              <div key={i} {...EN}><dt>{f.name}</dt><dd>{f.what}{f.choose && <span className="choose"> <b>{tr("How to choose:")}</b> {f.choose}</span>}{f.more && <span className="more"> {f.more}</span>}</dd></div>
+            ))}</dl>
+          </Fold>
+        )}
+        {warnings.length > 0 && (
+          <Fold name="messages" summary={tr("Messages ({n})", { n: warnings.length })}>
+            <p className="note">{tr("The names and numbers in a message are examples.")}</p>
+            {warnings.map((w, i) => (
+              <blockquote key={i} className="message" {...EN}>
+                <p className="says">“{w.says}”</p>
+                {w.means && <p>{w.means}</p>}
+                {w.do && <p><b>{tr("What to do:")}</b> {w.do}</p>}
+                {w.more && <p className="more">{w.more}</p>}
+              </blockquote>
+            ))}
+          </Fold>
+        )}
+        {p.notFor?.length > 0 && <Fold name="notfor" summary={tr("What it is not")}><ul {...EN}>{p.notFor.map((s, i) => <li key={i}>{s}</li>)}</ul></Fold>}
+        {strip.length > 0 && steps.length > 0 && <Fold name="howto" summary={howHead}><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></Fold>}
       </>)}
       <Related ids={p.related} L={L} />
     </section>
@@ -314,6 +330,7 @@ ${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} /
     .replace(/href="\/help\/tutorial-([\w-]+)\.html(?:#[\w-]*)?"/g, (m, name) => `href="#tut-${name}"`)
     .replace(/href="\/help\/[\w-]+\.html#([\w-]+)"/g, (m, id) => `href="#${id}"`)
     .replace(/src="\/help\/img\//g, `src="${assets.help}/img/`)
+    .replace(/<details class="fold"/g, '<details class="fold" open') // TASKS.csv #4324: a closed fold prints nothing
     .replace(/ loading="lazy"/g, ""); // a lazy image in a hidden print window never loads, and the print waits for it forever
   const toc = (pg) => { const item = (c) => `<li><a href="#${c.id}"><span class="t">${esc(c.title)}</span><span class="pg">${pg?.[c.id] ?? ""}</span></a></li>`; return `<li class="grp">${esc(mt("Tutorials"))}</li>${tut.map(item).join("")}<li class="grp">${esc(mt("Tools, by area"))}</li>${areas.map(item).join("")}`; };
   const body = chapters.map((c) => `<section class="chapter" id="${c.id}">${fixLinks(c.html)}</section>`).join("\n");
