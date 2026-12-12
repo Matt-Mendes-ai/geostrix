@@ -16543,5 +16543,21 @@
   "z is the ground": "z es el suelo",
   "z is the sensor": "z es el sensor",
   "Misfit": "Desajuste",
-  "Coordinates (Project CRS, A layer, A file)": "Coordenadas (CRS del proyecto, Una capa, Un archivo)"
+  "Coordinates (Project CRS, A layer, A file)": "Coordenadas (CRS del proyecto, Una capa, Un archivo)",
+  "Evidence layers": "Capas de evidencia",
+  "Membership, 0 to 1": "Pertenencia, de 0 a 1",
+  "Covered within the distance": "Cubierto dentro de la distancia",
+  "Undrilled zone": "Zona sin sondear",
+  "Drilled hole": "Sondaje perforado",
+  "Too close": "Demasiado cerca",
+  "Candidate holes": "Sondajes candidatos",
+  "Suggested holes": "Sondajes sugeridos",
+  "Below the line": "Bajo la línea",
+  "Cells in the range": "Celdas dentro del rango",
+  "Cells outside it": "Celdas fuera de él",
+  "Evidence layers become a membership between 0 and 1, and the memberships make a score on a grid: the darkest cells, away from the holes, are where to look.": "Las capas de evidencia se vuelven una pertenencia entre 0 y 1, y las pertenencias forman un puntaje en una grilla: las celdas más oscuras, lejos de los sondajes, son donde hay que mirar.",
+  "A section of a modelled unit: a covered band round each hole, the part no band reaches marked as an undrilled zone, and a planned hole aimed at it.": "Una sección de una unidad modelada: una banda cubierta alrededor de cada sondaje, la parte que ninguna banda alcanza marcada como zona sin sondear, y un sondaje planificado dirigido a ella.",
+  "A section of a planned hole: the collar, the dip, a cross at the target with a shell round it, a drilled hole beside it and the spacing between them.": "Una sección de un sondaje planificado: el collar, el buzamiento, una cruz en el objetivo con una envolvente alrededor, un sondaje perforado al lado y el espaciamiento entre ambos.",
+  "Pads round a target with their candidate holes, the best few drawn thick, and a ranked table with a line under the last worthwhile hole.": "Plataformas alrededor de un objetivo con sus sondajes candidatos, los mejores dibujados gruesos, y una tabla ordenada con una línea bajo el último sondaje que vale la pena.",
+  "A block model, then only the cells in a range, then a shell round the main body.": "Un modelo de bloques, luego solo las celdas de un rango, luego una envolvente alrededor del cuerpo principal."
 }

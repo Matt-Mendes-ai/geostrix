@@ -105,15 +105,15 @@ function Picture({ picture, pid }) {
     const P = HELP_PICTURES[picture.help];
     return (
       <figure className="fig" data-help-picture={picture.help}>
-        <div role="img" aria-label={picture.alt} dir="ltr"><P.Pic id={`hp${pid}`} /></div>
+        <div role="img" aria-label={T(picture.alt)} dir="ltr"><P.Pic id={`hp${pid}`} /></div>
         <figcaption className="legend">{P.legend.map(([kind, label]) => <span key={label}><i aria-hidden="true" style={SWATCH[kind]} />{tr(label)}</span>)}</figcaption>
       </figure>
     );
   }
-  if (picture.diagram && DIAGRAMS[picture.diagram]) { const D = DIAGRAMS[picture.diagram]; return <figure className="fig" role="img" aria-label={picture.alt}><D /></figure>; }
+  if (picture.diagram && DIAGRAMS[picture.diagram]) { const D = DIAGRAMS[picture.diagram]; return <figure className="fig" role="img" aria-label={T(picture.alt)}><D /></figure>; }
   const drops = (picture.drop || []).slice(0, 2);
   if (!drops.length) return null;
-  return <figure className="fig drops" role="img" aria-label={picture.alt} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
+  return <figure className="fig drops" role="img" aria-label={T(picture.alt)} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
 }
 
 // TASKS.csv #4321 — a screenshot the page names (`shot`, src/help/content.js): the image links to its full-size file, so a phone can open it larger
@@ -124,6 +124,11 @@ function Shots({ shots }) {
 
 // ---- one tool page -------------------------------------------------------------------------------------------------------------------------
 const EN = { lang: "en", dir: "auto" };
+// TASKS.csv #4426 — the in-view layer of a tool page (the line, the cautions, the key settings' gists, the steps, the pictures' alts) is translated when the manual's
+// locale has the sentence; any other text stays English and says so (lang="en"). Control names are never translated: the screenshots show the English interface.
+const tv = (s) => (cur.code === "en" ? undefined : MAN[cur.code]?.[s]);
+const T = (s) => tv(s) ?? s;
+const A = (s) => (tv(s) === undefined ? EN : {});
 function Related({ ids, L }) {
   const list = (ids || []).filter((id) => areaOfPage.has(id));
   if (!list.length) return null;
@@ -133,8 +138,9 @@ function Related({ ids, L }) {
 // TASKS.csv #4324 — a tool as the Help card shows it (src/help/CardPage.jsx): the line, the picture, the cautions, "Use instead", the key settings with their
 // gist, the steps; then closed folds for the rest, each with its count. Nothing is dropped. The book (PDF) opens the folds (buildBook).
 function Fold({ name, summary, children }) { return <details className="fold" data-fold={name}><summary>{summary}</summary>{children}</details>; }
-function ToolPage({ p, L, headingTag = "h2" }) {
+function ToolPage({ p, L, headingTag = "h2", part }) {
   const H = headingTag;
+  const card = part !== "detail", folds = part !== "card"; // TASKS.csv #4428 — the guide prints the card, the reference the folds; the website and the one-book PDF print both
   const fields = p.fields || [], warnings = p.warnings || [];
   const keys = (p.keys || []).map((name) => fields.find((f) => f.name === name)).filter(Boolean);
   const sample = p.howto?.sample && !/^(any|your own)/i.test(p.howto.sample) ? p.howto.sample : null;
@@ -143,23 +149,27 @@ function ToolPage({ p, L, headingTag = "h2" }) {
   return (
     <section id={p.id} className="tool" data-tool={p.id}>
       <H>{tr(p.title)}</H>
-      {p.guide ? <FirstSteps /> : (<>
-        <div {...EN}>
-          <p className="line">{p.line || p.summary}</p>
-          {p.where && <p className="where">Where: {p.where}</p>}{/* TASKS.csv #4370 */}
+      {card && p.tutorial && (() => { const t = TUTORIALS.find((x) => x.id === p.tutorial), n = TUTORIALS.indexOf(t) + 1; return <p className="newhere">{mt("New here?")} <a href={tutUrl(L, t)}>{mt("Tutorial {n}", { n })}: {mt(t.title)}</a></p>; })()}{/* TASKS.csv #4501 */}
+      {p.guide ? (card && <FirstSteps />) : (<>
+        {part === "detail" && p.where && <p className="where" {...EN}>Where: {p.where}</p>}
+        {card && <><div>
+          <p className="line" {...A(p.line || p.summary)}>{T(p.line || p.summary)}</p>
+          {p.where && <p className="where" {...EN}>Where: {p.where}</p>}{/* TASKS.csv #4370 */}
         </div>
         <Picture picture={p.picture} pid={p.id} />
         <Shots shots={shotsOf(p)} />
-        {p.cautions?.length > 0 && <ul className="cautions" {...EN}>{p.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
-        {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...EN}>{x.text} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{x.to}</a> : x.to}</span></React.Fragment>)}</p>}
+        {p.cautions?.length > 0 && <ul className="cautions">{p.cautions.map((c, i) => <li key={i} {...A(c)}>{T(c)}</li>)}</ul>}
+        {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...A(x.text)}>{T(x.text)} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{tr(x.to)}</a> : tr(x.to)}</span></React.Fragment>)}</p>}
         {keys.length > 0 && (<>
           <h3 className="keys-head">{mt("Key settings")}</h3>
-          <dl className="keys">{keys.map((f) => <div key={f.name} {...EN}><dt>{f.name}</dt><dd>{f.gist}</dd></div>)}</dl>
+          <dl className="keys">{keys.map((f) => <div key={f.name}><dt {...EN}>{f.name}</dt><dd {...A(f.gist)}>{T(f.gist)}</dd></div>)}</dl>
         </>)}
         {p.figure?.help && HELP_PICTURES[p.figure.help] && <Picture picture={p.figure} pid={`${p.id}f`} />}
         {strip.length > 0
-          ? <ol className="strip" {...EN}>{strip.map((s, i) => <li key={i}>{s}</li>)}</ol>
-          : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>)}
+          ? <ol className="strip">{strip.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol>
+          : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk">{steps.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol></>)}
+        </>}
+        {folds && <>
         {p.line && p.summary && <Fold name="more" summary={mt("What it does")}><div {...EN}><p>{p.summary}</p>{p.more && <p>{p.more}</p>}</div></Fold>}
         {!p.line && p.more && <div {...EN}><p>{p.more}</p></div>}
         {fields.length > 0 && (
@@ -183,7 +193,8 @@ function ToolPage({ p, L, headingTag = "h2" }) {
           </Fold>
         )}
         {p.notFor?.length > 0 && <Fold name="notfor" summary={tr("What it is not")}><ul {...EN}>{p.notFor.map((s, i) => <li key={i}>{s}</li>)}</ul></Fold>}
-        {strip.length > 0 && steps.length > 0 && <Fold name="howto" summary={howHead}><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></Fold>}
+        {strip.length > 0 && steps.length > 0 && <Fold name="howto" summary={howHead}><ol className="walk">{steps.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol></Fold>}
+        </>}
       </>)}
       <Related ids={p.related} L={L} />
     </section>
@@ -382,9 +393,21 @@ const render = (el) => classify(renderToStaticMarkup(el));
 
 // TASKS.csv #4325 — an area page is the index of its tools: a card each (its picture, title and line), in the order of the pages. A card's id is the tool's id,
 // so an old link, /help/<area>.html#<tool>, still lands on it (help.js opens the tool's page from it).
+// TASKS.csv #4484 — the words a Targeting reader meets, in one line each (web and PDF only, not in the app's Help); shown under the Targeting tool cards
+const GLOSSARY = { Targeting: [
+  ["Membership", "How strongly one layer says a cell is a target, from 0 to 1."],
+  ["Fuzzy AND / OR", "AND takes the lowest membership, so every layer must agree; OR takes the highest, so one layer is enough."],
+  ["Weights of evidence", "A measure of how much more often known occurrences sit on a layer than elsewhere."],
+  ["Posterior", "The chance of an occurrence in a cell once the evidence is counted; it needs known occurrences."],
+  ["P10 / P50 / P90", "Low, middle and high outcomes: one run in ten falls below the P10 and one in ten above the P90."],
+  ["Variogram", "How quickly two samples stop resembling each other as they get further apart."],
+] };
+export const glossaryHtml = (area) => (GLOSSARY[area] ? `<h2>${esc(mt("Words used here"))}</h2>
+<dl class="glossary">${GLOSSARY[area].map(([w, d]) => `<div><dt>${esc(mt(w))}</dt><dd>${esc(mt(d))}</dd></div>`).join("")}</dl>` : "");
 function areaBody(L, area, pages) {
   return `<h1>${esc(tr(area))}</h1>${englishNotice(L)}
-<ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>`;
+<ul class="toolcards" data-area-index>${pages.map((p) => `<li id="${p.id}">${render(<Picture picture={p.picture} pid={`c${p.id}`} />)}<a class="card-title" href="${pageUrl(L, p.id)}">${esc(tr(p.title))}</a><span lang="en" dir="auto">${esc(p.line || p.summary || "")}</span></li>`).join("")}</ul>
+${glossaryHtml(area)}`;
 }
 // a tool's own page, with the tool before and after it in its area
 function toolBody(L, area, pages, i) {
@@ -425,16 +448,21 @@ export function buildSite(read) {
   return files;
 }
 
-// the whole manual as one document, for the PDF (English): a cover, the contents, the tutorials, then every area.
+// the whole manual as one document, for the PDF (English): a cover, the contents, the tutorials, then every area. kind (TASKS.csv #4428): "all" (the default: one book),
+// "guide" (the tutorials and each tool's card) or "reference" (each tool's folded detail); the contents lists every tool with its page number
 // assets: { help, site } - the URLs (file:) of website/help and website/ the book's pictures are read from; pg: { chapter id: page number } for the contents
-export function buildBook({ version, assets }) {
+export function buildBook({ version, assets, kind = "all" }) {
   styles.clear();
   setLang(LANGS[0]);
   const L = LANGS[0];
-  const tut = TUTORIALS.map((t, i) => ({ id: `tut-${t.id}`, title: `${mt("Tutorial {n}", { n: i + 1 })}: ${mt(t.title)}`, html: render(<Tutorial t={t} L={L} i={i} />) }));
-  const areas = AREAS.map((area) => ({ id: `area-${slugOf(area)}`, title: tr(area), html: `<h1>${esc(tr(area))}</h1>
-${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} />)).join("\n")}` }));
+  const part = kind === "guide" ? "card" : kind === "reference" ? "detail" : undefined;
+  const tut = kind === "reference" ? [] : TUTORIALS.map((t, i) => ({ id: `tut-${t.id}`, title: `${mt("Tutorial {n}", { n: i + 1 })}: ${mt(t.title)}`, html: render(<Tutorial t={t} L={L} i={i} />) }));
+  const areas = AREAS.map((area) => {
+    const pages = PAGES.filter((p) => p.area === area && !(part === "detail" && p.guide));
+    return { id: `area-${slugOf(area)}`, title: tr(area), tools: pages.map((p) => ({ id: p.id, title: tr(p.title) })), html: `<h1>${esc(tr(area))}</h1>\n${pages.map((p) => render(<ToolPage p={p} L={L} part={part} />)).join("\n")}\n${glossaryHtml(area)}` };
+  });
   const chapters = [...tut, ...areas];
+  const outline = [...tut, ...areas.flatMap((a) => [a, ...a.tools])]; // in the order of the document: the bookmarks are matched to it (build-manual.mjs bookPages)
   const fixLinks = (html) => html
     .replace(/href="\/help\/tutorial-([\w-]+)\.html(?:#[\w-]*)?"/g, (m, name) => `href="#tut-${name}"`)
     .replace(/href="\/help\/[\w-]+\/([\w-]+)\.html"/g, (m, id) => `href="#${id}"`)
@@ -442,14 +470,14 @@ ${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} /
     .replace(/(src|href)="\/help\/img\//g, `$1="${assets.help}/img/`)
     .replace(/<details class="fold"/g, '<details class="fold" open') // TASKS.csv #4324: a closed fold prints nothing
     .replace(/ loading="lazy"/g, ""); // a lazy image in a hidden print window never loads, and the print waits for it forever
-  const toc = (pg) => { const item = (c) => `<li><a href="#${c.id}"><span class="t">${esc(c.title)}</span><span class="pg">${pg?.[c.id] ?? ""}</span></a></li>`; return `<li class="grp">${esc(mt("Tutorials"))}</li>${tut.map(item).join("")}<li class="grp">${esc(mt("Tools, by area"))}</li>${areas.map(item).join("")}`; };
+  const toc = (pg) => { const item = (c, cls = "") => `<li${cls}><a href="#${c.id}"><span class="t">${esc(c.title)}</span><span class="pg">${pg?.[c.id] ?? ""}</span></a></li>`; return `${tut.length ? `<li class="grp">${esc(mt("Tutorials"))}</li>${tut.map((c) => item(c)).join("")}` : ""}<li class="grp">${esc(mt("Tools, by area"))}</li>${areas.map((a) => item(a, ' class="area"') + (a.tools.length > 1 ? a.tools.map((t) => item(t, ' class="tool"')).join("") : "")).join("")}`; };
   const body = chapters.map((c) => `<section class="chapter" id="${c.id}">${fixLinks(c.html)}</section>`).join("\n");
   return {
-    chapters: chapters.map((c) => ({ id: c.id, title: c.title })),
+    chapters: outline.map((c) => ({ id: c.id, title: c.title })),
     html: (pg) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>GeoStrix ${esc(mt("User manual"))}</title><style>${helpCss()}</style></head>
 <body class="manual book">
-<section class="cover"><img src="${assets.site}/img/icon-128.png" alt="" width="120" height="120"><h1>Geo<span>Strix</span></h1><p class="cover-title">${esc(mt("User manual"))}</p><p class="cover-sub">${esc(mt("How to use GeoStrix, step by step, and what every tool does."))}</p><p class="cover-ver">${version ? esc(mt("Version {v}", { v: version })) : ""}</p><p class="cover-url">geostrix.com/help</p></section>
+<section class="cover"><img src="${assets.site}/img/icon-128.png" alt="" width="120" height="120"><h1>Geo<span>Strix</span></h1><p class="cover-title">${esc(mt(kind === "guide" ? "Getting started" : kind === "reference" ? "Reference" : "User manual"))}</p><p class="cover-sub">${esc(mt("How to use GeoStrix, step by step, and what every tool does."))}</p><p class="cover-ver">${version ? esc(mt("Version {v}", { v: version })) : ""}</p><p class="cover-url">geostrix.com/help</p></section>
 <section class="contents"><h1>${esc(mt("Contents"))}</h1><ul>${toc(pg)}</ul></section>
 ${body}
 </body></html>`,
