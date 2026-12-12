@@ -277,7 +277,7 @@ function RadioCover() {
       <text x={165} y={145} textAnchor="middle" style={muted()}>{tr("only the top 30 cm")}</text>
       {/* TASKS.csv #4606 — then the K-eTh-eU ternary image the page ends on (Maps): red K, green eTh, blue eU, as RasterModule's makeTernary paints it.
           The fills are the image's own colours, not theme colours, so they are literal. */}
-      {ternaryCells(8).map(({ d, rgb }, k) => <path key={`t${k}`} d={d} fill={rgb} />)}
+      {ternaryCells(8).map(({ d, rgb }, k) => <path key={`t${k}`} d={d} fill={rgb} stroke={rgb} strokeWidth={0.6} />)}
       <path d="M75 172 L20 262 L130 262 Z" style={ink(1)} />
       <text x={75} y={168} textAnchor="middle" style={svgText()}>K</text>
       <text x={14} y={274} style={svgText()}>eTh</text>
