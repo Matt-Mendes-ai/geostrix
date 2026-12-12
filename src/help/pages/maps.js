@@ -76,6 +76,7 @@ export default [
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Fetches, imports or builds the project's one terrain; maps drape on it.",
     picture: { diagram: "geoTerrainCanopy", alt: "A cross-section: the surface model runs over the tree tops in forest, and above the ground mined since, so a collar there sits below it." }, // TASKS.csv #4415
+    shot: [{ src: "maps/terrain-area.webp", alt: "The Draw the area to fetch terrain for map on Rouyn-Noranda, before anything is fetched: 1, the collars; 2, the box, to drag wider; 3, Fetch terrain for this area." }, { src: "maps/terrain-hillshade.webp", alt: "Rouyn-Noranda's own terrain in StrixViewer under a multidirectional hillshade, with the collars and outcrop structures on it." }], // TASKS.csv #4561 — captured from a test Electron on the bundled sample
     cautions: ["Copernicus: in forest it reads the canopy top.", "Collars above it: check the ground, do not move the collars."],
     keys: ["Online source", "Fetch terrain for this area", "Import SRTM/DEM… / Replace terrain…"],
     strip: ["Open Macpass", "Maps > Terrain", "Fetch terrain", "Hillshade"], // TASKS.csv #4403 — bundled; the fetch needs the internet

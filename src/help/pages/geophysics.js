@@ -9,6 +9,7 @@ export default [
     line: "Imports values measured at points and draws them in 3D.",
     // TASKS.csv #4407 — the first page of the area: which button opens which file, in place of the redirections every page repeated
     picture: { diagram: "geoWhichButton", alt: "A table: the kind of file you have, and the Geophysics button that opens it." },
+    shot: [{ src: "geophysics/point-survey-card.webp", alt: "Point survey step 1 on Blake River: 1, the survey's method, Gravity (Bouguer); 2, its units, mGal; 3, what z is." }, { src: "geophysics/point-survey-stations.webp", alt: "The Blake River gravity stations in StrixViewer, seen from above: one coloured dot per station." }, { src: "geophysics/point-survey-grid.webp", alt: "Point survey step 3, Grid: 1, Cell size; 2, Blank > (m); 3, Generate raster." }], // TASKS.csv #4414 — captured from a test Electron on the bundled sample
     figure: { help: "lands", alt: "In the right coordinate system a layer lands on the holes; in the wrong UTM zone it lands far away." }, // N3, beside Source CRS: TASKS.csv #3978
     cautions: ["IDW is a quick look, not for resource estimation."],
     instead: [{ text: "Block model", to: "Block models", page: "block-models" }, { text: "IP lines", to: "DC / IP", page: "dcip" }], // #4407: the table holds the rest
@@ -16,12 +17,9 @@ export default [
     strip: ["Open Osborne", "Point survey", "Generate raster", "Find in Maps"], // TASKS.csv #4403 — bundled: a point survey and its grid
     summary: "Imports magnetics, gravity, radiometrics, EM, IP or any value measured at points, from CSV or .xyz files, and draws it as coloured points in 3D.",
     more: "Each file becomes its own survey with a method, units and a meaning for z. From here a survey can be diurnally corrected on import, gridded to a raster (IDW), declustered (Voronoi), reduced (gravity) and handed to Mag / gravity inversion. A file with cell indices or cell-centre columns is a block model. IP or resistivity line readings with electrode positions go to DC resistivity / IP line. GeoStrix warns when most points sit well below the ground.",
-    notFor: [
-      "A block model is refused: load it in Voxel / block models.",
+    notFor: [ // TASKS.csv #4546: what the cautions and Use instead say is not said again here
       "Gridded data goes to Maps > GeoTIFF / GXF.",
       "A downhole log is not stations: import it with the drillholes.",
-      "IP line readings with electrodes go to DC resistivity / IP line.",
-      "IDW gridding is a quick look, not for resource estimation.",
     ],
     fields: [
       { name: "Source CRS", gist: "the points' CRS", what: "The CRS these points' x/y are in.", more: "They are reprojected into the project CRS on import. How to choose: Set it for another zone or datum. Left on the default, they are taken as the project's (longitude / latitude columns as WGS 84); a GEM file's own header or a GPS file can also state it." },
@@ -68,15 +66,14 @@ export default [
     keys: ["Import CSV… / Import survey .xyz (one or many)…", "Profile of a line…"],
     strip: ["Open Black Mountain", "Magnetics", "Line profile"], // TASKS.csv #4403 — a survey with lines
     summary: "Imports a magnetic survey as points: magnetite maps intrusions, faults, iron formation and magnetite-destroying alteration.",
-    more: "Geophysics > Magnetics opens the Point survey importer set to magnetics. Pyrrhotite is magnetic too. Intrusions show as highs, faults that offset magnetic units as breaks, alteration that destroys magnetite as lows. A survey read here is labelled Magnetics (TMI), or the magnetic product its column names (reduced to pole, a derivative, analytic signal, a measured gradient). Downhole susceptibility goes in with the drillholes, and Geophysics > Downhole logs compares it with the logged codes. A gridded map (GeoTIFF, GXF, Geosoft .grd) goes in through Maps, where reduction to the pole and the derivative filters work on the grid. Inversion (under All tools) models the bodies under the map.", // TASKS.csv #4404
+    more: "Geophysics > Magnetics opens the Point survey importer set to magnetics; pyrrhotite is magnetic too. Reduction to the pole and the derivative filters work on a grid, in Maps. Inversion (under All tools) models the bodies under the map.", // TASKS.csv #4404; #4567: the rest said again what Point survey says
     notFor: [
-      "Downhole susceptibility goes in with the drillholes, not here.",
       "Grids go in through Maps > GeoTIFF / GXF.",
     ],
     fields: [
       { name: "Import CSV… / Import survey .xyz (one or many)…", gist: "each file becomes a survey", what: "A CSV, or .xyz line files via the column picker; each file a survey.", more: "How to choose: Total field as Value. Import the file again for another channel." },
-      { name: "Method (on the survey's card)", what: "Magnetics (TMI), unless the value column names another product.", more: "How to choose: Inversion reads it: check it first. The line under the pane's title says which. Change it on the survey's card; Import without a method returns to the plain Point survey importer." },
-      { name: "Profile of a line…", gist: "steps: levelling; spikes: noise", what: "A line's values against distance, neighbours faint.", more: "On the survey card, when the survey has a line column. Pick a line; tie lines are marked. Neighbouring lines sit where they lie along the chosen one, even when flown the other way. A step between lines shows a levelling problem; spikes show noise." },
+      { name: "Method (on the survey's card)", what: "Magnetics (TMI), or the product the value column names (reduced to pole, a derivative, analytic signal, a gradient).", more: "Inversion reads it: check it first." },
+      { name: "Profile of a line…", gist: "steps: levelling; spikes: noise", what: "A line's values against distance, neighbours faint.", more: "When the survey has a line column; tie lines are marked. A step between lines shows a levelling problem; spikes show noise." },
       { name: "Diurnal correction (base station)", gist: "base station removes daily drift", what: "With a time column: the base station's readings remove the field's daily drift.", more: "In the .xyz picker; for ground magnetics when a base station was run." },
     ],
     warnings: [],
@@ -88,7 +85,7 @@ export default [
         "On the ground magnetics card, press Profile of a line… and pick a line.",
       ],
     },
-    related: ["point-survey", "mag-grav-inversion", "downhole-logs"],
+    related: ["point-survey", "gravity", "geotiff-gxf", "mag-grav-inversion", "downhole-logs"], // TASKS.csv #4571: the grid's page; #4568: Gravity has the methods table
   },
   {
     id: "gravity",
@@ -96,14 +93,14 @@ export default [
     title: "Gravity survey (CSV / XYZ)",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Imports gravity stations: sulphide and mafic highs, felsic and basin lows.",
-    picture: { drop: ["points"], alt: "Gravity stations as points on the map." },
+    picture: { diagram: "geoMethods", alt: "A table: what magnetics, gravity and radiometrics measure, what shows high and low, and their units." }, // TASKS.csv #4568: printed once, here; its own screenshots below (#4605)
+    shot: [{ src: "geophysics/point-survey-stations.webp", alt: "The Blake River gravity stations in StrixViewer, seen from above: one coloured dot per station." }, { src: "geophysics/gravity-idw.webp", alt: "The raster that Generate raster made from the Blake River stations: blank where no station is near." }], // TASKS.csv #4605 — captured from a test Electron on the bundled sample
     cautions: ["Observed gravity is not an anomaly yet: reduce it."],
     keys: ["Import CSV… / Import survey .xyz (one or many)…", "Gravity reductions…"],
     strip: ["Open Blake River", "Gravity", "Generate raster", "Compare in Maps"], // TASKS.csv #4403
     summary: "Imports gravity stations as points: massive sulphide and mafic intrusions are highs; felsic intrusions and basins, lows.",
-    more: "Geophysics > Gravity opens the Point survey importer set to gravity. Gravity follows the density of the rocks below; ultramafic intrusions show as highs too, thick cover as lows. A survey read here is labelled Gravity (Bouguer), or the gravity product its column names (free air, Gzz). The Blake River sample holds the Geological Survey of Canada's gravity stations and Bouguer grid; its stations read Gravity (Bouguer), mGal.",
+    more: "Geophysics > Gravity opens the Point survey importer set to gravity. Gravity follows the density of the rocks below: ultramafic intrusions are highs too, thick cover a low.", // TASKS.csv #4604
     notFor: [
-      "Observed gravity is no anomaly yet: use Gravity reductions…",
       "Grids go in through Maps > GeoTIFF / GXF.",
     ],
     fields: [
@@ -121,7 +118,7 @@ export default [
         "In Maps > GeoTIFF / GXF, compare it with the published grid.",
       ],
     },
-    related: ["point-survey", "mag-grav-inversion", "terrain"],
+    related: ["point-survey", "geotiff-gxf", "mag-grav-inversion", "terrain"], // TASKS.csv #4571
   },
   {
     id: "radiometrics",
@@ -131,17 +128,16 @@ export default [
     line: "Imports K, eTh, eU and total count, each a survey.",
     picture: { diagram: "geoRadioCover", alt: "A cross-section over the same rock: outcrop gives a strong signal, cover a weak one, water none; only the top 30 cm is read." }, // TASKS.csv #4607
     cautions: ["A surface signal, not a rock map."],
-    keys: ["Import each ticked channel as its own survey", "Also make the ratio surveys"],
+    keys: ["Import each ticked channel as its own survey", "Also make the … ratio survey(s)"],
     summary: "Imports K, eTh, eU and total count, each a survey: potassium highs can mark potassic alteration; thorium and uranium, granites.",
-    more: "Geophysics > Radiometrics opens the Point survey importer set to radiometrics. A gamma-ray spectrometer counts the potassium, thorium and uranium in the top few tens of centimetres of rock and soil: potassic alteration around porphyry and epithermal systems shows as potassium highs (and high K / eTh). Cover, water and wet ground absorb the gamma rays, so a low can be soil or swamp. In Maps, three grids make a K-eTh-eU ternary image.",
+    more: "Geophysics > Radiometrics opens the Point survey importer set to radiometrics. The counts come from the top 30 cm: potassic alteration shows as K highs (and high K / eTh); cover, water and wet ground absorb the gamma rays. In Maps, three grids make a K-eTh-eU ternary image.", // TASKS.csv #4606
     notFor: [
-      "A surface signal, not a rock map: cover and water absorb gamma rays.",
       "Grids go in through Maps > GeoTIFF / GXF.",
     ],
     fields: [
-      { name: "Import each ticked channel as its own survey", gist: "one survey per channel", what: "Each radiometric channel in the .xyz becomes a survey, with its method and units.", more: "How to choose: Leave out the raw windows. The raw windows are uncorrected." },
-      { name: "Also make the ratio surveys", gist: "eU / eTh and K / eTh", what: "eU / eTh and K / eTh from the same stations.", more: "How to choose: K / eTh for alteration, eU / eTh for uranium." },
-      { name: "Method (on the survey's card)", what: "The channel's (K, eTh, eU or total count); total count by default.", more: "Total count when the column says nothing. Correct it from the survey report if a channel was named oddly." },
+      { name: "Import each ticked channel as its own survey", gist: "one survey per channel", what: "Each radiometric channel in the .xyz becomes a survey, with its method and units.", more: "Leave out the raw windows: they are uncorrected." },
+      { name: "Also make the … ratio survey(s)", gist: "K / eTh: alteration", what: "eU / eTh and K / eTh from the same stations.", more: "How to choose: K / eTh for alteration, eU / eTh for uranium." },
+      { name: "Method (on the survey's card)", what: "The channel's (K, eTh, eU or total count); total count when the column says nothing." },
     ],
     warnings: [],
     howto: { folded: true,
@@ -152,7 +148,7 @@ export default [
         "Colour or grid each survey; build a ternary image in Maps.",
       ],
     },
-    related: ["point-survey"],
+    related: ["point-survey", "gravity", "geotiff-gxf"], // TASKS.csv #4571, #4606: it ends in Maps; #4568: Gravity has the methods table
   },
   {
     id: "dcip",
@@ -216,16 +212,14 @@ export default [
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Picks the kind of EM survey to read. EM maps conductors.",
     picture: { diagram: "geoEmChooser", alt: "A table: the kind of EM data you have, and the button of the EM chooser that opens it." }, // TASKS.csv #4405
+    shot: { src: "geophysics/em-chooser.webp", alt: "The EM chooser: 1, TEM line data; 2, Borehole EM; 3, FDEM 1D; 4, TEM: one channel as points." }, // TASKS.csv #4609 — captured from a test Electron on the bundled sample
     cautions: ["A 1D model is wrong under a 3D conductor."],
     instead: [{ text: "Time-domain lines", to: "TEM line data", page: "tem-lines" }, { text: "Ground loop-loop", to: "FDEM 1D", page: "fdem-1d" }, { text: "MT / AMT", to: "its own button", page: "mt-soundings" }],
     keys: ["TEM line data: channels, decays, decay constant…", "Borehole EM…", "FDEM 1D: ground loop-loop (DUALEM, GEM-2)…"],
     strip: ["Open Altia South", "EM", "Borehole EM…"],
     summary: "Picks the kind of EM survey to read. EM maps conductors: massive sulphide, graphite, clay, salt water.",
     more: "EM measures how well the ground conducts electricity. A 1D model assumes flat-lying layers: under a plate or a pipe it is wrong in place and value. Time-domain (TEM) line data opens in TEM line data (every channel along a line, the decay at a station, the decay constant mapped); frequency-domain loop-loop soundings (DUALEM, GEM-2, or an Aarhus Workbench export) open in FDEM 1D.",
-    notFor: [
-      "A 1D model is wrong under a 3D conductor.",
-      "MT / AMT has its own button.",
-    ],
+    notFor: [], // TASKS.csv #4546: both said by the caution and Use instead
     fields: [
       { name: "TEM line data: channels, decays, decay constant…", gist: "time-domain lines", what: "Time-domain EM lines (SkyTEM, Workbench or Geosoft .xyz, CSV): channels, decays, the decay constant mapped." },
       { name: "Borehole EM…", gist: "downhole TEM and PEM", what: "Downhole time-domain EM (Maxwell and SMARTem tables, Crone PEM): the channels down each hole and the decay at a depth." },
@@ -250,15 +244,13 @@ export default [
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Reads TEM lines: channels, each station's decay and tau (how slowly it dies).",
     picture: { diagram: "geoTemDecay", alt: "One station's decay on log axes: the gates, the noise floor, and the late gates the decay constant (tau) is fitted to." }, // TASKS.csv #4417
+    shot: { src: "geophysics/tem-lines.webp", alt: "TEM line data on a Carbo Creek .tem file: 1, every gate along the line, early purple, late yellow; 2, the clicked station's decay; 3, Map the decay constant (tau)." }, // TASKS.csv #4569 — captured from a test Electron on the bundled sample
     cautions: ["The 1D model is wrong under a 3D conductor.", "Below the depth of investigation: a guess, not data.", "Presets are approximate, not the real waveform."],
     keys: ["Open TEM line data…", "Gate times (ms), one per gate", "Map the decay constant (tau)"],
     strip: ["Open Carbo Creek", "TEM line data", "Pick a .tem", "Map tau"], // TASKS.csv #4403, #4416 — the 1D inversion stays behind All settings
     summary: "Reads TEM lines: channels stacked, each station's decay and decay constant (tau), tau mapped. A long tau: a good conductor.",
     more: "Time-domain EM: every gate of the decay at every station. A good conductor: massive sulphide, graphite, saline water. The 1D inversion assumes flat-lying layers under each station, so a plate, a pipe or a dyke puts it wrong in place and value. The decay constant is fitted to the later half of each decay (the gates at or after the middle time of the positive readings). A preset's on-time and ramp-off move the early gates: take them from the survey's logistics report.",
-    notFor: [
-      "The 1D inversion is wrong under a 3D conductor (a plate, a pipe, a dyke).",
-      "Below the depth of investigation the model is a guess, not data.",
-      "Presets are approximate, not the system's real waveform.",
+    notFor: [ // TASKS.csv #4546: the other three are the cautions
       "Tau from noisy late gates is not reliable: read the decay plot.",
     ],
     fields: [
@@ -292,7 +284,7 @@ export default [
         "Set the system, waveform and unit, then Invert the stations.",
       ],
     },
-    related: ["em-surveys", "fdem-1d", "point-survey"],
+    related: ["em-surveys", "borehole-em", "fdem-1d", "point-survey"], // TASKS.csv #4571
   },
   {
     id: "borehole-em",
@@ -339,33 +331,31 @@ export default [
     line: "Inverts loop-loop EM soundings for conductivity with depth, in 1D.",
     picture: { diagram: "geoFdemSection", alt: "The carried instrument at its sensor height above the ground; the layered section under it, pale below the depth of investigation." }, // TASKS.csv #4553
     cautions: ["A 1D model is wrong under a 3D conductor.", "Below the depth of investigation the model is not data."],
-    keys: ["Sensor height", "Tie to the neighbouring soundings", "Misfit"],
+    keys: ["Sensor height above the ground (m)", "Tie to the neighbouring soundings", "Misfit"],
     related: ["point-survey", "mt-soundings", "dcip"],
     summary: "Inverts ground loop-loop EM soundings (DUALEM, GEM-2, Aarhus Workbench) for conductivity with depth, in 1D: for cover, clay and water table, not a 3D conductor.",
-    more: "It gives one smooth layered model under each sounding, a section along each line with the depth of investigation, each sounding's readings against what its model predicts, and the models in 3D as a point survey. Runs in the Python engine. Time-domain (TEM) line data opens in Geophysics > EM > TEM line data.",
+    more: "One smooth layered model under each sounding, in the Python engine. Its results: the misfit, a section along each line, each sounding's view and the models in 3D.", // TASKS.csv #4552
     notFor: [
-      "A 1D model is wrong under a dyke, pipe, fence or any 3D conductor.",
       "A model that fits is one of many: the smooth one.",
-      "The tie to neighbours is not a laterally constrained inversion (LCI).",
+      "The tie to neighbours is not Aarhus Workbench's laterally constrained inversion.",
     ],
     fields: [
-      { name: "Open soundings", what: "A DUALEM or GEM-2 CSV, or an Aarhus Workbench *_dat.xyz or *_inv.xyz.", more: "Open a *_dat.xyz with its *_inv.xyz to draw Workbench's model beside GeoStrix's. DUALEM: columns H1mS_m, P1mS_m ..., apparent conductivity per coil pair, horizontal coplanar at 1 / 2 / 4 m and perpendicular at 1.1 / 2.1 / 4.1 m, 9 kHz. GEM-2 from EMExport: I_<f>Hz and Q_<f>Hz in ppm, coils 1.66 m apart. A *_dat.xyz is the processed data, a *_inv.xyz Workbench's models. Dropping a Workbench .xyz on the Geophysics tab opens it here." },
-      { name: "Positions", what: "Latitude and longitude (WGS 84) are reprojected; bare X and Y are taken as the project's: check the CRS.", more: "A CSV does not say what its X and Y are; a Workbench export carries its EPSG code." },
-      { name: "One sounding per (m of path)", what: "Readings are averaged into one sounding per this many metres.", more: "How to choose: 1 m, as the USGS team used. Instrument CSVs log several readings a second. A new line or a jump over 25 m starts a new stretch." },
-      { name: "Coil pairs", what: "Untick a pair to leave it out; the GEM-2 in-phase only if the data were levelled.", more: "Quadrature only by default: the in-phase carries instrument offsets and the response to magnetic minerals." },
-      { name: "Sensor height", gist: "required: the readings depend on it", what: "Sensor height above the ground (m): required, the readings depend on it.", more: "A DUALEM 1 m pair carried at 0.75 m reads about half of what it reads on the ground." },
-      { name: "Errors", what: "A percentage of each reading plus a floor.", more: "How to choose: USGS: 10 % + 0.1 mS/m (DUALEM), 10 % + 75 ppm (GEM-2). Each reading's standard deviation. Apparent conductivity is fitted in log terms, so a reading at or below zero is left out." },
-      { name: "Layers", what: "The number, first thickness and bottom depth; thicknesses grow geometrically.", more: "A half-space lies below. The default bottom is four times the longest coil separation, about as deep as a loop-loop pair sees." },
-      { name: "Tie to the neighbouring soundings", gist: "pulls models together", what: "None, or Weak to strong: pulls each model toward its neighbours'.", more: "A second pass pulls each model toward the mean of up to three soundings on either side (same line, no gap over 25 m): a stand-in for Aarhus Workbench's LCI, not the same thing." },
+      { name: "Open soundings (CSV or Workbench .xyz)…", what: "A DUALEM or GEM-2 CSV, or an Aarhus Workbench *_dat.xyz or *_inv.xyz.", more: "Open a *_dat.xyz with its *_inv.xyz to draw Workbench's model beside GeoStrix's." },
+      { name: "Positions", what: "Latitude and longitude (WGS 84) are reprojected; bare X and Y are taken as the project's: check the CRS.", more: "A Workbench export carries its EPSG code." },
+      { name: "One sounding per (m of path)", what: "Readings are averaged into one sounding per this many metres.", more: "How to choose: 1 m. A new line or a jump over 25 m starts a new stretch." },
+      { name: "Coil pairs", what: "Untick a pair to leave it out; the GEM-2 in-phase only if the data were levelled.", more: "Quadrature only by default: the in-phase carries instrument offsets." },
+      { name: "Sensor height above the ground (m)", gist: "required", what: "Sensor height above the ground (m): required, the readings depend on it.", more: "A DUALEM 1 m pair carried at 0.75 m reads about half of what it reads on the ground." },
+      { name: "Errors: % of the reading", what: "A percentage of each reading, plus a floor (mS/m).", more: "How to choose: 10 % + 0.1 mS/m (DUALEM), 10 % + 75 ppm (GEM-2)." },
+      { name: "Layers / first thickness (m) / to depth (m)", what: "The number of layers, the first one's thickness and the bottom depth; thicknesses grow geometrically.", more: "The default bottom is four times the longest coil separation." },
+      { name: "Tie to the neighbouring soundings", gist: "pulls models together", what: "None, or Weak to strong: pulls each model toward its neighbours'.", more: "Toward the mean of up to three soundings on either side, on the same line." },
       { name: "Invert every Nth sounding", what: "Fewer soundings for a quicker first look." },
       { name: "Misfit", gist: "1 fits the errors", what: "Error-weighted RMS: 1 is fitted to the errors; above 2 no smooth layered model fits.", more: "A misfit above 2 means noise, a 3D body, or a wrong height or error." },
-      { name: "Section", what: "Conductivity against depth along the line; paler below the black depth of investigation.", more: "The paler ground is what the data hardly constrain. Log colour scale, conductive red. Click for a sounding." },
-      { name: "Depth of investigation", what: "The depth above which 80% of the data's sensitivity lies: an approximation.", choose: "Below it the model is not data.", more: "Not Aarhus Workbench's calibrated DOI: set so that on the USGS Indiana surveys its median brackets Workbench's standard DOI." },
-      { name: "Sounding view", what: "The model against depth, and each reading against its prediction.", more: "The model in red; each reading a dot, the model's prediction a red tick; Aarhus Workbench's model as grey dashes when its *_inv.xyz is open." },
-      { name: "Add the models to 3D", what: "Points under every sounding, coloured by conductivity, as a point survey.", more: "At each layer's middle, coloured by log10 conductivity (mS/m), as the point survey '<file> (1D models)'. By default only above each sounding's depth of investigation." },
+      { name: "Section", what: "Conductivity against depth along the line, conductive red; paler below the black depth of investigation, above which 80% of the data's sensitivity lies.", more: "Click for a sounding." },
+      { name: "Sounding view", what: "The model against depth, and each reading against its prediction." },
+      { name: "Add the models to 3D", what: "Points under every sounding, coloured by conductivity, as a point survey.", more: "By default only above each sounding's depth of investigation." },
     ],
     warnings: [
-      { says: "Enter the height the instrument was carried at, above the ground (m): the readings depend on it.", do: "Take it from the survey's README or field notes.", more: "A DUALEM carried at the waist is near 0.75 m, a GEM-2 near 1 m." },
+      { says: "Enter the height the instrument was carried at, above the ground (m): the readings depend on it.", do: "Take it from the survey's README or field notes." },
       { says: "6 reading(s) at or below 0 mS/m were left out: apparent conductivity is fitted in log terms.", more: "Very resistive ground, or an instrument offset.", do: "If many, check the instrument's zero (drift)." },
     ],
     howto: { folded: true,
@@ -387,22 +377,20 @@ export default [
     picture: { diagram: "geoMtViews", alt: "Left to right: the pseudosection of a line, one station's xy and yx curves, and the depth points under the stations." }, // TASKS.csv #4551
     cautions: ["The depths are 1D: under a 3D body they are wrong."],
     instead: [{ text: "Inverting", to: "Block models", page: "block-models" }],
-    keys: ["Import EDI files", "Pseudosection"],
+    keys: ["Import EDI files…", "Pseudosection"],
     related: ["point-survey", "block-models", "dcip"],
     summary: "Reads MT / AMT soundings from .edi files: curves per station, a pseudosection per line, Niblett–Bostick depths in 3D.",
-    more: "EDI is the plain-text format MT contractors deliver. The curves show apparent resistivity and phase for xy, yx and the rotation-free determinant; the depths are drawn under the stations as a point survey. It is a first look at the data in depth: the contractor's 2D or 3D inversion is the model to interpret.",
+    more: "A first look at the data in depth: the contractor's 2D or 3D inversion is the model to interpret.", // TASKS.csv #4550
     notFor: [
-      "It does not invert: load the contractor's model under Block models.",
-      "The depths are 1D: under a 3D body they are wrong in place and value.",
       "Only impedance files (>=MTSECT) are read: not spectra, tipper or time series.",
     ],
     fields: [
-      { name: "Import EDI files", gist: "one survey from many .edi", what: "Reads .edi files into one survey; dropping them on the Geophysics tab does the same.", more: "Import every line of a survey: the pseudosection is drawn per line. The survey is named after the files' PROSPECT, e.g. MT soundings (MPD). A station read again replaces its earlier copy, so lines can be imported one at a time." },
-      { name: "Units", what: "SI units (ohm) or field units, (mV/km)/nT; the import message says which.", more: "Taken from the file's own apparent resistivity (>RHOXY) when it has one, otherwise from a note in >INFO, otherwise field units (the EDI default)." },
+      { name: "Import EDI files…", gist: "one survey from many .edi", what: "Reads .edi files into one survey; dropping them on the Geophysics tab does the same.", more: "A station read again replaces its earlier copy, so lines can be imported one at a time." },
+      { name: "Units", what: "SI units (ohm) or field units, (mV/km)/nT; the import message says which.", more: "Field units unless the file says otherwise." },
       { name: "Line", what: "Stations named alike (1100N for 1100N3550), in order along the line.", more: "Ordered along their best-fit direction; names without a line form one group." },
-      { name: "Pseudosection", gist: "apparent values, not the ground", what: "Apparent resistivity or phase against period along the line: apparent values, not a section of the ground.", more: "How to choose: Determinant for one rotation-free picture. Short periods (shallow) at the top, coloured by log apparent resistivity (low resistivity red) or by phase (0 to 90°). xy and yx show the two modes when the strike is known. Click a column for its station's curves." },
-      { name: "Station curves", what: "Apparent resistivity and phase against period: xy blue, yx red, determinant black.", more: "Phases are folded into 0 to 180°: a uniform half-space reads 45°, above 45° the ground gets more conductive with depth." },
-      { name: "Depth points in 3D", what: "Each frequency as a resistivity at a Niblett–Bostick depth under the station, as a point survey.", more: "Depth = square root of apparent resistivity over angular frequency times the permeability of free space, below the station's elevation from the EDI file; positions are the files' latitude and longitude, taken as WGS 84. Coloured by log10 of the resistivity in ohm-metres, on the Point survey pane." },
+      { name: "Pseudosection", gist: "apparent values, not the ground", what: "Apparent resistivity or phase against period along the line: apparent values, not a section of the ground.", more: "How to choose: Determinant for one rotation-free picture. Click a column for its station's curves." },
+      { name: "Station curves", what: "Apparent resistivity and phase against period: xy blue, yx red, determinant black.", more: "A uniform half-space reads 45°; above 45° the ground gets more conductive with depth." },
+      { name: "Depth points in 3D", what: "Each frequency as a resistivity at a Niblett–Bostick depth under the station, as a point survey.", more: "Below the station's elevation; the files' latitude and longitude are taken as WGS 84." },
     ],
     warnings: [
       { says: "line3.edi holds MT spectra (>=SPECTRASECT), not impedances: export it from the processing software as impedances (>=MTSECT), then import that.", do: "Ask the contractor for the impedance EDI files." },
@@ -495,6 +483,7 @@ export default [
     line: "Loads a 3D model made elsewhere to view, section, isolate and evaluate.",
     // #4554 — the file table first, the three things to do with a model, the colours and exports folded; #4555 — GOCAD SGrid and .inv; #4546 / #4547 — a statement once, no "card" / "pane"
     picture: { diagram: "geoModelFiles", alt: "A table: the file you have (a UBC mesh and model, a Res3DInv result, a block-model table, a GOCAD SGrid, an OMF or Geoscience ANALYST file) and the button that opens it." },
+    shot: [{ src: "geophysics/block-model-entry.webp", alt: "A block model's entry, from a gravity inversion of Blake River: 1, the import buttons; 2, show or hide; 3, colours and range; 4, evaluate onto drillholes; 5, the exports; 6, Values are; 7, Opacity." }, { src: "geophysics/block-model-3d.webp", alt: "The same model in StrixViewer, seen from above: the recovered density contrast as blocks." }], // TASKS.csv #4408 — captured from a test Electron on the bundled sample
     cautions: ["An inversion is one model of many that fit."],
     instead: [{ text: "Raw readings", to: "Point survey", page: "point-survey" }, { text: "Inverting", to: "Mag / gravity inversion", page: "mag-grav-inversion" }, { text: "OMF", to: "OMF", page: "omf" }],
     keys: ["Import UBC mesh + model…", "Import block model CSV…", "Evaluate onto drillholes"],
@@ -618,25 +607,24 @@ export default [
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Compares a downhole log between logged codes and against an assay.",
     picture: { drop: ["log", "plot"], alt: "A hole's log, and a box plot and scatter of its readings." },
+    shot: [{ src: "geophysics/downhole-logs-box.webp", alt: "Downhole logs on WA bedded iron: 1, the log, Magnetic susceptibility; 2, By code of, Lithology; 3, one box per code." }, { src: "geophysics/downhole-logs-scatter.webp", alt: "Further down the same pane: 4, Against element, Fe; 5, the scatter of the log against it; 6, the Spearman and Pearson correlations." }], // TASKS.csv #4549 — captured from a test Electron on the bundled sample
     instead: [{ text: "Gridding the log", to: "Estimation or Grade shell", page: "grade-estimation" }],
     keys: ["Log", "By code of", "Against element"],
     strip: ["Open WA bedded iron", "Open Downhole logs", "Pick a log", "Pick an element"], // TASKS.csv #4403 — a bundled sample with logs
     related: ["import-drillholes", "grade-estimation", "block-models"], // #4601: the pages a reader needs next
     summary: "Compares a downhole log between the logged codes (a box plot) and against an assay element (a scatter).",
-    more: "Petrophysics from the drillholes: mag susc, SG, RQD, recovery or a custom layer's numeric column, scored with Spearman's rank correlation. Magnetite destruction in a phyllic or argillic zone shows as a low mag-susc class; pyrrhotite as mag susc rising with Fe or S. Readings outside the valid range, and spikes removed by despiking, are left out here and in Estimation and Grade shell. The whiskers run from P2 to P98 of each code so a stray reading cannot squash the plot. To compare a log with a block model, evaluate the model onto the holes first (Block models, the drillhole icon).",
-    notFor: [
-      "It does not grid the log: use Estimation or Grade shell.",
-    ],
+    more: "A phyllic or argillic zone that destroyed magnetite shows as a low mag-susc code; pyrrhotite as mag susc rising with Fe or S. Readings outside the valid range, and despiked spikes, are left out here and in Estimation and Grade shell.", // TASKS.csv #4548 — cut to what the plots need
+    notFor: [],
     fields: [
-      { name: "Log", gist: "mag susc, SG, RQD, recovery", what: "The log: Mag. susc., Specific gravity, RQD, Recovery or a custom numeric column.", more: "How to choose: Mag susc for alteration; SG for density. It needs three or more readings, read as imported: a susceptibility is not rescaled to SI, so compare classes within one project. A depth-only reading is given 1 m of core, or the readings' own spacing when shorter. Under the log are its Unit, a Valid range and a Despike window, which Estimation and Grade shell apply too." },
-      { name: "By code of", gist: "the layer that groups it", what: "The layer whose code at each reading groups it.", more: "How to choose: Alteration for a porphyry vector. Lithology, alteration, veins, structural zones or a custom layer. Readings outside every interval of the layer group as (not logged)." },
-      { name: "Log scale", what: "Scale: Automatic, Logarithmic or Linear axes.", more: "How to choose: Logarithmic for susceptibility; linear for SG or RQD." },
-      { name: "Against element", gist: "paired by hole and depth", what: "The assay element each reading is paired with, by hole and depth.", more: "How to choose: Fe or S for pyrrhotite and magnetite. A reading pairs with the assay interval of its hole that holds its midpoint. Pair on: Each reading, or The log's mean over each sample. The result gives Spearman's rank correlation and Pearson (on log10 values when the axis is logarithmic)." },
+      { name: "Log", gist: "mag susc, SG, RQD, recovery", what: "Mag. susc., Specific gravity, RQD, Recovery or a custom numeric column.", more: "Read as imported: a susceptibility is not rescaled to SI. Under it: Unit, Valid range and Despike (m)." },
+      { name: "By code of", gist: "the layer that groups it", what: "The layer whose code groups each reading.", more: "Readings outside every interval group as (not logged)." },
+      { name: "Scale", what: "Automatic, Logarithmic or Linear axes." }, // TASKS.csv #4600: the names on screen
+      { name: "Against element", gist: "paired by hole and depth", what: "The assay element each reading is paired with, by hole and depth.", more: "Pair on: Each reading, or The log's mean over each sample. Gives Spearman's rank correlation and Pearson." },
     ],
     warnings: [
       { says: "No downhole log yet: import mag susc, SG, RQD or recovery readings as a drillhole layer (StrixViewer > Add layer).", do: "Import the log on the StrixViewer tab." },
       { says: "No code of Lithology has three or more readings of this log.", do: "Pick another layer, or import the log for more holes." },
-      { says: "Fewer than three readings fall inside an assay interval of the same hole.", more: "The log and the assays share no hole and depth.", do: "Check the hole ids match." },
+      { says: "Fewer than three readings fall inside an assay interval of the same hole.", do: "Check the hole ids match." },
     ],
     howto: { folded: true,
       sample: "WA bedded iron",

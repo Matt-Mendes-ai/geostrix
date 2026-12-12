@@ -74,7 +74,7 @@ test("'Use instead' chips: the plan's routes, each a link to a page that exists 
 
 test("#4405 pictures: each tool its own labelled drawing (no picture on more than two tools); the lands-here picture beside OMF's message", async () => {
   const want = { "point-survey": "geoWhichButton", "mag-grav-inversion": "geoInvRun", "block-models": "geoModelFiles", dcip: "geoDcipLine", terrain: "geoTerrainCanopy", "tem-lines": "geoTemDecay", "borehole-em": "geoBoreholeEm",
-    "mt-soundings": "geoMtViews", "fdem-1d": "geoFdemSection", "cell-budget": "geoCellMerge", omf: "geoOmfRoutes", magnetics: "geoMagProfile", radiometrics: "geoRadioCover", "em-surveys": "geoEmChooser" };
+    "mt-soundings": "geoMtViews", "fdem-1d": "geoFdemSection", "cell-budget": "geoCellMerge", omf: "geoOmfRoutes", magnetics: "geoMagProfile", radiometrics: "geoRadioCover", "em-surveys": "geoEmChooser", gravity: "geoMethods" }; // #4568: the methods table
   const fs = await import("node:fs"); // plain Node does not load .jsx
   const src = ["geophysics.jsx", "geophysicsB.jsx"].map((f) => fs.readFileSync(new URL(`../src/help/diagrams/${f}`, import.meta.url), "utf8")).join(" "); // #4554-#4558: the second half of the figures
   for (const [id, d] of Object.entries(want)) { assert.equal(pageById(id).picture.diagram, d, id); assert.ok(src.includes(` ${d}: `), `${d} is registered`); }
