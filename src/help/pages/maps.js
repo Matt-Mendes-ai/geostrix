@@ -16,7 +16,7 @@ export default [
     more: "Pick the UTM zone or national grid of the area. A project with no CRS has nothing to reproject into; choose it first. Project CRS is on the Maps ribbon; A layer and A file are under All tools.\n\nWhen the project already holds data the pane asks what should happen to it: Reproject all data to … moves every loaded object into the new CRS, clears the Undo history, and re-samples the terrain and raster images when moved back (a slightly larger box, slightly coarser cells); Only change the label (the data is already in it) renames the CRS and moves nothing. An empty project gets Use …. A geographic choice such as WGS 84 is refused: the 3D view, depths and grids work in metres, so choose the projected CRS (the UTM zone) it suggests.\n\nA layer: the project needs a CRS first; the layer can be said to be in the project's mine grid. A file: a CSV gets two new columns in a copy, a zipped shapefile becomes a new zip with a .prj, and a GeoTIFF is warped into a new GeoTIFF (bilinear for decimal grids, nearest for classes and imagery). Leave From on the file's own tag unless that is missing or wrong. Save as GeoJSON points (WGS 84)… writes a CSV's points for a GIS.",
     notFor: [],
     fields: [
-      { name: "Change to", gist: "your data's CRS, by name or EPSG code", what: "The CRS your coordinates are in, by name or EPSG code.", choose: "A UTM zone or the national grid of the area." },
+      { name: "Change to", gist: "your data's CRS", what: "The CRS your coordinates are in, by name or EPSG code.", choose: "A UTM zone or the national grid of the area." },
       { name: "Reproject all data", gist: "moves the data; or only the label", what: "Reproject all data to … moves everything into the new CRS and clears Undo; Only change the label (the data is already in it) keeps every coordinate.", more: "How to choose: Only the label when the numbers already are in the new CRS. If the collars land off the globe or near a pole, it is the wrong CRS." },
       { name: "Its coordinates are really in", gist: "the layer's true CRS", what: "A layer: the CRS the layer's numbers are in (or the project's mine grid), then Reproject into the project CRS.", more: "How to choose: The CRS the data was made in, from its source or report. Only that layer moves." },
       { name: "From / To", what: "A file: Choose a CSV, zipped shapefile or GeoTIFF…, set From if it has no tag and To, then Save reprojected CSV… / shapefile… / GeoTIFF….", more: "How to choose: To is the project CRS when the copy is for this project. The original file is never changed. A CSV also needs its X and Y columns." },
@@ -133,7 +133,7 @@ export default [
     // and the file import is a folded variant
     line: "Imports property lines, grids and survey outlines as lines in 3D.",
     picture: { diagram: "outlineKinds", alt: "A table of the outline file kinds: .ply and .dxf are placed in the project's CRS and give one boundary per file or DXF layer; .shp (.zip) and .gpkg are placed by their own CRS, if stated, one per file or table; .kml, .kmz, .gpx and .geojson are placed from WGS 84 and give lines and polygons only." },
-    cautions: ["Lands far from the holes? The file's CRS is wrong: Maps > A layer."],
+    cautions: ["Far from the holes? Wrong CRS: Maps > A layer."],
     instead: [{ text: "Claims with tenure", to: "Mineral claims", page: "claims" }, { text: "Coloured units", to: "Geology map", page: "geology-map" }],
     keys: ["Import boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…", "Drape on terrain"],
     summary: "Imports property lines, grid outlines and survey extents as lines in the 3D view, or draws one on the Maps plan.",
@@ -141,7 +141,7 @@ export default [
     notFor: [],
     fields: [
       { name: "Import boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…", gist: "select every file at once", what: "Reads one or more outline files.", choose: "Select every file at once.", more: "KML, KMZ, GPX and GeoJSON are reprojected from WGS 84 (or a GeoJSON's stated CRS); a shapefile or GeoPackage from its own CRS when it states one; .ply and DXF are taken as already in the project CRS. The message says whether each was reprojected." },
-      { name: "Drape on terrain", gist: "on the ground, else at Elev.", what: "Draws the boundary on the terrain; greyed out until a terrain is loaded.", more: "Tick it for property lines and grid outlines." },
+      { name: "Drape on terrain", gist: "on terrain, else Elev.", what: "Draws the boundary on the terrain; greyed out until a terrain is loaded.", more: "Tick it for property lines and grid outlines." },
       { name: "Boundary card (show / hide, parts, remove)", what: "The eye shows or hides it; the bin removes it, after asking.", more: "The count is its separate lines." },
       { name: "Elev.", what: "The elevation of an undraped boundary.", more: "Set the ground, section or bench level. It starts from the project's data (usually the collars)." },
       { name: "Colour", what: "The boundary's line colour." },

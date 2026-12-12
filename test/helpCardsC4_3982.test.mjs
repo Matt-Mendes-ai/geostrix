@@ -24,7 +24,7 @@ const CAUTIONS = {
   "geology-map": [["nothing imported", "source crs"], ["no unit colours", "dbf"]], // #4357
   "outcrop-structures": [["compass", "magnetic"]], // #4359
   claims: [["checks no registry", "status current"]],
-  boundaries: [["lands far", "crs"]], // #4485
+  boundaries: [["far from", "crs"]], // #4485
   coordinates: [["reproject all data", "undo"]], // #4375
   "geotiff-gxf": [["source crs"]],
   "web-layers": [["wms", "a picture", "no values"]],
