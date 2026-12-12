@@ -40,7 +40,7 @@ export default [
         "Read the message: it lists what was saved and the coordinate system to set in the other program.",
       ],
     },
-    related: ["save-recovery", "layout", "omf", "block-models", "import-drillholes"],
+    related: ["save-recovery", "layout", "omf", "import-drillholes"],
   },
   {
     id: "save-recovery",
