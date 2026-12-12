@@ -77,4 +77,32 @@ export default [
     },
     related: ["export-formats", "first-project", "layout"],
   },
+  {
+    // TASKS.csv #4348 / #4455 (the manual review): the gridding of surface samples, moved off Import assays; the method advice is in the More fold
+    id: "grid-element",
+    area: "Geochem",
+    title: "Grid an element",
+    line: "Surface samples to a coloured grid you can map.",
+    picture: { drop: ["grid"], alt: "A grid coloured by an element's value." },
+    cautions: ["A grid is a guess between samples."],
+    instead: [{ text: "Per hole", to: "Plan view", page: "maps-plan-view" }],
+    keys: ["What", "How"],
+    summary: "Interpolates one element of the surface samples onto a regular grid, saved as a raster you can map and view.",
+    more: "Trace elements are lognormal, so log10 is the default for ppm and ppb. IDW leaves rings around a lone high value; minimum curvature is smooth but can overshoot (tension 1 does not); natural neighbour does not overshoot; the spline (Python engine) fits block medians and can overshoot. Blank fields take the sample spacing. The grid is in Maps > GeoTIFF / GXF and in StrixViewer.",
+    notFor: [],
+    fields: [
+      { name: "What", gist: "element, medium", what: "The element and the medium, and whether to interpolate log10 of the values.", more: "How to choose: Log10 for ppm and ppb." },
+      { name: "How", gist: "method, size", what: "The method, the cell size and how far from a sample the grid is left blank.", more: "How to choose: IDW to start; blank beyond about two sample spacings. The Result gives the samples used and the cells with a value." },
+    ],
+    warnings: [],
+    howto: { folded: true,
+      sample: "any",
+      steps: [
+        "Import surface samples, then find Grid an element to a raster in the Geochem tab.",
+        "Under What, pick the element and the medium.",
+        "Under How, pick a method and press Grid to raster.",
+      ],
+    },
+    related: ["import-surface-samples", "maps-plan-view"],
+  },
 ];

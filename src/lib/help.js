@@ -62,8 +62,9 @@ export const PANE_HELP = {
   // 3D View and sections
   "3D slice": "slice-3d",
   "Section by coordinates": "section-by-coordinates",
-  "Slice series (fence sections)": "slice-series",
-  "Section window": "section-window", // TASKS.csv #4003 — the settings every section window offers
+  "Fence series (parallel sections)": "slice-series", // TASKS.csv #4449 — the button's own name (the pane was headed "Slice series (fence sections)")
+  "Section window": "section-window",
+  "Sections: draw one and read it": "section-window", // TASKS.csv #4346 — last, so it is the page's title; "Section window" stays the old name // TASKS.csv #4003 — the settings every section window offers
   "Interpretation lines": "interpretation-lines",
   "Unit polygons": "unit-polygons", // TASKS.csv #1439
   // Surface Geology
@@ -81,13 +82,18 @@ export const PANE_HELP = {
   "Import drillhole data": "import-drillholes",
   "Import assays": "import-assays",
   "Import density (Specific gravity)": "import-density",
-  "Drillhole data QA/QC": "data-qc",
-  "3D view basics": "view-basics", // TASKS.csv #3556 / #3578 — the everyday 3D view and the Geochem report tools
+  "Data QC": "data-qc", // TASKS.csv #4441 — the button's own name (the dialog was headed Drillhole data QA/QC)
+  "Move around the 3D view": "view-basics", // TASKS.csv #4342 — was "3D view basics"; the page is four now:
+  "Colour and filter the holes": "colour-filter-holes", "Identify and Measure": "identify-measure", "Strip log": "strip-log",
+  // TASKS.csv #3556 / #3578 — the everyday 3D view and the Geochem report tools
   "Downhole compositing": "downhole-compositing",
   "Best-intercept report": "best-intercepts", "Best intercepts": "best-intercepts", // TASKS.csv #3687 — the dialog and its page are both Best intercepts
   "Grade statistics": "grade-statistics",
   "QAQC — lab quality control": "qaqc",
   "Level surveys": "level-surveys", // TASKS.csv #4088
+  "Import surface samples": "import-surface-samples", // TASKS.csv #4466
+  "Calculated element": "calc-element", // TASKS.csv #4348
+  "Grid an element": "grid-element",
   "Survey planner": "survey-planner", // TASKS.csv #4042 — Plan survey (soil grid, stream sites from the DEM)
   // TASKS.csv #3597 / #3603 / #3622 — the dialogs' own titles; their "?" opens them
   "Grade-tonnage": "grade-tonnage",

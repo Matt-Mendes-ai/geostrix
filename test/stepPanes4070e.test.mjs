@@ -11,7 +11,7 @@ const reachable = (src, list, who) => assert.deepEqual(list.filter((k) => !src.i
 
 test("Fence series: the azimuth, width and area as the question, Generate as the action, the explanation in Fine-tune; Section by coordinates: four numbers, Open section as the action", () => {
   const v = read("src/modules/ViewerModule.jsx");
-  assert.match(v, /<StepPane id="fence" label=\{tr\("Slice series \(fence sections\)"\)\}/);
+  assert.match(v, /<StepPane id="fence" label=\{tr\("Fence series \(parallel sections\)"\)\}/);
   assert.match(v, /<StepPane id="sectionCoords" label=\{tr\("Section by coordinates"\)\}/);
   assert.ok(v.includes('key: "fence"') && v.includes('key: "section"'));
   assert.match(v, /label: tr\("Generate"\), onClick: generateSliceSeries/);

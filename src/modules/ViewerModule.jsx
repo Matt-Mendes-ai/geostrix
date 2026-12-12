@@ -5979,9 +5979,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
         </>)}
         {toolPane === "fence" && (<>
-        {paneHeader("Slice series (fence sections)", Rows3, "section", true /* #4070 part 5 */)}{lineNote && <div style={miniField}>{lineNote}</div>}
+        {paneHeader("Fence series (parallel sections)", Rows3, "section", true /* #4070 part 5 */)}{lineNote && <div style={miniField}>{lineNote}</div>}
         {/* #4070 part 5 (Matt's layout C): the azimuth, the width and the area as the one question, Generate as the one gold primary, the explanation in Fine-tune */}
-        <StepPane id="fence" label={tr("Slice series (fence sections)")}
+        <StepPane id="fence" label={tr("Fence series (parallel sections)")}
           steps={[{ key: "fence", label: tr("Sections"), question: tr("Which sections?"), body: (<>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>{/* #1258 */}
           <label style={{ ...miniField, flex: 1 }}>{tr("Azimuth (°)")}<NumberInput step={1} value={sliceSeriesAzimuth} onChange={(v) => setSliceSeriesAzimuth((v % 360 + 360) % 360)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />

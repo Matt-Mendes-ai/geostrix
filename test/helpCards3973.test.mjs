@@ -30,8 +30,8 @@ test("every card page gives the card fields, within the plan's limits", () => {
     for (const x of p.instead || []) if (x.page) assert.ok(pageById(x.page), `${id}: the chip's page ${x.page} exists`);
     assert.ok(p.summary && (p.fields.length || p.strip?.length) && Array.isArray(p.warnings), `${id}: the original text is still there`); // #3979 — Using GeoStrix Help has no messages
   }
-  assert.deepEqual(pageById("best-intercepts").strip, ["Pick Zn and a cut-off", "Read the table", "Fill Including at ≥"], "a strip where the walk-through was in view");
-  assert.equal(pageById("grade-shell").strip, undefined, "none where it was folded");
+  assert.deepEqual(pageById("best-intercepts").strip, ["Pick Zn", "Read the table", "Including at ≥"], "a strip where the walk-through was in view");
+  assert.deepEqual(pageById("grade-shell").strip, ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"], "the pane's three steps and its button"); // TASKS.csv #4394 (manual review)
   // the protective cautions in view
   const gs = pageById("grade-shell").cautions.join(" | ").toLowerCase();
   for (const w of ["not a resource estimate", "43-101", "one hole", "search radius", "cap at or below the cutoff"]) assert.ok(gs.includes(w), `grade shell: "${w}"`);

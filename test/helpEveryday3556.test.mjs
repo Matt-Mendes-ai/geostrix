@@ -12,13 +12,16 @@ const top = (q) => searchPages(q).map((r) => r.page.id);
 
 test("the five pages exist and are mapped from their dialogs' own titles", () => {
   for (const id of IDS) assert.ok(pageById(id), id);
-  assert.equal(helpIdForPane("3D view basics"), "view-basics"); assert.equal(helpIdForPane("Downhole compositing"), "downhole-compositing");
+  assert.equal(helpIdForPane("Move around the 3D view"), "view-basics"); for (const [t, id] of [["Colour and filter the holes", "colour-filter-holes"], ["Identify and Measure", "identify-measure"], ["Strip log", "strip-log"]]) assert.equal(helpIdForPane(t), id); /* #4342: the one page is four */ assert.equal(helpIdForPane("Downhole compositing"), "downhole-compositing");
   assert.equal(helpIdForPane("Best-intercept report"), "best-intercepts"); assert.equal(helpIdForPane("Grade statistics"), "grade-statistics"); assert.equal(helpIdForPane("QAQC — lab quality control"), "qaqc");
   assert.equal(pageById("view-basics").area, "StrixViewer"); for (const id of IDS.slice(1)) assert.equal(pageById(id).area, "Geochem");
 });
 
 test("search finds them by the words a first-time user types (the review's twenty terms among them)", () => {
-  for (const q of ["rotate", "pan", "zoom", "orbit", "mouse", "identify", "measure", "strip log", "legend", "colour", "filter holes", "draw section"]) assert.ok(top(q).includes("view-basics"), q);
+  for (const q of ["rotate", "pan", "zoom", "orbit", "mouse"]) assert.ok(top(q).includes("view-basics"), q);
+  for (const q of ["legend", "colour", "filter holes"]) assert.ok(top(q).includes("colour-filter-holes"), q);
+  for (const q of ["identify", "measure"]) assert.ok(top(q).includes("identify-measure"), q);
+  assert.ok(top("strip log").includes("strip-log")); assert.ok(top("draw section").includes("section-window")); // #4342: each of the four pages, and Draw section on the section page
   for (const q of ["composite", "compositing", "domain", "minimum coverage"]) assert.ok(top(q).includes("downhole-compositing"), q);
   for (const q of ["best intercepts", "intercept", "cut-off", "internal dilution", "including", "true width", "grade x length"]) assert.ok(top(q).includes("best-intercepts") || (q === "grade x length" && top("min grade").includes("best-intercepts")), q);
   for (const q of ["grade statistics", "length-weighted", "cv", "probability plot", "cap"]) assert.ok(top(q).includes("grade-statistics") || top(q).includes("downhole-compositing"), q);
@@ -27,16 +30,19 @@ test("search finds them by the words a first-time user types (the review's twent
 
 test("the rules are the dialogs' own: the dilution rule, the coverage rule, the weighting, what a result of '<' is", () => {
   const b = pageById("best-intercepts"), t = JSON.stringify(b);
-  assert.match(t, /below-cut-off core between two samples at or above the cut-off is still folded into one intercept/);
+  assert.match(t, /core below the cutoff between two samples at or above it is included in one intercept/);
   assert.match(t, /42 m @ 1\.2, including 6 m @ 5\.1/);
   assert.match(t, /half the detection limit/);
   assert.match(JSON.stringify(pageById("downhole-compositing")), /never straddle a change of the chosen domain layer|never crosses|never cross/i);
   assert.match(JSON.stringify(pageById("downhole-compositing")), /length-weighted average of the samples it covers/);
-  assert.match(JSON.stringify(pageById("grade-statistics")), /Statistics on raw assay intervals — NOT length-weighted/);
+  assert.match(JSON.stringify(pageById("grade-statistics")), /NOT length-weighted: a 0\.3 m interval counts as much as a 3 m one/);
   // each page's field names are the dialogs' labels
   const comp = read("../src/components/CompositingModal.jsx"), best = read("../src/components/BestIntercepts.jsx");
   for (const n of ["Composite length (m)", "Min coverage (%)", "Honour domain"]) { assert.ok(pageById("downhole-compositing").fields.some((f) => f.name === n), n); assert.ok(comp.includes(`tr("${n}")`), `dialog says ${n}`); }
-  for (const n of ["Max internal dilution (m)", "Min length (m)", "Including at ≥", "Min grade × length", "Structure dip dir", "Show in"]) { assert.ok(pageById("best-intercepts").fields.some((f) => f.name === n), n); assert.ok(best.includes(`tr("${n}")`), `dialog says ${n}`); }
+  for (const n of ["Max internal dilution (m)", "Including at ≥"]) { assert.ok(pageById("best-intercepts").fields.some((f) => f.name === n), n); assert.ok(best.includes(`tr("${n}")`), `dialog says ${n}`); }
+  // #4352: the other settings are said in the Filter the table / Grades / Output groups, each by the dialog's own label
+  for (const n of ["Min length (m)", "Min grade × length", "Structure dip", "Show in", "Weight grades by", "Also show", "Hole contains"]) assert.ok(JSON.stringify(pageById("best-intercepts").fields).includes(n), `help names ${n}`);
+  for (const n of ["Structure dip direction", "Show in", "Weight grades by"]) assert.ok(best.includes(`tr("${n}")`), `dialog says ${n}`);
 });
 
 test("no page picks numbers for the reader or names a backlog row", () => {

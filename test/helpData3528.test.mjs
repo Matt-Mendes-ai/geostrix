@@ -14,7 +14,7 @@ test("the five pages exist, are mapped from their dialog titles, and sit in a kn
   assert.equal(helpIdForPane("Import drillhole data"), "import-drillholes");
   assert.equal(helpIdForPane("Import assays"), "import-assays");
   assert.equal(helpIdForPane("Import density (Specific gravity)"), "import-density");
-  assert.equal(helpIdForPane("Drillhole data QA/QC"), "data-qc", "the Data QC dialog's own title");
+  assert.equal(helpIdForPane("Data QC"), "data-qc", "the Data QC dialog's own title (#4441: it was Drillhole data QA/QC)");
   assert.equal(helpIdForPane("First project"), "first-project");
   assert.equal(pageById("first-project").area, "Getting started"); assert.equal(pageById("import-assays").area, "Geochem");
 });
@@ -40,8 +40,9 @@ test("the field names are the dialogs' own labels, word for word", () => {
     assert.ok(drill.includes(n), `help names ${n}`); assert.ok(m.includes(`tr("${n}")`), `dialog says ${n}`);
   }
   const assay = pageById("import-assays").fields.map((f) => f.name).join(" | ");
-  for (const n of ["Wide format (column per element)", "Long format (row per analyte)", "Not assayed (leave blank)", "QC columns (optional)"]) { assert.ok(assay.includes(n), `help names ${n}`); assert.ok(a.includes(`tr("${n}")`), `dialog says ${n}`); }
-  assert.ok(assay.includes("Not assayed — left out of grades (intercepts, composites, statistics) and reported as unsampled metres"));
+  for (const n of ["Columns", "Elements", "Values", "QC columns (optional)"]) { assert.ok(assay.includes(n), `help names ${n}`); assert.ok(a.includes(`tr("${n}")`), `dialog says ${n}`); } // #4453: the settings are the dialog's three steps
+  for (const n of ["Wide format (column per element)", "Long format (row per analyte)", "Not assayed (leave blank)"]) assert.ok(a.includes(`tr("${n}")`), `dialog says ${n}`);
+  assert.match(JSON.stringify(pageById("import-assays")), /Wide format[^"]*Long format/);
   assert.ok(a.includes("Not assayed — left out of grades (intercepts, composites, statistics) and reported as unsampled metres"));
   const qc = pageById("data-qc").fields.map((f) => f.name);
   for (const n of ["Dogleg over", "Collar vs terrain over", "Show", "Export CSV", "Re-run"]) { assert.ok(qc.includes(n), `help names ${n}`); assert.ok(q.includes(`tr("${n}")`), `dialog says ${n}`); }

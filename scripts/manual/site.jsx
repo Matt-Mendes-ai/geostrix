@@ -10,7 +10,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PAGES as ALL_HELP_PAGES } from "../../src/help/content.js";
-import { FIRST_STEPS } from "../../src/help/guide.js";
+import { FIRST_STEPS, FIRST_STEPS_NEXT } from "../../src/help/guide.js";
 import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
 import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
 import { DropPicture } from "../../src/components/DropDiagram.jsx";
@@ -323,7 +323,8 @@ const englishNotice = (L) => (L.code === "en" ? "" : `<p class="notice-en">${esc
 
 // ---- the pages -----------------------------------------------------------------------------------------------------------------------------
 // TASKS.csv #4330 — the start page: the six steps as one picture (each box opens the tutorial that teaches it), three ways in, the tutorials, the nine areas as cards
-const SIX = [["Add data", "2", "import-your-files"], ["Check it", "2", "import-your-files"], ["Look in 3D", "3", "view-and-logs"], ["Sections and logs", "3–4", "sections-and-layout"], ["Lay out a page", "4", "sections-and-layout"], ["Export", "4", "sections-and-layout"]];
+// the in-app First steps (src/help/guide.js, #4574): its six screens, each linked to the tutorial it names; FIRST_STEPS_NEXT (the model guide) is the line under them
+const SIX = FIRST_STEPS.map((x) => { const id = x.tutorial || "sections-and-layout"; /* Export has no tutorial of its own: tutorial 4 ends with Export PDF */ return [x.title, String(TUTORIALS.findIndex((t) => t.id === id) + 1), id]; });
 export const TERMS_FILE = "coming-from-other-software.html";
 function indexBody(L) {
   const tutOf = (id) => TUTORIALS.find((t) => t.id === id);
@@ -332,6 +333,7 @@ function indexBody(L) {
 ${searchBox(L)}
 ${englishNotice(L)}
 <ol class="six" aria-label="${esc(mt("Six steps"))}">${SIX.map(([label, n, id]) => `<li><a href="${tutUrl(L, tutOf(id))}"><b>${esc(mt(label))}</b><span>${esc(mt("Tutorial {n}", { n }))}</span></a></li>`).join("")}</ol>
+<p class="next"><a href="${tutUrl(L, TUTORIALS.find((t) => t.id === FIRST_STEPS_NEXT.tutorial))}">${esc(tr(FIRST_STEPS_NEXT.text))}</a></p>
 <ul class="ways">
 <li><a href="${tutUrl(L, TUTORIALS[0])}"><b>${esc(mt("New to GeoStrix"))}</b><span>${esc(mt("Start with tutorial 1: install GeoStrix and open a sample."))}</span></a></li>
 <li><a href="${helpUrl(L, TERMS_FILE)}"><b>${esc(mt("Coming from other software"))}</b><span>${esc(mt("What things are called here, and where they are."))}</span></a></li>
