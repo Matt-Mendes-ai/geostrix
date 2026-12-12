@@ -1,4 +1,4 @@
-// TASKS.csv #4321 — the seven tutorials of the user manual. Each was walked through in a test copy of GeoStrix (the screenshots in website/help/img are from that
+// TASKS.csv #4321 — the tutorials (eight, #4420: find-anomalies became two) of the user manual. Each was walked through in a test copy of GeoStrix (the screenshots in website/help/img are from that
 // walk-through: WebP, 1344 px wide, taken by scripts/drive-electron.mjs shot x.webp with CDP_SHOT_SCALE=0.7).
 // The English text is the key of the translations in scripts/manual/locales/*.json (test/manual4321.test.mjs fails on a missing one).
 // Only data we may ship is used: Macpass (with its credit line), the synthetic six-hole files, and two Western Australian samples (CC BY 4.0).
@@ -6,6 +6,7 @@
 // Shape: { id, title, lead, sample, credit?, steps: [{ text, shot?, alt? }], done, related: [help page ids] }
 import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
 
+const CENTURY_CREDIT = "Drillhole and soil data from the Geological Survey of Queensland, Whole of Queensland Geochemistry databases, 2024 release (company report CR 24817), © State of Queensland, licensed under Creative Commons Attribution 4.0. Magnetic grid: Geoscience Australia, Total Magnetic Intensity (TMI) Grid of Australia 2019, 80 m, © Commonwealth of Australia, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; neither the State of Queensland nor Geoscience Australia endorses GeoStrix.";
 const WA_CREDIT = "Drillhole data from the WAMEX database, © State of Western Australia (Department of Energy, Mines, Industry Regulation and Safety) 2024, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; the department does not endorse GeoStrix.";
 
 export const TUTORIALS = [
@@ -79,15 +80,16 @@ export const TUTORIALS = [
   },
   {
     id: "build-a-model",
-    title: "Build a 3D model from your drilling",
+    title: "Make a grade shell from your drilling",
     lead: "Make a gold shell from the assays in one step.",
     sample: "Sample: WA lode gold.",
     credit: WA_CREDIT,
     steps: [
-      { text: "Press New. On the 3D view, choose WA lode gold and press Open WA lode gold. It has 66 holes with logs and gold assays." },
-      { text: "Press Model in the ribbon. The menu runs from Start here to Grade model.", shot: "t5-menu.webp", alt: "The Model menu." },
-      { text: "Choose Grade model. It asks which metal: Au is chosen because it is the lead metal in the assays. Press Build it for me.", shot: "t5-panel.webp", alt: "The Grade model panel." },
-      { text: "The shell appears in a few seconds. The panel says what it chose and why: the cut-off, the cell size and the search distance. Read it. A notice says the shell was closed at the search distance, so treat it as a picture of where grade might extend, not a measured volume.", shot: "t5-built.webp", alt: "The gold shell around the holes." },
+      { text: "Press New. On the 3D view, choose WA lode gold and press Open WA lode gold. It has 66 holes with logs and gold assays.", shot: "t5-sample.webp", alt: "The list of sample projects, with WA lode gold chosen and Open WA lode gold ringed." },
+      { text: "Press Model in the ribbon. The menu runs from Start here to Grade model.", shot: "t5-menu.webp", alt: "The Model menu, with Grade model ringed." },
+      { text: "Choose Grade model. It asks which metal: Au is chosen because it is the lead metal in the assays. Press Build it for me.", shot: "t5-panel.webp", alt: "The Grade model panel, with Build it for me ringed." },
+      { text: "The shell appears in a few seconds, around the holes.", shot: "t5-built.webp", alt: "The gold shell around the drillholes." },
+      { text: "Read the panel under the button. It says what it chose and why: the cut-off, the cell size and the search distance. A notice says the shell was closed at the search distance, so treat it as a picture of where grade might extend, not a measured volume.", shot: "t5-why.webp", alt: "The Grade model panel under Build it for me, with What I chose and why ringed, and the notice about the search distance." },
       { text: "Press Change these to set the cut-off or the search yourself, or Set a trend. Press Start here for the whole guided path." },
       { text: "Check the model against the holes: draw a section, as in tutorial 4, and look at the shell beside the assays." },
     ],
@@ -96,23 +98,36 @@ export const TUTORIALS = [
   },
   {
     id: "find-anomalies",
-    title: "Find anomalies in the assays",
-    lead: "Read the grade statistics and the best intercepts, then combine evidence on a map.",
-    sample: "Samples: WA lode gold, then WA zinc-copper.",
+    title: "Read the grades and the best intercepts",
+    lead: "Grade statistics, then the intercepts of each hole.",
+    sample: "Sample: WA lode gold.",
     credit: WA_CREDIT,
     steps: [
-      { text: "With WA lode gold open, go to Geochem and press Grade stats.", shot: "t6-gradestats.webp", alt: "The Grade statistics window." },
-      { text: "Choose Au and press Next. The Distribution step shows how the grades are spread. Press Next twice more to reach Cut-offs.", shot: "t6-distribution.webp", alt: "The distribution of gold grades." },
-      { text: "Read the table. At 0.28 g/t, 10.6 % of the samples hold 84.3 % of the gold.", shot: "t6-cutoffs.webp", alt: "The cut-off table." },
-      { text: "Close the window and press Best intercepts. The cut-off starts at 0.3 g/t. Set Max internal dilution and Min length from your mining width. The table ranks the intercepts of each hole.", shot: "t6-intercepts.webp", alt: "The Best intercepts table." },
-      { text: "Look at the last column, Metal in top 2 samples. A high share means one or two assays make most of the intercept, so check them against the certificates." },
-      { text: "Now combine evidence. Press New and open WA zinc-copper. Go to Targeting, press Evidence overlay and, for Area, choose the surface samples.", shot: "t6-area.webp", alt: "The Evidence overlay, Area step." },
-      { text: "Press Next. Under + add evidence…, choose Samples: Zn (robust z), then Samples: Volcanogenic massive sulphide (VMS) index. Each card has a Reach, a direction, and the values for 0 and 1. They start from your own data.", shot: "t6-evidence.webp", alt: "Two evidence cards." },
-      { text: "Open Fine-tune… and keep Combine on fuzzy OR (max). Press Next, then Compute. The result says how many cells were scored: here 204 of 126,500, because the surface samples cover little of this area.", shot: "t6-result.webp", alt: "The overlay result." },
-      { text: "Press Fuzzy score → map to draw it on the 3D view. The list gives the highest scores. A score is a ranking, not the chance of finding a deposit. Plan a hole to here starts a planned hole (tutorial 7)." },
+      { text: "With WA lode gold open, go to Geochem and press Grade stats.", shot: "t6-gradestats.webp", alt: "The Geochem ribbon, with Grade stats ringed." },
+      { text: "Choose Au and press Next. The Distribution step shows how the grades are spread. Press Next twice more to reach Cut-offs.", shot: "t6-distribution.webp", alt: "The Distribution step of the Grade statistics window, with Next ringed." },
+      { text: "Read the table. At 0.28 g/t, 10.6 % of the samples hold 84.3 % of the gold.", shot: "t6-cutoffs.webp", alt: "The Cut-offs table, with the row for 0.28 g/t ringed." },
+      { text: "Close the window and press Best intercepts. The cut-off starts at 0.3 g/t. Set Max internal dilution and Min length from your mining width. The table ranks the intercepts of each hole.", shot: "t6-intercepts.webp", alt: "The Best intercepts window, with Max internal dilution and Min length ringed." },
+      { text: "Look at the last column, Metal in top 2 samples. A high share means one or two assays make most of the intercept, so check them against the certificates.", shot: "t6-top2.webp", alt: "The Best intercepts table, with the column Metal in top 2 samples ringed." },
     ],
-    done: "You have grade statistics, ranked intercepts and an evidence map.",
-    related: ["grade-statistics", "best-intercepts", "evidence-overlay"],
+    done: "You know how the grades are spread, where the cut-offs fall, and which intercepts to check first.",
+    related: ["grade-statistics", "best-intercepts"],
+  },
+  {
+    id: "combine-evidence",
+    title: "Combine evidence on a map",
+    lead: "Score the ground from soil samples, on a map you can read.",
+    sample: "Sample: Century.",
+    credit: CENTURY_CREDIT,
+    steps: [
+      { text: "Press New. On the 3D view, choose Century and press Open Century. It has 37 holes, 730 soil samples and a magnetic grid." },
+      { text: "Go to Targeting and press Evidence overlay. For Area, choose the surface samples. The panel gives the grid: 387 by 300 cells of 10 m.", shot: "t6-area.webp", alt: "The Evidence overlay panel, with Area set to the surface samples." },
+      { text: "Press Next. Under + add evidence…, choose Samples: Zn (robust z), then Samples: Sediment-hosted Zn–Pb (SEDEX / MVT) index. Each card says how much of the grid it covers, and has a Reach, a direction, and the values for 0 and 1. They start from your own data.", shot: "t6-evidence.webp", alt: "Two evidence cards, zinc and the sediment-hosted index, each ringed." },
+      { text: "Press Next, then Compute. The result says how many cells were scored: here 45,172 of 116,100. Under Fine-tune…, Combine starts on gamma; leave it. The best scores are listed; several share the top one, and the list says tied.", shot: "t6-result.webp", alt: "The Result step, with Cells scored ringed." },
+      { text: "Press Fuzzy score → map. Switch the magnetics grid off in the sidebar, press Top and zoom in. The map runs from yellow (0) to red (1), over the soil lines.", shot: "t6-map.webp", alt: "A plan view of the fuzzy score, in yellow to red around the soil lines, with its colour bar." },
+      { text: "A score is a ranking, not the chance of finding a deposit. Plan a hole to here starts a planned hole (see Plan a drillhole)." },
+    ],
+    done: "You have an evidence map of the soil grid. Check the top scores against the data before you plan a hole.",
+    related: ["evidence-overlay", "undrilled-zones"],
   },
   {
     id: "plan-a-hole",
@@ -122,11 +137,12 @@ export const TUTORIALS = [
     credit: WA_CREDIT,
     steps: [
       { text: "With WA lode gold open, go to Targeting and press Planned holes. The pane has three steps: Collar, Direction and Holes." },
-      { text: "Step 1: choose a collar from the list of existing holes, here 18STRC012. Or type E, N and Elev, or press Pick on view and click the 3D view. Press Next.", shot: "t7-collar.webp", alt: "The Collar step." },
-      { text: "Step 2: set the azimuth, dip and length. They start from your drilled holes: here 271°, -60° and 202 m. Press Add hole.", shot: "t7-direction.webp", alt: "The Direction step." },
-      { text: "The hole is added as 19STDD023, with its toe's coordinates. Planned hole checks below it say how close it comes to existing holes and which modelled surfaces it crosses. A hole that starts on an existing collar says it is on the same pad.", shot: "t7-planned.webp", alt: "A planned hole in the list." },
-      { text: "Press Predict 1 planned hole for a probable grade range. It is a prediction from nearby holes, not a measurement." },
-      { text: "Export the hole for the rig or the field: CSV, KML for Google Earth and phone maps, or GPX for a handheld GPS." },
+      { text: "Step 1: choose a collar from the list of existing holes, here 18STRC012. Or type E, N and Elev, or press Pick on view and click the 3D view. Press Next.", shot: "t7-collar.webp", alt: "The Collar step, with the list of existing holes ringed and 18STRC012 chosen." },
+      { text: "Step 2: set the azimuth, dip and length. They start from your drilled holes: here 271°, -60° and 202 m. Press Add hole.", shot: "t7-direction.webp", alt: "The Direction step, with Add hole ringed." },
+      { text: "The hole is added as 19STDD023, with its toe's coordinates. In the 3D view it is the dotted orange line from the collar of 18STRC012, running west.", shot: "t7-view.webp", alt: "A plan view of the planned hole as a dotted orange line, ringed, beside two drilled collars." },
+      { text: "Planned hole checks sit below it. They say how close it comes to existing holes and which modelled surfaces it crosses. A hole that starts on an existing collar says it is on the same pad.", shot: "t7-planned.webp", alt: "The Planned hole checks, with the card for 19STDD023 ringed." },
+      { text: "Press Predict 1 planned hole for a probable grade range. It is a prediction from nearby holes, not a measurement.", shot: "t7-predict.webp", alt: "The Probable grade section, with Predict 1 planned hole ringed." },
+      { text: "Export the hole for the rig or the field: CSV, KML for Google Earth and phone maps, or GPX for a handheld GPS.", shot: "t7-export.webp", alt: "The ribbon buttons CSV, KML and GPX, numbered 1, 2 and 3." },
     ],
     done: "You have a planned hole, checked against the drilling and ready to export.",
     related: ["planned-drillholes", "drill-program", "undrilled-zones"],
