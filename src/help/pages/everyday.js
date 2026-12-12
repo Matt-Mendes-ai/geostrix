@@ -77,7 +77,7 @@ export default [
     notFor: [],
     fields: [
       { name: "Identify", gist: "number behind a colour", what: "Click a hole, interval, sample or surface to read its values and unit.", choose: "Before trusting a colour: it gives the number behind it." },
-      { name: "Measure", gist: "distance or area", what: "Click points: Distance gives the path and straight lengths, Area the plan area.", choose: "Measure on the plan or a clear point; perspective is not a scale.", more: "Distance shows the total path, the straight distance from the start and the last segment's length, bearing and rise; Area the plan-view area and perimeter. Switch with the pills; click the button again to stop." },
+      { name: "Measure", gist: "distance or area", what: "Click points: Distance gives the path and straight lengths, Area the plan area.", choose: "Measure on the plan or a clear point; perspective is not a scale.", more: "Distance shows the total path, the straight distance from the start and the last segment's length, bearing and rise; Area the plan-view area and perimeter. Switch with the Distance and Area buttons; click the button again to stop." },
     ],
     warnings: [],
     howto: { folded: true,
@@ -133,9 +133,7 @@ export default [
     strip: ["Pick Zn", "Read the table", "Keep as layer"],
     summary: "Combines each hole's assays into composites of one length: each the length-weighted average of the samples it covers.",
     more: "Composites never cross a change of the chosen domain layer, and one without enough real assay data (the minimum coverage) is not reported. Standards, blanks and duplicates are left out unless ticked; pXRF readings are always left out.",
-    notFor: [
-      "It does not change the assays: it makes a composites table, which Estimation and the grade shell can use.",
-    ],
+    notFor: [],
     fields: [
       { name: "Also composite:", what: "Other elements composited on the same windows, in one table. (Data step.)", more: "How to choose: The elements you report or estimate together. A window with a value for another element but none for the first is in the table, not in the layer Keep as a layer makes; the message counts them." },
       { name: "Composite length (m)", gist: "commonest sample length", what: "Each composite's length; the window names the commonest sample length.", more: "How to choose: That length, or a multiple that fits your bench or block size." },
@@ -143,7 +141,7 @@ export default [
       { name: "Honour domain", what: "A domain layer whose boundaries a composite never crosses.", more: "How to choose: The domain you will estimate by; none runs collar to end." },
       { name: "High-grade cap", what: "A top cut: cuts a raw sample back to this grade before averaging.", more: "How to choose: From the probability plot (Grade statistics), not another deposit's number." },
       { name: "Weight grades by", what: "Length, or length × density (shown when the project has densities).", more: "How to choose: Length × density where density varies a lot (massive sulphide). A sample with no density takes the others' mean; the composite's limits do not change, only its grade. The result says the weighting and how many composites had no density." },
-      { name: "Short end piece", gist: "keep, add above, drop", what: "The short last piece of a hole or domain: Keep, Add to the composite above, or Drop.", more: "How to choose: Keep to show every metre; Add above for equal support; Drop knowing the metres go." },
+      { name: "Short end piece", gist: "keep, add above, drop", what: "The short last piece of a hole or domain: Keep, Add to the composite above, or Drop.", more: "How to choose: Keep to show every metre; Add above for equal support; Drop when you accept losing those metres." },
       { name: "Keep as a layer in the project", what: "Adds the composites as a numeric layer that Estimation and the shells can read. (Result step; Export composites (CSV) writes the table.)", more: "How to choose: To carry exactly these composites on." },
     ],
     warnings: [
@@ -248,6 +246,7 @@ export default [
       ],
     },
     related: ["downhole-compositing", "best-intercepts", "qaqc"],
+    tutorial: "find-anomalies",
   },
   {
     id: "qaqc",
@@ -314,7 +313,7 @@ export default [
       "Read the number of ties on Ties, then press Next.",
       "Fit a line, then press the Write button to add the levelled column.",
     ] },
-    related: ["import-surface-samples", "grade-statistics"],
+    related: ["import-surface-samples", "survey-planner", "grade-statistics"],
   },
   {
     // TASKS.csv #4042 — a user asked for "automated identification of stream sampling locations based on a DEM": it is here
@@ -346,6 +345,6 @@ export default [
       "Press Show on the map.",
       "Export GPX for the GPS, or the field sheet to print. For stream sites, load a terrain first (Maps > Terrain), then choose Stream sites.",
     ] },
-    related: ["terrain", "import-surface-samples"],
+    related: ["import-surface-samples", "level-surveys", "qaqc", "terrain"],
   },
 ];

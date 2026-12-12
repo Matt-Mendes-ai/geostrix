@@ -143,7 +143,7 @@ export default [
         "The notice says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.",
       ],
     },
-    related: ["import-drillholes", "data-qc"],
+    related: ["import-drillholes", "qaqc", "grade-statistics", "data-qc"],
   },
   {
     // TASKS.csv #4466 / #4348 (the manual review): the Basic-tools button Surface samples had no page, though Level surveys, the Survey planner and the gridding pages start from it
@@ -236,7 +236,7 @@ export default [
         "Switch to All tools, then press StrixViewer > Measure & check > Data QC, and read the Specific gravity lines.",
       ],
     },
-    related: ["import-drillholes", "data-qc"],
+    related: ["import-drillholes", "grade-tonnage", "data-qc"],
   },
   {
     id: "data-qc",
@@ -278,6 +278,7 @@ export default [
         "Export CSV saves the list.",
       ],
     },
-    related: ["import-drillholes", "import-assays", "import-density"],
+    related: ["import-drillholes", "import-assays", "view-basics", "terrain"],
+    tutorial: "import-your-files",
   },
 ];

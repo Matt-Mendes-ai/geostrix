@@ -81,7 +81,7 @@ export default [
         "Press Open section: the section window opens.",
       ],
     },
-    related: ["section-window", "slice-series", "slice-3d", "planned-drillholes", "explicit-surface", "section-correlation"],
+    related: ["section-window", "slice-series", "slice-3d", "planned-drillholes"],
   },
   {
     id: "slice-series",
@@ -152,7 +152,7 @@ export default [
         "Switch to Horizontal (level plan) to step down level by level.",
       ],
     },
-    related: ["section-window", "section-by-coordinates", "slice-series", "block-models", "voxel-ranges"],
+    related: ["section-window", "section-by-coordinates", "slice-series"],
   },
   {
     id: "unit-polygons",

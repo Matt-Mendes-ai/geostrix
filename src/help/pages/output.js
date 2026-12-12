@@ -88,7 +88,7 @@ export default [
     instead: [{ text: "Per hole", to: "Plan view", page: "maps-plan-view" }],
     keys: ["What", "How"],
     summary: "Interpolates one element of the surface samples onto a regular grid, saved as a raster you can map and view.",
-    more: "Trace elements are lognormal, so log10 is the default for ppm and ppb. IDW leaves bullseyes on lone highs; minimum curvature is smooth but can overshoot (tension 1 does not); natural neighbour does not overshoot; the spline (Python engine) fits block medians and can overshoot. Blank fields take the sample spacing. The grid is in Maps > GeoTIFF / GXF and in StrixViewer.",
+    more: "Trace elements are lognormal, so log10 is the default for ppm and ppb. IDW leaves rings around a lone high value; minimum curvature is smooth but can overshoot (tension 1 does not); natural neighbour does not overshoot; the spline (Python engine) fits block medians and can overshoot. Blank fields take the sample spacing. The grid is in Maps > GeoTIFF / GXF and in StrixViewer.",
     notFor: [],
     fields: [
       { name: "What", gist: "element, medium", what: "The element and the medium, and whether to interpolate log10 of the values.", more: "How to choose: Log10 for ppm and ppb." },
