@@ -16605,5 +16605,9 @@
   "Green: eTh": "Vert : eTh",
   "Blue: eU": "Bleu : eU",
   "White: all three high": "Blanc : les trois élevés",
-  "Dark: cover or water": "Sombre : couverture ou eau"
+  "Dark: cover or water": "Sombre : couverture ou eau",
+  "Decays, tau map, 1D models": "Décroissances, carte de tau, modèles 1D",
+  "Profiles down each hole": "Profils le long de chaque sondage",
+  "Conductivity with depth": "Conductivité en profondeur",
+  "A point survey to grid": "Un levé ponctuel à mailler"
 }

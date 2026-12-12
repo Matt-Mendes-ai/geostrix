@@ -28,7 +28,7 @@ import { logStops, SEQUENTIAL_ANCHORS, b64ToF32 } from "../lib/inversion.js"; //
 import { NO_VALUE, withPositionsValue } from "../lib/positionsOnly.js"; // TASKS.csv #3447
 import { SURVEY_METHODS, robustRange, SURVEY_METHOD_GROUPS, surveyKey } from "../lib/geophysSurveys.js";
 import { unitsForMethod, guessSurveyMethodFrom, diurnalApplies /* #1586 */, doorMismatch /* #4248 */, Z_MEANINGS, surveyStats, aglToElevation, surveyNameClashes, uniqueSurveyKey, renameSurvey, soleValueColumn /* #3319 */, eqsApplies /* #3321 */, methodWithHint /* #3400 */, replaceSurveyPoints, surveyExportRows } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590 // surveyExportRows: #1094 // TASKS.csv #451; replaceSurveyPoints #600
-import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, channelKey, withValueChannel, tickedChannels, ratioJobs, ratioOf } from "../lib/radiometricChannels.js"; // TASKS.csv #2395
+import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, channelKey, withValueChannel, tickedChannels, ratioJobs, ratioOf, valueColOrChannel } from "../lib/radiometricChannels.js"; // TASKS.csv #2395
 import { terrainElevationAt } from "../lib/inversion.js";
 import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #1709
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
@@ -1637,8 +1637,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   };
   const confirmStreamed = async () => {
     const p = xyzPending, st = p.stream;
-    if (!p.xCol || !p.yCol || !p.valueCol) { setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") }); return; }
-    const keep = [...new Set([p.xCol, p.yCol, p.zCol, p.valueCol, p.lineCol, p.fidCol, p.labelCol, p.sqCol, ...(p.channels || [])].filter(Boolean))]; // channels: #4241
+    const pValue = valueColOrChannel(p.valueCol, p.channels, p.channelPick); // #4619 — the first ticked channel when no Value is picked
+    if (!p.xCol || !p.yCol || !pValue) { setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") }); return; }
+    const keep = [...new Set([p.xCol, p.yCol, p.zCol, pValue, p.lineCol, p.fidCol, p.labelCol, p.sqCol, ...(p.channels || [])].filter(Boolean))]; // channels: #4241
     const label = tr("Reading {name}", { name: p.fileName });
     setXyzPending((q) => (q ? { ...q, streaming: true } : q));
     try {
@@ -1884,7 +1885,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (!xyzPending) return;
     if (xyzPending.batch) { confirmBatchXYZ(); return; } // #1329
     if (xyzPending.stream && !Array.isArray(streamedRows)) { confirmStreamed(); return; } // #1351 — read the whole file first, thinned
-    const { fileName, xCol, yCol, zCol, valueCol } = xyzPending;
+    const { fileName, xCol, yCol, zCol } = xyzPending;
+    const valueCol = valueColOrChannel(xyzPending.valueCol, xyzPending.channels, xyzPending.channelPick); // TASKS.csv #4619 — channels ticked, no Value picked: the first ticked channel
     const thinBy = !Array.isArray(streamedRows) && xyzPending.thin?.keepEvery > 1 ? xyzPending.thin.keepEvery : 1; // #3208
     const parsedRows = withPositionsValue(Array.isArray(streamedRows) ? streamedRows : everyNth(xyzPending.rows, thinBy), valueCol); // #3447 — positions only: every value 0
     if (thinBy > 1) streamNote = `${streamNote || ""}${tr(" Kept 1 in {n} of the file's {seen} readings.", { n: thinBy, seen: xyzPending.rows.length.toLocaleString() })}`;

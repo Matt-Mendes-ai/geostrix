@@ -36,7 +36,7 @@ test("#1966 pages are well formed: unique ids, a known area, the pane's own titl
     if (p.id !== "help-start" && !p.guide /* #3887: the First steps guide is no pane */) assert.equal(p.title, titleOf[p.id], `${p.id}: the title is the pane's own title`);
     assert.ok(typeof p.summary === "string" && p.summary.length > 60, `${p.id}: a summary`);
     for (const k of ["notFor", "fields", "warnings", "related"]) assert.ok(Array.isArray(p[k]), `${p.id}: ${k} is a list`);
-    assert.ok(p.fields.length >= 1 || ["help-start", "first-project", "your-own-files"].includes(p.id) || p.guide, `${p.id}: fields`); // #4336: the two walk-through pages have no settings
+    assert.ok(p.fields.length >= 1 || ["help-start", "first-project", "your-own-files", "em-surveys"].includes(p.id) || p.guide, `${p.id}: fields`); // #4336: the two walk-through pages have no settings; #4608: the EM chooser's four buttons are its chips
     for (const f of p.fields) assert.ok(f.name && f.what, `${p.id}: a field needs a name and what it means`);
     for (const w of p.warnings) assert.ok(w.says && (w.means || w.do), `${p.id}: a message needs its text and what it means or what to do`);
     assert.ok(p.guide || (Array.isArray(p.howto?.steps) && p.howto.steps.length >= 2), `${p.id}: a how-to`); // #3887: the guide is its own walk-through

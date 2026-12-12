@@ -52,3 +52,6 @@ export function withValueChannel(channels, pick, col) {
 // the ticked channels, in the list's order -> [{ col, method }]: every ticked column, a radiometric one or not (#2840: an added column
 // was dropped from a radiometric file's list)
 export const tickedChannels = (channels, pick) => channelMethods((channels || []).filter((c) => (pick || []).includes(c)));
+// TASKS.csv #4619 — the Value column a multi-channel import reads (the signal-quality floor, the despike): the one picked, else the first
+// ticked channel. Import used to refuse with no Value picked although the ticked channels are what it imports.
+export const valueColOrChannel = (valueCol, channels, pick) => valueCol || tickedChannels(channels, pick)[0]?.col || valueCol;

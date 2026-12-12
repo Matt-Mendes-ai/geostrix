@@ -16605,5 +16605,9 @@
   "Green: eTh": "الأخضر: eTh",
   "Blue: eU": "الأزرق: eU",
   "White: all three high": "الأبيض: الثلاثة عالية",
-  "Dark: cover or water": "الداكن: غطاء أو ماء"
+  "Dark: cover or water": "الداكن: غطاء أو ماء",
+  "Decays, tau map, 1D models": "منحنيات التضاؤل، خريطة tau، نماذج أحادية البعد",
+  "Profiles down each hole": "مقاطع على طول كل ثقب",
+  "Conductivity with depth": "الموصلية مع العمق",
+  "A point survey to grid": "مسح نقطي للتشبيك"
 }
