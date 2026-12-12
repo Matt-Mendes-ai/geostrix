@@ -28,6 +28,7 @@ import { sectionIntercepts, gradeBarAxis, gradeBarFrac, interceptKeyRows } from 
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { drawnZRange } from "../lib/sectionExtent.js"; // TASKS.csv #4315
+import { groundToFrame } from "../lib/sectionGround.js"; // TASKS.csv #4618
 import { edgeAt, edgeValue, outlineRect, EDGE_KEY, EDGE_CURSOR } from "../lib/sectionEdgeDrag.js"; // TASKS.csv #4316
 import { FIT, windowOf, normalize as normalizeZoom, zoomBy, panBy, plotFraction, zoomText, isFit, keepZoom, keptZoom, WHEEL_STEP, BUTTON_STEP } from "../lib/sectionZoom.js"; // TASKS.csv #4009 — the zoom
 import { lazyPart } from "../lib/lazyModal.jsx";
@@ -890,7 +891,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   // carry the axes, the grid and the ground (elevationProfileWide), so they read as section, not blank paper. Only while printing.
   const spanWide = printing && Number(printSpanM) > maxL - minL;
   if (spanWide) { const c = (minL + maxL) / 2; minL = c - printSpanM / 2; maxL = c + printSpanM / 2; }
-  const wideGround = spanWide && data.elevationProfileWide?.length > 1 ? data.elevationProfileWide.filter((p) => p.d >= minL && p.d <= maxL) : null;
+  const wideGround = spanWide && data.elevationProfileWide?.length > 1 ? groundToFrame(data.elevationProfileWide, minL, maxL) : null; // #4618: to the frame's edges
   const groundPts = wideGround && elevationProfile?.length > 1 ? [...wideGround.filter((p) => p.d < elevationProfile[0].d), ...elevationProfile, ...wideGround.filter((p) => p.d > elevationProfile[elevationProfile.length - 1].d)] : elevationProfile; // the fine profile between A and B
   contacts.forEach((c) => c.points.forEach((p) => { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }));
   // TASKS.csv #112 — elevation profile from SRTM. Fold the topographic profile into the same
