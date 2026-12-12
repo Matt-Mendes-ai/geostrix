@@ -1,4 +1,4 @@
-// TASKS.csv #4321 — the tutorials (eight, #4420: find-anomalies became two) of the user manual. Each was walked through in a test copy of GeoStrix (the screenshots in website/help/img are from that
+// TASKS.csv #4321 — the tutorials (thirteen: eight from #4420, where find-anomalies became two, and five more from #4427) of the user manual. Each was walked through in a test copy of GeoStrix (the screenshots in website/help/img are from that
 // walk-through: WebP, 1344 px wide, taken by scripts/drive-electron.mjs shot x.webp with CDP_SHOT_SCALE=0.7).
 // The English text is the key of the translations in scripts/manual/locales/*.json (test/manual4321.test.mjs fails on a missing one).
 // Only data we may ship is used: Macpass (with its credit line), the synthetic six-hole files, and two Western Australian samples (CC BY 4.0).
@@ -7,6 +7,9 @@
 import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
 
 const CENTURY_CREDIT = "Drillhole and soil data from the Geological Survey of Queensland, Whole of Queensland Geochemistry databases, 2024 release (company report CR 24817), © State of Queensland, licensed under Creative Commons Attribution 4.0. Magnetic grid: Geoscience Australia, Total Magnetic Intensity (TMI) Grid of Australia 2019, 80 m, © Commonwealth of Australia, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; neither the State of Queensland nor Geoscience Australia endorses GeoStrix.";
+const ROUYN_CREDIT = "Geology, structures and drillhole traces from SIGEOM, Ministère des Ressources naturelles et des Forêts, Gouvernement du Québec, licensed under Creative Commons Attribution 4.0 (the coordinates are indicative). Terrain: Canadian Digital Elevation Model, Natural Resources Canada, contains information licensed under the Open Government Licence – Canada. Neither government endorses GeoStrix.";
+const EDINBURGH_CREDIT = "Drillhole and geochemistry data from the Geological Survey of Queensland, open-file company report CR 58516 (Cleveland Minerals Pty Ltd, 2009), © State of Queensland, licensed under Creative Commons Attribution 4.0. Converted and trimmed by GeoStrix; the State of Queensland does not endorse GeoStrix.";
+const BLAKE_CREDIT = "Gravity stations and the Bouguer grid from Natural Resources Canada, Geological Survey of Canada, Compilation - Blake River, QC, 100 m. Contains information licensed under the Open Government Licence – Canada. The Government of Canada does not endorse GeoStrix.";
 const WA_CREDIT = "Drillhole data from the WAMEX database, © State of Western Australia (Department of Energy, Mines, Industry Regulation and Safety) 2024, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; the department does not endorse GeoStrix.";
 
 export const TUTORIALS = [
@@ -15,6 +18,9 @@ export const TUTORIALS = [
     title: "Install GeoStrix and open a sample",
     lead: "From the installer to a drilled project on screen.",
     sample: "Sample: Macpass.",
+    need: "A Windows computer with internet. The Macpass sample comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t1-opened.webp", text: "A drilled project on screen." },
     credit: MACPASS_CREDIT,
     steps: [
       { text: "Go to geostrix.com and press Download for Windows. The installer is about 240 MB." },
@@ -33,6 +39,9 @@ export const TUTORIALS = [
     title: "Bring in your own drillhole files",
     lead: "Load collars, surveys, logs and assays from CSV files.",
     sample: "Sample: six made-up holes, as five CSV files. They are for testing, not real data.",
+    need: "The five practice files, from the zip in step 1.",
+    minutes: 15,
+    get: { shot: "t2-assays-loaded.webp", text: "Collars, logs and assays in one project." },
     steps: [
       { text: "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.", file: { href: "files/geostrix-practice-files.zip", label: "Download the practice files (zip, 5 files)" }, shot: "t2-new.webp", alt: "The top bar of GeoStrix, with New ringed." },
       { text: "Press Collars in the sidebar and pick collars.csv. GeoStrix guesses the columns and shows a preview. Check Hole ID, Easting, Northing and Elevation.", shot: "t2-columns.webp", alt: "The Import collars window, with the column mapping ringed." },
@@ -51,6 +60,9 @@ export const TUTORIALS = [
     title: "Look at the holes in 3D and read a strip log",
     lead: "Colour the holes by a grade, then read one hole as a log.",
     sample: "Sample: the project from tutorial 2.",
+    need: "The project from tutorial 2.",
+    minutes: 10,
+    get: { shot: "t3-striplog.webp", text: "The strip log of one hole." },
     steps: [
       { text: "Open the StrixViewer tab. Drag with the left mouse button to turn the holes. Scroll to zoom. Top, Bottom and Fit set the view.", shot: "t3-views.webp", alt: "The view buttons Top, Bottom and Fit, with Top ringed." },
       { text: "Under Assays in the sidebar, press Au. The holes are coloured by gold grade, and a legend shows the classes.", shot: "t3-colour.webp", alt: "The sidebar with Au chosen under Assays, and the holes coloured by gold grade with a legend." },
@@ -67,6 +79,9 @@ export const TUTORIALS = [
     title: "Cut a section and export a Layout sheet",
     lead: "Draw a section across the holes and put it on a page.",
     sample: "Sample: the project from tutorial 2.",
+    need: "The project from tutorial 2.",
+    minutes: 10,
+    get: { shot: "t4-layout.webp", text: "A cross-section on a page, ready to export as PDF." },
     steps: [
       { text: "On StrixViewer, press Top, then Draw section. A hint says to click the two ends of the section.", shot: "t4-draw.webp", alt: "The plan view with the hint to click the two ends of the section." },
       { text: "Click one end of the line, then the other, across the holes.", shot: "t4-plan.webp", alt: "The plan view with the two ends of the section marked 1 and 2, across the holes." },
@@ -83,6 +98,9 @@ export const TUTORIALS = [
     title: "Make a grade shell from your drilling",
     lead: "Make a gold shell from the assays in one step.",
     sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 5,
+    get: { shot: "t5-built.webp", text: "A gold shell around the holes." },
     credit: WA_CREDIT,
     steps: [
       { text: "Press New. On the 3D view, choose WA lode gold and press Open WA lode gold. It has 66 holes with logs and gold assays.", shot: "t5-sample.webp", alt: "The list of sample projects, with WA lode gold chosen and Open WA lode gold ringed." },
@@ -101,6 +119,9 @@ export const TUTORIALS = [
     title: "Read the grades and the best intercepts",
     lead: "Grade statistics, then the intercepts of each hole.",
     sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t6-cutoffs.webp", text: "Grade statistics and a ranked list of intercepts." },
     credit: WA_CREDIT,
     steps: [
       { text: "With WA lode gold open, go to Geochem and press Grade stats.", shot: "t6-gradestats.webp", alt: "The Geochem ribbon, with Grade stats ringed." },
@@ -117,6 +138,9 @@ export const TUTORIALS = [
     title: "Combine evidence on a map",
     lead: "Score the ground from soil samples, on a map you can read.",
     sample: "Sample: Century.",
+    need: "The Century sample, which comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t6-map.webp", text: "A map of the evidence over the soil lines." },
     credit: CENTURY_CREDIT,
     steps: [
       { text: "Press New. On the 3D view, choose Century and press Open Century. It has 37 holes, 730 soil samples and a magnetic grid." },
@@ -134,6 +158,9 @@ export const TUTORIALS = [
     title: "Plan a drillhole",
     lead: "Start a planned hole from a collar, check it against the drilling, and export it.",
     sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 8,
+    get: { shot: "t7-view.webp", text: "A planned hole, checked against the drilling and ready to export." },
     credit: WA_CREDIT,
     steps: [
       { text: "With WA lode gold open, go to Targeting and press Planned holes. The pane has three steps: Collar, Direction and Holes." },
@@ -146,5 +173,106 @@ export const TUTORIALS = [
     ],
     done: "You have a planned hole, checked against the drilling and ready to export.",
     related: ["planned-drillholes", "drill-program", "undrilled-zones"],
+  },
+  {
+    id: "terrain-and-map",
+    title: "Add terrain and a map",
+    lead: "Shade a terrain, then read the geology and the drillhole traces on it.",
+    sample: "Sample: Rouyn-Noranda.",
+    need: "The Rouyn-Noranda sample, which comes with GeoStrix.",
+    minutes: 8,
+    get: { shot: "t9-opened.webp", text: "The geology draped over a shaded terrain, with the drillhole traces." },
+    credit: ROUYN_CREDIT,
+    steps: [
+      { text: "Press New. On the 3D view, type Rouyn in the search box, choose Rouyn-Noranda and press Open Rouyn-Noranda. It has a 7 km block of geology, 299 structures, 280 historical drillhole traces and a terrain.", shot: "t9-sample.webp", alt: "The sample list searched for Rouyn, with the search box and Open Rouyn-Noranda numbered 1 and 2." },
+      { text: "Go to Maps and press Terrain. The panel lists where the ground can come from: a download, a DEM file, points or contours, or this project's own samples and collars. This sample already has one, a Canadian elevation model of 330 × 304 cells.", shot: "t9-terrain.webp", alt: "The Maps tab with the Terrain button ringed and the terrain panel open." },
+      { text: "In the terrain card, open Hillshade, slope, aspect…, choose Multidirectional hillshade and press Generate. The note under the button gives the vertical exaggeration it chose from the slopes: here 4.1×.", shot: "t9-hillshade.webp", alt: "The Hillshade, slope, aspect panel with the Product box and Generate, which is ringed." },
+      { text: "Go back to StrixViewer. The geology is draped over the shaded terrain, and the drillhole traces stand on it.", shot: "t9-opened.webp", alt: "A 3D view of the geology map draped over a shaded terrain, with drillhole traces." },
+      { text: "In the sidebar, Rasters & Terrain lists the terrain and the shading, which are managed under Maps. Map layers lists the geology, 316 polygons. The eye beside a layer shows or hides it.", shot: "t9-layers.webp", alt: "The sidebar, with the Geology map layer ringed." },
+      { text: "Press the eye beside Geology to hide it. The shaded ground is what is left. Press it again to bring the geology back.", shot: "t9-ground.webp", alt: "The 3D view with the geology hidden, showing the shaded ground and the drillhole traces." },
+    ],
+    done: "You have a shaded terrain with a geology map and drillhole traces on it. Colours, labels and draping for each layer are set on the Maps tab.",
+    related: ["terrain", "geology-map", "maps-plan-view"],
+  },
+  {
+    id: "check-your-data",
+    title: "Check your data",
+    lead: "Find the problems in the drilling and the assays before anyone relies on them.",
+    sample: "Sample: Edinburgh Park.",
+    need: "The Edinburgh Park sample, which comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t10-standards.webp", text: "The lab's standard on a control chart, with its limits." },
+    credit: EDINBURGH_CREDIT,
+    steps: [
+      { text: "Press New. On the 3D view, choose Edinburgh Park and press Open Edinburgh Park. Switch to All tools, then press StrixViewer > Measure & check > Data QC. The dialog counts errors, warnings and notes: here 0, 7 and 15. Read the errors first, then the warnings.", shot: "t10-counts.webp", alt: "The Data QC counts, with the Warnings box ringed." },
+      { text: "Press Show beside a group to list its items, worst first. The first is a warning: two Alteration intervals in one hole overlap, 18–52 m and 29–52 m. Table opens the rows, Find shows the hole, and Checked marks the item as reviewed; the mark is saved in the project.", shot: "t10-issues.webp", alt: "A group of Data QC items, with the Find button of the first one ringed." },
+      { text: "The Limits step sets what counts as a problem: the density range, outside which a density is left out of the tonnage mean, and the dogleg over 30 m. Change one and press Re-run.", shot: "t10-limits.webp", alt: "The Limits step, with the Density range and the Dogleg box ringed." },
+      { text: "Close the dialog, go to Geochem and press Analyze > QAQC. The first step counts the control samples it found in the assays: here 28 standards, no blanks and 28 duplicates, among 832 intervals.", shot: "t10-qaqc-counts.webp", alt: "The QAQC Data step, with the counts of intervals, standards, blanks and duplicates ringed." },
+      { text: "Press Next to Standards. Choose a standard, here OREAS 44P with five results. Its results are plotted in sample-id order against its own mean ± 2 and 3 SD. If you have the certificate, enter its mean and SD to use its limits. A point outside the limits is flagged.", shot: "t10-standards.webp", alt: "The control chart of the standard OREAS 44P, with the chart ringed." },
+      { text: "Press Next twice, to Duplicates. It says how many pairs are within their limit: here 13 of 28, 46 %. RPD % is each pair's relative percent difference, and the pairs beyond their limit are shaded red. QAQC judges the samples and corrects nothing: a failure goes back to the lab.", shot: "t10-duplicates.webp", alt: "The Duplicates step, with the count of pairs within their limit and the RPD % column ringed." },
+    ],
+    done: "You have read the checks on the drilling and on the lab's control samples. Correct what Data QC found in the source files and import them again; QAQC changes nothing in the data.",
+    related: ["data-qc", "qaqc"],
+  },
+  {
+    id: "set-up-rock-layers",
+    title: "Set up a rock-layer model",
+    lead: "Use the modelling guide to stack the rocks, and read what GeoStrix checks before it builds.",
+    sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 10,
+    get: { shot: "t11-rocks.webp", text: "What the guide found in the logs, before anything is built." },
+    credit: WA_CREDIT,
+    steps: [
+      { text: "Press New. On the 3D view, choose WA lode gold and press Open WA lode gold. Switch to All tools, then press StrixViewer > Model > Start here. A strip of seven dots runs along the top of the guide. Step 2, Area and detail, says the holes fall in 11 clusters and to start with the biggest, 46 holes.", shot: "t11-guide.webp", alt: "The guide's strip of seven steps, ringed, above the card for step 2, Area and detail." },
+      { text: "Press the third dot, Rocks and order. The guide reports what it found in the logs: a rock logged inside another one, rare codes under 1 % of the metres, and rocks that return in 63 of 66 holes. Press Strat. stack to open the stratigraphic stack.", shot: "t11-rocks.webp", alt: "The Rocks and order card, with the Strat. stack button ringed." },
+      { text: "In the panel, press Add all…, then Add 10 units. Codes under 1 % of the logged metres are left out. The units are listed youngest first, in the order the holes show.", shot: "t11-units.webp", alt: "The list of units in the stratigraphic stack, with the first unit ringed." },
+      { text: "Press Next twice: the second step asks about faults that offset the units, and you can leave it empty. Under How do the units lie?, choose Folded or steep and Conformable, then press Build stack (10 units). It asks which cluster to model; choose the first, 46 holes.", shot: "t11-method.webp", alt: "The Method step, with Folded or steep and Conformable chosen and Build stack (10 units) ringed." },
+      { text: "Before it builds, GeoStrix checks the stack against the holes. It says the order does not match the holes: one unit is logged above another in 27 of the 39 holes that have both. Choose Use the holes' order.", shot: "t11-order.webp", alt: "A dialog saying the stack's order does not match the holes, with Use the holes' order ringed." },
+      { text: "A second dialog says a unit returns after another in 42 of 46 holes, so surfaces will cut through alternating units, and that a vein or a closed body models them better. It is a warning, not an error. Press OK to go on.", shot: "t11-warn.webp", alt: "A dialog warning that units return after one another in the holes, with OK ringed." },
+      { text: "The last dialog estimates the run: about 10 minutes, and 0.6 GB of memory. Fewer units, a smaller Model area or a lower Resolution in Model settings shorten it. Press Cancel to stop here, or OK to wait for the model.", shot: "t11-estimate.webp", alt: "The run-time estimate dialog, with Cancel ringed." },
+    ],
+    done: "You have set up a rock-layer model and read the three checks before the build. Nothing is built until you press OK, and a build can be cancelled on the status bar.",
+    related: ["guided-model", "stratigraphic-stack", "model-settings"],
+  },
+  {
+    id: "grid-a-survey",
+    title: "Grid a survey",
+    lead: "Turn gravity stations into a grid, and compare it with a published one.",
+    sample: "Sample: Blake River.",
+    need: "The Blake River sample, which comes with GeoStrix.",
+    minutes: 8,
+    get: { shot: "t12-view.webp", text: "A gravity grid made from the stations, over the stations." },
+    credit: BLAKE_CREDIT,
+    steps: [
+      { text: "Press New. On the 3D view, choose Blake River and press Open Blake River. It has no drillholes: 7,810 gravity stations and the Geological Survey of Canada's published Bouguer grid. Go to Geophysics and press Point survey. The survey is listed with its points, all with elevation, and its range in mGal.", shot: "t12-survey.webp", alt: "The Surveys loaded card for the Blake River gravity stations, with the point count and the range ringed." },
+      { text: "Press Next twice, to Grid. The method is IDW, a quick look at the trend and the coverage, not a geostatistical grid. The cell size starts at 200 m, between a quarter and a half of the median station spacing, 432.5 m. Press Generate raster.", shot: "t12-grid.webp", alt: "The Grid step, with the Cell size box and Generate raster ringed." },
+      { text: "The notice says what was made: 71,816 of 120,175 cells have a value. Cells more than 865 m from a station, twice the median spacing, are left empty.", shot: "t12-result.webp", alt: "The notice after gridding, ringed, with the number of cells that have a value." },
+      { text: "The grid is in the 3D view, over the stations. It follows them: where they run in lines, the grid reaches out to 865 m either side.", shot: "t12-view.webp", alt: "A 3D view of the gridded gravity over the stations." },
+      { text: "In StrixViewer, Rasters & Terrain lists the grid you made, blanked beyond 865 m, and the published one from the Geological Survey of Canada, on 100 m cells.", shot: "t12-rasters.webp", alt: "Rasters & Terrain, with the published grid and the grid you made ringed 1 and 2." },
+      { text: "Press the eye beside your grid to hide it. The published grid is left: it fills the block and does not follow the station lines. Press the eye again to compare.", shot: "t12-published.webp", alt: "The published Bouguer grid on its own, over the stations." },
+    ],
+    done: "You have gridded a point survey and compared the result with a published grid. For derivatives, grid with minimum curvature instead: the derivatives of an IDW grid show a bull's-eye at each station.",
+    related: ["point-survey", "gravity", "mag-grav-inversion"],
+  },
+  {
+    id: "send-it-on",
+    title: "Send it to another program",
+    lead: "Choose the export that suits Leapfrog, Micromine, Datamine, QGIS, a CAD program or Google Earth.",
+    sample: "Sample: WA lode gold.",
+    need: "The WA lode gold sample, which comes with GeoStrix.",
+    minutes: 6,
+    get: { shot: "t13-menu.webp", text: "The Export menu, with a file for each kind of program." },
+    credit: WA_CREDIT,
+    steps: [
+      { text: "With WA lode gold open, switch to All tools, then press StrixViewer > Output > Export. The menu has two blocks, the collars as points and the hole traces as 3D lines, each in four formats. The last line exports the tables.", shot: "t13-menu.webp", alt: "The Export button, ringed, above the menu of export formats." },
+      { text: "For Leapfrog, Micromine, Datamine or a database, press Export all drillhole tables (.zip of CSV)…. You get one CSV for each table, with the collars, the survey, each log and the assays, and provenance.txt. Read provenance.txt before you map the columns: it gives the coordinate system and the dip convention.", shot: "t13-tables.webp", alt: "The Export menu with Export all drillhole tables (.zip of CSV)… ringed." },
+      { text: "For QGIS or another GIS, press Export GeoPackage (.gpkg)… under the traces, or under the collars for the points. Choose a GeoPackage when your field names are long: a Shapefile cuts them at ten characters.", shot: "t13-gis.webp", alt: "The Export menu with Export GeoPackage (.gpkg)… under the traces ringed." },
+      { text: "For a CAD or modelling program that wants geometry only, press Export DXF (.dxf)… or Export GOCAD (.vs / .pl)…. The coordinate system is written in a comment line.", shot: "t13-cad.webp", alt: "The Export menu with Export DXF (.dxf)… under the traces ringed." },
+      { text: "Two more buttons sit in the bar at the top. Export PDF (1) writes the Layout pages as a vector PDF. KMZ (2) writes the project for Google Earth, and needs a coordinate system, not a local grid.", shot: "t13-topbar.webp", alt: "The top bar, with the Export PDF and KMZ buttons ringed 1 and 2." },
+      { text: "For the file that Leapfrog, Micromine and Datamine exchange, use File > Export Project as OMF (.omf)…. It holds the drillholes, surfaces and block models, with numbers only. Read the message it shows: it lists what was saved and the coordinate system to set in the other program, because an OMF carries none." },
+    ],
+    done: "You know which export goes to which program. Open the first file in the other program and check one hole and one assay against StrixViewer before you rely on it.",
+    related: ["export-formats", "omf", "block-models"],
   },
 ];
