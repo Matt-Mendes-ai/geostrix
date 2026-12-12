@@ -137,6 +137,6 @@ export default [
         "Add a title block and a scale bar, then Export PDF.",
       ],
     },
-    related: ["layout", "map-layers", "boundaries", "claims"],
+    related: ["layout", "coordinates", "boundaries", "claims"],
   },
 ];

@@ -10,9 +10,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("(1) no Help page calls the outcrop symbol size a 'disc size': the interface says Symbol size", () => {
   for (const p of PAGES) assert.doesNotMatch(JSON.stringify(p), /disc size/i, p.id);
-  const ml = pageById("map-layers");
+  const ml = pageById("outcrop-structures");
   assert.ok(ml.fields.some((f) => /Symbol size/.test(f.name)));
-  assert.ok(searchPages("symbol size").some((r) => (r.page || r).id === "map-layers"), "search finds it by the interface's word");
+  assert.ok(searchPages("symbol size").some((r) => (r.page || r).id === "outcrop-structures"), "search finds it by the interface's word");
   assert.match(read("../src/components/SurfaceMappingPanel.jsx"), /tr\("Symbol size"\)/, "the label the page now names");
 });
 

@@ -16542,5 +16542,6 @@
   "z ignored": "z ignorado",
   "z is the ground": "z é o terreno",
   "z is the sensor": "z é o sensor",
-  "Misfit": "Desajuste"
+  "Misfit": "Desajuste",
+  "Coordinates (Project CRS, A layer, A file)": "Coordenadas (CRS do projeto, Uma camada, Um arquivo)"
 }

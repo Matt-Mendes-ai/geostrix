@@ -178,7 +178,7 @@ function SurfaceShellBlock() {
 }
 
 export const DIAGRAMS = { ...GEO_DIAGRAMS, workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable, sectionLine: SD.sectionLine, fenceLines: SD.fenceLines, slabPlan: SD.slabPlan, sectionWindow: SD.sectionWindow, assayFormats: GD.assayFormats, interceptAnatomy: GD.interceptAnatomy, compositeEnds: GD.compositeEnds, qaqcPanels: GD.qaqcPanels, levelSurveys: GD.levelSurveys, surveyPlanner: GD.surveyPlanner, polygonSteps: MD.polygonSteps, strikeDipSymbol: MD.strikeDipSymbol,
-  whichModel: M.WhichModel, modelArea: M.ModelArea, lithoGroups: M.LithoGroups, autoNumber: M.AutoNumber,
+  crsChoices: MP.crsChoices, outlineKinds: MP.outlineKinds, webServices: MP.webServices, claimBox: MP.claimBox, whichModel: M.WhichModel, modelArea: M.ModelArea, lithoGroups: M.LithoGroups, autoNumber: M.AutoNumber,
   implicitTop: M.ImplicitTop, erodeConformable: M.ErodeConformable, explicitPicks: M.ExplicitPicks, mapBlock: M.MapBlock,
   stereoCluster: M.StereoCluster, faultExtents: M.FaultExtents, veinWalls: M.VeinWalls, alterationHalo: M.AlterationHalo, geomlBand: M.GeomlBand,
   estimationSearch: M.EstimationSearch, gtPlanLong: M.GtPlanLong, blockCalc: M.BlockCalc, unsampledThree: M.UnsampledThree, variogramCurve: M.VariogramCurve };

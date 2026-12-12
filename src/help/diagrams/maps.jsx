@@ -1,5 +1,5 @@
 // TASKS.csv #4371 / #4486 / #4490 / #4491 / #4586 (the manual review, 2026-12-11) — drawn figures for the Maps pages, so the tools stop sharing one picture: the three
-// ways to fix a coordinate system (a table), a layer before and after Reproject, the kinds of outline file and how each is placed (a table), the two kinds of web
+// ways to fix a coordinate system (a table), the kinds of outline file and how each is placed (a table), the two kinds of web
 // service with the dialog's three steps, and a claim card beside claims in three states. Like the other Help diagrams (index.jsx): colours are the page's CSS
 // variables, sizes its font tokens, labels are tr() keys of a few words; the spatial ones are SVG in a dir="ltr" box and never mirror. The claim names and numbers are invented.
 import React from "react";
@@ -31,30 +31,6 @@ function CrsChoices() {
         <thead><tr><th style={th}>{tr("What is wrong")}</th><th style={th}>{tr("Use")}</th><th style={th}>{tr("What changes")}</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}><td style={td}>{r[0]}</td><td style={{ ...td, fontWeight: 600, whiteSpace: "nowrap" }}>{r[1]}</td><td style={td}>{r[2]}</td></tr>)}</tbody>
       </table>
-    </div>
-  );
-}
-
-// a layer far from the holes, an arrow, the same layer on them
-function CrsBeforeAfter() {
-  const holes = [[0, 0], [14, 6], [-12, 8], [6, -12], [-6, -8]];
-  const half = (cx, onHoles) => (
-    <g>
-      <rect x={cx - 100} y={20} width={200} height={130} rx={4} style={box} />
-      {holes.map((h, i) => <circle key={i} cx={cx + h[0] - (onHoles ? 0 : 50)} cy={85 + h[1]} r={3.2} style={{ fill: "var(--color-text)" }} />)}
-      <rect x={onHoles ? cx - 38 : cx + 28} y={onHoles ? 60 : 38} width={76} height={50} style={{ fill: "var(--color-accent)", opacity: 0.25, stroke: "var(--color-accent)" }} />
-    </g>
-  );
-  return (
-    <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 520 190" width="100%" aria-hidden="true">
-        {half(120, false)}{half(400, true)}
-        <Arrow x1={232} y1={85} x2={288} y2={85} />
-        <text x={260} y={72} textAnchor="middle" style={svgText()}>{tr("Reproject")}</text>
-        <text x={120} y={170} textAnchor="middle" style={muted()}>{tr("A zone off: far from the holes")}</text>
-        <text x={400} y={170} textAnchor="middle" style={muted()}>{tr("Lands on the holes")}</text>
-        <text x={30} y={40} style={muted()}>● {tr("holes")}</text>
-      </svg>
     </div>
   );
 }
@@ -135,4 +111,4 @@ function ClaimBox() {
   );
 }
 
-export const MAPS_DIAGRAMS = { crsChoices: CrsChoices, crsBeforeAfter: CrsBeforeAfter, outlineKinds: OutlineKinds, webServices: WebServices, claimBox: ClaimBox };
+export const MAPS_DIAGRAMS = { crsChoices: CrsChoices, outlineKinds: OutlineKinds, webServices: WebServices, claimBox: ClaimBox };
