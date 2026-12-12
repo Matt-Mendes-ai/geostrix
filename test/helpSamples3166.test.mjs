@@ -8,13 +8,13 @@ import { PAGES } from "../src/help/content.js";
 
 const menu = fs.readFileSync(new URL("../electron/main.js", import.meta.url), "utf8");
 
-test("only the IP and voxel-range how-tos name Woodjam or its ZTEM model (#4322)", () => {
+test("only the voxel-range how-to names Woodjam or its ZTEM model (#4322; #4559: DC / IP moved to the bundled Black Mountain)", () => {
   const named = PAGES.filter((p) => /Woodjam|ZTEM/.test(JSON.stringify(p))).map((p) => p.id).sort();
-  assert.deepEqual(named, ["dcip", "voxel-ranges"]);
+  assert.deepEqual(named, ["voxel-ranges"]);
 });
 
 test("every how-to's sample is one File > Open Sample Project lists, or the reader's own data", () => {
-  const offered = new Set(["Macpass zinc-lead-silver", "Blake River gravity", "Woodjam", "Harry", "Silvertip", "Perk-Rocky", "WA lode gold", "WA bedded iron", "Century", "Blake River", "Mount Raymond", "Edinburgh Park", "Rouyn-Noranda", "WA palaeochannel uranium"]);
+  const offered = new Set(["Macpass zinc-lead-silver", "Blake River gravity", "Osborne magnetics", "Black Mountain", "Carbo Creek", "Altia South", "Woodjam", "Harry", "Silvertip", "Perk-Rocky", "WA lode gold", "WA bedded iron", "Century", "Blake River", "Mount Raymond", "Edinburgh Park", "Rouyn-Noranda", "WA palaeochannel uranium"]); // #4403: the bundled Geophysics samples
   for (const name of offered) assert.ok(menu.includes(`L("${name}`) || menu.includes(name), `the menu offers ${name}`);
   for (const p of PAGES) {
     // the sample field also names outside data (a USGS release, a contractor's survey): the steps the reader follows are what is checked
@@ -32,6 +32,10 @@ test("the eight rewritten how-tos", () => {
   // #4322 — back on Woodjam: its ZTEM inversion, its IP lines
   assert.equal(byId["voxel-ranges"].howto.sample, "Woodjam");
   assert.match(byId["voxel-ranges"].howto.steps[2], /ZTEM inversion/);
-  assert.equal(byId.dcip.howto.sample, "Woodjam");
-  assert.match(byId.dcip.howto.steps[1], /109N/);
+  assert.equal(byId.dcip.howto.sample, "Black Mountain"); // #4559: bundled, its lines placed
+  assert.match(byId.dcip.howto.steps[2], /Lines in this project/);
+});
+
+test("#4403 no Geophysics walk-through needs a BC download sample", () => {
+  for (const p of PAGES.filter((x) => x.area === "Geophysics" || x.id === "terrain")) assert.doesNotMatch(JSON.stringify([p.howto, p.strip]), /Harry|Silvertip|Woodjam|Perk-Rocky/, p.id);
 });

@@ -46,7 +46,7 @@ export default [
         "For your own map, press Import map layer…, then select the .shp with its .dbf and .prj. The layer lands on your holes; if it lands far away, set Source CRS.",
       ],
     },
-    related: ["outcrop-structures", "model-from-map", "map-layers", "web-layers"],
+    related: ["outcrop-structures", "model-from-map", "web-layers"],
   },
   {
     id: "outcrop-structures",
@@ -92,6 +92,6 @@ export default [
         "Switch to All tools and press Stereonet: the poles to bedding plot as a girdle across the fold.",
       ],
     },
-    related: ["geology-map", "model-from-map", "structural-modelling", "map-layers"],
+    related: ["geology-map", "model-from-map", "structural-modelling", "web-layers"],
   },
 ];

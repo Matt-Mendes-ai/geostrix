@@ -33,7 +33,7 @@ test("Layout legend: Source, Size and Rows steps; the key's lines and title are 
 });
 
 test("Geochem calculated element: Formula and Name steps, Add is the primary, Cancel and the notes stay", () => {
-  assert.match(geochem, /<StepPane id="geochem-calc" helpPage="import-assays" label=\{tr\("Calculated element"\)\}/);
+  assert.match(geochem, /<StepPane id="geochem-calc" helpPage="calc-element" label=\{tr\("Calculated element"\)\}/);
   for (const k of ['key: "formula"', 'key: "name"']) assert.ok(geochem.includes(k), k);
   assert.match(geochem, /data-calc-add/);
   assert.match(geochem, /data-fine-tune="calc"/);
@@ -48,7 +48,7 @@ test("Geochem calculated element: Formula and Name steps, Add is the primary, Ca
 });
 
 test("Geochem soil grid: What and How steps, Grid to raster is the primary, a Result with the samples and cells", () => {
-  assert.match(grid, /<StepPane id="geochem-grid" helpPage="import-assays"/);
+  assert.match(grid, /<StepPane id="geochem-grid" helpPage="grid-element"/);
   for (const k of ['key: "what"', 'key: "how"']) assert.ok(grid.includes(k), k);
   assert.deepEqual(missing(grid, ["setDone", "Grid to raster"]), []);
 });
@@ -58,14 +58,15 @@ test("a pane with no header of its own has a ? at the end of its step bar, and t
   assert.match(sp, /openHelp\(helpPage\)/);
   assert.match(sp, /data-step-help=\{helpPage\}/);
   const { pageById } = await import("../src/help/content.js");
-  const layoutPage = pageById("layout"), assays = pageById("import-assays");
-  assert.ok(layoutPage && assays, "both pages exist");
+  const layoutPage = pageById("layout"), calcPage = pageById("calc-element"), gridPage = pageById("grid-element"); // #4332: Calc. element and Grid an element have their own pages
+  assert.ok(layoutPage && calcPage && gridPage, "the pages exist");
   const names = (p) => (p.fields || []).map((f) => f.name);
   for (const k of ["Viewport: View, Scale, Refresh", "Legend: Source, Size, Rows", "Drill plan: Frame, Holes, Colour", "Table: Rows, Columns, Text"]) assert.ok(names(layoutPage).includes(k), k);
-  for (const k of ["Calc. element: Formula, Name", "Grid an element to a raster: What, How"]) assert.ok(names(assays).includes(k), k);
+  for (const k of ["Formula", "Name"]) assert.ok(names(calcPage).some((n) => n.startsWith(k)), k);
+  for (const k of ["What", "How"]) assert.ok(names(gridPage).some((n) => n.startsWith(k)), k);
   assert.equal((layout.match(/helpPage="layout"/g) || []).length, 5, "the Layout inline panes");
-  assert.match(geochem, /id="geochem-calc" helpPage="import-assays"/);
-  assert.match(grid, /id="geochem-grid" helpPage="import-assays"/);
+  assert.match(geochem, /id="geochem-calc" helpPage="calc-element"/);
+  assert.match(grid, /id="geochem-grid" helpPage="grid-element"/);
 });
 
 test("the new strings are in every language", () => {

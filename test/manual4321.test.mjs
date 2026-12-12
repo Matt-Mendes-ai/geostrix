@@ -62,7 +62,7 @@ test("#4321 links inside the manual resolve (pages, anchors and screenshots)", a
 });
 
 test("#4321 tutorials: every screenshot exists, is a small WebP, and no restricted BC sample is used", () => {
-  assert.equal(TUTORIALS.length, 7);
+  assert.equal(TUTORIALS.length, 13);
   const ids = new Set(PAGES.map((p) => p.id));
   for (const t of TUTORIALS) {
     assert.ok(t.title && t.lead && t.sample && t.done && t.steps.length >= 5, `${t.id} is complete`);

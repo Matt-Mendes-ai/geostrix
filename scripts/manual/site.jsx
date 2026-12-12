@@ -217,7 +217,11 @@ function Tutorial({ t, L, i }) {
     <article className="tutorial" id={t.id}>
       <h1>{mt("Tutorial {n}", { n: i + 1 })}: {tt(t.title)}</h1>
       <p className="lead">{tt(t.lead)}</p>
-      {t.sample && <p className="note">{tt(t.sample)}{t.credit && <> <span lang="en" dir="auto">{t.credit}</span></>}</p>}
+      <dl className="strip3">
+        <div><dt>{mt("You need")}</dt><dd>{tt(t.need)}</dd></div>
+        <div><dt>{mt("Time")}</dt><dd>{mt("About {n} minutes", { n: t.minutes })}</dd></div>
+        <div><dt>{mt("You get")}</dt><dd><a href={shotPath(t.get.shot)}><img src={shotPath(t.get.shot)} alt={tt(t.get.alt || t.steps.find((x) => x.shot === t.get.shot)?.alt)} loading="lazy" decoding="async" /></a><span>{tt(t.get.text)}</span></dd></div>
+      </dl>
       <ol className="steps2">
         {t.steps.map((s, k) => (
           <li key={k}>
@@ -228,6 +232,7 @@ function Tutorial({ t, L, i }) {
         ))}
       </ol>
       {t.done && <p className="done">{tt(t.done)}</p>}
+      {t.credit && <p className="note credit"><b>{mt("Data credit")}.</b> <span lang="en" dir="auto">{t.credit}</span></p>}
       <p className="pager">{i > 0 && <a href={tutUrl(L, TUTORIALS[i - 1])}>← {mt("Previous tutorial")}</a>}{i > 0 && i < TUTORIALS.length - 1 ? " · " : ""}{i < TUTORIALS.length - 1 && <a href={tutUrl(L, TUTORIALS[i + 1])}>{mt("Next tutorial")} →</a>}</p>
       <Related ids={t.related} L={L} />
     </article>
@@ -360,7 +365,7 @@ const TERMS = [
   ["Draw a shape around grade above a cut-off", "Isosurface, grade shell, wireframe", "grade-shell"],
   ["Fill blocks with grades", "Grade estimate, block model", "grade-estimation"],
   ["Model rock units", "Geological model, implicit model", "guided-model"],
-  ["Add terrain and map layers", "Basemap, imagery, GIS layers", "map-layers"],
+  ["Add terrain and map layers", "Basemap, imagery, GIS layers", "terrain"],
   ["Print a page", "Plot layout, plot sheet", "layout"],
   ["Hand the model to another program", "Export: OMF, CSV, DXF", "export-formats"],
   ["Choose where to drill next", "Targeting, prospectivity", "evidence-overlay"],

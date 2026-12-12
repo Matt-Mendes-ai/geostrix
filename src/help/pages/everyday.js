@@ -101,7 +101,7 @@ export default [
     cautions: ["One hole only: between holes, draw a section."],
     strip: ["Open Macpass", "Log icon", "Fit", "Add to Layout"],
     summary: "A hole's log: depth down the page, logs as colour, density and assays as bars.",
-    more: "Open it from the strip-log icon at the end of a hole's row in the sidebar. Set the depth range to the interval of interest. For several holes side by side, use Several holes: Fence diagram in the strip log (also 3D Modelling > Fence diagram).",
+    more: "Open it from the strip-log icon at the end of a hole's row in the sidebar. Set the depth range to the interval of interest. For several holes side by side, use the Several holes: Fence diagram button in the strip log (also 3D Modelling > Fence diagram).",
     notFor: [],
     fields: [
       { name: "Fit", what: "Scales the depths drawn to fit the window.", more: "How to choose: Press it after setting a depth range." },
@@ -179,7 +179,7 @@ export default [
     tutorial: "find-anomalies",
     strip: ["Pick Zn", "Read the table", "Including at ≥"],
     summary: "Lists each hole's intersections above a cut-off, with an internal-dilution allowance; grades length-weighted, lengths downhole.",
-    more: "An intercept starts at a sample at or above the cutoff; core below the cutoff between two samples at or above it is included in one intercept when it is within the dilution allowance, and only while the result stays at or above the cutoff. A true width needs the structure's dip and dip direction. A top cut caps each sample's grade at the value you give, and the cut grade shows beside the uncut one; empty means uncut. Below-detection values are taken at half the detection limit. The unit you pick is shown here, in the Layout table and the CSV: type the cutoff in it, and the stored values do not change. Click a column heading to sort; the CSV and the Layout table follow that order.",
+    more: "An intercept starts at a sample at or above the cutoff; core below the cutoff between two samples at or above it is included in one intercept when it is within the dilution allowance, and only while the result stays at or above the cutoff. Lengths are downhole; a true width needs the structure's dip and dip direction. A top cut caps each sample's grade at the value you give, and the cut grade shows beside the uncut one; empty means uncut. Samples are read as stated: below-detection values are taken at half the detection limit. The unit you pick is shown here, in the Layout table and the CSV: type the cutoff in it, and the stored values do not change. Click a column heading to sort; the CSV and the Layout table follow that order.",
     notFor: [],
     fields: [
       { name: "Element", what: "The element the intercepts are cut on.", more: "How to choose: The metal you report; Also show averages the others." },
@@ -335,7 +335,7 @@ export default [
       { name: "Catchment from (km²)", what: "The smallest and largest catchment a site may sample.", more: "How to choose: Small enough that a source upstream still shows." },
       { name: "Numbering and QC inserts:", what: "Numbering sets the sample prefix and the order a crew walks; an insert adds a standard, blank or duplicate every N samples.", more: "How to choose: As your lab's QC program asks." },
     ],
-    warnings: [{ says: "Stream sites come from the terrain: load or fetch terrain over the area first, or build one offline from points or contours (Maps > Terrain).", do: "Load a terrain in Maps > Terrain." }],
+    warnings: [{ says: "Stream sites come from the terrain (a DEM): load or fetch terrain over the area first, or build one offline from points or contours (Maps > Terrain).", do: "Load a terrain in Maps > Terrain." }],
     howto: { sample: "Edinburgh Park", steps: [
       "File > Open Sample Project > Edinburgh Park, Queensland (23 drillholes, soils, IP, magnetics).",
       "Press Geochem > Analyze > Plan survey, then Soil grid.",
@@ -343,7 +343,7 @@ export default [
       "Set Line spacing (m) and Station spacing (m).",
       "Press Next: numbering, set the prefix and a QC insert, then press Next: plan to read the totals.",
       "Press Show on the map.",
-      "Export GPX for the GPS, or the field sheet to print. For stream sites, load a terrain first (Maps > Terrain), then choose Stream sites.",
+      "Export GPX for the GPS, or the field sheet to print. For stream sites, load a terrain (a DEM) first (Maps > Terrain), then choose Stream sites.",
     ] },
     related: ["import-surface-samples", "level-surveys", "qaqc", "terrain"],
   },
