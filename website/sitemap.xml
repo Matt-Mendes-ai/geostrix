@@ -163,6 +163,7 @@
   <url><loc>https://geostrix.com/help/maps/reproject-layer.html</loc></url>
   <url><loc>https://geostrix.com/help/maps/reproject-file.html</loc></url>
   <url><loc>https://geostrix.com/help/maps/geotiff-gxf.html</loc></url>
+  <url><loc>https://geostrix.com/help/maps/terrain.html</loc></url>
   <url><loc>https://geostrix.com/help/maps/maps-plan-view.html</loc></url>
   <url><loc>https://geostrix.com/help/layout.html</loc></url>
   <url><loc>https://geostrix.com/help/layout/layout.html</loc></url>
@@ -207,22 +208,21 @@
   <url><loc>https://geostrix.com/help/geochem/calc-element.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/downhole-logs.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/mt-soundings.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/fdem-1d.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/point-survey.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/terrain.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/magnetics.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/gravity.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/radiometrics.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/em-surveys.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/tem-lines.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/borehole-em.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/fdem-1d.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/mt-soundings.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/mag-grav-inversion.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/omf.html</loc></url>
+  <url><loc>https://geostrix.com/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/help/targeting/evidence-overlay.html</loc></url>
   <url><loc>https://geostrix.com/help/targeting/undrilled-zones.html</loc></url>
@@ -264,6 +264,7 @@
   <url><loc>https://geostrix.com/es/help/maps/reproject-layer.html</loc></url>
   <url><loc>https://geostrix.com/es/help/maps/reproject-file.html</loc></url>
   <url><loc>https://geostrix.com/es/help/maps/geotiff-gxf.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/maps/terrain.html</loc></url>
   <url><loc>https://geostrix.com/es/help/maps/maps-plan-view.html</loc></url>
   <url><loc>https://geostrix.com/es/help/layout.html</loc></url>
   <url><loc>https://geostrix.com/es/help/layout/layout.html</loc></url>
@@ -308,22 +309,21 @@
   <url><loc>https://geostrix.com/es/help/geochem/calc-element.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/downhole-logs.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/mt-soundings.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/fdem-1d.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/point-survey.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/terrain.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/magnetics.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/gravity.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/radiometrics.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/em-surveys.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/tem-lines.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/borehole-em.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/fdem-1d.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/mt-soundings.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/mag-grav-inversion.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/omf.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/es/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/es/help/targeting/evidence-overlay.html</loc></url>
   <url><loc>https://geostrix.com/es/help/targeting/undrilled-zones.html</loc></url>
@@ -365,6 +365,7 @@
   <url><loc>https://geostrix.com/pt-br/help/maps/reproject-layer.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/maps/reproject-file.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/maps/geotiff-gxf.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/maps/terrain.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/maps/maps-plan-view.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/layout.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/layout/layout.html</loc></url>
@@ -409,22 +410,21 @@
   <url><loc>https://geostrix.com/pt-br/help/geochem/calc-element.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/downhole-logs.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/mt-soundings.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/fdem-1d.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/point-survey.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/terrain.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/magnetics.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/gravity.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/radiometrics.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/em-surveys.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/tem-lines.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/borehole-em.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/fdem-1d.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/mt-soundings.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/mag-grav-inversion.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/omf.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/targeting/evidence-overlay.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/targeting/undrilled-zones.html</loc></url>
@@ -466,6 +466,7 @@
   <url><loc>https://geostrix.com/fr/help/maps/reproject-layer.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/maps/reproject-file.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/maps/geotiff-gxf.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/maps/terrain.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/maps/maps-plan-view.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/layout.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/layout/layout.html</loc></url>
@@ -510,22 +511,21 @@
   <url><loc>https://geostrix.com/fr/help/geochem/calc-element.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/downhole-logs.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/mt-soundings.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/fdem-1d.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/point-survey.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/terrain.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/magnetics.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/gravity.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/radiometrics.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/em-surveys.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/tem-lines.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/borehole-em.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/fdem-1d.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/mt-soundings.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/mag-grav-inversion.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/omf.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/targeting/evidence-overlay.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/targeting/undrilled-zones.html</loc></url>
@@ -567,6 +567,7 @@
   <url><loc>https://geostrix.com/ar/help/maps/reproject-layer.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/maps/reproject-file.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/maps/geotiff-gxf.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/maps/terrain.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/maps/maps-plan-view.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/layout.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/layout/layout.html</loc></url>
@@ -611,22 +612,21 @@
   <url><loc>https://geostrix.com/ar/help/geochem/calc-element.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/downhole-logs.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/mt-soundings.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/fdem-1d.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/block-models.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/mag-grav-inversion.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/point-survey.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/terrain.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/cell-budget.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geophysics/omf.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/magnetics.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/gravity.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/radiometrics.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/dcip.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/em-surveys.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/tem-lines.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/borehole-em.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/fdem-1d.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/mt-soundings.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/mag-grav-inversion.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/block-models.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/cell-budget.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/omf.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/targeting.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/targeting/evidence-overlay.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/targeting/undrilled-zones.html</loc></url>

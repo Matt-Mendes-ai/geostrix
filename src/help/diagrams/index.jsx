@@ -5,6 +5,7 @@
 // direction (Arabic reads them right to left); the spatial ones are SVG in a dir="ltr" box and never mirror. No screenshots.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { GEO_DIAGRAMS } from "./geophysics.jsx"; // TASKS.csv #4405 — the Geophysics tools' own pictures
 import { MAPPING_DIAGRAMS as MD } from "./mapping.jsx"; // TASKS.csv #4467, #4358 — Geological Mapping
 import { GEOCHEM_DIAGRAMS as GD } from "./geochem.jsx"; // TASKS.csv #4351 — the Geochem pages
 import { SECTION_DIAGRAMS as SD } from "./sections.jsx"; // TASKS.csv #4344 — the section pages
@@ -176,7 +177,7 @@ function SurfaceShellBlock() {
   );
 }
 
-export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable, sectionLine: SD.sectionLine, fenceLines: SD.fenceLines, slabPlan: SD.slabPlan, sectionWindow: SD.sectionWindow, assayFormats: GD.assayFormats, interceptAnatomy: GD.interceptAnatomy, compositeEnds: GD.compositeEnds, qaqcPanels: GD.qaqcPanels, levelSurveys: GD.levelSurveys, surveyPlanner: GD.surveyPlanner, polygonSteps: MD.polygonSteps, strikeDipSymbol: MD.strikeDipSymbol,
+export const DIAGRAMS = { ...GEO_DIAGRAMS, workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet, mouseKeys: GS.mouseKeys, dataCheck: GS.dataCheck, exportShort: GS.exportShort, exportTable: GS.exportTable, sectionLine: SD.sectionLine, fenceLines: SD.fenceLines, slabPlan: SD.slabPlan, sectionWindow: SD.sectionWindow, assayFormats: GD.assayFormats, interceptAnatomy: GD.interceptAnatomy, compositeEnds: GD.compositeEnds, qaqcPanels: GD.qaqcPanels, levelSurveys: GD.levelSurveys, surveyPlanner: GD.surveyPlanner, polygonSteps: MD.polygonSteps, strikeDipSymbol: MD.strikeDipSymbol,
   whichModel: M.WhichModel, modelArea: M.ModelArea, lithoGroups: M.LithoGroups, autoNumber: M.AutoNumber,
   implicitTop: M.ImplicitTop, erodeConformable: M.ErodeConformable, explicitPicks: M.ExplicitPicks, mapBlock: M.MapBlock,
   stereoCluster: M.StereoCluster, faultExtents: M.FaultExtents, veinWalls: M.VeinWalls, alterationHalo: M.AlterationHalo, geomlBand: M.GeomlBand,

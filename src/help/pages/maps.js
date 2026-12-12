@@ -297,4 +297,58 @@ export default [
     },
     related: ["project-crs", "map-layers", "terrain"],
   },
+  {
+    id: "terrain",
+    area: "Maps", // TASKS.csv #4419, #4560 — it opens from Maps > Terrain
+    title: "Terrain (SRTM / DEM)",
+    // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
+    line: "Fetches, imports or builds the project's one terrain; maps drape on it.",
+    picture: { diagram: "geoTerrainCanopy", alt: "A cross-section: the surface model runs over the tree tops in forest, and above the ground mined since, so a collar there sits below it." }, // TASKS.csv #4415
+    cautions: ["Copernicus: in forest it reads the canopy top.", "Collars above it: check the ground, do not move the collars."],
+    keys: ["Online source", "Fetch terrain for this area", "Import SRTM/DEM… / Replace terrain…"],
+    strip: ["Open Macpass", "Maps > Terrain", "Fetch terrain", "Hillshade"], // TASKS.csv #4403 — bundled; the fetch needs the internet
+    summary: "Fetches, imports or triangulates the project's one terrain: maps drape on it, and inversions use it to find the ground.",
+    more: "The terrain is fetched online for an area you draw, read from DEM GeoTIFF tiles, or triangulated from survey points or contour lines. It also places samples that have no elevation, and makes hillshade, slope, aspect, curvature and contours. It opens from the Maps tab. With no internet connection: import a DEM file, triangulate points or contours, or use Voxel / block models > Terrain from the model's top.",
+    notFor: [
+      "A new fetch or import replaces the terrain, after asking.",
+      "DEM files: GeoTIFF, .grd, .gxf or .ers grids, not .hgt.", // TASKS.csv #4562
+      "Images and geophysics grids: Maps > GeoTIFF / GXF.",
+      "Nothing is downloaded until you press Fetch terrain for this area.",
+    ],
+    fields: [
+      { name: "Online source", gist: "Copernicus (default), AWS, NRCan", what: "Copernicus GLO-30 (default): global ≈ 30 m, with forest. AWS Terrain Tiles: to ≈ 5 m, checked for cones. NRCan MRDEM-30: bare earth; HRDEM: 1 m lidar.", more: "How to choose: In Canada, MRDEM or HRDEM where forest cover matters. Fetching needs an internet connection.\n\nThe choices: Copernicus GLO-30 (≈ 30 m), the default, one consistent surface model (forest adds some metres; open ocean has no cells and stays no data; it shows the ground as it was in 2011-2015, so ground mined since reads lower than in older terrain, and older collars can sit above it); AWS Terrain Tiles (SRTM / CDEM blend), finer pixels, checked for isolated cones against Copernicus, best where you can check them against your collars; NRCan MRDEM-30 (Canada, bare earth); NRCan HRDEM lidar (Canada, where flown), MRDEM-30 elsewhere; Google GEM-15, bare earth or surface; its own model has straight steps on flat snow, ice and other low-texture ground, most in the surface band.\n\nRemembered on this computer. A terrain already in the project keeps the source it was fetched from." },
+      { name: "Terrain detail", what: "Nodes along the terrain's longer side, for the next fetch or import.", more: "How to choose: Standard on a modest computer; High for a small, steep property. High and Very high are adaptive: more triangles where the ground is rough. Standard (200 nodes), High (513), Very high (1,025) or Full (2,049). A note under it gives the memory and project-file cost. More nodes help only when the source is fine enough to give them." },
+      { name: "Fetch terrain for this area", gist: "pick an area first", what: "Pick an area on a map and fetch elevation for it — no manual download needed", more: "How to choose: Draw past your surveys: an inversion mesh reaches beyond the stations. The map opens around the drillholes (or the terrain or map layers when there are none). The project needs its coordinate system first. Public elevation data, no account needed. The result says the source pixel size and the node spacing it was resampled to." },
+      { name: "Import SRTM/DEM… / Replace terrain…", gist: "GeoTIFF, .grd, .gxf, .ers; tiles merged", what: "Reads one or more elevation grids (.tif, .tiff, .grd, .gxf, .ers), merging adjacent tiles.", more: "How to choose: Select every tile of the area at once. Use a DEM you trust (government lidar, a contractor's survey). A lon / lat DEM is reprojected into the project CRS, and the grid is downsampled to the chosen Terrain detail." }, // TASKS.csv #4562
+      { name: "DEM source CRS", what: "Leave it on the file's tag; change it for a DEM with none or a wrong one (BC TRIM: BC Albers; CDEM: NAD83(CSRS) lon/lat)." },
+      { name: "Crop to the drillholes + (m)", what: "Reads only each DEM tile's part around the drillholes, at the terrain grid's resolution: less memory, finer cells.", more: "Untick to import whole tiles. Shown when holes are loaded. Set the buffer to reach as far as your surveys and maps." },
+      { name: "Terrain from points or contours…", what: "Survey points (CSV, TXT or XYZ: X, Y, elevation) or DXF contours and spot heights, triangulated into a terrain where there is no elevation model", more: "How to choose: Dense points or close contours give a better surface. Triangles with very long edges are left out, and the result says how far the ground reaches from the nearest point. Hilltops and valley floors between contours come out flat." },
+      { name: "Terrain card (show / hide, Colour, Opacity, remove)", what: "The loaded terrain: grid size, colour and opacity.", more: "How to choose: Lower the opacity to see under the ground. Removing it makes rasters draped on it fall back to a flat elevation." },
+      { name: "Export to GeoTIFF…", what: "Export the merged/processed terrain's elevation grid as a single-band GeoTIFF", more: "Nodes with no data are written as -9999. Use it to take a merged or fetched terrain to another program." },
+      { name: "Hillshade, slope, aspect…", what: "Drapes a hillshade, slope, aspect or curvature made from the terrain.", more: "How to choose: Multidirectional hillshade for lineaments at every strike. A single sun hides structures parallel to its light. The products: Hillshade (one sun), Multidirectional hillshade, Slope (degrees), Aspect (direction the slope faces) and Curvature (ridges / hollows). Sun azimuth and Sun altitude set the hillshades' light." },
+      { name: "Plan stream sites…", what: "Stream sediment sample sites from this DEM's drainage: opens the Survey planner (Geochem)." }, // TASKS.csv #4042
+      { name: "Generate contours…", what: "Contour lines at an Interval (m), added as one boundary.", more: "Each line sits at its own height, in one Colour; it stops at 200 levels. An interval giving a few tens of levels reads well." },
+    ],
+    warnings: [
+      { says: "Replace the current terrain (\"dem_old.tif\") with \"dem_new.tif\"? …", more: "… Only one terrain surface is supported at a time.", do: "Cancel keeps the current one." },
+      { says: "Warning: 1 isolated cone in the AWS tiles, not in Copernicus GLO-30, likely a source artifact: 431,250 E 6,221,400 N (140 m high; Copernicus 12 m). …", means: "Shown only when AWS Terrain Tiles is the Online source.", more: "… To avoid it, fetch again from Copernicus GLO-30. The AWS tiles hold a spike-like hill the other model does not have, almost always a data error. The data are not changed." },
+      { says: "21 collars in one area (1,300 × 850 m) sit 200 to 280 m above this terrain: the ground may have been mined or excavated since they were drilled. …", do: "Use older ground or your own survey; do not move the collars.", more: "… This terrain (Copernicus GLO-30) shows the ground of 2011-2015: try the AWS Terrain Tiles (SRTM, 2000) or your own survey. Usually a pit or dump dug after the drilling. A compact group of collars sits far above the ground while the rest agree with it: a 2011-2015 terrain shows the pit, an older one does not. Also shown in Data QC under Collar vs terrain." },
+      { says: "The collars sit a median 62 m off this terrain, and no other UTM zone fits better: check the CRS and collar elevations (feet? local datum?).", means: "A UTM-zone mix-up does not explain it.", do: "Check the collar elevation units, the datum and the project CRS." },
+      { says: "3 tile(s) failed to download — check your connection.", more: "Part of the area has no elevation data.", do: "Fetch again; if it keeps failing, check for a firewall." },
+      { says: "Source: Copernicus GLO-30, resampled to nodes ≈ 30 m apart. It is a surface model: in forest it reads some metres above the ground.", means: "In forest, Copernicus measures the canopy top.", do: "In Canada, NRCan MRDEM-30 or HRDEM give bare earth." },
+      { says: "No contours generated — the terrain spans 1,420–1,510 m, so an interval of 500 m doesn't cross it anywhere. …", more: "… Try a smaller interval.", means: "The relief is smaller than the interval." },
+    ],
+    howto: { folded: true,
+      sample: "Macpass",
+      steps: [
+        "File > Open Sample Project > Macpass zinc-lead-silver.",
+        "Maps > Terrain.",
+        "Press Fetch terrain for this area (needs the internet); widen the box and confirm.",
+        "Read the message: pixel size, node spacing, cone and collar notes.",
+        "Hillshade, slope, aspect… > Multidirectional hillshade > Generate.",
+        "Generate contours… at an interval that suits the relief.",
+      ],
+    },
+    related: ["point-survey", "mag-grav-inversion", "dcip", "boundaries", "map-layers", "survey-planner"],
+  },
 ];
