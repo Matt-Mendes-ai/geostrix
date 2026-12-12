@@ -125,7 +125,7 @@ export default function CardPage({ page, onOpen, pageExists, backButton, More, r
         </dl>
       )}
       {/* TASKS.csv #3978 — a second picture the plan puts beside the settings (N3 by a Source CRS, N4 by an azimuth) */}
-      {page.figure?.help && <HelpPicture help={page.figure.help} alt={page.figure.alt} />}
+      {[].concat(page.figure || []).map((f, i) => <Picture key={i} picture={f} />)}{/* TASKS.csv #4556 — one picture or several (a figure may now be a Help diagram, as a picture is) */}
       {/* K5 */}
       {page.strip?.length > 0 && <Steps steps={page.strip} sample={page.howto?.sample && !/^(any|your own)/i.test(page.howto.sample) ? page.howto.sample : null} />}
       {/* K6 */}

@@ -20,11 +20,11 @@ export const TUTORIALS = [
     sample: "Sample: Macpass.",
     need: "A Windows computer with internet. The Macpass sample comes with GeoStrix.",
     minutes: 10,
-    get: { shot: "getting-started/first-steps-window.webp", text: "A drilled project on screen." },
+    get: { shot: "t1-opened.webp", alt: "The GeoStrix window with the Macpass drillholes in 3D, zoomed to the main cluster and tilted, coloured by zinc.", text: "A drilled project on screen." },
     credit: MACPASS_CREDIT,
     steps: [
-      { text: "Go to geostrix.com and press Download for Windows. The installer is about 240 MB." },
-      { text: "Run the installer. If Windows says it protected your PC, press More info, then Run anyway. With no administrator rights, choose Only for me." },
+      { text: "Go to geostrix.com and press Download for Windows. The installer is about 240 MB.", shot: "t1-download.webp", alt: "The top of the geostrix.com page, drawn to show the Download for Windows button, ringed." },
+      { text: "Run the installer. Windows may warn about a new app. Press More info: it names the signer, Open Source Developer Matheus Mendes de Albuquerque. Then press Run anyway. With no administrator rights, choose Only for me.", shot: "t1-smartscreen.webp", alt: "The Windows message Windows protected your PC, drawn in two steps: More info ringed 1, then the signer named and Run anyway ringed 2." },
       { text: "Start GeoStrix. The first time, a window says Let's begin a project! Press Try an example.", shot: "t1-welcome.webp", alt: "The Let's begin a project window, with Try an example ringed." },
       { text: "The 3D view lists the sample projects. Macpass is already chosen. Press Open Macpass.", shot: "t1-start.webp", alt: "The list of sample projects, with Open Macpass ringed." },
       { text: "Wait a few seconds. 559 holes appear. The credit for the data is in the status bar at the bottom.", shot: "getting-started/first-steps-window.webp", alt: "The GeoStrix window with the Macpass sample open in Basic tools: the tab strip across the top, the ribbon of tool buttons, the Basic tools / All tools switch at its right, the sidebar with the Holes list, the 3D view with its legend, and the status bar." },
@@ -43,7 +43,7 @@ export const TUTORIALS = [
     minutes: 15,
     get: { shot: "t2-assays-loaded.webp", text: "Collars, logs and assays in one project." },
     steps: [
-      { text: "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.", file: { href: "files/geostrix-practice-files.zip", label: "Download the practice files (zip, 5 files)" }, shot: "t2-new.webp", alt: "The top bar of GeoStrix, with New ringed." },
+      { text: "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.", file: { href: "files/geostrix-practice-files.zip", label: "Download the practice files (zip, 5 files)" }, shot: "t2-new.webp", alt: "The top bar of GeoStrix, with New ringed, above a drawn list of the five practice files: collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv." },
       { text: "Press Collars in the sidebar and pick collars.csv. GeoStrix guesses the columns and shows a preview. Check Hole ID, Easting, Northing and Elevation.", shot: "t2-columns.webp", alt: "The Import collars window, with the column mapping ringed." },
       { text: "Press Options. Say how azimuths are measured (here, grid north) and which coordinate system the file uses (here, NAD83(CSRS) / UTM zone 9N). Import stays grey until you have chosen. Then press Import 6 rows.", shot: "t2-options.webp", alt: "The Project coordinate system window, with NAD83(CSRS) / UTM zone 9N ringed." },
       { text: "Add the survey the same way with survey.csv. Then add litho.csv and alt.csv: drop each file on the 3D view, or use Add data. GeoStrix names the kind of data it found. Check it, then press Import.", shot: "t2-loaded.webp", alt: "The sidebar with Collars, Survey, Lithology and Alteration loaded, and Add data ringed." },

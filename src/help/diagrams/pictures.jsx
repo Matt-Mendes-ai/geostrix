@@ -184,6 +184,120 @@ function Control({ id }) {
   </Svg>);
 }
 
+// TASKS.csv #4362 / #4364 / #4366 / #4481 / #4483 (the Targeting pages' own pictures, manual review of 2026-12; Matt: 'less text and more diagrams and
+// figures'): the idea of each tool drawn once, in the same style, no word inside the SVG (the legend is HTML)
+//   evidence  P1: evidence layers, a membership ramp, and the score they make with the holes in one corner
+//   covered   P2: a vertical section of a modelled unit, a covered band round each hole, the undrilled part and the hole planned to it
+//   planned   P3: a vertical section of a planned hole: collar, dip, target, the metres past it, a drilled hole and the spacing between them
+//   program   P4: pads round a target, their candidate holes, the suggested ones, and the ranked table with its line
+//   range     P5: a block model, only the cells in a range, and the shell round them
+const GROUND = (y) => `M10 ${y} L214 ${y}`;
+const dash = (c, w = 1.4, d = "4 3") => ({ fill: "none", stroke: V(c), strokeWidth: w, strokeDasharray: d, strokeLinecap: "round" });
+const solid = (c, w = 1.4) => ({ fill: "none", stroke: V(c), strokeWidth: w, strokeLinecap: "round", strokeLinejoin: "round" });
+
+function Evidence({ id }) {
+  const SC = [[0.1, 0.2, 0.4, 0.3, 0.1], [0.1, 0.4, 0.7, 0.8, 0.3], [0.2, 0.5, 0.8, 0.95, 0.4], [0.3, 0.4, 0.5, 0.5, 0.2], [0.4, 0.3, 0.3, 0.2, 0.1]];
+  return (<Svg>
+    <defs><linearGradient id={`${id}bar`} x1="0" x2="1" y1="0" y2="0"><stop offset="0" style={{ stopColor: V("bg-subtle") }} /><stop offset="1" style={{ stopColor: V("danger-solid") }} /></linearGradient></defs>
+    {/* evidence: soil dots, a shaded grid, a fault with its bands */}
+    <Tile id={`${id}a`} x={4} y={4} w={52} h={32} />
+    {[[14, 14, 2], [24, 24, 3.4], [32, 12, 2.4], [40, 26, 4.2], [48, 16, 2.6]].map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} {...paint("tier-basic", 0.8)} />)}
+    <Tile id={`${id}b`} x={4} y={46} w={52} h={32} />
+    {[0.2, 0.5, 0.85, 0.3, 0.7, 0.4].map((v, i) => <rect key={i} x={10 + (i % 3) * 15} y={51 + Math.floor(i / 3) * 12} width="14" height="11" rx="1.6" {...paint("info", v)} />)}
+    <Tile id={`${id}c`} x={4} y={88} w={52} h={32} />
+    <path d="M12 114 L48 94" style={solid("text", 1.6)} /><path d="M9 108 L45 88 M16 118 L52 98" style={{ ...solid("text-muted", 0.9), strokeDasharray: "3 2" }} />
+    {arrowRight(60, 61)}
+    {/* the membership ramp: flat, rising between the 0 = and the 1 = values, flat */}
+    <Tile id={`${id}d`} x={80} y={24} w={54} h={72} />
+    <path d="M88 86 V34 M88 86 H128" style={solid("text-muted", 1)} />
+    <path d="M90 82 H104 L118 40 H128" style={solid("accent-dark", 2.2)} />
+    <path d="M104 86 v4 M118 86 v4" style={solid("text", 1.4)} />
+    {arrowRight(138, 61)}
+    {/* the score: a grid pale to dark, the holes in one corner, a ring on the darkest cells away from them */}
+    <Tile id={`${id}e`} x={160} y={20} w={58} h={68} />
+    {SC.map((row, r) => row.map((v, c) => <rect key={`${r}${c}`} x={165 + c * 10.2} y={25 + r * 10.2} width="9.2" height="9.2" rx="1.3" {...paint("danger-solid", v)} />))}
+    {[[171, 68], [177, 73], [172, 76]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.2" {...paint("text", 1, "bg", 0.8)} />)}
+    <ellipse cx="198" cy="47" rx="13" ry="11" style={dash("accent-dark", 1.8, "3 2")} />
+    <rect x="165" y="100" width="48" height="6" rx="3" style={{ fill: `url(#${id}bar)`, stroke: V("text-muted"), strokeWidth: 0.6 }} />
+  </Svg>);
+}
+
+function Covered({ id }) {
+  const holes = [[44, 8, 6, 78], [84, 8, 4, 84], [124, 8, 12, 74]];
+  return (<Svg>
+    <Tile id={id} x={4} y={4} w={216} h={110} />
+    <path d={GROUND(16)} style={solid("text", 1.6)} />
+    <path d="M26 30 L196 26 L208 62 L186 100 L40 102 L22 66 Z" {...paint("text-muted", 0.22, "text-muted", 1.3)} />
+    {holes.map(([x, , dx, len], i) => <path key={i} d={`M${x - 11} 28 L${x + dx - 11} ${16 + len} L${x + dx + 11} ${16 + len} L${x + 11} 28 Z`} {...paint("tier-basic", 0.28)} />)}
+    <path d="M150 34 L196 28 L206 62 L186 98 L150 99 Z" {...paint("accent", 0.8, "accent-dark", 1.2)} />
+    <path d="M30 98 L40 102 L74 102 L58 96 Z" {...paint("accent", 0.8, "accent-dark", 1.2)} />
+    {holes.map(([x, , dx, len], i) => <path key={i} d={`M${x} 16 L${x + dx} ${16 + len}`} style={solid("text", 2)} />)}
+    <path d="M150 70 h-12" style={{ ...solid("text", 1.2) }} /><path d="M137 66 l-5 4 l5 4" style={solid("text", 1.2)} />
+    <path d="M169 16 L184 52" style={dash("accent-dark", 2, "4 3")} /><path d="M184 52 m-5 -3 l10 6 M184 52 m5 -3 l-10 6" style={solid("accent-dark", 2.2)} />
+  </Svg>);
+}
+
+function Planned({ id }) {
+  return (<Svg>
+    <Tile id={id} x={4} y={4} w={216} h={110} />
+    <path d={GROUND(24)} style={solid("text", 1.6)} />
+    <path d="M34 24 L30 100" style={solid("text", 2.2)} /><circle cx="34" cy="24" r="3" {...paint("text", 1)} />
+    <path d="M38 44 H77 M38 40 l-4 4 l4 4 M77 40 l4 4 l-4 4" style={solid("danger-solid", 1.8)} />
+    <path d="M116 66 m-26 -20 C100 38 130 40 140 52 C146 66 130 82 112 80 C96 78 86 60 90 46 Z" {...paint("tier-basic", 0.2, "tier-basic", 1.2)} />
+    <path d="M60 24 L150 92" style={dash("accent-dark", 2.4, "5 3")} /><circle cx="60" cy="24" r="4" {...paint("accent", 1, "accent-dark", 1.4)} />
+    <path d="M78 24 A18 18 0 0 1 74.4 34.8" style={solid("text-muted", 1.4)} />
+    <path d="M110 62 l12 8 M122 62 l-12 8" style={solid("danger-solid", 2.4)} />
+    <path d="M127 76 L134 85 L142 98 M127 76 l-4 0 M142 98 l-4 0" style={solid("text-muted", 1)} />
+    <circle cx="190" cy="40" r="16" {...paint("bg", 0.9, "text-muted", 1)} />
+    <path d="M190 40 V28 M186 32 l4 -5 l4 5" style={solid("text", 1.4)} /><path d="M190 40 L200 48" style={solid("accent-dark", 2.4)} />
+  </Svg>);
+}
+
+function Program({ id }) {
+  const pads = [[26, 24], [26, 90], [92, 90]];
+  const fan = (x, y, a0, a1, n) => Array.from({ length: n }, (_, i) => { const a = ((a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180; return [x + 40 * Math.cos(a), y + 40 * Math.sin(a)]; });
+  return (<Svg>
+    <Tile id={`${id}a`} x={4} y={4} w={112} h={108} />
+    <path d="M52 34 L90 30 L100 62 L72 82 L50 70 Z" {...paint("text-muted", 0.25, "text-muted", 1.2)} />
+    {pads.flatMap(([x, y], k) => fan(x, y, k === 0 ? -10 : k === 1 ? -80 : -120, k === 0 ? 60 : k === 1 ? 10 : -40, 6).map(([ex, ey], i) => <line key={`${k}${i}`} x1={x} y1={y} x2={ex} y2={ey} style={{ stroke: V("text-muted"), strokeWidth: 0.9, strokeOpacity: 0.7 }} />))}
+    <line x1="26" y1="24" x2="62" y2="48" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
+    <line x1="26" y1="90" x2="58" y2="70" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
+    <line x1="92" y1="90" x2="80" y2="62" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
+    {pads.map(([x, y], i) => <rect key={i} x={x - 5} y={y - 5} width="10" height="10" rx="2" {...paint("text", 1, "bg", 1)} />)}
+    <Tile id={`${id}b`} x={124} y={4} w={96} h={86} />
+    {[0, 1, 2, 3, 4].map((r) => <g key={r}>
+      <rect x="130" y={12 + r * 14} width="84" height="11" rx="2" {...paint(r < 3 ? "accent" : "text-muted", r < 3 ? 0.4 : 0.14)} />
+      <line x1="134" y1={17.5 + r * 14} x2="150" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: 2, strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
+      <line x1="156" y1={17.5 + r * 14} x2="188" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: 2, strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
+      <line x1="194" y1={17.5 + r * 14} x2="208" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: 2, strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
+    </g>)}
+    <line x1="128" y1="55" x2="216" y2="55" style={dash("danger-solid", 1.4, "3 2")} />
+    <rect x="132" y="96" width="80" height="14" rx="4" {...paint("bg", 1, "accent-dark", 1.4)} />
+    <line x1="146" y1="103" x2="198" y2="103" style={{ stroke: V("accent-dark"), strokeWidth: 2.4, strokeLinecap: "round" }} />
+  </Svg>);
+}
+
+function Range({ id }) {
+  const M = [[0.1, 0.2, 0.2, 0.1, 0.3], [0.2, 0.9, 0.8, 0.2, 0.1], [0.1, 0.7, 0.95, 0.6, 0.2], [0.3, 0.2, 0.5, 0.1, 0.1], [0.1, 0.1, 0.2, 0.8, 0.1]];
+  const grid = (x0, mode) => M.flatMap((row, r) => row.map((v, c) => {
+    const inR = v >= 0.6, main = r >= 1 && r <= 2 && c >= 1 && c <= 3;
+    if (mode > 0 && !inR) return null;
+    if (mode === 2 && !main) return null;
+    return <rect key={`${r}${c}`} x={x0 + c * 12.4} y={14 + r * 12.4} width="11.4" height="11.4" rx="1.8" {...paint(inR ? "danger-solid" : "info", mode === 0 ? 0.15 + v * 0.65 : 0.85)} />;
+  }));
+  return (<Svg>
+    <Tile id={`${id}a`} x={4} y={6} w={68} h={72} />{grid(8, 0)}
+    <Tile id={`${id}b`} x={78} y={6} w={68} h={72} />{grid(82, 1)}
+    <Tile id={`${id}c`} x={152} y={6} w={68} h={72} />{grid(156, 2)}
+    <path d="M168.6 27 H204 V52 H193 V64 H168.6 Z" style={{ fill: V("accent"), fillOpacity: 0.18, stroke: V("accent-dark"), strokeWidth: 1.8, strokeLinejoin: "round" }} />
+    {[10, 84].map((x) => <g key={x}><line x1={x + 4} y1="96" x2={x + 56} y2="96" style={{ stroke: V("text-muted"), strokeWidth: 3, strokeLinecap: "round", strokeOpacity: 0.5 }} /></g>)}
+    <line x1="14" y1="96" x2="64" y2="96" style={{ stroke: V("text"), strokeWidth: 3, strokeLinecap: "round" }} />
+    <circle cx="14" cy="96" r="4.4" {...paint("bg", 1, "text", 1.6)} /><circle cx="64" cy="96" r="4.4" {...paint("bg", 1, "text", 1.6)} />
+    <line x1="106" y1="96" x2="138" y2="96" style={{ stroke: V("text"), strokeWidth: 3, strokeLinecap: "round" }} />
+    <circle cx="106" cy="96" r="4.4" {...paint("bg", 1, "accent-dark", 1.8)} /><circle cx="138" cy="96" r="4.4" {...paint("bg", 1, "text", 1.6)} />
+  </Svg>);
+}
+
 // legend swatches (HTML, in CardPage): what each kind looks like
 export const SWATCH = {
   data: { background: "var(--color-tier-basic)", opacity: 0.8 },
@@ -195,6 +309,10 @@ export const SWATCH = {
   ok: { background: "var(--color-tier-basic)", borderRadius: 999 }, bad: { background: "none", border: "1.5px dashed var(--color-danger-solid)" },
   above: { background: "var(--color-accent)" }, below: { background: "var(--color-text-muted)", opacity: 0.3 },
   grade: { background: "linear-gradient(90deg, var(--color-bg-subtle), var(--color-accent))" }, gap: { background: "repeating-linear-gradient(45deg, var(--color-text-muted) 0 1.2px, var(--color-bg) 1.2px 4px)" },
+  ramp: { background: "var(--color-accent-dark)", height: 3, marginTop: 4 }, score: { background: "linear-gradient(90deg, var(--color-bg-subtle), var(--color-danger-solid))" },
+  covered: { background: "var(--color-tier-basic)", opacity: 0.3 }, open: { background: "var(--color-accent)", border: "1px solid var(--color-accent-dark)" },
+  planned: { background: "none", borderTop: "2.5px dashed var(--color-accent-dark)", height: 0, marginTop: 6 }, target: { background: "var(--color-tier-basic)", opacity: 0.25, border: "1px solid var(--color-tier-basic)" },
+  outside: { background: "var(--color-info)", opacity: 0.45 }, candidate: { background: "none", borderTop: "1px solid var(--color-text-muted)", height: 0, marginTop: 6 }, shell: { background: "var(--color-accent)", opacity: 0.25, border: "1.5px solid var(--color-accent-dark)" },
   endPiece: { background: "none", border: "1.5px dashed var(--color-text)" }, intercept: { background: "none", borderInlineEnd: "3px solid var(--color-tier-basic)", borderTop: "2px solid var(--color-tier-basic)", borderBottom: "2px solid var(--color-tier-basic)" },
 };
 
@@ -207,5 +325,10 @@ export const HELP_PICTURES = {
   cutoff: { Pic: Cutoff, legend: [["above", "At or above the cutoff"], ["below", "Below it"], ["line", "The cutoff"]] },
   composite: { Pic: Composite, legend: [["grade", "Samples: uneven lengths"], ["above", "Equal composites"], ["gap", "No sample"], ["endPiece", "Short end piece"], ["intercept", "Intercept, with internal dilution"]] },
   save: { Pic: SaveIcons, legend: [["ink", "Save: your project file"], ["info", "Autosave: a crash copy"], ["above", "Undo: the last edit"]] },
+  evidence: { Pic: Evidence, legend: [["data", "Evidence layers"], ["ramp", "Membership, 0 to 1"], ["score", "Score"], ["ink", "Drillholes"]] },
+  covered: { Pic: Covered, legend: [["covered", "Covered within the distance"], ["open", "Undrilled zone"], ["planned", "Planned hole"]] },
+  planned: { Pic: Planned, legend: [["planned", "Planned hole"], ["ink", "Drilled hole"], ["target", "Target"], ["danger", "Too close"]] },
+  program: { Pic: Program, legend: [["candidate", "Candidate holes"], ["open", "Suggested holes"], ["below", "Below the line"]] },
+  range: { Pic: Range, legend: [["danger", "Cells in the range"], ["outside", "Cells outside it"], ["shell", "Shell"]] },
   control: { Pic: Control, legend: [["ok", "Within its limits"], ["danger", "Outside its limits"], ["line", "Mean, ±2 and ±3 SD"]] },
 };
