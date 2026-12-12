@@ -10,6 +10,7 @@ export default [
     // TASKS.csv #4512 / #4513 / #4511 (manual review) — the steps as on screen, the menu named, the mechanics folded; its picture says which tool makes what
     line: "Seven steps from your data to a checked model, one question at a time.",
     picture: { diagram: "whichModel", alt: "Three kinds of model in section: a surface through the contacts, a closed volume around the logged or assayed intervals, a block model of cells, with the tools that make each." },
+    shot: [{ src: "3d-modelling/model-menu.webp", alt: "The Model menu on the StrixViewer ribbon, with Start here ringed." }, { src: "3d-modelling/guide-card.webp", alt: "The Start here guide on WA lode gold, with its step buttons ringed." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     cautions: ["Nothing runs or is added until you click.", "A model is not a resource estimate."],
     keys: ["Step strip", "Suggested", "Skip"],
     strip: ["Model > Start here", "Take the suggested card", "Check it on a section"],
@@ -190,6 +191,7 @@ export default [
     // TASKS.csv #4536 / #4597 (manual review) — the fence diagram first, the pane's steps (Fence, Intervals, Map contacts) by name; walk-through on WA lode gold
     line: "A fence diagram to correlate holes; mapped contacts taken underground.",
     picture: { diagram: "sectionFenceLog", alt: "In plan: a fence is several parallel section lines through the holes." },
+    shot: { src: "3d-modelling/fence-panel.webp", alt: "The Fence / panel diagram on WA lode gold: 1, a hole's offset from the section; 2, Export SVG." }, // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     cautions: ["Correlation bands are an interpretation, off by default."],
     keys: ["Fence / panel diagram…", "Holes", "Correlation bands"],
     strip: ["Fence diagram (All tools)", "Tick four holes in a line", "Read each offset", "Export SVG"],
@@ -222,7 +224,7 @@ export default [
       steps: [
         "File > Open Sample Project > WA lode gold (66 drillholes, oriented structures).",
         "Choose All tools (top right), then 3D Modelling > Fence diagram.",
-        "Under Holes press None, then tick 19STRC009, 19STRC010, 19STRC011 and 19STRC012.",
+        "If it opens on Panel, press Holes; press None, then tick 19STRC009, 19STRC010, 19STRC011 and 19STRC012.",
         "Keep Best fit through collars and press Next: panel.",
         "Keep Vertical scale at 1× (true scale) and read the offset under each collar.",
         "Tick Correlation bands to see one possible correlation, then press Export SVG.",
@@ -690,6 +692,7 @@ export default [
     // view; the shell kinds, the domain update and the budget folded; the budget's costs and the default cap as the app gives them
     line: "A wireframe round the assays at or above a cut-off.",
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
+    shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     figure: { help: "cutoff", alt: "A grade histogram cut at the cutoff; the blocks at or above it form the shell." }, // N5: #3978
     cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cutoff leaves nothing to enclose."],
     instead: [{ text: "Grades in blocks", to: "Grade estimation", page: "grade-estimation" }],
@@ -704,7 +707,7 @@ export default [
     fields: [
       { name: "Element", gist: "an assay element or a numeric log", what: "Which element? An assay element, or a downhole log or numeric layer.", more: "Switching element clears the cap." },
       { name: "Cutoff (in the element's unit)", gist: "P75, P90 or P95, or your own", what: "Shell above what grade? Buttons offer the 75th, 90th and 95th percentiles of the samples; or type your own.", choose: "From the grade distribution (Geochem > Grade stats), not a round number.", more: "Precious metals in ppm are shown as g/t (the same number). A saved threshold can be used as the level." },
-      { name: "Shape", gist: "tight, smooth or along a trend", what: "What shape? Tight follows the composites closely; Smooth is an envelope of one or a few bodies that keeps the dilution between good intervals; Along a trend searches along a structural trend.", choose: "Smooth for one body round a disseminated zone; Tight to see where the good composites are.", more: "The same holes and cut-off can give an envelope several times the tight shell: say which kind a volume is." },
+      { name: "Shape", gist: "tight, smooth or along a trend", what: "What shape? Tight follows the composites closely; Smooth is an envelope of one or a few bodies that keeps the dilution between good intervals; Along a trend searches along a structural trend.", choose: "Smooth for one body round a disseminated zone; Tight to see where the good composites are.", more: "The same holes and cut-off give another volume Tight than Smooth, larger or smaller: say which kind a volume is." },
       { name: "Result", what: "Volume, Composites inside, Beyond the drilling, Surface interpolated, On one hole and Runs inside / at cut-off; Add as block model keeps its blocks.", choose: "Read On one hole and Beyond the drilling before the volume." },
       { name: "Search (m)", what: "Under Fine-tune…: a cell with no sample within this distance is left out; the pane suggests 2.5 times the hole spacing.", choose: "From your hole spacing; the Variogram's range is a guide." },
       { name: "High-grade cap (in the element's unit)", what: "Under Fine-tune…: caps every raw assay at this grade before compositing.", choose: "From the upper tail in Grade stats.", more: "Off by default: the Cut-off step says when a skewed element runs uncapped (Grade estimation caps it at P99)." },

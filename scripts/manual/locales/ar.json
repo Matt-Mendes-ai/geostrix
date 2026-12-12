@@ -115,7 +115,8 @@
  "You have a planned hole, checked against the drilling and ready to export.": "لديك ثقب مخطط، مفحوص مقابل الحفر وجاهز للتصدير.",
  "You have a section on a page you can print.": "لديك مقطع في صفحة يمكنك طباعتها.",
  "You have grade statistics, ranked intercepts and an evidence map.": "لديك إحصاءات للمحتوى وتقاطعات مرتبة وخريطة أدلة.",
- "Your files are in one project. Tutorials 3 and 4 use it.": "ملفاتك في مشروع واحد. يستخدمه الدرسان 3 و4.","Key settings": "الإعدادات الأساسية",
+ "Your files are in one project. Tutorials 3 and 4 use it.": "ملفاتك في مشروع واحد. يستخدمه الدرسان 3 و4.",
+ "Key settings": "الإعدادات الأساسية",
  "Previous tool": "الأداة السابقة",
  "Next tool": "الأداة التالية",
  "Search the manual": "ابحث في الدليل",
@@ -190,8 +191,6 @@
  "The strip log's buttons SVG, PNG and Add to Layout, with Add to Layout ringed.": "أزرار SVG وPNG وAdd to Layout في السجل الشريطي، مع تمييز Add to Layout.",
  "The top bar of GeoStrix, with New ringed.": "الشريط العلوي في GeoStrix، مع تمييز New.",
  "The view buttons Top, Bottom and Fit, with Fit ringed.": "أزرار العرض Top وBottom وFit، مع تمييز Fit.",
- "The view buttons Top, Bottom and Fit, with Top ringed.": "أزرار العرض Top وBottom وFit، مع تمييز Top.",
- "Download the practice files (zip, 5 files)": "تنزيل ملفات التدريب (zip، 5 ملفات)",
  "The view buttons Top, Bottom and Fit, with Top ringed.": "أزرار العرض Top وBottom وFit، مع تمييز Top.",
  "Make a grade shell from your drilling": "أنشئ غلاف محتوى من ثقوب الحفر لديك",
  "The list of sample projects, with WA lode gold chosen and Open WA lode gold ringed.": "قائمة المشاريع النموذجية، مع اختيار WA lode gold وتمييز Open WA lode gold.",
@@ -334,5 +333,11 @@
  "The Export menu with Export DXF (.dxf)… under the traces ringed.": "قائمة Export مع Export DXF (.dxf)… تحت المسارات محاطاً بدائرة.",
  "Two more buttons sit in the bar at the top. Export PDF (1) writes the Layout pages as a vector PDF. KMZ (2) writes the project for Google Earth, and needs a coordinate system, not a local grid.": "هناك زران آخران في الشريط العلوي. يكتب Export PDF (1) صفحات Layout بصيغة PDF متجهي. ويكتب KMZ (2) المشروع لـ Google Earth ويحتاج إلى نظام إحداثيات، لا شبكة محلية.",
  "The top bar, with the Export PDF and KMZ buttons ringed 1 and 2.": "الشريط العلوي مع زري Export PDF وKMZ محاطين بدائرتين 1 و2.",
- "For the file that Leapfrog, Micromine and Datamine exchange, use File > Export Project as OMF (.omf)…. It holds the drillholes, surfaces and block models, with numbers only. Read the message it shows: it lists what was saved and the coordinate system to set in the other program, because an OMF carries none.": "للملف الذي تتبادله Leapfrog وMicromine وDatamine استخدم File > Export Project as OMF (.omf)…. يحتوي على الثقوب والأسطح ونماذج الكتل، بأرقام فقط. اقرأ الرسالة التي يعرضها: فهي تسرد ما حُفظ ونظام الإحداثيات الذي عليك ضبطه في البرنامج الآخر، لأن ملف OMF لا يحمل أي نظام."
+ "For the file that Leapfrog, Micromine and Datamine exchange, use File > Export Project as OMF (.omf)…. It holds the drillholes, surfaces and block models, with numbers only. Read the message it shows: it lists what was saved and the coordinate system to set in the other program, because an OMF carries none.": "للملف الذي تتبادله Leapfrog وMicromine وDatamine استخدم File > Export Project as OMF (.omf)…. يحتوي على الثقوب والأسطح ونماذج الكتل، بأرقام فقط. اقرأ الرسالة التي يعرضها: فهي تسرد ما حُفظ ونظام الإحداثيات الذي عليك ضبطه في البرنامج الآخر، لأن ملف OMF لا يحمل أي نظام.",
+ "The Model menu on the StrixViewer ribbon, with Start here ringed.": "قائمة Model في شريط StrixViewer، مع تحديد Start here.",
+ "The Start here guide on WA lode gold, with its step buttons ringed.": "دليل Start here على WA lode gold، مع تحديد أزرار خطواته.",
+ "The Fence / panel diagram on WA lode gold: 1, a hole's offset from the section; 2, Export SVG.": "مخطط Fence / panel على WA lode gold: 1، بُعد ثقب عن المقطع؛ 2، Export SVG.",
+ "An Au shell at P90 on WA lode gold, built Tight.": "غلاف Au عند P90 على WA lode gold، مبني بخيار Tight.",
+ "The same holes and cut-off built Smooth, seen from the same place.": "الثقوب نفسها وحد القطع نفسه بخيار Smooth، من الموضع نفسه.",
+ "The Grade-tonnage result on Macpass zinc-lead-silver, with Interpolated ringed: 1 % of the volume lies between holes.": "نتيجة Grade-tonnage على Macpass zinc-lead-silver، مع تحديد Interpolated: يقع 1 % من الحجم بين الثقوب."
 }

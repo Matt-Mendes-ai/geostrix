@@ -12,6 +12,7 @@ export default [
     // from Fine-tune… in the Estimation pane; walk-through on Macpass, the shipped sample with specific gravity
     line: "A cut-off table for one block model: volume, grade, and tonnes with a density.",
     picture: { help: "cutoff", alt: "A grade histogram cut at a cutoff; the blocks at or above it make up each row of the table." },
+    shot: { src: "3d-modelling/grade-tonnage-table.webp", alt: "The Grade-tonnage result on Macpass zinc-lead-silver, with Interpolated ringed: 1 % of the volume lies between holes." }, // TASKS.csv #4540 (manual review) — after the #4614 fix
     cautions: ["Not a Mineral Resource or Reserve: report nothing from it as one.", "No density, no tonnes: none is assumed."],
     keys: ["Cutoffs", "Density (t/m³)", "Table columns"],
     strip: ["Fine-tune…: Grade-tonnage table…", "Density: use the SG", "Read Interpolated first"],
