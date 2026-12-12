@@ -144,7 +144,7 @@ export default [
       sample: "your own radiometric .xyz (no sample has one)",
       steps: [
         "Geophysics > Radiometrics > Import survey .xyz (one or many)…, and pick your file.",
-        "Check X and Y, pick K as Value, tick eTh and eU too (leave out the raw count windows), then Import.", // TASKS.csv #4606: four steps, ending on the ternary image; walked in the app on a synthetic file
+        "Tick K, eTh and eU (leave out the raw count windows), then Import.", // TASKS.csv #4606: four steps, ending on the ternary image, walked in the app; #4619: no Value to pick
         "Step 3, Grid: pick each of K, eTh and eU under Survey and press Generate raster.",
         "Maps > GeoTIFF / GXF, step 3, Filter: open Radiometric ternary image (K-eTh-eU)…, check the three grids and press Build the ternary image.",
       ],
