@@ -178,7 +178,7 @@ function MtViews() {
   );
 }
 
-// G8 (#4553) — FDEM 1D: the carried instrument and its height, the layered section, the depth of investigation, pale below it
+// G8 (#4553) — FDEM 1D: the carried instrument and its height, each sounding's misfit against 1, the layered section, the depth of investigation, pale below it
 function FdemSection() {
   const xs = Array.from({ length: 8 }, (_, i) => 70 + i * 30);
   const doi = xs.map((x, i) => [x + 15, 104 - 12 * Math.sin(i * 0.8)]);
@@ -188,6 +188,10 @@ function FdemSection() {
       <circle cx={18} cy={29} r={4} style={fill("accent")} /><circle cx={46} cy={29} r={4} style={fill("accent")} />
       <line x1={32} y1={36} x2={32} y2={58} style={ink(1.2, "accent-dark")} />
       <text x={32} y={16} textAnchor="middle" style={svgText()}>{tr("Sensor height")}</text>
+      <line x1={70} y1={44} x2={310} y2={44} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 2" }} />
+      {xs.map((x, i) => <circle key={`m${i}`} cx={x + 15} cy={i === 5 ? 30 : 44 + (i % 3) - 1} r={3} style={fill(i === 5 ? "danger-solid" : "text")} />)}
+      <text x={314} y={47} style={muted()}>1</text>
+      <text x={190} y={22} textAnchor="middle" style={svgText()}>{tr("Misfit")}</text>
       <line x1={4} y1={60} x2={326} y2={60} style={ink(2, "text")} />
       {xs.map((x, i) => [0, 1, 2, 3, 4].map((l) => <rect key={`${i}${l}`} x={x} y={60 + l * 16} width={30} height={16} style={fill("danger-solid", 0.1 + 0.16 * ((l + i) % 5))} />))}
       <path d={`${path(doi)} L325 140 L70 140 Z`} style={fill("bg", 0.7)} />

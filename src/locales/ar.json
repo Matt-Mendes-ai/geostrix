@@ -16541,5 +16541,6 @@
   "xy, yx apart: 3D": "تباعد xy وyx: ثلاثي الأبعاد",
   "z ignored": "z مُهمل",
   "z is the ground": "z هو الأرض",
-  "z is the sensor": "z هو المستشعر"
+  "z is the sensor": "z هو المستشعر",
+  "Misfit": "عدم المطابقة"
 }
