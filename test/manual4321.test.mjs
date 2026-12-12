@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { stale, buildFiles, PRACTICE_ZIP, PRACTICE_FILES } from "../scripts/build-manual.mjs";
 import { readZip } from "../scripts/manual/zip.mjs";
 import { PAGES } from "../src/help/content.js";
+import { AREA_SHOTS } from "../scripts/manual/areaShots.js";
 import { TUTORIALS } from "../scripts/manual/tutorials.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -85,7 +86,7 @@ test("#4321 tutorials: every screenshot exists, is a small WebP, and no restrict
   const walk = (d, rel = "") => fs.readdirSync(path.join(d, rel), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d, `${rel}${e.name}/`) : [`${rel}${e.name}`]));
   const imgs = walk(path.join(ROOT, "website/help/img"));
   // a tutorial's `get` picture may be its own (Tutorial 1's, #4422)
-  const used = new Set([...TUTORIALS.flatMap((t) => [t.get?.shot, ...t.steps.map((s) => s.shot)]), ...PAGES.flatMap((p) => [].concat(p.shot || []).map((x) => x.src))].filter(Boolean));
+  const used = new Set([...TUTORIALS.flatMap((t) => [t.get?.shot, ...t.steps.map((s) => s.shot)]), ...PAGES.flatMap((p) => [].concat(p.shot || []).map((x) => x.src)), ...Object.values(AREA_SHOTS).map((x) => x.src)].filter(Boolean)); // an area's own shot too (#4406)
   assert.deepEqual(imgs.filter((f) => !used.has(f)), [], "an image no tutorial uses is shipped on the website");
   assert.ok(imgs.reduce((n, f) => n + fs.statSync(path.join(ROOT, "website/help/img", f)).size, 0) < 1_500_000, "the screenshots together are over 1.5 MB");
 });
@@ -130,6 +131,14 @@ test("#4321 a Help page's `shot` (website and PDF only): the file exists, is a c
     assert.equal(fs.readFileSync(f).subarray(8, 12).toString(), "WEBP", `${x.src} is not WebP`);
     assert.ok(fs.statSync(f).size < 100_000, `${x.src}: keep screenshots under 100 kB`);
     assert.ok(files[`website/help/${site.slugOf(p.area)}/${p.id}.html`].includes(`src="/help/img/${x.src}"`), `${p.id}: ${x.src} is not on its page`);
+  }
+  // an area's own shot (scripts/manual/areaShots.js, #4406): the same rules, and it is on the area page
+  for (const [area, x] of Object.entries(AREA_SHOTS)) {
+    assert.ok(PAGES.some((p) => p.area === area), `${area}: not an area`);
+    assert.ok(x.src && /^[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(x.src) && x.alt && x.alt.length > 15, `${area}: the area shot needs a src <area>/<name>.webp and an alt`);
+    const f = path.join(ROOT, "website/help/img", x.src);
+    assert.ok(fs.existsSync(f) && fs.readFileSync(f).subarray(8, 12).toString() === "WEBP" && fs.statSync(f).size < 100_000, `${x.src}: missing, not WebP or over 100 kB`);
+    assert.ok(files[`website/help/${site.slugOf(area)}.html`].includes(`src="/help/img/${x.src}"`), `${area}: ${x.src} is not on its area page`);
   }
   assert.deepEqual(site.missingTranslations(), [], "a shot's alt needs es, pt, fr and ar text in scripts/manual/locales");
   assert.ok(!/shot/.test(read("src/help/CardPage.jsx")), "the in-app Help must ignore `shot`");

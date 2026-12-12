@@ -10,7 +10,7 @@ import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { PAGES, pageById } = await import("../src/help/content.js");
-const MODELLING = ["model-settings", "lithology-groups", "modelling-codes", "implicit-surface", "stratigraphic-stack", "explicit-surface", "structural-modelling", "faults" /* #4006 */, "stereonet", "variogram" /* #4506 */, "vein-dyke", "alteration-modelling", "grade-shell", "grade-estimation", "grade-thickness", "geoml", "section-correlation", "model-from-map", "guided-model" /* #4036 */];
+const MODELLING = ["model-settings", "lithology-groups", "modelling-codes", "implicit-surface", "stratigraphic-stack", "explicit-surface", "structural-modelling", "faults" /* #4006 */, "stereonet", "variogram" /* #4506 */, "cover-weathering", "domains", "contact-picks" /* #4611 */, "vein-dyke", "alteration-modelling", "grade-shell", "grade-estimation", "grade-thickness", "geoml", "section-correlation", "model-from-map", "guided-model" /* #4036 */];
 const TONNAGE = ["grade-tonnage", "block-calculator", "unsampled-metres"];
 const cautions = (id) => pageById(id).cautions.join(" | ").toLowerCase();
 
@@ -19,7 +19,8 @@ test("every page of the Modelling and Tonnage groups is a card, with a picture f
   assert.deepEqual(inGroup, [...MODELLING, ...TONNAGE].sort(), "the group has exactly these pages: a new one needs its card too");
   const drops = [...readFileSync(path.join(here, "..", "src", "components", "DropDiagram.jsx"), "utf8").matchAll(/^  ([a-z]+): \(id\) =>/gm)].map((m) => m[1]);
   assert.ok(drops.includes("holes") && drops.includes("grid"));
-  const DIAGRAMS = Object.fromEntries([...readFileSync(path.join(here, "..", "src", "help", "diagrams", "index.jsx"), "utf8").match(/export const DIAGRAMS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => [m[1], 1]));
+  const DIAGRAMS = Object.fromEntries([...readFileSync(path.join(here, "..", "src", "help", "diagrams", "index.jsx"), "utf8").match(/export const DIAGRAMS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => [m[1], 1])); // #4611: and the three figures of ./modellingB.jsx
+  for (const m of readFileSync(path.join(here, "..", "src", "help", "diagrams", "modellingB.jsx"), "utf8").match(/MODELLINGB_DIAGRAMS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)) DIAGRAMS[m[1]] = 1;
   for (const id of [...MODELLING, ...TONNAGE]) {
     const p = pageById(id);
     assert.ok(p.line, `${id} is a card page`);
@@ -59,10 +60,10 @@ test("'Use instead' chips: pages that exist, the plan's routes, and the cover fo
   assert.deepEqual(to("lithology-groups"), ["modelling-codes"]);
   assert.deepEqual(to("structural-modelling"), ["vein-dyke", "implicit-surface", "faults"]); // faults: #4006, every fault tool
   assert.deepEqual(to("alteration-modelling"), ["grade-shell"]);
-  // the Cover and weathering tool is a menu item, not a page: its chip is plain text where the rock is the question
+  // the Cover and weathering tool has a page since #4611: its chip is a link where the rock is the question
   for (const id of ["modelling-codes", "implicit-surface", "stratigraphic-stack"]) {
     const c = pageById(id).instead.find((x) => x.to === "Model > Cover and weathering");
-    assert.ok(c && !c.page && /top of most holes|cover/i.test(c.text), `${id}: the Cover chip`);
+    assert.ok(c && c.page === "cover-weathering" && /top of most holes|cover/i.test(c.text), `${id}: the Cover chip`);
   }
   assert.equal(pageById("explicit-surface").instead[0].page, "implicit-surface");
 });
@@ -91,7 +92,7 @@ test("the card draws: the picture, the cautions, the Cover chip as plain text, a
   assert.match(is, /role="img" aria-label="In section: a dot where the unit starts below a younger one/); // TASKS.csv #4520 — its own figure
   assert.match(is, /data-help-chip="stratigraphic-stack"/);
   assert.match(is, /Model &gt; Cover and weathering/);
-  assert.equal((is.match(/data-help-chip="/g) || []).length, 1, "the Cover route is not a link: no page of its own");
+  assert.equal((is.match(/data-help-chip="/g) || []).length, 2, "the Cover chip is a link to its own page, beside the stack chip");
   assert.doesNotMatch(is, /<details[^>]* open/);
   assert.equal((is.match(/<li [^>]*><svg/g) || []).length, 1, "one caution, the protective one, with its icon"); // TASKS.csv #4519
   const ge = html("grade-estimation");
