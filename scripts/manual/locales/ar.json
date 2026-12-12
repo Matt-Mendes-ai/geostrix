@@ -163,5 +163,8 @@
  "You want to…": "تريد أن…",
  "{n} tools": "{n} أدوات",
  "{n} tool": "أداة واحدة",
- "Plot one hole's log": "رسم سجل ثقب واحد"
+ "Plot one hole's log": "رسم سجل ثقب واحد",
+ "Sample: six made-up holes, as five CSV files. They are for testing, not real data.": "العيّنة: ستة ثقوب مُختلَقة في خمسة ملفات CSV. هي للتجربة وليست بيانات حقيقية.",
+ "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.": "نزّل ملفات التدريب وفُكّ ضغطها في أي مكان. هي collars.csv وsurvey.csv وlitho.csv وalt.csv وassay_wide.csv؛ وملفاتك تعمل بالطريقة نفسها. ثم اضغط «جديد» في الشريط العلوي لبدء مشروع فارغ.",
+ "Download the practice files (zip, 5 files)": "تنزيل ملفات التدريب (zip، 5 ملفات)"
 }
