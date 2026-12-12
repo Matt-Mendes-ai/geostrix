@@ -163,5 +163,8 @@
  "You want to…": "Vous voulez…",
  "{n} tools": "{n} outils",
  "{n} tool": "{n} outil",
- "Plot one hole's log": "Tracer le log d'un sondage"
+ "Plot one hole's log": "Tracer le log d'un sondage",
+ "Sample: six made-up holes, as five CSV files. They are for testing, not real data.": "Échantillon : six sondages fictifs, en cinq fichiers CSV. Ils servent aux essais, ce ne sont pas des données réelles.",
+ "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.": "Téléchargez les fichiers d'exercice et décompressez-les où vous voulez. Ce sont collars.csv, survey.csv, litho.csv, alt.csv et assay_wide.csv ; vos propres fichiers fonctionnent de la même façon. Puis appuyez sur Nouveau dans la barre du haut pour un projet vide.",
+ "Download the practice files (zip, 5 files)": "Télécharger les fichiers d'exercice (zip, 5 fichiers)"
 }

@@ -31,9 +31,9 @@ export const TUTORIALS = [
     id: "import-your-files",
     title: "Bring in your own drillhole files",
     lead: "Load collars, surveys, logs and assays from CSV files.",
-    sample: "Sample: the six-hole files in GeoStrix's resources folder, under sample_data. They are made up for testing, not real data.",
+    sample: "Sample: six made-up holes, as five CSV files. They are for testing, not real data.",
     steps: [
-      { text: "Press New in the top bar for an empty project. The five files are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv. Your own files work the same way." },
+      { text: "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.", file: { href: "files/geostrix-practice-files.zip", label: "Download the practice files (zip, 5 files)" } },
       { text: "Press Collars in the sidebar and pick collars.csv. GeoStrix guesses the columns and shows a preview. Check Hole ID, Easting, Northing and Elevation.", shot: "t2-columns.webp", alt: "The Import collars window, Columns step." },
       { text: "Press Options. Say how azimuths are measured (here, grid north) and which coordinate system the file uses (here, NAD83(CSRS) / UTM zone 9N). Import stays grey until you have chosen. Then press Import 6 rows.", shot: "t2-options.webp", alt: "The Import collars window, Options step." },
       { text: "Add the survey the same way with survey.csv. Then add litho.csv and alt.csv: drop each file on the 3D view, or use Add data. GeoStrix names the kind of data it found. Check it, then press Import.", shot: "t2-loaded.webp", alt: "Six holes with lithology and alteration." },

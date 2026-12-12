@@ -222,6 +222,7 @@ function Tutorial({ t, L, i }) {
         {t.steps.map((s, k) => (
           <li key={k}>
             <p>{tt(s.text)}</p>
+            {s.file && <p className="download"><a className="btn" href={`/help/${s.file.href}`}>{tt(s.file.label)}</a></p>}
             {s.shot && <figure className="shot"><a href={shotPath(s.shot)}><img src={shotPath(s.shot)} alt={tt(s.alt || s.text)} loading="lazy" decoding="async" /></a></figure>}
           </li>
         ))}
