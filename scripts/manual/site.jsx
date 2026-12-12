@@ -362,7 +362,7 @@ export function buildSite(read) {
     TUTORIALS.forEach((t, i) => out(`${TUT_SLUG(t)}.html`, { title: mt(t.title), description: mt(t.lead), body: render(<Tutorial t={t} L={L} i={i} />), side: sideNav(L, t.id) }));
   }
   files["website/help/help.css"] = helpCss();
-  files["website/help/help.js"] = helpJs;
+  files["website/help/help.js"] = helpJs.replace(/\r\n/g, "\n"); // the template may check out with CRLF: the same bytes on every computer
   for (const L of LANGS) { setLang(L); files[`website${base(L)}/help/search-index.json`] = searchIndex(L); }
   return files;
 }
