@@ -16583,5 +16583,12 @@
   "one 3D model": "نموذج ثلاثي الأبعاد واحد",
   "heavy: Estimate first": "ثقيل: قدّر أولًا",
   "a 3D array file": "ملف ترتيب ثلاثي الأبعاد",
-  "No depth-of-investigation check in 3D.": "لا يوجد فحص لعمق الاستقصاء في ثلاثي الأبعاد."
+  "No depth-of-investigation check in 3D.": "لا يوجد فحص لعمق الاستقصاء في ثلاثي الأبعاد.",
+  "Rock": "الصخر",
+  "Base of the cover": "قاعدة الغطاء",
+  "Where each hole leaves the cover": "حيث يغادر كل ثقب حفر الغطاء",
+  "Fault 1": "الصدع 1",
+  "Fault 2": "الصدع 2",
+  "Top of an interval": "أعلى مقطع",
+  "Soft": "مرن"
 }
