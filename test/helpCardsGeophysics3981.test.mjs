@@ -9,11 +9,13 @@ const { pageById, PAGES } = await import("../src/help/content.js");
 const GEO = ["downhole-logs", "mt-soundings", "fdem-1d", "block-models", "mag-grav-inversion", "dcip", "terrain", "cell-budget", "omf", "magnetics", "gravity", "radiometrics", "em-surveys", "tem-lines"];
 const cautions = (id) => (pageById(id).cautions || []).join(" | ").toLowerCase();
 
-test("every Geophysics page is a card (with the pilot, Point survey), each with a strip of 3-4 short steps; the full walk-through stays folded", () => {
+test("every Geophysics page is a card (with the pilot, Point survey), each with a strip of 3-4 short steps (none on the own-file pages); the full walk-through stays folded", () => {
+  const OWN_FILE = new Set(["radiometrics", "fdem-1d", "mt-soundings", "block-models", "cell-budget", "omf"]); // Main: their steps only say "load your own file"; the figure carries them
   for (const id of [...GEO, "point-survey"]) { const p = pageById(id); assert.ok(p.line, `${id} is a card page`); assert.equal(p.area, id === "terrain" ? "Maps" : "Geophysics", id); } // #4419: Terrain opens from Maps
   for (const id of GEO) {
     const p = pageById(id);
-    assert.ok(p.strip?.length >= 3 && p.strip.length <= 4 && p.strip.every((s) => s.split(" ").length <= 5), `${id}: a strip (#4324: the card's steps)`);
+    if (OWN_FILE.has(id)) assert.equal(p.strip, undefined, `${id}: no strip on an own-file page`);
+    else assert.ok(p.strip?.length >= 3 && p.strip.length <= 4 && p.strip.every((s) => s.split(" ").length <= 4), `${id}: a strip of 3-4 steps, 4 words at most (#4324)`);
     assert.ok(p.howto.folded, `${id}: the walk-through is folded, so it stays behind More`);
   }
   assert.equal(PAGES.filter((p) => p.area === "Geophysics" && !p.line).length, 0);
@@ -25,24 +27,24 @@ test("#4419 the area in the ribbon's order: Surveys, then Models, then Drillhole
 });
 
 test("#4404 a walk-through whose button Basic tools hides starts with All tools; none says Advanced mode", () => {
-  for (const id of ["mag-grav-inversion", "omf", "cell-budget"]) { assert.match(pageById(id).howto.steps[0], /^Press All tools/, id); assert.equal(pageById(id).strip[0], "Press All tools", id); }
+  for (const id of ["mag-grav-inversion", "omf", "cell-budget"]) { assert.match(pageById(id).howto.steps[0], /^Press All tools/, id); assert.match(pageById(id).strip?.[0] || pageById(id).line, /All tools/, id); } // on the card: the strip, or the line where there is no strip
   for (const p of PAGES.filter((x) => x.area === "Geophysics")) assert.doesNotMatch(JSON.stringify(p), /Advanced mode/, p.id);
 });
 
 test("the protective cautions are in view (1D depths, one model of many, depth of investigation, regional, no tonnage, canopy, the ground)", () => {
   assert.match(cautions("mt-soundings"), /1d: under a 3d body they are wrong/);
-  assert.match(cautions("fdem-1d"), /wrong under a dyke, pipe or any 3d conductor/);
+  assert.match(cautions("fdem-1d"), /1d model is wrong under a 3d conductor/);
   assert.match(cautions("fdem-1d"), /below the depth of investigation the model is not data/);
   assert.match(cautions("block-models"), /one model of many that fit/);
   assert.match(cautions("mag-grav-inversion"), /one model of many that fit/);
-  assert.match(cautions("mag-grav-inversion"), /remove the regional; never a derivative or rtp/);
-  assert.match(cautions("mag-grav-inversion"), /no volume or tonnage comes from the model/);
+  assert.match(cautions("mag-grav-inversion"), /invert an anomaly, never a derivative or rtp/);
+  assert.match(cautions("mag-grav-inversion"), /no tonnage comes from the model/);
   assert.match(cautions("dcip"), /one model of many that fit/);
-  assert.match(cautions("dcip"), /extrapolated, not data/); // PROTECTIVE: DcipPanel
+  assert.match(cautions("dcip"), /depth of investigation: extrapolated, not data/); // PROTECTIVE: DcipPanel
   assert.match(cautions("dcip"), /2\.5d: the ground is assumed not to change across the line/);
   assert.match(cautions("tem-lines"), /wrong under a 3d conductor/);
-  assert.match(cautions("tem-lines"), /below the depth of investigation the model is a guess, not data/);
-  assert.match(cautions("tem-lines"), /presets are approximate, not the system's real waveform/);
+  assert.match(cautions("tem-lines"), /below the depth of investigation: a guess, not data/);
+  assert.match(cautions("tem-lines"), /presets are approximate, not the real waveform/);
   assert.match(cautions("terrain"), /in forest it reads the canopy top/);
   assert.match(cautions("terrain"), /do not move the collars/);
   assert.match(cautions("em-surveys"), /1d model is wrong under a 3d conductor/);
