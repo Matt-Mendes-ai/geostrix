@@ -5,6 +5,7 @@
 // direction (Arabic reads them right to left); the spatial ones are SVG in a dir="ltr" box and never mirror. No screenshots.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { GEO_DIAGRAMS } from "./geophysics.jsx"; // TASKS.csv #4405 — the Geophysics tools' own pictures
 
 const card = { border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", padding: "6px 8px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.3 };
 const num = { fontWeight: 700, color: "var(--color-accent-dark)", marginInlineEnd: 4 };
@@ -170,4 +171,4 @@ function SurfaceShellBlock() {
   );
 }
 
-export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet };
+export const DIAGRAMS = { ...GEO_DIAGRAMS,workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet };
