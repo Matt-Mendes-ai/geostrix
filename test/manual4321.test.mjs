@@ -84,7 +84,8 @@ test("#4321 tutorials: every screenshot exists, is a small WebP, and no restrict
   // the pictures: the tutorials' (img/<name>.webp) and the pages' own (`shot`, img/<area>/<name>.webp, src/help/content.js)
   const walk = (d, rel = "") => fs.readdirSync(path.join(d, rel), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d, `${rel}${e.name}/`) : [`${rel}${e.name}`]));
   const imgs = walk(path.join(ROOT, "website/help/img"));
-  const used = new Set([...TUTORIALS.flatMap((t) => t.steps.map((s) => s.shot)), ...PAGES.flatMap((p) => [].concat(p.shot || []).map((x) => x.src))].filter(Boolean));
+  // a tutorial's `get` picture may be its own (Tutorial 1's, #4422)
+  const used = new Set([...TUTORIALS.flatMap((t) => [t.get?.shot, ...t.steps.map((s) => s.shot)]), ...PAGES.flatMap((p) => [].concat(p.shot || []).map((x) => x.src))].filter(Boolean));
   assert.deepEqual(imgs.filter((f) => !used.has(f)), [], "an image no tutorial uses is shipped on the website");
   assert.ok(imgs.reduce((n, f) => n + fs.statSync(path.join(ROOT, "website/help/img", f)).size, 0) < 1_500_000, "the screenshots together are over 1.5 MB");
 });
