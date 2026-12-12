@@ -86,6 +86,7 @@ export default function CardPage({ page, onOpen, pageExists, backButton, More, r
             {sideBySide ? <Picture picture={page.picture} /> : null}
             <p data-help-line="" {...EN} style={{ margin: 0, color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>{page.line}</p>
           </div>
+          {page.where && <p data-help-where="" {...EN} style={{ margin: "4px 0 0", color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>Where: {page.where}</p>}{/* TASKS.csv #4370 */}
           {!sideBySide && <Picture picture={page.picture} />}
         </div>
       </div>
@@ -124,7 +125,7 @@ export default function CardPage({ page, onOpen, pageExists, backButton, More, r
         </dl>
       )}
       {/* TASKS.csv #3978 — a second picture the plan puts beside the settings (N3 by a Source CRS, N4 by an azimuth) */}
-      {page.figure?.help && <HelpPicture help={page.figure.help} alt={page.figure.alt} />}
+      {[].concat(page.figure || []).map((f, i) => <Picture key={i} picture={f} />)}{/* TASKS.csv #4556 — one picture or several (a figure may now be a Help diagram, as a picture is) */}
       {/* K5 */}
       {page.strip?.length > 0 && <Steps steps={page.strip} sample={page.howto?.sample && !/^(any|your own)/i.test(page.howto.sample) ? page.howto.sample : null} />}
       {/* K6 */}

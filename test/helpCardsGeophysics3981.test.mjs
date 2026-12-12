@@ -54,16 +54,18 @@ test("the protective cautions are in view (1D depths, one model of many, depth o
   assert.match(pageById("point-survey").cautions[0], /not for resource estimation/);
 });
 
-test("pages with no warning of their own show their routes instead: Downhole logs, Cell budget, Magnetics", () => {
-  for (const id of ["downhole-logs", "cell-budget", "magnetics"]) { assert.equal(pageById(id).cautions, undefined, id); assert.ok(pageById(id).instead.length >= 1, id); }
+test("pages with no warning of their own show their routes instead: Downhole logs, Magnetics; Cell budget's one caution is a caution, not a chip (#4571)", () => {
+  assert.deepEqual(pageById("cell-budget").cautions, ["Applies when a model is read: import it again."]);
+  assert.equal(pageById("cell-budget").instead, undefined);
+  for (const id of ["downhole-logs", "magnetics"]) { assert.equal(pageById(id).cautions, undefined, id); assert.ok(pageById(id).instead.length >= 1, id); }
   assert.deepEqual(pageById("downhole-logs").instead.map((x) => x.page), ["grade-estimation"]);
 });
 
 test("'Use instead' chips: the plan's routes, each a link to a page that exists where it names one", () => {
   const to = (id) => (pageById(id).instead || []).map((x) => x.page);
   assert.deepEqual(to("block-models"), ["point-survey", "mag-grav-inversion", "omf"]);
-  assert.deepEqual(to("mag-grav-inversion"), ["block-models", undefined]);
-  assert.deepEqual(to("dcip"), ["block-models", undefined]);
+  assert.deepEqual(to("mag-grav-inversion"), ["block-models", "downhole-logs"], "#4571: the downhole log chip is a link");
+  assert.deepEqual(to("dcip"), ["block-models"]);
   assert.deepEqual(to("em-surveys"), ["tem-lines", "fdem-1d", "mt-soundings"], "the chooser: three links");
   assert.deepEqual(to("omf"), ["block-models"]);
   assert.deepEqual(to("mt-soundings"), ["block-models"]);
@@ -71,9 +73,10 @@ test("'Use instead' chips: the plan's routes, each a link to a page that exists 
 });
 
 test("#4405 pictures: each tool its own labelled drawing (no picture on more than two tools); the lands-here picture beside OMF's message", async () => {
-  const want = { "point-survey": "geoWhichButton", "mag-grav-inversion": "geoStationHeights", dcip: "geoDcipLine", terrain: "geoTerrainCanopy", "tem-lines": "geoTemDecay", "borehole-em": "geoBoreholeEm",
+  const want = { "point-survey": "geoWhichButton", "mag-grav-inversion": "geoInvRun", "block-models": "geoModelFiles", dcip: "geoDcipLine", terrain: "geoTerrainCanopy", "tem-lines": "geoTemDecay", "borehole-em": "geoBoreholeEm",
     "mt-soundings": "geoMtViews", "fdem-1d": "geoFdemSection", "cell-budget": "geoCellMerge", omf: "geoOmfRoutes", magnetics: "geoMagProfile", radiometrics: "geoRadioCover", "em-surveys": "geoEmChooser" };
-  const src = (await import("node:fs")).readFileSync(new URL("../src/help/diagrams/geophysics.jsx", import.meta.url), "utf8"); // plain Node does not load .jsx
+  const fs = await import("node:fs"); // plain Node does not load .jsx
+  const src = ["geophysics.jsx", "geophysicsB.jsx"].map((f) => fs.readFileSync(new URL(`../src/help/diagrams/${f}`, import.meta.url), "utf8")).join(" "); // #4554-#4558: the second half of the figures
   for (const [id, d] of Object.entries(want)) { assert.equal(pageById(id).picture.diagram, d, id); assert.ok(src.includes(` ${d}: `), `${d} is registered`); }
   assert.deepEqual(pageById("downhole-logs").picture.drop, ["log", "plot"]);
   const uses = {};

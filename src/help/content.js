@@ -20,7 +20,7 @@
 //     line,                     // K1: the card's one line, at most 15 words (the summary moves under More)
 //     picture: { help | diagram | drop: [ids], alt }, // K1: one of the cards' own pictures (help: diagrams/pictures.jsx, #3978), a Help diagram, or
 //                               // one or two style-A block pictures (components/DropDiagram.jsx)
-//     figure: { help, alt },    // #3978: a second picture under the key settings, where the plan puts one beside a setting
+//     figure: { help | diagram, alt } or an array of them, // #3978: a second picture under the key settings, where the plan puts one beside a setting (#4556: a Help diagram, or several)
 //     cautions: [string],       // K2: one-line cautions, always in view (a protective one never folds)
 //     instead: [{ text, to, page }], // K3: "Use instead" chips; page: a Help page id, when there is one
 //     keys: [field name],       // K4: two to four settings in view, each with a `gist` on its field (at most 8 words)
@@ -48,7 +48,25 @@ import output from "./pages/output.js"; // TASKS.csv #3622 — Export, and Save 
 import { MINE_DESIGN_ENABLED } from "../lib/features.js"; // TASKS.csv #3897
 import { FIRST_STEPS } from "./guide.js"; // TASKS.csv #3887
 
-const ALL_PAGES = [...start, ...everyday, ...data, ...output, ...geophysics, ...maps, ...layout, ...mineDesign, ...modelling, ...tonnage, ...view, ...surface, ...targeting];
+// TASKS.csv #4372 — the Maps area reads Plan view, Coordinates, GeoTIFF / GXF, Terrain, Boundaries, Claims, Web layers (the plan view's page lives in layout.js)
+const UNORDERED_PAGES = [...start, ...everyday, ...data, ...output, ...geophysics, ...layout.filter((p) => p.id === "maps-plan-view"), ...maps, ...layout.filter((p) => p.id !== "maps-plan-view"), ...mineDesign, ...modelling, ...tonnage, ...view, ...surface, ...targeting];
+// TASKS.csv #4360 — the four manual-review areas read in the order of the review (the pages come from several files): each area keeps the slots its pages have in the list,
+// filled in this order; a page not named goes after the named ones
+const AREA_READING_ORDER = {
+  "Getting started": ["first-steps", "first-project", "your-own-files", "save-recovery", "export-formats", "help-start"],
+  "Geochem": ["import-assays", "grade-statistics", "best-intercepts", "downhole-compositing", "qaqc", "import-surface-samples", "survey-planner", "level-surveys", "calc-element", "grid-element"],
+  "Geological Mapping": ["geology-map", "outcrop-structures", "unit-polygons", "interpretation-lines"],
+};
+const ALL_PAGES = (() => {
+  const out = [...UNORDERED_PAGES];
+  for (const [area, ids] of Object.entries(AREA_READING_ORDER)) {
+    const slots = out.flatMap((p, i) => (p.area === area ? [i] : []));
+    const rank = (p) => (ids.includes(p.id) ? ids.indexOf(p.id) : ids.length);
+    const sorted = slots.map((i) => out[i]).sort((a, b) => rank(a) - rank(b));
+    slots.forEach((i, k) => { out[i] = sorted[k]; });
+  }
+  return out;
+})();
 // TASKS.csv #3897 — with Mine Design switched off its pages are not listed, searched or offered as related pages. pageById still finds
 // them, so the switched-off panes' own "?" (and PANE_HELP) keep a page for the day the switch goes back on.
 const shownIds = new Set(ALL_PAGES.filter((p) => MINE_DESIGN_ENABLED || p.area !== "Mine Design").map((p) => p.id));
@@ -64,7 +82,7 @@ function pageText(p) {
   const body = [
     ...(p.notFor || []),
     p.diagram?.alt, p.more, // #3899
-    p.line, p.picture?.alt, p.figure?.alt /* #3978 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
+    p.line, p.where, p.picture?.alt, ...[].concat(p.figure || []).map((f) => f.alt) /* #3978, #4556 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
     ...(p.fields || []).flatMap((f) => [f.name, f.what, f.choose, f.more]),
     ...(p.warnings || []).flatMap((w) => [w.says, w.means, w.do, w.more]),
     ...(p.howto?.steps || []),

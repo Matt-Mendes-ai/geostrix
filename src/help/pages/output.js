@@ -13,11 +13,11 @@ export default [
     instead: [{ text: "Layout pages, settings", to: "Save Project", page: "save-recovery" }],
     strip: ["Open Macpass", "Export tables", "Read provenance.txt", "Export OMF", "Read the message"],
     summary: "Drillhole tables (CSV), OMF, GeoPackage, Shapefile, DXF, GOCAD, KMZ, .geoh5 and PDF: each holds what its row in the table says.",
-    more: "A generated surface goes out by right-click as OBJ, DXF, GOCAD TSurf or OMF; each file carries a stamp naming the tool, its version and the settings used. Block models have their own export (OMF for Leapfrog, Micromine and Datamine; the UBC mesh and model for UBC and SimPEG). Every table writes a downward dip as negative (negative = down) and azimuths as grid bearings: if the other program reads positive-down, flip the sign there. OMF and .geoh5 hold numbers only, with no coordinate system.",
+    more: "A generated surface goes out from its own row under Generated surfaces (open it with the arrow, then Export mesh): OBJ, DXF, glTF, VTK, OMF or TSurf; each file carries a stamp naming the tool, its version and the settings used. Block models have their own export (OMF for Leapfrog, Micromine and Datamine; the UBC mesh and model for UBC and SimPEG). Every table writes a downward dip as negative (negative = down) and azimuths as grid bearings: if the other program reads positive-down, flip the sign there. OMF and .geoh5 hold numbers only, with no coordinate system.",
     notFor: [],
     fields: [
       { name: "Export all drillhole tables (.zip of CSV)…", gist: "every table, as CSV", what: "One CSV per table (collars, survey, each log, assays) and provenance.txt.", more: "How to choose: The way into Leapfrog, Micromine, Datamine or a database; read provenance.txt before mapping columns. collars.csv has an epsg column and the hole's own fields; assays.csv has one column per element with its unit in the name; provenance.txt gives the tool, version, date, coordinate system and dip convention. Row 1 is the column names." },
-      { name: "Export CSV table (imports back)…", what: "One table of the layer you right-click, in the shape GeoStrix imports.", more: "How to choose: For one table, or to move a table between projects." },
+      { name: "Export CSV table (imports back)…", what: "One table of a layer, in the shape GeoStrix imports: right-click the layer in the sidebar, then Export.", more: "How to choose: For one table, or to move a table between projects." },
       { name: "Export Shapefile (.zip) / Export GeoPackage (.gpkg)", gist: "GIS programs", what: "The layer as GIS features, its fields as columns, with its coordinate system.", more: "How to choose: GeoPackage when field names are long: a Shapefile cuts them at ten characters." },
       { name: "Export DXF (.dxf) / Export GOCAD (.vs / .pl)", what: "Hole traces and surfaces as geometry only; the coordinate system is in a comment line.", more: "How to choose: For a CAD or modelling program that wants geometry." },
       { name: "File > Export Project as KMZ…", gist: "Google Earth", what: "The whole project for Google Earth, in folders, with its colours and classes.", choose: "To show the drilling to someone with only Google Earth; needs a coordinate system, not a local grid.", more: "Collars and traces sit at their elevation, underground; every layer with a map position is included." },
@@ -40,7 +40,7 @@ export default [
         "Read the message: it lists what was saved and the coordinate system to set in the other program.",
       ],
     },
-    related: ["save-recovery", "layout", "omf", "block-models", "import-drillholes"],
+    related: ["save-recovery", "layout", "omf", "import-drillholes"],
   },
   {
     id: "save-recovery",
@@ -49,6 +49,7 @@ export default [
     // TASKS.csv #3979 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Save keeps your work; autosave keeps a crash copy; Ctrl+Z undoes.",
     picture: { help: "save", alt: "A file for the saved project, a clock for the autosave copy, and an arrow for undo." },
+    shot: { src: "getting-started/save-recovery-banner.webp", alt: "The banner across the top of the window after a crash: Recovered unsaved work from a previous session, with Restore (ringed 1) and Discard… (ringed 2)." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Autosave is a crash copy, not a saved project.", "Undo does not cover rasters, terrain, block models or generated surfaces.", "Database passwords are never saved with a project."],
     keys: ["Save Project / Save Project As…", "Recovered unsaved work", "Undo and Redo"],
     summary: "Autosave writes a recovery copy every 60 seconds while work has changed; Save Project writes your own file.",

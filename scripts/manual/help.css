@@ -37,6 +37,8 @@
 .manual section.tool { margin: 0 0 44px; padding-top: 22px; border-top: 1px solid var(--line); }
 .manual section.tool:first-of-type { border-top: 0; }
 .manual .line { font-size: 19px; margin: 4px 0 8px; }
+.manual p.newhere { font-size: 15px; margin: 0 0 6px; }
+.manual p.where { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
 .manual p { margin: 0 0 12px; }
 .manual .note { color: var(--muted); font-size: 15px; margin: 4px 0 10px; }
 .manual .fig { margin: 12px 0 14px; max-width: 440px; }
@@ -198,3 +200,9 @@
 .book .contents li a { display: flex; justify-content: space-between; gap: 12pt; padding: 2.5pt 0; border-bottom: 1px dotted #c7ccd3; }
 .book .contents .pg { font-variant-numeric: tabular-nums; }
 .book .contents .grp { font-weight: 700; margin-top: 10pt; font-size: 12pt; color: #8a6a1f; }
+.book .contents li.area a { font-weight: 600; margin-top: 3pt; }
+.book .contents li.tool a { padding-block: 0.8pt; padding-inline-start: 14pt; font-size: 9.5pt; }
+.manual dl.glossary { margin: 0 0 24px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+.manual dl.glossary > div { display: contents; }
+.manual dl.glossary dt { font-weight: 600; }
+.manual dl.glossary dd { margin: 0; }

@@ -11,6 +11,7 @@ export default [
     // the Figure button is not the one that sends the view to Layout (Snapshot is)
     line: "Left-drag turns, right-drag pans, the wheel zooms.",
     picture: { diagram: "mouseKeys", alt: "The mouse: the left button turns the view, the right button pans, the wheel zooms; the keys T and B look from the top and the bottom, N, S, E and W from that side." },
+    shot: { src: "strixviewer/colour-filter.webp", alt: "StrixViewer on Macpass with Zn on: the holes coloured by Zn class with the legend, JS81 typed in the hole filter (ringed 1), and Only these (ringed 2) leaving 28 of 559 holes." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Stretched depth is not true scale."],
         strip: ["Open Macpass", "Drag, then scroll", "Press Top"],
     tutorial: "view-and-logs",
@@ -31,7 +32,7 @@ export default [
         "Press Top to look straight down, then Fit to frame the holes.",
       ],
     },
-    related: ["colour-filter-holes", "identify-measure", "strip-log", "section-window"],
+    related: ["colour-filter-holes", "section-window", "grade-statistics", "layout"],
   },
   {
     id: "colour-filter-holes",
@@ -218,6 +219,7 @@ export default [
     // #4350 / #4459 / #4460 (the manual review): the settings are the dialog's questions, the table's columns are a fold, the four steps are named, the button is Grade stats
     line: "An element's grades per domain, length-weighted.",
     picture: { drop: ["plot"], alt: "A histogram and a probability plot of an element's grades." },
+    shot: [{ src: "geochem/grade-statistics-distribution.webp", alt: "The Grade statistics Distribution step for Zn on Macpass: a log-scale histogram, a box plot and the statistics table, with Log scale ringed under Fine-tune…." }, { src: "geochem/grade-statistics-probability.webp", alt: "The Grade statistics Cap step for Zn: the log-probability plot with the P97.5 and P99 lines, and the Test the probability-plot break button ringed." }], // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["It shows the bend; you choose the cap."],
     keys: ["Domain", "Cut-offs"],
     strip: ["Pick Zn", "Read Distribution", "Test a Cap", "Set Cut-offs"],

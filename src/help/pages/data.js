@@ -68,6 +68,7 @@ export default [
     // four settings in view are the ones imports go wrong on; What it is not repeated Use instead and is gone; the messages are the app's own words
     line: "Add collars, surveys and logs; it previews the columns.",
     picture: { diagram: "filesWhere", alt: "Which file goes where: collars, survey and logs to StrixViewer, assays to Geochem, densities to the density layer." },
+    shot: [{ src: "strixviewer/import-survey-dialog.webp", alt: "The Import survey.csv dialog on its first step, Columns: what kind of data it is, the column mapping, and a preview with the mapped columns highlighted." }, { src: "strixviewer/import-survey-options.webp", alt: "The same dialog on its second step, Options: which rows, extra fields, the dip sign convention, the units, and which north the azimuths are measured from." }], // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     figure: { help: "norths", alt: "Grid, true and magnetic north on a map, with the angles between them." },
     cautions: ["Rows missing an id or depth are left out."],
     instead: [{ text: "Assays", to: "Geochem", page: "import-assays" }, { text: "X, Y, value", to: "Point survey", page: "point-survey" }],
@@ -88,7 +89,7 @@ export default [
     warnings: [
       { says: "3 column(s) of the file were not imported: method, low_recovery, comment. Add one under Extra fields in the import dialog to keep it.", do: "Add the ones you need under Extra fields and import again." },
       { says: "2 hole id(s) in the file have no collar (OR-26-14, OR-26-15): their 312 station(s) were left out.", do: "Import the collars first, or fix the ids (a leading zero, a dash or the letter case)." },
-      { says: "Replaced the earlier survey of 2 hole(s) (OR-26-01, OR-26-02) — Ctrl+Z to undo.", do: "Ctrl+Z undoes it if that was not meant.", more: "A hole's new stations replace its earlier survey. A file that starts at or below where the earlier survey ends is added below it instead (the notice then says Added below…). An identical survey changes nothing, and says so." },
+      { says: "Replaced the earlier survey of 2 hole(s) (OR-26-01, OR-26-02) — Ctrl+Z to undo.", do: "Ctrl+Z undoes it if that was not meant.", more: "A hole's new stations replace its earlier survey. A file that starts at or below where the earlier survey ends is added below it instead (the message then says Added below…). An identical survey changes nothing, and says so." },
       { says: "Skipped 14 of 312 row(s): 14 no hole id.", do: "Open Data QC for the counts by file, correct the file and import again." },
     ],
     howto: { folded: true,
@@ -137,10 +138,10 @@ export default [
       steps: [
         "In the project from Import drillhole data, press Geochem > Import > Assays.",
         "Pick assay_wide.csv, from the same sample_data folder.",
-        "On Columns, leave Wide format, check Hole ID, From and To, then press Next.",
-        "On Elements, untick what you do not need and read each unit, then press Next.",
-        "On Values, answer what blanks and negatives mean, then press Import.",
-        "The notice says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.",
+        "On Columns, check Hole ID, From and To (it says Wide format, one column per element).",
+        "Press 2 (Elements): untick what you do not need and read each unit.",
+        "Press 3 (Values): read what it says about blanks, negatives and units, then press Import 13 elements.",
+        "A message says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.",
       ],
     },
     related: ["import-drillholes", "qaqc", "grade-statistics", "data-qc"],
@@ -210,6 +211,7 @@ export default [
     // file goes through the same dialog as any interval layer (Import drillhole data)
     line: "The Specific gravity layer: density in t/m³, the one tonnages use.",
     picture: { drop: ["log"], alt: "A density value on each interval of a hole's log." },
+    shot: { src: "strixviewer/import-density.webp", alt: "StrixViewer on Macpass with the Specific gravity layer switched on and one interval clicked with Identify (ringed): the Identify panel gives the value in t/m³ and its method." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["kg/m³ is not t/m³: divide by 1000 first.", "Intervals with no density have none measured."],
     instead: [{ text: "Density log", to: "Downhole logs", page: "downhole-logs" }],
     keys: ["Value (numeric)", "Extra fields (optional)"],
@@ -219,7 +221,7 @@ export default [
     notFor: [],
     fields: [
       { name: "Value (numeric)", gist: "density column", what: "The column holding the density, shown in t/m³.", choose: "Map the bulk density, not a weight or a count." },
-      { name: "Extra fields (optional)", gist: "method column", what: "Other columns kept with each density: method, low-recovery flag, comment.", more: "How to choose: Keep the method: the notice and Data QC count each method. It does not tell a measured density from a calculated one." },
+      { name: "Extra fields (optional)", gist: "method column", what: "Other columns kept with each density: method, low-recovery flag, comment.", more: "How to choose: Keep the method: the import message and Data QC count each method. It does not tell a measured density from a calculated one." },
       { name: "Rows", what: "Which rows to import, when a row filter is offered.", more: "How to choose: All of them, unless the file mixes methods you want apart." },
     ],
     warnings: [
@@ -246,6 +248,7 @@ export default [
     // setting says when it shows, the two limits are on the dialog's second step (Limits), the picture is the list's anatomy
     line: "Lists problems that distort a model, worst first. It fixes nothing.",
     picture: { diagram: "dataCheck", alt: "Data QC lists errors, warnings and notes, worst first." },
+    shot: { src: "strixviewer/data-qc.webp", alt: "The Data QC dialog on Macpass: the counts of errors, warnings and notes at the top, the checks listed worst first, each with a Show link, and Export CSV (ringed 2) and Re-run (ringed 3) at the bottom." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["A clean list means nothing was found, not that the holes are right.", "Collars with no elevation sit at an assumed elevation.", "Rows left out at import are counted here."],
     keys: ["Show", "Dogleg over", "Density (t/m³)"],
     strip: ["Open Macpass", "All tools", "Data QC", "Show"],

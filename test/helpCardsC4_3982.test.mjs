@@ -12,8 +12,8 @@ import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { pageById, searchPages } = await import("../src/help/content.js");
-const FILES = { maps: ["coordinates", "geotiff-gxf", "boundaries", "claims", "web-layers"], surface: ["geology-map", "outcrop-structures"], layout: ["layout", "layout-title-block", "maps-plan-view"], view: ["section-window", "section-by-coordinates", "slice-series", "slice-3d", "unit-polygons", "interpretation-lines"] }; // #4346: the section window's card (Draw section) first, the other ways to cut after it
-const IDS = Object.values(FILES).flat();
+const FILES = { maps: ["coordinates", "geotiff-gxf", "terrain", "boundaries", "claims", "web-layers"], surface: ["geology-map", "outcrop-structures"], layout: ["layout", "layout-title-block", "maps-plan-view"], view: ["section-window", "section-by-coordinates", "slice-series", "slice-3d", "unit-polygons", "interpretation-lines"] }; // #4346: the section window's card (Draw section) first, the other ways to cut after it
+const IDS = Object.values(FILES).flat().filter((id) => id !== "terrain"); // #4419: Terrain is kept in the order check only
 
 // the cautions each page keeps in view, by their key words (all in one caution); a page not listed has none
 const CAUTIONS = {
@@ -24,7 +24,7 @@ const CAUTIONS = {
   "geology-map": [["nothing imported", "source crs"], ["no unit colours", "dbf"]], // #4357
   "outcrop-structures": [["compass", "magnetic"]], // #4359
   claims: [["checks no registry", "status current"]],
-  boundaries: [["lands far", "crs"]], // #4485
+  boundaries: [["far from", "crs"]], // #4485
   coordinates: [["reproject all data", "undo"]], // #4375
   "geotiff-gxf": [["source crs"]],
   "web-layers": [["wms", "a picture", "no values"]],

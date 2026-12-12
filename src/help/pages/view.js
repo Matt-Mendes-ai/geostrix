@@ -12,6 +12,7 @@ export default [
     title: "Sections: draw one and read it",
     line: "Draw section: click two points; a window opens.",
     picture: { diagram: "sectionWindow", alt: "A section window: three controls on top (Buffer ±, VE, Snapshot to Layout) over the holes; a hole outside the buffer is drawn dashed." },
+    shot: { src: "strixviewer/section-window.webp", alt: "A section window on the WA lode gold sample with a 25 m buffer: two holes on the section, and Buffer ± (ringed 1), Plan a hole (ringed 2) and Snapshot to Layout (ringed 3)." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["A dashed hole is outside the buffer: projected, with no data."],
     instead: [{ text: "Numbers", to: "By coordinates", page: "section-by-coordinates" }, { text: "Parallel", to: "Fence series", page: "slice-series" }],
     keys: ["Buffer ±", "VE", "Snapshot to Layout"],
@@ -43,7 +44,7 @@ export default [
         "Press Snapshot to Layout.",
       ],
     },
-    related: ["section-by-coordinates", "slice-series", "strip-log", "section-correlation", "planned-drillholes", "layout"],
+    related: ["section-by-coordinates", "slice-series", "strip-log", "layout"],
   },
   {
     id: "section-by-coordinates",
@@ -52,7 +53,7 @@ export default [
     // TASKS.csv #3982 — the card; #4344 / #4447 / #4448 — the plan figure, a blank centre is the view's centre (with Fit first), the quoted message is the window's
     line: "Opens a vertical section from a centre, an azimuth and a length.",
     picture: { diagram: "sectionLine", alt: "In plan: a section is one line through the holes, set by its centre, its azimuth clockwise from north and its length; the buffer is a band either side, and holes outside it are projected." },
-    instead: [{ text: "Two clicks", to: "Draw section", page: "section-window" }, { text: "One hole", to: "its scissors" }],
+    instead: [{ text: "Two clicks", to: "Draw section", page: "section-window" }, { text: "One hole", to: "scissors button" }],
     keys: ["Centre E / Centre N", "Azimuth (°)", "Length (m)"],
     strip: ["Open WA lode gold", "Press Fit", "Set Azimuth and Length", "Open section"],
     summary: "Opens a vertical section from a centre, an azimuth and a length, in the section window with the nearby holes, logs, models and surfaces.",
@@ -116,7 +117,7 @@ export default [
         "Open a section from the Cross-sections list in the sidebar.",
       ],
     },
-    related: ["section-window", "section-by-coordinates", "slice-3d", "block-models", "section-correlation"],
+    related: ["section-window", "section-by-coordinates", "slice-3d", "block-models"],
   },
   {
     id: "slice-3d",
@@ -134,7 +135,7 @@ export default [
     fields: [
       { name: "Vertical slab / Horizontal (level plan)", gist: "a slab at a strike, or a level", what: "A vertical cut at a strike, or a horizontal cut at an elevation.", more: "How to choose: Vertical along your drill sections; horizontal to step through the levels." },
       { name: "Thickness (m)", gist: "0 keeps one whole side", what: "The width of the slab kept; 0 keeps one whole side of the cut.", more: "How to choose: About the drill-section spacing." },
-      { name: "Slice the view / On", what: "Turns the cut on and off.", more: "How to choose: Off before a figure of the whole project." },
+      { name: "Slice the view / On", what: "Turns the cut on and off.", more: "Turn it off before a figure of the whole project." },
       { name: "Az", what: "The strike of the vertical cut, 0 to 180°.", more: "How to choose: The strike of your drill sections." },
       { name: "Position slider", what: "Moves the cut across the drilling; the line under it gives its place." },
     ],
@@ -199,6 +200,7 @@ export default [
     // says All tools, the quoted messages are the pane's own words, the first What it is not repeated the caution and is gone
     line: "Draws faults, contacts and lineaments over a survey, as a map layer.",
     picture: { drop: ["map"], alt: "Contacts and a structure drawn on a map over the ground." },
+    shot: { src: "geological-mapping/interpretation-lines.webp", alt: "The Interpretation lines pane on the Blake River gravity sample with two lines drawn, Lineament 1 and Fault 1, listed with their lengths and coloured in the legend." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["Every line is your interpretation: nothing is picked for you."],
     instead: [{ text: "Polygons", to: "Unit polygons", page: "unit-polygons" }],
     keys: ["Line type", "Confidence"],
