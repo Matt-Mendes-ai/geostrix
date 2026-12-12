@@ -192,8 +192,7 @@ export const TUTORIALS = [
       { text: "Press the eye beside Geology to hide it. The shaded ground is what is left. Press it again to bring the geology back.", shot: "t9-ground.webp", alt: "The 3D view with the geology hidden, showing the shaded ground and the drillhole traces." },
     ],
     done: "You have a shaded terrain with a geology map and drillhole traces on it. Colours, labels and draping for each layer are set on the Maps tab.",
-=======
->>>>>>> master
+    related: ["terrain", "geology-map", "maps-plan-view"],
   },
   {
     id: "check-your-data",
