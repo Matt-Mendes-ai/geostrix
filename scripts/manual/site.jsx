@@ -111,6 +111,12 @@ function Picture({ picture, pid }) {
   return <figure className="fig drops" role="img" aria-label={picture.alt} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
 }
 
+// TASKS.csv #4321 — a screenshot the page names (`shot`, src/help/content.js): the image links to its full-size file, so a phone can open it larger
+export const shotsOf = (p) => [].concat(p.shot || []);
+function Shots({ shots }) {
+  return <>{shots.map((s) => <figure className="shot" key={s.src}><a href={shotPath(s.src)}><img src={shotPath(s.src)} alt={mt(s.alt)} loading="lazy" decoding="async" /></a></figure>)}</>;
+}
+
 // ---- one tool page -------------------------------------------------------------------------------------------------------------------------
 const EN = { lang: "en", dir: "auto" };
 function Related({ ids, L }) {
@@ -137,6 +143,7 @@ function ToolPage({ p, L, headingTag = "h2" }) {
           <p className="line">{p.line || p.summary}</p>
         </div>
         <Picture picture={p.picture} pid={p.id} />
+        <Shots shots={shotsOf(p)} />
         {p.cautions?.length > 0 && <ul className="cautions" {...EN}>{p.cautions.map((c, i) => <li key={i}>{c}</li>)}</ul>}
         {p.instead?.length > 0 && <p className="instead"><b>{tr("Use instead")}:</b> {p.instead.map((x, i) => <React.Fragment key={i}>{i ? " · " : ""}<span {...EN}>{x.text} → {x.page && areaOfPage.has(x.page) ? <a href={pageUrl(L, x.page)}>{x.to}</a> : x.to}</span></React.Fragment>)}</p>}
         {keys.length > 0 && (<>
@@ -210,7 +217,7 @@ function Tutorial({ t, L, i }) {
         {t.steps.map((s, k) => (
           <li key={k}>
             <p>{tt(s.text)}</p>
-            {s.shot && <figure className="shot"><img src={shotPath(s.shot)} alt={tt(s.alt || s.text)} loading="lazy" decoding="async" /></figure>}
+            {s.shot && <figure className="shot"><a href={shotPath(s.shot)}><img src={shotPath(s.shot)} alt={tt(s.alt || s.text)} loading="lazy" decoding="async" /></a></figure>}
           </li>
         ))}
       </ol>
@@ -381,7 +388,7 @@ ${PAGES.filter((p) => p.area === area).map((p) => render(<ToolPage p={p} L={L} /
     .replace(/href="\/help\/tutorial-([\w-]+)\.html(?:#[\w-]*)?"/g, (m, name) => `href="#tut-${name}"`)
     .replace(/href="\/help\/[\w-]+\/([\w-]+)\.html"/g, (m, id) => `href="#${id}"`)
     .replace(/href="\/help\/([\w-]+)\.html"/g, (m, slug) => `href="#area-${slug}"`)
-    .replace(/src="\/help\/img\//g, `src="${assets.help}/img/`)
+    .replace(/(src|href)="\/help\/img\//g, `$1="${assets.help}/img/`)
     .replace(/<details class="fold"/g, '<details class="fold" open') // TASKS.csv #4324: a closed fold prints nothing
     .replace(/ loading="lazy"/g, ""); // a lazy image in a hidden print window never loads, and the print waits for it forever
   const toc = (pg) => { const item = (c) => `<li><a href="#${c.id}"><span class="t">${esc(c.title)}</span><span class="pg">${pg?.[c.id] ?? ""}</span></a></li>`; return `<li class="grp">${esc(mt("Tutorials"))}</li>${tut.map(item).join("")}<li class="grp">${esc(mt("Tools, by area"))}</li>${areas.map(item).join("")}`; };

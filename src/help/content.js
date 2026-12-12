@@ -24,7 +24,10 @@
 //     cautions: [string],       // K2: one-line cautions, always in view (a protective one never folds)
 //     instead: [{ text, to, page }], // K3: "Use instead" chips; page: a Help page id, when there is one
 //     keys: [field name],       // K4: two to four settings in view, each with a `gist` on its field (at most 8 words)
-//     strip: [string] }         // K5: a step strip, where the walk-through was in view
+//     strip: [string],          // K5: a step strip, where the walk-through was in view
+//     shot: { src, alt } | [{ src, alt }] } // TASKS.csv #4321 (the user manual): a screenshot, for the website and the PDF ONLY: the in-app Help ignores it and the image is
+//                               // not in the app. src: a WebP under website/help/img/, e.g. "geochem/grade-shell.webp" (cropped to the control, the control ringed in
+//                               // orange); alt: what it shows, a sentence the manual translates (scripts/manual/locales). test/manual4321.test.mjs checks both.
 // #3899 (plan_fable 3.2): a summary of about 25 words; a field's `what` is the control's own tooltip sentence where it has one; a warning's `means`
 // and `do` short (the on-screen message is not repeated); anything longer goes to `more`.
 // Text rules: Canadian spelling (colour, centre, metre, modelling; -ize), no backlog numbers, plain words, the labels exactly as the
