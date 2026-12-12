@@ -99,5 +99,5 @@ test("the card draws: the picture, the cautions, the Cover chip as plain text, a
   const ms = html("model-settings");
   assert.match(ms, /role="img" aria-label="In section: a dashed box around four holes is the model area/);
   const bc = html("block-calculator");
-  assert.match(bc, /data-drop-picture=/);
+  assert.match(bc, /role="img" aria-label="A Zn block model plus k times a Pb block model makes ZnEq/); // TASKS.csv #4541 — its own figure
 });
