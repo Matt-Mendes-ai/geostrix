@@ -115,7 +115,8 @@
  "You have a planned hole, checked against the drilling and ready to export.": "Você tem um furo planejado, conferido com a sondagem e pronto para exportar.",
  "You have a section on a page you can print.": "Você tem uma seção em uma página que pode imprimir.",
  "You have grade statistics, ranked intercepts and an evidence map.": "Você tem estatísticas de teores, interseções ordenadas e um mapa de evidências.",
- "Your files are in one project. Tutorials 3 and 4 use it.": "Seus arquivos estão em um só projeto. Os tutoriais 3 e 4 o usam.","Key settings": "Ajustes principais",
+ "Your files are in one project. Tutorials 3 and 4 use it.": "Seus arquivos estão em um só projeto. Os tutoriais 3 e 4 o usam.",
+ "Key settings": "Ajustes principais",
  "Previous tool": "Ferramenta anterior",
  "Next tool": "Próxima ferramenta",
  "Search the manual": "Buscar no manual",
@@ -190,8 +191,6 @@
  "The strip log's buttons SVG, PNG and Add to Layout, with Add to Layout ringed.": "Os botões SVG, PNG e Add to Layout do log de coluna, com Add to Layout destacado.",
  "The top bar of GeoStrix, with New ringed.": "A barra superior do GeoStrix, com New destacado.",
  "The view buttons Top, Bottom and Fit, with Fit ringed.": "Os botões de vista Top, Bottom e Fit, com Fit destacado.",
- "The view buttons Top, Bottom and Fit, with Top ringed.": "Os botões de vista Top, Bottom e Fit, com Top destacado.",
- "Download the practice files (zip, 5 files)": "Baixar os arquivos de prática (zip, 5 arquivos)",
  "The view buttons Top, Bottom and Fit, with Top ringed.": "Os botões de vista Top, Bottom e Fit, com Top destacado.",
  "Make a grade shell from your drilling": "Faça um envoltório de teor a partir dos seus furos",
  "The list of sample projects, with WA lode gold chosen and Open WA lode gold ringed.": "A lista de projetos de exemplo, com WA lode gold escolhido e Open WA lode gold destacado.",
@@ -334,5 +333,11 @@
  "The Export menu with Export DXF (.dxf)… under the traces ringed.": "O menu Export com Export DXF (.dxf)… sob os traços circulado.",
  "Two more buttons sit in the bar at the top. Export PDF (1) writes the Layout pages as a vector PDF. KMZ (2) writes the project for Google Earth, and needs a coordinate system, not a local grid.": "Mais dois botões ficam na barra superior. Export PDF (1) grava as páginas do Layout como um PDF vetorial. KMZ (2) grava o projeto para o Google Earth e precisa de um sistema de coordenadas, não de uma grade local.",
  "The top bar, with the Export PDF and KMZ buttons ringed 1 and 2.": "A barra superior, com os botões Export PDF e KMZ circulados 1 e 2.",
- "For the file that Leapfrog, Micromine and Datamine exchange, use File > Export Project as OMF (.omf)…. It holds the drillholes, surfaces and block models, with numbers only. Read the message it shows: it lists what was saved and the coordinate system to set in the other program, because an OMF carries none.": "Para o arquivo que Leapfrog, Micromine e Datamine trocam, use File > Export Project as OMF (.omf)…. Ele contém os furos, as superfícies e os modelos de blocos, só com números. Leia a mensagem que ele mostra: ela lista o que foi salvo e o sistema de coordenadas a definir no outro programa, porque um OMF não leva nenhum."
+ "For the file that Leapfrog, Micromine and Datamine exchange, use File > Export Project as OMF (.omf)…. It holds the drillholes, surfaces and block models, with numbers only. Read the message it shows: it lists what was saved and the coordinate system to set in the other program, because an OMF carries none.": "Para o arquivo que Leapfrog, Micromine e Datamine trocam, use File > Export Project as OMF (.omf)…. Ele contém os furos, as superfícies e os modelos de blocos, só com números. Leia a mensagem que ele mostra: ela lista o que foi salvo e o sistema de coordenadas a definir no outro programa, porque um OMF não leva nenhum.",
+ "The Model menu on the StrixViewer ribbon, with Start here ringed.": "O menu Model na faixa do StrixViewer, com Start here destacado.",
+ "The Start here guide on WA lode gold, with its step buttons ringed.": "O guia Start here com WA lode gold, com os botões das etapas destacados.",
+ "The Fence / panel diagram on WA lode gold: 1, a hole's offset from the section; 2, Export SVG.": "O diagrama Fence / panel com WA lode gold: 1, o afastamento de um furo em relação à seção; 2, Export SVG.",
+ "An Au shell at P90 on WA lode gold, built Tight.": "Um envelope de Au em P90 com WA lode gold, construído com Tight.",
+ "The same holes and cut-off built Smooth, seen from the same place.": "Os mesmos furos e o mesmo teor de corte com Smooth, vistos do mesmo lugar.",
+ "The Grade-tonnage result on Macpass zinc-lead-silver, with Interpolated ringed: 1 % of the volume lies between holes.": "O resultado de Grade-tonnage com Macpass zinc-lead-silver, com Interpolated destacado: 1 % do volume fica entre furos."
 }

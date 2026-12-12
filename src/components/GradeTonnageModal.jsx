@@ -340,8 +340,6 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
             <tbody>{benchRows.map((r) => (
               <tr key={r.floorRL}>
                 <td style={td}>{fmt(r.floorRL, 1)}</td><td style={td}>{fmt(r.blocks, 1)}</td><td style={td}>{fmt(r.volumeM3)}</td><td style={td}>{sig(r.meanGrade)}</td>
-                {hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
-              {beyondKnown && <td style={td}>{r.beyondShare == null ? "—" : `${Math.round(r.beyondShare * 100)} %`}</td>}
               {tonnesOn && <td style={td} title={exactTitle(r.tonnes)}>{sig(r.tonnes)}</td>}{tonnesOn && mcols.map((c) => <td key={c.key} style={td} title={r.metal == null ? undefined : exactTitle(r.metal * c.factor)}>{r.metal == null ? "—" : sig(r.metal * c.factor) /* #2404 — millions of pounds; #3284 — every tonnage and metal: 3 significant figures */}</td>)}
                 {hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
                 {benchMeans && benchMeans.find((x) => x.floorRL === r.floorRL)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3171 */}
@@ -367,6 +365,8 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           <tbody>{rows.map((r) => (
             <tr key={r.cutoff}>
               <td style={td}>{sig4(r.cutoff)}{cutoffPct(r.cutoff, element, unit) != null ? ` (${sig4(cutoffPct(r.cutoff, element, unit))} %)` : ""}</td>{/* #1747 — a base metal in ppm: its cut-off in % too */}<td style={td}>{fmt(r.blocks)}</td><td style={td} title={exactTitle(r.volumeM3)}>{sig(r.volumeM3)}</td>{/* #4214 — rounded as the tonnes */}<td style={td}>{sig(r.meanGrade)}</td>
+              {/* TASKS.csv #4614 — the support cells beside their headers (#4214 moved the headers here, the cells into the bench rows) */}{hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
+              {beyondKnown && <td style={td}>{r.beyondShare == null ? "—" : `${Math.round(r.beyondShare * 100)} %`}</td>}
               {tonnesOn && <td style={td} title={exactTitle(r.tonnes)}>{sig(r.tonnes)}</td>}{tonnesOn && mcols.map((c) => <td key={c.key} style={td} title={r.metal == null ? undefined : exactTitle(r.metal * c.factor)}>{r.metal == null ? "—" : sig(r.metal * c.factor) /* #2404 — millions of pounds; #3284 — every tonnage and metal: 3 significant figures */}</td>)}
               {compQ && (() => { const c = shareAtOrAbove(compQ, r.cutoff), b = cellsUsed.length ? r.blocks / cellsUsed.length : null; return <td style={{ ...td, ...(c != null && b != null && b >= 1.5 * c && b - c >= 0.05 ? { color: "var(--color-warn-text)" } : {}) }}>{c == null ? "—" : `${Math.round(c * 100)} %`} / {b == null ? "—" : `${Math.round(b * 100)} %`}</td>; })()}{/* #3784 */}
               {logKnown && <td style={td}>{r.logShare == null ? "—" : `${Math.round(r.logShare * 100)} %`}</td>}{/* #2721 */}
