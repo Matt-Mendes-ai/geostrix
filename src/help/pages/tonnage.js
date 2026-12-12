@@ -11,31 +11,31 @@ export default [
     // TASKS.csv #3980 — the card; #4400 / #4401 (manual review) — cut-offs, a density, the table in view; the other density routes folded; opened
     // from Fine-tune… in the Estimation pane; walk-through on Macpass, the shipped sample with specific gravity
     line: "A cut-off table for one block model: volume, grade, and tonnes with a density.",
-    picture: { help: "cutoff", alt: "A grade histogram cut at a cutoff; the blocks at or above it make up each row of the table." },
+    picture: { help: "cutoff", alt: "A grade histogram cut at a cut-off; the blocks at or above it make up each row of the table." },
     shot: { src: "3d-modelling/grade-tonnage-table.webp", alt: "The Grade-tonnage result on Macpass zinc-lead-silver, with Interpolated ringed: 1 % of the volume lies between holes." }, // TASKS.csv #4540 (manual review) — after the #4614 fix
     cautions: ["Not a Mineral Resource or Reserve: report nothing from it as one.", "No density, no tonnes: none is assumed."],
-    keys: ["Cutoffs", "Density (t/m³)", "Table columns"],
+    keys: ["Cut-offs", "Density (t/m³)", "Table columns"],
     strip: ["Fine-tune…: Grade-tonnage table…", "Density: use the SG", "Read Interpolated first"],
-    summary: "A cut-off table for one block model, in three steps (Cutoffs, Report, Result): blocks, volume and mean grade at or above each cut-off, and tonnes and metal with a density.",
+    summary: "A cut-off table for one block model, in three steps (Cut-offs, Report, Result): blocks, volume and mean grade at or above each cut-off, and tonnes and metal with a density.",
     more: "Grade-tonnage table… is under Fine-tune… in the Estimation pane, with the block model it reads. It never changes the model's grades. Only blocks classed interpolated and the Grade-tonnage curve are beside the table.",
     notFor: [
       "With few holes behind the model, read Interpolated and Beyond the samples before the tonnes.",
-      "It counts every block of the model at or above each cutoff" + (MINE_DESIGN_ENABLED ? "; for a pit or a stope use Pit shell or Stope outlines." : "."),
+      "It counts every block of the model at or above each cut-off" + (MINE_DESIGN_ENABLED ? "; for a pit or a stope use Pit shell or Stope outlines." : "."),
     ],
     fields: [
-      { name: "Cutoffs", gist: "comma-separated, in the model's unit", what: "The grades of the table, separated by commas; a spread in the model's unit is filled in.", choose: "Bracket the grades that matter (Geochem > Grade stats), not a round list." },
+      { name: "Cut-offs", gist: "comma-separated, in the model's unit", what: "The grades of the table, separated by commas; a spread in the model's unit is filled in.", choose: "Bracket the grades that matter (Geochem > Grade stats), not a round list." },
       { name: "Density (t/m³)", gist: "empty: no tonnes; or use the SG", what: "One density for every block; Use the SG of this model's holes fills it with their specific gravity mean.", choose: "A measured value for the rock the blocks are in." },
       { name: "Table columns", gist: "read Interpolated first", what: "Blocks, Volume, Mean grade, Tonnes and metal, then Interpolated, Beyond the samples, From the log and No density.", choose: "A high tonnage with a low Interpolated share is mostly extrapolated.", more: "How to choose: read the shares before the tonnes. Interpolated is the share of the volume between holes. Beyond the samples is the share of the metal in blocks above or below every sample that informs them. From the log is the share from a log that filled unsampled metres." },
       { name: "Density by", what: "A density per logged code, or a density model; Density covers the rest.", more: "Fill the densities from a log's mean per code takes each code's mean of a density log. Keep this density with the block model writes a DENSITY column for the exports." },
       { name: "Limits from the set", what: "A block counts only when it meets every limit on the other elements, such as an arsenic penalty." },
       { name: "Inside the solid / Count", what: "Report step: counts only the blocks inside a closed solid, by centre or by share." },
-      { name: "By bench / Bench height (m) / Datum (m) / at cutoff", what: "Report step: splits the figures into benches, for one cut-off." },
+      { name: "By bench / Bench height (m) / Datum (m) / at cut-off", what: "Report step: splits the figures into benches, for one cut-off." },
       { name: "Export CSV", what: "Saves the table as shown, with the cut-offs, the density used and the notes." },
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
     ],
     warnings: [
       { says: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
-      { says: "Blocks at this cutoff with no density: left out of the row…", do: "Type a default Density, or fill the missing codes." },
+      { says: "Blocks at this cut-off with no density: left out of the row…", do: "Type a default Density, or fill the missing codes." },
       { says: "The solid was closed artificially at the search radius, so its volume is an assumption.", do: "Treat the figures inside it as conceptual, not a measured volume." },
       { says: "n density value(s) outside min–max t/m³ left out of the mean…", do: "Check those rows in Data QC, then fix or accept them." },
       { says: "Enter the bench height: the floors sit at the datum plus whole benches.", do: "Type the bench height in metres." },

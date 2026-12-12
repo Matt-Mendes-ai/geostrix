@@ -19,7 +19,7 @@ test("the helpers the pane uses: the Model area's rows, a base metal's ppm in %,
   assert.ok(searchFromSpacingM(200) >= 400); // 2.5 x the typical spacing, as Estimation's
 });
 
-test("wiring: the opening cutoff, the cap and the search from the holes the run uses; the % hint; the notes", () => {
+test("wiring: the opening cut-off, the cap and the search from the holes the run uses; the % hint; the notes", () => {
   const m = modellingPanesSource();
   assert.match(m, /const shellAreaAssays = useMemo\(\(\) => \(modelArea === "checked" \? restrictRowsToHoles\(assays \|\| \[\], visibleHoles\) : assays \|\| \[\]\)/);
   assert.match(m, /if \(numericCutoff === 1 && shellCutoffAuto\?\.value !== 1\) proposeShellCutoff\(numericSymbol, true\);/); // #3651: the memory outlives a project load
@@ -42,7 +42,7 @@ test("wiring: the opening cutoff, the cap and the search from the holes the run 
   assert.match(m, /autoRef=\{shellCapAuto \/\* #3272 \*\/\}/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    for (const k of ["Cutoff {v}: the 90th percentile of the {n} {symbol} values in the holes the shell uses, proposed for the element it opened on. Type your own.", "{v} ppm {symbol} is {p} %.",
+    for (const k of ["Cut-off {v}: the 90th percentile of the {n} {symbol} values in the holes the shell uses, proposed for the element it opened on. Type your own.", "{v} ppm {symbol} is {p} %.",
       "Search radius {r} m: 2.5 times the {m} m typical spacing, so a block between two holes reaches both."]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

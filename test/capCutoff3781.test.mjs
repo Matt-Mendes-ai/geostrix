@@ -47,5 +47,5 @@ test("wiring: the note takes the cut-off and says a lifted or too-low cap; the r
   assert.match(n, /tr\("The cap \(\{cap\}\) is not above the \{cutoff\} cut-off: every sample is capped under it/);
   assert.match(modellingPanesSource(), /cutoff=\{numericCutoff \/\* #3781 \*\/\}/);
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(m, /cutoff once capped at \{cap\} \{unit\}: \{n\} reach it uncapped\. Raise or clear the cap/);
+  assert.match(m, /cut-off once capped at \{cap\} \{unit\}: \{n\} reach it uncapped\. Raise or clear the cap/);
 });

@@ -71,11 +71,11 @@ test("wiring: the No density column, the footnote, the density model's line, the
   assert.match(m, /\{noDensBench && <td style=\{td\}>\{fmt\(r\.noDensityBlocks \|\| 0, 1\)\}<\/td>\}/);
   assert.match(m, /perBlock && rows\.some\(\(r\) => r\.tonnes != null\) \? tr\("Mean grade is tonnage-weighted/);
   assert.match(m, /tr\("no density and are counted apart, in the No density column"\)/);
-  assert.match(m, /`Mean grade: tonnage-weighted \(block volume x its density\) over the blocks with a density at or above the cutoff/);
+  assert.match(m, /`Mean grade: tonnage-weighted \(block volume x its density\) over the blocks with a density at or above the cut-off/);
   assert.ok(!/tr\("no density, so no tonnes"\)/.test(m));
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
-    for (const k of ["No density", "Blocks at this cutoff with no density: left out of the row (its blocks, volume, grade and tonnes)", "no density and are counted apart, in the No density column",
+    for (const k of ["No density", "Blocks at this cut-off with no density: left out of the row (its blocks, volume, grade and tonnes)", "no density and are counted apart, in the No density column",
       "Mean grade is tonnage-weighted; blocks with no density are left out.",
       "Enter a Density to give the blocks with none a value: no default is assumed."]) assert.ok(d[k], `${l}: ${k}`);
   }

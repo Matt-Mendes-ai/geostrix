@@ -18,8 +18,8 @@ test("the Export, To Layout and the CSV options are in the footer bar after Clos
   assert.match(s, /className="gs-btn gs-btn--primary" style=\{\{ flex: 2, justifyContent: "center" \}\} onClick=\{exportCSV\}/);
 });
 
-test("the cutoff stays beside the table on the one screen (no steps): Element, Cutoff and the suggestion chips are above the table", () => {
+test("the cut-off stays beside the table on the one screen (no steps): Element, Cut-off and the suggestion chips are above the table", () => {
   assert.doesNotMatch(s, /<StepDialog/);
-  const el = s.indexOf('{tr("Element")}<select'), cut = s.indexOf('{tr("Cutoff ({unit})"'), table = s.indexOf("<table");
+  const el = s.indexOf('{tr("Element")}<select'), cut = s.indexOf('{tr("Cut-off ({unit})"'), table = s.indexOf("<table");
   assert.ok(el > 0 && cut > el && table > cut);
 });

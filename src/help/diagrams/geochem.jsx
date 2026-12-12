@@ -57,7 +57,7 @@ function InterceptAnatomy() {
       <svg viewBox="0 0 420 200" width="100%" aria-hidden="true">
         {grades.map((g, i) => <rect key={i} x={x0} y={y0 + i * h} width={g * k} height={h - 2} style={{ fill: g >= cut ? "var(--color-accent)" : "var(--color-text-muted)", opacity: g >= cut ? 0.9 : 0.45 }} />)}
         <line x1={x0 + cut * k} y1={y0 - 6} x2={x0 + cut * k} y2={y0 + 9 * h + 2} style={{ stroke: "var(--color-text)" }} strokeDasharray="4 3" />
-        <text x={x0 + cut * k} y={y0 - 12} textAnchor="middle" style={svgText()}>{tr("Cutoff")}</text>
+        <text x={x0 + cut * k} y={y0 - 12} textAnchor="middle" style={svgText()}>{tr("Cut-off")}</text>
         <path d={`M${x0 - 6} ${y0 + 2 * h} v${6 * h - 2}`} fill="none" style={{ stroke: "var(--color-text)" }} strokeWidth={1.6} />
         <text x={x0 - 10} y={y0 + 5 * h + 4} textAnchor="end" style={svgText()}>{tr("Intercept")}</text>
         <path d={`M${right} ${y0 + 4 * h + 2} h5 v${h - 4} h-5`} fill="none" style={{ stroke: "var(--color-danger-solid)" }} strokeWidth={1.4} />

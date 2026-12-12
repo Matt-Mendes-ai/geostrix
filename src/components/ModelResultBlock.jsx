@@ -29,7 +29,7 @@ export default function ModelResultBlock({ last, stale, buildPanel, onClose, onU
         <div style={{ marginTop: 8 }}>
           {last?.structural ? null : (<>
             {addBtn(onUnitVolumes, Box, tr("Add unit volumes (closed)"), tr("Each modelled unit as a closed solid (closed at the model box): export as DXF / OBJ, volume / tonnage, cut on sections and plans, and a grade-estimation domain"))}
-            {addBtn(onBlockModel, Box, tr("Add as block model"), tr("The model's units as a block model, with the 3D view, slice, cutoff and section tools of any block model. The space above every modelled top is left out."))}
+            {addBtn(onBlockModel, Box, tr("Add as block model"), tr("The model's units as a block model, with the 3D view, slice, cut-off and section tools of any block model. The space above every modelled top is left out."))}
             {addBtn(onModelledLayer, Layers3, tr("Add \"modelled unit\" layer to holes"), tr("An interval layer of the modelled unit at each logged litho interval, shown beside the logged litho in the strip log and on the holes in 3D and sections."), true)}
           </>)}
           {why && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{why}</div>}

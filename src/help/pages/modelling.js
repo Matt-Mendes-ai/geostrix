@@ -102,7 +102,7 @@ export default [
     line: "The top of each interval, placed in 3D.",
     picture: { diagram: "contactPicks", alt: "Three holes with their logged intervals in colour. A dot marks the top of each interval; one is crossed out as left out, and one has a dashed ring as soft." },
     cautions: ["A pick left out changes a surface, not the logs."],
-    instead: [{ text: "Intervals above a cutoff", to: "Best intercepts", page: "best-intercepts" }],
+    instead: [{ text: "Intervals above a cut-off", to: "Best intercepts", page: "best-intercepts" }],
     keys: ["Intercept sets", "Export CSV"],
     summary: "Lists the top of every lithology, alteration and vein interval, placed in 3D along its hole's desurveyed trace: the control points the surface tools read.",
     more: "Untick a pick to keep it out of a surface without touching the imported logs. Click its circle to make it soft: the run honours it approximately, not exactly. A set is a named group of picks, so a unit that repeats down the pile is modelled as the separate surfaces it is; choose the set under Fine-tune… in Model settings. Sets are saved with the project, and a pick outside the chosen set is only not used by that run.",
@@ -800,10 +800,10 @@ export default [
     line: "A wireframe round the assays at or above a cut-off.",
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
     shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
-    figure: { help: "cutoff", alt: "A grade histogram cut at the cutoff; the blocks at or above it form the shell." }, // N5: #3978
-    cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cutoff leaves nothing to enclose."],
+    figure: { help: "cutoff", alt: "A grade histogram cut at the cut-off; the blocks at or above it form the shell." }, // N5: #3978
+    cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
     instead: [{ text: "Grades in blocks", to: "Grade estimation", page: "grade-estimation" }],
-    keys: ["Element", "Cutoff (in the element's unit)", "Shape"],
+    keys: ["Element", "Cut-off (in the element's unit)", "Shape"],
     strip: ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"],
     summary: "Builds a wireframe around everything at or above a cut-off grade, interpolated from the assays onto a grid, in three steps: Element, Cut-off and Shape.",
     more: "The composites are interpolated onto a grid and the shell is the surface at the cut-off. It honours the model domain and the trend chosen for grade shells, and can be cancelled from the status bar.",
@@ -813,7 +813,7 @@ export default [
     ],
     fields: [
       { name: "Element", gist: "an assay element or a numeric log", what: "Which element? An assay element, or a downhole log or numeric layer.", more: "Switching element clears the cap." },
-      { name: "Cutoff (in the element's unit)", gist: "P75, P90 or P95, or your own", what: "Shell above what grade? Buttons offer the 75th, 90th and 95th percentiles of the samples; or type your own.", choose: "From the grade distribution (Geochem > Grade stats), not a round number.", more: "Precious metals in ppm are shown as g/t (the same number). A saved threshold can be used as the level." },
+      { name: "Cut-off (in the element's unit)", gist: "P75, P90 or P95, or your own", what: "Shell above what grade? Buttons offer the 75th, 90th and 95th percentiles of the samples; or type your own.", choose: "From the grade distribution (Geochem > Grade stats), not a round number.", more: "Precious metals in ppm are shown as g/t (the same number). A saved threshold can be used as the level." },
       { name: "Shape", gist: "tight, smooth or along a trend", what: "What shape? Tight follows the composites closely; Smooth is an envelope of one or a few bodies that keeps the dilution between good intervals; Along a trend searches along a structural trend.", choose: "Smooth for one body round a disseminated zone; Tight to see where the good composites are.", more: "The same holes and cut-off give another volume Tight than Smooth, larger or smaller: say which kind a volume is." },
       { name: "Result", what: "Volume, Composites inside, Beyond the drilling, Surface interpolated, On one hole and Runs inside / at cut-off; Add as block model keeps its blocks.", choose: "Read On one hole and Beyond the drilling before the volume." },
       { name: "Search (m)", what: "Under Fine-tune…: a cell with no sample within this distance is left out; the pane suggests 2.5 times the hole spacing.", choose: "From your hole spacing; the Variogram's range is a guide." },
@@ -833,7 +833,7 @@ export default [
     ],
     warnings: [
       { says: "With no search radius, every grid cell is estimated from the whole dataset — …", do: "Set a search radius from your hole spacing." },
-      { says: "None of the sample points reach the cutoff … — nothing to enclose. Lower the cutoff.", do: "Check the cut-off's unit (ppm or %) and the distribution in Grade stats." },
+      { says: "None of the sample points reach the cut-off … — nothing to enclose. Lower the cut-off.", do: "Check the cut-off's unit (ppm or %) and the distribution in Grade stats." },
       { says: "No grid cell had samples from at least the minimum number of distinct holes … within the search radius — …", do: "Widen the search only as far as the spacing defends." },
       { says: "At the cell size you set, this extent needs more blocks than the block budget allows …", do: "Use the offered cell size, a larger budget, or a domain." },
       { says: "'Zn > 2 % shell', Automatic: an envelope where a third or more of a drilled area's composites are at or above 2 % …", do: "To force one kind, set Grade shell kind (Fine-tune…) and run again." },

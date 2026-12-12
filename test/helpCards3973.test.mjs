@@ -34,7 +34,7 @@ test("every card page gives the card fields, within the plan's limits", () => {
   assert.deepEqual(pageById("grade-shell").strip, ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"], "the pane's three steps and its button"); // TASKS.csv #4394 (manual review)
   // the protective cautions in view
   const gs = pageById("grade-shell").cautions.join(" | ").toLowerCase();
-  for (const w of ["not a resource estimate", "43-101", "one hole", "search radius", "cap at or below the cutoff"]) assert.ok(gs.includes(w), `grade shell: "${w}"`);
+  for (const w of ["not a resource estimate", "43-101", "one hole", "search radius", "cap at or below the cut-off"]) assert.ok(gs.includes(w), `grade shell: "${w}"`);
   const bi = pageById("best-intercepts").cautions.join(" | ").toLowerCase();
   for (const w of ["certificates", "not true widths", "not zero"]) assert.ok(bi.includes(w), `best intercepts: "${w}"`);
   assert.match(pageById("point-survey").cautions[0], /not for resource estimation/);

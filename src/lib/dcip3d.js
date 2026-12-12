@@ -200,7 +200,7 @@ export function voxel3dModels(result, { cut, maxCell, kinds = ["observed"], fiel
         opacity: obs ? 0.85 : 0.6, supportCutoff: obs ? cut : 0,
         params: obs ? { ...params, voxel: `cells within the depth of investigation (support cutoff ${cut})` }
           : { ...params, supportCutoff: 0, voxel: "every fine cell of the model, down to the model depth: below the depth of investigation the values are the inversion's extrapolation, not data",
-            interpretation: "One smooth 3D model fitting the readings to the stated uncertainty. Every fine cell down to the model depth is kept, including those the data do not see (support below the cutoff): there the values are the regularization's extrapolation, a prediction to test, not a measurement. Each cell keeps its support." },
+            interpretation: "One smooth 3D model fitting the readings to the stated uncertainty. Every fine cell down to the model depth is kept, including those the data do not see (support below the cut-off): there the values are the regularization's extrapolation, a prediction to test, not a measurement. Each cell keeps its support." },
       } });
     }
   }

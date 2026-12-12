@@ -30,7 +30,7 @@ test("search finds them by the words a first-time user types (the review's twent
 
 test("the rules are the dialogs' own: the dilution rule, the coverage rule, the weighting, what a result of '<' is", () => {
   const b = pageById("best-intercepts"), t = JSON.stringify(b);
-  assert.match(t, /core below the cutoff between two samples at or above it is included in one intercept/);
+  assert.match(t, /core below the cut-off between two samples at or above it is included in one intercept/);
   assert.match(t, /42 m @ 1\.2, including 6 m @ 5\.1/);
   assert.match(t, /half the detection limit/);
   assert.match(JSON.stringify(pageById("downhole-compositing")), /never straddle a change of the chosen domain layer|never crosses|never cross/i);

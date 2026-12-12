@@ -21,7 +21,7 @@ test("wiring: migration, the control, the labels and the CSV", () => {
   assert.match(s, /<select value=\{shownUnit \|\| ""\} onChange=\{\(e\) => setDisplayUnit\(symbol, e\.target\.value \|\| null\)\}/);
   assert.doesNotMatch(s, /unitsKept|tr\("Show as %"\)/, "the store has the setter: the old checkbox is gone");
   assert.match(s, /Display unit: \$\{gradeSym\} is shown in \$\{dispUnit\}; the avg_\$\{gradeSym\}_\$\{unitSlug\(dispUnit\)\} column is in \$\{dispUnit\}/);
-  assert.match(s, /\{tr\("Cutoff \(\{unit\}\)", \{ unit: dispUnit/);
+  assert.match(s, /\{tr\("Cut-off \(\{unit\}\)", \{ unit: dispUnit/);
 });
 
 test("Grade stats: the rows in the shown unit, the floor, the offers and the cap converted to match, the label, the CSV, the shared control", () => {
