@@ -18,9 +18,9 @@ test("#3899 the walk-throughs of the four pages are folded, First project's is n
   const mods = ["modelling", "tonnage", "data", "view"];
   for (const m of mods) {
     const pages = (await import(`../src/help/pages/${m}.js`)).default;
-    for (const p of pages) if (p.howto) assert.equal(!!p.howto.folded, p.id !== "first-project", `${m}: ${p.id}`);
+    for (const p of pages) if (p.howto) assert.equal(!!p.howto.folded, !["first-project", "your-own-files"].includes(p.id), `${m}: ${p.id}`); // #4336: the walk-through pages show theirs
   }
-  assert.equal(pageById("first-project").howto.folded, undefined);
+  assert.equal(pageById("first-project").howto.folded, undefined); assert.equal(pageById("your-own-files").howto.folded, undefined);
 });
 
 test("#3899 a folded walk-through counts behind More, and the search still finds its words", async () => {
@@ -34,9 +34,12 @@ test("#3899 a folded walk-through counts behind More, and the search still finds
 });
 
 test("#3899 a moved 'How to choose' keeps its label behind More, and nothing in More is left without a field to sit under", () => {
-  for (const id of ["grade-tonnage", "model-settings", "data-qc"]) {
+  for (const id of ["grade-tonnage", "data-qc"]) {
     const p = pageById(id);
     assert.ok(p.fields.some((f) => /^How to choose: /.test(f.more || "") || / How to choose: /.test(f.more || "")), id);
   }
+  // TASKS.csv #4388 (manual review) — Model settings' advice moved out of `more` into the page format's own choose field
+  const ms = pageById("model-settings");
+  assert.ok(ms.fields.filter((f) => f.choose).length >= 8 && !ms.fields.some((f) => /How to choose:/.test(f.more || "")), "model-settings: advice in choose");
   for (const p of PAGES) for (const w of p.warnings || []) assert.ok(w.says && (w.means || w.do), `${p.id}: a message keeps what it means or what to do in view`);
 });

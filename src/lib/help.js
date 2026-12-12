@@ -77,6 +77,7 @@ export const PANE_HELP = {
   "Voxel value ranges": "voxel-ranges",
   // Getting started and the data pages (TASKS.csv #3528) — the dialogs' own titles; their "?" opens them
   "First project": "first-project",
+  "Your own files": "your-own-files", // TASKS.csv #4336
   "Import drillhole data": "import-drillholes",
   "Import assays": "import-assays",
   "Import density (Specific gravity)": "import-density",
@@ -95,8 +96,8 @@ export const PANE_HELP = {
   "Layout": "layout",
   "Title block and tokens": "layout-title-block",
   "Plan view of the drillholes": "maps-plan-view",
-  "Export: what goes where (Leapfrog, Micromine, GIS, Google Earth)": "export-formats",
-  "Save, autosave and recovery; Undo": "save-recovery",
+  "Export": "export-formats", // TASKS.csv #4337 — the page title is "Export" now
+  "Save and undo": "save-recovery", // TASKS.csv #4436
 };
 
 // The order the contents list shows the areas in

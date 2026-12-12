@@ -112,6 +112,7 @@
 .manual ol.six a::before { content: counter(sx); display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto 6px; border-radius: 50%; background: var(--orange); color: #1a1205; font-weight: 700; }
 .manual ol.six b { display: block; font-size: 16px; line-height: 1.25; }
 .manual ol.six span { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; }
+.manual .next { margin: 0 0 18px; font-size: 16px; text-align: center; }
 .manual ul.ways { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .manual ul.ways a { display: block; height: 100%; box-sizing: border-box; text-decoration: none; color: var(--ink); border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; }
 .manual ul.ways a:hover { border-color: var(--link); }

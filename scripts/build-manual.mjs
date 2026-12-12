@@ -88,6 +88,18 @@ export async function buildFiles() {
   return { files, site };
 }
 
+// a page the manual no longer makes (a tool hidden or renamed) must not stay on the site: the generated files under website/**/help/ that this run did not make
+export function orphans(files) {
+  const out = [], walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) { if (e.name !== "img" && e.name !== "files") walk(rel); } else if (/\.(html|json|js|css)$/.test(e.name) && !(rel in files)) out.push(rel);
+    }
+  };
+  for (const d of ["website/help", ...["es", "pt-br", "fr", "ar"].map((l) => `website/${l}/help`)]) if (fs.existsSync(path.join(ROOT, d))) walk(d);
+  return out;
+}
+
 export async function stale() {
   const { files } = await buildFiles();
   const bad = [];
@@ -97,6 +109,7 @@ export async function stale() {
   }
   const zp = path.join(ROOT, PRACTICE_ZIP);
   if (!fs.existsSync(zp) || !fs.readFileSync(zp).equals(practiceZip())) bad.push(PRACTICE_ZIP);
+  bad.push(...orphans(files).map((f) => `${f} (no longer made)`));
   return bad;
 }
 
@@ -114,6 +127,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       fs.mkdirSync(path.dirname(p), { recursive: true });
       if (!fs.existsSync(p) || lf(fs.readFileSync(p, "utf8")) !== text) { fs.writeFileSync(p, text); n++; }
     }
+    for (const f of orphans(files)) { fs.rmSync(path.join(ROOT, f)); n++; }
     const zp = path.join(ROOT, PRACTICE_ZIP), zip = practiceZip();
     if (!fs.existsSync(zp) || !fs.readFileSync(zp).equals(zip)) { fs.mkdirSync(path.dirname(zp), { recursive: true }); fs.writeFileSync(zp, zip); n++; }
     console.log(`manual: ${Object.keys(files).length + 1} files, ${n} written`);
