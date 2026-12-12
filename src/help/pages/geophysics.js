@@ -85,7 +85,7 @@ export default [
         "On the ground magnetics card, press Profile of a line… and pick a line.",
       ],
     },
-    related: ["point-survey", "geotiff-gxf", "mag-grav-inversion", "downhole-logs"], // TASKS.csv #4571: the grid's page
+    related: ["point-survey", "gravity", "geotiff-gxf", "mag-grav-inversion", "downhole-logs"], // TASKS.csv #4571: the grid's page; #4568: Gravity has the methods table
   },
   {
     id: "gravity",
@@ -93,7 +93,7 @@ export default [
     title: "Gravity survey (CSV / XYZ)",
     // TASKS.csv #3981 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Imports gravity stations: sulphide and mafic highs, felsic and basin lows.",
-    picture: { drop: ["points"], alt: "Gravity stations as points on the map." },
+    picture: { diagram: "geoMethods", alt: "A table: what magnetics, gravity and radiometrics measure, what shows high and low, and their units." }, // TASKS.csv #4568: printed once, here; its own screenshots below (#4605)
     shot: [{ src: "geophysics/point-survey-stations.webp", alt: "The Blake River gravity stations in StrixViewer, seen from above: one coloured dot per station." }, { src: "geophysics/gravity-idw.webp", alt: "The raster that Generate raster made from the Blake River stations: blank where no station is near." }], // TASKS.csv #4605 — captured from a test Electron on the bundled sample
     cautions: ["Observed gravity is not an anomaly yet: reduce it."],
     keys: ["Import CSV… / Import survey .xyz (one or many)…", "Gravity reductions…"],
@@ -148,7 +148,7 @@ export default [
         "Colour or grid each survey; build a ternary image in Maps.",
       ],
     },
-    related: ["point-survey", "geotiff-gxf"], // TASKS.csv #4571, #4606: it ends in Maps
+    related: ["point-survey", "gravity", "geotiff-gxf"], // TASKS.csv #4571, #4606: it ends in Maps; #4568: Gravity has the methods table
   },
   {
     id: "dcip",

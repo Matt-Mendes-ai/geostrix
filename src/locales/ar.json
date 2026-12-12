@@ -16583,5 +16583,17 @@
   "one 3D model": "نموذج ثلاثي الأبعاد واحد",
   "heavy: Estimate first": "ثقيل: قدّر أولًا",
   "a 3D array file": "ملف ترتيب ثلاثي الأبعاد",
-  "No depth-of-investigation check in 3D.": "لا يوجد فحص لعمق الاستقصاء في ثلاثي الأبعاد."
+  "No depth-of-investigation check in 3D.": "لا يوجد فحص لعمق الاستقصاء في ثلاثي الأبعاد.",
+  "Measures": "يقيس",
+  "Highs": "القيم العالية",
+  "Lows": "القيم المنخفضة",
+  "Magnetite, pyrrhotite": "المغنتيت، البيروتيت",
+  "Intrusions, iron formation": "المتداخلات، تكوين حديدي",
+  "Magnetite-destroying alteration": "تحول يدمّر المغنتيت",
+  "Rock density": "كثافة الصخر",
+  "Massive sulphide, mafics": "الكبريتيد الكتلي، المافية",
+  "Felsic intrusions, cover": "المتداخلات الفلسية، الغطاء",
+  "Surface K, eTh, eU": "K وeTh وeU السطحية",
+  "Potassic alteration": "تحول بوتاسي",
+  "Water, thick cover": "الماء، غطاء سميك"
 }

@@ -16583,5 +16583,17 @@
   "one 3D model": "um modelo 3D",
   "heavy: Estimate first": "pesado: estime primeiro",
   "a 3D array file": "um arquivo de arranjo 3D",
-  "No depth-of-investigation check in 3D.": "Não há verificação de profundidade de investigação em 3D."
+  "No depth-of-investigation check in 3D.": "Não há verificação de profundidade de investigação em 3D.",
+  "Measures": "Mede",
+  "Highs": "Altos",
+  "Lows": "Baixos",
+  "Magnetite, pyrrhotite": "Magnetita, pirrotita",
+  "Intrusions, iron formation": "Intrusões, formação ferrífera",
+  "Magnetite-destroying alteration": "Alteração que destrói magnetita",
+  "Rock density": "Densidade da rocha",
+  "Massive sulphide, mafics": "Sulfeto maciço, máficas",
+  "Felsic intrusions, cover": "Intrusões félsicas, cobertura",
+  "Surface K, eTh, eU": "K, eTh, eU da superfície",
+  "Potassic alteration": "Alteração potássica",
+  "Water, thick cover": "Água, cobertura espessa"
 }

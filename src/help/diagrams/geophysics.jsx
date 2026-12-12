@@ -289,5 +289,15 @@ function EmChooser() {
   ]} />;
 }
 
+// TASKS.csv #4568 — what each point-survey method maps, printed once (on Gravity; Magnetics and Radiometrics link to it): cells of 1-3 words, units as read
+function Methods() {
+  return <Table cols={[tr("Method"), tr("Measures"), tr("Highs"), tr("Lows"), tr("Units")]} rows={[
+    [tr("Magnetics"), tr("Magnetite, pyrrhotite"), tr("Intrusions, iron formation"), tr("Magnetite-destroying alteration"), "nT"],
+    [tr("Gravity"), tr("Rock density"), tr("Massive sulphide, mafics"), tr("Felsic intrusions, cover"), "mGal"],
+    [tr("Radiometrics"), tr("Surface K, eTh, eU"), tr("Potassic alteration"), tr("Water, thick cover"), "%, ppm"],
+  ]} />;
+}
+
 export const GEO_DIAGRAMS = { geoWhichButton: WhichButton, geoStationHeights: StationHeights, geoDcipLine: DcipLine, geoTerrainCanopy: TerrainCanopy, geoTemDecay: TemDecay, geoBoreholeEm: BoreholeEm,
-  geoMtViews: MtViews, geoFdemSection: FdemSection, geoCellMerge: CellMerge, geoOmfRoutes: OmfRoutes, geoMagProfile: MagProfile, geoRadioCover: RadioCover, geoEmChooser: EmChooser };
+  geoMtViews: MtViews, geoFdemSection: FdemSection, geoCellMerge: CellMerge, geoOmfRoutes: OmfRoutes, geoMagProfile: MagProfile, geoRadioCover: RadioCover, geoEmChooser: EmChooser,
+  geoMethods: Methods };
