@@ -185,6 +185,7 @@ export default [
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Combines evidence on one grid into a score: a ranking, not a deposit probability.",
     picture: { help: "evidence", alt: "Evidence layers become a membership between 0 and 1, and the memberships make a score on a grid: the darkest cells, away from the holes, are where to look." }, // TASKS.csv #4362
+    shot: { src: "targeting/evidence-overlay.webp", alt: "The Evidence overlay pane on WA zinc-copper: 1 the add evidence list, 2 a card for each evidence, 3 its 0 = and 1 = boxes, 4 Next; 5 the score draped on the map." }, // TASKS.csv #4475
     cautions: ["Change a membership and the ranking changes.", "Drillhole evidence alone ranks drilled ground, not new targets."],
     keys: ["+ add evidence…", "0 = / 1 =", "Combine (and γ)"],
     strip: ["Add evidence", "Set the ramps", "Compute", "Score to map"],
@@ -232,9 +233,9 @@ export default [
       steps: [
         "File > Open Sample Project > WA zinc-copper.",
         "Targeting > Evidence overlay. Leave Area on every source, then Next.",
-        "+ add evidence… > Samples: Zn (robust z); add Samples: Cu (robust z) the same way; Next.",
-        "Leave Known occurrences on none and press Compute (Combine, under Fine-tune…, starts on gamma: leave it).",
-        "Read Cells scored: only cells that have every evidence are scored.",
+        "+ add evidence… > Samples: Zn (robust z); add Samples: Cu (robust z) the same way. On each card set Samples to all media together and Reach (m) to 800; Next.",
+        "Leave Known occurrences on none. Under Fine-tune… set Combine to fuzzy OR (max), then press Compute.",
+        "Read Cells scored: with these settings 21,553 of 126,500 cells have a score.",
         "Press Fuzzy score → map, then read Highest fuzzy scores.",
       ],
     },
