@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/help/help.css">
+  <script src="/help/help.js" defer></script>
   <link rel="alternate" hreflang="en" href="https://geostrix.com/help/tutorial-view-and-logs.html">
   <link rel="alternate" hreflang="es" href="https://geostrix.com/es/help/tutorial-view-and-logs.html">
   <link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/help/tutorial-view-and-logs.html">
@@ -40,13 +41,32 @@
 
   <main id="main">
     <div class="wrap help">
-      <aside class="side" aria-label="Contents"><p class="side-head"><a href="/help/">User manual</a></p>
+      <aside class="side" aria-label="Contents">
+        <div class="search" data-index="/help/search-index.json" data-empty="No tool matches.">
+          <input type="search" placeholder="Search the manual" aria-label="Search the manual" autocomplete="off" spellcheck="false">
+          <ul class="results" hidden></ul>
+        </div>
+        <div class="side-full"><p class="side-head"><a href="/help/">User manual</a></p>
 <p class="side-head">Tutorials</p>
 <ol><li><a href="/help/tutorial-open-a-sample.html">Install GeoStrix and open a sample</a></li><li><a href="/help/tutorial-import-your-files.html">Bring in your own drillhole files</a></li><li><a href="/help/tutorial-view-and-logs.html" aria-current="page">Look at the holes in 3D and read a strip log</a></li><li><a href="/help/tutorial-sections-and-layout.html">Cut a section and export a Layout sheet</a></li><li><a href="/help/tutorial-build-a-model.html">Build a 3D model from your drilling</a></li><li><a href="/help/tutorial-find-anomalies.html">Find anomalies in the assays</a></li><li><a href="/help/tutorial-plan-a-hole.html">Plan a drillhole</a></li></ol>
 <p class="side-head">Tools, by area</p>
-<ul><li><a href="/help/getting-started.html">Getting started</a></li><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></aside>
+<ul><li><a href="/help/getting-started.html">Getting started</a></li></ul>
+<p class="side-tier basic">Basic</p>
+<ul><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li></ul>
+<p class="side-tier adv">Advanced</p>
+<ul><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></div>
+        <details class="side-fold"><summary>Contents</summary><p class="side-head"><a href="/help/">User manual</a></p>
+<p class="side-head">Tutorials</p>
+<ol><li><a href="/help/tutorial-open-a-sample.html">Install GeoStrix and open a sample</a></li><li><a href="/help/tutorial-import-your-files.html">Bring in your own drillhole files</a></li><li><a href="/help/tutorial-view-and-logs.html" aria-current="page">Look at the holes in 3D and read a strip log</a></li><li><a href="/help/tutorial-sections-and-layout.html">Cut a section and export a Layout sheet</a></li><li><a href="/help/tutorial-build-a-model.html">Build a 3D model from your drilling</a></li><li><a href="/help/tutorial-find-anomalies.html">Find anomalies in the assays</a></li><li><a href="/help/tutorial-plan-a-hole.html">Plan a drillhole</a></li></ol>
+<p class="side-head">Tools, by area</p>
+<ul><li><a href="/help/getting-started.html">Getting started</a></li></ul>
+<p class="side-tier basic">Basic</p>
+<ul><li><a href="/help/strixviewer.html">StrixViewer</a></li><li><a href="/help/maps.html">Maps</a></li><li><a href="/help/layout.html">Layout</a></li></ul>
+<p class="side-tier adv">Advanced</p>
+<ul><li><a href="/help/geological-mapping.html">Geological Mapping</a></li><li><a href="/help/3d-modelling.html">3D Modelling</a></li><li><a href="/help/geochem.html">Geochem</a></li><li><a href="/help/geophysics.html">Geophysics</a></li><li><a href="/help/targeting.html">Targeting</a></li></ul></details>
+      </aside>
       <div class="body">
-<article class="tutorial" id="view-and-logs"><h1>Tutorial 3: Look at the holes in 3D and read a strip log</h1><p class="lead">Colour the holes by a grade, then read one hole as a log.</p><p class="note">Sample: the project from tutorial 2.</p><ol class="steps2"><li><p>Open the StrixViewer tab. Drag with the left mouse button to turn the holes. Scroll to zoom. Top, Bottom and Fit set the view.</p></li><li><p>Under Assays in the sidebar, press Au. The holes are coloured by gold grade, and a legend shows the classes.</p><figure class="shot"><img src="/help/img/t3-colour.webp" alt="The holes coloured by gold grade." loading="lazy" decoding="async"/></figure></li><li><p>The layers are listed above. Press the eye beside a layer to hide or show it.</p></li><li><p>Find OR-26-01 in the Holes list. Press its Strip log icon, the last one on the row.</p></li><li><p>The strip log shows lithology, alteration and gold side by side, down the hole. Pick another element under Assay element, or turn Log scale off.</p><figure class="shot"><img src="/help/img/t3-striplog.webp" alt="A strip log of one hole." loading="lazy" decoding="async"/></figure></li><li><p>Press Add to Layout to put the log on a page, or SVG or PNG to save it as a picture.</p></li></ol><p class="done">You can read a hole&#x27;s rocks and grades in one picture.</p><p class="pager"><a href="/help/tutorial-import-your-files.html">← Previous tutorial</a> · <a href="/help/tutorial-sections-and-layout.html">Next tutorial →</a></p><p class="related"><b>Related pages:</b> <a href="/help/strixviewer.html#view-basics">3D view basics</a> · <a href="/help/layout.html#layout">Layout</a></p></article>
+<article class="tutorial" id="view-and-logs"><h1>Tutorial 3: Look at the holes in 3D and read a strip log</h1><p class="lead">Colour the holes by a grade, then read one hole as a log.</p><p class="note">Sample: the project from tutorial 2.</p><ol class="steps2"><li><p>Open the StrixViewer tab. Drag with the left mouse button to turn the holes. Scroll to zoom. Top, Bottom and Fit set the view.</p></li><li><p>Under Assays in the sidebar, press Au. The holes are coloured by gold grade, and a legend shows the classes.</p><figure class="shot"><img src="/help/img/t3-colour.webp" alt="The holes coloured by gold grade." loading="lazy" decoding="async"/></figure></li><li><p>The layers are listed above. Press the eye beside a layer to hide or show it.</p></li><li><p>Find OR-26-01 in the Holes list. Press its Strip log icon, the last one on the row.</p></li><li><p>The strip log shows lithology, alteration and gold side by side, down the hole. Pick another element under Assay element, or turn Log scale off.</p><figure class="shot"><img src="/help/img/t3-striplog.webp" alt="A strip log of one hole." loading="lazy" decoding="async"/></figure></li><li><p>Press Add to Layout to put the log on a page, or SVG or PNG to save it as a picture.</p></li></ol><p class="done">You can read a hole&#x27;s rocks and grades in one picture.</p><p class="pager"><a href="/help/tutorial-import-your-files.html">← Previous tutorial</a> · <a href="/help/tutorial-sections-and-layout.html">Next tutorial →</a></p><p class="related"><b>Related pages:</b> <a href="/help/strixviewer/view-basics.html">3D view basics</a> · <a href="/help/layout/layout.html">Layout</a></p></article>
       </div>
     </div>
   </main>
