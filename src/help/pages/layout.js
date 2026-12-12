@@ -115,6 +115,7 @@ export default [
       "North up is grid north; the note by the north arrow gives the difference from true north.",
     ],
     fields: [
+      { name: "Grid a per-hole value…", what: "One value from each hole (the highest, a length-weighted mean, a depth to a threshold, a coded log's thickness) gridded at the collars or the intercepts; the Result says how many holes were gridded.", more: "How to choose: Holes that share a collar point are combined in one cell, and holes within a cell of each other count as one site; under 5 sites the grid only spreads a few values, so Blank beyond is kept to the sites. The grid's range sits beside the holes' own: a grid of few holes need not reach the highest of them. It is in the Collars panel of this view." },
       { name: "Colour collars by", gist: "a field, or an element per hole", what: "The collar colours: one colour, a collar field, or per hole the highest or mean value of an element.", more: "How to choose: A field (year, drill type) for a campaign figure; grade only with its unit. A field shows its 15 commonest values, the rest as Other. Say so when you colour by the highest value." },
       { name: "Shape by / Size by the value's class", what: "Shapes collars by a second field and sizes them by the colouring class.", more: "How to choose: Shape for a category, size for an ordered value." },
       { name: "Class breaks / Colour at", what: "The grade classes (quintiles or typed), drawn at the collar or the highest interval.", more: "How to choose: Type breaks to match a table; the highest interval shows where the best grade is." },
@@ -137,34 +138,5 @@ export default [
       ],
     },
     related: ["layout", "map-layers", "boundaries", "claims"],
-  },
-  {
-    // TASKS.csv #4348 / #4455 (the manual review): the per-hole grid, moved off Import assays, beside the plan view it is in
-    id: "grid-hole-values",
-    area: "Maps",
-    title: "Grid a value per hole",
-    line: "One value from each hole, spread to a grid between the holes.",
-    picture: { drop: ["grid"], alt: "A grid coloured by one value per hole." },
-    cautions: ["A few holes only spread a few values: do not read it as a map."],
-    instead: [{ text: "Surface samples", to: "Grid an element", page: "grid-element" }],
-    keys: ["What", "Where"],
-    summary: "Takes one value from each hole (the highest, a length-weighted mean, a depth to a threshold, a coded log's thickness) and grids it at the collars or the intercepts.",
-    more: "Holes that share a collar point are combined in one cell. Holes within a cell of each other count as one site; under 5 sites the grid only spreads a few values, so Blank beyond is kept to the sites. The Result sets the grid's range beside the holes' own: a grid of few holes need not reach the highest of them.",
-    notFor: [],
-    fields: [
-      { name: "What", gist: "which value from each hole", what: "The value taken from each hole: the highest, a length-weighted mean, a depth to a threshold or a coded log's thickness.", more: "How to choose: The one your question needs, such as the thickest cover or the best grade." },
-      { name: "Where", gist: "at the collar or the intercept", what: "Where each hole's value is placed: at the collar, or at the intercept.", more: "How to choose: At the intercept for a dipping body." },
-    ],
-    warnings: [],
-    howto: { folded: true,
-      sample: "Macpass",
-      steps: [
-        "Open the Macpass sample and the Maps tab, then Plan view of the drillholes.",
-        "Find Grid a per-hole value in the Collars panel.",
-        "Under What, pick the highest value of Zn; under Where, the collar.",
-        "Pick a method and press Grid to raster.",
-      ],
-    },
-    related: ["maps-plan-view", "grid-element"],
   },
 ];

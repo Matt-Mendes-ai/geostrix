@@ -16384,5 +16384,13 @@
   "Line spacing": "Espaciamiento de líneas",
   "Import surface samples": "Importar muestras de superficie",
   "Grid an element": "Interpolar un elemento a una malla",
-  "Grid a value per hole": "Interpolar un valor por sondaje"
+  "Grid a value per hole": "Interpolar un valor por sondaje",
+  "Top view": "Vista en planta",
+  "Click corners": "Haga clic en las esquinas",
+  "Double-click": "Doble clic",
+  "Closed, coloured": "Cerrado y coloreado",
+  "The symbol": "El símbolo",
+  "Right-hand rule": "Regla de la mano derecha",
+  "Strike direction": "Dirección del rumbo",
+  "Strike azimuth": "Azimut del rumbo"
 }

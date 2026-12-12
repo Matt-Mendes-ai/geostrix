@@ -21,14 +21,14 @@ test("every caution is in view, one line each, and the protective ones are there
   assert.match(cautions("first-project"), /a sample is not your project/);
   assert.match(cautions("export-formats"), /no coordinate system: tell the other program/);
   for (const w of ["autosave is a crash copy, not a saved project", "undo does not cover rasters, terrain, block models or generated surfaces", "database passwords are never saved with a project"]) assert.ok(cautions("save-recovery").includes(w), w);
-  assert.match(cautions("import-drillholes"), /rows with no hole id, depth or value are left out/); // PROTECTIVE: rows left out
-  for (const w of ["kg/m³ is not t/m³: divide by 1000", "no density give a tonnage with no measured density"]) assert.ok(cautions("import-density").includes(w), w); // PROTECTIVE: no density, so no tonnes
+  assert.match(cautions("import-drillholes"), /rows missing an id or depth are left out/); // PROTECTIVE: rows left out
+  for (const w of ["kg/m³ is not t/m³: divide by 1000", "no density have none measured"]) assert.ok(cautions("import-density").includes(w), w); // PROTECTIVE: no density, so no tonnes
   for (const w of ["a clean list means nothing was found", "assumed elevation", "rows left out at import"]) assert.ok(cautions("data-qc").includes(w), w); // PROTECTIVE: assumed elevation, rows left out
   assert.match(cautions("identify-measure"), /perspective is not a scale/); // #4342: Measure moved to its own page
   assert.match(cautions("import-assays"), /a blank is not assayed, not zero/);
   assert.match(cautions("downhole-compositing"), /changes no assay/);
-  assert.match(cautions("grade-statistics"), /does not choose a cap/);
-  assert.match(cautions("qaqc"), /question for the lab/);
+  assert.match(cautions("grade-statistics"), /you choose the cap/);
+  assert.match(cautions("qaqc"), /goes back to the lab/);
   assert.match(cautions("help-start"), /never picks numbers for you/);
 });
 
@@ -57,7 +57,7 @@ test("a step strip only where the walk-through was in view (not folded) in the p
   assert.deepEqual(strip("downhole-compositing"), ["Pick Zn", "Read the table", "Keep as layer"]);
   assert.deepEqual(strip("grade-statistics"), ["Pick Zn", "Read Distribution", "Test a Cap", "Set Cut-offs"]); // #4460: the dialog's four steps
   assert.deepEqual(strip("qaqc"), ["Open Edinburgh Park", "Read the counts", "Read RPD %"]);
-  assert.deepEqual(strip("import-drillholes"), ["Add collars", "Check columns", "Add survey", "Add litho"]); // #4339
+  assert.deepEqual(strip("import-drillholes"), ["Add collars", "Check columns", "Add survey"]); // #4339
   assert.deepEqual(strip("import-density"), ["Open Macpass", "Specific gravity", "Identify"]); // #4440
   assert.deepEqual(strip("data-qc"), ["Open Macpass", "All tools", "Data QC", "Show"]); // #4442
   for (const id of ["import-assays", "save-recovery"]) assert.equal(strip(id), undefined, `${id}: its walk-through stays folded`);

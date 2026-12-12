@@ -16384,5 +16384,13 @@
   "Line spacing": "Espaçamento das linhas",
   "Import surface samples": "Importar amostras de superfície",
   "Grid an element": "Gerar grade de um elemento",
-  "Grid a value per hole": "Gerar grade de um valor por furo"
+  "Grid a value per hole": "Gerar grade de um valor por furo",
+  "Top view": "Vista superior",
+  "Click corners": "Clique nos cantos",
+  "Double-click": "Clique duplo",
+  "Closed, coloured": "Fechado e colorido",
+  "The symbol": "O símbolo",
+  "Right-hand rule": "Regra da mão direita",
+  "Strike direction": "Direção da linha de strike",
+  "Strike azimuth": "Azimute da direção"
 }

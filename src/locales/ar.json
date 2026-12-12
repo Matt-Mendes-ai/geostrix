@@ -16384,5 +16384,13 @@
   "Line spacing": "تباعد الخطوط",
   "Import surface samples": "استيراد عينات السطح",
   "Grid an element": "تشبيك عنصر",
-  "Grid a value per hole": "تشبيك قيمة لكل حفرة"
+  "Grid a value per hole": "تشبيك قيمة لكل حفرة",
+  "Top view": "منظر علوي",
+  "Click corners": "انقر على الزوايا",
+  "Double-click": "نقر مزدوج",
+  "Closed, coloured": "مغلق وملوّن",
+  "The symbol": "الرمز",
+  "Right-hand rule": "قاعدة اليد اليمنى",
+  "Strike direction": "اتجاه المضرب",
+  "Strike azimuth": "سمت المضرب"
 }

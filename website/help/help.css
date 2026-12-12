@@ -204,6 +204,7 @@
 .manual .s1bm5z9c { fill:var(--color-danger-solid);fill-opacity:1;stroke:none;stroke-width:1; }
 .manual .s1br1nhs { fill:var(--color-accent);opacity:0.5576923076923077; }
 .manual .s1c3g1dt { border-collapse:collapse;font-size:var(--font-size-sm);line-height:1.35;min-width:560px; }
+.manual .s1c54nws { font-size:var(--font-size-sm);fill:var(--color-text-muted);font-weight:600; }
 .manual .s1cbfgw1 { fill:url(#hpgeotiff-gxfl); }
 .manual .s1ccqoie { padding:3px 6px;border-bottom:1px solid var(--color-border-subtle);vertical-align:top;color:var(--color-text-secondary); }
 .manual .s1cf0g2r { fill:url(#hpexplicit-surfacel); }
@@ -278,6 +279,7 @@
 .manual .s1nxeivr { fill:var(--color-info);fill-opacity:0.3517130178963436;stroke:none;stroke-width:1; }
 .manual .s1p5d86q { fill:var(--color-bg);fill-opacity:1;stroke:var(--color-info);stroke-width:3; }
 .manual .s1po5b44 { fill:url(#hpgeology-mapr); }
+.manual .s1ppqg0q { fill:var(--color-accent);fill-opacity:0.35;stroke:var(--color-text); }
 .manual .s1pqe4z1 { fill:url(#hpdciph); }
 .manual .s1pr6sgk { fill:var(--color-text-muted);fill-opacity:1;stroke:none;stroke-width:1; }
 .manual .s1prm8n1 { fill:var(--color-accent);fill-opacity:0.28;stroke:var(--color-accent-dark);stroke-width:1.4; }
@@ -310,6 +312,7 @@
 .manual .s1txg34y { fill:var(--color-accent);fill-opacity:0.273;stroke:none;stroke-width:1; }
 .manual .s1u2chvz { padding:2px 6px;white-space:nowrap;outline:2px solid var(--color-accent);outline-offset:-2px;border-radius:3px; }
 .manual .s1u3fdub { fill:url(#hpomffr); }
+.manual .s1ud82g { fill:url(#hpoutcrop-structuresfm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1ufvfz0 { fill:var(--color-tier-basic-bg);stroke:var(--color-border); }
 .manual .s1ui7b9q { fill:url(#hppoint-surveyfl); }
 .manual .s1ul5jw5 { fill:url(#hpmag-grav-inversionh); }
@@ -460,6 +463,7 @@
 .manual .sprq93n { stroke:var(--color-text-muted);stroke-width:1.2; }
 .manual .spzctwy { fill:var(--color-tier-basic);fill-opacity:1;stroke:none;stroke-width:1; }
 .manual .sq2byzl { fill:var(--color-info);fill-opacity:0.5625609837833464;stroke:none;stroke-width:1; }
+.manual .sq9s38 { fill:none;fill-opacity:0.35;stroke:var(--color-text); }
 .manual .sqb97t8 { fill:url(#hpalteration-modellingh); }
 .manual .sqlc95v { fill:var(--color-accent);opacity:0.6730769230769231; }
 .manual .sqlcmp7 { stroke:var(--color-accent); }

@@ -94,7 +94,6 @@ export const PANE_HELP = {
   "Import surface samples": "import-surface-samples", // TASKS.csv #4466
   "Calculated element": "calc-element", // TASKS.csv #4348
   "Grid an element": "grid-element",
-  "Grid a value per hole": "grid-hole-values",
   "Survey planner": "survey-planner", // TASKS.csv #4042 — Plan survey (soil grid, stream sites from the DEM)
   // TASKS.csv #3597 / #3603 / #3622 — the dialogs' own titles; their "?" opens them
   "Grade-tonnage": "grade-tonnage",

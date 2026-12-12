@@ -20,6 +20,9 @@ const CAUTIONS = {
   "interpretation-lines": [["your interpretation", "nothing is picked"]],
   "maps-plan-view": [["where a hole goes", "not what it hit"], ["degrees", "not to scale", "crs"]],
   "section-window": [["dashed", "projected", "no data"]],
+  "unit-polygons": [["trace", "snap"]], // #4585
+  "geology-map": [["nothing imported", "source crs"], ["no unit colours", "dbf"]], // #4357
+  "outcrop-structures": [["compass", "magnetic"]], // #4359
   claims: [["checks no registry", "status current"]],
   "web-layers": [["wms", "a picture", "no values"]],
   layout: [["scale bar", "only for the view it is assigned to"]],
