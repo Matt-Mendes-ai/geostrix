@@ -13,7 +13,7 @@ export default [
     cautions: ["IDW gridding is a quick look, not for resource estimation."],
     instead: [{ text: "Block model", to: "Block models", page: "block-models" }, { text: "IP lines", to: "DC / IP", page: "dcip" }], // #4407: the table holds the rest
     keys: ["Source CRS", "Import CSV…", "Grid to raster (IDW, minimum curvature, spline)…"],
-    strip: ["Open Osborne magnetics", "Open Point survey", "Press View in 3D", "Grid to raster"], // TASKS.csv #4403 — bundled: a point survey and its grid
+    strip: ["Open Osborne magnetics", "Open Point survey", "Generate raster", "Find it in Maps"], // TASKS.csv #4403 — bundled: a point survey and its grid
     summary: "Imports magnetics, gravity, radiometrics, EM, IP or any value measured at points, from CSV or .xyz files, and draws it as coloured points in 3D.",
     more: "Each file becomes its own survey with a method, units and a meaning for z. From here a survey can be diurnally corrected on import, gridded to a raster (IDW), declustered (Voronoi), reduced (gravity) and handed to Mag / gravity inversion. A file with cell indices or cell-centre columns is a block model. IP or resistivity line readings with electrode positions go to DC resistivity / IP line. GeoStrix warns when most points sit well below the ground.",
     notFor: [
@@ -50,8 +50,7 @@ export default [
         "File > Open Sample Project > Osborne magnetics.",
         "Geophysics > Point survey.",
         "Check the survey: Magnetics, nT.",
-        "Press View in 3D.",
-        "Open Grid to raster (IDW, minimum curvature, spline)… and press Generate raster.",
+        "Step 3, Grid: press Generate raster.",
         "Find the raster in Maps > GeoTIFF / GXF.",
       ],
     },
@@ -67,7 +66,7 @@ export default [
     picture: { diagram: "geoMagProfile", alt: "Profile of a line: the chosen line's values along it, its neighbours faint, a spike that is noise and a step that is a levelling problem." }, // TASKS.csv #4603
     instead: [{ text: "Downhole susceptibility", to: "with the drillholes", page: "import-drillholes" }],
     keys: ["Import CSV… / Import survey .xyz (one or many)…", "Profile of a line…"],
-    strip: ["Open Osborne magnetics", "Open Magnetics", "Open a line's profile"], // TASKS.csv #4403
+    strip: ["Open Black Mountain", "Open Magnetics", "Open a line's profile"], // TASKS.csv #4403 — a survey with lines
     summary: "Imports a magnetic survey as points: magnetite maps intrusions, faults, iron formation and magnetite-destroying alteration.",
     more: "Geophysics > Magnetics opens the Point survey importer set to magnetics. Pyrrhotite is magnetic too. Intrusions show as highs, faults that offset magnetic units as breaks, alteration that destroys magnetite as lows. A survey read here is labelled Magnetics (TMI), or the magnetic product its column names (reduced to pole, a derivative, analytic signal, a measured gradient). Downhole susceptibility goes in with the drillholes, and Geophysics > Downhole logs compares it with the logged codes. A gridded map (GeoTIFF, GXF, Geosoft .grd) goes in through Maps, where reduction to the pole and the derivative filters work on the grid. Inversion (under All tools) models the bodies under the map.", // TASKS.csv #4404
     notFor: [
@@ -82,12 +81,11 @@ export default [
     ],
     warnings: [],
     howto: { folded: true,
-      sample: "Osborne magnetics",
+      sample: "Black Mountain",
       steps: [
-        "File > Open Sample Project > Osborne magnetics.",
-        "Geophysics > Magnetics; the survey's card reads Magnetics, nT.",
-        "On the card, press Profile of a line… and pick a line.",
-        "Press View in 3D.",
+        "File > Open Sample Project > Black Mountain.",
+        "Geophysics > Magnetics.",
+        "On the ground magnetics card, press Profile of a line… and pick a line.",
       ],
     },
     related: ["point-survey", "mag-grav-inversion", "downhole-logs"],
@@ -101,7 +99,7 @@ export default [
     picture: { drop: ["points"], alt: "Gravity stations as points on the map." },
     cautions: ["Observed gravity is not an anomaly yet: use Gravity reductions."],
     keys: ["Import CSV… / Import survey .xyz (one or many)…", "Gravity reductions…"],
-    strip: ["Open Blake River", "Open Gravity", "Grid to raster", "Compare in Maps"], // TASKS.csv #4403
+    strip: ["Open Blake River", "Open Gravity", "Generate raster", "Compare in Maps"], // TASKS.csv #4403
     summary: "Imports gravity stations as points: massive sulphide and mafic intrusions are highs; felsic intrusions and basins, lows.",
     more: "Geophysics > Gravity opens the Point survey importer set to gravity. Gravity follows the density of the rocks below; ultramafic intrusions show as highs too, thick cover as lows. A survey read here is labelled Gravity (Bouguer), or the gravity product its column names (free air, Gzz). The Blake River sample holds the Geological Survey of Canada's gravity stations and Bouguer grid; its stations read Gravity (Bouguer), mGal.",
     notFor: [
@@ -119,7 +117,7 @@ export default [
       steps: [
         "File > Open Sample Project > Blake River gravity.",
         "Geophysics > Gravity: the stations are a survey.",
-        "Open Grid to raster (IDW, minimum curvature, spline)… and press Generate raster.",
+        "Step 3, Grid: press Generate raster.",
         "In Maps > GeoTIFF / GXF, compare it with the published grid.",
       ],
     },
@@ -206,7 +204,8 @@ export default [
         "File > Open Sample Project > Black Mountain.",
         "Geophysics > IP / Resistivity.",
         "Choose the first line in Lines in this project.",
-        "Check the pseudosection and the Line placed note.",
+        "Check the pseudosection; press Next.",
+        "Read the Line placed note; press Next.",
         "Enter the resistivity and chargeability uncertainties.",
         "Invert; read the verdicts and the Data fit residuals.",
       ],
@@ -333,7 +332,7 @@ export default [
         "Geophysics > EM > Borehole EM…",
         "Pick a hole under Hole: its channels are drawn down the hole.",
         "Click a depth on the profiles for its decay.",
-        "Choose the channel, then Add as layers.",
+        "Step along the hole with ▲ ▼.",
       ],
     },
     related: ["em-surveys", "tem-lines", "downhole-logs"],
@@ -481,11 +480,13 @@ export default [
         "Press All tools (top right of the ribbon).",
         "File > Open Sample Project > Blake River gravity.",
         "Geophysics > Inversion; the survey is chosen.",
-        "Station heights: z column is the ground; add the sensor height.",
+        "Station heights: z column is the sensor elevation.",
+        "Thin to one per 1500 m; press Next.",
+        "Press Ground from the stations' own elevations….",
         "Remove base level: Best-fit plane.",
-        "Enter an uncertainty floor, then press ≈ half spacing.",
-        "Press Estimate size and memory; thin the stations if it is over the limit.",
-        "Invert, read Did it fit?, then find the model in Block models.",
+        "Floor 0.3 mGal, core cell 750 m, model depth 3000 m.",
+        "Press Estimate size and memory: OK to run.",
+        "Invert (about a minute); read Did it fit?",
       ],
     },
     related: ["point-survey", "terrain", "block-models", "cell-budget", "dcip"],

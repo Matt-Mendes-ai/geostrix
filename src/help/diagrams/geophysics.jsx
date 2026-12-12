@@ -44,8 +44,8 @@ function StationHeights() {
     <g>
       <path d={ground(x0)} style={ink(2, "text-muted")} />
       <circle cx={x0 + 44} cy={z} r={4} style={fill("accent")} />
-      {drawZ && <line x1={x0 + 72} y1={z} x2={x0 + 72} y2={112} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 2" }} />}
-      {drawZ && <text x={x0 + 76} y={(z + 112) / 2} style={muted()}>z</text>}
+      {drawZ && <line x1={x0 + 88} y1={z} x2={x0 + 88} y2={112} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 2" }} />}
+      {drawZ && <text x={x0 + 92} y={(z + 112) / 2} style={muted()}>z</text>}
       {drawH && <line x1={x0 + 44} y1={z + 5} x2={x0 + 44} y2={drawH} style={{ ...ink(1.2, "accent-dark") }} />}
       {drawH && <text x={x0 + 48} y={(z + drawH) / 2 + 3} style={muted()}>{tr("height")}</text>}
       <text x={x0 + 44} y={128} textAnchor="middle" style={svgText()}>{label}</text>
