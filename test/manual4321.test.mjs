@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { stale, buildFiles } from "../scripts/build-manual.mjs";
+import { stale, buildFiles, PRACTICE_ZIP, PRACTICE_FILES } from "../scripts/build-manual.mjs";
+import { readZip } from "../scripts/manual/zip.mjs";
 import { PAGES } from "../src/help/content.js";
 import { TUTORIALS } from "../scripts/manual/tutorials.js";
 
@@ -52,7 +53,7 @@ test("#4321 links inside the manual resolve (pages, anchors and screenshots)", a
       const [p, hash] = u.split("#");
       const target = p.endsWith("/") ? `website${p}index.html` : `website${p}`;
       if (p.startsWith("/help/img/")) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
-      if (/\.(png|ico|webp|css|pdf|svg)$/.test(p)) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
+      if (/\.(png|ico|webp|css|pdf|svg|zip)$/.test(p)) { assert.ok(fs.existsSync(path.join(ROOT, target)), `${rel}: ${u} does not exist`); continue; }
       const t = files[target] ?? (fs.existsSync(path.join(ROOT, target)) ? read(target) : null);
       assert.ok(t != null, `${rel}: ${u} points at a page that is not there`);
       if (hash) assert.ok(anchors(t).has(hash), `${rel}: ${u} points at a missing anchor`);
@@ -131,4 +132,13 @@ test("#4321 a Help page's `shot` (website and PDF only): the file exists, is a c
   }
   assert.deepEqual(site.missingTranslations(), [], "a shot's alt needs es, pt, fr and ar text in scripts/manual/locales");
   assert.ok(!/shot/.test(read("src/help/CardPage.jsx")), "the in-app Help must ignore `shot`");
+});
+
+test("#4329 Tutorial 2's practice files: one ZIP of the five made-up CSVs, the same as sample_data, linked from step 1", async () => {
+  const zip = readZip(fs.readFileSync(path.join(ROOT, PRACTICE_ZIP)));
+  assert.deepEqual(zip.map((f) => f.name).sort(), [...PRACTICE_FILES].sort());
+  for (const f of zip) assert.equal(f.data.toString("utf8"), read(`sample_data/${f.name}`), `${f.name} differs from sample_data`);
+  assert.ok(fs.statSync(path.join(ROOT, PRACTICE_ZIP)).size < 200_000, "the practice files ZIP is over 200 kB");
+  const { files } = await buildFiles();
+  for (const dir of Object.values(DIRS)) assert.ok(files[`${dir}help/tutorial-import-your-files.html`].includes('href="/help/files/geostrix-practice-files.zip"'), `${dir}: tutorial 2 does not link the practice files`);
 });
