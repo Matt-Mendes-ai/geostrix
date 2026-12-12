@@ -156,7 +156,7 @@ function ToolPage({ p, L, headingTag = "h2" }) {
           <h3 className="keys-head">{mt("Key settings")}</h3>
           <dl className="keys">{keys.map((f) => <div key={f.name} {...EN}><dt>{f.name}</dt><dd>{f.gist}</dd></div>)}</dl>
         </>)}
-        {p.figure?.help && HELP_PICTURES[p.figure.help] && <Picture picture={p.figure} pid={`${p.id}f`} />}
+        {[].concat(p.figure || []).map((f, i) => <Picture key={i} picture={f} pid={`${p.id}f${i}`} />)}
         {strip.length > 0
           ? <ol className="strip" {...EN}>{strip.map((s, i) => <li key={i}>{s}</li>)}</ol>
           : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk" {...EN}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>)}
