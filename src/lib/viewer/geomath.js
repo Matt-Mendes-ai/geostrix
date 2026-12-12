@@ -119,4 +119,21 @@ export function terrainGroundAt(terrain, x, y) {
   if (!b || !(x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3])) return NaN;
   return terrainFillAt(terrain, x, y) ? NaN : sampleTerrainElevation(terrain, x, y);
 }
+// TASKS.csv #4612 — the ground along the line from A to B, extended past both ends by `ext` (default twice the line, at least 200 m),
+// as {d, z} with d measured from A (negative before it): coarser than the section's own profile (at most `maxPts` points, never
+// finer than the DEM's cell), with gaps off the grid and over its fill. A Cross-section sheet's wider strip draws it at its ends.
+export function groundPastEnds(terrain, a, b, { ext = null, maxPts = 800 } = {}) {
+  const dist = Math.hypot(b.x - a.x, b.y - a.y), bb = terrain?.bbox;
+  if (!(dist > 0) || !bb) return [];
+  const [txmin, tymin, txmax, tymax] = bb;
+  const cell = Math.min((txmax - txmin) / Math.max(1, terrain.gridW - 1), (tymax - tymin) / Math.max(1, terrain.gridH - 1));
+  const E = ext > 0 ? ext : 2 * Math.max(dist, 100), span = dist + 2 * E;
+  const steps = Math.max(50, Math.min(maxPts - 1, Math.ceil(span / Math.max(cell, 1e-6)))), out = [];
+  for (let i = 0; i <= steps; i++) {
+    const d = -E + (span * i) / steps, x = a.x + ((b.x - a.x) * d) / dist, y = a.y + ((b.y - a.y) * d) / dist;
+    const z = terrainGroundAt(terrain, x, y); // NaN off the grid or over the fill: a gap, not the edge value
+    if (Number.isFinite(z)) out.push({ d, z });
+  }
+  return out;
+}
 

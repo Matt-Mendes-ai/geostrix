@@ -13,7 +13,7 @@ import { plannedWidthOf } from "../../lib/plannedHoleWidth.js"; // TASKS.csv #41
 import { sectionCustomLegendItems } from "../../lib/customColour.js"; // TASKS.csv #2669
 import { sectionNumericLegendItems } from "../../lib/sectionLegend.js"; // TASKS.csv #3413
 import { piercePoints as surfacePierces } from "../../lib/piercePoints.js"; // TASKS.csv #1009
-import { voxelCellShown, terrainGroundAt } from "../../lib/viewer/geomath.js";
+import { voxelCellShown, terrainGroundAt, groundPastEnds } from "../../lib/viewer/geomath.js"; // groundPastEnds: TASKS.csv #4612
 import { sectionGrid, sameLine, unpackUnits, sectionPixels, blockSpacing, sectionZRange } from "../../lib/modelSection.js"; // TASKS.csv #759
 import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
@@ -192,14 +192,7 @@ export function makeSectionPayload(c) {
       elevationProfile = pts;
       // TASKS.csv #4612 — the ground past both ends, coarser (at most 800 points, never finer than the DEM): drawn only when a Cross-section sheet asks
       // the snapshot for a wider strip than the line, so its ends read as section. Never in the depth range (the section keeps its own).
-      const E = 2 * Math.max(dist, 100), WSTEPS = Math.max(50, Math.min(800, Math.ceil((dist + 2 * E) / Math.max(cell, 1e-6)))), wide = [];
-      for (let i = 0; dist > 0 && i <= WSTEPS; i++) {
-        const d = -E + ((dist + 2 * E) * i) / WSTEPS, x = a.x + ((b.x - a.x) * d) / dist, y = a.y + ((b.y - a.y) * d) / dist;
-        if (x < txmin || x > txmax || y < tymin || y > tymax) continue;
-        const el = terrainGroundAt(terrain, x, y);
-        if (Number.isFinite(el)) wide.push({ d, z: el });
-      }
-      elevationProfileWide = wide;
+      elevationProfileWide = groundPastEnds(terrain, a, b);
     }
 
     // User request: "we need the legend to update matching the cross section" — a Layout legend bound

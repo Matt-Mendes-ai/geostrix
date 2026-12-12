@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { sectionSheet, SHEET_WIDEN_MIN } from "../src/lib/layoutSheets.js";
 import { sectionWidthForScale, sectionScaleDenom } from "../src/lib/layoutGeometry.js";
 import { M_PER_PAGE_PX } from "../src/lib/captureScale.js";
+import { groundPastEnds } from "../src/lib/viewer/geomath.js";
 
 const PRESETS = [500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20000, 25000, 50000, 100000];
 const KEY = [["Basalt", "#4a6"], ["Shale", "#999"], ["Vein", "#c33"]];
@@ -57,5 +58,24 @@ test("#4612 the page module asks the section window for the strip, and every ret
   assert.match(s, /stripWorldWidthM: wantW,/);
   assert.match(s, /const spanWide = printing && Number\(printSpanM\) > maxL - minL;/, "only the print render is widened; the window's own drawing stays");
   const p = readFileSync(new URL("../src/modules/viewer/sectionPayload.js", import.meta.url), "utf8");
-  assert.match(p, /Math\.min\(800, /, "the ground past the ends is bounded");
+  assert.match(p, /elevationProfileWide = groundPastEnds\(terrain, a, b\);/, "the payload sends the ground past the ends");
+});
+
+test("#4612 the ground past the ends: a synthetic grid sloping east, a 200 m line across its middle", () => {
+  // 2 km x 2 km, 10 m cells, z = 500 + 0.1 * (x - 0): a 10 % slope up to the east
+  const gridW = 201, gridH = 201, elevations = new Float32Array(gridW * gridH);
+  for (let r = 0; r < gridH; r++) for (let c = 0; c < gridW; c++) elevations[r * gridW + c] = 500 + 0.1 * c * 10;
+  const terrain = { bbox: [0, 0, 2000, 2000], gridW, gridH, elevations };
+  const a = { x: 900, y: 1000 }, b = { x: 1100, y: 1000 };
+  const g = groundPastEnds(terrain, a, b);
+  assert.ok(g.length > 50 && g.length <= 800, `${g.length} points, bounded`);
+  assert.ok(g[0].d < -390 && g[g.length - 1].d > 590, "twice the line past each end");
+  for (const p of g) assert.ok(Math.abs(p.z - (500 + 0.1 * (900 + p.d))) < 1e-3, `z at d ${p.d}`);
+  // a line near the grid's west edge: the part off the grid is a gap, never the edge value
+  const edge = groundPastEnds(terrain, { x: 100, y: 1000 }, { x: 300, y: 1000 });
+  assert.ok(edge.every((p) => 100 + p.d >= 0) && edge[0].d > -101, "nothing west of the grid");
+  // a 1 m grid on a 3 km line: never more than 800 points
+  const fine = { bbox: [0, 0, 20000, 20000], gridW: 2001, gridH: 2001, elevations: new Float32Array(2001 * 2001) };
+  assert.ok(groundPastEnds(fine, { x: 8000, y: 10000 }, { x: 11000, y: 10000 }).length <= 800);
+  assert.deepEqual(groundPastEnds(terrain, a, a), [], "a zero-length line has no direction");
 });
