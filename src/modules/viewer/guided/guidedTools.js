@@ -109,7 +109,7 @@ export const COVER = {
   sentence: "Builds the base of the cover or weathered zone: where it ends, down each hole, as one surface under the ground.",
   question: "Which code is the cover?",
   multi: false,
-  help: "implicit-surface",
+  help: "cover-weathering",
   expertPane: "implicit",
   feed: noLogs,
   suggest(ctx) {
