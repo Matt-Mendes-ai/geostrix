@@ -5,6 +5,7 @@
 // direction (Arabic reads them right to left); the spatial ones are SVG in a dir="ltr" box and never mirror. No screenshots.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { MODELLING_DIAGRAMS as M } from "./modelling.jsx"; // TASKS.csv #4384-#4599 — the 3D Modelling tools' own figures
 
 const card = { border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", padding: "6px 8px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.3 };
 const num = { fontWeight: 700, color: "var(--color-accent-dark)", marginInlineEnd: 4 };
@@ -170,4 +171,5 @@ function SurfaceShellBlock() {
   );
 }
 
-export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet };
+export const DIAGRAMS = { workflow: Workflow, filesWhere: FilesWhere, sectionFenceLog: SectionFenceLog, buildModel: BuildModel, surfaceShellBlock: SurfaceShellBlock, basicAdvanced: BasicAdvanced, layoutSheet: LayoutSheet,
+  whichModel: M.WhichModel, modelArea: M.ModelArea, lithoGroups: M.LithoGroups, autoNumber: M.AutoNumber };

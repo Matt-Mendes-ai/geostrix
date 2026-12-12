@@ -16326,5 +16326,11 @@
   "Some score the same, ranked by the mean score around them: a tie.": "Algumas pontuam igual, ordenadas pela pontuação média das células vizinhas: um empate.",
   "Most {sym} values are one number (a detection limit): pick another element.": "A maioria dos valores de {sym} é um mesmo número (um limite de detecção): escolha outro elemento.",
   "From BC's public assessment report {report}, prepared for GeoStrix; kept on this computer once downloaded.": "Do relatório de avaliação público da BC {report}, preparado para o GeoStrix; mantido neste computador depois de baixado.",
-  "Downloaded from {host} ({size} MB).": "Baixado de {host} ({size} MB)."
+  "Downloaded from {host} ({size} MB).": "Baixado de {host} ({size} MB).",
+  "Closed volume": "Volume fechado",
+  "Cover": "Cobertura",
+  "Volcanics": "Vulcânicas",
+  "Logged": "Descrito",
+  "Auto-numbered": "Numerado automático",
+  "Missing flow": "Derrame ausente"
 }

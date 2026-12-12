@@ -25,10 +25,13 @@ test("every page of the Modelling and Tonnage groups is a card, with a picture f
     assert.ok(p.line, `${id} is a card page`);
     for (const d of p.picture.drop || []) assert.ok(drops.includes(d), `${id}: "${d}" is a DropDiagram picture`);
     if (p.picture.diagram) assert.ok(DIAGRAMS[p.picture.diagram], `${id}: the Help diagram ${p.picture.diagram}`);
-    assert.equal(p.strip, undefined, `${id}: its walk-through is folded, so no step strip (the plan's section 7, decision 3)`);
+    // TASKS.csv #4384 / #4502 (manual review, after #4324 printed the card on the website) — a strip of two to four short steps is the walk-through
+    // in view; the full walk-through stays folded under it
+    if (p.strip) assert.ok(p.strip.length >= 2 && p.strip.length <= 4 && p.howto?.folded && p.strip.every((s) => s.split(/\s+/).length <= 6), `${id}: a short strip, the walk-through folded`);
+    else assert.equal(p.strip, undefined, `${id}: its walk-through is folded, so no step strip (the plan's section 7, decision 3)`);
     assert.equal(p.diagram, undefined, `${id}: the old page diagram became the card's picture`);
   }
-  assert.equal(pageById("model-settings").picture.diagram, "surfaceShellBlock");
+  assert.equal(pageById("model-settings").picture.diagram, "modelArea"); // TASKS.csv #4514 — its own figure: the model area, resolution and surface detail
 });
 
 test("the protective cautions are in view (not a resource, one hole / extrapolated, no density, barren by default)", () => {
@@ -94,7 +97,7 @@ test("the card draws: the picture, the cautions, the Cover chip as plain text, a
   const ge = html("grade-estimation");
   assert.equal((ge.match(/<li [^>]*><svg/g) || []).length, 4, "four protective cautions in view");
   const ms = html("model-settings");
-  assert.match(ms, /role="img" aria-label="Side by side in section/);
+  assert.match(ms, /role="img" aria-label="In section: a dashed box around four holes is the model area/);
   const bc = html("block-calculator");
   assert.match(bc, /data-drop-picture=/);
 });
