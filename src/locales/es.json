@@ -14501,7 +14501,7 @@
   "The line the folding rotates about: the pole to the best-fit girdle. For a cylindrical fold this, not the mean plane, is the orientation to use.": "La línea en torno a la cual rota el plegamiento: el polo de la guirnalda de mejor ajuste. Para un pliegue cilíndrico, esta, y no el plano medio, es la orientación a usar.",
   "Disabled: this population is a girdle (a fold), so its mean plane is not a real orientation. Filter to one fold limb first.": "Desactivado: esta población es una guirnalda (un pliegue), así que su plano medio no es una orientación real. Filtre primero a un solo flanco del pliegue.",
   "Lower hemisphere. Each point is a plane's pole: clusters are a consistent trend; scatter flags unreliable picks before they go into the anisotropy or structural-surface tools.": "Hemisferio inferior. Cada punto es el polo de un plano: los grupos son una tendencia consistente; la dispersión señala picks poco confiables antes de llevarlos a las herramientas de anisotropía o de superficies estructurales.",
-  "Title block and tokens": "Cuadro de rótulo y campos automáticos",
+  "Title block and placeholders": "Cuadro de rótulo y marcadores",
   "Plan view of the drillholes": "Vista en planta de los sondajes",
   "Export: what goes where (Leapfrog, Micromine, GIS, Google Earth)": "Exportar: qué archivo para qué programa (Leapfrog, Micromine, SIG, Google Earth)",
   "Save, autosave and recovery; Undo": "Guardar, autoguardado y recuperación; Deshacer",
@@ -16583,5 +16583,9 @@
   "one 3D model": "un modelo 3D",
   "heavy: Estimate first": "pesado: estime primero",
   "a 3D array file": "un archivo de arreglo 3D",
-  "No depth-of-investigation check in 3D.": "No hay verificación de profundidad de investigación en 3D."
+  "No depth-of-investigation check in 3D.": "No hay verificación de profundidad de investigación en 3D.",
+  "One click": "Un clic",
+  "You type": "Lo que escribe",
+  "On the page": "En la página",
+  "Prints as": "Se imprime como"
 }

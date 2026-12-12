@@ -31,7 +31,7 @@ const CAUTIONS = {
   layout: [["scale bar", "only for the view it is assigned to"]],
   "layout-title-block": [["several scales", "a scale bar on each view"]],
 };
-const STRIPS = ["geology-map", "outcrop-structures", "layout", "section-window", "section-by-coordinates", "slice-series", "slice-3d", "interpretation-lines"]; // #4347, #4579; #4344-#4346, #4446, #4450, #4577, #4578: the section pages show a strip of their steps; // the walk-throughs that were in view (not folded)
+const STRIPS = ["geology-map", "outcrop-structures", "layout", "layout-title-block" /* #4500 */, "section-window", "section-by-coordinates", "slice-series", "slice-3d", "interpretation-lines"]; // #4347, #4579; #4344-#4346, #4446, #4450, #4577, #4578: the section pages show a strip of their steps; // the walk-throughs that were in view (not folded)
 const diagrams = [...readFileSync(path.join(here, "..", "src", "help", "diagrams", "index.jsx"), "utf8").match(/export const DIAGRAMS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]);
 const drops = [...readFileSync(path.join(here, "..", "src", "components", "DropDiagram.jsx"), "utf8").matchAll(/^ {2}(\w+): \(id\) =>/gm)].map((m) => m[1]);
 // batch B's Help pictures (#3978): their names in pictures.jsx
@@ -70,7 +70,7 @@ test("#3982 the 14 pages give the card fields, within the plan's limits", async 
     for (const c of p.cautions || []) assert.ok(wordsOf(c) <= 15, `${id}: a caution is one line`);
     assert.equal(!!p.strip, STRIPS.includes(id), `${id}: a strip only where the walk-through was in view`);
     if (p.strip) assert.ok(p.strip.length >= 2 && p.strip.length <= 6 && p.strip.every((s) => wordsOf(s) <= 5), id);
-    assert.ok(p.summary && p.fields.length && (p.warnings.length || id === "geotiff-gxf") && p.howto.steps.length, `${id}: the original text is still there`); // #4494: GeoTIFF / GXF has no messages of its own
+    assert.ok(p.summary && p.fields.length && (p.warnings.length || id === "geotiff-gxf" || id === "layout-title-block" /* #4498: its one message was not the app's */) && p.howto.steps.length, `${id}: the original text is still there`); // #4494: GeoTIFF / GXF has no messages of its own
   }
 });
 

@@ -14501,7 +14501,7 @@
   "The line the folding rotates about: the pole to the best-fit girdle. For a cylindrical fold this, not the mean plane, is the orientation to use.": "La ligne autour de laquelle tourne le plissement : le pôle de la ceinture d'ajustement optimal. Pour un pli cylindrique, c'est elle, et non le plan moyen, l'orientation à retenir.",
   "Disabled: this population is a girdle (a fold), so its mean plane is not a real orientation. Filter to one fold limb first.": "Désactivé : cette population est une ceinture (un pli), son plan moyen n'est donc pas une orientation réelle. Filtrez d'abord sur un seul flanc du pli.",
   "Lower hemisphere. Each point is a plane's pole: clusters are a consistent trend; scatter flags unreliable picks before they go into the anisotropy or structural-surface tools.": "Hémisphère inférieur. Chaque point est le pôle d'un plan : un regroupement est une tendance cohérente ; la dispersion signale des mesures peu fiables avant de les envoyer aux outils d'anisotropie ou de surfaces structurales.",
-  "Title block and tokens": "Cartouche et champs automatiques",
+  "Title block and placeholders": "Cartouche et champs",
   "Plan view of the drillholes": "Vue en plan des sondages",
   "Export: what goes where (Leapfrog, Micromine, GIS, Google Earth)": "Exporter : quel fichier pour quel logiciel (Leapfrog, Micromine, SIG, Google Earth)",
   "Save, autosave and recovery; Undo": "Enregistrer, enregistrement automatique et récupération ; Annuler",
@@ -16583,5 +16583,9 @@
   "one 3D model": "un modèle 3D",
   "heavy: Estimate first": "lourd : estimez d'abord",
   "a 3D array file": "un fichier de dispositif 3D",
-  "No depth-of-investigation check in 3D.": "Pas de vérification de la profondeur d'investigation en 3D."
+  "No depth-of-investigation check in 3D.": "Pas de vérification de la profondeur d'investigation en 3D.",
+  "One click": "Un clic",
+  "You type": "Vous tapez",
+  "On the page": "Sur la page",
+  "Prints as": "Imprimé ainsi"
 }

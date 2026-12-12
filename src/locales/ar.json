@@ -14501,7 +14501,7 @@
   "The line the folding rotates about: the pole to the best-fit girdle. For a cylindrical fold this, not the mean plane, is the orientation to use.": "الخط الذي يدور حوله الطي: قطب الحزام الأفضل مطابقة. للطية الأسطوانية هذا، لا المستوي المتوسط، هو الاتجاه الذي يُستخدم.",
   "Disabled: this population is a girdle (a fold), so its mean plane is not a real orientation. Filter to one fold limb first.": "معطّل: هذه المجموعة حزام (طية)، لذا مستويها المتوسط ليس اتجاهًا حقيقيًا. صفِّ إلى جناح طية واحد أولًا.",
   "Lower hemisphere. Each point is a plane's pole: clusters are a consistent trend; scatter flags unreliable picks before they go into the anisotropy or structural-surface tools.": "نصف الكرة السفلي. كل نقطة قطب مستوٍ: التجمع اتجاه متسق؛ والتشتت ينبه إلى قياسات غير موثوقة قبل إدخالها في أدوات تباين الخواص أو الأسطح البنيوية.",
-  "Title block and tokens": "جدول العنوان والحقول التلقائية",
+  "Title block and placeholders": "جدول العنوان والعناصر النائبة",
   "Plan view of the drillholes": "عرض مسقط لثقوب الحفر",
   "Export: what goes where (Leapfrog, Micromine, GIS, Google Earth)": "التصدير: أي ملف لأي برنامج (Leapfrog وMicromine ونظم المعلومات الجغرافية وGoogle Earth)",
   "Save, autosave and recovery; Undo": "الحفظ والحفظ التلقائي والاسترداد؛ التراجع",
@@ -16583,5 +16583,9 @@
   "one 3D model": "نموذج ثلاثي الأبعاد واحد",
   "heavy: Estimate first": "ثقيل: قدّر أولًا",
   "a 3D array file": "ملف ترتيب ثلاثي الأبعاد",
-  "No depth-of-investigation check in 3D.": "لا يوجد فحص لعمق الاستقصاء في ثلاثي الأبعاد."
+  "No depth-of-investigation check in 3D.": "لا يوجد فحص لعمق الاستقصاء في ثلاثي الأبعاد.",
+  "One click": "نقرة واحدة",
+  "You type": "ما تكتبه",
+  "On the page": "على الصفحة",
+  "Prints as": "يُطبع هكذا"
 }

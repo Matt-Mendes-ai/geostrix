@@ -374,5 +374,6 @@
  "P10 / P50 / P90": "P10 / P50 / P90",
  "Low, middle and high outcomes: one run in ten falls below the P10 and one in ten above the P90.": "نتائج منخفضة ومتوسطة ومرتفعة: واحدة من كل عشر تشغيلات تقع تحت P10 وواحدة من كل عشر فوق P90.",
  "Variogram": "الفاريوغرام",
- "How quickly two samples stop resembling each other as they get further apart.": "السرعة التي تكفّ بها عينتان عن التشابه كلما ابتعدتا."
+ "How quickly two samples stop resembling each other as they get further apart.": "السرعة التي تكفّ بها عينتان عن التشابه كلما ابتعدتا.",
+  "The Layout tab on Macpass after Plan map: 1 Plan map, 2 Add and 3 Export PDF on the ribbon; 4 the drill plan, 5 legend, 6 north arrow, 7 scale bar, 8 title and 9 data credit on the page; 10 the sidebar.": "تبويب Layout في عينة Macpass بعد Plan map: ‏1 ‏Plan map و2 ‏Add و3 ‏Export PDF في الشريط؛ 4 مخطط ثقوب الحفر و5 مفتاح الخريطة و6 سهم الشمال و7 مقياس الرسم و8 العنوان و9 نسبة البيانات على الصفحة؛ 10 الشريط الجانبي."
 }

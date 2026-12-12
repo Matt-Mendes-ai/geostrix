@@ -102,7 +102,7 @@ export const PANE_HELP = {
   "Block calculator": "block-calculator",
   "Unsampled metres inside a sampled hole": "unsampled-metres",
   "Layout": "layout",
-  "Title block and tokens": "layout-title-block",
+  "Title block and placeholders": "layout-title-block", // TASKS.csv #4498 — the app's word
   "Plan view of the drillholes": "maps-plan-view",
   "Export": "export-formats", // TASKS.csv #4337 — the page title is "Export" now
   "Save and undo": "save-recovery", // TASKS.csv #4436

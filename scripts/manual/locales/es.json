@@ -374,5 +374,6 @@
  "P10 / P50 / P90": "P10 / P50 / P90",
  "Low, middle and high outcomes: one run in ten falls below the P10 and one in ten above the P90.": "Resultados bajo, medio y alto: una corrida de cada diez queda debajo del P10 y una de cada diez sobre el P90.",
  "Variogram": "Variograma",
- "How quickly two samples stop resembling each other as they get further apart.": "Qué tan rápido dos muestras dejan de parecerse a medida que se alejan."
+ "How quickly two samples stop resembling each other as they get further apart.": "Qué tan rápido dos muestras dejan de parecerse a medida que se alejan.",
+  "The Layout tab on Macpass after Plan map: 1 Plan map, 2 Add and 3 Export PDF on the ribbon; 4 the drill plan, 5 legend, 6 north arrow, 7 scale bar, 8 title and 9 data credit on the page; 10 the sidebar.": "La pestaña Layout en Macpass después de Plan map: 1 Plan map, 2 Add y 3 Export PDF en la cinta; 4 el plano de sondajes, 5 la leyenda, 6 la flecha norte, 7 la barra de escala, 8 el título y 9 el crédito de datos en la página; 10 la barra lateral."
 }
