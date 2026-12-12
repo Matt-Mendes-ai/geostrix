@@ -20,14 +20,15 @@ test("every card page gives the card fields, within the plan's limits", () => {
     assert.ok(p.line && wordsOf(p.line) <= 15, `${id}: one line of at most 15 words`);
     assert.ok(p.picture && (p.picture.help || p.picture.diagram || p.picture.drop?.length) && p.picture.alt, `${id}: a picture with its alt`); // help: #3978
     assert.ok(p.cautions?.length >= 1 || p.instead?.length >= 1, `${id}: a caution in view, or (a page with none) its "Use instead" routes`); // TASKS.csv #3981 — Downhole logs, Cell budget and Magnetics have no warning, only routes
-    assert.ok(p.keys.length >= 2 && p.keys.length <= 4, `${id}: two to four key settings`);
-    for (const k of p.keys) {
+    // TASKS.csv #4333 ff. (the manual review): a card with no settings in view (Export, First project) shows its picture and a step strip instead
+    assert.ok((p.keys?.length >= 2 && p.keys.length <= 4) || (!p.keys?.length && p.strip?.length >= 3), `${id}: two to four key settings, or a step strip`);
+    for (const k of p.keys || []) {
       const f = p.fields.find((x) => x.name === k);
       assert.ok(f, `${id}: the key "${k}" is one of its settings`);
       assert.ok(f.gist && wordsOf(f.gist) <= 8, `${id}: "${k}" has a gist of at most 8 words`);
     }
     for (const x of p.instead || []) if (x.page) assert.ok(pageById(x.page), `${id}: the chip's page ${x.page} exists`);
-    assert.ok(p.summary && p.fields.length && Array.isArray(p.warnings), `${id}: the original text is still there`); // #3979 — Using GeoStrix Help has no messages
+    assert.ok(p.summary && (p.fields.length || p.strip?.length) && Array.isArray(p.warnings), `${id}: the original text is still there`); // #3979 — Using GeoStrix Help has no messages
   }
   assert.deepEqual(pageById("best-intercepts").strip, ["Pick Zn and a cut-off", "Read the table", "Fill Including at ≥"], "a strip where the walk-through was in view");
   assert.equal(pageById("grade-shell").strip, undefined, "none where it was folded");

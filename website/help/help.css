@@ -251,6 +251,7 @@
 .manual .s15ym7ez { fill:var(--color-text-muted);fill-opacity:0.37;stroke:none;stroke-width:1; }
 .manual .s163tyiy { fill:var(--color-accent);fill-opacity:0.7208973967873642;stroke:none;stroke-width:1; }
 .manual .s165k3sn { fill:var(--color-info);fill-opacity:0.32462148581610495;stroke:none;stroke-width:1; }
+.manual .s1673ucw { padding:3px 6px;border-bottom:1px solid var(--color-border-subtle);vertical-align:top;color:var(--color-text);font-weight:600; }
 .manual .s16hbw0 { fill:url(#hpcfdem-1dl); }
 .manual .s16lsbj { fill:url(#hpcexplicit-surfacehatch);stroke:var(--color-accent-dark);stroke-width:1; }
 .manual .s16mk9a7 { fill:url(#hpreproject-layerh); }
@@ -279,8 +280,10 @@
 .manual .s1b1m1qn { fill:url(#hpcborehole-eml); }
 .manual .s1b7rsbm { fill:url(#hpcreproject-layerr); }
 .manual .s1bm5z9c { fill:var(--color-danger-solid);fill-opacity:1;stroke:none;stroke-width:1; }
+.manual .s1c3g1dt { border-collapse:collapse;font-size:var(--font-size-sm);line-height:1.35;min-width:560px; }
 .manual .s1c69zn7 { fill:url(#hpcclaimsr); }
 .manual .s1cbfgw1 { fill:url(#hpgeotiff-gxfl); }
+.manual .s1ccqoie { padding:3px 6px;border-bottom:1px solid var(--color-border-subtle);vertical-align:top;color:var(--color-text-secondary); }
 .manual .s1cf0g2r { fill:url(#hpexplicit-surfacel); }
 .manual .s1cfrvob { fill:url(#hpexplicit-surfacet); }
 .manual .s1d65l2c { fill:url(#hpweb-layersr); }
@@ -438,6 +441,7 @@
 .manual .s2lu6vd { fill:url(#hpqaqcm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s316u5v { fill:none;stroke:var(--color-danger-solid);stroke-width:1.2; }
 .manual .s36t4lb { fill:var(--color-bg);fill-opacity:1;stroke:var(--color-border-light);stroke-width:1; }
+.manual .s372o7v { overflow-x:auto; }
 .manual .s3bmsa4 { fill:url(#ddR1t); }
 .manual .s3dqmgz { fill:url(#hpcreproject-filet); }
 .manual .s3fucu2 { fill:url(#hpctem-linesh); }
@@ -485,6 +489,7 @@
 .manual .saijr39 { fill:url(#hpproject-crsr); }
 .manual .saqvzhj { fill:url(#hpcweb-layersh); }
 .manual .sb2qj3q { fill:url(#ddR1r); }
+.manual .sbsq90g { text-align:start;font-weight:600;color:var(--color-text);padding:3px 6px;border-bottom:1px solid var(--color-border);white-space:nowrap; }
 .manual .sbu3dbh { fill:none;fill-opacity:1;stroke:var(--color-tier-basic);stroke-width:2.2; }
 .manual .sc5s8zs { fill:url(#hpcdciph); }
 .manual .scbo2qw { fill:url(#hpdownhole-compositinggap);stroke:var(--color-text-muted);stroke-width:0.8; }
