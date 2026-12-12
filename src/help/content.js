@@ -64,7 +64,7 @@ function pageText(p) {
   const body = [
     ...(p.notFor || []),
     p.diagram?.alt, p.more, // #3899
-    p.line, p.picture?.alt, p.figure?.alt /* #3978 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
+    p.line, p.where, p.picture?.alt, p.figure?.alt /* #3978 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
     ...(p.fields || []).flatMap((f) => [f.name, f.what, f.choose, f.more]),
     ...(p.warnings || []).flatMap((w) => [w.says, w.means, w.do, w.more]),
     ...(p.howto?.steps || []),

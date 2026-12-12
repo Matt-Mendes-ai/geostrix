@@ -146,6 +146,7 @@ function ToolPage({ p, L, headingTag = "h2" }) {
       {p.guide ? <FirstSteps /> : (<>
         <div {...EN}>
           <p className="line">{p.line || p.summary}</p>
+          {p.where && <p className="where">Where: {p.where}</p>}{/* TASKS.csv #4370 */}
         </div>
         <Picture picture={p.picture} pid={p.id} />
         <Shots shots={shotsOf(p)} />
