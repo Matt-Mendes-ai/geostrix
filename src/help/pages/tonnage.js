@@ -42,7 +42,7 @@ export default [
     howto: { folded: true,
       sample: "Macpass",
       steps: [
-        "File > Open Sample Project > Macpass.",
+        "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
         "On the 3D Modelling ribbon, open Estimation; estimate Zn and add the block model (see Grade estimation).",
         "In the Estimation pane, open Fine-tune…, then Grade-tonnage table….",
         "Keep the cut-offs; press Use the SG of this model's holes.",
@@ -85,7 +85,7 @@ export default [
     howto: { folded: true,
       sample: "Macpass",
       steps: [
-        "File > Open Sample Project > Macpass.",
+        "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
         "Estimate Zn with Pb under Also estimate other elements…, then Add the set (see Grade estimation).",
         "In the Estimation pane, open Fine-tune…, then Block calculator….",
         "Pick the Zn model, press Add the rest of its set, then Next: formula.",
