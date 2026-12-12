@@ -143,15 +143,17 @@
   <url><loc>https://geostrix.com/help/getting-started/export-formats.html</loc></url>
   <url><loc>https://geostrix.com/help/getting-started/save-recovery.html</loc></url>
   <url><loc>https://geostrix.com/help/strixviewer.html</loc></url>
+  <url><loc>https://geostrix.com/help/strixviewer/view-basics.html</loc></url>
+  <url><loc>https://geostrix.com/help/strixviewer/colour-filter-holes.html</loc></url>
+  <url><loc>https://geostrix.com/help/strixviewer/identify-measure.html</loc></url>
+  <url><loc>https://geostrix.com/help/strixviewer/strip-log.html</loc></url>
   <url><loc>https://geostrix.com/help/strixviewer/import-drillholes.html</loc></url>
   <url><loc>https://geostrix.com/help/strixviewer/import-density.html</loc></url>
   <url><loc>https://geostrix.com/help/strixviewer/data-qc.html</loc></url>
-  <url><loc>https://geostrix.com/help/strixviewer/view-basics.html</loc></url>
-  <url><loc>https://geostrix.com/help/strixviewer/slice-3d.html</loc></url>
+  <url><loc>https://geostrix.com/help/strixviewer/section-window.html</loc></url>
   <url><loc>https://geostrix.com/help/strixviewer/section-by-coordinates.html</loc></url>
   <url><loc>https://geostrix.com/help/strixviewer/slice-series.html</loc></url>
-  <url><loc>https://geostrix.com/help/strixviewer/section-window.html</loc></url>
-  <url><loc>https://geostrix.com/help/strixviewer/interpretation-lines.html</loc></url>
+  <url><loc>https://geostrix.com/help/strixviewer/slice-3d.html</loc></url>
   <url><loc>https://geostrix.com/help/maps.html</loc></url>
   <url><loc>https://geostrix.com/help/maps/boundaries.html</loc></url>
   <url><loc>https://geostrix.com/help/maps/map-layers.html</loc></url>
@@ -167,6 +169,7 @@
   <url><loc>https://geostrix.com/help/layout/layout-title-block.html</loc></url>
   <url><loc>https://geostrix.com/help/geological-mapping.html</loc></url>
   <url><loc>https://geostrix.com/help/geological-mapping/unit-polygons.html</loc></url>
+  <url><loc>https://geostrix.com/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/help/geological-mapping/geology-map.html</loc></url>
   <url><loc>https://geostrix.com/help/geological-mapping/outcrop-structures.html</loc></url>
   <url><loc>https://geostrix.com/help/3d-modelling.html</loc></url>
@@ -191,13 +194,16 @@
   <url><loc>https://geostrix.com/help/3d-modelling/block-calculator.html</loc></url>
   <url><loc>https://geostrix.com/help/3d-modelling/unsampled-metres.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem.html</loc></url>
-  <url><loc>https://geostrix.com/help/geochem/import-assays.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/downhole-compositing.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/best-intercepts.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/grade-statistics.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/qaqc.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/level-surveys.html</loc></url>
   <url><loc>https://geostrix.com/help/geochem/survey-planner.html</loc></url>
+  <url><loc>https://geostrix.com/help/geochem/import-assays.html</loc></url>
+  <url><loc>https://geostrix.com/help/geochem/import-surface-samples.html</loc></url>
+  <url><loc>https://geostrix.com/help/geochem/calc-element.html</loc></url>
+  <url><loc>https://geostrix.com/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/help/geophysics/mt-soundings.html</loc></url>
@@ -235,15 +241,17 @@
   <url><loc>https://geostrix.com/es/help/getting-started/export-formats.html</loc></url>
   <url><loc>https://geostrix.com/es/help/getting-started/save-recovery.html</loc></url>
   <url><loc>https://geostrix.com/es/help/strixviewer.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/strixviewer/view-basics.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/strixviewer/colour-filter-holes.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/strixviewer/identify-measure.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/strixviewer/strip-log.html</loc></url>
   <url><loc>https://geostrix.com/es/help/strixviewer/import-drillholes.html</loc></url>
   <url><loc>https://geostrix.com/es/help/strixviewer/import-density.html</loc></url>
   <url><loc>https://geostrix.com/es/help/strixviewer/data-qc.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/strixviewer/view-basics.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/strixviewer/slice-3d.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/strixviewer/section-window.html</loc></url>
   <url><loc>https://geostrix.com/es/help/strixviewer/section-by-coordinates.html</loc></url>
   <url><loc>https://geostrix.com/es/help/strixviewer/slice-series.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/strixviewer/section-window.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/strixviewer/interpretation-lines.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/strixviewer/slice-3d.html</loc></url>
   <url><loc>https://geostrix.com/es/help/maps.html</loc></url>
   <url><loc>https://geostrix.com/es/help/maps/boundaries.html</loc></url>
   <url><loc>https://geostrix.com/es/help/maps/map-layers.html</loc></url>
@@ -259,6 +267,7 @@
   <url><loc>https://geostrix.com/es/help/layout/layout-title-block.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geological-mapping.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geological-mapping/unit-polygons.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geological-mapping/geology-map.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geological-mapping/outcrop-structures.html</loc></url>
   <url><loc>https://geostrix.com/es/help/3d-modelling.html</loc></url>
@@ -283,13 +292,16 @@
   <url><loc>https://geostrix.com/es/help/3d-modelling/block-calculator.html</loc></url>
   <url><loc>https://geostrix.com/es/help/3d-modelling/unsampled-metres.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem.html</loc></url>
-  <url><loc>https://geostrix.com/es/help/geochem/import-assays.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/downhole-compositing.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/best-intercepts.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/grade-statistics.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/qaqc.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/level-surveys.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geochem/survey-planner.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geochem/import-assays.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geochem/import-surface-samples.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geochem/calc-element.html</loc></url>
+  <url><loc>https://geostrix.com/es/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/es/help/geophysics/mt-soundings.html</loc></url>
@@ -327,15 +339,17 @@
   <url><loc>https://geostrix.com/pt-br/help/getting-started/export-formats.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/getting-started/save-recovery.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/strixviewer.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/strixviewer/view-basics.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/strixviewer/colour-filter-holes.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/strixviewer/identify-measure.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/strixviewer/strip-log.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/strixviewer/import-drillholes.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/strixviewer/import-density.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/strixviewer/data-qc.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/strixviewer/view-basics.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/strixviewer/slice-3d.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/strixviewer/section-window.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/strixviewer/section-by-coordinates.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/strixviewer/slice-series.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/strixviewer/section-window.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/strixviewer/interpretation-lines.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/strixviewer/slice-3d.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/maps.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/maps/boundaries.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/maps/map-layers.html</loc></url>
@@ -351,6 +365,7 @@
   <url><loc>https://geostrix.com/pt-br/help/layout/layout-title-block.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geological-mapping.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geological-mapping/unit-polygons.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geological-mapping/geology-map.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geological-mapping/outcrop-structures.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling.html</loc></url>
@@ -375,13 +390,16 @@
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling/block-calculator.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/3d-modelling/unsampled-metres.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem.html</loc></url>
-  <url><loc>https://geostrix.com/pt-br/help/geochem/import-assays.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/downhole-compositing.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/best-intercepts.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/grade-statistics.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/qaqc.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/level-surveys.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geochem/survey-planner.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geochem/import-assays.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geochem/import-surface-samples.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geochem/calc-element.html</loc></url>
+  <url><loc>https://geostrix.com/pt-br/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/pt-br/help/geophysics/mt-soundings.html</loc></url>
@@ -419,15 +437,17 @@
   <url><loc>https://geostrix.com/fr/help/getting-started/export-formats.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/getting-started/save-recovery.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/strixviewer.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/strixviewer/view-basics.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/strixviewer/colour-filter-holes.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/strixviewer/identify-measure.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/strixviewer/strip-log.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/strixviewer/import-drillholes.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/strixviewer/import-density.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/strixviewer/data-qc.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/strixviewer/view-basics.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/strixviewer/slice-3d.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/strixviewer/section-window.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/strixviewer/section-by-coordinates.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/strixviewer/slice-series.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/strixviewer/section-window.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/strixviewer/interpretation-lines.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/strixviewer/slice-3d.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/maps.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/maps/boundaries.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/maps/map-layers.html</loc></url>
@@ -443,6 +463,7 @@
   <url><loc>https://geostrix.com/fr/help/layout/layout-title-block.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geological-mapping.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geological-mapping/unit-polygons.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geological-mapping/geology-map.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geological-mapping/outcrop-structures.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/3d-modelling.html</loc></url>
@@ -467,13 +488,16 @@
   <url><loc>https://geostrix.com/fr/help/3d-modelling/block-calculator.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/3d-modelling/unsampled-metres.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem.html</loc></url>
-  <url><loc>https://geostrix.com/fr/help/geochem/import-assays.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/downhole-compositing.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/best-intercepts.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/grade-statistics.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/qaqc.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/level-surveys.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geochem/survey-planner.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geochem/import-assays.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geochem/import-surface-samples.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geochem/calc-element.html</loc></url>
+  <url><loc>https://geostrix.com/fr/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/fr/help/geophysics/mt-soundings.html</loc></url>
@@ -511,15 +535,17 @@
   <url><loc>https://geostrix.com/ar/help/getting-started/export-formats.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/getting-started/save-recovery.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/strixviewer.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/strixviewer/view-basics.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/strixviewer/colour-filter-holes.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/strixviewer/identify-measure.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/strixviewer/strip-log.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/strixviewer/import-drillholes.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/strixviewer/import-density.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/strixviewer/data-qc.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/strixviewer/view-basics.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/strixviewer/slice-3d.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/strixviewer/section-window.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/strixviewer/section-by-coordinates.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/strixviewer/slice-series.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/strixviewer/section-window.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/strixviewer/interpretation-lines.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/strixviewer/slice-3d.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/maps.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/maps/boundaries.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/maps/map-layers.html</loc></url>
@@ -535,6 +561,7 @@
   <url><loc>https://geostrix.com/ar/help/layout/layout-title-block.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geological-mapping.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geological-mapping/unit-polygons.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geological-mapping/interpretation-lines.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geological-mapping/geology-map.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geological-mapping/outcrop-structures.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/3d-modelling.html</loc></url>
@@ -559,13 +586,16 @@
   <url><loc>https://geostrix.com/ar/help/3d-modelling/block-calculator.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/3d-modelling/unsampled-metres.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem.html</loc></url>
-  <url><loc>https://geostrix.com/ar/help/geochem/import-assays.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/downhole-compositing.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/best-intercepts.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/grade-statistics.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/qaqc.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/level-surveys.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geochem/survey-planner.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geochem/import-assays.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geochem/import-surface-samples.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geochem/calc-element.html</loc></url>
+  <url><loc>https://geostrix.com/ar/help/geochem/grid-element.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/downhole-logs.html</loc></url>
   <url><loc>https://geostrix.com/ar/help/geophysics/mt-soundings.html</loc></url>

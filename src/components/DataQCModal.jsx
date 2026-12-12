@@ -111,7 +111,7 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
   // thresholds), Re-run the gold primary of both. What each limit means, and the intro, moved from long tooltips into the Help card; the line that says a
   // density outside the range is dropped from the tonnage mean stays seen on Limits. No zIndex: Data QC stays on the common overlay (60), under the import dialogs (62, #3688).
   const [at, setAt] = useState(0);
-  const heading = tr("Drillhole data QA/QC"); // the dialog's name, seen (a JSX title= would count it as a tooltip); also its help page's key (lib/help.js)
+  const heading = tr("Data QC"); // the dialog's name, seen (a JSX title= would count it as a tooltip); also its help page's key (lib/help.js)
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
   const numBox = { width: 54, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "2px 4px", color: "var(--color-text)", fontFamily: "inherit" };
   const limitRow = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 10 };

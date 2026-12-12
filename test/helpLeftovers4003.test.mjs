@@ -17,13 +17,13 @@ test("(1) no Help page calls the outcrop symbol size a 'disc size': the interfac
 });
 
 test("(2) the section pages say in view that a dashed hole is projected and carries no data", () => {
-  for (const id of ["section-by-coordinates", "slice-series", "section-window"]) {
+  for (const id of ["section-window"]) { // #4344 / #4578: the other two section pages show their Use instead routes; the caution is on the window's page
     const c = pageById(id).cautions;
     assert.equal(c.length, 1, id);
     assert.match(c[0], /dashed/); assert.match(c[0], /projected/); assert.match(c[0], /no data/);
   }
   // the message itself is still said in full, on the page it was on and on the window's card
-  for (const id of ["section-by-coordinates", "section-window"]) assert.ok(pageById(id).warnings.some((w) => /projected onto the section, no data drawn here/.test(w.says)), id);
+  for (const id of ["section-window"]) assert.ok(pageById(id).warnings.some((w) => /projected onto the section, no data drawn here/.test(w.says)), id); // #4448: By coordinates no longer repeats it
 });
 
 test("(3) in Arabic, 'Scale 1 :' and 'Typed scale 1 :' hold their colon to the 1 with a no-break space", () => {
@@ -33,7 +33,7 @@ test("(3) in Arabic, 'Scale 1 :' and 'Typed scale 1 :' hold their colon to the 1
   for (const l of ["es", "pt", "fr"]) assert.equal(JSON.parse(read(`../src/locales/${l}.json`))["Scale 1 :"].endsWith("1 :"), true);
 });
 
-test("(4) the section window's settings are one card both section pages link to, said once", () => {
+test("(4) the section window's settings are one card both section pages link to, said once (#4345: no \"(section window)\" suffix)", () => {
   const w = pageById("section-window");
   assert.ok(w.line && w.picture && w.keys.length >= 2);
   for (const id of ["section-by-coordinates", "slice-series"]) {
