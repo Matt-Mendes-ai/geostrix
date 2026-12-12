@@ -293,7 +293,7 @@ function RadioCover() {
 function ternaryCells(n) {
   const A = [75, 172], B = [20, 262], C = [130, 262], out = [];
   const at = (i, j) => { const a = 1 - (i + j) / n, b = i / n, c = j / n; return [a * A[0] + b * B[0] + c * C[0], a * A[1] + b * B[1] + c * C[1]]; };
-  const colour = (pts) => { const w = pts.reduce((s, [i, j]) => [s[0] + 1 - (i + j) / n, s[1] + i / n, s[2] + j / n], [0, 0, 0]); const m = Math.max(...w); return `rgb(${w.map((v) => Math.round(255 * v / m)).join(",")})`; };
+  const colour = (pts) => { const w = pts.reduce((s, [i, j]) => [s[0] + 1 - (i + j) / n, s[1] + i / n, s[2] + j / n], [0, 0, 0]); const m = Math.max(w[0], w[1], w[2]); return `rgb(${w.map((v) => Math.round(255 * v / m)).join(",")})`; };
   for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
     const up = [[i, j], [i + 1, j], [i, j + 1]];
     out.push({ d: path(up.map(([p, q]) => at(p, q))) + " Z", rgb: colour(up) });
