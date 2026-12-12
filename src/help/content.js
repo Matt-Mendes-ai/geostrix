@@ -49,7 +49,24 @@ import { MINE_DESIGN_ENABLED } from "../lib/features.js"; // TASKS.csv #3897
 import { FIRST_STEPS } from "./guide.js"; // TASKS.csv #3887
 
 // TASKS.csv #4372 — the Maps area reads Plan view, Coordinates, GeoTIFF / GXF, Terrain, Boundaries, Claims, Web layers (the plan view's page lives in layout.js)
-const ALL_PAGES = [...start, ...everyday, ...data, ...output, ...geophysics, ...layout.filter((p) => p.id === "maps-plan-view"), ...maps, ...layout.filter((p) => p.id !== "maps-plan-view"), ...mineDesign, ...modelling, ...tonnage, ...view, ...surface, ...targeting];
+const UNORDERED_PAGES = [...start, ...everyday, ...data, ...output, ...geophysics, ...layout.filter((p) => p.id === "maps-plan-view"), ...maps, ...layout.filter((p) => p.id !== "maps-plan-view"), ...mineDesign, ...modelling, ...tonnage, ...view, ...surface, ...targeting];
+// TASKS.csv #4360 — the four manual-review areas read in the order of the review (the pages come from several files): each area keeps the slots its pages have in the list,
+// filled in this order; a page not named goes after the named ones
+const AREA_READING_ORDER = {
+  "Getting started": ["first-steps", "first-project", "your-own-files", "save-recovery", "export-formats", "help-start"],
+  "Geochem": ["import-assays", "grade-statistics", "best-intercepts", "downhole-compositing", "qaqc", "import-surface-samples", "survey-planner", "level-surveys", "calc-element", "grid-element"],
+  "Geological Mapping": ["geology-map", "outcrop-structures", "unit-polygons", "interpretation-lines"],
+};
+const ALL_PAGES = (() => {
+  const out = [...UNORDERED_PAGES];
+  for (const [area, ids] of Object.entries(AREA_READING_ORDER)) {
+    const slots = out.flatMap((p, i) => (p.area === area ? [i] : []));
+    const rank = (p) => (ids.includes(p.id) ? ids.indexOf(p.id) : ids.length);
+    const sorted = slots.map((i) => out[i]).sort((a, b) => rank(a) - rank(b));
+    slots.forEach((i, k) => { out[i] = sorted[k]; });
+  }
+  return out;
+})();
 // TASKS.csv #3897 — with Mine Design switched off its pages are not listed, searched or offered as related pages. pageById still finds
 // them, so the switched-off panes' own "?" (and PANE_HELP) keep a page for the day the switch goes back on.
 const shownIds = new Set(ALL_PAGES.filter((p) => MINE_DESIGN_ENABLED || p.area !== "Mine Design").map((p) => p.id));

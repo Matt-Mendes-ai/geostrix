@@ -89,7 +89,7 @@ export default [
     warnings: [
       { says: "3 column(s) of the file were not imported: method, low_recovery, comment. Add one under Extra fields in the import dialog to keep it.", do: "Add the ones you need under Extra fields and import again." },
       { says: "2 hole id(s) in the file have no collar (OR-26-14, OR-26-15): their 312 station(s) were left out.", do: "Import the collars first, or fix the ids (a leading zero, a dash or the letter case)." },
-      { says: "Replaced the earlier survey of 2 hole(s) (OR-26-01, OR-26-02) — Ctrl+Z to undo.", do: "Ctrl+Z undoes it if that was not meant.", more: "A hole's new stations replace its earlier survey. A file that starts at or below where the earlier survey ends is added below it instead (the notice then says Added below…). An identical survey changes nothing, and says so." },
+      { says: "Replaced the earlier survey of 2 hole(s) (OR-26-01, OR-26-02) — Ctrl+Z to undo.", do: "Ctrl+Z undoes it if that was not meant.", more: "A hole's new stations replace its earlier survey. A file that starts at or below where the earlier survey ends is added below it instead (the message then says Added below…). An identical survey changes nothing, and says so." },
       { says: "Skipped 14 of 312 row(s): 14 no hole id.", do: "Open Data QC for the counts by file, correct the file and import again." },
     ],
     howto: { folded: true,
@@ -141,7 +141,7 @@ export default [
         "On Columns, check Hole ID, From and To (it says Wide format, one column per element).",
         "Press 2 (Elements): untick what you do not need and read each unit.",
         "Press 3 (Values): read what it says about blanks, negatives and units, then press Import 13 elements.",
-        "The notice says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.",
+        "A message says how many intervals and elements came in. In StrixViewer, turn Au on in the sidebar to see it on the holes.",
       ],
     },
     related: ["import-drillholes", "qaqc", "grade-statistics", "data-qc"],
@@ -221,7 +221,7 @@ export default [
     notFor: [],
     fields: [
       { name: "Value (numeric)", gist: "density column", what: "The column holding the density, shown in t/m³.", choose: "Map the bulk density, not a weight or a count." },
-      { name: "Extra fields (optional)", gist: "method column", what: "Other columns kept with each density: method, low-recovery flag, comment.", more: "How to choose: Keep the method: the notice and Data QC count each method. It does not tell a measured density from a calculated one." },
+      { name: "Extra fields (optional)", gist: "method column", what: "Other columns kept with each density: method, low-recovery flag, comment.", more: "How to choose: Keep the method: the import message and Data QC count each method. It does not tell a measured density from a calculated one." },
       { name: "Rows", what: "Which rows to import, when a row filter is offered.", more: "How to choose: All of them, unless the file mixes methods you want apart." },
     ],
     warnings: [

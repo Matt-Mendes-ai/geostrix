@@ -132,7 +132,7 @@ export default [
     id: "voxel-ranges",
     area: "Targeting",
     where: "Targeting > Voxel ranges (All tools)", // TASKS.csv #4370 — the ribbon button, in the app's words
-    title: "Voxel ranges",
+    title: "Voxel value ranges",
     // TASKS.csv #3983 — the card (#3967's plan, section 8, batch C5); the summary and the rest are in its folds
     line: "Shows only a block model's cells between a Min and a Max.",
     picture: { help: "range", alt: "A block model, then only the cells in a range, then a shell round the main body." }, // TASKS.csv #4483
@@ -142,6 +142,11 @@ export default [
     strip: ["Estimate Au", "Raise Min", "Make the shell"],
     summary: "Shows only the cells of a block model or inversion between a Min and a Max. A shell of a property is a target outline, not a geological contact.",
     more: "The same range is used by the planned-hole checks, and Shell at this range turns it into a closed solid for sections, Undrilled zones and targeting. A band such as a chargeability high stands out. The model's colours, stretch and classes are on its card in Geophysics, and the cells outside the range are hidden. It looks at one model at a time. Import models under Geophysics > Block models, or from an OMF file.",
+    notFor: [
+      "It does not load models: import them under Geophysics > Block models.",
+      "Colours, stretch and classes are on the model's card in Geophysics.",
+      "To combine a model with other evidence, use Evidence overlay.",
+    ],
     fields: [
       { name: "Eye and model name", what: "Shows or hides the whole model; a band tag shows when the range leaves out 2 % or more.", choose: "Hide the models you are not reading.", more: "A cutoff that only hides air cells is not a band. The 2 % is of the model's real cells." },
       { name: "Min / Max (slider and box)", gist: "from what the property means here", what: "The lowest and highest value shown, same as the model's cutoff in Geophysics.", choose: "From what the property means here; check it against the holes.", more: "A chargeability above the survey's background, a resistivity below the host rock's, a grade above your cut-off. Evaluate onto drillholes, on the model's card, checks it. A model imported with log colours steps the sliders on a log scale. Type a value or drag the slider." },
@@ -162,7 +167,7 @@ export default [
       sample: "Woodjam", // TASKS.csv #4322 — back on the ZTEM inversion (Woodjam is offered again, as a download)
       steps: [
         "File > Open Sample Project > Woodjam (it downloads first).",
-        "Switch to Advanced, then Targeting > Voxel ranges.",
+        "Switch to All tools, then Targeting > Voxel ranges.",
         "On the ZTEM inversion, raise Min to keep the most conductive cells; watch the cell count.",
         "Tick Largest body only and press Shell at this range; read the notice.",
         "Open Planned holes: the checks give each hole's metres in the band.",
@@ -236,7 +241,7 @@ export default [
     id: "drill-program",
     area: "Targeting",
     where: "Targeting > Planned holes, under Probable grade", // TASKS.csv #4370 — the ribbon button, in the app's words
-    title: "Probable grade and drill program",
+    title: "Drill program",
     // TASKS.csv #3962 (P2) — the suggested program, under Probable grade in Planned drillholes (Review data\Drill planner\design.md 1.3-1.5, 3)
     line: "Suggests holes from your pads, the best value per dollar first.",
     picture: { help: "program", alt: "Pads round a target with their candidate holes, the best few drawn thick, and a ranked table with a line under the last worthwhile hole." }, // TASKS.csv #4481
