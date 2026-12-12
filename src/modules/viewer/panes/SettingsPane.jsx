@@ -122,7 +122,7 @@ export default function SettingsPane({ TrendsPanel, activeInterceptSet, activeIn
             by hand. */}
         <div className="ge-section-label" style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 6 }}>
           <span>{tr("Intercept set")}</span>
-          <InfoButton title={tr("Intercept set")} width={280} text={tr("Restricts every tool below to a hand-picked set of intercepts, so a unit that repeats in the pile is modelled as separate surfaces, not one. Build sets in \"Boundary intercepts\" on the Home tab. Structural orientation picks are not covered.")} />
+          <InfoButton title={tr("Intercept set")} width={280} text={tr("Restricts every tool below to a hand-picked set of intercepts, so a unit that repeats in the pile is modelled as separate surfaces, not one. Build sets in \"Boundary intercepts\" on the StrixViewer ribbon (Advanced). Structural orientation picks are not covered.")} />
         </div>
         <select aria-label={tr("Intercept set")} value={activeInterceptSetId} onChange={(e) => setActiveInterceptSetId(e.target.value)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", marginBottom: 4 }}>
           <option value="">{tr("All intercepts")}</option>
