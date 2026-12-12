@@ -122,18 +122,34 @@ export function terrainGroundAt(terrain, x, y) {
 // TASKS.csv #4612 — the ground along the line from A to B, extended past both ends by `ext` (default twice the line, at least 200 m),
 // as {d, z} with d measured from A (negative before it): coarser than the section's own profile (at most `maxPts` points, never
 // finer than the DEM's cell), with gaps off the grid and over its fill. A Cross-section sheet's wider strip draws it at its ends.
+// TASKS.csv #4618 — plus a sample exactly where the line leaves the terrain's extent, so a line that runs off the grid ends at its edge, not
+// up to a step inside it (still at most `maxPts` points); the section window cuts them to its frame (sectionGround.js).
 export function groundPastEnds(terrain, a, b, { ext = null, maxPts = 800 } = {}) {
   const dist = Math.hypot(b.x - a.x, b.y - a.y), bb = terrain?.bbox;
   if (!(dist > 0) || !bb) return [];
   const [txmin, tymin, txmax, tymax] = bb;
   const cell = Math.min((txmax - txmin) / Math.max(1, terrain.gridW - 1), (tymax - tymin) / Math.max(1, terrain.gridH - 1));
   const E = ext > 0 ? ext : 2 * Math.max(dist, 100), span = dist + 2 * E;
-  const steps = Math.max(50, Math.min(maxPts - 1, Math.ceil(span / Math.max(cell, 1e-6)))), out = [];
+  const steps = Math.max(50, Math.min(maxPts - 3, Math.ceil(span / Math.max(cell, 1e-6)))), out = []; // -3: room for the two edge samples (#4618)
+  const ux = (b.x - a.x) / dist, uy = (b.y - a.y) / dist;
   for (let i = 0; i <= steps; i++) {
-    const d = -E + (span * i) / steps, x = a.x + ((b.x - a.x) * d) / dist, y = a.y + ((b.y - a.y) * d) / dist;
+    const d = -E + (span * i) / steps, x = a.x + ux * d, y = a.y + uy * d;
     const z = terrainGroundAt(terrain, x, y); // NaN off the grid or over the fill: a gap, not the edge value
     if (Number.isFinite(z)) out.push({ d, z });
   }
-  return out;
+  // #4618 — where the line crosses the terrain's extent (the line clipped to the bbox, slab by slab), when that is inside the span
+  let dIn = -Infinity, dOut = Infinity;
+  for (const [p, u, lo, hi] of [[a.x, ux, txmin, txmax], [a.y, uy, tymin, tymax]]) {
+    if (Math.abs(u) < 1e-12) { if (p < lo || p > hi) return out; continue; }
+    const t0 = (lo - p) / u, t1 = (hi - p) / u;
+    dIn = Math.max(dIn, Math.min(t0, t1)); dOut = Math.min(dOut, Math.max(t0, t1));
+  }
+  for (const d of [dIn, dOut]) {
+    if (!(d > -E && d < dist + E) || out.some((q) => Math.abs(q.d - d) < 1e-6)) continue;
+    const x = Math.min(txmax, Math.max(txmin, a.x + ux * d)), y = Math.min(tymax, Math.max(tymin, a.y + uy * d)); // on the edge, not a rounding off it
+    const z = terrainGroundAt(terrain, x, y);
+    if (Number.isFinite(z)) out.push({ d, z });
+  }
+  return out.sort((p, q) => p.d - q.d);
 }
 
