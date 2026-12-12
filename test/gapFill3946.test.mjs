@@ -37,7 +37,7 @@ test("#3946 the pull-push start is gone; GEM-15's own steps are said in Help", (
   const g = fs.readFileSync(new URL("../src/lib/gapFill.js", import.meta.url), "utf8");
   assert.doesNotMatch(g, /function pullPush/);
   assert.match(g, /a BILINEAR sample of\s*\n?\/\/ the level above/);
-  assert.match(fs.readFileSync(new URL("../src/help/pages/geophysics.js", import.meta.url), "utf8"), /its own model has straight steps on flat snow, ice and other low-texture ground, most in the surface band/);
+  assert.match(fs.readFileSync(new URL("../src/help/pages/maps.js", import.meta.url) /* #4419: Terrain is a Maps page */, "utf8"), /its own model has straight steps on flat snow, ice and other low-texture ground, most in the surface band/);
 });
 
 test("#3946 the surface option says it holds trees and buildings, and, while chosen, what shows as steps and that bare earth has the same 15 m", () => {
