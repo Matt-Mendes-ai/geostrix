@@ -62,9 +62,9 @@ export default [
       steps: [
         "File > Open Sample Project > WA lode gold.",
         "Targeting > Planned holes.",
-        "Collar: choose a drilled collar from the list.",
+        "Collar: choose a drilled collar from the list, then Next.",
         "Set Az° and Dip° (negative is down), and Length m.",
-        "+ Add hole: a dashed orange line appears in the 3D view.",
+        "Add hole: the hole joins the list and a dotted orange line shows in the 3D view.",
         "Read Planned hole checks.",
         "Export planned holes > CSV for the rig, or KML / GPX for the field.",
         "To aim at a target instead: open Aim at a target…, type Target E / N / Elev (or arrive from Plan a hole to here), press Solve az/dip/length to target, then + Add hole.",
@@ -118,8 +118,9 @@ export default [
       steps: [
         "File > Open Sample Project > WA lode gold.",
         "Make a grade shell: Model > Grade model > Build it for me, as in Tutorial 5.",
-        "Targeting > Undrilled zones. Under Modelled unit…, choose that shell.",
+        "Targeting > Undrilled zones. Under Modelled unit…, choose that shell, then Next.",
         "Set Covered within to what one hole tests.",
+        "If it says the blocks are over the limit, open Fine-tune… and set Block size (m) to 10.",
         "Find undrilled zones.",
         "Read Covered and Not covered, then the zone list.",
         "Add the zones to the 3D view: the gaps show as one solid.",
