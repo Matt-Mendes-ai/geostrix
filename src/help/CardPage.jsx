@@ -86,6 +86,7 @@ export default function CardPage({ page, onOpen, pageExists, backButton, More, r
             {sideBySide ? <Picture picture={page.picture} /> : null}
             <p data-help-line="" {...EN} style={{ margin: 0, color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>{page.line}</p>
           </div>
+          {page.where && <p data-help-where="" {...EN} style={{ margin: "4px 0 0", color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>Where: {page.where}</p>}{/* TASKS.csv #4370 */}
           {!sideBySide && <Picture picture={page.picture} />}
         </div>
       </div>

@@ -100,6 +100,7 @@
 .manual section.tool { margin: 0 0 44px; padding-top: 22px; border-top: 1px solid var(--line); }
 .manual section.tool:first-of-type { border-top: 0; }
 .manual .line { font-size: 19px; margin: 4px 0 8px; }
+.manual p.where { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
 .manual p { margin: 0 0 12px; }
 .manual .note { color: var(--muted); font-size: 15px; margin: 4px 0 10px; }
 .manual .fig { margin: 12px 0 14px; max-width: 440px; }
