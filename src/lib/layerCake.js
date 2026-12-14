@@ -22,15 +22,20 @@ import { median } from "./arrayStats.js"; // #1114 — the one median
 
 // the grid over the box's plan: at most maxNodes a side (128: 0.7 s a grid; 200: 3.3 s, on a loaded machine), square cells, and no finer
 // than `minCell` (half the hole spacing: finer nodes add time, not detail, between picks)
+// TASKS.csv #4841 — square cells sized for the longer side and at least two rows put a 1,000 x 1 m strip's two rows of nodes at y = -2.9 and
+// -10.7 m, outside it. Each axis now fits its own span: nx / ny the whole target cells in it, then cellX / cellY = span / count, so the nodes (cell
+// centres) are inside the box on both axes. cell: the target size (the larger of the two, as reported).
 export function cakeGrid(extent, maxNodes = 128, minCell = 0) {
   const [xmin, xmax, ymin, ymax] = extent;
-  const cell = Math.max((xmax - xmin) / maxNodes, (ymax - ymin) / maxNodes, minCell || 0, 1e-6);
-  return { xmin, ymax, cell, nx: Math.max(2, Math.ceil((xmax - xmin) / cell)), ny: Math.max(2, Math.ceil((ymax - ymin) / cell)) };
+  const target = Math.max((xmax - xmin) / maxNodes, (ymax - ymin) / maxNodes, minCell || 0, 1e-6);
+  const nx = Math.max(2, Math.floor((xmax - xmin) / target + 1e-9)), ny = Math.max(2, Math.floor((ymax - ymin) / target + 1e-9)); // never finer than the target (but two a side)
+  const cellX = (xmax - xmin) / nx || target, cellY = (ymax - ymin) / ny || target;
+  return { xmin, ymax, cell: Math.max(cellX, cellY), cellX, cellY, nx, ny };
 }
 
 // bilinear between node centres (row 0 north), held at the edge
 export function gridAt(values, g, x, y) {
-  const fx = (x - g.xmin) / g.cell - 0.5, fy = (g.ymax - y) / g.cell - 0.5;
+  const fx = (x - g.xmin) / (g.cellX || g.cell) - 0.5, fy = (g.ymax - y) / (g.cellY || g.cell) - 0.5; // #4841
   const i0 = Math.max(0, Math.min(g.nx - 2, Math.floor(fx))), j0 = Math.max(0, Math.min(g.ny - 2, Math.floor(fy)));
   const tx = Math.max(0, Math.min(1, fx - i0)), ty = Math.max(0, Math.min(1, fy - j0));
   const k = j0 * g.nx + i0;
@@ -319,7 +324,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   }
   // the grid: the meshes and the block (the clamp counted per top, as nodes held under the one above)
   const gx = new Float64Array(N), gy = new Float64Array(N);
-  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cell; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cell; }
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cellX; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cellY; } // #4841
   const held = new Array(n).fill(0);
   // every block's tops on the whole grid (one block: as before)
   const ZB = new Map(blockKeys.map((b, i) => [b, topsAt(gx, gy, n - 1, i === 0 ? held : null, b).map((z) => Float32Array.from(z))]));

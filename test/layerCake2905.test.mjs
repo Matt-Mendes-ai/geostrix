@@ -134,7 +134,7 @@ test("speed: the grid no finer than half the hole spacing; the ground read once 
   assert.ok(Math.abs(nearestSpacing(holes) - 85) < 1e-9, "the review-like grid of holes 85 m apart");
   assert.equal(nearestSpacing([{ x: 0, y: 0 }, { x: 1, y: 1 }]), 0);
   const g = cakeGrid([0, 1060, 0, 1060], 128, 85 / 2);
-  assert.ok(Math.abs(g.cell - 85 / 2) < 1e-9 && g.nx === 25, `${g.cell} m, ${g.nx} nodes`);
+  assert.ok(g.cell >= 85 / 2 - 1e-9 && g.nx === 24 && Math.abs(g.nx * g.cellX - 1060) < 1e-9, `${g.cell} m, ${g.nx} nodes`); // #4841: 24 cells of 44.2 m fill the 1,060 m (25 of 42.5 m overhung it)
   const r = layerCake(pile(), EXT, RES);
   assert.ok(r.grid.nx <= 26, "a coarser grid on 85 m holes (was 128 a side)");
   let calls = 0;
