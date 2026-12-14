@@ -136,7 +136,8 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
     setRes(kept); setAdded({ solids: false, strings: false }); setMsg(replaced);
   };
   // #1885 — what the typed width and skin became on this model's columns
-  const effWidthM = res ? res.widthCols * Math.min(...res.cell) : 0, effSkinM = res ? res.skinCols * Math.min(...res.cell) : 0;
+  const bothWays = (a) => (a[0] === a[1] ? +a[0].toFixed(2) : `${+a[0].toFixed(2)} × ${+a[1].toFixed(2)}`); // #4895 — unlike column sides: east-west × north-south
+  const effWidthM = res ? bothWays(res.widthM) : 0, effSkinM = res ? bothWays(res.skinM) : 0;
   const addSolids = () => {
     let n = 0;
     const ids = [];
@@ -165,7 +166,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const resMetal = res ? pitMetalOf(res.unit, res.element) : null; // #3795 — troy ounces and kilograms for gold and silver, tonnes and pounds for the rest
   const metalText = (mu) => (resMetal && mu >= 0 ? metalAmountText(mu * resMetal.factor, resMetal.unit, res.element, big) : "—");
   // TASKS.csv #3799 — a table of tonnes carries the density it used and the settings that shaped it
-  const settingsCells = () => ({ density_t_m3: Number(res.inputs.density), level_interval_m: Number(res.inputs.levelH), min_width_typed_m: Number(res.inputs.minWidth) || 0, min_width_applied_m: +effWidthM.toFixed(2), skin_typed_m: Number(res.inputs.skin) || 0, skin_applied_m: +effSkinM.toFixed(2), min_length_m: Number(res.inputs.minLength) || 0, dip_deg: res.dip ? res.dip.dipDeg : "", dip_dir_deg: res.dip ? res.dip.dipDirDeg : "", pillar_m: res.pit ? res.pit.pillar : "", below_pit: res.pitName || "", crown_m: res.ground ? res.ground.crown : "" });
+  const settingsCells = () => ({ density_t_m3: Number(res.inputs.density), level_interval_m: Number(res.inputs.levelH), min_width_typed_m: Number(res.inputs.minWidth) || 0, min_width_applied_m: effWidthM, skin_typed_m: Number(res.inputs.skin) || 0, skin_applied_m: effSkinM, min_length_m: Number(res.inputs.minLength) || 0, dip_deg: res.dip ? res.dip.dipDeg : "", dip_dir_deg: res.dip ? res.dip.dipDirDeg : "", pillar_m: res.pit ? res.pit.pillar : "", below_pit: res.pitName || "", crown_m: res.ground ? res.ground.crown : "" });
   const econIndex = (ri) => { let n = ri; for (let li = 0; li < res.levels.length; li++) { if (n < res.levels[li].stopes.length) return [li, n]; n -= res.levels[li].stopes.length; } return [0, 0]; }; // the CSV row -> its level and stope
   const exportCsv = () => saveFile({ suggestedName: "stope_outlines.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(stopeRows(res, gradeUnitText(res.unit, res.element) === "g/t" ? "gpt" : res.unit /* #3801 (1) — grade_gpt, not grade_ppm, for gold */, res.alsoLabels || [], resMetal ? (mu, pre) => metalCells(mu, resMetal, pre) : null).map((r, ri) => ({ ...r, ...(res.econ ? stopeValueCells(res.econ.value, ...econIndex(ri), res.econ.currency) : {}) /* #3797 */, block_model: res.model, element: res.element || "" /* #2594 */, cutoff: res.inputs.cutoff, ...settingsCells() /* #3799 */, ...(res.topCutCells || {}) /* #3794 */, crs: crsCell(project) }))) });
   const line = (label, val) => <div style={row}><span>{label}</span><b>{val}</b></div>;
@@ -254,7 +255,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
           {res.ground && res.ground.shut > 0 && <div style={note}>{tr("{n} column-level(s) at the cut-off reach above the ground less the {c} m crown ({src}) and were left out.", { n: res.ground.shut, c: res.ground.crown, src: res.groundSource === "terrain" ? tr("the terrain") : tr("interpolated between the collars") })}</div>}{/* #2438 */}
           {res.dip && <div style={note}>{tr("Along a dip of {d}° towards {a}°: each stope leans with the vein; the {w} m width and {s} m skin across it are {wg} m and {sg} m on the ground.", { d: res.dip.dipDeg, a: res.dip.dipDirDeg, w: res.inputs.minWidth || 0, s: res.inputs.skin || 0, wg: +res.dip.widthOnGroundM.toFixed(1), sg: +res.dip.skinOnGroundM.toFixed(1) })}</div>}{/* #1953 */}
           {/* #1885 — the width and skin as applied; #1886 — a level interval below the block height slices the same block */}
-          <div style={note}>{tr("Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).", { w: res.inputs.minWidth || 0, n: res.widthCols, m: +effWidthM.toFixed(1), s: res.inputs.skin || 0, k: res.skinCols, t: +effSkinM.toFixed(1) })}</div>
+          <div style={note}>{tr("Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).", { w: res.inputs.minWidth || 0, n: res.widthCols, m: effWidthM, s: res.inputs.skin || 0, k: res.skinCols, t: effSkinM })}</div>
           {res.levels.some((l) => l.stopes.some((s) => s.holesFilled)) && <div style={note}>{tr("Holes inside a patch were filled into the stope.")}</div>}
             </MoreFold>
           </>) }}

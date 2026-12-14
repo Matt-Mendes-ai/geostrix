@@ -25,7 +25,7 @@ export function columnGrid(cells) {
 // model: { cells: [{ x, y, z, dx, dy, dz, value, coverage }] }; opts: cutoff, levelH, zMin / zMax (level floors run from zMin by levelH up
 // to zMax), minWidth, minLength, skin, density (t / m3). -> { levels: [{ rl, stopes: [{ outline: [[x, y, z]], positions, indices, volume,
 // tonnes, metalU, grade, oreTonnes, oreGrade, columns, holesFilled }], tonnes, oreTonnes, grade }], totals, cell: [dx, dy], grid: [nx, ny],
-// widthCols / skinCols (the whole columns the width and skin rounded to, #1885), blockH (the median block height), oreColumns (columns at
+// widthCols / skinCols (the whole columns the width and skin rounded to, #1885; widthM / skinM: those in metres, [east-west, north-south]), blockH (the median block height), oreColumns (columns at
 // or above the cut-off over all levels), unbuilt (outlines whose solid could not be made, #1884) }; { failed: "range" } when zMin >= zMax
 // TASKS.csv #1953 (Vulcan review) — dipDeg / dipDirDeg: the stope framework follows a DIPPING vein. The blocks are sheared so the
 // vein stands vertical (a block at height z above the base moves (z - base) / tan(dip) towards the dip direction), the columns
@@ -54,9 +54,9 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   const grid = columnGrid(cells), { dx, dy } = grid;
   let zLo = Infinity, zHi = -Infinity;
   for (const c of cells) { if (c.z - c.dz / 2 < zLo) zLo = c.z - c.dz / 2; if (c.z + c.dz / 2 > zHi) zHi = c.z + c.dz / 2; }
-  const pad = Math.ceil(Math.max(0, skin) / Math.min(dx, dy)) + 1;
-  const gx0 = grid.x0 - pad * dx, gy0 = grid.y0 - pad * dy; // the first column centre
-  const nx = grid.nx + 2 * pad, ny = grid.ny + 2 * pad, N = nx * ny;
+  const padX = Math.ceil(Math.max(0, skin) / dx) + 1, padY = Math.ceil(Math.max(0, skin) / dy) + 1;
+  const gx0 = grid.x0 - padX * dx, gy0 = grid.y0 - padY * dy; // the first column centre
+  const nx = grid.nx + 2 * padX, ny = grid.ny + 2 * padY, N = nx * ny;
   if (N > 4_000_000) return { failed: "too-many-columns", columns: N };
   // TASKS.csv #4888 — each block goes to the columns it lies over, by the share of the column it covers: a wide parent block and narrow
   // sub-blocks keep their own tonnes and metal (each used to weigh the median block). Block n: entries start[n] to start[n + 1]
@@ -71,9 +71,11 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   // #1919 — a blank From RL starts at the model's base, so a level interval equal to the block height puts each slab on one block
   const from = fin(zMin) ? zMin : zLo, to = fin(zMax) ? zMax : zHi;
   if (!(to > from)) return { failed: "range", from, to }; // #1893
-  // the opening's element is a k x k square of columns, k the minimum width in whole columns (a 20 m zone on 10 m columns is two wide
-  // and survives a 15 m minimum; a one-column stringer does not); the skin is a square ring of rS columns
-  const k = Math.max(1, Math.ceil(minWidth / Math.min(dx, dy) - 1e-9)), rS = Math.max(0, Math.round(skin / Math.min(dx, dy)));
+  // the opening's element is a kx x ky block of columns, the minimum width in whole columns each way (a 20 m zone on 10 m columns is two
+  // wide and survives a 15 m minimum; a one-column stringer does not); the skin grows rx columns east-west and ry north-south. Each
+  // direction by its own column size: the smaller one counted both ways on 4 x 1 m columns (#4895)
+  const kx = Math.max(1, Math.ceil(minWidth / dx - 1e-9)), ky = Math.max(1, Math.ceil(minWidth / dy - 1e-9));
+  const rx = Math.max(0, Math.round(skin / dx)), ry = Math.max(0, Math.round(skin / dy));
   const area = dx * dy, levels = [];
   const totals = { tonnes: 0, metalU: 0, oreTonnes: 0, oreMetalU: 0, stopes: 0 };
   // TASKS.csv #3084 — other grades of the same blocks (c.also, joined by centre: lib/pitShell.js joinAlso), over each stope's tonnes that have one
@@ -99,8 +101,8 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
     for (const z of zs) { const [x, y] = unshear([sx, sy], z), g = groundAt(x, y); if (fin(g) && top + cr > g + 1e-9) return false; }
     return true;
   };
-  const square = (lo, hi) => { const o = []; for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) o.push([i, j]); return o; };
-  const dE = square(0, k - 1), dS = square(-rS, rS);
+  const rect = (i0, i1, j0, j1) => { const o = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) o.push([i, j]); return o; };
+  const dE = rect(0, kx - 1, 0, ky - 1), dS = rect(-rx, rx, -ry, ry);
   const inside = (mask, i, j) => i >= 0 && i < nx && j >= 0 && j < ny && mask[j * nx + i];
   const erode = (mask, offsets) => { const out = new Uint8Array(N); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let keep = 1; for (const [a, b] of offsets) if (!inside(mask, i + a, j + b)) { keep = 0; break; } out[j * nx + i] = keep; } return out; };
   const dilate = (mask, offsets) => { const out = new Uint8Array(N); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (!mask[j * nx + i]) continue; for (const [a, b] of offsets) { const ii = i + a, jj = j + b; if (ii >= 0 && ii < nx && jj >= 0 && jj < ny) out[jj * nx + ii] = 1; } } return out; };
@@ -134,8 +136,8 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       shut = (q) => (known[q] >= 0 ? known[q] : (known[q] = ceilingAt && !openUnder(q, zs, top) ? 1 : groundAt && !openGround(q, zs, top) ? 2 : 0));
       for (let q = 0; q < N; q++) if (mask[q] && shut(q)) { mask[q] = 0; if (shut(q) === 1) pitShut++; else groundShut++; }
     }
-    if (k > 1) mask = dilate(erode(mask, dE), dE); // opening: nothing thinner than the minimum width survives
-    if (rS > 0) mask = dilate(mask, dS); // the skin
+    if (kx > 1 || ky > 1) mask = dilate(erode(mask, dE), dE); // opening: nothing thinner than the minimum width survives
+    if (rx || ry) mask = dilate(mask, dS); // the skin
     if (shut) for (let q = 0; q < N; q++) if (mask[q] && shut(q)) { mask[q] = 0; if (shut(q) === 1) pitSkin++; else groundSkin++; } // #1964 — no skin inside the pit (or above the ground, #2438) either
     // connected patches (4-neighbours)
     const label = new Int32Array(N).fill(-1);
@@ -200,7 +202,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   totals.alsoGrades = Array.from(totAT, (t, k) => (t > 0 ? totAM[k] / t : null)); // #3084
   totals.oreGrade = totals.oreTonnes > 0 ? totals.oreMetalU / totals.oreTonnes : null;
   totals.dilutionPct = totals.oreTonnes > 0 ? ((totals.tonnes - totals.oreTonnes) / totals.oreTonnes) * 100 : null;
-  return { levels, totals, evidence, cell: [dx, dy], grid: [nx, ny], from, to, widthCols: k, skinCols: rS, blockH: med("dz"), oreColumns, unbuilt, pit: ceilingAt ? { shut: pitShut, skinShut: pitSkin, pillar: pil } : null /* #1964 */, ground: groundAt ? { shut: groundShut, skinShut: groundSkin, crown: cr } : null /* #2438 */,
+  return { levels, totals, evidence, cell: [dx, dy], grid: [nx, ny], from, to, widthCols: Math.max(kx, ky), skinCols: Math.max(rx, ry), widthM: [kx * dx, ky * dy], skinM: [rx * dx, ry * dy] /* #4895: east-west, north-south */, blockH: med("dz"), oreColumns, unbuilt, pit: ceilingAt ? { shut: pitShut, skinShut: pitSkin, pillar: pil } : null /* #1964 */, ground: groundAt ? { shut: groundShut, skinShut: groundSkin, crown: cr } : null /* #2438 */,
     dip: dipping ? { dipDeg, dipDirDeg, widthOnGroundM: minWidth, skinOnGroundM: skin } : null /* #1953 */ };
 }
 
