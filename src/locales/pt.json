@@ -8718,7 +8718,7 @@
   "{el} recovery (%)": "Recuperação de {el} (%)",
   "A block is ore when its revenue over both metals pays the processing cost; the pit, its ore and its strip ratio follow.": "Um bloco é minério quando a sua receita pelos dois metais paga o custo de processamento; a cava, o seu minério e a sua relação estéril/minério seguem daí.",
   "The by-product price must be above 0.": "O preço do subproduto deve ser maior que 0.",
-  "The by-product recovery is between 0 and 100 %.": "A recuperação do subproduto fica entre 0 e 100 %.",
+  "The {el} recovery is above 0, at most 100 %.": "A recuperação de {el} é maior que 0 e no máximo 100 %.",
   "Cut-off at these inputs: a block is ore when its revenue over both metals is at least the ${p}/t processing cost; alone, {el} {c} {unit} or {el2} {c2} {unit2}.": "Teor de corte com estes dados: um bloco é minério quando a sua receita pelos dois metais atinge o custo de processamento de ${p}/t; sozinho, {el} {c} {unit} ou {el2} {c2} {unit2}.",
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" não está na mesma grade que \"{model}\": nenhum centro de bloco coincide. Estime o subproduto com o mesmo tamanho de célula sobre a mesma área (os mesmos furos ou a mesma caixa) e execute de novo.",
   "The by-product model's grade unit cannot be priced.": "A unidade de teor do modelo do subproduto não pode ser precificada.",

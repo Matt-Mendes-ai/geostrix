@@ -8718,7 +8718,7 @@
   "{el} recovery (%)": "Récupération du {el} (%)",
   "A block is ore when its revenue over both metals pays the processing cost; the pit, its ore and its strip ratio follow.": "Un bloc est du minerai quand son revenu sur les deux métaux paie le coût de traitement ; la fosse, son minerai et son ratio de découverture en découlent.",
   "The by-product price must be above 0.": "Le prix du sous-produit doit être supérieur à 0.",
-  "The by-product recovery is between 0 and 100 %.": "La récupération du sous-produit est entre 0 et 100 %.",
+  "The {el} recovery is above 0, at most 100 %.": "La récupération de {el} est supérieure à 0 et au plus 100 %.",
   "Cut-off at these inputs: a block is ore when its revenue over both metals is at least the ${p}/t processing cost; alone, {el} {c} {unit} or {el2} {c2} {unit2}.": "Teneur de coupure à ces entrées : un bloc est du minerai quand son revenu sur les deux métaux atteint le coût de traitement de {p} $/t ; seul, {el} {c} {unit} ou {el2} {c2} {unit2}.",
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.": "« {by} » n'est pas sur la même grille que « {model} » : aucun centre de bloc ne coïncide. Estimez le sous-produit avec la même taille de cellule sur la même zone (les mêmes sondages ou la même boîte) et relancez.",
   "The by-product model's grade unit cannot be priced.": "L'unité de teneur du modèle du sous-produit ne peut pas être valorisée.",

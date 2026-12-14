@@ -11,6 +11,7 @@ import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a pit lands only in the project it was run for
 import { shortModelName, highStripRatio, HIGH_STRIP_RATIO, cutoffUnits /* #3318 */, joinByProduct /* #2115 */, pitEconomics, pitMetalOf, elementOfModel, SECTORS, hasSectorSlopes, slopeForSector, priceUnitsFor, PRICED_MASS_T, metalAmountText, gradeWithElement, oxideSuffix /* #2594 */, gradeUnitText /* #2111 */, planCellForSlope /* #2985 */, UNIT_PRICED /* #2986 */, unitWithElement /* #2995 */ } from "../lib/pitShell.js"; // pitMetalOf / elementOfModel: #1748; SECTORS: #1881
 import { clipToRing, ringWithWaste, ringOf } from "../lib/pitArea.js"; // TASKS.csv #4874
+import { alsoRecovery, recoveryOutOfRange } from "../lib/pitForm.js"; // TASKS.csv #4877
 import { sgSummary } from "../lib/gradeTonnage.js";
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3587
 import { valueUnit } from "../lib/blockModelExport.js";
@@ -151,7 +152,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   // alsoPrices): Cu with Au as the by-product and Ag priced here. Per chosen model: { price, priceUnit, recovery }; blank price = reported only.
   const [alsoPx, setAlsoPx] = useState({});
   const alsoMetal = (m) => { const u = valueUnit(m), el = elementOfModel(m); const met = u ? pitMetalOf(u, el) : null; return met ? { unit: u, element: el, metal: met, prices: priceUnitsFor(met, el) } : null; };
-  const alsoPriceOf = (m) => { const am = isProduct ? null : alsoMetal(m), px = alsoPx[m.id ?? m.name]; if (!am || !px || !(Number(px.price) > 0)) return null; const pu = am.prices?.some(([k]) => k === px.priceUnit) ? px.priceUnit : am.prices?.[0]?.[0]; return { unit: am.unit, element: am.element, price: Number(px.price), priceUnit: pu, recovery: Number(px.recovery) > 0 ? Number(px.recovery) : 100 }; };
+  const alsoPriceOf = (m) => { const am = isProduct ? null : alsoMetal(m), px = alsoPx[m.id ?? m.name]; if (!am || !px || !(Number(px.price) > 0)) return null; const pu = am.prices?.some(([k]) => k === px.priceUnit) ? px.priceUnit : am.prices?.[0]?.[0]; return { unit: am.unit, element: am.element, price: Number(px.price), priceUnit: pu, recovery: alsoRecovery(px.recovery) }; }; // #4877
+  const alsoBad = isProduct ? null : alsoChosen.find((m) => Number(alsoPx[m.id ?? m.name]?.price) > 0 && recoveryOutOfRange(alsoPx[m.id ?? m.name]?.recovery)) || null;
   // #3793 — an element already priced (the main metal, the by-product, an earlier 'report too' grade) takes no second price here: that grade is reported only
   const pricedEls = new Set([element, byInputs?.element].filter(Boolean)), alsoDup = new Set();
   const alsoPrices = alsoChosen.map((m) => { const p = alsoPriceOf(m); if (!p) return null; if (p.element && pricedEls.has(p.element)) { alsoDup.add(m.id ?? m.name); return null; } if (p.element) pricedEls.add(p.element); return p; });
@@ -207,7 +209,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   // TASKS.csv #3318 — the typed cut-off in % Cu (or the oxide) for a ppm Cu model, as Stope outlines takes it (#2111 / #2666): converted to the model's unit
   const cutUnits = isProduct ? [] : cutoffUnits(unit, element), cutUnit = cutUnits.find((u) => u.key === f.cutIn) || cutUnits[0];
   const typedCut = Number(f.typedCutoff) > 0 ? (cutUnit && !isProduct ? cutUnit.toModel(Number(f.typedCutoff)) : Number(f.typedCutoff)) : null;
-  const missing = limitBad /* #2665 */ || codeDensityBad /* #2647 */ || cutTypedBad /* #2986 */ || productBad || penBad /* #2986 part 2 */ || wasteBad || weathBad || upperBad || !model || !metal || FIELDS.some((k) => !(value(k) > 0)) || value("slopeDeg") >= 90 || value("recovery") > 100 || !(Number(f.revenueFactor) > 0) || sectorBad || byBad; // revenue factor: #1363; sectorBad: #1881; byBad: #1917
+  const missing = limitBad /* #2665 */ || codeDensityBad /* #2647 */ || cutTypedBad /* #2986 */ || productBad || penBad /* #2986 part 2 */ || wasteBad || weathBad || upperBad || !model || !metal || FIELDS.some((k) => !(value(k) > 0)) || value("slopeDeg") >= 90 || value("recovery") > 100 || !(Number(f.revenueFactor) > 0) || sectorBad || byBad || alsoBad /* #4877 */; // revenue factor: #1363; sectorBad: #1881; byBad: #1917
+  const byRecoveryMessage = (el) => tr("The {el} recovery is above 0, at most 100 %.", { el }); // #4877
   // #1753 — when every number is typed but one is out of its range, say which
   const outOfRange = (() => {
     if (!model || !metal) return null;
@@ -225,7 +228,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     if (!(Number(f.revenueFactor) > 0)) return tr("The revenue factor must be above 0.");
     if (byModel && (f.byPrice === "" || f.byRecovery === "")) return null; // #1917
     if (byModel && !(Number(f.byPrice) > 0)) return tr("The by-product price must be above 0.");
-    if (byModel && !(Number(f.byRecovery) > 0 && Number(f.byRecovery) <= 100)) return tr("The by-product recovery is between 0 and 100 %.");
+    if (byModel && !(Number(f.byRecovery) > 0 && Number(f.byRecovery) <= 100)) return byRecoveryMessage(byLabel);
+    if (alsoBad) return byRecoveryMessage(alsoLabel(alsoBad));
     const zero = FIELDS.find((k) => !(value(k) > 0));
     return zero ? tr("Every price, cost, recovery, density and slope must be above 0.") : null;
   })();
