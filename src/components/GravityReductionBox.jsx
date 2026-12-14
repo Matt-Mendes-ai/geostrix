@@ -5,7 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { getProj4Def, reprojectXY } from "../lib/reproject.js";
-import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList, gravityStations, gravityUnitScale } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648; gravityStations: #4932; gravityUnitScale: #4933
+import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList, gravityStations, gravityUnitScale, conventionSuffix } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648; gravityStations: #4932; gravityUnitScale: #4933
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { t as tr } from "../lib/i18n.js";
@@ -63,16 +63,19 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     if (!res.ok) { setMsg({ ok: !!res.cancelled, text: res.cancelled ? tr("Cancelled.") : tr("The gravity reduction failed: {message}", { message: res.error }) }); return; }
     const d = res.data, dens = Number(density) || 2670;
     const out = [];
-    const faName = `${survey} — ${tr("free-air anomaly")}`;
-    const bName = correction === "topo" ? `${survey} — ${tr("Bouguer anomaly (ρ {d}, terrain)", { d: dens })}` : `${survey} — ${tr("Bouguer anomaly (ρ {d}, plate)", { d: dens })}`;
+    // #4940 — a GRS67 run's surveys are named apart from a WGS84 run's, and each records where it came from
+    const conv = conventionSuffix({ input, normal });
+    const faName = `${survey} — ${tr("free-air anomaly")}${conv}`;
+    const bName = (correction === "topo" ? `${survey} — ${tr("Bouguer anomaly (ρ {d}, terrain)", { d: dens })}` : `${survey} — ${tr("Bouguer anomaly (ρ {d}, plate)", { d: dens })}`) + conv;
+    const from = { source: survey, ...(input === "observed" ? { normalGravity: grs ? "grs67" : "wgs84" } : {}) };
     // #4648 — a station off the terrain has no Bouguer value (null): it is left out of that survey
     const mk = (vals, name) => withZ.flatMap((r, i) => (vals[i] == null ? [] : [{ x: r.x, y: r.y, z: r.z, value: +Number(vals[i]).toFixed(3), _src: name, ...(r.line != null ? { line: r.line } : {}) }]));
     if (input === "observed") out.push(...mk(d.freeAir, faName));
     if (d.bouguer) out.push(...mk(d.bouguer, bName));
     if (!out.length) { setMsg({ ok: false, text: tr("Nothing to add: free-air readings and no Bouguer correction.") }); return; }
     setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, out).rows }));
-    if (input === "observed") updateGeophysSurvey(faName, { method: "grav_fa", units: "mGal" });
-    if (d.bouguer) updateGeophysSurvey(bName, { method: "grav", units: "mGal" });
+    if (input === "observed") updateGeophysSurvey(faName, { method: "grav_fa", units: "mGal", ...from });
+    if (d.bouguer) updateGeophysSurvey(bName, { method: "grav", units: "mGal", ...from });
     const stat = (a) => { const s = a.slice().sort((x, y) => x - y); return `${s[Math.floor(0.02 * (s.length - 1))].toFixed(1)} … ${s[Math.floor(0.98 * (s.length - 1))].toFixed(1)}`; };
     // #4648 — what the terrain could not give, shown outside the folded note
     const named = (ix) => stationList(withZ, ix, (r) => pts.indexOf(r) + 1);

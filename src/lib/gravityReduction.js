@@ -22,6 +22,11 @@ export function gravityUnitScale(units) {
   return hit ? hit[1] : null;
 }
 
+// TASKS.csv #4940 (Codex audit 29, GS-292) — the result surveys were named by the source alone, so a GRS67 run replaced a WGS84 run's surveys (and
+// back) without a word. A GRS67 run from observed gravity says so in both names; a WGS84 run keeps the names it always had (a free-air input has
+// no normal gravity to name). A rerun of the same convention still replaces its own result. -> the names' ending: " (GRS67)" or ""
+export const conventionSuffix = ({ input, normal }) => (input === "observed" && normal === "grs67" ? " (GRS67)" : "");
+
 // absolute gravity is ~978,000-983,000 mGal; an anomaly is tens to hundreds
 export const looksAbsoluteGravity = (median) => Number.isFinite(median) && median > 900000;
 
