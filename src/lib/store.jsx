@@ -1505,15 +1505,24 @@ export function StoreProvider({ children }) {
     expandPayloadSliced(stashed).then((expanded) => { if (seq === switchSeqRef.current && activeTabIdRef.current === from) switchNow(tabId, stashed, expanded); })
       .finally(() => { if (seq === switchSeqRef.current) setTimeout(endProjectLoad, 0); }); // #3931 — the latest switch ends it (after its state lands); a newer one ends its own
   });
+  // #4745 — loadProjectPayload builds every field before it sets any, so it goes first: one that cannot be built is said and changes nothing
+  const loadTabOrSay = (tabId, payload, name) => {
+    restoreKeyRef.current = tabKeysRef.current.get(tabId) || null; // #3953 — the same project as before, by its key
+    try { loadProjectPayload(payload, name); return true; }
+    catch (err) {
+      restoreKeyRef.current = null;
+      try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Couldn't open that file: {error}", { error: err.message }) } })); } catch { /* no window */ }
+      return false;
+    }
+  };
   const switchNow = useLatestCallback((tabId, stashed, expanded) => {
     const target = workspaceTabs.find((t) => t.id === tabId);
     if (!target || tabId === activeTabId) return;
     const current = snapshotCurrentPayload();
+    if (!loadTabOrSay(tabId, expanded && target.payload === stashed ? expanded : target.payload, target.name)) return;
     // TASKS.csv #3885 — the tab coming forward drops its stored payload (payload: null, as every active tab: its data is live now). It kept it, so the tab list
     // itself held the snapshot it was loaded from, and anything removed or replaced in that tab afterwards stayed alive through it (and counted as 'held by a tab')
-    restoreKeyRef.current = tabKeysRef.current.get(tabId) || null; // #3953 — the same project as before, by its key
     setWorkspaceTabs(workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t.id === tabId ? { ...t, payload: null } : t)));
-    loadProjectPayload(expanded && target.payload === stashed ? expanded : target.payload, target.name);
     // TASKS.csv #479 — loadProjectPayload marks a project clean (right for Open), but a tab you switch to keeps
     // ITS OWN unsaved state: switching used to clear it, so an unsaved tab could be closed with no prompt and
     // dropped out of autosave. (Called after loadProjectPayload: the later setState in the batch wins.)
@@ -1654,8 +1663,7 @@ export function StoreProvider({ children }) {
       return;
     }
     const next = remaining[0];
-    restoreKeyRef.current = tabKeysRef.current.get(next.id) || null; // #3953
-    loadProjectPayload(next.payload, next.name);
+    if (!loadTabOrSay(next.id, next.payload, next.name)) return;
     setActiveTabDirty(!!next.dirty); // #479 — see switchToTab
     setActiveTabId(next.id);
     clearUndoHistory(); // #340 — no autosaveClear(): other tabs may still hold unsaved work

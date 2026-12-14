@@ -1,7 +1,7 @@
 // TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
 // The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
 import { AUTOSAVE_KEY } from "./desktop.js";
-import { FIELDS, fieldShapeOk, expandPayloadSliced } from "./projectFields.js";
+import { FIELDS, fieldShapeOk, fieldsFromPayload, expandPayloadSliced } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
 import { t as tr } from "./i18n.js";
 import { withoutBadCounts } from "./storedCounts.js";
@@ -56,6 +56,7 @@ export async function readRecovery(checkProjectFile) {
     // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
     const checked = recoveryDamage(data);
     data = checked.data;
+    fieldsFromPayload(data); // #4745 — a copy whose project cannot be built is moved aside (below), not offered and then lost half restored
     const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true }) : null;
     if (keep?.error) return unread(keep.error); // no copy of it as it is: nothing may be restored over it yet
     const kept = keep?.unreadable || null;
