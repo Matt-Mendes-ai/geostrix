@@ -23,13 +23,14 @@ import { rateFor } from "../drillProgram.js";
 export const RULES = ["balanced", "hit", "metal", "learn"];
 export const PROGRAM_DEFAULTS = { azStep: 45, dips: [-50, -65, -80], maxLength: 250, pastTargetM: 30, maxHoles: 10, perPad: 3, kappa: 0.5, runs: 40, screenData: 200, lineShare: 0.25, padM: 10, maxCandidates: 2000 };
 
-// drilled collars [{ hole_id, x, y, z }] -> pads [{ id, x, y, z, holes, isNew: false }]: a collar within padM of a pad's centre joins it
+// drilled collars [{ hole_id, x, y, z }] -> pads [{ id, x, y, z, holes, isNew: false }]: a collar within padM of a pad's centre, in plan and in
+// elevation, joins it (#4908, GS-260: collars stacked on two underground levels made one pad half way between, where nothing has been drilled from)
 export function padsFromCollars(collars, padM = PROGRAM_DEFAULTS.padM) {
   const pads = [];
   for (const c of collars || []) {
     const x = Number(c.x), y = Number(c.y), z = Number(c.z);
     if (![x, y, z].every(Number.isFinite)) continue;
-    const p = pads.find((q) => Math.hypot(q.x - x, q.y - y) <= padM);
+    const p = pads.find((q) => Math.hypot(q.x - x, q.y - y) <= padM && Math.abs(q.z - z) <= padM);
     if (p) { p.holes.push(String(c.hole_id)); const n = p.holes.length; p.x += (x - p.x) / n; p.y += (y - p.y) / n; p.z += (z - p.z) / n; }
     else pads.push({ id: `pad:${pads.length + 1}`, x, y, z, holes: [String(c.hole_id)], isNew: false });
   }

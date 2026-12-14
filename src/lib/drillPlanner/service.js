@@ -65,7 +65,7 @@ export async function suggestProgram(s, prep, a = {}) {
   // #4906: a rate for another type does not price these holes, and the budget went unchecked
   if (Number(a.budget) > 0 && rateFor(rates, type) == null) return { error: `No drilling rate for ${type || "untyped"} holes, so the budget cannot be checked: set one in the project, or leave the budget out.` };
   const inputs = {
-    target: null, pads: pads.map((p) => ({ x: p.x, y: p.y })), newPads: [], azStep, dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Math.max(10, Math.min(2000, Number(a.max_length) || PROGRAM_DEFAULTS.maxLength)), type,
+    target: null, pads: pads.map((p) => ({ x: p.x, y: p.y, z: p.z })), newPads: [], azStep, dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Math.max(10, Math.min(2000, Number(a.max_length) || PROGRAM_DEFAULTS.maxLength)), type,
     limits: { maxHoles: Math.max(1, Math.min(50, Number(a.max_holes) || PROGRAM_DEFAULTS.maxHoles)), perPad: Number(a.holes_per_pad) > 0 ? Number(a.holes_per_pad) : PROGRAM_DEFAULTS.perPad, maxMetres: Number(a.max_metres) > 0 ? Number(a.max_metres) : 0, budget: Number(a.budget) > 0 ? Number(a.budget) : 0 },
     minSpacing: minSpacingFrom(drilledSiteSpacing(s.collars)) || 0, rule: RULES.includes(a.rule) ? a.rule : "balanced", kappa: Number.isFinite(Number(a.kappa)) && a.kappa != null ? Math.max(0, Math.min(2, Number(a.kappa))) : PROGRAM_DEFAULTS.kappa,
   };
