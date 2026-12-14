@@ -40,7 +40,7 @@ export function askChoice(message, choices, { signal } = {}) {
 export function askAlert(message) {
   if (typeof window === "undefined") return Promise.resolve();
   hostMayAppear();
-  return new Promise((resolve) => post({ kind: "alert", message: String(message ?? ""), resolve }));
+  return new Promise((resolve) => post({ kind: "alert", message: String(message ?? ""), okLabel: "OK", resolve }));
 }
 // the host mounts with the first render of App; an ask made before it (a startup effect) waits for it, up to a moment, then is answered "no"
 function hostMayAppear() {
