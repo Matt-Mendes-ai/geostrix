@@ -3208,7 +3208,7 @@
   "points of {a} and {b} lie within a few metres of each other; leave one out or check their contacts": "les points de {a} et {b} sont à quelques mètres les uns des autres ; laissez-en un de côté ou vérifiez leurs contacts",
   "the points of {a} lie on one line and give no plane; add an orientation or points off that line": "les points de {a} sont sur une ligne et ne donnent pas de plan ; ajoutez une orientation ou des points hors de cette ligne",
   "{a} has no orientation; add a dip measurement near it": "{a} n'a pas d'orientation ; ajoutez une mesure de pendage près de là",
-  "two inputs GemPy cannot tell apart, often faults at the default dip with traces close together; leave out some faults or set their dips": "deux données que GemPy ne distingue pas, souvent des failles au pendage par défaut aux traces proches ; laissez-en de côté ou indiquez leurs pendages",
+  "two inputs GemPy cannot tell apart, often faults at the default dip with close traces; leave out some faults or set their dips": "deux données que GemPy ne distingue pas, souvent des failles au pendage par défaut aux traces proches ; laissez-en de côté ou indiquez leurs pendages",
   "From the line type: set the dip if you know it": "D'après le type de ligne : indiquez le pendage si vous le connaissez",
   "Picked {k} of {n} faults for GemPy; the rest are unticked.": "{k} failles sur {n} choisies pour GemPy ; les autres sont décochées.",
   "{d} inside the model area": "{d} dans la zone du modèle",
@@ -16655,5 +16655,6 @@
   "\"{projectName}\" was restored into a new tab.": "« {projectName} » a été restauré dans un nouvel onglet.",
   "Unreadable tab: {error}": "Onglet illisible : {error}",
   "No volume (no inside)": "Pas de volume (pas d’intérieur)",
-  "Its faces can't all point one way.": "Ses faces ne peuvent pas toutes pointer du même côté."
+  "Its faces can't all point one way.": "Ses faces ne peuvent pas toutes pointer du même côté.",
+  "{n} clashing orientation(s) left out ({labels})": "{n} orientation(s) contradictoire(s) écartée(s) ({labels})"
 }

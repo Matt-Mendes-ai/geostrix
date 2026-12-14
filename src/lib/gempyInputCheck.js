@@ -38,6 +38,30 @@ export function symEigen3(a, b, c, d, e, f) { // [[a, b, c], [b, d, e], [c, e, f
   const l1 = q + 2 * p * Math.cos(phi), l3 = q + 2 * p * Math.cos(phi + (2 * Math.PI) / 3);
   return [l1, tr - l1 - l3, l3];
 }
+// TASKS.csv #4838 (Codex audit 22, GS-196) — orientations at one spot (within tol) were duplicates by position alone: 15° toward 090 and 75°
+// toward 270 counted as one repeat, and which survived depended on the order. They are compared as planes: the angle between their poles either
+// way up (a vertical plane toward 090 is the one toward 270). Within maxAngle they are one reading, the first kept; further apart they conflict
+// and every reading at that spot is left out (GemPy cannot take two at one place), whatever the order. -> { kept, removed, conflicts }
+const poleOf = (o) => { const d = (o.dip * Math.PI) / 180, a = (o.azimuth * Math.PI) / 180; return [Math.sin(d) * Math.sin(a), Math.sin(d) * Math.cos(a), Math.cos(d)]; };
+export function planeAngle(o1, o2) {
+  if (![o1.dip, o1.azimuth, o2.dip, o2.azimuth].every(Number.isFinite)) return 0; // no attitude to compare: a repeat by position, as before
+  const p = poleOf(o1), q = poleOf(o2);
+  return (Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) * 180) / Math.PI;
+}
+export function dedupeOrientations(orientations, tol, maxAngle = 10) {
+  const g = grid(tol), groups = new Map();
+  for (const o of orientations) { const head = g.hit(o); if (head) groups.get(head).push(o); else { g.add(o); groups.set(o, [o]); } }
+  const kept = [];
+  let removed = 0, conflicts = 0;
+  for (const [head, list] of groups) {
+    if (list.length === 1) { kept.push(head); continue; }
+    const clash = list.some((a, i) => list.slice(i + 1).some((b) => planeAngle(a, b) > maxAngle));
+    if (clash) conflicts += list.length; else { kept.push(head); removed += list.length - 1; }
+  }
+  const order = new Map(orientations.map((o, i) => [o, i]));
+  return { kept: kept.sort((a, b) => order.get(a) - order.get(b)), removed, conflicts };
+}
+
 // how far the points stray from the straight line through them (the second spread of a principal-axes fit), in metres
 // TASKS.csv #4836 (Codex audit 22, GS-194) — the main axis was found by power iteration from (1, 1, 1), which stalls on a line at right angles
 // to it: three points along (1, -1, 0) read 81.65 m and passed as a plane. The covariance's eigenvalues: the same in every direction.
@@ -56,14 +80,16 @@ export function lineSpread(points) {
 // the check and its fixes -> { specs (a new list; the specs objects copied), fixes: { dupes, orientationDupes, shared, dropped, borrowed }, risks }
 //   dupes: [{ label, n }]; shared: [{ label, other, n }]; dropped: [{ label, n }]; borrowed: [{ label }]; risks: [{ kind, label, other?, m? }]
 export function checkStackInputs(specs, { tol = 0.5, needOrientation = true } = {}) {
-  const fixes = { dupes: [], orientationDupes: 0, shared: [], dropped: [], borrowed: [] }, risks = [];
+  const fixes = { dupes: [], orientationDupes: 0, orientationConflicts: [], shared: [], dropped: [], borrowed: [] }, risks = []; // orientationConflicts: #4838
   let out = specs.map((s) => ({ ...s, points: [...(s.points || [])], orientations: [...(s.orientations || [])] }));
   // 1. each surface's and fault's own duplicates
   for (const s of out) {
     const d = dedupe(s.points, tol);
     if (d.removed) { fixes.dupes.push({ label: s.label, n: d.removed }); s.points = d.kept; }
-    const o = dedupe(s.orientations, tol);
-    if (o.removed) { fixes.orientationDupes += o.removed; s.orientations = o.kept; }
+    const o = dedupeOrientations(s.orientations, tol); // #4838 — as planes, not by position alone
+    if (o.removed) fixes.orientationDupes += o.removed;
+    if (o.conflicts) fixes.orientationConflicts.push({ label: s.label, n: o.conflicts });
+    s.orientations = o.kept;
   }
   // 2. a later surface's points sitting on an earlier surface's (two contacts at one spot): removed from the later one
   // TASKS.csv #4837 (Codex audit 22, GS-195) — a surface left out in step 3 took points first: A (one point after its own duplicates) claimed B's
@@ -112,5 +138,5 @@ export function checkStackInputs(specs, { tol = 0.5, needOrientation = true } = 
   }
   return { specs: out, fixes, risks };
 }
-export const anyFix = (f) => !!(f && (f.dupes.length || f.orientationDupes || f.shared.length || f.dropped.length || f.borrowed.length));
+export const anyFix = (f) => !!(f && (f.dupes.length || f.orientationDupes || f.orientationConflicts?.length || f.shared.length || f.dropped.length || f.borrowed.length));
 export const isSingularError = (e) => /singular matrix|singular/i.test(String(e || ""));

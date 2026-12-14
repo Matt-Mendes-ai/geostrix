@@ -3208,7 +3208,7 @@
   "points of {a} and {b} lie within a few metres of each other; leave one out or check their contacts": "los puntos de {a} y {b} están a pocos metros entre sí; omita uno o revise sus contactos",
   "the points of {a} lie on one line and give no plane; add an orientation or points off that line": "los puntos de {a} están sobre una línea y no definen un plano; agregue una orientación o puntos fuera de esa línea",
   "{a} has no orientation; add a dip measurement near it": "{a} no tiene orientación; agregue una medición de manteo cerca",
-  "two inputs GemPy cannot tell apart, often faults at the default dip with traces close together; leave out some faults or set their dips": "dos datos que GemPy no puede distinguir, a menudo fallas con el manteo predeterminado y trazas cercanas; omita algunas fallas o indique sus manteos",
+  "two inputs GemPy cannot tell apart, often faults at the default dip with close traces; leave out some faults or set their dips": "dos datos que GemPy no puede distinguir, a menudo fallas con el manteo predeterminado y trazas cercanas; omita algunas fallas o indique sus manteos",
   "From the line type: set the dip if you know it": "Según el tipo de línea: indique el manteo si lo conoce",
   "Picked {k} of {n} faults for GemPy; the rest are unticked.": "Se eligieron {k} de {n} fallas para GemPy; el resto quedó sin marcar.",
   "{d} inside the model area": "{d} dentro del área del modelo",
@@ -16655,5 +16655,6 @@
   "\"{projectName}\" was restored into a new tab.": "\"{projectName}\" se restauró en una pestaña nueva.",
   "Unreadable tab: {error}": "Pestaña ilegible: {error}",
   "No volume (no inside)": "Sin volumen (sin interior)",
-  "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido."
+  "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido.",
+  "{n} clashing orientation(s) left out ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})"
 }
