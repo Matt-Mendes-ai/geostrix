@@ -9,7 +9,7 @@
 // sum of squares for k = 2..8 is shown as a guide, there is no right answer); and the clusters mostly reproduce
 // lithology or regolith, which is the useful result here - populations to threshold within - not a mineral map.
 import { valueIn } from "./geochem.js";
-import { median } from "./arrayStats.js"; // TASKS.csv #1114 — the true median (mean of the middle two)
+import { median, arrMin, arrMax /* #4624 */ } from "./arrayStats.js"; // TASKS.csv #1114 — the true median (mean of the middle two)
 import { floorElements, FLOOR_MAX_SHARE } from "./floorShare.js"; // TASKS.csv #4193
 
 // elements with a positive value in at least `minCoverage` of the samples, in the project's order
@@ -183,3 +183,22 @@ export function writeDomainsTo(samples, analysed, result) {
 // TASKS.csv #4623 — is a run's answer still about what the project holds? `asked` keeps the two lists as they were when the run
 // started (an import, an edit or a removal makes a new list) and `analysed`, the samples handed to the run
 export const sameInputs = (asked, samples, elements) => asked.samples === samples && asked.elements === elements;
+
+// TASKS.csv #4624 — the scatter of PC1 against PC2. Its limits are loops (Math.min(...xs) overflows the stack at 200,000 samples)
+// over every score; `reach` is the length of the loading arrows. A constant axis is centred instead of squeezed against its edge
+export function biplotExtent(scores) {
+  const span = (k) => {
+    const v = scores.map((s) => s[k] || 0);
+    const lo = v.length ? arrMin(v) : 0, hi = v.length ? arrMax(v) : 0, wide = hi - lo >= 1e-9;
+    return { from: wide ? lo : lo - 0.5, to: wide ? hi + 1e-9 : lo + 0.5, data: hi - lo + 1e-9 };
+  };
+  const x = span(0), y = span(1);
+  return { x0: x.from, x1: x.to, y0: y.from, y1: y.to, reach: 0.45 * Math.min(x.data, y.data) };
+}
+// the samples drawn: all up to 5,000; above that one per 3 px cell and cluster, so the cloud and every lone sample still show
+export function biplotDots(scores, labels, X, Y) {
+  const all = scores.map((_, i) => i);
+  if (scores.length <= 5000) return all;
+  const seen = new Set();
+  return all.filter((i) => { const cell = `${Math.round(X(scores[i][0]) / 3)},${Math.round(Y(scores[i][1] || 0) / 3)},${labels[i]}`; return !seen.has(cell) && !!seen.add(cell); });
+}

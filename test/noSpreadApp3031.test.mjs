@@ -29,7 +29,6 @@ const REVIEWED = {
   "lib/stackedHeader.js": 1, // #4146: the widest of the few header rows above the data, never a population
   "components/DcipMergePanel.jsx": 1,
   "components/DesignLinesPane.jsx": 2,
-  "components/DomainsPanel.jsx": 4,
   "components/EstimateCheck.jsx": 1,
   "components/FdemPane.jsx": 4,
   "components/FenceDiagramModal.jsx": 1,

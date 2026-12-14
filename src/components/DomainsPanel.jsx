@@ -5,7 +5,7 @@
 // (the scatter, the loadings, the clusters; Write, the gold primary). Why log-ratios and what the clusters mean moved into the Help card.
 import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
-import { elementCoverage, defaultDomainElements /* #4193 */, writeDomainsTo, sameInputs /* #4623 */, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
+import { elementCoverage, defaultDomainElements /* #4193 */, writeDomainsTo, sameInputs /* #4623 */, biplotExtent, biplotDots /* #4624 */, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
 import { geochemDomainsAsync } from "../lib/geochemDomainsClient.js"; // TASKS.csv #1797 — in a worker
 import { backdropProps, sel, th, td, label } from "../lib/modalStyles.js";
 import { fontSizes } from "../lib/theme.js";
@@ -119,16 +119,16 @@ export default function DomainsPanel({ onClose }) {
 }
 
 function Biplot({ result }) {
-  const w = 420, h = 320, p = 30, sc = result.pca.scores, xs = sc.map((s) => s[0]), ys = sc.map((s) => s[1] || 0);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1e-9, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1e-9;
+  const w = 420, h = 320, p = 30, sc = result.pca.scores;
+  const { x0, x1, y0, y1, reach } = biplotExtent(sc); // TASKS.csv #4624
   const X = (v) => p + ((v - x0) / (x1 - x0)) * (w - 2 * p), Y = (v) => h - p - ((v - y0) / (y1 - y0)) * (h - 2 * p);
-  const L = result.pca.loadings, scale = 0.45 * Math.min(x1 - x0, y1 - y0);
+  const L = result.pca.loadings, scale = reach;
   const cx = X((x0 + x1) / 2), cy = Y((y0 + y1) / 2);
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("PC1 against PC2, coloured by cluster")} style={{ display: "block" }}>
       <line x1={p} x2={w - p} y1={cy} y2={cy} style={{ stroke: "var(--color-border)" }} /><line x1={cx} x2={cx} y1={p} y2={h - p} style={{ stroke: "var(--color-border)" }} />
-      {sc.map((s, i) => <circle key={i} cx={X(s[0])} cy={Y(s[1] || 0)} r={2.6} style={{ fill: COLOURS[result.labels[i] % COLOURS.length], fillOpacity: 0.8 }} />)}
-      {L[0] && result.symbols.map((sym, j) => { const ex = X((x0 + x1) / 2 + L[0][j] * scale), ey = Y((y0 + y1) / 2 + (L[1]?.[j] || 0) * scale); return <g key={sym}><line x1={cx} y1={cy} x2={ex} y2={ey} style={{ stroke: "var(--color-text-secondary)", strokeWidth: 1 }} /><text x={ex} y={ey} dx={3} dy={3} fontSize={fontSizes.xs} style={{ fill: "var(--color-text)" }}>{sym}</text></g>; })}
+      {biplotDots(sc, result.labels, X, Y).map((i) => <circle key={i} cx={X(sc[i][0])} cy={Y(sc[i][1] || 0)} r={2.6} style={{ fill: COLOURS[result.labels[i] % COLOURS.length], fillOpacity: 0.8 }} />)}
+      {L[0] && reach > 1e-6 && result.symbols.map((sym, j) => { const ex = X((x0 + x1) / 2 + L[0][j] * scale), ey = Y((y0 + y1) / 2 + (L[1]?.[j] || 0) * scale); return <g key={sym}><line x1={cx} y1={cy} x2={ex} y2={ey} style={{ stroke: "var(--color-text-secondary)", strokeWidth: 1 }} /><text x={ex} y={ey} dx={3} dy={3} fontSize={fontSizes.xs} style={{ fill: "var(--color-text)" }}>{sym}</text></g>; })}
       <text x={w - p} y={h - 6} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>PC1 ({result.pca.explained[0].toFixed(0)} %)</text>
       <text x={6} y={p - 6} fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>PC2 ({(result.pca.explained[1] || 0).toFixed(0)} %)</text>
     </svg>
