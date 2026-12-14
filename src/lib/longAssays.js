@@ -49,7 +49,8 @@ const rowUnit = (cell) => {
   const u = headerUnit(`_${s}`); // headerUnit reads a column name: a unit follows something
   return u?.unit ? { unit: u.unit } : { unknown: s.toLowerCase() };
 };
-// each element's one unit: what most of its rows state; `ask`: an element stated only in a unit that is not read, which the dialog asks about
+// each element's one unit: what most of its rows state (none on a tie, so the element's usual unit, not the order of the file, decides what a
+// row with no unit is in); `ask`: an element stated only in a unit that is not read, which the dialog asks about
 function columnUnits(rows, c, symOf) {
   const read = new Map(), odd = new Map();
   const vote = (m, sym, u) => { const v = m.get(sym) || new Map(); v.set(u, (v.get(u) || 0) + 1); m.set(sym, v); };
@@ -58,9 +59,10 @@ function columnUnits(rows, c, symOf) {
     const sym = u && symOf(r);
     if (sym) vote(u.unit ? read : odd, sym, u.unit || u.unknown);
   }
-  const top = (v) => [...v.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  const unit = new Map([...read].map(([sym, v]) => [sym, top(v)])), ask = new Map();
-  for (const [sym, v] of odd) { const u = top(v); if (!unit.has(sym) && headerUnit(`_${u}`)?.unknown) ask.set(sym, u); }
+  const ranked = (v) => [...v.entries()].sort((a, b) => b[1] - a[1]);
+  const unit = new Map(), ask = new Map();
+  for (const [sym, v] of read) { const [a, b] = ranked(v); if (!b || a[1] > b[1]) unit.set(sym, a[0]); }
+  for (const [sym, v] of odd) { const u = ranked(v)[0][0]; if (!read.has(sym) && headerUnit(`_${u}`)?.unknown) ask.set(sym, u); }
   return { unit, ask };
 }
 const toUnit = (v, from, to) => {
