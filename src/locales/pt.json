@@ -16681,5 +16681,6 @@
   " (unlimited)": " (sem limite)",
   "Estimate {el} by inverse distance": "Estimar {el} pelo inverso da distância",
   "Leave {el} out": "Deixar {el} de fora",
-  "Krige {el} anyway": "Krigar {el} mesmo assim"
+  "Krige {el} anyway": "Krigar {el} mesmo assim",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} de {total} furos para o cálculo de pares; furos longos em trechos)"
 }

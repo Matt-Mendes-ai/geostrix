@@ -23,13 +23,14 @@ test("downhole pairs come from every composite: the 2 m lag holds a pair per con
   assert.ok(d.bins[0].gamma > 0 && d.bins[0].gamma < d.bins[5].gamma); // the variogram rises from the nugget
 });
 
-test("the stride subsample of an all-pairs run says its shortest lag with pairs", () => {
+test("the subsample of an all-pairs run says its shortest lag with pairs", () => {
   const a = experimentalVariogram(field(), { lagDistance: 2, nLags: 12 });
   assert.equal(a.subsampled, true);
   assert.equal(a.nPoints, 6000);
   assert.equal(a.holesTotal, null);
-  assert.equal(a.firstPairLag, 16); // every 8th composite of a hole: 16 m
-  assert.equal(a.bins[0].nPairs, 0);
+  // TASKS.csv #4849 — a stride took every 8th composite of a hole (no pair under 16 m); the hashed sample keeps some neighbours
+  assert.equal(a.firstPairLag, 2);
+  assert.ok(a.bins[0].nPairs > 300, String(a.bins[0].nPairs));
 });
 
 test("over the pair budget, whole holes are kept (the same ones every run) so every lag of a kept hole is there", () => {

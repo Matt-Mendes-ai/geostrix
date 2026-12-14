@@ -16681,5 +16681,6 @@
   " (unlimited)": " (sin límite)",
   "Estimate {el} by inverse distance": "Estimar {el} por inverso de la distancia",
   "Leave {el} out": "Omitir {el}",
-  "Krige {el} anyway": "Krigear {el} de todos modos"
+  "Krige {el} anyway": "Krigear {el} de todos modos",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} de {total} sondajes para el cálculo de pares; los sondajes largos, en tramos)"
 }

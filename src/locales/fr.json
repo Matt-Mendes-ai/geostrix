@@ -16681,5 +16681,6 @@
   " (unlimited)": " (sans limite)",
   "Estimate {el} by inverse distance": "Estimer {el} par l'inverse de la distance",
   "Leave {el} out": "Laisser {el} de côté",
-  "Krige {el} anyway": "Kriger {el} quand même"
+  "Krige {el} anyway": "Kriger {el} quand même",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} sondages sur {total} pour le calcul des paires ; les longs sondages en tronçons)"
 }

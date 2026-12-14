@@ -67,11 +67,18 @@ export function planSpacing(points) {
   return d.length ? d[d.length >> 1] : null;
 }
 
+// TASKS.csv #4861 (Codex audit 23, GS-214) — one rule for a hole's plan value, shared by the gridding here and the kriging fit (planKriging.js),
+// which read Number(null) and Number("") as measured zeros: a number, or a numeric string that is not blank; null, blank and text are no value.
+// A measured 0 (a barren hole) is a value. -> the number, or null
+export const planValue = (v) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+// the points with a plan position and a GT by that rule, the GT as a number
+export const planPoints = (points) => (points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && planValue(p.gt) != null).map((p) => (typeof p.gt === "number" ? p : { ...p, gt: planValue(p.gt) }));
+
 // points [{ x, y, gt, thicknessM }] -> a plan grid of GT and thickness by inverse distance (power 2) within `radius` of the holes, over the
 // holes' box padded by `pad`; a node with no hole within the radius is NaN (not estimated, not barren). A hole with no intercept is a 0:
 // pass it with gt 0 and thicknessM 0 (drilled, nothing at the cut-off), so the estimate closes against it.
 export function planGrid(points, { cell, radius, pad = 0, power = 2, maxNodes = 250000 }) {
-  const P = (points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.gt));
+  const P = planPoints(points); // #4861
   if (!P.length || !(cell > 0) || !(radius > 0)) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }

@@ -44,14 +44,25 @@ export function directionVector(azimuth, dip) {
 }
 
 // Deterministic subsample: variogram cost is O(n^2) in sample points, so a 6,000-composite dataset is
-// 18M pairs — fine, but 40,000 would not be. Stride sampling (not a random shuffle) keeps the result
-// reproducible run-to-run, which matters when the number a user reads off drives a search radius.
+// 18M pairs — fine, but 40,000 would not be. The result must be reproducible run-to-run, as the number a user reads off drives a search radius.
+// TASKS.csv #4849 (Codex audit 23, GS-202) — it was a stride in file order (every n-th record): composites a metre apart with grades
+// alternating 0 and 10 kept only the zeros (variance 0, every lag 0). The points kept are now those with the lowest hash of their own position,
+// hole and value: the same points whatever the order of the file, and no stride for a pattern along it to line up with.
+const hashBuf = new Float64Array(1), hashWords = new Uint32Array(hashBuf.buffer);
+function pointHash(p) {
+  let h = 2166136261;
+  const mix = (w) => { h = Math.imul(h ^ (w & 0xffff), 16777619); h = Math.imul(h ^ (w >>> 16), 16777619); };
+  for (const v of [p.x, p.y, p.z, p.value]) { hashBuf[0] = v; mix(hashWords[0]); mix(hashWords[1]); }
+  const id = String(p.hole_id ?? "");
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; // fmix32: spreads nearby inputs
+  return h >>> 0;
+}
 function subsample(points, maxPoints) {
   if (!maxPoints || points.length <= maxPoints) return { pts: points, subsampled: false };
-  const stride = points.length / maxPoints;
-  const out = [];
-  for (let i = 0; out.length < maxPoints && Math.floor(i) < points.length; i += stride) out.push(points[Math.floor(i)]);
-  return { pts: out, subsampled: true };
+  const keys = points.map((p, i) => [pointHash(p), p.x, p.y, p.z, p.value, i]);
+  keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]); // ties: identical points, interchangeable
+  return { pts: keys.slice(0, maxPoints).map((k) => points[k[5]]), subsampled: true };
 }
 
 // TASKS.csv #1572 (review #1497, Lawyers) — the downhole variogram exists to resolve the nugget, and the stride above kept
@@ -59,6 +70,10 @@ function subsample(points, maxPoints) {
 // was never measured. Downhole pairs are cheap (only pairs within one hole), so they are taken over ALL composites; when
 // even that is too many pairs, WHOLE holes are kept (a seeded choice, the same every run) up to the pair budget, so the
 // kept holes still carry every short lag. Returns { groups: [points of one hole], holesUsed, holesTotal, subsampled }.
+// TASKS.csv #4860 (Codex audit 23, GS-213) — the first hole was kept whatever its size: one 10,000-composite hole (49,995,000 pairs) went whole into
+// the pair loop over the 20 million budget. A hole longer than the whole budget is now cut into consecutive runs down the hole whose pairs fit
+// what is left (a group per run: pairs stay within a run, so a cut loses only the few short pairs across it). holesSplit counts such holes,
+// pairsLeftOut the pairs not taken, and subsampled is whether any were.
 export const DOWNHOLE_PAIR_BUDGET = 20e6;
 export function downholeGroups(points, maxPairs = DOWNHOLE_PAIR_BUDGET, seed = 1) {
   const byHole = new Map();
@@ -66,13 +81,24 @@ export function downholeGroups(points, maxPairs = DOWNHOLE_PAIR_BUDGET, seed = 1
   const groups = [...byHole.values()];
   const pairsOf = (g) => (g.length * (g.length - 1)) / 2;
   let total = 0; for (const g of groups) total += pairsOf(g);
-  if (total <= maxPairs) return { groups, holesUsed: groups.length, holesTotal: groups.length, subsampled: false };
+  if (total <= maxPairs) return { groups, holesUsed: groups.length, holesTotal: groups.length, holesSplit: 0, pairsLeftOut: 0, subsampled: false };
   const order = Uint32Array.from(groups, (_, i) => i);
   let s = seed >>> 0 || 1;
   for (let i = 0; i < order.length - 1; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; const j = i + (s % (order.length - i)); const t = order[i]; order[i] = order[j]; order[j] = t; }
-  const kept = []; let used = 0;
-  for (const i of order) { const g = groups[i]; if (used + pairsOf(g) > maxPairs && kept.length) continue; kept.push(g); used += pairsOf(g); }
-  return { groups: kept, holesUsed: kept.length, holesTotal: groups.length, subsampled: true };
+  const kept = []; let used = 0, holesUsed = 0, holesSplit = 0;
+  const pairsIn = (gs) => gs.reduce((s, g) => s + pairsOf(g), 0);
+  const downKey = (p) => (Number.isFinite(Number(p.from)) && p.from !== null && p.from !== "" ? Number(p.from) : -p.z); // down the hole: from, else depth
+  for (const i of order) {
+    const g = groups[i], p = pairsOf(g), rem = maxPairs - used;
+    if (p <= rem) { kept.push(g); used += p; holesUsed++; continue; }
+    if (p <= maxPairs || rem < g.length) continue; // a whole hole that fits a budget of its own waits for another run's choice
+    const run = g.slice().sort((a, b) => downKey(a) - downKey(b)); // #4860 — in runs down the hole
+    const cut = (k) => { const out = [], size = Math.ceil(run.length / k); for (let a = 0; a < run.length; a += size) out.push(run.slice(a, a + size)); return out; };
+    let k = Math.ceil(p / rem), runs = cut(k);
+    while (pairsIn(runs) > rem) runs = cut(++k);
+    kept.push(...runs); used += pairsIn(runs); holesUsed++; holesSplit++;
+  }
+  return { groups: kept, holesUsed, holesTotal: groups.length, holesSplit, pairsLeftOut: total - used, subsampled: total - used > 0 };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -208,12 +234,14 @@ export function experimentalVariogram(points, opts = {}) {
   // Reference variance (population, /n) — the level a variogram of a stationary variable should
   // flatten out at. Reported so the panel can draw it as the "expected sill" line: a variogram that
   // never reaches it, or climbs straight past it, is telling the user there's a trend, not a sill.
+  // #4849 — over every point, not the subsample: it is the population's level the sill is read against
+  const nAll = clean.length;
   let mean = 0;
-  for (let i = 0; i < n; i++) mean += pts[i].value;
-  mean = n ? mean / n : 0;
+  for (let i = 0; i < nAll; i++) mean += clean[i].value;
+  mean = nAll ? mean / nAll : 0;
   let variance = 0;
-  for (let i = 0; i < n; i++) variance += (pts[i].value - mean) ** 2;
-  variance = n ? variance / n : 0;
+  for (let i = 0; i < nAll; i++) variance += (clean[i].value - mean) ** 2;
+  variance = nAll ? variance / nAll : 0;
 
   const maxDist = nLags * lagDistance + lagTol;
   const maxDist2 = maxDist * maxDist;
@@ -310,7 +338,7 @@ export function experimentalVariogram(points, opts = {}) {
   const firstPairLag = bins.find((b) => b.nPairs > 0)?.h ?? null;
   return {
     bins, nPairsUsed, nPoints: n, mean, variance, subsampled, firstPairLag, estimator, // estimator: #1996
-    holesUsed: dh ? dh.holesUsed : null, holesTotal: dh ? dh.holesTotal : null,
+    holesUsed: dh ? dh.holesUsed : null, holesTotal: dh ? dh.holesTotal : null, holesSplit: dh ? dh.holesSplit : null, // #4860
     // Journel & Huijbregts' standard caution, surfaced rather than assumed: a lag with fewer than ~30
     // pairs is not a measurement, and a variogram should not be interpreted past about half the
     // field's extent. maxReliableLag is the largest lag that clears the 30-pair bar contiguously.
@@ -493,11 +521,14 @@ export function groupPointsByDomain(points) {
 // share a column, so a 2D grid holds them together; the 3D distance is checked, and a ring is only searched while it can still be nearer):
 // the same distances as the 600 x n scan, which took 2.9 s on the main thread on 147,000 composites. accept(a, b, d2) -> boolean.
 // -> the distances found (unsorted)
+// TASKS.csv #4859 (Codex audit 23, GS-212) — on a straight traverse the plan area is nil, the cells were sized from it (2.8 m for two points 800 m
+// apart) and the square rings walked 321,491 empty buckets for one query (96 million for 41 stations). The cell is now at least four times the
+// longest side over the point count, and a ring of more buckets than the grid holds gives way to reading the occupied buckets (exact either way).
 export function nearestAmong(queries, pts, accept) {
   if (!pts.length || !queries.length) return [];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) / pts.length) * 4);
+  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) / pts.length) * 4, (4 * Math.max(x1 - x0, y1 - y0)) / pts.length); // the side: #4859
   const key = (i, j) => i * 67108864 + j, grid = new Map();
   for (const p of pts) { const k = key(Math.floor((p.x - x0) / cell), Math.floor((p.y - y0) / cell)); const l = grid.get(k); if (l) l.push(p); else grid.set(k, [p]); }
   const span = Math.ceil(Math.max(x1 - x0, y1 - y0) / cell) + 2, out = [];
@@ -507,6 +538,7 @@ export function nearestAmong(queries, pts, accept) {
     const visit = (i, j) => { const l = grid.get(key(i, j)); if (!l) return; for (const b of l) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < best && accept(a, b, d2)) best = d2; } };
     for (let r = 0; r <= span; r++) {
       if (r === 0) visit(i0, j0);
+      else if (8 * r > grid.size) { for (const l of grid.values()) for (const b of l) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < best && accept(a, b, d2)) best = d2; } break; } // #4859 — every point read: exact
       else { for (let d = -r; d <= r; d++) { visit(i0 + d, j0 - r); visit(i0 + d, j0 + r); } for (let d = -r + 1; d <= r - 1; d++) { visit(i0 - r, j0 + d); visit(i0 + r, j0 + d); } }
       if (best <= (r * cell) ** 2) break; // a point in a farther ring is more than r cells away in plan
     }
@@ -517,12 +549,27 @@ export function nearestAmong(queries, pts, accept) {
 
 // TASKS.csv #3015 (WA iron review) — the share of holes within `maxTiltDeg` of vertical (collar and every survey station; dip positive
 // down or negative down, either sign read as its size). -> 0..1 (0 with no hole)
+// TASKS.csv #4862 (Codex audit 23, GS-215) — a collar with no dip counted as vertical (Number(undefined) is NaN, which passed) and a null or blank
+// one as 0° (Number(null) is 0). A hole is now vertical only on a measured dip (its collar's or a survey station's) with none off vertical; with
+// no measured dip it is unknown, never vertical: the Downhole default and the flat search need positive evidence.
+const measuredDip = (v) => (typeof v === "number" ? (Number.isFinite(v) ? Math.abs(v) : null) : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Math.abs(Number(v)) : null);
+// -> { n, vertical, inclined, unknown } over the collars
+export function holeAttitudes(collars, survey, maxTiltDeg = 5) {
+  const lim = 90 - maxTiltDeg, off = new Set(), seen = new Set();
+  for (const s of survey || []) { const d = measuredDip(s?.dip); if (d == null) continue; seen.add(s.hole_id); if (d < lim) off.add(s.hole_id); }
+  const out = { n: 0, vertical: 0, inclined: 0, unknown: 0 };
+  for (const c of collars || []) {
+    out.n++;
+    const d = measuredDip(c?.dip);
+    if (off.has(c.hole_id) || (d != null && d < lim)) out.inclined++;
+    else if (d != null || seen.has(c.hole_id)) out.vertical++;
+    else out.unknown++;
+  }
+  return out;
+}
 export function verticalShare(collars, survey, maxTiltDeg = 5) {
-  const bad = new Set(), lim = 90 - maxTiltDeg;
-  for (const s of survey || []) { const d = Math.abs(Number(s?.dip)); if (Number.isFinite(d) && d < lim) bad.add(s.hole_id); }
-  let n = 0, v = 0;
-  for (const c of collars || []) { const d = Math.abs(Number(c?.dip)); n++; if ((!Number.isFinite(d) || d >= lim) && !bad.has(c.hole_id)) v++; }
-  return n ? v / n : 0;
+  const a = holeAttitudes(collars, survey, maxTiltDeg);
+  return a.n ? a.vertical / a.n : 0;
 }
 
 function randomSubsample(points, maxPoints, seed = 1) {

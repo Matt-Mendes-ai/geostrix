@@ -16681,5 +16681,6 @@
   " (unlimited)": " (بلا حد)",
   "Estimate {el} by inverse distance": "تقدير {el} بمقلوب المسافة",
   "Leave {el} out": "استبعاد {el}",
-  "Krige {el} anyway": "تطبيق الكريغينغ على {el} على أي حال"
+  "Krige {el} anyway": "تطبيق الكريغينغ على {el} على أي حال",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} من {total} ثقباً لحساب الأزواج، والثقوب الطويلة على مقاطع)"
 }
