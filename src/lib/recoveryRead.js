@@ -1,7 +1,24 @@
 // TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
 // The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
-import { autosaveRead, autosaveQuarantine } from "./desktop.js";
+import { AUTOSAVE_KEY } from "./desktop.js";
 import { FIELDS, fieldShapeOk, expandPayloadSliced } from "./projectFields.js";
+import { recoveryNote } from "./SaveRecoveredText.js";
+
+// The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
+// TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is
+async function autosaveQuarantine(opts) {
+  if (window.desktop?.autosaveQuarantine) return window.desktop.autosaveQuarantine(opts);
+  try { if (opts?.keep) localStorage.setItem(`${AUTOSAVE_KEY}-kept`, localStorage.getItem(AUTOSAVE_KEY)); else localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
+  return { ok: false };
+}
+async function autosaveRead() {
+  if (window.desktop) return window.desktop.autosaveRead();
+  try {
+    const content = localStorage.getItem(AUTOSAVE_KEY);
+    if (!content) return { ok: false };
+    return { ok: true, content, fallback: true };
+  } catch (err) { return { ok: false, error: err.message }; }
+}
 
 // What of a copy would come back empty, for the open project and every other tab in it (a tab with no project at all is left out).
 // -> { data, damaged: ["collars", "Other tab: survey", "Broken tab"] }
@@ -37,7 +54,7 @@ export async function readRecovery(checkProjectFile) {
     const bgNames = (data.backgroundTabs || []).map((t) => t.name);
     // TASKS.csv #686 — say when the copy was written by a NEWER GeoStrix (the banner shows it, and restore marks the tabs so Save
     // asks first, as opening a newer file does).
-    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept } : {}) };
+    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
     return aside();
   }

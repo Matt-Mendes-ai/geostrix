@@ -13654,7 +13654,7 @@
   "A view": "Uma vista",
   "More": "Mais",
   "More samples": "Mais exemplos",
-  "Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.": "Salve em outra pasta: o projeto não pôde ser salvo aqui.\n\n{error}\n\nSeu trabalho continua aberto. Um disco cheio, uma pasta sincronizada ou um antivírus podem bloquear o salvamento.",
+  "Save to another folder: the project was not saved.\n\n{error}\n\nYour work is still open. A full disk, synced folder or antivirus can block saving.": "Salve em outra pasta: o projeto não pôde ser salvo aqui.\n\n{error}\n\nSeu trabalho continua aberto. Um disco cheio, uma pasta sincronizada ou um antivírus podem bloquear o salvamento.",
   "Checks collars, surveys, assays and logs for problems that distort a model. It fixes nothing: correct the source and run it again.": "Verifica colares, levantamentos, análises e perfis em busca de problemas que distorcem um modelo. Não corrige nada: corrija a origem e execute de novo.",
   "The densities this project accepts (t/m³). A value outside is flagged and left out of the density mean the tonnages use; raise the top for massive sulphide.": "As densidades que este projeto aceita (t/m³). Um valor fora é marcado e deixado fora da densidade média das tonelagens; aumente o máximo para sulfeto maciço.",
   "Bends sharper than this are listed, one row per hole. Deviated holes bend 3–7° per 30 m; under 2° is not counted; 20° per 30 m (over 5°) is an error.": "Curvas mais fortes que isto são listadas, uma linha por furo. Furos desviados curvam 3–7° a cada 30 m; abaixo de 2° não conta; 20° a cada 30 m (acima de 5°) é um erro.",

@@ -374,11 +374,8 @@ export default function App() {
   const doSave = useCallback(async (opts) => {
     const res = await saveProject(opts); // #553 — opts.saveAs for Save As
     if (res.ok) { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1800); }
-    else if (res.inUse) askAlert(res.error); // TASKS.csv #4643
-    // TASKS.csv #4644 — the file was left as it was: Save As is the way on
-    else if (res.backupFailed) { if (await askConfirm(tr("No backup of {file}, so not saved. Save As?\n\n{error}", { file: String(res.filePath || "").split(/[\\/]/).pop(), error: res.error }))) return doSave({ saveAs: true }); }
-    // TASKS.csv #467 — say so when the file could not be written; the project stays open and unchanged.
-    else if (res.error) askAlert(tr("Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.", { error: res.error }));
+    // TASKS.csv #467 / #4643 / #4644 — say why it was not saved
+    else if (res.error || res.inUse) (await import("./lib/SaveRecoveredText.js")).saveFailed(res, () => doSave({ saveAs: true }));
   }, [saveProject]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
@@ -631,7 +628,7 @@ export default function App() {
             {recovery.otherTabs?.length ? tr(" plus {n} other tab(s) ({names})", { n: recovery.otherTabs.length, names: recoveryTabNames(recovery.otherTabs) }) : ""}{/* #3047 */}
             {recovery.autosavedAt ? tr(" (autosaved {when})", { when: timeAgo(recovery.autosavedAt) }) : ""}.
             {recovery.newer ? ` It was written by a newer GeoStrix (project format ${recovery.newer}); this version will ask before saving over anything that version added.` : ""}{/* #686 */}
-            {recovery.damaged ? ` ${tr("Unreadable, left empty: {list}.", { list: recovery.damaged.join(", ") })}` : ""}{recovery.kept ? ` ${tr("Original kept: {path}", { path: recovery.kept })}` : ""}{/* TASKS.csv #4645 */}
+            {recovery.note}{/* TASKS.csv #4645 */}
           </span>
           <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={doRestore}>{tr("Restore")}</button>
           <button className="gs-btn gs-btn--sm" onClick={doDiscardRecovery}>{tr("Discard…")}</button>

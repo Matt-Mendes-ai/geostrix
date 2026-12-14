@@ -9,6 +9,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { mount, fake, reset, answer, collar, activeTab, tabOf } from "./helpers/saveHarness.mjs";
 
+import { saveFailed } from "../src/lib/SaveRecoveredText.js";
+
 const { backupBeforeOverwrite } = createRequire(import.meta.url)("../electron/fileSafety.js");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
@@ -30,7 +32,13 @@ test("a project save says it is one and which files the other tabs hold; a refus
     // the main process found the chosen file in that list and wrote nothing
     await m.run(() => fake.pending.shift().resolve({ ok: false, inUse: true, filePath: "C:\\p\\a.geostrix.json" }), 80);
     const refused = await p.done;
-    assert.equal(refused.inUse, true); assert.match(refused.error, /^a\.geostrix\.json is open in another tab/);
+    assert.equal(refused.inUse, true);
+    const said = [], host = globalThis.__geostrixConfirm.host;
+    globalThis.__geostrixConfirm.host = (req) => { said.push(req.message); req.resolve(true); };
+    let again = 0;
+    await saveFailed(refused); await saveFailed({ backupFailed: true, filePath: "C:/p/x.geostrix.json", error: "ENOSPC" }, () => again++);
+    globalThis.__geostrixConfirm.host = host;
+    assert.match(said[0], /^a\.geostrix\.json is open in another tab/); assert.match(said[1], /^No backup of x\.geostrix\.json[\s\S]*ENOSPC/); assert.equal(again, 1, "yes runs Save As");
     assert.deepEqual([m.s.activeTabDirty, activeTab(m).filePath, m.s.project.name], [true, undefined, "Untitled project"]);
     assert.equal(tabOf(m, a).filePath, "C:/p/A.geostrix.json"); assert.equal(fake.clears, 1, "only A's own save");
     // the next save to its own file: marked as a project too
@@ -79,8 +87,7 @@ test("the main process refuses a path another tab holds before writing, and writ
   assert.match(save, /const isProject = !!project \|\| /, "a locked project of any name keeps its complete copy");
 });
 
-test("the app says both, and offers Save As after a failed backup", () => {
-  const app = read("src/App.jsx");
-  assert.match(app, /res\.inUse\) askAlert\(res\.error\)/);
-  assert.match(app, /res\.backupFailed\) \{ if \(await askConfirm\(tr\([\s\S]{0,200}\)\)\) return doSave\(\{ saveAs: true \}\)/);
+test("the app and the error screen hand a refused save to the same words", () => {
+  assert.match(read("src/App.jsx"), /res\.error \|\| res\.inUse\) \(await import\("\.\/lib\/SaveRecoveredText\.js"\)\)\.saveFailed\(res, \(\) => doSave\(\{ saveAs: true \}\)\);/);
+  assert.match(read("src/components/ErrorBoundary.jsx"), /r\?\.inUse\) \(await import\("\.\.\/lib\/SaveRecoveredText\.js"\)\)\.saveFailed\(r\)/);
 });

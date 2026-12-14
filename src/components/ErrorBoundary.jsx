@@ -46,7 +46,7 @@ ${info?.componentStack || ""}`.slice(0, 6000) }); if (list.length > 50) list.spl
           <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 12, wordBreak: "break-word" }}>{String(this.state.error?.message || this.state.error)}</div>
           <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 14 }}>{tr("Your project is still open and nothing has been lost. Saving now is a good idea.")}</div>
           {this.props.onSave && (
-            <button onClick={async () => { const r = await this.props.onSave(); if (r && !r.ok && r.error) askAlert(tr("The project could not be saved: {error}", { error: r.error })); /* #467 */ }} className="gs-btn" style={{ marginRight: 10 }}>{tr("Save project…")}</button>
+            <button onClick={async () => { const r = await this.props.onSave(); if (r?.inUse) (await import("../lib/SaveRecoveredText.js")).saveFailed(r); else if (r && !r.ok && r.error) askAlert(tr("The project could not be saved: {error}", { error: r.error })); /* #467 */ }} className="gs-btn" style={{ marginRight: 10 }}>{tr("Save project…")}</button>
           )}
           <button onClick={() => { this.setState({ error: null }); this.props.onClose?.(); }} className="gs-btn">
             {this.props.scope === "modal" ? tr("Close") : tr("Try again")}

@@ -13654,7 +13654,7 @@
   "A view": "عرض",
   "More": "المزيد",
   "More samples": "المزيد من الأمثلة",
-  "Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.": "احفظ في مجلد آخر: تعذّر حفظ المشروع هنا.\n\n{error}\n\nعملك ما زال مفتوحاً. قد يمنع الحفظَ قرصٌ ممتلئ أو مجلد متزامن أو برنامج مكافحة فيروسات.",
+  "Save to another folder: the project was not saved.\n\n{error}\n\nYour work is still open. A full disk, synced folder or antivirus can block saving.": "احفظ في مجلد آخر: تعذّر حفظ المشروع هنا.\n\n{error}\n\nعملك ما زال مفتوحاً. قد يمنع الحفظَ قرصٌ ممتلئ أو مجلد متزامن أو برنامج مكافحة فيروسات.",
   "Checks collars, surveys, assays and logs for problems that distort a model. It fixes nothing: correct the source and run it again.": "يفحص الفوهات والمسوحات والتحاليل والسجلات بحثاً عن مشكلات تشوّه النموذج. لا يصحّح شيئاً: صحّح المصدر وأعد التشغيل.",
   "The densities this project accepts (t/m³). A value outside is flagged and left out of the density mean the tonnages use; raise the top for massive sulphide.": "الكثافات التي يقبلها هذا المشروع (طن/م³). تُعلَّم القيمة الخارجة عنها وتُستبعد من متوسط الكثافة في الحمولات؛ ارفع الحد الأعلى للكبريتيد الكتلي.",
   "Bends sharper than this are listed, one row per hole. Deviated holes bend 3–7° per 30 m; under 2° is not counted; 20° per 30 m (over 5°) is an error.": "تُدرج الانحناءات الأشد من هذا، صفاً لكل ثقب. تنحني الثقوب المنحرفة 3–7° لكل 30 م؛ لا يُحتسب ما دون 2°؛ و20° لكل 30 م (فوق 5°) خطأ.",

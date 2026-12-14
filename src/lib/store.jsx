@@ -34,7 +34,7 @@ import { rowsOf, isTable } from "./rowTable.js"; import { publishedLayers, inter
 import { noteRemovedLayers, releaseUnheld, noteRemovedItems, releaseUnheldItems, noteClosedTabs, releaseClosedTabs } from "./mapLayerRelease.js"; // TASKS.csv #2824; the others: #3881
 import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 follow-up — callbacks that keep only the current render's scope (the file says why)
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
-import { saveFile, saveFileTo, openFile, autosaveWrite, autosaveWriteParts /* #1975 */, autosaveClear, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
+import { saveFile, saveFileTo, openFile, autosaveClear, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
@@ -1388,7 +1388,6 @@ export function StoreProvider({ children }) {
       // strip Electron's IPC wrapper ("Error invoking remote method 'save-file': Error: ...") so the user sees the OS message
       return { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "") };
     }
-    if (res.inUse) res = { ...res, error: tr("{file} is open in another tab: not saved.", { file: String(res.filePath || "").split(/[\\/]/).pop() }) };
     if (res.ok) { wrote = res.filePath || null; savedInto(tabId, taken, res.filePath, keptTitle); }
     return res;
     } finally { done(wrote || earlier); }
@@ -1747,22 +1746,11 @@ export function StoreProvider({ children }) {
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
-      // TASKS.csv #3619 / #4646 — the status bar says when the copy was written, or that it was not; a failed write is tried again next tick
-      const say = (detail) => { try { window.dispatchEvent(new CustomEvent("geostrix:autosaved", { detail })); } catch { /* no window */ } };
-      const resend = () => { autosaveSentRef.current = new Map(); lastAutosaveSigRef.current = []; };
-      const failed = (error) => { resend(); say({ at: null, failed: true, error: String(error || "") }); };
-      projectPartsSliced(payload, { activeDirty: activeWorth }).then((parts) => {
+      projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
         parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)]); // #3638
-        // only the parts whose text changed cross to the main process, which keeps the rest and writes the file (#1975)
-        const sent = autosaveSentRef.current, changed = {};
-        for (const [k, j] of parts) if (sent.get(k) !== j) changed[k] = j;
-        return autosaveWriteParts({ order: parts.map((p) => p[0]), changed, reset: sent.size === 0 }).then(async (r) => {
-          if (r?.ok) { autosaveSentRef.current = new Map(parts); say({ at: Date.now() }); return; }
-          if (r?.unsupported) { const w = await autosaveWrite(joinParts(parts)); if (w?.ok) say({ at: Date.now() }); else failed(w?.error); return; } // the browser build: one write
-          if (r?.missing) resend(); // the main process no longer holds a part: everything next tick
-          else failed(r?.error);
-        });
-      }).catch((err) => failed(err?.message || err)).finally(() => { autosaveBuildingRef.current = false; });
+        await (await import("./autosaveSend.js")).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef); // #1975 / #4646
+      }).catch(async (err) => (await import("./autosaveSend.js")).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
+        .finally(() => { autosaveBuildingRef.current = false; });
     }, AUTOSAVE_INTERVAL_MS);
     return () => clearInterval(id);
   }, []);

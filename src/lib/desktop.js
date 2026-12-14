@@ -152,7 +152,7 @@ export function onSectionContacts(cb) {
 // (fine here — this is GeoStrix's own app code, not a claude.ai artifact, and it's the same kind of
 // "small local state that survives a reload" job sessionStorage already does for the section pop-out
 // above, just needing to survive a full app restart instead of one tab's lifetime).
-const AUTOSAVE_KEY = "geox-autosave";
+export const AUTOSAVE_KEY = "geox-autosave"; // the two calls that read the copy are in recoveryRead.js, loaded on use (#476)
 // TASKS.csv #1975 — only the changed top-level parts of the autosave cross to the main process (see electron/main.js)
 export async function autosaveWriteParts(parts) {
   if (d?.autosaveWriteParts) return d.autosaveWriteParts(parts);
@@ -164,20 +164,6 @@ export async function autosaveWrite(content) {
   catch (err) { return { ok: false, error: err.message }; }
 }
 // TASKS.csv #475 — move an unreadable autosave aside (desktop); the browser fallback just drops it.
-// TASKS.csv #4645 — opts.keep: a copy goes aside and the autosave stays where it is
-export async function autosaveQuarantine(opts) {
-  if (d && d.autosaveQuarantine) return d.autosaveQuarantine(opts);
-  try { if (opts?.keep) localStorage.setItem(`${AUTOSAVE_KEY}-kept`, localStorage.getItem(AUTOSAVE_KEY)); else localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
-  return { ok: false };
-}
-export async function autosaveRead() {
-  if (d) return d.autosaveRead();
-  try {
-    const content = localStorage.getItem(AUTOSAVE_KEY);
-    if (!content) return { ok: false };
-    return { ok: true, content, fallback: true };
-  } catch (err) { return { ok: false, error: err.message }; }
-}
 // User-reported bug: closing the app with unsaved changes didn't work at all — no dialog, no
 // feedback, only killable via Task Manager. Root cause was App.jsx's beforeunload handler: the
 // standard e.preventDefault() pattern shows a real "leave site?" dialog in an actual browser, but
