@@ -33,6 +33,7 @@ export function makeTextSprite(text, { color = "#1a2028", bg = "rgba(255,255,255
   draw();
   if (document.fonts && !document.fonts.check(LABEL_FONT)) document.fonts.load(LABEL_FONT).then(() => { if (material.map) draw(); }).catch(() => {});
   const sprite = new THREE.Sprite(material);
+  sprite.userData.ownsMap = true; // TASKS.csv #4779 — its own canvas texture: released with the sprite (disposeGroup.js)
   sprite.center.set(0.5, -0.35); // #379 — sit just above the collar on screen at any zoom, not on top of it
   sprite.renderOrder = 999; // draw after (on top of) opaque geometry — depthTest:false already ignores occlusion, this just keeps draw order consistent across sprites
   return sprite;
