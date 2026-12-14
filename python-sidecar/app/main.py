@@ -879,9 +879,10 @@ def job_result(job_id: str, binary: int = 0):
 @app.post("/v1/jobs/{job_id}/cancel")
 def job_cancel(job_id: str):
     from app.jobs import manager
-    if not manager.cancel(job_id):
+    state = manager.cancel(job_id)
+    if state is None:
         raise HTTPException(404, "No such job.")
-    return {"cancelled": True}
+    return {"cancelled": state == "cancelled", "state": state}  # #4652 — a job that finished first says so
 
 
 # TASKS.csv #406 — the general /interpolate endpoint (full RBF, up to 50,000 points with no neighbour

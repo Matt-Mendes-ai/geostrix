@@ -634,6 +634,7 @@ export function createModellingRuns(ctx, mcRef) {
       : verts);
     let ensembleBase = null; // TASKS.csv #52 (a)
     const nonFinite = []; // TASKS.csv #314
+    const badFaces = []; // TASKS.csv #4636 — triangles whose vertex numbers are not in the surface's vertex list
     const reachNotes = []; // TASKS.csv #1335
     const folds = []; // TASKS.csv #2058 — contact surfaces of this run that fold back over themselves
     const orderSurfs = []; // TASKS.csv #2376 — the stack's surfaces as drawn, youngest first, for the order check below
@@ -645,10 +646,13 @@ export function createModellingRuns(ctx, mcRef) {
       // TASKS.csv #3238 — a surface back with vertices but no triangles was named in 'Added … surfaces' and added nothing, with no notice: said like the other no-mesh cases
       if (!surf.faces?.length) { missing.push(`${spec.label} (GemPy returned vertices but no triangles)`); return; }
       // TASKS.csv #314 — NaN from GemPy arrives as null with HTTP 200: drop what touches it, and say so.
+      // TASKS.csv #4636 — and drop triangles whose vertex numbers are not in the list (the cleaned faces were used only when a vertex was bad)
       const clean = sanitizeMesh(surf.vertices, surf.faces);
-      if (clean.badVertices) {
+      if (clean.badVertices || clean.droppedFaces) {
         if (!clean.vertices.length) { missing.push(`${spec.label} (GemPy returned no finite vertices)`); return; }
-        nonFinite.push(`${spec.label}: ${clean.badVertices} of ${surf.vertices.length} vertices were not numbers, ${clean.droppedFaces} triangle(s) removed`);
+        if (!clean.faces.length) { missing.push(`${spec.label} (GemPy returned no usable triangles)`); return; }
+        if (clean.badVertices) nonFinite.push(`${spec.label}: ${clean.badVertices} of ${surf.vertices.length} vertices were not numbers, ${clean.droppedFaces} triangle(s) removed`);
+        else badFaces.push(`${spec.label}: ${clean.invalidFaces} of ${surf.faces.length} triangle(s)`);
         surf = { ...surf, vertices: clean.vertices, faces: clean.faces };
       }
       const apiVerts = unwarpVerts(surf.vertices);
@@ -826,6 +830,7 @@ export function createModellingRuns(ctx, mcRef) {
     else if (ground.why === "underground") setNotices((p) => [...p, notice("No terrain is loaded and the collars look drilled from underground, so nothing was cut at the ground: the surfaces may run above it.")]);
     { const tall = boxTallerThanDrilling(extent, traces); if (tall) setNotices((p) => [...p, notice("The model box is {r} times as tall as the drilling in it ({box} m against {drill} m), so most of each unit volume is rock no hole reached.", { r: tall.ratio.toFixed(1), box: Math.round(tall.boxM), drill: Math.round(tall.drillM) })]); }
     if (nonFinite.length) setNotices((p) => [...p, notice("GemPy returned some invalid (NaN) vertices — the surface is shown without the triangles that used them, so it may have holes: {nonFinite}. Usually too few points / orientations for the extent or resolution.", { nonFinite: nonFinite.join("; ") })]); // #314
+    if (badFaces.length) setNotices((p) => [...p, notice("GemPy returned triangles that point at missing vertices; they were left out: {badFaces}.", { badFaces: badFaces.join("; ") })]); // #4636
     // TASKS.csv #356 — model vs logs, and unit volumes, from the lithology block. Every logged interval of a
     // modelled unit (by its code / group codes) is sampled at its midpoint in the model; the report says
     // what share of the logged metres the model puts in the same unit, per unit and the worst holes.

@@ -16614,6 +16614,7 @@
   "A point survey to grid": "Um levantamento pontual para gerar grade",
   "needs {str}": "precisa de {str}",
   "A row with no density at all is weighted by volume and has no tonnes.": "Uma linha sem nenhuma densidade é ponderada por volume e não tem toneladas.",
+  "GemPy returned triangles that point at missing vertices; they were left out: {badFaces}.": "O GemPy retornou triângulos que apontam para vértices inexistentes; foram omitidos: {badFaces}.",
   "Control points coincide.": "Os pontos de controle coincidem.",
   "Tie ignored: points coincide.": "Amarração ignorada: os pontos coincidem.",
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "Amarração da grade local ignorada (os pontos coincidem): corrija em Mapas › SRC do projeto.",

@@ -16,12 +16,14 @@ start-up and idle footprint are unchanged for users who never run an inversion.
 import ctypes
 import multiprocessing as mp
 import os
+import pickle
 import queue
 import sys
 import threading
 import time
 import traceback
 import uuid
+from collections import OrderedDict
 
 # TASKS.csv #3124 (Matt's decision 2026-11-12, "keep warm a few minutes"; measured in #2955: a 1,701-station equivalent-source grid spent 19-24 s
 # importing Harmonica / Verde and 3-4 s fitting) — the gridding jobs (kind "pfields": equivalent sources, Euler, spline, gravity reductions)
@@ -32,6 +34,13 @@ import uuid
 WARM_KINDS = {"pfields", "implicit"}
 WARM_IDLE_S = float(os.environ.get("GEOSTRIX_WARM_IDLE_S", "180"))
 WARM_MARGIN_S = min(15.0, WARM_IDLE_S / 3)  # the parent reuses a warm worker only while it is clearly still waiting
+
+
+# #4654 — once the next job starts, a finished one still answers: its result waits to be collected for KEEP_TTL_S, pickled (about a quarter of
+# the lists' memory), at most KEEP_JOBS jobs and KEEP_BYTES together. The newest is kept even when it alone is larger than that.
+KEEP_TTL_S = 900.0
+KEEP_JOBS = 8
+KEEP_BYTES = 200_000_000
 
 
 def total_ram_bytes():
@@ -158,7 +167,10 @@ def _run_once(kind, req, q, cap, warm=False):
 class JobManager:
     def __init__(self):
         self._lock = threading.Lock()
+        self._settle = threading.Lock()  # #4652 — a job leaves "running" once: finish and cancel take this
         self._job = None
+        self._kept = OrderedDict()  # #4654 — id -> a finished job the current one replaced
+        self._kept_lock = threading.Lock()
         self._warm = None  # #3124 — { kind, proc, queue, inbox, idleSince } of a gridding worker waiting for its next job
 
     def busy(self):
@@ -191,6 +203,7 @@ class JobManager:
                     self._warm = {"kind": kind, "proc": proc, "queue": q, "inbox": inbox, "idleSince": None}
             job = {"id": uuid.uuid4().hex[:12], "kind": kind, "state": "running", "startedAt": time.time(),
                    "progress": {"stage": "starting"}, "history": [], "result": None, "error": None, "proc": proc, "queue": q}
+            self._keep(self._job)  # #4654 — before it is replaced, so its id never stops answering
             self._job = job
             threading.Thread(target=self._drain, args=(job,), daemon=True).start()
             return job["id"]
@@ -223,9 +236,10 @@ class JobManager:
                             self._apply(job, q.get_nowait())
                     except queue.Empty:
                         pass
-                    if job["state"] == "running":
-                        job["state"] = "failed"
-                        job["error"] = f"The {'modelling' if job['kind'] == 'implicit' else 'inversion'} process exited unexpectedly (exit code {proc.exitcode}). It may have run out of memory."
+                    with self._settle:
+                        if job["state"] == "running":
+                            job["state"] = "failed"
+                            job["error"] = f"The {'modelling' if job['kind'] == 'implicit' else 'inversion'} process exited unexpectedly (exit code {proc.exitcode}). It may have run out of memory."
                     return
                 continue
             self._apply(job, msg)
@@ -236,6 +250,11 @@ class JobManager:
                 return
 
     def _apply(self, job, msg):
+        with self._settle:
+            if job["state"] == "running":  # #4652 — after a cancel (or a finish) a late message is dropped
+                self._take(job, msg)
+
+    def _take(self, job, msg):
         if msg[0] == "progress":
             ev = msg[1]
             job["progress"] = ev
@@ -249,25 +268,71 @@ class JobManager:
             job["trace"] = msg[2]
             job["state"] = "failed"
 
-    def status(self, job_id):
+    def _keep(self, job):
+        if not job or job.get("collected"):
+            return
+        rec = {k: job[k] for k in ("id", "kind", "state", "startedAt", "progress", "history", "error")}
+        rec["blob"] = pickle.dumps(job["result"], pickle.HIGHEST_PROTOCOL) if job["state"] == "done" else b""
+        rec["until"] = time.time() + KEEP_TTL_S
+        with self._kept_lock:
+            self._kept[rec["id"]] = rec
+            self._trim()
+        t = threading.Timer(KEEP_TTL_S + 1, self._purge)  # the memory goes back even if nobody asks again
+        t.daemon = True
+        t.start()
+
+    def _trim(self):  # with _kept_lock held
+        now = time.time()
+        for k in [k for k, r in self._kept.items() if r["until"] <= now]:
+            del self._kept[k]
+        while len(self._kept) > 1 and (len(self._kept) > KEEP_JOBS or sum(len(r["blob"]) for r in self._kept.values()) > KEEP_BYTES):
+            self._kept.popitem(last=False)
+
+    def _purge(self):
+        with self._kept_lock:
+            self._trim()
+
+    def _find(self, job_id):
         j = self._job
-        if not j or j["id"] != job_id:
+        if j and j["id"] == job_id:
+            return j
+        with self._kept_lock:
+            self._trim()
+            return self._kept.get(job_id)
+
+    def status(self, job_id):
+        j = self._find(job_id)
+        if not j:
             return None
         return {"id": j["id"], "kind": j["kind"], "state": j["state"], "progress": j["progress"],
                 "history": j["history"], "error": j["error"], "elapsed": time.time() - j["startedAt"]}
 
     def result(self, job_id):
         j = self._job
-        if not j or j["id"] != job_id or j["state"] != "done":
-            return None
-        return j["result"]
+        if j and j["id"] == job_id:
+            if j["state"] != "done":
+                return None
+            j["collected"] = True
+            return j["result"]
+        with self._kept_lock:  # #4654 — an earlier job: handed over once, then released
+            self._trim()
+            rec = self._kept.get(job_id)
+            if not rec or rec["state"] != "done":
+                return None
+            del self._kept[job_id]
+        return pickle.loads(rec["blob"])
 
     def cancel(self, job_id):
+        """The job's state afterwards: "cancelled", or "done" / "failed" when it had already finished (#4652); None for an unknown id."""
         j = self._job
         if not j or j["id"] != job_id:
-            return False
-        if j["state"] == "running":
-            j["state"] = "cancelled"
+            kept = self._find(job_id)
+            return kept["state"] if kept else None
+        with self._settle:
+            won = j["state"] == "running"
+            if won:
+                j["state"] = "cancelled"
+        if won:  # the kill is outside the lock: it can take seconds
             p = j["proc"]
             if self._warm and self._warm["proc"] is p:
                 self._warm = None  # #3124 — a cancelled warm worker is not reused
@@ -275,7 +340,7 @@ class JobManager:
             p.join(5)
             if p.is_alive():
                 p.kill()
-        return True
+        return j["state"]
 
 
 manager = JobManager()

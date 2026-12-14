@@ -712,6 +712,14 @@ export async function startSidecarJob(jobKind, request) {
   }
   return res;
 }
+// #4655 — one poll's wait: a second, or until the signal aborts. The listener goes with the wait.
+function pollWait(signal) {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(t); signal?.removeEventListener?.("abort", done); resolve(); };
+    const t = setTimeout(done, 1000);
+    signal?.addEventListener?.("abort", done, { once: true });
+  });
+}
 // Poll misses tolerated before a loop gives up (a busy machine can miss one 10 s status call).
 export const JOB_POLL_MAX_MISSES = 5;
 
@@ -727,12 +735,14 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
   const start = await startSidecarJob(kind, request);
   if (!start.ok) return { ok: false, error: start.status === 400 && /jobKind/i.test(start.error || "") ? tr("This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.") : start.error };
   const id = start.data.id;
+  const stopped = () => ({ ok: false, cancelled: true, error: tr("Cancelled.") });
   let misses = 0;
   for (;;) {
-    if (signal?.aborted) { await sidecarCancelJob(id); return { ok: false, cancelled: true, error: tr("Cancelled.") }; }
-    await new Promise((resolve) => { const t = setTimeout(resolve, 1000); signal?.addEventListener?.("abort", () => { clearTimeout(t); resolve(); }, { once: true }); });
+    if (signal?.aborted) { await sidecarCancelJob(id); return stopped(); }
+    await pollWait(signal);
     if (signal?.aborted) continue;
     const st = await sidecarJobStatus(id);
+    if (signal?.aborted) continue; // #4653 — cancelled while that was in flight: the top of the loop answers
     if (!st.ok) {
       if (++misses < JOB_POLL_MAX_MISSES) continue;
       await abandonSidecarJob(id);
@@ -741,10 +751,11 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
     misses = 0;
     if (st.data.progress) onProgress?.(st.data.progress);
     if (st.data.state === "done") break;
-    if (st.data.state === "cancelled") return { ok: false, cancelled: true, error: tr("Cancelled.") };
+    if (st.data.state === "cancelled") return stopped();
     if (st.data.state === "failed") return { ok: false, error: st.data.error || tr("The job failed.") };
   }
-  return sidecarJobResult(id);
+  const r = await sidecarJobResult(id);
+  return signal?.aborted ? stopped() : r; // #4653
 }
 
 export async function pythonHealth() {
@@ -814,12 +825,10 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
   for (;;) {
     if (cancelled()) { await sidecarCancelJob(id); return { ok: false, cancelled: true, error: "Cancelled." }; }
     if (Date.now() > deadline) { await sidecarCancelJob(id); return { ok: false, error: "Stopped after 15 minutes. Try a coarser resolution or fewer points/orientations." }; }
-    await new Promise((resolve) => {
-      const t = setTimeout(resolve, 1000);
-      opts.signal?.addEventListener?.("abort", () => { clearTimeout(t); resolve(); }, { once: true });
-    });
+    await pollWait(opts.signal);
     if (cancelled()) continue;
     const st = await sidecarJobStatus(id);
+    if (cancelled()) continue; // #4653
     if (!st.ok) {
       if (++misses < JOB_POLL_MAX_MISSES) continue;
       const c = await abandonSidecarJob(id); // #515 — never leave it holding the engine
@@ -831,6 +840,7 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
     if (st.data.state === "failed") return { ok: false, error: st.data.error || "The modelling job failed." };
   }
   const r = await sidecarJobResult(id);
+  if (cancelled()) return { ok: false, cancelled: true, error: "Cancelled." }; // #4653
   if (!r.ok) return { ok: false, error: r.error };
   const data = r.data;
   return { ok: true, surfaces: data.surfaces, rangeUsed: data.range_used, rangeDefault: data.range_default, cO: data.c_o, block: data.block || null, orientationsDeduplicated: data.orientations_deduplicated ?? null, precision: data.precision ?? null, evaluated: data.evaluated ?? null, surfaceDetail: data.surface_detail ?? null, faultOffsets: data.fault_offsets ?? null /* #1054 */ }; // #512; precision: #767
