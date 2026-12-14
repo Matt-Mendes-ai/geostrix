@@ -733,6 +733,7 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
     await new Promise((resolve) => { const t = setTimeout(resolve, 1000); signal?.addEventListener?.("abort", () => { clearTimeout(t); resolve(); }, { once: true }); });
     if (signal?.aborted) continue;
     const st = await sidecarJobStatus(id);
+    if (signal?.aborted) continue; // #4653 — cancelled while that was in flight: the top of the loop answers
     if (!st.ok) {
       if (++misses < JOB_POLL_MAX_MISSES) continue;
       await abandonSidecarJob(id);
@@ -744,7 +745,8 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
     if (st.data.state === "cancelled") return { ok: false, cancelled: true, error: tr("Cancelled.") };
     if (st.data.state === "failed") return { ok: false, error: st.data.error || tr("The job failed.") };
   }
-  return sidecarJobResult(id);
+  const r = await sidecarJobResult(id);
+  return signal?.aborted ? { ok: false, cancelled: true, error: tr("Cancelled.") } : r; // #4653
 }
 
 export async function pythonHealth() {
@@ -820,6 +822,7 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
     });
     if (cancelled()) continue;
     const st = await sidecarJobStatus(id);
+    if (cancelled()) continue; // #4653
     if (!st.ok) {
       if (++misses < JOB_POLL_MAX_MISSES) continue;
       const c = await abandonSidecarJob(id); // #515 — never leave it holding the engine
@@ -831,6 +834,7 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
     if (st.data.state === "failed") return { ok: false, error: st.data.error || "The modelling job failed." };
   }
   const r = await sidecarJobResult(id);
+  if (cancelled()) return { ok: false, cancelled: true, error: "Cancelled." }; // #4653
   if (!r.ok) return { ok: false, error: r.error };
   const data = r.data;
   return { ok: true, surfaces: data.surfaces, rangeUsed: data.range_used, rangeDefault: data.range_default, cO: data.c_o, block: data.block || null, orientationsDeduplicated: data.orientations_deduplicated ?? null, precision: data.precision ?? null, evaluated: data.evaluated ?? null, surfaceDetail: data.surface_detail ?? null, faultOffsets: data.fault_offsets ?? null /* #1054 */ }; // #512; precision: #767
