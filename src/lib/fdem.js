@@ -218,9 +218,17 @@ export const MAX_MODEL_POINTS = 100000;
 export function modelPoints(stations, result, { pick = null, src = "FDEM 1D", aboveDoi = true, maxPoints = MAX_MODEL_POINTS } = {}) {
   const all = modelPointsAll(stations, result, { pick, src, aboveDoi });
   if (all.rows.length <= maxPoints) return { ...all, every: 1 };
-  const every = Math.ceil(all.rows.length / maxPoints);
-  const rows = all.rows.filter((r) => r._j % every === 0);
-  return { rows, noZ: all.noZ, every };
+  // TASKS.csv #4960 — every Nth of the soundings that HAVE points (by file index, those could all fall between: nothing left), N raised until
+  // they fit; a cap below one sounding keeps the top of the first
+  const by = new Map();
+  for (const r of all.rows) (by.get(r._j) || by.set(r._j, []).get(r._j)).push(r);
+  const list = [...by.values()];
+  let every = Math.ceil(all.rows.length / maxPoints), kept = [];
+  for (;; every++) {
+    kept = list.filter((_, k) => k % every === 0);
+    if (kept.length === 1 || kept.reduce((s, q) => s + q.length, 0) <= maxPoints) break;
+  }
+  return { rows: kept.flat().slice(0, maxPoints), noZ: all.noZ, every };
 }
 function modelPointsAll(stations, result, { pick, src, aboveDoi }) {
   const N = result.thick.length + 1;

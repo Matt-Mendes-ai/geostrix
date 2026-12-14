@@ -101,7 +101,7 @@ test("the models as points at depth: each layer's middle below the ground, cut a
   assert.equal(modelPoints(st, result, { aboveDoi: false }).rows.filter((r) => r.x === 1).length, 3, "all layers when asked");
   const thin = modelPoints(st, result, { aboveDoi: false, maxPoints: 4 });
   assert.equal(thin.every, 2);
-  assert.deepEqual([...new Set(thin.rows.map((r) => r.x))], [1, 3], "whole soundings, every 2nd");
+  assert.deepEqual([...new Set(thin.rows.map((r) => r.x))], [1], "whole soundings, every 2nd of those with points, within the cap (#4960)");
   assert.ok(!Object.keys(thin.rows[0]).includes("_j"), "the thinning index is not saved");
 });
 
