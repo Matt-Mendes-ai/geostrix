@@ -7,6 +7,7 @@ import { crsCodesForCollars } from "../lib/crsForCollars.js"; // TASKS.csv #2243
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { useStore } from "../lib/store.jsx"; // #1469 — the project CRS first
 import { rankCrs, crsShortList } from "../lib/crsSearch.js"; // #1469; crsShortList: #4100
+import { tieInvertible } from "../lib/localGrid.js"; // TASKS.csv #4633
 
 const MAX_SHOWN = 60;
 const CrsWorldMap = React.lazy(() => import("./CrsWorldMap.jsx")); // #1330
@@ -29,7 +30,7 @@ export default function CrsPicker({ value, onChange, label, height = 190, hideMa
   const tie = !crsSet ? store?.project?.localGrid?.tie : null;
   const nearby = useMemo(() => {
     if (crsSet && projectEpsg) return crsCodesForCollars(collars || [], projectEpsg); // #2969 — the centre's zone, then the zones of the westmost / eastmost collars
-    if (tie?.epsg && [tie.a, tie.b, tie.tx, tie.ty].every(Number.isFinite)) {
+    if (tieInvertible(tie)) { // #4633: not a scale-0 tie (every collar on one place)
       const world = (collars || []).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y)).map((q) => ({ x: tie.a * q.x - tie.b * q.y + tie.tx, y: tie.b * q.x + tie.a * q.y + tie.ty }));
       return [Number(tie.epsg), ...(world.length ? crsCodesForCollars(world, tie.epsg) : [])];
     }

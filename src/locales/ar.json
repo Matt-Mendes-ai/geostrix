@@ -16610,5 +16610,8 @@
   "Profiles down each hole": "مقاطع على طول كل ثقب",
   "Conductivity with depth": "الموصلية مع العمق",
   "A point survey to grid": "مسح نقطي للتشبيك",
-  "needs {str}": "يحتاج إلى {str}"
+  "needs {str}": "يحتاج إلى {str}",
+  "The control points coincide in the CRS.": "نقاط الضبط متطابقة في نظام الإحداثيات.",
+  "The saved tie is not used: every point lands in one place.": "الربط المحفوظ غير مستخدم: كل النقاط تقع في مكان واحد.",
+  "The local grid's tie is not used: every point lands in one place. Fix it in Maps › Project CRS.": "ربط الشبكة المحلية غير مستخدم: كل النقاط تقع في مكان واحد. صحّحه في الخرائط › نظام إحداثيات المشروع."
 }

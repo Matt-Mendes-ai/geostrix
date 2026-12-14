@@ -11,6 +11,18 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 // Pure: no UI, no three.js.
 
 export const FEET = 0.3048;
+// TASKS.csv #4633 — the smallest scale a tie may have (CRS metres per local unit): below it the similarity has no usable inverse. Real
+// grids are near 1 (metres) or 0.3048 (feet); 1e-9 only refuses a collapse.
+export const MIN_TIE_SCALE = 1e-9;
+// TASKS.csv #4633 (audit GS-13) — a tie can be used only when it has an inverse: finite terms and a scale above MIN_TIE_SCALE. A tie fitted
+// from control points that coincide in the CRS had scale 0 (every local point on one place) and was saved, read back and used on import.
+export const tieInvertible = (t) => !!t && Number(t.epsg) > 0 && [t.a, t.b, t.tx, t.ty].every(Number.isFinite) && Math.hypot(t.a, t.b) > MIN_TIE_SCALE;
+// TASKS.csv #4633 — a stored tie that cannot be used (saved before the check, or edited): said on opening and in the panel, which keeps its
+// control points for the user to fix; null when there is none or it is fine
+export function singularTieOf(project) {
+  const t = project?.crsSet === false ? project?.localGrid?.tie : null;
+  return t && !tieInvertible(t) ? t : null;
+}
 
 // pairs: [{ lx, ly, wx, wy }] (local and world coordinates of the same point). Least squares for
 //   wx = a*lx - b*ly + tx,   wy = b*lx + a*ly + ty     (a = s cos t, b = s sin t)
@@ -30,7 +42,9 @@ export function fitSimilarity(pairs) {
   });
   if (!(sxx > 0)) throw new Error(tr("The control points coincide on the local grid — they must be at different places."));
   const a = num_a / sxx, b = num_b / sxx;
-  const t = { a, b, tx: mwx - (a * mlx - b * mly), ty: mwy - (b * mlx + a * mly) };
+  // TASKS.csv #4633 (audit GS-13) — CRS coordinates that coincide gave scale 0: every local point on one place, no inverse
+  if (!(Math.hypot(a, b) > MIN_TIE_SCALE)) throw new Error(tr("The control points coincide in the CRS."));
+  const t ={ a, b, tx: mwx - (a * mlx - b * mly), ty: mwy - (b * mlx + a * mly) };
   const res = P.map((p) => { const w = applySimilarity(t, p.lx, p.ly); return Math.hypot(w.x - p.wx, w.y - p.wy); });
   return {
     ...t,

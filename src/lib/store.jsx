@@ -17,6 +17,7 @@ import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } fr
 import * as holeEditLib from "./holeEdit.js"; // TASKS.csv #3681
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
+import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
 import { emptyStack } from "./stratStack.js"; // TASKS.csv #4025
 import { emptyGuide, guideSetters } from "./modelGuide.js"; // TASKS.csv #4032
@@ -1556,7 +1557,7 @@ export function StoreProvider({ children }) {
       // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
       // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
       clearUndoHistory();
-      return { ok: true, dropped: lastDroppedFieldsRef.current }; // #1262
+      return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
     } catch (err) {
       return { ok: false, error: err.message };
     }
