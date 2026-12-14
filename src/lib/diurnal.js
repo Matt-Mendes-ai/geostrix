@@ -159,11 +159,13 @@ export function diurnalCorrect(times, raw, bases, { datum = null, maxGapSec = 60
 // When NO rover time falls inside the base coverage, the usual cause is a clock difference (a GPS rover logging UTC,
 // a base set to local time). Returns the whole-hour shift (−12..+12) that would cover the most rover readings, or
 // null when none helps — offered to the user as a suggestion, never applied silently. roverUtcOffsetH (#4929): on the clocks the stated offsets
-// already align, so an hour they account for is not suggested again.
-export function suggestClockShift(times, bases, roverUtcOffsetH = null) {
+// already align, so an hour they account for is not suggested again. TASKS.csv #4937 (Codex audit 29, GS-289) — a time counts only where the
+// correction can use it (baseAt: inside a base's recording AND not in a gap over maxGapSec): a 09:10 reading was offered +1 h onto 10:10, inside
+// a 59-minute gap, where the correction then gives nothing.
+export function suggestClockShift(times, bases, roverUtcOffsetH = null, maxGapSec = 60) {
   const ts = times.filter(Number.isFinite);
   if (!ts.length) return null;
-  const coveredAt = (h) => ts.filter((t) => bases.some((b) => { const u = t + h * 3600 + offsetShiftSec(roverUtcOffsetH, b); return u >= b.start && u <= b.end; })).length;
+  const coveredAt = (h) => ts.filter((t) => bases.some((b) => baseAt(b, t + h * 3600 + offsetShiftSec(roverUtcOffsetH, b), maxGapSec, { i: 0 }) != null)).length;
   let best = { h: 0, n: coveredAt(0) };
   for (const h of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12, -12]) { // smallest shift wins a tie
     const n = coveredAt(h);
