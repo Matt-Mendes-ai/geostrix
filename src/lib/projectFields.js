@@ -115,6 +115,8 @@ const COMPACT_KEYS = ["x", "y", "z", "dx", "dy", "dz", "value", "support"];
 const f64ToB64 = (arr) => bytesToB64(new Uint8Array(new Float64Array(arr).buffer));
 const b64ToF64 = (b64) => new Float64Array(b64ToBytes(b64).buffer); // base64.js: #1114
 const compactCache = new WeakMap();
+// TASKS.csv #4685 — a whole number Float32 would change (a block id above 16,777,216): its column is Float64, which every reader since #660 takes
+const numberCol = (values, exact) => (exact || values.some((v) => Number.isInteger(v) && Math.fround(v) !== v) ? { f64: true, b64: f64ToB64(values) } : { b64: f32ToB64(values) });
 // TASKS.csv #3257 (Galore Creek review; a regression of #660) — the keys of EVERY cell, not the first one's: an estimate's optional fields
 // (#2417 'beyond' on the blocks above / below their samples, #2596 nearUnsampled, #2721 fromLog, #1617 holeShare, #709 kv, #3014 domain)
 // are set on some cells only, so the model was refused and written raw: three 40,770-cell models made a 37 MB file. A key some cells lack
@@ -171,16 +173,13 @@ export function compactVoxelModels(list) {
         if (marks.has || marks.nul) { // #3257 — a number some cells lack (holeShare, fromLog, kv ... a block's value): absent / null as NaN under the
           // marks, so an older GeoStrix (no bitsets) reads a missing number, not 0 (a block with no estimate is not 0 % Cu)
           const base = 0;
-          cols[k] = k === "value" ? { base, f64: true, b64: f64ToB64(cells.map((cell) => at0(cell) ?? NaN)), ...marks } : { base, b64: f32ToB64(cells.map((cell) => at0(cell) ?? NaN)), ...marks };
+          cols[k] = { base, ...numberCol(cells.map((cell) => at0(cell) ?? NaN), k === "value"), ...marks };
           return;
         }
         // Coordinates as offsets from the first cell: Float32 would lose ~0.5 m at UTM northings (~6.2e6).
-        // TASKS.csv #985 — every column but `value` is Float32: exact for sizes, counts and support up to 2^24 (16.7 M).
-        // A future integer column that can exceed that (a database block id) must be f64 like `value`, or it rounds silently.
+        // TASKS.csv #985 — the other columns are Float32: exact for sizes, counts and support up to 2^24 (16.7 M); larger whole numbers, #4685.
         const base = k === "x" || k === "y" || k === "z" ? cells[0][k] : 0;
-        cols[k] = k === "value"
-          ? { base: 0, f64: true, b64: f64ToB64(cells.map((cell) => cell[k])) }
-          : { base, b64: f32ToB64(cells.map((cell) => cell[k] - base)) };
+        cols[k] = { base, ...numberCol(cells.map((cell) => cell[k] - base), k === "value") };
       });
       c = { ...rest, compactCells: { n: cells.length, keys: shape.keys, cols } };
       compactCache.set(m, c);
