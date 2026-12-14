@@ -134,11 +134,12 @@ function upsertMesh(sc, def, res, info) {
     old.material.color?.set(def.color);
     if (!!old.material.vertexColors !== !!shade) { old.material.vertexColors = !!shade; old.material.needsUpdate = true; } // #977
     old.userData = { ...old.userData, tip, builtKey: info.key, shadeFactors: !!shade }; // builtKey: #828
+    old.material.polygonOffset = !!res.follow; old.material.polygonOffsetFactor = -2; old.material.polygonOffsetUnits = -2; // #4701 — ahead of the ground it lies on
     // TASKS.csv #879 — a rebuild replaces the mesh, so any hand-edit record of the old one goes with it
     sc.setSurfaces((p) => p.map((s) => (s.id === def.surfaceId ? { ...s, name: def.name, vertexCount: nVerts, faceCount: nTris, params, edited: false, editCount: 0, edits: [] } : s)));
     return def.surfaceId;
   }
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: def.color, vertexColors: !!shade, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: def.color, vertexColors: !!shade, side: THREE.DoubleSide, transparent: true, opacity: 0.75, polygonOffset: !!res.follow, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); // #4701
   mesh.userData = { tip, builtKey: info.key, shadeFactors: !!shade }; // builtKey: #828; shadeFactors: #977
   sc.group.current?.add(mesh);
   const id = def.surfaceId || `impl_${Date.now()}_explicit`; // #828: new surfaces carry their mesh id from the start
@@ -791,6 +792,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         clearTimeout(slow);
         if (!res || wantKey.current !== key) return; // the inputs changed while it was building: a newer build is on its way
         if (!(await landed(job)) || wantKey.current !== key) return; // TASKS.csv #3953 — only into the project it was built for (shown again: still the build it asks for?)
+        // the first few inputs by name: hole and depth, else what kind of input it is (#941, #4701)
+        const inputList = (items) => { const names = [...new Set(items.map((p) => (p.hole ? tr("{hole} at {md} m", { hole: p.hole, md: Number(p.md).toFixed(1) }) : p.src === "pick" ? tr("a 3D point") : p.src === "section" ? tr("a line on section {s}", { s: p.ref }) : tr("a line point"))))]; return names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : ""); };
         // TASKS.csv #861 — Matt: each fault block gets its own surface, trimmed at the fault (nothing invented: the picks of
         // the block carry the throw). The spline is fitted through this surface's inputs, then cut at the fault and only
         // the chosen side kept; where the fault ends inside the surface no cut point exists and those edges stay whole.
@@ -807,8 +810,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           // TASKS.csv #941 — inputs on the side cut away were left out of the fit; name them (the first few)
           const off = res.trim?.offSide || [];
           if (off.length) {
-            const names = [...new Set(off.map((p) => (p.hole ? tr("{hole} at {md} m", { hole: p.hole, md: Number(p.md).toFixed(1) }) : p.src === "pick" ? tr("a 3D point") : p.src === "section" ? tr("a line on section {s}", { s: p.ref }) : tr("a line point"))))];
-            trimNote += ` ${tr("{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.", { n: off.length, list: names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : "") })}`;
+            trimNote += ` ${tr("{n} input(s) beyond the fault were left out ({list}): move them to the other block's surface.", { n: off.length, list: inputList(off) })}`;
           }
         }
         // TASKS.csv #2921 — the order against the next top up, from the holes: held at or under it (zero thickness where it is lower), or checked
@@ -865,8 +867,9 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         // TASKS.csv #4259 — a fault-bounded surface: how many of its inputs the kept block holds, beside the fit's count
         const blockNote = res.trim?.inBlock < res.trim?.inputs ? ` ${tr("{k} of the {m} inputs lie in the kept block.", { k: res.trim.inBlock, m: res.trim.inputs })}` : "";
         const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(""); // TASKS.csv #4207 — in the short status, not only the tooltip
+        const aboveNote = res.above?.length ? tr("Above ground: {list}.", { list: inputList(res.above) }) : ""; // TASKS.csv #4701
         const short = first + blockNote + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
-        setStatus({ ok: true, built: true, short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
+        setStatus({ ok: true, built: true, short: aboveNote ? `${aboveNote} ${short}` : short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
           frame: res.follow ? tr("Fits the depth below the ground.") : res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."), // follow: #4258
           cut: res.groundCut ? tr(" Cut at the terrain.") : "",
         }) + (() => { const dxf = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length, drawn = (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId !== "dxf").length; return (drawn ? ` ${tr("Includes {n} line(s) digitized on section images.", { n: drawn })}` : "") + (dxf ? ` ${tr("Includes {k} string(s) imported from DXF.", { k: dxf })}` : ""); })() /* #1959 — a DXF string is not a digitized line */ + (ep.mapLines ? ` ${tr("Includes {m} mapped contact line(s){g}.", { m: ep.mapLines, g: ep.guideLines ? tr(" and {g} dip guide line(s) (constructed, {d} m down-dip)", { g: ep.guideLines, d: Number(def.dipGuide?.depth) || 100 }) : "" })}` : "")
@@ -878,7 +881,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           + (sculpted ? ` ${tr("{n} manual sculpt(s) of the previous surface were discarded by this rebuild.", { n: sculpted })}` : "") // #879
           + (res.extent === "hull" ? ` ${tr("Stops {m} m past the inputs' outline.", { m: Math.round(res.margin) })}` : "") // #2921
           + (orderNote ? ` ${orderNote}` : "") // #2921
-          + (trimNote ? ` ${trimNote}` : "") + (res.warnings.length ? ` ${res.warnings.join(" ")}` : "") });
+          + (trimNote ? ` ${trimNote}` : "") + (res.warnings.length ? ` ${res.warnings.join(" ")}` : "") + (aboveNote ? ` ${aboveNote}` : "") });
       } catch (e) { clearTimeout(slow); if (wantKey.current === key) setStatus({ ok: false, text: (e.message || String(e)) + stale }); }
       finally { job.end(); } // TASKS.csv #3953
     }, 250);

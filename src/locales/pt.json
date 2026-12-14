@@ -5820,6 +5820,7 @@
   "Built through {n} points ({picks} picks, {lines} section lines) in {ms} ms; largest misfit at a point {mm} mm. {frame}{cut}": "Construída por {n} pontos ({picks} picks, {lines} linhas de seção) em {ms} ms; maior desajuste num ponto {mm} mm. {frame}{cut}",
   "Coarse": "Grossa",
   "Cut at the terrain": "Cortar no terreno",
+  "Above ground: {list}.": "Acima do terreno: {list}.",
   "outdated": "desatualizada",
   "Cut at the terrain (no terrain loaded)": "Cortar no terreno (nenhum terreno carregado)",
   "Delete this explicit surface and its mesh": "Excluir esta superfície explícita e a sua malha",
