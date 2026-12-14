@@ -621,9 +621,11 @@ export function createModellingRuns(ctx, mcRef) {
       const th = rp.units.filter((u) => u.thickness).map((u) => tr("{unit} {m} m in {n} holes{z}", { unit: u.unit, m: u.thickness.median.toFixed(1), n: u.thickness.holes, z: u.thickness.zeroHoles ? tr(" (absent in {k})", { k: u.thickness.zeroHoles }) : "" })).join(", ");
       const cut = rp.clamped.map((c) => tr("{unit} at {pct}% of the grid", { unit: c.unit, pct: Math.max(1, Math.round((100 * c.nodes) / c.of)) })).join(", ");
       const bl = rp.blocks; // #3086 — the fault blocks
-      const blocks = bl ? tr(" Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks), so tops step at each fault (a plane through its picks, at its measured dip).", { list: bl.faults.join(", "), b: bl.blocks, picks: bl.picks.join(" / ") })
+      const blocks = bl ? tr(" Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks); a top steps at each fault that offsets it.", { list: bl.faults.join(", "), b: bl.blocks, picks: bl.picks.join(" / ") })
         + (bl.fromAll.length ? tr(" Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).", { list: [...new Set(bl.fromAll.map((f) => f.unit))].join(", ") }) : "") : "";
-      const leftOut = rp.faultsLeftOut?.length ? tr(" Left out of the layer-cake (no plane: no measured dip and its points in a line): {list}.", { list: rp.faultsLeftOut.join(", ") }) : "";
+      const links = rp.faultLinksIgnored?.length ? tr(" A layer-cake fault cannot offset a fault; ignored: {list}.", { list: rp.faultLinksIgnored.map((l) => `${l.fault} → ${l.faults.join(", ")}`).join("; ") }) : ""; // #4830
+      const leftOut = links + (rp.faultsConflicting?.length ? tr(" Fault readings disagree, not used: {list}.", { list: rp.faultsConflicting.join(", ") }) : "") // #4835
+        + (rp.faultsLeftOut?.length ? tr(" Faults left out (no dip, points in a line): {list}.", { list: rp.faultsLeftOut.join(", ") }) : "");
       return notice("Layer-cake: each package's first top gridded through its picks ({nx} x {ny} nodes of {cell} m), each lower top the one above minus the unit's thickness. Median thickness: {th}.{cut}", { nx: g.nx, ny: g.ny, cell: Math.round(g.cell * 10) / 10, th: th || "—", cut: (cut ? tr(" Held under the top above (an unconformity cutting the units under it, or picks above it): {list}.", { list: cut }) : "") + blocks + leftOut });
     };
     const byName = Object.fromEntries((res.surfaces || []).map((s) => [s.name, s]));

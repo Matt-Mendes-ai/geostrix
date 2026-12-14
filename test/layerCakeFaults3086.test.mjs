@@ -44,8 +44,8 @@ test("the tops step at the fault: each side through its own picks; no triangle a
     assert.ok(Math.abs(v[2] - (v[0] < 500 ? 100 : 80)) < 0.5, `A at ${v[0]}: ${v[2]}`);
   }
   B.vertices.forEach((v, i) => { if (Math.abs(v[0] - 500) >= 30) assert.ok(Math.abs(A.vertices[i][2] - v[2] - 10) < 0.5); });
-  // no triangle has nodes on both sides of x = 500
-  for (const [a, b, c] of A.faces) { const xs = [A.vertices[a][0], A.vertices[b][0], A.vertices[c][0]]; assert.ok(xs.every((x) => x < 500) || xs.every((x) => x > 500)); }
+  // no triangle crosses x = 500 (#4833: triangles are split on the fault, so a piece may end on it)
+  for (const [a, b, c] of A.faces) { const xs = [A.vertices[a][0], A.vertices[b][0], A.vertices[c][0]]; assert.ok(xs.every((x) => x <= 500 + 1e-6) || xs.every((x) => x >= 500 - 1e-6)); }
   assert.ok(A.faces.length > 0);
   // the fault comes back as its plane, cut to the box
   const F = r.surfaces.find((s) => s.name === "F1");

@@ -5867,7 +5867,7 @@
   "Not run: {why}": "لم يُشغَّل: {why}",
   " (assumed: the computer's memory could not be read)": " (مفترض: تعذّرت قراءة ذاكرة الحاسوب)",
   " Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).": " نقاط قليلة جداً في كتلة لـ: {list}؛ هناك يُؤخذ السطح العلوي من نقاط كل الكتل (دون إزاحة).",
-  " Left out of the layer-cake (no plane: no measured dip and its points in a line): {list}.": " استُبعدت من الطبقات المكدسة (لا مستوى: لا ميل مقيس ونقاطها على خط واحد): {list}.",
+  " Faults left out (no dip, points in a line): {list}.": " صدوع مستبعدة (بلا ميل، نقاط على خط): {list}.",
   ", more than a 16 GB computer can give it: the run may fail or stall the computer": "، أكثر مما يستطيع حاسوب بذاكرة 16 غيغابايت أن يمنحه: قد يفشل التشغيل أو يُجمّد الحاسوب",
   "by this computer's last {n} GemPy run(s)": "وفق آخر {n} تشغيلات لـ GemPy على هذا الحاسوب",
   "at the rate measured on a busy desktop (no GemPy run timed on this computer yet)": "بالمعدل المقيس على حاسوب مكتبي مشغول (لم يُوقَّت أي تشغيل لـ GemPy على هذا الحاسوب بعد)",
@@ -13929,7 +13929,7 @@
   "The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top as an elevation grid from the thicknesses, in order, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)": "الأسطح العلوية شبه مسطحة (أشدها ميلاً {d}°) وسمك الوحدات نحو {t} م، أقل من الخلية الرأسية البالغة {dz} م، والتي لا يستطيع حقل GemPy واحد الفصل بينها. تبني الطبقات المسطحة كل سطح كشبكة ارتفاع من السماكات، بالترتيب، في ثوانٍ. تشغيل التتابع كطبقات مسطحة؟ (الإلغاء يشغل GemPy.)",
   "Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Stack method).": "لم يُشغَّل: يحتاج إلى نحو {g} غيغابايت من الذاكرة، أكثر مما يستطيع هذا الحاسوب منحه ({ram} غيغابايت إجمالاً{assumed}). استخدم وحدات أقل، أو منطقة نموذج أصغر، أو مجموعات صخرية، أو طريقة الطبقات المكدسة (طريقة التتابع).",
   "This GemPy run is about {x} times a few-minute run ({p} contact points, {o} orientations, {s} surfaces, {b} cells): about {m} minutes {how} and {g} GB of memory{warn}. The 15-minute stop is off: Cancel on the status bar stops it. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it. Run it?": "هذا التشغيل لـ GemPy يقارب {x} ضعف تشغيل لبضع دقائق ({p} نقطة تماس، {o} اتجاهاً، {s} سطحاً، {b} خلية): نحو {m} دقيقة {how} و{g} غيغابايت من الذاكرة{warn}. التوقف عند 15 دقيقة مُلغى: الإلغاء في شريط الحالة يوقفه. وحدات أقل، أو منطقة نموذج أصغر، أو دقة أقل (إعدادات النموذج) تقصّره. هل تريد تشغيله؟",
-  " Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks), so tops step at each fault (a plane through its picks, at its measured dip).": " الصدوع {list}: {b} كتلة صدع، لكل منها طبقاتها المكدسة الخاصة ({picks} نقطة)، فتنزاح الأسطح العلوية عند كل صدع (مستوٍ يمر بنقاطه وفق ميله المقيس).",
+  " Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks); a top steps at each fault that offsets it.": " الصدوع {list}: {b} كتلة صدعية، لكل منها نموذج طبقي خاص ({picks} نقطة)؛ يُزاح السطح العلوي عند كل صدع يزيحه.",
   " The typical miss is over half a cell: model a smaller area first (Model settings › Model area, one prospect's holes).": " الخطأ النموذجي يتجاوز نصف خلية: نمذج منطقة أصغر أولًا (إعدادات النموذج › منطقة النموذج، ثقوب موقع واحد).",
   " With the {trendWord} \"{v}\" the model is solved in a stretched frame; the check, volumes and \"Add as block model\" all account for it.": " مع {trendWord} «{v}» يُحل النموذج في إطار ممطوط؛ ويأخذ الفحص والأحجام و«إضافة كنموذج كتل» ذلك في الحسبان.",
   "the model's unit at the ground, evaluated at each node in the same solve; grey where the ground is above the youngest modelled top; blank outside the model box": "وحدة النموذج عند الأرض، مقيّمة عند كل عقدة في الحل نفسه؛ رمادي حيث الأرض فوق أحدث قمة منمذجة؛ فارغ خارج صندوق النموذج",
@@ -16665,5 +16665,7 @@
   "Lost the add-on ({message}): model ended.": "انقطعت الإضافة ({message}): كان النموذج قد انتهى.",
   "Lost the add-on ({message}): model may be running.": "انقطعت الإضافة ({message}): قد يكون النموذج قيد التشغيل.",
   "An earlier model is running: cancel it first.": "نموذج سابق قيد التشغيل: ألغِه أولاً.",
-  "geoML: it had already ended.": "geoML: كان قد انتهى."
+  "geoML: it had already ended.": "geoML: كان قد انتهى.",
+  " Fault readings disagree, not used: {list}.": " قراءات الصدع متعارضة، لم تُستخدم: {list}.",
+  " A layer-cake fault cannot offset a fault; ignored: {list}.": " لا يستطيع صدع النموذج الطبقي إزاحة صدع آخر؛ تم التجاهل: {list}."
 }

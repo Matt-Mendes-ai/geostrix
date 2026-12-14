@@ -22,15 +22,20 @@ import { median } from "./arrayStats.js"; // #1114 — the one median
 
 // the grid over the box's plan: at most maxNodes a side (128: 0.7 s a grid; 200: 3.3 s, on a loaded machine), square cells, and no finer
 // than `minCell` (half the hole spacing: finer nodes add time, not detail, between picks)
+// TASKS.csv #4841 — square cells sized for the longer side and at least two rows put a 1,000 x 1 m strip's two rows of nodes at y = -2.9 and
+// -10.7 m, outside it. Each axis now fits its own span: nx / ny the whole target cells in it, then cellX / cellY = span / count, so the nodes (cell
+// centres) are inside the box on both axes. cell: the target size (the larger of the two, as reported).
 export function cakeGrid(extent, maxNodes = 128, minCell = 0) {
   const [xmin, xmax, ymin, ymax] = extent;
-  const cell = Math.max((xmax - xmin) / maxNodes, (ymax - ymin) / maxNodes, minCell || 0, 1e-6);
-  return { xmin, ymax, cell, nx: Math.max(2, Math.ceil((xmax - xmin) / cell)), ny: Math.max(2, Math.ceil((ymax - ymin) / cell)) };
+  const target = Math.max((xmax - xmin) / maxNodes, (ymax - ymin) / maxNodes, minCell || 0, 1e-6);
+  const nx = Math.max(2, Math.floor((xmax - xmin) / target + 1e-9)), ny = Math.max(2, Math.floor((ymax - ymin) / target + 1e-9)); // never finer than the target (but two a side)
+  const cellX = (xmax - xmin) / nx || target, cellY = (ymax - ymin) / ny || target;
+  return { xmin, ymax, cell: Math.max(cellX, cellY), cellX, cellY, nx, ny };
 }
 
 // bilinear between node centres (row 0 north), held at the edge
 export function gridAt(values, g, x, y) {
-  const fx = (x - g.xmin) / g.cell - 0.5, fy = (g.ymax - y) / g.cell - 0.5;
+  const fx = (x - g.xmin) / (g.cellX || g.cell) - 0.5, fy = (g.ymax - y) / (g.cellY || g.cell) - 0.5; // #4841
   const i0 = Math.max(0, Math.min(g.nx - 2, Math.floor(fx))), j0 = Math.max(0, Math.min(g.ny - 2, Math.floor(fy)));
   const tx = Math.max(0, Math.min(1, fx - i0)), ty = Math.max(0, Math.min(1, fy - j0));
   const k = j0 * g.nx + i0;
@@ -76,37 +81,48 @@ export function topsByHole(points) {
 // inverse-distance field over the K_NEAR nearest beyond (a bucket grid finds them; a pick returns its own value), the mean when the
 // observations cannot carry a surface (fewer than 3, in a line).
 const MAX_SPLINE = 600, K_NEAR = 12;
+// TASKS.csv #4832 — the search stopped one ring after the list first filled; with one cell count on both axes an elongated survey had cells
+// 5,600 m wide and 100 m tall, and nearer points were never reached (twelve 100s 20 m away lost to twelve 0s 150 m away). The cells are now
+// near-square (their own counts across and down), and the search stops only when no unvisited cell can hold a point nearer than the 12th.
 function nearField(obs) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const o of obs) { if (o.x < x0) x0 = o.x; if (o.x > x1) x1 = o.x; if (o.y < y0) y0 = o.y; if (o.y > y1) y1 = o.y; }
-  const g = Math.max(1, Math.round(Math.sqrt(obs.length / 4))), sx = (x1 - x0) / g || 1, sy = (y1 - y0) / g || 1;
-  const ci = (v, lo, st) => Math.min(g - 1, Math.max(0, Math.floor((v - lo) / st)));
-  const lists = Array.from({ length: g * g }, () => []);
-  for (const o of obs) lists[ci(o.x, x0, sx) * g + ci(o.y, y0, sy)].push(o);
-  const cells = lists.map((l) => ({ x: Float64Array.from(l, (o) => o.x), y: Float64Array.from(l, (o) => o.y), v: Float64Array.from(l, (o) => o.v) }));
+  const w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9), side = Math.sqrt((w * h) / Math.max(1, obs.length / 4));
+  const gx = Math.max(1, Math.min(4096, Math.round(w / side))), gy = Math.max(1, Math.min(4096, Math.round(h / side)));
+  const sx = (x1 - x0) / gx || 1, sy = (y1 - y0) / gy || 1;
+  const ci = (v, lo, st, n) => Math.min(n - 1, Math.max(0, Math.floor((v - lo) / st)));
+  const lists = new Map();
+  for (const o of obs) { const k = ci(o.x, x0, sx, gx) * gy + ci(o.y, y0, sy, gy); const l = lists.get(k); if (l) l.push(o); else lists.set(k, [o]); }
+  const cells = new Map([...lists].map(([k, l]) => [k, { x: Float64Array.from(l, (o) => o.x), y: Float64Array.from(l, (o) => o.y), v: Float64Array.from(l, (o) => o.v) }]));
   const kd = new Float64Array(K_NEAR), kv = new Float64Array(K_NEAR);
+  const visit = (i, j, x, y) => {
+    const c = cells.get(i * gy + j);
+    if (!c) return;
+    for (let m0 = 0; m0 < c.x.length; m0++) {
+      const d2 = (c.x[m0] - x) ** 2 + (c.y[m0] - y) ** 2;
+      if (d2 >= kd[K_NEAR - 1]) continue;
+      let m = K_NEAR - 1;
+      while (m > 0 && kd[m - 1] > d2) { kd[m] = kd[m - 1]; kv[m] = kv[m - 1]; m--; }
+      kd[m] = d2; kv[m] = c.v[m0];
+    }
+  };
   return (x, y) => {
     kd.fill(Infinity);
-    const cx = ci(x, x0, sx), cy = ci(y, y0, sy);
-    let stopAt = -1;
-    for (let r = 0; r <= g; r++) {
-      for (let i = cx - r; i <= cx + r; i++) {
-        if (i < 0 || i >= g) continue;
-        const edge = Math.abs(i - cx) === r;
-        for (let j = cy - r; j <= cy + r; j += edge ? 1 : 2 * r || 1) {
-          if (j < 0 || j >= g) continue;
-          const c = cells[i * g + j];
-          for (let m0 = 0; m0 < c.x.length; m0++) {
-            const d2 = (c.x[m0] - x) ** 2 + (c.y[m0] - y) ** 2;
-            if (d2 >= kd[K_NEAR - 1]) continue;
-            let m = K_NEAR - 1;
-            while (m > 0 && kd[m - 1] > d2) { kd[m] = kd[m - 1]; kv[m] = kv[m - 1]; m--; }
-            kd[m] = d2; kv[m] = c.v[m0];
-          }
-        }
+    const cx = ci(x, x0, sx, gx), cy = ci(y, y0, sy, gy);
+    for (let r = 0; ; r++) {
+      const i0 = cx - r, i1 = cx + r, j0 = cy - r, j1 = cy + r;
+      for (let i = Math.max(0, i0); i <= Math.min(gx - 1, i1); i++) {
+        if (i === i0 || i === i1) { for (let j = Math.max(0, j0); j <= Math.min(gy - 1, j1); j++) visit(i, j, x, y); continue; }
+        if (j0 >= 0) visit(i, j0, x, y);
+        if (j1 < gy && j1 !== j0) visit(i, j1, x, y);
       }
-      if (stopAt < 0 && kd[K_NEAR - 1] < Infinity) stopAt = r + 1; // one ring more: a nearer one can sit in the next ring's corners
-      if (stopAt >= 0 && r >= stopAt) break;
+      // the nearest any unvisited cell can be: the distance to the visited square's sides that still have cells beyond them
+      let bound = Infinity;
+      if (i0 > 0) bound = Math.min(bound, x - (x0 + i0 * sx));
+      if (i1 < gx - 1) bound = Math.min(bound, x0 + (i1 + 1) * sx - x);
+      if (j0 > 0) bound = Math.min(bound, y - (y0 + j0 * sy));
+      if (j1 < gy - 1) bound = Math.min(bound, y0 + (j1 + 1) * sy - y);
+      if (bound === Infinity || (bound > 0 && kd[K_NEAR - 1] <= bound * bound)) break;
     }
     let sw = 0, sv = 0;
     for (let m = 0; m < K_NEAR && kd[m] < Infinity; m++) { if (kd[m] < 1e-12) return kv[m]; sw += 1 / kd[m]; sv += kv[m] / kd[m]; }
@@ -122,17 +138,42 @@ export function fieldThrough(obs) {
 
 // TASKS.csv #3086 — a fault of the stack as a plane: through its points' centroid, with the normal of its orientations' mean pole (a fault
 // picked along its trace has its points in a line) or, with no orientation, of the plane through its points. API frame (x east, y north,
-// z up). -> { c: [x, y, z], n: [nx, ny, nz] (unit) } or null (no orientation and the points in a line, or none)
-export function faultPlane(fault) {
+// z up). -> { c: [x, y, z], n: [nx, ny, nz] (unit), conflicting? } or null (no usable orientation and the points in a line, or none)
+// TASKS.csv #4835 — the orientations' poles were summed, so two readings of one steep fault with opposite dip directions (89° toward 90 and
+// toward 270, 2° apart as planes) cancelled to a vertical pole: a horizontal fault. The normal is the principal axis of the poles'
+// orientation tensor (a pole and its opposite are the same; summed in a fixed order, so the order of the readings does not matter). Readings
+// with no clear axis (S1 < 0.7 or S2 > 0.2, the stereonet sheet suggestion's rule) are not used: the plane comes from the points when they
+// span one (conflicting: true), else null; info.conflicting says which (the run names the fault).
+const tensorAxis = (vs) => {
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const v of vs) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A[i][j] += (v[i] * v[j]) / vs.length;
+  for (let s = 0; s < 60; s++) { // Jacobi rotations
+    let p = 0, q = 1;
+    if (Math.abs(A[0][2]) > Math.abs(A[p][q])) { p = 0; q = 2; }
+    if (Math.abs(A[1][2]) > Math.abs(A[p][q])) { p = 1; q = 2; }
+    if (Math.abs(A[p][q]) < 1e-15) break;
+    const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), cs = Math.cos(th), sn = Math.sin(th);
+    for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = cs * x - sn * y; A[k][q] = sn * x + cs * y; }
+    for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = cs * x - sn * y; A[q][k] = sn * x + cs * y; }
+    for (let k = 0; k < 3; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = cs * x - sn * y; V[k][q] = sn * x + cs * y; }
+  }
+  const e = [0, 1, 2].map((i) => ({ s: A[i][i], v: [V[0][i], V[1][i], V[2][i]] })).sort((a, b) => b.s - a.s);
+  const L = Math.hypot(...e[0].v) || 1, sg = e[0].v[2] < 0 ? -1 : 1;
+  return { axis: e[0].v.map((x) => (sg * x) / L), s1: e[0].s, s2: e[1].s };
+};
+export function faultPlane(fault, info = null) {
   const P = (fault?.points || []).filter((p) => [p.x, p.y, p.z].every(Number.isFinite));
   if (!P.length) return null;
   const c = [0, 1, 2].map((a) => P.reduce((t, p) => t + [p.x, p.y, p.z][a], 0) / P.length);
   const O = (fault.orientations || []).filter((o) => Number.isFinite(o.dip) && Number.isFinite(o.azimuth));
+  let conflicting = false;
   if (O.length) {
-    const n = [0, 0, 0];
-    for (const o of O) { const d = (o.dip * Math.PI) / 180, a = (o.azimuth * Math.PI) / 180; n[0] += Math.sin(d) * Math.sin(a); n[1] += Math.sin(d) * Math.cos(a); n[2] += Math.cos(d); }
-    const L = Math.hypot(...n);
-    if (L > 1e-9) return { c, n: n.map((v) => v / L) };
+    const poles = O.map((o) => { const d = (o.dip * Math.PI) / 180, a = (o.azimuth * Math.PI) / 180; return [Math.sin(d) * Math.sin(a), Math.sin(d) * Math.cos(a), Math.cos(d)]; })
+      .map((v) => (v[2] < 0 || (v[2] === 0 && (v[0] < 0 || (v[0] === 0 && v[1] < 0))) ? v.map((x) => -x) : v)).sort((u, v) => u[0] - v[0] || u[1] - v[1] || u[2] - v[2]);
+    const t = tensorAxis(poles);
+    if (t.s1 >= 0.7 && t.s2 <= 0.2) return { c, n: t.axis };
+    conflicting = true;
+    if (info) info.conflicting = true;
   }
   if (P.length < 3) return null;
   // the plane through the points: the covariance's least-variance direction (inverse iteration), if the points span a plane
@@ -152,13 +193,16 @@ export function faultPlane(fault) {
   const minor = (tr3 - least) / 2; // at most the middle spread
   const mid = tr3 - least - Math.max(C[0][0], C[1][1], C[2][2]);
   if (!(minor > 0) || !(least < 0.1 * minor) || !(mid > 1e-6 * tr3)) return null;
-  return { c, n: v };
+  return conflicting ? { c, n: v, conflicting } : { c, n: v };
 }
 // which side of every fault plane a point is on: one character per fault -> the fault block's key ("" with no faults)
 const blockKey = (planes, x, y, z) => planes.map((f) => ((x - f.c[0]) * f.n[0] + (y - f.c[1]) * f.n[1] + (z - f.c[2]) * f.n[2] >= 0 ? "+" : "-")).join("");
-// a fault plane as a mesh, cut to the box: a grid over the plane along strike and down dip, each spanning the box as projected on it (a box
-// 24 km wide and 300 m tall gets fine steps down dip: one step size from the box's diagonal left no row of cells inside it), the triangles
-// whose centre is inside kept, their corners held to the box
+// a fault plane as a mesh, cut to the box: a grid over the plane along strike and down dip (a box 24 km wide and 300 m tall gets fine steps
+// down dip: one step size from the box's diagonal left no row of cells inside it).
+// TASKS.csv #4840 — the triangles whose centre was in the box were kept and their corners clamped to the box one coordinate at a time, which
+// moved corners off the plane (1.0 m on a fault dipping 60 toward 45 through a 100 m cube). The plane's own section of the box (a convex
+// polygon of 3-6 corners, from the box's 12 edges) is cut out of the grid instead: a triangle inside it is kept as it is, one across its edge
+// is clipped to it (Sutherland-Hodgman) and fanned. Every vertex is on the plane and in the box; the triangles cover exactly that polygon.
 function faultMesh(plane, extent, name, steps = 48) {
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent, n = plane.n;
   let e1 = [-n[1], n[0], 0];
@@ -169,26 +213,62 @@ function faultMesh(plane, extent, name, steps = 48) {
   const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2, cz = (zmin + zmax) / 2;
   const t = (cx - plane.c[0]) * n[0] + (cy - plane.c[1]) * n[1] + (cz - plane.c[2]) * n[2];
   const o = [cx - t * n[0], cy - t * n[1], cz - t * n[2]]; // the box centre, on the plane
+  const to2 = (p) => { const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; return [d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2]]; };
+  const to3 = ([a, b]) => [o[0] + a * e1[0] + b * e2[0], o[1] + a * e1[1] + b * e2[1], o[2] + a * e1[2] + b * e2[2]];
+  // the plane's section of the box: where it crosses the 12 edges (and any corner on it), in plane coordinates, around their centre
+  const corners = [];
+  for (const x of [xmin, xmax]) for (const y of [ymin, ymax]) for (const z of [zmin, zmax]) corners.push([x, y, z]);
+  const side = (p) => (p[0] - plane.c[0]) * n[0] + (p[1] - plane.c[1]) * n[1] + (p[2] - plane.c[2]) * n[2];
+  const span = Math.max(xmax - xmin, ymax - ymin, zmax - zmin, 1e-9), eps = 1e-12 * span;
+  const hits = [];
+  const add = (p) => { const q = to2(p); if (!hits.some((h) => Math.abs(h[0] - q[0]) <= 1e-9 * span && Math.abs(h[1] - q[1]) <= 1e-9 * span)) hits.push(q); };
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+    const p = corners[i], q = corners[j];
+    if ((p[0] !== q[0]) + (p[1] !== q[1]) + (p[2] !== q[2]) !== 1) continue; // a box edge
+    const s0 = side(p), s1 = side(q);
+    if (Math.abs(s0) <= eps) add(p);
+    if (Math.abs(s1) <= eps) add(q);
+    if ((s0 < -eps && s1 > eps) || (s0 > eps && s1 < -eps)) { const u = s0 / (s0 - s1); add([p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1]), p[2] + u * (q[2] - p[2])]); }
+  }
+  if (hits.length < 3) return { name, vertices: [], faces: [] };
+  const ma = hits.reduce((s, h) => s + h[0], 0) / hits.length, mb = hits.reduce((s, h) => s + h[1], 0) / hits.length;
+  const poly = hits.sort((p, q) => Math.atan2(p[1] - mb, p[0] - ma) - Math.atan2(q[1] - mb, q[0] - ma)); // counter-clockwise
+  const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const tol = 1e-9 * span * span;
+  const inPoly = (r) => poly.every((p, i) => cross(p, poly[(i + 1) % poly.length], r) >= -tol);
+  const clip = (tri) => { // the triangle cut to the polygon (both convex)
+    let out = tri;
+    for (let i = 0; i < poly.length && out.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], inp = out, res = [];
+      for (let k = 0; k < inp.length; k++) {
+        const s = inp[k], e = inp[(k + 1) % inp.length], cs = cross(p, q, s), ce = cross(p, q, e);
+        if (cs >= -tol) res.push(s);
+        if ((cs >= -tol) !== (ce >= -tol)) { const u = cs / (cs - ce); res.push([s[0] + u * (e[0] - s[0]), s[1] + u * (e[1] - s[1])]); }
+      }
+      out = res;
+    }
+    return out;
+  };
   let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-  for (const x of [xmin, xmax]) for (const y of [ymin, ymax]) for (const z of [zmin, zmax]) {
-    const d = [x - o[0], y - o[1], z - o[2]], a = d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], b = d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2];
-    a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
-  }
-  const inBox = (v) => v[0] >= xmin && v[0] <= xmax && v[1] >= ymin && v[1] <= ymax && v[2] >= zmin && v[2] <= zmax;
-  const clamp = (v) => [Math.min(xmax, Math.max(xmin, v[0])), Math.min(ymax, Math.max(ymin, v[1])), Math.min(zmax, Math.max(zmin, v[2]))];
-  const raw = [];
-  for (let j = 0; j <= steps; j++) for (let i = 0; i <= steps; i++) {
-    const a = a0 + ((a1 - a0) * i) / steps, b = b0 + ((b1 - b0) * j) / steps;
-    raw.push([o[0] + a * e1[0] + b * e2[0], o[1] + a * e1[1] + b * e2[1], o[2] + a * e1[2] + b * e2[2]]);
-  }
-  const mid = (p, q, r) => [(raw[p][0] + raw[q][0] + raw[r][0]) / 3, (raw[p][1] + raw[q][1] + raw[r][1]) / 3, (raw[p][2] + raw[q][2] + raw[r][2]) / 3];
-  const faces = [];
+  for (const [a, b] of poly) { a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+  const grid = [];
+  for (let j = 0; j <= steps; j++) for (let i = 0; i <= steps; i++) grid.push([a0 + ((a1 - a0) * i) / steps, b0 + ((b1 - b0) * j) / steps]);
+  const inside = grid.map(inPoly), vertices = grid.map(to3), faces = [];
+  const area2 = (p, q, r) => Math.abs(cross(p, q, r));
+  const keep = (ids) => {
+    if (ids.every((k) => inside[k])) { faces.push(ids); return; }
+    const piece = clip(ids.map((k) => grid[k]));
+    if (piece.length < 3) return;
+    const base = vertices.length;
+    piece.forEach((p) => vertices.push(to3(p)));
+    for (let k = 1; k < piece.length - 1; k++) if (area2(piece[0], piece[k], piece[k + 1]) > tol) faces.push([base, base + k, base + k + 1]);
+  };
   for (let j = 0; j < steps; j++) for (let i = 0; i < steps; i++) {
     const a = j * (steps + 1) + i, b = a + 1, c = a + steps + 1, d = c + 1;
-    if (inBox(mid(a, c, b))) faces.push([a, c, b]);
-    if (inBox(mid(b, c, d))) faces.push([b, c, d]);
+    keep([a, c, b]);
+    keep([b, c, d]);
   }
-  return { name, vertices: raw.map(clamp), faces };
+  return { name, vertices, faces };
 }
 
 // specs: the stack's units youngest first [{ meshName, points: [{ x, y, z, hole_id? }], package? }]; extent [xmin, xmax, ymin, ymax, zmin,
@@ -198,8 +278,8 @@ function faultMesh(plane, extent, name, steps = 48) {
 // TASKS.csv #3086 — faults [{ meshName, points, orientations }]: each a plane (faultPlane), and the pile is a cake of its own in every fault
 // block (one side of each plane): a package's first top through that block's own picks, each lower top's thickness measured in each pick's
 // own block, so the tops step at the faults. A block with fewer than MIN_BLOCK_PICKS picks of a top takes that top from all of them (said in
-// report.blocks.fromAll). A grid node is in the block of its place at the top's median elevation; a mesh triangle across two blocks is left
-// out (the offset shows as a gap at the fault); a block cell and an evaluated point are in the block of their own place. The faults come back
+// report.blocks.fromAll). Each block's surface is drawn where it lies in that block, its triangles split on the fault planes (#4833); a block
+// cell and an evaluated point are in the block of their own place. The faults come back
 // as their planes, cut to the box. With no fault: one block, as before.
 export const MIN_BLOCK_PICKS = 3;
 export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts = null, onProgress = null, faults = [] } = {}) {
@@ -212,7 +292,18 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const pkgOf = specs.map((s) => s.package ?? 0);
   // #3086 — the fault planes and every pick's block
   const planes = [], faultNames = [];
-  for (const f of faults || []) { const pl = faultPlane(f); if (pl) { planes.push(pl); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName); }
+  // TASKS.csv #4830 — a fault's offsets (the units it offsets, from a chosen one down; absent: every unit) were dropped and every unit was split
+  // at every fault, so a cover laid down after the fault stepped at it too. A unit a fault does not offset is now fitted across it. A fault
+  // offsetting another fault cannot be modelled with fixed planes: that link is ignored and said (report.faultLinksIgnored).
+  const unitNames = new Set(specs.map((s) => s.meshName)), allFaults = new Set((faults || []).map((f) => f.meshName));
+  for (const f of faults || []) {
+    const info = {}, pl = faultPlane(f, info);
+    if (info.conflicting) (report.faultsConflicting ||= []).push(f.meshName); // #4835 — its readings disagree: not used
+    const links = Array.isArray(f.offsets) ? f.offsets.filter((u) => allFaults.has(u) && !unitNames.has(u)) : [];
+    if (links.length) (report.faultLinksIgnored ||= []).push({ fault: f.meshName, faults: links });
+    if (pl) { planes.push({ ...pl, targets: Array.isArray(f.offsets) ? new Set(f.offsets) : null }); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName);
+  }
+  const offsetBy = specs.map((s) => planes.map((pl) => !pl.targets || pl.targets.has(s.meshName))); // per unit, per plane: does it step there
   const keyOf = (x, y, z) => (planes.length ? blockKey(planes, x, y, z) : "");
   const pickKey = tops.map((t) => t.all.map((p) => keyOf(p.x, p.y, p.z)));
   const blockKeys = [...new Set(pickKey.flat())].sort();
@@ -223,23 +314,25 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const blockOr0 = (b) => (fields.has(b) ? b : blockKeys[0]); // a place in a block with no picks at all: the first block's cake
   const fromAll = []; // #3086 — [{ unit, block, picks }] where a block had too few picks of a top
   // every top at places (xs, ys) in block b, in order, each held at or under the one above (an unconformity truncates the cake under it;
-  // nothing crosses). upTo: the tops 0 .. upTo only; clamped (optional): per top, how many places were held under the one above.
+  // nothing crosses). upTo: the tops 0 .. upTo only; clamped (optional): per top, a mask of the places held under the one above (#4839).
   const topsAt = (xs, ys, upTo = n - 1, clamped = null, b = blockKeys[0]) => {
     const out = [], F = fields.get(blockOr0(b));
     for (let k = 0; k <= upTo; k++) {
       const f = F[k], z = new Float64Array(xs.length);
       for (let i = 0; i < xs.length; i++) {
         z[i] = f.top ? f.top(xs[i], ys[i]) : out[k - 1][i] - Math.max(0, f.thick(xs[i], ys[i]));
-        if (k > 0 && z[i] > out[k - 1][i] + 1e-9) { z[i] = out[k - 1][i]; if (clamped) clamped[k]++; } else if (k > 0 && z[i] > out[k - 1][i]) z[i] = out[k - 1][i];
+        if (k > 0 && z[i] > out[k - 1][i] + 1e-9) { z[i] = out[k - 1][i]; if (clamped) clamped[k][i] = 1; } else if (k > 0 && z[i] > out[k - 1][i]) z[i] = out[k - 1][i];
       }
       out.push(z);
     }
     return out;
   };
-  // the observations of top k in block b, or all of them when the block has too few
+  // the observations of top k in block b (on b's side of each fault that offsets unit k, #4830), or all of them when the block has too few
   const inBlock = (k, b, list) => {
     if (!multi) return list;
-    const own = list.filter((_, i) => pickKey[k][i] === b);
+    const on = offsetBy[k], same = (key) => { for (let f = 0; f < on.length; f++) if (on[f] && key[f] !== b[f]) return false; return true; };
+    const own = list.filter((_, i) => same(pickKey[k][i]));
+    if (own.length === list.length) return list; // no fault offsets this unit here
     if (own.length >= MIN_BLOCK_PICKS) return own;
     fromAll.push({ unit: specs[k].meshName, block: b, picks: own.length });
     return list;
@@ -279,32 +372,65 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   }
   // the grid: the meshes and the block (the clamp counted per top, as nodes held under the one above)
   const gx = new Float64Array(N), gy = new Float64Array(N);
-  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cell; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cell; }
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cellX; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cellY; } // #4841
+  // every block's tops on the whole grid (one block: as before), with a mask per top of the nodes held under the one above in that block.
+  // TASKS.csv #4839 — only the first block was counted, and the count was reset when a fault split the model: a top held at every node
+  // with no fault was reported as never held with one. A node now counts once per top, in the block its surface shows.
+  const ZB = new Map(), heldIn = new Map();
+  for (const b of blockKeys) { const m = specs.map(() => new Uint8Array(N)); heldIn.set(b, m); ZB.set(b, topsAt(gx, gy, n - 1, m, b).map((z) => Float32Array.from(z))); }
   const held = new Array(n).fill(0);
-  // every block's tops on the whole grid (one block: as before)
-  const ZB = new Map(blockKeys.map((b, i) => [b, topsAt(gx, gy, n - 1, i === 0 ? held : null, b).map((z) => Float32Array.from(z))]));
-  let Z = ZB.get(blockKeys[0]), nodeBlock = null;
-  if (multi) {
-    // #3086 — a node takes its block's tops, its block found at each top's median elevation; then held under the top above again
-    const zRef = tops.map((t) => median(t.all.map((p) => p.z)));
-    nodeBlock = zRef.map((zr) => Array.from({ length: N }, (_, i) => blockOr0(keyOf(gx[i], gy[i], zr))));
-    held.fill(0);
-    Z = specs.map((_, k) => Float32Array.from({ length: N }, (_, i) => ZB.get(nodeBlock[k][i])[k][i]));
-    for (let k = 1; k < n; k++) for (let i = 0; i < N; i++) if (Z[k][i] > Z[k - 1][i]) { Z[k][i] = Z[k - 1][i]; held[k]++; }
-  }
-  for (let k = 1; k < n; k++) if (held[k]) report.clamped.push({ unit: specs[k].meshName, nodes: held[k], of: N });
-  // meshes: the grid's nodes, two triangles a cell (#3086: none across a fault)
-  const surfaces = specs.map((s, k) => {
-    const vertices = new Array(N), faces = [], nb = nodeBlock?.[k];
-    for (let i = 0; i < N; i++) vertices[i] = [gx[i], gy[i], Z[k][i]];
-    for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) {
-      const a = j * g.nx + i;
-      if (!nb) { faces.push([a, a + g.nx, a + 1], [a + 1, a + g.nx, a + g.nx + 1]); continue; }
-      if (nb[a] === nb[a + g.nx] && nb[a] === nb[a + 1]) faces.push([a, a + g.nx, a + 1]);
-      if (nb[a + 1] === nb[a + g.nx] && nb[a + 1] === nb[a + g.nx + 1]) faces.push([a + 1, a + g.nx, a + g.nx + 1]);
+  if (!multi) for (let k = 1; k < n; k++) held[k] = heldIn.get(blockKeys[0])[k].reduce((s, v) => s + v, 0);
+  // TASKS.csv #4833 — a node took the block of its place at the top's median elevation, while the block model and the evaluated points use
+  // each point's own elevation: across a fault dipping 45 the drawn 25 m top near the fault lay in the other block, where the volume's top is
+  // 75 m. Each block's surface is now kept where it lies in that block at its own elevation (the volume's own test), and a triangle that
+  // crosses a fault plane is split on it, so the surface meets the fault and every piece is on the side its block's volume is.
+  const sd = (f, p) => (p[0] - f.c[0]) * f.n[0] + (p[1] - f.c[1]) * f.n[1] + (p[2] - f.c[2]) * f.n[2];
+  const halves = (poly, f) => { // a convex polygon cut by a fault plane: [the "-" side, the "+" side] (>= 0 is "+", as blockKey)
+    const neg = [], pos = [];
+    for (let q = 0; q < poly.length; q++) {
+      const s = poly[q], e = poly[(q + 1) % poly.length], ds = sd(f, s.p), de = sd(f, e.p);
+      (ds >= 0 ? pos : neg).push(s);
+      if ((ds >= 0) !== (de >= 0)) { const u = ds / (ds - de), m = { p: [0, 1, 2].map((a) => s.p[a] + u * (e.p[a] - s.p[a])), i: -1 }; pos.push(m); neg.push(m); }
     }
+    return [neg, pos];
+  };
+  const blockSurface = (name, k) => {
+    const vertices = [], faces = [], counted = new Uint8Array(N);
+    for (const b of blockKeys) {
+      const Zk = ZB.get(b)[k], H = heldIn.get(b)[k], vid = new Int32Array(N).fill(-1);
+      const key = Array.from({ length: N }, (_, i) => keyOf(gx[i], gy[i], Zk[i]));
+      for (let i = 0; i < N; i++) if (k > 0 && H[i] && !counted[i] && blockOr0(key[i]) === b) { counted[i] = 1; held[k]++; }
+      const at = (c) => { if (c.i < 0) { vertices.push(c.p); return vertices.length - 1; } if (vid[c.i] < 0) { vid[c.i] = vertices.length; vertices.push(c.p); } return vid[c.i]; };
+      const emit = (poly) => {
+        const ids = poly.map(at);
+        for (let q = 1; q < ids.length - 1; q++) {
+          const A = vertices[ids[0]], B = vertices[ids[q]], C = vertices[ids[q + 1]], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+          if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 1e-9 * g.cell * g.cell) faces.push([ids[0], ids[q], ids[q + 1]]);
+        }
+      };
+      const pieces = (poly, f, kk) => {
+        if (poly.length < 3) return;
+        if (f === planes.length) { if (blockOr0(kk) === b) emit(poly); return; }
+        const [ng, ps] = halves(poly, planes[f]);
+        pieces(ng, f + 1, kk + "-"); pieces(ps, f + 1, kk + "+");
+      };
+      const tri = (a, c, d) => {
+        if (key[a] === key[c] && key[a] === key[d]) { if (blockOr0(key[a]) === b) emit([a, c, d].map((i) => ({ p: [gx[i], gy[i], Zk[i]], i }))); return; } // inside one block (convex)
+        pieces([a, c, d].map((i) => ({ p: [gx[i], gy[i], Zk[i]], i })), 0, "");
+      };
+      for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) { const a = j * g.nx + i; tri(a, a + g.nx, a + 1); tri(a + 1, a + g.nx, a + g.nx + 1); }
+    }
+    return { name, vertices, faces };
+  };
+  // meshes: the grid's nodes, two triangles a cell (one block); each block's piece of the surface (#4833)
+  const surfaces = specs.map((s, k) => {
+    if (multi) return blockSurface(s.meshName, k);
+    const Z = ZB.get(blockKeys[0])[k], vertices = new Array(N), faces = [];
+    for (let i = 0; i < N; i++) vertices[i] = [gx[i], gy[i], Z[i]];
+    for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) { const a = j * g.nx + i; faces.push([a, a + g.nx, a + 1], [a + 1, a + g.nx, a + g.nx + 1]); }
     return { name: s.meshName, vertices, faces };
   });
+  for (let k = 1; k < n; k++) if (held[k]) report.clamped.push({ unit: specs[k].meshName, nodes: held[k], of: N });
   planes.forEach((pl, f) => surfaces.push(faultMesh(pl, extent, faultNames[f])));
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent, [bx, by, bz] = resolution;
   const ids = new Int32Array(bx * by * bz), dx = (xmax - xmin) / bx, dy = (ymax - ymin) / by, dz = (zmax - zmin) / bz, col = new Float64Array(n);
