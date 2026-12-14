@@ -177,11 +177,20 @@ export function suggestClockShift(times, bases, roverUtcOffsetH = null, maxGapSe
 // TASKS.csv #1585 (review #1497, Lawyers) — a season of daily walk-mag files imported at once: which days the loaded base
 // files cover, and which rover files (by their yyyymmdd name) have no base for their day. The import itself matches each
 // file by its header date, else its name (gemHeaderInfo / fileNameDate), so a plan from the names is a preview.
-export function batchDiurnalPlan(fileNames, bases) {
+// TASKS.csv #4938 (Codex audit 29, GS-290) — the preview went by the file name and the import by the header first, so 20250601.xyz dated 2 June in
+// its header was previewed without its 2 June base and then corrected (or, the other way round, previewed as matched and imported raw). A rover
+// file's day is resolved once, the import's rule: its GEM header's date, else its name's. -> { date, from, nameDate, conflict }
+export function roverDate(headerText, name) {
+  const h = gemHeaderInfo(headerText || ""), nameDate = fileNameDate(name);
+  return { date: h.date || nameDate, from: h.date ? h.dateFrom : nameDate ? "filename" : null, nameDate, conflict: !!(h.date && nameDate && h.date !== nameDate) };
+}
+// dates (#4938): { [fileName]: roverDate(...) }, read when the files were dropped; a file without one goes by its name. conflicts: the files whose
+// header and name disagree.
+export function batchDiurnalPlan(fileNames, bases, dates = null) {
   const days = new Map();
   for (const b of bases || []) { if (!b.date) continue; days.set(b.date, (days.get(b.date) || 0) + 1); }
-  const files = (fileNames || []).map((name) => { const date = fileNameDate(name); return { name, date, bases: date ? days.get(date) || 0 : 0 }; });
-  return { days: [...days.keys()].sort(), files, withoutBase: files.filter((f) => !f.bases), basesWithoutDay: (bases || []).filter((b) => !b.date).map((b) => b.name) };
+  const files = (fileNames || []).map((name) => { const r = dates?.[name], date = r ? r.date : fileNameDate(name); return { name, date, nameDate: r ? r.nameDate : date, conflict: !!r?.conflict, bases: date ? days.get(date) || 0 : 0 }; });
+  return { days: [...days.keys()].sort(), files, withoutBase: files.filter((f) => !f.bases), basesWithoutDay: (bases || []).filter((b) => !b.date).map((b) => b.name), conflicts: files.filter((f) => f.conflict) };
 }
 
 // TASKS.csv #4936 (Codex audit 29, GS-288) — the column picker's diurnal step took every column ending in "_dc" for its own: applying a base

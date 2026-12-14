@@ -62,7 +62,7 @@ import { parseUBCMesh, isUBCMeshText, parseUBCModelStream, maskAirCells, ubcMesh
 import { parsePLYBoundary, parseXYZ, guessXyzChannels, onlyValueLeft /* #3208 */ } from "../lib/geosoft.js";
 import { gridPairs, stationPlacer, nearestStationZ, looksLikeLocalGrid } from "../lib/gridFromStations.js"; // TASKS.csv #1326
 import { parseStationFile } from "../lib/dcipStations.js";
-import { gemHeaderInfo, fileNameDate, parseBaseStation, batchDiurnalPlan } from "../lib/diurnal.js"; // fileNameDate…: TASKS.csv #1585
+import { gemHeaderInfo, parseBaseStation, batchDiurnalPlan, roverDate /* #4938: the day, in place of fileNameDate */ } from "../lib/diurnal.js"; // TASKS.csv #1585
 import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
 import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
@@ -1768,7 +1768,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const bytes = files.reduce((a, f) => a + f.size, 0), estimate = Math.round((parsedRows.length / Math.max(1, files[0].size)) * bytes);
       const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); /* #4233 */ // TASKS.csv #3364; #3737 — headerless: Column 1, 2 — the first file's one column left is the Value, as the single-file picker does since #3208
       setXyzPending({ fileName: files[0].name, columns, rows: parsedRows, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), header: gemHeaderInfo(text), headerEpsg: gemHeaderEpsg(text), ...cleaningDefaults(columns) /* #1583 */,
-        batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [] } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
+        batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [],
+          dates: Object.fromEntries(await Promise.all(files.map(async (f) => [f.name, roverDate(await f.slice(0, 16384).text(), f.name)]))) /* #4938 — each file's day, once, for the preview and the import */ } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
     } catch (err) {
       // TASKS.csv #3737 — every file of the drop gets its own line, not only the first
       const lines = [tr("Could not parse {name}: {message}", { name: files[0].name, message: err.message })];
@@ -1822,7 +1823,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         lowQuality += cleaned.lowQuality; spikes += cleaned.spikes;
         // #1585 — the day's base(s): by the header date, else the file name's; a reading the bases do not cover is left out, not guessed
         if (bases.length) {
-          const hdr = gemHeaderInfo(text), day = hdr.date || fileNameDate(f.name);
+          const hdr = gemHeaderInfo(text); // #4929 — its UTC offset
+          const day = (batch.dates?.[f.name] || roverDate(text, f.name)).date; // #4938 — the day the preview showed
           const dayBases = day ? bases.filter((b) => b.date === day) : [];
           // #4930 — on the column this file is read on: a file read on its own non-magnetic column (#3319) is imported as read
           const dc = correctBatchRows(cleaned.rows, { vCol, timeCol, columns, dayBases, roverUtcOffsetH: hdr.utcOffsetH, hints: dcHints }); // roverUtcOffsetH: #4929
@@ -2624,13 +2626,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   </select>
                 </label>
                 {xyzPending.batch.timeCol && xyzPending.source !== "csv" && diurnalApplies(xyzPending.valueCol, { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }) /* #1586 */ && (() => { // #1585 — base stations for every day of the batch
-                  const plan = batchDiurnalPlan(xyzPending.batch.files.map((f) => f.name), xyzPending.batch.bases);
+                  const plan = batchDiurnalPlan(xyzPending.batch.files.map((f) => f.name), xyzPending.batch.bases, xyzPending.batch.dates); // dates: #4938
                   return (
                     <div style={{ marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--color-border)" }}>
                       <div style={{ color: "var(--color-text)", fontWeight: 600, marginBottom: 2 }}>{tr("Diurnal correction (base station)")}</div>
-                      <div style={{ color: "var(--color-text-faint)", lineHeight: 1.4 }}>{tr("Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its own day's base. Value is the raw reading, \"{time}\" the time.", { time: xyzPending.batch.timeCol })}</div>
+                      <div style={{ color: "var(--color-text-faint)", lineHeight: 1.4 }}>{tr("Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its day's base.")}</div>
                       {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 4 }}>{tr("{n} base file(s) for {days} day(s): {v}", { n: xyzPending.batch.bases.length, days: plan.days.length, v: plan.days.join(", ") })}{plan.basesWithoutDay.length ? ` ${tr("No day could be read from {v}; they are not used.", { v: plan.basesWithoutDay.join(", ") })}` : ""}</div>}
-                      {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 2, color: plan.withoutBase.length ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{plan.withoutBase.length ? tr("No base for {n} of {total} survey files: {v} — they will be imported raw.", { n: plan.withoutBase.length, total: plan.files.length, v: plan.withoutBase.map((f) => f.name).join(", ") }) : tr("Every survey file has a base for its day.")}</div>}
+                      {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 2, color: plan.withoutBase.length ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{plan.withoutBase.length ? tr("No base for {n} of {total} survey files: {v} — they will be imported raw.", { n: plan.withoutBase.length, total: plan.files.length, v: plan.withoutBase.map((f) => (f.date ? f.name : `${f.name} (${tr("day unknown")})`)).join(", ") /* #4938 — no day read, not a missing base */ }) : tr("Every survey file has a base for its day.")}</div>}
+                      {xyzPending.batch.bases.length > 0 && plan.conflicts.length > 0 && <div style={{ marginTop: 2, color: "var(--color-warn-text)" }}>{plan.conflicts.map((f) => tr("{name}: the header says {date} but the file name says {nameDate}", { name: f.name, date: f.date, nameDate: f.nameDate })).join("; ")}</div>}{/* #4938 — the header's day is used */}
                       <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={() => batchBaseInput.current?.click()}>{xyzPending.batch.bases.length ? tr("Add more base files…") : tr("Load base-station files…")}</button>
                       <input ref={batchBaseInput} type="file" multiple accept=".tbl,.b,.txt,.dat,.csv" style={{ display: "none" }} onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ""; addBatchBases(fs); }} />
                     </div>

@@ -9528,7 +9528,7 @@
   "Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).": "Correction diurne de {files} des {n} fichiers avec la base de leur jour ({used} lectures ; {left} écartées : hors couverture de la base, dans un trou de plus d'une minute ou sans heure).",
   "No base for {v}: imported raw.": "Pas de base pour {v} : importé brut.",
   "Not diurnal-corrected: no base-station files were loaded.": "Sans correction diurne : aucun fichier de station de base n'a été chargé.",
-  "Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its own day's base. Value is the raw reading, \"{time}\" the time.": "Chargez les fichiers de station de base de chaque jour (GEM .tbl / .b) : chaque fichier de levé est corrigé avec la base de son propre jour. Valeur est la lecture brute et « {time} » l'heure.",
+  "Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its day's base.": "Chargez les fichiers de station de base de chaque jour (GEM .tbl / .b) : chaque fichier de levé est corrigé avec la base de son jour.",
   "{n} base file(s) for {days} day(s): {v}": "{n} fichier(s) de base pour {days} jour(s) : {v}",
   "No day could be read from {v}; they are not used.": "Aucun jour n'a pu être lu dans {v} ; ils ne sont pas utilisés.",
   "No base for {n} of {total} survey files: {v} — they will be imported raw.": "Pas de base pour {n} des {total} fichiers de levé : {v} — ils seront importés bruts.",
