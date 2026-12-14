@@ -205,6 +205,9 @@ export async function buildGeoPackage(layers) {
     ('WGS 84 geodetic', 4326, 'EPSG', 4326, 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]', 'longitude/latitude coordinates in WGS 84');`);
 
   const usedSrsIds = new Set([-1, 0, 4326]);
+  // TASKS.csv #4803 — one table per layer: names that clean alike ('A B', 'A-B'), differ only by case or past 60 characters, or match a
+  // GeoPackage system table get a number; the layer's own label stays in gpkg_contents.identifier (unique too)
+  const tables = new Set(["gpkg_spatial_ref_sys", "gpkg_contents", "gpkg_geometry_columns", "sqlite_sequence"]), labels = new Set();
   layers.forEach((layer) => {
     if (!layer.features?.length) return;
     const epsg = Number(layer.epsg);
@@ -216,7 +219,13 @@ export async function buildGeoPackage(layers) {
       usedSrsIds.add(srsId);
     }
 
-    const tableName = (layer.name || "layer").replace(/[^a-zA-Z0-9_]+/g, "_").replace(/^(\d)/, "_$1").slice(0, 60) || "layer";
+    const stem = (layer.name || "layer").replace(/[^a-zA-Z0-9_]+/g, "_").replace(/^(\d)/, "_$1").slice(0, 60) || "layer";
+    let tableName = stem;
+    for (let k = 2; tables.has(tableName.toLowerCase()); k++) tableName = `${stem.slice(0, 59 - String(k).length)}_${k}`;
+    tables.add(tableName.toLowerCase());
+    let label = layer.name || tableName;
+    for (let k = 2; labels.has(label); k++) label = `${layer.name || tableName} (${k})`;
+    labels.add(label);
     const columns = Array.from(layer.features.reduce((set, f) => { Object.keys(f.attributes || {}).forEach((k) => set.add(k)); return set; }, new Set()));
     // TASKS.csv #1067 — a NaN / Infinity (a blank or rejected dip) is NULL, not a reason to make the column TEXT of "NaN"
     const isNull = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
@@ -252,7 +261,7 @@ export async function buildGeoPackage(layers) {
     });
     stmt.free();
     if (!Number.isFinite(xmin)) { xmin = ymin = xmax = ymax = 0; }
-    db.run("INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?, 'features', ?, ?, ?, ?, ?, ?, ?);", [tableName, layer.name || tableName, layer.credit ? String(layer.credit) : "", xmin, ymin, xmax, ymax, srsId]); // description: the data owner's credit (TASKS.csv #3659)
+    db.run("INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?, 'features', ?, ?, ?, ?, ?, ?, ?);", [tableName, label, layer.credit ? String(layer.credit) : "", xmin, ymin, xmax, ymax, srsId]); // description: the data owner's credit (TASKS.csv #3659)
   });
 
   const bytes = db.export();
