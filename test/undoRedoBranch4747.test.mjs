@@ -57,3 +57,33 @@ test("#4747 undone at once, Redo brings back the new edit and not the abandoned 
   assert.equal(t.ref.store.canRedo, false);
   await t.close();
 });
+
+// TASKS.csv #4748 — an update that lands right after an Undo / Redo (before any timer turn) is an edit of its own, not part of the replay
+async function abc(t) { for (const id of ["A", "B", "C"]) { await t.set(id); await t.wait(SETTLE); } }
+for (const [when, how] of [["in the same tick", (f) => f()], ["from a promise callback", (f) => Promise.resolve().then(f)]]) {
+  for (const after of ["Undo", "Redo"]) {
+    test(`#4748 an update ${when} right after ${after}: one Undo goes back to what ${after} showed`, async () => {
+      const t = await mount();
+      await abc(t);
+      // Undo shows B from C; for Redo, go back to A first so that Redo shows B too
+      if (after === "Redo") { for (let i = 0; i < 2; i++) { await t.run((s) => s.undo()); await t.wait(20); } }
+      // both inside one act: the second update is there before any timer turn
+      await act(async () => { t.ref.store[after.toLowerCase()](); await how(() => t.ref.store.setCollars([{ hole_id: "D", x: 0, y: 0, z: 0 }])); });
+      await t.wait(SETTLE);
+      assert.equal(t.name(), "D");
+      assert.equal(t.ref.store.canRedo, false);
+      await t.run((s) => s.undo()); await t.wait(20);
+      assert.equal(t.name(), "B");
+      await t.close();
+    });
+  }
+}
+
+test("#4748 a replay alone is no step: Undo and Redo walk A, B, C", async () => {
+  const t = await mount();
+  await abc(t);
+  const seen = [];
+  for (const op of ["undo", "undo", "redo", "redo"]) { await t.run((s) => s[op]()); await t.wait(SETTLE); seen.push(t.name()); }
+  assert.deepEqual(seen, ["B", "A", "B", "C"]);
+  await t.close();
+});

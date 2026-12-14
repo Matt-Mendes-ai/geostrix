@@ -1865,7 +1865,7 @@ export function StoreProvider({ children }) {
   const undoIntent = useRef(null); // TASKS.csv #3110 — { next, token }: the change setAssaysWithInverse is about to make
   const undoBeforeBurst = useRef(null); // snapshot from the moment the CURRENT quiet-period burst started
   const undoDebounceTimer = useRef(null);
-  const undoApplying = useRef(false); // true while undo()/redo() itself is writing state, so that write doesn't get mistaken for a new user change
+  const undoApplying = useRef(null); // the snapshot undo()/redo() is writing, until the watcher sees it land (#4748) — that write is not a new user change
   const undoPrevSnapshot = useRef(undoSnapshot());
   // TASKS.csv #1888 — the dirty-only fields (generated surfaces, block models, rasters ...) are outside the undo history. When
   // one changed AFTER the step being undone began, undo() names it so the window can say it stays: Undo after 'Stopes to the
@@ -1879,10 +1879,8 @@ export function StoreProvider({ children }) {
   const undoPageOf = useRef(new WeakMap()), activePageSeen = useRef(activeLayoutPageId), undoOwnStep = useRef(false), lastOwnStep = useRef(null);
   const undoBurstAt = useRef(0);
 
-  // useLayoutEffect (not useEffect) deliberately — applySnapshot's setTimeout(0) that clears
-  // undoApplying needs this watcher to have already run and seen the flag first, and a layout effect
-  // is guaranteed to fire synchronously after the DOM commit, strictly before any macrotask (a plain
-  // useEffect's passive-effect timing is close enough in practice but not guaranteed the same way).
+  // useLayoutEffect (not useEffect) deliberately: it runs synchronously with the commit, so the replay is recognized (#4748) before anything
+  // that commit sets off can change the project again.
   // TASKS.csv #462 (engineering review) — the dirty flag came ONLY from the undo watcher below, which
   // deliberately skips large / expensive fields; so a GemPy model, a SimPEG inversion, a terrain fetch or a
   // map import after the last save left the project "clean": no quit prompt, and the autosave tick
@@ -1941,8 +1939,11 @@ export function StoreProvider({ children }) {
       creditIntoSteps([...undoPast.current, ...undoFuture.current, undoBeforeBurst.current, undoPrevSnapshot.current], ids, (pg) => creditedNow([pg])?.[0]);
       if (!undoApplying.current) { undoPrevSnapshot.current = undoSnapshot(); return; }
     }
-    if (undoApplying.current) { undoPrevSnapshot.current = undoSnapshot(); markTabDirty(); return; }
-    const current = undoSnapshot();
+    const current = undoSnapshot(), replay = undoApplying.current;
+    if (replay) { // #4748 — this commit is the replay; anything else that came in with it is an edit made on top of what was replayed
+      undoApplying.current = null; undoPrevSnapshot.current = replay;
+      if (Object.keys(current).every((k) => current[k] === replay[k])) { undoPrevSnapshot.current = current; markTabDirty(); return; }
+    }
     if (undoRebaseline.current) { undoRebaseline.current = false; undoPrevSnapshot.current = current; return; } // #478 — a load / new is not an edit
     // TASKS.csv #432 — per-field REFERENCE comparison instead of JSON.stringify of the whole snapshot twice.
     // Every tracked collection is replaced immutably by its setter, and this effect only fires when one
@@ -1969,20 +1970,19 @@ export function StoreProvider({ children }) {
   useLayoutEffect(() => { activePageSeen.current = activeLayoutPageId; }, [activeLayoutPageId]); // #3935 — after the watcher above: a step starts with the page it was made on
 
   const applySnapshot = useCallback((snap, showPage) => { // showPage: #3935
-    undoApplying.current = true;
+    const replay = { ...undoSnapshotRef.current() };
     if (snap.assays?.__inverse) { // TASKS.csv #3110 — the token of a calculated element's Add; a table that no longer matches it is left as it is
       const live = undoSnapshotRef.current(), r = applyCalcUndo(snap.assays, rowsOf(live.assays) /* #3424 */), symbol = snap.assays.__inverse.removeElement;
       if (r.failed) { snap = { ...snap, assays: live.assays, assayElements: live.assayElements }; try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.", { symbol }) } })); } catch { /* no window */ } }
       else snap = { ...snap, assays: r.assays };
     }
-    for (const f of FIELDS) if (f.track === "undo" && f.key !== "layoutPages") fieldState[f.key][1](snap[f.key] ?? f.empty());
+    for (const f of FIELDS) if (f.track === "undo" && f.key !== "layoutPages") fieldState[f.key][1]((replay[f.key] = snap[f.key] ?? f.empty()));
+    if (snap.layoutPages) replay.layoutPages = snap.layoutPages;
+    if (snap.surfaceIds) replay.surfaceIds = snap.surfaceIds;
+    undoApplying.current = replay;
     if (snap.surfaceIds) setSurfaceIds(snap.surfaceIds); // TASKS.csv #3494 — ViewerModule takes the surfaces away / back to match
     // #463 — whole pages list; keep the active page if it still exists, else the first one.
     if (snap.layoutPages) { setLayoutPages(snap.layoutPages); setActiveLayoutPageId((id) => (showPage && snap.layoutPages.some((p) => p.id === showPage) ? showPage : snap.layoutPages.some((p) => p.id === id) ? id : snap.layoutPages[0]?.id || id)); } // showPage: #3935
-    // React batches these, but the flag needs to survive until AFTER the effect above re-runs on the
-    // new state — a plain synchronous reset here would race it. A setTimeout(0) micro-delay lets
-    // this render's effects flush first.
-    setTimeout(() => { undoApplying.current = false; }, 0);
   }, []);
 
   const undo = useLatestCallback(() => {
@@ -2059,7 +2059,7 @@ export function StoreProvider({ children }) {
     if (noteRemovedLayers(prev, mapLayers)) setTimeout(() => releaseRemovedLayers(), 0); // after this change's undo step and tab bookkeeping
   }, [mapLayers, releaseRemovedLayers]);
   const clearUndoHistory = useLatestCallback(() => { // #2824: useLatestCallback (it now calls releaseRemovedLayers; #2769's rule)
-    undoPast.current = []; undoPastAt.current = []; undoFuture.current = []; undoBeforeBurst.current = null; lastOutsideUndo.current = null; undoOwnStep.current = false; lastOwnStep.current = null; // own step: #3935
+    undoPast.current = []; undoPastAt.current = []; undoFuture.current = []; undoBeforeBurst.current = null; undoApplying.current = null; lastOutsideUndo.current = null; undoOwnStep.current = false; lastOwnStep.current = null; // own step: #3935
     if (undoDebounceTimer.current) { clearTimeout(undoDebounceTimer.current); undoDebounceTimer.current = null; }
     setUndoCount(0); setRedoCount(0);
     setTimeout(() => releaseRemovedLayers(), 0); // #2824 — a layer only the history held

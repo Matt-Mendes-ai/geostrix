@@ -104,7 +104,7 @@ test("the store marks the late credit as a system refresh, and its watcher folds
   assert.match(s, /const creditLater = \(ids\) => loadCreditMod\(\)\.then\(\(\) => \{ creditRefreshIds\.current = ids; setLayoutPages\(/);
   const at = s.indexOf("  useLayoutEffect(() => {\n    // TASKS.csv #3935 (Main)");
   assert.ok(at > 0, "the credit branch is the watcher's first check (before an Undo being applied)");
-  const branch = s.slice(at, s.indexOf("    if (undoApplying.current) {", at));
+  const branch = s.slice(at, s.indexOf("    const current = undoSnapshot(), replay = undoApplying.current;", at));
   assert.match(branch, /creditIntoSteps\(\[\.\.\.undoPast\.current, \.\.\.undoFuture\.current, undoBeforeBurst\.current, undoPrevSnapshot\.current\], ids,/);
   assert.match(branch, /creditRefreshIds\.current = null;/); // used once
   assert.match(branch, /undoPrevSnapshot\.current = undoSnapshot\(\); return;/);
