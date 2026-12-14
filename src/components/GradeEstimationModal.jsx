@@ -17,8 +17,8 @@ import { isNonMetal } from "../lib/nonMetal.js"; // TASKS.csv #3497
 import { estimateCheck, swath } from "../lib/estimateCheck.js"; // TASKS.csv #3060 — worked out during the run
 import { metalCarriers, gradeQuantiles } from "../lib/metalCarriers.js"; // TASKS.csv #3784
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #266
-import { MAX_BLOCKS, ESTIMATION_METHODS, SUPPORT_COLORS, summarizeSupport, supportInReach, supportBeyondReach, retallyKeptCells, perHoleCap } from "../lib/estimation.js"; // retallyKeptCells: #2106
-import { BLOCK_MODEL_BUDGETS, MAX_BLOCK_MODEL_BUDGET, blockModelBudgetNote, cellToFit, blockModelLattice, snapBoundsToLattice, overlapBox, blockModelExtent /* #2729 */ } from "../lib/estimationMeta.js"; // TASKS.csv #626; block-model budgets: #661
+import { MAX_BLOCKS, ESTIMATION_METHODS, SUPPORT_COLORS, summarizeSupport, supportInReach, supportBeyondReach, retallyKeptCells, perHoleCap, unlimitedReach } from "../lib/estimation.js"; // retallyKeptCells: #2106
+import { BLOCK_MODEL_BUDGETS, MAX_BLOCK_MODEL_BUDGET, blockModelBudgetNote, cellToFit, blockModelLattice, snapBoundsToLattice, overlapBox, blockModelExtent /* #2729 */, krigingVarianceLabel } from "../lib/estimationMeta.js"; // TASKS.csv #626; block-model budgets: #661
 import { runEstimation } from "../lib/estimationClient.js"; // TASKS.csv #520 — off the UI thread
 import { memberCapProposal } from "../lib/memberCaps.js"; // TASKS.csv #3271
 import { setChoices, setOthers, newSetId, setRecord, memberName, domainNameSuffix, trimLikeSliced, filterSliced, memberSummary, MAX_SET_ELEMENTS, MEMBER_OWN_KEYS, memberMethodFor, sharesPrimarySearch } from "../lib/estimateSet.js"; // TASKS.csv #3014 — several elements in one run
@@ -296,6 +296,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [error, setError] = useState("");
   // TASKS.csv #3273 — a weak automatic variogram fit stops the run and asks: inverse distance, or krige with it anyway
   const [weakFitAsk, setWeakFitAsk] = useState(null), weakFitAccepted = useRef(false), [rerun, setRerun] = useState(0);
+  const weakOkMembers = useRef(new Set()), seenRerun = useRef(0); // #4857 — the set's elements answered 'krige anyway'; a run with a new rerun count came from an answer
   // the Variogram tool's 'Use this model in Estimation': what it sent, while the fields still hold it. TASKS.csv #4120 — state, so a model sent
   // while this dialog is open lands in it (it was read once from the stored settings, and the dialog's own close then overwrote the hand-off)
   const [vgSent, setVgSent] = useState(() => (sameElement && saved.vgFrom ? { from: saved.vgFrom, model: saved.vgModel, nugget: saved.vgNugget, sill: saved.vgSill, range: saved.vgRange } : null));
@@ -345,7 +346,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // "Add as block model" button, under changed settings)
   const chips = useMemo(() => unsampledWord(collars) === "chips", [collars]); // TASKS.csv #3507 - "unsampled chips" on RC / aircore holes, not "unsampled core"
   const nonMetal = isNonMetal(symbol, { fromLog: sourceKey !== "assay" }); // TASKS.csv #3497 — value, not metal, for SiO2, a log, LOI
-  const settingsSig = JSON.stringify([sourceKey, logValues, symbol, setPicked, memberCaps, useComposites, compositeLength, minCoverage, domainKey, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, blockBudget, method, vgModel, vgNugget, addedKv, searchRadius, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, includeQAQC, restrictToDomain, noCodeAsDomain, classifySupport, shellId, belowGround, samplesFrom, planePref /* #3679 */]);
+  const settingsSig = JSON.stringify([sourceKey, logValues, symbol, setPicked, memberCaps, useComposites, compositeLength, minCoverage, domainKey, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, blockBudget, method, memberMethods, vgModel, vgNugget, vgSill, vgRange /* #4856 */, searchRadius, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, includeQAQC, restrictToDomain, noCodeAsDomain, classifySupport, shellId, belowGround, samplesFrom, planePref /* #3679 */]);
   const sigNow = useRef(settingsSig); sigNow.current = settingsSig;
   const runSig = useRef(null), [resultSig, setResultSig] = useState(null);
   const runCollars = useMemo(() => (samplesFrom === "checked" && checkedHoleIds?.size ? collars.filter((c) => checkedHoleIds.has(c.hole_id)) : collars), [collars, samplesFrom, checkedHoleIds]);
@@ -440,7 +441,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     nz: Math.max(1, Math.round((bounds.zmax - bounds.zmin) / cell3.dz)),
   } : null;
   const totalBlocksPreview = gridPreview ? gridPreview.nx * gridPreview.ny * gridPreview.nz : 0;
-  const gridDiagonalM = bounds ? Math.round(Math.hypot(bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin, bounds.zmax - bounds.zmin)) : 0; // #710: what radius 0 becomes
   // TASKS.csv #1416 (review #1352, Silvertip) — the estimate keeps only the blocks a composite can reach (lib/blockReach.js), so the
   // budget counts the blocks within the search radius of the drill traces (composites lie on them: never fewer than the run's),
   // not the box: Silvertip's three pads ~1 km apart made a 2.3 M-block box of which a few per cent can be estimated
@@ -544,6 +544,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const run = () => {
     setError(""); setResult(null); runSig.current = sigNow.current; setProgress(0); runStartedAt.current = performance.now(); etaRef.current = makeEta(runStartedAt.current / 1000); // #3256; #3876
     setWeakFitAsk(null); // #3273
+    if (seenRerun.current === rerun) { weakFitAccepted.current = false; weakOkMembers.current.clear(); } // #4857 — answers carry over only to the runs they start
+    seenRerun.current = rerun;
     if (!collars.length) { setError(tr("No collars loaded — nothing to estimate from.")); return; }
     // TASKS.csv #676 — with fewer samples than holes, no block can ever reach the hole rule (it just reported 0 blocks)
     // #4703 — nor can one with fewer samples allowed (Max samples, or the per-hole cap over every hole) than Min samples
@@ -655,15 +657,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const unsPts = unsampledPointsFor(runAssays, symbol, unit);
         await new Promise((r) => setTimeout(r, 0)); // #3060
         // #3014 — the grid, search and domain rule, shared by a set's members
+        const trendOpts = trend ? { basis: trendBasis(trend), scales: trendSearchScales(trend) } : null;
         const baseOpts = {
           bounds, cellSize: cell3, maxBlocks: blockBudget, // #626; cell3 / bounds: the matched lattice (#724)
-          method, searchRadius: searchRadius > 0 ? searchRadius : gridDiagonal, minSamples, maxSamples, maxPerHole, // maxPerHole: #709
+          method, searchRadius, minSamples, maxSamples, maxPerHole, // maxPerHole: #709; searchRadius is set below (#4852)
           minHoles,                                              // TASKS.csv #258
           materialHoles,                                         // TASKS.csv #1573
           restrictToDomain: restrictToDomain && !!domainKey, noCodeAsDomain: restrictToDomain && !!domainKey && noCodeAsDomain /* #2541 */,     // TASKS.csv #260
           support: classifySupport,                              // TASKS.csv #91/#92
           ...(supportRef > 0 ? { supportRef } : {}),             // #1411
-          ...(trend ? { trend: { basis: trendBasis(trend), scales: trendSearchScales(trend) } } : {}), // TASKS.csv #650 — ellipsoidal search
+          ...(trendOpts ? { trend: trendOpts } : {}), // TASKS.csv #650 — ellipsoidal search
         };
         // TASKS.csv #3163 (split from #3014) — the set's other elements composited and placed BEFORE the primary's run. A member whose points are
         // the primary's (the same holes, positions, lengths and domains: every composite carries it) is estimated in the primary's own search and
@@ -693,6 +696,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           if (msh) mp = mp.filter((q) => msh.inShell(q));
           prep.push({ el, u, unsM, fm, rows, mCap, mp, mUns: mp.length ? unsampledPointsFor(rows, el, u) : [], msh, mOutside: mAll - mp.length });
         }
+        // TASKS.csv #4852 — no radius: every sample, the members' too, in the search frame. The high-grade share stays a share of the typed radius, or of the diagonal
+        const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([estPts, ...prep.map((q) => q.mp)], bounds, trendOpts);
+        baseOpts.searchRadius = reachM;
+        const highGradeRadiusM = highGrade ? highGrade.factor * (searchRadius > 0 ? searchRadius : gridDiagonal) : null;
         const samePoints = (a, b) => a.length === b.length && a.every((q, i) => { const r = b[i]; return q.hole_id === r.hole_id && q.x === r.x && q.y === r.y && q.z === r.z && (q.length ?? null) === (r.length ?? null) && (q.domain ?? null) === (r.domain ?? null); });
         const sharedIdx = prep.map((q, k) => (q.mp.length && sharesPrimarySearch(memberMethodOf(q.el), method, !!logInfo) /* #3164 */ && samePoints(q.mp, estPts) && !highGrade ? k : -1)).filter((k) => k >= 0);
         const sharedValues = sharedIdx.length ? sharedIdx.map((k) => Float64Array.from(prep[k].mp, (q) => q.value)) : null;
@@ -704,7 +711,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}), // #709
           ...(unsPts.length ? { unsampledPoints: unsPts } : {}), // #2596
           ...(logFills.length ? { logShare: true } : {}), // #2721
-          ...(highGrade ? { highGrade } : {}), // #3816 — the primary's own search only: a member's grades are another element's, and it then runs its own search
+          ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), // #3816 — the primary's own search only: a member's grades are another element's, and it then runs its own search
           ...(sharedValues ? { members: { values: sharedValues, unsampled: sharedIdx.map((k) => prep[k].mUns) } } : {}), // #3163
           carry: true, ...(carryInside ? { carryInside } : {}), // #3784
         }, { onProgress: (f) => setProgress(share * (method === "nn" ? f : 0.8 * f)), signal: ac.signal });
@@ -713,9 +720,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         // TASKS.csv #1051 — a nearest-neighbour model over the same grid, search, domains and trend (one sample per block,
         // so it is cheap): its mean over the same blocks is the declustered mean the estimate is checked against
         const nnOpts = { // #3271 — shared with the set's members' own checks
-          bounds, cellSize: cell3, maxBlocks: blockBudget, method: "nn", searchRadius: searchRadius > 0 ? searchRadius : gridDiagonal,
+          bounds, cellSize: cell3, maxBlocks: blockBudget, method: "nn", searchRadius: reachM,
           minSamples: 1, maxSamples: 1, minHoles: 1, restrictToDomain: restrictToDomain && !!domainKey, noCodeAsDomain: restrictToDomain && !!domainKey && noCodeAsDomain /* #2541 */,
-          ...(trend ? { trend: { basis: trendBasis(trend), scales: trendSearchScales(trend) } } : {}),
+          ...(trendOpts ? { trend: trendOpts } : {}),
         };
         const nnEst = method === "nn" ? est : await runEstimation("block", estPts, { ...nnOpts, ...(sharedValues ? { members: { values: sharedValues } } : {}) /* #3163 */ }, { onProgress: (f) => setProgress(share * (0.8 + 0.2 * f)), signal: ac.signal, checkOnly: true /* #3060 — only joined against the estimate: kept as columns */ });
         if (logInfo) { for (const c of est.cells) c.value = unlogValue(c.value); if (nnEst !== est) { const v = nnEst.checkColumns.value; for (let i = 0; i < v.length; i++) v[i] = unlogValue(v[i]); } } // #1741 — back to data units
@@ -727,12 +734,12 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           tool: "Grade estimation", ...(sourceData ? {} : { assayStamp: assayStamp(assaysProp) }) /* #3686 — the assays it read (a log source is not the assays) */, element: symbol, method, samplesFrom: samplesFrom === "checked" && checkedHoleIds?.size ? `holes checked in the Holes list (${checkedCount} of ${collars.length})` : "every hole", /* #2544 */ cellSizeM: matched || cell3.dz !== cell3.dx ? [cell3.dx, cell3.dy, cell3.dz] : cellSize, paddingM: padding, // #2423: the #2544 note had commented out cellSizeM and paddingM
           ...(lattice ? { gridOrigin: [lattice.ox, lattice.oy, lattice.oz], gridMatched: matched ? matched.m.name : "typed origin" } : {}), // #724
           gridFrom: shellBox ? `box of the restricting solid "${shellBox.name}" within the drilling` : areaString ? `inside the closed design string "${areaString.name}" (${outsideArea} block(s) outside it dropped)` : gridMode === "checked" && checkedBounds ? `desurveyed traces of the ${checkedBounds.holes} checked hole(s)` : traceBounds ? `desurveyed traces of ${traceBounds.holes} assayed hole(s)` : "collar box (no hole could be desurveyed)", // #521; #1570
-          searchRadiusM: searchRadius > 0 ? searchRadius : Math.round(gridDiagonal), searchRadiusWasUnlimited: !(searchRadius > 0), ...(supportRef > 0 ? { supportScoredAgainstM: Math.round(supportRef) } : {}), // #1411
+          searchRadiusM: searchRadius > 0 ? searchRadius : Math.round(reachM), searchRadiusWasUnlimited: !(searchRadius > 0), ...(supportRef > 0 ? { supportScoredAgainstM: Math.round(supportRef) } : {}), // #1411
           minSamples, maxSamples, minHoles, maxSamplesPerHole: maxPerHole || null,
-          ...(highGrade ? { highGradeSearch: { atOrAbove: highGrade.min, unit, withinFractionOfRadius: highGrade.factor, radiusM: Math.round(highGrade.factor * (searchRadius > 0 ? searchRadius : gridDiagonal)) } } : {}), // #3816
+          ...(highGrade ? { highGradeSearch: { atOrAbove: highGrade.min, unit, withinFractionOfRadius: highGrade.factor, radiusM: Math.round(highGradeRadiusM) } } : {}), // #3816
           // TASKS.csv #3255 — the record says whether #1573's 5 % rule was on (two models differing only in it had identical parameters)
           ...(minHoles > 1 ? { secondHoleRule: materialHoles ? "a second hole counts when it carries at least 5 % of the inverse-distance weight, except for a block within a cell of its nearest composite (there every hole in reach counts)" : "every hole in reach counts" } : {}),
-          searchTrend: trend ? { name: trend.name, dip: trend.dip, dipAzimuth: trend.dipAzimuth, pitch: trend.pitch, ratios: trend.ratios, ellipsoidM: [1, trend.ratios.int / trend.ratios.max, trend.ratios.min / trend.ratios.max].map((f) => Math.round(f * (searchRadius > 0 ? searchRadius : gridDiagonal))) } : null, // #650
+          searchTrend: trend ? { name: trend.name, dip: trend.dip, dipAzimuth: trend.dipAzimuth, pitch: trend.pitch, ratios: trend.ratios, ellipsoidM: [1, trend.ratios.int / trend.ratios.max, trend.ratios.min / trend.ratios.max].map((f) => Math.round(f * reachM)) } : null, // #650
           // TASKS.csv #3679 — the plane the search followed, fitted at run time to these samples
           ...(planeFit?.drilling?.drilling && !modelTrend ? { searchPlaneRejected: `the plane of the ${planeFit.n} samples at or above ${planeFit.cutoff.value} ${unit} (${Math.round(planeFit.rejected.dip)}° towards ${Math.round(planeFit.rejected.dipAzimuth)}°) is the shape of the drilling: all ${planeFit.drilling.all.n} samples lie ${Math.round(planeFit.drilling.angleDeg)}° from it, ${planeFit.drilling.within} of ${planeFit.drilling.holes} holes within 30° of it; searched with the sphere` } : {}), // #3782
           ...(planeTrend ? { searchPlane: { fittedTo: `${planeFit.n} ${symbol} samples at or above ${planeFit.cutoff.value} ${unit} from ${planeFit.holes} holes`, cutoffFrom: planeFit.cutoff.from === "shell" ? `the grade shell "${planeFit.cutoff.name}"` : "the samples' 90th percentile", ...(sphereFromSpacing ? { sphereOfTheSameVolumeM: sphereFromSpacing } : {}) } } : {}),
@@ -748,6 +755,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...uns.params(filled), beyondFlagged: true, // #2417 / #2542 — the unsampled metres' reading; each block flagged above / below its samples
           nearUnsampledFlagged: true, unsampledDrillPoints: unsPts.length, // #2596 — each block flagged when unsampled drilling is nearer than its nearest sample
           nearUnsampledHoles: NEAR_UNSAMPLED_HOLES, // #3065 — the test took the run's holes (#3006): a model without this, from the checked holes, may carry stale flags
+          ...(method === "ok" ? { varianceScale: logInfo ? "log10" : "data units" } : {}), // #4855
           ...(source ? { source: `${source.label} (${sourceData.assays.length} readings, values as logged)`, valueTransform: logInfo ? `log10 (each block a geometric mean; ${logInfo.belowFloor} value(s) at or below zero floored at ${logInfo.floor})` : "none", ...(sourceData.pointRows ? { pointSupportM: sourceData.pointSupport } : {}) } : {}), // #1741
         };
         if (est.mlsCounts) params.mlsBlocks = est.mlsCounts; // #516 — how the linear trend was fitted
@@ -840,8 +848,12 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           if (j >= 0) me = { cells: sharedRun.cells[j], supportCounts: sharedRun.supportCounts, dominatedCells: sharedRun.dominated, mlsCounts: sharedRun.mlsCounts };
           else {
             try {
-              me = await runEstimation("block", mp, { ...baseOpts, method: mMethod /* #3164 */, ...(mMethod === "ok" ? { variogram: { model: vgModel } } : {}), ...(mUns.length ? { unsampledPoints: mUns } : {}) }, { onProgress: (f) => setProgress(share * (1 + ownRuns + f)), signal: ac.signal });
-            } catch (err) { if (err.cancelled) throw err; throw new Error(`${el}: ${err.message}`); }
+              me = await runEstimation("block", mp, { ...baseOpts, method: mMethod /* #3164 */, ...(mMethod === "ok" ? { variogram: { model: vgModel } } : {}), ...(mMethod === "ok" && !weakOkMembers.current.has(el) ? { askOnWeakFit: true } : {}) /* #4857 */, ...(mUns.length ? { unsampledPoints: mUns } : {}) }, { onProgress: (f) => setProgress(share * (1 + ownRuns + f)), signal: ac.signal });
+            } catch (err) {
+              if (err.cancelled) throw err;
+              if (err.weakFit) throw Object.assign(err, { weakFit: { ...err.weakFit, element: el, unit: u } }); // #4857
+              throw new Error(`${el}: ${err.message}`);
+            }
             ownRuns++;
           }
           const t = await trimLikeSliced(me.cells, { inShell: msh ? msh.inShell : inShell, inArea, groundAt: cutGround }, { signal: ac.signal }); // #3589; sliced: #3791: the same raised ground
@@ -877,7 +889,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (e.weakFit) setWeakFitAsk(e.weakFit); // #3273 — asked below the Run button, not an error
         else setError(e.cancelled ? tr("Estimation cancelled.") : (e.message || tr("Estimation failed.")));
       }
-      weakFitAccepted.current = false; // #3273 — 'Krige with it anyway' covers the one run
       abortRef.current = null; setProgress(null); setStage(null);
       setRunning(false);
       job.end(); // TASKS.csv #3953
@@ -919,7 +930,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!result || !result.cells.length || !resultIsHere()) return; // #3953
     const base = resultName(); // #1737
     const cells = result.cells.filter((c) => Number.isFinite(c.kv)).map((c) => ({ x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy, dz: c.dz, value: c.kv, nSamples: c.nSamples, nHoles: c.nHoles }));
-    onAddModel({ name: `${base} — kriging variance (data layout, not a grade error)`, source: "kriging-variance", cells, params: { ...result.params, value: `kriging variance (${unit} squared): how well the samples' layout constrains the block under the variogram` } });
+    const label = krigingVarianceLabel(unit, result.params.varianceScale); // #4855
+    onAddModel({ name: `${base} — ${label.name}`, source: "kriging-variance", cells, params: { ...result.params, value: label.value } });
     setAddedKv(true);
   };
   // TASKS.csv #702 — the shared grade ramp (lib/inversion.js gradeStops), the one a geoML estimate gets too
@@ -1129,10 +1141,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   : tr("One range in every direction (isotropic). For an anisotropic variogram, choose a structural trend for block estimation (3D Modelling → Model settings → Structural trends): the range then runs along its major axis, shorter across by its ratios.")}</div>
               </div>
             )}
-            <label style={fieldLabel} title={tr("A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no radius: the search stops at the grid's diagonal.")}>{tr("Search radius (m, 0 = no limit)")}<NumberInput min="0" value={searchRadius} onChange={(n) => { searchTouched.current = true; setSearchRadius(n); }} style={inp} />
-              {trend && !(searchRadius > 0) && gridDiagonalM > 0 && ( /* #710: 0 is not "no limit" across the trend */
-                <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("Along trend \"{name}\": with no radius the search reaches {d} m (the grid diagonal) along the trend but only {v} × {v2} m across ({v3}); samples farther across are left out.", { name: trend.name, d: gridDiagonalM, v: Math.round((gridDiagonalM * trend.ratios.int) / trend.ratios.max), v2: Math.round((gridDiagonalM * trend.ratios.min) / trend.ratios.max), v3: describeTrend(trend) })}</span>
-              )}
+            <label style={fieldLabel} title={tr("A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit.")}>{tr("Search radius (m, 0 = no limit)")}<NumberInput min="0" value={searchRadius} onChange={(n) => { searchTouched.current = true; setSearchRadius(n); }} style={inp} />
               {trend && searchRadius > 0 && (
                 <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})", { name: trend.name, searchRadius, v: Math.round((searchRadius * trend.ratios.int) / trend.ratios.max), v2: Math.round((searchRadius * trend.ratios.min) / trend.ratios.max), v3: describeTrend(trend) })}</span>
               )}
@@ -1333,10 +1342,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {result && !running && <button type="button" onClick={run} disabled={!canRun} className="gs-btn" style={{ alignSelf: "flex-start", padding: "6px 14px" }}>{tr("Run again")}</button>}
           {weakFitAsk && !running && ( /* TASKS.csv #3273 */
             <div role="alertdialog" aria-label={tr("Weak variogram fit")} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>
-              {tr("The variogram fitted to these composites is weak (r² {r}): nugget {n}, sill {s}, range {range} m. Kriging with it would rest the weights on a guess.", { r: weakFitAsk.rSquared.toFixed(2), n: `${fmtSemi(weakFitAsk.nugget)}${logValues ? "" : ` ${gradeUnitLabel(symbol, unit)}²`}`, s: `${fmtSemi(weakFitAsk.sill)}${logValues ? "" : ` ${gradeUnitLabel(symbol, unit)}²`}`, range: Math.round(weakFitAsk.range) })}
+              {weakFitAsk.element ? `${weakFitAsk.element}: ` : ""}{tr("The variogram fitted to these composites is weak (r² {r}): nugget {n}, sill {s}, range {range} m. Kriging with it would rest the weights on a guess.", { r: weakFitAsk.rSquared.toFixed(2), n: `${fmtSemi(weakFitAsk.nugget)}${logValues ? "" : ` ${gradeUnitLabel(weakFitAsk.element || symbol, weakFitAsk.unit || unit)}²`}`, s: `${fmtSemi(weakFitAsk.sill)}${logValues ? "" : ` ${gradeUnitLabel(weakFitAsk.element || symbol, weakFitAsk.unit || unit)}²`}`, range: Math.round(weakFitAsk.range) })}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-                <button type="button" className="gs-btn gs-btn--primary" /* gs-primary-alt: this question replaces the form while it is open */ style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setMethod("idw2"); setRerun((k) => k + 1); }}>{tr("Estimate by inverse distance (power 2)")}</button>
-                <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); weakFitAccepted.current = true; setRerun((k) => k + 1); }}>{tr("Krige with it anyway")}</button>
+                {weakFitAsk.element ? (<>{/* #4857 — a set member: inverse distance, leave it out, or krige it */}
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setMemberMethods((mm) => { const n = { ...mm }; n[weakFitAsk.element] = "idw2"; return n; }); setRerun((k) => k + 1); }}>{tr("Estimate {el} by inverse distance", { el: weakFitAsk.element })}</button>
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setSetPicked(setPicked.filter((s) => s !== weakFitAsk.element)); setRerun((k) => k + 1); }}>{tr("Leave {el} out", { el: weakFitAsk.element })}</button>
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); weakOkMembers.current.add(weakFitAsk.element); setRerun((k) => k + 1); }}>{tr("Krige {el} anyway", { el: weakFitAsk.element })}</button>
+                </>) : (<>
+                  <button type="button" className="gs-btn gs-btn--primary" /* gs-primary-alt: this question replaces the form while it is open */ style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setMethod("idw2"); setRerun((k) => k + 1); }}>{tr("Estimate by inverse distance (power 2)")}</button>
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); weakFitAccepted.current = true; setRerun((k) => k + 1); }}>{tr("Krige with it anyway")}</button>
+                </>)}
               </div>
               <div style={{ marginTop: 4, color: "var(--color-text-secondary)" }}>{tr("Or read the variogram in the Variogram tool and send its model here with 'Use this model in Estimation'.")}</div>
             </div>

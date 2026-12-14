@@ -109,3 +109,12 @@ export function overlapBox(a, b) {
   const o = { xmin: Math.max(a.xmin, b.xmin), xmax: Math.min(a.xmax, b.xmax), ymin: Math.max(a.ymin, b.ymin), ymax: Math.min(a.ymax, b.ymax), zmin: Math.max(a.zmin, b.zmin), zmax: Math.min(a.zmax, b.zmax) };
   return o.xmin < o.xmax && o.ymin < o.ymax && o.zmin < o.zmax ? o : null;
 }
+
+// TASKS.csv #4855 — the kriging variance model's name and value: it is computed on the values kriged, so a log10 run's is in log10 squared
+export function krigingVarianceLabel(unit, scale) {
+  const log = scale === "log10";
+  return {
+    name: `kriging variance (${log ? "log10 scale, " : ""}data layout, not a grade error)`,
+    value: `kriging variance (${log ? `log10 of ${unit}, squared; not on the ${unit} scale` : `${unit} squared`}): how well the samples' layout constrains the block under the variogram`,
+  };
+}

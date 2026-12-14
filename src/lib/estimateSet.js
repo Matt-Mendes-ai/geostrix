@@ -79,7 +79,7 @@ export function setMembersOf(model, models) {
 // fits its own variogram) or in a log10 run.
 export const memberMethodFor = (chosen, primary, offered) => (chosen && (offered || []).includes(chosen) ? chosen : primary);
 export const sharesPrimarySearch = (memberMethod, primary, logRun = false) => memberMethod === primary && primary !== "ok" && !logRun;
-export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain", "unsampledMetres", "sampledShareOfHoles", "unsampledValue", "unsampledUnit", "unsampledFilledM", "unsampledHolesFilled", "unsampledUnassayedHoles", "unsampledUnassayedM", "unsampledLog", "unsampledLogUnit", "unsampledLogFactor", "unsampledLogFilledM", "unsampledLogNoReadingM", "unsampledLeftOutM", "unsampledDrillPoints", "mlsBlocks", "variogram", "krigingBlocks", "effectivelyOneHoleBlocks", "cutAtTerrain", "restrictedToVolume", "samplePoints", "set"];
+export const MEMBER_OWN_KEYS = ["capValue", "capUnit", "capAudit", "capByDomain", "unsampledMetres", "sampledShareOfHoles", "unsampledValue", "unsampledUnit", "unsampledFilledM", "unsampledHolesFilled", "unsampledUnassayedHoles", "unsampledUnassayedM", "unsampledLog", "unsampledLogUnit", "unsampledLogFactor", "unsampledLogFilledM", "unsampledLogNoReadingM", "unsampledLeftOutM", "unsampledDrillPoints", "mlsBlocks", "variogram", "krigingBlocks", "effectivelyOneHoleBlocks", "highGradeSearch" /* #4858 */, "cutAtTerrain", "restrictedToVolume", "samplePoints", "set"];
 
 // TASKS.csv #3014 part c — a set member exported "with the other elements of its set": the same model, with exportExtra (one value column per other
 // member present on its lattice: SiO2_pct, Al2O3_pct; null where that member has no block) and a provenance line naming them. Not saved: a copy

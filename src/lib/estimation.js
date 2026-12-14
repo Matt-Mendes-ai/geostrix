@@ -18,7 +18,7 @@ import { worldReach, verticalReach, gridShape, segmentReach, compositesToSegment
 import { makePointIndex } from "./nearestIndex.js"; // TASKS.csv #2596
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js"; // TASKS.csv #3784 — the blocks whose metal is credited
 import { MAX_BLOCKS, MAX_BLOCK_BUDGET, SUPPORT_COLORS, ESTIMATION_METHODS } from "./estimationMeta.js"; // #552; budget: #625
-import { padRuleM } from "./holeSpacing.js"; // TASKS.csv #4293 — the one drill-site pad rule
+import { padRuleM, padSites } from "./holeSpacing.js"; // TASKS.csv #4293 — the one drill-site pad rule
 export { MAX_BLOCKS, SUPPORT_COLORS, ESTIMATION_METHODS };
 import { pointOnTrace } from "./desurvey.js";
 import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBetweenHoleLag, variogramModelValue, variogramStationarity } from "./variogram.js"; // #709; #1027
@@ -113,6 +113,20 @@ function trendFrame(trend, center) {
     const dx = x - center.x, dy = y - center.y, dz = z - center.z;
     return [(dx * a.x + dy * a.y + dz * a.z) * s.major, (dx * b.x + dy * b.y + dz * b.z) * s.semiMajor, (dx * c.x + dy * c.y + dz * c.z) * s.minor];
   };
+}
+// TASKS.csv #4852 — the radius that means 'no limit': the farthest any sample lies from any corner of the grid, measured in the search frame (a trend
+// stretches distances, so the grid's own diagonal left out samples inside the grid). pointSets: the run's points and its members'.
+export function unlimitedReach(pointSets, bounds, trend = null) {
+  const mid = { x: (bounds.xmin + bounds.xmax) / 2, y: (bounds.ymin + bounds.ymax) / 2, z: (bounds.zmin + bounds.zmax) / 2 };
+  const f = trendFrame(trend, mid) || ((x, y, z) => [x, y, z]);
+  const corners = [];
+  for (const x of [bounds.xmin, bounds.xmax]) for (const y of [bounds.ymin, bounds.ymax]) for (const z of [bounds.zmin, bounds.zmax]) corners.push(f(x, y, z));
+  let far2 = 0;
+  for (const set of pointSets) for (const p of set) {
+    const [x, y, z] = f(p.x, p.y, p.z);
+    for (const c of corners) { const d2 = (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2; if (d2 > far2) far2 = d2; }
+  }
+  return Math.sqrt(far2) * 1.001 + 1e-6;
 }
 // TASKS.csv #709 — the variogram ordinary kriging uses: the one given (nugget, sill, range), or one fitted to these
 // composites (omnidirectional). `pts` are already in the search frame (after a trend's warp), so a fitted range is the
@@ -222,7 +236,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!opts.logShare || !!mem?.unsampled?.some((u) => u?.length), ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
   const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z)) : est0;
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
@@ -243,14 +257,9 @@ export function estimateBlockModel(samplePoints, opts) {
   const memUns = mem ? mem.values.map((_, m) => (mem.unsampled?.[m]?.length ? makePointIndex(mem.unsampled[m], Math.max(5, 2 * Math.max(dx, dy, dz))) : null)) : null; // #3163
   let nearUnsampledBlocks = 0, conflictBlocks = 0; // conflictBlocks: #4704
   // TASKS.csv #2721 — opts.logShare: the points carry logFrac (the share of their metres filled from a picked log); a block's share of its
-  // value from the log is about the inverse-distance-weighted share of its informing samples' value (the method's power, 2 for kriging / MLS)
-  const logPow = methodPower(method) ?? 2;
-  const logShareOf = (r) => {
-    if (!opts.logShare || !r.used?.length) return 0;
-    let num = 0, den = 0;
-    for (const u of r.used) { const p = u.p, w = (p.length || 1) / Math.max(1e-6, Math.sqrt(u.d2)) ** logPow, v = Math.max(0, p.value) * w; den += v; num += v * (p.logFrac || 0); }
-    return den > 0 ? num / den : 0;
-  };
+  // value from the log is the share its informing samples' weights give it: exact for NN, IDW and a block on a sample; for kriging the positive
+  // weights, and for the local trend (MLS) IDW2's, are an approximation
+  const logShareOf = (r) => r.logShare || 0; // #4854 — worked out beside the value, from the same weights
   // TASKS.csv #710 — under a trend the search distance is in the trend's scaled frame (30 m across the minor axis of
   // a 3:2:1 trend reads 90); the support index rightly uses it (how far inside the search ellipsoid), but the value
   // saved as nearestSampleM must be metres, from the sample's real position to the block centre.
@@ -516,7 +525,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
   const r2 = searchRadius != null ? searchRadius * searchRadius : null;
   // TASKS.csv #3816 (#3784) — a high-grade search restriction: a composite at or above opts.highGrade.min informs only the blocks within `factor` of the search radius
   // (a spike is not spread over the whole neighbourhood). It is simply not a candidate beyond that, so the stopping test of the ring walk stays exact.
-  const hg = opts.highGrade && Number.isFinite(opts.highGrade.min) && opts.highGrade.factor > 0 && opts.highGrade.factor < 1 && r2 != null ? { min: opts.highGrade.min, r2: r2 * opts.highGrade.factor * opts.highGrade.factor } : null;
+  const hg = opts.highGrade && Number.isFinite(opts.highGrade.min) && opts.highGrade.factor > 0 && opts.highGrade.factor < 1 && r2 != null ? { min: opts.highGrade.min, r2: opts.highGrade.radiusM > 0 ? opts.highGrade.radiusM ** 2 : r2 * opts.highGrade.factor * opts.highGrade.factor } : null; // radiusM: #4852
   const index = buildSampleIndex(samplePoints, searchRadius);
   // TASKS.csv #262 — a composite's own length is its declared support; weighting by length/d^p is the
   // standard length-weighted IDW. Missing/unknown length falls back to 1 (i.e. old behaviour) rather
@@ -537,7 +546,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
     const ddx = p.x - qx, ddy = p.y - qy, ddz = p.z - qz;
     const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
     if (r2 != null && d2 > r2) return;
-    if (hg && d2 > hg.r2 && p.value >= hg.min) return; // #3816
+    if (hg && d2 > hg.r2 && (p.rawValue ?? p.value) >= hg.min) return; // #3816; rawValue: #4853
     if (n === D2.length) { const g = new Float64Array(n * 2); g.set(D2); D2 = g; P.length = n * 2; }
     D2[n] = d2; P[n] = p; n++;
     if (inc) {
@@ -805,6 +814,16 @@ function makeCellEstimator(samplePoints, opts = {}) {
       }
       out.domShare = share;
     }
+    if (opts.logShare) { // #2721, #4854
+      const on = hit ? hit.on : method === "nn" ? [used[0]] : used;
+      const kw = !hit && method === "ok" && okRes?.weights ? okRes.weights : null, pw = method === "mls1" || method === "ok" ? 2 : power;
+      let num = 0, den = 0;
+      for (let i = 0; i < on.length; i++) {
+        const u = on[i], w = kw ? Math.max(0, kw[i]) : hit || method === "nn" ? u.len : u.len / Math.pow(u.d2, pw / 2), v = w * Math.max(0, u.p.rawValue ?? u.value);
+        den += v; num += v * (u.p.logFrac || 0);
+      }
+      if (den > 0) out.logShare = num / den;
+    }
     if (mlsMode) out.mlsMode = mlsMode; // #516
     if (method === "ok") { // #709 — an exact hit has no kriging error at that point
       if (!okRes) { out.okMode = "exact"; out.kv = hit?.spread ?? 0; } // #4704
@@ -830,15 +849,15 @@ function makeCellEstimator(samplePoints, opts = {}) {
 // about which sides they lie on but keeps the test cheap; the walk goes nearest bucket first and stops once all six sides and two holes are
 // seen. With a domain rule, only the points of the block's domain count (undefined: no domain rule). -> (x, y, z, domain) => boolean
 // TASKS.csv #4213 (Kendal review: 5 holes at 3 drill sites) — two holes of one pad (a shared collar, or collars a few metres apart) are one drill site: a block
-// whose samples come from one pad only is not 'between holes'. Each hole's top sample stands for its collar; tops within padM of a site's first top join it, padM
-// as the Estimation dialog's drill-site count takes it (lib/holeSpacing.js: a tenth of the spacing, 3 to 25 m). -> Map(hole_id -> site index)
+// whose samples come from one pad only is not 'between holes'. Each hole's top sample stands for its collar; tops are grouped as the Estimation dialog's
+// drill-site count groups collars (lib/holeSpacing.js padSites: a tenth of the spacing, 3 to 25 m, the same pads in any order: #4851). -> Map(hole_id -> site index)
 export function drillSitesOf(byHole) { return sitesAndPad(byHole).siteOf; }
 function sitesAndPad(byHole) {
   const tops = [];
-  for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z) t = q; tops.push({ id, x: t.x, y: t.y }); }
+  for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z || (q.z === t.z && (q.x - t.x || q.y - t.y) < 0)) t = q; tops.push({ id, x: t.x, y: t.y }); } // #4851 — a flat hole: not whichever sample came first
   const padM = padRuleM(tops); // TASKS.csv #4293 — the one pad rule (this took the median nearest-top distance over every pair: all-pairs, and its own edge cases)
-  const sites = [], siteOf = new Map();
-  for (const t of tops) { let k = sites.findIndex((s) => Math.hypot(s.x - t.x, s.y - t.y) <= padM); if (k < 0) { k = sites.length; sites.push({ x: t.x, y: t.y }); } siteOf.set(t.id, k); }
+  const { of } = padSites(tops, padM), siteOf = new Map();
+  for (const t of tops) if (of.has(t)) siteOf.set(t.id, of.get(t).k);
   return { siteOf, padM };
 }
 // TASKS.csv #4231 (Kendal review; Main's rule B, 2026-11-30) — Min distinct holes: holes of one pad count once where the samples they give the

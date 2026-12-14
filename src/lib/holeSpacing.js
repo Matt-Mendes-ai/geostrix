@@ -33,20 +33,27 @@ export function holeSpacingSummary(collars, padM = null) {
 // (sorted) }
 const NONE = [];
 const gkey = (i, j) => i * 67108864 + j;
-export function sitesAndNearest(collars, padM) {
-  const sites = [], g = new Map();
-  for (const c of collars || []) {
-    if (!Number.isFinite(c?.x) || !Number.isFinite(c?.y)) continue;
+// TASKS.csv #4851 — THE pad grouping, the dialog's and the estimator's: the points are taken west to east (then south to north), never in the
+// order they arrive, so the same collars always make the same pads. A point joins the first site within padM of the site's running mean.
+// -> { sites, of (Map: point -> its site) }
+export function padSites(points, padM) {
+  const sites = [], of = new Map(), g = new Map();
+  const list = (points || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y)).sort((a, b) => a.x - b.x || a.y - b.y);
+  for (const c of list) {
     const i = Math.floor(c.x / padM), j = Math.floor(c.y / padM);
     let hit = null;
     for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) for (const s of g.get(gkey(i + di, j + dj)) || NONE) {
       if ((!hit || s.k < hit.k) && (s.x - c.x) ** 2 + (s.y - c.y) ** 2 <= padM * padM) hit = s;
     }
-    if (hit) { hit.n++; hit.x += (c.x - hit.x) / hit.n; hit.y += (c.y - hit.y) / hit.n; continue; }
+    if (hit) { hit.n++; hit.x += (c.x - hit.x) / hit.n; hit.y += (c.y - hit.y) / hit.n; of.set(c, hit); continue; }
     const s = { x: c.x, y: c.y, n: 1, k: sites.length };
-    sites.push(s);
+    sites.push(s); of.set(c, s);
     const kk = gkey(i, j); if (!g.has(kk)) g.set(kk, []); g.get(kk).push(s);
   }
+  return { sites, of };
+}
+export function sitesAndNearest(collars, padM) {
+  const { sites } = padSites(collars, padM);
   if (sites.length < 2) return { sites, nn: [] };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const s of sites) { if (s.x < minX) minX = s.x; if (s.x > maxX) maxX = s.x; if (s.y < minY) minY = s.y; if (s.y > maxY) maxY = s.y; }

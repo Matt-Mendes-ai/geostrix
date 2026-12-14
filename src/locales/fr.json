@@ -1128,7 +1128,6 @@
   "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person.": "La divulgation publique d'un tonnage exige une estimation préparée par une Personne qualifiée.",
   "Parameters used": "Paramètres utilisés",
   "{el} cut-off {cutoff} {unit} · {method} · search {search} m{unlimited} · {cell} m cells · pad {pad} m · {samples} · cap {cap} · min {minHoles} hole(s) · QC {qc} · closure {closure} · {points} sample points · {cells} cells estimated{single}": "{el} coupure {cutoff} {unit} · {method} · recherche {search} m{unlimited} · cellules {cell} m · marge {pad} m · {samples} · plafond {cap} · min {minHoles} sondage(s) · CQ {qc} · fermeture {closure} · {points} points d'échantillon · {cells} cellules estimées{single}",
-  " (unlimited, capped at the grid diagonal)": " (illimité, plafonné à la diagonale de la grille)",
   "{n} m composites": "composites de {n} m",
   "raw intervals": "intervalles bruts",
   "included": "inclus",
@@ -3107,7 +3106,6 @@
   "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "Vide = ajusté à ces composites au lancement. Valeurs dans l'unité estimée ({unit}), au carré pour pépite et palier.",
   "Search radius (m, 0 = no limit)": "Rayon de recherche (m, 0 = sans limite)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "Selon la tendance « {name} » : un ellipsoïde de {searchRadius} × {v} × {v2} m ({v3})",
-  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Selon la tendance « {name} » : sans rayon, la recherche atteint la diagonale de la grille selon la tendance, et {v} % et {v2} % de celle-ci perpendiculairement ({v3}).",
   "Min samples/block": "Min échantillons/bloc",
   "Min distinct holes per block": "Min de sondages distincts par bloc",
   "High-grade cap ({v})": "Plafond des hautes teneurs ({v})",
@@ -13971,8 +13969,7 @@
   "Tested against the drilling: {ang}° from the plane of all {all} samples, grade ignored (random draws of as many reach {draw}°); {k} of the {h} holes run within 30° of it.": "Testé contre le forage : à {ang}° du plan des {all} échantillons, teneur ignorée (des tirages aléatoires de même taille vont jusqu'à {draw}°); {k} des {h} sondages courent à moins de 30° de ce plan.",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m sample spacing).": "Rayon de recherche de {r} m le long de la tendance : le grand axe d'un ellipsoïde de {a} × {b} × {c} m, le volume d'une sphère de {s} m (2,5 fois l'espacement des échantillons de {m} m).",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical spacing).": "Rayon de recherche de {r} m le long de la tendance : le grand axe d'un ellipsoïde de {a} × {b} × {c} m, le volume d'une sphère de {s} m (2,5 fois l'espacement typique de {m} m).",
-  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no radius: the search stops at the grid's diagonal.": "Un bloc sans échantillon à cette distance reste non estimé, pour que la teneur ne soit pas extrapolée loin des données. 0 = sans rayon : la recherche s'arrête à la diagonale de la grille.",
-  "Along trend \"{name}\": with no radius the search reaches {d} m (the grid diagonal) along the trend but only {v} × {v2} m across ({v3}); samples farther across are left out.": "Le long de la tendance « {name} » : sans rayon, la recherche atteint {d} m (la diagonale de la grille) le long de la tendance mais seulement {v} × {v2} m en travers ({v3}); les échantillons plus loin en travers sont laissés de côté.",
+  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit.": "Un bloc sans échantillon à cette distance reste non estimé, pour que la teneur ne soit pas extrapolée loin des données. 0 = sans limite.",
   "Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.": "Compte des échantillons, pas des sondages : un seul sondage peut en fournir la plupart. Pour exiger plus d'un sondage par bloc, utilisez Min. de sondages distincts.",
   "A block is estimated only if at least this many different holes lie within its search radius; holes of one pad count once where their samples lie close together. With 1, one intercept fills a whole search sphere; two or three is usual.": "Un bloc n'est estimé que si au moins ce nombre de sondages distincts sont dans son rayon de recherche ; les sondages d'une même plateforme comptent pour un là où leurs échantillons sont proches. Avec 1, une seule intersection remplit toute une sphère de recherche ; deux ou trois est l'usage.",
   "A hole with under 5 % of the inverse-distance weight does not count as a second hole, so the block waits for real support.": "Un sondage avec moins de 5 % du poids de l'inverse de la distance ne compte pas comme second sondage; le bloc attend un vrai soutien.",
@@ -16679,5 +16676,10 @@
   "Breaks": "Seuils",
   "Colour of class {n}": "Couleur de la classe {n}",
   "Not read: {list}": "Non lu : {list}",
-  "Typed classes": "Classes saisies"
+  "Typed classes": "Classes saisies",
+  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Selon la tendance « {name} » : sans rayon, la recherche atteint la diagonale de la grille selon la tendance, et {v} % et {v2} % de celle-ci perpendiculairement ({v3}).",
+  " (unlimited)": " (sans limite)",
+  "Estimate {el} by inverse distance": "Estimer {el} par l'inverse de la distance",
+  "Leave {el} out": "Laisser {el} de côté",
+  "Krige {el} anyway": "Kriger {el} quand même"
 }

@@ -169,7 +169,7 @@ export function logPoints(points) {
   for (const p of points) if (p.value > 0 && p.value < minPos) minPos = p.value;
   const floor = Number.isFinite(minPos) ? minPos / 2 : 1e-6;
   let belowFloor = 0;
-  const out = points.map((p) => { let v = p.value; if (!(v > floor)) { if (v <= 0 || v < floor) belowFloor++; v = floor; } return { ...p, value: Math.log10(v) }; });
+  const out = points.map((p) => { let v = p.value; if (!(v > floor)) { if (v <= 0 || v < floor) belowFloor++; v = floor; } return { ...p, value: Math.log10(v), rawValue: p.value }; }); // rawValue: a grade limit is in data units (#4853)
   return { points: out, floor, belowFloor };
 }
 export const unlogValue = (v) => 10 ** v;

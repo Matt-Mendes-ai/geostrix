@@ -1128,7 +1128,6 @@
   "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person.": "A divulgação pública de uma tonelagem exige uma estimativa preparada por uma Pessoa Qualificada.",
   "Parameters used": "Parâmetros usados",
   "{el} cut-off {cutoff} {unit} · {method} · search {search} m{unlimited} · {cell} m cells · pad {pad} m · {samples} · cap {cap} · min {minHoles} hole(s) · QC {qc} · closure {closure} · {points} sample points · {cells} cells estimated{single}": "{el} teor de corte {cutoff} {unit} · {method} · busca {search} m{unlimited} · células de {cell} m · margem {pad} m · {samples} · corte {cap} · mín. {minHoles} furo(s) · controle {qc} · fechamento {closure} · {points} pontos de amostra · {cells} células estimadas{single}",
-  " (unlimited, capped at the grid diagonal)": " (sem limite, cortado na diagonal da grade)",
   "{n} m composites": "compostos de {n} m",
   "raw intervals": "intervalos originais",
   "included": "incluídas",
@@ -3107,7 +3106,6 @@
   "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "Vazio = ajustado a estes compostos ao rodar. Valores na unidade estimada ({unit}), ao quadrado para pepita e patamar.",
   "Search radius (m, 0 = no limit)": "Raio de busca (m, 0 = sem limite)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "Ao longo da tendência \"{name}\": um elipsoide de {searchRadius} × {v} × {v2} m ({v3})",
-  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Ao longo da tendência \"{name}\": sem raio, a busca alcança a diagonal da grade ao longo da tendência e {v}% e {v2}% dela através ({v3}).",
   "Min samples/block": "Mín. de amostras/bloco",
   "Min distinct holes per block": "Mín. de furos distintos por bloco",
   "High-grade cap ({v})": "Corte de teores altos ({v})",
@@ -13971,8 +13969,7 @@
   "Tested against the drilling: {ang}° from the plane of all {all} samples, grade ignored (random draws of as many reach {draw}°); {k} of the {h} holes run within 30° of it.": "Testado contra a perfuração: a {ang}° do plano de todas as {all} amostras, sem considerar o teor (sorteios aleatórios do mesmo tamanho chegam a {draw}°); {k} dos {h} furos correm a menos de 30° dele.",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m sample spacing).": "Raio de busca de {r} m ao longo da tendência: o eixo longo de um elipsoide de {a} × {b} × {c} m, o volume de uma esfera de {s} m (2,5 vezes o espaçamento de amostras de {m} m).",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical spacing).": "Raio de busca de {r} m ao longo da tendência: o eixo longo de um elipsoide de {a} × {b} × {c} m, o volume de uma esfera de {s} m (2,5 vezes o espaçamento típico de {m} m).",
-  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no radius: the search stops at the grid's diagonal.": "Um bloco sem nenhuma amostra a esta distância fica sem estimativa, assim o teor não é extrapolado longe dos dados. 0 = sem raio: a busca para na diagonal da grade.",
-  "Along trend \"{name}\": with no radius the search reaches {d} m (the grid diagonal) along the trend but only {v} × {v2} m across ({v3}); samples farther across are left out.": "Ao longo da tendência \"{name}\": sem raio, a busca chega a {d} m (a diagonal da grade) ao longo da tendência, mas só {v} × {v2} m na transversal ({v3}); amostras mais distantes na transversal ficam de fora.",
+  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit.": "Um bloco sem nenhuma amostra a esta distância fica sem estimativa, assim o teor não é extrapolado longe dos dados. 0 = sem limite.",
   "Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.": "Conta amostras, não furos: um só furo pode fornecer a maioria. Para exigir mais de um furo por bloco, use Mín. de furos distintos.",
   "A block is estimated only if at least this many different holes lie within its search radius; holes of one pad count once where their samples lie close together. With 1, one intercept fills a whole search sphere; two or three is usual.": "Um bloco só é estimado se pelo menos esta quantidade de furos distintos cair dentro do seu raio de busca; furos de uma mesma praça contam como um onde suas amostras ficam juntas. Com 1, uma só interseção preenche uma esfera de busca inteira; o usual é dois ou três.",
   "A hole with under 5 % of the inverse-distance weight does not count as a second hole, so the block waits for real support.": "Um furo com menos de 5 % do peso do inverso da distância não conta como segundo furo, assim o bloco espera um suporte real.",
@@ -16679,5 +16676,10 @@
   "Breaks": "Quebras",
   "Colour of class {n}": "Cor da classe {n}",
   "Not read: {list}": "Não lido: {list}",
-  "Typed classes": "Classes digitadas"
+  "Typed classes": "Classes digitadas",
+  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Ao longo da tendência \"{name}\": sem raio, a busca alcança a diagonal da grade ao longo da tendência e {v}% e {v2}% dela através ({v3}).",
+  " (unlimited)": " (sem limite)",
+  "Estimate {el} by inverse distance": "Estimar {el} pelo inverso da distância",
+  "Leave {el} out": "Deixar {el} de fora",
+  "Krige {el} anyway": "Krigar {el} mesmo assim"
 }

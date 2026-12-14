@@ -33,7 +33,7 @@ test("a factor outside 0..1, or no search radius, is off", () => {
 test("wiring: the dialog's inputs, the run's option and the model's record", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const highGrade = hgMin !== "" && Number\.isFinite\(Number\(hgMin\)\) && Number\(hgFactor\) > 0 && Number\(hgFactor\) < 1 \? \{ min: Number\(hgMin\), factor: Number\(hgFactor\) \} : null;/);
-  assert.match(m, /\.\.\.\(highGrade \? \{ highGrade \} : \{\}\), \/\/ #3816/);
+  assert.match(m, /\.\.\.\(highGrade \? \{ highGrade: \{ \.\.\.highGrade, radiusM: highGradeRadiusM \} \} : \{\}\), \/\/ #3816/);
   assert.match(m, /highGradeSearch: \{ atOrAbove: highGrade\.min/);
   assert.match(m, /aria-label=\{tr\("Grade from which a composite has a shorter search"\)\}/);
 });
