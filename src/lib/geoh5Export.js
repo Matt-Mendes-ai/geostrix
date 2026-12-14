@@ -104,6 +104,8 @@ export function drillholeElements(store) {
     for (const { rows } of sets) for (const r of rows) deepest = Math.max(deepest, r.to, r.from);
     for (const { rows } of pts) for (const r of rows) deepest = Math.max(deepest, r.depth);
     const eoh = fin(c.length) && c.length > 0 ? Math.max(c.length, deepest) : deepest > 0 ? deepest : null;
+    // TASKS.csv #4668 — deeper than the hole's recorded length: written (on the last attitude carried on), and flagged for the program that reads it
+    const pastEoh = (md) => fin(c.length) && c.length > 0 && md > c.length + 0.01;
     let trace = desurveyHole({ ...c, length: eoh ?? c.length }, st, method);
     if (trace.length < 2) trace = [{ md: 0, x: c.x, y: c.y, z: c.z }, { md: eoh || 1, x: c.x, y: c.y, z: c.z - (eoh || 1) }];
     const vertices = [], depth = [], cells = [];
@@ -114,6 +116,7 @@ export function drillholeElements(store) {
       const v = vertex(r.depth);
       const put = (k, x) => { if (!pointCols.has(k)) pointCols.set(k, []); pointCols.get(k)[v] = x; };
       if (r.value != null && r.value !== "") put(p.name, r.value);
+      if (pastEoh(r.depth)) put("reading_past_eoh", "yes");
       for (const [k, x] of extraFields(r)) put(k, x);
     }
     const cellCols = new Map(), units = new Map(); // name -> values by cell
@@ -124,6 +127,7 @@ export function drillholeElements(store) {
         cells.push(a, b);
         const put = (name, x) => { if (!cellCols.has(name)) cellCols.set(name, []); cellCols.get(name)[cell] = x; };
         put(`FROM${suffix}`, r.from); put(`TO${suffix}`, r.to);
+        if (pastEoh(r.to)) put("past_eoh", "yes");
         if (s.value && s.name) { const v = s.value(r); if (v != null && v !== "") put(s.name, v); }
         for (const [n, x] of s.extras(r)) if (x != null && x !== "") put(n, x);
       }

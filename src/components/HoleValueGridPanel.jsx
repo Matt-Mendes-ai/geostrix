@@ -118,7 +118,7 @@ export default function HoleValueGridPanel() {
       { label: tr("Cells with a value"), value: `${res.valid.toLocaleString()} / ${(grid.nx * grid.ny).toLocaleString()}` },
       log && res.nonPositive ? { label: tr("Left out of the log10 grid"), value: res.nonPositive, level: "some", title: tr("Zero or negative values.") } : null,
       placeAt === "collar" && advice && advice.padHoles > 0 ? { label: tr("Holes sharing a collar point"), value: advice.padHoles.toLocaleString(), level: "some", title: tr("Their values are combined there, one cell for each pad.") } : null,
-      placed.noRl ? { label: tr("Holes with no RL"), value: placed.noRl.toLocaleString(), level: "some", title: tr("No trace or collar elevation: left out.") } : null,
+      placed.noRl ? { label: tr("Holes left out"), value: placed.noRl.toLocaleString(), level: "some", title: tr("No collar elevation, or no trace that deep.") } : null,
       fewSites ? { label: tr("Sites"), value: sites.sites.toLocaleString(), level: "some" } : null,
       ...rangeRows(grid.values, samples),
       collars.length > res.points ? { label: tr("Holes without a value"), value: (collars.length - res.points).toLocaleString(), level: "muted", title: tr("Not a zero.") } : null,
@@ -160,7 +160,7 @@ export default function HoleValueGridPanel() {
       {isDepth && <label style={lbl}>{tr("Depth")}<select value={depthAs} onChange={(e) => setDepthAs(e.target.value)} aria-label={tr("How the depth is measured")} style={inp}>
         <option value="along">{tr("Down the hole")}</option><option value="vertical">{tr("Vertical")}</option>
       </select></label>}
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={placeAt === "intercept" ? tr("Each is placed at the middle of its interval down the desurveyed hole.") : tr("Each is placed at its collar, not at the intercept.")}>{tr("{n} of {total} holes have a value.", { n: samples.length.toLocaleString(), total: collars.length.toLocaleString() })}{placeAt === "intercept" && placed.atCollar ? " " + tr("{m} have no trace and stay at the collar.", { m: placed.atCollar.toLocaleString() }) : ""}</div>
+      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={placeAt === "intercept" ? tr("Each is placed at the middle of its interval down the desurveyed hole.") : tr("Each is placed at its collar, not at the intercept.")}>{tr("{n} of {total} holes have a value.", { n: samples.length.toLocaleString(), total: collars.length.toLocaleString() })}{placeAt === "intercept" && placed.atCollar ? " " + tr("{m} stay at the collar: no trace there.", { m: placed.atCollar.toLocaleString() }) : ""}</div>
       {advice && advice.padHoles > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: placeAt === "collar" && advice.apart > 0 ? "var(--color-warn-text)" : "var(--color-text-muted)" }}>{placeAt === "intercept" ? (placeAtChoice ? "" : tr("{n} of {total} holes share {k} collar points and their values part by over a cell, so they are placed at their intercepts.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString(), k: advice.pads.toLocaleString() })) : advice.pads === 1 ? tr("{n} of {total} holes share one collar point.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString() }) /* #4290 (6) */ : tr("{n} of {total} holes share {k} collar points.", { n: advice.padHoles.toLocaleString(), total: advice.holes.toLocaleString(), k: advice.pads.toLocaleString() })}</div>}{/* TASKS.csv #3826 */}
     </div>
   );
