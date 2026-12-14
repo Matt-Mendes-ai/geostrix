@@ -2,6 +2,16 @@
 import { f32ToB64 } from "./inversion.js";
 import { terrainNodeIsFill } from "./viewer/geomath.js";
 
+// TASKS.csv #4932 (Codex audit 29, GS-284) — every finite z was taken as the station's elevation, whatever the survey says z is: a 50 m
+// clearance over 1,000 m terrain put the GRS67 free-air anomaly at 45° 308.6 mGal low. The stations with an elevation by the survey's z meaning
+// (zMeaning): "agl" only once converted (z = terrain + height, the height kept in zAgl; z null where the terrain did not reach), "none" none,
+// else (elevation, or not stated) every finite z.
+export function gravityStations(pts, zMeaning) {
+  if (zMeaning === "none") return [];
+  if (zMeaning === "agl") return pts.filter((r) => Number.isFinite(r.zAgl) && Number.isFinite(r.z));
+  return pts.filter((r) => Number.isFinite(r.z));
+}
+
 // absolute gravity is ~978,000-983,000 mGal; an anomaly is tens to hundreds
 export const looksAbsoluteGravity = (median) => Number.isFinite(median) && median > 900000;
 

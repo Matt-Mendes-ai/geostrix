@@ -5,7 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { getProj4Def, reprojectXY } from "../lib/reproject.js";
-import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648
+import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList, gravityStations } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648; gravityStations: #4932
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { t as tr } from "../lib/i18n.js";
@@ -18,10 +18,11 @@ import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — th
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 4 };
 const lbl = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: "var(--font-size-sm)", marginTop: 5 };
 
-export default function GravityReductionBox({ survey, rows, epsg, terrain, setLayers, updateGeophysSurvey, numInput, method = null }) {
+// zMeaning (#4932): the survey's z meaning ("elevation" | "agl" | "none" | null): a height above ground is no elevation until converted
+export default function GravityReductionBox({ survey, rows, epsg, terrain, setLayers, updateGeophysSurvey, numInput, method = null, zMeaning = null }) {
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const pts = useMemo(() => rows.filter((r) => surveyKey(r) === survey && Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)), [rows, survey]);
-  const withZ = useMemo(() => pts.filter((r) => Number.isFinite(r.z)), [pts]);
+  const withZ = useMemo(() => gravityStations(pts, zMeaning), [pts, zMeaning]); // #4932 — the survey's z meaning, not every finite z
   const median = useMemo(() => { const v = pts.map((r) => r.value).sort((a, b) => a - b); return v[v.length >> 1]; }, [pts]);
   const looksAbsolute = looksAbsoluteGravity(median);
   const [input, setInput] = useState(looksAbsolute ? "observed" : "freeair");
