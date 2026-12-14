@@ -40,6 +40,7 @@ function patchRaycaster() {
 }
 
 const _S = new THREE.Matrix4();
+const installed = new WeakSet(); // #4772 — per camera: clone() copies userData, not the patched methods, so a flag there left a clone at 1x
 // camera: the 3D view's PerspectiveCamera; camStateRef: ViewerModule's ref to { target, radius, ... }; ve: one of VE_CHOICES
 export function setVerticalExaggeration(camera, camStateRef, ve) {
   const camState = camStateRef?.current;
@@ -48,8 +49,8 @@ export function setVerticalExaggeration(camera, camStateRef, ve) {
   const ud = camera.userData;
   ud.ve = veOf(ve);
   ud.vePivotY = () => camStateRef.current?.target?.y ?? 0;
-  if (!ud.veInstalled) {
-    ud.veInstalled = true;
+  if (!installed.has(camera)) {
+    installed.add(camera);
     const apply = () => { if (ud.ve > 1) camera.matrixWorldInverse.multiply(veMatrix(ud.ve, ud.vePivotY(), _S)); };
     const u1 = camera.updateMatrixWorld;
     camera.updateMatrixWorld = function updateMatrixWorldVE(force) { u1.call(this, force); apply(); };

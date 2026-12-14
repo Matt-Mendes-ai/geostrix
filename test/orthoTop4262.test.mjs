@@ -98,7 +98,7 @@ test("#4262 the labels outside the slab sit out the declutter, so the slab's own
   assert.deepEqual(holes.children.map((c) => !!c.userData.outOfSlab), [false, false, false]);
   assert.deepEqual(markOutOfSlab([holes], []), [], "and then nothing to do");
   assert.match(read("../src/lib/viewer/holeLabels.js"), /const hidden = \(sp\) => sp\.userData\?\.holeHidden === true \|\| sp\.userData\?\.outOfSlab === true;/);
-  assert.match(read("../src/modules/ViewerModule.jsx"), /resortTransparentVoxels\(now\);\r?\n\s+markOutOfSlab\(sliceLabelGroups\(\), slicePlanesRef\.current\);/);
+  assert.match(read("../src/modules/ViewerModule.jsx"), /resortTransparentVoxels\(now, camera, Object\.values\(voxelMeshesRef\.current\)\);\r?\n\s+markOutOfSlab\(sliceLabelGroups\(\), slicePlanesRef\.current\);/);
 });
 
 test("#4262 with no slice the frame is one pass, as before", () => {

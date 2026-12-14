@@ -44,5 +44,7 @@ test("wiring: the bands and the sort in the view; a large model's mesh serves ev
   assert.match(v, /\{ boundaries: bigModel && model\.colorMode === "discrete", classOf: voxelBands\(model\) \}/);
   assert.match(v, /if \(bigFaces\) faceLook\(prev, op\); else prev\.material\.opacity = op;/);
   assert.match(v, /voxelGeometryUnchanged\(prev\.userData\.srcModel, model, bigFaces\)/);
-  assert.match(v, /if \(mesh\.userData\.faceSort && mesh\.material\.transparent && mesh\.visible\) \{ didWork = sortFacesBackToFront\(mesh, camera\.position\) \|\| didWork; return; \}/);
+  const sort = fs.readFileSync(new URL("../src/lib/viewer/voxelSort.js", import.meta.url), "utf8"); // the frame loop's sort moved there, #4776
+  assert.match(sort, /faces = mesh\.userData\.faceSort && mesh\.visible/);
+  assert.match(sort, /if \(faces\) sortFacesBackToFront\(mesh, camera\.position\)/);
 });
