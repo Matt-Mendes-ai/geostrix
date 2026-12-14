@@ -603,6 +603,8 @@ export function makeImportPipeline(ctx, h) {
     const flipDip = (raw) => (dipConvention === "neg_down" ? -raw : raw);
     // TASKS.csv #548 — alpha/beta picks were oriented from the survey present at THEIR import; a new survey or
     // collar for those holes re-derives them (logged dip / dip direction and calculator results are left alone).
+    // TASKS.csv #4725 — the hole's direction on the project's desurvey method (its own trajectory), as everywhere else
+    const attitudeOnMethod = () => { const m = (importStateRef.current.project || project)?.desurveyMethod; return (c, s, d) => surveyAzimuthDipAt(c, s, d, m); };
     const reorientAfter = (holeIds, newSurvey, newCollars, srcName) => {
       const st = importStateRef.current.layers?.structure;
       if (!st?.length) return;
@@ -611,9 +613,10 @@ export function makeImportPipeline(ctx, h) {
       survey.forEach((sv) => { if (!byHole.has(sv.hole_id)) byHole.set(sv.hole_id, []); byHole.get(sv.hole_id).push(sv); });
       const cm = new Map((importStateRef.current.collars || []).map((c) => [c.hole_id, c]));
       (newCollars || []).forEach((c) => cm.set(c.hole_id, { ...(cm.get(c.hole_id) || {}), ...c }));
-      const res = reorientAlphaBetaPicks(st, (h) => cm.get(h) || null, byHole, holeIds, surveyAzimuthDipAt);
+      const att = attitudeOnMethod(); // #4725
+      const res = reorientAlphaBetaPicks(st, (h) => cm.get(h) || null, byHole, holeIds, att);
       if (!res.derived) return;
-      if (res.changed) setLayers((p) => ({ ...p, structure: reorientAlphaBetaPicks(p.structure, (h) => cm.get(h) || null, byHole, holeIds, surveyAzimuthDipAt).rows }));
+      if (res.changed) setLayers((p) => ({ ...p, structure: reorientAlphaBetaPicks(p.structure, (h) => cm.get(h) || null, byHole, holeIds, att).rows }));
       const moved = res.changed - res.newlyOriented, src = newSurvey ? "survey" : "collars";
       const said = [res.newlyOriented ? `oriented ${res.newlyOriented} alpha/beta structure pick(s) that had no hole direction until this ${src}` : "", moved ? `re-oriented ${moved} alpha/beta pick(s) from the new ${src} (largest change ${res.maxChangeDeg.toFixed(1)}°)` : ""].filter(Boolean).join("; ");
       if (said || res.failed.length) setNotices((p) => [...p, `${srcName}: ${said || tr("no alpha/beta pick changed")}${res.failed.length ? tr("; {failed} still could not be oriented (kept as they were): {v}{v2}", { failed: res.failed.length, v: res.failed.slice(0, 4).join("; "), v2: res.failed.length > 4 ? "; …" : "" }) : ""}.`]);
@@ -921,11 +924,12 @@ export function makeImportPipeline(ctx, h) {
       if (mapping.alpha && mapping.beta) {
         const surveyByHole = new Map();
         (importStateRef.current.survey || []).forEach((sv) => { if (!surveyByHole.has(sv.hole_id)) surveyByHole.set(sv.hole_id, []); surveyByHole.get(sv.hole_id).push(sv); });
+        const attAt = attitudeOnMethod(); // #4725
         structRows = structRows.map((r) => {
           if (Number.isFinite(r.dip) && Number.isFinite(r.azimuth)) return r;
           if (!Number.isFinite(r.alpha) || !Number.isFinite(r.beta)) return r; // alpha-only stays unoriented
           const collar = liveCollarAt(r);
-          const att = collar ? surveyAzimuthDipAt(collar, surveyByHole.get(r.hole_id) || [], r.depth) : null;
+          const att = collar ? attAt(collar, surveyByHole.get(r.hole_id) || [], r.depth) : null;
           const o = att ? orientFromAlphaBeta({ alphaDeg: r.alpha, betaDeg: r.beta, holeAzDeg: att.azimuth, holeDipDeg: att.dip, useTop: betaRefLine === "top" }) : { error: "no collar/survey for this hole" };
           if (o.error) { abFailed.push(`${r.hole_id}@${r.depth} (${o.error})`); return { ...r, abRef: betaRefLine === "top" ? "top" : "bottom" }; } // #548 — oriented later, when its survey / collar arrives
           abDone++;

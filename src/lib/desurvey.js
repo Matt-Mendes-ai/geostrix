@@ -231,10 +231,41 @@ function interpAtStation(withI, md) {
 // an arbitrary depth — used by the core-orientation calculator to auto-fill a hole's true attitude at
 // the depth of a structural pick, instead of requiring it typed in by hand. Returns null for a hole
 // with no usable survey/collar dip data (mirrors desurveyHole's own empty-array case).
-export function surveyAzimuthDipAt(collar, survey, depth) {
+// TASKS.csv #4725 (Codex audit 13, GS-97) — `method`: the project's desurvey method (DESURVEY_METHODS; anything else is minimum curvature, the
+// default). The direction is the tangent of that method's own trajectory: angle-by-angle interpolation (interpAtStation) is radius of curvature's
+// model only. For the others it let a VERTICAL station's arbitrary azimuth change the answer (vertical at 0 m, 90 / 60 at 120 m: 45 or 135 at
+// 60 m, though the minimum-curvature trace is the same either way; now 90 / 75). Minimum curvature: the tangent swept along the arc (slerp);
+// tangential: the lower station's direction over the whole interval; balanced tangential: the upper station's over the first half, the lower's
+// over the second, their bisector at the very middle. At a station depth, every method gives that station's own attitude.
+function directionAt(withI, md, method) {
+  const m = normalizeDesurveyMethod(method);
+  const first = withI[0], last = withI[withI.length - 1];
+  if (m === "radiusOfCurvature" || md >= last.md || md <= first.md) return interpAtStation(withI, md);
+  let k = 1;
+  while (k < withI.length - 1 && !(md > withI[k - 1].md && md <= withI[k].md)) k++;
+  const lo = withI[k - 1], hi = withI[k], span = hi.md - lo.md, t = span > 0 ? (md - lo.md) / span : 1;
+  const d1 = dirNET(lo.I, lo.Az), d2 = dirNET(hi.I, hi.Az);
+  let v;
+  if (m === "tangential") v = d2;
+  else if (m === "balancedTangential") v = t < 0.5 ? d1 : t > 0.5 ? d2 : { n: d1.n + d2.n, e: d1.e + d2.e, d: d1.d + d2.d };
+  else {
+    const phi = Math.acos(clamp1(d1.n * d2.n + d1.e * d2.e + d1.d * d2.d));
+    if (phi < 1e-9) v = d2;
+    else if (Math.PI - phi < 1e-9) v = t < 0.5 ? d1 : d2; // opposite directions: no unique arc (TASKS.csv #4730)
+    else { const w1 = Math.sin((1 - t) * phi) / Math.sin(phi), w2 = Math.sin(t * phi) / Math.sin(phi); v = { n: d1.n * w1 + d2.n * w2, e: d1.e * w1 + d2.e * w2, d: d1.d * w1 + d2.d * w2 }; }
+  }
+  const len = Math.hypot(v.n, v.e, v.d), h = Math.hypot(v.n, v.e);
+  if (!(len > 0)) return interpAtStation(withI, md);
+  const I = toDeg(Math.acos(clamp1(v.d / len)));
+  // straight down (or up) has no azimuth of its own: the angle-by-angle one, as before
+  const Az = h / len < 1e-12 ? interpAtStation(withI, md).Az : ((toDeg(Math.atan2(v.e, v.n)) % 360) + 360) % 360;
+  return { md, I, Az };
+}
+
+export function surveyAzimuthDipAt(collar, survey, depth, method) {
   const withI = stationsWithInclination(collar, survey);
   if (!withI.length) return null;
-  const { I, Az } = interpAtStation(withI, depth);
+  const { I, Az } = directionAt(withI, depth, method);
   return { azimuth: Az, dip: 90 - I };
 }
 

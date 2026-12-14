@@ -83,7 +83,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     const c = collars.find((c) => c.hole_id === hId);
     if (!c || d === "" || isNaN(Number(d))) return;
     const hs = (survey || []).filter((s) => s.hole_id === hId && !isNaN(s.depth));
-    const r = surveyAzimuthDipAt(c, hs, Number(d));
+    const r = surveyAzimuthDipAt(c, hs, Number(d), project?.desurveyMethod); // #4725: on the project's desurvey method
     if (r && Number.isFinite(r.azimuth) && Number.isFinite(r.dip)) { setAzimuth(String(r.azimuth.toFixed(1))); setDip(String(r.dip.toFixed(1))); }
     else { setAzimuth(""); setDip(""); setHoleNote(tr("No survey or collar azimuth / dip for {hole} at {depth} m: enter the hole's attitude by hand.", { hole: hId, depth: d })); }
   };

@@ -1292,7 +1292,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const { unitLayers, unitField, setUnitField, unitFields } = useUnitSource(layers, customLayers); // #2378, #2529 — which Lithology field is the unit
   // TASKS.csv #3266 — the interval angles with a beta (a fault-zone layer, the Veins layer) oriented as the structure picks are: they join the
   // structure picks the modelling tools, the Structures menu, the Stereonet and the Downhole plot read (lib/layerPickOrientation.js)
-  const layerPicks = useMemo(() => orientedLayerPicks({ structure: layers.structure, customLayers, veins: layers.vein, collars, survey }), [layers.structure, customLayers, layers.vein, collars, survey]);
+  const layerPicks = useMemo(() => orientedLayerPicks({ structure: layers.structure, customLayers, veins: layers.vein, collars, survey, method: desurveyMethod }), [layers.structure, customLayers, layers.vein, collars, survey, desurveyMethod]); // method: #4725
   const unitLayersP = useMemo(() => (layerPicks.oriented.length ? { ...unitLayers, structure: [...(unitLayers.structure || []), ...layerPicks.oriented] } : unitLayers), [unitLayers, layerPicks]);
   const modelLayers = useMemo(() => (modelArea === "checked" ? restrictLayersToHoles(unitLayersP, visibleHoles) : unitLayersP), [unitLayersP, modelArea, visibleHoles]);
   // TASKS.csv #52 (c) — which named intercept set (store.interceptSets) the modelling tools are
@@ -3133,12 +3133,12 @@ ${describeTrend(t)}` };
       const key = `${p.hole_id}|${p.depth}`;
       if (!cache.has(key)) {
         const c = collarById.get(p.hole_id);
-        cache.set(key, c ? surveyAzimuthDipAt(c, surveyByHole.get(p.hole_id) || [], Number(p.depth)) : null);
+        cache.set(key, c ? surveyAzimuthDipAt(c, surveyByHole.get(p.hole_id) || [], Number(p.depth), desurveyMethod) : null); // #4725
       }
       const att = cache.get(key);
       return att ? { ...p, holeAz: att.azimuth, holeDip: att.dip } : p;
     });
-  }, [layers.structure, layers.structzone, customLayers, collars, survey, layerPicks]);
+  }, [layers.structure, layers.structzone, customLayers, collars, survey, layerPicks, desurveyMethod]);
 
   // TASKS.csv #281 — the Stereonet's spatial-domain filter, handed to the modal as a callback so the
   // modal never needs to know what a domain IS (fault-side constraints evaluated against implicit
