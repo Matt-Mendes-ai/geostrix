@@ -1647,7 +1647,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const { rows, seen } = st.kind === "gdf" ? await streamGdfRows(st.file, { layout: st.layout, keep, every: st.keepEvery, onProgress }) // #1990
         : st.kind === "xyz" // #1351 — a Geosoft .xyz, by parseXYZ's rules
         ? await streamXyzRows(st.file, { columns: st.columns, keep, every: st.keepEvery, onProgress, chunkBytes: 1 << 20 }) // 1 MB slices: #4154
-        : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress });
+        : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress, text: [p.lineCol, p.labelCol].filter(Boolean) }); // #4675 — line 0001 and 1 stay two lines (a fiducial is made a number by rowsToGeophysPoints anyway)
       setTaskProgress?.(null);
       confirmImportXYZ(rows, st.keepEvery > 1 ? tr(" Kept 1 in {n} of the file's {seen} readings (read in pieces: it is {v} MB).", { n: st.keepEvery, seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }) : tr(" Read in pieces ({seen} readings, {v} MB).", { seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }));
     } catch (err) {

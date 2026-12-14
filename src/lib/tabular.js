@@ -15,6 +15,7 @@ import { arrMax } from "./arrayStats.js"; // TASKS.csv #3031
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { sl3ToTable } from "./sl3Table.js"; // TASKS.csv #4060 — Queensland's SL3 'H / D' tables
 import { addMissingHeader } from "./headerlessText.js"; // TASKS.csv #4067 — a table with no header row
+import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #4675 — the id-column rule, shared with streamTable.js
 
 // Bytes -> text. UTF-8 first (BOM stripped); if that produced replacement characters, the file was not
 // UTF-8 — almost always an Excel export on Windows (Windows-1252: degree signs, accented names).
@@ -43,17 +44,8 @@ export function decodeTableBytes(bytes) {
   return { text, encoding };
 }
 
-// TASKS.csv #509 — identifier columns are read as TEXT. Typing every column turned hole ids "0045" into 45,
-// "1.10" into 1.1 and "1E3" into 1000: the ids no longer matched the company database (or a Postgres collar
-// table, which keeps "0045"), and distinct holes ("01" / "001") merged. A header counts as an identifier when
-// it names a hole / sample / collar (the same words the importers' hole-id guess uses), unless it is
-// plainly a measurement of one (hole_depth, sample_weight, sample_from...).
-const ID_WORD = /(hole|bhid|dhid|ddh|sample|samp_?id|samp_?no|collar_?id|drill_?id)/; // ddh / samp_no: #1071
-const MEASURE_WORD = /(depth|length|len$|dip|azi|^az|_az|dia(m|meter)?$|size|from|to$|_to_|elev|east|north|recov|rqd|weight|wt|mass|count|interval|eoh|_m$|_ft$|grade|value)/;
-export function isIdentifierHeader(h) {
-  const k = String(h ?? "").trim().toLowerCase().replace(/[\s.\-/]+/g, "_");
-  return ID_WORD.test(k) && !MEASURE_WORD.test(k);
-}
+// TASKS.csv #509 — identifier columns are read as TEXT (the rule is in idHeader.js since #4675, shared with the streamed reader)
+export { isIdentifierHeader };
 
 // TASKS.csv #1071 (review #1016, drillhole-database admin) — the header words above miss many id columns ("DDH_No",
 // "Collar", "Name", "Site_ID", "Lab_ID"...), and picking one as Hole ID in the mapping dialog could not bring "0045" back:
