@@ -21,7 +21,7 @@ test("#2327 — labels stack at most three high", () => {
   assert.ok(Math.max(...Object.values(slots)) >= 50, "55 labels on one spot stack 55 high");
   assert.equal(FENCE_LABEL_SLOTS, 3);
   const m = readFileSync(new URL("../src/components/FenceDiagramModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /const need = 26 \+ 19 \* Math\.min\(FENCE_LABEL_SLOTS - 1, Math\.max\(0, \.\.\.Object\.values\(slots\)\)\);/);
+  assert.match(m, /const need = 26 \+ 19 \* Math\.min\(FENCE_LABEL_SLOTS - 1, Math\.max\(0, arrMax\(Object\.values\(slots\)\)\)\);/); // arrMax: #4624
   assert.match(m, /const labelled = \(slots\[h\.hole_id\] \|\| 0\) < FENCE_LABEL_SLOTS;/);
   assert.match(m, /<circle [^>]*><title>\{`\$\{h\.hole_id\} — \$\{h\.maxAbsOffset\.toFixed\(0\)\} m off section`\}<\/title><\/circle>/);
 });

@@ -11,7 +11,7 @@ test("#2264 the flat elevation: the highest collar when the collars look undergr
   const v = read("src/modules/viewer/useSurfacePlacement.js"); // moved out of ViewerModule: #2485
   assert.match(v, /const underground = useMemo\(\(\) => collars\.length > 1 && collarsLookUnderground\(collars, survey\)\.underground, \[collars, survey\]\);/); // #3368: shared with the collar ground
   assert.match(v, /surfaceFlatElevation\(collars, surfaceSamples, underground\)/);
-  assert.match(read("src/lib/viewer/surfacePlacement.js"), /const top = collars\.length > 1 && underground \? Math\.max\(\.\.\.collars\.map\(\(c\) => c\.z\)\.filter\(Number\.isFinite\)\) : null;/);
+  assert.match(read("src/lib/viewer/surfacePlacement.js"), /const top = collars\.length > 1 && underground \? arrMax\(collars\.map\(\(c\) => c\.z\)\.filter\(Number\.isFinite\)\) : null;/); // arrMax: #4624
   // 12 upholes among 20 collars: underground
   const collars = Array.from({ length: 20 }, (_, i) => ({ hole_id: `U${i}`, x: i * 5, y: 0, z: 100 + i * 10 }));
   const survey = collars.slice(0, 12).map((c) => ({ hole_id: c.hole_id, depth: 0, azimuth: 0, dip: -30 }));
