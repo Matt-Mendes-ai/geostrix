@@ -55,6 +55,8 @@ export function toMs(times) {
   if (!t.length) return [];
   return arrMax(t) < 0.1 ? t.map((v) => +(v * 1000).toPrecision(6)) : t.map((v) => +v.toPrecision(6));
 }
+// TASKS.csv #4946 — the pane's field is milliseconds only: the file's seconds were converted when it was read, and a second guess made 10 µs 10 ms
+export const typedGateTimes = (text) => numbersIn(text).filter((v) => v > 0).map((v) => +v.toPrecision(6));
 // The gate times a file states: a Workbench header key or a "/" comment line naming gates, with at least n increasing positive numbers.
 // -> ms, or null
 export function gateTimesFromText(text, n, header = null, channel = null) {
