@@ -265,7 +265,7 @@ export function certificateColumns(samples) {
 export const certificateColumn = (samples) => certificateColumns(samples)[0] || null;
 export const batchKeyOf = (settings, samples = null) => {
   const by = settings.batchBy || "certificate";
-  if (by.startsWith("attr:")) { const k = by.slice(5); return (s) => (s.attrs?.[k] ?? "(blank)"); }
+  if (by.startsWith("attr:")) { const k = by.slice(5); return (s) => { const v = s.attrs?.[k]; return v == null || v === "" ? "(blank)" : v; }; }
   const cols = samples ? certificateColumns(samples) : []; // #1798
   const fromCols = (s) => { for (const c of cols) { const v = s.attrs?.[c]; if (v != null && v !== "") return String(v); } return null; };
   return (s) => s.cert || s.batch || fromCols(s) || "(no certificate)";
@@ -278,7 +278,8 @@ export function batchSummary(samples, records, settings, certificates = []) {
   const key = batchKeyOf(settings, samples), by = new Map(); // samples: #1798
   const get = (k) => by.get(k) || (by.set(k, { batch: k, samples: 0, standard: 0, blank: 0, duplicate: 0, lab: { standard: 0, blank: 0, duplicate: 0 } }), by.get(k));
   samples.forEach((s) => get(String(key(s))).samples++);
-  records.forEach((r) => { const b = get(String(r.batch ?? key(r))); if (r.source === "lab") b.lab[r.kind]++; else b[r.kind]++; });
+  const byColumn = String(settings.batchBy || "").startsWith("attr:"); // #4723 — by a column, a control's certificate does not override it
+  records.forEach((r) => { const b = get(String(byColumn ? key(r) : r.batch ?? key(r))); if (r.source === "lab") b.lab[r.kind]++; else b[r.kind]++; });
   if ((settings.batchBy || "certificate") === "certificate") {
     certificates.forEach((c) => {
       const b = get(String(c.id));
