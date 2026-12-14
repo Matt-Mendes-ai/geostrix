@@ -31,6 +31,7 @@ const fin = Number.isFinite;
 export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null, minWidth = 0, minLength = 0, skin = 0, density = 1, dipDeg = null, dipDirDeg = null, ceilingAt = null, pillar = 0, groundAt = null, crown = 0, onLevel = null } = {}) { // onLevel(k, n): #2279, the worker's progress
   const cells0 = (model?.cells || []).filter((c) => fin(c.x) && fin(c.y) && fin(c.z) && c.dx > 0 && c.dy > 0 && c.dz > 0);
   if (!cells0.length || !(levelH > 0) || !fin(cutoff)) return null;
+  const evidence = cells0.some((c) => c.nHoles > 0 || fin(c.holeShare) || c.support || c.beyond); // #4886 — a model with none of them has no shares to say, not 0 %
   const dipping = fin(dipDeg) && dipDeg > 0 && dipDeg < 90 && fin(dipDirDeg);
   const sinD = dipping ? Math.sin((dipDeg * Math.PI) / 180) : 1, cotD = dipping ? 1 / Math.tan((dipDeg * Math.PI) / 180) : 0;
   const ux = dipping ? Math.sin((dipDirDeg * Math.PI) / 180) : 0, uy = dipping ? Math.cos((dipDirDeg * Math.PI) / 180) : 0; // the dip direction in plan
@@ -171,7 +172,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   totals.alsoGrades = Array.from(totAT, (t, k) => (t > 0 ? totAM[k] / t : null)); // #3084
   totals.oreGrade = totals.oreTonnes > 0 ? totals.oreMetalU / totals.oreTonnes : null;
   totals.dilutionPct = totals.oreTonnes > 0 ? ((totals.tonnes - totals.oreTonnes) / totals.oreTonnes) * 100 : null;
-  return { levels, totals, cell: [dx, dy], grid: [nx, ny], from, to, widthCols: k, skinCols: rS, blockH: med("dz"), oreColumns, unbuilt, pit: ceilingAt ? { shut: pitShut, skinShut: pitSkin, pillar: pil } : null /* #1964 */, ground: groundAt ? { shut: groundShut, skinShut: groundSkin, crown: cr } : null /* #2438 */,
+  return { levels, totals, evidence, cell: [dx, dy], grid: [nx, ny], from, to, widthCols: k, skinCols: rS, blockH: med("dz"), oreColumns, unbuilt, pit: ceilingAt ? { shut: pitShut, skinShut: pitSkin, pillar: pil } : null /* #1964 */, ground: groundAt ? { shut: groundShut, skinShut: groundSkin, crown: cr } : null /* #2438 */,
     dip: dipping ? { dipDeg, dipDirDeg, widthOnGroundM: minWidth, skinOnGroundM: skin } : null /* #1953 */ };
 }
 

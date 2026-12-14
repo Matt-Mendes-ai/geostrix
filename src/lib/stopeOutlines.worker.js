@@ -7,7 +7,7 @@ self.onmessage = (e) => {
   try {
     const { columns: c, opts, ceiling, ground } = e.data; // ground: #2438, a grid as the ceiling's
     let cells = new Array(c.value.length);
-    for (let i = 0; i < cells.length; i++) cells[i] = { x: c.x[i], y: c.y[i], z: c.z[i], dx: c.dx[i], dy: c.dy[i], dz: c.dz[i], value: c.value[i], coverage: c.coverage[i] };
+    for (let i = 0; i < cells.length; i++) cells[i] = { x: c.x[i], y: c.y[i], z: c.z[i], dx: c.dx[i], dy: c.dy[i], dz: c.dz[i], value: c.value[i], coverage: c.coverage[i], nHoles: c.nHoles[i], holeShare: c.holeShare[i], support: [undefined, "interpolated", "extrapolated", "unsupported"][c.support[i]], beyond: [undefined, "above", "below"][c.beyond[i]] }; // the flags: #4886
     const ceilingAt = ceiling ? ceilingLookup(ceiling.values, ceiling.frame) : null;
     let last = 0;
     const groundAt = ground ? ceilingLookup(ground.values, ground.frame) : null;
