@@ -124,5 +124,13 @@ export function turnGridBearing(T, x, y, a) {
   if (Math.abs(bearingTurn(a, out)) < 1e-7) return a;
   return Math.round(out * 1e6) / 1e6 % 360;
 }
+// TASKS.csv #4756 — the bearing (degrees from north, 0..360) of the line a -> b given in T's TARGET CRS. In a geographic target the longitude
+// and latitude differences are put in metres first (at the line's middle latitude): atan2 on raw degrees skewed it, a north-east section at
+// 56 N read 60.3 instead of 44.2. A projected target is plain atan2 in its own units, as before.
+export function lineBearing(T, ax, ay, bx, by) {
+  let ex = bx - ax, ny = by - ay;
+  if (T && (T.geographic === "target" || T.geographic === "both")) { const [my, mx] = metresPerDegree((ay + by) / 2); ex *= mx; ny *= my; }
+  return ((Math.atan2(ex, ny) * 180) / Math.PI % 360 + 360) % 360;
+}
 // signed change (degrees, -180..180) from bearing a to bearing b
 export const bearingTurn = (a, b) => ((b - a + 540) % 360) - 180;
