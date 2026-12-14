@@ -65,11 +65,11 @@ test("the set's other elements: covered is a share of the counted volume", () =>
 
 test("wiring: the No density column, the footnote, the density model's line, the CSV header; keys", () => {
   const m = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /const perBlock = !!\(byModel\?\.of \|\| byCode\?\.of\), noDensCol = perBlock && rows\.some\(\(r\) => r\.noDensityBlocks > 0\)/);
+  assert.match(m, /const perBlock = !!\(byModel\?\.of \|\| byCode\?\.of\), noDensCol = perBlock && rows\.some\(\(r\) => r\.noDensityBlocks > 0 \|\| r\.volumeOnly\)/);
   assert.match(m, /\{noDensCol && <th style=\{th\}[^>]*>\{tr\("No density"\)\}<\/th>\}/);
-  assert.match(m, /\{noDensCol && <td style=\{td\}>\{fmt\(r\.noDensityBlocks \|\| 0\)\}<\/td>\}/);
-  assert.match(m, /\{noDensBench && <td style=\{td\}>\{fmt\(r\.noDensityBlocks \|\| 0, 1\)\}<\/td>\}/);
-  assert.match(m, /perBlock && rows\.some\(\(r\) => r\.tonnes != null\) \? tr\("Mean grade is tonnage-weighted/);
+  assert.match(m, /\{noDensCol && <td style=\{td\}>\{r\.volumeOnly \? tr\("all"\) : fmt\(r\.noDensityBlocks \|\| 0\)\}<\/td>\}/); // volumeOnly: #4629
+  assert.match(m, /\{noDensBench && <td style=\{td\}>\{r\.volumeOnly \? tr\("all"\) : fmt\(r\.noDensityBlocks \|\| 0, 1\)\}<\/td>\}/);
+  assert.match(m, /perBlock && rows\.some\(\(r\) => r\.tonnes > 0\) \? tr\("Mean grade is tonnage-weighted/);
   assert.match(m, /tr\("no density and are counted apart, in the No density column"\)/);
   assert.match(m, /`Mean grade: tonnage-weighted \(block volume x its density\) over the blocks with a density at or above the cut-off/);
   assert.ok(!/tr\("no density, so no tonnes"\)/.test(m));

@@ -43,7 +43,6 @@ function counts() {
 const REVIEWED = {
   "lib/stackedHeader.js": 1, // #4146: the widest of the few header rows above the data, never a population
   "components/DcipMergePanel.jsx": 1, // a cell's dx and dy
-  "components/DomainsPanel.jsx": 4,
   "components/DrillPlanElement.jsx": 1, // the legend's keys
   "components/EstimateCheck.jsx": 1, // the swath plot's bins
   "components/EvidenceOverlayPane.jsx": 1, // the evidence layers
