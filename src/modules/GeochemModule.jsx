@@ -47,7 +47,7 @@ import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickEl
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
-import { detectLongAssay, pivotLongAssays, longAssayNote } from "../lib/longAssays.js"; // TASKS.csv #623
+import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
@@ -557,8 +557,9 @@ export default function GeochemModule() {
       const methodCol = guess(["method"]);
       const methods = methodCol ? Array.from(new Set(data.map((r) => r[methodCol]).filter(Boolean))) : [];
       const analytes = Array.from(new Set(data.map((r) => r[analyteCol]).filter(Boolean)));
-      const elements = analytes.filter(isElementColumn).map((sym) => ({ symbol: sym, header: sym, unit: inferUnit(sym, sym), checked: true }));
-      setAssayModal({ file, fileName: file.name, format: "long", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: data, mapping: { hole_id: holeCol, from: fromCol, to: toCol, analyte: analyteCol, value: valueCol, method: methodCol }, qc: qcColumns(headers, data) /* rows: #2340 */, methods, selectedMethod: methods[0] || null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)) /* #3217 */, ...preset });
+      const one = longRowsInOneUnit(data, headers, (a) => isElementColumn(a), (sym) => inferUnit(sym, sym)); // #4753 — the unit column
+      const elements = analytes.filter(isElementColumn).map((sym) => ({ symbol: sym, header: sym, unit: one.unitOf.get(sym) || inferUnit(sym, sym), checked: true }));
+      setAssayModal({ file, fileName: file.name, format: "long", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: one.rows, mapping: { hole_id: holeCol, from: fromCol, to: toCol, analyte: analyteCol, value: valueCol, method: methodCol }, qc: qcColumns(headers, data) /* rows: #2340 */, methods, selectedMethod: methods[0] || null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)) /* #3217 */, ...preset });
     } else {
       // TASKS.csv #210 — a single lab export can carry more than one column for the same element
       // (e.g. this session's real pXRF sample data has "Ag_XRF_Corrected_ppm_D", "Ag_pXRF_ppm", AND

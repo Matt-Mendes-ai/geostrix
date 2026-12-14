@@ -1,5 +1,6 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { isLoiHeader, oxideOfHeader, isAllNinesCode } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
+import { headerUnit, splitAssay } from "./assayCells.js"; // TASKS.csv #4753
 // TASKS.csv #623 — LONG-format assay exports: one row per sample per element (analyte + value + units, often a
 // method / analysis_code and a flag), as a database query gives them. Matt's Treaty Creek export (SELECT … FROM
 // analysis_geochem JOIN …, 62,518 rows: hole_id, from, to, sample_id, analysis_code, samp_type, analyte, units,
@@ -19,6 +20,7 @@ import { isLoiHeader, oxideOfHeader, isAllNinesCode } from "./geochem.js"; // TA
 // Below detection: flag LDL / BDL / '<', or a negative value (the database convention: -0.005 = '<0.005').
 const VALUE_ALIASES = ["concentration", "conc", "value", "result", "abundance", "assay_value", "result_value", "grade"];
 const ANALYTE_ALIASES = ["analyte", "element", "analyte_code", "element_code"];
+const UNIT_ALIASES = ["units", "unit", "uom", "unit_code", "units_code", "uom_code", "result_unit", "result_units", "value_unit", "assay_unit", "assay_units", "analyte_unit", "conc_unit", "concentration_unit", "unit_of_measure"]; // #4753
 const norm = (h) => String(h ?? "").trim().toLowerCase().replace(/[\s.\-/]+/g, "_");
 const pick = (headers, aliases) => headers.find((h) => aliases.includes(norm(h))) || null;
 
@@ -28,7 +30,7 @@ export function detectLongAssay(headers) {
   if (!analyte || !value) return null;
   return {
     analyte, value,
-    units: pick(headers, ["units", "unit", "uom"]),
+    units: pick(headers, UNIT_ALIASES),
     method: pick(headers, ["analysis_code", "method", "method_code", "lab_method", "analytical_method", "procedure"]),
     flag: pick(headers, ["flag", "qualifier", "result_flag", "detection_flag", "remark_code"]),
     hole: pick(headers, ["hole_id", "holeid", "bhid", "dhid", "hole", "hole_name"]),
@@ -38,14 +40,29 @@ export function detectLongAssay(headers) {
   };
 }
 
-const UNIT_OF = (u) => {
-  const s = norm(u);
-  if (!s) return null;
-  if (s === "ppb") return "ppb";
-  if (s === "pct" || s === "%" || s === "percent" || s === "wt%" || s === "wt_pct") return "%";
-  if (["ppm", "g/t", "g_t", "gpt", "gt", "mg/kg", "mg_kg", "ug/g"].includes(s)) return "ppm";
-  return null;
+// TASKS.csv #4753 — the unit a row states, read as a header's is (#4673). -> { unit }, { unknown: as written } for a unit GeoStrix does not read
+// (never taken as the column's: Cu 4000 µg/g was stored as 4000 %), or null when the row states none
+const rowUnit = (cell) => {
+  const s = String(cell ?? "").trim();
+  if (!s || /^(-+|none|null|n\/?a)$/i.test(s)) return null;
+  if (/^gt$/i.test(s)) return { unit: "ppm" }; // g/t without the slash
+  const u = headerUnit(`_${s}`); // headerUnit reads a column name: a unit follows something
+  return u?.unit ? { unit: u.unit } : { unknown: s.toLowerCase() };
 };
+// each element's one unit: what most of its rows state; `ask`: an element stated only in a unit that is not read, which the dialog asks about
+function columnUnits(rows, c, symOf) {
+  const read = new Map(), odd = new Map();
+  const vote = (m, sym, u) => { const v = m.get(sym) || new Map(); v.set(u, (v.get(u) || 0) + 1); m.set(sym, v); };
+  for (const r of rows) {
+    const u = c.units ? rowUnit(r[c.units]) : null;
+    const sym = u && symOf(r);
+    if (sym) vote(u.unit ? read : odd, sym, u.unit || u.unknown);
+  }
+  const top = (v) => [...v.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const unit = new Map([...read].map(([sym, v]) => [sym, top(v)])), ask = new Map();
+  for (const [sym, v] of odd) { const u = top(v); if (!unit.has(sym) && headerUnit(`_${u}`)?.unknown) ask.set(sym, u); }
+  return { unit, ask };
+}
 const toUnit = (v, from, to) => {
   if (from === to || from == null) return v;
   const ppm = from === "%" ? v * 10000 : from === "ppb" ? v / 1000 : v;
@@ -63,20 +80,21 @@ const loiSymbol = (a) => { const t = String(a ?? "").replace(/\(.*?\)/g, " ").tr
 export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbolOf = (a) => a) {
   const c = detectLongAssay(headers);
   if (!c || !c.hole || !c.from || !c.to) return null;
+  // #2943 — an oxide analyte (SiO2) keeps its oxide name: the column became Si_pct, and SiO2 55 % was then read as 55 % silicon. As
+  // SiO2_pct the wide import converts it to the element (or keeps the oxide) as for a wide file
+  const symOf = (r) => loiSymbol(r[c.analyte]) || oxideSymbol(r[c.analyte]) || symbolOf(String(r[c.analyte] ?? "").trim()); // LOI: #2943
+  const { unit: stated, ask } = columnUnits(rows, c, symOf); // #4753
   const extra = headers.filter((h) => ![c.analyte, c.value, c.units, c.method, c.flag].includes(h));
   const samples = new Map(); // interval key -> { base, results: Map(symbol -> [results]) }
-  const unitVotes = new Map(); // symbol -> Map(unit -> n)
   const report = { rows: rows.length, unknownAnalyte: 0, overReplaced: 0, overKept: 0, reruns: 0, conflicts: 0, belowDetection: 0, noData: 0, methods: new Map(), units: new Map() };
   for (const r of rows) {
-    // #2943 — an oxide analyte (SiO2, Fe2O3T) keeps its oxide name: the column became Si_pct, and SiO2 55 % was then read as 55 % silicon. As
-    // SiO2_pct the wide import converts it to the element (or keeps the oxide) as for a wide file
-    const sym = loiSymbol(r[c.analyte]) || oxideSymbol(r[c.analyte]) || symbolOf(String(r[c.analyte] ?? "").trim()); // LOI: #2943
+    const sym = symOf(r);
     if (!sym) { report.unknownAnalyte++; continue; }
     const key = `${r[c.hole]}|${r[c.from]}|${r[c.to]}|${c.sample ? r[c.sample] ?? "" : ""}`;
     let s = samples.get(key);
     if (!s) { s = { base: Object.fromEntries(extra.map((h) => [h, r[h]])), results: new Map() }; samples.set(key, s); }
-    const unit = (c.units && UNIT_OF(r[c.units])) || null;
-    if (unit) { const v = unitVotes.get(sym) || new Map(); v.set(unit, (v.get(unit) || 0) + 1); unitVotes.set(sym, v); }
+    const u = c.units ? rowUnit(r[c.units]) : null;
+    const unit = u?.unit || null, odd = u?.unknown && u.unknown !== ask.get(sym) ? String(r[c.units]).trim() : null; // #4753
     const raw = r[c.value];
     const method = c.method ? String(r[c.method] ?? "").trim() : "";
     if (method) { const m = report.methods.get(sym) || new Map(); m.set(method, (m.get(method) || 0) + 1); report.methods.set(sym, m); }
@@ -86,24 +104,27 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
     let qual = isOverFlag(flag) || text.startsWith(">") ? ">" : isUnderFlag(flag) || text.startsWith("<") ? "<" : null;
     // an all-nines value (-99, -999, -9999) is a no-data sentinel, not '<999' (#3196's rule on this route): kept aside, never chosen over a result
     if (Number.isFinite(num) && isAllNinesCode(num)) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, sentinel: num, qual: null, unit, method, rerun: isRerun(method) }); continue; }
+    // #4753 — in a unit that is not the column's and not one read: kept as written, so the import lists it as not read
+    if (odd) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, unread: `${text} ${odd}`, qual: null, unit, method, rerun: isRerun(method) }); continue; }
     if (Number.isFinite(num) && num < 0) { num = Math.abs(num); qual = "<"; } // the database's below-detection sign
     if (!s.results.has(sym)) s.results.set(sym, []);
     s.results.get(sym).push({ num, qual, unit, method, rerun: isRerun(method) });
   }
-  // each element's column unit: what most of its rows say, else the element's usual unit
-  const unitFor = new Map();
-  for (const [sym, v] of unitVotes) unitFor.set(sym, [...v.entries()].sort((a, b) => b[1] - a[1])[0][0]);
   const symbols = new Set();
   const out = [];
   for (const { base, results } of samples.values()) {
     const row = { ...base };
     for (const [sym, list] of results) {
       symbols.add(sym);
-      const colUnit = unitFor.get(sym) || (/^LOI/.test(sym) ? "%" : unitOfSymbol(sym)); // #2943 — LOI is a weight per cent
+      const colUnit = stated.get(sym) || ask.get(sym) || (/^LOI/.test(sym) ? "%" : unitOfSymbol(sym)); // #2943 — LOI is a weight per cent
       const usable = list.filter((x) => Number.isFinite(x.num));
       // only no-data codes for this element: the code is written through, so the wide import reads it as not assayed (said in its dialog; a re-import
       // clears an earlier value), as it does for a wide file
-      if (!usable.length) { const sn = list.find((x) => x.sentinel != null); if (sn) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = String(sn.sentinel); report.noData++; report.units.set(sym, colUnit); symbols.add(sym); } continue; }
+      if (!usable.length) {
+        const ur = list.find((x) => x.unread), sn = list.find((x) => x.sentinel != null);
+        if (ur || sn) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = ur ? ur.unread : String(sn.sentinel); if (!ur) report.noData++; report.units.set(sym, colUnit); }
+        continue;
+      }
       const originals = usable.filter((x) => !x.rerun);
       report.reruns += usable.length - originals.length;
       const pool = originals.length ? originals : usable;
@@ -123,6 +144,28 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
   const unitOf = (sym) => report.units.get(sym) || (/^LOI/.test(sym) ? "%" : unitOfSymbol(sym)); // #2943
   const elementHeaders = [...symbols].map((sym) => `${sym}_${unitOf(sym) === "%" ? "pct" : unitOf(sym)}`);
   return { headers: [...extra, ...elementHeaders], rows: out, columns: c, report: { ...report, samples: out.length } };
+}
+
+// TASKS.csv #4753 — a long file the dialog maps by hand (hole / from / to under other names) is not pivoted: its values are brought to each
+// element's one unit here. -> { rows, unitOf: symbol -> unit }; rows and values are unchanged when no unit column says otherwise
+export function longRowsInOneUnit(rows, headers, symbolOf = (a) => a, unitOfSymbol = () => "ppm") {
+  const c = detectLongAssay(headers);
+  if (!c?.units) return { rows, unitOf: new Map() };
+  const symOf = (r) => symbolOf(String(r[c.analyte] ?? "").trim());
+  const { unit } = columnUnits(rows, c, symOf);
+  const out = rows.map((r) => {
+    const u = rowUnit(r[c.units]), sym = u && symOf(r);
+    if (!sym) return r;
+    const cell = splitAssay(r[c.value]);
+    if (!cell || isAllNinesCode(cell.v)) return r;
+    // this dialog has no column name to ask about: a unit that is not read is always left as text
+    if (u.unknown) return { ...r, [c.value]: `${String(r[c.value]).trim()} ${String(r[c.units]).trim()}` };
+    const to = unit.get(sym) || unitOfSymbol(sym);
+    if (u.unit === to) return r;
+    const v = +toUnit(cell.v, u.unit, to).toPrecision(10);
+    return { ...r, [c.value]: cell.q ? `${cell.q}${v}` : v };
+  });
+  return { rows: out, unitOf: unit };
 }
 
 // the import notice's sentence for a pivoted file
