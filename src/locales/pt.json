@@ -16702,5 +16702,6 @@
   "No usable chargeability window in the file: keep ms.": "O arquivo não tem uma janela de cargabilidade utilizável: mantenha ms.",
   "One model is constant: nothing to correlate.": "Um modelo é constante: não há o que correlacionar.",
   "Damaged rows skipped: {n}.": "Linhas danificadas ignoradas: {n}.",
-  "Resistivity only (no usable chargeability): {n}.": "Só resistividade (sem cargabilidade utilizável): {n}."
+  "Resistivity only (no usable chargeability): {n}.": "Só resistividade (sem cargabilidade utilizável): {n}.",
+  "{n} m assayed": "{n} m analisados"
 }

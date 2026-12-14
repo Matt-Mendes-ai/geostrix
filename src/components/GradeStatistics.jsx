@@ -543,7 +543,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                             {source === "assays" && <><td style={td}>{r.length == null ? "—" : r.length.toFixed(1)}</td><td style={td}>{r.pctLength == null ? "—" : r.pctLength.toFixed(1)}</td></>}
                             <td style={td}>{r.mean == null ? "—" : gradeText(r.mean)}</td>
                             <td style={td}>{r.pctMetal == null ? "—" : r.pctMetal.toFixed(1)}</td>{/* #3746 */}
-                            {alsoShown.map((x) => <td key={x} style={td}>{r.also[x] == null ? "—" : gradeText(r.also[x])}</td>)}
+                            {alsoShown.map((x) => { const m = r.alsoLength?.[x], part = r.also[x] != null && m != null && r.length - m > 0.005; /* #4916 */ return <td key={x} style={td} title={part ? tr("{n} m assayed", { n: +m.toFixed(2) }) : undefined}>{r.also[x] == null ? "—" : gradeText(r.also[x])}{part && <span style={{ color: "var(--color-text-muted)" }}> ({m.toFixed(1)} m)</span>}</td>; })}
                           </tr>
                         ))}
                       </tbody>
