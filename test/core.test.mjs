@@ -414,15 +414,14 @@ test("#326 grid values: block averaging keeps positions and skips no-data; grid 
   const g1 = makeValueGrid([1, 2, 3, 4, -9999, 6], 3, 2, 0, 100, 10, 10, (v) => v === -9999);
   assert.equal(g1.averagedBy, 1);
   assert.ok(Number.isNaN(g1.values[4]));
-  // 1030 x 2 forces a factor 3 average: block (0,0) = nodes 0..2 of both rows
+  // 1030 x 2 forces a factor 3 average: 344 kept cells of 1030 / 344 source cells each, covering the source cells exactly (#4740)
   const n = 1030, vals = new Float64Array(n * 2).map((_, k) => k % n);
   const g = makeValueGrid(vals, n, 2, 500000, 6250000, 1, 1, () => false);
   assert.equal(g.averagedBy, 3);
-  assert.deepEqual([g.nx, g.ny, g.dx], [344, 1, 3]);
-  assert.equal(g.values[0], 1); // mean of 0,1,2 (both rows)
-  assert.equal(g.x0, 500001); // centre of nodes 0..2
+  assert.deepEqual([g.nx, g.ny], [344, 1]);
   assert.equal(g.yTop, 6249999.5); // centre of rows 0 and 1
-  assert.equal(g.values[343], 1029); // last block has one column (1029)
+  for (const i of [0, 171, 343]) assert.ok(Math.abs(g.values[i] - (g.x0 + i * g.dx - 500000)) < 0.01, `cell ${i} sits at its mean`);
+  assert.ok(Math.abs(g.x0 + 343.5 * g.dx - 501029.5) < 1e-6, "the last cell ends where the data do");
   const raster = { name: "tmi.tif", grid: { nx: 3, ny: 2, x0: 0, yTop: 100, dx: 10, dy: 10, values: f32ToB64(g1.values), valid: 5 } };
   const r = gridToSurveyRows(raster);
   assert.equal(r.rows.length, 5);

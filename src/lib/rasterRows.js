@@ -23,22 +23,27 @@ export function makeValueGrid(values, nx, ny, x0, yTop, dx, dy, isNoData) {
   // TASKS.csv #2831 — averaged, each block's highest and lowest value are kept beside its mean, and the range of the values averaged
   const mx = f > 1 ? new Float32Array(gx * gy) : null, mn = f > 1 ? new Float32Array(gx * gy) : null;
   let lo = Infinity, hi = -Infinity;
+  // TASKS.csv #4740 — each kept cell is nx / gx source cells wide (f when f divides), so the kept cells cover the source cells exactly
+  // and each value sits at its cell's centre; a source cell across a boundary counts by the share inside.
+  const spans = (n, g) => Array.from({ length: g }, (_, i) => {
+    const a = (i * n) / g, b = ((i + 1) * n) / g, from = Math.floor(a + 1e-9), w = [];
+    for (let k = from; k < b - 1e-9; k++) w.push(Math.min(b, k + 1) - Math.max(a, k));
+    return { from, w };
+  });
+  const xs = spans(nx, gx), ys = spans(ny, gy);
   for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
     let s = 0, n = 0, bmx = -Infinity, bmn = Infinity;
-    for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) {
-      const ii = i * f + a, jj = j * f + b;
-      if (ii >= nx || jj >= ny) continue;
-      const v = values[jj * nx + ii];
-      if (!isNoData(v)) { s += v; n++; if (v > bmx) bmx = v; if (v < bmn) bmn = v; }
+    const X = xs[i], Y = ys[j];
+    for (let b = 0; b < Y.w.length; b++) for (let a = 0; a < X.w.length; a++) {
+      const v = values[(Y.from + b) * nx + X.from + a];
+      if (!isNoData(v)) { const w = X.w[a] * Y.w[b]; s += v * w; n += w; if (v > bmx) bmx = v; if (v < bmn) bmn = v; }
     }
     out[j * gx + i] = n ? s / n : NaN;
     if (mx) { mx[j * gx + i] = n ? bmx : NaN; mn[j * gx + i] = n ? bmn : NaN; }
     if (n) { if (bmx > hi) hi = bmx; if (bmn < lo) lo = bmn; }
   }
-  // a block's centre: the mean of the node positions it averages
-  const cx = (i) => x0 + dx * (i * f + (Math.min(f, nx - i * f) - 1) / 2);
-  const cy = (j) => yTop - dy * (j * f + (Math.min(f, ny - j * f) - 1) / 2);
-  return { nx: gx, ny: gy, x0: cx(0), yTop: cy(0), dx: dx * f, dy: dy * f, values: out, averagedBy: f, sourceSize: [nx, ny], ...(mx ? { maxValues: mx, minValues: mn, sourceRange: Number.isFinite(lo) ? [lo, hi] : null } : {}) }; // #2831
+  const wx = nx / gx, wy = ny / gy;
+  return { nx: gx, ny: gy, x0: x0 + (dx * (wx - 1)) / 2, yTop: yTop - (dy * (wy - 1)) / 2, dx: dx * wx, dy: dy * wy, values: out, averagedBy: f, sourceSize: [nx, ny], ...(mx ? { maxValues: mx, minValues: mn, sourceRange: Number.isFinite(lo) ? [lo, hi] : null } : {}) }; // #2831
 }
 
 // TASKS.csv #2828 (GSC geophysics review, 2026-11-12) — a grid of NODES (GXF, Geosoft / Surfer .grd: x0, y0 is the first node, the last one sits (n - 1)
