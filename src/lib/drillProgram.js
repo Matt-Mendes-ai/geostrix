@@ -2,6 +2,8 @@
 // on one project could not be told apart in the plan, the cost or the rig file. A planned hole takes an optional type; the checks take a
 // rate per type (kept with the project) and give the metres and the cost by type. No rate is ever assumed. Pure.
 
+import { isProposedCollar } from "./collarStatus.js";
+
 // the types the project's own collars use, offered as suggestions: values of a collar field named like a drill type
 const TYPE_FIELD = /^(drill|hole)[\s_-]*(type|code|method)$|^(type|method)$/i;
 export function collarHoleTypes(collars, max = 12) {
@@ -24,11 +26,12 @@ export function fixedCosts(planned, drilledCollars, rates = {}, padM = 10) {
   const perHole = Number(rates?.[FIXED_KEYS.perHole]) > 0 ? Number(rates[FIXED_KEYS.perHole]) : null;
   const perPad = Number(rates?.[FIXED_KEYS.perPad]) > 0 ? Number(rates[FIXED_KEYS.perPad]) : null;
   const near = (a, b) => Math.hypot(Number(a.x) - Number(b.x), Number(a.y) - Number(b.y)) <= padM;
+  const built = (drilledCollars || []).filter((c) => !isProposedCollar(c)); // #4911: a proposed collar is no pad yet
   const pads = [];
   let newPads = 0;
   for (const h of planned || []) {
     if (!Number.isFinite(Number(h?.x)) || !Number.isFinite(Number(h?.y))) continue;
-    if ((drilledCollars || []).some((c) => Number.isFinite(c?.x) && near(h, c)) || pads.some((p) => near(h, p))) continue;
+    if (built.some((c) => Number.isFinite(c?.x) && near(h, c)) || pads.some((p) => near(h, p))) continue;
     pads.push(h); newPads++;
   }
   const holes = (planned || []).length;

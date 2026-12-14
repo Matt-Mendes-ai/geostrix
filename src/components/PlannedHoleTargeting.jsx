@@ -3,6 +3,7 @@ import { Crosshair, GitCompareArrows } from "./icons.js";
 import { solveOrientationToTarget, missDistanceToTarget, comparePlannedToActual, solveWithDeviation, plannedTrace, hasDeviation } from "../lib/holePlanning.js";
 import { desurveyHole, holeAttitudeAssumed } from "../lib/desurvey.js";
 import CollarPicker from "./CollarPicker.jsx"; // TASKS.csv #2104
+import { isProposedCollar } from "../lib/collarStatus.js"; // TASKS.csv #4911
 import { surveyDeviation } from "../lib/surveyDeviation.js"; // TASKS.csv #1733
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -103,8 +104,10 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
   const drilledId = hole.asDrilledHoleId || "";
   const traceable = useMemo(() => { // #2104
     const surveyed = new Set((survey || []).map((s) => s.hole_id));
-    const ids = (collars || []).filter((c) => c.hole_id === drilledId || !holeAttitudeAssumed(c, surveyed.has(c.hole_id) ? [1] : [])).map((c) => c.hole_id);
-    return { ids, left: (collars || []).length - ids.length };
+    // #4911: a collar marked proposed / planned is not drilled, so it is neither offered nor counted among those with no path
+    const ids = (collars || []).filter((c) => c.hole_id === drilledId || (!isProposedCollar(c) && !holeAttitudeAssumed(c, surveyed.has(c.hole_id) ? [1] : []))).map((c) => c.hole_id);
+    const listed = new Set(ids);
+    return { ids, left: (collars || []).filter((c) => !isProposedCollar(c) && !listed.has(c.hole_id)).length };
   }, [collars, survey, drilledId]);
   const comparison = useMemo(() => {
     if (!drilledId || !plannedPts?.length) return null;
