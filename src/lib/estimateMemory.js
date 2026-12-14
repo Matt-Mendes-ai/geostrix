@@ -69,6 +69,19 @@ export function rememberAnisotropy(projectKey, symbol, an) {
   anisotropyMemory.get(key).set(symbol, an);
 }
 export const anisotropyFor = (projectKey, symbol) => anisotropyMemory.get(estimateSettingsKey(projectKey))?.get(symbol) || null;
+export function forgetAnisotropy(projectKey, symbol) { anisotropyMemory.get(estimateSettingsKey(projectKey))?.delete(symbol); } // #4850
+
+// TASKS.csv #4850 (Codex audit 23, GS-203) — the downhole fit and the fit across the holes were paired by element alone, so a 10 m range down the
+// holes in one domain and an 80 m one between the holes in another made an 8:1 anisotropy no population had. A fit is now kept with the
+// population it came from (samples and holes, unit, compositing, domain, unsampled fill, model, estimator); a fit from another population
+// starts a new pair. The lag and the direction are not part of it: they differ between the two fits by design.
+export const anisotropyPopulationKey = ({ samplesFrom = "all", holes = null, unit = "", compositeLength = null, minCoverage = null, domainKey = "", domainValue = "", unsampled = "", model = "", estimator = "" } = {}) =>
+  JSON.stringify([samplesFrom, holes, unit, compositeLength, minCoverage, domainKey || "", domainKey ? domainValue : "", unsampled, model, estimator]);
+export function keepAnisotropyFit(kept, { symbol, projectKey, population }, side, fit) {
+  const same = kept && kept.symbol === symbol && kept.projectKey === projectKey && kept.population === population;
+  const base = same ? kept : { symbol, projectKey, population, downhole: null, across: null, flatSent: false };
+  return side === "downhole" || side === "across" ? { ...base, [side]: fit, flatSent: false } : base;
+}
 
 // TASKS.csv #4659 — the store drops a closed project's settings. A reprojection gives the same project a new key (#3953: its running jobs must
 // not land), so they move to it; a typed block-grid origin is left behind when the coordinates changed (newCoordinates)
