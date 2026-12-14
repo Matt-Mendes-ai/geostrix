@@ -86,6 +86,7 @@ import { t as tr } from "../lib/i18n.js";
 import EmptyViewerBody from "./viewer/EmptyViewerBody.jsx"; // TASKS.csv #1448
 import { featureCountText } from "../lib/featureCount.js"; // #1448 — "77 polygons", translated
 import { buildGridGroup, gridPlacement } from "../lib/viewer/gridGroup.js"; // #1405; moved out, placed and labelled: #2211
+import { disposeThreeGroup } from "../lib/viewer/disposeGroup.js"; // TASKS.csv #4779
 import { paramRows } from "../lib/paramRows.js"; // #1378
 import { visibleSceneBox } from "../lib/viewer/fitAll.js"; // #1407
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #786 // TASKS.csv #786 — "tr": this file uses t as a local name
@@ -413,12 +414,7 @@ const DEFAULT_BG_COLOR = colors.viewBg; // TASKS.csv #3966: white (was #f4f5f7; 
 // every class break takes the last class's colour. assaySizeFor / assayPassesCutoff: lib/viewer/assaySize.js (#1533)
 
 // buildGridGroup: lib/viewer/gridGroup.js (TASKS.csv #2211)
-function disposeThreeGroup(group) {
-  // TASKS.csv #312 — skip shared prototype geometries (module-level singletons still referenced by
-  // every other layer), and give an InstancedMesh batch its own .dispose() so its instance buffers
-  // are released (disposing the geometry/material alone would not, and the geometry is shared anyway).
-  group.traverse((obj) => { if (!obj.geometry?.userData?.sharedProto) obj.geometry?.dispose?.(); obj.material?.dispose?.(); obj.dispose?.(); });
-}
+// disposeThreeGroup: lib/viewer/disposeGroup.js (TASKS.csv #4779)
 
 // ---------- TASKS.csv #312 — GPU-side batching for drillhole layer objects ----------
 // One draw call per interval (13,011 a frame, 9.9 fps on harry_property) became one InstancedMesh per geometry + material family.
