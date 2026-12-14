@@ -139,12 +139,12 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
     return r;
   };
   const ltPairs = (a, b) => {
-    const key = `ltpair|${a < b ? a : b}|${a < b ? b : a}`;
+    const key = `ltpair|${method}|${a < b ? a : b}|${a < b ? b : a}`; // #4921 — the pairs counted are the method's
     let k = caches.pairs.get(key);
     if (k != null) return k;
     const ca = caches.cols[a], cb = caches.cols[b], la = caches.lt[a], lb = caches.lt[b];
     if (!ca || !cb || !la || !lb) return 0;
-    k = belowDetectionPairs(ca, cb, la, ltRows(a), ltRows(b));
+    k = belowDetectionPairs(ca, cb, la, ltRows(a), ltRows(b), method);
     caches.pairs.set(key, k);
     return k;
   };

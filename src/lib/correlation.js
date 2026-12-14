@@ -227,8 +227,11 @@ export function belowDetectionRows(L) {
 }
 // the pairs where both values are present and at least one is below detection, read on the flagged rows only (ra / rb from
 // belowDetectionRows of la / lb); a row flagged in both is counted once
-export function belowDetectionPairs(ca, cb, la, ra, rb) {
-  const both = (i) => ca[i] != null && cb[i] != null && Number.isFinite(ca[i]) && Number.isFinite(cb[i]);
+// TASKS.csv #4921 — among the pairs the method uses: log10 Pearson drops a value of 0 or below (correlationMatrix's prep), so a pair it
+// drops is not counted (a count above the cell's n)
+export function belowDetectionPairs(ca, cb, la, ra, rb, method = null) {
+  const log = method === "log";
+  const both = (i) => ca[i] != null && cb[i] != null && Number.isFinite(ca[i]) && Number.isFinite(cb[i]) && (!log || (ca[i] > 0 && cb[i] > 0));
   let k = 0;
   for (const i of ra) if (both(i)) k++;
   for (const i of rb) if (!la[i] && both(i)) k++;
