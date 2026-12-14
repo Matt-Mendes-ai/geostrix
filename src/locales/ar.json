@@ -3954,7 +3954,6 @@
   "Manual entry (no hole)": "إدخال يدوي (بلا ثقب)",
   "Depth (m)": "العمق (م)",
   "Hole azimuth (°)": "سمت الثقب (°)",
-  "Hole dip below horiz. (0-90°)": "ميل الثقب تحت الأفق (0-90°)",
   "Measure both betas from the same scribed line (bottom- or top-of-hole, or any line) — the answer doesn't depend on which. Works for vertical holes too.": "قِس قيمتي بيتا من الخط المرسوم نفسه (أسفل أو أعلى الثقب، أو أي خط) — لا تعتمد الإجابة على أيهما. يعمل للثقوب الرأسية أيضًا.",
   "Reference structure (known true attitude)": "البنية المرجعية (وضعية حقيقية معروفة)",
   "Ad hoc (enter below)": "مخصصة (أدخل أدناه)",
@@ -16739,5 +16738,7 @@
   "Regolith composite": "مركّب الغطاء الصخري المفتت",
   "PCA": "PCA",
   "Components": "المكونات",
-  "Too few pixels with every band ({n}).": "عدد البكسلات التي تحوي كل النطاقات قليل جدًا ({n})."
+  "Too few pixels with every band ({n}).": "عدد البكسلات التي تحوي كل النطاقات قليل جدًا ({n}).",
+  "Hole dip (0-90°)": "ميل الثقب (0-90°)",
+  "Upward hole": "ثقب صاعد"
 }

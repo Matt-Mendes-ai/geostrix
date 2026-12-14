@@ -3954,7 +3954,6 @@
   "Manual entry (no hole)": "Entrada manual (sem furo)",
   "Depth (m)": "Profundidade (m)",
   "Hole azimuth (°)": "Azimute do furo (°)",
-  "Hole dip below horiz. (0-90°)": "Mergulho do furo abaixo da horiz. (0-90°)",
   "Measure both betas from the same scribed line (bottom- or top-of-hole, or any line) — the answer doesn't depend on which. Works for vertical holes too.": "Meça os dois betas a partir da mesma linha de referência (base ou topo do furo, ou qualquer linha) — a resposta não depende de qual. Também funciona em furos verticais.",
   "Reference structure (known true attitude)": "Estrutura de referência (atitude real conhecida)",
   "Ad hoc (enter below)": "Ad hoc (informar abaixo)",
@@ -16739,5 +16738,7 @@
   "Regolith composite": "Composição de regolito",
   "PCA": "ACP",
   "Components": "Componentes",
-  "Too few pixels with every band ({n}).": "Muito poucos pixels com todas as bandas ({n})."
+  "Too few pixels with every band ({n}).": "Muito poucos pixels com todas as bandas ({n}).",
+  "Hole dip (0-90°)": "Mergulho do furo (0-90°)",
+  "Upward hole": "Furo ascendente"
 }

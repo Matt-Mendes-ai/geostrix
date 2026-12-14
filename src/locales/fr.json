@@ -3954,7 +3954,6 @@
   "Manual entry (no hole)": "Saisie manuelle (sans sondage)",
   "Depth (m)": "Profondeur (m)",
   "Hole azimuth (°)": "Azimut du sondage (°)",
-  "Hole dip below horiz. (0-90°)": "Pendage du sondage sous l'horiz. (0-90°)",
   "Measure both betas from the same scribed line (bottom- or top-of-hole, or any line) — the answer doesn't depend on which. Works for vertical holes too.": "Mesurez les deux bêtas à partir de la même ligne de référence (bas ou haut du sondage, ou toute ligne) — la réponse n'en dépend pas. Fonctionne aussi pour les sondages verticaux.",
   "Reference structure (known true attitude)": "Structure de référence (attitude vraie connue)",
   "Ad hoc (enter below)": "Ponctuelle (saisir ci-dessous)",
@@ -16739,5 +16738,7 @@
   "Regolith composite": "Composition du régolithe",
   "PCA": "ACP",
   "Components": "Composantes",
-  "Too few pixels with every band ({n}).": "Trop peu de pixels avec toutes les bandes ({n})."
+  "Too few pixels with every band ({n}).": "Trop peu de pixels avec toutes les bandes ({n}).",
+  "Hole dip (0-90°)": "Pendage du sondage (0-90°)",
+  "Upward hole": "Sondage montant"
 }

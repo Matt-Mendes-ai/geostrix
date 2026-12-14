@@ -32,6 +32,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
   const [depth, setDepth] = useState("");
   const [azimuth, setAzimuth] = useState("");
   const [dip, setDip] = useState("");
+  const [upward, setUpward] = useState(false); // #4780 — the hole points up: its dip is then above horizontal
 
   const [selectedRefId, setSelectedRefId] = useState("");
   const [knownDipDir, setKnownDipDir] = useState("");
@@ -85,8 +86,10 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     if (!c || d === "" || isNaN(Number(d))) return;
     const hs = (survey || []).filter((s) => s.hole_id === hId && !isNaN(s.depth));
     const r = surveyAzimuthDipAt(c, hs, Number(d), project?.desurveyMethod); // #4725: on the project's desurvey method
-    if (r && Number.isFinite(r.azimuth) && Number.isFinite(r.dip)) { setAzimuth(String(r.azimuth.toFixed(1))); setDip(String(r.dip.toFixed(1))); }
-    else { setAzimuth(""); setDip(""); setHoleNote(tr("No survey or collar azimuth / dip for {hole} at {depth} m: enter the hole's attitude by hand.", { hole: hId, depth: d })); }
+    // #4780 — the survey's dip is signed (negative: the hole points up). The box holds its size and "Upward hole" its direction, so it is
+    // never reread as the negative-down convention of a typed value
+    if (r && Number.isFinite(r.azimuth) && Number.isFinite(r.dip)) { setAzimuth(String(r.azimuth.toFixed(1))); setDip(Math.abs(r.dip).toFixed(1)); setUpward(r.dip < 0); }
+    else { setAzimuth(""); setDip(""); setHoleNote(tr("No survey or collar azimuth / dip for {hole} at {depth} m: enter the hole's attitude by hand.", { hole: hId, depth: d })); setUpward(false); }
   };
   const orientable = useMemo(() => holesWithAttitude(collars, survey), [collars, survey]);
   // TASKS.csv #2540 (4) (review #2486) — 2,249 holes in one select, the 39 with core at the far end: a type-ahead filter
@@ -124,15 +127,17 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     // TASKS.csv #429 — a hole dip typed as -60 (the negative-down convention many logging systems use)
     // made holeDirection point the hole UP and the answer silently wrong. Read it as 60° below
     // horizontal and say so; beyond 90° is not a hole dip at all.
-    if (Math.abs(dipN) > 90) return { error: "Hole dip must be 0–90° below horizontal." };
-    const dipNote = dipN < 0 ? tr("Hole dip {dipN}° read as {v}° below horizontal (negative-down convention).", { dipN, v: -dipN }) : null;
-    const d = holeDirection(azN, Math.abs(dipN));
+    // #4780 — a hole that does point up is said with "Upward hole", and keeps a negative dip through the solve and the saved pick
+    if (Math.abs(dipN) > 90) return { error: "Hole dip must be 0–90°." };
+    const dipNote = dipN < 0 && !upward ? tr("Hole dip {dipN}° read as {v}° below horizontal (negative-down convention).", { dipN, v: -dipN }) : null;
+    const holeDip = upward ? -Math.abs(dipN) : Math.abs(dipN);
+    const d = holeDirection(azN, holeDip);
     // TASKS.csv #497 — non-oriented core: any perpendicular works (the rotation absorbs it), vertical holes included
     const r = calculatorReferenceLine(d);
     const res = solveUnoriented({ holeDir: d, refLine: r, knownDipDirDeg: kddN, knownDipDeg: kdN, refAlphaDeg: raN, refBetaDeg: rbN, unkAlphaDeg: uaN, unkBetaDeg: ubN });
     if (!res.ok) return { error: res.reason };
-    return { ...res, dipNote, holeAz: azN, holeDip: Math.abs(dipN) };
-  }, [azimuth, dip, knownDipDir, knownDip, refAlpha, refBeta, unkAlpha, unkBeta]);
+    return { ...res, dipNote, holeAz: azN, holeDip };
+  }, [azimuth, dip, upward, knownDipDir, knownDip, refAlpha, refBeta, unkAlpha, unkBeta]);
 
   const depthCheck = pickDepthCheck(depth, collars.find((x) => x.hole_id === holeId)); // #4784 — in the hole: not negative, not past its length
   const canSave = result && !result.error && holeId && depthCheck.ok;
@@ -177,8 +182,11 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
             </div>
             <div style={row}>
               <NumberInput allowEmpty placeholder={tr("Hole azimuth (°)")} value={azimuth === "" ? null : azimuth} onChange={(v) => { const s = v == null ? "" : String(v); setAzimuth(s); }} style={numFill} wrapStyle={numWrap} />
-              <NumberInput allowEmpty placeholder={tr("Hole dip below horiz. (0-90°)")} value={dip === "" ? null : dip} onChange={(v) => { const s = v == null ? "" : String(v); setDip(s); }} style={numFill} wrapStyle={numWrap} />
+              <NumberInput allowEmpty placeholder={tr("Hole dip (0-90°)")} value={dip === "" ? null : dip} onChange={(v) => { const s = v == null ? "" : String(v); setDip(s); }} style={numFill} wrapStyle={numWrap} />
             </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
+              <input type="checkbox" checked={upward} onChange={(e) => setUpward(e.target.checked)} />{tr("Upward hole")}
+            </label>{/* #4780 */}
             {holeId && (depthCheck.error || depthCheck.note) && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: depthCheck.error ? "var(--color-danger-solid)" : "var(--color-text-muted)", marginTop: 4 }}>{depthCheck.error || depthCheck.note}</div>}{/* #4784 */}
             {holeNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 4 }}>{holeNote}</div>}
             {leftOut > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr(leftOut === 1 ? "1 collar with no survey and no azimuth / dip is not listed: use Manual entry for it." : "{n} collars with no survey and no azimuth / dip are not listed: use Manual entry for them.", { n: leftOut.toLocaleString() })}</div>}
