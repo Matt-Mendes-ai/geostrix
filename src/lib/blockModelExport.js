@@ -84,12 +84,41 @@ export const BLOCK_COLUMN_NAMES = {
   datamine: ["XC", "YC", "ZC", "XINC", "YINC", "ZINC"],
   micromine: ["EAST", "NORTH", "RL", "_EAST", "_NORTH", "_RL"],
 };
+// the optional per-block columns, in the CSV's order of preference, and which of them a cell carries
+const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
+const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), Number.isFinite(c.coverage), Number.isFinite(c.coverage) || !!sectionTrueSize(model, c) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
+const optPresent = (model) => { // the optional columns some cell carries, in the order they first appear
+  const cells = model.cells || [], out = [], seen = new Set();
+  for (let i = 0; i < cells.length && seen.size < OPT.length; i++) optHas(model, cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } });
+  return out;
+};
+const RESERVED = new Set([...Object.values(BLOCK_COLUMN_NAMES).flat(), ...OPT, "DOMAIN_CODE"]);
+// TASKS.csv #4677 — the names every writer uses. The property's column took its name as it was, so a property called KV, SUPPORT, XC or RL
+// (the block dialog takes any name, an imported model keeps its source's column name) wrote two columns of one name: the grade was lost
+// under KV / SUPPORT, and the object writer put it in place of the XC coordinate. The export's own fields keep their names; the
+// property's column and the set's other columns (exportExtra) take the first free name after case folding (KV_2). names: the
+// centroid naming, or null for the writers without coordinate columns (VTK, OMF). fields: true when the caller needs the optional
+// columns (the CSV writers): otherwise the cells are scanned only when a clash is possible.
+// -> { coords, value, extra: [name], extraFields: exportExtra with those names, opt: [optional column names] | null }
+export function blockFieldMap(model, names = "datamine", { fields = !!names } = {}) {
+  const coords = names ? [...(BLOCK_COLUMN_NAMES[names] || BLOCK_COLUMN_NAMES.datamine)] : [];
+  const own = valueColumnName(model), ex = model.exportExtra || [];
+  const fold = (v) => String(v).toUpperCase();
+  const wanted = [own, ...ex.map((e) => e.name)].map(fold);
+  const clash = wanted.some((w) => RESERVED.has(w)) || new Set(wanted).size < wanted.length;
+  const opt = fields || clash ? optPresent(model) : null;
+  const used = new Set([...coords, ...(opt || []), ...(!names && (model.cells || []).some((c) => c.domain != null) ? ["DOMAIN_CODE"] : [])].map(fold));
+  const unique = (base) => { let name = base; for (let n = 2; used.has(fold(name)); n++) name = `${base}_${n}`; used.add(fold(name)); return name; };
+  const value = unique(own);
+  const extraFields = ex.map((e) => { const name = unique(e.name); return name === e.name ? e : { ...e, name }; });
+  return { coords, value, extra: extraFields.map((e) => e.name), extraFields, opt };
+}
 export function blockModelRows(model, names = "datamine") {
-  const valueName = valueColumnName(model);
-  const [X, Y, Z, DX, DY, DZ] = BLOCK_COLUMN_NAMES[names] || BLOCK_COLUMN_NAMES.datamine;
+  const map = blockFieldMap(model, names), valueName = map.value; // #4677 — unique names
+  const [X, Y, Z, DX, DY, DZ] = map.coords;
   return (model.cells || []).map((c) => {
     const row = { [X]: +c.x.toFixed(3), [Y]: +c.y.toFixed(3), [Z]: +c.z.toFixed(3), [DX]: +Number(c.dx).toFixed(4), [DY]: +Number(c.dy).toFixed(4), [DZ]: +Number(c.dz).toFixed(4), /* #978 — sizes saved as Float32 read back as 3.3329999446868896 */ [valueName]: c.value };
-    for (const e of model.exportExtra || []) row[e.name] = e.get(c); // #3014 part c — the set's other elements beside the value (null: no estimate there)
+    for (const e of map.extraFields) row[e.name] = e.get(c); // #3014 part c — the set's other elements beside the value (null: no estimate there)
     if (c.nSamples != null) row.N_SAMPLES = c.nSamples;
     if (c.nHoles != null) row.N_HOLES = c.nHoles;
     if (Number.isFinite(c.holeShare)) row.HOLE_SHARE = +c.holeShare.toFixed(3); // #1617
@@ -130,13 +159,11 @@ const csvCell = (v) => {
 export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000) {
   const cells = model.cells || [];
   if (!cells.length) return;
-  const valueName = valueColumnName(model);
-  const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
-  const has = (c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), Number.isFinite(c.coverage), Number.isFinite(c.coverage) || !!sectionTrueSize(model, c) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
-  // the columns in the order toExportCsv's union of row keys gives: the base seven, then each optional one where it first appears
-  const extra = model.exportExtra || []; // #3014 part c — the set's other elements, right after the value
-  const fields = [...(BLOCK_COLUMN_NAMES[names] || BLOCK_COLUMN_NAMES.datamine), valueName, ...extra.map((e) => e.name)], seen = new Set();
-  for (let i = 0; i < cells.length && seen.size < OPT.length; i++) has(cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); fields.push(OPT[k]); } });
+  // the columns in the order toExportCsv's union of row keys gives: the base seven, then each optional one where it first appears; the
+  // names from the one field map (#4677), so no two columns share a name
+  const map = blockFieldMap(model, names, { fields: true });
+  const extra = map.extraFields; // #3014 part c — the set's other elements, right after the value
+  const fields = [...map.coords, map.value, ...map.extra, ...map.opt];
   const col = Object.fromEntries(OPT.map((k) => [k, fields.indexOf(k)]));
   const width = fields.length;
   let lines = [fields.map(csvCell).join(",")];
@@ -191,14 +218,15 @@ export function coarsenedText(c) {
 }
 
 // Parameter lines for the file header (provenance stamp, #404): whatever the model recorded.
-export function blockModelParamLines(model) {
+export function blockModelParamLines(model, names = "datamine") { // names: the CSV's centroid naming, for the value column's name (#4677)
   const p = model.params || {};
+  const vname = blockFieldMap(model, names, { fields: false }).value;
   const lines = [`Block model: ${model.name} (${(model.cells || []).length} blocks, source ${model.source || "import"})`];
   if (model.section) lines.push(sectionHeaderLine(model)); // #1093
   if (p.coarsenedFrom) lines.push(coarsenedText(p.coarsenedFrom)); // #1095
   if (model.exportExtraNote) lines.push(model.exportExtraNote); // #3014 part c — the set's columns
-  if (derivedValue(model)) lines.push(`Values: ${valueColumnName(model)}${valueUnit(model) ? ` in ${valueUnit(model)}` : " (no unit)"}`); // #1026
-  else if (p.unit) lines.push(`Values: ${valueColumnName(model)} in ${p.unit}${p.capValue != null ? `; cap ${p.capValue} ${p.capUnit || p.unit}` : ""}`); // #529
+  if (derivedValue(model)) lines.push(`Values: ${vname}${valueUnit(model) ? ` in ${valueUnit(model)}` : " (no unit)"}`); // #1026
+  else if (p.unit) lines.push(`Values: ${vname} in ${p.unit}${p.capValue != null ? `; cap ${p.capValue} ${p.capUnit || p.unit}` : ""}`); // #529
   if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block filled by the imported model's own blocks (blocks were merged on import to fit the cell budget); VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size."); // #943
   if ((model.cells || []).some((c) => typeof c.support === "string")) lines.push(`SUPPORT_CODE: ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} = ${k}`).join(", ")}`);
   Object.entries(p).forEach(([k, v]) => {

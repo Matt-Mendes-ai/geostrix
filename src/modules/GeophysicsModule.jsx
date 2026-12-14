@@ -1647,7 +1647,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const { rows, seen } = st.kind === "gdf" ? await streamGdfRows(st.file, { layout: st.layout, keep, every: st.keepEvery, onProgress }) // #1990
         : st.kind === "xyz" // #1351 — a Geosoft .xyz, by parseXYZ's rules
         ? await streamXyzRows(st.file, { columns: st.columns, keep, every: st.keepEvery, onProgress, chunkBytes: 1 << 20 }) // 1 MB slices: #4154
-        : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress });
+        : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress, text: [p.lineCol, p.labelCol].filter(Boolean) }); // #4675 — line 0001 and 1 stay two lines (a fiducial is made a number by rowsToGeophysPoints anyway)
       setTaskProgress?.(null);
       confirmImportXYZ(rows, st.keepEvery > 1 ? tr(" Kept 1 in {n} of the file's {seen} readings (read in pieces: it is {v} MB).", { n: st.keepEvery, seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }) : tr(" Read in pieces ({seen} readings, {v} MB).", { seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }));
     } catch (err) {
@@ -3690,7 +3690,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
 // TASKS.csv #411 — see blockModelExport.js
 async function exportBlockModelCSV(model, epsg, names = "datamine", stampChoice = "auto") {
   const csv = await blockModelCsvText(model, names); // names: #979; #1041 — written straight from the cells, in chunks
-  const stamp = stampLines({ tool: "Block model export", version: APP_VERSION, epsg, params: blockModelParamLines(model) }); // #529 — version + CRS
+  const stamp = stampLines({ tool: "Block model export", version: APP_VERSION, epsg, params: blockModelParamLines(model, names) }); // #529 — version + CRS; names: the value column as the CSV names it (#4677)
   const base = safeFileName(model.name || "block_model", "block_model").slice(0, 80); // TASKS.csv #1214 — "45.5m" read 455m
   if (stampPlacement(stampChoice, names) === "beside") { // #1061 — a clean CSV and its notes, in one .zip
     const { buildZip } = await import("../lib/shapefile.js");

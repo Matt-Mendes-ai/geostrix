@@ -15,6 +15,7 @@ import { arrMax } from "./arrayStats.js"; // TASKS.csv #3031
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { sl3ToTable } from "./sl3Table.js"; // TASKS.csv #4060 — Queensland's SL3 'H / D' tables
 import { addMissingHeader } from "./headerlessText.js"; // TASKS.csv #4067 — a table with no header row
+import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #4675 — the id-column rule, shared with streamTable.js
 
 // Bytes -> text. UTF-8 first (BOM stripped); if that produced replacement characters, the file was not
 // UTF-8 — almost always an Excel export on Windows (Windows-1252: degree signs, accented names).
@@ -43,17 +44,8 @@ export function decodeTableBytes(bytes) {
   return { text, encoding };
 }
 
-// TASKS.csv #509 — identifier columns are read as TEXT. Typing every column turned hole ids "0045" into 45,
-// "1.10" into 1.1 and "1E3" into 1000: the ids no longer matched the company database (or a Postgres collar
-// table, which keeps "0045"), and distinct holes ("01" / "001") merged. A header counts as an identifier when
-// it names a hole / sample / collar (the same words the importers' hole-id guess uses), unless it is
-// plainly a measurement of one (hole_depth, sample_weight, sample_from...).
-const ID_WORD = /(hole|bhid|dhid|ddh|sample|samp_?id|samp_?no|collar_?id|drill_?id)/; // ddh / samp_no: #1071
-const MEASURE_WORD = /(depth|length|len$|dip|azi|^az|_az|dia(m|meter)?$|size|from|to$|_to_|elev|east|north|recov|rqd|weight|wt|mass|count|interval|eoh|_m$|_ft$|grade|value)/;
-export function isIdentifierHeader(h) {
-  const k = String(h ?? "").trim().toLowerCase().replace(/[\s.\-/]+/g, "_");
-  return ID_WORD.test(k) && !MEASURE_WORD.test(k);
-}
+// TASKS.csv #509 — identifier columns are read as TEXT (the rule is in idHeader.js since #4675, shared with the streamed reader)
+export { isIdentifierHeader };
 
 // TASKS.csv #1071 (review #1016, drillhole-database admin) — the header words above miss many id columns ("DDH_No",
 // "Collar", "Name", "Site_ID", "Lab_ID"...), and picking one as Hole ID in the mapping dialog could not bring "0045" back:
@@ -61,11 +53,59 @@ export function isIdentifierHeader(h) {
 // kept as text when its first rows hold a zero-padded integer ("0045"): no measurement is written that way. (Not "1E3":
 // a lab can write a grade that way; an id column named by its header still keeps it.)
 const ID_LIKE_VALUE = /^0\d+$/;
+// TASKS.csv #4674 — the first `preview` rows are parsed; the rest of the file is searched for a zero-padded value too, or an id column whose
+// first rows hold no such value (Site_ID: K0 ... K1999, then 00042 and 42) was typed, and "00042" and "42" both became 42.
 export function idLikeColumns(text, preview = 2000) {
   const out = new Set();
-  const res = Papa.parse(text, { header: true, dynamicTyping: false, skipEmptyLines: true, comments: false, preview });
-  for (const f of res.meta.fields || []) if (!isIdentifierHeader(f) && res.data.some((r) => ID_LIKE_VALUE.test(String(r[f] ?? "").trim()))) out.add(f);
+  // the header and `preview` lines are cut off first: Papa's preview still split the WHOLE text into lines (1.3 s of a 44 MB file)
+  let cut = -1;
+  for (let k = 0; k <= preview; k++) { cut = text.indexOf("\n", cut + 1); if (cut < 0) break; }
+  const from = cut < 0 ? text.length : cut + 1;
+  const res = Papa.parse(from < text.length ? text.slice(0, from) : text, { header: true, dynamicTyping: false, skipEmptyLines: true, comments: false });
+  const fields = res.meta.fields || [];
+  for (const f of fields) if (!isIdentifierHeader(f) && res.data.some((r) => ID_LIKE_VALUE.test(String(r[f] ?? "").trim()))) out.add(f);
+  if (from >= text.length) return out;
+  const open = fields.filter((f) => !isIdentifierHeader(f) && !out.has(f));
+  if (!open.length || !ID_LIKE_VALUE_IN.test(text.slice(from))) return out;
+  const late = text.indexOf('"', from) >= 0 ? lateIdLikeQuoted(text, fields, open) : lateIdLikePlain(text, from, fields, res.meta.delimiter, open);
+  for (const f of late) out.add(f);
   return out;
+}
+// #4674 — no quote past the preview: one pass over the characters, a cell looked at only in a column still open (a regex match per padded
+// hole id cost 1.4 s on a 44 MB file; this pass is a small share of the parse)
+function lateIdLikePlain(text, from, fields, d, open) {
+  const found = new Set(), dc = d.charCodeAt(0), n = text.length;
+  const want = fields.map((f) => open.includes(f));
+  let left = want.filter(Boolean).length, col = 0, i = from;
+  while (i < n && left) {
+    let c = text.charCodeAt(i);
+    if (want[col]) { // the cell's text: spaces, "0", digits, spaces, then the delimiter or the line end
+      let j = i; while (c === 32) c = text.charCodeAt(++j);
+      if (c === 48) {
+        c = text.charCodeAt(++j);
+        if (c >= 48 && c <= 57) {
+          do c = text.charCodeAt(++j); while (c >= 48 && c <= 57);
+          while (c === 32) c = text.charCodeAt(++j);
+          if (j >= n || c === dc || c === 10 || c === 13) { want[col] = false; left--; found.add(fields[col]); }
+        }
+      }
+      i = j; c = text.charCodeAt(i);
+    }
+    while (i < n && c !== dc && c !== 10) c = text.charCodeAt(++i);
+    if (c === 10) col = 0; else col++;
+    i++;
+  }
+  return found;
+}
+// #4674 — quotes can hold delimiters and line ends: the whole file is read without typing (only when a late padded value exists)
+function lateIdLikeQuoted(text, fields, open) {
+  const found = new Set(), want = new Set(open);
+  Papa.parse(text, { header: true, dynamicTyping: false, skipEmptyLines: true, comments: false, step: (r, p) => {
+    for (const f of want) if (ID_LIKE_VALUE.test(String(r.data[f] ?? "").trim())) { found.add(f); want.delete(f); }
+    if (!want.size) p.abort();
+  } });
+  void fields;
+  return found;
 }
 
 // TASKS.csv #720 — comment lines are skipped only at the TOP of the file, before the header: that is where GeoStrix's
@@ -354,6 +394,7 @@ const FLOAT = /^\s*-?(\d+\.?|\.\d+|\d+\.\d+)([eE][-+]?\d+)?\s*$/; // Papa 5's ow
 const ISO_DATE = /^((\d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d\.\d+([+-][0-2]\d:[0-5]\d|Z))|(\d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d([+-][0-2]\d:[0-5]\d|Z))|(\d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d([+-][0-2]\d:[0-5]\d|Z)))$/;
 const MAX_FLOAT = 2 ** 53;
 const IDX = Symbol("row");
+const FIELDS = Symbol("fields"); // TASKS.csv #4679 — a column view's header list, on its prototype (not enumerable): toExportCsv reads it
 const K_NUM = 0, K_NULL = 1, K_OTHER = 2;
 
 export function parseTableColumns(text, opts) {
@@ -429,6 +470,7 @@ export function rowsFromColumns({ headers, cols, n, errors, droppedByHole }) {
       : function () { const i = this[IDX], k = c.kind[i]; return k === K_NUM ? c.num[i] : k === K_NULL ? null : c.other[i]; };
     Object.defineProperty(proto, h, { get, enumerable: true, configurable: false });
   });
+  Object.defineProperty(proto, FIELDS, { value: headers }); // #4679
   const rows = new Array(n);
   for (let i = 0; i < n; i++) { const r = Object.create(proto); r[IDX] = i; rows[i] = r; }
   return { rows, headers, note: "", errors, columnar: true, ...(droppedByHole != null ? { droppedByHole } : {}) };
@@ -678,8 +720,9 @@ export function toExportCsv(rows, opts = {}) {
   // rows that are plain lists (a sectioned report: project report, surface compare) carry their own header lines; keying
   // them by index wrote a "0,1,2,..." header row (#1083 found it, from #1022)
   if (rows.length && rows.every(Array.isArray)) { const w = arrMax(rows.map((r) => r.length)); /* #3031 — every row of a sheet */ return Papa.unparse(rows.map((r) => Array.from({ length: w }, (_, i) => r[i] ?? "")), { escapeFormulae: FORMULA_LEAD, ...opts }); }
+  // TASKS.csv #4679 — a column view (#611) has no own keys: its fields come from its prototype's header list (it exported as a lone line end)
   const fields = [], seen = new Set();
-  for (const r of rows) for (const k of Object.keys(r || {})) if (!seen.has(k)) { seen.add(k); fields.push(k); }
+  for (const r of rows) for (const k of r?.[FIELDS] || Object.keys(r || {})) if (!seen.has(k)) { seen.add(k); fields.push(k); }
   return Papa.unparse({ fields, data: rows.map((r) => fields.map((k) => r?.[k] ?? "")) }, { escapeFormulae: FORMULA_LEAD, ...opts });
 }
 
