@@ -8,6 +8,7 @@
 // about half of them negative. Without a P column it is computed from the coordinates (half-space, 3D distances).
 // Chargeability: SJ's Mx is in ms (the decay integrated over the window, 200-1800 ms at Kodiak). It is inverted as given by
 // default, so the model compares with the contractor's (which is in the same units), or converted to mV/V (x 1000 / window ms).
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const NUM = (s) => { const v = Number(s); return Number.isFinite(v) ? v : NaN; };
 const ELECTRODES = ["C1", "C2", "P1", "P2"];
@@ -72,7 +73,7 @@ export function parseElectrodeArrayText(text) {
   const all = new Map(), recv = [];
   for (const row of readings) for (let k = 0; k < 4; k++) { if (row[3 * k] == null) continue; const q = [row[3 * k], row[3 * k + 1], row[3 * k + 2]]; all.set(keyOf(q), q); if (k >= 2) recv.push(q); }
   const xs = recv.map((q) => q[0]), ys = recv.map((q) => q[1]);
-  const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const box = [arrMin(xs), arrMin(ys), arrMax(xs), arrMax(ys)];
   const dips = readings.filter((r) => r[9] != null).map((r) => Math.hypot(r[6] - r[9], r[7] - r[10])).sort((a, b) => a - b);
   const dipole = dips.length ? dips[dips.length >> 1] : 0;
   const remoteCount = new Map();

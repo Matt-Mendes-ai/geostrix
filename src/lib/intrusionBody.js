@@ -15,6 +15,7 @@
 // Throws (with a message for the user) when the outline is off the terrain or an inward taper would cross itself.
 // Pure: no three.js (its earcut would add ~7 kB to the startup bundle: three is one startup chunk), no React.
 import { t as tr } from "./i18n.js";
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const area2 = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
@@ -129,7 +130,7 @@ export function hullIndices(C) {
 export function chordWidth(ring, azDeg) {
   const az = (azDeg * Math.PI) / 180, u = [Math.sin(az), Math.cos(az)], v = [u[1], -u[0]]; // u along the chords, v across them
   const pts = ring.map((p) => [p[0] * u[0] + p[1] * u[1], p[0] * v[0] + p[1] * v[1]]); // (along, across)
-  const across = pts.map((p) => p[1]), lo = Math.min(...across), hi = Math.max(...across), widths = [];
+  const across = pts.map((p) => p[1]), lo = arrMin(across), hi = arrMax(across), widths = [];
   for (let k = 1; k <= 41; k++) {
     const c = lo + ((hi - lo) * k) / 42, xs = [];
     for (let i = 0; i < pts.length; i++) {
@@ -169,7 +170,7 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
     const src = topZ.slice();
     for (let i = 0; i < n; i++) { if (Number.isFinite(src[i])) continue; let best = ok[0], bd = Infinity; for (const j of ok) { const d = Math.min(Math.abs(i - j), n - Math.abs(i - j)); if (d < bd) { bd = d; best = j; } } topZ[i] = src[best]; filledTop++; }
   }
-  let baseZ = Math.min(...topZ) - Math.max(1, depthM), pinchedAtM = null;
+  let baseZ = arrMin(topZ) - Math.max(1, depthM), pinchedAtM = null;
 
   // The base outline. Vertical walls: the outline itself. Dipping walls: a mapped outline wiggles at the scale of its
   // vertices (metres) while the walls move it by tens to hundreds of metres, and offsetting every wiggle makes the
@@ -184,7 +185,7 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   cr.pts.forEach((q, i) => { if (q.t === 0) cornerAt.set(q.e, i); });
   const cum = [0];
   for (let i = 1; i <= n; i++) cum.push(cum[i - 1] + Math.hypot(r[i % n][0] - r[i - 1][0], r[i % n][1] - r[i - 1][1]));
-  const hMax = Math.max(...topZ) - baseZ;
+  const hMax = arrMax(topZ) - baseZ;
   let base = r.map((p) => [p[0], p[1]]), simplifiedTo = nc;
   if (sheet) { // #2642
     const sc = sheet.dip >= 89.99 ? 0 : 1 / Math.tan((Math.max(1, sheet.dip) * Math.PI) / 180), az = (sheet.dipDir * Math.PI) / 180, ux = Math.sin(az), uy = Math.cos(az);
@@ -244,15 +245,15 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
       for (let i = 0; i < n; i++) { const p = r[i], q = r[(i + 1) % n], w = p[0] * q[1] - q[0] * p[1]; cx += (p[0] + q[0]) * w; cy += (p[1] + q[1]) * w; }
       cx /= 6 * A; cy /= 6 * A;
       // a body that closes before the chosen depth ends where its base is a fifth of the outline (reported)
-      if ((Math.max(...topZ) - baseZ) * cot > 0.8 * R) {
-        const z = Math.max(...topZ) - (0.8 * R) / cot;
-        if (z < Math.min(...topZ) - 1) { baseZ = z; pinchedAtM = Math.min(...topZ) - z; }
+      if ((arrMax(topZ) - baseZ) * cot > 0.8 * R) {
+        const z = arrMax(topZ) - (0.8 * R) / cot;
+        if (z < arrMin(topZ) - 1) { baseZ = z; pinchedAtM = arrMin(topZ) - z; }
       }
       const k = r.map((_, i) => 1 - ((topZ[i] - baseZ) * cot) / R);
       // TASKS.csv #939 — for a crescent, L or horseshoe outcrop the centroid lies outside the outline, so shrinking toward
       // it slid the base into the empty embayment (352 of 352 base points outside a crescent's outline) with walls far
       // flatter than asked: refused, with the same message as any other inward offset that cannot be built
-      if (Math.min(...k) > 0.05 && inRing(cx, cy, r)) {
+      if (arrMin(k) > 0.05 && inRing(cx, cy, r)) {
         const b = r.map((p, i) => [cx + (p[0] - cx) * k[i], cy + (p[1] - cy) * k[i]]);
         if (area2(b) > 0 && !selfIntersects(b) && b.every((q) => inRing(q[0], q[1], r))) { base = b; ok = true; simplifiedTo = 0; }
       }
@@ -301,7 +302,7 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   const nTop = P.length, positions = new Float64Array((nTop + m) * 3);
   P.forEach(([x, y], i) => { positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = groundAt(x, y); });
   baseRing.forEach(([x, y], j) => { const i = nTop + j; positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = baseZ; });
-  for (let i = 0; i < nTop; i++) if (!Number.isFinite(positions[i * 3 + 2])) positions[i * 3 + 2] = Math.min(...topZ); // an interior point just off a terrain edge
+  for (let i = 0; i < nTop; i++) if (!Number.isFinite(positions[i * 3 + 2])) positions[i * 3 + 2] = arrMin(topZ); // an interior point just off a terrain edge
   const idx = [];
   for (const [a, b, c] of T) idx.push(a, b, c); // top, CCW from above = outward (up)
   for (let j = 0; j < m; j++) { // walls: outward
@@ -319,5 +320,5 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   // readings' strike is not measured end to end) x sin(dip), on level ground
   let sheetThicknessM = null, sheetWidthM = null;
   if (sheet) { sheetWidthM = chordWidth(r, sheet.dipDir); sheetThicknessM = sheetWidthM * Math.sin((sheet.dip * Math.PI) / 180); }
-  return { sheetThicknessM, sheetWidthM, filledTop, topPoints: topZ.length /* #2569 */, positions, indices: Uint32Array.from(idx), topZ: [Math.min(...topZ), Math.max(...topZ)], baseZ, wallOffsetM: [Math.min(...offs), Math.max(...offs)], planAreaM2: area2(r), baseCorners: simplifiedTo, corners: nc, pinchedAtM, wallDipDeg: [dMin, dMax] };
+  return { sheetThicknessM, sheetWidthM, filledTop, topPoints: topZ.length /* #2569 */, positions, indices: Uint32Array.from(idx), topZ: [arrMin(topZ), arrMax(topZ)], baseZ, wallOffsetM: [arrMin(offs), arrMax(offs)], planAreaM2: area2(r), baseCorners: simplifiedTo, corners: nc, pinchedAtM, wallDipDeg: [dMin, dMax] };
 }

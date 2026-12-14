@@ -25,6 +25,7 @@ import { gridDims, finishTerrain } from "./terrainGrid.js"; // TASKS.csv #814 �
 import { copernicusRise, isArtifactCone } from "./copernicusDem.js"; // TASKS.csv #814
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { DEFAULT_TERRAIN_SOURCE } from "./terrainSource.js"; // TASKS.csv #3882
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const MAX_TILES = 36; // 6x6 budget — keeps a single fetch to a few dozen requests/~1-2MB, not runaway
 const MIN_ZOOM = 4;
@@ -292,7 +293,7 @@ export async function findBetterUtmZone(collars, epsg, misfit) {
   const pts = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z));
   if (pts.length < 3) return null;
   const xs = pts.map((c) => c.x), ys = pts.map((c) => c.y), pad = 300;
-  const box = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+  const box = [arrMin(xs) - pad, arrMin(ys) - pad, arrMax(xs) + pad, arrMax(ys) + pad];
   let best = null;
   for (const cand of neighbourUtmZones(epsg, 2)) {
     const T = pointTransform(cand.code, 4326);

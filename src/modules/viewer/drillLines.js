@@ -3,7 +3,7 @@
 // through 0 holes. Here: the dominant collar-to-nearest-collar bearing (the fences), the spacing between fences, the drilling's extent
 // along them and the median collar; and a hook that seeds the fence-series and by-coordinates state with them until the user types.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { median } from "../../lib/arrayStats.js";
+import { median, arrMin, arrMax } from "../../lib/arrayStats.js";
 import { t as tr } from "../../lib/i18n.js";
 
 // collars [{ x, y }] -> { azimuth (0-180), spacing (m between fences), alongM (extent along them), centre: { x, y }, lines, lengthM } or null
@@ -66,7 +66,7 @@ export function drillLineGeometry(collars, opts = {}) {
   const cut = Math.max(0.75 * median(nnDist), 10);
   const gaps = steps.filter((s) => s > cut);
   const spacing = gaps.length ? median(gaps) : null;
-  const alongM = Math.max(...along) - Math.min(...along);
+  const alongM = arrMax(along) - arrMin(along);
   const nn = median(nnDist);
   return { azimuth, source: byHoles ? "holes" : "collars", holes: byHoles, spacing: lines && spacing ? Math.round(spacing) : null, alongM, centre, lines, share, lengthM: centreRun(pts, centre, ux, uy, nn) };
 }

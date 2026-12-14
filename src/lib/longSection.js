@@ -7,6 +7,7 @@
 // caller passes the intercepts it built from the user's typed cut-off and the element's own unit. Pure: no DOM.
 import { fitPlane } from "./vein.js";
 import { planGrid, planSpacing } from "./accumulation.js";
+import { arrMin } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const RAD = Math.PI / 180;
 const az360 = (a) => ((a % 360) + 360) % 360;
@@ -18,7 +19,7 @@ const az360 = (a) => ((a % 360) + 360) % 360;
 export function sectionFrame(pierces, { mode = "azimuth", azimuthDeg = null } = {}) {
   const P = (pierces || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
   if (P.length < 2) return { error: "few" };
-  const origin = { x: Math.min(...P.map((p) => p.x)), y: Math.min(...P.map((p) => p.y)) };
+  const origin = { x: arrMin(P.map((p) => p.x)), y: arrMin(P.map((p) => p.y)) };
   const ore = P.filter((p) => p.thicknessM > 0);
   const fit = ore.length >= 3 ? fitPlane(ore.map((p) => ({ x: p.x, y: p.y, z: p.z }))) : null;
   const usable = fit && fit.collinearity >= 0.05;
@@ -61,7 +62,7 @@ export function projectPierces(pierces, frame, kind = "true") {
     out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick: t, grade, gt: grade * t, ...th });
   }
   // start the along-strike axis at the first pierce point
-  const a0 = out.length ? Math.min(...out.map((q) => q.along)) : 0;
+  const a0 = out.length ? arrMin(out.map((q) => q.along)) : 0;
   for (const q of out) q.along -= a0;
   out.noDir = noDir;
   return out;

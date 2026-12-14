@@ -198,7 +198,7 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   for (const ct of customTracks || []) {
     const rows = (ct.layer?.rows || []).filter((r) => r.hole_id === holeId && Number.isFinite(Number(r.from)) && Number.isFinite(Number(r.to)) && r.value != null && r.value !== "").map((r) => ({ ...r, from: Number(r.from), to: Number(r.to), value: ct.numeric ? Number(r.value) : r.value })).sort((a, b) => a.from - b.from);
     const label = `${ct.layer.name}${ct.layer.unit ? ` (${ct.layer.unit})` : ""}`;
-    if (ct.numeric) tracks.push({ label, rows: rows.filter((r) => Number.isFinite(r.value)), kind: "bar", max: ct.max > 0 ? ct.max : Math.max(1e-9, ...rows.map((r) => r.value).filter(Number.isFinite)) });
+    if (ct.numeric) tracks.push({ label, rows: rows.filter((r) => Number.isFinite(r.value)), kind: "bar", max: ct.max > 0 ? ct.max : Math.max(1e-9, arrMax(rows.map((r) => r.value).filter(Number.isFinite))) });
     else tracks.push({ label, rows, kind: "fill", colorFn: (v) => customCodeColour(ct.layer, "value", v), nameFn: null });
   }
   // TASKS.csv #3710 — the strip-log window's own logged tracks (density, susceptibility) on an atlas page: on a project whose only downhole data are assays and densities the page was empty

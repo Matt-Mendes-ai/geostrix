@@ -1,7 +1,7 @@
 // TASKS.csv #1083 / #1017 — the rows of the composite and best-intercept CSV reports, moved out of their dialogs
 // (CompositingModal.jsx, BestIntercepts.jsx) so a Node test can check the columns and number formats. Pure: results
 // and settings in, one plain object per CSV row out (toExportCsv in tabular.js writes them).
-import { intervalXYZ } from "./desurvey.js";
+import { intervalXYZ, outsideTraceNote } from "./desurvey.js";
 import { interceptGradeLength, interceptSampledM } from "./geochem.js"; // TASKS.csv #2475
 
 // TASKS.csv #1069 — grades to 6 significant figures whatever the unit (toFixed(3) wrote 0.000 for small Mo % values)
@@ -11,15 +11,17 @@ export const sig6 = (v) => (Number.isFinite(v) ? +v.toPrecision(6) : "");
 // one). domainColumn: the domain layer's label, or null when compositing ignored domains; domainLabel turns a coded
 // domain into its name.
 export function compositeRows(results, { symbol, unit, traces, domainColumn = null, domainLabel = (v) => v }) {
-  return results.map((r) => ({
+  const places = results.map((r) => intervalXYZ(traces?.get(r.hole_id), r.from, r.to)), past = places.some((p) => p?.past); // #4631
+  return results.map((r, i) => ({
     hole_id: r.hole_id, from: r.from.toFixed(2), to: r.to.toFixed(2), length_m: r.length.toFixed(2),
     [`avg_${symbol}_${unit}`]: sig6(r.avgGrade),
     coverage_pct: r.coverage == null ? "" : (r.coverage * 100).toFixed(0), // #3567 — blank where the element's window was left out
     conflict_m: (r.conflictLength || 0).toFixed(2), // #532 — metres where overlapping assays disagreed (averaged)
-    ...(() => { // #411 — XYZ; blank when the hole has no collar/trace
-      const p = intervalXYZ(traces?.get(r.hole_id), r.from, r.to);
-      const f = (v) => (p ? v.toFixed(2) : "");
-      return { x_mid: p ? f(p.mid.x) : "", y_mid: p ? f(p.mid.y) : "", z_mid: p ? f(p.mid.z) : "", x_from: p ? f(p.from.x) : "", y_from: p ? f(p.from.y) : "", z_from: p ? f(p.from.z) : "", x_to: p ? f(p.to.x) : "", y_to: p ? f(p.to.y) : "", z_to: p ? f(p.to.z) : "" };
+    ...(() => { // #411 — XYZ; blank when the hole has no collar/trace, and (#4631) for a depth outside the trace
+      const p = places[i];
+      const f = (q, k) => (q ? q[k].toFixed(2) : "");
+      return { x_mid: f(p?.mid, "x"), y_mid: f(p?.mid, "y"), z_mid: f(p?.mid, "z"), x_from: f(p?.from, "x"), y_from: f(p?.from, "y"), z_from: f(p?.from, "z"), x_to: f(p?.to, "x"), y_to: f(p?.to, "y"), z_to: f(p?.to, "z"),
+        ...(past ? { xyz_note: p?.past ? outsideTraceNote(p.endMd) : "" } : {}) };
     })(),
     ...(domainColumn ? { [domainColumn]: r.domain != null ? domainLabel(r.domain) : "" } : {}),
   }));

@@ -2,13 +2,14 @@
 // survey yet: what anomaly would the magnetite halo give, and is a ground mag survey worth walking? The forward request
 // already takes a station list, so one is generated from a rectangle, a line spacing, a station spacing and a sensor height.
 // Pure: no React.
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 export const DEFAULT_PLANNED = { line: 100, station: 25, dir: "NS", height: 2 };
 
 // the collars' box, padded by a share of its longer side (at least `minPad` m); null without two collars
 export function defaultPlannedExtent(collars, { pad = 0.25, minPad = 200 } = {}) {
   const xs = (collars || []).map((c) => Number(c.x)).filter(Number.isFinite), ys = (collars || []).map((c) => Number(c.y)).filter(Number.isFinite);
   if (xs.length < 2 || ys.length < 2) return null;
-  const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+  const xmin = arrMin(xs), xmax = arrMax(xs), ymin = arrMin(ys), ymax = arrMax(ys);
   const p = Math.max(minPad, pad * Math.max(xmax - xmin, ymax - ymin));
   const r = (v) => Math.round(v);
   return { xmin: r(xmin - p), ymin: r(ymin - p), xmax: r(xmax + p), ymax: r(ymax + p) };

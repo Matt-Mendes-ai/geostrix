@@ -3,9 +3,9 @@
 // the cautions (Templ, Filzmoser & Reimann 2008) in lib/geochemDomains.js.
 // TASKS.csv #4070 (Geochem panes) — on the shared step shell (StepDialog): Samples (the medium, k, the elements; Find domains, the gold primary) and Domains
 // (the scatter, the loadings, the clusters; Write, the gold primary). Why log-ratios and what the clusters mean moved into the Help card.
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
-import { elementCoverage, defaultDomainElements /* #4193 */, writeDomains, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
+import { elementCoverage, defaultDomainElements /* #4193 */, writeDomainsTo, sameInputs /* #4623 */, biplotExtent, biplotDots /* #4624 */, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
 import { geochemDomainsAsync } from "../lib/geochemDomainsClient.js"; // TASKS.csv #1797 — in a worker
 import { backdropProps, sel, th, td, label } from "../lib/modalStyles.js";
 import { fontSizes } from "../lib/theme.js";
@@ -31,24 +31,31 @@ export default function DomainsPanel({ onClose }) {
   const [msg, setMsg] = useState(null);
   const [written, setWritten] = useState(false);
   const [at, setAt] = useState(0);
+  // TASKS.csv #4623 — a run's answer is used only while what it was asked about stands: the inputs are off while it runs, a change
+  // of them drops it (runNo), and the samples and elements must be the ones it started from when it arrives and when it is written
+  const runNo = useRef(0), drop = () => { runNo.current++; };
+  const latest = useRef(null); latest.current = { samples: surfaceSamples, elements: surfaceElements };
+  const stale = () => tr("Samples changed. Run again.");
   const run = async () => {
-    setBusy(true); setMsg(null); setWritten(false);
+    const token = ++runNo.current, asked = { samples: surfaceSamples, elements: surfaceElements, analysed: subset };
+    setBusy(true); setMsg(null); setWritten(false); setResult(null);
     try {
       const r = await geochemDomainsAsync(subset, symbols, units, { k });
-      setResult(r.error ? null : r);
-      setMsg(r.error ? tr("Too few samples with all the chosen elements ({n}); drop an element or choose fewer clusters.", { n: r.n }) : null);
+      if (token !== runNo.current) return;
+      if (!sameInputs(asked, latest.current.samples, latest.current.elements)) { setMsg(stale()); return; }
+      setResult(r.error ? null : { ...r, asked });
+      setMsg(r.error ? tr("Too few samples with all chosen elements ({n}); drop an element or a cluster.", { n: r.n }) : null);
       if (!r.error) setAt(1);
     } catch (e) { setMsg(e.message); } finally { setBusy(false); }
   };
   const write = () => {
-    // the subset's indices map back to the full list
-    const full = surfaceSamples.map((s) => s);
-    const mapped = { ...result, index: result.index.map((i) => full.indexOf(subset[i])) };
-    setSurfaceSamples((prev) => writeDomains(prev, mapped));
+    if (!sameInputs(result.asked, surfaceSamples, surfaceElements)) { setResult(null); setAt(0); setMsg(stale()); return; }
+    const { samples, analysed } = result.asked;
+    setSurfaceSamples((prev) => (prev === samples ? writeDomainsTo(prev, analysed, result) : prev)); // the latest state, not the drawn one
     setWritten(true);
-    setMsg(tr("\"{attr}\" written to {n} samples: it is now a population choice in Thresholds and in StrixViewer's anomaly maps.", { attr: DOMAIN_ATTR, n: result.index.length }));
+    setMsg(tr("\"{attr}\" written to {n} samples: a population choice in Thresholds and StrixViewer's anomaly maps.", { attr: DOMAIN_ATTR, n: result.index.length }));
   };
-  const toggle = (sym) => setChosen((c) => { const base = c || usable; return base.includes(sym) ? base.filter((x) => x !== sym) : [...base, sym].sort((a, b) => surfaceElements.findIndex((e) => e.symbol === a) - surfaceElements.findIndex((e) => e.symbol === b)); });
+  const toggle = (sym) => { drop(); setChosen((c) => { const base = c || usable; return base.includes(sym) ? base.filter((x) => x !== sym) : [...base, sym].sort((a, b) => surfaceElements.findIndex((e) => e.symbol === a) - surfaceElements.findIndex((e) => e.symbol === b)); }); };
   const pcs = result?.pca ? Math.min(3, result.pca.loadings.length) : 0;
   const tooFew = symbols.length < 2 || subset.length < 6;
 
@@ -63,14 +70,14 @@ export default function DomainsPanel({ onClose }) {
     { key: "samples", label: tr("Samples"), primary: { label: busy ? tr("Running…") : tr("Find domains"), onClick: run, disabled: busy || tooFew }, hint: tooFew ? tr("Choose at least two elements.") : msg && !result ? msg : "", render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <label style={ctl}>{tr("Samples")}<select value={medium} onChange={(e) => { setMedium(e.target.value); setChosen(null); setResult(null); }} style={{ ...sel, display: "block", marginTop: 4 }}><option value="all">{tr("All media together")}</option>{media.map((m) => <option key={m} value={m}>{tr(m)}</option>)}</select></label>
-          <label style={ctl}>{tr("Clusters (k)")}<select value={k} onChange={(e) => setK(Number(e.target.value))} style={{ ...sel, display: "block", marginTop: 4 }}>{[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          <label style={ctl}>{tr("Samples")}<select value={medium} disabled={busy} onChange={(e) => { drop(); setMedium(e.target.value); setChosen(null); setResult(null); }} style={{ ...sel, display: "block", marginTop: 4 }}><option value="all">{tr("All media together")}</option>{media.map((m) => <option key={m} value={m}>{tr(m)}</option>)}</select></label>
+          <label style={ctl}>{tr("Clusters (k)")}<select value={k} disabled={busy} onChange={(e) => { drop(); setK(Number(e.target.value)); }} style={{ ...sel, display: "block", marginTop: 4 }}>{[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
         </div>
         <div>
           <div style={label}>{tr("Elements ({n} of {m})", { n: symbols.length, m: surfaceElements.length })}</div>
-          {coverage.setAside > 0 && coverage.base > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("{n} of {m} samples have a value for half the elements or fewer: the 90 % rule counts the other {k}.", { n: coverage.setAside.toLocaleString(), m: subset.length.toLocaleString(), k: coverage.base.toLocaleString() })}</div>}
+          {coverage.setAside > 0 && coverage.base > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("{n} of {m} samples have half the elements or fewer: the 90 % rule skips them.", { n: coverage.setAside.toLocaleString(), m: subset.length.toLocaleString() })}</div>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px", fontSize: "var(--font-size-sm)" }}>
-            {surfaceElements.map((e) => <label key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 3, color: usable.includes(e.symbol) ? "var(--color-text)" : "var(--color-text-secondary)" }} title={usable.includes(e.symbol) ? undefined : tr("Missing or below zero in more than 10 % of the samples; those samples would be left out")}><input type="checkbox" checked={symbols.includes(e.symbol)} onChange={() => toggle(e.symbol)} />{e.symbol}</label>)}
+            {surfaceElements.map((e) => <label key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 3, color: usable.includes(e.symbol) ? "var(--color-text)" : "var(--color-text-secondary)" }} title={usable.includes(e.symbol) ? undefined : tr("Missing or below zero in more than 10 % of the samples; those samples would be left out")}><input type="checkbox" disabled={busy} checked={symbols.includes(e.symbol)} onChange={() => toggle(e.symbol)} />{e.symbol}</label>)}
           </div>
         </div>
       </div>
@@ -80,6 +87,7 @@ export default function DomainsPanel({ onClose }) {
         {msg && <div role="status" style={{ ...note, color: "var(--color-text)" }}>{msg}</div>}
         {result && (
           <>
+            {result.clusters.length < result.k && <div role="status" style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{n} of {k} domains: too few different compositions.", { n: result.clusters.length, k: result.k })}</div>}
             <div style={note}>{tr("{n} samples on {e} elements ({skipped} left out for a missing element). PC1–PC3 explain {a} / {b} / {c} %.", { n: result.index.length, e: result.symbols.length, skipped: result.skipped, a: result.pca.explained[0].toFixed(0), b: (result.pca.explained[1] || 0).toFixed(0), c: (result.pca.explained[2] || 0).toFixed(0) })}</div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 360px", minWidth: 0 }}>
@@ -111,16 +119,16 @@ export default function DomainsPanel({ onClose }) {
 }
 
 function Biplot({ result }) {
-  const w = 420, h = 320, p = 30, sc = result.pca.scores, xs = sc.map((s) => s[0]), ys = sc.map((s) => s[1] || 0);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1e-9, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1e-9;
+  const w = 420, h = 320, p = 30, sc = result.pca.scores;
+  const { x0, x1, y0, y1, reach } = biplotExtent(sc); // TASKS.csv #4624
   const X = (v) => p + ((v - x0) / (x1 - x0)) * (w - 2 * p), Y = (v) => h - p - ((v - y0) / (y1 - y0)) * (h - 2 * p);
-  const L = result.pca.loadings, scale = 0.45 * Math.min(x1 - x0, y1 - y0);
+  const L = result.pca.loadings, scale = reach;
   const cx = X((x0 + x1) / 2), cy = Y((y0 + y1) / 2);
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("PC1 against PC2, coloured by cluster")} style={{ display: "block" }}>
       <line x1={p} x2={w - p} y1={cy} y2={cy} style={{ stroke: "var(--color-border)" }} /><line x1={cx} x2={cx} y1={p} y2={h - p} style={{ stroke: "var(--color-border)" }} />
-      {sc.map((s, i) => <circle key={i} cx={X(s[0])} cy={Y(s[1] || 0)} r={2.6} style={{ fill: COLOURS[result.labels[i] % COLOURS.length], fillOpacity: 0.8 }} />)}
-      {L[0] && result.symbols.map((sym, j) => { const ex = X((x0 + x1) / 2 + L[0][j] * scale), ey = Y((y0 + y1) / 2 + (L[1]?.[j] || 0) * scale); return <g key={sym}><line x1={cx} y1={cy} x2={ex} y2={ey} style={{ stroke: "var(--color-text-secondary)", strokeWidth: 1 }} /><text x={ex} y={ey} dx={3} dy={3} fontSize={fontSizes.xs} style={{ fill: "var(--color-text)" }}>{sym}</text></g>; })}
+      {biplotDots(sc, result.labels, X, Y).map((i) => <circle key={i} cx={X(sc[i][0])} cy={Y(sc[i][1] || 0)} r={2.6} style={{ fill: COLOURS[result.labels[i] % COLOURS.length], fillOpacity: 0.8 }} />)}
+      {L[0] && reach > 1e-6 && result.symbols.map((sym, j) => { const ex = X((x0 + x1) / 2 + L[0][j] * scale), ey = Y((y0 + y1) / 2 + (L[1]?.[j] || 0) * scale); return <g key={sym}><line x1={cx} y1={cy} x2={ex} y2={ey} style={{ stroke: "var(--color-text-secondary)", strokeWidth: 1 }} /><text x={ex} y={ey} dx={3} dy={3} fontSize={fontSizes.xs} style={{ fill: "var(--color-text)" }}>{sym}</text></g>; })}
       <text x={w - p} y={h - 6} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>PC1 ({result.pca.explained[0].toFixed(0)} %)</text>
       <text x={6} y={p - 6} fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>PC2 ({(result.pca.explained[1] || 0).toFixed(0)} %)</text>
     </svg>

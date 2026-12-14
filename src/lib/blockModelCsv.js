@@ -29,6 +29,7 @@ const NOT_ATTR = new Set(["ijk", "i", "j", "k", "ix", "iy", "iz", "index", "idx"
 const GRADE_HINT = /^(au|ag|cu|zn|pb|mo|ni|co|u3o8|fe|grade|value|val|density|sg|resistivity|susceptibility|chargeability)(_|$)/;
 
 import { num } from "./layersImport.js"; // TASKS.csv #3590
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 export function numericColumns(headers, rows, sample = 200) {
   const out = [];
@@ -71,7 +72,7 @@ export function inferAxisWidths(sorted, fallback = 1) {
   let i0 = gaps.findIndex((g, i) => i + 1 < gaps.length && Math.round(g * 1000) === modeKey && Math.round(gaps[i + 1] * 1000) === modeKey) + 1;
   if (i0 < 1) i0 = Math.max(0, gaps.findIndex((g) => Math.round(g * 1000) === modeKey));
   const w = new Array(n).fill(NaN); w[i0] = mode;
-  const lo = 0.25 * Math.min(...gaps), hi = 4 * Math.max(...gaps);
+  const lo = 0.25 * arrMin(gaps), hi = 4 * arrMax(gaps);
   const clamp = (v, g) => (Number.isFinite(v) && v > lo && v < hi ? v : g); // a drifting recurrence falls back to the local gap
   for (let i = i0; i + 1 < n; i++) w[i + 1] = clamp(2 * gaps[i] - w[i], gaps[i]);
   for (let i = i0; i > 0; i--) w[i - 1] = clamp(2 * gaps[i - 1] - w[i], gaps[i - 1]);

@@ -349,7 +349,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         return c.every(Boolean) ? [Math.min(...c.map((p) => p.x)), Math.min(...c.map((p) => p.y)), Math.max(...c.map((p) => p.x)), Math.max(...c.map((p) => p.y))] : null;
       };
       const held = [...mapLayers.map((l) => l.bbox).filter(Boolean), ...collars.filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y)).map((c) => [c.x, c.y, c.x, c.y])];
-      const refBox = held.length ? [Math.min(...held.map((b) => b[0])), Math.min(...held.map((b) => b[1])), Math.max(...held.map((b) => b[2])), Math.max(...held.map((b) => b[3]))] : null;
+      const refBox = held.length ? [arrMin(held.map((b) => b[0])), arrMin(held.map((b) => b[1])), arrMax(held.map((b) => b[2])), arrMax(held.map((b) => b[3]))] : null;
       const rows = classifyTables(tables, { toCommon, refBox });
       let keep = new Set(tables.map((t) => t.name));
       // TASKS.csv #1720 (review #1645, Copley) — the review's state ({ rows, resolve }) stays referenced by React's previous render of this
@@ -408,7 +408,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     if (depth != null && !(depth >= 0)) { setMapMsg({ ok: false, text: tr("The depth below the collar must be a number of metres, 0 or more.") }); return; }
     const pts = collarSubcrop({ collars, survey, litho: layers.litho, desurveyMethod, roleOf: roleWithCodes(modellingCodes), report: rep, atDepthM: depth }); // roleOf: #2407; atDepthM: #2956
     const skippedCodes = subcropSkippedCodes({ collars, litho: layers.litho, roleOf: roleWithCodes(modellingCodes) }); // #3366
-    const late = rep.lateStart.length ? tr("{n} hole(s) whose log starts below the collar ({a}–{b} m down) were left out: their first logged unit is down the hole, not a subcrop ({ids}).", { n: rep.lateStart.length, a: Math.round(Math.min(...rep.lateStart.map((h) => h.logStart)) * 10) / 10, b: Math.round(Math.max(...rep.lateStart.map((h) => h.logStart)) * 10) / 10, ids: rep.lateStart.slice(0, 5).map((h) => h.hole_id).join(", ") + (rep.lateStart.length > 5 ? ", …" : "") }) : "";
+    const late = rep.lateStart.length ? tr("{n} hole(s) whose log starts below the collar ({a}–{b} m down) were left out: their first logged unit is down the hole, not a subcrop ({ids}).", { n: rep.lateStart.length, a: Math.round(arrMin(rep.lateStart.map((h) => h.logStart)) * 10) / 10, b: Math.round(arrMax(rep.lateStart.map((h) => h.logStart)) * 10) / 10, ids: rep.lateStart.slice(0, 5).map((h) => h.hole_id).join(", ") + (rep.lateStart.length > 5 ? ", …" : "") }) : "";
     // TASKS.csv #3841 - holes whose log stops after the cover and starts again further down: missing log is not cover, so they are left out and named
     const gapText = rep.gap.length ? tr("{n} hole(s) with an unlogged stretch above the first rock ({a}–{b} m) were left out: missing log is not cover ({ids}).", { n: rep.gap.length, a: Math.round(arrMin(rep.gap.map((h) => h.rockStart - h.coverEnd)) * 10) / 10, b: Math.round(arrMax(rep.gap.map((h) => h.rockStart - h.coverEnd)) * 10) / 10, ids: rep.gap.slice(0, 5).map((h) => h.hole_id).join(", ") + (rep.gap.length > 5 ? ", …" : "") }) : "";
     if (!pts.length) { setMapMsg({ ok: false, text: [depth != null ? tr("No hole's log covers {d} m down.", { d: depth }) /* #2956 */ : tr("No hole has a logged unit under its overburden / casing to place."), late, gapText, skippedText(skippedCodes) /* #3366 */].filter(Boolean).join(" ") }); return; }

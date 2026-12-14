@@ -9,7 +9,7 @@
 // sum of squares for k = 2..8 is shown as a guide, there is no right answer); and the clusters mostly reproduce
 // lithology or regolith, which is the useful result here - populations to threshold within - not a mineral map.
 import { valueIn } from "./geochem.js";
-import { median } from "./arrayStats.js"; // TASKS.csv #1114 — the true median (mean of the middle two)
+import { median, arrMin, arrMax /* #4624 */ } from "./arrayStats.js"; // TASKS.csv #1114 — the true median (mean of the middle two)
 import { floorElements, FLOOR_MAX_SHARE } from "./floorShare.js"; // TASKS.csv #4193
 
 // elements with a positive value in at least `minCoverage` of the samples, in the project's order
@@ -77,23 +77,34 @@ export function pca(rows) {
   rows.forEach((r) => { for (let i = 0; i < d; i++) for (let j = i; j < d; j++) C[i][j] += (r[i] - mean[i]) * (r[j] - mean[j]) / (n - 1); });
   for (let i = 0; i < d; i++) for (let j = 0; j < i; j++) C[i][j] = C[j][i];
   const { values, vectors } = symmetricEigen(C);
-  const total = values.reduce((a, v) => a + Math.max(0, v), 0) || 1;
+  const sum = values.reduce((a, v) => a + Math.max(0, v), 0);
+  const total = sum > 1e-18 ? sum : Infinity; // TASKS.csv #4627 — identical compositions leave rounding noise: none of it is "explained"
   // sign convention: the largest-magnitude loading of each component positive
   const loadings = vectors.map((vec) => { const big = vec.reduce((bi, x, i) => (Math.abs(x) > Math.abs(vec[bi]) ? i : bi), 0); return vec[big] < 0 ? vec.map((x) => -x) : vec; });
   const scores = rows.map((r) => loadings.map((vec) => vec.reduce((a, w, j) => a + w * (r[j] - mean[j]), 0)));
   return { mean, loadings, explained: values.map((v) => (100 * Math.max(0, v)) / total), scores };
 }
 
-// k-means++ with restarts on the rows (centred clr) -> { labels, centres, withinSS }
-export function kmeans(rows, k, { restarts = 10, iterations = 100, seed = 1 } = {}) {
+// TASKS.csv #4627 — how many different rows there are, counted no further than `upTo`. To nine decimals of a log ratio, so that
+// the same proportions reached from other numbers (rounding noise) are one composition
+function distinctRows(rows, upTo) {
+  const seen = new Set();
+  for (let i = 0; i < rows.length && seen.size < upTo; i++) seen.add(rows[i].map((v) => Math.round(v * 1e9)).join());
+  return seen.size;
+}
+
+// k-means++ with restarts on the rows (centred clr) -> { labels, centres, withinSS }. Never more centres than there are different
+// rows (TASKS.csv #4627: the others stayed empty without a word). `start`: given starting centres (tests)
+export function kmeans(rows, k, { restarts = 10, iterations = 100, seed = 1, start = null } = {}) {
   const n = rows.length, d = rows[0]?.length || 0;
   if (!n || k < 1) return { labels: [], centres: [], withinSS: 0 };
   let s = seed; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
   const dist2 = (a, b) => { let t = 0; for (let j = 0; j < d; j++) { const e = a[j] - b[j]; t += e * e; } return t; };
   let best = null;
+  const want = distinctRows(rows, k);
   for (let r = 0; r < restarts; r++) {
-    const centres = [rows[Math.floor(rnd() * n)].slice()];
-    while (centres.length < Math.min(k, n)) { // k-means++ seeding
+    const centres = start ? start.map((c) => c.slice()) : [rows[Math.floor(rnd() * n)].slice()];
+    while (centres.length < want) { // k-means++ seeding
       const w = rows.map((row) => Math.min(...centres.map((c) => dist2(row, c))));
       const tot = w.reduce((a, v) => a + v, 0);
       let u = rnd() * tot, pick = n - 1;
@@ -105,7 +116,16 @@ export function kmeans(rows, k, { restarts = 10, iterations = 100, seed = 1 } = 
       let moved = 0;
       for (let i = 0; i < n; i++) { let bi = 0, bd = Infinity; centres.forEach((c, ci) => { const dd = dist2(rows[i], c); if (dd < bd) { bd = dd; bi = ci; } }); if (labels[i] !== bi) { labels[i] = bi; moved++; } }
       const sums = centres.map(() => Array(d).fill(0)), cnt = centres.map(() => 0);
-      for (let i = 0; i < n; i++) { cnt[labels[i]]++; rows[i].forEach((x, j) => { sums[labels[i]][j] += x; }); }
+      for (let i = 0; i < n; i++) cnt[labels[i]]++;
+      // TASKS.csv #4627 — a cluster left empty takes the row farthest from its own centre (a different row, never a copy of the
+      // centre), out of a cluster with rows to spare
+      for (let ci = 0; ci < centres.length; ci++) {
+        if (cnt[ci]) continue;
+        let far = -1, fd = 0;
+        for (let i = 0; i < n; i++) { if (cnt[labels[i]] < 2) continue; const dd = dist2(rows[i], centres[labels[i]]); if (dd > fd) { fd = dd; far = i; } }
+        if (far >= 0) { cnt[labels[far]]--; labels[far] = ci; cnt[ci] = 1; moved++; }
+      }
+      for (let i = 0; i < n; i++) rows[i].forEach((x, j) => { sums[labels[i]][j] += x; });
       centres.forEach((c, ci) => { if (cnt[ci]) for (let j = 0; j < d; j++) c[j] = sums[ci][j] / cnt[ci]; });
       if (!moved && it > 0) break;
     }
@@ -126,7 +146,7 @@ export function geochemDomains(samples, symbols, units, { k = 3, elbowMax = 8 } 
   const p = pca(rows);
   const km = kmeans(rows, k);
   const overall = symbols.map((_, j) => median(rows.map((r) => r[j])));
-  const clusters = Array.from({ length: k }, (_, c) => {
+  const clusters = Array.from({ length: km.centres.length }, (_, c) => { // TASKS.csv #4627 — fewer than k when the compositions are
     const members = rows.filter((_, i) => km.labels[i] === c);
     const diff = symbols.map((sym, j) => ({ sym, d: members.length ? median(members.map((r) => r[j])) - overall[j] : 0 })).sort((a, b) => b.d - a.d);
     return { id: `D${c + 1}`, n: members.length, enriched: diff.slice(0, 3).filter((x) => x.d > 0), depleted: diff.slice(-3).reverse().filter((x) => x.d < 0) };
@@ -137,8 +157,48 @@ export function geochemDomains(samples, symbols, units, { k = 3, elbowMax = 8 } 
 }
 
 export const DOMAIN_ATTR = "Geochemical domain";
+// one sample with its domain; without one it keeps no value. Its other columns stay
+function withDomain(s, domain) {
+  const attrs = { ...(s.attrs || {}) };
+  if (domain) attrs[DOMAIN_ATTR] = domain; else delete attrs[DOMAIN_ATTR];
+  if (Object.keys(attrs).length) return { ...s, attrs };
+  const { attrs: _none, ...rest } = s;
+  return rest;
+}
 // the samples with the domain written into attrs[DOMAIN_ATTR] (those left out keep no value)
 export function writeDomains(samples, result) {
   const byIndex = new Map(result.index.map((i, r) => [i, `D${result.labels[r] + 1}`]));
-  return samples.map((s, i) => { const attrs = { ...(s.attrs || {}) }; if (byIndex.has(i)) attrs[DOMAIN_ATTR] = byIndex.get(i); else delete attrs[DOMAIN_ATTR]; return Object.keys(attrs).length ? { ...s, attrs } : (() => { const { attrs: _a, ...rest } = s; return rest; })(); });
+  return samples.map((s, i) => withDomain(s, byIndex.get(i)));
+}
+// TASKS.csv #4621 — only the samples the run was about are written: every other one is returned as it is, so a soil run keeps the
+// rock domains ("All media together" is the project-wide write). A sample of the run left out for a missing element keeps no value.
+// TASKS.csv #4625 — result.index is into the samples the run was given (`analysed`, one medium or all). They are found in the
+// project's list by identity in one pass (an indexOf per row took 2.6 s for 80,000 samples). Two records with one sample id are two
+// samples; one record listed twice is one, and both entries get its label.
+export function writeDomainsTo(samples, analysed, result) {
+  const labelOf = new Map(result.index.map((i, r) => [analysed[i], `D${result.labels[r] + 1}`]));
+  const mine = new Set(analysed);
+  return samples.map((s) => (mine.has(s) ? withDomain(s, labelOf.get(s)) : s));
+}
+// TASKS.csv #4623 — is a run's answer still about what the project holds? `asked` keeps the two lists as they were when the run
+// started (an import, an edit or a removal makes a new list) and `analysed`, the samples handed to the run
+export const sameInputs = (asked, samples, elements) => asked.samples === samples && asked.elements === elements;
+
+// TASKS.csv #4624 — the scatter of PC1 against PC2. Its limits are loops (Math.min(...xs) overflows the stack at 200,000 samples)
+// over every score; `reach` is the length of the loading arrows. A constant axis is centred instead of squeezed against its edge
+export function biplotExtent(scores) {
+  const span = (k) => {
+    const v = scores.map((s) => s[k] || 0);
+    const lo = v.length ? arrMin(v) : 0, hi = v.length ? arrMax(v) : 0, wide = hi - lo >= 1e-9;
+    return { from: wide ? lo : lo - 0.5, to: wide ? hi + 1e-9 : lo + 0.5, data: hi - lo + 1e-9 };
+  };
+  const x = span(0), y = span(1);
+  return { x0: x.from, x1: x.to, y0: y.from, y1: y.to, reach: 0.45 * Math.min(x.data, y.data) };
+}
+// the samples drawn: all up to 5,000; above that one per 3 px cell and cluster, so the cloud and every lone sample still show
+export function biplotDots(scores, labels, X, Y) {
+  const all = scores.map((_, i) => i);
+  if (scores.length <= 5000) return all;
+  const seen = new Set();
+  return all.filter((i) => { const cell = `${Math.round(X(scores[i][0]) / 3)},${Math.round(Y(scores[i][1] || 0) / 3)},${labels[i]}`; return !seen.has(cell) && !!seen.add(cell); });
 }

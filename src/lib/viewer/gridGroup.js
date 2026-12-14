@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { gridWallHeight, drillDepthBelowOrigin } from "./gridDepth.js";
 import { collarsLookUnderground } from "../collarGround.js"; // TASKS.csv #3159: not pitShell.js, which put the pit solver in startup
 import { makeTextSprite } from "./textSprite.js";
+import { arrMax } from "../arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // -> { depth (m below the origin the drilling reaches), lift (m the plane sits above the origin), origin { x, y, z } (the mean collar, the
 // viewer's scene origin with collars) } or null without collars. traces: the desurveyed holes ({ wz: elevations }), when built
@@ -20,7 +21,7 @@ export function gridPlacement(collars, survey = [], traces = null) {
   if (!cs.length) return null;
   const mean = (k) => cs.reduce((s, c) => s + Number(c[k]), 0) / cs.length;
   const origin = { x: mean("x"), y: mean("y"), z: mean("z") };
-  const top = Math.max(...cs.map((c) => Number(c.z)));
+  const top = arrMax(cs.map((c) => Number(c.z)));
   const lift = cs.length > 1 && collarsLookUnderground(cs.length === collars.length ? collars : cs, survey).underground ? top - origin.z : 0; // the store's array when none was left out: the answer is kept per array (#2798)
   const low = tracesLowest(traces);
   return { depth: Number.isFinite(low) ? Math.max(0, origin.z - low) : drillDepthBelowOrigin(cs), lift, origin, top, auto: autoGridSize(cs) }; // top: the highest collar's RL (#3277)

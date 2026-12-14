@@ -5,6 +5,7 @@ import { elevationTrust, suspectElevationIds } from "./collarElevationTrust.js";
 import { printPx } from "./theme.js";
 import { collarAttrChoices, collarsWithPick } from "./holeFilter.js"; // TASKS.csv #2717; collarsWithPick: #3027
 import { dipPrinted } from "./dipText.js"; // TASKS.csv #3878
+import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — a column's cells: one per result row, no Math.max spread
 
 // sorted: the collars in table order. firstRow is 1-based; filter keeps holes whose id contains it (any case).
 export function collarTableSlice(sorted, { firstRow = 1, maxRows = 40, filter = "" } = {}) {
@@ -170,7 +171,7 @@ export function measureTableText(font) {
   };
 } // moved from LayoutModule.jsx: #4283
 // TASKS.csv #4283 — the page px a column's text needs at fsPx: its widest cell (or heading, bold) and the cell padding, with #3866's slack
-export const columnNeedPx = (heading, cells, fsPx, measure) => (Math.max(measure(String(heading ?? ""), fsPx, true), ...(cells || []).map((c) => measure(String(c ?? ""), fsPx, false))) + 2 * Math.round(fsPx * 0.5)) * 1.015;
+export const columnNeedPx = (heading, cells, fsPx, measure) => (Math.max(measure(String(heading ?? ""), fsPx, true), arrMax((cells || []).map((c) => measure(String(c ?? ""), fsPx, false)))) + 2 * Math.round(fsPx * 0.5)) * 1.015;
 // TASKS.csv #4302 — wrapHeads: a heading may wrap onto two lines, so it needs its wider half (split at the space nearest its middle), not its whole width
 const headNeed = (h, fs, measure, wrap) => {
   const s = String(h ?? "");

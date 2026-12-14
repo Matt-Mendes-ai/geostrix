@@ -281,7 +281,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const areaBox = useMemo(() => {
     if (!areaString || !drillBox) return null;
     const xs = areaString.vertices.map((q) => q[0]), ys = areaString.vertices.map((q) => q[1]);
-    return { xmin: Math.min(...xs), xmax: Math.max(...xs), ymin: Math.min(...ys), ymax: Math.max(...ys), zmin: drillBox.zmin, zmax: drillBox.zmax, name: areaString.name };
+    return { xmin: arrMin(xs), xmax: arrMax(xs), ymin: arrMin(ys), ymax: arrMax(ys), zmin: drillBox.zmin, zmax: drillBox.zmax, name: areaString.name };
   }, [areaString, drillBox]);
   const gridBox = shellBox ? (drillBox ? overlapBox(shellBox, drillBox) || shellBox : shellBox) : areaBox ? (overlapBox(areaBox, drillBox) || areaBox) : gridMode === "checked" && checkedBounds ? checkedBounds : drillBox;
   const unrestrictedBox = areaBox ? (overlapBox(areaBox, drillBox) || areaBox) : gridMode === "checked" && checkedBounds ? checkedBounds : drillBox; // TASKS.csv #3706 — the grid box before a restricting solid narrows it
@@ -633,7 +633,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const cen = new Map();
           for (const p of points) { const c = cen.get(p.hole_id) || { x: 0, y: 0, z: 0, n: 0 }; c.x += p.x; c.y += p.y; c.z += p.z; c.n++; cen.set(p.hole_id, c); }
           const cs = [...cen.values()].map((c) => [c.x / c.n, c.y / c.n, c.z / c.n]);
-          const nn = cs.map((a) => Math.min(...cs.filter((b) => b !== a).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])))).filter(Number.isFinite).sort((a, b) => a - b);
+          const nn = cs.map((a) => arrMin(cs.filter((b) => b !== a).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])))).filter(Number.isFinite).sort((a, b) => a - b);
           if (nn.length) supportRef = Math.max(2 * nn[nn.length >> 1], 2 * Math.max(cell3.dx, cell3.dy, cell3.dz));
         }
         const ac = new AbortController(); abortRef.current = ac;
