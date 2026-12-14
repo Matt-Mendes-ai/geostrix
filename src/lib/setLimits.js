@@ -103,7 +103,10 @@ export function memberMeansByBench(cells, join, { cutoff, benchH, datum = 0, int
 export function memberMetal(x, { perBlock = false, rho = null, unit, element }) {
   const m = metalOf(unit);
   if (!m || !x) return [];
-  const tg = perBlock ? (x.w > 0 ? x.wx : null) : Number(rho) > 0 && Number.isFinite(x.wx) ? x.wx * Number(rho) : null;
+  // TASKS.csv #4868 (audit 24, GS-221) — a value only where the member has blocks (w > 0) in either density mode: no Cu on the counted blocks
+  // read 0 t with one density. Nothing at the cut-off (covered null: no counted volume) is a known 0.
+  const none = x.covered === null, tons = perBlock ? true : Number(rho) > 0;
+  const tg = !tons ? null : none ? 0 : x.w > 0 ? (perBlock ? x.wx : x.wx * Number(rho)) : null;
   return metalColumns(m, element).map((c) => ({ key: c.key, label: c.label, args: c.args || null, value: tg == null ? null : tg * m.factor * c.factor }));
 }
 // the CSV columns of the members' contained metal, one object per cutoff row: <element>_<kg | oz | t | mlb | t_<oxide>>
