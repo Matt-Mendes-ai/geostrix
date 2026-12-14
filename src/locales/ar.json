@@ -7794,7 +7794,6 @@
   "Linear": "خطي",
   "Log (each decade the same share of the colours)": "لوغاريتمي (لكل عَقد الحصة نفسها من الألوان)",
   "These values span {d} decades: on a linear scale most points share the lowest colours. A log scale spreads them.": "تمتد هذه القيم على {d} عقود: على مقياس خطي تتقاسم معظم النقاط أدنى الألوان. والمقياس اللوغاريتمي يوزّعها.",
-  "This project came from a newer version of GeoStrix. Saving it with this version will permanently drop anything that version added. Save anyway?": "جاء هذا المشروع من إصدار أحدث من GeoStrix. سيؤدي حفظه بهذا الإصدار إلى حذف كل ما أضافه ذلك الإصدار نهائيًا. هل تحفظ رغم ذلك؟",
   "Close \"{name}\" without saving? Unsaved changes will be lost.": "إغلاق «{name}» دون حفظ؟ ستضيع التغييرات غير المحفوظة.",
   "log scale": "مقياس لوغاريتمي",
   "This will create {n} sections. Continue?": "سيُنشئ هذا {n} مقطعًا. هل تتابع؟",
@@ -13656,7 +13655,6 @@
   "More": "المزيد",
   "More samples": "المزيد من الأمثلة",
   "Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.": "احفظ في مجلد آخر: تعذّر حفظ المشروع هنا.\n\n{error}\n\nعملك ما زال مفتوحاً. قد يمنع الحفظَ قرصٌ ممتلئ أو مجلد متزامن أو برنامج مكافحة فيروسات.",
-  "Save under another name to keep the original: this file's {list} had the wrong form and were left empty; everything else was read.": "احفظ باسم آخر للاحتفاظ بالأصل: كانت {list} في هذا الملف بصيغة خاطئة فتُركت فارغة؛ وقُرئ كل ما عداها.",
   "Checks collars, surveys, assays and logs for problems that distort a model. It fixes nothing: correct the source and run it again.": "يفحص الفوهات والمسوحات والتحاليل والسجلات بحثاً عن مشكلات تشوّه النموذج. لا يصحّح شيئاً: صحّح المصدر وأعد التشغيل.",
   "The densities this project accepts (t/m³). A value outside is flagged and left out of the density mean the tonnages use; raise the top for massive sulphide.": "الكثافات التي يقبلها هذا المشروع (طن/م³). تُعلَّم القيمة الخارجة عنها وتُستبعد من متوسط الكثافة في الحمولات؛ ارفع الحد الأعلى للكبريتيد الكتلي.",
   "Bends sharper than this are listed, one row per hole. Deviated holes bend 3–7° per 30 m; under 2° is not counted; 20° per 30 m (over 5°) is an error.": "تُدرج الانحناءات الأشد من هذا، صفاً لكل ثقب. تنحني الثقوب المنحرفة 3–7° لكل 30 م؛ لا يُحتسب ما دون 2°؛ و20° لكل 30 م (فوق 5°) خطأ.",
@@ -16621,5 +16619,9 @@
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "احفظ المشروع للاحتفاظ به: نُسخ العمل غير المحفوظ للاسترداد في {time}، ويُعرض مجدداً بعد أي تعطّل.",
   "Unreadable, left empty: {list}.": "تعذّرت قراءته وتُرك فارغًا: {list}.",
   "Original kept: {path}": "حُفظ الأصل في: {path}",
-  "Autosave failed": "فشل الحفظ التلقائي"
+  "Autosave failed": "فشل الحفظ التلقائي",
+  "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "هذا من إصدار أحدث من GeoStrix: الحفظ هنا يحذف نهائيًا ما أضافه. هل تريد الحفظ على أي حال؟",
+  "Save under another name to keep the original. Wrong form, left empty: {list}.": "احفظ باسم آخر للإبقاء على الأصل. صيغة خاطئة، تُرك فارغًا: {list}.",
+  "{file} is open in another tab: not saved.": "{file} مفتوح في تبويب آخر: لم يُحفظ.",
+  "No backup of {file}, so not saved. Save As?\n\n{error}": "لا توجد نسخة احتياطية من {file}، لذلك لم يُحفظ. حفظ باسم؟\n\n{error}"
 }

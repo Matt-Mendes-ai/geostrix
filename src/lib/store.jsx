@@ -1344,7 +1344,7 @@ export function StoreProvider({ children }) {
   const saveProject = useLatestCallback(async ({ saveAs = false } = {}) => {
     const tabId = activeTabId; // #4640 — the tab this save belongs to, whichever is shown when it lands
     // TASKS.csv #342 — last chance before an older build overwrites fields it can't see.
-    if (newerFormatTabsRef.current.has(tabId) && !await askConfirm(tr("This project came from a newer version of GeoStrix. Saving it with this version will permanently drop anything that version added. Save anyway?"))) return { ok: false, cancelled: true };
+    if (newerFormatTabsRef.current.has(tabId) && !await askConfirm(tr("This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?"))) return { ok: false, cancelled: true };
     // TASKS.csv #467 — a failed save (disk full, no permission, OneDrive lock, a project too big to
     // serialise) used to be an unhandled rejection whose only sign was a missing "Saved". It now returns
     // {ok:false, error} for the caller to show; nothing about the open project changes.
@@ -1374,19 +1374,21 @@ export function StoreProvider({ children }) {
     earlier = await before; // #4641 — the older text is on disk (or has failed) before this one is written
     // the file the earlier save just chose, or the tab's own (saveAsNew: #3638)
     const knownPath = !saveAsNew ? earlier || autosaveTabsRef.current.workspaceTabs.find((t) => t.id === tabId)?.filePath : null;
-    if (knownPath) res = await saveFileTo({ filePath: knownPath, content });
+    if (knownPath) res = await saveFileTo({ filePath: knownPath, content, project: true });
     if (!res || res.notAllowed) res = await saveFile({ quiet: true,
       // TASKS.csv #186 — project format renamed from .geox(.json) to .geostrix(.json). "json" stays
       // in the filter list so old .geox.json project files the user already has on disk still show up
       // and open fine (JSON.parse doesn't care about the filename, and both extensions end in "json").
       suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}.geostrix.json`,
       filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }],
-      content,
+      content, project: true,
+      avoid: autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId && t.filePath).map((t) => t.filePath), // #4643
     });
     } catch (err) {
       // strip Electron's IPC wrapper ("Error invoking remote method 'save-file': Error: ...") so the user sees the OS message
       return { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "") };
     }
+    if (res.inUse) res = { ...res, error: tr("{file} is open in another tab: not saved.", { file: String(res.filePath || "").split(/[\\/]/).pop() }) };
     if (res.ok) { wrote = res.filePath || null; savedInto(tabId, taken, res.filePath, keptTitle); }
     return res;
     } finally { done(wrote || earlier); }

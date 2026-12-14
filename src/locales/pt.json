@@ -7794,7 +7794,6 @@
   "Linear": "Linear",
   "Log (each decade the same share of the colours)": "Logarítmica (cada década a mesma parte das cores)",
   "These values span {d} decades: on a linear scale most points share the lowest colours. A log scale spreads them.": "Estes valores abrangem {d} décadas: numa escala linear a maioria dos pontos fica com as cores mais baixas. Uma escala logarítmica os distribui.",
-  "This project came from a newer version of GeoStrix. Saving it with this version will permanently drop anything that version added. Save anyway?": "Este projeto veio de uma versão mais recente do GeoStrix. Salvá-lo com esta versão removerá para sempre tudo o que aquela versão adicionou. Salvar mesmo assim?",
   "Close \"{name}\" without saving? Unsaved changes will be lost.": "Fechar “{name}” sem salvar? As alterações não salvas serão perdidas.",
   "log scale": "escala logarítmica",
   "This will create {n} sections. Continue?": "Serão criadas {n} seções. Continuar?",
@@ -13656,7 +13655,6 @@
   "More": "Mais",
   "More samples": "Mais exemplos",
   "Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.": "Salve em outra pasta: o projeto não pôde ser salvo aqui.\n\n{error}\n\nSeu trabalho continua aberto. Um disco cheio, uma pasta sincronizada ou um antivírus podem bloquear o salvamento.",
-  "Save under another name to keep the original: this file's {list} had the wrong form and were left empty; everything else was read.": "Salve com outro nome para manter o original: {list} deste arquivo tinham o formato errado e ficaram vazios; todo o resto foi lido.",
   "Checks collars, surveys, assays and logs for problems that distort a model. It fixes nothing: correct the source and run it again.": "Verifica colares, levantamentos, análises e perfis em busca de problemas que distorcem um modelo. Não corrige nada: corrija a origem e execute de novo.",
   "The densities this project accepts (t/m³). A value outside is flagged and left out of the density mean the tonnages use; raise the top for massive sulphide.": "As densidades que este projeto aceita (t/m³). Um valor fora é marcado e deixado fora da densidade média das tonelagens; aumente o máximo para sulfeto maciço.",
   "Bends sharper than this are listed, one row per hole. Deviated holes bend 3–7° per 30 m; under 2° is not counted; 20° per 30 m (over 5°) is an error.": "Curvas mais fortes que isto são listadas, uma linha por furo. Furos desviados curvam 3–7° a cada 30 m; abaixo de 2° não conta; 20° a cada 30 m (acima de 5°) é um erro.",
@@ -16621,5 +16619,9 @@
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Salve o projeto para mantê-lo: o trabalho não salvo foi copiado para recuperação às {time} e é oferecido de volta após uma falha.",
   "Unreadable, left empty: {list}.": "Ilegível, ficou vazio: {list}.",
   "Original kept: {path}": "Original mantido: {path}",
-  "Autosave failed": "Falha no salvamento automático"
+  "Autosave failed": "Falha no salvamento automático",
+  "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Isto vem de um GeoStrix mais novo: salvar aqui apaga para sempre o que ele acrescentou. Salvar mesmo assim?",
+  "Save under another name to keep the original. Wrong form, left empty: {list}.": "Salve com outro nome para manter o original. Formato errado, ficou vazio: {list}.",
+  "{file} is open in another tab: not saved.": "{file} está aberto em outra aba: não foi salvo.",
+  "No backup of {file}, so not saved. Save As?\n\n{error}": "Sem backup de {file}, então não foi salvo. Salvar como?\n\n{error}"
 }

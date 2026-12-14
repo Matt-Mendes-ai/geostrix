@@ -34,13 +34,14 @@ const announce = (detail) => { try { if (typeof window !== "undefined") window.d
 // "-" only, at most 60 characters. Several names went to the save dialog unsanitized (a DC/IP line, a GPR file).
 export const safeFileName = (s, fallback = "grid") => String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || fallback;
 
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false }) {
+// TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid }) {
   // TASKS.csv #1097 — a UTF-8 byte-order mark on every exported CSV, so Excel on Windows reads accents, "°", "±" and "²"
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;
   if (d) {
     let res;
-    try { res = await d.saveFile({ suggestedName, filters, content, encoding }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
+    try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
     res = res || { ok: false };
     // quiet: true = the caller reports the result; "success" = it reports success, the toast still shows a failure
     if ((res.ok && !quiet) || (res.error && quiet !== true)) announce({ ok: !!res.ok, filePath: res.filePath || null, error: res.error || null, name: suggestedName });
@@ -60,9 +61,9 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
 
 // TASKS.csv #553 — write to a path the user already chose this session (the project's own file); refused by the
 // main process otherwise ({ notAllowed }), and unavailable in a plain browser.
-export async function saveFileTo({ filePath, content, encoding }) {
+export async function saveFileTo({ filePath, content, encoding, project }) {
   if (!d?.saveFileTo) return { ok: false, notAllowed: true };
-  return d.saveFileTo({ filePath, content, encoding });
+  return d.saveFileTo({ filePath, content, encoding, project });
 }
 
 export async function openFile({ filters } = {}) {

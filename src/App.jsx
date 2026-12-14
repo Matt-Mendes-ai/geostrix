@@ -374,13 +374,16 @@ export default function App() {
   const doSave = useCallback(async (opts) => {
     const res = await saveProject(opts); // #553 — opts.saveAs for Save As
     if (res.ok) { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1800); }
+    else if (res.inUse) askAlert(res.error); // TASKS.csv #4643
+    // TASKS.csv #4644 — the file was left as it was: Save As is the way on
+    else if (res.backupFailed) { if (await askConfirm(tr("No backup of {file}, so not saved. Save As?\n\n{error}", { file: String(res.filePath || "").split(/[\\/]/).pop(), error: res.error }))) return doSave({ saveAs: true }); }
     // TASKS.csv #467 — say so when the file could not be written; the project stays open and unchanged.
     else if (res.error) askAlert(tr("Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.", { error: res.error }));
   }, [saveProject]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
   const warnDropped = (res) => {
-    if (res?.dropped?.length) askAlert(tr("Save under another name to keep the original: this file's {list} had the wrong form and were left empty; everything else was read.", { list: res.dropped.join(", ") }));
+    if (res?.dropped?.length) askAlert(tr("Save under another name to keep the original. Wrong form, left empty: {list}.", { list: res.dropped.join(", ") }));
     // TASKS.csv #4633 — a local-grid tie saved with no inverse (every point in one place) is not used: said once, on opening
     if (res?.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
   };

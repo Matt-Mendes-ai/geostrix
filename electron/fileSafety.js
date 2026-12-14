@@ -7,6 +7,7 @@
 //
 // backupBeforeOverwrite: before a PROJECT file is overwritten, the previous version is kept as
 // "<name>.bak" (one generation), so a bad save — wrong project in the wrong tab, a bug — is recoverable.
+// A backup that cannot be made stops the write (#4644).
 //
 // quarantineUnreadable: an autosave that no longer parses used to be treated as "no autosave" and then
 // overwritten by the next autosave tick — the one copy of the lost work, destroyed. It is now moved
@@ -49,13 +50,18 @@ function withFileTurn(filePath, fn) {
 }
 
 const PROJECT_FILE = /\.geostrix(\.json)?$/i;
-async function backupBeforeOverwrite(filePath) {
-  if (!PROJECT_FILE.test(filePath)) return null;
+// TASKS.csv #4644 — `project` marks a project write whatever the file is called (older .geox.json / .json names too). Only a missing file
+// means there is nothing to keep: any other failure throws, and the .bak that was there stays (the new one is made beside it, then moved
+// over). `fsp` is injectable for tests. -> the .bak's path, or null
+async function backupBeforeOverwrite(filePath, { project = false } = {}, fsp = fs.promises) {
+  if (!project && !PROJECT_FILE.test(filePath)) return null;
+  try { await fsp.stat(filePath); }
+  catch (err) { if (err.code === "ENOENT") return null; throw err; }
+  const bak = `${filePath}.bak`, tmp = `${bak}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
   try {
-    await fs.promises.access(filePath);
-  } catch { return null; } // nothing to back up
-  const bak = `${filePath}.bak`;
-  await fs.promises.copyFile(filePath, bak);
+    await fsp.copyFile(filePath, tmp);
+    await fsp.rename(tmp, bak).catch(() => fsp.copyFile(tmp, bak)); // a sync client can hold the old .bak against a rename
+  } finally { await fsp.unlink(tmp).catch(() => {}); } // gone already after a rename
   return bak;
 }
 

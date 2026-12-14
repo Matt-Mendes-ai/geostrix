@@ -48,6 +48,6 @@ test("#3140 saveProject writes the cached parts' text, and the other payload cal
   const s = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(s, /const content = joinParts\(await projectPartsSliced\((keptTitle \? \{ \.\.\.liveRef\.current, project: withProjectTitle\(liveRef\.current\.project, keptTitle\) \} : liveRef\.current|liveRef\.current)\)\);/); // #3611 / #3612: the first save's title
   assert.equal((s.match(/JSON\.stringify\(payload\)/g) || []).length, 0);
-  assert.match(s, /saveFileTo\(\{ filePath: knownPath, content \}\)/);
+  assert.match(s, /saveFileTo\(\{ filePath: knownPath, content, project: true \}\)/);
   assert.match(s, /const snapshotCurrentPayload = \(\) => payloadFromFields\(liveRef\.current\);/); // the stash and the problem report still take the object
 });
