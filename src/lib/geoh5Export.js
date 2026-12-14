@@ -6,6 +6,7 @@ import { omfVolumeToGeoh5 } from "./geoh5Write.js";
 import { writeGeoh5Async } from "./geoh5WriteClient.js"; // the writer in a worker: a project of 559 holes took ~45 s
 import { volumeElementFromModel } from "./omfWriter.js";
 import { surfaceMesh, terrainMesh } from "./kmzModels.js";
+import { terrainFillAt } from "./viewer/geomath.js";
 import { rowCount, fieldOf, rowAt } from "./layerColumns.js";
 import { desurveyHole, pointOnTrace, normalizeDesurveyMethod } from "./desurvey.js"; // the drillhole step
 import { LAYER_META } from "./layers.js";
@@ -14,12 +15,12 @@ import { t as tr } from "./i18n.js";
 
 const fin = Number.isFinite;
 
-// the terrain's height at (x, y) (bilinear over its grid, row 0 north), or null outside it / over no-data
+// the terrain's height at (x, y) (bilinear over its grid, row 0 north), or null outside it / over no-data (its filled nodes too, #4692)
 export function terrainZ(t, x, y) {
   const W = t?.gridW | 0, H = t?.gridH | 0, el = t?.elevations, b = t?.bbox;
   if (W < 2 || H < 2 || !el || !Array.isArray(b)) return null;
   const fx = ((x - b[0]) / (b[2] - b[0])) * (W - 1), fy = ((b[3] - y) / (b[3] - b[1])) * (H - 1);
-  if (!(fx >= 0 && fy >= 0 && fx <= W - 1 && fy <= H - 1)) return null;
+  if (!(fx >= 0 && fy >= 0 && fx <= W - 1 && fy <= H - 1) || terrainFillAt(t, x, y)) return null;
   const i = Math.min(W - 2, Math.floor(fx)), j = Math.min(H - 2, Math.floor(fy)), a = fx - i, c = fy - j;
   const z00 = el[j * W + i], z10 = el[j * W + i + 1], z01 = el[(j + 1) * W + i], z11 = el[(j + 1) * W + i + 1];
   if (![z00, z10, z01, z11].every(fin)) return null;
@@ -198,16 +199,19 @@ export function projectGeoh5Elements(store) {
   }
   // boundaries and map-layer lines: their own z, else draped on the terrain; with neither, left out
   const counts = { noZ: 0, draped: 0 }, noTerrain = [];
+  // #4692 — a layer is named when any of its lines had no height, not only when all of them
   for (const b of store.boundaries || []) {
-    const lines = (b.polylines || []).map((pl) => placeLine(pl, terrain, counts)).filter(Boolean);
+    const had = counts.noZ, lines = (b.polylines || []).map((pl) => placeLine(pl, terrain, counts)).filter(Boolean);
     const c = curveOf(b.name || "Boundary", lines);
-    if (c) elements.push(c); else if ((b.polylines || []).length) noTerrain.push(b.name || "Boundary");
+    if (c) elements.push(c);
+    if (counts.noZ > had || (!c && (b.polylines || []).length)) noTerrain.push(b.name || "Boundary");
   }
   for (const l of store.mapLayers || []) {
     if (!/line|polygon/i.test(String(l.geomType || ""))) continue;
-    const lines = (l.features || []).flatMap((f) => (f.parts || [])).map((pl) => placeLine(pl, terrain, counts)).filter(Boolean);
+    const had = counts.noZ, lines = (l.features || []).flatMap((f) => (f.parts || [])).map((pl) => placeLine(pl, terrain, counts)).filter(Boolean);
     const c = curveOf(l.name || "Map layer", lines);
-    if (c) elements.push(c); else if ((l.features || []).length) noTerrain.push(l.name || "Map layer");
+    if (c) elements.push(c);
+    if (counts.noZ > had || (!c && (l.features || []).length)) noTerrain.push(l.name || "Map layer");
   }
   if (noTerrain.length) left.push(tr("Lines with no elevation and no terrain under them: {list}.", { list: noTerrain.join(", ") }));
   // model surfaces (implicit / explicit / generated: world coordinates in the record) and the terrain

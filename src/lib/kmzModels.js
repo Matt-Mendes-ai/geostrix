@@ -6,7 +6,7 @@
 // about 2 m below the tangent plane there). Grid convergence and scale factor are then the transform's, not an approximation.
 // Google Earth draws a model's material colours, not vertex colours, so a block model's faces are grouped into one material per colour.
 // Pure: no DOM, no three.js.
-import { voxelCellShown } from "./viewer/geomath.js";
+import { voxelCellShown, terrainNodeIsFill } from "./viewer/geomath.js";
 import { rectilinearGrid, buildExposedFaces, srgbToLinear } from "./voxelFaces.js";
 import { makeVoxelColorResolverRGB } from "./layers.js";
 import { terrainColour, TERRAIN_GREY } from "./terrainColour.js"; // TASKS.csv #3947 — the 3D View's terrain colour
@@ -142,14 +142,22 @@ export function terrainMesh(t, maxSide = TERRAIN_MAX_SIDE) {
   for (let i = 0; i < W; i += step) cols.push(i); if (cols[cols.length - 1] !== W - 1) cols.push(W - 1);
   for (let j = 0; j < H; j += step) rows.push(j); if (rows[rows.length - 1] !== H - 1) rows.push(H - 1);
   const [x0, y0, x1, y1] = bb, at = new Int32Array(cols.length * rows.length).fill(-1), xyz = [];
+  // TASKS.csv #4692 — a filled node (demFill.js) holds the mean elevation, not ground: in no face
+  const gap = (i, j) => !fin(el[j * W + i]) || terrainNodeIsFill(t, j * W + i);
   rows.forEach((j, b) => cols.forEach((i, a) => {
     const z = el[j * W + i];
-    if (!fin(z)) return;
+    if (gap(i, j)) return;
     at[b * cols.length + a] = xyz.length / 3;
     xyz.push(x0 + (i / (W - 1)) * (x1 - x0), y1 - (j / (H - 1)) * (y1 - y0), z);
   }));
+  // thinned: a coarse square with a gap between its corners is left out, not bridged (the corners are handled by `at`)
+  const bridges = (a, b) => {
+    for (let j = rows[b]; j <= rows[b + 1]; j++) for (let i = cols[a]; i <= cols[a + 1]; i++) if (!((i === cols[a] || i === cols[a + 1]) && (j === rows[b] || j === rows[b + 1])) && gap(i, j)) return true;
+    return false;
+  };
   const idx = [];
   for (let b = 0; b + 1 < rows.length; b++) for (let a = 0; a + 1 < cols.length; a++) {
+    if (step > 1 && bridges(a, b)) continue;
     const nw = at[b * cols.length + a], ne = at[b * cols.length + a + 1], sw = at[(b + 1) * cols.length + a], se = at[(b + 1) * cols.length + a + 1];
     // counter-clockwise seen from above (rows run south)
     if (sw >= 0 && se >= 0 && ne >= 0) idx.push(sw, se, ne);
