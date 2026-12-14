@@ -20,7 +20,7 @@ export function buildIntrusionBodies(p, { implicitGroupRef, implicitMeshesRef, o
   const tb = terrain.bbox, inTerrain = (x, y) => x >= tb[0] && x <= tb[2] && y >= tb[1] && y <= tb[3]; // #2569 — a gap inside the box is filled, beyond it refused
   const o = originRef.current, stamp = Date.now(), added = [], lines = [];
   let holes = 0;
-  const failed = [], pinched = [], gapFilled = { k: 0, n: 0 }, thick = [], logLines = []; // logLines: #2663 // thick: #2642 — each sheet's thickness across the dip // depths reached by narrowing bodies that close before the chosen depth
+  const failed = [], pinched = [], gapFilled = { k: 0, n: 0, inside: 0, of: 0 } /* inside / of: #4843 */, thick = [], logLines = []; // logLines: #2663 // thick: #2642 — each sheet's thickness across the dip // depths reached by narrowing bodies that close before the chosen depth
   // TASKS.csv #938 — do two bodies cross? Widening walls make neighbouring outcrops of a unit grow into each other at
   // depth; merged into one mesh, the overlap made it self-crossing (96 crossing pairs in the review's case): inside tests
   // said "outside" between them and "Restrict to a modelled volume" refused the whole unit. Box test first, then a mesh test.
@@ -47,6 +47,7 @@ export function buildIntrusionBodies(p, { implicitGroupRef, implicitMeshesRef, o
           if (b.sheetThicknessM != null) thick.push(b.sheetThicknessM);
           if (b.pinchedAtM != null) pinched.push(b.pinchedAtM);
           if (b.filledTop) { gapFilled.k += b.filledTop; gapFilled.n += b.topPoints; } // #2569
+          if (b.filledInside) { gapFilled.inside += b.filledInside; gapFilled.of += b.insidePoints; } // TASKS.csv #4843 — gaps inside the outline
           if (b.wallDipDeg) dipRanges.push(b.wallDipDeg);
           bodies.push({ b, box: boxOf(b) });
         } catch (e) { failed.push(`${unit}: ${e.message}`); }
@@ -118,10 +119,11 @@ ${p.sheet ? tr("{v} Mm³, {d} m below the outcrop, a sheet dipping {dip}° towar
     + (p.wallDip < 89.99 && dipRanges.length && (Math.min(...dipRanges.map((d) => d[0])) < p.wallDip - 5 || Math.max(...dipRanges.map((d) => d[1])) > p.wallDip + 5) ? tr(" The walls as built dip {a}–{b}° (asked {dip}°): the base follows a simplified outline.", { a: Math.round(Math.min(...dipRanges.map((d) => d[0]))), b: Math.round(Math.max(...dipRanges.map((d) => d[1]))), dip: p.wallDip }) : "")));
   if (logLines.length) msgs.push(p.sheet ? notice("Against the logs: {lines} An intercept outside the sheet, or a thickness far from the map's, says the dip, the dip direction or the outline does not fit the drilling there.", { lines: logLines.join(" ") }) // #2663
     : notice("Against the logs: {lines} An intercept outside the body says its walls, its depth or the outline do not fit the drilling there.", { lines: logLines.join(" ") })); // #2819 — a plug or stock
-  if (gapFilled.k) msgs.push(notice("{k} of {n} outline point(s) fell in gaps of the terrain (cells it has no ground for) and took the ground of the nearest outline point that has some.", { k: gapFilled.k, n: gapFilled.n })); // #2569
+  if (gapFilled.k) msgs.push(notice("{k} of {n} outline point(s) fell in terrain gaps and took the nearest outline ground.", { k: gapFilled.k, n: gapFilled.n })); // #2569
+  if (gapFilled.inside) msgs.push(notice("{k} of {n} point(s) inside had no terrain and took the lowest outline ground.", { k: gapFilled.inside, n: gapFilled.of })); // #4843
   if (failed.length) msgs.push(errorNotice(tr("{k} polygon(s) could not be built: {list}", { k: failed.length, list: [...new Set(failed)].slice(0, 3).join(" ") })));
   if (!added.length && !failed.length) msgs.push(notice("None of the chosen units has a polygon on this map."));
   setNotices((q) => [...q, ...msgs]);
   // #2569 — what happened, for the pane to keep under its button (the notice fades)
-  return { added: added.length, failed: [...new Set(failed)], gapFilled: gapFilled.k ? gapFilled : null };
+  return { added: added.length, failed: [...new Set(failed)], gapFilled: gapFilled.k || gapFilled.inside ? gapFilled : null };
 }

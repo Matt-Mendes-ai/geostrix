@@ -16,6 +16,8 @@
 // Pure: no three.js (its earcut would add ~7 kB to the startup bundle: three is one startup chunk), no React.
 import { t as tr } from "./i18n.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { delaunayCap } from "./capMesh.js"; // TASKS.csv #4847
+import { validateSolid } from "./meshValidate.js"; // TASKS.csv #4847
 
 const area2 = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
@@ -163,14 +165,54 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   // the ground of the nearest outline point that has some (counted, and said); only an outline with no ground anywhere is refused.
   let filledTop = 0;
   // beyond the terrain's own box: refused as before; inside it (a gap of a triangulated terrain): filled
-  if (topZ.some((z, i) => !Number.isFinite(z) && !(inTerrain && inTerrain(r[i][0], r[i][1])))) throw new Error(tr("Part of this polygon is beyond the terrain, so the top of the body is unknown there. Fetch or import a terrain that covers it."));
+  if (topZ.some((z, i) => !Number.isFinite(z) && !(inTerrain && inTerrain(r[i][0], r[i][1])))) throw new Error(tr("Part of this polygon is beyond the terrain: load a terrain that covers it."));
   if (topZ.some((z) => !Number.isFinite(z))) {
     const ok = topZ.map((z, i) => (Number.isFinite(z) ? i : -1)).filter((i) => i >= 0), n = topZ.length;
-    if (!ok.length) throw new Error(tr("No part of this polygon has terrain under it, so the top of the body is unknown. Load a terrain that covers it (Maps > Terrain)."));
+    if (!ok.length) throw new Error(tr("No part of this polygon has terrain under it. Load a terrain that covers it (Maps > Terrain)."));
     const src = topZ.slice();
-    for (let i = 0; i < n; i++) { if (Number.isFinite(src[i])) continue; let best = ok[0], bd = Infinity; for (const j of ok) { const d = Math.min(Math.abs(i - j), n - Math.abs(i - j)); if (d < bd) { bd = d; best = j; } } topZ[i] = src[best]; filledTop++; }
+    for (let i = 0; i < n; i++) { if (Number.isFinite(src[i])) continue; let best = ok[0], bd = Infinity; for (const j of ok) { const d = Math.min(Math.abs(i - j), n - Math.abs(i - j)); if (d < bd) { bd = d; best = j; } } topZ[i] = src[best]; } // counted on the cap (#4843)
   }
-  let baseZ = arrMin(topZ) - Math.max(1, depthM), pinchedAtM = null;
+  // top cap: earcut of the outline, then uniform midpoint subdivision until edges are about `step` (capped), every
+  // vertex on the ground; the outline's subdivided points become the walls' top edge
+  const n = r.length, tris = earClip(r);
+  const P = r.map((p) => [p[0], p[1]]);
+  const ccw = (a, b, c, Q) => (Q[b][0] - Q[a][0]) * (Q[c][1] - Q[a][1]) - (Q[b][1] - Q[a][1]) * (Q[c][0] - Q[a][0]) > 0;
+  // CCW in plan (earcut does not promise a winding); #4847 — then interior points about a step apart and Delaunay edges (lib/capMesh.js)
+  let T = delaunayCap(P, tris.map((t) => (ccw(t[0], t[1], t[2], P) ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]])), step);
+  let maxE = 0;
+  for (const [a, b, c] of T) for (const [u, v] of [[a, b], [b, c], [c, a]]) maxE = Math.max(maxE, Math.hypot(P[u][0] - P[v][0], P[u][1] - P[v][1]));
+  let levels = 0;
+  while (levels < 4 && maxE / 2 ** levels > 4 * step && T.length * 4 ** (levels + 1) <= 60000) levels++;
+  // boundary edges are split too: keep, for each outline edge, the chain of points along it
+  const mid = new Map();
+  const midOf = (u, v) => {
+    const k = u < v ? `${u},${v}` : `${v},${u}`;
+    if (!mid.has(k)) { P.push([(P[u][0] + P[v][0]) / 2, (P[u][1] + P[v][1]) / 2]); mid.set(k, P.length - 1); }
+    return mid.get(k);
+  };
+  let chains = r.map((_, i) => [i, (i + 1) % n]); // outline edge i as a list of vertex ids, start to end
+  for (let l = 0; l < levels; l++) {
+    const next = [];
+    for (const [a, b, c] of T) { const ab = midOf(a, b), bc = midOf(b, c), ca = midOf(c, a); next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]); }
+    T = next;
+    chains = chains.map((ch) => ch.flatMap((v, j) => (j ? [midOf(ch[j - 1], v), v] : [v])));
+  }
+  const topRing = chains.flatMap((ch) => ch.slice(0, -1)); // the outline's vertex ids, CCW
+  const m = topRing.length;
+  // TASKS.csv #4834 (Codex audit 22, GS-192) — the base was set from the ground on the OUTLINE: a 50 m depression inside a 500 m rim left the base
+  // at 400 m (depth 100) with 183 roof vertices below it, and the roof reported as 500-500 m. The whole roof is sampled first; the base is depthM
+  // below its lowest point, and the reported range is the roof as built.
+  const roofZ = P.map(([x, y]) => groundAt(x, y));
+  // TASKS.csv #4843 (Codex audit 22, GS-201) — gaps INSIDE the outline took the lowest outline ground unsaid (only outline points were counted), and
+  // an outline point in a gap was built at that lowest ground, not the nearest outline ground the notice names. Each cap point is counted where it
+  // is: on the outline (its filled ground; between two outline points, the line between theirs) or inside (the lowest outline ground, as before).
+  const onRing = new Set(topRing);
+  let filledInside = 0;
+  for (let i = 0; i < n; i++) if (!Number.isFinite(roofZ[i])) { roofZ[i] = topZ[i]; filledTop++; }
+  chains.forEach((ch, e) => { for (let j = 1; j < ch.length - 1; j++) if (!Number.isFinite(roofZ[ch[j]])) { roofZ[ch[j]] = topZ[e] + ((topZ[(e + 1) % n] - topZ[e]) * j) / (ch.length - 1); filledTop++; } });
+  for (let i = n; i < roofZ.length; i++) if (!onRing.has(i) && !Number.isFinite(roofZ[i])) { roofZ[i] = arrMin(topZ); filledInside++; }
+  const roofMin = arrMin(roofZ);
+  let baseZ = roofMin - Math.max(1, depthM), pinchedAtM = null;
 
   // The base outline. Vertical walls: the outline itself. Dipping walls: a mapped outline wiggles at the scale of its
   // vertices (metres) while the walls move it by tens to hundreds of metres, and offsetting every wiggle makes the
@@ -179,7 +221,7 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   // corner (outward bisector / cos of the half-angle, capped at ~1.4x), blended along each simplified edge. Each top point
   // is lofted to the place on that edge matching its share of the outline's length between the two kept corners, moved
   // by its own height / tan(dip). The top keeps the true outline; only the walls are simplified.
-  const C = cr.corners, nc = C.length, n = r.length, sign = flare === "in" ? -1 : 1;
+  const C = cr.corners, nc = C.length, sign = flare === "in" ? -1 : 1;
   const cot = wallDip >= 89.99 ? 0 : 1 / Math.tan((Math.max(1, wallDip) * Math.PI) / 180);
   const cornerAt = new Map(); // corner index -> outline point index
   cr.pts.forEach((q, i) => { if (q.t === 0) cornerAt.set(q.e, i); });
@@ -247,7 +289,7 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
       // a body that closes before the chosen depth ends where its base is a fifth of the outline (reported)
       if ((arrMax(topZ) - baseZ) * cot > 0.8 * R) {
         const z = arrMax(topZ) - (0.8 * R) / cot;
-        if (z < arrMin(topZ) - 1) { baseZ = z; pinchedAtM = arrMin(topZ) - z; }
+        if (z < roofMin - 1) { baseZ = z; pinchedAtM = roofMin - z; } // #4834 — below the whole roof
       }
       const k = r.map((_, i) => 1 - ((topZ[i] - baseZ) * cot) / R);
       // TASKS.csv #939 — for a crescent, L or horseshoe outcrop the centroid lies outside the outline, so shrinking toward
@@ -265,32 +307,6 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
     }
   }
 
-  // top cap: earcut of the outline, then uniform midpoint subdivision until edges are about `step` (capped), every
-  // vertex on the ground; the outline's subdivided points become the walls' top edge
-  const tris = earClip(r);
-  const P = r.map((p) => [p[0], p[1]]);
-  const ccw = (a, b, c, Q) => (Q[b][0] - Q[a][0]) * (Q[c][1] - Q[a][1]) - (Q[b][1] - Q[a][1]) * (Q[c][0] - Q[a][0]) > 0;
-  let T = tris.map((t) => (ccw(t[0], t[1], t[2], P) ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]])); // CCW in plan (earcut does not promise a winding)
-  let maxE = 0;
-  for (const [a, b, c] of T) for (const [u, v] of [[a, b], [b, c], [c, a]]) maxE = Math.max(maxE, Math.hypot(P[u][0] - P[v][0], P[u][1] - P[v][1]));
-  let levels = 0;
-  while (levels < 4 && maxE / 2 ** levels > 4 * step && T.length * 4 ** (levels + 1) <= 60000) levels++;
-  // boundary edges are split too: keep, for each outline edge, the chain of points along it
-  const mid = new Map();
-  const midOf = (u, v) => {
-    const k = u < v ? `${u},${v}` : `${v},${u}`;
-    if (!mid.has(k)) { P.push([(P[u][0] + P[v][0]) / 2, (P[u][1] + P[v][1]) / 2]); mid.set(k, P.length - 1); }
-    return mid.get(k);
-  };
-  let chains = r.map((_, i) => [i, (i + 1) % n]); // outline edge i as a list of vertex ids, start to end
-  for (let l = 0; l < levels; l++) {
-    const next = [];
-    for (const [a, b, c] of T) { const ab = midOf(a, b), bc = midOf(b, c), ca = midOf(c, a); next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]); }
-    T = next;
-    chains = chains.map((ch) => ch.flatMap((v, j) => (j ? [midOf(ch[j - 1], v), v] : [v])));
-  }
-  const topRing = chains.flatMap((ch) => ch.slice(0, -1)); // the outline's vertex ids, CCW
-  const m = topRing.length;
 
   // base outline at the same points: interpolated between the base corners of each original outline edge
   const baseRing = [];
@@ -300,9 +316,8 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   });
 
   const nTop = P.length, positions = new Float64Array((nTop + m) * 3);
-  P.forEach(([x, y], i) => { positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = groundAt(x, y); });
+  P.forEach(([x, y], i) => { positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = roofZ[i]; });
   baseRing.forEach(([x, y], j) => { const i = nTop + j; positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = baseZ; });
-  for (let i = 0; i < nTop; i++) if (!Number.isFinite(positions[i * 3 + 2])) positions[i * 3 + 2] = arrMin(topZ); // an interior point just off a terrain edge
   const idx = [];
   for (const [a, b, c] of T) idx.push(a, b, c); // top, CCW from above = outward (up)
   for (let j = 0; j < m; j++) { // walls: outward
@@ -311,6 +326,11 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   }
   const btris = earClip(baseRing);
   for (const [a, b, c] of btris) { if (ccw(a, b, c, baseRing)) idx.push(nTop + a, nTop + c, nTop + b); else idx.push(nTop + a, nTop + b, nTop + c); } // base: clockwise from above = facing down
+  // #4834 — walls that lean in over the roof (narrowing, or a sheet's up-dip wall) can pass under a valley inside the outline: refused.
+  // #4847 — the whole solid is checked (lib/meshValidate.js): with the Delaunay cap a 2 km body is ~13,500 triangles, 1.3 s; vertical or widening
+  // walls are not checked, as the roof lies inside the outline in plan and those walls on it or outside it.
+  const indices = Uint32Array.from(idx);
+  if ((sheet || (cot && sign < 0)) && validateSolid(positions, indices).selfIntersectingPairs > 0) throw new Error(tr("Walls cross the top or each other: use steeper walls."));
   const offs = base.map((q, i) => Math.hypot(q[0] - r[i][0], q[1] - r[i][1]) * sign);
   // TASKS.csv #939 — the wall dip actually built at each outline point (atan(height / horizontal move)): the simplified
   // or centroid-shrunk base can make it differ from the dip asked for, and the caller says so
@@ -320,5 +340,5 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   // readings' strike is not measured end to end) x sin(dip), on level ground
   let sheetThicknessM = null, sheetWidthM = null;
   if (sheet) { sheetWidthM = chordWidth(r, sheet.dipDir); sheetThicknessM = sheetWidthM * Math.sin((sheet.dip * Math.PI) / 180); }
-  return { sheetThicknessM, sheetWidthM, filledTop, topPoints: topZ.length /* #2569 */, positions, indices: Uint32Array.from(idx), topZ: [arrMin(topZ), arrMax(topZ)], baseZ, wallOffsetM: [arrMin(offs), arrMax(offs)], planAreaM2: area2(r), baseCorners: simplifiedTo, corners: nc, pinchedAtM, wallDipDeg: [dMin, dMax] };
+  return { sheetThicknessM, sheetWidthM, filledTop, topPoints: m /* #2569; #4843 — every outline point of the cap */, filledInside, insidePoints: nTop - m /* #4843 */, positions, indices, topZ: [roofMin, arrMax(roofZ)] /* #4834 — the roof as built */, baseZ, wallOffsetM: [arrMin(offs), arrMax(offs)], planAreaM2: area2(r), baseCorners: simplifiedTo, corners: nc, pinchedAtM, wallDipDeg: [dMin, dMax] };
 }
