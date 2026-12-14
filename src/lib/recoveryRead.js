@@ -1,7 +1,7 @@
 // TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
 // The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
 import { AUTOSAVE_KEY } from "./desktop.js";
-import { FIELDS, fieldShapeOk, fieldsFromPayload, expandPayloadSliced } from "./projectFields.js";
+import { FIELDS, PROJECT_VERSION, fieldShapeOk, fieldsFromPayload, expandPayloadSliced } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
 import { t as tr } from "./i18n.js";
 import { checkProjectFile } from "./projectFileCheck.js";
@@ -63,8 +63,9 @@ export async function readRecovery() {
     const kept = keep?.unreadable || null;
     const bgNames = (data.backgroundTabs || []).map((t) => t.name);
     // TASKS.csv #686 — say when the copy was written by a NEWER GeoStrix (the banner shows it, and restore marks the tabs so Save
-    // asks first, as opening a newer file does).
-    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
+    // asks first, as opening a newer file does). #4804 — and when a tab in it holds work from a newer file
+    const newer = chk.newer || [data, ...(data.backgroundTabs || [])].reduce((top, t) => Math.max(top, Number(t.newerFormat) || 0), 0);
+    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
     return aside();
   }

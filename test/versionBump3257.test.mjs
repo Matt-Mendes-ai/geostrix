@@ -30,7 +30,7 @@ test("#342 a file from a newer GeoStrix is opened with a warning, not refused; a
   assert.deepEqual(checkProjectFile({ version: PROJECT_VERSION, collars: [] }), { ok: true });
   assert.equal(checkProjectFile({ name: "package" }).ok, false, "not a project");
   // the store turns `newer` into the warning (a tab opened from a newer format), it does not stop the load
-  assert.match(store, /const newerFormatTabsRef = useRef\(new Set\(\)\); \/\/ TASKS\.csv #342/);
+  assert.match(store, /const newerFormatTabsRef = useRef\(new Map\(\)\); \/\/ TASKS\.csv #342/);
 });
 
 test("an older GeoStrix (no presence bitsets) reading a v29 model sees null for an absent text key, not another cell's word", async () => {

@@ -1307,7 +1307,7 @@ export function StoreProvider({ children }) {
   // undo); tagged with the project it was made in, and read as null once another project is showing
   const [lastImplicitRequest, setLastImplicitRequestRaw] = useState(null);
   const setLastImplicitRequest = useCallback((r) => setLastImplicitRequestRaw(r ? { ...r, projectToken: getProjectToken() } : null), []); // getProjectToken is stable (#2769: no deps here)
-  const newerFormatTabsRef = useRef(new Set()); // TASKS.csv #342 — tabs opened from a newer file format
+  const newerFormatTabsRef = useRef(new Map()); // TASKS.csv #342 — tab id -> the newer file format it came from; the autosave keeps it (#4804)
   // TASKS.csv #4639-#4641 — a save takes the text when it is asked and lands later. Each tab counts the changes made to it, so a finished save
   // marks it saved only if there were none meanwhile; the writes of one tab go one after the other, so an older text never lands on a newer one
   const editsRef = useRef(new Map()); // tab id -> changes made to it
@@ -1579,7 +1579,7 @@ export function StoreProvider({ children }) {
       { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
     ]);
     setActiveTabId(id);
-    if (newer) newerFormatTabsRef.current.add(id);
+    if (newer) newerFormatTabsRef.current.set(id, newer);
     // TASKS.csv #340 — opening a project into a new tab no longer deletes the crash-recovery copy:
     // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
     // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
@@ -1762,14 +1762,14 @@ export function StoreProvider({ children }) {
       const activeFile = tabs.find((t) => t.id === activeId)?.filePath || null; // TASKS.csv #3638 — the file the recovered work belongs to
       const bgKey = background.flatMap((t) => [t.payload, t.name, t.filePath]), bgLast = autosaveBgRef.current;
       const bgText = bgLast && bgLast.key.length === bgKey.length && bgLast.key.every((v, i) => v === bgKey[i]) ? bgLast.text
-        : `[${background.map((t) => `{"name":${JSON.stringify(t.name)},"filePath":${JSON.stringify(t.filePath || null)},"payload":${cachedJson(t.payload, (pl) => ({ ...pl, layers: compactLayers(pl.layers), voxelModels: compactVoxelModels(pl.voxelModels) }))}}`).join(",")}]`;
+        : `[${background.map((t) => `{"name":${JSON.stringify(t.name)},"filePath":${JSON.stringify(t.filePath || null)},"newerFormat":${newerFormatTabsRef.current.get(t.id) || 0},"payload":${cachedJson(t.payload, (pl) => ({ ...pl, layers: compactLayers(pl.layers), voxelModels: compactVoxelModels(pl.voxelModels) }))}}`).join(",")}]`;
       autosaveBgRef.current = { key: bgKey, text: bgText };
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
       const sent = autosaveSentRef.current; // #4683 — every drop of the copy puts a new map here
       projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
-        parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)]); // #3638
+        parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)], ["newerFormat", String(newerFormatTabsRef.current.get(activeId) || 0)]); // #3638; #4804
         await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
