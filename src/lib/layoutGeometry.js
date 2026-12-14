@@ -180,18 +180,33 @@ export function worldToVp(el, E, N) {
   const a = (E - el.targetWorld.x) / m, c = -(N - el.targetWorld.y) / m;
   return [a * cb + c * sb, -a * sb + c * cb];
 }
-// TASKS.csv #1633 (review #1497, Lawyers) — the holes a top-down, true-scale frame shows: the collar, the middle or the end of the
-// hole (straight from the collar's azimuth / dip / length; a survey bends it little at legend precision) inside the captured
-// image. null when the frame is not such a capture (an oblique view has no ground extent to test).
-export function holesInFrame(el, collars) {
+// TASKS.csv #1633 (review #1497, Lawyers) — the holes a top-down, true-scale frame shows. null when the frame is not such a capture
+// (an oblique view has no ground extent to test).
+// TASKS.csv #4765 — a hole counts when any part of its trace in plan crosses the frame (it tested only the collar, middle and end, so a
+// long hole crossing the frame was dropped), a dip of 0 is horizontal (it was read as vertical), and `traces` (drillPlan's planTraces:
+// hole_id -> [[x, y], ...], the project's desurvey method) is followed where a hole has one; other holes run straight from the collar.
+function segmentMeetsBox([x0, y0], [x1, y1], hw, hh) { // Liang-Barsky: does the segment touch the box |x| <= hw, |y| <= hh?
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  for (const [p, q] of [[-dx, x0 + hw], [dx, hw - x0], [-dy, y0 + hh], [dy, hh - y0]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+  }
+  return true;
+}
+function straightPlanPath(c) {
+  const d = c.dip === "" || c.dip == null ? NaN : Number(c.dip), dip = ((Number.isFinite(d) ? Math.abs(d) : 90) * Math.PI) / 180;
+  const az = ((Number(c.azimuth) || 0) * Math.PI) / 180, horiz = (Number(c.length) || 0) * Math.cos(dip);
+  return [[c.x, c.y], [c.x + Math.sin(az) * horiz, c.y + Math.cos(az) * horiz]];
+}
+export function holesInFrame(el, collars, traces = null) {
   if (!utmGridReady(el)) return null;
   const { w, h } = capturedSize(el), out = new Set();
-  const inside = (E, N) => { const [x, y] = worldToVp(el, E, N); return Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2; };
   for (const c of collars || []) {
     if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
-    const az = ((Number(c.azimuth) || 0) * Math.PI) / 180, dip = ((Math.abs(Number(c.dip)) || 90) * Math.PI) / 180, horiz = (Number(c.length) || 0) * Math.cos(dip);
-    const at = (t) => [c.x + Math.sin(az) * horiz * t, c.y + Math.cos(az) * horiz * t];
-    if ([0, 0.5, 1].some((t) => inside(...at(t)))) out.add(c.hole_id);
+    const path = traces?.get?.(String(c.hole_id)) || straightPlanPath(c), pts = path.map(([E, N]) => worldToVp(el, E, N));
+    if (pts.some((p, i) => segmentMeetsBox(pts[Math.max(0, i - 1)], p, w / 2, h / 2))) out.add(c.hole_id);
   }
   return out;
 }
