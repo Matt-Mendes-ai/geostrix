@@ -119,10 +119,9 @@ function readWkbGeometry(dv, off) {
   const readCoord = () => {
     const x = dv.getFloat64(off, le); off += 8;
     const y = dv.getFloat64(off, le); off += 8;
-    let z = 0;
-    if (hasZ) { z = dv.getFloat64(off, le); off += 8; }
+    const z = hasZ ? dv.getFloat64(off, le) : undefined; if (hasZ) off += 8; // #4794 — a 2D vertex has no height, not 0
     if (hasM) off += 8;
-    return [x, y, z];
+    return hasZ ? [x, y, z] : [x, y];
   };
   const readRing = () => {
     const n = dv.getUint32(off, le); off += 4;
@@ -321,17 +320,25 @@ export function layerFromRows(tableName, cols, values, geomCol, epsg) {
   return { name: tableName, features, geomType: geomTypeSeen || "point", epsg, skippedCount };
 }
 
-// Mirrors shapefile.js's shapefileFeaturesToRows exactly — same flattening rule (first vertex ->
+// Mirrors shapefile.js's shapefileFeaturesToRows — same flattening rule (first vertex ->
 // x/y/z, last vertex of a multi-vertex geometry -> x2/y2/z2), so a .gpkg and a .zip shapefile import
 // through the identical downstream mapping/commit code with no format-specific special-casing.
+// TASKS.csv #4794 — z: the geometry's own height, else the table's (a 2D geometry, or a Z of 0 as in #4150); both, when they differ, with
+// the table's as z_table. A table with a height column under another name keeps it unshadowed; one with none reads z = 0, as a shapefile.
+const HEIGHT_COL = /^(z|elev|elevation|elev_m|elevation_m|rl|rl_m|utm_z|z_m|height|altitude|alt_ahd|alt_msl)$/i;
 export function gpkgFeaturesToRows({ features, geomType }) {
   const rows = features.map((f) => {
-    const [x, y, z] = f.geometry[0] || [];
-    const row = { ...f.attributes, x, y, z };
-    if (geomType !== "point" && f.geometry.length > 1) {
-      const [x2, y2, z2] = f.geometry[f.geometry.length - 1];
-      row.x2 = x2; row.y2 = y2; row.z2 = z2;
-    }
+    const row = { ...f.attributes };
+    const tableHeight = Object.keys(f.attributes).some((k) => HEIGHT_COL.test(k));
+    const put = ([x, y, z] = [], end) => {
+      row[`x${end}`] = x; row[`y${end}`] = y;
+      const key = `z${end}`, own = f.attributes[key];
+      if (!z && (tableHeight || own != null)) return;
+      if (own != null && own !== "" && Number(own) !== z && z) row[`${key}_table`] = own;
+      row[key] = z ?? 0;
+    };
+    put(f.geometry[0], "");
+    if (geomType !== "point" && f.geometry.length > 1) put(f.geometry[f.geometry.length - 1], "2");
     return row;
   });
   const headers = Array.from(rows.reduce((set, r) => { Object.keys(r).forEach((k) => set.add(k)); return set; }, new Set()));
