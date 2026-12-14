@@ -16673,5 +16673,6 @@
   "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً.",
   "· {n} flat omitted": "· استُبعد {n} أفقي",
   " Strike-parallel quadrant: {rows}.": " ربع موازٍ للمضرب: {rows}.",
-  "No layer depths: {n}.": "دون أعماق طبقات: {n}."
+  "No layer depths: {n}.": "دون أعماق طبقات: {n}.",
+  "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر."
 }

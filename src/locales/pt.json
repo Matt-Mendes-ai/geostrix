@@ -16673,5 +16673,6 @@
   "Walls cross the top or each other: use steeper walls.": "As paredes cruzam o topo ou umas às outras: use paredes mais íngremes.",
   "· {n} flat omitted": "· {n} horizontais excluídos",
   " Strike-parallel quadrant: {rows}.": " Quadrante paralelo à direção: {rows}.",
-  "No layer depths: {n}.": "Sem profundidades de camada: {n}."
+  "No layer depths: {n}.": "Sem profundidades de camada: {n}.",
+  "Unit {u}: read as metres.": "Unidade {u}: lida como metros."
 }

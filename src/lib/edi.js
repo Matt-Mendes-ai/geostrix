@@ -132,9 +132,12 @@ export function parseEdi(text, name = "file.edi") {
   }
   const lat = parseEdiCoord(head.LAT ?? meas.REFLAT), lon = parseEdiCoord(head.LONG ?? head.LON ?? meas.REFLONG);
   const elevRaw = head.ELEV ?? meas.REFELEV;
-  const elev = elevRaw != null && elevRaw !== "" && Number.isFinite(Number(elevRaw)) ? Number(elevRaw) : null;
+  // TASKS.csv #4953 — the elevation in metres: a file in feet put every point 3.3 times too high. elevUnits keeps what the file said
+  const elevUnits = String(head.UNITS || meas.UNITS || "M").trim(), feet = /^(f|ft|feet|foot)$/i.test(elevUnits);
+  if (!feet && !/^(m|meters?|metres?)$/i.test(elevUnits)) warnings.push(tr("Unit {u}: read as metres.", { u: elevUnits }));
+  const elev = elevRaw != null && elevRaw !== "" && Number.isFinite(Number(elevRaw)) ? (feet ? +(Number(elevRaw) * 0.3048).toFixed(4) : Number(elevRaw)) : null;
   const id = head.DATAID || keyValues(byName("=MTSECT")).SECTID || name.replace(/\.[^.]+$/, "");
-  return { id: String(id), prospect: head.PROSPECT || null, lat, lon, elev, elevUnits: head.UNITS || meas.UNITS || "M", freqs, z, fileRho, filePhs, units, unitsFrom, warnings };
+  return { id: String(id), prospect: head.PROSPECT || null, lat, lon, elev, elevUnits, freqs, z, fileRho, filePhs, units, unitsFrom, warnings };
 }
 
 // One parsed EDI -> its curves: { freqs, rho: { xy, yx, det }, phs: { xy, yx, det } } (phase folded into [0, 180))

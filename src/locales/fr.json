@@ -16673,5 +16673,6 @@
   "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides.",
   "· {n} flat omitted": "· {n} horizontaux exclus",
   " Strike-parallel quadrant: {rows}.": " Quadrant parallèle à la direction : {rows}.",
-  "No layer depths: {n}.": "Sans profondeurs de couche : {n}."
+  "No layer depths: {n}.": "Sans profondeurs de couche : {n}.",
+  "Unit {u}: read as metres.": "Unité {u} : lue en mètres."
 }
