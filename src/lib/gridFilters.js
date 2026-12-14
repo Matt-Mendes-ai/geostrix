@@ -281,10 +281,16 @@ export function applyGridFilter(grid, kind, opts = {}) {
     // horizontal gradients of the DETRENDED grid (a regional slope would otherwise bias every tilt value)
     const detrended = applyOperator(P, nx, ny, () => [1, 0], { keepLevel: false });
     const { gx, gy } = horizontalGradient(detrended, nx, ny, dx, dy);
+    // TASKS.csv #4942 (Codex audit 29, GS-294) — on an exact plane the detrended grid is roundoff (~1e-14), and the tilt's angle made full-range
+    // angles of it (five tilt-depth contacts on a 5 x 5 plane). A node whose gradient is under a millionth of the grid's largest value per cell
+    // (above Float32 roundoff) has no tilt; the analytic signal, an amplitude, is near zero there anyway and is kept.
+    let big = 0;
+    for (const v of grid.values) if (Number.isFinite(v) && Math.abs(v) > big) big = Math.abs(v);
+    const negligible = (1e-6 * big) / Math.min(dx, dy);
     const out = new Float64Array(nx * ny);
     for (let k = 0; k < out.length; k++) {
       const h = Math.hypot(gx[k], gy[k]);
-      out[k] = !Number.isFinite(z[k]) || !Number.isFinite(h) ? NaN : kind === "tilt" ? (Math.atan2(z[k], h) * 180) / Math.PI : Math.hypot(h, z[k]);
+      out[k] = !Number.isFinite(z[k]) || !Number.isFinite(h) ? NaN : kind === "tilt" ? (Math.hypot(h, z[k]) <= negligible ? NaN : (Math.atan2(z[k], h) * 180) / Math.PI) : Math.hypot(h, z[k]);
     }
     return { values: out };
   }
