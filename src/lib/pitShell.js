@@ -836,45 +836,51 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   // every shell is reported and valued on the ENTERED price's grid: its ore / waste decisions and cash per cell (#1609)
   const baseGrid = topRf === 1 ? top : buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: base, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground, fixed });
   const N = top.nx * top.ny * top.nz, slab = top.nx * top.ny;
-  const runs = [], order = []; // order: every mined cell once, in the order it is mined: pushback by pushback, top bench first
-  const cellRock = [], cellCash = [], cellOre = [], when = new Int32Array(N).fill(-1);
+  const runs = [], when = new Int32Array(N).fill(-1);
+  const shellCells = [], minedOf = []; // per factor: its mined cells, top bench first (#4875)
   const discount = Number.isFinite(discountPct) ? discountPct / 100 : null;
   list.forEach((rf, idx) => {
     const e = eco(rf);
     const grid = rf === topRf ? top : buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: e, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground, fixed });
-    if (!grid || grid.empty) { runs.push({ rf, cutoff: e.cutoff, blocks: 0, oreT: 0, wasteT: 0, rockT: 0, metalU: 0, meanGrade: null, money: 0, moneyBase: 0, stripRatio: null, maxDepth: 0, pushbackCells: 0, pushbackRockT: 0, positions: null, indices: null }); return; }
+    if (!grid || grid.empty) { shellCells.push([]); minedOf.push(new Uint8Array(N)); runs.push({ rf, cutoff: e.cutoff, blocks: 0, oreT: 0, wasteT: 0, rockT: 0, metalU: 0, meanGrade: null, money: 0, moneyBase: 0, stripRatio: null, maxDepth: 0, pushbackCells: 0, pushbackRockT: 0, positions: null, indices: null }); return; }
     const solve = solvePit(grid, inputs.slopeDeg, { onProgress: (phases) => onProgress?.({ idx, of: list.length, rf, phases }), sectorSlopes: inputs.sectorSlopes, upper: inputs.upperSlope || null /* #2439 */ }); // #1881
     const summary = pitSummary(baseGrid, solve.mined), moneyBase = summary.money; // tonnes, grade and value at the entered price
     const moneyScaled = pitSummary(grid, solve.mined).money; // what the solver optimized: the scaled price
     // the pushback: this shell's cells not yet mined by a smaller one, top bench down
-    const pushback = [];
-    for (let k = grid.nz - 1; k >= 0; k--) for (let c = 0; c < slab; c++) { const q = k * slab + c; if (solve.mined[q] && when[q] < 0) { when[q] = idx; pushback.push(q); } }
+    const pushback = [], mine = [];
+    for (let k = grid.nz - 1; k >= 0; k--) for (let c = 0; c < slab; c++) { const q = k * slab + c; if (!solve.mined[q]) continue; mine.push(q); if (when[q] < 0) { when[q] = idx; pushback.push(q); } }
+    shellCells.push(mine); minedOf.push(solve.mined);
     let pbRock = 0;
-    pushback.forEach((q) => { order.push(q); cellRock.push(baseGrid.rockT[q]); cellOre.push(baseGrid.oreT[q]); cellCash.push(baseGrid.value[q]); pbRock += baseGrid.rockT[q]; });
+    pushback.forEach((q) => { pbRock += baseGrid.rockT[q]; });
     const surf = summary.blocks ? pitSurface(grid, solve.mined) : null;
     runs.push({ rf, cutoff: e.cutoff, ...summary, moneyBase, moneyScaled, pushbackRockT: pbRock, pushbackCells: pushback.length, maxDepth: surf?.maxDepth ?? 0, touchesBase: !!surf?.touchesBase, touchesEdge: !!surf?.touchesEdge, positions: surf?.positions ?? null, indices: surf?.indices ?? null });
   });
-  // the schedule
-  const yearly = [];
+  // TASKS.csv #4875 (Codex audit 25, GS-227) — shells need not nest: with ore denser than waste a block ore at a higher price weighs more and
+  // can stop paying, so a larger factor takes less. Each shell is scheduled from its OWN blocks: as pushbacks through the smaller shells it
+  // wholly holds (top bench first in each), and never with blocks it does not take (an empty shell had a smaller one's cash and years)
+  let yearly = [];
   if (rate > 0) {
-    let cum = 0, counted = 0, pb = 0;
-    const npvAt = new Float64Array(runs.length), undAt = new Float64Array(runs.length), yearsAt = new Float64Array(runs.length);
-    const boundary = runs.map((r) => (counted += r.pushbackCells || 0));
-    for (let i = 0; i < order.length; i++) {
-      while (pb < runs.length && i >= boundary[pb]) pb++;
-      const t = (cum + cellRock[i] / 2) / rate; // years from the start to the middle of this cell
-      cum += cellRock[i];
-      const cash = cellCash[i], disc = discount != null ? cash / Math.pow(1 + discount, t) : cash;
-      for (let j = pb; j < runs.length; j++) { npvAt[j] += disc; undAt[j] += cash; }
-      yearsAt[pb] = cum / rate;
-      const y = Math.max(0, Math.floor(cum / rate - 1e-9)); // never below year 1: a first cell holding a sliver of rock under an interpolated ground (#1850)
-      while (yearly.length <= y) yearly.push({ year: yearly.length + 1, rockT: 0, oreT: 0, cash: 0 });
-      yearly[y].rockT += cellRock[i]; yearly[y].oreT += cellOre[i]; yearly[y].cash += cash;
-    }
-    let lastYears = 0;
-    runs.forEach((r, j) => { if (r.pushbackCells) lastYears = yearsAt[j]; r.years = lastYears; r.npv = discount != null ? npvAt[j] : null; r.undiscounted = undAt[j]; });
+    const taken = new Uint8Array(N);
+    runs.forEach((r, j) => {
+      taken.fill(0);
+      const order = [];
+      for (let i = 0; i <= j; i++) if (shellCells[i].every((q) => minedOf[j][q])) for (const q of shellCells[i]) if (!taken[q]) { taken[q] = 1; order.push(q); }
+      let cum = 0, npv = 0, undiscounted = 0;
+      const years = [];
+      for (const q of order) {
+        const rock = baseGrid.rockT[q], t = (cum + rock / 2) / rate; // years from the start to the middle of this cell
+        cum += rock;
+        const cash = baseGrid.value[q];
+        npv += discount != null ? cash / Math.pow(1 + discount, t) : cash; undiscounted += cash;
+        const y = Math.max(0, Math.floor(cum / rate - 1e-9)); // never below year 1: a first cell holding a sliver of rock under an interpolated ground (#1850)
+        while (years.length <= y) years.push({ year: years.length + 1, rockT: 0, oreT: 0, cash: 0 });
+        years[y].rockT += rock; years[y].oreT += baseGrid.oreT[q]; years[y].cash += cash;
+      }
+      r.years = cum / rate; r.npv = discount != null ? npv : null; r.undiscounted = undiscounted;
+      if (order.length) yearly = years; // the year-by-year rows are the largest factor's pit
+    });
   }
   let bestNpv = -1, bestMoney = -1;
-  runs.forEach((r, j) => { if (r.npv != null && (bestNpv < 0 || r.npv > runs[bestNpv].npv)) bestNpv = j; if (bestMoney < 0 || r.moneyBase > runs[bestMoney].moneyBase) bestMoney = j; });
+  runs.forEach((r, j) => { if (r.blocks && r.npv != null && (bestNpv < 0 || r.npv > runs[bestNpv].npv)) bestNpv = j; if (bestMoney < 0 || r.moneyBase > runs[bestMoney].moneyBase) bestMoney = j; });
   return { runs, yearly, cell: [top.dx, top.dy, top.dz], grid: [top.nx, top.ny, top.nz], groundSource: groundAt ? "terrain" : fromCollars ? "collars" : "model top", coarsened: top.coarsened, topAssumed: top.topAssumed / slab, cutoffBase: base.cutoff, metalUnit: base.metalUnit, metalFactor: base.metalFactor, byMetalUnit: base.by?.metalUnit ?? null, byMetalFactor: base.by?.metalFactor ?? null /* #1917 */, bestNpv, bestMoney, rate, discountPct };
 }
