@@ -8,11 +8,17 @@ import { checkProjectFile } from "./projectFileCheck.js";
 import { withoutBadCounts } from "./storedCounts.js";
 
 // The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
-// TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is
+// TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is.
+// #4813 — in the browser "aside" is another key: it used to delete the only copy. With no room for a second one the first stays where it is
 async function autosaveQuarantine(opts) {
   if (window.desktop?.autosaveQuarantine) return window.desktop.autosaveQuarantine(opts);
-  try { if (opts?.keep) localStorage.setItem(`${AUTOSAVE_KEY}-kept`, localStorage.getItem(AUTOSAVE_KEY)); else localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
-  return { ok: false };
+  try {
+    const text = localStorage.getItem(AUTOSAVE_KEY), key = `${AUTOSAVE_KEY}-unreadable-${new Date().toISOString()}`;
+    if (text == null) return { ok: false };
+    localStorage.setItem(key, text);
+    if (!opts?.keep) localStorage.removeItem(AUTOSAVE_KEY);
+    return { ok: true, unreadable: `localStorage["${key}"]` };
+  } catch (err) { return { ok: false, error: err.message }; }
 }
 async function autosaveRead() {
   if (window.desktop) return window.desktop.autosaveRead();
