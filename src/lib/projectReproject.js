@@ -23,6 +23,8 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 export { movePlan } from "./planKept.js"; // TASKS.csv #4670 — for the store's two reprojections, loaded with them (not in the startup bundle)
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
+import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
+
 const DEG = 180 / Math.PI;
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
@@ -201,6 +203,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     });
     count("surfaces", f.generatedSurfaces.length);
   }
+
+  // ---- design linework and explicit-surface inputs (reprojectDesign.js: #4688, #4689) ----
+  const d = moveDesignsAndPicks(live, f, T);
+  Object.assign(f, d.fields);
+  for (const [k, n] of d.counts) count(k, n);
+  if (d.worst.off > 0.5) notes.push(tr("Design line {name}: up to {m} m off its ground position.", { name: d.worst.name, m: d.worst.off.toFixed(1) }));
 
   // ---- voxel models: cell centres (cells stay axis-aligned — see the note) ----
   if (live.voxelModels?.length) {
