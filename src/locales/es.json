@@ -2709,7 +2709,6 @@
   "Forward model the geology": "Modelado directo de la geología",
   "iteration {iter} of {maxIter}": "iteración {iter} de {maxIter}",
   "Misfit {v}× the target": "Desajuste {v}× el objetivo",
-  "Cancelled — the worker process was stopped and its memory released.": "Cancelado — el proceso de trabajo se detuvo y su memoria se liberó.",
   "Geology model against the data": "Modelo geológico contra los datos",
   "Forward model result": "Resultado del modelo directo",
   "RMS about the mean {v} {unit}; after the plate and a base level of {v2} {unit}: {v3} {unit} ({plateCells} cells). Nearer zero: this body explains more.": "RMS respecto de la media {v} {unit}; tras la placa y un nivel base de {v2} {unit}: {v3} {unit} ({plateCells} celdas). Más cerca de cero: este cuerpo explica más.",
@@ -9978,7 +9977,7 @@
   "SI 3: magnetic sphere (dipole)": "IE 3: esfera magnética (dipolo)",
   "Structural index": "Índice estructural",
   "The job failed.": "El trabajo falló.",
-  "This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.": "Este motor Python es anterior a la aplicación: reinicie GeoStrix para que inicie el motor que vino con ella.",
+  "This Python engine is older than the app: restart GeoStrix.": "Este motor de Python es anterior a la aplicación: reinicia GeoStrix.",
   "Window (m)": "Ventana (m)",
   "Working…": "Procesando…",
   "{n} reading(s) have no elevation: all are taken at one height.": "{n} lectura(s) sin elevación: todas se toman a una misma altura.",
@@ -16673,5 +16672,8 @@
   "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas.",
   "· {n} flat omitted": "· {n} horizontales excluidos",
   " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}.",
-  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} comparte paquete con {above}. Marque una discordancia entre ellas o elija otra unidad."
+  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} comparte paquete con {above}. Marque una discordancia entre ellas o elija otra unidad.",
+  "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "\"{name}\" se quitó o se volvió a importar durante la inversión: su sección no se guardó.",
+  "Invalid result: column {column}, row {row}.": "Resultado de inversión no válido: columna {column}, fila {row}.",
+  "Engine: unreadable reply.": "El motor envió una respuesta ilegible."
 }

@@ -36,7 +36,7 @@ test("the app: Euler in the grid filters, equivalent sources on each survey, one
   const d = read("src/lib/desktopJobs.js"), r = read("src/modules/RasterModule.jsx"), g = read("src/modules/GeophysicsModule.jsx"), box = read("src/components/EqsGridBox.jsx");
   // #1986: one runner for the job kinds (pfields, em1d)
   assert.match(d, /export const runPfieldsJob = \(request, opts\) => runSidecarJobKind\("pfields", request, opts\);/);
-  assert.match(d, /async function runSidecarJobKind\(kind, request, \{ signal = null, onProgress = null \} = \{\}\) \{\n  const start = await startSidecarJob\(kind, request\);/);
+  assert.match(d, /async function runSidecarJobKind\(kind, request, \{ signal = null, onProgress = null \} = \{\}\) \{\n  const stopped = [^\n]*\n  if \(signal\?\.aborted\) return stopped\(\);\n  const start = await startSidecarJob\(kind, request\);/);
   assert.ok(r.includes('<option value="euler">'));
   assert.match(r, /runPfieldsJob\(\{ op: "euler", nx: g\.nx, ny: g\.ny, dx: g\.dx, dy: g\.dy, x0: g\.x0, yTop: g\.yTop, values: g\.values, structural_index: Number\(filt\.si\), window: win, observation_elevation: 0 \}/);
   assert.match(r, /placeEulerSolutions\(d, \{ levelM, groundAt: terrain \?/); // #2553: the grid's level first, the terrain for draped grids

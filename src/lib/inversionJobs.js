@@ -4,9 +4,11 @@
 // collect the result or offer Cancel (software-design review, #321). Here it survives any UI change, and it
 // drives the status bar's progress chip through the store's stable setter.
 import { landed } from "./projectJobs.js"; // TASKS.csv #3953
+import { t as tr } from "./i18n.js";
 import { sidecarStartPotentialJob, sidecarStartDcipJob, sidecarStartDcip3dJob, sidecarJobStatus, sidecarJobResult, sidecarCancelJob, abandonSidecarJob, cancelNote, JOB_POLL_MAX_MISSES } from "./desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 
 let current = null; // { id, request, meta, status, result, error, onDone }
+let starting = false; // #4815 — a start the engine hasn't answered yet holds the slot too
 const listeners = new Set();
 const emit = () => listeners.forEach((fn) => fn(current));
 
@@ -23,12 +25,18 @@ export const currentInversionJob = () => current;
 // startJob: the store's startProjectJob (TASKS.csv #3953) — the run belongs to the project it started in: onDone runs only when that project is shown
 // (at once, or when its tab is shown again), and closing that project cancels the run in the engine.
 export async function startInversionJob(request, meta, { setTaskProgress, onDone, kind = "potential", startJob = null }) {
-  if (current && current.status?.state === "running") return { ok: false, error: "An inversion is already running." };
-  const res = await (kind === "dcip2d" ? sidecarStartDcipJob(request) : kind === "dcip3d" ? sidecarStartDcip3dJob(request) : sidecarStartPotentialJob(request));
+  if (starting || current?.status?.state === "running") return { ok: false, error: "An inversion is already running." };
+  // TASKS.csv #4815 — registered BEFORE the engine is asked: after its reply the shown project may be another one
+  let own = null, res;
+  const projectJob = startJob?.({ label: meta?.label || "Inversion", cancel: () => { if (current === own && own?.status?.state === "running") sidecarCancelJob(own.id); } }) || null; // #3953
+  starting = true;
+  try { res = await (kind === "dcip2d" ? sidecarStartDcipJob(request) : kind === "dcip3d" ? sidecarStartDcip3dJob(request) : sidecarStartPotentialJob(request)); }
+  finally { starting = false; if (!res?.ok) projectJob?.end(); }
   if (!res.ok) return res;
+  if (projectJob?.gone) { await abandonSidecarJob(res.data.id); return { ok: false, cancelled: true, error: tr("Cancelled.") }; } // its project went meanwhile
   current = { id: res.data.id, request, meta, plan: res.data.plan, status: { state: "running", progress: { stage: "starting" }, history: [] }, result: null, error: null, startedAt: Date.now() };
-  const own = current;
-  current.projectJob = startJob?.({ label: meta?.label || "Inversion", cancel: () => { if (current === own && own.status?.state === "running") sidecarCancelJob(own.id); } }) || null; // #3953
+  own = current;
+  current.projectJob = projectJob;
   emit();
   poll(current, setTaskProgress, onDone);
   return { ok: true, id: current.id };
@@ -44,7 +52,13 @@ const STAGE_TEXT = {
   iterating: "Iterating", forward: "Forward modelling", dc: "Resistivity", ip: "Chargeability",
 };
 
+// TASKS.csv #4820 — whatever goes wrong while following the job, the run ends as failed and says why
 async function poll(job, setTaskProgress, onDone) {
+  try { await follow(job, setTaskProgress, onDone); }
+  catch (e) { job.status = { ...job.status, state: "failed" }; job.error = e.message; setTaskProgress?.(null); job.projectJob?.end(); emit(); }
+}
+
+async function follow(job, setTaskProgress, onDone) {
   let misses = 0;
   while (current === job) {
     const st = await sidecarJobStatus(job.id);
@@ -55,11 +69,13 @@ async function poll(job, setTaskProgress, onDone) {
         const c = await abandonSidecarJob(job.id);
         job.status = { ...job.status, state: "failed" };
         job.error = `Lost contact with the Python engine (${misses} status checks in a row failed: ${st.error})${cancelNote(c)}`;
+        job.projectJob?.end(); // TASKS.csv #4821 — given up on: closing the project has nothing to cancel
         setTaskProgress?.(null); emit(); return;
       }
     } else {
       misses = 0;
-      job.status = st.data;
+      // TASKS.csv #4817 — running until its result is here: 'done' alone let a second start take the slot and this result was dropped
+      job.status = st.data.state === "done" ? { ...st.data, state: "running" } : st.data;
       const p = st.data.progress || {};
       // Real progress only (UX review): an iteration count and misfit, never an invented percentage.
       const stage = STAGE_TEXT[p.stage] || "Working";
@@ -74,10 +90,11 @@ async function poll(job, setTaskProgress, onDone) {
         if (st.data.state === "done") {
           const r = await sidecarJobResult(job.id);
           if (current !== job) return;
+          job.status = st.data;
           // TASKS.csv #3953 — into its own project: shown, at once; in another tab, when that tab is shown (a newer run may have started by then); closed, never
           if (r.ok && job.projectJob && !(await landed(job.projectJob))) { job.status = { ...job.status, state: "cancelled" }; emit(); return; }
           if (r.ok) { job.result = r.data; try { onDone?.(r.data, job); } catch (e) { job.error = `Result could not be added: ${e.message}`; } }
-          else job.error = r.error;
+          else { job.status = { ...job.status, state: "failed" }; job.error = r.error; } // #4820
         } else if (st.data.state === "failed") {
           job.error = st.data.error || "The job failed.";
         }

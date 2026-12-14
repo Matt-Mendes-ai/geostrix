@@ -2709,7 +2709,6 @@
   "Forward model the geology": "نمذجة الجيولوجيا أماميًا",
   "iteration {iter} of {maxIter}": "التكرار {iter} من {maxIter}",
   "Misfit {v}× the target": "عدم المطابقة {v}× الهدف",
-  "Cancelled — the worker process was stopped and its memory released.": "أُلغي — أُوقفت عملية العامل وحُررت ذاكرتها.",
   "Geology model against the data": "النموذج الجيولوجي مقابل البيانات",
   "Forward model result": "نتيجة النمذجة الأمامية",
   "RMS about the mean {v} {unit}; after the plate and a base level of {v2} {unit}: {v3} {unit} ({plateCells} cells). Nearer zero: this body explains more.": "RMS حول المتوسط {v} {unit}؛ بعد الصفيحة ومستوى أساس قدره {v2} {unit}: {v3} {unit} ({plateCells} خلية). كلما اقترب من الصفر فسّر هذا الجسم أكثر.",
@@ -9978,7 +9977,7 @@
   "SI 3: magnetic sphere (dipole)": "م ب 3: كرة مغناطيسية (ثنائي قطب)",
   "Structural index": "المؤشر البنيوي",
   "The job failed.": "فشلت المهمة.",
-  "This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.": "محرك بايثون هذا أقدم من التطبيق: أعد تشغيل GeoStrix ليبدأ المحرك المرافق له.",
+  "This Python engine is older than the app: restart GeoStrix.": "محرك Python هذا أقدم من التطبيق: أعد تشغيل GeoStrix.",
   "Window (m)": "النافذة (م)",
   "Working…": "جارٍ العمل…",
   "{n} reading(s) have no elevation: all are taken at one height.": "{n} قراءة بلا ارتفاع: تُؤخذ كلها على ارتفاع واحد.",
@@ -16673,5 +16672,8 @@
   "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً.",
   "· {n} flat omitted": "· استُبعد {n} أفقي",
   " Strike-parallel quadrant: {rows}.": " ربع موازٍ للمضرب: {rows}.",
-  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} في نفس الحزمة مع {above}. ضع علامة عدم توافق بينهما أو اختر وحدة أخرى."
+  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} في نفس الحزمة مع {above}. ضع علامة عدم توافق بينهما أو اختر وحدة أخرى.",
+  "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "أُزيل \"{name}\" أو أُعيد استيراده أثناء الانقلاب: لم يُحفظ مقطعه.",
+  "Invalid result: column {column}, row {row}.": "نتيجة انقلاب غير صالحة: العمود {column}، الصف {row}.",
+  "Engine: unreadable reply.": "أرسل المحرك ردًا غير مقروء."
 }
