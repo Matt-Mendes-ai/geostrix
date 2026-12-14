@@ -51,7 +51,7 @@ test("#4659 every reader and writer passes the open project's key, and the store
   assert.match(vg, /sendFlatSearchToEstimation\(kept\.projectKey, /);
   assert.match(vg, /rememberAnisotropy\(kept\.projectKey, /);
   assert.match(shell, /anisotropyFor\(getProjectToken\(\)\.key, numericSymbol\)/);
-  assert.match(store, /\{ jobsRef\.current\.projectClosed\(key, reason\); forgetEstimates\(key\); \}/);
+  assert.match(store, /\{ jobsRef\.current\.projectClosed\(key, reason\); forgetEstimates\(key\); planKeptModule\(\)\.then\(\(m\) => m\.forgetPlan\(key\)\); \}/); // forgetPlan: #4670
 });
 
 test("#4659 a reprojection gives the same project a new key: its settings move, without the typed grid origin when the coordinates changed", () => {

@@ -89,7 +89,7 @@ const readoutNumber = (v) => v.toLocaleString(undefined, { maximumSignificantDig
 const cursorValueText = (rasters, c) => { const t = topRasterValueAt(rasters, c.x, c.y); return t ? `  ·  ${t.name.length > 28 ? `…${t.name.slice(-27)}` : t.name}: ${readoutNumber(t.value)}${t.unit ? ` ${t.unit}` : ""}` : ""; };
 export default function MapsPlanView() {
   const { voxelModels = [], generatedSurfaces = [], rasters = [], terrain, mapLayers = [], boundaries = [], collars: allCollars = [], surfaceSamples = [], surfaceElements = [] /* #3883 (#3830) */, assays = [], assayElements = [], layers = {}, customLayers = [], project, survey = [], desurveyMethod, addLayoutImage, goToModule, mapLayoutPagesElements /* #3491 */, setNotices /* #3491 */, addBoundary, updateRaster, updateTerrain, geophysSurveys, getProjectToken /* #4660 */ } = useStore(); // updateRaster, updateTerrain: #3463 // addBoundary: #3342 // addLayoutImage / goToModule: #3194 // assays: #2459; layers, customLayers: #2658; project: #2128; survey, desurveyMethod: #2991 (a coded RL figure)
-  const scope = planScope(project, allCollars); // TASKS.csv #3604 — the set-up kept for the session
+  const scope = planScope(getProjectToken?.().key); // TASKS.csv #3604 — the set-up kept for the session; by the project's key since #4670
   // TASKS.csv #3605 — the plan follows the holes checked in the 3D View (a switch below says so and shows them all)
   const vis = useHoleVisibility(), hiddenN = hiddenIn(allCollars, vis), [onlyChecked, setOnlyChecked] = useKept(scope, "onlyChecked", true);
   const collars = useMemo(() => (onlyChecked ? checkedOnly(allCollars, vis) : allCollars), [allCollars, vis, onlyChecked]);

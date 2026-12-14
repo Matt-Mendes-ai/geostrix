@@ -10,8 +10,8 @@ import { filterHoles, filterSuggestion, plannedAsCollars, drillPlanPlanned, trac
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
-test("#3604: the plan's choices are kept per project for the session (keyed by name and collar count)", () => {
-  const a = planScope({ name: "Macpass" }, new Array(559)), b = planScope({ name: "Macpass" }, new Array(560));
+test("#3604: the plan's choices are kept per project for the session (keyed by the project's key since #4670)", () => {
+  const a = planScope("project-key-1"), b = planScope("project-key-2");
   assert.notEqual(a, b);
   keptSet(a, "colourBy", "f:prospect");
   assert.equal(keptGet(a, "colourBy"), "f:prospect");

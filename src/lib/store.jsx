@@ -27,6 +27,7 @@ import { cappedNotice, capRemovedMapLayers, vertexCount, BIG_VERTICES } from "./
 import { capUndoTables, tableCapNotice } from "./undoTableCap.js"; // TASKS.csv #2894
 import { pageAfterUndo, creditIntoSteps, isQuietRefresh } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
 import { forgetEstimates, moveEstimates } from "./estimateMemory.js"; // TASKS.csv #4659
+const planKeptModule = () => import("./planKept.js"); // TASKS.csv #4670 — the Maps plan's set-up by project key; on demand, not in the startup bundle
 import { createProjectJobs, newProjectKey, syncTabKeys } from "./projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into its own project
 import { calcUndoToken, applyCalcUndo } from "./calcUndo.js"; // TASKS.csv #3110
 import { rowsOf, isTable } from "./rowTable.js"; import { publishedLayers, internalLayers, elementsWithValuesOf } from "./tableFields.js"; // TASKS.csv #3424 — the store adapter
@@ -1125,9 +1126,11 @@ export function StoreProvider({ children }) {
       fields.rasters = await reprojectRasterImages(fields.rasters || live.rasters, fromEpsg, toEpsg, opts.onProgress);
       report.counts.rasters = fields.rasters.length;
     }
+    const plan = await planKeptModule(); // loaded before the key changes, so the move below is not raced by the close of the old key
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...fields }); // TASKS.csv #3493 — the moved fields as they are (was a write to columns and a read back of the whole project)
     moveEstimates(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4659
+    plan.movePlan(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4670: without the view
     setActiveTabDirty(true); // after the load (which marks a loaded project clean): this one has changed
     clearUndoHistory();
     return report;
@@ -1177,9 +1180,11 @@ export function StoreProvider({ children }) {
       const [moved] = await reprojectRasterImages([r], fromEpsg, toEpsg);
       changed.rasters = changed.rasters.map((x) => (x.id === target.id ? moved : x));
     }
+    const plan = await planKeptModule();
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...changed }); // TASKS.csv #3493 — as reprojectProjectTo
     moveEstimates(keyBefore, projectKeyRef.current); // #4659
+    plan.movePlan(keyBefore, projectKeyRef.current); // #4670
     setActiveTabDirty(true);
     clearUndoHistory();
     return report;
@@ -1634,7 +1639,7 @@ export function StoreProvider({ children }) {
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.
   useLayoutEffect(() => {
-    for (const { key, reason } of syncTabKeys(tabKeysRef.current, workspaceTabs.map((t) => t.id), activeTabId, projectKeyRef.current)) { jobsRef.current.projectClosed(key, reason); forgetEstimates(key); } // #4659: its remembered estimation settings go too
+    for (const { key, reason } of syncTabKeys(tabKeysRef.current, workspaceTabs.map((t) => t.id), activeTabId, projectKeyRef.current)) { jobsRef.current.projectClosed(key, reason); forgetEstimates(key); planKeptModule().then((m) => m.forgetPlan(key)); } // #4659: its remembered estimation settings go too; #4670: its Maps plan set-up
     const w = tabSyncWaitersRef.current; tabSyncWaitersRef.current = []; for (const f of w) f();
     jobsRef.current.projectShown(projectKeyRef.current);
   });
