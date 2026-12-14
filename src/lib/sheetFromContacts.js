@@ -9,11 +9,12 @@ const segDist = (x, y, a, b) => {
   const t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;
   return Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy));
 };
-// the distance from (x, y) to a polygon's rings (0 inside)
+// the distance from (x, y) to a polygon's rings (0 inside). TASKS.csv #4791 — every edge, the closing one (last -> first) included: a ring
+// stored without its first vertex repeated lost that edge (a repeated vertex only adds a zero-length one)
 export function distToRings(x, y, rings) {
   if (pointInRings([x, y], rings)) return 0;
   let d = Infinity;
-  for (const r of rings || []) for (let i = 1; i < r.length; i++) d = Math.min(d, segDist(x, y, r[i - 1], r[i]));
+  for (const r of rings || []) for (let i = 0, j = r.length - 1; i < r.length; j = i++) d = Math.min(d, segDist(x, y, r[j], r[i]));
   return d;
 }
 

@@ -11,6 +11,7 @@ import { azimuthToGridOffset, loadIgrf, wrap360 } from "../lib/azimuthRef.js";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { pickDepthCheck, nearbyOutcropRefs, outcropRefOf } from "../lib/coreCalcPick.js"; // TASKS.csv #4784; reference ids: #4785
 
 // User request: "we need to find a way to calculate the beta angle for non-oriented drilling based on
 // field structural measurements." Core-logging reality: alpha (the acute angle between the core axis
@@ -56,7 +57,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     let dipDirDeg = raw, extra = {};
     if (newRefNorth.ref !== "grid") {
       const c = collars.find((x) => x.hole_id === holeId);
-      if (!c) { setNewRefMsg(tr("Pick a hole above first — a true / magnetic bearing is converted to grid north at its collar.")); return; }
+      if (!c) { setNewRefMsg(tr("Pick a hole first: true or magnetic bearings turn to grid north at its collar.")); return; }
       if (newRefNorth.ref === "magnetic" && !newRefNorth.date) { setNewRefMsg(tr("Enter the date the reference was measured (the declination depends on it).")); return; }
       // TASKS.csv #2231 (review #2174, WA gold) — with the CRS not set the placeholder EPSG:3156 was used, so a WA bearing was turned by a
       // northern-BC convergence / declination. No conversion without a real CRS: said, nothing saved.
@@ -95,17 +96,13 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
 
   // TASKS.csv #428 — outcrop measurements (Geophysics > Surface structures) near the chosen collar can
   // be the calibration reference directly: the 10 nearest within 1 km, nearest first.
-  const nearbyOutcrop = useMemo(() => {
-    const c = collars.find((x) => x.hole_id === holeId);
-    if (!c) return [];
-    return outcropMeasurements.map((m) => ({ ...m, dist: Math.hypot(m.x - c.x, m.y - c.y) }))
-      .filter((m) => Number.isFinite(m.dist) && m.dist <= 1000 && Number.isFinite(m.dip) && Number.isFinite(m.dipDir))
-      .sort((a, b) => a.dist - b.dist).slice(0, 10);
-  }, [collars, holeId, outcropMeasurements]);
+  // TASKS.csv #4785 — each named by its place in the whole list ('oc:<index>'), so a change of hole keeps the selection on the reading whose
+  // angles are in the fields (it stays listed, with its distance from the new hole)
+  const nearbyOutcrop = useMemo(() => nearbyOutcropRefs(outcropMeasurements, collars.find((x) => x.hole_id === holeId), selectedRefId), [collars, holeId, outcropMeasurements, selectedRefId]);
   const pickRef = (id) => {
     setSelectedRefId(id);
     if (id.startsWith("oc:")) {
-      const m = nearbyOutcrop[Number(id.slice(3))];
+      const m = outcropRefOf(outcropMeasurements, id);
       if (m) { setKnownDipDir(String(m.dipDir)); setKnownDip(String(m.dip)); }
       return;
     }
@@ -137,15 +134,17 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     return { ...res, dipNote, holeAz: azN, holeDip: Math.abs(dipN) };
   }, [azimuth, dip, knownDipDir, knownDip, refAlpha, refBeta, unkAlpha, unkBeta]);
 
-  const canSave = result && !result.error && holeId && depth !== "" && !isNaN(Number(depth));
+  const depthCheck = pickDepthCheck(depth, collars.find((x) => x.hole_id === holeId)); // #4784 — in the hole: not negative, not past its length
+  const canSave = result && !result.error && holeId && depthCheck.ok;
   const save = () => {
     if (!canSave) return;
     // TASKS.csv #429 — keep how this orientation was obtained on the pick itself: the raw measurements,
     // the calibration and its QC, so a later reviewer can redo or distrust it (they used to be dropped).
-    const refName = selectedRefId.startsWith("oc:") ? "outcrop measurement"
+    const oc = outcropRefOf(outcropMeasurements, selectedRefId); // #4785 — which reading, on the pick
+    const refName = oc ? `outcrop measurement at ${Math.round(oc.x)} E, ${Math.round(oc.y)} N`
       : (fieldStructuralRefs.find((r) => r.id === selectedRefId)?.label || "ad hoc reference");
     onSaveStructurePick({
-      hole_id: holeId, depth: Number(depth), value: unkLabel || "(unnamed)",
+      hole_id: holeId, depth: depthCheck.depth, value: unkLabel || "(unnamed)",
       dip: Number(result.dipDeg.toFixed(2)), azimuth: roundAzimuth(result.dipDirDeg),
       alpha: Number(unkAlpha), beta_scribed: Number(unkBeta),
       ref_dipdir: Number(knownDipDir), ref_dip: Number(knownDip), ref_alpha: Number(refAlpha), ref_beta_scribed: Number(refBeta),
@@ -180,6 +179,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
               <NumberInput allowEmpty placeholder={tr("Hole azimuth (°)")} value={azimuth === "" ? null : azimuth} onChange={(v) => { const s = v == null ? "" : String(v); setAzimuth(s); }} style={numFill} wrapStyle={numWrap} />
               <NumberInput allowEmpty placeholder={tr("Hole dip below horiz. (0-90°)")} value={dip === "" ? null : dip} onChange={(v) => { const s = v == null ? "" : String(v); setDip(s); }} style={numFill} wrapStyle={numWrap} />
             </div>
+            {holeId && (depthCheck.error || depthCheck.note) && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: depthCheck.error ? "var(--color-danger-solid)" : "var(--color-text-muted)", marginTop: 4 }}>{depthCheck.error || depthCheck.note}</div>}{/* #4784 */}
             {holeNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 4 }}>{holeNote}</div>}
             {leftOut > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr(leftOut === 1 ? "1 collar with no survey and no azimuth / dip is not listed: use Manual entry for it." : "{n} collars with no survey and no azimuth / dip are not listed: use Manual entry for them.", { n: leftOut.toLocaleString() })}</div>}
             {/* TASKS.csv #497 — the bottom/top-of-hole toggle changed nothing (proved in test/core.test.mjs), so it is a note now */}
@@ -190,7 +190,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
               <select aria-label={tr("Calibration set")} value={selectedRefId} onChange={(e) => pickRef(e.target.value)} style={sel}>
                 <option value="">{tr("Ad hoc (enter below)")}</option>
                 {fieldStructuralRefs.length > 0 && <optgroup label={tr("Saved field references")}>{fieldStructuralRefs.map((r) => <option key={r.id} value={r.id}>{r.label || tr("(unlabeled)")} — {r.dipDirDeg}°/{r.dipDeg}°</option>)}</optgroup>}
-                {nearbyOutcrop.length > 0 && <optgroup label={tr("Outcrop measurements near {holeId}", { holeId })}>{nearbyOutcrop.map((m, i) => <option key={i} value={`oc:${i}`}>{tr("{v} — {v2}°/{v3}° ({v4} m away)", { v: m.cls || tr("structure"), v2: Math.round(m.dipDir), v3: Math.round(m.dip), v4: Math.round(m.dist) })}</option>)}</optgroup>}
+                {nearbyOutcrop.length > 0 && <optgroup label={tr("Outcrop measurements near {holeId}", { holeId })}>{nearbyOutcrop.map((m) => <option key={m.id} value={m.id}>{tr("{v} — {v2}°/{v3}° ({v4} m away)", { v: m.cls || tr("structure"), v2: Math.round(m.dipDir), v3: Math.round(m.dip), v4: Math.round(m.dist) })}</option>)}</optgroup>}
               </select>
             </div>
             <div style={row}>

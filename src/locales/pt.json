@@ -3948,7 +3948,7 @@
   "Hard (exact) — click to make soft": "Rígida (exata) — clique para tornar suave",
   "In the set being edited — click to remove": "No conjunto em edição — clique para remover",
   "Not in the set being edited — click to add": "Fora do conjunto em edição — clique para adicionar",
-  "Pick a hole above first — a true / magnetic bearing is converted to grid north at its collar.": "Escolha antes um furo acima — um rumo verdadeiro / magnético é convertido para norte de quadrícula na boca dele.",
+  "Pick a hole first: true or magnetic bearings turn to grid north at its collar.": "Escolha primeiro um furo: rumos verdadeiros ou magnéticos passam ao norte de quadrícula no seu colar.",
   "Enter the date the reference was measured (the declination depends on it).": "Insira a data em que a referência foi medida (a declinação depende dela).",
   "Couldn't convert to grid north here (no project CRS, or a date outside IGRF's range).": "Não foi possível converter para norte de quadrícula aqui (sem SRC do projeto, ou uma data fora da faixa do IGRF).",
   "Saved at {dipDirDeg}° grid ({raw}° {azimuthRef} {v} at {holeId}).": "Salvo a {dipDirDeg}° de quadrícula ({raw}° {azimuthRef} {v} em {holeId}).",
@@ -11419,7 +11419,7 @@
   "every medium": "todos os meios",
   "Added polygon {unit} ({ha} ha) to \"{layer}\".": "Polígono {unit} ({ha} ha) adicionado a \"{layer}\".",
   "Use the drillholes' logged contacts ({n} of the {m} holes have a lithology log)": "Usar os contatos descritos nos furos ({n} dos {m} furos têm descrição litológica)",
-  "No unit is in the stratigraphic role: a model needs at least two units in order. Set their roles above.": "Nenhuma unidade está no papel estratigráfico: um modelo precisa de pelo menos duas unidades em ordem. Defina os papéis acima.",
+  "No unit is in the stratigraphic role: a model needs two or more, in order. Set their roles above.": "Nenhuma unidade tem o papel estratigráfico: um modelo precisa de duas ou mais, em ordem. Defina seus papéis acima.",
   " Dip directions were taken as grid north (the project grid); for compass or true-north readings, set North on the import card and import again.": " As direções de mergulho foram tomadas como norte de quadrícula (a quadrícula do projeto); para leituras de bússola ou de norte verdadeiro, ajuste Norte no cartão de importação e importe de novo.",
   "The map is an online basemap ({layer}): its tiles load from the internet as you look around. Nothing is fetched for the project until you press {confirm}.": "O mapa é um mapa base online ({layer}): os blocos carregam da internet conforme você navega. Nada é baixado para o projeto até você clicar em {confirm}.",
   "The map is an online basemap ({layer}): its tiles load from the internet as you look around.": "O mapa é um mapa base online ({layer}): os blocos carregam da internet conforme você navega.",
@@ -14284,7 +14284,7 @@
   "Terrain under {a} of {n} contact point(s) and {b} of {m} measurement(s). The rest sit at the map layer's elevation{z}, where the surfaces are cut; a terrain over the whole map (Maps > Terrain) fixes that.": "Terreno sob {a} de {n} ponto(s) de contato e {b} de {m} medição(ões). O resto fica na elevação da camada do mapa{z}, onde as superfícies são cortadas; um terreno sobre todo o mapa (Mapas > Terreno) corrige isso.",
   "Only one unit ({unit}) is in the stratigraphic role: a model needs at least two. Set another unit's role to stratigraphic above, or build the unit as an intrusion body below.": "Só uma unidade ({unit}) está no papel estratigráfico: um modelo precisa de pelo menos duas. Defina o papel de outra unidade como estratigráfico acima, ou construa a unidade como corpo intrusivo abaixo.",
   "No orientation to build from: none of the {n} outcrop measurement(s) is in a ticked 'Orientations from' class ({other} are classed Other), and no contact dip could be fitted. Tick a class above, or classify the type codes in Geological Mapping.": "Nenhuma orientação para construir: nenhuma das {n} medição(ões) de afloramento está numa classe marcada em 'Orientações de' ({other} estão classificadas como Outro), e nenhum mergulho de contato pôde ser ajustado. Marque uma classe acima, ou classifique os códigos de tipo em Mapeamento geológico.",
-  "No orientation to build from: no outcrop measurements, and no contact dip could be fitted on this terrain (a trace needs enough relief). Import bedding or contact measurements in Geological Mapping.": "Nenhuma orientação para construir: não há medidas de afloramento, e nenhum mergulho de contato pôde ser ajustado neste terreno (um traço precisa de relevo suficiente). Importe acamamento ou medidas de contato em Mapeamento geológico.",
+  "No orientation to build from: no outcrop measurements, and no contact dip fits this terrain (a trace needs relief). Import bedding or contact measurements in Geological Mapping.": "Sem orientação para construir: não há medições de afloramento e nenhum mergulho de contato se ajusta a este terreno (um traço precisa de relevo). Importe medições de acamamento ou de contato em Mapeamento geológico.",
   "Each polygon of an intrusion-role unit becomes a closed body: the ground on top, walls down to a flat base. A construction from the map and the settings below, not a fitted model.": "Cada polígono de uma unidade com o papel de intrusão vira um corpo fechado: o terreno em cima e paredes até uma base plana. Uma construção a partir do mapa e dos ajustes abaixo, não um modelo ajustado.",
   "The base is the outline moved down-dip, so both walls dip the same way; the thickness is the map width across the dip, said when built.": "A base é o contorno deslocado no sentido do mergulho, então as duas paredes mergulham para o mesmo lado; a espessura é a largura no mapa através do mergulho, informada ao construir.",
   "{k} of {n} outline point(s) fell in gaps of the terrain and took the ground of the nearest point that has some.": "{k} de {n} ponto(s) do contorno caíram em lacunas do terreno e tomaram o solo do ponto mais próximo que o tem.",
@@ -16656,5 +16656,9 @@
   "Unreadable tab: {error}": "Aba ilegível: {error}",
   "No volume (no inside)": "Sem volume (sem interior)",
   "Its faces can't all point one way.": "As faces não podem apontar todas para um lado.",
-  "Cannot read these pictures: {list}. Export without them?": "Não é possível ler estas imagens: {list}. Exportar sem elas?"
+  "Cannot read these pictures: {list}. Export without them?": "Não é possível ler estas imagens: {list}. Exportar sem elas?",
+  "{label}: parallel to the section, no trace": "{label}: paralela à seção, sem traço",
+  "Negative depth.": "Profundidade negativa.",
+  "{hole} has no length: end not checked.": "{hole} não tem comprimento: fim não verificado.",
+  "Past {hole}'s end ({length} m).": "Além do fim de {hole} ({length} m)."
 }
