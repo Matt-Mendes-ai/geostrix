@@ -86,7 +86,9 @@ export function igrfField(lonDeg, latDeg, altKm, year) {
       const gh = g[n][m] * cm + h[n][m] * sm;
       Br += f * (n + 1) * gh * P[n][m];
       Bt -= f * gh * dP[n][m];
-      Bp += st > 1e-10 ? f * m * (g[n][m] * sm - h[n][m] * cm) * P[n][m] / st : 0;
+      // TASKS.csv #4944 (Codex audit 29, GS-296) — at a pole (sin colatitude 0) m P / sin was set to 0: the east term dropped (the total jumped 1,925 nT
+      // between latitude -89.999999 and -90). Its limit there: for m = 1, P[n][1] ~ dP[n][1] sin / cos (dP / cos); for m >= 2, P / sin -> 0.
+      Bp += st > 1e-10 ? f * m * (g[n][m] * sm - h[n][m] * cm) * P[n][m] / st : m === 1 ? f * (g[n][m] * sm - h[n][m] * cm) * dP[n][m] / ct : 0;
     }
   }
   // Geocentric (r, theta, phi) -> local geocentric north/east/down, then rotate to geodetic.

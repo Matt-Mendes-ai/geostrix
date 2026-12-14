@@ -115,22 +115,33 @@ function baseAt(base, t, maxGapSec, cursor) {
   return a.nT + ((b.nT - a.nT) * (t - a.t)) / (b.t - a.t);
 }
 
+// TASKS.csv #4929 (Codex audit 29, GS-281) — clock times were matched as written, so a rover on UTC+1 read a UTC base an hour late (51,000 nT
+// at 11:00 became 50,990, not 51,030) and, both times being covered, no shift was suggested. With both offsets stated ("/UTC+01"), the seconds
+// to add to a rover time to read base b's clock; else 0. -> seconds
+const offsetShiftSec = (roverOffH, b) => (Number.isFinite(roverOffH) && Number.isFinite(b?.utcOffsetH) ? (b.utcOffsetH - roverOffH) * 3600 : 0);
+// only one of the two states an offset: the clocks may differ by it, and nothing says by how much
+const offsetUnknown = (roverOffH, b) => Number.isFinite(roverOffH) !== Number.isFinite(b?.utcOffsetH);
+
 // Applies the correction to rover rows. `times[i]` is the rover reading's time (seconds of day), `raw[i]` its raw
 // total field. Returns { corrected: (number|null)[], datum, used, outside, gaps, maxDev, bases }.
 //   datum: the level corrected values are referred to; default = mean of the bases' medians.
 //   timeShiftSec: added to every rover time before the lookup (a rover clock in UTC against a base in local time).
-export function diurnalCorrect(times, raw, bases, { datum = null, maxGapSec = 60, timeShiftSec = 0 } = {}) {
+//   roverUtcOffsetH: the rover file's stated UTC offset (#4929): with a base's own, the rover time is read on that base's clock, before
+//   timeShiftSec (which is then the user's correction on top, never the offset twice). offsetsAligned / offsetsUnknown: the bases moved by
+//   their offsets, and those where only one file states one.
+export function diurnalCorrect(times, raw, bases, { datum = null, maxGapSec = 60, timeShiftSec = 0, roverUtcOffsetH = null } = {}) {
   if (!bases.length) throw new Error(tr("Load at least one base-station file."));
   const level = Number.isFinite(datum) ? datum : bases.reduce((s, b) => s + b.median, 0) / bases.length;
   const order = times.map((_, i) => i).filter((i) => Number.isFinite(times[i])).sort((a, b) => times[a] - times[b]);
   const cursors = bases.map(() => ({ i: 0 }));
+  const shifts = bases.map((b) => offsetShiftSec(roverUtcOffsetH, b)); // #4929
   const corrected = new Array(times.length).fill(null);
   let used = 0, outside = 0, gaps = 0, maxDev = 0;
   for (const i of order) {
     if (!Number.isFinite(raw[i])) continue;
-    const t = times[i] + timeShiftSec;
     let sum = 0, n = 0, covered = false;
     bases.forEach((b, k) => {
+      const t = times[i] + timeShiftSec + shifts[k]; // #4929 — on this base's clock
       if (t >= b.start && t <= b.end) covered = true;
       const v = baseAt(b, t, maxGapSec, cursors[k]);
       if (v != null) { sum += v - b.median; n++; }
@@ -142,16 +153,19 @@ export function diurnalCorrect(times, raw, bases, { datum = null, maxGapSec = 60
     used++;
   }
   const noTime = times.filter((t) => !Number.isFinite(t)).length;
-  return { corrected, datum: level, used, outside, gaps, noTime, maxDev, bases: bases.map((b) => ({ name: b.name, date: b.date, start: b.start, end: b.end, n: b.samples.length, median: b.median })) };
+  return { corrected, datum: level, used, outside, gaps, noTime, maxDev, offsetsAligned: shifts.filter((s) => s !== 0).length, offsetsUnknown: bases.filter((b) => offsetUnknown(roverUtcOffsetH, b)).length, bases: bases.map((b) => ({ name: b.name, date: b.date, start: b.start, end: b.end, n: b.samples.length, median: b.median })) };
 }
 
 // When NO rover time falls inside the base coverage, the usual cause is a clock difference (a GPS rover logging UTC,
 // a base set to local time). Returns the whole-hour shift (−12..+12) that would cover the most rover readings, or
-// null when none helps — offered to the user as a suggestion, never applied silently.
-export function suggestClockShift(times, bases) {
+// null when none helps — offered to the user as a suggestion, never applied silently. roverUtcOffsetH (#4929): on the clocks the stated offsets
+// already align, so an hour they account for is not suggested again. TASKS.csv #4937 (Codex audit 29, GS-289) — a time counts only where the
+// correction can use it (baseAt: inside a base's recording AND not in a gap over maxGapSec): a 09:10 reading was offered +1 h onto 10:10, inside
+// a 59-minute gap, where the correction then gives nothing.
+export function suggestClockShift(times, bases, roverUtcOffsetH = null, maxGapSec = 60) {
   const ts = times.filter(Number.isFinite);
   if (!ts.length) return null;
-  const coveredAt = (h) => ts.filter((t) => bases.some((b) => t + h * 3600 >= b.start && t + h * 3600 <= b.end)).length;
+  const coveredAt = (h) => ts.filter((t) => bases.some((b) => baseAt(b, t + h * 3600 + offsetShiftSec(roverUtcOffsetH, b), maxGapSec, { i: 0 }) != null)).length;
   let best = { h: 0, n: coveredAt(0) };
   for (const h of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12, -12]) { // smallest shift wins a tie
     const n = coveredAt(h);
@@ -163,11 +177,35 @@ export function suggestClockShift(times, bases) {
 // TASKS.csv #1585 (review #1497, Lawyers) — a season of daily walk-mag files imported at once: which days the loaded base
 // files cover, and which rover files (by their yyyymmdd name) have no base for their day. The import itself matches each
 // file by its header date, else its name (gemHeaderInfo / fileNameDate), so a plan from the names is a preview.
-export function batchDiurnalPlan(fileNames, bases) {
+// TASKS.csv #4938 (Codex audit 29, GS-290) — the preview went by the file name and the import by the header first, so 20250601.xyz dated 2 June in
+// its header was previewed without its 2 June base and then corrected (or, the other way round, previewed as matched and imported raw). A rover
+// file's day is resolved once, the import's rule: its GEM header's date, else its name's. -> { date, from, nameDate, conflict }
+export function roverDate(headerText, name) {
+  const h = gemHeaderInfo(headerText || ""), nameDate = fileNameDate(name);
+  return { date: h.date || nameDate, from: h.date ? h.dateFrom : nameDate ? "filename" : null, nameDate, conflict: !!(h.date && nameDate && h.date !== nameDate) };
+}
+// dates (#4938): { [fileName]: roverDate(...) }, read when the files were dropped; a file without one goes by its name. conflicts: the files whose
+// header and name disagree.
+export function batchDiurnalPlan(fileNames, bases, dates = null) {
   const days = new Map();
   for (const b of bases || []) { if (!b.date) continue; days.set(b.date, (days.get(b.date) || 0) + 1); }
-  const files = (fileNames || []).map((name) => { const date = fileNameDate(name); return { name, date, bases: date ? days.get(date) || 0 : 0 }; });
-  return { days: [...days.keys()].sort(), files, withoutBase: files.filter((f) => !f.bases), basesWithoutDay: (bases || []).filter((b) => !b.date).map((b) => b.name) };
+  const files = (fileNames || []).map((name) => { const r = dates?.[name], date = r ? r.date : fileNameDate(name); return { name, date, nameDate: r ? r.nameDate : date, conflict: !!r?.conflict, bases: date ? days.get(date) || 0 : 0 }; });
+  return { days: [...days.keys()].sort(), files, withoutBase: files.filter((f) => !f.bases), basesWithoutDay: (bases || []).filter((b) => !b.date).map((b) => b.name), conflicts: files.filter((f) => f.conflict) };
+}
+
+// TASKS.csv #4936 (Codex audit 29, GS-288) — the column picker's diurnal step took every column ending in "_dc" for its own: applying a base
+// removed a file's own other_dc, and would have overwritten its rawmag_dc. The step's column is recorded (dcCol) and named to collide with
+// nothing; only that one is removed. p: the picker's pending ({ columns, rows, valueCol, dcCol?, diurnalNote? }); raw: the raw reading column.
+export function withoutDiurnalColumn(p, raw) {
+  if (!p.dcCol) return p;
+  const { dcCol, diurnalNote: _note, ...rest } = p;
+  return { ...rest, columns: p.columns.filter((c) => c !== dcCol), rows: p.rows.map((r) => { const { [dcCol]: _v, ...o } = r; return o; }), valueCol: p.valueCol === dcCol ? raw : p.valueCol };
+}
+export function withDiurnalColumn(p, raw, corrected, note) {
+  const s = withoutDiurnalColumn(p, raw);
+  let out = `${raw}_dc`;
+  for (let n = 2; s.columns.includes(out); n++) out = `${raw}_dc${n}`;
+  return { ...s, columns: [...s.columns, out], rows: s.rows.map((r, i) => ({ ...r, [out]: corrected[i] })), valueCol: out, dcCol: out, diurnalNote: note };
 }
 
 // One-line report for the import notice.

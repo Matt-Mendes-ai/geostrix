@@ -4023,7 +4023,7 @@
   "Save query as…": "حفظ الاستعلام باسم…",
   "Preview ({rowCount} rows)": "معاينة ({rowCount} صف)",
   "Import these {v} rows…": "استيراد هذه الصفوف الـ{v}…",
-  " The two clocks may differ: shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.": " قد تختلف الساعتان: إزاحة أوقات الجهاز المتنقل بـ{v}{hours} س ستغطي {covered} من {of} قراءة.",
+  " A {v}{hours} h shift would cover {covered} of {of} readings.": " إزاحة بـ{v}{hours} س ستغطي {covered} من {of} قراءة.",
   " Rover times shifted by {v}{nextShift} h.": " أُزيحت أوقات الجهاز المتنقل بـ{v}{nextShift} س.",
   "Diurnal correction (base station)": "التصحيح اليومي (المحطة الأساسية)",
   "Removes the day's magnetic drift using the base-station recording (GEM .tbl / .b, or time + nT text). The corrected channel is added as \"{v}_dc\".": "يزيل الانجراف المغناطيسي اليومي باستخدام تسجيل المحطة الأساسية (GEM ‎.tbl / .b، أو نص وقت + nT). تُضاف القناة المصححة باسم «{v}_dc».",
@@ -9525,7 +9525,7 @@
   "Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).": "صُحِّح التغيّر اليومي في {files} من {n} ملفًا مقابل محطة يومها ({used} قراءة؛ {left} استُبعدت: خارج تغطية المحطة، أو في فجوة تزيد عن دقيقة، أو بلا وقت).",
   "No base for {v}: imported raw.": "لا محطة قاعدية لـ {v}: استُورد خامًا.",
   "Not diurnal-corrected: no base-station files were loaded.": "بلا تصحيح للتغيّر اليومي: لم تُحمَّل ملفات المحطة القاعدية.",
-  "Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its own day's base. Value is the raw reading, \"{time}\" the time.": "حمّل ملفات المحطة القاعدية لكل يوم (GEM .tbl / .b): يُصحَّح كل ملف مسح مقابل محطة يومه. القيمة هي القراءة الخام و\"{time}\" الوقت.",
+  "Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its day's base.": "حمّل ملفات المحطة القاعدية لكل يوم (GEM .tbl / .b): يُصحَّح كل ملف مسح مقابل محطة يومه.",
   "{n} base file(s) for {days} day(s): {v}": "{n} ملف(ات) محطة قاعدية لـ {days} يوم/أيام: {v}",
   "No day could be read from {v}; they are not used.": "تعذّرت قراءة اليوم من {v}؛ لن تُستخدم.",
   "No base for {n} of {total} survey files: {v} — they will be imported raw.": "لا محطة قاعدية لـ {n} من {total} ملفات مسح: {v} — ستُستورد خامًا.",
@@ -10208,7 +10208,7 @@
   "free-air anomaly": "شذوذ الهواء الحر",
   "Bouguer anomaly (ρ {d}, terrain)": "شذوذ بوجيه (ρ {d}، التضاريس)",
   "Bouguer anomaly (ρ {d}, plate)": "شذوذ بوجيه (ρ {d}، الصفيحة)",
-  "Nothing to add: the readings are already a free-air anomaly and no Bouguer correction was asked for.": "لا شيء لإضافته: القراءات شذوذ هواء حر أصلًا ولم يُطلب تصحيح بوجيه.",
+  "Nothing to add: free-air readings and no Bouguer correction.": "لا شيء لإضافته: قراءات هواء حر بلا تصحيح بوجيه.",
   "{n} station(s) reduced in {s} s.": "اختُزلت {n} محطة في {s} ث.",
   "Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".": "شذوذ الهواء الحر (المرصود ناقص الجاذبية العادية WGS84 عند ارتفاع كل محطة): {r} ملي غال (2-98 %)، المسح \"{name}\".",
   "Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".": "شذوذ بوجيه، الكثافة {d} كغ/م³، {how}: {r} ملي غال (2-98 %)، المسح \"{name}\".",
@@ -16682,5 +16682,8 @@
   "Estimate {el} by inverse distance": "تقدير {el} بمقلوب المسافة",
   "Leave {el} out": "استبعاد {el}",
   "Krige {el} anyway": "تطبيق الكريغينغ على {el} على أي حال",
-  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} من {total} ثقباً لحساب الأزواج، والثقوب الطويلة على مقاطع)"
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} من {total} ثقباً لحساب الأزواج، والثقوب الطويلة على مقاطع)",
+  "UTC offsets applied.": "طُبّقت فروق التوقيت العالمي.",
+  "One file states no UTC offset.": "ملف لا يذكر فرق التوقيت العالمي.",
+  "Unknown units \"{u}\": set mGal or µGal.": "وحدات غير معروفة \"{u}\": اختر mGal أو µGal."
 }

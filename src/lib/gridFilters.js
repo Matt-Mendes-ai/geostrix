@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { median } from "./arrayStats.js"; // TASKS.csv #1988 — worms
+import { median } from "./arrayStats.js"; // TASKS.csv #1988 — worms; tilt-depth: #4943
 // TASKS.csv #373 — potential-field grid filters on a raster's kept values (#326): reduction to the pole,
 // first vertical derivative, upward continuation (Fourier domain), and the tilt derivative and analytic
 // signal built from those derivatives. These, not inversion, are how most mag grids are read day to day;
@@ -151,6 +151,9 @@ function horizontalGradient(g, nx, ny, dx, dy) {
   const gx = new Float64Array(nx * ny), gy = new Float64Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i;
+    // TASKS.csv #4941 (Codex audit 29, GS-293) — a missing cell has no gradient: the central difference across it from its two valid neighbours
+    // put a worm crest on a hole (grid G, index 17: a crest at 20 m)
+    if (!Number.isFinite(g[k])) { gx[k] = NaN; gy[k] = NaN; continue; }
     const l = i > 0 ? g[k - 1] : NaN, r = i < nx - 1 ? g[k + 1] : NaN;
     const up = j > 0 ? g[k - nx] : NaN, dn = j < ny - 1 ? g[k + nx] : NaN; // row 0 north: j-1 is north
     gx[k] = Number.isFinite(l) && Number.isFinite(r) ? (r - l) / (2 * dx) : Number.isFinite(r) ? (r - g[k]) / dx : Number.isFinite(l) ? (g[k] - l) / dx : NaN;
@@ -207,6 +210,15 @@ export function amplitudeInclination(I, entered = null) {
 
 // grid: { nx, ny, dx, dy, values (north-first array) }. Returns { values: Float64Array (north-first, NaN =
 // no data), warning? }.
+// TASKS.csv #4934 — the pole reductions drop the zero wavenumber, which leaves the padding's constant in the grid: taken off over the valid
+// nodes, so the output has the zero mean the app has always given (at the pole, the input less its mean; the restored slope is about the
+// centroid, #4240)
+function zeroMean(out) {
+  let s = 0, c = 0;
+  for (const v of out) if (Number.isFinite(v)) { s += v; c++; }
+  if (c) { const m = s / c; for (let k = 0; k < out.length; k++) out[k] -= m; }
+  return out;
+}
 export function applyGridFilter(grid, kind, opts = {}) {
   const { nx, ny, dx, dy, values } = grid;
   const P = prepare(values, nx, ny, dx, dy);
@@ -228,7 +240,8 @@ export function applyGridFilter(grid, kind, opts = {}) {
     const Ia = kind === "rtpa" ? (amplitudeInclination(Id, opts.amplitudeInclination) * Math.PI) / 180 : null;
     const sI = Math.sin(I), cI = Math.cos(I), sD = Math.sin(D), cD = Math.cos(D);
     const out = applyOperator(P, nx, ny, (kx, ky, k) => {
-      const dir = k === 0 ? 0 : (kx * sD + ky * cD) / k; // cos(D - theta)
+      if (k === 0) return [0, 0]; // #4934 — the constant, dropped (zeroMean below)
+      const dir = (kx * sD + ky * cD) / k; // cos(D - theta)
       const tr_ = sI, ti = cI * dir, mod2 = tr_ * tr_ + ti * ti; // |Theta|^2
       if (mod2 < 1e-12) return [0, 0];
       const cr = tr_ * tr_ - ti * ti, ci = -2 * tr_ * ti; // conj(Theta)^2
@@ -237,9 +250,9 @@ export function applyGridFilter(grid, kind, opts = {}) {
         return [cr / (a2 * mod2), ci / (a2 * mod2)];
       }
       const f = -(dir * dir) / (mod2 * mod2); // Theta_eq^2 = -cos^2(D - theta)
-      return k === 0 ? [0, 0] : [cr * f, ci * f];
+      return [cr * f, ci * f];
     }, { keepLevel: "slope" }); // #4240 — RTP / RTE / low-latitude RTP keep the regional tilt the grid had (its constant is dropped, as before)
-    return { values: out, amplitudeInclination: Ia != null ? +((Ia * 180) / Math.PI).toFixed(2) : null };
+    return { values: zeroMean(out), amplitudeInclination: Ia != null ? +((Ia * 180) / Math.PI).toFixed(2) : null };
   }
   if (kind === "rtp") {
     const I = (Number(opts.inclination) * Math.PI) / 180, D = (Number(opts.declination) * Math.PI) / 180;
@@ -247,24 +260,37 @@ export function applyGridFilter(grid, kind, opts = {}) {
     const warning = Math.abs(opts.inclination) < 20
       ? tr("At an inclination of {inclination}° RTP is unstable (it amplifies noise along the declination): use RTP for low latitudes, RTE, the tilt derivative or the analytic signal instead.", { inclination: opts.inclination }) : null; // #1988
     const sI = Math.sin(I), cI = Math.cos(I), sD = Math.sin(D), cD = Math.cos(D);
+    // TASKS.csv #4934 (Codex audit 29, GS-286) — the zero wavenumber took 1 / sin^2 I before any guard: on a 16 x 16 grid within +-2, inclination 0
+    // gave no finite cell and 0.1 deg gave 15,927-15,947 (the padding's constant times 3e5), and at 2 deg the near-singular wavenumbers that
+    // slipped past the d < 1e-6 guard reached +-500. The constant is now dropped outright (it always was, at the end) and the gain |1 / Theta^2|
+    // is capped at 1 / sin^2 20 deg (8.5), the phase kept: from 20 deg up |Theta|^2 >= sin^2 I never reaches the cap, so RTP is unchanged there;
+    // under 20 deg (the warning's threshold) it stays bounded.
+    const capGain = 1 / Math.sin((20 * Math.PI) / 180) ** 2;
     const out = applyOperator(P, nx, ny, (kx, ky, k) => {
-      if (k === 0) return [1 / (sI * sI), 0];
+      if (k === 0) return [0, 0];
       const thr = sI, ti = (cI * (kx * sD + ky * cD)) / k; // Theta
       const t2r = thr * thr - ti * ti, t2i = 2 * thr * ti; // Theta^2
-      const d = t2r * t2r + t2i * t2i;
-      return d < 1e-6 ? [0, 0] : [t2r / d, -t2i / d]; // 1 / Theta^2 (zeroed where it would blow up)
+      const d = t2r * t2r + t2i * t2i, gain = 1 / Math.sqrt(d); // |1 / Theta^2|
+      const f = gain > capGain ? capGain / gain : 1;
+      return d === 0 ? [0, 0] : [(f * t2r) / d, (-f * t2i) / d]; // 1 / Theta^2, its amplitude capped
     }, { keepLevel: "slope" }); // #4240
-    return { values: out, warning };
+    return { values: zeroMean(out), warning };
   }
   if (kind === "tilt" || kind === "as") {
     const z = vd();
     // horizontal gradients of the DETRENDED grid (a regional slope would otherwise bias every tilt value)
     const detrended = applyOperator(P, nx, ny, () => [1, 0], { keepLevel: false });
     const { gx, gy } = horizontalGradient(detrended, nx, ny, dx, dy);
+    // TASKS.csv #4942 (Codex audit 29, GS-294) — on an exact plane the detrended grid is roundoff (~1e-14), and the tilt's angle made full-range
+    // angles of it (five tilt-depth contacts on a 5 x 5 plane). A node whose gradient is under a millionth of the grid's largest value per cell
+    // (above Float32 roundoff) has no tilt; the analytic signal, an amplitude, is near zero there anyway and is kept.
+    let big = 0;
+    for (const v of grid.values) if (Number.isFinite(v) && Math.abs(v) > big) big = Math.abs(v);
+    const negligible = (1e-6 * big) / Math.min(dx, dy);
     const out = new Float64Array(nx * ny);
     for (let k = 0; k < out.length; k++) {
       const h = Math.hypot(gx[k], gy[k]);
-      out[k] = !Number.isFinite(z[k]) || !Number.isFinite(h) ? NaN : kind === "tilt" ? (Math.atan2(z[k], h) * 180) / Math.PI : Math.hypot(h, z[k]);
+      out[k] = !Number.isFinite(z[k]) || !Number.isFinite(h) ? NaN : kind === "tilt" ? (Math.hypot(h, z[k]) <= negligible ? NaN : (Math.atan2(z[k], h) * 180) / Math.PI) : Math.hypot(h, z[k]);
     }
     return { values: out };
   }
@@ -354,8 +380,9 @@ export function tiltDepth(grid) {
     const d = g > 0 ? 1 / g : Infinity;
     if (d > 0 && d <= maxDepth) { out[k] = d; depths.push(d); }
   }
-  depths.sort((x, y) => x - y);
-  return { values: out, count: depths.length, median: depths.length ? depths[depths.length >> 1] : null };
+  // TASKS.csv #4943 (Codex audit 29, GS-295) — the shared median (the mean of the middle pair for an even count): depths[n >> 1] was the upper
+  // middle (8.15260 m for 7.48161 / 8.15260)
+  return { values: out, count: depths.length, median: depths.length ? median(depths) : null };
 }
 
 // Radially averaged power spectrum (Spector & Grant 1970, Geophysics 35, 293): for an ensemble of sources whose tops

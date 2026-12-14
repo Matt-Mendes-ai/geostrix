@@ -4023,7 +4023,7 @@
   "Save query as…": "Salvar consulta como…",
   "Preview ({rowCount} rows)": "Prévia ({rowCount} linhas)",
   "Import these {v} rows…": "Importar estas {v} linhas…",
-  " The two clocks may differ: shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.": " Os dois relógios podem diferir: deslocar os horários do rover em {v}{hours} h cobriria {covered} de {of} leituras.",
+  " A {v}{hours} h shift would cover {covered} of {of} readings.": " Um deslocamento de {v}{hours} h cobriria {covered} de {of} leituras.",
   " Rover times shifted by {v}{nextShift} h.": " Horários do rover deslocados em {v}{nextShift} h.",
   "Diurnal correction (base station)": "Correção diurna (estação base)",
   "Removes the day's magnetic drift using the base-station recording (GEM .tbl / .b, or time + nT text). The corrected channel is added as \"{v}_dc\".": "Remove a deriva magnética do dia usando o registro da estação base (GEM .tbl / .b, ou texto de hora + nT). O canal corrigido é adicionado como \"{v}_dc\".",
@@ -9525,7 +9525,7 @@
   "Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).": "Correção diurna em {files} de {n} ficheiros contra a base do seu dia ({used} leituras; {left} excluídas: fora da cobertura da base, num intervalo de mais de um minuto ou sem hora).",
   "No base for {v}: imported raw.": "Sem base para {v}: importado sem correção.",
   "Not diurnal-corrected: no base-station files were loaded.": "Sem correção diurna: não foram carregados ficheiros de estação base.",
-  "Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its own day's base. Value is the raw reading, \"{time}\" the time.": "Carregue os ficheiros de estação base de cada dia (GEM .tbl / .b): cada ficheiro de levantamento é corrigido com a base do seu próprio dia. Valor é a leitura bruta e \"{time}\" a hora.",
+  "Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its day's base.": "Carregue os ficheiros de estação base de cada dia (GEM .tbl / .b): cada ficheiro de levantamento é corrigido com a base do seu dia.",
   "{n} base file(s) for {days} day(s): {v}": "{n} ficheiro(s) de base para {days} dia(s): {v}",
   "No day could be read from {v}; they are not used.": "Não foi possível ler o dia de {v}; não são usados.",
   "No base for {n} of {total} survey files: {v} — they will be imported raw.": "Sem base para {n} de {total} ficheiros de levantamento: {v} — serão importados sem correção.",
@@ -10208,7 +10208,7 @@
   "free-air anomaly": "anomalia ar-livre",
   "Bouguer anomaly (ρ {d}, terrain)": "anomalia Bouguer (ρ {d}, terreno)",
   "Bouguer anomaly (ρ {d}, plate)": "anomalia Bouguer (ρ {d}, placa)",
-  "Nothing to add: the readings are already a free-air anomaly and no Bouguer correction was asked for.": "Nada a adicionar: as leituras já são uma anomalia ar-livre e nenhuma correção Bouguer foi pedida.",
+  "Nothing to add: free-air readings and no Bouguer correction.": "Nada a adicionar: leituras ar-livre e nenhuma correção Bouguer.",
   "{n} station(s) reduced in {s} s.": "{n} estação(ões) reduzida(s) em {s} s.",
   "Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".": "Anomalia ar-livre (observada menos a gravidade normal WGS84 na altura de cada estação): {r} mGal (2-98 %), o levantamento \"{name}\".",
   "Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".": "Anomalia Bouguer, densidade {d} kg/m³, {how}: {r} mGal (2-98 %), o levantamento \"{name}\".",
@@ -16682,5 +16682,8 @@
   "Estimate {el} by inverse distance": "Estimar {el} pelo inverso da distância",
   "Leave {el} out": "Deixar {el} de fora",
   "Krige {el} anyway": "Krigar {el} mesmo assim",
-  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} de {total} furos para o cálculo de pares; furos longos em trechos)"
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} de {total} furos para o cálculo de pares; furos longos em trechos)",
+  "UTC offsets applied.": "Fusos UTC aplicados.",
+  "One file states no UTC offset.": "Um arquivo não indica fuso UTC.",
+  "Unknown units \"{u}\": set mGal or µGal.": "Unidades desconhecidas \"{u}\": defina mGal ou µGal."
 }

@@ -70,6 +70,7 @@ test("#610 gaps over a minute are not interpolated; a clock offset is suggested,
   const r = diurnalCorrect([36300], [56700], [b]);
   assert.equal(r.corrected[0], null); assert.equal(r.gaps, 1);
   assert.equal(diurnalCorrect([36300], [56700], [b], { maxGapSec: 900 }).corrected[0], 56700); // base 57110 = its median
-  assert.deepEqual(suggestClockShift([36300 + 7 * 3600], [b]), { hours: -7, covered: 1, of: 1 });
+  assert.deepEqual(suggestClockShift([36000 + 7 * 3600], [b]), { hours: -7, covered: 1, of: 1 }); // onto a reading; 10:05, in the gap, is no coverage (#4937)
+  assert.equal(suggestClockShift([36300 + 7 * 3600], [b]), null);
   assert.equal(suggestClockShift([36300], [b]), null);
 });

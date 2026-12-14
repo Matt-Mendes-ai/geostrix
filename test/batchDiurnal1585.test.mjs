@@ -19,7 +19,7 @@ test("the plan: which days the bases cover, which survey files have none", () =>
   assert.deepEqual(plan.files.map((f) => [f.name, f.date, f.bases]), [["20210620_WalkMAG.xyz", "2021-06-20", 2], ["20210621_WalkMAG.xyz", "2021-06-21", 1], ["20210622_WalkMAG.xyz", "2021-06-22", 0], ["WalkMAG_undated.xyz", null, 0]]);
   assert.deepEqual(plan.withoutBase.map((f) => f.name), ["20210622_WalkMAG.xyz", "WalkMAG_undated.xyz"]);
   assert.deepEqual(plan.basesWithoutDay, ["base_no_day.tbl"]);
-  assert.deepEqual(batchDiurnalPlan([], []), { days: [], files: [], withoutBase: [], basesWithoutDay: [] });
+  assert.deepEqual(batchDiurnalPlan([], []), { days: [], files: [], withoutBase: [], basesWithoutDay: [], conflicts: [] }); // conflicts: #4938
 });
 
 test("a day's correction is the single-file correction: two bases on one day average their deviations", () => {
@@ -35,12 +35,12 @@ test("a day's correction is the single-file correction: two bases on one day ave
 
 test("the import path: every survey file is matched to its day's bases, the notice says corrected / raw / not corrected", () => {
   const s = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(s, /const day = gemHeaderInfo\(text\)\.date \|\| fileNameDate\(f\.name\);/);
+  assert.match(s, /const day = \(batch\.dates\?\.\[f\.name\] \|\| roverDate\(text, f\.name\)\)\.date;/); // the header's day, else the name's (#4938)
   assert.match(s, /bases\.filter\(\(b\) => b\.date === day\)/);
-  assert.match(s, /diurnalCorrect\(cleaned\.rows\.map\(\(r\) => r\[timeCol\]\), cleaned\.rows\.map\(\(r\) => r\[vCol\]\), dayBases\)/);
+  assert.match(s, /correctBatchRows\(cleaned\.rows, \{ vCol, timeCol, columns, dayBases, roverUtcOffsetH: hdr\.utcOffsetH/); // lib/batchDiurnal.js: #4929, #4930
   assert.match(s, /Diurnal-corrected \{files\} of \{n\} files against their day's base/);
   assert.match(s, /No base for \{v\}: imported raw\./);
   assert.match(s, /Not diurnal-corrected: no base-station files were loaded\./);
-  assert.match(s, /batchDiurnalPlan\(xyzPending\.batch\.files\.map\(\(f\) => f\.name\), xyzPending\.batch\.bases\)/);
+  assert.match(s, /batchDiurnalPlan\(xyzPending\.batch\.files\.map\(\(f\) => f\.name\), xyzPending\.batch\.bases, xyzPending\.batch\.dates\)/); // dates: #4938
   assert.match(s, /timeCol: columns\.find\(\(c\) => \/\^time\$\/i\.test\(c\)\)/);
 });

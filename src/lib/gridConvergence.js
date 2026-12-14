@@ -20,3 +20,15 @@ export function gridDeclination(trueDeclinationDeg, x, y, epsg) {
   const b = trueNorthBearingInGridDeg(x, y, epsg);
   return b == null ? null : { grid: trueDeclinationDeg + b, convergence: b };
 }
+// TASKS.csv #4935 (Codex audit 29, GS-287) — on a local grid tied to a real CRS (lib/localGridTie.js), the grid centre was given in local metres
+// with the project EPSG alone: two ties with the same centre numbers but other rotations gave one convergence. The centre goes through the tie
+// (world = [a -b; b a] local + t) to the tie's CRS, and the bearing of true north comes back in local axes: plus the tie's rotation, counter-
+// clockwise from local x to world x (as localGridTie's bearingToLocal turns every bearing). No tie: gridDeclination as before.
+export function gridDeclinationTied(trueDeclinationDeg, x, y, epsg, tie) {
+  if (!tie) return gridDeclination(trueDeclinationDeg, x, y, epsg);
+  const wx = tie.a * x - tie.b * y + tie.tx, wy = tie.b * x + tie.a * y + tie.ty;
+  const b = trueNorthBearingInGridDeg(wx, wy, tie.epsg);
+  if (b == null || !Number.isFinite(b)) return null;
+  const c = b + (Math.atan2(tie.b, tie.a) * 180) / Math.PI, local = ((((c + 180) % 360) + 360) % 360) - 180;
+  return { grid: trueDeclinationDeg + local, convergence: local };
+}

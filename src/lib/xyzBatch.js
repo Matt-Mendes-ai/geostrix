@@ -28,6 +28,14 @@ export function suggestKeepEvery(total, target = 100000, existing = 0) {
 }
 export const everyNth = (rows, n) => (n > 1 ? rows.filter((_, i) => i % n === 0) : rows);
 
+// TASKS.csv #4931 (Codex audit 29, GS-283) — the survey a batch file's points go to. Over five files the batch is one survey (surveyName), but a
+// file read on its own value column (#3319: AppRho beside the AppMx files) joined it: two quantities in different units under one name, scale and
+// method. Such a file goes to a survey of its column, shared by the batch's other files read on it; five files or fewer, each file its own.
+export function batchSourceOf({ merged, surveyName, fileName, vCol, valueCol }) {
+  if (!merged) return fileName;
+  return vCol === valueCol ? surveyName : `${surveyName} — ${vCol}`;
+}
+
 // One survey's name for many files: what their names end in ("WalkMAG (52 files)"), else what they start with
 export function batchSurveyName(fileNames) {
   const names = fileNames.map((n) => String(n).replace(/\.[^.]+$/, ""));

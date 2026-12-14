@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Upload, X } from "./icons.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // #371 — no Math.min(...spread)
-import { parseBaseStation, diurnalCorrect, suggestClockShift, diurnalSummaryText, formatClock, fileNameDate } from "../lib/diurnal.js";
+import { parseBaseStation, diurnalCorrect, suggestClockShift, diurnalSummaryText, formatClock, fileNameDate, withDiurnalColumn, withoutDiurnalColumn } from "../lib/diurnal.js"; // with/withoutDiurnalColumn: #4936
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 
 // TASKS.csv #610 — diurnal correction step inside the .xyz column picker (GeophysicsModule). Shown when the rover
@@ -18,29 +18,28 @@ export default function DiurnalCorrectionBox({ pending, setPending, numInput }) 
   const timeCols = pending.columns.filter((c) => /time/i.test(c));
   const [timeCol, setTimeCol] = useState(timeCols.find((c) => /^time$/i.test(c)) || timeCols[0] || "");
   const roverDate = pending.header?.date || fileNameDate(pending.fileName) || null; // #1584 — the file's yyyymmdd when the header has no date
+  const roverOffH = pending.header?.utcOffsetH ?? null; // #4929 — the rover's stated UTC offset ("/UTC-07"), matched against each base's
 
   const apply = (nextBases, nextShift = shiftH, nextRaw = rawCol, nextTime = timeCol) => {
-    const outCol = `${nextRaw}_dc`;
-    const strip = (p) => ({ ...p, columns: p.columns.filter((c) => !/_dc$/.test(c)), rows: p.rows.map((r) => { const o = { ...r }; for (const k of Object.keys(o)) if (/_dc$/.test(k)) delete o[k]; return o; }) });
+    // #4936 — only the column this step added (pending.dcCol) is replaced or removed; a file's own *_dc columns stay
     if (!nextBases.length || !nextRaw || !nextTime) {
-      setPending((p) => { const s = strip(p); return { ...s, valueCol: /_dc$/.test(p.valueCol) ? nextRaw : p.valueCol }; });
+      setPending((p) => withoutDiurnalColumn(p, nextRaw));
       setNote(null);
       return;
     }
     const times = pending.rows.map((r) => r[nextTime]);
     const raw = pending.rows.map((r) => r[nextRaw]);
-    const res = diurnalCorrect(times, raw, nextBases, { timeShiftSec: nextShift * 3600 });
+    const res = diurnalCorrect(times, raw, nextBases, { timeShiftSec: nextShift * 3600, roverUtcOffsetH: roverOffH });
+    // #4929 — clocks moved by the files' stated UTC offsets, or one file states an offset and the other none
+    const clocks = res.offsetsAligned ? " " + tr("UTC offsets applied.") : res.offsetsUnknown ? " " + tr("One file states no UTC offset.") : "";
     if (!res.used) {
-      const sug = suggestClockShift(times, nextBases);
-      setNote({ warn: true, suggest: sug, text: tr(nextBases.length > 1 ? "None of the rover times ({v}–{v2}) fall inside the base recordings. Nothing was corrected.{v4}" : "None of the rover times ({v}–{v2}) fall inside the base recording. Nothing was corrected.{v4}", { v: formatClock(arrMin(times.filter(Number.isFinite))), v2: formatClock(arrMax(times.filter(Number.isFinite))), v4: sug ? tr(" The two clocks may differ: shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.", { v: sug.hours > 0 ? "+" : "", hours: sug.hours, covered: sug.covered.toLocaleString("en-US"), of: sug.of.toLocaleString("en-US") }) : "" }) });
-      setPending((p) => { const s = strip(p); return { ...s, valueCol: /_dc$/.test(p.valueCol) ? nextRaw : p.valueCol }; });
+      const sug = suggestClockShift(times, nextBases, roverOffH);
+      setNote({ warn: true, suggest: sug, text: tr(nextBases.length > 1 ? "None of the rover times ({v}–{v2}) fall inside the base recordings. Nothing was corrected.{v4}" : "None of the rover times ({v}–{v2}) fall inside the base recording. Nothing was corrected.{v4}", { v: formatClock(arrMin(times.filter(Number.isFinite))), v2: formatClock(arrMax(times.filter(Number.isFinite))), v4: sug ? tr(" A {v}{hours} h shift would cover {covered} of {of} readings.", { v: sug.hours > 0 ? "+" : "", hours: sug.hours, covered: sug.covered.toLocaleString("en-US"), of: sug.of.toLocaleString("en-US") }) : "" }) + clocks });
+      setPending((p) => withoutDiurnalColumn(p, nextRaw));
       return;
     }
-    setNote({ warn: res.outside + res.gaps > 0, text: diurnalSummaryText(res, pending.rows.length) + (nextShift ? tr(" Rover times shifted by {v}{nextShift} h.", { v: nextShift > 0 ? "+" : "", nextShift }) : "") });
-    setPending((p) => {
-      const s = strip(p);
-      return { ...s, columns: [...s.columns, outCol], rows: s.rows.map((r, i) => ({ ...r, [outCol]: res.corrected[i] })), valueCol: outCol, diurnalNote: diurnalSummaryText(res, p.rows.length) };
-    });
+    setNote({ warn: res.outside + res.gaps > 0 || res.offsetsUnknown > 0, text: diurnalSummaryText(res, pending.rows.length) + clocks + (nextShift ? tr(" Rover times shifted by {v}{nextShift} h.", { v: nextShift > 0 ? "+" : "", nextShift }) : "") });
+    setPending((p) => withDiurnalColumn(p, nextRaw, res.corrected, diurnalSummaryText(res, p.rows.length)));
   };
 
   const addFiles = async (files) => {
@@ -72,7 +71,7 @@ export default function DiurnalCorrectionBox({ pending, setPending, numInput }) 
         <span style={{ color: "var(--color-text-faint)", width: 100, flexShrink: 0 }}>{tr("Raw reading")}</span>
         <select value={rawCol} onChange={(e) => { setRawCol(e.target.value); apply(bases, shiftH, e.target.value); }} style={{ ...numInput, width: "auto", flex: 1, minWidth: 0 }}>
           <option value="">{tr("(choose a column)")}</option>
-          {pending.columns.filter((c) => !/_dc$/.test(c)).map((c) => <option key={c} value={c}>{c}</option>)}
+          {pending.columns.filter((c) => c !== pending.dcCol).map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>

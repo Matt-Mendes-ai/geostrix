@@ -15,7 +15,8 @@ import RasterScene from "../components/RasterScene.jsx"; import { sceneOfRaster 
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
 import { buildRasterImport, gridToSurveyRows, ternaryRaster, parseWorldFile, tieFetchedImage, dataUrlPixels } from "../lib/raster.js"; // dataUrlPixels: #1860; // parseWorldFile: TASKS.csv #1855; tieFetchedImage: #2648
-import { b64ToF32, gridDeclination } from "../lib/inversion.js"; // TASKS.csv #373
+import { b64ToF32 } from "../lib/inversion.js"; // TASKS.csv #373
+import { gridDeclinationTied } from "../lib/gridConvergence.js"; // TASKS.csv #4935 — through a local grid's tie
 import { SAT_LEVELS, planLatestFetch, levelsAddingNothing, naipCoverage, levelsAtNative } from "../lib/imageryLevels.js"; // levelsAtNative: #3450
 import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #781 / #837; naipCoverage: #1474
 const NAIP_FINEST_M = 0.6; // lib/naipFetch.js, which stays out of this module until NAIP is fetched
@@ -168,7 +169,7 @@ export default function RasterModule({ embedded = false } = {}) {
         if (ov) { setError({ info: false, text: crsFirstFor() }); return; }
         const chosen = await ensureProjectCrs(project, crsFirstFor()); if (chosen) setTimeout(() => runFilterRef.current?.(r), 0); return;
       }
-      const d = gridDeclination(D, cx, cy, project?.epsg);
+      const d = gridDeclinationTied(D, cx, cy, project?.epsg, tieOf(project)); // #4935 — through a local grid's tie
       if (!d) { setError({ info: false, text: tr("Could not compute grid convergence for this project CRS.") }); return; }
       declGrid = d.grid;
       Object.assign(params, { inclination: I, declinationTrue: D, declinationGrid: +d.grid.toFixed(3), gridConvergence: +d.convergence.toFixed(3), gridConvergenceMeaning: "the bearing of true north measured from grid north (+ = east of grid north); the surveying convergence is the same angle with the opposite sign" /* TASKS.csv #2969 */, fieldSource: filt.igrfSource || "typed by the user" }); // fieldSource: #2561

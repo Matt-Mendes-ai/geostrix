@@ -6,7 +6,7 @@ import { exportCrs, terrainToWorld, tiedExportNote } from "../lib/tiedExport.js"
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js";
 import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
 import { askAdoptCrs, projectEpsgChooser, medianLonLat, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
-import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile } from "../lib/xyzBatch.js"; // TASKS.csv #1329
+import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
@@ -62,7 +62,8 @@ import { parseUBCMesh, isUBCMeshText, parseUBCModelStream, maskAirCells, ubcMesh
 import { parsePLYBoundary, parseXYZ, guessXyzChannels, onlyValueLeft /* #3208 */ } from "../lib/geosoft.js";
 import { gridPairs, stationPlacer, nearestStationZ, looksLikeLocalGrid } from "../lib/gridFromStations.js"; // TASKS.csv #1326
 import { parseStationFile } from "../lib/dcipStations.js";
-import { gemHeaderInfo, fileNameDate, parseBaseStation, diurnalCorrect, batchDiurnalPlan } from "../lib/diurnal.js"; // fileNameDate…: TASKS.csv #1585
+import { gemHeaderInfo, parseBaseStation, batchDiurnalPlan, roverDate /* #4938: the day, in place of fileNameDate */ } from "../lib/diurnal.js"; // TASKS.csv #1585
+import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
 import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
 import { readKmlFile, kmlToProjectPolylines } from "../lib/kml.js"; // TASKS.csv #424
@@ -1768,7 +1769,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const bytes = files.reduce((a, f) => a + f.size, 0), estimate = Math.round((parsedRows.length / Math.max(1, files[0].size)) * bytes);
       const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); /* #4233 */ // TASKS.csv #3364; #3737 — headerless: Column 1, 2 — the first file's one column left is the Value, as the single-file picker does since #3208
       setXyzPending({ fileName: files[0].name, columns, rows: parsedRows, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), header: gemHeaderInfo(text), headerEpsg: gemHeaderEpsg(text), ...cleaningDefaults(columns) /* #1583 */,
-        batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [] } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
+        batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [],
+          dates: Object.fromEntries(await Promise.all(files.map(async (f) => [f.name, roverDate(await f.slice(0, 16384).text(), f.name)]))) /* #4938 — each file's day, once, for the preview and the import */ } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
     } catch (err) {
       // TASKS.csv #3737 — every file of the drop gets its own line, not only the first
       const lines = [tr("Could not parse {name}: {message}", { name: files[0].name, message: err.message })];
@@ -1793,7 +1795,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const placers = new Map(), failed = [], collected = [];
     let target = projectTargetEpsg(project) /* #4160 */, asked = false, read = 0, kept = 0, lowQuality = 0, spikes = 0; // lowQuality, spikes: #1583
     const cleaning = { sqCol: xyzPending.sqCol, minQuality: xyzPending.minQuality, despike: xyzPending.despike }, minQ = xyzPending.minQuality;
-    const bases = batch.bases || [], timeCol = batch.timeCol; // #1585
+    // #4930 — bases loaded, then the Value switched to a non-magnetic column (AppRho): the panel hid, the bases stayed and were applied
+    const dcHints = { instrument: xyzPending.header?.instrument, columns: xyzPending.columns };
+    const dcOn = (batch.bases || []).length > 0 && diurnalApplies(valueCol, dcHints);
+    const bases = dcOn ? batch.bases : [], timeCol = batch.timeCol; // #1585
     let dcFiles = 0, dcUsed = 0, dcLeft = 0; const noBase = []; // #1585
     const ownColumns = []; // #3319 — files read on their own value column
     let mineNote = ""; // #2684
@@ -1808,23 +1813,29 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // TASKS.csv #3319 — a file without the chosen value column but with one other numeric column (the resistivity file's AppRho beside
         // the IP file's AppMx) takes that one, as a survey of its own, and says so
         let vCol = valueCol;
-        if (columns.includes(xCol) && columns.includes(yCol) && !columns.includes(valueCol)) { const alt = soleValueColumn(columns, raw, [xCol, yCol, zCol]); if (alt) { vCol = alt; ownColumns.push({ file: f.name, col: alt }); } }
+        if (columns.includes(xCol) && columns.includes(yCol) && !columns.includes(valueCol)) { const alt = soleValueColumn(columns, raw, [xCol, yCol, zCol]); if (alt) vCol = alt; }
         if (!columns.includes(xCol) || !columns.includes(yCol) || !columns.includes(vCol)) { const lack = [xCol, yCol, valueCol].filter((c) => !columns.includes(c)); throw new Error(lack.length === 1 ? tr("it has no {c} column.", { c: lack[0] }) : tr("it has none of the columns {c}.", { c: lack.join(", ") })); } // #3330 (5) — only the missing one
         read += raw.length;
+        // #4931 — a file read on its own column is a survey of that column, never merged into the batch's Value survey
+        const src = batchSourceOf({ merged, surveyName, fileName: f.name, vCol, valueCol });
+        if (vCol !== valueCol) ownColumns.push({ file: f.name, col: vCol, src });
         const base = f.name.replace(/\.[^.]+$/, "");
         const cleaned = cleanRows(raw, cleaning, (r) => r[vCol], (r) => r._line ?? null); // #1583; vCol: #3319
         lowQuality += cleaned.lowQuality; spikes += cleaned.spikes;
         // #1585 — the day's base(s): by the header date, else the file name's; a reading the bases do not cover is left out, not guessed
         if (bases.length) {
-          const day = gemHeaderInfo(text).date || fileNameDate(f.name);
+          const hdr = gemHeaderInfo(text); // #4929 — its UTC offset
+          const day = (batch.dates?.[f.name] || roverDate(text, f.name)).date; // #4938 — the day the preview showed
           const dayBases = day ? bases.filter((b) => b.date === day) : [];
-          if (dayBases.length && timeCol && columns.includes(timeCol)) {
-            const res = diurnalCorrect(cleaned.rows.map((r) => r[timeCol]), cleaned.rows.map((r) => r[vCol]), dayBases);
-            cleaned.rows = cleaned.rows.map((r, k) => ({ ...r, [vCol]: res.corrected[k] }));
-            dcFiles++; dcUsed += res.used; dcLeft += res.outside + res.gaps + res.noTime;
-          } else noBase.push(day ? `${f.name} (${day})` : `${f.name} (${tr("day unknown")})`);
+          // #4930 — on the column this file is read on: a file read on its own non-magnetic column (#3319) is imported as read
+          const dc = correctBatchRows(cleaned.rows, { vCol, timeCol, columns, dayBases, roverUtcOffsetH: hdr.utcOffsetH, hints: dcHints }); // roverUtcOffsetH: #4929
+          if (dc.why === "noCover") throw new Error(tr("no reading")); // #4939 — none in its base's recording: a problem by name, not a corrected file
+          if (dc.res) {
+            cleaned.rows = dc.rows;
+            dcFiles++; dcUsed += dc.res.used; dcLeft += dc.res.outside + dc.res.gaps + dc.res.noTime;
+          } else if (dc.why === "noBase") noBase.push(day ? `${f.name} (${day})` : `${f.name} (${tr("day unknown")})`);
         }
-        let mapped = cleaned.rows.map((r) => ({ x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[vCol], ...(r._line != null ? { line: merged ? `${base} ${r._line}` : String(r._line), label: `Line ${r._line}` } : {}), _src: surveyName || f.name }))
+        let mapped = cleaned.rows.map((r) => ({ x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[vCol], ...(r._line != null ? { line: merged ? `${base} ${r._line}` : String(r._line), label: `Line ${r._line}` } : {}), _src: src }))
           .filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value) && !(r.x === 0 && r.y === 0)); // #538 — no GPS fix
         mapped = everyNth(mapped, keepEvery);
         const gpsName = pairGpsFile(f.name, gpsFiles.map((g) => g.name));
@@ -1851,7 +1862,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const named = await keepOrReplace(points); points = named.rows; clashNote = named.note.trim(); // #3319
       setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, points).rows }));
       // #3319 — each survey's method from its own value column (a file read on another column guesses from that one)
-      const colOf = new Map(ownColumns.map((o) => [o.file, o.col]));
+      const colOf = new Map(ownColumns.map((o) => [o.src, o.col])); // by survey, merged or not: #4931
       for (const src of new Set(points.map((r) => r._src))) {
         const orig = Object.keys(named.renamed).find((k) => named.renamed[k] === src) || src;
         const g = methodWithHint(guessSurveyMethodFrom(colOf.get(orig) || valueCol, [], { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint, { header: colOf.get(orig) || valueCol }); // hints: #1586; the method button: #3400; #4248
@@ -1869,7 +1880,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // #1585 — said either way: corrected against which days, or not corrected at all
       bases.length ? tr("Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).", { files: dcFiles, n: files.length - failed.length, used: dcUsed.toLocaleString(), left: dcLeft.toLocaleString() }) : "",
       bases.length && noBase.length ? tr("No base for {v}: imported raw.", { v: noBase.join(", ") }) : "",
-      !bases.length && timeCol && xyzPending.source !== "csv" ? tr("Not diurnal-corrected: no base-station files were loaded.") : "",
+      !bases.length && timeCol && xyzPending.source !== "csv" && diurnalApplies(valueCol, dcHints) /* #4930 — a magnetic channel */ ? tr("Not diurnal-corrected: no base-station files were loaded.") : "",
       failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "",
     ].filter(Boolean).join(" ") });
   };
@@ -1988,7 +1999,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey
     if (jobs) reprojectNote += tr(" As {k} survey(s): {list}.", { k: jobs.length, list: jobs.map((j) => j.src).join(", ") }); // #2395 — the no-fix readings are reported separately; #1583: after the cleaning
     if (noFix) reprojectNote += tr(" Left out {noFix} reading(s) at X = 0, Y = 0 (no GPS fix).", { noFix });
-    const dcNote = /_dc$/.test(valueCol) && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610
+    const dcNote = valueCol === xyzPending.dcCol && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610; the step's own column, not any *_dc: #4936
     setXyzError({ info: true, text: tr("Imported {mapped} point(s) from \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}", { mapped: mapped.length.toLocaleString() /* #3815 (2) */, fileName, doorNote, zNote: zCol ? (isGpsAltitudeName(zCol) ? tr(" Elevation: {col} (GPS altitude, possibly above the ellipsoid).", { col: zCol }) : "") : tr(" No elevation: not drawn in 3D."), /* #4239 */ v: skipped ? tr(" (skipped {skipped} row(s) with {v} values in the chosen columns)", { skipped: skipped.toLocaleString() /* #4253 (2) */, v: xyzPending.source === "csv" ? (jobs?.some((j) => j.ratio) ? tr("blank, non-numeric or divide-by-zero") /* #4253 (1) */ : tr("blank or non-numeric")) : tr("no-data \"*\"") }) : "", reprojectNote, dcNote }) + cleaningNote(cleaned) /* #1583 */ });
     setXyzPending(null);
     if (xyzPending.source === "csv") setError(null);
@@ -2507,7 +2518,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   {profFor === sv.key && <Suspense fallback={null}><LineProfileBox survey={sv.key} rows={rows} units={meta.units || ""} /></Suspense>}
                   {/* TASKS.csv #1985 — free-air and Bouguer anomalies of a gravity survey (or of values that look like absolute gravity) */}
                   {(["grav", "grav_fa"].includes(meta.method) || (Number.isFinite(sv.min) && sv.min > 900000)) && <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => setGravFor(gravFor === sv.key ? null : sv.key)}><Scale size={14} />{tr("Gravity reductions…")}</button>}
-                  {gravFor === sv.key && <Suspense fallback={null}><GravityReductionBox survey={sv.key} method={meta.method || null} /* #2841 */ rows={rows} epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} numInput={numInput} /></Suspense>}
+                  {gravFor === sv.key && <Suspense fallback={null}><GravityReductionBox survey={sv.key} method={meta.method || null} /* #2841 */ zMeaning={meta.zMeaning || null} /* #4932 */ units={meta.units || ""} /* #4933 */ rows={rows} epsg={project?.epsg} terrain={terrain} setLayers={setLayers} updateGeophysSurvey={updateGeophysSurvey} numInput={numInput} /></Suspense>}
                   </>}
                   <MoreFold summary={!noValue && !meta.method ? tr("Fine-tune: method not set…") : tr("Fine-tune…")} data-fine-tune="survey" style={{ marginTop: 5, marginBottom: 0 }}>{/* TASKS.csv #4102 — the method, units, z meaning and heights: one fold on the card (#4135: equivalent sources and gravity reduction above it) */}
                   {!noValue && <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
@@ -2617,13 +2628,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   </select>
                 </label>
                 {xyzPending.batch.timeCol && xyzPending.source !== "csv" && diurnalApplies(xyzPending.valueCol, { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }) /* #1586 */ && (() => { // #1585 — base stations for every day of the batch
-                  const plan = batchDiurnalPlan(xyzPending.batch.files.map((f) => f.name), xyzPending.batch.bases);
+                  const plan = batchDiurnalPlan(xyzPending.batch.files.map((f) => f.name), xyzPending.batch.bases, xyzPending.batch.dates); // dates: #4938
                   return (
                     <div style={{ marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--color-border)" }}>
                       <div style={{ color: "var(--color-text)", fontWeight: 600, marginBottom: 2 }}>{tr("Diurnal correction (base station)")}</div>
-                      <div style={{ color: "var(--color-text-faint)", lineHeight: 1.4 }}>{tr("Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its own day's base. Value is the raw reading, \"{time}\" the time.", { time: xyzPending.batch.timeCol })}</div>
+                      <div style={{ color: "var(--color-text-faint)", lineHeight: 1.4 }}>{tr("Load every day's base-station files (GEM .tbl / .b): each survey file is corrected against its day's base.")}</div>
                       {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 4 }}>{tr("{n} base file(s) for {days} day(s): {v}", { n: xyzPending.batch.bases.length, days: plan.days.length, v: plan.days.join(", ") })}{plan.basesWithoutDay.length ? ` ${tr("No day could be read from {v}; they are not used.", { v: plan.basesWithoutDay.join(", ") })}` : ""}</div>}
-                      {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 2, color: plan.withoutBase.length ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{plan.withoutBase.length ? tr("No base for {n} of {total} survey files: {v} — they will be imported raw.", { n: plan.withoutBase.length, total: plan.files.length, v: plan.withoutBase.map((f) => f.name).join(", ") }) : tr("Every survey file has a base for its day.")}</div>}
+                      {xyzPending.batch.bases.length > 0 && <div style={{ marginTop: 2, color: plan.withoutBase.length ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{plan.withoutBase.length ? tr("No base for {n} of {total} survey files: {v} — they will be imported raw.", { n: plan.withoutBase.length, total: plan.files.length, v: plan.withoutBase.map((f) => (f.date ? f.name : `${f.name} (${tr("day unknown")})`)).join(", ") /* #4938 — no day read, not a missing base */ }) : tr("Every survey file has a base for its day.")}</div>}
+                      {xyzPending.batch.bases.length > 0 && plan.conflicts.length > 0 && <div style={{ marginTop: 2, color: "var(--color-warn-text)" }}>{plan.conflicts.map((f) => tr("{name}: the header says {date} but the file name says {nameDate}", { name: f.name, date: f.date, nameDate: f.nameDate })).join("; ")}</div>}{/* #4938 — the header's day is used */}
                       <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={() => batchBaseInput.current?.click()}>{xyzPending.batch.bases.length ? tr("Add more base files…") : tr("Load base-station files…")}</button>
                       <input ref={batchBaseInput} type="file" multiple accept=".tbl,.b,.txt,.dat,.csv" style={{ display: "none" }} onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ""; addBatchBases(fs); }} />
                     </div>
