@@ -3,21 +3,25 @@
 // holes within the search. The nodes are exactly those inverse distance estimates (lib/accumulation.js planGrid: a hole within the
 // search), so the two methods cover the same ground and only the values differ. Loaded on demand by the dialog. Pure.
 import { experimentalVariogram, fitVariogramModel, variogramStationarity } from "./variogram.js";
-import { planGrid } from "./accumulation.js";
+import { planGrid, planPoints, planValue } from "./accumulation.js"; // planPoints / planValue: #4861
 
 // points [{ x, y, gt, thicknessM, hole_id }]; key "gt" | "thicknessM"; spacing: the typical hole spacing (planSpacing). One point per hole,
 // so every pair is between holes; the lag is half the spacing, out to 12 lags.
-// -> { fit: { model, nugget, sill, range, rSquared, nuggetRatio } | null, nPairs, n, noSill, rangeBeyond, why }
+// -> { fit: { model, nugget, sill, range, rSquared, nuggetRatio } | null, nPairs, n, nMissing, noSill, rangeBeyond, why }
+// #4861 — a value by planValue (the gridding's rule): Number() made a missing value a measured 0 (12 holes, 5 missing: 12 points, 66 pairs, a
+// 17.37 m range from 7 values). n: the holes with a value; nMissing: the placed holes without one.
 export function planVariogram(points, key, spacing) {
-  const P = (points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(Number(p[key]))).map((p) => ({ x: p.x, y: p.y, z: 0, value: Number(p[key]), hole_id: p.hole_id }));
-  if (P.length < 10) return { fit: null, n: P.length, nPairs: 0, why: "few" };
+  const placed = (points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  const P = placed.filter((p) => planValue(p[key]) != null).map((p) => ({ x: p.x, y: p.y, z: 0, value: planValue(p[key]), hole_id: p.hole_id }));
+  const nMissing = placed.length - P.length;
+  if (P.length < 10) return { fit: null, n: P.length, nMissing, nPairs: 0, why: "few" };
   const lag = Math.max(1, (spacing > 0 ? spacing : 10) / 2);
   const vg = experimentalVariogram(P, { lagDistance: lag, nLags: 12, holeMode: "all" });
-  if (!(vg.variance > 0)) return { fit: null, n: P.length, nPairs: vg.nPairsUsed, why: "flat" }; // every hole the same value: nothing to krige
+  if (!(vg.variance > 0)) return { fit: null, n: P.length, nMissing, nPairs: vg.nPairsUsed, why: "flat" }; // every hole the same value: nothing to krige
   const fit = vg.nPairsUsed >= 30 ? fitVariogramModel(vg.bins, { model: "spherical" }) : null;
-  if (!fit || !(fit.sill > 0) || !(fit.range > 0)) return { fit: null, n: P.length, nPairs: vg.nPairsUsed, why: "nofit" };
+  if (!fit || !(fit.sill > 0) || !(fit.range > 0)) return { fit: null, n: P.length, nMissing, nPairs: vg.nPairsUsed, why: "nofit" };
   const st = variogramStationarity(vg, fit);
-  return { fit: { model: fit.model, nugget: fit.nugget, sill: fit.sill, range: fit.range, rSquared: fit.rSquared, nuggetRatio: fit.nuggetRatio }, n: P.length, nPairs: vg.nPairsUsed, noSill: st.noSill, rangeBeyond: st.rangeBeyond, why: null };
+  return { fit: { model: fit.model, nugget: fit.nugget, sill: fit.sill, range: fit.range, rSquared: fit.rSquared, nuggetRatio: fit.nuggetRatio }, n: P.length, nMissing, nPairs: vg.nPairsUsed, noSill: st.noSill, rangeBeyond: st.rangeBeyond, why: null };
 }
 
 // TASKS.csv #2756 — ordinary kriging at one point in plan, for a spherical variogram, with preallocated buffers: the estimator's okEstimate
@@ -77,7 +81,7 @@ export function sdSummary(sd) {
 export function planGridOK(points, { cell, radius, pad = 0, maxNodes = 250000, maxSamples = 12, vgGT = null, vgTh = null }) {
   const g = planGrid(points, { cell, radius, pad, maxNodes });
   if (!g) return null;
-  const P = (points || []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.gt));
+  const P = planPoints(points); // #4861 — the gridding's points
   const b = radius, key = (i, j) => i * 100003 + j, buckets = new Map();
   for (const p of P) { const k = key(Math.floor((p.x - g.x0) / b), Math.floor((p.y - g.y0) / b)); (buckets.get(k) || buckets.set(k, []).get(k)).push(p); }
   const gt = Float64Array.from(g.gt), th = Float64Array.from(g.thickness);
