@@ -109,6 +109,50 @@ test("a table column's width: 200,000 result rows", () => {
   assert.ok(Math.abs(columnNeedPx("Hole", cells, 10, (s) => s.length) - (12 + 2 * 5) * 1.015) < 1e-9);
 });
 
+// GS-09 (the audit's report): empty and constant arrays too. Each expected answer below is what the code gave before the change (run on
+// master 5dd0fc2 beside this branch: 60 empty / one-value / constant / mixed inputs over 20 changed functions, all identical).
+test("arrMin / arrMax answer as the spread did: empty, one value, constant, NaN, infinities, null, numeric text, typed arrays", () => {
+  const same = (a, b) => (Number.isNaN(a) && Number.isNaN(b)) || a === b; // a === b: -0 and 0 alike (Math.min(0, -0) is -0, arrMin 0; no call site tells them apart)
+  const cases = [[], [5], [7, 7, 7], [3, -2, 9], [1, NaN, 2], [Infinity, -Infinity, 0], [null, 4], ["3", "12"], [undefined], Float64Array.from([2, 8, -1]), new Array(1000).fill(-4.5)];
+  for (const a of cases) {
+    assert.ok(same(arrMin(a), Math.min(...a)), `min of ${String(a).slice(0, 30)}`);
+    assert.ok(same(arrMax(a), Math.max(...a)), `max of ${String(a).slice(0, 30)}`);
+  }
+  const big = new Array(N).fill(3.25); // constant and large
+  assert.equal(arrMin(big), 3.25);
+  assert.equal(arrMax(big), 3.25);
+});
+
+test("the changed functions on empty and constant input give the answers they gave before", () => {
+  assert.equal(inferAxisWidths([], 1).size, 0);
+  assert.deepEqual([...inferAxisWidths([0, 5, 10, 15, 20], 1).values()], [5, 5, 5, 5, 5]);
+  assert.equal(fitStationLine([]), null);
+  assert.equal(fitStationLine([{ s: 0, x: 1, y: 2 }, { s: 0, x: 1, y: 2 }, { s: 0, x: 1, y: 2 }]), null);
+  assert.equal(stringStats([]).box, null);
+  assert.deepEqual(stringStats([[1, 2, 3], [1, 2, 3], [1, 2, 3]], true).box, [1, 2, 3, 1, 2, 3]);
+  assert.deepEqual(sectionFrame([]), { error: "few" });
+  assert.deepEqual(sectionFrame([{ x: 1, y: 1, z: 1 }, { x: 1, y: 1, z: 1 }], { azimuthDeg: 45 }).origin, { x: 1, y: 1 });
+  assert.equal(fitTracePlane(Array.from({ length: 8 }, () => [5, 5, 5])), null);
+  assert.equal(defaultPlannedExtent([]), null);
+  assert.deepEqual(defaultPlannedExtent([{ x: 5, y: 5 }, { x: 5, y: 5 }]), { xmin: -195, ymin: -195, xmax: 205, ymax: 205 });
+  assert.equal(defaultPlanLevel({ cells: [] }), null);
+  assert.equal(defaultPlanLevel({ cells: [{ x: 0, y: 0, z: 5, value: 1 }, { x: 1, y: 0, z: 5, value: 1 }] }), 5);
+  assert.equal(gridPlacement([]), null);
+  assert.equal(gridPlacement([{ x: 1, y: 1, z: 300 }, { x: 1, y: 1, z: 300 }]).top, 300);
+  assert.equal(surfaceFlatElevation([], [], true), 0);
+  assert.equal(surfaceFlatElevation([{ z: NaN }, { z: NaN }], [], true), 0);
+  assert.equal(surfaceFlatElevation([{ z: 7 }, { z: 7 }], [], true), 7);
+  assert.equal(chordWidth([[0, 0], [0, 0], [0, 0]], 0), 0);
+  assert.equal(coreAngleThickness([], null, [{ name: "V", rows: [{ hole_id: "DH-1", from: 1, to: 2, TCA: 40 }] }]), null);
+  const two = coreAngleThickness([{ holeId: "DH-1", from: 1, to: 2 }, { holeId: "DH-2", from: 1, to: 2 }], null, [{ name: "V", rows: [{ hole_id: "DH-1", from: 1, to: 2, TCA: 40 }, { hole_id: "DH-2", from: 1, to: 2, TCA: 40 }] }]);
+  assert.ok(two.min === two.max && Math.abs(two.max - Math.sin((40 * Math.PI) / 180)) < 1e-12);
+  assert.ok(Math.abs(columnNeedPx("Hole", [], 10, (s) => s.length) - 14 * 1.015) < 1e-9);
+  assert.ok(Math.abs(columnNeedPx("Hole", ["DH-23-001", "DH-23-001"], 10, (s) => s.length) - 19 * 1.015) < 1e-9);
+  // an outline with no vertices exported Infinity / -Infinity as its box before, and still does (kept identical; never made by the stope tool)
+  const empty = stopeRows({ levels: [{ rl: 100, stopes: [{ columns: 1, tonnes: 10, grade: 1, outline: [] }] }] }, "g/t")[0];
+  assert.deepEqual([empty.min_x, empty.max_x], [Infinity, -Infinity]);
+});
+
 // call sites in components, the Viewer, async fetches, or functions too slow to feed 200,000 points (a thin-plate solve, an O(n²)
 // nearest-neighbour pass): the spread over that population is gone from the source
 const code = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8").split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join("\n");
