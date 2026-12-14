@@ -5,6 +5,10 @@
 // intervals actually start and stop, so a hole's last composite is a partial one. Rows of one hole that are not together in the file are
 // composited all the same (the bins are per hole and depth) and counted.
 
+// TASKS.csv #4705 (Codex audit 11, GS-78) — a depth is a number or nothing: Number("") and Number(null) are 0, so a blank From invented an interval from the collar
+const PLAIN = /^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*$/i;
+const depth = (v) => (typeof v === "number" ? v : typeof v === "string" && PLAIN.test(v) ? Number(v) : NaN);
+
 // opts: { hole, from, to, lengthM } (column names, length in metres). -> { add(row), finish() -> { rows, stats } }
 export function makeCompositor({ hole, from, to, lengthM }) {
   const L = Number(lengthM);
@@ -12,11 +16,11 @@ export function makeCompositor({ hole, from, to, lengthM }) {
   const holes = new Map(); // id -> Map(k -> bin)
   const colSeen = new Map(); // column -> { num, txt } counts, to decide numeric or text at the end
   let prev = null, rowsIn = 0, skipped = 0;
-  const notTogether = new Set(), left = new Set();
+  const notTogether = new Set(), left = new Set(), skippedIn = new Set();
   const seen = (c, kind) => { let s = colSeen.get(c); if (!s) colSeen.set(c, (s = { num: 0, txt: 0 })); s[kind]++; };
   function add(row) {
-    const id = String(row?.[hole] ?? "").trim(), a = Number(row?.[from]), b = Number(row?.[to]);
-    if (!id || !Number.isFinite(a) || !Number.isFinite(b) || !(b > a)) { skipped++; return; }
+    const id = String(row?.[hole] ?? "").trim(), a = depth(row?.[from]), b = depth(row?.[to]);
+    if (!id || !Number.isFinite(a) || !Number.isFinite(b) || !(b > a)) { skipped++; if (id) skippedIn.add(id); return; }
     rowsIn++;
     if (id !== prev) { if (prev != null) left.add(prev); if (left.has(id)) notTogether.add(id); prev = id; }
     let bins = holes.get(id);
@@ -56,7 +60,7 @@ export function makeCompositor({ hole, from, to, lengthM }) {
         out.push(o);
       }
     }
-    return { rows: out, stats: { lengthM: L, rowsIn, composites: out.length, holes: holes.size, skipped, notTogether: [...notTogether], textInNumeric, numeric: [...numeric] } };
+    return { rows: out, stats: { lengthM: L, rowsIn, composites: out.length, holes: holes.size, skipped, skippedIn: [...skippedIn], notTogether: [...notTogether], textInNumeric, numeric: [...numeric] } };
   }
   return { add, finish };
 }

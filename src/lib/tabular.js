@@ -700,7 +700,7 @@ export function compositeNote(st) {
   if (!st) return "";
   return [tr("Composited to {L} m as the file was read: {n} interval(s) of {h} hole(s) became {m} composite(s), each the length-weighted mean of its numeric columns ({cols}) and, for a text column, the value over most of its length; a hole's last composite stops where its intervals stop.", { L: st.lengthM, n: st.rowsIn.toLocaleString(), h: st.holes.toLocaleString(), m: st.composites.toLocaleString(), cols: st.numeric.slice(0, 8).join(", ") + (st.numeric.length > 8 ? ", ..." : "") || tr("none") }),
     st.textInNumeric ? tr("{n} text value(s) in numeric columns (such as below-detection entries) were left out of the means.", { n: st.textInNumeric.toLocaleString() }) : "",
-    st.skipped ? tr("{n} row(s) with no hole, or no From / To with From above To, were left out.", { n: st.skipped.toLocaleString() }) : "",
+    st.skipped ? tr("{n} row(s) with no hole, or no From / To with From above To, were left out ({ids}).", { n: st.skipped.toLocaleString(), ids: st.skippedIn.slice(0, 5).join(", ") + (st.skippedIn.length > 5 ? ", ..." : "") || "?" }) : "",
     st.notTogether.length ? tr("{n} hole(s) had rows in more than one place in the file ({ids}): their intervals were composited together by depth.", { n: st.notTogether.length, ids: st.notTogether.slice(0, 5).join(", ") + (st.notTogether.length > 5 ? ", ..." : "") }) : "",
   ].filter(Boolean).join(" ");
 }
