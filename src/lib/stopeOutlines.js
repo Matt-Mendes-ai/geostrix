@@ -83,6 +83,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   const pil = fin(pillar) && pillar > 0 ? pillar : 0;
   const colTop = new Float64Array(ceilingAt ? N : 0).fill(-Infinity); // #1964 — the top of each column's blocks
   if (ceilingAt) for (let n = 0; n < cells.length; n++) { const top_ = cells[n].z + cells[n].dz / 2; for (let e = start[n]; e < start[n + 1]; e++) if (top_ > colTop[atQ[e]]) colTop[atQ[e]] = top_; }
+  for (let q = 0; q < colTop.length; q++) if (colTop[q] === -Infinity) colTop[q] = zHi; // #4890 — a skin column with no block of its own: taken as reaching the model's top, or no pit could ever shut it
   const openUnder = (q, rl, top) => { // #1964 — the slab and the pillar below the pit's surface at both rings
     const j = Math.floor(q / nx), i = q - j * nx, sx = gx0 + i * dx, sy = gy0 + j * dy;
     for (const z of dipping ? [rl, top] : [top]) { const [x, y] = unshear([sx, sy], z), c = ceilingAt(x, y); if (fin(c) && c < colTop[q] - 1e-6 && c < top + pil - 1e-9) return false; }
