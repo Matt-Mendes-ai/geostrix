@@ -17,13 +17,13 @@ test("the result lines choose the wording", () => {
   assert.match(g, /const nonMetal = isNonMetal\(symbol, \{ fromLog: sourceKey !== "assay" \}\)/);
 });
 test("#3499: the anisotropy is remembered per project and element, and the Grade shell pane offers it", () => {
-  const project = { id: "p3499" };
+  const project = "p3499";
   assert.equal(anisotropyFor(project, "Fe"), null);
   rememberAnisotropy(project, "Fe", anisotropyFromFits({ range: 40 }, { range: 400 }));
   assert.equal(anisotropyFor(project, "Fe").ratio, 10);
   assert.equal(anisotropyFor(project, "Cu"), null);
   const m = modellingPanesSource();
-  assert.match(m, /anisotropyFor\(storeProject, numericSymbol\)/);
+  assert.match(m, /anisotropyFor\(getProjectToken\(\)\.key, numericSymbol\)/);
   assert.match(m, /setNumericSearchRadius\(Math\.round\(an\.acrossM\)\); setNumericFlatReach\(Math\.round\(an\.downholeM\)\)/);
 });
 test("#3500: Compute both runs the downhole variogram and then the in-plane one", () => {

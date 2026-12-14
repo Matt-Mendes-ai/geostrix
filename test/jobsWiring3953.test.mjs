@@ -109,7 +109,7 @@ test("the store: a key per project, kept by its tab across switches; the jobs ca
   assert.equal((s.match(/projectKeyRef\.current = restoreKeyRef\.current \|\| newProjectKey\(\); restoreKeyRef\.current = null;/g) || []).length, 2, "new / opened / restored (and a switch restores)");
   assert.match(s, /restoreKeyRef\.current = tabKeysRef\.current\.get\(tabId\) \|\| null;[^\n]*\n {4}setWorkspaceTabs\([^\n]*\n {4}loadProjectPayload\(expanded/);
   assert.match(s, /restoreKeyRef\.current = tabKeysRef\.current\.get\(next\.id\) \|\| null;[^\n]*\n {4}loadProjectPayload\(next\.payload, next\.name\);/);
-  assert.match(s, /for \(const \{ key, reason \} of syncTabKeys\(tabKeysRef\.current, workspaceTabs\.map\(\(t\) => t\.id\), activeTabId, projectKeyRef\.current\)\) jobsRef\.current\.projectClosed\(key, reason\);/);
+  assert.match(s, /for \(const \{ key, reason \} of syncTabKeys\(tabKeysRef\.current, workspaceTabs\.map\(\(t\) => t\.id\), activeTabId, projectKeyRef\.current\)\) \{ jobsRef\.current\.projectClosed\(key, reason\); forgetEstimates\(key\); \}/); // forgetEstimates: #4659
   assert.match(s, /jobsRef\.current\.projectShown\(projectKeyRef\.current\);/);
   assert.match(s, /if \(tok\?\.key\) \{ \/\/ TASKS\.csv #3953/);
   assert.match(s, /isSameProject = useCallback\(\(tok\) => !!tok && \(tok\.key \? tok\.key === projectKeyRef\.current/);

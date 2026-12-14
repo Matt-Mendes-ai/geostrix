@@ -83,10 +83,12 @@ const fmtSemi = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1000 ? Math
 // TASKS.csv #4213 (Kendal review) — the blocks between holes whose samples surround them: the interpolated count less those estimated from one side
 export const surroundedOf = (sc) => Math.max(0, (sc?.interpolated || 0) - Math.min(sc?.interpolated || 0, sc?.oneSided || 0));
 export default function GradeEstimationModal({ modelArea = null /* #2544 */, assayStyle = null /* #3596: the holes' classes of each element */, assays: assaysProp, assayElements: assayElementsProp, layers, collars, survey, onAddModel, onClose, volumeShells = [], trend: modelTrend = null, groundAt = null, groundSource = null, checkedHoleIds = null, areaStrings = [] }) { // groundAt: TASKS.csv #803; groundSource "terrain" | "collars": #1616
-  const { desurveyMethod, voxelModels, project, customLayers = [], updateVoxelModel, startProjectJob, isSameProject } = useStore(); // startProjectJob, isSameProject: #3953 // updateVoxelModel: #3596 // TASKS.csv #135 — estimation samples must sit on the same trace the 3D view draws; customLayers: #1571
+  const { desurveyMethod, voxelModels, project, customLayers = [], updateVoxelModel, startProjectJob, isSameProject, getProjectToken } = useStore(); // startProjectJob, isSameProject: #3953 // updateVoxelModel: #3596 // TASKS.csv #135 — estimation samples must sit on the same trace the 3D view draws; customLayers: #1571
   // TASKS.csv #1741 / #1708 (review #1645, Copley) — a numeric downhole log (mag susc, SG) or a numeric field of a custom layer (a SWIR
   // wavelength, a chalcopyrite %) is estimated like a grade: its rows become assay-shaped intervals under one "element"
-  const saved = useRef(lastEstimateSettings.get(estimateSettingsKey(project)) || null).current; // #1580
+  // TASKS.csv #4659 — the settings belong to the project this dialog was opened in (it can stay open while another is shown: File menu)
+  const [openedKey] = useState(() => estimateSettingsKey(getProjectToken().key));
+  const saved = useRef(lastEstimateSettings.get(openedKey) || null).current; // #1580
   const keep = (k, d, ok = () => true) => (saved && saved[k] !== undefined && ok(saved[k]) ? saved[k] : d);
   const [sourceKey, setSourceKey] = useState(() => keep("sourceKey", "assay", (k) => k === "assay" || numericSourceChoices({ layers, customLayers, models: false, logValidRange: project?.logValidRange }).some((x) => x.key === k))); // logValidRange: #3116
   const numericSources = useMemo(() => numericSourceChoices({ layers, customLayers, models: false /* #2397 — not a model of a model */, logValidRange: project?.logValidRange /* #3116 */ }), [layers, customLayers, project?.logValidRange]);
@@ -300,11 +302,11 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const handoffTaken = useRef(saved?.handoffSeq || 0);
   const vgFromSaved = !!vgSent && vgSent.nugget === vgNugget && vgSent.sill === vgSill && vgSent.range === vgRange && vgSent.model === vgModel, vgFrom = vgFromSaved ? vgSent.from : "";
   useEffect(() => onVariogramHandoff((key, h) => {
-    if (key !== estimateSettingsKey(project) || sourceKey !== "assay" || h.symbol !== symbol) return; // another element: kept for the next dialog on close
+    if (key !== openedKey || sourceKey !== "assay" || h.symbol !== symbol) return; // another element: kept for the next dialog on close
     handoffTaken.current = h.handoffSeq;
     setMethod("ok"); setVgModel(h.vgModel); setVgNugget(h.vgNugget); setVgSill(h.vgSill); setVgRange(h.vgRange);
     setVgSent({ from: h.vgFrom, model: h.vgModel, nugget: h.vgNugget, sill: h.vgSill, range: h.vgRange });
-  }), [project, sourceKey, symbol]);
+  }), [openedKey, sourceKey, symbol]);
   // TASKS.csv #4216 (Kendal review) — a variogram sent for Cu opened kriging with Cu's nugget, sill and range under Zn and Th (a sill of 32,070 ppm² on an element
   // with one value): the variogram and the kriging choice belong to their element. Changing the element keeps them for the one left and restores the next one's
   // own (or the default inverse distance: no variogram of another element is used)
@@ -521,9 +523,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
 
   // #1580 — what to restore next time: kept current every render, stored when the dialog closes
   const remember = useRef(null);
-  remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
-  const settingsKey = estimateSettingsKey(project);
-  useEffect(() => () => { storeEstimateSettings(settingsKey, remember.current); }, [settingsKey]); // #4120: keeps a hand-off this dialog did not take
+  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
+  useEffect(() => () => { storeEstimateSettings(openedKey, remember.current); }, [openedKey]); // #4120: keeps a hand-off this dialog did not take
   // TASKS.csv #520 — the estimate runs in a worker: the window keeps repainting, shows progress and can be cancelled
   const [progress, setProgress] = useState(null); // 0..1 while running
   const runStartedAt = useRef(0); // TASKS.csv #3256 — the time left, from the run's own progress
