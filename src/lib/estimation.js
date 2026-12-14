@@ -236,7 +236,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
-  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!opts.logShare || !!mem?.unsampled?.some((u) => u?.length), ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
+  const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
   const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z)) : est0;
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
@@ -257,14 +257,9 @@ export function estimateBlockModel(samplePoints, opts) {
   const memUns = mem ? mem.values.map((_, m) => (mem.unsampled?.[m]?.length ? makePointIndex(mem.unsampled[m], Math.max(5, 2 * Math.max(dx, dy, dz))) : null)) : null; // #3163
   let nearUnsampledBlocks = 0, conflictBlocks = 0; // conflictBlocks: #4704
   // TASKS.csv #2721 — opts.logShare: the points carry logFrac (the share of their metres filled from a picked log); a block's share of its
-  // value from the log is about the inverse-distance-weighted share of its informing samples' value (the method's power, 2 for kriging / MLS)
-  const logPow = methodPower(method) ?? 2;
-  const logShareOf = (r) => {
-    if (!opts.logShare || !r.used?.length) return 0;
-    let num = 0, den = 0;
-    for (const u of r.used) { const p = u.p, w = (p.length || 1) / Math.max(1e-6, Math.sqrt(u.d2)) ** logPow, v = Math.max(0, p.value) * w; den += v; num += v * (p.logFrac || 0); }
-    return den > 0 ? num / den : 0;
-  };
+  // value from the log is the share its informing samples' weights give it: exact for NN, IDW and a block on a sample; for kriging the positive
+  // weights, and for the local trend (MLS) IDW2's, are an approximation
+  const logShareOf = (r) => r.logShare || 0; // #4854 — worked out beside the value, from the same weights
   // TASKS.csv #710 — under a trend the search distance is in the trend's scaled frame (30 m across the minor axis of
   // a 3:2:1 trend reads 90); the support index rightly uses it (how far inside the search ellipsoid), but the value
   // saved as nearestSampleM must be metres, from the sample's real position to the block centre.
@@ -818,6 +813,16 @@ function makeCellEstimator(samplePoints, opts = {}) {
         share = tot > 0 ? top / tot : 1;
       }
       out.domShare = share;
+    }
+    if (opts.logShare) { // #2721, #4854
+      const on = hit ? hit.on : method === "nn" ? [used[0]] : used;
+      const kw = !hit && method === "ok" && okRes?.weights ? okRes.weights : null, pw = method === "mls1" || method === "ok" ? 2 : power;
+      let num = 0, den = 0;
+      for (let i = 0; i < on.length; i++) {
+        const u = on[i], w = kw ? Math.max(0, kw[i]) : hit || method === "nn" ? u.len : u.len / Math.pow(u.d2, pw / 2), v = w * Math.max(0, u.p.rawValue ?? u.value);
+        den += v; num += v * (u.p.logFrac || 0);
+      }
+      if (den > 0) out.logShare = num / den;
     }
     if (mlsMode) out.mlsMode = mlsMode; // #516
     if (method === "ok") { // #709 — an exact hit has no kriging error at that point
