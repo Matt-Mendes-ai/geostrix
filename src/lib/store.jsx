@@ -1724,6 +1724,7 @@ export function StoreProvider({ children }) {
   const autosaveSentRef = useRef(new Map()); // #1975 — the parts the main process holds (key -> the JSON text sent)
   const autosaveBgRef = useRef(null); // #1975 — { key: [payload, name, ...], text } of the background tabs last written
   const autosaveBuildingRef = useRef(false); // TASKS.csv #3104 — a write is being built a piece at a time: the next tick waits
+  const autosaveTickRef = useRef(null), autosaveNowRef = useRef(false); // #4811 — a write wanted as soon as the tabs are in
   // TASKS.csv #4642 / #4646 — drop the recovery copy (a save, or the last tab closed): never while its question is waiting (it is another
   // session's work). The main process forgets its parts with it, so the next write sends every part
   const dropRecoveryCopy = () => {
@@ -1734,7 +1735,7 @@ export function StoreProvider({ children }) {
   };
   useEffect(() => {
     const AUTOSAVE_INTERVAL_MS = 60000; // frequent enough to matter after a crash, infrequent enough not to be a perf/disk concern for a JSON payload this size
-    const id = setInterval(() => {
+    const tick = () => {
       // TASKS.csv #465 — while the recovery banner is unanswered, the old autosave is kept intact (#340). But
       // the banner does not block work, and skipping every tick meant hours of NEW work had no crash copy.
       // As soon as there is new unsaved work, the recovered project moves into its own tab(s) — marked
@@ -1748,7 +1749,8 @@ export function StoreProvider({ children }) {
         autosaveHoldRef.current = false; heldAutosaveRef.current = null;
         setWorkspaceTabs((prev) => [...prev, ...recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current, t.workspaceTabs)]);
         setRecoveryStashed(held.project?.name || "Untitled project");
-        return; // the next tick writes everything, the recovered tab included
+        autosaveNowRef.current = true; // #4811 — both are written as soon as the recovered tab is in, not an interval later
+        return;
       }
       const snap = autosaveRef.current;
       const { workspaceTabs: tabs, activeTabId: activeId, activeTabDirty: activeDirty } = autosaveTabsRef.current;
@@ -1782,9 +1784,12 @@ export function StoreProvider({ children }) {
         await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
-    }, AUTOSAVE_INTERVAL_MS);
+    };
+    autosaveTickRef.current = tick;
+    const id = setInterval(tick, AUTOSAVE_INTERVAL_MS);
     return () => clearInterval(id);
   }, []);
+  useEffect(() => { if (autosaveNowRef.current) { autosaveNowRef.current = false; autosaveTickRef.current(); } }, [workspaceTabs]); // #4811
 
   // Called once on app startup (see App.jsx) to check whether a crash-recovery snapshot exists.
   // Returns metadata only — doesn't touch current state — so App.jsx can show a banner and let the
