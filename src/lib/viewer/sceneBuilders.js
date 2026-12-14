@@ -69,7 +69,8 @@ export function syncRasterDrapes(group, cache, rasters, { origin, terrain, rende
     // Rebuild geometry when the drape MODE changes (flat <-> terrain) or the terrain surface itself
     // changes (a re-imported/updated terrain would otherwise leave a stale drape shape) — everything
     // else (opacity, elevation for flat mode) is a cheap in-place update on the existing mesh.
-    const geoKey = `${drapeOnTerrain ? `terrain:${terrain.id}` : ground ? `collars:${collarsKey(collars)}` : "flat"}${r.colourStyle ? JSON.stringify(r.colourStyle) : ""}${r.keyColour && !r.grid ? `|key:${r.keyColour}` : ""}`; // #1236 — a new style is a new texture; #1623 a keyed-out colour too
+    // TASKS.csv #4771 — a drape's vertices are elevations less the origin's: a moved origin elevation (collars added far above) rebuilds it
+    const geoKey = `${drapeOnTerrain ? `terrain:${terrain.id}@${oz}` : ground ? `collars:${collarsKey(collars)}@${oz}` : "flat"}${r.colourStyle ? JSON.stringify(r.colourStyle) : ""}${r.keyColour && !r.grid ? `|key:${r.keyColour}` : ""}`; // #1236 — a new style is a new texture; #1623 a keyed-out colour too
     let mesh = cache[r.id];
     if (mesh && mesh.userData.geoKey !== geoKey) {
       // Dispose geometry AND material/texture here — the `!mesh` branch below always builds a fresh
