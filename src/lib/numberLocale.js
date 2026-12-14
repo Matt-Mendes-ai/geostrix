@@ -28,6 +28,11 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 // separators in front of it.
 const COMMA_DECIMAL = /^[+-]?\d{1,3}(?:\.\d{3})*,\d+$|^[+-]?\d+,\d+$/;
 
+// TASKS.csv #4672 (Codex audit 07) — a lab's limit sign or footnote mark is set aside before the comma is read: '<0,05' matched nothing, stayed text,
+// and was then read up to the comma (0; '>1,25' was 1). -> [sign, number, mark]
+const QUALIFIED = /^((?:[<>]=?|[≤≥])?)\s*(.*?)\s*((?:%|\*+)?)$/s;
+const parts = (s) => QUALIFIED.exec(s.trim()).slice(1);
+
 // Splits out the fractional digits after the comma, for the 3-digit ambiguity test above.
 function fractionDigits(s) {
   const i = s.indexOf(",");
@@ -52,23 +57,25 @@ export function detectCommaDecimalColumns(rows) {
   for (let i = 0; i < Math.min(rows.length, 50); i++) Object.keys(rows[i] || {}).forEach((k) => keys.add(k));
 
   for (const key of keys) {
-    let commaCount = 0, realNumberCount = 0, unambiguous = 0, sample = null;
+    let commaCount = 0, realNumberCount = 0, unambiguous = 0, proof = false, sample = null;
     for (const r of rows) {
       const v = r?.[key];
       if (v == null || v === "") continue;
       if (typeof v === "number") { realNumberCount++; continue; }
       if (typeof v !== "string") continue;
-      const t = v.trim();
-      if (!COMMA_DECIMAL.test(t)) continue;
+      const t = v.trim(), [sign, n] = parts(t);
+      if (!COMMA_DECIMAL.test(n)) continue;
       commaCount++;
       if (sample === null) sample = t;
-      if (fractionDigits(t) !== 3) unambiguous++;
+      const zero = /^[+-]?0,/.test(n); // #4672 — nothing is grouped after a lone 0: '0,005' is a decimal
+      if (fractionDigits(n) !== 3 || zero) { unambiguous++; if (sign || zero) proof = true; }
     }
     if (!commaCount) continue;
     // "near-zero matching plain decimal": if Papa already turned most of this column into real
     // numbers, the commas are far more likely to be thousands separators in an otherwise-US file
     // than a locale convention, so leave it alone.
-    if (commaCount < realNumberCount) continue;
+    // (#4672 — except beside '<0,05' or '0,5': no thousands separator looks like that, and whole numbers around it left the limit unread)
+    if (commaCount < realNumberCount && !proof) continue;
     if (unambiguous > 0) convert.push({ column: key, count: commaCount, sample });
     else ambiguous.push({ column: key, count: commaCount, sample });
   }
@@ -88,7 +95,9 @@ export function normalizeCommaDecimals(rows) {
   for (const { column } of convert) {
     for (const r of rows) {
       const v = r?.[column];
-      if (typeof v === "string" && COMMA_DECIMAL.test(v.trim())) { r[column] = parseCommaDecimal(v.trim()); changed++; }
+      if (typeof v !== "string") continue;
+      const [sign, n, mark] = parts(v);
+      if (COMMA_DECIMAL.test(n)) { r[column] = sign || mark ? `${sign}${parseCommaDecimal(n)}${mark}` : parseCommaDecimal(n); changed++; }
     }
   }
 
@@ -97,7 +106,7 @@ export function normalizeCommaDecimals(rows) {
     note += tr(" Comma decimals detected (European number format, e.g. \"{sample}\") — {changed} value(s) across {convert} column(s) ({v}) were converted to {v2} so those rows import instead of being dropped as non-numeric.", { sample: convert[0].sample, changed, convert: convert.length, v: convert.map((c) => c.column).join(", "), v2: convert.length === 1 ? tr("a decimal point") : tr("decimal points") });
   }
   if (ambiguous.length) {
-    note += tr(ambiguous.length === 1 ? " Re-export {v} with a decimal point if it should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are." : " Re-export {v} with decimal points if they should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.", { v: ambiguous.map((c) => `"${c.column}"`).join(", "), sample: ambiguous[0].sample, v3: parseCommaDecimal(ambiguous[0].sample), v4: Number(ambiguous[0].sample.replace(/[.,]/g, "")) });
+    note += tr(ambiguous.length === 1 ? " Re-export {v} with a decimal point if it should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are." : " Re-export {v} with decimal points if they should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.", { v: ambiguous.map((c) => `"${c.column}"`).join(", "), sample: ambiguous[0].sample, v3: parseCommaDecimal(parts(ambiguous[0].sample)[1]), v4: Number(parts(ambiguous[0].sample)[1].replace(/[.,]/g, "")) });
   }
   return { rows, note, converted: convert, ambiguous };
 }

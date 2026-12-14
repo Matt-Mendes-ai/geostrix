@@ -1,5 +1,5 @@
 // TASKS.csv #3159 — the parts of geochem.js the startup code needs, moved verbatim: element / oxide column names and units (the
-// layers, the legends, the import helpers and the store's oxide basis), PRECIOUS_METALS / gradeUnitLabel, parseAssayValue and the
+// layers, the legends, the import helpers and the store's oxide basis), PRECIOUS_METALS / gradeUnitLabel and the
 // surface-sample attribute columns. Importing these from geochem.js put all of it (intercepts, compositing, statistics) in the
 // startup bundle. geochem.js re-exports everything here, so its other importers and the tests are unchanged.
 import { dateColumnReader, withDateFields } from "./dateColumns.js"; // TASKS.csv #3200
@@ -13,8 +13,6 @@ export const ELEMENT_SYMBOLS = ["Ag","Al","As","Au","B","Ba","Be","Bi","Br","Ca"
 // report them in ppm, and Cr at 5-100 ppm (normal in felsic / intermediate volcanics) was read as 5-100 % (the #210
 // rule only switches to ppm above 100). Whole-rock Cr2O3 / MnO / P2O5 arrive as oxide headers (#403) and stay %.
 export const MAJOR_PCT = new Set(["Al","Ca","Fe","K","Mg","Na","S","Ti","Si"]);
-// TASKS.csv #718 — the unit was not in the header: it came from the element symbol alone (shown as "assumed")
-export const unitAssumed = (header) => !/ppm|ppb|gpt|g\/t|pct|%/i.test(String(header || "")) && !oxideOfHeader(header);
 
 // TASKS.csv #210 — real-world lab exports rarely use a bare element symbol as the header: a
 // method/instrument code commonly sits BETWEEN the element and its unit (e.g. pXRF exports like
@@ -113,9 +111,6 @@ export function fromOxideHeader(value, header) {
   const ox = oxideOfHeader(header);
   return ox ? value / ox.factor : value;
 }
-// TASKS.csv #718 — whole-rock oxides are wt% (was implied by Cr / Mn / P being on MAJOR_PCT); #2157 — unless the header says ppm / ppb
-// (Ta2O5_ppm: 85 ppm Ta2O5 was read as 85 % and stored as 696,150 ppm Ta). The unit an oxide column's values are in.
-export const oxideUnit = (header) => { const h = String(header).toLowerCase(); return h.includes("ppb") ? "ppb" : h.includes("ppm") ? "ppm" : "%"; };
 // TASKS.csv #2487 (review #2486, WA lithium) — a grade REPORTED AS its oxide: the element stays the symbol (Li), the unit carries the
 // basis ("% Li2O", "ppm Ta2O5") and the stored numbers are the oxide's, as the lab reports them. Every reader that converts through
 // convertUnit / valueIn gets the element when it asks for "%" / "ppm" / "ppb" (the diagrams, ratios, the oxide factor once), and the
@@ -148,24 +143,6 @@ const baseElement = (symbol) => String(symbol ?? "").replace(/ \([^()]*composite
 // TASKS.csv #3923 — a precious-metal equivalent supplied by the file (AuEq, Ag_Eq, "Au Eq"): grams per tonne as well
 const PRECIOUS_EQUIVALENT = /^(Au|Ag|Pt|Pd)[\s_.-]*(Eq|Equiv)/i;
 export const gradeUnitLabel = (symbol, unit) => ((PRECIOUS_METALS.has(baseElement(symbol)) || PRECIOUS_EQUIVALENT.test(baseElement(symbol))) && (unit || "ppm") === "ppm" ? "g/t" : unit || "ppm");
-
-// TASKS.csv #261 — qualifier handling for censored assay values.
-//   "<x"  below detection limit  -> x/2  (half-detection substitution: standard practice)
-//   ">x"  OVER-RANGE             -> x    (the detection CEILING, NOT a fabricated multiple of it)
-// The ">" branch used to return v * 1.5, inventing 50% of grade in exactly the highest-leverage
-// samples in the dataset — a lab reporting ">100 ppm Au" means "this needs a gravimetric re-assay",
-// not "150 ppm". x1.5 is not a convention anywhere; reading over-range AT the ceiling is the
-// conservative and defensible choice, and the qualifier is now recorded so dataQC.js can tell the user
-// these are placeholders rather than letting the substitution stay invisible.
-export function parseAssayValue(raw) {
-  if (raw === null || raw === undefined || raw === "") return null;
-  if (typeof raw === "number") return raw;
-  const s = String(raw).trim();
-  if (s.startsWith("<")) { const v = parseFloat(s.slice(1)); return isNaN(v) ? null : v / 2; }
-  if (s.startsWith(">")) { const v = parseFloat(s.slice(1)); return isNaN(v) ? null : v; }
-  const v = parseFloat(s);
-  return isNaN(v) ? null : v;
-}
 
 // TASKS.csv #841 — the descriptive columns of a surface-sample file (horizon, landform, lab, year, sample type...) are
 // kept on each sample as `attrs`, so thresholds and backgrounds can be judged per population. Kept: every column that

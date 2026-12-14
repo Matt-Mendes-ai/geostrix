@@ -52,6 +52,7 @@ import { isSurfaceSampleTable, surfaceXYColumns } from "../lib/viewer/importHelp
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3698 — g/t for a precious metal stored in ppm, in the X-Y axis lists
+import { notReadNote, headerUnit } from "../lib/assayCells.js"; // TASKS.csv #4673, #4678
 import { assayFileSummary, removeAssayFile, removeAssayElement, carbonateShare, VOLCANIC_DIAGRAMS, LOI, isLoiHeader, readLoiCell, projectKeepsOxide, unitBasis, oxideAliases } from "../lib/geochem.js"; // oxideAliases: #2914; // LOI: #2734; // TASKS.csv #624; carbonateShare: #1392
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #624
 import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.csv #2627
@@ -610,13 +611,15 @@ export default function GeochemModule() {
       return;
     }
     const columns = parsed.flatMap((p) => p.columns).filter((c, i, a) => a.findIndex((x) => x.header === c.header) === i);
-    const elementCols = pickElementColumns(all.headers.filter((h) => h !== "sample_id" && h !== "certificate"), all.rows);
+    // #4673 — no dialog asks here, so a certificate column in a unit that is not read (oz/t) is left out and said
+    const picked = pickElementColumns(all.headers.filter((h) => h !== "sample_id" && h !== "certificate"), all.rows), elementCols = picked.filter((e) => !headerUnit(e.header)?.unknown);
+    if (picked.length > elementCols.length) setNotices((p) => [...p, errorNotice(tr("{list}: unit not read.", { list: picked.filter((e) => !elementCols.includes(e)).map((e) => e.header).join(", ") }))]);
     // value check + what the certificates could add
     let mismatchCount = 0, fillable = 0; const mismatchExamples = [], fillElements = new Set();
     for (const { cert, assay } of join.matched) {
       for (const e of elementCols) {
         const raw = String(cert[e.header] ?? "").trim();
-        if (!raw || /^[<>]/.test(raw)) continue;
+        if (!raw || /^[<>≤≥]/.test(raw)) continue;
         const v = parseAssayValue(raw);
         if (v == null || !Number.isFinite(v)) continue;
         const db = assay.values?.[e.symbol];
@@ -757,6 +760,7 @@ export default function GeochemModule() {
     const dupParent = duplicateParents(allRows, qcCols); // TASKS.csv #4195 — a duplicate with no parent column pairs with the sample just before it
     const tagQC = (out, r) => { Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols, assayDates.readers)); if (dupParent.has(r) && !out.parent_id) { out.parent_id = dupParent.get(r); } return out; };
     let rows = [];
+    const unreadRepeats = []; // #4678
     // TASKS.csv #508 — Number("") / Number(null) is 0, so a blank from or to used to become a phantom 0 m
     // interval (a real 2-3 m @ 10 g/t read as 5.5 g/t once averaged with it). Such rows are skipped and counted.
     // TASKS.csv #1661 (review #1646, Kodiak) — a row MARKED as a standard / blank / duplicate is a QC record and needs no depths: it is
@@ -818,14 +822,17 @@ export default function GeochemModule() {
         const methodValues = {}; // #2629 — element -> { method column: value } for the element's other method columns on this row
         const anyResult = blankMode === "bdl" && chosen.some((e) => !isBlankAssayCell(r[e.header])); // #502
         const cleared = []; // #3196 — elements this row says have no value (a no-data code, 'NA'): a re-import clears the earlier value
+        const notRead = {}; // #4678 — element -> a cell that is no number, as written
         chosen.forEach((e) => {
           const cell = r[e.header]; // #583 — read once (a columnar row's value is a getter)
           let { v, q, kind } = zeroAsBdl(cell, e.symbol, e.header) || read(cell, e.symbol, e.header); // #1677; kind: #3196
+          if (kind === "bad_text") notRead[e.symbol] = cell;
           // #600 / #542 — a sample at the main column's cap takes its ore-grade re-assay (converted to the main
           // column's unit) when the file has one; only while the element still reads the auto-picked column
           const ol = e.overLimit && e.header === e.mainHeader ? e.overLimit : null;
           if (ol && parseAssayValue(cell) === ol.limit) {
             const og = parseAssayValue(r[ol.header]);
+            if (readAssayCell(r[ol.header]).kind === "bad_text") notRead[e.symbol] = r[ol.header]; // #4678
             if (og != null && Number.isFinite(og)) {
               v = convertUnit(og, ol.unit, existingUnit[e.symbol] || e.unit); q = null;
               overLimitFilled.set(e.symbol, (overLimitFilled.get(e.symbol) || 0) + 1);
@@ -836,6 +843,7 @@ export default function GeochemModule() {
           if (v == null && e.join && e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
               const c2 = readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header));
+              if (c2.kind === "bad_text") notRead[e.symbol] ??= r[mc.header]; // #4678
               if (c2.value == null) continue;
               v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || e.unit); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
               const m = methodJoined.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodJoined.set(e.symbol, m);
@@ -871,6 +879,7 @@ export default function GeochemModule() {
         if (Object.keys(valueSources).length) out.valueSources = valueSources; // #542 — which method each over-limit value is
         if (Object.keys(methodValues).length) out.methodValues = methodValues; // #2629
         if (cleared.length) out.cleared = cleared; // #3196 — read by mergeAssayRows, not stored
+        if (Object.keys(notRead).length) out.notRead = notRead; // #4678
         return tagQC(out, r);
       });
       setAssayModal((m) => (m ? { ...m, busy: false } : m));
@@ -882,7 +891,8 @@ export default function GeochemModule() {
           allRows.forEach((r, i) => {
             const cell = r[rc.header];
             if (isBlankAssayCell(cell)) return;
-            const { v, q } = read(cell, rc.symbol, rc.header);
+            const { v, q, kind } = read(cell, rc.symbol, rc.header);
+            if (kind === "bad_text") unreadRepeats.push({ hole_id: rows[i]?.hole_id, from: num(r[mapping.from]), to: num(r[mapping.to]), notRead: { [rc.symbol]: cell } }); // #4678
             if (v == null) return;
             const orig = rows[i], sid = orig?.sample_id ?? null;
             const rep = { hole_id: orig?.hole_id ?? String(r[mapping.hole_id] ?? "").trim(), from: num(r[mapping.from]), to: num(r[mapping.to]), values: { [rc.symbol]: v }, source: "assay",
@@ -904,7 +914,8 @@ export default function GeochemModule() {
         const hole = String(r[mapping.hole_id] ?? "").trim(), from = num(r[mapping.from]), to = num(r[mapping.to]);
         const key = `${hole}|${from}|${to}`;
         if (!byInterval.has(key)) byInterval.set(key, tagQC({ hole_id: hole, from, to, values: {}, source: modal.isPxrf ? "pXRF" : "assay", ...(modal.fileName ? { srcFile: modal.fileName } : {}) }, r)); // srcFile: #624
-        let { v, q } = zeroAsBdl(r[mapping.value], sym, String(r[mapping.analyte] ?? "")) || read(r[mapping.value], sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
+        let { v, q, kind } = zeroAsBdl(r[mapping.value], sym, String(r[mapping.analyte] ?? "")) || read(r[mapping.value], sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
+        if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = r[mapping.value]; } // #4678
         if (v == null && blankMode === "bdl" && isBlankAssayCell(r[mapping.value])) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
         if (v != null) {
           const target = byInterval.get(key);
@@ -1009,6 +1020,8 @@ export default function GeochemModule() {
     const { head: extraHead, tail: extraTail } = splitNoticeLines(extra, 60, 40);
     import("../lib/dataQC.js").then(({ importCheckSummary }) => { const msg = importCheckSummary(rows, collars, store.survey, tr("assay rows")); if (msg) setNotices((p) => [...p, msg]); }).catch(() => {}); // TASKS.csv #1268
     setNotices((p) => { const n0 = notice(chosen.length === 1 ? "Loaded {rows} {v} intervals (1 element).{v2}" : "Loaded {rows} {v} intervals ({chosen} elements).{v2}", /* #2201 */ { rows: rows.length, v: modal.isPxrf ? tr("pXRF") : tr("assay"), chosen: chosen.length, v2: extraHead.length ? " " + extraHead.join(" ") : "" }); return [...p, extraTail.length ? { ...n0, more: extraTail.join(" ") } : n0]; });
+    const unread = notReadNote([...rows, ...unreadRepeats]); // #4678 — its own notice, kept until closed
+    if (unread) setNotices((p) => [...p, errorNotice(unread)]);
     setAssayModal(null);
   };
 
@@ -1174,11 +1187,13 @@ export default function GeochemModule() {
       const values = {};
       const bdl = []; // TASKS.csv #841 — elements reported below detection (stored at half the limit), for the censored share
       const nd = []; // TASKS.csv #931 — elements a public layer reported as 0 (below detection or not analysed: it does not say), no value
+      const notRead = {}; // #4678
       chosen.forEach((e) => {
         const c = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header)); // svDlOf: #2158
         if (c.qualifier === "<") bdl.push(e.symbol);
         else if (c.value != null && !c.qualifier && flagCols.has(e.symbol) && flagQualifier(r[flagCols.get(e.symbol)]) === "<") { bdl.push(e.symbol); flaggedLo.set(e.symbol, (flaggedLo.get(e.symbol) || 0) + 1); } // #2018
         if (c.value == null && r.zeroReported?.includes(e.header)) nd.push(e.symbol);
+        if (c.kind === "bad_text") notRead[e.symbol] = r[e.header]; // #4678
         if (c.kind === "neg_bdl") negBdl++; else if (c.kind === "neg_missing") negMissing++;
         const ox = oxideOfHeader(e.header); // TASKS.csv #403
         // TASKS.csv #2627 part 2 — an oxide column kept as the oxide ('% Li2O') or stored as the element, as chosen, the drill import's rule (#2487)
@@ -1209,6 +1224,7 @@ export default function GeochemModule() {
         values,
         ...(bdl.length ? { bdl } : {}),
         ...(nd.length ? { nd } : {}),
+        ...(Object.keys(notRead).length ? { notRead } : {}), // #4678
         ...surfaceAttrsDated(r, attrCols, sampleDates.readers), // dates: #3200
       };
       if (mapping.medium && !mediaSet.has(rawMedium) && !mediumAlias(rawMedium)) fbWords.set(sample, mediumCell); // #3731; the file's spelling: #3756 (3)
@@ -1283,6 +1299,8 @@ export default function GeochemModule() {
     const back = goBackAfterSurface(); // #3046 (1) — the notice says where the samples are seen
     setNotices((p) => [...p, back ? notice(chosen.length === 1 ? "Loaded {rows} surface samples (1 element): back on the Geological Mapping tab, where they are drawn.{v}" : "Loaded {rows} surface samples ({chosen} elements): back on the Geological Mapping tab, where they are drawn.{v}", { rows: rows.length, chosen: chosen.length, v: extra ? " " + extra : "" })
       : notice(chosen.length === 1 ? "Loaded {rows} surface samples (1 element). Switch to StrixViewer to see them.{v}" : "Loaded {rows} surface samples ({chosen} elements). Switch to StrixViewer to see them.{v}", /* #2201 */ { rows: rows.length, chosen: chosen.length, v: extra ? " " + extra : "" })]);
+    const unread = notReadNote(rows); // #4678
+    if (unread) setNotices((p) => [...p, errorNotice(unread)]);
     setSurfaceModal(null);
   };
 

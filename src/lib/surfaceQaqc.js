@@ -61,7 +61,7 @@ export function certValues(row, columns, elementUnits) {
       if (!sym || !/^[A-Z][a-z]?$/.test(sym) || values[sym] != null) continue; // element symbols only ("Au Check", screen-fire fractions are not)
       const raw = row[c.header];
       if (raw == null || String(raw).trim() === "") continue;
-      const isOver = String(raw).trim().startsWith(">");
+      const isOver = /^[>≥]/.test(String(raw).trim());
       if ((pass === "in") === isOver) continue;
       const v = parseAssayValue(raw);
       if (v == null || !Number.isFinite(v)) continue;
@@ -69,7 +69,7 @@ export function certValues(row, columns, elementUnits) {
       const conv = convertUnit(v, c.unit || "ppm", target);
       if (conv == null) continue;
       values[sym] = conv;
-      if (String(raw).trim().startsWith("<")) bdl.push(sym);
+      if (/^[<≤]/.test(String(raw).trim())) bdl.push(sym);
       if (isOver) over.push(sym);
       if (c.method) methods[sym] = c.method;
     }

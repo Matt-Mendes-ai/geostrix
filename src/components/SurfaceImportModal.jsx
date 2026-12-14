@@ -18,6 +18,8 @@ import { percentColumnsReadingPpm } from "../lib/percentAsPpm.js"; // TASKS.csv 
 import AssayImportPercentNote from "./AssayImportPercentNote.jsx";
 import { commonestMedium } from "../lib/surfaceMedium.js"; // TASKS.csv #3731
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
+import { needsUnit, unitsNeeded, repointed } from "../lib/assayCells.js"; // TASKS.csv #4673
+import { unitHint } from "./AssayImportUnitHint.js";
 
 // TASKS.csv #845 — every stream program (Matt: "Do all stream programs"): moss mats, heavy-mineral concentrates, BLEG and
 // stream waters are different measurements from active sediment and are kept as their own media (never ranked together)
@@ -47,7 +49,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   const toggleEl = (sym) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...e, checked: !e.checked } : e) });
   // unitChosen: #3217 — kept on the project's element, so the next import of the file opens with it; a change is the user's, not last time's
   const setUnit = (sym, unit) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...e, unit, unitChosen: true, asLastTime: e.asLastTime && e.unit === unit } : e) });
-  const setHeader = (sym, header) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...e, header, asLastTime: e.asLastTime && e.header === header } : e) });
+  const setHeader = (sym, header) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...repointed(e, header), asLastTime: e.asLastTime && e.header === header } : e) });
   const setUnits = (syms, unit) => onChange({ ...modal, elements: modal.elements.map((e) => syms.includes(e.symbol) ? { ...e, unit, unitChosen: true, asLastTime: e.asLastTime && e.unit === unit } : e) }); // #4309
   const removeEl = (sym) => onChange({ ...modal, elements: modal.elements.filter((e) => e.symbol !== sym) });
   const addElement = () => {
@@ -71,8 +73,9 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   // 3 Elements (which ones, their columns and units). Import is the gold primary on every step, as the one Import button was; what needs a look on
   // the Elements step (a conversion over 100 %) is said on the others in one line, with the way there. The long explanations are in the Help card
   const unmapped = required.filter(([key]) => !modal.mapping[key]).map(([, lbl]) => lbl);
-  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y /* TASKS.csv #847 — Z is optional since #606 */ };
-  const mapHint = unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : "";
+  const needUnit = unitsNeeded(modal.elements); // #4673
+  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || needUnit.length > 0 /* TASKS.csv #847 — Z is optional since #606 */ };
+  const mapHint = unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : "";
   const looksLine = () => (svOver.length > 0 || pctAsPpm.length > 0) && ( // #4309
     <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 10px" }}>
       <span style={{ flex: 1 }}>{tr("One thing needs a look before you import.")}</span>
@@ -197,7 +200,8 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
               <select value={e.header} onChange={(ev) => setHeader(e.symbol, ev.target.value)} style={{ ...sel, flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} title={tr("Which column this element's values come from")}>
                 {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
               </select>
-              <select value={e.unit} onChange={(ev) => setUnit(e.symbol, ev.target.value)} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
+              <select value={needsUnit(e) ? "" : e.unit} onChange={(ev) => setUnit(e.symbol, ev.target.value)} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
+                {needsUnit(e) && <option value="" disabled>?</option>}
                 <option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>
               </select>
               {oxideOfHeader(e.header) && ( /* TASKS.csv #2627 — the basis this oxide column is stored in, as the drill import (#2487) */

@@ -5098,7 +5098,7 @@
   "{codes} negative value(s) between {NO_DATA_SENTINEL_MAX} and 0. Assays can't be negative, so these are codes. What do they mean?": "{codes} valeur(s) négative(s) entre {NO_DATA_SENTINEL_MAX} et 0. Les analyses ne peuvent pas être négatives, ce sont donc des codes. Que signifient-elles ?",
   "{blanks} empty element cell(s) in rows that have other results. What does an empty cell mean in this file?": "{blanks} cellule(s) d'élément vide(s) dans des lignes qui ont d'autres résultats. Que signifie une cellule vide dans ce fichier ?",
   "{sentinels} value(s) at or below {NO_DATA_SENTINEL_MAX} (e.g. -9999) will be treated as not assayed: they are no-data codes, not grades.": "{sentinels} valeur(s) inférieure(s) ou égale(s) à {NO_DATA_SENTINEL_MAX} (p. ex. -9999) seront traitées comme non analysées : ce sont des codes sans donnée, pas des teneurs.",
-  "Already in this project in another unit: {v}. These values will be converted to the project's unit so earlier assays keep their meaning.": "Déjà dans ce projet dans une autre unité : {v}. Ces valeurs seront converties dans l'unité du projet pour que les analyses antérieures gardent leur sens.",
+  "Already in this project in another unit: {v}. These values will be converted, so earlier assays keep their meaning.": "Déjà dans ce projet dans une autre unité : {v}. Ces valeurs seront converties dans l'unité du projet pour que les analyses antérieures gardent leur sens.",
   "Style {symbol}": "Style {symbol}",
   "Data range: {min} – {max} {unit}": "Plage de données : {min} – {max} {unit}",
   "Data range: <{dl} ({n} below detection) – {max} {unit}": "Plage des données : <{dl} ({n} sous la limite de détection) – {max} {unit}",
@@ -16618,5 +16618,9 @@
   "Control points coincide.": "Les points de contrôle coïncident.",
   "Tie ignored: points coincide.": "Rattachement ignoré : les points coïncident.",
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "Rattachement de la grille locale ignoré (les points coïncident) : corrigez-le dans Cartes › SCR du projet.",
-  "No minus with N or E.": "Pas de signe moins avec N ou E."
+  "No minus with N or E.": "Pas de signe moins avec N ou E.",
+  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, cellule {cell} : son texte manque dans le classeur.",
+  "{n} cell(s) not read (not a number): {list}.": "{n} cellule(s) non lue(s) (pas un nombre) : {list}.",
+  "{list}: pick the unit, or untick.": "{list} : choisissez l’unité, ou décochez.",
+  "{list}: unit not read.": "{list} : unité non lue."
 }

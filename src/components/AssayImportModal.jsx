@@ -16,6 +16,8 @@ import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the di
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, emptyColumn } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
+import { needsUnit, unitsNeeded, repointed } from "../lib/assayCells.js"; // TASKS.csv #4673
+import { unitHint } from "./AssayImportUnitHint.js";
 
 const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — as the column matching's: above the other dialogs (60), below the CRS question (64)
 
@@ -99,7 +101,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // DIFFERENT raw column, e.g. when a file has both "Ag_XRF_Corrected_ppm_D" and "Ag_pXRF_ppm" and
   // the auto-picked one isn't the one they want. commitAssayImport already reads `values[e.symbol]`
   // from `r[e.header]`, so changing header here is the entire fix — no other wiring needed.
-  const setHeader = (sym, header) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...e, header, asLastTime: e.asLastTime && e.header === header } : e) }); // asLastTime: #3217
+  const setHeader = (sym, header) => onChange({ ...modal, elements: modal.elements.map((e) => e.symbol === sym ? { ...repointed(e, header), asLastTime: e.asLastTime && e.header === header } : e) }); // asLastTime: #3217; the column's unit: #4673
   const removeEl = (sym) => onChange({ ...modal, elements: modal.elements.filter((e) => e.symbol !== sym) });
   const addElement = () => {
     const sym = addSymbol.trim();
@@ -126,12 +128,13 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // TASKS.csv #4073 (Matt: "similar for all pop up windows") — three steps: 1 Columns (hole / from / to, QC, extra fields, method, rows), 2 Elements (which ones,
   // their columns and units, and the unit warnings), 3 Values (what negatives, zeros and blanks mean; the lab repeats). Import is the gold primary on every
   // step: Enter accepts the guesses (#3533), as before. What needs a look on another step is said in one line, with the way there
+  const needUnit = unitsNeeded(modal.elements); // #4673
   const busyOrWaiting = !!modal.busy || !scan || checkedCount === 0 || unmapped.length > 0; // !scan: #2164; 0 elements: #2183; unmapped: #2037
   const importLabel = modal.busy ? tr("Importing…") : !scan && (modal.allRows || []).length > 0 ? tr("Checking the values… {pct}%", { pct: Math.round(scanPct * 100) }) /* TASKS.csv #3072 — why it waits, on the button */ : tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }); // busy: #583
-  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
+  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
   // TASKS.csv #2037 / #2183 — why Import waits, said under the step (seen)
-  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : "") : "";
-  const elementLooks = modal.elements.filter((e) => e.unitFromValues && !e.unitChosen && e.header === e.mainHeader).length + (pctAsPpm.length > 0) + (ppmAsPpb.length > 0) + (over100.length > 0);
+  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : "") : "";
+  const elementLooks = modal.elements.filter((e) => e.unitFromValues && !e.unitChosen && e.header === e.mainHeader).length + (pctAsPpm.length > 0) + (ppmAsPpb.length > 0) + (over100.length > 0) + (needUnit.length > 0);
   const valueLooks = (negatives.overAny > 0) + (negatives.codes > 0) + (zeros > 0) + (blanks > 0) + (clashOver.length > 0);
   const looksLine = (here) => {
     const where = [[1, elementLooks, tr("Elements")], [2, valueLooks, tr("Values")]].filter(([i, n]) => i !== here && n > 0);
@@ -276,8 +279,8 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
                   </label>}
                   {assumedTag(e)}
                   {e.asSupplied && <span title={tr("Kept as the file gives it: the lab's or the company's number, never recalculated here.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", flexShrink: 0 }}>{tr("as supplied")}</span>}{/* TASKS.csv #3923 */}
-                  <select value={e.unitLabel === "g/t" && e.unit === "ppm" ? "g/t" : e.unit} onChange={(ev) => (e.custom ? setCustomUnit(e.symbol, ev.target.value) : setUnit(e.symbol, ev.target.value))} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
-                    <option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>{e.custom && <option value="g/t">{tr("g/t")}</option>}
+                  <select value={needsUnit(e) ? "" : e.unitLabel === "g/t" && e.unit === "ppm" ? "g/t" : e.unit} onChange={(ev) => (e.custom ? setCustomUnit(e.symbol, ev.target.value) : setUnit(e.symbol, ev.target.value))} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
+                    {needsUnit(e) && <option value="" disabled>?</option>}<option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>{e.custom && <option value="g/t">{tr("g/t")}</option>}
                   </select>
                   {oxideOfHeader(e.header) && ( /* TASKS.csv #2487 — the basis this oxide column is stored in */
                     <select value={keepsOxide(e) ? "oxide" : "element"} onChange={(ev) => setKeepOxide(e.symbol, ev.target.value === "oxide")} aria-label={tr("Basis of {symbol}", { symbol: e.symbol })} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
@@ -402,7 +405,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               </div>
             )}
             {negatives.sentinels > 0 && <div>{tr("{sentinels} value(s) are read as not assayed ({list}): -99 / -999 / -9999 codes, or far above the rest of their column.", { sentinels: negatives.sentinels, list: (negatives.sentinelCols || []).join("; ") })}</div>}{/* #2336 — the codes found, not an example */}
-            {unitClashes.length > 0 && <div>{tr("Already in this project in another unit: {v}. These values will be converted to the project's unit so earlier assays keep their meaning.", { v: unitClashes.map((e) => tr("{symbol} (file {unit}, project {projectUnit})", { symbol: e.symbol, unit: importStoreUnit(e), projectUnit: existingUnits[e.symbol] })).join(", ") })}{clashOver.length > 0 && <div style={{ color: "var(--color-danger-text)", marginTop: 4 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: clashOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>}{/* #3217 */}{unitClashes.some((e) => oxideOfHeader(e.header)) && " " + tr("To store an element as its oxide (or back), change its basis in Geochem > Imported files & elements; the project's assays convert with it.")}</div>}{/* the way out: #2888 */}
+            {unitClashes.length > 0 && <div>{tr("Already in this project in another unit: {v}. These values will be converted, so earlier assays keep their meaning.", { v: unitClashes.map((e) => tr("{symbol} (file {unit}, project {projectUnit})", { symbol: e.symbol, unit: importStoreUnit(e), projectUnit: existingUnits[e.symbol] })).join(", ") })}{clashOver.length > 0 && <div style={{ color: "var(--color-danger-text)", marginTop: 4 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: clashOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>}{/* #3217 */}{unitClashes.some((e) => oxideOfHeader(e.header)) && " " + tr("To store an element as its oxide (or back), change its basis in Geochem > Imported files & elements; the project's assays convert with it.")}</div>}{/* the way out: #2888 */}
           </div>
         )}
 

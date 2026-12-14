@@ -4,6 +4,7 @@
 // Pure: the dialog's elements seeded from the project's assayElements, the import choices the project kept, and a conversion that would put
 // values over 100 %.
 import { parseAssayValue, oxideOfHeader, convertUnit, isAllNinesCode, LOI } from "./geochem.js";
+import { headerUnit } from "./assayCells.js"; // TASKS.csv #4673
 
 // elements: the dialog's ({ symbol, header, unit, checked, … }); project: the project's assayElements; headers: the file's
 // -> { elements, seeded: [{ symbol, header, unit }] } — `seeded` are the elements given last time's header / unit (marked asLastTime)
@@ -12,22 +13,24 @@ export function seedFromProject(elements, project, headers) {
   const bySym = new Map((project || []).filter((p) => p?.symbol && p.header && !p.calculated).map((p) => [p.symbol, p]));
   const seeded = [];
   const usable = (p) => p && inFile.has(p.header) && !oxideOfHeader(p.header) && p.symbol !== LOI; // an oxide's stored unit is its basis, not the column's
+  // #4673 — a unit nobody picked is read from the header again: a project saved before could hold 'Fe_mg/kg' as %
+  const unitOf = (p) => (p.unitChosen ? p.unit : headerUnit(p.header)?.unit || p.unit);
   const out = (elements || []).map((e) => {
     const p = bySym.get(e.symbol);
     if (!usable(p) || oxideOfHeader(e.header)) return e;
     const sameHeader = p.header === e.header;
     if (sameHeader && !p.unitChosen) return p.join !== undefined && e.methodCols?.length ? { ...e, join: p.join } : e; // nothing chosen by hand
-    const next = { ...e, header: p.header, unit: p.unit, asLastTime: true, ...(p.unitChosen ? { unitChosen: true } : {}) };
+    const next = { ...e, header: p.header, unit: unitOf(p), asLastTime: true, ...(p.unitChosen ? { unitChosen: true } : {}) };
     if (p.join !== undefined && e.methodCols?.length) next.join = p.join;
-    seeded.push({ symbol: e.symbol, header: p.header, unit: p.unit });
+    seeded.push({ symbol: e.symbol, header: p.header, unit: unitOf(p) });
     return next;
   });
   // the columns added by hand last time (no auto-detected row of their own): offered again, ticked
   const have = new Set(out.map((e) => e.symbol));
   for (const p of bySym.values()) {
     if (have.has(p.symbol) || !usable(p)) continue;
-    out.push({ symbol: p.symbol, header: p.header, mainHeader: p.header, unit: p.unit, checked: true, asLastTime: true, ...(p.unitChosen ? { unitChosen: true } : {}) });
-    seeded.push({ symbol: p.symbol, header: p.header, unit: p.unit });
+    out.push({ symbol: p.symbol, header: p.header, mainHeader: p.header, unit: unitOf(p), checked: true, asLastTime: true, ...(p.unitChosen ? { unitChosen: true } : {}) });
+    seeded.push({ symbol: p.symbol, header: p.header, unit: unitOf(p) });
   }
   return { elements: out, seeded };
 }
