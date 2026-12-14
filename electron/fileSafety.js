@@ -38,6 +38,22 @@ async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises) {
   await fsp.unlink(tmp).catch(() => {});
 }
 
+// TASKS.csv #4751 — the temp copies a failed write of `filePath` left behind (writeFileAtomic keeps the complete one when the copy over
+// fails); all but the `keep` newest are removed. Only names this module makes (with or without the count, #4647)
+async function sweepTemps(filePath, keep = 0, fsp = fs.promises) {
+  const dir = path.dirname(filePath), base = path.basename(filePath);
+  const age = (n) => n.slice(base.length).split(".").slice(2, -1).map(Number); // [time, count]
+  const left = (await fsp.readdir(dir).catch(() => [])).filter((n) => n.startsWith(base) && /^(\.\d+){2,3}\.tmp$/.test(n.slice(base.length)))
+    .sort((a, b) => age(b)[0] - age(a)[0] || (age(b)[1] || 0) - (age(a)[1] || 0));
+  for (const n of left.slice(keep)) await fsp.unlink(path.join(dir, n)).catch(() => {});
+}
+// the autosave's write, tried again every minute: a failure that lasts keeps one temp copy, the latest, and a success none
+async function writeReplacing(filePath, data, fsp = fs.promises) {
+  try { await writeFileAtomic(filePath, data, "utf8", fsp); }
+  catch (err) { await sweepTemps(filePath, 1, fsp); throw err; }
+  await sweepTemps(filePath, 0, fsp);
+}
+
 // TASKS.csv #4641 — work on one file goes one at a time, in the order asked (two saves of a project could finish the older one last). The key
 // ignores case and slash direction, as Windows does; a failed job does not hold up the next. -> fn's own promise
 const turns = new Map();
@@ -73,4 +89,4 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable };
+module.exports = { writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };

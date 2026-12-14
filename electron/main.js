@@ -33,7 +33,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { writeFileAtomic, withFileTurn, backupBeforeOverwrite } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -918,12 +918,12 @@ ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}
     const keep = new Set(order);
     for (const k of [...autosaveParts.keys()]) if (!keep.has(k)) autosaveParts.delete(k);
     const text = `{${order.map((k) => `${JSON.stringify(k)}:${autosaveParts.get(k)}`).join(",")}}`; // built now: a later call may change the parts
-    await autosaveTurn(() => writeFileAtomic(AUTOSAVE_PATH(), text, "utf8"));
+    await autosaveTurn(() => writeReplacing(AUTOSAVE_PATH(), text)); // #4751
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-write", async (_e, { content }) => {
-  try { await autosaveTurn(() => writeFileAtomic(AUTOSAVE_PATH(), content, "utf8")); return { ok: true }; } // #341
+  try { await autosaveTurn(() => writeReplacing(AUTOSAVE_PATH(), content)); return { ok: true }; } // #341
   catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-read", async () => {
@@ -954,6 +954,7 @@ ipcMain.handle("autosave-clear", async () => {
     await autosaveTurn(async () => {
       if (fs.existsSync(AUTOSAVE_PATH())) fs.unlinkSync(AUTOSAVE_PATH());
       if (fs.existsSync(OLD_AUTOSAVE_PATH())) fs.unlinkSync(OLD_AUTOSAVE_PATH());
+      await sweepTemps(AUTOSAVE_PATH()); // #4751 — a failed write's copy goes with the autosave
     });
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
@@ -1929,6 +1930,7 @@ app.whenReady().then(async () => {
   markRunning(); // TASKS.csv #598 — did the last session end normally?
   setTileUserAgent(); // TASKS.csv #300 — before any window exists, so the first tile request carries it
   if (!isDev) registerAppProtocol(); // #562
+  autosaveTurn(() => sweepTemps(AUTOSAVE_PATH(), 1)); // #4751 — what earlier runs left: the newest stays, the only full copy if the autosave was cut short
   createMainWindow();
   { const m = readPrefs().mcp; if (m?.remember && m?.enabled) mcp().resumeIfRemembered(); } // TASKS.csv #3190 — AI App Access, on again only when it was left on with 'remember'
   // TASKS.csv #440 — the Python sidecar is started on first use (see startPythonSidecar), not here.
