@@ -3086,6 +3086,7 @@
   "Chargeability (mV/V, optional)": "الشحنية (mV/V، اختياري)",
   "Reading error (optional)": "خطأ القراءة (اختياري)",
   "No collars loaded — nothing to estimate from.": "لا فوهات محمّلة — لا شيء للتقدير منه.",
+  "{n} block centre(s) hold samples that disagree: their mean was used.": "عدد مراكز الكتل ذات العينات المتعارضة: {n}. استُخدم متوسطها.",
   "These sample limits leave no block to estimate. Check Min and Max samples, Max samples/hole and Min holes.": "لا يمكن تقدير أي كتلة بهذه الحدود للعينات. راجع الحد الأدنى والأقصى للعينات، وأقصى العينات لكل ثقب، والحد الأدنى للثقوب.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges) — it has no inside to restrict to.": "«{name}» ليس مجسمًا مغلقًا ({boundaryEdges} حافة مفتوحة) — لا داخل له للتقييد به.",
   "That volume is no longer in the project.": "لم يعد هذا الحجم في المشروع.",

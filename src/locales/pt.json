@@ -3086,6 +3086,7 @@
   "Chargeability (mV/V, optional)": "Cargabilidade (mV/V, opcional)",
   "Reading error (optional)": "Erro de leitura (opcional)",
   "No collars loaded — nothing to estimate from.": "Nenhuma boca carregada — nada a partir do que estimar.",
+  "{n} block centre(s) hold samples that disagree: their mean was used.": "{n} centro(s) de bloco têm amostras que divergem: foi usada a média.",
   "These sample limits leave no block to estimate. Check Min and Max samples, Max samples/hole and Min holes.": "Com estes limites de amostras nenhum bloco é estimado. Verifique Mín. e Máx. de amostras, Máx. amostras/furo e Mín. de furos.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges) — it has no inside to restrict to.": "\"{name}\" não é um sólido fechado ({boundaryEdges} arestas abertas) — não tem interior para restringir.",
   "That volume is no longer in the project.": "Esse volume não está mais no projeto.",

@@ -241,7 +241,7 @@ export function estimateBlockModel(samplePoints, opts) {
     return idx.anyWithin(cx, cy, cz, dS) ? 1 : 0;
   };
   const memUns = mem ? mem.values.map((_, m) => (mem.unsampled?.[m]?.length ? makePointIndex(mem.unsampled[m], Math.max(5, 2 * Math.max(dx, dy, dz))) : null)) : null; // #3163
-  let nearUnsampledBlocks = 0;
+  let nearUnsampledBlocks = 0, conflictBlocks = 0; // conflictBlocks: #4704
   // TASKS.csv #2721 — opts.logShare: the points carry logFrac (the share of their metres filled from a picked log); a block's share of its
   // value from the log is about the inverse-distance-weighted share of its informing samples' value (the method's power, 2 for kriging / MLS)
   const logPow = methodPower(method) ?? 2;
@@ -316,6 +316,7 @@ export function estimateBlockModel(samplePoints, opts) {
         if (by === 1) beyondCounts.above++; else if (by === 2) beyondCounts.below++;
         const nu = nearUnsampledOf(r, cx, cy, cz); // #2596
         if (nu) nearUnsampledBlocks++;
+        if (r.conflict) conflictBlocks++; // #4704
         const fl = logShareOf(r); // #2721
         if (asColumns) {
           col.beyond[n] = by;
@@ -354,7 +355,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const holeHit = new Map();
   for (const [k, hs] of pierced) for (const h of hs) holeHit.set(h, (holeHit.get(h) || false) || piercedDone.has(k));
   const piercedBlocks = { blocks: pierced.size, estimated: piercedDone.size, holes: holeHit.size, holesEmpty: [...holeHit].filter(([, v]) => !v).map(([h]) => h) };
-  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
+  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
 }
 
 // TASKS.csv #142 — the grid sizing + per-cell NN/IDW math shared by estimateBlockModel (sparse cell
@@ -636,16 +637,31 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
 const NO_CODE = Object.freeze({ skip: "noCode" }); // #2541 — no estimate: the block's nearest composite has no domain code
 // TASKS.csv #3784 — a block's value credited to the samples that made it: each one's weight (the method's: NN and an exact hit are one sample; kriging
 // its positive weights; MLS the IDW2 weights its fallback uses) times its grade, scaled to the block's value
-function carryInto(carry, used, value, method, power, okRes) {
+function carryInto(carry, used, value, method, power, okRes, hit) {
   const v = Math.max(0, value);
   if (!(v > 0) || !used.length) return;
+  if (hit) { let t = 0; for (const s of hit.on) t += s.len * Math.max(0, s.value); for (const s of hit.on) carry[s.p._ck] += (v * s.len * Math.max(0, s.value)) / t; return; }
   if (method === "nn") { carry[used[0].p._ck] += v; return; }
-  for (const s of used) if (s.d2 < EXACT_D2) { carry[s.p._ck] += v; return; }
   const kw = method === "ok" && okRes?.weights ? okRes.weights : null, pw = method === "mls1" || method === "ok" ? 2 : power;
   let t = 0;
   for (let i = 0; i < used.length; i++) t += (kw ? Math.max(0, kw[i]) : used[i].len / Math.pow(used[i].d2, pw / 2)) * Math.max(0, used[i].value);
   if (!(t > 0)) return;
   for (let i = 0; i < used.length; i++) carry[used[i].p._ck] += (v * (kw ? Math.max(0, kw[i]) : used[i].len / Math.pow(used[i].d2, pw / 2)) * Math.max(0, used[i].value)) / t;
+}
+
+// TASKS.csv #4704 — the samples lying on the block centre (the head of the sorted candidates), as their length-weighted mean. Where they disagree
+// (two holes, one point) the first one found was taken, so the input order chose the grade, with a kriging variance of 0: the mean is used
+// instead, `spread` (their weighted variance) stands as the variance and the block is flagged `conflict`
+function collocated(candidates) {
+  const on = [];
+  for (let i = 0; i < candidates.length && candidates[i].d2 < EXACT_D2; i++) on.push(candidates[i]);
+  let w = 0, sum = 0, lo = Infinity, hi = -Infinity;
+  for (const s of on) { w += s.len; sum += s.len * s.value; if (s.value < lo) lo = s.value; if (s.value > hi) hi = s.value; }
+  if (!(hi > lo)) return { on, value: lo, spread: 0, conflict: false };
+  const value = sum / w;
+  let spread = 0;
+  for (const s of on) spread += (s.len * (s.value - value) ** 2) / w;
+  return { on, value, spread, conflict: true };
 }
 
 function makeCellEstimator(samplePoints, opts = {}) {
@@ -705,13 +721,13 @@ function makeCellEstimator(samplePoints, opts = {}) {
     if (sitesOf(holes, used) < minHoles) return null; // #4231 — holes of one pad whose samples here lie together count once
 
     let value, mlsMode = null, okRes = null;
-    if (method === "nn") {
+    const hit = used[0].d2 < EXACT_D2 ? collocated(candidates) : null; // #4704
+    if (hit) {
+      value = hit.value; // every method here is an EXACT interpolator at a sample position
+    } else if (method === "nn") {
       value = used[0].value; // nearest-neighbour
     } else {
-      const exact = used.find((s) => s.d2 < EXACT_D2);
-      if (exact) {
-        value = exact.value; // every non-NN method here is an EXACT interpolator at a sample position
-      } else if (method === "mls1") {
+      if (method === "mls1") {
         // TASKS.csv #516 — rank-deficient neighbourhoods (every sample on one section plane, or one line) used to
         // fall back to IDW² silently; now the trend is fitted inside the samples' own plane / line, and only a
         // truly degenerate neighbourhood falls back — counted either way (mlsMode) for the run summary.
@@ -737,8 +753,9 @@ function makeCellEstimator(samplePoints, opts = {}) {
     }
     if (value == null || !Number.isFinite(value)) return null;
     const out = { value, nSamples: used.length, nHoles: holes.size };
-    if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes); // #3784
-    if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz); // #3163
+    if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit); // #3784
+    if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit); // #3163
+    if (hit?.conflict) out.conflict = true; // #4704
     if (restrictToDomain) out.domain = dists[0].domain ?? null; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
     // TASKS.csv #2417 — the elevation range of the samples used (real elevations: wz under a trend), for the block's "above or
     // below every sample that informs it" flag
@@ -749,7 +766,11 @@ function makeCellEstimator(samplePoints, opts = {}) {
     // weight (the method's own distance weights; MLS uses IDW2's; NN and an exact hit are one sample) is reported.
     if (holes.size > 1) {
       let share = 1;
-      if (method !== "nn" && !used.some((u) => u.d2 < EXACT_D2)) {
+      if (hit?.conflict) { // #4704 — the collocated samples' length shares
+        const by = new Map(); let tot = 0;
+        for (const s of hit.on) { tot += s.len; by.set(s.hole_id, (by.get(s.hole_id) || 0) + s.len); }
+        share = 0; for (const v of by.values()) if (v > share) share = v; share /= tot;
+      } else if (method !== "nn" && !hit) {
         // at most maxSamples entries: per-hole sums in two small reused arrays, no Map per block
         // TASKS.csv #934 — a kriged block weighs by its kriging weights (the positive ones: a negative weight is a
         // screening artefact, not a hole's contribution); it used Math.pow(d2, null / 2) = 1, i.e. sample lengths only,
@@ -771,7 +792,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
     }
     if (mlsMode) out.mlsMode = mlsMode; // #516
     if (method === "ok") { // #709 — an exact hit has no kriging error at that point
-      if (!okRes) { out.okMode = "exact"; out.kv = 0; }
+      if (!okRes) { out.okMode = "exact"; out.kv = hit?.spread ?? 0; } // #4704
       else if (okRes.fallback) out.okMode = "fallbackIdw";
       else {
         out.okMode = "kriged"; out.kv = okRes.kv; if (okRes.negative) out.okNeg = true; if (okRes.clampedLow) out.okLow = true; if (okRes.clampedHigh) out.okHigh = true;
@@ -1169,12 +1190,11 @@ function methodPower(method) {
 // TASKS.csv #3163 — a set's members' values at a block from the samples and weights its own value used (values[m][point._mi]): the nearest
 // sample's (NN), the exact hit's, IDW with the same weights, or MLS refitted to the member's values on the same neighbourhood (its fallback,
 // IDW², when the primary's fit fell back). The same arithmetic as the primary's, so a member estimated this way equals its own run.
-function memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz) {
+function memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit) {
   const M = MV.length, out = new Array(M);
   const at = (m, s) => MV[m][s.p._mi];
+  if (hit) { for (let m = 0; m < M; m++) out[m] = collocated(hit.on.map((s) => ({ ...s, value: at(m, s) }))).value; return out; } // #4704
   if (method === "nn") { for (let m = 0; m < M; m++) out[m] = at(m, used[0]); return out; }
-  const exact = used.find((s) => s.d2 < EXACT_D2);
-  if (exact) { for (let m = 0; m < M; m++) out[m] = at(m, exact); return out; }
   const idw = (m, pw) => { let wSum = 0, vSum = 0; for (let i = 0; i < used.length; i++) { const s = used[i], w = s.len / Math.pow(s.d2, pw / 2); wSum += w; vSum += w * at(m, s); } return wSum > 0 ? vSum / wSum : null; };
   for (let m = 0; m < M; m++) {
     if (method === "mls1") {
@@ -1505,6 +1525,7 @@ export function estimateDenseGrid(samplePoints, opts) {
         if (r.nHoles === 1) singleHoleCells++;
         else if (method !== "nn" && r.domShare >= DOMINANT_SHARE) dominatedCells++; // #676; #1423 — not for NN, one sample always carries it all
         values[rowBase + ix] = r.value;
+        if (r.conflict) out.conflictNodes = (out.conflictNodes || 0) + 1; // #4704
         countOk(okCounts, r); // #4112
         estimated++;
       }
