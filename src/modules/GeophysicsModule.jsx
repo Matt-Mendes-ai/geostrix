@@ -62,7 +62,8 @@ import { parseUBCMesh, isUBCMeshText, parseUBCModelStream, maskAirCells, ubcMesh
 import { parsePLYBoundary, parseXYZ, guessXyzChannels, onlyValueLeft /* #3208 */ } from "../lib/geosoft.js";
 import { gridPairs, stationPlacer, nearestStationZ, looksLikeLocalGrid } from "../lib/gridFromStations.js"; // TASKS.csv #1326
 import { parseStationFile } from "../lib/dcipStations.js";
-import { gemHeaderInfo, fileNameDate, parseBaseStation, diurnalCorrect, batchDiurnalPlan } from "../lib/diurnal.js"; // fileNameDate…: TASKS.csv #1585
+import { gemHeaderInfo, fileNameDate, parseBaseStation, batchDiurnalPlan } from "../lib/diurnal.js"; // fileNameDate…: TASKS.csv #1585
+import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
 import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
 import { readKmlFile, kmlToProjectPolylines } from "../lib/kml.js"; // TASKS.csv #424
@@ -1792,7 +1793,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const placers = new Map(), failed = [], collected = [];
     let target = projectTargetEpsg(project) /* #4160 */, asked = false, read = 0, kept = 0, lowQuality = 0, spikes = 0; // lowQuality, spikes: #1583
     const cleaning = { sqCol: xyzPending.sqCol, minQuality: xyzPending.minQuality, despike: xyzPending.despike }, minQ = xyzPending.minQuality;
-    const bases = batch.bases || [], timeCol = batch.timeCol; // #1585
+    // #4930 — bases loaded, then the Value switched to a non-magnetic column (AppRho): the panel hid, the bases stayed and were applied
+    const dcHints = { instrument: xyzPending.header?.instrument, columns: xyzPending.columns };
+    const dcOn = (batch.bases || []).length > 0 && diurnalApplies(valueCol, dcHints);
+    const bases = dcOn ? batch.bases : [], timeCol = batch.timeCol; // #1585
     let dcFiles = 0, dcUsed = 0, dcLeft = 0; const noBase = []; // #1585
     const ownColumns = []; // #3319 — files read on their own value column
     let mineNote = ""; // #2684
@@ -1817,11 +1821,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (bases.length) {
           const hdr = gemHeaderInfo(text), day = hdr.date || fileNameDate(f.name);
           const dayBases = day ? bases.filter((b) => b.date === day) : [];
-          if (dayBases.length && timeCol && columns.includes(timeCol)) {
-            const res = diurnalCorrect(cleaned.rows.map((r) => r[timeCol]), cleaned.rows.map((r) => r[vCol]), dayBases, { roverUtcOffsetH: hdr.utcOffsetH }); // #4929 — on each base's clock
-            cleaned.rows = cleaned.rows.map((r, k) => ({ ...r, [vCol]: res.corrected[k] }));
-            dcFiles++; dcUsed += res.used; dcLeft += res.outside + res.gaps + res.noTime;
-          } else noBase.push(day ? `${f.name} (${day})` : `${f.name} (${tr("day unknown")})`);
+          // #4930 — on the column this file is read on: a file read on its own non-magnetic column (#3319) is imported as read
+          const dc = correctBatchRows(cleaned.rows, { vCol, timeCol, columns, dayBases, roverUtcOffsetH: hdr.utcOffsetH, hints: dcHints }); // roverUtcOffsetH: #4929
+          if (dc.res) {
+            cleaned.rows = dc.rows;
+            dcFiles++; dcUsed += dc.res.used; dcLeft += dc.res.outside + dc.res.gaps + dc.res.noTime;
+          } else if (dc.why === "noBase") noBase.push(day ? `${f.name} (${day})` : `${f.name} (${tr("day unknown")})`);
         }
         let mapped = cleaned.rows.map((r) => ({ x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[vCol], ...(r._line != null ? { line: merged ? `${base} ${r._line}` : String(r._line), label: `Line ${r._line}` } : {}), _src: surveyName || f.name }))
           .filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value) && !(r.x === 0 && r.y === 0)); // #538 — no GPS fix
@@ -1868,7 +1873,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // #1585 — said either way: corrected against which days, or not corrected at all
       bases.length ? tr("Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).", { files: dcFiles, n: files.length - failed.length, used: dcUsed.toLocaleString(), left: dcLeft.toLocaleString() }) : "",
       bases.length && noBase.length ? tr("No base for {v}: imported raw.", { v: noBase.join(", ") }) : "",
-      !bases.length && timeCol && xyzPending.source !== "csv" ? tr("Not diurnal-corrected: no base-station files were loaded.") : "",
+      !bases.length && timeCol && xyzPending.source !== "csv" && diurnalApplies(valueCol, dcHints) /* #4930 — a magnetic channel */ ? tr("Not diurnal-corrected: no base-station files were loaded.") : "",
       failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "",
     ].filter(Boolean).join(" ") });
   };

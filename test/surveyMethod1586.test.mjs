@@ -44,7 +44,7 @@ test("the diurnal correction is a magnetics step", () => {
 
 test("the picker passes the file's instrument and columns, and shows the diurnal box only when it applies", () => {
   const s = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.equal((s.match(/\{ instrument: xyzPending\.header\?\.instrument, columns: xyzPending\.columns \}/g) || []).length, 4);
+  assert.equal((s.match(/\{ instrument: xyzPending\.header\?\.instrument, columns: xyzPending\.columns \}/g) || []).length, 5); // the fifth: the batch import's dcHints (#4930)
   assert.match(s, /!xyzPending\.batch && diurnalApplies\(xyzPending\.valueCol/);
   assert.match(s, /xyzPending\.source !== "csv" && diurnalApplies\(xyzPending\.valueCol/);
 });

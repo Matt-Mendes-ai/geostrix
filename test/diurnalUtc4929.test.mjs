@@ -57,7 +57,7 @@ test("a time moved across midnight is left out, never matched to the same clock 
 
 test("wired: the batch import and the column picker pass the rover's stated offset", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /diurnalCorrect\([^;]*roverUtcOffsetH: hdr\.utcOffsetH/);
+  assert.match(g, /correctBatchRows\([^;]*roverUtcOffsetH: hdr\.utcOffsetH/); // through lib/batchDiurnal.js since #4930
   const box = readFileSync(new URL("../src/components/DiurnalCorrectionBox.jsx", import.meta.url), "utf8");
   assert.match(box, /roverUtcOffsetH: roverOffH/);
   assert.match(box, /suggestClockShift\(times, nextBases, roverOffH\)/);
