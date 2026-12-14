@@ -1,3 +1,4 @@
+import { printKey } from "./captureScale.js"; // TASKS.csv #4760
 import { withGroupCodes } from "./lithoGroups.js"; // TASKS.csv #1685
 import { stylingTracker } from "./viewerDirty.js"; // TASKS.csv #1286
 import { defaultDrapeElevation } from "./drapeElevation.js"; // TASKS.csv #1823
@@ -897,7 +898,7 @@ export function StoreProvider({ children }) {
   const viewportBatchRef = useRef(null);
   const [viewportBatchDone, setViewportBatchDone] = useState(null);
   const issueBatchItem = (it, b) => requestViewportRender(it.themeId || null, it.elementId, it.trueScale ?? true /* #2303: a print pass keeps the element's own */, false, { fixedScale: it.fixedScale, elementW: it.elementW, elementH: it.elementH, centreWorld: it.centreWorld, mPerPx: it.mPerPx, pageId: it.pageId, viewState: it.viewState || null, dpi: it.dpi, printPass: it.printPass, batch: { index: b.done + 1, total: b.total, ...(b.label ? { label: b.label } : {}) } });
-  // TASKS.csv #2303 — an export's print pass: each viewport's 300 dpi image, session only (never in the project file or Undo), by element id
+  // TASKS.csv #2303 — an export's print pass: each viewport's 300 dpi image, session only (never in the project file or Undo), by page and element (#4760)
   const [printSrcs, setPrintSrcs] = useState({});
   const requestViewportBatch = useCallback((items) => {
     if (!items?.length) return;
@@ -931,7 +932,7 @@ export function StoreProvider({ children }) {
     setViewportPendingRequest(null);
     // TASKS.csv #2303 — a print-pass image goes to printSrcs only: the element's src, frame, capture time and the selection stay as they are
     if (printPass) {
-      if (!res.error && res.src) setPrintSrcs((m) => ({ ...m, [targetElementId]: res.src }));
+      if (!res.error && res.src) setPrintSrcs((m) => ({ ...m, [printKey(targetPageId, targetElementId)]: res.src })); // #4760
       if (continueViewportBatch(!!res.error)) return;
       goToModule("layout");
       return;
@@ -959,7 +960,7 @@ export function StoreProvider({ children }) {
       const mkView = (spot) => ({
         id, type: "viewport", themeId: viewportPendingRequest.themeId,
         ...spot /* #1484 — the page's free space, not (90, 90); #3418 — on its paper */, w, h, capW: w, capH: h, aspect, src: res.src, worldHeightAtTarget: res.worldHeightAtTarget, cameraAzimuthDeg: res.cameraAzimuthDeg, ve: res.ve > 1 ? res.ve : 1 /* #2628 */, // capW / capH: #906
-        trueScale: !!res.trueScale, targetWorld: res.targetWorld || null, planView: !!res.planView, // #399
+        trueScale: !!res.trueScale, capturedTrueScale: !!res.trueScale /* #4761 */, targetWorld: res.targetWorld || null, planView: !!res.planView, // #399
         viewState: res.viewState || null, // #948 — a theme-less capture's own view settings, for its legend
         capturedAt: Date.now(), // TASKS.csv #2471 — when; a bound legend loaded from an older capture is out of step
         samplesUnplaced: res.samplesUnplaced || 0, // TASKS.csv #1864
@@ -979,7 +980,7 @@ export function StoreProvider({ children }) {
       setLayoutSelectRequest(id);
     } else {
       applyEls((els) => els.map((el) => el.id === targetElementId
-        ? { ...el, capturedAt: Date.now() /* #2471 */, src: res.src, aspect, worldHeightAtTarget: res.worldHeightAtTarget, cameraAzimuthDeg: res.cameraAzimuthDeg, ve: res.ve > 1 ? res.ve : 1 /* #2628 */, trueScale: !!res.trueScale, targetWorld: res.targetWorld || null, planView: !!res.planView, refreshing: false, viewState: res.viewState || null, samplesUnplaced: res.samplesUnplaced || 0, shownRasters: Array.isArray(res.shownRasters) ? res.shownRasters : undefined /* #4304 */, // viewState: #948; samplesUnplaced: #1864
+        ? { ...el, capturedAt: Date.now() /* #2471 */, src: res.src, aspect, worldHeightAtTarget: res.worldHeightAtTarget, cameraAzimuthDeg: res.cameraAzimuthDeg, ve: res.ve > 1 ? res.ve : 1 /* #2628 */, trueScale: !!res.trueScale, capturedTrueScale: !!res.trueScale /* #4761 */, targetWorld: res.targetWorld || null, planView: !!res.planView, refreshing: false, viewState: res.viewState || null, samplesUnplaced: res.samplesUnplaced || 0, shownRasters: Array.isArray(res.shownRasters) ? res.shownRasters : undefined /* #4304 */, // viewState: #948; samplesUnplaced: #1864
             // TASKS.csv #906 — the capture was rendered at the frame's own aspect (reqW x reqH page px), so the frame keeps
             // the size the user gave it and the image fills it; capW / capH remember that size, and a later resize shows
             // the image at ITS size until the next refresh, so the scale on the page never changes under the user's feet.

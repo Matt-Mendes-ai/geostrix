@@ -37,5 +37,5 @@ test("wiring: captured in the 3D view, kept by the store on a new or refreshed v
   assert.match(lm, /scoreRasterLegendGroups\(viewRasters\)/);
   assert.match(lm, /shown: vp\.shownRasters \/\* #4304 \*\//);
   assert.match(lm, /map layer, raster or boundary\./);
-  assert.match(src("lib/layoutTitleBlock.js"), /"capturedFixedScale", "shownRasters"/);
+  assert.match(src("lib/layoutTitleBlock.js"), /"capturedFixedScale", "capturedTrueScale", "shownRasters"/);
 });
