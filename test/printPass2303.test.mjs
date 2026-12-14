@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { captureLongPx } from "../src/lib/layoutGeometry.js";
+import { printKey } from "../src/lib/captureScale.js";
 import { printPassItems, pagesWithPrintSrcs, PAGE_DPI, PRINT_DPI } from "../src/lib/layoutPrintPass.js";
 
 test("a 185 mm viewport: ~1,459 px on the page at 200 dpi, ~2,188 px at 300 for the print; 300 when no dpi is given", () => {
@@ -30,7 +31,7 @@ test("one print item per captured viewport, with what it was made from", () => {
   assert.deepEqual([items[1].viewState, items[1].trueScale, items[1].fixedScale, items[1].centreWorld], [{ cam: 2 }, false, null, null]);
   assert.equal(items[2].fixedScale, 2000);
   // the print root's pages: a viewport with a print image takes it; the project's pages are untouched
-  const printed = pagesWithPrintSrcs(pages, { v1: "data:print" });
+  const printed = pagesWithPrintSrcs(pages, { [printKey("p1", "v1")]: "data:print" });
   assert.equal(printed[0].elements[0].src, "data:print"); assert.equal(printed[0].elements[1].src, "data:b");
   assert.equal(pages[0].elements[0].src, "data:a");
   assert.equal(pagesWithPrintSrcs(pages, {}), pages);
@@ -39,7 +40,7 @@ test("one print item per captured viewport, with what it was made from", () => {
 test("the store keeps print images apart from the elements; the export waits for its pass; page captures ask 200 dpi", () => {
   const s = fs.readFileSync("src/lib/store.jsx", "utf8");
   assert.match(s, /const \[printSrcs, setPrintSrcs\] = useState\(\{\}\);/);
-  assert.match(s, /if \(printPass\) \{\s*if \(!res\.error && res\.src\) setPrintSrcs\(\(m\) => \(\{ \.\.\.m, \[targetElementId\]: res\.src \}\)\);/);
+  assert.match(s, /if \(printPass\) \{\s*if \(!res\.error && res\.src\) setPrintSrcs\(\(m\) => \(\{ \.\.\.m, \[printKey\(targetPageId, targetElementId\)\]: res\.src \}\)\);/);
   assert.match(s, /setViewportRenderRequest\(\{ requestId, themeId, trueScale, interactive, fixedScale, elementW, elementH, centreWorld, viewState, batch, dpi, mPerPx \}\);/); // mPerPx: #3965
   assert.match(s, /it\.trueScale \?\? true/);
   assert.ok(!/printSrcs/.test(s.slice(s.indexOf("function serializeProject"), s.indexOf("function serializeProject") + 4000)) || !s.includes("function serializeProject"));

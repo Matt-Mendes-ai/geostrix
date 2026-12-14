@@ -1,3 +1,4 @@
+import { printKey } from "./captureScale.js"; // TASKS.csv #4760
 import { withGroupCodes } from "./lithoGroups.js"; // TASKS.csv #1685
 import { stylingTracker } from "./viewerDirty.js"; // TASKS.csv #1286
 import { defaultDrapeElevation } from "./drapeElevation.js"; // TASKS.csv #1823
@@ -897,7 +898,7 @@ export function StoreProvider({ children }) {
   const viewportBatchRef = useRef(null);
   const [viewportBatchDone, setViewportBatchDone] = useState(null);
   const issueBatchItem = (it, b) => requestViewportRender(it.themeId || null, it.elementId, it.trueScale ?? true /* #2303: a print pass keeps the element's own */, false, { fixedScale: it.fixedScale, elementW: it.elementW, elementH: it.elementH, centreWorld: it.centreWorld, mPerPx: it.mPerPx, pageId: it.pageId, viewState: it.viewState || null, dpi: it.dpi, printPass: it.printPass, batch: { index: b.done + 1, total: b.total, ...(b.label ? { label: b.label } : {}) } });
-  // TASKS.csv #2303 — an export's print pass: each viewport's 300 dpi image, session only (never in the project file or Undo), by element id
+  // TASKS.csv #2303 — an export's print pass: each viewport's 300 dpi image, session only (never in the project file or Undo), by page and element (#4760)
   const [printSrcs, setPrintSrcs] = useState({});
   const requestViewportBatch = useCallback((items) => {
     if (!items?.length) return;
@@ -931,7 +932,7 @@ export function StoreProvider({ children }) {
     setViewportPendingRequest(null);
     // TASKS.csv #2303 — a print-pass image goes to printSrcs only: the element's src, frame, capture time and the selection stay as they are
     if (printPass) {
-      if (!res.error && res.src) setPrintSrcs((m) => ({ ...m, [targetElementId]: res.src }));
+      if (!res.error && res.src) setPrintSrcs((m) => ({ ...m, [printKey(targetPageId, targetElementId)]: res.src })); // #4760
       if (continueViewportBatch(!!res.error)) return;
       goToModule("layout");
       return;

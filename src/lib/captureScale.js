@@ -21,3 +21,6 @@ export function captureLongPx(elementW, elementH, max = 3000, dpi = 300) {
   const d = Number(dpi) > 0 ? Number(dpi) : 300;
   return Math.min(max, Math.max(600, Math.round((Math.max(elementW, elementH || 0) * d) / 96)));
 }
+
+// TASKS.csv #4760 — a print-pass image belongs to one page: atlas pages copy the template element ids
+export const printKey = (pageId, elementId) => `${pageId}/${elementId}`;

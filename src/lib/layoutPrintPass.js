@@ -3,6 +3,7 @@
 // theme-less capture the view it was captured with; true scale or not, its scale, the frame size it was captured at and its centre).
 // -> [{ pageId, elementId, themeId, viewState, trueScale, fixedScale, elementW, elementH, centreWorld, dpi: 300, printPass: true }]
 import { metresPerPagePx } from "./layoutGeometry.js";
+import { printKey } from "./captureScale.js";
 export const PRINT_DPI = 300, PAGE_DPI = 200;
 export function printPassItems(pages) {
   const items = [];
@@ -17,4 +18,7 @@ export function printPassItems(pages) {
   return items;
 }
 // the pages as the print root draws them: each viewport with its print-pass image when it has one
-export const pagesWithPrintSrcs = (pages, printSrcs) => (printSrcs && Object.keys(printSrcs).length ? (pages || []).map((pg) => ({ ...pg, elements: (pg.elements || []).map((el) => (el.type === "viewport" && printSrcs[el.id] ? { ...el, src: printSrcs[el.id] } : el)) })) : pages);
+export const pagesWithPrintSrcs = (pages, printSrcs) => (printSrcs && Object.keys(printSrcs).length ? (pages || []).map((pg) => ({ ...pg, elements: (pg.elements || []).map((el) => {
+  const src = el.type === "viewport" && printSrcs[printKey(pg.id, el.id)];
+  return src ? { ...el, src } : el;
+}) })) : pages);
