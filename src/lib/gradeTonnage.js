@@ -155,6 +155,10 @@ export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null,
   });
 }
 
+// TASKS.csv #4667 — whether the table shows tonnes: a default density, or a density on any block. The rows already count only the blocks that
+// have one (#3270), so hiding the column over a partial coverage showed cut-down volumes under a "volumes only" header.
+export const tonnesShown = (cells, { density = null, densityOf = null } = {}) => Number(density) > 0 || (!!densityOf && cells.some((c) => densityOf(c) > 0));
+
 // TASKS.csv #1949 (Vulcan review) — the blocks of a model INSIDE a closed solid (a lofted, linked, vein, modelled or imported body):
 // by block centre (whole blocks, as the Strings tool reports), or by the SHARE of each block inside, sampled on a lattice of
 // `samples` points per axis (2 -> the eight sub-block centres). A kept block carries its share as `coverage` (times any coverage it
