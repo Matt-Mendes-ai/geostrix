@@ -437,7 +437,7 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
   });
   // TASKS.csv #1358 — a pit never goes below its deepest paying block (below it there is only cost), so the grid and the wall reach
   // stop there: on a deep fan-drilled model the reach from the model base forced 25 m blocks up to 39 m for a pit 242 m deep
-  if (!Number.isFinite(payLow)) return { empty: true };
+  if (!Number.isFinite(payLow) && !fixed) return { empty: true }; // #4881: on another shell's grid (fixed) the blocks are still valued, paying or not
   const modelBase = zLow; // #1751 — the model's own base; the grid's base is the deepest paying block (#1358), which is above it
   let nx, ny, nz, ground, topAssumed = 0, coarsened = false, top;
   if (fixed) {
