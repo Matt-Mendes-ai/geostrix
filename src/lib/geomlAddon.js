@@ -156,7 +156,7 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
   const giveUp = async (err) => { await stop(); throw err; };
   let misses = 0, lastErr = null;
   for (;;) {
-    if (signal?.aborted) throw new Error((await stop()) === null ? tr("The model may still be running.") : "Cancelled.");
+    if (signal?.aborted) throw new Error((await stop()) === null ? tr("Model may still be running.") : "Cancelled.");
     await new Promise((r) => setTimeout(r, pollMs));
     let s;
     try { s = await jobStatus(job.id); misses = 0; }

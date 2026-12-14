@@ -318,7 +318,7 @@ export default function LayoutModule() {
         if (missing.length) {
           const what = (el) => `${tr(ELEMENT_KIND_NAMES[elementKind(el)] || "Element")}${elementCaption(el) ? ` "${elementCaption(el)}"` : ""}`;
           const list = missing.map(({ page, el }) => tr("on {page}: {list}", { page: page?.name, list: what(el) })).join("; ");
-          if (!(await askConfirm(tr("Cannot read these pictures: {list}. Export without them?", { list })))) { setExportNote(null); return; }
+          if (!(await askConfirm(tr("Unreadable pictures: {list}. Export without them?", { list })))) { setExportNote(null); return; }
         }
         const done = { ...printing, printFailed: (printing.printFailed || 0) + fromPage };
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
