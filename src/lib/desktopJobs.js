@@ -126,14 +126,17 @@ export const runEm1dJob = (request, opts) => runSidecarJobKind("em1d", request, 
 export const runTem1dJob = (request, opts) => runSidecarJobKind("tem1d", request, opts); // TASKS.csv #3440
 // TASKS.csv #2640 Stage 1 — which contacts of a geology model a gravity / magnetic survey can see (python-sidecar/app/geophys/structfit.py)
 export const runStructfitJob = (request, opts) => runSidecarJobKind("structfit", request, opts);
+// TASKS.csv #4823 — nothing is submitted for an already-cancelled request, and a job cancelled here that the engine can't be told about
+// is remembered (abandonSidecarJob) so the next start can free the slot
 async function runSidecarJobKind(kind, request, { signal = null, onProgress = null } = {}) {
+  const stopped = () => ({ ok: false, cancelled: true, error: tr("Cancelled.") });
+  if (signal?.aborted) return stopped();
   const start = await startSidecarJob(kind, request);
   if (!start.ok) return { ok: false, error: start.status === 400 && /jobKind/i.test(start.error || "") ? tr("This Python engine is older than the app: restart GeoStrix.") : start.error };
   const id = start.data.id;
-  const stopped = () => ({ ok: false, cancelled: true, error: tr("Cancelled.") });
   let misses = 0;
   for (;;) {
-    if (signal?.aborted) { await sidecarCancelJob(id); return stopped(); }
+    if (signal?.aborted) { await abandonSidecarJob(id); return stopped(); }
     await pollWait(signal);
     if (signal?.aborted) continue;
     const st = await sidecarJobStatus(id);
@@ -162,6 +165,7 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
 // signature and return shape as before, so no caller changes. Falls back to the old synchronous endpoint
 // when talking to an older sidecar that doesn't know jobKind "implicit".
 export async function pythonImplicitModel(extent, surfaces, opts = {}) {
+  if (opts.signal?.aborted) return { ok: false, cancelled: true, error: "Cancelled." }; // #4823
   const request = {
     extent, surfaces,
     resolution: opts.resolution || [40, 40, 40],
@@ -181,8 +185,8 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
   const cancelled = () => opts.signal?.aborted;
   let misses = 0; // #515
   for (;;) {
-    if (cancelled()) { await sidecarCancelJob(id); return { ok: false, cancelled: true, error: "Cancelled." }; }
-    if (Date.now() > deadline) { await sidecarCancelJob(id); return { ok: false, error: "Stopped after 15 minutes. Try a coarser resolution or fewer points/orientations." }; }
+    if (cancelled()) { await abandonSidecarJob(id); return { ok: false, cancelled: true, error: "Cancelled." }; }
+    if (Date.now() > deadline) { await abandonSidecarJob(id); return { ok: false, error: "Stopped after 15 minutes. Try a coarser resolution or fewer points/orientations." }; }
     await pollWait(opts.signal);
     if (cancelled()) continue;
     const st = await sidecarJobStatus(id);
