@@ -335,6 +335,13 @@ export function describeHits(hits, ctx, max = 20) {
   return [...kept.filter((d) => !backdrop(d)), ...kept.filter(backdrop)];
 }
 
+// TASKS.csv #4775 (Codex audit 17, GS-137) — px screen pixels at a hit, in metres. A perspective camera: at the hit's distance, through the
+// field of view. An orthographic one (the flat map view, which also carries the perspective fov, orthoTop.js): its frustum height over its zoom,
+// the same at every depth; the perspective formula made the reach grow with the hit's depth.
+export function pickTolerance(camera, distance, cssHeight, px = 6) {
+  if (camera?.isOrthographicCamera) return (px * (camera.top - camera.bottom)) / ((camera.zoom || 1) * cssHeight);
+  return (px * 2 * distance * Math.tan(((camera?.fov || 45) * Math.PI) / 360)) / cssHeight;
+}
 export { clickPoint } from "./clickPoint.js"; // TASKS.csv #2796 (moved for #2803)
 
 // One click: the ray, everything it meets, described. r: the view's refs and data (useIdentify). { items, point of the first, camera distance }.
@@ -371,7 +378,7 @@ export function identifyAt(r, clientX, clientY) {
     terrainMesh: r.terrainMeshRef.current,
     groundAt: r.terrain ? (x, y) => terrainGroundAt(r.terrain, x, y) : null, // #4177
     kindOf: (o) => { for (let n = o.parent; n; n = n.parent) { const k = kinds.find(([g]) => g === n); if (k) return k[1]; } return null; },
-    tolerance: (h) => (6 * 2 * h.distance * Math.tan(((camera.fov || 45) * Math.PI) / 360)) / rect.height, // 6 screen pixels at the hit, in metres
+    tolerance: (h) => pickTolerance(camera, h.distance, rect.height), // 6 screen pixels at the hit, in metres (#4775: an orthographic view's too)
   });
   return barItem ? [barItem, ...items] : items;
 }
