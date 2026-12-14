@@ -116,7 +116,8 @@ class Jobs:
         self.ctx = mp.get_context("spawn")
 
     def running(self):
-        return next((j for j in self.jobs.values() if j["state"] == "running"), None)
+        # TASKS.csv #4844 — a cancelled job keeps the one slot until its worker has exited (#4819 for the engine)
+        return next((j for j in list(self.jobs.values()) if j["state"] == "running" or (j["state"] == "cancelled" and j.get("worker") is not None and j["worker"].is_alive())), None)
 
     def _ensure_worker(self):
         if self.proc is not None and self.proc.is_alive():
@@ -181,8 +182,14 @@ class Jobs:
             return False
         job.update(state="cancelled", message="Cancelled")
         with self.lock:
-            if self.proc is not None:
-                self.proc.terminate()
+            proc = job.get("worker")
+            if proc is not None:
+                proc.terminate()
+                proc.join(5)
+                if proc.is_alive():  # #4844 — it ignored terminate
+                    proc.kill()
+                    proc.join(5)
+            if self.proc is proc:
                 self.proc = None
         return True
 
@@ -220,7 +227,8 @@ async def submit(request: Request):
         return JSONResponse(status_code=400, content={"detail": "kind must be 'domain' or 'grade'."}, headers=_cors(request))
     busy = manager.running()
     if busy:
-        return JSONResponse(status_code=409, content={"detail": "A predictive model is already running — wait for it or cancel it first.", "job": _public(busy)}, headers=_cors(request))
+        detail = "The cancelled model is still stopping — try again in a moment." if busy["state"] == "cancelled" else "A predictive model is already running — wait for it or cancel it first."
+        return JSONResponse(status_code=409, content={"detail": detail, "job": _public(busy)}, headers=_cors(request))
     return _public(manager.start(kind, body.get("params") or {}))
 
 
