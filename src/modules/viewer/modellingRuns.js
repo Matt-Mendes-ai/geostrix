@@ -57,7 +57,7 @@ import { thinStructurePicks } from "../../lib/viewer/orientationThin.js"; // TAS
 import { autoReachM, orientationsNearContacts, contactFit, tooFewContacts, octreeCellM } from "../../lib/viewer/contactFit.js"; // TASKS.csv #1170, #1171; octreeCellM: #2624
 import { contactCoverage } from "../../lib/contactCoverage.js"; // TASKS.csv #3152 — the contacts the cut mesh still covers
 import { axisResolution, blockCellsM } from "../../lib/modelResolution.js"; // TASKS.csv #2624
-import { surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
+import { faultFromIndex, surfacePackages, unitPackage, contactSurface, contactPackage, movePointsToUnconformities } from "../../lib/viewer/stackPackages.js"; // TASKS.csv #1309
 import { makeEnsembleCounter, quantile, gridValuesToCells } from "../../lib/ensembleProbability.js"; // TASKS.csv #757
 import { sequentialStops } from "../../lib/inversion.js"; // TASKS.csv #757
 import { terrainGrid, unitRaster, mapAgreement } from "../../lib/predictedMap.js"; // TASKS.csv #758 // TASKS.csv #568
@@ -1810,13 +1810,19 @@ export function createModellingRuns(ctx, mcRef) {
 
     // TASKS.csv #1054 — what each fault offsets: every unit (GemPy's default) or the units from a chosen one down, and the
     // faults listed after it that it also displaces. Sent as names; the sidecar maps them to GemPy's fault relations.
+    const blockedFaults = []; // #4831
     stackFaults.forEach((key, i) => {
       const cfg = (stackFaultOffsets || {})[key], spec = faultKey.get(key);
       if (!spec || !cfg || (!cfg.from && !(cfg.faults || []).length)) return;
-      const from = cfg.from && specKey.has(cfg.from) ? specs.indexOf(specKey.get(cfg.from)) : 0;
+      const { from = 0, blocked } = cfg.from && specKey.has(cfg.from) ? faultFromIndex(specs, specKey.get(cfg.from), stackRelation) : {};
+      if (blocked) blockedFaults.push({ fault: spec.meshName, unit: specKey.get(cfg.from).meshName, above: blocked });
       const later = stackFaults.slice(i + 1);
       spec.offsets = [...specs.slice(Math.max(0, from)).map((s) => s.meshName), ...(cfg.faults || []).filter((k) => later.includes(k) && faultKey.has(k)).map((k) => faultKey.get(k).meshName)];
     });
+    if (blockedFaults.length) { // TASKS.csv #4831 — GemPy would offset the whole package, the younger unit with it: not run
+      setNotices((p) => [...p, ...blockedFaults.map((b) => notice("{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.", b))]);
+      return;
+    }
     // TASKS.csv #1543 (review #1497, Lawyers) — what the picks say about a fault is known now: said before the solve too (it came 173 s
     // later), and a fault whose picks are no more aligned than random planes is asked about once, so minutes of GemPy can be saved
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);

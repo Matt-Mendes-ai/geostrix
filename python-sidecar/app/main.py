@@ -1172,7 +1172,16 @@ def _implicit_geomodel(req, res, frame, fault_group_names):
             if f.offsets is None:
                 continue
             i = next(k for k, g in enumerate(sg) if g.name == gname)
-            targets = [g for g in sg[i + 1:] if any(e.name in f.offsets for e in g.elements)]
+            # TASKS.csv #4831 — GemPy offsets a group whole: a selection inside a shared group (a package) is refused
+            targets = []
+            for g in sg[i + 1:]:
+                names = [e.name for e in g.elements]
+                chosen = [n for n in names if n in f.offsets]
+                if chosen and len(chosen) < len(names):
+                    raise HTTPException(400, f"{f.name} cannot offset only {', '.join(chosen)}: it shares a package with "
+                                             f"{', '.join(n for n in names if n not in f.offsets)}. Mark an unconformity between them, or choose another unit.")
+                if chosen:
+                    targets.append(g)
             sg[i].fault_relations = targets if targets else FaultsRelationSpecialCase.OFFSET_NONE
     # TASKS.csv #655 — GemPy's input rescale is NOT isotropic as built: transforms.py computes its per-axis
     # ratios once and rewrites them with a stale list, so whenever the vertical span lies between the two
@@ -1234,6 +1243,8 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
             ev.number_octree_levels_surface = req.surface_detail
         surface_level_used = int(model.interpolation_options.evaluation_options.number_octree_levels_surface)
         sol = gp.compute_model(model, engine_config=gp.data.GemPyEngineConfig(backend=gp.data.AvailableBackends.numpy, dtype=req.precision))  # #767
+    except HTTPException:
+        raise  # #4831 — a refusal already worded for the user
     except Exception as err:  # GemPy raises a variety of exception types depending on what's ill-posed
         raise HTTPException(status_code=400, detail=f"GemPy could not solve this model: {err}")
 
