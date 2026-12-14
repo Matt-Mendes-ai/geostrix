@@ -151,6 +151,9 @@ function horizontalGradient(g, nx, ny, dx, dy) {
   const gx = new Float64Array(nx * ny), gy = new Float64Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i;
+    // TASKS.csv #4941 (Codex audit 29, GS-293) — a missing cell has no gradient: the central difference across it from its two valid neighbours
+    // put a worm crest on a hole (grid G, index 17: a crest at 20 m)
+    if (!Number.isFinite(g[k])) { gx[k] = NaN; gy[k] = NaN; continue; }
     const l = i > 0 ? g[k - 1] : NaN, r = i < nx - 1 ? g[k + 1] : NaN;
     const up = j > 0 ? g[k - nx] : NaN, dn = j < ny - 1 ? g[k + nx] : NaN; // row 0 north: j-1 is north
     gx[k] = Number.isFinite(l) && Number.isFinite(r) ? (r - l) / (2 * dx) : Number.isFinite(r) ? (r - g[k]) / dx : Number.isFinite(l) ? (g[k] - l) / dx : NaN;
