@@ -3,7 +3,7 @@
 import { gridRlOf } from "../localGridDatum.js"; // TASKS.csv #2809
 import * as THREE from "three";
 import { b64ToF32 } from "../inversion.js";
-import { pointInRings, STRUCTURE_CLASS_LABELS } from "../mapLayers.js"; // labels: TASKS.csv #2271
+import { pointInRings, STRUCTURE_CLASS_LABELS, layerCategoryValue } from "../mapLayers.js"; // labels: TASKS.csv #2271; layerCategoryValue: #4773
 import { hitsInSlice } from "./sliceHits.js"; // TASKS.csv #4770
 import { t as tr } from "../i18n.js";
 import { sampleIdentifyFields, orderedElements } from "./sampleTip.js"; // TASKS.csv #1821; orderedElements: #2520
@@ -129,11 +129,21 @@ export function voxelCellAt(model, x, y, z) {
 }
 
 // The feature of a map layer at a point: inside a polygon, or within tol of a line or point. Layers drape as one image, so the mesh answers for its whole box.
+// TASKS.csv #4773 (Codex audit 17, GS-135) — a polygon's rings are tested together, even-odd, as the map fills them (drawMapLayer): a click in a
+// hole is not the polygon around it, and an island in the hole is found. The feature drawn last is on top, so polygons are tried from the
+// last; a hidden category is not drawn, so it is not identified.
 export function mapFeatureAt(layer, x, y, tol) {
+  const feats = layer?.features || [];
+  const cats = layer?.styleField ? new Map((layer.categories || []).map((c) => [c.value, c])) : null;
+  const shown = (f) => !cats || cats.get(layerCategoryValue(layer, f))?.visible !== false;
+  if (layer?.geomType === "polygon") {
+    for (let i = feats.length - 1; i >= 0; i--) if (shown(feats[i]) && pointInRings([x, y], feats[i].parts || [])) return feats[i];
+    return null;
+  }
   let best = null, bestD = Infinity;
-  for (const f of layer?.features || []) {
+  for (const f of feats) {
+    if (!shown(f)) continue;
     for (const part of f.parts || []) {
-      if (layer.geomType === "polygon") { if (pointInRings([x, y], [part])) return f; continue; }
       const pts = typeof part[0] === "number" ? [part] : part;
       if (pts.length === 1) { const d = Math.hypot(pts[0][0] - x, pts[0][1] - y); if (d <= tol && d < bestD) { bestD = d; best = f; } continue; }
       for (let i = 0; i < pts.length - 1; i++) {
