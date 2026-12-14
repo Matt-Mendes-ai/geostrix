@@ -191,7 +191,7 @@ function receiverNotes(m) {
 // One group's values as a station x gate matrix (row-major Float64Array), and each line's stations in order with the distance along it.
 export function channelMatrix(data, group) {
   const m = group.cols.length, n = data.n, v = new Float64Array(n * m);
-  group.cols.forEach((c, k) => { const a = data.get(c); for (let i = 0; i < n; i++) v[i * m + k] = a[i]; });
+  group.cols.forEach((c, k) => { const a = c == null ? null : data.get(c); for (let i = 0; i < n; i++) v[i * m + k] = a ? a[i] : NaN; });
   return { m, n, v };
 }
 export function linesOf(data) {
@@ -258,7 +258,12 @@ const it0 = (x, a, b) => (x.s ? b.cols[x.k] : a.cols[x.k]);
 // The uncertainty columns of a data group: the aux group with the same prefix once STD / SD / error words are taken out ('DBDT_STD_CH1GT' for 'DBDT_CH1GT'), the same count
 export function noiseGroupFor(groups, group) {
   const strip = (p) => String(p).toLowerCase().replace(/_?(std|sd|err|error|unc|uncertainty|noise)_?/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, ""); // 'LM_DataSTD' -> 'lm_data' (#3440)
-  return (groups || []).find((g) => g.aux && g !== group && g.cols.length === group.cols.length && strip(g.prefix) === strip(group.prefix)) || null;
+  const own = (groups || []).find((g) => g.aux && g.prefix !== group.prefix && strip(g.prefix) === strip(group.prefix));
+  if (!own || !group.idx) return own && own.cols.length === group.cols.length ? own : null;
+  // TASKS.csv #4948 — by gate number: a set that starts one gate later gave every gate its neighbour's uncertainty. null = this gate has none
+  // (no column of its number, or two)
+  const cols = group.idx.map((i) => { const at = own.idx.reduce((a, j, k) => (j === i ? [...a, k] : a), []); return at.length === 1 ? own.cols[at[0]] : null; });
+  return cols.some(Boolean) ? { ...own, cols, idx: group.idx } : null;
 }
 
 // A reading is left out of the fit when it is under the noise floor (data units), or its uncertainty is over `maxUnc` of it
