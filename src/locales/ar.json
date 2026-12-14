@@ -7522,7 +7522,7 @@
   "Import claim boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…": "استيراد حد امتياز (‎.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…",
   "no points, lines or polygons in this file": "لا توجد نقاط أو خطوط أو مضلعات في هذا الملف",
   "Coordinates could not be converted to EPSG:{v}.": "تعذّر تحويل الإحداثيات إلى EPSG:{v}.",
-  "No lines or polygons found in this file (GPX waypoints and GeoJSON points are imported as a map layer in Geological Mapping).": "لم يُعثر على خطوط أو مضلعات في هذا الملف (تُستورد نقاط GPX ونقاط GeoJSON كطبقة خريطة في رسم الخرائط الجيولوجية).",
+  "No lines or polygons in this file: its points go to Geological Mapping as a map layer.": "لا خطوط ولا مضلعات في هذا الملف: تذهب نقاطه إلى رسم الخرائط الجيولوجية كطبقة خريطة.",
   "This file is not GPX (no <gpx> element).": "هذا الملف ليس GPX (لا يحوي عنصر <gpx>).",
   "This file is not valid GeoJSON (it does not parse as JSON).": "هذا الملف ليس GeoJSON صالحًا (لا يُقرأ كـ JSON).",
   "This file is not GeoJSON.": "هذا الملف ليس GeoJSON.",
@@ -16667,5 +16667,6 @@
   "An earlier model is running: cancel it first.": "نموذج سابق قيد التشغيل: ألغِه أولاً.",
   "geoML: it had already ended.": "geoML: كان قد انتهى.",
   " Fault readings disagree, not used: {list}.": " قراءات الصدع متعارضة، لم تُستخدم: {list}.",
-  " A layer-cake fault cannot offset a fault; ignored: {list}.": " لا يستطيع صدع النموذج الطبقي إزاحة صدع آخر؛ تم التجاهل: {list}."
+  " A layer-cake fault cannot offset a fault; ignored: {list}.": " لا يستطيع صدع النموذج الطبقي إزاحة صدع آخر؛ تم التجاهل: {list}.",
+  "Unknown CRS \"{name}\": set the Source CRS.": "نظام إحداثيات غير معروف \"{name}\": حدّد نظام الإحداثيات المصدر."
 }

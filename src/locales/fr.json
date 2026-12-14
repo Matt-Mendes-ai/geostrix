@@ -7522,7 +7522,7 @@
   "Import claim boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…": "Importer une limite de claim (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…",
   "no points, lines or polygons in this file": "aucun point, ligne ni polygone dans ce fichier",
   "Coordinates could not be converted to EPSG:{v}.": "Les coordonnées n’ont pas pu être converties en EPSG:{v}.",
-  "No lines or polygons found in this file (GPX waypoints and GeoJSON points are imported as a map layer in Geological Mapping).": "Aucune ligne ni polygone dans ce fichier (les waypoints GPX et les points GeoJSON s’importent comme couche cartographique dans Cartographie géologique).",
+  "No lines or polygons in this file: its points go to Geological Mapping as a map layer.": "Aucune ligne ni polygone dans ce fichier : ses points vont dans Cartographie géologique comme couche cartographique.",
   "This file is not GPX (no <gpx> element).": "Ce fichier n’est pas un GPX (aucun élément <gpx>).",
   "This file is not valid GeoJSON (it does not parse as JSON).": "Ce fichier n’est pas un GeoJSON valide (il ne se lit pas comme du JSON).",
   "This file is not GeoJSON.": "Ce fichier n’est pas un GeoJSON.",
@@ -16667,5 +16667,6 @@
   "An earlier model is running: cancel it first.": "Un modèle précédent est en cours : annulez-le d'abord.",
   "geoML: it had already ended.": "geoML : il était déjà terminé.",
   " Fault readings disagree, not used: {list}.": " Les mesures de la faille divergent, non utilisées : {list}.",
-  " A layer-cake fault cannot offset a fault; ignored: {list}.": " Une faille du modèle en couches ne peut pas décaler une autre faille ; ignoré : {list}."
+  " A layer-cake fault cannot offset a fault; ignored: {list}.": " Une faille du modèle en couches ne peut pas décaler une autre faille ; ignoré : {list}.",
+  "Unknown CRS \"{name}\": set the Source CRS.": "SCR inconnu « {name} » : indiquez le SCR source."
 }

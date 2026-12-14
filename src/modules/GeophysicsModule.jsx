@@ -1372,16 +1372,20 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines } = await import("../lib/gpxGeojson.js");
       const text = await file.text();
       const gj = name.endsWith(".gpx") ? null : parseGeoJSON(text);
-      const layers = gj ? gj.layers : gpxToLayers(parseGPX(text));
+      // TASKS.csv #4799 (Codex audit 19, GS-161) — a 'crs' member naming a CRS GeoStrix does not know (LOCAL_GRID) was read as WGS 84: its numbers are
+      // placed from the pane's Source CRS, as a file with no CRS (#3341), or the import stops and names it
+      const placedEarly = gj?.crsUnknown ? await plainSourceTransform() : null;
+      if (gj?.crsUnknown && !placedEarly) throw new Error(tr("Unknown CRS \"{name}\": set the Source CRS.", { name: gj.crsUnknown }));
+      const layers = gj ? (gj.crsUnknown ? gj.layers.map((l) => ({ ...l, notDegrees: true })) : gj.layers) : gpxToLayers(parseGPX(text));
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
       const { polylines: read, closedFlags, failed, partNames, featureOf, attributes } = layersToBoundaryPolylines(layers, tie ? null : layers.every((l) => l.notDegrees) ? projectTargetEpsg(project) : lonLatTarget(layers.filter((l) => !l.notDegrees).flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y }))))) /* #4160 */, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
-      if (!read.length) throw new Error(failed ? tr("Coordinates could not be converted to EPSG:{v}.", { v: project?.epsg }) : tr("No lines or polygons found in this file (GPX waypoints and GeoJSON points are imported as a map layer in Geological Mapping)."));
+      if (!read.length) throw new Error(failed ? tr("Coordinates could not be converted to EPSG:{v}.", { v: project?.epsg }) : tr("No lines or polygons in this file: its points go to Geological Mapping as a map layer.") /* #4799: shorter, for the unknown-CRS message's words */);
       // TASKS.csv #3341 (Galore Creek review) — a GeoJSON in project metres with no 'crs' member was taken as the project CRS (#1757: its numbers
       // are not degrees) while the note said its longitude / latitude was reprojected. The note says what was done: not degrees -> taken as the
       // project CRS, or placed from the Source CRS chosen in the pane, as a .shp with no .prj; a 'crs' member naming a code -> read in it.
-      if (gj?.notDegrees) {
-        const placed = await plainSourceTransform(); // the pane's Source CRS, when one is chosen
+      if (gj?.notDegrees || gj?.crsUnknown) {
+        const placed = placedEarly || await plainSourceTransform(); // the pane's Source CRS, when one is chosen (#4799: always, for a CRS named but unknown)
         const polylines = placed ? placed.map(read) : read;
         const note = placed ? placed.note : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(project?.epsg) });
         return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note };

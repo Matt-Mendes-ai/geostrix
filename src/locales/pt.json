@@ -7522,7 +7522,7 @@
   "Import claim boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…": "Importar limite de concessão (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…",
   "no points, lines or polygons in this file": "não há pontos, linhas nem polígonos neste arquivo",
   "Coordinates could not be converted to EPSG:{v}.": "As coordenadas não puderam ser convertidas para EPSG:{v}.",
-  "No lines or polygons found in this file (GPX waypoints and GeoJSON points are imported as a map layer in Geological Mapping).": "Nenhuma linha ou polígono encontrado neste arquivo (waypoints GPX e pontos GeoJSON são importados como camada de mapa em Mapeamento geológico).",
+  "No lines or polygons in this file: its points go to Geological Mapping as a map layer.": "Nenhuma linha ou polígono neste arquivo: seus pontos vão para Mapeamento geológico como camada de mapa.",
   "This file is not GPX (no <gpx> element).": "Este arquivo não é GPX (sem elemento <gpx>).",
   "This file is not valid GeoJSON (it does not parse as JSON).": "Este arquivo não é GeoJSON válido (não pode ser lido como JSON).",
   "This file is not GeoJSON.": "Este arquivo não é GeoJSON.",
@@ -16667,5 +16667,6 @@
   "An earlier model is running: cancel it first.": "Um modelo anterior em execução: cancele-o primeiro.",
   "geoML: it had already ended.": "geoML: já havia terminado.",
   " Fault readings disagree, not used: {list}.": " As leituras da falha discordam, não usadas: {list}.",
-  " A layer-cake fault cannot offset a fault; ignored: {list}.": " Uma falha do modelo em camadas não pode deslocar outra falha; ignorado: {list}."
+  " A layer-cake fault cannot offset a fault; ignored: {list}.": " Uma falha do modelo em camadas não pode deslocar outra falha; ignorado: {list}.",
+  "Unknown CRS \"{name}\": set the Source CRS.": "SRC desconhecido \"{name}\": defina o SRC de origem."
 }
