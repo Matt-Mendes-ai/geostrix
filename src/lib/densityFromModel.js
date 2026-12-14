@@ -24,11 +24,19 @@ export function sameLattice(a, b) {
   return eq(a.dx, b.dx) && eq(a.dy, b.dy) && eq(a.dz, b.dz) && whole(a.ox - b.ox, a.dx) && whole(a.oy - b.oy, a.dy) && whole(a.oz - b.oz, a.dz);
 }
 
+// TASKS.csv #4863 (audit 24, GS-216) — a block's lattice index (i, j, k) as a Map key that two blocks never share. It was packed as
+// (i * 2000003 + j) * 2000003 + k, past 2^53 from i = 2300: neighbours shared a key and took each other's density or secondary grade.
+// Indices within ±65,536 pack into 17 bits each (51 bits: exact); beyond that the key is the text "i,j,k" (a number and a text never collide).
+const P = 65536, W = 131072;
+export const latticeKeyer = ({ dx, dy, dz, ox, oy, oz }) => (c) => {
+  const i = Math.round((c.x - ox) / dx - 0.5), j = Math.round((c.y - oy) / dy - 0.5), k = Math.round((c.z - oz) / dz - 0.5);
+  return i >= -P && i < P && j >= -P && j < P && k >= -P && k < P ? ((i + P) * W + (j + P)) * W + (k + P) : `${i},${j},${k}`;
+};
+
 // densityCells: the density model's cells; lattice: the grade model's; fallback: the typed density (or null) ->
 // { of(cell) -> t/m³ | fallback, stats() -> { taken (density blocks in range), outOfRange } }
 export function densityFromModel(densityCells, lattice, fallback = null, range = DENSITY_RANGE) {
-  const { dx, dy, dz, ox, oy, oz } = lattice;
-  const key = (c) => { const i = Math.round((c.x - ox) / dx - 0.5), j = Math.round((c.y - oy) / dy - 0.5), k = Math.round((c.z - oz) / dz - 0.5); return (i * 2000003 + j) * 2000003 + k; };
+  const key = latticeKeyer(lattice); // #4863
   const by = new Map();
   let taken = 0, outOfRange = 0;
   for (const c of densityCells || []) {

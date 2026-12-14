@@ -2,7 +2,7 @@
 // element, on one lattice, with one search and one domain rule, recorded as a set (params.set on each member). A model with no params.set is
 // a single-element model, as before; each member is still an ordinary model on its own. Pure: no React, no store.
 import { blockModelLattice } from "./estimationMeta.js";
-import { sameLattice } from "./densityFromModel.js";
+import { sameLattice, latticeKeyer } from "./densityFromModel.js"; // latticeKeyer: TASKS.csv #4863
 import { valueColumnName } from "./blockModelExport.js"; // #3014 part c
 
 export const MAX_SET_ELEMENTS = 8; // the primary and up to seven others: each is a run of its own
@@ -88,7 +88,7 @@ export function withSetColumns(model, models) {
   const others = setMembersOf(model, models);
   if (!others.length) return model;
   const lat = blockModelLattice(model);
-  const key = (c) => { const i = Math.round((c.x - lat.ox) / lat.dx - 0.5), j = Math.round((c.y - lat.oy) / lat.dy - 0.5), k = Math.round((c.z - lat.oz) / lat.dz - 0.5); return (i * 2000003 + j) * 2000003 + k; };
+  const key = latticeKeyer(lat); // #4863 — the packed key overflowed 2,300 blocks from the origin
   const own = valueColumnName(model), used = new Set([own]);
   const extra = others.map((m) => {
     const by = new Map();

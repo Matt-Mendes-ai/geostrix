@@ -2,12 +2,10 @@
 // limits on the set's other elements (Fe >= cut-off with SiO2 < 4 % and Al2O3 < 2.5 %), and each member's mean over the blocks counted. The
 // members are joined by lattice index, as the density model is (#3012). Pure; loaded with the Grade-tonnage dialog only.
 import { blockVolume, metalOf, metalColumns, forEachBench, surrounded } from "./gradeTonnage.js"; // metalOf / metalColumns: #3274; forEachBench: #3171; surrounded: #4628
+import { latticeKeyer } from "./densityFromModel.js"; // TASKS.csv #4863 — the packed key overflowed: neighbours swapped member values
 
-// the lattice index of a block centre ({ dx, dy, dz, ox, oy, oz } from blockModelLattice), as one number
-const keyer = ({ dx, dy, dz, ox, oy, oz }) => (c) => {
-  const i = Math.round((c.x - ox) / dx - 0.5), j = Math.round((c.y - oy) / dy - 0.5), k = Math.round((c.z - oz) / dz - 0.5);
-  return (i * 2000003 + j) * 2000003 + k;
-};
+// the lattice index of a block centre ({ dx, dy, dz, ox, oy, oz } from blockModelLattice), as a key no two blocks share (#4863)
+const keyer = latticeKeyer;
 
 // members: [{ element, unit, name, cells }] on `lattice` -> { members: [{ element, unit, name }], valueAt(cell, m) -> number | undefined }
 export function setJoin(lattice, members) {
