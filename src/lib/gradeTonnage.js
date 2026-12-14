@@ -118,7 +118,7 @@ export function autoCutoffs(cells, { element = null, unit = null } = {}) {
 // TASKS.csv #4231 (Kendal review) — a block between holes but estimated from samples on one side (cell.oneSided, #3275) is not counted
 // interpolated: one row read 'Interpolated 100 %' beside 'Beyond the samples 52 %'.
 // TASKS.csv #2417 / #2542 — beyondKnown (the model's estimate flagged its blocks, params.beyondFlagged): beyondShare, the share of the
-// metal (grade x volume) in blocks above or below every sample that informs them
+// metal (grade x volume; grade x tonnes with a density per block, #4867) in blocks above or below every sample that informs them
 // TASKS.csv #2550 — densityOf(cell): a density per block (by a logged code, lib/densityByCode.js); tonnes, metal and the mean grade (then
 // tonnage-weighted) are summed block by block.
 // TASKS.csv #3270 (Galore Creek review) — one population per row: with densityOf, a row counts only the blocks that have a density (Blocks,
@@ -142,11 +142,13 @@ export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null,
         interpolatedShare: hasSupport && vol > 0 ? vi / vol : null, singleHoleShare: hasHoles && vol > 0 ? v1 / vol : null,
         ...(beyondKnown ? { beyondShare: gv > 0 ? gvo / gv : null } : {}), ...(logKnown ? { logShare: gv > 0 ? gvl / gv : null } : {}) };
       // #3270 — the blocks with a density only
-      let dn = 0, dvol = 0, dvi = 0, dv1 = 0, dgv = 0, dgvo = 0, dgvl = 0;
-      for (const b of blocks) if (b.v >= cutoff && b.rho > 0) { dn++; dvol += b.vol; dgv += b.v * b.vol; if (b.interp) dvi += b.vol; if (b.one) dv1 += b.vol; if (b.out) dgvo += b.v * b.vol; dgvl += b.v * b.vol * b.lg; }
+      // TASKS.csv #4867 (audit 24, GS-220) — the metal shares by grade x TONNES (they were grade x volume: a block four times as dense, holding
+      // 80 % of the metal, read 50 %); the support shares stay shares of the volume
+      let dn = 0, dvol = 0, dvi = 0, dv1 = 0, dgto = 0, dgtl = 0;
+      for (const b of blocks) if (b.v >= cutoff && b.rho > 0) { dn++; dvol += b.vol; if (b.interp) dvi += b.vol; if (b.one) dv1 += b.vol; const gtb = b.v * b.vol * b.rho; if (b.out) dgto += gtb; dgtl += gtb * b.lg; }
       return { cutoff, blocks: dn, volumeM3: dvol, meanGrade: gt / t, tonnes: t, metal: m ? gt * m.factor : null, noDensityBlocks: n - dn, noDensityVolumeM3: vol - dvol,
         interpolatedShare: hasSupport && dvol > 0 ? dvi / dvol : null, singleHoleShare: hasHoles && dvol > 0 ? dv1 / dvol : null,
-        ...(beyondKnown ? { beyondShare: dgv > 0 ? dgvo / dgv : null } : {}), ...(logKnown ? { logShare: dgv > 0 ? dgvl / dgv : null } : {}) };
+        ...(beyondKnown ? { beyondShare: gt > 0 ? dgto / gt : null } : {}), ...(logKnown ? { logShare: gt > 0 ? dgtl / gt : null } : {}) };
     }
     const meanGrade = vol > 0 ? gv / vol : null, tonnes = rho ? vol * rho : null; // #4629 — nothing at the cut-off is 0 t, not unknown
     return { cutoff, blocks: n, volumeM3: vol, meanGrade, tonnes, metal: m && tonnes != null ? tonnes * (meanGrade || 0) * m.factor : null,
