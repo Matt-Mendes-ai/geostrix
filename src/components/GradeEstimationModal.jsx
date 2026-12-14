@@ -17,7 +17,7 @@ import { isNonMetal } from "../lib/nonMetal.js"; // TASKS.csv #3497
 import { estimateCheck, swath } from "../lib/estimateCheck.js"; // TASKS.csv #3060 — worked out during the run
 import { metalCarriers, gradeQuantiles } from "../lib/metalCarriers.js"; // TASKS.csv #3784
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #266
-import { MAX_BLOCKS, ESTIMATION_METHODS, SUPPORT_COLORS, summarizeSupport, supportInReach, supportBeyondReach, retallyKeptCells } from "../lib/estimation.js"; // retallyKeptCells: #2106
+import { MAX_BLOCKS, ESTIMATION_METHODS, SUPPORT_COLORS, summarizeSupport, supportInReach, supportBeyondReach, retallyKeptCells, perHoleCap } from "../lib/estimation.js"; // retallyKeptCells: #2106
 import { BLOCK_MODEL_BUDGETS, MAX_BLOCK_MODEL_BUDGET, blockModelBudgetNote, cellToFit, blockModelLattice, snapBoundsToLattice, overlapBox, blockModelExtent /* #2729 */ } from "../lib/estimationMeta.js"; // TASKS.csv #626; block-model budgets: #661
 import { runEstimation } from "../lib/estimationClient.js"; // TASKS.csv #520 — off the UI thread
 import { memberCapProposal } from "../lib/memberCaps.js"; // TASKS.csv #3271
@@ -546,7 +546,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     setWeakFitAsk(null); // #3273
     if (!collars.length) { setError(tr("No collars loaded — nothing to estimate from.")); return; }
     // TASKS.csv #676 — with fewer samples than holes, no block can ever reach the hole rule (it just reported 0 blocks)
-    if (maxSamples < minHoles) { setError(tr("Max samples per block ({maxSamples}) is below Min distinct holes ({minHoles}), so no block could ever be estimated. Raise Max samples or lower Min holes.", { maxSamples, minHoles })); return; }
+    // #4703 — nor can one with fewer samples allowed (Max samples, or the per-hole cap over every hole) than Min samples
+    if (maxSamples < minHoles || Math.min(maxSamples, perHoleCap(maxSamples, minHoles, maxPerHole) * collars.length) < minSamples) { setError(tr("These sample limits leave no block to estimate. Check Min and Max samples, Max samples/hole and Min holes.")); return; }
     if (!bounds) { setError(tr("Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.")); return; }
     if (!uns.ready) { setError(tr("Choose how the unsampled metres inside the sampled holes are read (and, for barren, type their value) before running.")); setProgress(null); return; } // #2417
     setRunning(true);
@@ -1368,6 +1369,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               {result.piercedBlocks?.blocks > 0 && result.piercedBlocks.estimated < result.piercedBlocks.blocks && ( /* TASKS.csv #3255 — the best-informed blocks, said when some are empty */
                 <div role="note" style={{ color: result.piercedBlocks.holesEmpty.length ? "var(--color-warn-text)" : undefined }}>{tr("{e} of the {b} blocks a drillhole passes through were estimated.", { e: result.piercedBlocks.estimated.toLocaleString(), b: result.piercedBlocks.blocks.toLocaleString() })}{result.piercedBlocks.holesEmpty.length ? " " + tr("{k} of the {h} holes have no estimated block anywhere along them ({list}): Min distinct holes ({m}) or the search left them out.", { k: result.piercedBlocks.holesEmpty.length, h: result.piercedBlocks.holes, list: result.piercedBlocks.holesEmpty.slice(0, 5).join(", ") + (result.piercedBlocks.holesEmpty.length > 5 ? ", …" : ""), m: result.params?.minHoles ?? minHoles }) : ""}</div>
               )}
+              {result.conflictBlocks > 0 && <div role="note" style={{ color: "var(--color-warn-text)" }}>{tr("{n} block centre(s) hold samples that disagree: their mean was used.", { n: result.conflictBlocks.toLocaleString() })}</div>}{/* #4704 */}
               {result.noCodeBlocks > 0 && <div role="note" style={{ color: "var(--color-warn-text)" }}>{tr("{n} of them because their nearest composite has no {domain} code ({c} of {all} composites have none). Tick 'Estimate the samples with no code as a domain of their own' to fill them.", { n: result.noCodeBlocks.toLocaleString(), domain: result.params?.domain || tr("domain"), c: (result.noCodeComposites ?? 0).toLocaleString(), all: (result.samplePointCount ?? 0).toLocaleString() })}</div>}{/* #2541 */}
               {(() => { // TASKS.csv #1738 — a zero-block run says which rule emptied it and what would change that
                 const adv = zeroBlockAdvice({ blocksEstimated: result.blocksEstimated, searchRadiusM: result.params?.searchRadiusM ?? searchRadius, minHoles: result.params?.minHoles ?? minHoles, spacing });

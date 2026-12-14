@@ -889,7 +889,7 @@ export default [
     warnings: [
       { says: "Some of the estimated blocks … were informed by only ONE drillhole — continuity there is asserted, not demonstrated. …", means: "Many blocks rely on one hole.", do: "Raise Min distinct holes per block, or report them separately." },
       { says: "No block has samples from the minimum number of holes within the search radius: your nearest drill sites are far apart …", do: "Estimate one prospect at a time; do not widen the search to bridge prospects." },
-      { says: "Max samples per block is below Min distinct holes, so no block could ever be estimated …", do: "Raise Max samples/block or lower Min distinct holes." },
+      { says: "These sample limits leave no block to estimate. …", do: "Lower Min samples/block or Min distinct holes, or raise Max samples/block or Max samples per hole." },
       { says: "This element's coefficient of variation is high … Estimating it without a high-grade cap will overstate grade. …", do: "Set a cap from the upper tail in Grade stats." },
       { says: "The variogram cannot see between your holes: its range is shorter than the typical spacing between holes …", do: "Kriging will not beat inverse distance here: the drilling is the limit." },
     ],

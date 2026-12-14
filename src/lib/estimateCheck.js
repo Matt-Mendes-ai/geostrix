@@ -55,10 +55,13 @@ function joined(cells, nnCells) {
   return pairs;
 }
 
-// the composite mean, length-weighted (a point without a length counts once)
+// TASKS.csv #4711 — a composite weighs its assayed length (window x coverage), as in the estimator (estimation.js lenOf, #976); a point without a
+// length counts once
+const weightOf = (p) => (p.length > 0 ? p.length * (p.coverage > 0 && p.coverage < 1 ? p.coverage : 1) : 1);
+// the composite mean, weighted by assayed length
 export function compositeMean(points) {
   let w = 0, s = 0;
-  for (const p of points) { if (!Number.isFinite(p.value)) continue; const l = p.length > 0 ? p.length : 1; w += l; s += l * p.value; }
+  for (const p of points) { if (!Number.isFinite(p.value)) continue; const l = weightOf(p); w += l; s += l * p.value; }
   return w > 0 ? s / w : null;
 }
 
@@ -106,7 +109,7 @@ function swathOf(cells, nnCells, points, axis, { width = null, slices = 12 } = {
   for (const p of points) {
     if (!Number.isFinite(p.value)) continue;
     const b = at(p[axis]); if (!b) continue;
-    const l = p.length > 0 ? p.length : 1; b.sw += l; b.swv += l * p.value; b.compositeN++;
+    const l = weightOf(p); b.sw += l; b.swv += l * p.value; b.compositeN++;
   }
   return bins.map((b) => ({ from: b.from, to: b.to, mid: b.mid, composite: b.sw > 0 ? b.swv / b.sw : null, compositeN: b.compositeN,
     nn: b.blocks ? b.sn / b.blocks : null, estimate: b.blocks ? b.se / b.blocks : null, blocks: b.blocks }));

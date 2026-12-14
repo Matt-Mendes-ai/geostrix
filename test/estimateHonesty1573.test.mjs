@@ -67,6 +67,7 @@ test("the modal: support split first, a P99 cap by default over CV 150 %, the Ad
   assert.match(m, /capClearedFor\.current = Number\.isFinite\(v\) && v > 0 \? null : symbol;/);
   assert.match(m, /Add as block model \(\{pct\}% interpolated\)/);
   const e = readFileSync(new URL("../src/lib/estimation.js", import.meta.url), "utf8");
-  assert.equal((e.match(/useMaterialRule\(minHoles, wantMaterial, opts\.nearHoleM, used\) \? materialHoles\(used, /g) || []).length, 2, "the estimator and the support classifier share the rule (#3255: with the near-hole exception)");
+  assert.equal((e.match(/useMaterialRule\(minHoles, wantMaterial, opts\.nearHoleM, used\) \? materialHoles\(used, /g) || []).length, 1, "one rule (#3255: with the near-hole exception) …");
+  assert.equal((e.match(/const pick = sampleChooser\(samplePoints, opts\);/g) || []).length, 2, "… that the estimator and the support classifier share (#4710)");
   assert.match(m, /const \[materialHoles, setMaterialHoles\] = useState\(\(\) => keep\("materialHoles", true\)\);/); // on by default in the dialog (#1580: or as last left)
 });
