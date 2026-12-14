@@ -4,8 +4,11 @@ $ErrorActionPreference = "Stop"
 $src = Get-Content (Join-Path $Repo "scripts\sign-release.ps1") -Raw
 $probeText = [regex]::Match($src, '(?s)function Probe\(\[scriptblock\]\$cmd\) \{.*?\r?\n\}\r?\n').Value
 $fnText = [regex]::Match($src, '(?s)function Get-LinuxBeta\(.*?\r?\n\}\r?\n').Value
-if (-not $probeText -or -not $fnText) { throw "could not extract the functions" }
+# TASKS.csv #4845 - the resumable download Get-LinuxBeta tries first; the fake gh answers no 'api' call, so it returns $false and gh run download is used
+$saveText = [regex]::Match($src, '(?s)function Save-ArtifactResumable\(.*?\r?\n\}\r?\n').Value
+if (-not $probeText -or -not $fnText -or -not $saveText) { throw "could not extract the functions" }
 Invoke-Expression $probeText
+Invoke-Expression $saveText
 Invoke-Expression $fnText
 
 $root = Join-Path $env:TEMP ("lxbeta-" + [guid]::NewGuid().ToString("N").Substring(0, 8))

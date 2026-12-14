@@ -205,6 +205,20 @@ test("sign-release.ps1: the Linux beta files are attached only AFTER the Windows
   assert.doesNotMatch(p, /Sign-File[^\n]*linux|signtool[^\n]*linux/i, "nothing Linux is signed");
 });
 
+test("sign-release.ps1: the Linux files download resumably first (v0.2.25 and v0.2.26 lost them to a 15-minute gh run download), gh run download only as the fallback, and the helper never stops the script (TASKS.csv #4845)", () => {
+  const p = read("scripts/sign-release.ps1").replace(/\r\n/g, "\n");
+  const save = p.slice(p.indexOf("function Save-ArtifactResumable("), p.indexOf("function Get-LinuxBeta("));
+  assert.ok(save.length > 200, "the resumable helper sits before Get-LinuxBeta");
+  assert.match(save, /curl\.exe -s -f -C - /, "curl resumes from the bytes it has");
+  assert.match(save, /actions\/artifacts\/\$\(\$a\.id\)\/zip/); assert.match(save, /Remove-Item \$hdrFile/, "the token's header file is deleted");
+  assert.match(save, /digest/, "the zip is checked against GitHub's digest when there is one");
+  assert.doesNotMatch(save, /\bFail\b/, "it returns $false, it never stops the script");
+  const fn = p.slice(p.indexOf("function Get-LinuxBeta("), p.indexOf("# ---- the certificate"));
+  const i = fn.indexOf('Save-ArtifactResumable "$($run.databaseId)" "GeoStrix-linux-beta"'), j = fn.indexOf('"run", "download"');
+  assert.ok(i > 0 && j > i, "resumable first, then gh run download");
+  assert.doesNotMatch(fn, /WaitForExit\(15 \* 60/, "no 15-minute single-stream limit");
+});
+
 test("sign-release.ps1 Get-LinuxBeta against a fake gh: success, a failed run, a bad checksum, a missing .deb, another version, a run still going", { skip: process.platform !== "win32" && "needs Windows PowerShell and a .cmd" }, () => {
   const r = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("./helpers/linuxBeta4092.ps1", import.meta.url)), "-Repo", fileURLToPath(new URL("..", import.meta.url))], { encoding: "utf8", timeout: 120000,
     // v0.2.18's CI: a PSModulePath inherited from PowerShell 7 (GitHub's runner steps run in pwsh) hides Windows PowerShell 5.1's own modules ('Get-FileHash is not recognized'); without it 5.1 uses its default

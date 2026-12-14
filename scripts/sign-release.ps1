@@ -160,6 +160,54 @@ function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$brows
 # published (a dry run: before it stops): it waits for that run if it is still going, takes the files only when EVERY job of the run passed, checks each file against the
 # checksums the run wrote, copies them into $files and adds their lines to SHA256SUMS.txt (LF line ends, so `sha256sum -c` reads it on Linux). It returns @{ ok; names } or
 # @{ ok = $false; why }, and never stops the script.
+function Save-ArtifactResumable([string]$runId, [string]$name, [string]$dest, [string]$repo, [int]$minutes = 45) {
+  # TASKS.csv #4845 - an artifact by curl, resuming after a stall or drop with a fresh storage link each try (Get-UnpackedApp's method, #812).
+  # v0.2.25 and v0.2.26 shipped without their Linux files: gh run download, one stream with no resume, did not finish the ~600 MB artifact in
+  # 15 minutes. $true when the artifact is unpacked into $dest (its digest checked when GitHub reports one); $false otherwise, and the caller
+  # falls back to gh run download. The token goes to curl through a header file readable by this user only, deleted afterwards.
+  $art = Probe { gh api "repos/$repo/actions/runs/$runId/artifacts" }
+  if (-not $art.ok) { return $false }
+  $a = (($art.out | Out-String) | ConvertFrom-Json).artifacts | Where-Object { $_.name -eq $name } | Select-Object -First 1
+  if (-not $a -or $a.expired) { return $false }
+  $zipPath = Join-Path (Split-Path $dest) "$name.zip"
+  $hdrFile = Join-Path (Split-Path $dest) "gh-auth-header-artifact.txt"
+  $token = ((Probe { gh auth token }).out | Out-String).Trim()
+  if (-not $token) { return $false }
+  $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try {
+    New-Item -ItemType File -Path $hdrFile -Force | Out-Null
+    & icacls.exe $hdrFile /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
+    Set-Content -Path $hdrFile -Value "Authorization: Bearer $token" -Encoding ascii -NoNewline
+    $token = $null
+    $deadline = (Get-Date).AddMinutes($minutes)
+    $api = "https://api.github.com/repos/$repo/actions/artifacts/$($a.id)/zip"
+    for ($try = 1; (Get-Date) -lt $deadline; $try++) {
+      $have = 0
+      if (Test-Path $zipPath) { $have = (Get-Item $zipPath).Length }
+      if ($have -eq $a.size_in_bytes) { break }
+      if ($have -gt $a.size_in_bytes) { Remove-Item $zipPath -Force }
+      $head = & curl.exe -s -o NUL -D - --connect-timeout 30 -H "@$hdrFile" -H "Accept: application/vnd.github+json" $api 2>$null
+      $m = $head | Select-String -Pattern '(?i)^location:\s*(\S+)' | Select-Object -First 1
+      if ($m) { & curl.exe -s -f -C - --connect-timeout 30 --speed-limit 20000 --speed-time 45 -o $zipPath $m.Matches[0].Groups[1].Value 2>$null }
+      else { Write-Host "  no download link from GitHub this time - retrying" }
+      $now = 0
+      if (Test-Path $zipPath) { $now = (Get-Item $zipPath).Length }
+      Write-Host ("  {0}, try {1}: {2:N0} of {3:N0} bytes" -f $name, $try, $now, $a.size_in_bytes)
+      if ($now -lt $a.size_in_bytes) { Start-Sleep -Seconds 5 }
+    }
+    if (-not (Test-Path $zipPath) -or (Get-Item $zipPath).Length -ne $a.size_in_bytes) { return $false }
+    if ("$($a.digest)" -match '^sha256:([0-9a-fA-F]{64})$') {
+      $want = $Matches[1].ToLower()
+      if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLower() -ne $want) { Write-Host "  $name.zip does not match the artifact's digest" -ForegroundColor Yellow; Remove-Item $zipPath -Force; return $false }
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Force $dest | Out-Null
+    try { [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $dest) } catch { Write-Host "  $name.zip did not unpack: $($_.Exception.Message)"; return $false }
+    Remove-Item $zipPath -Force
+    return $true
+  } finally { $ErrorActionPreference = $old; Remove-Item $hdrFile -Force -ErrorAction SilentlyContinue }
+}
+
 function Get-LinuxBeta([string]$tag, [string]$files, [string]$repo, [string]$version, [int]$waitMinutes = 30) {
   $dest = Join-Path (Split-Path $files) "linux-beta"
   if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
@@ -183,9 +231,13 @@ function Get-LinuxBeta([string]$tag, [string]$files, [string]$repo, [string]$ver
   }
   if ($run.conclusion -ne "success") { return @{ ok = $false; why = "the Linux build of $tag ended '$($run.conclusion)' (https://github.com/$repo/actions/runs/$($run.databaseId))" } }
   Write-Host "  Linux build $($run.databaseId) succeeded; downloading its files"
-  $dl = Start-Process -FilePath "gh" -ArgumentList @("run", "download", "$($run.databaseId)", "--repo", $repo, "--name", "GeoStrix-linux-beta", "--dir", $dest) -NoNewWindow -PassThru
-  $null = $dl.Handle
-  if (-not $dl.WaitForExit(15 * 60 * 1000)) { try { $dl.Kill() } catch { }; return @{ ok = $false; why = "downloading the Linux files took more than 15 minutes" } }
+  # TASKS.csv #4845 - resumable first; gh run download (one stream) only if that did not finish
+  if (-not (Save-ArtifactResumable "$($run.databaseId)" "GeoStrix-linux-beta" $dest $repo 45)) {
+    if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+    $dl = Start-Process -FilePath "gh" -ArgumentList @("run", "download", "$($run.databaseId)", "--repo", $repo, "--name", "GeoStrix-linux-beta", "--dir", $dest) -NoNewWindow -PassThru
+    $null = $dl.Handle
+    if (-not $dl.WaitForExit(30 * 60 * 1000)) { try { $dl.Kill() } catch { }; return @{ ok = $false; why = "the Linux files did not download (45 minutes resuming, then 30 minutes with gh run download)" } }
+  }
   $sumsFile = Join-Path $dest "SHA256SUMS-linux.txt"
   if (-not (Test-Path $sumsFile)) { return @{ ok = $false; why = "the Linux build's artifact has no SHA256SUMS-linux.txt" } }
   $linuxLines = @(Get-Content $sumsFile | Where-Object { $_.Trim() })
