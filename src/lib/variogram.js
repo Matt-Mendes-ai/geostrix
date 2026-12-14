@@ -506,11 +506,14 @@ export function groupPointsByDomain(points) {
 // share a column, so a 2D grid holds them together; the 3D distance is checked, and a ring is only searched while it can still be nearer):
 // the same distances as the 600 x n scan, which took 2.9 s on the main thread on 147,000 composites. accept(a, b, d2) -> boolean.
 // -> the distances found (unsorted)
+// TASKS.csv #4859 (Codex audit 23, GS-212) — on a straight traverse the plan area is nil, the cells were sized from it (2.8 m for two points 800 m
+// apart) and the square rings walked 321,491 empty buckets for one query (96 million for 41 stations). The cell is now at least four times the
+// longest side over the point count, and a ring of more buckets than the grid holds gives way to reading the occupied buckets (exact either way).
 export function nearestAmong(queries, pts, accept) {
   if (!pts.length || !queries.length) return [];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
-  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) / pts.length) * 4);
+  const cell = Math.max(1e-6, Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) / pts.length) * 4, (4 * Math.max(x1 - x0, y1 - y0)) / pts.length); // the side: #4859
   const key = (i, j) => i * 67108864 + j, grid = new Map();
   for (const p of pts) { const k = key(Math.floor((p.x - x0) / cell), Math.floor((p.y - y0) / cell)); const l = grid.get(k); if (l) l.push(p); else grid.set(k, [p]); }
   const span = Math.ceil(Math.max(x1 - x0, y1 - y0) / cell) + 2, out = [];
@@ -520,6 +523,7 @@ export function nearestAmong(queries, pts, accept) {
     const visit = (i, j) => { const l = grid.get(key(i, j)); if (!l) return; for (const b of l) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < best && accept(a, b, d2)) best = d2; } };
     for (let r = 0; r <= span; r++) {
       if (r === 0) visit(i0, j0);
+      else if (8 * r > grid.size) { for (const l of grid.values()) for (const b of l) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < best && accept(a, b, d2)) best = d2; } break; } // #4859 — every point read: exact
       else { for (let d = -r; d <= r; d++) { visit(i0 + d, j0 - r); visit(i0 + d, j0 + r); } for (let d = -r + 1; d <= r - 1; d++) { visit(i0 - r, j0 + d); visit(i0 + r, j0 + d); } }
       if (best <= (r * cell) ** 2) break; // a point in a farther ring is more than r cells away in plan
     }
