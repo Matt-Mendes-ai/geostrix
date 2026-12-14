@@ -228,6 +228,14 @@ export function mergeQcRecords(prev, incoming) {
   return { records: out, replaced, added };
 }
 
+// TASKS.csv #4713 (Codex audit 12, GS-85) — the reference material a sample-file row names in its own column ('Y' or 'STD' there is a flag, not a name)
+const CRM_COLUMN = /^(crm|std|standard|reference|reference[\s_]*material)$|(standard|crm)[\s_]*(type|name|id|code)/i;
+const NOT_A_NAME = /^(std|standard|crm|sr|ref|yes|no|y|n|true|false|x|0|1)$/i;
+export function crmFieldOf(attrs) {
+  for (const [k, v] of Object.entries(attrs || {})) { const s = String(v ?? "").trim(); if (s && CRM_COLUMN.test(k.trim()) && !NOT_A_NAME.test(s)) return s; }
+  return null;
+}
+
 export function qcRecordFromFileRow({ sample_id, type, values, bdl, parent_id, attrs }) {
   let kind = sampleTypeClass(type);
   // TASKS.csv #1794 / #1661 — a type the rules do not know ('Control') beside a CRM name is a standard, or a blank when the name says so
@@ -235,7 +243,7 @@ export function qcRecordFromFileRow({ sample_id, type, values, bdl, parent_id, a
   if (!kind && type && crmName) kind = /\b(blk|blank)\b|^blk|blank/i.test(String(crmName)) ? "blank" : "standard";
   if (kind !== "standard" && kind !== "blank" && kind !== "duplicate") return null;
   const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(attrs ? { attrs } : {}) };
-  if (kind === "standard") rec.code = attrs?.CRM || attrs?.crm || attrs?.Standard || attrs?.STANDARD || crmName || String(type); // crmName: #1794
+  if (kind === "standard") rec.code = crmFieldOf(attrs) || crmName || String(type); // crmName: #1794
   if (kind === "duplicate") { rec.parent_id = parent_id || null; rec.dupType = /lab|pulp|rep/i.test(type) ? "lab" : "field"; }
   return rec;
 }
@@ -306,9 +314,9 @@ export function detectionLimitOf(rows, symbol) {
 // Standards grouped by code, each with its points (in record order), limits (certified when given) and flags
 export function standardsByCode(records, symbol, elementUnits, certificates = {}) {
   const by = new Map();
-  // #919 — a program insert's code is re-derived from its name, so a project saved with the old pooled codes ("OREAS")
-  // charts each CRM apart without re-importing; the lab's own standards keep the code the QC file gave them
-  records.filter((r) => r.kind === "standard").forEach((r) => { const k = r.source === "inserted" ? standardCodeOf(r.sample_id) : (r.code || r.sample_id); (by.get(k) || by.set(k, []).get(k)).push(r); });
+  // #4713 — a program insert is charted under the CRM its own column names; #919 — with none, under a code re-derived from its sample id, so a project
+  // saved with the old pooled codes ("OREAS") charts each CRM apart without re-importing; the lab's own standards keep the code the QC file gave them
+  records.filter((r) => r.kind === "standard").forEach((r) => { const k = r.source === "inserted" ? crmFieldOf(r.attrs) || standardCodeOf(r.sample_id) : (r.code || r.sample_id); (by.get(k) || by.set(k, []).get(k)).push(r); });
   return [...by.entries()].map(([code, rows]) => {
     const points = rows.map((r, i) => ({ i, sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits) })).filter((p) => p.value != null);
     const observed = controlLimits(points.map((p) => p.value));
