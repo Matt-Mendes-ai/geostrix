@@ -57,7 +57,7 @@ export function syncRasterDrapes(group, cache, rasters, { origin, terrain, rende
   });
   const { x: ox, y: oy, z: oz } = origin;
   rasters.forEach((r) => {
-    const [xmin, ymin, xmax, ymax] = r.bbox;
+    const [xmin, ymin, xmax, ymax] = r.bbox, box = r.bbox.join(",");
     const w = Math.max(0.001, xmax - xmin), h = Math.max(0.001, ymax - ymin);
     const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
     const elevation = r.elevation ?? oz;
@@ -70,9 +70,10 @@ export function syncRasterDrapes(group, cache, rasters, { origin, terrain, rende
     // changes (a re-imported/updated terrain would otherwise leave a stale drape shape) — everything
     // else (opacity, elevation for flat mode) is a cheap in-place update on the existing mesh.
     // TASKS.csv #4771 — a drape's vertices are elevations less the origin's: a moved origin elevation (collars added far above) rebuilds it
-    const geoKey = `${drapeOnTerrain ? `terrain:${terrain.id}@${oz}` : ground ? `collars:${collarsKey(collars)}@${oz}` : "flat"}${r.colourStyle ? JSON.stringify(r.colourStyle) : ""}${r.keyColour && !r.grid ? `|key:${r.keyColour}` : ""}`; // #1236 — a new style is a new texture; #1623 a keyed-out colour too
+    // TASKS.csv #4778 — so do new bounds, and a picture replaced under the same id (userData.src; an opacity change keeps both)
+    const geoKey = `${box}|${drapeOnTerrain ? `terrain:${terrain.id}@${oz}` : ground ? `collars:${collarsKey(collars)}@${oz}` : "flat"}${r.colourStyle ? JSON.stringify(r.colourStyle) : ""}${r.keyColour && !r.grid ? `|key:${r.keyColour}` : ""}`; // #1236 — a new style is a new texture; #1623 a keyed-out colour too
     let mesh = cache[r.id];
-    if (mesh && mesh.userData.geoKey !== geoKey) {
+    if (mesh && (mesh.userData.geoKey !== geoKey || mesh.userData.src !== r.dataUrl)) {
       // Dispose geometry AND material/texture here — the `!mesh` branch below always builds a fresh
       // texture+material from `r.dataUrl` rather than reusing the old ones, so leaving the old
       // material/texture undisposed here leaked a full-resolution GPU texture on every drape-mode
@@ -116,6 +117,7 @@ export function syncRasterDrapes(group, cache, rasters, { origin, terrain, rende
       mesh = new THREE.Mesh(geometry, material);
       mesh.rotation.x = -Math.PI / 2; // lie flat: plane's local Y (image "up"/north, per texture V) becomes -scene.z, matching the app's north = -z convention
       mesh.userData.geoKey = geoKey;
+      mesh.userData.src = r.dataUrl;
       // TASKS.csv #1453 — a raster not draped on a terrain floats at a chosen level (a fuzzy score sat at 170 m on Silvertip): a
       // collar picked on it took that elevation, ~1,230 m under the pads. Collar picks pass through it (ViewerModule onPickHoleClick).
       mesh.userData.flatRaster = !drapeOnTerrain;
@@ -384,8 +386,8 @@ export function syncMapLayers(group, cache, mapLayers, { origin, terrain, render
 // ---------- georeferenced section images (TASKS.csv #630) ----------
 // One textured quad per image through its four world corners (sectionGeoref.js: an affine maps the image to a
 // parallelogram, so plain UVs on two triangles reproduce it exactly). Double-sided, so it reads from either side
-// of the section. Rebuilt only when the corners, the image or the scene origin change; opacity / visibility are
-// applied in place.
+// of the section. Rebuilt only when the corners (a curtain's columns), the image (#4778: its content, not its length) or
+// the scene origin change; opacity / visibility are applied in place.
 export function syncSectionImages(group, cache, sectionImages, { origin, renderer, onTextureLoad }) {
   const { x: ox, y: oy, z: oz } = origin;
   const meshes = cache;
@@ -397,9 +399,9 @@ export function syncSectionImages(group, cache, sectionImages, { origin, rendere
     // them is gone (#1150); kept so a project saved with one still opens and shows it
     const strip = im.strip?.top?.length >= 2 && im.strip.bottom?.length === im.strip.top.length ? im.strip : null;
     if ((!strip && (!im.corners || im.corners.length !== 4)) || !im.dataUrl) return;
-    const geoKey = `${ox},${oy},${oz}|${strip ? [...strip.top, ...strip.bottom].flat().join(",") : im.corners.flat().join(",")}|${im.dataUrl.length}`;
+    const geoKey = `${ox},${oy},${oz}|${strip ? [...strip.top, ...strip.bottom].flat().join(",") : im.corners.flat().join(",")}|${strip?.u?.join(",") ?? ""}`;
     let mesh = meshes[im.id];
-    if (mesh && mesh.userData.geoKey !== geoKey) { dispose(mesh); mesh = null; delete meshes[im.id]; }
+    if (mesh && (mesh.userData.geoKey !== geoKey || mesh.userData.src !== im.dataUrl)) { dispose(mesh); mesh = null; delete meshes[im.id]; }
     if (!mesh) {
       const geometry = new THREE.BufferGeometry();
       if (strip) {
@@ -430,7 +432,7 @@ export function syncSectionImages(group, cache, sectionImages, { origin, rendere
       // material is drawn opaque below and would paint them black; it is under 1/255, so a faded picture (the opacity slider) still draws
       const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, transparent: true, opacity: im.opacity ?? 1, alphaTest: 0.003 });
       mesh = new THREE.Mesh(geometry, material);
-      mesh.userData = { geoKey };
+      mesh.userData = { geoKey, src: im.dataUrl };
       group.add(mesh);
       meshes[im.id] = mesh;
     }
