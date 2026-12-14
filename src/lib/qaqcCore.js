@@ -9,7 +9,7 @@
 let registeredHoles = null;
 export function setKnownHoleIds(ids) { registeredHoles = ids && ids.size !== 0 ? new Set(ids) : null; }
 const TYPE_RULES = [
-  ["blank", /^(blk|blank|bl)\b|^(field_?blank|coarse_?blank|pulp_?blank)/],
+  ["blank", /^(blk|blanks?|bl)(?![a-z])|^(field_?blank|coarse_?blank|pulp_?blank)/],
   // #534 — also the coarse-reject / prep / lab labels exports use ("Coarse reject dup", "Prep Duplicate", "CRD", "Lab rep"): unrecognised,
   // such a row on its original's interval was read as a drill sample (counted twice in grades, missing from QAQC)
   ["duplicate", /^(dup|duplicate|fd|cd|pd|crd|rep|repeat|field_?dup|coarse_?(dup|rej|reject)|pulp_?(dup|rep)|prep_?dup|lab_?(dup|rep)|rej(ect)?_?dup|twin)/],

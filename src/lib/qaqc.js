@@ -33,6 +33,9 @@ export const DEFAULT_QAQC_PATTERNS = {
 import { sampleTypeClass, knownHoleIds, isPxrfRow, qcByNameOn, qcNameVersion } from "./qaqcCore.js";
 export { setKnownHoleIds, isMarkedQcRow, sampleTypeClass, isPxrfRow, setQcByName, qcByNameOn } from "./qaqcCore.js"; // isPxrfRow: #3159; the name rule's switch: #4115
 
+// TASKS.csv #4717 — does a CRM / control NAME say blank? 'BLK_02', 'Blank 3', 'Coarse BLK-1'; not 'Blanket'
+export const namesABlank = (name) => /(^|[^a-z])blk|blank(?!et)/i.test(String(name));
+
 // Order matters: blank and duplicate markers are checked before standard, since they're the more
 // specific/unambiguous signals — a hole_id can't simultaneously BE a blank and a standard, but
 // nothing stops an unlucky standard name from containing a duplicate-like substring by coincidence.
@@ -47,7 +50,7 @@ export function classifyQAQCRow(rowOrId, patterns = DEFAULT_QAQC_PATTERNS, known
 // the name rule alone (TASKS.csv #4115: also what the QAQC dialog counts to say how many rows it would take for QC)
 function classByName(row, patterns, knownHoles) {
   if (knownHoles && knownHoles.has(row.hole_id)) return "regular";
-  const id = (row.hole_id || "").toLowerCase();
+  const id = (row.hole_id || "").toLowerCase().replace(/blanket/g, ""); // #4717
   if (patterns.blank.some((p) => id.includes(p))) return "blank";
   if (patterns.duplicate.some((p) => id.includes(p))) return "duplicate";
   if (patterns.standard.some((p) => id.includes(p))) return "standard";
