@@ -16,11 +16,17 @@ const pick = (r, alpha, value, source) => ({ hole_id: r.hole_id, depth: depthOf(
 export function zoneAlphaPicks(zones) {
   return (zones || []).filter((r) => r?.hole_id != null && fin(r.alpha) && Number(r.alpha) >= 0 && Number(r.alpha) <= 90 && depthOf(r) != null).map((r) => pick(r, r.alpha, r.value, "Structural zones"));
 }
+// every key of a layer's rows, in first-seen order. TASKS.csv #4788 — every row, not the first 500: a sparse column (500 rows of hole_id /
+// depth, then alpha 25 / beta 60 on row 501) was never found
+export function rowKeys(rows) {
+  const keys = new Set();
+  for (const r of rows || []) if (r && typeof r === "object") for (const k in r) keys.add(k);
+  return [...keys];
+}
 // the columns of a custom layer named as an angle to the core axis whose values are angles (at least 80 % of the filled ones 0-90)
-export function angleColumns(rows) {
-  const cols = new Set();
-  for (const r of (rows || []).slice(0, 500)) for (const k of Object.keys(r || {})) if (ANGLE_NAME.test(k)) cols.add(k);
-  return [...cols].filter((k) => { let n = 0, ok = 0; for (const r of rows) { const v = r?.[k]; if (v == null || v === "") continue; n++; if (fin(v) && Number(v) >= 0 && Number(v) <= 90) ok++; } return n > 0 && ok >= 0.8 * n; });
+export function angleColumns(rows, keys = rowKeys(rows)) {
+  const cols = keys.filter((k) => ANGLE_NAME.test(k));
+  return cols.filter((k) => { let n = 0, ok = 0; for (const r of rows) { const v = r?.[k]; if (v == null || v === "") continue; n++; if (fin(v) && Number(v) >= 0 && Number(v) <= 90) ok++; } return n > 0 && ok >= 0.8 * n; });
 }
 // TASKS.csv #3266 (review #3195, Galore Creek) — an alpha column's beta: the column of the same stem with BETA for ALPHA (FLT_ALPHA /
 // FLT_BETA, VN_ALPHA / VN_BETA, Vein_alpha2 / Vein_beta2), matched without case; null when there is none
@@ -34,13 +40,15 @@ export function customAlphaPicks(customLayers, veins = null) {
   const out = [];
   const sources = [...(customLayers || []), ...(Array.isArray(veins) && veins.length ? [{ name: "Veins", rows: veins }] : [])];
   for (const L of sources) {
-    // TASKS.csv #3424 step 2 — a layer held as a Table with no angle-named column in its first 500 rows gives no picks (as the rows would):
-    // skipped without building its rows (a downhole log); one that has such a column is read through its rows, as before
+    // TASKS.csv #3424 step 2 — a layer held as a Table with no filled angle-named column gives no picks (as the rows would): skipped
+    // without building its rows (a downhole log); one that has such a column is read through its rows, as before.
+    // TASKS.csv #4788 — the whole column is looked at (it was its first 500 cells), and the keys are every row's (a Table's are its schema)
     const ref = rowsRefOf(L);
-    if (isTable(ref) && !ref.keys.some((k) => ANGLE_NAME.test(k) && [...Array(Math.min(500, ref.length)).keys()].some((i) => cellOf(ref.cols[k], i) !== undefined))) continue;
+    const filled = (col, n) => { for (let i = 0; i < n; i++) if (cellOf(col, i) !== undefined) return true; return false; };
+    if (isTable(ref) && !ref.keys.some((k) => ANGLE_NAME.test(k) && filled(ref.cols[k], ref.length))) continue;
     const rows = Array.isArray(ref) ? ref : isTable(ref) ? rowsOf(ref) : [];
-    const keys = [...new Set(rows.slice(0, 500).flatMap((r) => Object.keys(r || {})))];
-    for (const col of angleColumns(rows)) {
+    const keys = isTable(ref) ? [...ref.keys, ...(ref.nested ? ["values"] : [])] : rowKeys(rows);
+    for (const col of angleColumns(rows, keys)) {
       const bcol = betaColumnOf(col, keys); // #3266
       for (const r of rows) {
         const a = r?.[col];
