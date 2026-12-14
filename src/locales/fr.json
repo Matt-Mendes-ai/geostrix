@@ -16656,5 +16656,6 @@
   "Unreadable tab: {error}": "Onglet illisible : {error}",
   "No volume (no inside)": "Pas de volume (pas d’intérieur)",
   "Its faces can't all point one way.": "Ses faces ne peuvent pas toutes pointer du même côté.",
-  "· {n} flat left out": "· {n} horizontaux exclus"
+  "· {n} flat left out": "· {n} horizontaux exclus",
+  " Quadrant along strike: check {rows}.": " Quadrant dans la direction : vérifiez {rows}."
 }
