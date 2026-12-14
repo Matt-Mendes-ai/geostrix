@@ -67,7 +67,8 @@ async function poll(job, setTaskProgress, onDone) {
       }
     } else {
       misses = 0;
-      job.status = st.data;
+      // TASKS.csv #4817 — running until its result is here: 'done' alone let a second start take the slot and this result was dropped
+      job.status = st.data.state === "done" ? { ...st.data, state: "running" } : st.data;
       const p = st.data.progress || {};
       // Real progress only (UX review): an iteration count and misfit, never an invented percentage.
       const stage = STAGE_TEXT[p.stage] || "Working";
@@ -82,6 +83,7 @@ async function poll(job, setTaskProgress, onDone) {
         if (st.data.state === "done") {
           const r = await sidecarJobResult(job.id);
           if (current !== job) return;
+          job.status = st.data;
           // TASKS.csv #3953 — into its own project: shown, at once; in another tab, when that tab is shown (a newer run may have started by then); closed, never
           if (r.ok && job.projectJob && !(await landed(job.projectJob))) { job.status = { ...job.status, state: "cancelled" }; emit(); return; }
           if (r.ok) { job.result = r.data; try { onDone?.(r.data, job); } catch (e) { job.error = `Result could not be added: ${e.message}`; } }
