@@ -610,7 +610,7 @@ export default function App() {
       {recovery?.unreadable && (
         <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", background: "#2a1616", borderBottom: "1px solid #5a2a2a", fontSize: "var(--font-size-base)", color: "#e8b4b4" }}>
           <RotateCcw size={14} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{tr("The autosave from a previous session could not be read. Kept at:")}{" "}{recovery.unreadable}</span>
+          <span style={{ flex: 1 }}>{tr("The previous session's autosave could not be read. Kept at:")}{" "}{recovery.unreadable}</span>
           <button className="gs-btn gs-btn--sm" onClick={() => { setRecovery(null); recoveryCheck.settle(null); }}>{tr("Dismiss")}</button>
         </div>
       )}

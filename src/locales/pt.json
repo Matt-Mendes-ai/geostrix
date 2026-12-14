@@ -16626,7 +16626,7 @@
   "{n} cell(s) not read (not a number): {list}.": "{n} célula(s) não lida(s) (não são números): {list}.",
   "{list}: pick the unit, or untick.": "{list}: escolha a unidade, ou desmarque.",
   "{list}: unit not read.": "{list}: unidade não lida.",
-  "The autosave from a previous session could not be read. Kept at:": "Não foi possível ler o salvamento automático de uma sessão anterior. Ele foi mantido em:",
+  "The previous session's autosave could not be read. Kept at:": "Não foi possível ler o salvamento automático de uma sessão anterior. Ele foi mantido em:",
   "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.": "Seu trabalho recuperado (\"{recoveryStashed}\") foi movido para a própria aba, marcada como não salva, para o salvamento automático proteger também seu trabalho novo.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Salve o projeto para mantê-lo: o trabalho não salvo foi copiado para recuperação às {time} e é oferecido de volta após uma falha.",
   "Unreadable, left empty: {list}.": "Ilegível, ficou vazio: {list}.",

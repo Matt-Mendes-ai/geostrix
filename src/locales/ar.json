@@ -16626,7 +16626,7 @@
   "{n} cell(s) not read (not a number): {list}.": "{n} خلية لم تُقرأ (ليست أرقامًا): {list}.",
   "{list}: pick the unit, or untick.": "{list}: اختر الوحدة، أو ألغِ التحديد.",
   "{list}: unit not read.": "{list}: وحدة لم تُقرأ.",
-  "The autosave from a previous session could not be read. Kept at:": "تعذّرت قراءة الحفظ التلقائي لجلسة سابقة. حُفظ في:",
+  "The previous session's autosave could not be read. Kept at:": "تعذّرت قراءة الحفظ التلقائي لجلسة سابقة. حُفظ في:",
   "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.": "نُقل عملك المستعاد («{recoveryStashed}») إلى تبويب خاص به، معلّم كغير محفوظ، كي يحمي الحفظ التلقائي عملك الجديد أيضًا.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "احفظ المشروع للاحتفاظ به: نُسخ العمل غير المحفوظ للاسترداد في {time}، ويُعرض مجدداً بعد أي تعطّل.",
   "Unreadable, left empty: {list}.": "تعذّرت قراءته وتُرك فارغًا: {list}.",
