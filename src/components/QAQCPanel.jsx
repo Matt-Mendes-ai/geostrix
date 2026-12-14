@@ -271,17 +271,18 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
             </>
           )}
 
+          {tab === "duplicates" && dups.unmatched > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{n} duplicate(s) unpaired.", { n: dups.unmatched.toLocaleString() })}</div>}{/* #4716 */}
           {/* TASKS.csv #579 */}
           {tab === "duplicates" && (
             <label style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}
               title={tr("The first row is the original; identical rows are skipped.")}>
               <input type="checkbox" checked={repeatedAsDup} onChange={(e) => setRepeatedAsDup(e.target.checked)} style={{ marginTop: 2 }} />
-              <span>{!repeatedAsDup && dups.repeatedRows > 0 ? tr("{n} repeated same-interval row(s): tick to read them as duplicate pairs", { n: dups.repeatedRows.toLocaleString() }) /* #3230 */ : tr("Repeated same-interval rows as duplicate pairs{v}", { v: repeatedAsDup ? tr(" — {n} pair(s) found{v}", { n: dups.filter((p) => p.how === "repeated interval").length, v: dups.identicalRepeats ? tr(", {identicalRepeats} identical repeat(s) skipped as double imports", { identicalRepeats: dups.identicalRepeats }) : "" }) : "" })}</span>
+              <span>{!repeatedAsDup && dups.repeatedRows > 0 ? tr("{n} repeated same-interval row(s): tick to read them as duplicate pairs", { n: dups.repeatedRows.toLocaleString() }) /* #3230 */ : tr("Repeated same-interval rows as duplicate pairs{v}", { v: repeatedAsDup ? tr(" — {n} pair(s) found{v}", { n: dups.filter((p) => p.how === "repeated interval").length, v: dups.identicalRepeats ? tr(", {identicalRepeats} double import(s) skipped", { identicalRepeats: dups.identicalRepeats }) : "" }) : "" })}</span>
             </label>
           )}
           {tab === "duplicates" && dups.repeatedRows > 0 && ( /* TASKS.csv #3549 — QC links step 2: the repeated intervals of assays with no sample ids, suggested as duplicate pairs and marked only as the user confirms them */
             <div style={{ margin: "4px 0" }}>
-              {!reviewOpen && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setReviewOpen(true)} title={tr("Writes a sample type and a parent id on the second row of each pair you tick.")}>{tr("Review {n} repeated interval(s) and mark duplicates…", { n: fmtNum(dups.repeatedRows) })}</button>}
+              {!reviewOpen && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setReviewOpen(true)} title={tr("Marks ticked pairs' second rows as duplicates.")}>{tr("Review {n} repeated interval(s) and mark duplicates…", { n: fmtNum(dups.repeatedRows) })}</button>}
               {reviewOpen && <QcPairReview assays={assays} symbol={symbol} unit={unit} elementUnits={elementUnits} unitLabel={unitL} onClose={() => setReviewOpen(false)}
                 onApply={(rows, marked) => { setAssays?.(rows); setReviewNote(tr("{n} pair(s) marked: each second row is now a field duplicate.", { n: fmtNum(marked) })); setReviewOpen(false); }} />}
               {reviewNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-success-text)", marginTop: 4 }}>{reviewNote}</div>}

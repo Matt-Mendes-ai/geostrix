@@ -207,6 +207,22 @@ function stripDuplicateMarker(hole_id, patterns) {
   return id;
 }
 
+// TASKS.csv #4716 — the original a duplicate's parent id names, among every row carrying that sample id: the duplicate's own hole, then its batch,
+// then its interval narrow them (a sample id repeats across holes, and the last row read used to win). Still more than one, and not the same
+// sample imported twice: none, rather than whichever the file listed last
+function parentOf(dup, candidates) {
+  let c = candidates;
+  for (const key of [(a) => a.hole_id, (a) => a.certificate || a.batch, (a) => `${a.from}|${a.to}`]) {
+    if (c.length < 2) break;
+    const want = key(dup);
+    if (want == null || want === "") continue;
+    const n = c.filter((a) => key(a) === want);
+    if (n.length) c = n;
+  }
+  const same = (a) => JSON.stringify([a.hole_id, a.from, a.to, a.values]);
+  return c.length === 1 || c.every((a) => same(a) === same(c[0])) ? c[0] : null;
+}
+
 // Matches each "duplicate"-classified row to a "regular" row sharing the same (stripped) hole_id and
 // EXACT from/to — the common case for a lab (pulp/reject) duplicate re-run on the same interval. A
 // field duplicate taken as a genuinely separate sample at a slightly different depth won't match this
@@ -214,7 +230,9 @@ function stripDuplicateMarker(hole_id, patterns) {
 // it simply won't appear as a pair rather than being force-matched to the wrong interval.
 // TASKS.csv #400 — pairing, in order: (1) the duplicate's parent_id = an original's sample_id (acQuire / MX
 // exports); (2) a regular row at the same hole_id + interval (a duplicate marked by sample_type under the
-// real hole_id); (3) the old name convention (strip "DUP" from the id). `minMean` drops pairs whose mean
+// real hole_id); (3) the old name convention (strip "DUP" from the id). #4716: a parent id that names no row is not replaced by (2) or (3)
+// unless the interval's row has no sample id of its own (`how` says so); pairs.unmatched counts the duplicates left without an original.
+// `minMean` drops pairs whose mean
 // is below it (RPD near the detection limit is noise — typically set to ~10x the detection limit): they
 // are returned with belowLimit: true so the table can show them greyed, and are left out of `summary`.
 // TASKS.csv #579 — repeatedIntervals: legacy / ARIS exports (Harry among them: 159 pairs) carry a duplicate as a
@@ -231,17 +249,21 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const k = `${a.hole_id}|${a.from}|${a.to}`;
     if (!originals.has(k)) originals.set(k, a); // the FIRST row of an interval is its original (#579)
     else { repeatedRows++; if (repeatedIntervals) repeats.push(a); }
-    if (a.sample_id) bySampleId.set(String(a.sample_id), a);
+    if (a.sample_id) { const id = String(a.sample_id); if (!bySampleId.has(id)) bySampleId.set(id, []); bySampleId.get(id).push(a); } // every row: #4716
   });
   const pairs = [];
-  let identicalRepeats = 0;
+  let identicalRepeats = 0, unmatched = 0;
   assays.forEach((a) => {
     if (classifyQAQCRow(a, patterns) !== "duplicate") return;
     let orig = null, how = "";
-    if (a.parent_id && bySampleId.has(String(a.parent_id))) { orig = bySampleId.get(String(a.parent_id)); how = "parent id"; }
-    else if (originals.has(`${a.hole_id}|${a.from}|${a.to}`)) { orig = originals.get(`${a.hole_id}|${a.from}|${a.to}`); how = "same interval"; }
+    const here = originals.get(`${a.hole_id}|${a.from}|${a.to}`);
+    if (a.parent_id) {
+      const named = bySampleId.get(String(a.parent_id));
+      if (named) { orig = parentOf(a, named); how = "parent id"; }
+      else if (here && !here.sample_id) { orig = here; how = "same interval, parent not found"; }
+    } else if (here) { orig = here; how = "same interval"; }
     else { orig = originals.get(`${stripDuplicateMarker(a.hole_id, patterns)}|${a.from}|${a.to}`) || null; how = "name"; }
-    if (!orig) return;
+    if (!orig) { unmatched++; return; }
     // TASKS.csv #2629 — a lab repeat of one method (Au2_100) pairs with the original's result by that method (Au_100) when the row
     // kept it, else with the element's value; an original whose only result is in a method column (not joined) pairs with it too
     const m = originalMethodValue(orig, a, symbol);
@@ -268,6 +290,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, rpd, how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   pairs.identicalRepeats = identicalRepeats;
+  pairs.unmatched = unmatched; // #4716
   pairs.repeatedRows = repeatedRows; // #3230
   return pairs;
 }
