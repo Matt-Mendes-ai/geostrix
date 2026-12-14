@@ -92,7 +92,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const econTyped = [price, f.recovery, f.miningCost, f.processingCost, f.otherCost].some((x) => x !== "");
   const econBad = econTyped && !econ;
   const money = (x) => `${x < 0 ? "−" : ""}${moneyText(cur, big(Math.abs(x)))}`; // a negative margin reads −$1.2M
-  const missing = !model || !(cutV >= 0) || !(v("levelH") > 0) || !(v("density") > 0) || rangeBad || dipBad;
+  const missing = !model || cutV == null || !(cutV >= 0) /* #4899 — null >= 0 is true */ || !(v("levelH") > 0) || !(v("density") > 0) || rangeBad || dipBad;
   const run = async () => {
     if (missing || busy) return;
     // #2279 — a level interval under the block height, said BEFORE the run (it came after a 3 s run)
@@ -203,9 +203,9 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
             </>) },
             { key: "levels", label: tr("Levels"), question: tr("How are the levels and stopes cut?"), body: (<>
         {field("levelH", tr("Level interval (m)"), { title: tr("The height of each stope: the distance between sublevels. A column counts as ore on a level only where its blocks fill at least half of it."), placeholder: blockH ? String(blockH) : "" })}
-        {field("zMin", tr("From RL (m)"), { placeholder: zRange ? String(Math.round(zRange[0] * 10) / 10) : "" })}{/* the level a blank run starts at (the model's base): #1923, #1919 */}
+        {field("zMin", tr("From RL (m)"), { min: null, /* #4899 — below sea level */ placeholder: zRange ? String(Math.round(zRange[0] * 10) / 10) : "" })}{/* the level a blank run starts at (the model's base): #1923, #1919 */}
         {levels && <div style={{ ...note, marginTop: 2 }}>{tr("The collars sit on {n} drill levels ({list} m), a median {s} m apart.", { n: levels.levels.length, list: levels.levels.slice(0, 6).map((v) => Math.round(v)).join(", ") + (levels.levels.length > 6 ? ", …" : ""), s: Math.round(levels.spacing) })} <button onClick={() => setF((p) => ({ ...p, zMin: String(Math.round(levels.from)), levelH: String(Math.round(levels.spacing)) }))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Use the drill levels")}</button></div>}{/* TASKS.csv #2284 */}
-        {field("zMax", tr("To RL (m)"), { placeholder: zRange ? String(Math.round(zRange[1])) : "" })}
+        {field("zMax", tr("To RL (m)"), { min: null, placeholder: zRange ? String(Math.round(zRange[1])) : "" })}
         {field("minWidth", tr("Minimum mining width (m)"), { title: tr("Anything thinner is dropped (a morphological opening by this width, in whole columns of the model).") })}
         {field("minLength", tr("Minimum length (m)"), { title: tr("A patch shorter than this in both directions is dropped.") })}
         {field("skin", tr("Dilution skin (m)"), { title: tr("The outline grows by this all round; the added rock carries the model's grade there, or none.") })}
