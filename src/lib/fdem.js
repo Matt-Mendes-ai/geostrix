@@ -212,6 +212,7 @@ function modelPointsAll(stations, result, { pick, src, aboveDoi }) {
   const rows = [];
   let noZ = 0;
   result.condMs.forEach((c, j) => {
+    if (!c) return; // #4950 — a cancelled run: this station was not finished
     const k = pick ? pick[j] : j, z0 = stations.z[k];
     if (!Number.isFinite(z0)) { if (c.some((v) => v != null)) noZ++; return; }
     const doi = result.doi?.[j];
