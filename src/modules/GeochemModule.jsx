@@ -61,7 +61,7 @@ import { lithologyBySample, lithologyCounts, NOT_LOGGED } from "../lib/sampleLit
 import AssayImportModal from "../components/AssayImportModal.jsx";
 import { dbImportRecord, upsertDbImport } from "../lib/dbImports.js"; // TASKS.csv #1963
 import LabCertificateModal from "../components/LabCertificateModal.jsx"; // TASKS.csv #601
-import { isLabCertificateText, parseLabCertificate, combineCertificates, joinCertificatesToAssays, assaysWithoutCertificate /* #2024 */, sheetCertificatesNotGiven /* #2764 */, suggestQcTypes, qcRowPlacement, indexAssaysForPlacement } from "../lib/labCertificate.js"; // TASKS.csv #601
+import { isLabCertificateText, parseLabCertificate, shortNote /* #4721 */, combineCertificates, joinCertificatesToAssays, assaysWithoutCertificate /* #2024 */, sheetCertificatesNotGiven /* #2764 */, suggestQcTypes, qcRowPlacement, indexAssaysForPlacement } from "../lib/labCertificate.js"; // TASKS.csv #601
 import AlterationBoxModal from "../components/AlterationBoxModal.jsx"; // TASKS.csv #503
 import { applyRowFilter, defaultRowFilter, overlapSummary, overlapWorthSaying } from "../lib/importRowFilter.js"; // TASKS.csv #2391
 import VolcanicCodesModal, { NOT_LOGGED_CODE } from "../components/VolcanicCodesModal.jsx"; // TASKS.csv #2352
@@ -602,6 +602,8 @@ export default function GeochemModule() {
     }
     if (skipped.length) setNotices((p) => [...p, errorNotice(tr("Not a lab certificate (no \"<id> - Finalized\" title with SAMPLE / DESCRIPTION rows), skipped: {skipped}.", { skipped: skipped.join(", ") }))]);
     if (!parsed.length) return;
+    const short = shortNote(parsed); // #4721
+    if (short) setNotices((p) => [...p, errorNotice(short)]);
     const all = combineCertificates(parsed);
     const join = joinCertificatesToAssays(all.rows, assays);
     const noCert = assaysWithoutCertificate(all.rows, assays, (a) => !isPxrfRow(a) && classifyQAQCRow(a) === "regular"); // #2024 — the drill side

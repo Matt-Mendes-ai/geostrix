@@ -7901,7 +7901,6 @@
   "The name marks it as a duplicate of {parent}.": "يدل الاسم على أنها مكررة من {parent}.",
   "The name marks it as a duplicate; enter its original sample.": "يدل الاسم على أنها مكررة؛ أدخل العينة الأصلية.",
   "The name marks it as a standard.": "يدل الاسم على أنها عينة معيارية.",
-  "The name marks it as a blank.": "يدل الاسم على أنها عينة فارغة.",
   "Placement": "الموضع",
   "Cannot be placed: give its original sample": "يتعذر تحديد موضعها: أدخل العينة الأصلية",
   "Under its own name: no drill sample with a nearby number": "باسمها الخاص: لا توجد عينة حفر برقم قريب",
@@ -16637,5 +16636,7 @@
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "احفظ باسم آخر للإبقاء على الأصل. صيغة خاطئة، تُرك فارغًا: {list}.",
   "{file} is open in another tab: not saved.": "{file} مفتوح في تبويب آخر: لم يُحفظ.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "لا توجد نسخة احتياطية من {file}، لذلك لم يُحفظ. حفظ باسم؟\n\n{error}",
-  "Recovery copy kept, not read: autosave off until restart. {error}": "نسخة الاسترداد محفوظة ولم تُقرأ: الحفظ التلقائي متوقف حتى إعادة التشغيل. {error}"
+  "Recovery copy kept, not read: autosave off until restart. {error}": "نسخة الاسترداد محفوظة ولم تُقرأ: الحفظ التلقائي متوقف حتى إعادة التشغيل. {error}",
+  "Named as a blank.": "يدل الاسم على أنها عينة فارغة.",
+  "{file}: {read} of {of} samples read.": "{file}: قُرئت {read} من {of} عينة."
 }

@@ -33,6 +33,28 @@ export function isLabCertificateText(text) {
   return /^\s*"?\S+ - [A-Za-z ]+"?\s*$/.test(first) && /^SAMPLE,/m.test(head) && /^DESCRIPTION,/m.test(head);
 }
 
+// TASKS.csv #4721 (Codex audit 12, GS-93) — a certificate's title is its whole structure: "<number> - <status>" alone on the line, then only header
+// lines up to SAMPLE and DESCRIPTION. "H - 002" was read as the next title, and every later row was dropped.
+const cell = (l) => String(l?.[0] ?? "").trim();
+function isTitle(lines, i) {
+  if (!/^\S+ - [A-Za-z][A-Za-z ]*$/.test(cell(lines[i])) || lines[i].slice(1).some((c) => String(c).trim())) return false;
+  for (let j = i + 1; j < Math.min(lines.length, i + 12); j++) {
+    const c = cell(lines[j]);
+    if (c === "SAMPLE") return cell(lines[j + 1]) === "DESCRIPTION";
+    if (c && !/^[A-Z #]+ ?:/.test(c)) return false;
+  }
+  return false;
+}
+export const isQcCertificate = (meta) => /\bqc\b/i.test(meta?.status || "") || /qc\.csv$/i.test(meta?.file || "");
+// TASKS.csv #4721 — a certificate declares how many samples it reports; fewer read is said. Not a lab's QC file, which declares the client's samples.
+export function shortCertificates(parsed) {
+  return (parsed || []).flatMap(({ meta, rows }) => {
+    const of = Number.parseInt(meta?.samples, 10);
+    return rows.length < of && !isQcCertificate(meta) ? [{ file: meta.file || meta.certificate, read: rows.length, of }] : [];
+  });
+}
+export const shortNote = (parsed) => shortCertificates(parsed).map((c) => tr("{file}: {read} of {of} samples read.", c)).join(" ");
+
 const META_KEYS = { "CLIENT": "client", "# of SAMPLES": "samples", "DATE RECEIVED": "received", "DATE FINALIZED": "finalized", "PROJECT": "project", "CERTIFICATE COMMENTS": "comments", "PO NUMBER": "po" };
 
 // text -> { meta, columns: [{ header, symbol, unit, method }], rows: [{ sample_id, certificate, [header]: raw }] }
@@ -71,7 +93,7 @@ export function parseLabCertificate(text, fileName = "") {
       const row = lines[r];
       const id = String(row[0] ?? "").trim();
       if (!id || id === "SAMPLE" || (row.length === 1 && !id)) break;
-      if (/ - /.test(id) || /^[A-Z #]+ :/.test(id)) break; // the next certificate's header block
+      if (/^[A-Z #]+ :/.test(id) || isTitle(lines, r)) break; // the next certificate's header block (#4721)
       const out = { sample_id: id, certificate: meta.certificate || fileName };
       blockCols.forEach((c, k) => { if (c) out[c.header] = String(row[k + 1] ?? "").trim(); });
       rows.push(out);
@@ -308,7 +330,7 @@ export function suggestQcTypes(unmatched, drillRows, columns, { blankRank = 0.1,
     if (type === "regular" || out.get(c.id)?.type === type) continue;
     if (type === "duplicate") out.set(c.id, { sample_id: c.id, type, ...(original ? { parent_id: original } : {}), reason: original ? tr("The name marks it as a duplicate of {parent}.", { parent: original }) : tr("The name marks it as a duplicate; enter its original sample.") });
     else if (type === "standard") out.set(c.id, { sample_id: c.id, type, qc_code: name.replace(/[-_ ]\d+$/, ""), reason: tr("The name marks it as a standard.") });
-    else out.set(c.id, { sample_id: c.id, type, reason: tr("The name marks it as a blank.") });
+    else out.set(c.id, { sample_id: c.id, type, reason: tr("Named as a blank.") });
   }
   return cand.map((c) => (out.get(c.id) ? (({ strong, ...r }) => r)(out.get(c.id)) : null) || { sample_id: c.id, type: "unclassified", reason: tr("No clear match: not low enough for a blank, no repeated signature, no close neighbour — decide from the lab's QC list") });
 }

@@ -16,6 +16,7 @@
 // Detection limits are read from the data (a "<x" result is stored at x / 2 with the element in sample.bdl).
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
+import { isQcCertificate } from "./labCertificate.js";
 import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
@@ -96,7 +97,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   let loose = 0;
   const records = [], certificates = [], joined = {}, unclassified = [], flagged = {}; // flagged: #4195 — a matched sample's '<' results, { id: { symbol: half the limit } }
   const finalizedValues = new Map(); // sample id -> values from a Finalized certificate (a lab duplicate's original)
-  const isQcFile = (p) => /\bqc\b/i.test(p.meta?.status || "") || /qc\.csv$/i.test(p.meta?.file || "");
+  const isQcFile = (p) => isQcCertificate(p.meta);
   parsed.filter((p) => !isQcFile(p)).forEach((p) => p.rows.forEach((r) => finalizedValues.set(String(r.sample_id).trim(), certValues(r, p.columns, elementUnits))));
   for (const p of parsed) {
     const cert = p.meta?.certificate || p.meta?.file || "certificate";

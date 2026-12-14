@@ -7901,7 +7901,6 @@
   "The name marks it as a duplicate of {parent}.": "Le nom l'identifie comme doublon de {parent}.",
   "The name marks it as a duplicate; enter its original sample.": "Le nom l'identifie comme doublon ; indiquez son échantillon d'origine.",
   "The name marks it as a standard.": "Le nom l'identifie comme étalon.",
-  "The name marks it as a blank.": "Le nom l'identifie comme blanc.",
   "Placement": "Emplacement",
   "Cannot be placed: give its original sample": "Placement impossible : indiquez l'échantillon d'origine",
   "Under its own name: no drill sample with a nearby number": "Sous son propre nom : aucun échantillon de sondage au numéro voisin",
@@ -16637,5 +16636,7 @@
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Enregistrez sous un autre nom pour garder l’original. Forme incorrecte, laissé vide : {list}.",
   "{file} is open in another tab: not saved.": "{file} est ouvert dans un autre onglet : non enregistré.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "Pas de copie de sauvegarde de {file} : non enregistré. Enregistrer sous ?\n\n{error}",
-  "Recovery copy kept, not read: autosave off until restart. {error}": "Copie de récupération conservée, non lue : enregistrement automatique désactivé jusqu'au redémarrage. {error}"
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Copie de récupération conservée, non lue : enregistrement automatique désactivé jusqu'au redémarrage. {error}",
+  "Named as a blank.": "Le nom l'identifie comme blanc.",
+  "{file}: {read} of {of} samples read.": "{file} : {read} échantillons lus sur {of}."
 }

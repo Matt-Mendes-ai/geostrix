@@ -7901,7 +7901,6 @@
   "The name marks it as a duplicate of {parent}.": "El nombre lo identifica como duplicado de {parent}.",
   "The name marks it as a duplicate; enter its original sample.": "El nombre lo identifica como duplicado; indique su muestra original.",
   "The name marks it as a standard.": "El nombre lo identifica como estándar.",
-  "The name marks it as a blank.": "El nombre lo identifica como blanco.",
   "Placement": "Ubicación",
   "Cannot be placed: give its original sample": "No se puede ubicar: indique su muestra original",
   "Under its own name: no drill sample with a nearby number": "Con su propio nombre: ninguna muestra de sondaje con número cercano",
@@ -16637,5 +16636,7 @@
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Guarde con otro nombre para conservar el original. Forma incorrecta, quedó vacío: {list}.",
   "{file} is open in another tab: not saved.": "{file} está abierto en otra pestaña: no se guardó.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "No hay respaldo de {file}, así que no se guardó. ¿Guardar como?\n\n{error}",
-  "Recovery copy kept, not read: autosave off until restart. {error}": "Copia de recuperación conservada, sin leer: autoguardado desactivado hasta reiniciar. {error}"
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Copia de recuperación conservada, sin leer: autoguardado desactivado hasta reiniciar. {error}",
+  "Named as a blank.": "El nombre lo identifica como blanco.",
+  "{file}: {read} of {of} samples read.": "{file}: se leyeron {read} de {of} muestras."
 }

@@ -11,7 +11,7 @@ import StepDialog from "./StepDialog.jsx";
 import { StepNumbers } from "./StepPane.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { useStore } from "../lib/store.jsx";
-import { parseLabCertificate, isLabCertificateText } from "../lib/labCertificate.js";
+import { parseLabCertificate, isLabCertificateText, shortNote } from "../lib/labCertificate.js";
 import { emptySurfaceQc, qcSettings, qcFromCertificates, batchSummary, standardsByCode, blankResults, duplicatePairsSurface, duplicateStats, detectionLimitOf, censoredShares, methodsByElement } from "../lib/surfaceQaqc.js";
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
@@ -71,6 +71,8 @@ export default function SurfaceQaqcPanel({ onClose }) {
     const joinedN = Object.keys(r.joined).length;
     if (joinedN) setSurfaceSamples((prev) => prev.map((s) => (r.joined[String(s.sample_id || "").trim()] ? { ...s, cert: r.joined[String(s.sample_id || "").trim()] } : s)));
     setMsg({ warn: r.unclassified.length > 0 && !joinedN, text: tr("Read {n} certificate file(s): {std} standard, {blk} blank, {dup} duplicate results ({fresh} new); {joined} samples matched; {other} left out.", { n: parsed.length, std: r.counts.standard, blk: r.counts.blank, dup: r.counts.duplicate, fresh: fresh.length, joined: joinedN, other: r.unclassified.length }) + (r.loose ? " " + tr("{n} matched with spaces and hyphens in the id ignored.", { n: r.loose }) /* #4181 */ : "") + (skipped.length ? " " + tr("Not certificates: {files}.", { files: skipped.join(", ") }) : "") + (r.unclassified.length ? " " + tr("Not matched: {ids}.", { ids: idsText(r.unclassified) }) /* #4195 */ : "") });
+    const short = shortNote(parsed); // #4721
+    if (short) setMsg((m) => ({ warn: true, text: `${short} ${m.text}` }));
     const offer = flagsToOffer(surfaceSamples, r.flagged); setFlagOffer(offer.length ? offer : null);
   };
 

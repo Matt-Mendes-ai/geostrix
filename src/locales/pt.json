@@ -7901,7 +7901,6 @@
   "The name marks it as a duplicate of {parent}.": "O nome o identifica como duplicata de {parent}.",
   "The name marks it as a duplicate; enter its original sample.": "O nome o identifica como duplicata; informe a amostra original.",
   "The name marks it as a standard.": "O nome o identifica como padrão.",
-  "The name marks it as a blank.": "O nome o identifica como branco.",
   "Placement": "Posição",
   "Cannot be placed: give its original sample": "Não pode ser posicionada: informe a amostra original",
   "Under its own name: no drill sample with a nearby number": "Com o próprio nome: nenhuma amostra de furo com número próximo",
@@ -16637,5 +16636,7 @@
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Salve com outro nome para manter o original. Formato errado, ficou vazio: {list}.",
   "{file} is open in another tab: not saved.": "{file} está aberto em outra aba: não foi salvo.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "Sem backup de {file}, então não foi salvo. Salvar como?\n\n{error}",
-  "Recovery copy kept, not read: autosave off until restart. {error}": "Cópia de recuperação mantida, não lida: salvamento automático desligado até reiniciar. {error}"
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Cópia de recuperação mantida, não lida: salvamento automático desligado até reiniciar. {error}",
+  "Named as a blank.": "O nome o identifica como branco.",
+  "{file}: {read} of {of} samples read.": "{file}: {read} de {of} amostras lidas."
 }
