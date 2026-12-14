@@ -415,7 +415,7 @@ export function wallAngles(dx, dy, dz, slopeDeg, levels = null, sectorSlopes = n
 // sum of its parts, so a coarser grid does not average ore into waste. -> { nx, ny, nz, x0, y0, z0, dx, dy, dz, ground, value, oreT, metalT, wasteT, outsideT, topAssumed }
 // TASKS.csv #1875 — `fixed`: another grid's geometry ({ nx, ny, nz, x0, y0, z0, dx, dy, dz, ground, topAssumed, coarsened }), so a
 // series of revenue factors shares one grid and its shells nest cell for cell (each RF's own box would start at a different corner)
-export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null, density, wasteDensity = null, weathered = null, economics, miningCost, processingCost, groundAt = null, maxCells = 600000, fixed = null, limitM = null }) { // limitM: #2665
+export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null, density, wasteDensity = null, weathered = null, economics, miningCost, processingCost, groundAt = null, maxCells = 600000, fixed = null, limitM = null, upperSlope = null }) { // limitM: #2665; upperSlope: #4876
   const good = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0);
   if (!good.length) return null;
   // TASKS.csv #2437 (review #2325, WA uranium) — an optional WASTE density: the blocks below cut-off and the rock outside the model take it,
@@ -445,14 +445,17 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
     // the highest ground over the blocks and a first wall reach, then the ground over the wider box
     top = zHigh;
     if (groundAt) for (const c of good) { const g = groundAt(c.x, c.y); if (Number.isFinite(g) && g > top) top = g; }
-    const reach = (top - zLow) / Math.tan((flattestSlope(slopeDeg, sectorSlopes) * Math.PI) / 180); // #1881 — the flattest wall decides the room
+    // #1881 — the flattest wall decides the room; #4876 (Codex audit 25, GS-228) — and an upper slope flatter than that takes more from its RL up
+    // (without it the walls were cut at the grid's edge: less waste, a higher margin)
+    const flat = flattestSlope(slopeDeg, sectorSlopes), upper = upperSlope && upperSlope.slopeDeg > 0 && upperSlope.slopeDeg < flat && Number.isFinite(upperSlope.rl) ? upperSlope : null;
+    const run = (h, deg) => h / Math.tan((deg * Math.PI) / 180);
+    const reachFor = () => { const split = upper ? Math.min(top, Math.max(zLow, upper.rl - dz)) : top; return run(split - zLow, flat) + (upper ? run(top - split, upper.slopeDeg) : 0); };
     // TASKS.csv #1896 — the origin steps back from the blocks' own edge by WHOLE cells, so the grid stays on the block lattice: a
     // block is one cell (or a whole number of them) whatever the slope, the sector slopes or the revenue factor. Stepping back by
     // the raw reach put the origin anywhere within a cell of the lattice, every block then straddled four columns and two levels,
     // and on Lawyers' 53.5 m blocks the margin swung $142M / $185M / $157M for 44 / 45 / 46 degrees.
-    const ex0 = x0, ey0 = y0;
-    x1 += reach; y1 += reach;
-    const dims = () => { x0 = ex0 - Math.ceil(reach / dx - 1e-9) * dx; y0 = ey0 - Math.ceil(reach / dy - 1e-9) * dy; return [Math.max(1, Math.ceil((x1 - x0) / dx)), Math.max(1, Math.ceil((y1 - y0) / dy)), Math.max(1, Math.ceil((top - zLow) / dz))]; };
+    const ex0 = x0, ey0 = y0, ex1 = x1, ey1 = y1;
+    const dims = () => { const reach = reachFor(); x1 = ex1 + reach; y1 = ey1 + reach; x0 = ex0 - Math.ceil(reach / dx - 1e-9) * dx; y0 = ey0 - Math.ceil(reach / dy - 1e-9) * dy; return [Math.max(1, Math.ceil((x1 - x0) / dx)), Math.max(1, Math.ceil((y1 - y0) / dy)), Math.max(1, Math.ceil((top - zLow) / dz))]; };
     [nx, ny, nz] = dims();
     while (nx * ny * nz > maxCells) { dx *= 1.25; dy *= 1.25; dz *= 1.25; [nx, ny, nz] = dims(); coarsened = true; }
     ground = new Float64Array(nx * ny);
@@ -785,7 +788,7 @@ export function runPitShell(inputs, { groundAt = null, collars = null, survey = 
   if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; }
   const fromCollars = !groundAt ? collarGround(collars, survey || undefined) : null; // #1353; survey: #3582
   const fromModel = !groundAt && !fromCollars ? modelTopGround(cells) : null; // #1850 — the model's own column tops, never one flat plane
-  const grid = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: groundAt || fromCollars || fromModel });
+  const grid = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: groundAt || fromCollars || fromModel });
   if (!grid) return { failed: "no-cells" };
   if (grid.empty) return { empty: true, cutoff: economics.cutoff, cell: [] };
   const groundSource = groundAt ? "terrain" : fromCollars ? "collars" : "model top";
@@ -829,7 +832,7 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   const fromCollars = !groundAt ? collarGround(collars, survey || undefined) : null, ground = groundAt || fromCollars || modelTopGround(cells); // model top: #1850
   const eco = (rf) => pitEconomics({ ...inputs, revenueFactor: rf });
   const topRf = list[list.length - 1];
-  const top = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: eco(topRf), miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground });
+  const top = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics: eco(topRf), miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground });
   if (!top) return { failed: "no-cells" };
   if (top.empty) return { empty: true, cutoff: base.cutoff };
   const fixed = { nx: top.nx, ny: top.ny, nz: top.nz, x0: top.x0, y0: top.y0, z0: top.z0, dx: top.dx, dy: top.dy, dz: top.dz, ground: top.ground, topAssumed: top.topAssumed, coarsened: top.coarsened };
