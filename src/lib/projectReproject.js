@@ -20,6 +20,7 @@ import { reprojectGrid } from "./reprojectMore.js"; // TASKS.csv #3590
 import { f32ToB64, b64ToF32 } from "./inversion.js";
 import { fillNoData } from "./demFill.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+export { movePlan } from "./planKept.js"; // TASKS.csv #4670 — for the store's two reprojections, loaded with them (not in the startup bundle)
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 const DEG = 180 / Math.PI;
@@ -305,7 +306,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
 
   f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true }; // #615
-  if (maxRot > 0.005) notes.push(tr("Azimuths and dip directions were turned by up to {maxRot}° so they still point the same way on the ground (grid north differs between the two CRSs).", { maxRot: maxRot.toFixed(2) }));
+  if (maxRot > 0.005) notes.push(tr("Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }
 
@@ -325,4 +326,13 @@ function maskBits(b64, n) {
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) out[i] = (by[i >> 3] >> (i & 7)) & 1;
   return out;
+}
+
+// TASKS.csv #4687 (Codex audit 09, GS-60) — the store's two reprojections await the raster warp, then applied fields computed from the snapshot they
+// read before it into whatever project was live: a switch to another tab gave it this project's collars, CRS and rasters, and an edit made meanwhile was
+// lost, with Undo cleared. Checked just before applying: the same project shown (sameProject: its key, #3953) and the fields it replaces, plus the
+// project record, still the objects it read. Otherwise nothing is applied (data and Undo as they are) and the person is told.
+export function assertFreshRun(sameProject, before, now, fields) {
+  if (sameProject && [...Object.keys(fields), "project"].every((k) => before[k] === now[k])) return;
+  throw new Error(tr("Not moved: the project changed meanwhile. Nothing was lost."));
 }
