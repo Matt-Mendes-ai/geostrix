@@ -20,6 +20,7 @@ import { surfaceFlatElevation } from "../src/lib/viewer/surfacePlacement.js";
 import { chordWidth } from "../src/lib/intrusionBody.js";
 import { coreAngleThickness } from "../src/lib/veinCoreAngle.js";
 import { columnNeedPx } from "../src/lib/collarTable.js";
+import { linkPlanOutlines } from "../src/lib/wireframe.js"; // #4661
 
 const N = 200000;
 const rnd = (i) => ((i * 7919) % 99991) / 99991; // a fixed, made-up scatter in 0..1
@@ -53,6 +54,35 @@ test("design string: 200,000 vertices", () => {
   const v = Array.from({ length: N }, (_, i) => [i, rnd(i) * 10, -rnd(i + 1) * 5]);
   const s = stringStats(v, false);
   assert.deepEqual(s.box.map((x) => Math.round(x) + 0), [0, 0, -5, N - 1, 10, 0]);
+});
+
+// TASKS.csv #4661 (Codex batch 06, GS-39) — the regression cases its review gave for the two lib sites #4624 moved
+test("#4661 design string: 200,000 vertices [i, 2i, 0] give the box [0, 0, 0, 199999, 399998, 0]", () => {
+  const v = Array.from({ length: N }, (_, i) => [i, 2 * i, 0]);
+  const s = stringStats(v, false);
+  assert.equal(s.n, N);
+  assert.deepEqual(s.box, [0, 0, 0, 199999, 399998, 0]);
+  // finite filtering and the empty answer as before
+  const f = stringStats([[NaN, 0, 0], [1, 2, 3], [Infinity, 1, 1], null, [4, 5, 6], [7, 8, null]]);
+  assert.equal(f.n, 2);
+  assert.deepEqual(f.box, [1, 2, 3, 4, 5, 6]);
+  assert.equal(stringStats([]).box, null);
+  assert.equal(stringStats(null).box, null);
+});
+
+const circle = (n, r, rl, name = `P${rl}`, nanAt = -1) => ({ name, rl, points: Array.from({ length: n }, (_, i) => ({ x: i === nanAt ? NaN : 1000 + r * Math.cos((2 * Math.PI * i) / n), y: 5000 + r * Math.sin((2 * Math.PI * i) / n) })) });
+test("#4661 linking plans: two 100,000-point outlines get past the initial minimum (checked apart from the triangulation)", () => {
+  // the same name and level stop the link at its first refusal, which comes after the minimum over every point and before the
+  // self-crossing check (slow at this size): the spread threw RangeError here, before any refusal
+  assert.throws(() => linkPlanOutlines([circle(100000, 50, 100, "A"), circle(100000, 60, 100, "A")]), (e) => !(e instanceof RangeError) && /Give each branch its own name/.test(e.message));
+});
+test("#4661 linking plans: the triangulation, a non-finite point and no plans answer as before", () => {
+  const w = linkPlanOutlines([circle(1000, 50, 100), circle(1000, 60, 120)]); // values recorded from master 5dd0fc2
+  assert.equal(w.indices.length / 3, 508);
+  assert.equal(w.positions.length / 3, 256);
+  assert.equal(arrMin(Array.from({ length: w.positions.length / 3 }, (_, i) => w.positions[i * 3])), 940);
+  assert.throws(() => linkPlanOutlines([circle(20, 50, 100, "P100", 3), circle(20, 60, 120)]), /all its points in one place/);
+  assert.throws(() => linkPlanOutlines([]), /At least two sections/);
 });
 
 test("long section: 200,000 pierce points", () => {
