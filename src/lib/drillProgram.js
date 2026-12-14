@@ -34,6 +34,11 @@ export function fixedCosts(planned, drilledCollars, rates = {}, padM = 10) {
   const holes = (planned || []).length;
   return { holes, newPads, perHole, perPad, fixed: perHole == null && perPad == null ? null : (perHole || 0) * holes + (perPad || 0) * newPads };
 }
+// TASKS.csv #4906 (Codex audit 27, GS-258) — the drilling rate per metre that applies to a hole type: its own, else the untyped one, else none
+export function rateFor(rates, type = "") {
+  const own = Number(rates?.[String(type ?? "").trim()]), any = Number(rates?.[""]);
+  return Number.isFinite(own) && own > 0 ? own : Number.isFinite(any) && any > 0 ? any : null;
+}
 export function costByType(holes, rates = {}) {
   const by = new Map();
   for (const h of holes || []) {

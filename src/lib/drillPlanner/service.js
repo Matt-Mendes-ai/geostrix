@@ -10,6 +10,7 @@ import { compositeDownholeSliced, samplePointsSliced } from "../compositeSliced.
 import { drilledCollars } from "../collarStatus.js";
 import { drilledSiteSpacing } from "../evidenceSources.js";
 import { minSpacingFrom } from "../plannedHoleChecks.js";
+import { rateFor } from "../drillProgram.js";
 import { estimateSources, freshSource, suggestedCutoff } from "./predictionInputs.js";
 import { padsFromCollars, candidateHoles, PROGRAM_DEFAULTS, RULES } from "./program.js";
 import { runPlanner, runProgram } from "./drillPlannerClient.js";
@@ -60,10 +61,12 @@ export async function suggestProgram(s, prep, a = {}) {
   const azStep = Math.max(5, Math.min(180, Number(a.azimuth_step) || PROGRAM_DEFAULTS.azStep));
   const dips = (Array.isArray(a.dips) ? a.dips.map(Number).filter((d) => d < 0 && d >= -90) : []).slice(0, 8);
   const rates = s.project?.drillRates || {};
-  const hasRate = Object.entries(rates).some(([k, v]) => !k.startsWith("__") && Number(v) > 0);
+  const type = String(a.hole_type || "").slice(0, 16);
+  // #4906: a rate for another type does not price these holes, and the budget went unchecked
+  if (Number(a.budget) > 0 && rateFor(rates, type) == null) return { error: `No drilling rate for ${type || "untyped"} holes, so the budget cannot be checked: set one in the project, or leave the budget out.` };
   const inputs = {
-    target: null, pads: pads.map((p) => ({ x: p.x, y: p.y })), newPads: [], azStep, dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Math.max(10, Math.min(2000, Number(a.max_length) || PROGRAM_DEFAULTS.maxLength)), type: String(a.hole_type || "").slice(0, 16),
-    limits: { maxHoles: Math.max(1, Math.min(50, Number(a.max_holes) || PROGRAM_DEFAULTS.maxHoles)), perPad: Number(a.holes_per_pad) > 0 ? Number(a.holes_per_pad) : PROGRAM_DEFAULTS.perPad, maxMetres: Number(a.max_metres) > 0 ? Number(a.max_metres) : 0, budget: hasRate && Number(a.budget) > 0 ? Number(a.budget) : 0 },
+    target: null, pads: pads.map((p) => ({ x: p.x, y: p.y })), newPads: [], azStep, dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Math.max(10, Math.min(2000, Number(a.max_length) || PROGRAM_DEFAULTS.maxLength)), type,
+    limits: { maxHoles: Math.max(1, Math.min(50, Number(a.max_holes) || PROGRAM_DEFAULTS.maxHoles)), perPad: Number(a.holes_per_pad) > 0 ? Number(a.holes_per_pad) : PROGRAM_DEFAULTS.perPad, maxMetres: Number(a.max_metres) > 0 ? Number(a.max_metres) : 0, budget: Number(a.budget) > 0 ? Number(a.budget) : 0 },
     minSpacing: minSpacingFrom(drilledSiteSpacing(s.collars)) || 0, rule: RULES.includes(a.rule) ? a.rule : "balanced", kappa: Number.isFinite(Number(a.kappa)) && a.kappa != null ? Math.max(0, Math.min(2, Number(a.kappa))) : PROGRAM_DEFAULTS.kappa,
   };
   const azimuths = []; for (let x = 0; x < 360 - 1e-9; x += azStep) azimuths.push(Math.round(x * 10) / 10);

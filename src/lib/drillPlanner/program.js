@@ -18,6 +18,7 @@
 // "Suggested", never "optimal": greedy selection is a sound heuristic, and the rule is the geologist's choice.
 import { predictHole, holePosterior, DEFAULTS } from "./holePrediction.js";
 import { plannedTrace } from "../plannedTrace.js";
+import { rateFor } from "../drillProgram.js";
 
 export const RULES = ["balanced", "hit", "metal", "learn"];
 export const PROGRAM_DEFAULTS = { azStep: 45, dips: [-50, -65, -80], maxLength: 250, pastTargetM: 30, maxHoles: 10, perPad: 3, kappa: 0.5, runs: 40, screenData: 200, lineShare: 0.25, padM: 10, maxCandidates: 2000 };
@@ -66,7 +67,7 @@ export function candidateHoles(pads, { azimuths, dips, maxLength = PROGRAM_DEFAU
 // a hole's cost: metres x the type's rate (else the default rate), the per-hole cost, and the per-pad cost the first time a NEW pad is used.
 // money: false when no rate applies (the score is then per metre).
 export function holeCost(c, rates, { type = "", padIsNew = false, padUsed = false } = {}) {
-  const rate = Number(rates?.[type]) > 0 ? Number(rates[type]) : Number(rates?.[""]) > 0 ? Number(rates[""]) : null;
+  const rate = rateFor(rates, type);
   if (rate == null) return { cost: c.length, money: false };
   const perHole = Number(rates?.__perHole) > 0 ? Number(rates.__perHole) : 0, perPad = Number(rates?.__perPad) > 0 ? Number(rates.__perPad) : 0;
   return { cost: c.length * rate + perHole + (padIsNew && !padUsed ? perPad : 0), money: true };
@@ -181,7 +182,7 @@ export function selectProgram(model0, candidates, rules, opts = {}) {
       if (lim.perPad > 0 && (perPadUsed.get(c.pad) || 0) >= lim.perPad) continue;
       if (lim.maxMetres > 0 && cumMetres + c.length > lim.maxMetres) continue;
       const k = holeCost(c, opts.rates, { type: opts.type || "", padIsNew: !!opts.pads?.[c.pad]?.isNew, padUsed: usedPads.has(c.pad) });
-      if (k.money && lim.budget > 0 && cumCost + k.cost > lim.budget) continue;
+      if (lim.budget > 0 && (!k.money || cumCost + k.cost > lim.budget)) continue; // no rate: a budget cannot be checked (#4906)
       const sc = s.value / k.cost;
       if (!best || sc > best.score) best = { c, s, k, score: sc };
     }

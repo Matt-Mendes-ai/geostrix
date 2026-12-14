@@ -12,7 +12,7 @@ import { drilledSiteSpacing } from "../lib/evidenceSources.js";
 import { minSpacingFrom } from "../lib/plannedHoleChecks.js";
 import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { judgedCollarZ, distanceText } from "../lib/collarFill.js"; // TASKS.csv #4274 — a new pad's Elev goes through the same rule as every other collar route (#3335 / #3818 / #4265)
-import { collarHoleTypes } from "../lib/drillProgram.js";
+import { collarHoleTypes, rateFor } from "../lib/drillProgram.js";
 import { nextHoleId } from "../lib/holeSeries.js";
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js";
@@ -44,7 +44,6 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const stampNow = useMemo(() => dataStamp(assayStamp(rowsOf(assays)), collars), [assays, collars]);
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur);
   const rates = project?.drillRates || {};
-  const hasRate = Object.entries(rates).some(([k, v]) => !k.startsWith("__") && Number(v) > 0);
   const drilled = useMemo(() => drilledCollars(collars).collars, [collars]);
   const drilledPads = useMemo(() => padsFromCollars(drilled), [drilled]);
   const [newPads, setNewPads] = useState([]);
@@ -58,6 +57,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const [targetId, setTargetId] = useState("");
   const [azStep, setAzStep] = useState(PROGRAM_DEFAULTS.azStep), [dipsText, setDipsText] = useState(PROGRAM_DEFAULTS.dips.join(", ")), [maxLength, setMaxLength] = useState(null); // null: not typed, so the drilled holes' median length (autoMaxLength, #4269)
   const [type, setType] = useState("");
+  const hasRate = rateFor(rates, type) != null; // #4906: for the type to be drilled, not any type
   const [maxHoles, setMaxHoles] = useState(PROGRAM_DEFAULTS.maxHoles), [perPad, setPerPad] = useState(PROGRAM_DEFAULTS.perPad), [maxMetres, setMaxMetres] = useState(null), [budget, setBudget] = useState(null);
   const autoSpacing = useMemo(() => minSpacingFrom(drilledSiteSpacing(collars)), [collars]);
   const [spacing, setSpacing] = useState(null);
