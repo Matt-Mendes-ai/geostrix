@@ -36,7 +36,7 @@ test(`after ${MAX_MISSES} failed polls in a row the job is cancelled and the err
     if (p === "/v1/jobs/j2") return Object.assign(new Error("timeout"), { name: "TimeoutError" });
     return { status: 500, body: {} };
   });
-  await assert.rejects(runJob("grade", {}, null, null, { pollMs: 1 }), /Lost contact with the add-on .* cancelled/);
+  await assert.rejects(runJob("grade", {}, null, null, { pollMs: 1 }), /Lost the add-on .*: model cancelled/);
   assert.ok(calls.includes("POST /v1/jobs/j2/cancel"));
 });
 
@@ -51,7 +51,7 @@ test("a job that vanished (add-on restarted) is reported as such, not as a bare 
 
 test("a 409 from a model already running carries that job's id", async () => {
   mockAddon((m, p) => (m === "POST" && p === "/v1/jobs" ? { status: 409, body: { detail: "busy", job: { id: "old", state: "running" } } } : ok({})));
-  await assert.rejects(runJob("grade", {}, null, null, { pollMs: 1 }), (e) => e.busyJobId === "old" && /already running/.test(e.message));
+  await assert.rejects(runJob("grade", {}, null, null, { pollMs: 1 }), (e) => e.busyJobId === "old" && /model is running/.test(e.message));
 });
 
 test("cancelling from the panel cancels the job in the add-on", async () => {

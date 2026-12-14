@@ -144,6 +144,47 @@ def main():
     jobs.manager._job = None
     print("ok route: cancelled true only when the cancel won")
 
+    # #4819 - the slot is held while the old process is still going down: no new job beside it
+    release = threading.Event()
+    m = jobs.JobManager()
+    job = fake_job(m, proc=FakeProc(hold=release))
+    t = threading.Thread(target=m.cancel, args=("j1",))
+    t.start()
+    assert job["proc"].terminating.wait(10)
+    assert state(m) == "cancelled" and job["proc"].alive
+    assert m.busy() and m.running_id() == "j1" and m.stopping(), "cancelled but still alive: busy"
+    assert m.start("potential", {}) is None
+    release.set()
+    t.join(10)
+    assert not m.busy() and m.running_id() is None and not m.stopping()
+    print("ok concurrent start stays busy until the old process exits")
+
+    # a worker that ignores terminate is killed; one that survives the kill keeps the slot until it is gone
+    class Stubborn(FakeProc):
+        def __init__(self, dies_on_kill):
+            super().__init__()
+            self.dies_on_kill = dies_on_kill
+            self.killed = False
+
+        def terminate(self):
+            pass
+
+        def kill(self):
+            self.killed = True
+            self.alive = not self.dies_on_kill
+
+    m = jobs.JobManager()
+    job = fake_job(m, proc=Stubborn(True))
+    m.cancel("j1")
+    assert job["proc"].killed and not job["proc"].alive and not m.busy()
+    m = jobs.JobManager()
+    job = fake_job(m, proc=Stubborn(False))
+    assert m.cancel("j1") == "cancelled"
+    assert job["proc"].killed and m.busy() and m.start("potential", {}) is None
+    job["proc"].alive = False
+    assert not m.busy()
+    print("ok forced kill: slot free only once the process is gone")
+
     # the slot is reusable, and an unknown id is None
     assert not m.busy() and m.running_id() is None and m.cancel("nope") is None
     fake_job(m, "j2")

@@ -1631,9 +1631,7 @@
   "The add-on answered HTTP {status}.": "Le module complémentaire a répondu HTTP {status}.",
   "Another program answered on port {port} instead of GeoStrix's predictive-modelling add-on, so no data was sent. Close other copies of GeoStrix and try again.": "Un autre programme a répondu sur le port {port} au lieu du module de modélisation prédictive de GeoStrix, donc aucune donnée n'a été envoyée. Fermez les autres copies de GeoStrix et réessayez.",
   "The predictive-modelling add-on didn't start within two minutes. Its log is in GeoStrix's settings folder (addons/geoml/addon.log).": "Le module de modélisation prédictive n'a pas démarré en deux minutes. Son journal est dans le dossier des paramètres de GeoStrix (addons/geoml/addon.log).",
-  "A predictive model is already running in the add-on (started earlier). Cancel it, then run this again.": "Un modèle prédictif est déjà en cours dans le module (lancé plus tôt). Annulez-le, puis relancez.",
   "The add-on stopped during the run, so the model is lost. Its log: GeoStrix's settings folder, addons/geoml/addon.log.": "L'extension s'est arrêtée pendant l'exécution, le modèle est donc perdu. Son journal : dossier des paramètres de GeoStrix, addons/geoml/addon.log.",
-  "Lost contact with the add-on ({MAX_MISSES} status checks in a row failed: {message}). The model was cancelled.": "Contact perdu avec le module ({MAX_MISSES} vérifications d'état d'affilée ont échoué : {message}). Le modèle a été annulé.",
   "The model failed.": "Le modèle a échoué.",
   "the add-on returned blocks this GeoStrix cannot read (needs cell, x, y, z, {fields} of equal length) — update GeoStrix or the add-on.": "le module a renvoyé des blocs que ce GeoStrix ne peut pas lire (il faut cell, x, y, z, {fields} de même longueur) — mettez à jour GeoStrix ou le module.",
   "Control points are degenerate (collinear, or duplicated pixel locations) — a transform can't be solved. Use at least 3 points that aren't all on one line.": "Les points de contrôle sont dégénérés (colinéaires, ou positions de pixels en double) — une transformation ne peut pas être résolue. Utilisez au moins 3 points qui ne sont pas tous sur une ligne.",
@@ -16660,5 +16658,12 @@
   "{label}: parallel to the section, no trace": "{label} : parallèle à la coupe, sans trace",
   "Negative depth.": "Profondeur négative.",
   "{hole} has no length: end not checked.": "{hole} n'a pas de longueur : fin non vérifiée.",
-  "Past {hole}'s end ({length} m).": "Au-delà de la fin de {hole} ({length} m)."
+  "Past {hole}'s end ({length} m).": "Au-delà de la fin de {hole} ({length} m).",
+  "Still cancelling.": "Annulation en cours.",
+  "The model may still be running.": "Le modèle est peut-être encore en cours.",
+  "Lost the add-on ({message}): model cancelled.": "Module perdu ({message}) : modèle annulé.",
+  "Lost the add-on ({message}): model ended.": "Module perdu ({message}) : modèle déjà terminé.",
+  "Lost the add-on ({message}): model may be running.": "Module perdu ({message}) : le modèle est peut-être encore en cours.",
+  "An earlier model is running: cancel it first.": "Un modèle précédent est en cours : annulez-le d'abord.",
+  "geoML: it had already ended.": "geoML : il était déjà terminé."
 }

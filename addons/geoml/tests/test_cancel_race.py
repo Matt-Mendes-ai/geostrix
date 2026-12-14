@@ -46,5 +46,44 @@ def test_cancel_then_start_at_once():
     print("ALL PASSED")
 
 
+class Stubborn:
+    """#4844 — a worker that ignores terminate(); records what the manager calls busy while it is being stopped"""
+    def __init__(self, manager):
+        self.alive, self.manager, self.seen = True, manager, []
+
+    def terminate(self):
+        pass
+
+    def join(self, timeout=None):
+        self.seen.append(self.manager.running())
+
+    def kill(self):
+        self.alive = False
+
+    def is_alive(self):
+        return self.alive
+
+
+def test_cancelled_job_holds_the_slot_until_its_worker_exits():
+    from geostrix_geoml import server
+    m = server.Jobs()
+    proc = Stubborn(m)
+    job = {"id": "a", "kind": "grade", "state": "running", "worker": proc, "started": time.time()}
+    m.jobs["a"], m.proc = job, proc
+    assert m.cancel("a")
+    assert not proc.is_alive(), "cancel returned with the worker still alive"
+    assert proc.seen and proc.seen[0] is job, "the slot was free while the worker was still running"
+    assert m.running() is None and m.proc is None
+    # a worker that survives even the kill keeps the slot
+    proc = Stubborn(m)
+    proc.kill = lambda: None
+    job = {"id": "b", "kind": "grade", "state": "running", "worker": proc, "started": time.time()}
+    m.jobs["b"], m.proc = job, proc
+    assert m.cancel("b")
+    assert m.running() is job and job["state"] == "cancelled"
+    print("ok the slot is held until the worker exits")
+
+
 if __name__ == "__main__":
+    test_cancelled_job_holds_the_slot_until_its_worker_exits()
     test_cancel_then_start_at_once()

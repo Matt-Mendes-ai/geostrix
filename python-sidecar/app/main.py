@@ -1025,7 +1025,8 @@ def _job_slot_busy(manager):
     abandoned and cancel it, instead of being told "cancel it first" with nothing to cancel. Returned (not
     raised) so it passes through CORSMiddleware like any other response."""
     return JSONResponse(status_code=409, content={
-        "detail": "Another modelling or inversion job is already running — wait for it or cancel it first.",
+        "detail": "The cancelled job is still stopping — try again in a moment." if manager.stopping()  # #4819
+        else "Another modelling or inversion job is already running — wait for it or cancel it first.",
         "running_job": manager.running_id(),
     })
 

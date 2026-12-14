@@ -422,7 +422,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
             top={<>
             {busyJob && (
               <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6 }}>{tr("A model started earlier is still running in the add-on.")}{" "}
-                <button type="button" onClick={() => cancelJob(busyJob).then(() => { setBusyJob(null); setNotices((p) => [...p, notice("geoML: the earlier model was cancelled.")]); }, (e) => setNotices((p) => [...p, errorNotice(tr("geoML: could not cancel it ({message}).", { message: e.message }))]))} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Cancel it")}</button>
+                <button type="button" onClick={() => cancelJob(busyJob).then((r) => { setBusyJob(null); setNotices((p) => [...p, r?.cancelled === false ? notice("geoML: it had already ended.") : notice("geoML: the earlier model was cancelled.")]); }, (e) => setNotices((p) => [...p, errorNotice(tr("geoML: could not cancel it ({message}).", { message: e.message }))]))} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Cancel it")}</button>
               </div>
             )}
           {job && (

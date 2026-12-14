@@ -147,20 +147,28 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
   let job;
   try { job = await startJob(kind, params); }
   catch (e) {
-    if (e.status === 409 && e.body?.job?.id) throw Object.assign(new Error(tr("A predictive model is already running in the add-on (started earlier). Cancel it, then run this again.")), { busyJobId: e.body.job.id });
+    if (e.status === 409 && e.body?.job?.state === "cancelled") throw new Error(tr("Still cancelling.")); // #4844
+    if (e.status === 409 && e.body?.job?.id) throw Object.assign(new Error(tr("An earlier model is running: cancel it first.")), { busyJobId: e.body.job.id });
     throw e;
   }
-  const giveUp = async (err) => { await cancelJob(job.id).catch(() => {}); throw err; };
+  // TASKS.csv #4844 — what the add-on answered to the cancel: true stopped it, false it had already ended, null no answer
+  const stop = () => cancelJob(job.id).then((r) => r?.cancelled !== false, () => null);
+  const giveUp = async (err) => { await stop(); throw err; };
   let misses = 0, lastErr = null;
   for (;;) {
-    if (signal?.aborted) return giveUp(new Error("Cancelled."));
+    if (signal?.aborted) throw new Error((await stop()) === null ? tr("The model may still be running.") : "Cancelled.");
     await new Promise((r) => setTimeout(r, pollMs));
     let s;
     try { s = await jobStatus(job.id); misses = 0; }
     catch (e) {
       if (e.status === 404) return giveUp(new Error(tr("The add-on stopped during the run, so the model is lost. Its log: GeoStrix's settings folder, addons/geoml/addon.log.")));
       misses++; lastErr = e;
-      if (misses >= MAX_MISSES) return giveUp(new Error(tr("Lost contact with the add-on ({MAX_MISSES} status checks in a row failed: {message}). The model was cancelled.", { MAX_MISSES, message: lastErr.message })));
+      if (misses >= MAX_MISSES) {
+        const stopped = await stop(), v = { message: lastErr.message };
+        throw new Error(stopped ? tr("Lost the add-on ({message}): model cancelled.", v)
+          : stopped === false ? tr("Lost the add-on ({message}): model ended.", v)
+            : tr("Lost the add-on ({message}): model may be running.", v));
+      }
       continue;
     }
     onProgress?.(s);
