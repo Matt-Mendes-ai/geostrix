@@ -16675,5 +16675,6 @@
   " Strike-parallel quadrant: {rows}.": " Quadrante paralelo à direção: {rows}.",
   "No layer depths: {n}.": "Sem profundidades de camada: {n}.",
   "Unit {u}: read as metres.": "Unidade {u}: lida como metros.",
-  "{m}: {n} gate widths needed.": "{m}: são necessárias {n} larguras de janela."
+  "{m}: {n} gate widths needed.": "{m}: são necessárias {n} larguras de janela.",
+  "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}."
 }

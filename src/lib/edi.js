@@ -240,6 +240,24 @@ export function mtSurveyName(parsed) {
   return p.length === 1 ? `MT soundings (${p[0]})` : "MT soundings";
 }
 
+// TASKS.csv #4961 — two files of one import with the same station name: both stayed, and picking the name showed the first. A later one with
+// other data is numbered "A (2)" (a number no file uses), so reading the same files again replaces each; the same sounding twice is one.
+// -> { stations, numbered: the names given }
+export function uniqueStationIds(incoming) {
+  const taken = new Set(incoming.map((s) => s.id)), seen = new Map(), stations = [], numbered = [];
+  for (const s of incoming) {
+    const data = JSON.stringify([s.x, s.y, s.z, s.freqs, s.rho, s.phs]), of = seen.get(s.id);
+    if (!of) { seen.set(s.id, [data]); stations.push(s); continue; }
+    if (of.includes(data)) continue;
+    of.push(data);
+    let n = 2;
+    while (taken.has(`${s.id} (${n})`)) n++;
+    const id = `${s.id} (${n})`;
+    taken.add(id); numbered.push(id); stations.push({ ...s, id });
+  }
+  return { stations, numbered };
+}
+
 // stations already in a survey + new ones: a station read again replaces its earlier copy (same id), the others stay
 export function mergeStations(prev, incoming) {
   const ids = new Set(incoming.map((s) => s.id));
