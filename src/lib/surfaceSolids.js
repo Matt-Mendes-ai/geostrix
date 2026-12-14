@@ -158,6 +158,9 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
   const anyBase = isBase.some(Boolean), tol = dz / 2;
   const aboveTops = topUnit && ground && !anyBase && !units.includes(topUnit) ? topUnit : null; // #4123 (with lower contacts, cell 1 is not only "above every top")
   const labels = [aboveTops, ...units, ...solids.map((m) => m.name)];
+  // TASKS.csv #4695 — a solid's id is its slot in `labels` (id = slot + 1): it was 2 + tops.length + s, and a unit with a top and a base
+  // (two contacts, one label) moved every solid one slot (a closed cube's cells under no label, or under the next solid's name)
+  const solidId = solids.map((_, s) => 2 + units.length + s);
   const ids = new (labels.length < 255 ? Uint8Array : Uint16Array)(nx * ny * nz);
   for (let i = 0; i < nx; i++) {
     const x = xmin + (i + 0.5) * dx;
@@ -193,7 +196,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
           if (!l) continue;
           let above = 0;
           for (let q = l.length - 1; q >= 0 && l[q] > z; q--) above++;
-          if (above % 2 === 1) id = 2 + tops.length + s;
+          if (above % 2 === 1) id = solidId[s];
         }
         ids[at] = id === 1 && aboveTops && noTopUnit ? 0 : id; // #4123: not the unit above here, and not 'unmodelled' under its label
       }
