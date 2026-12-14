@@ -43,6 +43,19 @@ test("#4623 the samples or elements changed while the worker was running: the an
   assert.equal(sameInputs(asked, asked.samples, [...elements]), false, "a changed unit or element");
 }));
 
+test("#4623 / #4625 a changed, a removed and a reordered sample list each make the result stale; the write follows identity", () => {
+  const samples = project(), elements = [], asked = { samples, elements, analysed: samples.filter((s) => s.medium === "soil") };
+  const result = { index: asked.analysed.map((_, i) => i), labels: asked.analysed.map((_, i) => i % 2) };
+  const changed = samples.map((s, i) => (i === 12 ? { ...s, values: { ...s.values, Cu: 999 } } : s));
+  const removed = samples.filter((_, i) => i !== 12), reordered = [...samples].reverse();
+  for (const now of [changed, removed, reordered]) assert.equal(sameInputs(asked, now, elements), false);
+  // were such a list written to anyway, no label would land on a sample that was not analysed
+  assert.equal(writeDomainsTo(changed, asked.analysed, result)[12], changed[12], "an edited sample is another sample");
+  assert.equal(writeDomainsTo(removed, asked.analysed, result)[12].attrs[DOMAIN_ATTR], "D2", "its neighbour keeps its own label");
+  const back = writeDomainsTo(reordered, asked.analysed, result);
+  assert.deepEqual([back[0].sample_id, back[0].attrs[DOMAIN_ATTR], back[11].sample_id, back[11].attrs[DOMAIN_ATTR]], ["S11", "D2", "S0", "D1"]);
+});
+
 test("#4623 the panel: a run token, the inputs off while it runs, checked on arrival and against the latest state on write", () => {
   const p = fs.readFileSync(new URL("../src/components/DomainsPanel.jsx", import.meta.url), "utf8");
   assert.match(p, /const token = \+\+runNo\.current, asked = \{ samples: surfaceSamples, elements: surfaceElements, analysed: subset \};/);
