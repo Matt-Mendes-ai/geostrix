@@ -10,7 +10,7 @@ import CrsPicker from "./CrsPicker.jsx";
 import { useStore } from "../lib/store.jsx";
 import { crsName, datumNote, loadEpsgRegistry, onEpsgRegistry, crsAreaOf, getProj4DefSync } from "../lib/reproject.js"; // crsAreaOf: #3339
 import { crsMapArea, inCrsArea, areaText } from "../lib/crsMapArea.js"; // TASKS.csv #3339
-import { crsCandidatesAt, crsCandidatesByLanding, localCrsAt, parseLatLon, collarCentreLonLat, formatLonLat, collarSpread } from "../lib/projectCrs.js"; // collarSpread: #2181; ByLanding: #2892
+import { crsCandidatesAt, crsCandidatesByLanding, localCrsAt, parseLatLon, collarCentreLonLat, formatLonLat, collarSpread, lonDelta } from "../lib/projectCrs.js"; // collarSpread: #2181; ByLanding: #2892; lonDelta: #4635
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { smallGridCoordinates } from "../lib/crsFromColumns.js"; // TASKS.csv #2180 — a local grid pre-selected by the magnitude check
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
@@ -61,7 +61,7 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
   const outside = !!landing && !inCrsArea(area, landing);
   const spread = landing && !outside ? collarSpread(collars, choice) : null; // #2181
   const relabel = project.crsSet && !projectIsEmpty && choice && choice !== Number(project.epsg);
-  const kmFromStated = landing && at ? Math.round(Math.hypot((landing.lat - at.lat) * 111, (landing.lon - at.lon) * 111 * Math.cos((at.lat * Math.PI) / 180))) : null;
+  const kmFromStated = landing && at ? Math.round(Math.hypot((landing.lat - at.lat) * 111, lonDelta(at.lon, landing.lon) * 111 * Math.cos((at.lat * Math.PI) / 180))) : null;
   const choiceName = choice ? crsName(choice) || tr("EPSG:{choice}", { choice }) : "";
 
   const use = () => { if (!choice) return; setEpsg(choice); onDone(choice); };
