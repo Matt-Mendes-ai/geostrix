@@ -33,7 +33,7 @@ test("#1171 the fit measures the mesh against its contact points", () => {
   assert.ok(Number.isNaN(meshCellSize(verts, [])));
 });
 
-test("#1171 a large point set is measured on a sample and still reported at full size", () => {
+test("#1171 a large point set is reported at full size (#4622: every point measured, no sample)", () => {
   const verts = [[0, 0, 0], [100, 0, 0], [100, 100, 0], [0, 100, 0]], faces = [[0, 1, 2], [0, 2, 3]];
   const f = contactFit(Array.from({ length: 5000 }, () => [50, 50, 7]), verts, faces);
   assert.equal(f.n, 5000);

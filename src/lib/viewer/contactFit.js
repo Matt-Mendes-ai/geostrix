@@ -5,11 +5,10 @@
 // about 360 m at Standard on a 5.8 km box), so a mesh can pass 45 m from the point it was fitted through, and the model check,
 // measured on the scalar field, cannot see it. Pure: no three.js, no React.
 import { pointsToMeshDistance } from "../surfaceSpread.js";
-import { median } from "../arrayStats.js";
+import { median, arrMax } from "../arrayStats.js";
 
 export const REACH_MIN_M = 100;
 export const REACH_MAX_M = 1500;
-const MAX_FIT_POINTS = 2000; // the fit runs on the main thread after every surface: a thinned sample says the same thing
 
 // Twice the median collar spacing, 100 m to 1.5 km; 300 m with no spacing to go on (one hole). Collars, not contact points: a
 // deviated hole's own contacts sit tens of metres apart in plan, which read as "hole spacing" pinned Woodjam's reach to the floor.
@@ -50,14 +49,16 @@ export function meshCellSize(verts, faces) {
   return median(edges);
 }
 
-// points: [[x, y, z]], verts: [[x, y, z]], faces: [[a, b, c]] in one frame -> { n, typical, worst, cell } in metres (typical: the
-// median miss), or null with nothing to measure
+// points: [[x, y, z]], verts: [[x, y, z]], faces: [[a, b, c]] in one frame -> { n, typical, worst, cell } in metres (n: the contacts
+// measured, typical: their median miss, worst: the largest), or null with nothing to measure
+// TASKS.csv #4622 (audit of 5dd0fc2) — past 2,000 contacts only every step-th was measured (the distance search was slow on the main
+// thread), and the worst of that sample was reported as the worst of all, with n counting all: 2,001 contacts with one 50 m miss at
+// index 1 said "worst 0 m". Every contact is measured now (the search is a tree since #4626), and n is the number measured.
 export function contactFit(points, verts, faces) {
   if (!points?.length || !faces?.length) return null;
-  const step = Math.ceil(points.length / MAX_FIT_POINTS);
-  const d = pointsToMeshDistance(step > 1 ? points.filter((_, i) => i % step === 0) : points, verts, faces).filter(Number.isFinite);
+  const d = pointsToMeshDistance(points, verts, faces).filter(Number.isFinite);
   if (!d.length) return null;
-  return { n: points.length, typical: median(d), worst: Math.max(...d), cell: meshCellSize(verts, faces) };
+  return { n: d.length, typical: median(d), worst: arrMax(d), cell: meshCellSize(verts, faces) }; // arrMax: no spread into Math.max (#371)
 }
 
 // The octree's cell for a model box: extent = [xmin, xmax, ymin, ymax, zmin, zmax], level 4 Standard, 5 Fine, 6 Very fine
