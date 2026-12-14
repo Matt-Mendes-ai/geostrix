@@ -278,8 +278,8 @@ function faultMesh(plane, extent, name, steps = 48) {
 // TASKS.csv #3086 — faults [{ meshName, points, orientations }]: each a plane (faultPlane), and the pile is a cake of its own in every fault
 // block (one side of each plane): a package's first top through that block's own picks, each lower top's thickness measured in each pick's
 // own block, so the tops step at the faults. A block with fewer than MIN_BLOCK_PICKS picks of a top takes that top from all of them (said in
-// report.blocks.fromAll). A grid node is in the block of its place at the top's median elevation; a mesh triangle across two blocks is left
-// out (the offset shows as a gap at the fault); a block cell and an evaluated point are in the block of their own place. The faults come back
+// report.blocks.fromAll). Each block's surface is drawn where it lies in that block, its triangles split on the fault planes (#4833); a block
+// cell and an evaluated point are in the block of their own place. The faults come back
 // as their planes, cut to the box. With no fault: one block, as before.
 export const MIN_BLOCK_PICKS = 3;
 export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts = null, onProgress = null, faults = [] } = {}) {
@@ -370,32 +370,58 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const ZB = new Map(), heldIn = new Map();
   for (const b of blockKeys) { const m = specs.map(() => new Uint8Array(N)); heldIn.set(b, m); ZB.set(b, topsAt(gx, gy, n - 1, m, b).map((z) => Float32Array.from(z))); }
   const held = new Array(n).fill(0);
-  let Z = ZB.get(blockKeys[0]), nodeBlock = null;
   if (!multi) for (let k = 1; k < n; k++) held[k] = heldIn.get(blockKeys[0])[k].reduce((s, v) => s + v, 0);
-  else {
-    // #3086 — a node takes its block's tops, its block found at each top's median elevation; then held under the top above again
-    const zRef = tops.map((t) => median(t.all.map((p) => p.z)));
-    nodeBlock = zRef.map((zr) => Array.from({ length: N }, (_, i) => blockOr0(keyOf(gx[i], gy[i], zr))));
-    Z = specs.map((_, k) => Float32Array.from({ length: N }, (_, i) => ZB.get(nodeBlock[k][i])[k][i]));
-    for (let k = 1; k < n; k++) for (let i = 0; i < N; i++) {
-      let h = heldIn.get(nodeBlock[k][i])[k][i];
-      if (Z[k][i] > Z[k - 1][i]) { Z[k][i] = Z[k - 1][i]; h = 1; }
-      held[k] += h;
+  // TASKS.csv #4833 — a node took the block of its place at the top's median elevation, while the block model and the evaluated points use
+  // each point's own elevation: across a fault dipping 45 the drawn 25 m top near the fault lay in the other block, where the volume's top is
+  // 75 m. Each block's surface is now kept where it lies in that block at its own elevation (the volume's own test), and a triangle that
+  // crosses a fault plane is split on it, so the surface meets the fault and every piece is on the side its block's volume is.
+  const sd = (f, p) => (p[0] - f.c[0]) * f.n[0] + (p[1] - f.c[1]) * f.n[1] + (p[2] - f.c[2]) * f.n[2];
+  const halves = (poly, f) => { // a convex polygon cut by a fault plane: [the "-" side, the "+" side] (>= 0 is "+", as blockKey)
+    const neg = [], pos = [];
+    for (let q = 0; q < poly.length; q++) {
+      const s = poly[q], e = poly[(q + 1) % poly.length], ds = sd(f, s.p), de = sd(f, e.p);
+      (ds >= 0 ? pos : neg).push(s);
+      if ((ds >= 0) !== (de >= 0)) { const u = ds / (ds - de), m = { p: [0, 1, 2].map((a) => s.p[a] + u * (e.p[a] - s.p[a])), i: -1 }; pos.push(m); neg.push(m); }
     }
-  }
-  for (let k = 1; k < n; k++) if (held[k]) report.clamped.push({ unit: specs[k].meshName, nodes: held[k], of: N });
-  // meshes: the grid's nodes, two triangles a cell (#3086: none across a fault)
+    return [neg, pos];
+  };
+  const blockSurface = (name, k) => {
+    const vertices = [], faces = [], counted = new Uint8Array(N);
+    for (const b of blockKeys) {
+      const Zk = ZB.get(b)[k], H = heldIn.get(b)[k], vid = new Int32Array(N).fill(-1);
+      const key = Array.from({ length: N }, (_, i) => keyOf(gx[i], gy[i], Zk[i]));
+      for (let i = 0; i < N; i++) if (k > 0 && H[i] && !counted[i] && blockOr0(key[i]) === b) { counted[i] = 1; held[k]++; }
+      const at = (c) => { if (c.i < 0) { vertices.push(c.p); return vertices.length - 1; } if (vid[c.i] < 0) { vid[c.i] = vertices.length; vertices.push(c.p); } return vid[c.i]; };
+      const emit = (poly) => {
+        const ids = poly.map(at);
+        for (let q = 1; q < ids.length - 1; q++) {
+          const A = vertices[ids[0]], B = vertices[ids[q]], C = vertices[ids[q + 1]], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], w = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+          if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 1e-9 * g.cell * g.cell) faces.push([ids[0], ids[q], ids[q + 1]]);
+        }
+      };
+      const pieces = (poly, f, kk) => {
+        if (poly.length < 3) return;
+        if (f === planes.length) { if (blockOr0(kk) === b) emit(poly); return; }
+        const [ng, ps] = halves(poly, planes[f]);
+        pieces(ng, f + 1, kk + "-"); pieces(ps, f + 1, kk + "+");
+      };
+      const tri = (a, c, d) => {
+        if (key[a] === key[c] && key[a] === key[d]) { if (blockOr0(key[a]) === b) emit([a, c, d].map((i) => ({ p: [gx[i], gy[i], Zk[i]], i }))); return; } // inside one block (convex)
+        pieces([a, c, d].map((i) => ({ p: [gx[i], gy[i], Zk[i]], i })), 0, "");
+      };
+      for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) { const a = j * g.nx + i; tri(a, a + g.nx, a + 1); tri(a + 1, a + g.nx, a + g.nx + 1); }
+    }
+    return { name, vertices, faces };
+  };
+  // meshes: the grid's nodes, two triangles a cell (one block); each block's piece of the surface (#4833)
   const surfaces = specs.map((s, k) => {
-    const vertices = new Array(N), faces = [], nb = nodeBlock?.[k];
-    for (let i = 0; i < N; i++) vertices[i] = [gx[i], gy[i], Z[k][i]];
-    for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) {
-      const a = j * g.nx + i;
-      if (!nb) { faces.push([a, a + g.nx, a + 1], [a + 1, a + g.nx, a + g.nx + 1]); continue; }
-      if (nb[a] === nb[a + g.nx] && nb[a] === nb[a + 1]) faces.push([a, a + g.nx, a + 1]);
-      if (nb[a + 1] === nb[a + g.nx] && nb[a + 1] === nb[a + g.nx + 1]) faces.push([a + 1, a + g.nx, a + g.nx + 1]);
-    }
+    if (multi) return blockSurface(s.meshName, k);
+    const Z = ZB.get(blockKeys[0])[k], vertices = new Array(N), faces = [];
+    for (let i = 0; i < N; i++) vertices[i] = [gx[i], gy[i], Z[i]];
+    for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) { const a = j * g.nx + i; faces.push([a, a + g.nx, a + 1], [a + 1, a + g.nx, a + g.nx + 1]); }
     return { name: s.meshName, vertices, faces };
   });
+  for (let k = 1; k < n; k++) if (held[k]) report.clamped.push({ unit: specs[k].meshName, nodes: held[k], of: N });
   planes.forEach((pl, f) => surfaces.push(faultMesh(pl, extent, faultNames[f])));
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent, [bx, by, bz] = resolution;
   const ids = new Int32Array(bx * by * bz), dx = (xmax - xmin) / bx, dy = (ymax - ymin) / by, dz = (zmax - zmin) / bz, col = new Float64Array(n);
