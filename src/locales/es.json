@@ -16674,5 +16674,6 @@
   " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}.",
   "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} comparte paquete con {above}. Marque una discordancia entre ellas o elija otra unidad.",
   "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "\"{name}\" se quitó o se volvió a importar durante la inversión: su sección no se guardó.",
-  "Invalid result: column {column}, row {row}.": "Resultado de inversión no válido: columna {column}, fila {row}."
+  "Invalid result: column {column}, row {row}.": "Resultado de inversión no válido: columna {column}, fila {row}.",
+  "Engine: unreadable reply.": "El motor envió una respuesta ilegible."
 }

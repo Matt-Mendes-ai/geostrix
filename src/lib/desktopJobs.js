@@ -14,7 +14,11 @@ export const sidecarStartDcipJob = (request) => startSidecarJob("dcip2d", reques
 // TASKS.csv #643 — true 3D DC/IP of several lines: the estimate (mesh, memory, time) and the job
 export const sidecarPlanDcip3d = (request) => sidecarJson("/v1/geophys/dcip3d/plan", { method: "POST", body: request, timeoutMs: 120000 });
 export const sidecarStartDcip3dJob = (request) => startSidecarJob("dcip3d", request);
-export const sidecarJobStatus = (id) => sidecarJson(`/v1/jobs/${encodeURIComponent(id)}`, { timeoutMs: 10000 });
+// TASKS.csv #4820 — a reply that isn't a job's status or result counts as a failed request, not as a run still going
+const unreadable = (r) => ({ ok: false, status: r.status, error: tr("Engine: unreadable reply.") });
+const JOB_STATES = new Set(["queued", "running", "done", "failed", "cancelled"]);
+export const sidecarJobStatus = (id) => sidecarJson(`/v1/jobs/${encodeURIComponent(id)}`, { timeoutMs: 10000 })
+  .then((r) => (!r.ok || JOB_STATES.has(r.data?.state) ? r : unreadable(r)));
 // TASKS.csv #4818 — a result's per-cell columns must match each other before a model is built from them.
 const badCell = (column, row) => tr("Invalid result: column {column}, row {row}.", { column, row });
 const CELL_COLUMNS = { inversion: ["x", "y", "z", "dx", "dy", "dz", "value", "support"], dcip2d: ["s", "z", "ds", "dz", "resistivity", "support"], dcip3d: ["x", "y", "z", "dx", "dy", "dz", "resistivity", "support"] };
@@ -58,6 +62,7 @@ export function decodeBinaryCells(data) {
 export const sidecarJobResult = (id) => sidecarJson(`/v1/jobs/${encodeURIComponent(id)}/result?binary=1`, { timeoutMs: 120000 })
   .then((r) => {
     if (!r.ok) return r;
+    if (!r.data || typeof r.data !== "object") return unreadable(r); // #4820
     try {
       const data = decodeBinaryCells(r.data), error = badResultCells(data); // #4818
       return error ? { ok: false, status: r.status, error } : { ...r, data };

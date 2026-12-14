@@ -52,7 +52,13 @@ const STAGE_TEXT = {
   iterating: "Iterating", forward: "Forward modelling", dc: "Resistivity", ip: "Chargeability",
 };
 
+// TASKS.csv #4820 — whatever goes wrong while following the job, the run ends as failed and says why
 async function poll(job, setTaskProgress, onDone) {
+  try { await follow(job, setTaskProgress, onDone); }
+  catch (e) { job.status = { ...job.status, state: "failed" }; job.error = e.message; setTaskProgress?.(null); job.projectJob?.end(); emit(); }
+}
+
+async function follow(job, setTaskProgress, onDone) {
   let misses = 0;
   while (current === job) {
     const st = await sidecarJobStatus(job.id);
@@ -87,7 +93,7 @@ async function poll(job, setTaskProgress, onDone) {
           // TASKS.csv #3953 — into its own project: shown, at once; in another tab, when that tab is shown (a newer run may have started by then); closed, never
           if (r.ok && job.projectJob && !(await landed(job.projectJob))) { job.status = { ...job.status, state: "cancelled" }; emit(); return; }
           if (r.ok) { job.result = r.data; try { onDone?.(r.data, job); } catch (e) { job.error = `Result could not be added: ${e.message}`; } }
-          else job.error = r.error;
+          else { job.status = { ...job.status, state: "failed" }; job.error = r.error; } // #4820
         } else if (st.data.state === "failed") {
           job.error = st.data.error || "The job failed.";
         }

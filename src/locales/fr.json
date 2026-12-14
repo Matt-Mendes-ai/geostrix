@@ -16674,5 +16674,6 @@
   " Strike-parallel quadrant: {rows}.": " Quadrant parallèle à la direction : {rows}.",
   "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault} : {unit} partage un ensemble avec {above}. Marquez une discordance entre elles ou choisissez une autre unité.",
   "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "« {name} » a été supprimé ou réimporté pendant l'inversion : sa section n'a pas été enregistrée.",
-  "Invalid result: column {column}, row {row}.": "Résultat d'inversion non valide : colonne {column}, ligne {row}."
+  "Invalid result: column {column}, row {row}.": "Résultat d'inversion non valide : colonne {column}, ligne {row}.",
+  "Engine: unreadable reply.": "Le moteur a envoyé une réponse illisible."
 }
