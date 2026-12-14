@@ -35,9 +35,18 @@ export function makeVariogramClient() {
     const { signal } = abort;
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject, kind, points, opts, dir, model });
-      const send = sentKey !== key; sentKey = key;
       // TASKS.csv #3403 — packed in slices (it was one 0.25-0.4 s task on 147,601 points); a later request for the same points waits behind this one
-      ready = ready.then(() => (send && pending.has(id) && !signal.aborted ? packPointsSliced(points, { signal }) : null)).then((packed) => { if (pending.has(id)) w.postMessage({ id, kind, key, ...(packed ? { packed } : {}), opts, dir, model }); }, (err) => { if (pending.has(id)) { pending.delete(id); reject(err); } });
+      // TASKS.csv #4664 (audit of 5dd0fc2, GS-42) — a post that threw rejected the queue, not the caller (who waited until Cancel; the rejection went
+      // unhandled), the next requests failed with its error, and the points counted as sent. Now each step decides at its turn whether the worker has
+      // the points, marks them sent only once the post went, and turns any packing or posting error into its own caller's rejection; the queue never rejects.
+      ready = ready.then(async () => {
+        if (!pending.has(id) || signal.aborted) return;
+        const send = sentKey !== key;
+        const packed = send ? await packPointsSliced(points, { signal }) : null;
+        if (!pending.has(id)) return;
+        w.postMessage({ id, kind, key, ...(packed ? { packed } : {}), opts, dir, model });
+        if (send) sentKey = key;
+      }).catch((err) => { if (pending.delete(id)) reject(err); });
     });
   };
   return {
