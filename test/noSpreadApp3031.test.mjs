@@ -89,6 +89,7 @@ const REVIEWED = {
   "lib/sectionGeoref.js": 3, // two ends, four corners
   "lib/srtmFetch.js": 4, // four corners
   "lib/streamTable.js": 1, // the column indices
+  "lib/surpacDtm.js": 1, // #4620: one triangle's three vertex indices
   "lib/terrainTie.js": 4, // four corners
   "lib/viewer/contactFit.js": 1,
   "lib/wireframe.js": 1, // a section's loops
