@@ -6392,7 +6392,7 @@
   "narrows with depth": "se estrecha en profundidad",
   "Build intrusion bodies": "Construir cuerpos intrusivos",
   "This polygon has fewer than three distinct points.": "Este polígono tiene menos de tres puntos distintos.",
-  "Part of this polygon is beyond the terrain, so the top of the body is unknown there. Fetch or import a terrain that covers it.": "Parte de este polígono queda fuera del terreno, así que allí se desconoce el techo del cuerpo. Descargue o importe un terreno que lo cubra.",
+  "Part of this polygon is beyond the terrain, so the body's top is unknown there. Load a terrain that covers it.": "Parte de este polígono queda fuera del terreno, así que allí se desconoce el techo del cuerpo. Cargue un terreno que lo cubra.",
   "Walls dipping {dip}° inward cross over before reaching {depth} m: the body would pinch out first. Use steeper walls or a shallower depth.": "Paredes con buzamiento de {dip}° hacia dentro se cruzan antes de llegar a {depth} m: el cuerpo se acuñaría antes. Use paredes más empinadas o menos profundidad.",
   "Walls dipping {dip}° outward make this outline cross itself at depth (a narrow neck or inlet). Use steeper walls or a shallower depth.": "Paredes con buzamiento de {dip}° hacia fuera hacen que este contorno se cruce consigo mismo en profundidad (un cuello o entrante estrecho). Use paredes más empinadas o menos profundidad.",
   "Intrusion bodies need a terrain: their tops are the ground inside each mapped polygon. Fetch or import one first.": "Los cuerpos intrusivos necesitan un terreno: su techo es el suelo dentro de cada polígono cartografiado. Descargue o importe uno primero.",
@@ -11228,7 +11228,7 @@
   " {conflicts} pair(s) of picks almost on top of each other but far apart in elevation ({conflictExamples}{v}) — the surface has to stand near-vertical there to honour both: usually a mis-picked or mislabelled contact, the unit repeated by a fold or fault, or stacked sheets of an intrusion (model those as veins / dykes);": " {conflicts} par(es) de picks casi superpuestos pero muy separados en elevación ({conflictExamples}{v}) — la superficie tiene que quedar casi vertical ahí para respetar ambos: suele ser un contacto mal elegido o mal rotulado, o la unidad repetida por un pliegue o una falla, o láminas apiladas de una intrusión (modélelas como vetas / diques);",
   "The deepest logged {unit} ends {d} m down hole {hole}: a body to that depth reaches every logged intercept.": "El {unit} registrado más profundo termina a {d} m pozo abajo en {hole}: un cuerpo hasta esa profundidad alcanza todas las intersecciones registradas.",
   "Use {d} m (deepest logged)": "Usar {d} m (lo más profundo registrado)",
-  "No part of this polygon has terrain under it, so the top of the body is unknown. Load a terrain that covers it (Maps > Terrain).": "Ninguna parte de este polígono tiene terreno debajo, así que el techo del cuerpo es desconocido. Cargue un terreno que lo cubra (Mapas > Terreno).",
+  "No part of this polygon has terrain under it. Load a terrain that covers it (Maps > Terrain).": "Ninguna parte de este polígono tiene terreno debajo. Cargue un terreno que lo cubra (Mapas > Terreno).",
   "{k} of {n} outline point(s) fell in gaps of the terrain (cells it has no ground for) and took the ground of the nearest outline point that has some.": "{k} de {n} punto(s) del contorno cayeron en vacíos del terreno (celdas sin suelo) y tomaron el suelo del punto del contorno más cercano que lo tiene.",
   "Holes this card reads": "Sondajes que lee esta tarjeta",
   "Reads {n} hole(s), samples from {a} to {b} m down hole: a hole that stopped above the target reads as low here, not as untested.": "Lee {n} sondaje(s), muestras de {a} a {b} m pozo abajo: un sondaje que se detuvo sobre el objetivo se lee aquí como bajo, no como no probado.",
@@ -16656,5 +16656,6 @@
   "Unreadable tab: {error}": "Pestaña ilegible: {error}",
   "No volume (no inside)": "Sin volumen (sin interior)",
   "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido.",
-  "{n} clashing orientation(s) left out ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})"
+  "{n} clashing orientation(s) left out ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})",
+  "The ground inside this outline dips under its walls: use steeper walls.": "El terreno dentro de este contorno pasa por debajo de sus paredes: use paredes más empinadas."
 }

@@ -6392,7 +6392,7 @@
   "narrows with depth": "يضيق مع العمق",
   "Build intrusion bodies": "بناء الأجسام المتداخلة",
   "This polygon has fewer than three distinct points.": "يحتوي هذا المضلع على أقل من ثلاث نقاط مختلفة.",
-  "Part of this polygon is beyond the terrain, so the top of the body is unknown there. Fetch or import a terrain that covers it.": "جزء من هذا المضلع خارج التضاريس، لذا قمة الجسم مجهولة هناك. اجلب أو استورد تضاريس تغطيه.",
+  "Part of this polygon is beyond the terrain, so the body's top is unknown there. Load a terrain that covers it.": "جزء من هذا المضلع خارج التضاريس، لذا قمة الجسم مجهولة هناك. حمّل تضاريس تغطيه.",
   "Walls dipping {dip}° inward cross over before reaching {depth} m: the body would pinch out first. Use steeper walls or a shallower depth.": "الجدران المائلة {dip}° إلى الداخل تتقاطع قبل بلوغ {depth} م: سينقرض الجسم قبل ذلك. استخدم جدرانًا أشد ميلًا أو عمقًا أقل.",
   "Walls dipping {dip}° outward make this outline cross itself at depth (a narrow neck or inlet). Use steeper walls or a shallower depth.": "الجدران المائلة {dip}° إلى الخارج تجعل هذا المحيط يتقاطع مع نفسه في العمق (عنق أو خليج ضيق). استخدم جدرانًا أشد ميلًا أو عمقًا أقل.",
   "Intrusion bodies need a terrain: their tops are the ground inside each mapped polygon. Fetch or import one first.": "تحتاج الأجسام المتداخلة إلى تضاريس: قمتها سطح الأرض داخل كل مضلع مرسوم. اجلب أو استورد تضاريس أولًا.",
@@ -11228,7 +11228,7 @@
   " {conflicts} pair(s) of picks almost on top of each other but far apart in elevation ({conflictExamples}{v}) — the surface has to stand near-vertical there to honour both: usually a mis-picked or mislabelled contact, the unit repeated by a fold or fault, or stacked sheets of an intrusion (model those as veins / dykes);": " {conflicts} زوج من القياسات متطابقة تقريبًا لكن متباعدة كثيرًا في الارتفاع ({conflictExamples}{v}) — يجب أن يقف السطح شبه رأسي هناك ليحترم الاثنين: عادةً تماس منتقى أو موسوم خطأً، أو وحدة مكررة بطية أو صدع، أو صفائح متراكبة من متداخل (نمذجها كعروق / سدود)؛",
   "The deepest logged {unit} ends {d} m down hole {hole}: a body to that depth reaches every logged intercept.": "ينتهي أعمق {unit} موصوف عند {d} م على طول الثقب {hole}: يصل جسم بهذا العمق إلى كل التقاطعات الموصوفة.",
   "Use {d} m (deepest logged)": "استخدم {d} م (الأعمق الموصوف)",
-  "No part of this polygon has terrain under it, so the top of the body is unknown. Load a terrain that covers it (Maps > Terrain).": "لا يوجد أي جزء من هذا المضلع فوق تضاريس، لذا سطح الجسم غير معروف. حمّل تضاريس تغطيه (الخرائط > التضاريس).",
+  "No part of this polygon has terrain under it. Load a terrain that covers it (Maps > Terrain).": "لا يوجد أي جزء من هذا المضلع فوق تضاريس. حمّل تضاريس تغطيه (الخرائط > التضاريس).",
   "{k} of {n} outline point(s) fell in gaps of the terrain (cells it has no ground for) and took the ground of the nearest outline point that has some.": "وقعت {k} من {n} نقطة من المحيط في فجوات التضاريس (خلايا بلا أرض) فأخذت أرض أقرب نقطة من المحيط لها أرض.",
   "Holes this card reads": "الثقوب التي تقرؤها هذه البطاقة",
   "Reads {n} hole(s), samples from {a} to {b} m down hole: a hole that stopped above the target reads as low here, not as untested.": "تقرأ {n} ثقب، عينات من {a} إلى {b} م على طول الثقب: الثقب الذي توقف فوق الهدف يُقرأ هنا منخفضًا لا غير مختبَر.",
@@ -16656,5 +16656,6 @@
   "Unreadable tab: {error}": "تبويب غير قابل للقراءة: {error}",
   "No volume (no inside)": "لا حجم (لا داخل)",
   "Its faces can't all point one way.": "لا يمكن توجيه كل أوجهها في اتجاه واحد.",
-  "{n} clashing orientation(s) left out ({labels})": "استُبعد {n} اتجاه متعارض ({labels})"
+  "{n} clashing orientation(s) left out ({labels})": "استُبعد {n} اتجاه متعارض ({labels})",
+  "The ground inside this outline dips under its walls: use steeper walls.": "تنخفض الأرض داخل هذا المحيط تحت جدرانه: استخدم جدراناً أشد انحداراً."
 }
