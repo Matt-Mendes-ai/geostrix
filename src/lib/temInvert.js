@@ -158,6 +158,10 @@ export function heightColumn(columns) {
 // TASKS.csv #4140 — loopCentre { x, y }: with a ground loop (geom "loop"), each station's distance from it goes as rxOffset.
 // TASKS.csv #4956 — typed gate widths must be one a gate, none negative: they were dropped without a word and the engine sampled the centres only.
 // -> { moment, need } or null
+export function airHeight(v) {
+  // TASKS.csv #4957 — `Number(h) || 30` made a typed 0 into 30 m; only a blank is the default. The engine needs the system above the ground
+  return String(v ?? "").trim() !== "" && Number.isFinite(Number(v)) ? Math.max(0.01, Number(v)) : 30;
+}
 export function widthsProblem(moments) {
   const bad = moments.find((mo) => Array.isArray(mo.widthsUs) && mo.widthsUs.length && !(mo.widthsUs.length === mo.times.length && mo.widthsUs.every((w) => w >= 0)));
   return bad ? { moment: bad.group.prefix, need: bad.times.length } : null;
