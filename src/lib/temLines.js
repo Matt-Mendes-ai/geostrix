@@ -57,8 +57,16 @@ export function toMs(times) {
 }
 // TASKS.csv #4946 — the pane's field is milliseconds only: the file's seconds were converted when it was read, and a second guess made 10 µs 10 ms
 export const typedGateTimes = (text) => numbersIn(text).filter((v) => v > 0).map((v) => +v.toPrecision(6));
+// TASKS.csv #4947 — another channel set shows its own schedule (typed before, else the file's, else empty), never the one just left
+export function switchGateGroup(st, data, g) {
+  const edits = { ...(st.timesEdits || {}) };
+  if (st.g !== "join") edits[data.groups[st.g].prefix] = st.timesText;
+  const next = data.groups[g], t = data.gateTimes(next);
+  return { ...st, g, timesEdits: edits, timesText: edits[next.prefix] || (t ? t.join(" ") : "") };
+}
 // The gate times a file states: a Workbench header key or a "/" comment line naming gates, with at least n increasing positive numbers.
 // -> ms, or null
+const namedChannel = (s) => { const m = String(s).match(/(?:CHANNEL|CH)[\s_]*0*(\d+)\b/i); return m ? Number(m[1]) : null; };
 export function gateTimesFromText(text, n, header = null, channel = null) {
   const pick = (nums) => {
     const pos = nums.filter((v) => v > 0);
@@ -68,13 +76,15 @@ export function gateTimesFromText(text, n, header = null, channel = null) {
   // TASKS.csv #3441 — a two-moment file states a gate list for each channel ('GATE TIMES CHANNEL 1', '… CHANNEL 2'): the group's own, by its channel number
   if (header) {
     const entries = Object.entries(header).filter(([k]) => /GATE/i.test(k));
-    const mine = channel != null ? entries.filter(([k]) => new RegExp("(?:CHANNEL|CH)\\s*0*" + channel + "\\b", "i").test(k)) : [];
-    for (const [, v] of mine.length ? mine : entries) { const t = pick(numbersIn(v)); if (t) return t; }
+    const mine = channel != null ? entries.filter(([k]) => namedChannel(k) === channel) : [];
+    // #4947 — with no list of its own, only one that names no channel is shared
+    for (const [, v] of mine.length ? mine : entries.filter(([k]) => channel == null || namedChannel(k) == null)) { const t = pick(numbersIn(v)); if (t) return t; }
   }
   const lines = String(text || "").split(/\r?\n/, 400);
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i].trim();
     if (!/^[/#]/.test(l) || !/gate|time.?gates?|window/i.test(l)) continue;
+    if (channel != null && (namedChannel(l) ?? channel) !== channel) continue; // #4947
     let nums = numbersIn(l.replace(/^[/#]+/, "").replace(/ch(annel)?\s*\d+|gate\s*\d+|\b\d+\s*gates\b/gi, " "));
     for (let j = i + 1; nums.length < n && j < lines.length && /^[/#]/.test(lines[j].trim()); j++) nums = nums.concat(numbersIn(lines[j].replace(/^[/#\s]+/, "")));
     const t = pick(nums);

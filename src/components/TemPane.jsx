@@ -4,7 +4,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Radio, Upload } from "./icons.js";
-import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, typedGateTimes, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess } from "../lib/temLines.js";
+import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, typedGateTimes, switchGateGroup, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess } from "../lib/temLines.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { surveyGridDefaults } from "../lib/surveyGridDefaults.js";
 import { idwGridToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.js";
@@ -206,7 +206,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         <TemGridTie data={data} onTied={() => save({ ...st, data: { ...data } })} />{/* #4058 */}
         {data.loop && addBoundary && !data.localGrid && <button className="gs-btn gs-btn--sm" type="button" onClick={() => addBoundary({ name: tr("Loop: {name}", { name: data.name }), polylines: [data.loop.map((p) => ({ x: p.x, y: p.y }))], closedFlags: [true], elevation: Math.round(data.loop.reduce((s, p) => s + p.z, 0) / data.loop.length) })} style={{ marginBottom: 6 }}>{tr("Draw the loop")}</button>}{/* TASKS.csv #4079 — a surface PEM file's transmitter loop as a boundary line in 3D */}
         <div style={rowS}><span>{tr("Channels")}</span>
-          <select value={st.g} onChange={(e) => { if (e.target.value === "join") { save({ ...st, g: "join" }); return; } const g = Number(e.target.value), t = data.gateTimes(data.groups[g]); save({ ...st, g, timesText: t ? t.join(" ") : st.timesText }); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("TEM channel group")}>
+          <select value={st.g} onChange={(e) => { if (e.target.value === "join") { save({ ...st, g: "join" }); return; } save(switchGateGroup(st, data, Number(e.target.value))); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("TEM channel group")}>
             {data.groups.map((g, i) => <option key={g.prefix} value={i}>{tr("{name} ({m} gates)", { name: g.prefix, m: g.cols.length })}{g.aux ? ` — ${tr("uncertainty")}` : g.role === "time" ? ` — ${tr("gate times")}` : g.role === "model" ? ` — ${tr("model")}` : ""}</option>)}
             {joinable && <option value="join">{tr("Both moments joined ({m} gates)", { m: joinable.ta.length + joinable.tb.length })}</option>}{/* #3441 */}
           </select>
