@@ -1364,7 +1364,7 @@ export function StoreProvider({ children }) {
     earlier = await before; // #4641 — the older text is on disk (or has failed) before this one is written
     // the file the earlier save just chose, or the tab's own (saveAsNew: #3638)
     const knownPath = !saveAsNew ? earlier || autosaveTabsRef.current.workspaceTabs.find((t) => t.id === tabId)?.filePath : null;
-    if (knownPath) res = await saveFileTo({ filePath: knownPath, content, project: true });
+    if (knownPath) res = tabOfFile(knownPath, tabId) ? { ok: false, inUse: true, filePath: knownPath } : await saveFileTo({ filePath: knownPath, content, project: true }); // #4752
     if (!res || res.notAllowed) res = await saveFile({ quiet: true,
       // TASKS.csv #186 — project format renamed from .geox(.json) to .geostrix(.json). "json" stays
       // in the filter list so old .geox.json project files the user already has on disk still show up
@@ -1548,9 +1548,9 @@ export function StoreProvider({ children }) {
   // this replaces the old single-project openProject, which used to overwrite the only project in
   // place; File > Open / Ctrl+O now always means "open into a new tab").
   // TASKS.csv #914 — `preRead`: a file already read (one Windows opened GeoStrix with), instead of the open dialog
-  const tabOfFile = (filePath) => {
+  const tabOfFile = (filePath, except) => {
     const key = (p) => String(p || "").replace(/\//g, "\\").toLowerCase(); // Windows paths: case and slash insensitive
-    return filePath ? autosaveTabsRef.current.workspaceTabs.find((t) => t.filePath && key(t.filePath) === key(filePath)) : undefined;
+    return filePath ? autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== except && t.filePath && key(t.filePath) === key(filePath)) : undefined;
   };
   const openTurnRef = useRef(Promise.resolve());
   // TASKS.csv #4742 — the rest of an open, on the tabs as they are NOW: the picker, the question and the decode all wait, and a tab changed
@@ -1736,7 +1736,7 @@ export function StoreProvider({ children }) {
         const newWork = (autosaveRef.current.hasWork && t.activeTabDirty) || t.workspaceTabs.some((x) => x.id !== t.activeTabId && x.dirty && x.payload);
         if (!held || !newWork) return;
         autosaveHoldRef.current = false; heldAutosaveRef.current = null;
-        setWorkspaceTabs((prev) => [...prev, ...recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current)]);
+        setWorkspaceTabs((prev) => [...prev, ...recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current, t.workspaceTabs)]);
         setRecoveryStashed(held.project?.name || "Untitled project");
         return; // the next tick writes everything, the recovered tab included
       }
@@ -1791,7 +1791,7 @@ export function StoreProvider({ children }) {
   const restoreAutosave = useLatestCallback((data) => {
     autosaveHoldRef.current = false; heldAutosaveRef.current = null;
     return recoveryRef.current.restoreRecovered(data, recoveryRef.current.checkProjectFile(data).newer, {
-      hasWork: autosaveRef.current.hasWork, activeId: activeTabIdRef.current, newerTabs: newerFormatTabsRef.current,
+      hasWork: autosaveRef.current.hasWork, activeId: activeTabIdRef.current, open: autosaveTabsRef.current.workspaceTabs, newerTabs: newerFormatTabsRef.current,
       load: loadProjectPayload, setTabs: setWorkspaceTabs, setDirty: setActiveTabDirty, clearUndo: clearUndoHistory,
       replaced: (id) => { replacedRef.current.set(id, (replacedRef.current.get(id) || 0) + 1); noteEdit(id); }, // #4640 — a save still running was of what the tab held before
     });
