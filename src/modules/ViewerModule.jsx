@@ -6429,7 +6429,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           title={tr("Check the generated surfaces against their declared relationships (expand a row to declare one): wrong crossings, the wrong side of a surface, contacts folding over themselves.")}
         ><ShieldAlert size={14} /> {topologyBusy ? tr("Checking relationships…") : tr("Check relationships")}</button>
         {implicitSurfaces.length === 0 && (
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }} title={tr("Generated surfaces save with the project (mesh, type, relationships, parameters), so a reported volume or tonnage can be reproduced after a restart.")}>{tr("None yet: build one with Implicit surface, Explicit surface or Grade shell above, or link section outlines into a solid.")}{/* #1694 — an instruction, not changelog notes */}</div>
+          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }} title={tr("Generated surfaces save with the project, so a reported volume or tonnage can be reproduced.")}>{tr("None yet: build one with Implicit surface, Explicit surface or Grade shell above, or link section outlines into a solid.")}{/* #1694 — an instruction, not changelog notes */}</div>
         )}
         <StopeRunRows stopes={stopeSurfaces} onShow={showSurfaces} onOpen={() => { goToModule("minedesign"); setToolPane("stopes"); }} />{/* #1968 — one row per stope run */}
         {implicitSurfaces.filter((s) => s.type !== "stope").map((s) => {
@@ -6498,8 +6498,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                     </select>
                   </label>
                   {/* TASKS.csv #804 — Matt: "I change the type of mineralization but it doesn't do anything". Say what it does. */}
-                  <div style={{ fontSize: "var(--font-size-xs)", color: SOLID_SURFACE_TYPES.has(s.type) && expandedSurfaceVolume && !expandedSurfaceVolume.watertight ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: -2, marginBottom: 8, lineHeight: 1.45 }}>
-                    {SOLID_SURFACE_TYPES.has(s.type) && expandedSurfaceVolume && !expandedSurfaceVolume.watertight
+                  <div style={{ fontSize: "var(--font-size-xs)", color: SOLID_SURFACE_TYPES.has(s.type) && expandedSurfaceVolume?.openEdgeCount > 0 ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: -2, marginBottom: 8, lineHeight: 1.45 }}>
+                    {SOLID_SURFACE_TYPES.has(s.type) && expandedSurfaceVolume?.openEdgeCount > 0 /* #4755 — open edges only, not a withheld volume */
                       ? tr("To get solids from contact surfaces, use \"Solid blocks from surfaces…\" above, then \"Add unit volumes (closed)\": this surface is open ({n} open edges), so it has no inside.", { n: expandedSurfaceVolume.openEdgeCount.toLocaleString() })
                       : tr("The type is a label, not a change to the mesh: \"Check relationships\" reads it, it decides which closed surfaces Grade estimation can restrict to, and it sets the role \"Solid blocks from surfaces\" proposes.")}
                   </div>
@@ -6596,8 +6596,13 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                       {expandedSurfaceVolume.componentCount > 1 && (
                         <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.45 }}>{expandedSurfaceVolume.watertight ? tx("This shell is {bodies} totalling {vol} m³, not one continuous body.", { bodies: <strong>{tr("{n} separate bodies", { n: expandedSurfaceVolume.componentCount })}</strong>, vol: <span title={`${Math.round(expandedSurfaceVolume.volumeM3).toLocaleString()} m³`}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()}</span> }) /* #3284 — the Volume line's figure */ : tr("This shell is {n} separate pieces, not one continuous body.", { n: expandedSurfaceVolume.componentCount }) /* #2219 */}</div>
                       )}
-                      {!expandedSurfaceVolume.watertight && (
-                        <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.4 }}>{tr("{v} It may be a single contact or fault sheet, clipped to a modelling domain, or a shell reaching the estimated region's edge (closed there only with \"Close shell artificially\"). So no enclosed volume is given.", { v: tr(expandedSurfaceVolume.openEdgeCount === 1 ? "This surface isn't a closed solid ({n} open edge)." : "This surface isn't a closed solid ({n} open edges).", { n: expandedSurfaceVolume.openEdgeCount }) })}</div>
+                      {/* TASKS.csv #4755 — closed (no open edge) but its volume withheld (#4697: its faces cannot all be turned one way): said
+                          plainly, not "open (0 open edges)" */}
+                      {!expandedSurfaceVolume.watertight && !expandedSurfaceVolume.openEdgeCount && expandedSurfaceVolume.triangleCount > 0 && (
+                        <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6 }} title={tr("Its faces can't all point one way.")}>{tr("No volume (no inside)")}</div>
+                      )}
+                      {!expandedSurfaceVolume.watertight && expandedSurfaceVolume.openEdgeCount > 0 && (
+                        <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.4 }}>{tr("{v} It may be a single contact or fault sheet, clipped to a modelling domain, or a shell reaching the estimated region's edge (closed there only with \"Close shell artificially\").", { v: tr(expandedSurfaceVolume.openEdgeCount === 1 ? "This surface isn't a closed solid ({n} open edge)." : "This surface isn't a closed solid ({n} open edges).", { n: expandedSurfaceVolume.openEdgeCount }) })}</div>
                       )}
                       {/* TASKS.csv #270 (LOW-2) — a tonnage with no grade beside it invites quoting the
                           CUTOFF as the grade. Report the interpolated mean inside the shell instead. */}
