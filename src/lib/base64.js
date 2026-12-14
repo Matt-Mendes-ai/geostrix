@@ -18,5 +18,7 @@ export function b64ToBytes(b64) {
 // ~4 bytes per cell instead of a ~70-byte JSON object per cell.
 // TASKS.csv #3159 — moved verbatim from inversion.js (which re-exports them): the store's project fields need them at startup,
 // and importing them from inversion.js put the inversion helpers in the startup bundle.
-export const f32ToB64 = (arr) => bytesToB64(new Uint8Array(new Float32Array(arr).buffer));
-export const b64ToF32 = (b64) => new Float32Array(b64ToBytes(b64).buffer);
+const toB64 = (Type) => (arr) => bytesToB64(new Uint8Array(new Type(arr).buffer));
+const fromB64 = (Type) => (b64) => new Type(b64ToBytes(b64).buffer);
+export const f32ToB64 = toB64(Float32Array), b64ToF32 = fromB64(Float32Array);
+export const f64ToB64 = toB64(Float64Array), b64ToF64 = fromB64(Float64Array); // #4682, #4685

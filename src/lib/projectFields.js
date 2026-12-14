@@ -11,7 +11,7 @@
 //                  "view"  — saved for convenience; changing it is not an edit (camera, legend styling...)
 //   save(v)        optional: compact form written to the file / autosave
 //   load(data)     optional: read the value from a payload (default: data[key] || empty())
-import { f32ToB64, b64ToF32 } from "./base64.js"; // TASKS.csv #3159: not inversion.js, which put the inversion helpers in startup
+import { f32ToB64, b64ToF32, f64ToB64, b64ToF64 } from "./base64.js"; // TASKS.csv #3159: not inversion.js, which put the inversion helpers in startup
 import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 // TASKS.csv #796 — a High / Very high detail terrain (up to 1025 x 1025 nodes) as JSON numbers is ~10 MB of text;
@@ -83,7 +83,7 @@ import { emptyGuide, guideFromFile, guideIsEmpty } from "./modelGuide.js"; // TA
 // v31 (TASKS.csv #4025) adds stratStack: the Strat. stack's units (youngest first) and its unconformity marks. An older file opens with an empty stack, as before.
 // v32 (TASKS.csv #4030) adds the stack's relation (Conformable / Erode), its faults and what each fault offsets to stratStack. A v31 file opens with Conformable and no faults.
 // v33 (TASKS.csv #4032) adds modelGuide (view): the guided modelling guide's route, skipped steps and the step it was on. An older file opens with an empty guide.
-export const PROJECT_VERSION = 33; // #4032: modelGuide. Was 32; // #4030: stratStack.relation / faults / faultOffsets. Was 31; // #4025: stratStack (the Strat. stack's units and unconformity marks). Was 30; // #3423: the survey as columns. Was 29; // #3257: voxel models' optional cell keys as columns (has / nul bitsets, bool columns). Was 28; // #2493: project.importLeftOut (the rows each import left out of a built-in layer). Was 27; // #2163: codeDictionary. Was 26; // #2691 / #2661: project.localGrid.rlOffset / northDeg. Was 25; // #2334: custom layers of 2,000+ rows as exact columns. Was 24; // #1963: dbImports. Was 23; // #1876: designStrings. Was 22 // #1631: layout image pool. Was 21 // #1342: designLines. Was 20 // #1081: no dbConnections (per computer now). Was 19 // #1073: surface samples may be stored as exact columns. Was 18 // #1003: evidenceOverlay. Was 17 // #842: surfaceQc. Was 16 // #841: geochemThresholds. Was 15 // #811: explicitSurfaces. Was 14 // #796: big terrain grids as elevationsF32. Was 13 // #660: every voxel model may be compacted (compactCells.keys). Was 12 // #650: structuralTrends. Was 11 // #630: sectionImages. Was 10 // #555: assays and big interval layers may be stored as exact columns ({ __compactTable })
+export const PROJECT_VERSION = 34; // #4682: point fiducials as Float64 (fid64) where Float32 would change them. Was 33; // #4032: modelGuide. Was 32; // #4030: stratStack.relation / faults / faultOffsets. Was 31; // #4025: stratStack (the Strat. stack's units and unconformity marks). Was 30; // #3423: the survey as columns. Was 29; // #3257: voxel models' optional cell keys as columns (has / nul bitsets, bool columns). Was 28; // #2493: project.importLeftOut (the rows each import left out of a built-in layer). Was 27; // #2163: codeDictionary. Was 26; // #2691 / #2661: project.localGrid.rlOffset / northDeg. Was 25; // #2334: custom layers of 2,000+ rows as exact columns. Was 24; // #1963: dbImports. Was 23; // #1876: designStrings. Was 22 // #1631: layout image pool. Was 21 // #1342: designLines. Was 20 // #1081: no dbConnections (per computer now). Was 19 // #1073: surface samples may be stored as exact columns. Was 18 // #1003: evidenceOverlay. Was 17 // #842: surfaceQc. Was 16 // #841: geochemThresholds. Was 15 // #811: explicitSurfaces. Was 14 // #796: big terrain grids as elevationsF32. Was 13 // #660: every voxel model may be compacted (compactCells.keys). Was 12 // #650: structuralTrends. Was 11 // #630: sectionImages. Was 10 // #555: assays and big interval layers may be stored as exact columns ({ __compactTable })
 
 export const EMPTY_LAYERS = { litho: [], alt: [], vein: [], geotech: [], mnlgy: [], magsusc: [], structure: [], litho_gc: [], alt_gc: [], geophys_pts: [] };
 
@@ -112,9 +112,9 @@ export const DEFAULT_LAYOUT_ELEMENTS = [
 const COMPACT_KEYS = ["x", "y", "z", "dx", "dy", "dz", "value", "support"];
 // #660 — the modelled value itself is kept exact (Float64): Float32 brought a 0.7 g/t block back as 0.699999988 and
 // every later export would print that. Geometry and the support figures stay Float32.
-const f64ToB64 = (arr) => bytesToB64(new Uint8Array(new Float64Array(arr).buffer));
-const b64ToF64 = (b64) => new Float64Array(b64ToBytes(b64).buffer); // base64.js: #1114
 const compactCache = new WeakMap();
+// TASKS.csv #4685 — a whole number Float32 would change (a block id above 16,777,216): its column is Float64, which every reader since #660 takes
+const numberCol = (values, exact) => (exact || values.some((v) => v % 1 === 0 && Math.fround(v) !== v) ? { f64: true, b64: f64ToB64(values) } : { b64: f32ToB64(values) });
 // TASKS.csv #3257 (Galore Creek review; a regression of #660) — the keys of EVERY cell, not the first one's: an estimate's optional fields
 // (#2417 'beyond' on the blocks above / below their samples, #2596 nearUnsampled, #2721 fromLog, #1617 holeShare, #709 kv, #3014 domain)
 // are set on some cells only, so the model was refused and written raw: three 40,770-cell models made a 37 MB file. A key some cells lack
@@ -171,16 +171,13 @@ export function compactVoxelModels(list) {
         if (marks.has || marks.nul) { // #3257 — a number some cells lack (holeShare, fromLog, kv ... a block's value): absent / null as NaN under the
           // marks, so an older GeoStrix (no bitsets) reads a missing number, not 0 (a block with no estimate is not 0 % Cu)
           const base = 0;
-          cols[k] = k === "value" ? { base, f64: true, b64: f64ToB64(cells.map((cell) => at0(cell) ?? NaN)), ...marks } : { base, b64: f32ToB64(cells.map((cell) => at0(cell) ?? NaN)), ...marks };
+          cols[k] = { base, ...numberCol(cells.map((cell) => at0(cell) ?? NaN), k === "value"), ...marks };
           return;
         }
         // Coordinates as offsets from the first cell: Float32 would lose ~0.5 m at UTM northings (~6.2e6).
-        // TASKS.csv #985 — every column but `value` is Float32: exact for sizes, counts and support up to 2^24 (16.7 M).
-        // A future integer column that can exceed that (a database block id) must be f64 like `value`, or it rounds silently.
+        // TASKS.csv #985 — the other columns are Float32: exact for sizes, counts and support up to 2^24 (16.7 M); larger whole numbers, #4685.
         const base = k === "x" || k === "y" || k === "z" ? cells[0][k] : 0;
-        cols[k] = k === "value"
-          ? { base: 0, f64: true, b64: f64ToB64(cells.map((cell) => cell[k])) }
-          : { base, b64: f32ToB64(cells.map((cell) => cell[k] - base)) };
+        cols[k] = { base, ...numberCol(cells.map((cell) => cell[k] - base), k === "value") };
       });
       c = { ...rest, compactCells: { n: cells.length, keys: shape.keys, cols } };
       compactCache.set(m, c);
@@ -198,7 +195,7 @@ export function expandVoxelModels(list) {
     keys.forEach((k) => {
       const c = compactCells.cols[k];
       if (c.same) { get[k] = () => c.base; return; } // #3257 — one value for every cell
-      const arr = c.f64 ? b64ToF64(c.b64) : b64ToF32(c.b64);
+      const arr = (c.f64 ? b64ToF64 : b64ToF32)(c.b64);
       get[k] = c.dict ? (i) => c.dict[arr[i]] : c.bool ? (i) => arr[i] === 1 : (i) => arr[i] + c.base;
       if (c.has) has[k] = b64ToBytes(c.has);
       if (c.nul) nul[k] = b64ToBytes(c.nul);
