@@ -125,7 +125,7 @@ export function excludedQAQCIds(assays, patterns = DEFAULT_QAQC_PATTERNS) {
 
 // Groups every "standard"-classified assay row by its own exact hole_id (real labs commonly reuse
 // the identical insert ID, e.g. "OREAS622", across many batches — that repetition IS the population
-// a control chart is built from). Groups with fewer than 2 occurrences are dropped — nothing to chart.
+// a control chart is built from). A single reading is a group too (#4724): a certificate can judge it.
 export function standardGroups(assays, patterns = DEFAULT_QAQC_PATTERNS) {
   const byId = new Map();
   assays.forEach((a) => {
@@ -136,7 +136,7 @@ export function standardGroups(assays, patterns = DEFAULT_QAQC_PATTERNS) {
     if (!byId.has(k)) byId.set(k, []);
     byId.get(k).push(a);
   });
-  return Array.from(byId.entries()).filter(([, rows]) => rows.length >= 2).map(([id, rows]) => ({ id, rows }));
+  return Array.from(byId, ([id, rows]) => ({ id, rows }));
 }
 
 // One standard group's measurements for a given element, in insertion order, with control limits
@@ -157,6 +157,7 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
   const observed = controlLimits(values);
   if (!observed) return { points: [], limits: null };
   const cert = certified && Number.isFinite(certified.mean) && Number.isFinite(certified.sd) && certified.sd > 0 ? certified : null;
+  if (!cert && values.length < 2) return { points, limits: null }; // #4724 — limits from its own scatter need two readings
   let strays = 0, ownBasis = observed;
   const sorted = [...values].sort((a, b) => a - b), med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
   const isStray = (v) => !cert && values.length >= STRAY_MIN && med > 0 && (v > med * STRAY_FACTOR || v < med / STRAY_FACTOR);

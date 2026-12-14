@@ -115,7 +115,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     // TASKS.csv #534 — what these figures were judged against travels with them
     const stamp = stampLines({ tool: "QAQC", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
       `Element: ${symbol} (${unit}) | detection limit: ${dl ? `${dl} ${unit}` : "not set"}`,
-      tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${series.limits?.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
+      tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${!series.limits ? "not judged (one reading, no certificate values)" : series.limits.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
       tab === "blanks" ? (blankByMethod ? `Blank limit per method column: ${blankMult} x each method's detection limit (${methodLimits.map((m) => `${m.method ?? "main column"} ${m.limit == null ? `none, ${blankLimit ?? "not judged"}` : `${m.limit} -> ${Number((blankMult * m.limit).toPrecision(6))}`} ${unit}`).join("; ")})` /* #2772 */ : `Blank limit: ${dl ? `${blankMult} x DL = ${blankLimit} ${unit}` : (blankThreshold == null ? "none set (no detection limit, no manual threshold): blanks not judged" : `${blankThreshold} ${unit} (manual; no detection limit set)`)}`) : "",
       tab === "duplicates" ? `RPD limits by duplicate type: field ${DUP_RPD_LIMITS.field}%, coarse reject ${DUP_RPD_LIMITS.coarse}%, pulp ${DUP_RPD_LIMITS.pulp}%, type not stated ${DUP_RPD_LIMITS.unknown}% | pairs with a mean below ${pairFloor} ${unit} not counted` : "",
       nameOn ? `QC recognized from a sample-type column when present, else hole_id patterns (${nameHits.n} row(s) by name): ${Object.entries(DEFAULT_QAQC_PATTERNS || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : v}`).join("; ")}` : `QC recognized from the sample-type column only: the project turned off recognizing QC by sample name (${nameHits.n} row(s) named like QC are counted as samples)`, // #4115
@@ -192,7 +192,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           )}
           {tab === "standards" && (
             groups.length === 0 ? (
-              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{counts.standard ? tr("No standard is inserted more than once.") : tr("No standards found.") /* TASKS.csv #4202 (8): with no QC rows at all it read as if some were inserted once */}</div>
+              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No standards found.")}</div>
             ) : (
               <>
                 <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr(groups.length === 1 ? "Standard (1 CRM)" : "Standard ({groups} CRMs)", { groups: groups.length }) /* #2033 */}<select value={activeGroup?.id || ""} onChange={(e) => setSelectedStdId(e.target.value)} style={{ ...sel, display: "block", marginTop: 4 }}>
@@ -200,7 +200,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                   </select>
                 </label>
                 {!series.limits ? (
-                  <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No {symbol} values found for this standard.", { symbol })}</div>
+                  <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{series.points.length ? <>{tr("One reading: needs certificate values.")}<CertInputs key={`${activeGroup.id}|${symbol}`} cert={cert} unit={unitL} onSave={(c) => setCrmCertificate?.(activeGroup.id, symbol, c)} /></> /* #4724 */ : tr("No {symbol} values found for this standard.", { symbol })}</div>
                 ) : (
                   <>
                     <div style={label}>{tr("Control chart — {symbol} ({v}), {v2}", { symbol, v: gradeUnitLabel(symbol, elementUnits[symbol]) /* #3586 */, v2: series.limits.certified ? tr("certified mean ± 2SD/3SD") : tr("own mean ± 2SD/3SD") })}

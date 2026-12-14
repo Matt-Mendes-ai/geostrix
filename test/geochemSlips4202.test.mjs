@@ -46,7 +46,7 @@ test("(8) blank rows carry their sample id when they have one, and the table sho
   assert.equal(b[0].sample_id, "E068049"); assert.ok(!("sample_id" in b[1]), "no key without an id (existing deepEqual pins stay true)");
   const q = read("../src/components/QAQCPanel.jsx");
   assert.match(q, /blanks\.some\(\(b\) => b\.sample_id\) && <th style=\{th\}>\{tr\("Sample ID"\)\}<\/th>/);
-  assert.match(q, /\{counts\.standard \? tr\("No standard is inserted more than once\."\) : tr\("No standards found\."\)/);
+  assert.match(q, /\{tr\("No standards found\."\)/);
 });
 
 test("(3) the Element list names the shown unit for the chosen element", () => {

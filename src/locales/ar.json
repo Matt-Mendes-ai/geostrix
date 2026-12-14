@@ -6061,7 +6061,7 @@
   "{symbol} is reported to {step} {unit}, {n} zeros below it: a reporting step, not a limit.": "يُبلَّغ عن {symbol} بخطوة {step} {unit}، و{n} أصفار دونها: خطوة إبلاغ لا حد كشف.",
   "The lowest {symbol}, {min} {unit}, is far above the {step} reporting step: a low sample, not a limit.": "أدنى {symbol}، {min} {unit}، أعلى بكثير من خطوة {step}: عينة منخفضة لا حد كشف.",
   "{symbol} joins {n} method columns with different limits: {list}.": "{symbol} يجمع {n} أعمدة طرق بحدود مختلفة: {list}.",
-  "No standard is inserted more than once.": "لا يوجد معيار أُدرج أكثر من مرة.",
+  "One reading: needs certificate values.": "قراءة واحدة: يلزم إدخال القيم المعتمدة.",
   "certified mean ± 2SD/3SD": "المتوسط المعتمد ± 2SD/3SD",
   "own mean ± 2SD/3SD": "المتوسط الذاتي ± 2SD/3SD",
   "import order": "ترتيب الاستيراد",

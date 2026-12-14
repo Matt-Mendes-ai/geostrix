@@ -6061,7 +6061,7 @@
   "{symbol} is reported to {step} {unit}, {n} zeros below it: a reporting step, not a limit.": "{symbol} est indiqué à {step} {unit}, {n} zéros dessous : un pas de rapport, pas une limite.",
   "The lowest {symbol}, {min} {unit}, is far above the {step} reporting step: a low sample, not a limit.": "Le plus bas {symbol}, {min} {unit}, est bien au-dessus du pas de {step} : un échantillon bas, pas une limite.",
   "{symbol} joins {n} method columns with different limits: {list}.": "{symbol} réunit {n} colonnes de méthode aux limites différentes : {list}.",
-  "No standard is inserted more than once.": "Aucun étalon n'est inséré plus d'une fois.",
+  "One reading: needs certificate values.": "Une lecture : valeurs certifiées requises.",
   "certified mean ± 2SD/3SD": "moyenne certifiée ± 2SD/3SD",
   "own mean ± 2SD/3SD": "moyenne propre ± 2SD/3SD",
   "import order": "ordre d'importation",
