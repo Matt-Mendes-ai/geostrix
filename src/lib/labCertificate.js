@@ -116,29 +116,39 @@ export function combineCertificates(parsed) {
 
 const norm = (id) => String(id ?? "").trim().toUpperCase();
 
+// TASKS.csv #4722 (Codex audit 12, GS-94) — the one way a certificate id finds its assay row, for the join and for the coverage: the exact id first,
+// then (#4181: '600 10551' on the certificate, '60010551' in the table) spaces / hyphens ignored, only when one id answers to it.
+function assayFinder(assays) {
+  const byId = new Map(), byLoose = new Map();
+  for (const a of assays || []) {
+    const k = norm(a.sample_id), l = looseId(a.sample_id);
+    if (!k) continue;
+    if (!byId.has(k)) byId.set(k, a);
+    if (l) byLoose.set(l, !byLoose.has(l) || norm(byLoose.get(l)?.sample_id) === k ? byId.get(k) : null);
+  }
+  return (id) => { const exact = byId.get(norm(id)); if (exact) return { assay: exact }; const a = byLoose.get(looseId(id)); return a ? { assay: a, loose: true } : null; };
+}
 // certificate rows <-> loaded assays by sample id. matched: [{ cert, assay }]; unmatched: cert rows with no assay
 // sample; assaysWithoutId: how many loaded assay rows carry no sample id at all.
 export function joinCertificatesToAssays(certRows, assays) {
-  const byId = new Map();
-  let withoutId = 0;
-  const byLoose = new Map(); // TASKS.csv #4181 — '600 10551' on the certificate, '60010551' in the table: matched with spaces / hyphens ignored when the exact id finds nothing
-  for (const a of assays || []) { const k = norm(a.sample_id); if (!k) { withoutId++; continue; } if (!byId.has(k)) byId.set(k, a); const l = looseId(a.sample_id); if (l) byLoose.set(l, byLoose.has(l) ? null : a); }
+  const find = assayFinder(assays);
+  const withoutId = (assays || []).filter((a) => !norm(a.sample_id)).length;
   const matched = [], unmatched = [];
   let loose = 0;
-  for (const r of certRows) { let a = byId.get(norm(r.sample_id)); if (!a) { a = byLoose.get(looseId(r.sample_id)); if (a) loose++; } if (a) matched.push({ cert: r, assay: a }); else unmatched.push(r); }
+  for (const r of certRows) { const m = find(r.sample_id), a = m?.assay; if (m?.loose) loose++; if (a) matched.push({ cert: r, assay: a }); else unmatched.push(r); }
   return { matched, unmatched, assaysWithoutId: withoutId, loose };
 }
 // TASKS.csv #2024 (review #2013, Woodjam) — the review reported the certificate side only; the drill side too: the drill samples (with a
 // sample id) that no certificate row in these files names. keep(assay): which rows count (the caller passes 'a regular lab sample', so QC
 // inserts and pXRF readings are not counted). -> { count, examples: [sample_id, …] (up to 6) }
 export function assaysWithoutCertificate(certRows, assays, keep = () => true) {
-  const ids = new Set((certRows || []).map((r) => norm(r.sample_id)).filter(Boolean));
-  const looseIds = new Set((certRows || []).map((r) => looseId(r.sample_id)).filter(Boolean)); // #4181
+  const find = assayFinder(assays), covered = new Set(); // #4722
+  for (const r of certRows || []) { const m = find(r.sample_id); if (m) covered.add(norm(m.assay.sample_id)); }
   let count = 0;
   const examples = [];
   for (const a of assays || []) {
     const k = norm(a?.sample_id);
-    if (!k || ids.has(k) || looseIds.has(looseId(a.sample_id)) || !keep(a)) continue;
+    if (!k || covered.has(k) || !keep(a)) continue;
     count++;
     if (examples.length < 6) examples.push(String(a.sample_id));
   }
