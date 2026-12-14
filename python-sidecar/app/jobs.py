@@ -158,6 +158,7 @@ def _run_once(kind, req, q, cap, warm=False):
 class JobManager:
     def __init__(self):
         self._lock = threading.Lock()
+        self._settle = threading.Lock()  # #4652 — a job leaves "running" once: finish and cancel take this
         self._job = None
         self._warm = None  # #3124 — { kind, proc, queue, inbox, idleSince } of a gridding worker waiting for its next job
 
@@ -223,9 +224,10 @@ class JobManager:
                             self._apply(job, q.get_nowait())
                     except queue.Empty:
                         pass
-                    if job["state"] == "running":
-                        job["state"] = "failed"
-                        job["error"] = f"The {'modelling' if job['kind'] == 'implicit' else 'inversion'} process exited unexpectedly (exit code {proc.exitcode}). It may have run out of memory."
+                    with self._settle:
+                        if job["state"] == "running":
+                            job["state"] = "failed"
+                            job["error"] = f"The {'modelling' if job['kind'] == 'implicit' else 'inversion'} process exited unexpectedly (exit code {proc.exitcode}). It may have run out of memory."
                     return
                 continue
             self._apply(job, msg)
@@ -236,6 +238,11 @@ class JobManager:
                 return
 
     def _apply(self, job, msg):
+        with self._settle:
+            if job["state"] == "running":  # #4652 — after a cancel (or a finish) a late message is dropped
+                self._take(job, msg)
+
+    def _take(self, job, msg):
         if msg[0] == "progress":
             ev = msg[1]
             job["progress"] = ev
@@ -263,11 +270,15 @@ class JobManager:
         return j["result"]
 
     def cancel(self, job_id):
+        """The job's state afterwards: "cancelled", or "done" / "failed" when it had already finished (#4652); None for an unknown id."""
         j = self._job
         if not j or j["id"] != job_id:
-            return False
-        if j["state"] == "running":
-            j["state"] = "cancelled"
+            return None
+        with self._settle:
+            won = j["state"] == "running"
+            if won:
+                j["state"] = "cancelled"
+        if won:  # the kill is outside the lock: it can take seconds
             p = j["proc"]
             if self._warm and self._warm["proc"] is p:
                 self._warm = None  # #3124 — a cancelled warm worker is not reused
@@ -275,7 +286,7 @@ class JobManager:
             p.join(5)
             if p.is_alive():
                 p.kill()
-        return True
+        return j["state"]
 
 
 manager = JobManager()
