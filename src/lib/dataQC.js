@@ -184,7 +184,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     if (Number.isFinite(s.azimuth) && (s.azimuth < 0 || s.azimuth >= 360)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.", { azimuth: s.azimuth, depth: s.depth }));
     if (Number.isFinite(s.dip) && (s.dip < -90 || s.dip > 90)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey dip {dip}° is outside -90–90° @ {depth}m.", { dip: s.dip, depth: s.depth }));
     // TASKS.csv #4727 — a station with no dip (or no azimuth, the hole not vertical there) was read as horizontal; now left out of the trace
-    if (Number.isFinite(s.depth) && s.depth >= 0 && stationLeftOut(s)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("No dip or azimuth @ {depth}m: left out of the trace.", { depth: s.depth }));
+    if (Number.isFinite(s.depth) && s.depth >= 0 && stationLeftOut(s)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("No dip or azimuth @ {depth}m: station skipped.", { depth: s.depth }));
   }
   // TASKS.csv #3202 — many ids with no collar (a file's 91 test pits) are one line naming them, not 91 errors; a few keep their own lines (and their 'did you mean')
   if (orphanStations.size > 3) {

@@ -44,10 +44,10 @@ test("#4727 a station with no azimuth on an inclined hole is left out too", () =
 
 test("#4727 Data QC names the hole and depth of each station left out", () => {
   const r = runDataQC({ collars: [collar], survey: [st(0, 0, 60), st(120, 0, null), st(130, null, 50)], layers: {}, assays: [] });
-  const msgs = (Array.isArray(r) ? r : r.issues).filter((i) => /left out of the trace/.test(i.message));
+  const msgs = (Array.isArray(r) ? r : r.issues).filter((i) => /station skipped/.test(i.message));
   assert.equal(msgs.length, 2, JSON.stringify(msgs));
   assert.ok(msgs.every((i) => (i.holeId || i.hole_id) === "DH-23-001"));
   assert.ok(msgs.some((i) => /@ ?120 ?m/.test(i.message)) && msgs.some((i) => /@ ?130 ?m/.test(i.message)), JSON.stringify(msgs));
   const ok = runDataQC({ collars: [collar], survey: [st(0, 0, 60), st(120, 0, 0)], layers: {}, assays: [] });
-  assert.ok(!(Array.isArray(ok) ? ok : ok.issues).some((i) => /left out of the trace/.test(i.message)), "dip 0 is not flagged");
+  assert.ok(!(Array.isArray(ok) ? ok : ok.issues).some((i) => /station skipped/.test(i.message)), "dip 0 is not flagged");
 });
