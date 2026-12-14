@@ -49,12 +49,16 @@ export function clrMatrix(samples, symbols, units) {
 // Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations -> { values (desc), vectors (columns, same order) }
 export function symmetricEigen(A) {
   const n = A.length, a = A.map((r) => r.slice()), v = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
-  for (let sweep = 0; sweep < 100; sweep++) {
+  // TASKS.csv #4925 — converged when the off-diagonal part is small RELATIVE to the matrix (an absolute 1e-22 left a covariance of tiny
+  // log-ratios unrotated: one line in clr space read 50 % / 50 %); a zero matrix is already diagonal
+  let norm = 0;
+  for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) norm += a[p][q] * a[p][q];
+  for (let sweep = 0; sweep < 100 && norm > 0; sweep++) {
     let off = 0;
     for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
-    if (off < 1e-22) break;
+    if (off <= 1e-30 * norm) break;
     for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
-      if (Math.abs(a[p][q]) < 1e-300) continue;
+      if (a[p][q] * a[p][q] <= 1e-36 * norm) continue; // #4925 — negligible beside the matrix, not beside 1
       const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
       const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
       const c = 1 / Math.sqrt(t * t + 1), s = t * c;
