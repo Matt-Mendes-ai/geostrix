@@ -44,7 +44,7 @@ export default function DomainsPanel({ onClose }) {
       if (token !== runNo.current) return;
       if (!sameInputs(asked, latest.current.samples, latest.current.elements)) { setMsg(stale()); return; }
       setResult(r.error ? null : { ...r, asked });
-      setMsg(r.error ? tr("Too few samples with all the chosen elements ({n}); drop an element or choose fewer clusters.", { n: r.n }) : null);
+      setMsg(r.error ? tr("Too few samples with all chosen elements ({n}); drop an element or a cluster.", { n: r.n }) : null);
       if (!r.error) setAt(1);
     } catch (e) { setMsg(e.message); } finally { setBusy(false); }
   };
@@ -75,7 +75,7 @@ export default function DomainsPanel({ onClose }) {
         </div>
         <div>
           <div style={label}>{tr("Elements ({n} of {m})", { n: symbols.length, m: surfaceElements.length })}</div>
-          {coverage.setAside > 0 && coverage.base > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("{n} of {m} samples have a value for half the elements or fewer: the 90 % rule counts the other {k}.", { n: coverage.setAside.toLocaleString(), m: subset.length.toLocaleString(), k: coverage.base.toLocaleString() })}</div>}
+          {coverage.setAside > 0 && coverage.base > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("{n} of {m} samples have half the elements or fewer: the 90 % rule skips them.", { n: coverage.setAside.toLocaleString(), m: subset.length.toLocaleString() })}</div>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 10px", fontSize: "var(--font-size-sm)" }}>
             {surfaceElements.map((e) => <label key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 3, color: usable.includes(e.symbol) ? "var(--color-text)" : "var(--color-text-secondary)" }} title={usable.includes(e.symbol) ? undefined : tr("Missing or below zero in more than 10 % of the samples; those samples would be left out")}><input type="checkbox" disabled={busy} checked={symbols.includes(e.symbol)} onChange={() => toggle(e.symbol)} />{e.symbol}</label>)}
           </div>
@@ -87,6 +87,7 @@ export default function DomainsPanel({ onClose }) {
         {msg && <div role="status" style={{ ...note, color: "var(--color-text)" }}>{msg}</div>}
         {result && (
           <>
+            {result.clusters.length < result.k && <div role="status" style={{ ...note, color: "var(--color-warn-text)" }}>{tr("{n} of {k} domains: too few different compositions.", { n: result.clusters.length, k: result.k })}</div>}
             <div style={note}>{tr("{n} samples on {e} elements ({skipped} left out for a missing element). PC1–PC3 explain {a} / {b} / {c} %.", { n: result.index.length, e: result.symbols.length, skipped: result.skipped, a: result.pca.explained[0].toFixed(0), b: (result.pca.explained[1] || 0).toFixed(0), c: (result.pca.explained[2] || 0).toFixed(0) })}</div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
               <div style={{ flex: "1 1 360px", minWidth: 0 }}>
