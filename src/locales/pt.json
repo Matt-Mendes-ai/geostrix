@@ -8625,7 +8625,6 @@
   "Picked on {name} at Z {z}: set the Z by hand if that is not the elevation you mean.": "Escolhido sobre {name} a Z {z}: defina o Z à mão se não for a cota pretendida.",
   "Picked on the flat reference plane (nothing drawn under the cursor): set the Z by hand.": "Escolhido sobre o plano de referência (nada desenhado sob o cursor): defina o Z à mão.",
   "Pit shell: {model} at {price} {unit} x{rf}, {slope}°{sec}": "Cava conceitual: {model} a {price} {unit} x{rf}, {slope}°{sec}",
-  "From \"{pit}\": {price} {unit}, recovery {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De \"{pit}\": {price} {unit}, recuperação {rec} %, lavra ${mc}/t, processo ${pc}/t, densidade {d}, talude {s}°{sec}.",
   ", {c} m cells": ", células de {c} m",
   "The price was converted to {unit}: {v}.": "O preço foi convertido para {unit}: {v}.",
   "The walls stand {f}–{s}° for a typed {a}°: on {c} m cells the arc pattern cannot draw {a}° exactly, so read the attained angles, and compare runs at the angles it can draw.": "As paredes ficam a {f}–{s}° para {a}° digitados: em células de {c} m o padrão de arcos não desenha {a}° exatos; leia os ângulos obtidos e compare corridas nos ângulos que ele desenha.",
@@ -16744,5 +16743,7 @@
   "pit area \"{name}\"": "área de cava \"{name}\"",
   "No pit area \"{name}\": run Pit shell again.": "Área de cava \"{name}\" não encontrada: execute a Cava matemática de novo.",
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" não está na mesma grade que \"{model}\": nenhum centro de bloco coincide. Estime-o com o mesmo tamanho de célula sobre a mesma área (os mesmos furos ou a mesma caixa) e execute de novo.",
-  "Gone or off the grid: {list}. Run Pit shell again.": "Ausente ou fora da malha: {list}. Execute a Cava matemática de novo."
+  "Gone or off the grid: {list}. Run Pit shell again.": "Ausente ou fora da malha: {list}. Execute a Cava matemática de novo.",
+  "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De \"{pit}\": {price} {unit}, {what} {rec} %, lavra ${mc}/t, processo ${pc}/t, densidade {d}, talude {s}°{sec}.",
+  "mass yield": "rendimento mássico"
 }

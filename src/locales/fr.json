@@ -8625,7 +8625,6 @@
   "Picked on {name} at Z {z}: set the Z by hand if that is not the elevation you mean.": "Pris sur {name} à Z {z} : fixez le Z à la main si ce n'est pas l'altitude voulue.",
   "Picked on the flat reference plane (nothing drawn under the cursor): set the Z by hand.": "Pris sur le plan de référence (rien de dessiné sous le curseur) : fixez le Z à la main.",
   "Pit shell: {model} at {price} {unit} x{rf}, {slope}°{sec}": "Enveloppe de fosse : {model} à {price} {unit} x{rf}, {slope}°{sec}",
-  "From \"{pit}\": {price} {unit}, recovery {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De « {pit} » : {price} {unit}, récupération {rec} %, extraction ${mc}/t, traitement ${pc}/t, densité {d}, pente {s}°{sec}.",
   ", {c} m cells": ", cellules de {c} m",
   "The price was converted to {unit}: {v}.": "Le prix a été converti en {unit} : {v}.",
   "The walls stand {f}–{s}° for a typed {a}°: on {c} m cells the arc pattern cannot draw {a}° exactly, so read the attained angles, and compare runs at the angles it can draw.": "Les parois sont à {f}–{s}° pour {a}° saisis : sur des cellules de {c} m le motif d'arcs ne peut pas tracer {a}° exactement ; lisez les angles obtenus et comparez des passes aux angles qu'il sait tracer.",
@@ -16744,5 +16743,7 @@
   "pit area \"{name}\"": "zone de fosse « {name} »",
   "No pit area \"{name}\": run Pit shell again.": "Zone de fosse « {name} » introuvable : relancez la Coque de fosse.",
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "« {by} » n'est pas sur la même grille que « {model} » : aucun centre de bloc ne coïncide. Estimez-le avec la même taille de cellule sur la même zone (les mêmes sondages ou la même boîte) et relancez.",
-  "Gone or off the grid: {list}. Run Pit shell again.": "Absent ou hors de la grille : {list}. Relancez l’Enveloppe de fosse."
+  "Gone or off the grid: {list}. Run Pit shell again.": "Absent ou hors de la grille : {list}. Relancez l’Enveloppe de fosse.",
+  "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De « {pit} » : {price} {unit}, {what} {rec} %, extraction ${mc}/t, traitement ${pc}/t, densité {d}, pente {s}°{sec}.",
+  "mass yield": "rendement massique"
 }

@@ -67,7 +67,11 @@ export function pitSettingsCells(inputs, currency = null) { // currency: TASKS.c
   const i = inputs || {}, out = {};
   if (currency) out.currency = currency;
   const put = (k, v) => { if (v != null && v !== "" && Number.isFinite(Number(v))) out[k] = Number(v); };
-  put("density_t_m3", i.density); put("waste_density_t_m3", i.wasteDensity); put("recovery_pct", i.recovery); put("price", i.price); if (i.priceUnit) out.price_unit = i.priceUnit;
+  // #4883: a product price is per dry tonne of product whatever the metal picker held, and its recovery field is the mass yield
+  const product = i.priceBasis === "product";
+  if (product) out.price_basis = "product";
+  put("density_t_m3", i.density); put("waste_density_t_m3", i.wasteDensity); put(product ? "mass_yield_pct" : "recovery_pct", i.recovery); put("price", i.price); if (product) out.price_unit = "$/dmt"; else if (i.priceUnit) out.price_unit = i.priceUnit;
+  if (product) { put("reference_grade", i.refGrade); put("premium_per_unit", i.adjPerUnit); }
   put("mining_cost_per_t_rock", i.miningCost); put("processing_cost_per_t_ore", i.processingCost); put("slope_deg", i.slopeDeg); put("typed_cutoff", i.typedCutoff);
   return out;
 }

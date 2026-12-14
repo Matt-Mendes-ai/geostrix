@@ -1,5 +1,5 @@
 // TASKS.csv #4877 — the Pit shell's typed fields, read without a silent default. Pure.
-import { joinAlso, SECTORS } from "./pitShell.js";
+import { joinAlso, SECTORS, priceUnitsFor } from "./pitShell.js";
 
 // an extra metal's recovery: blank is 100 %, a typed number is itself (a typed 0 was priced at 100)
 export const alsoRecovery = (v) => (v == null || v === "" ? 100 : Number(v));
@@ -48,3 +48,6 @@ export function alsoFromParams(params, voxelModels = []) {
   for (const { g, m } of also) if (g.pricing && alsoIds.includes(idOf(m))) alsoPx[idOf(m)] = { price: text(g.pricing.price), priceUnit: g.pricing.priceUnit || "", recovery: text(g.pricing.recovery) };
   return { alsoIds, alsoPx };
 }
+
+// TASKS.csv #4883 (Codex audit 25, GS-235) — what a saved shell's price is per: a product's is per dry metric tonne of it
+export const shellPriceLabel = (inputs, metal, element) => (inputs?.priceBasis === "product" ? "$/dmt" : metal && inputs ? ((priceUnitsFor(metal, element) || []).find(([k]) => k === inputs.priceUnit) || [])[1] || "" : "");

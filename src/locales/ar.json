@@ -8625,7 +8625,6 @@
   "Picked on {name} at Z {z}: set the Z by hand if that is not the elevation you mean.": "التُقط على {name} عند Z {z}: حدد Z يدويًا إن لم يكن هذا المنسوب المقصود.",
   "Picked on the flat reference plane (nothing drawn under the cursor): set the Z by hand.": "التُقط على المستوى المرجعي المسطح (لا شيء مرسوم تحت المؤشر): حدد Z يدويًا.",
   "Pit shell: {model} at {price} {unit} x{rf}, {slope}°{sec}": "غلاف الحفرة: {model} عند {price} {unit} x{rf}، {slope}°{sec}",
-  "From \"{pit}\": {price} {unit}, recovery {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "من \"{pit}\": {price} {unit}، استرداد {rec} %، تعدين ${mc}/طن، معالجة ${pc}/طن، كثافة {d}، ميل {s}°{sec}.",
   ", {c} m cells": "، خلايا {c} م",
   "The price was converted to {unit}: {v}.": "حُوِّل السعر إلى {unit}: {v}.",
   "The walls stand {f}–{s}° for a typed {a}°: on {c} m cells the arc pattern cannot draw {a}° exactly, so read the attained angles, and compare runs at the angles it can draw.": "تقف الجدران عند {f}–{s}° لقيمة مُدخلة {a}°: على خلايا {c} م لا يستطيع نمط الأقواس رسم {a}° بدقة، فاقرأ الزوايا المحققة وقارن التشغيلات عند الزوايا التي يمكنه رسمها.",
@@ -16744,5 +16743,7 @@
   "pit area \"{name}\"": "منطقة الحفرة «{name}»",
   "No pit area \"{name}\": run Pit shell again.": "منطقة الحفرة «{name}» غير موجودة: أعد تشغيل غلاف الحفرة.",
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" ليس على الشبكة نفسها مثل \"{model}\": لا يتطابق أي مركز كتلة. قدِّره بحجم الخلية نفسه على المساحة نفسها (الثقوب نفسها أو الصندوق نفسه) وشغِّل مجددًا.",
-  "Gone or off the grid: {list}. Run Pit shell again.": "مفقود أو خارج الشبكة: {list}. أعد تشغيل غلاف الحفرة."
+  "Gone or off the grid: {list}. Run Pit shell again.": "مفقود أو خارج الشبكة: {list}. أعد تشغيل غلاف الحفرة.",
+  "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "من \"{pit}\": {price} {unit}، {what} {rec} %، تعدين ${mc}/طن، معالجة ${pc}/طن، كثافة {d}، ميل {s}°{sec}.",
+  "mass yield": "المردود الكتلي"
 }

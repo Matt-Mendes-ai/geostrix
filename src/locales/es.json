@@ -8625,7 +8625,6 @@
   "Picked on {name} at Z {z}: set the Z by hand if that is not the elevation you mean.": "Tomado sobre {name} a Z {z}: fije la Z a mano si no es la cota que quiere.",
   "Picked on the flat reference plane (nothing drawn under the cursor): set the Z by hand.": "Tomado sobre el plano de referencia (nada dibujado bajo el cursor): fije la Z a mano.",
   "Pit shell: {model} at {price} {unit} x{rf}, {slope}°{sec}": "Cono de rajo: {model} a {price} {unit} x{rf}, {slope}°{sec}",
-  "From \"{pit}\": {price} {unit}, recovery {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De \"{pit}\": {price} {unit}, recuperación {rec} %, minado ${mc}/t, proceso ${pc}/t, densidad {d}, talud {s}°{sec}.",
   ", {c} m cells": ", celdas de {c} m",
   "The price was converted to {unit}: {v}.": "El precio se convirtió a {unit}: {v}.",
   "The walls stand {f}–{s}° for a typed {a}°: on {c} m cells the arc pattern cannot draw {a}° exactly, so read the attained angles, and compare runs at the angles it can draw.": "Las paredes quedan a {f}–{s}° para un {a}° ingresado: en celdas de {c} m el patrón de arcos no puede dibujar {a}° exactos; lea los ángulos obtenidos y compare corridas en los ángulos que sí dibuja.",
@@ -16744,5 +16743,7 @@
   "pit area \"{name}\"": "área de rajo \"{name}\"",
   "No pit area \"{name}\": run Pit shell again.": "No se encontró el área de rajo \"{name}\": vuelva a ejecutar la Envolvente de rajo.",
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "«{by}» no está en la misma grilla que «{model}»: ningún centro de bloque coincide. Estímelo con el mismo tamaño de celda sobre la misma área (los mismos sondajes o la misma caja) y vuelva a ejecutar.",
-  "Gone or off the grid: {list}. Run Pit shell again.": "Falta o está fuera de la malla: {list}. Vuelva a ejecutar la Envolvente de rajo."
+  "Gone or off the grid: {list}. Run Pit shell again.": "Falta o está fuera de la malla: {list}. Vuelva a ejecutar la Envolvente de rajo.",
+  "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De \"{pit}\": {price} {unit}, {what} {rec} %, minado ${mc}/t, proceso ${pc}/t, densidad {d}, talud {s}°{sec}.",
+  "mass yield": "rendimiento en masa"
 }

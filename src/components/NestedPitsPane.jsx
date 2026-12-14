@@ -15,9 +15,9 @@ import { runPitSeriesAsync } from "../lib/pitSeriesClient.js";
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
 import { categoricalModels } from "../lib/geologyForward.js";
 import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
-import { PRICE_UNITS, pitMetalOf, elementOfModel, priceUnitsFor, metalAmountText, wallAngles, gradeUnitText /* #3326 */, pitSettingsCells /* #3799 */ } from "../lib/pitShell.js"; // priceUnitsFor / metalAmountText: TASKS.csv #2434; wallAngles: #2433
+import { PRICE_UNITS, pitMetalOf, elementOfModel, metalAmountText, wallAngles, gradeUnitText /* #3326 */, pitSettingsCells /* #3799 */ } from "../lib/pitShell.js"; // priceUnitsFor / metalAmountText: TASKS.csv #2434; wallAngles: #2433
 import { clipToRing, ringWithWaste, savedPitArea } from "../lib/pitArea.js"; // TASKS.csv #4874
-import { seriesModels } from "../lib/pitForm.js"; // TASKS.csv #4879
+import { seriesModels, shellPriceLabel } from "../lib/pitForm.js"; // TASKS.csv #4879, #4883
 import { slopeName } from "../lib/pitWalls.js"; // TASKS.csv #2433
 import { valueUnit } from "../lib/blockModelExport.js";
 import { toExportCsv, crsCell } from "../lib/tabular.js";
@@ -88,7 +88,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
   const unit = inputs ? (model && valueUnit(model)) || inputs.unit || lastPit?.params?.gradeUnit || "" : "";
   const element = elementOfModel(model);
   const metal = unit ? pitMetalOf(unit, element) : null;
-  const priceLabel = metal && inputs ? ((priceUnitsFor(metal, element) || []).find(([k]) => k === inputs.priceUnit) || [])[1] || "" : "";
+  const priceLabel = shellPriceLabel(inputs, metal, element);
   // TASKS.csv #1917 — the shell's by-product model, for the series; gone from the project: the series cannot run as the shell did
   // TASKS.csv #3084 — the shell's other grades (#2995: params.otherGrades), by the same models (a model gone: left out)
   const { also: alsoPairs, penalty: penaltyModels, lost } = useMemo(() => seriesModels(lastPit?.params, voxelModels, model), [lastPit, voxelModels, model]); // #4879: a priced or penalty model that is gone or off the grid stops the series
@@ -165,7 +165,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
         {/* TASKS.csv #4070 part 3 (Matt's layout C): the revenue factors as the one question, Run the series as the one gold primary, the shells in Result, the rates and the pit's inputs in Fine-tune */}
         <StepPane id="nested" label={tr("Nested pits")}
           top={<>
-        <div style={{ ...note, marginTop: 4 }}>{tr("From \"{pit}\": {price} {unit}, recovery {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.", { pit: String(lastPit.name).replace(/^Pit shell: /, ""), price: inputs.price, unit: priceLabel, rec: inputs.recovery, mc: inputs.miningCost, pc: inputs.processingCost, d: inputs.wasteDensity > 0 ? tr("{o} ore, {w} waste", { o: inputs.density, w: inputs.wasteDensity }) : inputs.density /* #2437 */, s: inputs.slopeDeg, sec: inputs.sectorSlopes ? tr(" (by sector)") : "" })}</div>{/* sec: #1897 */}
+        <div style={{ ...note, marginTop: 4 }}>{tr("From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.", { what: inputs.priceBasis === "product" ? tr("mass yield") : tr("recovery"), pit: String(lastPit.name).replace(/^Pit shell: /, ""), price: inputs.price, unit: priceLabel, rec: inputs.recovery, mc: inputs.miningCost, pc: inputs.processingCost, d: inputs.wasteDensity > 0 ? tr("{o} ore, {w} waste", { o: inputs.density, w: inputs.wasteDensity }) : inputs.density /* #2437 */, s: inputs.slopeDeg, sec: inputs.sectorSlopes ? tr(" (by sector)") : "" })}</div>{/* sec: #1897 */}
         {(inputs.typedCutoff > 0 || inputs.limitM != null || inputs.size > 0 || ring) && <div style={note}>{tr("The series keeps the shell's {list}.", { list: [inputs.typedCutoff > 0 ? tr("typed cut-off of {c} {u}", { c: inputs.typedCutoff, u: unit ? gradeUnitText(unit, element) + (element ? ` ${element}` : "") : "" }) : null, inputs.limitM != null ? tr("limit (keep within {m} m of the model)", { m: inputs.limitM }) : null, inputs.size > 0 ? tr("{s} m pit blocks", { s: inputs.size }) : null, ring ? tr("pit area \"{name}\"", { name: area.name }) : null].filter(Boolean).join(", ") })}</div>}{/* #3326 */}
         {inputs.by && !byMissing && <div style={note}>{tr("By-product: {el} at {price} {unit}, recovery {rec} %.", { el: byEl, price: inputs.by.price, unit: byPriceLabel, rec: inputs.by.recovery })}</div>}{/* #1917 */}
         {areaMissing && <div style={warn}>{tr("No pit area \"{name}\": run Pit shell again.", { name: area.name })}</div>}{/* #4874 */}
