@@ -281,10 +281,12 @@ def invert_batch(sv, d, sd, thick, m_ref=None, alpha=ALPHA, max_iter=15, smooth=
                 return fr
         return floor_any  # the half-space search's grid rows take one floor
 
-    def F(mm, jac=False, rows=None, gg=None):
+    def F(mm, jac=False, rows=None, gg=None, search=False):
         kw = {}
         if per_station:
             kw["rows"] = rows
+            if search:
+                kw["search"] = True  # TASKS.csv #4958
             if K and gg is not None:
                 kw["geo"] = {name: gg[:, k] for k, name in enumerate(keys)}
         if not jac:
@@ -310,7 +312,7 @@ def invert_batch(sv, d, sd, thick, m_ref=None, alpha=ALPHA, max_iter=15, smooth=
         return p, Jm, np.concatenate([Jm, Jg], axis=2)
 
     grid = np.linspace(-4.0, 0.5, 46)
-    gp = F(np.repeat(grid[:, None], N, 1))  # the best half-space (as N equal layers)
+    gp = F(np.repeat(grid[:, None], N, 1), search=True)  # the best half-space (as N equal layers)
     hs = grid[np.argmin((((gp[None, :, :] - dd[:, None, :]) * w[:, None, :]) ** 2).sum(-1), axis=1)]
     m = np.repeat(hs[:, None], N, 1)
     ref = m.copy() if m_ref is None else np.where(np.isfinite(m_ref), m_ref, m)

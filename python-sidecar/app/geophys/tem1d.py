@@ -372,7 +372,7 @@ class TemSurvey:
         self.moments = [{"gates": np.asarray(m["gates"], float), "widths": None if m.get("widths") is None else np.asarray(m["widths"], float),
                          "waveform": m.get("waveform"), "baseFreq": m.get("baseFreq")} for m in ms]
 
-    def forward_fn(self, m, thick, jac=False, rows=None, geo=None):
+    def forward_fn(self, m, thick, jac=False, rows=None, geo=None, search=False):
         cond = 10.0 ** np.atleast_2d(np.asarray(m, float))
         system = self.system
         for key in ("h", "rz", "tilt", "rx"):  # rx: TASKS.csv #4140
@@ -382,9 +382,9 @@ class TemSurvey:
             v = np.atleast_1d(np.asarray(system.get(key, 0.0), float))
             if len(v) > 1 and rows is not None:
                 system = {**system, key: v[rows]}  # TASKS.csv #1987: the line search's stations (a subset of the batch)
-            elif len(v) > 1 and len(v) != len(cond):
+            elif len(v) > 1 and (search or len(v) != len(cond)):
                 # step 3 — the stations' own heights, but not one model a station (em1d.invert_batch's half-space search: a grid of 46 models):
-                # the mean, for that starting guess only
+                # the mean, for that starting guess only. TASKS.csv #4958: said by `search`, not guessed from the count (46 stations matched it)
                 system = {**system, key: float(v.mean())}
         outs = [forward(cond, thick, system, mo["gates"], mo["widths"], mo["waveform"], jac=jac, base_freq=mo["baseFreq"]) for mo in self.moments]
         # TASKS.csv #3502 — the frame's tilt: the transmitter and the receiver coil tilt together, which scales the reading by cos(pitch) cos(roll)

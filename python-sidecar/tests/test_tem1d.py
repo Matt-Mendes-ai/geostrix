@@ -631,7 +631,32 @@ def check_rx_offset_4140():
     print("  request validation: rxOffset with geom 'loop' passes; a short, a negative and a non-loop one are refused")
 
 
+def check_start_search_4958():
+    """TASKS.csv #4958: the starting half-space search gives every candidate the same geometry, whatever the number of stations (at 46 stations,
+    the number of candidates, each got another station's height)"""
+    seen = []
+    from app.geophys.em1d import invert_batch
+    real = tem1d.forward
+
+    def fake(cond, thick, system, gates, widths=None, waveform=None, jac=False, base_freq=None):
+        seen.append((len(cond), np.atleast_1d(np.asarray(system["h"], float)).copy()))
+        p = np.repeat(cond.mean(1)[:, None], len(gates), 1)
+        return (p, np.zeros((len(cond), len(gates), cond.shape[1]))) if jac else p
+
+    tem1d.forward = fake
+    try:
+        for S in (45, 46, 47):
+            seen.clear()
+            sv = tem1d.TemSurvey({"geom": "vmd", "r": 13.0, "h": np.arange(1.0, S + 1)}, gates=T[:4])
+            invert_batch(sv, np.full((S, 4), 1e-3), np.full((S, 4), 1e-4), np.array([10.0, 20.0]), max_iter=1)
+            n, h = seen[0]
+            assert n == 46 and np.all(h == h[0]), f"{S} stations: the search's candidates had heights {h[:3]}..."
+    finally:
+        tem1d.forward = real
+
+
 if __name__ == "__main__":
+    check_start_search_4958()
     check_rx_offset_4140()
     check_bfield_4132()
     check_half_space()
