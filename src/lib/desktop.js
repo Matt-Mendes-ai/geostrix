@@ -735,9 +735,10 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
   const start = await startSidecarJob(kind, request);
   if (!start.ok) return { ok: false, error: start.status === 400 && /jobKind/i.test(start.error || "") ? tr("This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.") : start.error };
   const id = start.data.id;
+  const stopped = () => ({ ok: false, cancelled: true, error: tr("Cancelled.") });
   let misses = 0;
   for (;;) {
-    if (signal?.aborted) { await sidecarCancelJob(id); return { ok: false, cancelled: true, error: tr("Cancelled.") }; }
+    if (signal?.aborted) { await sidecarCancelJob(id); return stopped(); }
     await pollWait(signal);
     if (signal?.aborted) continue;
     const st = await sidecarJobStatus(id);
@@ -750,11 +751,11 @@ async function runSidecarJobKind(kind, request, { signal = null, onProgress = nu
     misses = 0;
     if (st.data.progress) onProgress?.(st.data.progress);
     if (st.data.state === "done") break;
-    if (st.data.state === "cancelled") return { ok: false, cancelled: true, error: tr("Cancelled.") };
+    if (st.data.state === "cancelled") return stopped();
     if (st.data.state === "failed") return { ok: false, error: st.data.error || tr("The job failed.") };
   }
   const r = await sidecarJobResult(id);
-  return signal?.aborted ? { ok: false, cancelled: true, error: tr("Cancelled.") } : r; // #4653
+  return signal?.aborted ? stopped() : r; // #4653
 }
 
 export async function pythonHealth() {
