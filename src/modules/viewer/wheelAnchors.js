@@ -15,12 +15,26 @@ export function wheelAnchors(traces, visible, cap = WHEEL_ANCHOR_CAP) {
   const shown = (traces || []).filter((t) => t?.pts?.length && visible?.[t.hole_id] !== false);
   let total = 0;
   for (const t of shown) total += t.pts.length;
-  const stride = Math.max(1, Math.ceil(total / cap)), out = new Float32Array(Math.ceil(total / stride) * 3 + 6);
+  const out = new Float32Array(Math.min(total, cap) * 3);
   let n = 0;
-  for (const t of shown) {
-    const p = t.pts;
-    for (let i = 0; i < p.length; i += stride) { out[n++] = p[i].x; out[n++] = p[i].y; out[n++] = p[i].z; }
-    const l = p[p.length - 1]; if ((p.length - 1) % stride) { out[n++] = l.x; out[n++] = l.y; out[n++] = l.z; } // the end of the hole is kept
+  const put = (p) => { out[n++] = p.x; out[n++] = p.y; out[n++] = p.z; };
+  if (total <= cap) { for (const t of shown) t.pts.forEach(put); return out; }
+  // TASKS.csv #4777 — one sample spread over every shown point, the stride carried from hole to hole. First the outermost points (the scene's
+  // size is read from this sample), then each hole's end too while the holes are few enough.
+  let x0, x1, y0, y1, z0, z1; x0 = x1 = y0 = y1 = z0 = z1 = shown[0].pts[0];
+  for (const t of shown) for (const p of t.pts) {
+    if (p.x < x0.x) x0 = p; else if (p.x > x1.x) x1 = p;
+    if (p.y < y0.y) y0 = p; else if (p.y > y1.y) y1 = p;
+    if (p.z < z0.z) z0 = p; else if (p.z > z1.z) z1 = p;
+  }
+  [x0, x1, y0, y1, z0, z1].forEach(put);
+  const ends = shown.length <= cap / 2 ? shown.length : 0, k = cap - 6 - ends, step = total / k;
+  let j = 0, base = 0;
+  for (const { pts } of shown) {
+    let last = -1;
+    while (j < k && j * step < base + pts.length) { last = Math.floor(j++ * step) - base; put(pts[last]); }
+    if (ends && last !== pts.length - 1) put(pts[pts.length - 1]);
+    base += pts.length;
   }
   return out.subarray(0, n);
 }
