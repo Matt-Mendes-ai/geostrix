@@ -70,6 +70,10 @@ function subsample(points, maxPoints) {
 // was never measured. Downhole pairs are cheap (only pairs within one hole), so they are taken over ALL composites; when
 // even that is too many pairs, WHOLE holes are kept (a seeded choice, the same every run) up to the pair budget, so the
 // kept holes still carry every short lag. Returns { groups: [points of one hole], holesUsed, holesTotal, subsampled }.
+// TASKS.csv #4860 (Codex audit 23, GS-213) — the first hole was kept whatever its size: one 10,000-composite hole (49,995,000 pairs) went whole into
+// the pair loop over the 20 million budget. A hole longer than the whole budget is now cut into consecutive runs down the hole whose pairs fit
+// what is left (a group per run: pairs stay within a run, so a cut loses only the few short pairs across it). holesSplit counts such holes,
+// pairsLeftOut the pairs not taken, and subsampled is whether any were.
 export const DOWNHOLE_PAIR_BUDGET = 20e6;
 export function downholeGroups(points, maxPairs = DOWNHOLE_PAIR_BUDGET, seed = 1) {
   const byHole = new Map();
@@ -77,13 +81,24 @@ export function downholeGroups(points, maxPairs = DOWNHOLE_PAIR_BUDGET, seed = 1
   const groups = [...byHole.values()];
   const pairsOf = (g) => (g.length * (g.length - 1)) / 2;
   let total = 0; for (const g of groups) total += pairsOf(g);
-  if (total <= maxPairs) return { groups, holesUsed: groups.length, holesTotal: groups.length, subsampled: false };
+  if (total <= maxPairs) return { groups, holesUsed: groups.length, holesTotal: groups.length, holesSplit: 0, pairsLeftOut: 0, subsampled: false };
   const order = Uint32Array.from(groups, (_, i) => i);
   let s = seed >>> 0 || 1;
   for (let i = 0; i < order.length - 1; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; const j = i + (s % (order.length - i)); const t = order[i]; order[i] = order[j]; order[j] = t; }
-  const kept = []; let used = 0;
-  for (const i of order) { const g = groups[i]; if (used + pairsOf(g) > maxPairs && kept.length) continue; kept.push(g); used += pairsOf(g); }
-  return { groups: kept, holesUsed: kept.length, holesTotal: groups.length, subsampled: true };
+  const kept = []; let used = 0, holesUsed = 0, holesSplit = 0;
+  const pairsIn = (gs) => gs.reduce((s, g) => s + pairsOf(g), 0);
+  const downKey = (p) => (Number.isFinite(Number(p.from)) && p.from !== null && p.from !== "" ? Number(p.from) : -p.z); // down the hole: from, else depth
+  for (const i of order) {
+    const g = groups[i], p = pairsOf(g), rem = maxPairs - used;
+    if (p <= rem) { kept.push(g); used += p; holesUsed++; continue; }
+    if (p <= maxPairs || rem < g.length) continue; // a whole hole that fits a budget of its own waits for another run's choice
+    const run = g.slice().sort((a, b) => downKey(a) - downKey(b)); // #4860 — in runs down the hole
+    const cut = (k) => { const out = [], size = Math.ceil(run.length / k); for (let a = 0; a < run.length; a += size) out.push(run.slice(a, a + size)); return out; };
+    let k = Math.ceil(p / rem), runs = cut(k);
+    while (pairsIn(runs) > rem) runs = cut(++k);
+    kept.push(...runs); used += pairsIn(runs); holesUsed++; holesSplit++;
+  }
+  return { groups: kept, holesUsed, holesTotal: groups.length, holesSplit, pairsLeftOut: total - used, subsampled: total - used > 0 };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -323,7 +338,7 @@ export function experimentalVariogram(points, opts = {}) {
   const firstPairLag = bins.find((b) => b.nPairs > 0)?.h ?? null;
   return {
     bins, nPairsUsed, nPoints: n, mean, variance, subsampled, firstPairLag, estimator, // estimator: #1996
-    holesUsed: dh ? dh.holesUsed : null, holesTotal: dh ? dh.holesTotal : null,
+    holesUsed: dh ? dh.holesUsed : null, holesTotal: dh ? dh.holesTotal : null, holesSplit: dh ? dh.holesSplit : null, // #4860
     // Journel & Huijbregts' standard caution, surfaced rather than assumed: a lag with fewer than ~30
     // pairs is not a measurement, and a variogram should not be interpreted past about half the
     // field's extent. maxReliableLag is the largest lag that clears the 30-pair bar contiguously.

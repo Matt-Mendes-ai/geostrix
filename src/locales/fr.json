@@ -16670,5 +16670,6 @@
   " A layer-cake fault cannot offset a fault; ignored: {list}.": " Une faille du modèle en couches ne peut pas décaler une autre faille ; ignoré : {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "SCR inconnu « {name} » : indiquez le SCR source.",
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientation(s) contradictoire(s) écartée(s) ({labels})",
-  "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides."
+  "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides.",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} sondages sur {total} pour le calcul des paires ; les longs sondages en tronçons)"
 }

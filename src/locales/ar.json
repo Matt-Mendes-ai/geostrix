@@ -16670,5 +16670,6 @@
   " A layer-cake fault cannot offset a fault; ignored: {list}.": " لا يستطيع صدع النموذج الطبقي إزاحة صدع آخر؛ تم التجاهل: {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "نظام إحداثيات غير معروف \"{name}\": حدّد نظام الإحداثيات المصدر.",
   "{n} clashing orientation(s) dropped ({labels})": "استُبعد {n} اتجاه متعارض ({labels})",
-  "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً."
+  "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً.",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} من {total} ثقباً لحساب الأزواج، والثقوب الطويلة على مقاطع)"
 }

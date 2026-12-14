@@ -16670,5 +16670,6 @@
   " A layer-cake fault cannot offset a fault; ignored: {list}.": " Una falla del modelo en capas no puede desplazar otra falla; se ignora: {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "CRS desconocido \"{name}\": indique el CRS de origen.",
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})",
-  "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas."
+  "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas.",
+  " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} de {total} sondajes para el cálculo de pares; los sondajes largos, en tramos)"
 }
