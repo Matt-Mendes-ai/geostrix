@@ -42,7 +42,7 @@ import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx";
 import DrillPlanElement, { drillPlanDrawing } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
-import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
+import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -2427,13 +2427,13 @@ function UtmGridOverlay({ el, crs = "" }) {
   const step = legibleGridStep(el.utmGridStep > 0 ? el.utmGridStep : niceGridStep(Math.max(eMax - eMin, nMax - nMin)), m).step; // #1488 — never closer than 10 mm on paper
   const clip = (nx, ny, c) => clipLineToFrame(nx, ny, c, W, H); // #4763 — a line clipped to the frame (page px, centred)
   const lines = [];
-  for (let e = Math.ceil(eMin / step) * step; e <= eMax; e += step) {
+  for (const e of gridValues(eMin, eMax, step)) { // #4764 — k·step, labelled to the step's decimals
     const seg = clip(cb, -sb, (e - E0) / m); // E = e  <=>  u cb - v sb = (e - E0)/m
-    if (seg) lines.push({ key: `e${e}`, seg, label: `${Math.round(e).toLocaleString()} E` });
+    if (seg) lines.push({ key: `e${e}`, seg, label: `${gridLabel(e, step)} E` });
   }
-  for (let n = Math.ceil(nMin / step) * step; n <= nMax; n += step) {
+  for (const n of gridValues(nMin, nMax, step)) {
     const seg = clip(-sb, -cb, (n - N0) / m); // N = n  <=>  -(u sb + v cb) = (n - N0)/m
-    if (seg) lines.push({ key: `n${n}`, seg, label: `${Math.round(n).toLocaleString()} N` });
+    if (seg) lines.push({ key: `n${n}`, seg, label: `${gridLabel(n, step)} N` });
   }
   const toPx = ([u, v]) => [u + W / 2, v + H / 2];
   // #1488 — a label that would print over another (or over the grid's own note, bottom left) is left off; its line stays

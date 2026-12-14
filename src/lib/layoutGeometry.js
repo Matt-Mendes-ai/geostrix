@@ -122,6 +122,23 @@ export function legibleGridStep(step, mPerPx, minMm = MIN_GRID_MM) {
   const mag = 10 ** Math.floor(Math.log10(min));
   return { step: [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= min * (1 - 1e-9)), bumped: true, mm };
 }
+// TASKS.csv #4764 — grid labels were rounded to whole metres ('-0, -0, 0, 0, 0' on a 0.2 m grid). The decimals come from the step,
+// one rule for both axes, and a value that rounds to zero prints '0' (never '-0'). gridValues: the grid's line values k·step in
+// [lo, hi] (a running sum of 0.2 drifts off the grid and can drop the last line).
+export function gridDecimals(step) {
+  for (let d = 0; d < 6; d++) { const s = Math.abs(step) * 10 ** d; if (Math.abs(s - Math.round(s)) < 1e-6 * Math.max(1, s)) return d; }
+  return 6;
+}
+export function gridLabel(value, step, locale) {
+  const d = gridDecimals(step), r = Math.round(value * 10 ** d) / 10 ** d;
+  return (r === 0 ? 0 : r).toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+export function gridValues(lo, hi, step) {
+  if (!(step > 0) || !Number.isFinite(lo) || !Number.isFinite(hi)) return [];
+  const out = [];
+  for (let k = Math.ceil(lo / step - 1e-9), last = Math.floor(hi / step + 1e-9); k <= last; k++) out.push(k * step);
+  return out;
+}
 // TASKS.csv #4763 — the grid line {p : nx u + ny v = c} (page px from the frame's centre, u right, v down) clipped to a W x H frame:
 // its two end points, or null when it misses the frame or only touches a corner. A line through a corner meets two edges there, so
 // the hits are deduplicated and the farthest pair kept (taking the first and last hit lost a whole diagonal line at 45°).
