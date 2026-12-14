@@ -431,7 +431,8 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
           </button>
           {bodyMsg && (bodyMsg.failed.length > 0 || bodyMsg.gapFilled) && <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginTop: 4, color: bodyMsg.failed.length ? "var(--color-danger-fg)" : "var(--color-text-muted)" }}>{/* #2569 — kept in the pane */}
             {bodyMsg.failed.length > 0 && tr("{k} polygon(s) could not be built: {list}", { k: bodyMsg.failed.length, list: bodyMsg.failed.slice(0, 3).join(" ") })}
-            {bodyMsg.gapFilled && <div style={{ color: "var(--color-text-muted)" }}>{tr("{k} of {n} outline point(s) fell in gaps of the terrain and took the ground of the nearest point that has some.", bodyMsg.gapFilled)}</div>}
+            {bodyMsg.gapFilled?.k > 0 && <div style={{ color: "var(--color-text-muted)" }}>{tr("{k} of {n} outline point(s) fell in terrain gaps and took the nearest outline ground.", bodyMsg.gapFilled)}</div>}
+            {bodyMsg.gapFilled?.inside > 0 && <div style={{ color: "var(--color-text-muted)" }}>{tr("{k} of {n} point(s) inside had no terrain and took the lowest outline ground.", { k: bodyMsg.gapFilled.inside, n: bodyMsg.gapFilled.of })}</div>}{/* #4843 */}
           </div>}
         </>)}
       </div>

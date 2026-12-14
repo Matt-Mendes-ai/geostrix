@@ -194,7 +194,7 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
     const ok = topZ.map((z, i) => (Number.isFinite(z) ? i : -1)).filter((i) => i >= 0), n = topZ.length;
     if (!ok.length) throw new Error(tr("No part of this polygon has terrain under it. Load a terrain that covers it (Maps > Terrain)."));
     const src = topZ.slice();
-    for (let i = 0; i < n; i++) { if (Number.isFinite(src[i])) continue; let best = ok[0], bd = Infinity; for (const j of ok) { const d = Math.min(Math.abs(i - j), n - Math.abs(i - j)); if (d < bd) { bd = d; best = j; } } topZ[i] = src[best]; filledTop++; }
+    for (let i = 0; i < n; i++) { if (Number.isFinite(src[i])) continue; let best = ok[0], bd = Infinity; for (const j of ok) { const d = Math.min(Math.abs(i - j), n - Math.abs(i - j)); if (d < bd) { bd = d; best = j; } } topZ[i] = src[best]; } // counted on the cap (#4843)
   }
   // top cap: earcut of the outline, then uniform midpoint subdivision until edges are about `step` (capped), every
   // vertex on the ground; the outline's subdivided points become the walls' top edge
@@ -226,7 +226,14 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   // at 400 m (depth 100) with 183 roof vertices below it, and the roof reported as 500-500 m. The whole roof is sampled first; the base is depthM
   // below its lowest point, and the reported range is the roof as built.
   const roofZ = P.map(([x, y]) => groundAt(x, y));
-  for (let i = 0; i < roofZ.length; i++) if (!Number.isFinite(roofZ[i])) roofZ[i] = arrMin(topZ); // a point in a gap or just off a terrain edge, as before
+  // TASKS.csv #4843 (Codex audit 22, GS-201) — gaps INSIDE the outline took the lowest outline ground unsaid (only outline points were counted), and
+  // an outline point in a gap was built at that lowest ground, not the nearest outline ground the notice names. Each cap point is counted where it
+  // is: on the outline (its filled ground; between two outline points, the line between theirs) or inside (the lowest outline ground, as before).
+  const onRing = new Set(topRing);
+  let filledInside = 0;
+  for (let i = 0; i < n; i++) if (!Number.isFinite(roofZ[i])) { roofZ[i] = topZ[i]; filledTop++; }
+  chains.forEach((ch, e) => { for (let j = 1; j < ch.length - 1; j++) if (!Number.isFinite(roofZ[ch[j]])) { roofZ[ch[j]] = topZ[e] + ((topZ[(e + 1) % n] - topZ[e]) * j) / (ch.length - 1); filledTop++; } });
+  for (let i = n; i < roofZ.length; i++) if (!onRing.has(i) && !Number.isFinite(roofZ[i])) { roofZ[i] = arrMin(topZ); filledInside++; }
   const roofMin = arrMin(roofZ);
   let baseZ = roofMin - Math.max(1, depthM), pinchedAtM = null;
 
@@ -355,5 +362,5 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   // readings' strike is not measured end to end) x sin(dip), on level ground
   let sheetThicknessM = null, sheetWidthM = null;
   if (sheet) { sheetWidthM = chordWidth(r, sheet.dipDir); sheetThicknessM = sheetWidthM * Math.sin((sheet.dip * Math.PI) / 180); }
-  return { sheetThicknessM, sheetWidthM, filledTop, topPoints: topZ.length /* #2569 */, positions, indices, topZ: [roofMin, arrMax(roofZ)] /* #4834 — the roof as built */, baseZ, wallOffsetM: [arrMin(offs), arrMax(offs)], planAreaM2: area2(r), baseCorners: simplifiedTo, corners: nc, pinchedAtM, wallDipDeg: [dMin, dMax] };
+  return { sheetThicknessM, sheetWidthM, filledTop, topPoints: m /* #2569; #4843 — every outline point of the cap */, filledInside, insidePoints: nTop - m /* #4843 */, positions, indices, topZ: [roofMin, arrMax(roofZ)] /* #4834 — the roof as built */, baseZ, wallOffsetM: [arrMin(offs), arrMax(offs)], planAreaM2: area2(r), baseCorners: simplifiedTo, corners: nc, pinchedAtM, wallDipDeg: [dMin, dMax] };
 }
