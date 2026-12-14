@@ -4391,6 +4391,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const mat = new THREE.MeshLambertMaterial({
         color: hasSpread ? 0xffffff : (s.color ?? 0xc8a24a), vertexColors: hasSpread || !!shade, side: THREE.DoubleSide,
         transparent: true, opacity: s.opacity ?? 0.75,
+        polygonOffset: !!s.params?.frame?.startsWith("depth below the terrain"), polygonOffsetFactor: -2, polygonOffsetUnits: -2, // #4701
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.visible = s.visible !== false;

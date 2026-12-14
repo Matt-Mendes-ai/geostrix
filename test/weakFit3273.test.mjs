@@ -56,7 +56,7 @@ test("wiring: the dialog asks, the Variogram tool sends, semivariances with thei
   assert.match(m, /tr\("From the Variogram tool: \{how\}\."/);
   const v = src("components/VariogramModal.jsx");
   assert.match(v, /sendVariogramToEstimation\(result\.projectKey, \{ symbol, model: result\.fit\.model, nugget: result\.fit\.nugget, sill: result\.fit\.sill, range: result\.fit\.range, from: how \}\);/);
-  assert.match(v, /result\.fit && result\.transform === "none" && \(/);
+  assert.match(v, /result\.fit && result\.fit\.range > 0 && result\.transform === "none" && \(/);
   assert.match(v, /<Stat label=\{tr\("Sill"\)\} value=\{semi\(result\.fit\.sill\)\} \/>/);
   // a Downhole-only model sends a range measured along the holes: said when it is sent (found live: 4.7 m on holes 23 m apart)
   assert.match(v, /setSentToEst\(\{ symbol, how, downhole: result\.holeMode === "downhole", range: result\.fit\.range \}\)/);

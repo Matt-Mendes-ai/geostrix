@@ -22,7 +22,7 @@ import { ersDataOf, rasterFileSet } from "./rasterSideFiles.js"; // rasterFileSe
 import { isGridDemName, rowsDemTile, rowsNodeBbox } from "./gridDemTile.js"; // TASKS.csv #4151 — a .grd / .gxf / .ers as the terrain
 import { sideFileCrs } from "./geosoftXml.js"; // sideFileCrs: #4277
 import GeoTIFF, { fromArrayBuffer } from "geotiff"; // GeoTIFF.fromSource: #1351
-import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
+import { writeGeoTiff, freeNoData } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { f32ToB64, b64ToF32 } from "./inversion.js"; // TASKS.csv #326 — compact grid values
 import { getProj4Def, getProj4DefSync, reprojectXY, isGeographicCrs, isMetricProjectedEpsg, nadCsrsNote } from "./reproject.js"; // nadCsrsNote: #4159
 import { reprojectGrid, reprojectImageRGBA, bilinearSample, guessEpsgFromPrjWkt } from "./reprojectMore.js"; // TASKS.csv #3590 // isGeographicCrs: #1862; isMetricProjectedEpsg: #2127
@@ -273,6 +273,15 @@ export function worldFileBbox(w, width, height) {
   const x0 = w.c - w.a / 2, y0 = w.f - w.e / 2, x1 = x0 + w.a * width, y1 = y0 + w.e * height;
   return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
 }
+// TASKS.csv #4734 — a world file (or a ModelTransformation) may run its columns east to west or its rows south to north. The extent
+// is sorted and the picture draws row 0 north, column 0 west, so the bands are turned north-up as they are read.
+function turnBands(bands, w, h, { flipX, flipY }) {
+  for (const a of bands) {
+    if (flipX) for (let y = 0; y < h; y++) a.subarray(y * w, (y + 1) * w).reverse();
+    if (flipY) for (let y = 0; y < h >> 1; y++) { const i = y * w, k = (h - 1 - y) * w, row = a.slice(i, i + w); a.copyWithin(i, k, k + w); a.set(row, k); }
+  }
+  return bands;
+}
 // TASKS.csv #1855 — any TIFF geotiff.js reads (RGB, palette, grey, YCbCr...) as an RGBA canvas for the Georeferencer, which
 // had refused TIFFs ("browsers can't decode plain TIFF") the GeoTIFF import decodes. Kept to maxSide on the long side.
 export async function decodeTiffImage(file, maxSide = FULL_DETAIL_SIZE) {
@@ -344,14 +353,17 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData0 = nd; } catch (_) { /* not all files have it */ }
   const isNoData0 = (v) => noData0 !== null && v === noData0;
   const sel = samples ? { samples } : {}; // #807
+  const m = placedBy ? null : tiffTag(image, "ModelTransformation"); // #4734
+  const turn = { flipX: (placedBy ? worldFile.a : m?.[0]) < 0, flipY: (placedBy ? worldFile.e : m?.[5]) > 0 };
+  const readBands = async (opts) => { const b = await readRastersCapped(tiff, image, opts, `"${file.name}"`); return turn.flipX || turn.flipY ? turnBands(b, opts.width, opts.height, turn) : b; };
   // TASKS.csv #1351 — a single-band file too big to decode whole is read ONCE, at the value grid's size (the mean per cell), and the
   // texture shrunk from that: two streamed passes over a 226-million-value DTM would cost twice the ~20 s
   const oneBand = !bandFn && !samples && (image.getSamplesPerPixel() || 1) === 1;
   const streamOnce = oneBand && srcW * srcH > MAX_DECODE_SAMPLES;
   const pre = srcW * srcH <= 16_000_000 ? 1 : Math.max(srcW, srcH) / 4096;
   const rw = Math.max(1, Math.round(srcW / pre)), rh = Math.max(1, Math.round(srcH / pre));
-  const gridRead = streamOnce ? await readRastersCapped(tiff, image, { width: rw, height: rh, resampleMethod: "bilinear" }, `"${file.name}"`) : null;
-  const read0 = gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readRastersCapped(tiff, image, { width: outW, height: outH, ...sel }, `"${file.name}"`); // #561
+  const gridRead = streamOnce ? await readBands({ width: rw, height: rh, resampleMethod: "bilinear" }) : null;
+  const read0 = gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
   const sourceBands = read0.length;
   const rasters = bandFn ? [bandFn(read0, isNoData0)] : read0; // #783
   const bandCount = rasters.length;
@@ -408,7 +420,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   if (bandCount === 1) {
     // Full resolution when it fits in ~64 MB of float32 (then BLOCK-AVERAGED by makeValueGrid); a larger
     // file is first read at 4096 on its longest side by geotiff's own resampling (nearest), then averaged.
-    const [band] = gridRead ? gridRead : rw === outW && rh === outH ? rasters : await (async () => { const r = await readRastersCapped(tiff, image, { width: rw, height: rh, ...sel }, `"${file.name}"`); return bandFn ? [bandFn(r, isNoData0)] : r; })(); // #561; bandFn: #783
+    const [band] = gridRead ? gridRead : rw === outW && rh === outH ? rasters : await (async () => { const r = await readBands({ width: rw, height: rh, ...sel }); return bandFn ? [bandFn(r, isNoData0)] : r; })(); // #561; bandFn: #783
     const pw = (bbox[2] - bbox[0]) / rw, ph = (bbox[3] - bbox[1]) / rh; // pixel-area file: values sit at pixel centres
     grid = makeValueGrid(band, rw, rh, bbox[0] + pw / 2, bbox[3] - ph / 2, pw, ph, (v) => !Number.isFinite(v) || (noData !== null && v === noData));
     grid.sourceSize = [srcW, srcH];
@@ -1156,7 +1168,7 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
   // not every GIS tool's no-data handling treats a NaN pixel consistently — GDAL_NODATA is the widely-
   // recognized tag (GDAL, QGIS, ArcGIS) for "this pixel has no data", so gaps in the merged terrain
   // (tile edges, missing coverage) round-trip as an explicit, tool-recognized no-data value instead.
-  const NODATA = -9999;
+  const NODATA = freeNoData([elevations]); // #4741
   // TASKS.csv #1020 (review #1016) — a filled node (demFill.js #421: a DEM void, or everything outside a TIN built from
   // points / contours) holds the MEAN elevation; the app treats it as "no ground" (#927) but this wrote it as a real
   // elevation, so QGIS / an inversion code read an invented plateau. Masked nodes are now NODATA too.
@@ -1180,25 +1192,39 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
   };
   const buf = writeGeoTiff(values, metadata);
   terrainToGeoTIFFArrayBuffer.lastMasked = masked; // #1020 — for the export notice
+  terrainToGeoTIFFArrayBuffer.lastNoData = NODATA;
   return buf;
 }
 
 // (exports go to saveFile as bytes since TASKS.csv #1040: the chunked base64 encoder that was here is gone)
 
 // TASKS.csv #326 — a raster's kept values as survey points ({x, y, value, _src}) for the SimPEG panel.
-// Every `stride`-th node each way; stride chosen so the count stays within the sidecar's station cap.
+// At most maxPoints, spread over the grid (TASKS.csv #4736): from each stride x stride block holding values, the node nearest its
+// centre; the stride grows until those blocks fit the cap (every stride-th node from (0, 0) missed sparse grids, or kept them whole).
 // No z: the points are grid NODES, not flight positions — the inversion drapes them at a stated sensor
 // height above the terrain (and they are not drawn in 3D without an elevation, #365).
 export function gridToSurveyRows(raster, maxPoints = 20000) {
   const g = raster.grid;
   if (!g) return { rows: [], stride: 0 };
   const vals = b64ToF32(g.values);
-  const stride = Math.max(1, Math.ceil(Math.sqrt((g.valid || g.nx * g.ny) / maxPoints)));
-  const rows = [];
-  for (let j = 0; j < g.ny; j += stride) for (let i = 0; i < g.nx; i += stride) {
-    const v = vals[j * g.nx + i];
-    if (Number.isFinite(v)) rows.push({ x: +(g.x0 + i * g.dx).toFixed(3), y: +(g.yTop - j * g.dy).toFixed(3), value: v, _src: `${raster.name} (grid)` });
+  const cap = Math.max(1, maxPoints), size = g.nx * g.ny;
+  let valid = 0;
+  for (let k = 0; k < size; k++) if (Number.isFinite(vals[k])) valid++;
+  let stride = Math.max(1, Math.ceil(Math.sqrt(valid / cap))), picked;
+  for (;; stride++) {
+    const bx = Math.ceil(g.nx / stride), mid = (stride - 1) / 2, blocks = bx * Math.ceil(g.ny / stride);
+    picked = new Int32Array(blocks).fill(-1);
+    const far = new Float64Array(blocks).fill(Infinity);
+    let n = 0;
+    for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+      if (!Number.isFinite(vals[j * g.nx + i])) continue;
+      const b = Math.floor(j / stride) * bx + Math.floor(i / stride), d = ((i % stride) - mid) ** 2 + ((j % stride) - mid) ** 2;
+      if (d < far[b]) { if (picked[b] < 0) n++; far[b] = d; picked[b] = j * g.nx + i; }
+    }
+    if (n <= cap) break;
   }
+  const rows = [];
+  for (const k of picked) if (k >= 0) rows.push({ x: +(g.x0 + (k % g.nx) * g.dx).toFixed(3), y: +(g.yTop - Math.floor(k / g.nx) * g.dy).toFixed(3), value: vals[k], _src: `${raster.name} (grid)` });
   return { rows, stride, spacing: [g.dx * stride, g.dy * stride] };
 }
 

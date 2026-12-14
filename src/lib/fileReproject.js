@@ -6,7 +6,7 @@ import { parseShapefileZip, buildZip, readZipEntries, prjWktFor } from "./shapef
 import { pointTransform, crsName, getProj4DefSync } from "./reproject.js";
 import { guessEpsgFromPrjWkt, reprojectGrid } from "./reprojectMore.js"; // TASKS.csv #3590
 import { fromArrayBuffer } from "geotiff";
-import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
+import { writeGeoTiff, freeNoData } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { demNodeBbox, epsgFromGeoKeys } from "./raster.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { guessGeophysColumns } from "./geophysColumns.js"; // TASKS.csv #2588
@@ -186,7 +186,7 @@ export async function reprojectGeoTiff(buf, fromEpsg, toEpsg, { mine = null } = 
   const px = Math.sqrt(area / Math.max(1, (w - 1) * (h - 1)));
   const outW = Math.max(2, Math.round((txmax - txmin) / px) + 1), outH = Math.max(2, Math.round((tymax - tymin) / px) + 1);
   const g = reprojectGrid({ xmin, ymin, xmax, ymax, gridW: w, gridH: h, bands: bandsF }, fromDef, toDef, outW, outH, { nearest });
-  const fill = info.noData !== null ? info.noData : isFloat ? -9999 : 0;
+  const fill = info.noData !== null ? info.noData : isFloat ? freeNoData(g.bandsOut) : 0; // #4741
   const OutCtor = isFloat ? Float32Array : Ctor;
   const out = new OutCtor(outW * outH * nb); // pixel-interleaved, as geotiff.js writes it
   let empty = 0;
@@ -233,7 +233,7 @@ async function mineGeoTiff(info, toEpsg, mine) {
   });
   const g0 = outs[0];
   if (!g0 || !g0.valid) throw new Error(tr("None of the GeoTIFF lands in EPSG:{toEpsg} through the mine grid's tie.", { toEpsg }));
-  const outW = g0.nx, outH = g0.ny, fill = info.noData !== null ? info.noData : isFloat ? -9999 : 0;
+  const outW = g0.nx, outH = g0.ny, fill = info.noData !== null ? info.noData : isFloat ? freeNoData(outs.map((o) => o.values)) : 0; // #4741
   const out = new (isFloat ? Float32Array : Ctor)(outW * outH * nb);
   let empty = 0;
   for (let i = 0; i < outW * outH; i++) {

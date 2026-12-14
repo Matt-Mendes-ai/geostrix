@@ -348,6 +348,8 @@ export function fitExplicitSurface(points, opts = {}) {
   return opts.follow ? fitBelowGround(points, opts) : fitSurface(points, opts);
 }
 
+const GROUND_TOL_M = 0.5; // #4701 — a terrain grid is seldom better than this
+
 // TASKS.csv #4258 (Kendal review, Modelling A) — 'Follow the terrain': a base of cover or weathering picked 3 to 16 m down five holes came out
 // above the ground over 57 % of its rectangle and 62 m deep elsewhere, because the elevations were interpolated, not the depths. Here each
 // input becomes its depth below the ground, the depth is fitted over the map, and each vertex hangs that far under the terrain (never above
@@ -363,10 +365,12 @@ function fitBelowGround(points, { groundAt, ...opts }) {
   const res = fitSurface(deep, { ...opts, frame: "map", groundAt: null });
   // the spline swings between close inputs that disagree (two holes of a pad: 54 m deep from picks 6 to 16 m down): a depth is held within
   // the inputs' own range, and how much of the surface that touched is said
-  // an input above the ground (the terrain and the collars disagree) does not set the floor: held at 0 m the surface lies in the terrain's own
-  // faces and flickers through it
+  // TASKS.csv #4701 — a contact at the ground (within GROUND_TOL_M of it) is one like any other and sets the floor at 0 m; only an input
+  // clearly above the ground (the terrain and the collars disagree) does not, and it is named. Lying in the terrain's faces is a matter
+  // of drawing (the viewer offsets this surface's depth), not of where the contact is.
   let lo = Infinity, hi = -Infinity;
-  for (const p of deep) { if (p.z > 0) lo = Math.min(lo, p.z); hi = Math.max(hi, p.z); }
+  const above = [];
+  for (const p of deep) { if (p.z >= -GROUND_TOL_M) lo = Math.min(lo, Math.max(0, p.z)); else above.push(p); hi = Math.max(hi, p.z); }
   if (!Number.isFinite(lo)) lo = 0;
   hi = Math.max(lo, hi);
   const P = res.positions, nv = P.length / 3, keep = new Int32Array(nv).fill(-1), pos = [];
@@ -387,7 +391,8 @@ function fitBelowGround(points, { groundAt, ...opts }) {
   const warnings = [...res.warnings];
   if (off) warnings.push(tr("{n} input(s) off the terrain were left out.", { n: off }));
   if (held) warnings.push(tr("{p} % held within the inputs' depths ({a} to {b} m).", { p: Math.max(1, Math.round((100 * held) / nv)), a: lo.toFixed(1), b: hi.toFixed(1) }));
-  return { ...res, positions: Float64Array.from(pos), indices: Uint32Array.from(idx), warnings, follow: { lo, hi, heldPct: (100 * held) / nv }, groundCut: 0 };
+  return { ...res, above: above.map(({ hole, md, src, ref }) => ({ hole, md, src, ref })), // #4701 — the panel names them
+    positions: Float64Array.from(pos), indices: Uint32Array.from(idx), warnings, follow: { lo, hi, heldPct: (100 * held) / nv }, groundCut: 0 };
 }
 
 function fitSurface(points, { margin = null, marginBasis = "short", resolution = 80, groundAt = null, mergeTol = 0.5, frame = "auto", trend = null, extent = "box" } = {}) {

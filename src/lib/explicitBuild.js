@@ -2,13 +2,40 @@
 // #855 review: "testable logic lives in the component ... against the repo's own rule"). No behaviour change.
 // Pure: no React, no three.js.
 
+// TASKS.csv #4700 — names a terrain by what a fit reads of it: grid, bbox, no-data mask and elevations (at Float32, what a
+// saved project keeps: projectFields.compactTerrain, so a reopened one prints the same). Worked out once per terrain object.
+const prints = new WeakMap();
+export function terrainPrint(t) {
+  if (!t?.bbox) return "";
+  let p = prints.get(t);
+  if (p === undefined) {
+    let h = 2166136261;
+    const word = (w) => { h = Math.imul(h ^ w, 16777619); };
+    const text = (s) => { for (let i = 0; i < s.length; i++) word(s.charCodeAt(i)); };
+    text(`${t.gridW}x${t.gridH}|${t.bbox.join(",")}|`);
+    if (typeof t.noDataMask === "string") text(t.noDataMask); else if (t.noDataMask) for (const b of Object.values(t.noDataMask)) word(b);
+    const f = new Float32Array(1), u = new Uint32Array(f.buffer), z = t.elevations || [];
+    for (let i = 0; i < z.length; i++) { f[0] = Number.isFinite(z[i]) ? z[i] : NaN; word(u[0]); } // a gap is NaN in memory, null in a plain saved list
+    p = (h >>> 0).toString(36);
+    prints.set(t, p);
+  }
+  return p;
+}
+
+// the terrain part of a key, and whether the mesh built from `built` still answers for `key`. A surface saved before #4700 has no
+// terrain part: built again from the terrain loaded now, unless it was sculpted by hand (a rebuild would throw the edits away).
+const GROUND = /\|t([0-9a-z]+)/;
+export const groundOfKey = (built) => built?.match(GROUND)?.[1] || "";
+export const sameBuild = (key, built, sculpted) => key === built || (!!sculpted && !!built && !groundOfKey(built) && built === key.replace(GROUND, ""));
+
 // a short, stable fingerprint of what the surface is built from: rebuilt only when it changes
-export function inputKey(def, ep, hasTerrain, faultGeo = null, trend = null) {
-  const s = JSON.stringify([ep.points.map((p) => [p.x, p.y, p.z].map((v) => Math.round(v * 100))), def.margin ?? null, def.resolution || 80, !!(def.cutAtTerrain && hasTerrain), ...(def.shape ? [def.shape] : []), ...(def.tin ? ["tin"] : []) /* #1958 */, ...(def.extent === "hull" ? ["hull"] : []) /* #2921 (none: same key as before) */,
+export function inputKey(def, ep, terrain, faultGeo = null, trend = null) {
+  const ground = terrain && (def.cutAtTerrain || def.shape === "ground") ? terrainPrint(terrain) : "";
+  const s = JSON.stringify([ep.points.map((p) => [p.x, p.y, p.z].map((v) => Math.round(v * 100))), def.margin ?? null, def.resolution || 80, !!(def.cutAtTerrain && terrain), ...(def.shape ? [def.shape] : []), ...(def.tin ? ["tin"] : []) /* #1958 */, ...(def.extent === "hull" ? ["hull"] : []) /* #2921 (none: same key as before) */,
     ...(def.boundedBy ? [def.boundedBy.surfaceId, def.boundedBy.side, faultGeo] : []), ...(trend ? [[trend.dip, trend.dipAzimuth, trend.pitch, trend.ratios?.max, trend.ratios?.int]] : [])]); /* trend: #881 (none: same key as before) */ // boundedBy: TASKS.csv #861 (absent: same key as before) // shape: #824 (absent on older surfaces: same key as before, no rebuild)
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return `${ep.points.length}:${(h >>> 0).toString(36)}`;
+  return `${ep.points.length}:${(h >>> 0).toString(36)}${ground ? `|t${ground}` : ""}`;
 }
 
 // TASKS.csv #824 — the shape the fit uses: the one chosen, or automatic; automatic with lines drawn on sections follows the

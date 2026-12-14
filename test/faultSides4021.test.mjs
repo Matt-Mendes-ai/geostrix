@@ -39,3 +39,25 @@ test("#4021 Model from map sends each fault the tops it offsets, and says which 
   assert.match(r, /const sides = faultOffsetsBySides\(faultSpecs, specs\);/);
   assert.match(r, /for \(const f of faultSpecs\) f\.offsets = sides\[f\.meshName\]\.offsets;/);
 });
+
+// TASKS.csv #4702 — a vertical fault was taken as 89.9 degrees: 1,000 m down that moved the plane 1.7 m, enough to put a contact 51 m
+// off it inside the 50 m margin, so its offset was dropped. A very shallow one was steepened to 5 degrees.
+const ns = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 100, z: 0 }];
+const bothSides = (dip, z, off) => {
+  const at = (s) => (dip < 1 ? [10, 50, 90].map((y) => ({ x: z / 10, y, z: s * off })) /* flat: the plane is at the trace's height 0, wherever in plan */ : [10, 50, 90].map((y) => ({ x: (dip === 90 ? 0 : -z / Math.tan((dip * Math.PI) / 180)) + s * off, y, z })));
+  return faultOffsetsBySides([{ meshName: "F", points: ns, orientations: [{ dip, azimuth: 90 }] }], [{ meshName: "T", points: [...at(-1), ...at(1)] }]).F.offsets;
+};
+
+test("#4702 a vertical fault is vertical at every depth, and shallow dips are taken as they are", () => {
+  assert.equal(faultSide({ x: -51, y: 50, z: -1000 }, ns, 90, 90), -51);
+  assert.equal(faultSide({ x: 51, y: 50, z: -5000 }, ns, 90, 90), 51);
+  for (const dip of [90, 89, 45, 5, 2, 0]) for (const z of [-10, -1000, -4000]) {
+    assert.deepEqual(bothSides(dip, z, 51), ["T"], `dip ${dip} at ${z}: 51 m either side`);
+    assert.deepEqual(bothSides(dip, z, 49), [], `dip ${dip} at ${z}: inside the margin`);
+  }
+});
+
+test("#4702 a flat fault's hangingwall is what lies above it", () => {
+  assert.equal(faultSide({ x: 800, y: 50, z: 60 }, ns, 0, 90), 60);
+  assert.equal(faultSide({ x: -800, y: 50, z: -60 }, ns, 0.5, 90), -60);
+});

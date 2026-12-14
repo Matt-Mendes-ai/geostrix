@@ -1,4 +1,4 @@
-import { arrMax } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
+import { arrMax, arrMin } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 // TASKS.csv #147 — experimental variogram / spatial-continuity analysis per domain.
 //
 // WHY THIS EXISTS. estimation.js's own header says, in as many words, that GeoStrix does NOT do
@@ -170,7 +170,7 @@ export function applyValueTransform(points, transform = "none", capPercentile = 
 //   nLags         number of bins; nLags * lagDistance should be about half the field's extent — past
 //                 that, pair counts collapse and the "variogram" is noise (see maxReliableLag below).
 //   lagTolerance  half-width of a bin as a FRACTION of lagDistance (0.5 = contiguous bins, the default
-//                 and what almost every package does).
+//                 and what almost every package does; also the most: bins do not overlap, TASKS.csv #4708).
 //   direction     null = omnidirectional; else {azimuth, dip, angleTol (deg), bandwidth (m|null)}.
 //                 TASKS.csv #2424 — or { plane: { normal: {x, y, z}, halfWidth (m) } }: every azimuth within the plane, a pair kept
 //                 when its offset across the plane is at most halfWidth (bedding: the horizontal range a layered deposit's search needs).
@@ -195,7 +195,7 @@ export function experimentalVariogram(points, opts = {}) {
   const lagDistance = Number(opts.lagDistance) > 0 ? Number(opts.lagDistance) : 10;
   const nLags = Math.max(1, Math.round(opts.nLags ?? 12));
   const lagTolFrac = opts.lagTolerance != null ? Number(opts.lagTolerance) : 0.5;
-  const lagTol = lagDistance * (lagTolFrac > 0 ? lagTolFrac : 0.5);
+  const lagTol = lagDistance * (lagTolFrac > 0 ? Math.min(0.5, lagTolFrac) : 0.5); // TASKS.csv #4708 — a pair goes to its nearest bin only
   const holeMode = opts.holeMode || "all";
   const dir = opts.direction || null;
 
@@ -371,8 +371,9 @@ export function variogramModelValue(h, { model = "spherical", nugget = 0, sill =
 export function variogramStationarity(vg, fit) {
   const out = { noSill: false, rising: false, endRatio: null, rangeBeyond: false, reliableLagM: null };
   const variance = Number(vg?.variance);
-  const limit = vg?.maxReliableLag > 0 ? vg.maxReliableLag : Infinity;
-  const rel = (vg?.bins || []).filter((b) => b.nPairs >= 30 && b.gamma != null && Number.isFinite(b.h) && b.lag <= limit);
+  // TASKS.csv #4707 — the bins' own reliability (30 pairs; between holes also MIN_HOLE_PAIRS): a known span of 0 means no lag is, not all
+  const limit = vg?.maxReliableLag > 0 ? vg.maxReliableLag : vg?.maxReliableLag === 0 ? -1 : Infinity;
+  const rel = (vg?.bins || []).filter((b) => (b.reliable ?? b.nPairs >= 30) && b.gamma != null && Number.isFinite(b.h) && b.lag <= limit);
   if (rel.length) out.reliableLagM = rel[rel.length - 1].h;
   if (variance > 0 && rel.length >= 4) {
     const last = rel.slice(-3), mean = last.reduce((s, b) => s + b.gamma, 0) / 3;
@@ -398,7 +399,8 @@ export function directionRow(points, base, dir, model = "spherical") {
 // the direction to read the long axis from: the longest range among the fits that mean something (r² of 0.5 or more, 30 pairs, and a
 // range within 1.5 × that direction's reliable lags); null when none does. On Woodjam Cu the longest raw range (993 m) had r² 0.10.
 // TASKS.csv #3385 — the fits that mean something (the rule above), for the trend built from the table
-export const wellFittedDirections = (rows) => (rows || []).filter((r) => r.range != null && r.nPairs >= 30 && r.rSquared >= 0.5 && !(r.maxReliableLag > 0 && r.range > 1.5 * r.maxReliableLag));
+// TASKS.csv #4707 — a direction with no reliable lag at all (0) is not one either: it passed here, and into the trend
+export const wellFittedDirections = (rows) => (rows || []).filter((r) => r.range != null && r.nPairs >= 30 && r.rSquared >= 0.5 && (r.maxReliableLag == null || (r.maxReliableLag > 0 && r.range <= 1.5 * r.maxReliableLag)));
 export function longestDirection(rows) {
   return wellFittedDirections(rows).sort((a, b) => b.range - a.range)[0] || null;
 }
@@ -450,6 +452,10 @@ export function fitVariogramModel(bins, opts = {}) {
   }
   const totalW = usable.reduce((t, b) => t + b.nPairs, 0);
   const meanY = usable.reduce((t, b) => t + b.nPairs * b.gamma, 0) / (totalW || 1);
+  // TASKS.csv #4709 — a best model that is flat over every lag (no structured part left, or its sill reached before the first lag) is
+  // the same curve whatever the range: none is determined. It used to report the first step of the scan (0.3 m) as a distance.
+  const at = usable.map((b) => best.nugget + (best.sill - best.nugget) * shape(b.h, best.range));
+  if (arrMax(at) - arrMin(at) <= 1e-6 * arrMax(at)) return { model, nugget: meanY, sill: meanY, range: null, pureNugget: true, maxLag: hMax, beyondData: false, nuggetRatio: meanY > 0 ? 1 : null, rSquared: null, nBinsUsed: usable.length };
   const tss = usable.reduce((t, b) => t + b.nPairs * (b.gamma - meanY) ** 2, 0);
   return {
     model,

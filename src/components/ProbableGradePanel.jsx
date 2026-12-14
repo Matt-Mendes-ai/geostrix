@@ -92,7 +92,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
     const { points } = await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal });
     const values = points.map((p) => p.value).filter(Number.isFinite);
     const model = await runPlanner({ kind: "fit", points: points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, hole_id: p.hole_id })), modelType: source.vgModel, searchTrend: source.searchTrend }, { signal });
-    if (model.error) { onError(model.error === "few" ? tr("Too few {element} composites for a grade model ({n}).", { n: model.n, element: source.element }) : tr("No variogram fits the {element} normal scores: too few pairs.", { element: source.element })); return null; }
+    if (model.error) { onError(model.error === "few" ? tr("Too few {element} composites for a grade model ({n}).", { n: model.n, element: source.element }) : tr("No variogram range for the {element} normal scores.", { element: source.element })); return null; }
     if (ask && model.fit.weak && !(await askConfirm(tr("The variogram of the {element} normal scores fits weakly (r² {r2}): the ranges will be less reliable. Predict anyway?", { element: source.element, r2: fmt(model.fit.rSquared) })))) return null;
     const value = { model, values, points };
     prepared.current = { key, assays, collars, survey, value };
