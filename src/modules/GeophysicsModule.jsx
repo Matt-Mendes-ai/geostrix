@@ -1815,10 +1815,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         lowQuality += cleaned.lowQuality; spikes += cleaned.spikes;
         // #1585 — the day's base(s): by the header date, else the file name's; a reading the bases do not cover is left out, not guessed
         if (bases.length) {
-          const day = gemHeaderInfo(text).date || fileNameDate(f.name);
+          const hdr = gemHeaderInfo(text), day = hdr.date || fileNameDate(f.name);
           const dayBases = day ? bases.filter((b) => b.date === day) : [];
           if (dayBases.length && timeCol && columns.includes(timeCol)) {
-            const res = diurnalCorrect(cleaned.rows.map((r) => r[timeCol]), cleaned.rows.map((r) => r[vCol]), dayBases);
+            const res = diurnalCorrect(cleaned.rows.map((r) => r[timeCol]), cleaned.rows.map((r) => r[vCol]), dayBases, { roverUtcOffsetH: hdr.utcOffsetH }); // #4929 — on each base's clock
             cleaned.rows = cleaned.rows.map((r, k) => ({ ...r, [vCol]: res.corrected[k] }));
             dcFiles++; dcUsed += res.used; dcLeft += res.outside + res.gaps + res.noTime;
           } else noBase.push(day ? `${f.name} (${day})` : `${f.name} (${tr("day unknown")})`);

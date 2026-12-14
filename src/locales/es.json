@@ -4026,7 +4026,7 @@
   "Save query as…": "Guardar consulta como…",
   "Preview ({rowCount} rows)": "Vista previa ({rowCount} filas)",
   "Import these {v} rows…": "Importar estas {v} filas…",
-  " The two clocks may differ: shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.": " Los dos relojes pueden diferir: desplazar las horas del rover {v}{hours} h cubriría {covered} de {of} lecturas.",
+  " Shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.": " Desplazar las horas del rover {v}{hours} h cubriría {covered} de {of} lecturas.",
   " Rover times shifted by {v}{nextShift} h.": " Horas del rover desplazadas {v}{nextShift} h.",
   "Diurnal correction (base station)": "Corrección diurna (estación base)",
   "Removes the day's magnetic drift using the base-station recording (GEM .tbl / .b, or time + nT text). The corrected channel is added as \"{v}_dc\".": "Quita la deriva magnética del día usando el registro de la estación base (GEM .tbl / .b, o texto de hora + nT). El canal corregido se agrega como \"{v}_dc\".",
@@ -16672,5 +16672,7 @@
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas.",
   "· {n} flat omitted": "· {n} horizontales excluidos",
-  " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}."
+  " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}.",
+  "UTC offsets applied.": "Desfases UTC aplicados.",
+  "One file states no UTC offset.": "Un archivo no indica desfase UTC."
 }

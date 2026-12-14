@@ -4026,7 +4026,7 @@
   "Save query as…": "Enregistrer la requête sous…",
   "Preview ({rowCount} rows)": "Aperçu ({rowCount} lignes)",
   "Import these {v} rows…": "Importer ces {v} lignes…",
-  " The two clocks may differ: shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.": " Les deux horloges peuvent différer : décaler les heures du mobile de {v}{hours} h couvrirait {covered} sur {of} lectures.",
+  " Shifting the rover times by {v}{hours} h would cover {covered} of {of} readings.": " Décaler les heures du mobile de {v}{hours} h couvrirait {covered} sur {of} lectures.",
   " Rover times shifted by {v}{nextShift} h.": " Heures du mobile décalées de {v}{nextShift} h.",
   "Diurnal correction (base station)": "Correction diurne (station de base)",
   "Removes the day's magnetic drift using the base-station recording (GEM .tbl / .b, or time + nT text). The corrected channel is added as \"{v}_dc\".": "Retire la dérive magnétique de la journée à l'aide de l'enregistrement de la station de base (GEM .tbl / .b, ou texte heure + nT). Le canal corrigé est ajouté sous « {v}_dc ».",
@@ -16672,5 +16672,7 @@
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientation(s) contradictoire(s) écartée(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides.",
   "· {n} flat omitted": "· {n} horizontaux exclus",
-  " Strike-parallel quadrant: {rows}.": " Quadrant parallèle à la direction : {rows}."
+  " Strike-parallel quadrant: {rows}.": " Quadrant parallèle à la direction : {rows}.",
+  "UTC offsets applied.": "Décalages UTC appliqués.",
+  "One file states no UTC offset.": "Un fichier n'indique aucun décalage UTC."
 }
