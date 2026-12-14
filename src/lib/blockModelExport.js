@@ -14,6 +14,7 @@ export function derivedValue(model) {
   const src = String(model?.source || ""), el = model?.params?.element, u = model?.params?.unit;
   if (/^support-index-/.test(src)) return { property: "SUPPORT_INDEX", unit: null };
   if (src === "kriging-variance") {
+    if (model.params?.varianceScale === "log10") return { property: `KV${el ? `_${el}` : ""}_log10`, unit: `log10${u ? ` ${u}` : ""}, squared` }; // #4855
     const tag = u ? String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct") : "";
     return { property: `KV${el ? `_${el}` : ""}${tag ? `_${tag}2` : ""}`, unit: u ? `${u} squared` : null };
   }
@@ -246,7 +247,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if (vg) lines.push(`variogram: ${vg.model}, nugget ${vg.nugget}, sill ${vg.sill}, range ${vg.range} m, ${vg.fitted ? `fitted to the composites at run time${vg.lagM ? ` (lag ${vg.lagM} m)` : ""}` : "entered"}${vg.frame ? `, ${vg.frame}` : ""}`);
   const kb = p.krigingBlocks;
   if (kb) lines.push(`krigingBlocks: ${Object.entries(kb).map(([k, v]) => `${k} ${v}`).join(", ")}`);
-  if ((model.cells || []).some((c) => Number.isFinite(c.kv))) lines.push(`KV: the block's ordinary-kriging variance${p.unit ? ` (${p.unit} squared)` : ""}, from the data layout under the variogram: not a grade error`);
+  if ((model.cells || []).some((c) => Number.isFinite(c.kv))) lines.push(`KV: the block's ordinary-kriging variance${p.varianceScale === "log10" ? ` (log10${p.unit ? ` ${p.unit}` : ""}, squared)` : p.unit ? ` (${p.unit} squared)` : ""}, from the data layout under the variogram: not a grade error`);
   if ((model.cells || []).some((c) => Number.isFinite(c.nearestSampleM))) lines.push("NEAREST_M: distance from the block centre to the nearest composite used, metres");
   if ((model.cells || []).some((c) => Number.isFinite(c.inc))) lines.push("INC_DEG / DEC_GRID_DEG: the cell's magnetization direction from the vector inversion: inclination in degrees, positive down; declination in degrees clockwise from GRID north (add the grid convergence's opposite for true north). An estimate, not a palaeomagnetic measurement."); // #1044
   const t = p.searchTrend;
