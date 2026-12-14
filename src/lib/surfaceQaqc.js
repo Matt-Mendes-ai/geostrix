@@ -195,18 +195,35 @@ export function looksLikeQcTypeColumn(values, isMedium = () => null) {
   return n > 0 && qc / n >= 0.8;
 }
 
-// TASKS.csv #1794 — a re-import of the same file must not double the QC set (Kodiak: 122 duplicates became 244 and a '(blank)'
-// batch appeared): an incoming record with a sample id replaces the held record of the same kind and id; a record without an id
-// is added. -> { records, replaced, added }
+// TASKS.csv #1794 — a re-import of the same file must not double the QC set (Kodiak: 122 duplicates became 244 and a '(blank)' batch appeared).
+// TASKS.csv #4714 (Codex audit 12, GS-86) — but a control is not its id alone: a blank of the same id in another batch replaced a failed one. Each held
+// record is matched once: first the same reading (a re-import, even of a renamed copy), then the same id, batch and file (a corrected file).
+const fromFile = (r) => String(r.id || "").startsWith("file|");
+const sorted = (o) => Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1));
+const reading = (r) => JSON.stringify([r.batch ?? "", sorted(r.values), [...(r.bdl || [])].sort(), r.parent_id || "", r.type || "", sorted(r.attrs)]);
+function sameReading(held, r) {
+  if (fromFile(held)) return reading(held) === reading(r);
+  // a certificate's record holds more elements, and a sample file may name no batch
+  if ((r.batch ?? "") !== "" && String(r.batch) !== String(held.batch)) return false;
+  const shared = Object.keys(r.values || {}).filter((s) => held.values?.[s] != null);
+  return shared.length > 0 && shared.every((s) => Math.abs(held.values[s] - r.values[s]) <= 1e-9 * Math.max(1, Math.abs(r.values[s])));
+}
+// -> { records, replaced, added }
 export function mergeQcRecords(prev, incoming) {
-  const key = (r) => (r.sample_id ? `${r.kind}|${r.sample_id}` : null);
-  const out = (prev || []).slice(), at = new Map();
-  out.forEach((r, i) => { const k = key(r); if (k) at.set(k, i); });
+  const out = (prev || []).slice(), at = new Map(), used = new Set();
+  const key = (r) => `${r.kind}|${r.sample_id || ""}`;
+  out.forEach((r, i) => (at.get(key(r)) || at.set(key(r), []).get(key(r))).push(i));
+  const take = (r, test) => { const i = (at.get(key(r)) || []).find((j) => !used.has(j) && test(out[j])); if (i !== undefined) used.add(i); return i; };
   let replaced = 0, added = 0;
+  const rest = [];
   for (const r of incoming || []) {
-    const k = key(r);
-    if (k && at.has(k)) { out[at.get(k)] = { ...r, id: out[at.get(k)].id }; replaced++; }
-    else { if (k) at.set(k, out.length); out.push(r); added++; }
+    const i = r.sample_id ? take(r, (h) => sameReading(h, r)) : undefined; // a record without an id is always added (#1794)
+    if (i === undefined) rest.push(r);
+    else if (fromFile(out[i])) { out[i] = { ...r, id: out[i].id }; replaced++; }
+  }
+  for (const r of rest) {
+    const i = r.sample_id ? take(r, (h) => h.file === r.file && String(h.batch ?? "") === String(r.batch ?? "")) : undefined;
+    if (i === undefined) { out.push(r); added++; } else { out[i] = { ...r, id: out[i].id }; replaced++; }
   }
   return { records: out, replaced, added };
 }

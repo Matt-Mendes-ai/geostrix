@@ -1211,7 +1211,7 @@ export default function GeochemModule() {
       const qcCol = mapping.qcType || mapping.medium; // #1794 — the QC-type column when there is one, else the medium column as before
       if (qcCol) { // TASKS.csv #842 — QC inserts are not samples: kept for QA/QC, with or without coordinates
         const rec = qcRecordFromFileRow({ sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "", type: String(r[qcCol] ?? "").trim(), values, bdl, parent_id: parentCol ? String(r[parentCol] ?? "").trim() || null : null, ...surfaceAttrs(r, attrCols) });
-        if (rec) { rec.batch = rec.attrs?.[Object.keys(rec.attrs || {}).find((k) => /cert|batch|job|work\s*order/i.test(k))] ?? null; qcRecords.push(rec); return null; }
+        if (rec) { rec.batch = rec.attrs?.[Object.keys(rec.attrs || {}).find((k) => /cert|batch|job|work\s*order/i.test(k))] ?? null; if (modal.fileName) rec.file = modal.fileName; /* #4714 */ qcRecords.push(rec); return null; }
       }
       let x = num(r[mapping.x]), y = num(r[mapping.y]);
       if (mineT && Number.isFinite(x) && Number.isFinite(y)) { const [mx, my] = mineT(x, y); if (Number.isFinite(mx) && Number.isFinite(my)) { x = mx; y = my; } } // #2684
@@ -1250,7 +1250,7 @@ export default function GeochemModule() {
     }
     const noXY = mappedRows.filter((r) => r && !(Number.isFinite(r.x) && Number.isFinite(r.y))).length - reprojectFailed;
     const noZ = rows.filter((r) => r.z == null).length;
-    // TASKS.csv #842; #1794 — merged by kind and sample id: a re-import replaces the QC records it already brought instead of doubling them
+    // TASKS.csv #842; #1794, #4714 — a re-import replaces the QC records it already brought instead of doubling them
     const qcMerge = qcRecords.length ? mergeQcRecords(surfaceQc?.records || [], qcRecords) : null;
     if (qcMerge) setSurfaceQc((prev) => ({ ...(prev || emptySurfaceQc()), records: mergeQcRecords(prev?.records || [], qcRecords).records }));
     // TASKS.csv #954 — merged by (sample_id, medium) onto the samples already loaded, not appended. Computed from the
