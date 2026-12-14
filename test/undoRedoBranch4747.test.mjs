@@ -87,3 +87,20 @@ test("#4748 a replay alone is no step: Undo and Redo walk A, B, C", async () => 
   assert.deepEqual(seen, ["B", "A", "B", "C"]);
   await t.close();
 });
+
+// TASKS.csv #4749 — the first edit can be undone from the moment it is made, and the button says so
+test("#4749 Undo is available at the first edit, at once; a new project has nothing to undo", async () => {
+  const t = await mount();
+  await t.wait(SETTLE);
+  assert.equal(t.ref.store.canUndo, false);
+  await t.set("A");
+  assert.equal(t.ref.store.canUndo, true, "before the quiet period ends");
+  await t.run((s) => s.undo()); await t.wait(20);
+  assert.equal(t.name(), null);
+  assert.equal(t.ref.store.canUndo, false);
+  await t.set("B");
+  assert.equal(t.ref.store.canUndo, true, "after undoing everything, a new branch too");
+  await t.wait(SETTLE);
+  assert.equal(t.ref.store.canUndo, true);
+  await t.close();
+});
