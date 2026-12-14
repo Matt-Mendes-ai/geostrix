@@ -30,8 +30,8 @@ function edgeMask(noDataMask, gridW, gridH) {
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 // Returns a Float32Array of shading values in [0,1] (0 = fully shadowed, 1 = facing the sun directly),
-// same size as the input grid. Edge cells (no full 3x3 neighborhood) reuse the nearest interior row/col
-// — a standard, simple edge-handling choice (matches GDAL's default) rather than leaving a NaN border.
+// same size as the input grid. Edge cells (no full 3x3 neighborhood): one-sided differences (#4738; they reused the edge cell, which bent a
+// plane), rather than leaving a NaN border.
 // TASKS.csv #2990 (WA iron review) — the Maps plan drew a terrain's hillshade over its whole box: a terrain built from collars, 98 %
 // filled cells (the no-data mask, demFill.js), showed as a grey slab 21.7 x 17.4 km. The plan's picture: grey levels, and the cells the
 // mask marks as filled left transparent. -> Uint8ClampedArray RGBA, row 0 = north
@@ -51,15 +51,32 @@ export function hillshadeRGBA(t, maskBytes = null) {
 // a no-data cell were shaded against its fill value, a cliff. noData (the mask's bytes, demFill.js): a neighbour that is no data is taken as the point
 // reflection of the opposite neighbour through the centre cell (2 x centre - opposite: a one-sided difference, exact on a plane), or as the centre
 // cell itself when that one is empty too, so an edge cell is shaded from its valid neighbours only. The 3 x 3 patch a b c / d e f / g h i, in out[0..8].
+// TASKS.csv #4738 — a neighbour off the grid is missing too, and reflected the same way: clamped to the edge cell, a 45° plane's edge read 26.6°
+// and a false curvature of +-10 (one-sided now, exact on a plane; a grid one node wide is flat across).
+const onEdge = (gridW, gridH, row, col) => row === 0 || col === 0 || row === gridH - 1 || col === gridW - 1;
 function patchAt(elevations, gridW, gridH, row, col, noData, zFactor, out) {
   const e = elevations[row * gridW + col] * zFactor;
   let k = 0, any = false;
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++, k++) {
-    const r = Math.max(0, Math.min(gridH - 1, row + dr)), c = Math.max(0, Math.min(gridW - 1, col + dc)), j = r * gridW + c;
-    if (noData && isNoData(noData, j)) { out[k] = NaN; any = true; } else out[k] = elevations[j] * zFactor;
+    const r = row + dr, c = col + dc, j = r * gridW + c;
+    if (r < 0 || c < 0 || r >= gridH || c >= gridW || (noData && isNoData(noData, j))) { out[k] = NaN; any = true; } else out[k] = elevations[j] * zFactor;
   }
   out[4] = e;
-  if (any) { const o = [8, 7, 6, 5, 4, 3, 2, 1, 0]; const was = Array.from(out); for (let q = 0; q < 9; q++) if (q !== 4 && Number.isNaN(was[q])) out[q] = Number.isNaN(was[o[q]]) ? e : 2 * e - was[o[q]]; }
+  if (any) {
+    const o = [8, 7, 6, 5, 4, 3, 2, 1, 0]; const was = Array.from(out);
+    for (let q = 0; q < 9; q++) if (q !== 4 && Number.isNaN(was[q]) && !Number.isNaN(was[o[q]])) out[q] = 2 * e - was[o[q]];
+    // #4738 — one with no opposite (a corner of the grid, a grid one row deep): extended along its column, else its row, from the filled
+    // cells (exact on a plane); the centre itself only when neither line has two values
+    const at = (dr, dc) => out[(dr + 1) * 3 + dc + 1];
+    for (let pass = 0; pass < 2; pass++) for (let q = 0; q < 9; q++) {
+      if (!Number.isNaN(out[q])) continue;
+      const dr = ((q / 3) | 0) - 1, dc = (q % 3) - 1;
+      const v = dr && !Number.isNaN(at(0, dc)) ? (Number.isNaN(at(-dr, dc)) ? at(0, dc) : 2 * at(0, dc) - at(-dr, dc)) : NaN;
+      const hz = dc && !Number.isNaN(at(dr, 0)) ? (Number.isNaN(at(dr, -dc)) ? at(dr, 0) : 2 * at(dr, 0) - at(dr, -dc)) : NaN;
+      out[q] = !Number.isNaN(v) && !(dr && Number.isNaN(at(-dr, dc)) && !Number.isNaN(hz)) ? v : hz;
+    }
+    for (let q = 0; q < 9; q++) if (Number.isNaN(out[q])) out[q] = e;
+  }
   return any;
 }
 export function hillshadeValues(elevations, gridW, gridH, cellSizeX, cellSizeY, { azimuthDeg = 315, altitudeDeg = 45, zFactor = 1, noData = null } = {}) {
@@ -78,7 +95,7 @@ export function hillshadeValues(elevations, gridW, gridH, cellSizeX, cellSizeY, 
       // row increases southward (row 0 = north), so a +1 row step is a move SOUTH — dz/dy below is
       // therefore (south - north) / (2*cellSizeY), the standard sign convention for this row order.
       let a, b, c, d, f, g, h, i;
-      if (noData && patchAt(elevations, gridW, gridH, row, col, noData, zFactor, P)) [a, b, c, d, , f, g, h, i] = P; // #3834
+      if ((noData || onEdge(gridW, gridH, row, col)) && patchAt(elevations, gridW, gridH, row, col, noData, zFactor, P)) [a, b, c, d, , f, g, h, i] = P; // #3834, #4738
       else { a = at(row - 1, col - 1); b = at(row - 1, col); c = at(row - 1, col + 1); d = at(row, col - 1); f = at(row, col + 1); g = at(row + 1, col - 1); h = at(row + 1, col); i = at(row + 1, col + 1); }
       const dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * cellSizeX);
       const dzdy = ((g + 2 * h + i) - (a + 2 * b + c)) / (8 * cellSizeY);
@@ -127,7 +144,7 @@ export function hillshadeToRasterInput({ bbox, gridW, gridH, elevations, noDataM
 //    show, where one sun hides those parallel to it (lineaments for structural targeting);
 //  * slope (degrees), aspect (degrees clockwise from north, downhill; NaN where flat) and curvature (the Laplacian
 //    term of Zevenbergen-Thorne, 1/100 m: positive = convex / ridges, negative = concave / hollows).
-// Returns a Float32Array per node; edges reuse the nearest interior neighbourhood as hillshadeValues does.
+// Returns a Float32Array per node; at the grid's edges the missing neighbours are one-sided (#4738), as hillshadeValues does.
 export function terrainDerivativeValues(kind, elevations, gridW, gridH, cellSizeX, cellSizeY, { altitudeDeg = 45, zFactor = 1, noData = null } = {}) { // noData: #3834, as hillshadeValues
   const out = new Float32Array(gridW * gridH);
   const at = (row, col) => elevations[Math.max(0, Math.min(gridH - 1, row)) * gridW + Math.max(0, Math.min(gridW - 1, col))] * zFactor;
@@ -137,7 +154,7 @@ export function terrainDerivativeValues(kind, elevations, gridW, gridH, cellSize
   for (let row = 0; row < gridH; row++) {
     for (let col = 0; col < gridW; col++) {
       let a, b, c, d, e, f, g, h, i;
-      if (noData && patchAt(elevations, gridW, gridH, row, col, noData, zFactor, P)) [a, b, c, d, e, f, g, h, i] = P; // #3834
+      if ((noData || onEdge(gridW, gridH, row, col)) && patchAt(elevations, gridW, gridH, row, col, noData, zFactor, P)) [a, b, c, d, e, f, g, h, i] = P; // #3834, #4738
       else { a = at(row - 1, col - 1); b = at(row - 1, col); c = at(row - 1, col + 1); d = at(row, col - 1); e = at(row, col); f = at(row, col + 1); g = at(row + 1, col - 1); h = at(row + 1, col); i = at(row + 1, col + 1); }
       const dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * cellSizeX);
       const dzdy = ((g + 2 * h + i) - (a + 2 * b + c)) / (8 * cellSizeY);
