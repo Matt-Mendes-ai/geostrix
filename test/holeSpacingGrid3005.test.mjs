@@ -6,7 +6,7 @@ import { holeSpacingSummary, sitesAndNearest } from "../src/lib/holeSpacing.js";
 
 function oldCore(collars, padM) {
   const sites = [];
-  for (const c of collars || []) {
+  for (const c of [...(collars || [])].sort((a, b) => a.x - b.x || a.y - b.y)) { // #4851 — west to east, not as given
     if (!Number.isFinite(c?.x) || !Number.isFinite(c?.y)) continue;
     const s = sites.find((q) => Math.hypot(q.x - c.x, q.y - c.y) <= padM);
     if (s) { s.n++; s.x += (c.x - s.x) / s.n; s.y += (c.y - s.y) / s.n; } else sites.push({ x: c.x, y: c.y, n: 1 });

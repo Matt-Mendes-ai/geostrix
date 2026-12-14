@@ -18,7 +18,7 @@ import { worldReach, verticalReach, gridShape, segmentReach, compositesToSegment
 import { makePointIndex } from "./nearestIndex.js"; // TASKS.csv #2596
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js"; // TASKS.csv #3784 — the blocks whose metal is credited
 import { MAX_BLOCKS, MAX_BLOCK_BUDGET, SUPPORT_COLORS, ESTIMATION_METHODS } from "./estimationMeta.js"; // #552; budget: #625
-import { padRuleM } from "./holeSpacing.js"; // TASKS.csv #4293 — the one drill-site pad rule
+import { padRuleM, padSites } from "./holeSpacing.js"; // TASKS.csv #4293 — the one drill-site pad rule
 export { MAX_BLOCKS, SUPPORT_COLORS, ESTIMATION_METHODS };
 import { pointOnTrace } from "./desurvey.js";
 import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBetweenHoleLag, variogramModelValue, variogramStationarity } from "./variogram.js"; // #709; #1027
@@ -830,15 +830,15 @@ function makeCellEstimator(samplePoints, opts = {}) {
 // about which sides they lie on but keeps the test cheap; the walk goes nearest bucket first and stops once all six sides and two holes are
 // seen. With a domain rule, only the points of the block's domain count (undefined: no domain rule). -> (x, y, z, domain) => boolean
 // TASKS.csv #4213 (Kendal review: 5 holes at 3 drill sites) — two holes of one pad (a shared collar, or collars a few metres apart) are one drill site: a block
-// whose samples come from one pad only is not 'between holes'. Each hole's top sample stands for its collar; tops within padM of a site's first top join it, padM
-// as the Estimation dialog's drill-site count takes it (lib/holeSpacing.js: a tenth of the spacing, 3 to 25 m). -> Map(hole_id -> site index)
+// whose samples come from one pad only is not 'between holes'. Each hole's top sample stands for its collar; tops are grouped as the Estimation dialog's
+// drill-site count groups collars (lib/holeSpacing.js padSites: a tenth of the spacing, 3 to 25 m, the same pads in any order: #4851). -> Map(hole_id -> site index)
 export function drillSitesOf(byHole) { return sitesAndPad(byHole).siteOf; }
 function sitesAndPad(byHole) {
   const tops = [];
-  for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z) t = q; tops.push({ id, x: t.x, y: t.y }); }
+  for (const [id, arr] of byHole) { let t = arr[0]; for (const q of arr) if (q.z > t.z || (q.z === t.z && (q.x - t.x || q.y - t.y) < 0)) t = q; tops.push({ id, x: t.x, y: t.y }); } // #4851 — a flat hole: not whichever sample came first
   const padM = padRuleM(tops); // TASKS.csv #4293 — the one pad rule (this took the median nearest-top distance over every pair: all-pairs, and its own edge cases)
-  const sites = [], siteOf = new Map();
-  for (const t of tops) { let k = sites.findIndex((s) => Math.hypot(s.x - t.x, s.y - t.y) <= padM); if (k < 0) { k = sites.length; sites.push({ x: t.x, y: t.y }); } siteOf.set(t.id, k); }
+  const { of } = padSites(tops, padM), siteOf = new Map();
+  for (const t of tops) if (of.has(t)) siteOf.set(t.id, of.get(t).k);
   return { siteOf, padM };
 }
 // TASKS.csv #4231 (Kendal review; Main's rule B, 2026-11-30) — Min distinct holes: holes of one pad count once where the samples they give the
