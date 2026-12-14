@@ -78,3 +78,23 @@ export function sortFacesBackToFront(mesh, camPos) {
   idx.needsUpdate = true;
   return true;
 }
+
+// TASKS.csv #434 / #1814 — the frame loop's re-sort of the see-through block models: only once the camera has stopped for `interval` ms
+// (each sort re-uploads every instance), so mid-orbit the last order is drawn. #4776 — remembered per mesh: one that is new or rebuilt, or
+// blends (or shows) again, is sorted although the camera is still.
+export function makeVoxelResorter(interval = 150) {
+  let lastAt = -Infinity, movedAt = 0;
+  const prev = new THREE.Vector3(NaN, NaN, NaN), sortedFrom = new WeakMap(); // mesh -> where the camera was at its last sort
+  return function resortTransparentVoxels(now, camera, meshes) {
+    if (camera.position.distanceToSquared(prev) > 1e-8 || prev.x !== prev.x) { movedAt = now; prev.copy(camera.position); }
+    if (now - movedAt < interval || now - lastAt < interval) return;
+    for (const mesh of meshes) {
+      const cells = mesh.userData.transparentCells, faces = mesh.userData.faceSort && mesh.visible; // faces: #3354
+      if (!mesh.material.transparent || !(faces || cells)) continue;
+      if (sortedFrom.get(mesh)?.distanceToSquared(camera.position) < 0.01) continue; // no meaningful move since this mesh's sort
+      if (faces) sortFacesBackToFront(mesh, camera.position); else sortVoxelInstancesBackToFront(mesh, cells, camera.position);
+      sortedFrom.set(mesh, camera.position.clone());
+      lastAt = now;
+    }
+  };
+}

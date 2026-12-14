@@ -169,7 +169,7 @@ import { tipWithMeaning } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #281
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2703
 import { rightDragTracker } from "./viewer/rightDrag.js"; // TASKS.csv #2213
 import { holeZoomPhi } from "./viewer/zoomHole.js"; // TASKS.csv #2375
-import { sortVoxelInstancesBackToFront, sortFacesBackToFront } from "../lib/viewer/voxelSort.js"; // TASKS.csv #434; faces: #3354
+import { makeVoxelResorter } from "../lib/viewer/voxelSort.js"; // TASKS.csv #434; faces: #3354; #4776
 import { assayValueCounts, orderAssayChips, filterAssayChips, CHIP_FILTER_MIN } from "../lib/viewer/assayChipOrder.js"; // TASKS.csv #2374; filter: #2785
 import { scoreRasterLegendGroups } from "../lib/viewer/scoreRasterLegend.js"; // TASKS.csv #2670
 import { makeStereonetLocate } from "../lib/viewer/stereonetLocate.js"; // TASKS.csv #3843
@@ -2363,30 +2363,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // interval once the view has been still for IDLE_AFTER_MS. A pure throttle, not a dirty flag: an off-screen change reaches the screen
     // within one idle interval (~120 ms). Hover raycasting and camera math are not throttled.
     // TASKS.csv #201 follow-up ("the blocks will be displayed depending on the angle of view") — an InstancedMesh draws its instances in
-    // array order, so a transparent model's blend changed with the camera: its cells (mesh.userData.transparentCells, opacity < 1 only)
-    // are re-sorted back to front, at most every VOXEL_SORT_INTERVAL_MS and only after the camera moved.
-    const VOXEL_SORT_INTERVAL_MS = 150;
-    let lastVoxelSortAt = 0;
-    const lastVoxelSortCamPos = new THREE.Vector3(NaN, NaN, NaN);
-    const voxelCamPrev = new THREE.Vector3(NaN, NaN, NaN);
-    let voxelCamMovedAt = 0;
-    const resortTransparentVoxels = (now) => {
-      // TASKS.csv #1814 (review #1646, Kodiak) — sorted once the camera has stopped, not every 150 ms of an orbit: each sort rewrites and
-      // re-uploads every instance (76k blocks: ~5 MB), which stalled orbits 60-143 ms on Iris Xe. Mid-orbit the last order is drawn.
-      if (camera.position.distanceToSquared(voxelCamPrev) > 1e-8 || voxelCamPrev.x !== voxelCamPrev.x) { voxelCamMovedAt = now; voxelCamPrev.copy(camera.position); }
-      if (now - voxelCamMovedAt < VOXEL_SORT_INTERVAL_MS) return;
-      if (now - lastVoxelSortAt < VOXEL_SORT_INTERVAL_MS) return;
-      if (camera.position.distanceToSquared(lastVoxelSortCamPos) < 0.01) return; // camera hasn't moved meaningfully since the last sort
-      let didWork = false;
-      Object.values(voxelMeshesRef.current).forEach((mesh) => {
-        const cells = mesh.userData.transparentCells;
-        if (mesh.userData.faceSort && mesh.material.transparent && mesh.visible) { didWork = sortFacesBackToFront(mesh, camera.position) || didWork; return; } // #3354
-        if (!cells || !mesh.material.transparent) return;
-        didWork = true;
-        sortVoxelInstancesBackToFront(mesh, cells, camera.position);
-      });
-      if (didWork) { lastVoxelSortAt = now; lastVoxelSortCamPos.copy(camera.position); }
-    };
+    // array order, so a transparent model is re-sorted back to front (lib/viewer/voxelSort.js makeVoxelResorter; #4776).
+    const resortTransparentVoxels = makeVoxelResorter();
 
     const IDLE_AFTER_MS = 400;
     const IDLE_FRAME_INTERVAL_MS = 120; // ~8fps while idle vs. ~60fps (uncapped) while active
@@ -2417,7 +2395,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       const quietFor = now - lastActivityRef.current;
       const interval = quietFor > DEEP_IDLE_AFTER_MS ? DEEP_IDLE_FRAME_INTERVAL_MS : quietFor > IDLE_AFTER_MS ? IDLE_FRAME_INTERVAL_MS : 0;
       if (now - lastFrameAtRef.current >= interval) {
-        resortTransparentVoxels(now);
+        resortTransparentVoxels(now, camera, Object.values(voxelMeshesRef.current));
         markOutOfSlab(sliceLabelGroups(), slicePlanesRef.current); // #4262 — the labels outside the slab give their room to those inside it
         { const hl = layerGroupsRef.current?.hole_labels; if (hl?.visible && hl.children.length) { fitScreenLabels(hl, camera, mount.clientHeight); declutterHoleLabels(hl, camera, mount.clientWidth, mount.clientHeight); } }
         hlTickRef.current?.(camera, mount.clientWidth, mount.clientHeight); // #4319
