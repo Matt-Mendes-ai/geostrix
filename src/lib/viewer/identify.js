@@ -4,6 +4,7 @@ import { gridRlOf } from "../localGridDatum.js"; // TASKS.csv #2809
 import * as THREE from "three";
 import { b64ToF32 } from "../inversion.js";
 import { pointInRings, STRUCTURE_CLASS_LABELS } from "../mapLayers.js"; // labels: TASKS.csv #2271
+import { hitsInSlice } from "./sliceHits.js"; // TASKS.csv #4770
 import { t as tr } from "../i18n.js";
 import { sampleIdentifyFields, orderedElements } from "./sampleTip.js"; // TASKS.csv #1821; orderedElements: #2520
 import { gradeText } from "../gradeText.js"; // TASKS.csv #2515
@@ -333,7 +334,7 @@ export function identifyAt(r, clientX, clientY) {
   rc.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), camera);
   const hits = [...r.pickHits(rc)];
   // what hover never looks at: map layers and surface structures
-  hits.push(...rc.intersectObjects([r.mapLayerGroupRef.current, r.surfStructGroupRef.current].filter(Boolean), true));
+  hits.push(...hitsInSlice(rc.intersectObjects([r.mapLayerGroupRef.current, r.surfStructGroupRef.current].filter(Boolean), true), r.slicePlanesRef?.current)); // #4770 — as pickHits
   const byObject = (ref) => new Map(Object.entries(ref.current).map(([id, m]) => [m, id]));
   const rasterIds = byObject(r.rasterMeshesRef), mapIds = byObject(r.mapLayerMeshesRef), setIds = byObject(r.surfStructObjsRef);
   const groups = new Map(Object.entries(r.layerGroupsRef.current).map(([k, g]) => [g, k]));

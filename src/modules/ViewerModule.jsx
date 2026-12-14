@@ -265,6 +265,7 @@ import { wheelZoom } from "./viewer/wheelZoom.js"; // #2368
 import { createOrthoTop, activeCameraHandle, holdTopPhi, atTop } from "./viewer/orthoTop.js"; // TASKS.csv #4262 — a flat map view (orthographic Top) while a drawing tool is on
 import { shownRasterIds } from "../lib/shownRasters.js"; // TASKS.csv #4304 — the rasters a capture drew
 import { renderWithLabelsUnclipped, markOutOfSlab } from "../lib/viewer/sliceLabels.js"; // TASKS.csv #4262 — labels are not cut by the 3D slice (#4227 (5))
+import { hitsInSlice } from "../lib/viewer/sliceHits.js"; // TASKS.csv #4770
 import { makeWheelAnchors, wheelBoxes, sceneFloor } from "./viewer/wheelAnchors.js"; // TASKS.csv #3247; #3669; sceneFloor: #3927
 import { useDrillLineDefaults } from "./viewer/drillLines.js"; // #2366
 import { useSliceModelFace } from "./viewer/useSliceModelFace.js"; // #3765
@@ -1941,7 +1942,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // Enabling an extra channel can only ever ADD candidates, never remove one.
     raycaster.layers.enable(PICK_ONLY_LAYER);
     const targets = pickCandidates(raycaster);
-    return targets.length ? raycaster.intersectObjects(targets, false) : [];
+    return targets.length ? hitsInSlice(raycaster.intersectObjects(targets, false), slicePlanesRef.current) : []; // #4770 — not what the slice cuts away
   }, [pickCandidates]);
   // the hit list in world coordinates: the nearest drawn hit, else the ground the map is drawn on (no terrain: the collar surface, #3838), else the
   // reference level (plane: true) — viewer/worldPoint.js. Split out of raycastWorldPoint so the hover handler can reuse its hit list.
@@ -4487,7 +4488,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // was wired up — see the TASKS.csv #145 notes for the numbers.
   // TASKS.csv #1324 — what is under a click
   const codeDictRef = useRef(codeDictionary); codeDictRef.current = codeDictionary; // #2816 — for the mount-once hover handler
-  const identify = useIdentify({ collars, mountRef, cameraRef: activeCameraRef /* #4262 */, sceneRef, pickHits, lastActivityRef, originRef, tracesRef, layerGroupsRef, rasterMeshesRef, mapLayerMeshesRef, surfStructObjsRef, mapLayerGroupRef, surfStructGroupRef, terrainMeshRef, terrain /* #4177 */, rasters, mapLayers, surfaceStructures, codeDictionary /* #2816 */, assays /* #2938 */, voxelModels /* #3178 — a set's members at the picked block */, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])),
+  const identify = useIdentify({ collars, mountRef, cameraRef: activeCameraRef /* #4262 */, sceneRef, pickHits, slicePlanesRef /* #4770 */, lastActivityRef, originRef, tracesRef, layerGroupsRef, rasterMeshesRef, mapLayerMeshesRef, surfStructObjsRef, mapLayerGroupRef, surfStructGroupRef, terrainMeshRef, terrain /* #4177 */, rasters, mapLayers, surfaceStructures, codeDictionary /* #2816 */, assays /* #2938 */, voxelModels /* #3178 — a set's members at the picked block */, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])),
     layerLabel: (k) => tr(LAYER_META[k]?.label || customLayers.find((l) => l.id === k)?.name || { assay: "Assays", geophys_pts: "Geophysics points", surface_samples: "Surface samples", holes: "Drillholes" /* #2041 */ }[k] || k),
     kinds: [[implicitGroupRef, tr("Generated surfaces")], [omfGroupRef, tr("OMF objects")], [plannedGroupRef, tr("Planned holes")], [boundaryGroupRef, tr("Boundaries")]], rlOffset: rlOffsetOf(project) /* #2809 */ });
   identifyStopRef.current = () => { if (!identify.on) return false; identify.stop(); return true; };
