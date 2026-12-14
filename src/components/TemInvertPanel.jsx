@@ -5,7 +5,7 @@
 // station's data against its model's response, the models in 3D.
 import React, { useMemo, useRef, useState } from "react";
 import { channelMatrix, noiseGroupFor, stdKindGuess } from "../lib/temLines.js";
-import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
+import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, widthsProblem, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
 import { modelPoints } from "../lib/fdem.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { saveFile } from "../lib/desktop.js";
@@ -190,6 +190,8 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     let b;
     try { b = build(); } catch (e) { setMsg({ text: tr(e.message) }); return; } // #4132 — a B-field reading per amp without the loop's size
     if (!b.request.data.length) { setMsg({ text: tr("No stations to invert.") }); return; }
+    const wp = widthsProblem(groups.map((g, k) => ({ group: g, times: times[k], widthsUs: numList(st.wave[k].widthsUs) }))); // #4956
+    if (wp) { setMsg({ text: tr("{m}: {n} gate widths needed.", { m: wp.moment, n: wp.need }) }); return; }
     const thick = layerThicknesses(b.request.layers.n, b.request.layers.first, b.request.layers.bottom);
     const abort = new AbortController();
     ctl.current = abort;

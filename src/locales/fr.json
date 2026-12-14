@@ -16674,5 +16674,6 @@
   "· {n} flat omitted": "· {n} horizontaux exclus",
   " Strike-parallel quadrant: {rows}.": " Quadrant parallèle à la direction : {rows}.",
   "No layer depths: {n}.": "Sans profondeurs de couche : {n}.",
-  "Unit {u}: read as metres.": "Unité {u} : lue en mètres."
+  "Unit {u}: read as metres.": "Unité {u} : lue en mètres.",
+  "{m}: {n} gate widths needed.": "{m} : {n} largeurs de fenêtre requises."
 }

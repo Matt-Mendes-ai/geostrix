@@ -16674,5 +16674,6 @@
   "· {n} flat omitted": "· استُبعد {n} أفقي",
   " Strike-parallel quadrant: {rows}.": " ربع موازٍ للمضرب: {rows}.",
   "No layer depths: {n}.": "دون أعماق طبقات: {n}.",
-  "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر."
+  "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر.",
+  "{m}: {n} gate widths needed.": "{m}: يلزم {n} من عروض النوافذ."
 }

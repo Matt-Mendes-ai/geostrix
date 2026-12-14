@@ -156,6 +156,12 @@ export function heightColumn(columns) {
 // TASKS.csv #4132 — unit "pT/A" | "nT/A": B-field readings per amp, divided by momentPerAmp (the loop's area x turns, m^2) to pT / (A m^2);
 // the system then reads B (quantity "B") and only gates after the turn-off are kept (the engine does not model B inside it).
 // TASKS.csv #4140 — loopCentre { x, y }: with a ground loop (geom "loop"), each station's distance from it goes as rxOffset.
+// TASKS.csv #4956 — typed gate widths must be one a gate, none negative: they were dropped without a word and the engine sampled the centres only.
+// -> { moment, need } or null
+export function widthsProblem(moments) {
+  const bad = moments.find((mo) => Array.isArray(mo.widthsUs) && mo.widthsUs.length && !(mo.widthsUs.length === mo.times.length && mo.widthsUs.every((w) => w >= 0)));
+  return bad ? { moment: bad.group.prefix, need: bad.times.length } : null;
+}
 export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "pV", momentPerAmp = null, loopCentre = null, noise = null, every = 1, heightsCol = null, rxCol = null, tilt = null, system, layers, errRel = 0.05, lateral = 0, prior = null, free = null }) {
   const bField = isBUnit(unit);
   if (bField && !(momentPerAmp > 0)) throw new Error("A B-field reading per amp needs the loop's size (its area and turns).");
