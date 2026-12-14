@@ -20,10 +20,15 @@ export function mapLayerFeatures(layer) {
   const pt = ([x, y]) => [x, y, z];
   const features = [];
   let hasZ = false; // TASKS.csv #3972 — a line drawn on a level keeps its RL on each vertex (DXF 3D, PolyLineZ, LineStringZ, KML absolute)
+  // TASKS.csv #4792 (Codex audit 19, GS-154) — a vertex's own height (GeoJSON [x, y, z], GPX <ele>: normalizeMapLayer keeps it, #1601) is the data:
+  // it was replaced by the drape elevation or 0 unless the feature had a level. Its own height first, then the level, then the flat drape (or 0).
   (layer.features || []).forEach((f) => {
     const lv = typeof f.attributes?.level_rl === "number" && Number.isFinite(f.attributes.level_rl) ? f.attributes.level_rl : null;
     if (lv != null) hasZ = true;
-    const parts = (f.parts || []).filter((p) => p?.length).map((p) => p.map((v) => (lv != null ? [v[0], v[1], Number.isFinite(v[2]) ? v[2] : lv] : pt(v))));
+    const parts = (f.parts || []).filter((p) => p?.length).map((p) => p.map((v) => {
+      if (Number.isFinite(v[2])) { hasZ = true; return [v[0], v[1], v[2]]; }
+      return lv != null ? [v[0], v[1], lv] : pt(v);
+    }));
     if (!parts.length) return;
     const attributes = { ...(f.attributes || {}) };
     if (geomType === "point") parts.forEach((p) => features.push({ geometry: [p[0]], attributes }));
