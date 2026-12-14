@@ -192,8 +192,11 @@ export function biplotExtent(scores) {
     const lo = v.length ? arrMin(v) : 0, hi = v.length ? arrMax(v) : 0, wide = hi - lo >= 1e-9;
     return { from: wide ? lo : lo - 0.5, to: wide ? hi + 1e-9 : lo + 0.5, data: hi - lo + 1e-9 };
   };
-  const x = span(0), y = span(1);
-  return { x0: x.from, x1: x.to, y0: y.from, y1: y.to, reach: 0.45 * Math.min(x.data, y.data) };
+  const x = span(0), y = span(1), reach = 0.45 * Math.min(x.data, y.data);
+  // TASKS.csv #4924 — the arrows start at score zero (the PCA origin, not the middle of the range): the limits hold an arrow of full reach
+  // either way from it. Without arrows (nothing varies) the limits stay on the scores
+  if (reach > 1e-6) { x.from = Math.min(x.from, -reach); x.to = Math.max(x.to, reach); y.from = Math.min(y.from, -reach); y.to = Math.max(y.to, reach); }
+  return { x0: x.from, x1: x.to, y0: y.from, y1: y.to, reach };
 }
 // the samples drawn: all up to 5,000; above that one per 3 px cell and cluster, so the cloud and every lone sample still show
 export function biplotDots(scores, labels, X, Y) {

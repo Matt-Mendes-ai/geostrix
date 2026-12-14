@@ -30,7 +30,9 @@ test("#4624 empty and constant sets give finite limits, the constant one centred
 
 test("#4624 limits and arrows of an ordinary set are as they were", () => {
   const e = biplotExtent([[-2, -1], [4, 3], [1, 0]]);
-  assert.deepEqual([e.x0, e.x1, e.y0, e.y1], [-2, 4 + 1e-9, -1, 3 + 1e-9]);
+  // #4924 — the arrows start at score zero: y reaches down to -reach (1.8) for them, below the lowest score (-1); the rest is as it was
+  assert.deepEqual([e.x0, e.x1, e.y1], [-2, 4 + 1e-9, 3 + 1e-9]);
+  assert.equal(e.y0, -e.reach);
   assert.ok(Math.abs(e.reach - 0.45 * 4) < 1e-8);
 });
 
