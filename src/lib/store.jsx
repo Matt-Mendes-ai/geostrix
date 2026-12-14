@@ -1554,6 +1554,43 @@ export function StoreProvider({ children }) {
   // this replaces the old single-project openProject, which used to overwrite the only project in
   // place; File > Open / Ctrl+O now always means "open into a new tab").
   // TASKS.csv #914 — `preRead`: a file already read (one Windows opened GeoStrix with), instead of the open dialog
+  const tabOfFile = (filePath) => {
+    const key = (p) => String(p || "").replace(/\//g, "\\").toLowerCase(); // Windows paths: case and slash insensitive
+    return filePath ? autosaveTabsRef.current.workspaceTabs.find((t) => t.filePath && key(t.filePath) === key(filePath)) : undefined;
+  };
+  const openTurnRef = useRef(Promise.resolve());
+  // TASKS.csv #4742 — the rest of an open, on the tabs as they are NOW: the picker, the question and the decode all wait, and a tab changed
+  // or opened meanwhile must keep its work and its unsaved mark
+  const openNow = useLatestCallback((res, data, newer) => {
+    const open = tabOfFile(res.filePath);
+    if (open) { switchToTab(open.id); return { ok: true, alreadyOpen: true }; }
+    const current = snapshotCurrentPayload();
+    const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    // TASKS.csv #199 — the tab/title should show the actual opened file's name, not whatever
+    // project.name happens to be stored inside that file's own JSON (see loadProjectPayload's
+    // comment for why that field can be stale/wrong). res.filePath (Electron) or res.name (browser
+    // fallback, already just a bare file name) both still carry GeoStrix's own save extension.
+    const openedFileName = res.filePath ? res.filePath.split(/[\\/]/).pop() : res.name;
+    const displayName = fileNameToProjectName(openedFileName) || data.project?.name || "Untitled project";
+    // #914 — the one empty, untouched tab a fresh start shows is replaced rather than left beside the project
+    // #983 — and never a tab that is itself an opened file, even an empty one (a second launch file replaced the first)
+    const replaceEmpty = workspaceTabs.length === 1 && !activeTabDirty && !autosaveRef.current?.hasWork && !workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
+    const tLoad = performance.now();
+    loadProjectPayload(data, displayName); // first (#4745): a file it cannot build changes nothing
+    performance.measure?.("GeoStrix: loadProjectPayload", { start: tLoad }); // #1657
+    switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
+    setWorkspaceTabs([
+      ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
+      { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
+    ]);
+    setActiveTabId(id);
+    if (newer) newerFormatTabsRef.current.add(id);
+    // TASKS.csv #340 — opening a project into a new tab no longer deletes the crash-recovery copy:
+    // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
+    // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
+    clearUndoHistory();
+    return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
+  });
   const openProject = useLatestCallback(async (preRead = null) => {
     // Generic "json" filter (not "geostrix.json" specifically) so both new .geostrix.json files and
     // pre-rename .geox.json files a user already has saved are still selectable/openable here.
@@ -1562,11 +1599,8 @@ export function StoreProvider({ children }) {
     if (!(await sectionWindowsMayClose())) return { ok: false, canceled: true }; // #2620
     // TASKS.csv #955 — a file already open in a tab (double-clicked again in Explorer, or picked again in File > Open)
     // switches to that tab: a second tab on the same file let two copies be saved over each other
-    if (res.filePath) {
-      const key = (p) => String(p || "").replace(/\//g, "\\").toLowerCase(); // Windows paths: case and slash insensitive
-      const open = workspaceTabs.find((t) => t.filePath && key(t.filePath) === key(res.filePath));
-      if (open) { if (open.id !== activeTabId) switchToTab(open.id); return { ok: true, alreadyOpen: true }; }
-    }
+    const open = tabOfFile(res.filePath);
+    if (open) { switchToTab(open.id); return { ok: true, alreadyOpen: true }; }
     try {
       // TASKS.csv #1657 — the open's two costs as performance measures (DevTools > Performance, or performance.getEntriesByType("measure")),
       // so a slow open can say which: the file's JSON.parse, then loadProjectPayload (expanding the compact tables, every collection set)
@@ -1577,31 +1611,15 @@ export function StoreProvider({ children }) {
       if (!check.ok) return { ok: false, error: check.error };
       if (check.newer && !await askConfirm(tr("This project was saved by a newer GeoStrix (file format {newer}; this version reads up to {reads}). What that version added will not be shown, and saving it here would remove it from the file for good.\n\nOpen it anyway? (Update GeoStrix to keep everything.)", { newer: check.newer, reads: PROJECT_VERSION }))) return { ok: false, cancelled: true };
       data = await expandPayloadSliced((await saveLazy()).withoutBadCounts(data)); // #4686; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
-      const current = snapshotCurrentPayload();
-      const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      // TASKS.csv #199 — the tab/title should show the actual opened file's name, not whatever
-      // project.name happens to be stored inside that file's own JSON (see loadProjectPayload's
-      // comment for why that field can be stale/wrong). res.filePath (Electron) or res.name (browser
-      // fallback, already just a bare file name) both still carry GeoStrix's own save extension.
-      const openedFileName = res.filePath ? res.filePath.split(/[\\/]/).pop() : res.name;
-      const displayName = fileNameToProjectName(openedFileName) || data.project?.name || "Untitled project";
-      // #914 — the one empty, untouched tab a fresh start shows is replaced rather than left beside the project
-      // #983 — and never a tab that is itself an opened file, even an empty one (a second launch file replaced the first)
-      const replaceEmpty = workspaceTabs.length === 1 && !activeTabDirty && !autosaveRef.current?.hasWork && !workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
-      setWorkspaceTabs([
-        ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
-        { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
-      ]);
-      const tLoad = performance.now();
-      loadProjectPayload(data, displayName);
-      performance.measure?.("GeoStrix: loadProjectPayload", { start: tLoad }); // #1657
-      setActiveTabId(id);
-      if (check.newer) newerFormatTabsRef.current.add(id);
-      // TASKS.csv #340 — opening a project into a new tab no longer deletes the crash-recovery copy:
-      // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
-      // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
-      clearUndoHistory();
-      return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
+      // #4742 — opens go one at a time, each on the tabs the one before has rendered
+      const turn = openTurnRef.current.then(async () => {
+        const shown = new Promise((ok) => tabSyncWaitersRef.current.push(ok)); // asked before the commit: it may render at once
+        const r = openNow(res, data, check.newer);
+        if (!r.alreadyOpen) await shown;
+        return r;
+      });
+      openTurnRef.current = turn.catch(() => {});
+      return await turn;
     } catch (err) {
       return { ok: false, error: err.message };
     }
