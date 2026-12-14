@@ -81,7 +81,7 @@ export function createOBJMeshParser() {
         p.local.forEach((g, l) => { positions[l * 3] = pos[g * 3]; positions[l * 3 + 1] = pos[g * 3 + 1]; positions[l * 3 + 2] = pos[g * 3 + 2]; });
         return { layer: p.layer, positions, indices: Uint32Array.from(p.idx) };
       });
-      if (!nv || !out.length) throw new Error(tr("No usable vertices/faces found — this OBJ has no `v` and `f` lines this importer could read."));
+      if (!nv || !out.length) throw new Error(tr("No `v` and `f` lines this importer could read."));
       const triangleCount = out.reduce((s, p) => s + p.indices.length / 3, 0);
       return { parts: out, triangleCount, vertexCount: out.reduce((s, p) => s + p.positions.length / 3, 0), quads, ngons };
     },

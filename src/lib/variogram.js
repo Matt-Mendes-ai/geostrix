@@ -244,12 +244,13 @@ export function experimentalVariogram(points, opts = {}) {
   const hpSets = countHolePairs && !hpBits ? Array.from({ length: nLags + 1 }, () => new Set()) : null;
   const holePairs = new Uint32Array(nLags + 1), hh = nHoleIds * nHoleIds;
   // #1572 — in downhole mode the points are grouped by hole, so each hole's block of the loop is its own pair set
-  const starts = dh ? dh.groups.map((g, i, arr) => arr.slice(0, i).reduce((s, x) => s + x.length, 0)) : null;
+  // TASKS.csv #4632 (audit GS-12) — a running end offset: each hole's start used to be the sum of every earlier hole (slice + reduce per
+  // hole), H(H-1)/2 group visits before any pair (8,000 one-point holes: 32 million, about a second, for no pair at all)
   let gi = 0, gEnd = dh ? (dh.groups[0]?.length ?? 0) : n;
   for (let i = 0; i < n; i++) {
     const a = pts[i];
     const rowI = hpBits ? holeIx[i] * nHoleIds : 0; // #3285
-    if (dh && i >= gEnd) { gi++; gEnd = starts[gi] + dh.groups[gi].length; }
+    if (dh) while (i >= gEnd && gi + 1 < dh.groups.length) gEnd += dh.groups[++gi].length; // while: an empty group is stepped over
     for (let j = i + 1; j < gEnd; j++) {
       const b = pts[j];
       if (holeMode === "between" && a.hole_id === b.hole_id) continue;

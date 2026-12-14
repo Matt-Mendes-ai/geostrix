@@ -63,6 +63,7 @@ import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
 import SampleList from "./viewer/SampleList.jsx"; // TASKS.csv #4094 — the samples as one table (replaces #3541's buttons)
 import ManualLink from "../components/ManualLink.jsx"; // TASKS.csv #4321
 import { sampleListFor, askSampleDownload } from "../lib/sampleCards.js"; // TASKS.csv #1346; askSampleDownload: #3133; emptyCardSamples: #3948
+import { createProjectBinder } from "../lib/projectBinder.js"; // TASKS.csv #4656
 import { symbolRadiusByMedium } from "../lib/viewer/surfaceSymbols.js"; // TASKS.csv #1346
 import { sectionFromCentre, sectionThroughHole, fenceExtentPoints } from "../lib/sectionDefs.js"; // fenceLinesWithData (#2040): through lib/fenceBox.js (#3971), loaded with the series
 import { TaskPaneHeader, PaneNotice } from "../components/Ribbon.jsx"; // TASKS.csv #458
@@ -3657,7 +3658,7 @@ ${describeTrend(t)}` };
   // shell re-exported six months later must not read as something this app modelled.
   const importSolidRef = useRef(null);
   // TASKS.csv #148 / #414 — the solid import, in viewer/importSolid.js since #3996 (loaded on use)
-  const importSolidFile = useCallback(async (file) => (await import("./viewer/importSolid.js")).importSolidFile({ setTaskProgress, startProjectJob, setNotices, project, importStateRef, originRef, implicitMeshesRef, implicitGroupRef, setImplicitSurfaces, fitBox }, file), [fitBox, project, setTaskProgress]); // project: its epsg / crsSet / localGrid (the tie, #3186)
+  const importSolidFile = useCallback(async (file, extras) => (await import("./viewer/importSolid.js")).importSolidFile({ setTaskProgress, startProjectJob, setNotices, project, importStateRef, originRef, implicitMeshesRef, implicitGroupRef, setImplicitSurfaces, fitBox }, file, extras /* #4620 */), [fitBox, project, setTaskProgress]); // project: its epsg / crsSet / localGrid (the tie, #3186)
   useModuleAction(["import-solid"], (a, payload) => { for (const f of payload?.files || []) importSolidFile(f); }); // TASKS.csv #1503 — a face-only DXF dropped on the Geophysics tab
 
 
@@ -4976,8 +4977,26 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     store.clearSampleRequest();
     loadSample(req.which).finally(() => sampleLithOnly.finish()); // TASKS.csv #4039 — the end of a lithology-led sample's own loading: what its extras add started hidden
   }, [store.sampleRequest]);
+  // TASKS.csv #4656 — a sample's parts that arrive after a tab switch went to the tab in front (Woodjam's ZTEM, assays and IP lines in
+  // the project opened beside it): the loader is bound to the project that opened it (lib/projectBinder.js); its writes wait while
+  // another tab is in front, its notices go to its own tab, and it waits for its project before reading it after the import queue
+  const sampleBinderRef = useRef(null); // a ref, not useMemo (this file's useMemo re-runs on a data generation): the waiting writes must survive
+  if (!sampleBinderRef.current) sampleBinderRef.current = createProjectBinder((t) => isSameProject(t), (t) => store.tabIdOfProjectKey(t?.key) != null);
+  const sampleBinder = sampleBinderRef.current;
+  useEffect(() => { if (!store.projectLoading) sampleBinder.flush(); }, [store.activeTabId, store.projectLoading, store.workspaceTabs, sampleBinder]);
   const loadSample = async (which) => {
     if (await askSampleDownload(which)) return; // #3133 — a BC sample not here: the download dialog first, nothing renamed or read
+    const tok = getProjectToken(), b = (fn) => sampleBinder.bind(tok, fn);
+    return loadSampleBound(which, {
+      store: sampleBinder.bindStore(tok, store),
+      setNotices: (u) => { const id = store.tabIdOfProjectKey(tok.key); if (id) setNoticesToTab(id, u); },
+      setAssays: b(setAssays), setAssayElements: b(setAssayElements), addVoxelModel: b(addVoxelModel), addOmfObject: b(addOmfObject),
+      saveDcipLine: b(saveDcipLine), setLayers: b(setLayers), setStoreCustomLayers: b(setStoreCustomLayers),
+      importSolidFile: async (...a) => ((await sampleBinder.untilShown(tok)) ? importSolidFile(...a) : undefined),
+      untilShown: () => sampleBinder.untilShown(tok),
+    });
+  };
+  const loadSampleBound = async (which, { store, setNotices, setAssays, setAssayElements, addVoxelModel, addOmfObject, saveDcipLine, setLayers, setStoreCustomLayers, importSolidFile, untilShown }) => {
     store.setProjectName(sampleProjectName(which, store.project?.name));
     // TASKS.csv #819 — Perk-Rocky is a surface-mapping project with no drillhole tables: its own loader only
     if (which === "perk") {
@@ -5002,6 +5021,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const S = REGIONAL_SAMPLES[which], unset = store.project?.crsSet === false;
         if (unset && !S.queue) { store.setEpsg(S.epsg); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: S.crs, epsg: S.epsg })]); }
         if (S.queue) await loadSampleProject(which); // its collars and surveys, through the normal import queue (which sets the CRS)
+        if (S.queue && !(await untilShown())) return; // #4656 — its project's CRS and elements, read below
         const notes = await loadRegionalSample(which, async (rel) => (await loadSampleFiles(S.dir, [rel]))[0], { addMapLayer: store.addMapLayer, addTerrain: store.addTerrain, addSurfaceStructureSet: store.addSurfaceStructureSet, setSurfaceSamples: store.setSurfaceSamples, setSurfaceElements: store.setSurfaceElements },
           { projectEpsg: unset ? S.epsg : (store.project?.epsg || S.epsg), existingSurfaceElements: surfaceElements });
         setNotices((p) => [...p, ...notes]);
@@ -5018,6 +5038,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       return;
     }
     const ok = await loadSampleProject(which);
+    if (ok && !(await untilShown())) return; // #4656 — the extras read this project (its CRS, its elements): wait until it is shown
     if (ok && which !== "wa_uranium" && (which.startsWith("wa_") || which.startsWith("qld_") || which.startsWith("yk_" /* #3496 */) || which.startsWith("gsq_" /* #4056 */) || which === "geomet" /* #2006 */)) { // TASKS.csv #3107 — assays, surface samples, downhole logs and a grid: lib/sampleWa.js
       try {
         const { loadWaSampleExtras, WA_SAMPLES } = await import("../lib/sampleWa.js");
@@ -6536,7 +6557,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <button
           onClick={() => importSolidRef.current?.click()}
           className="gs-btn gs-btn--block" style={{ marginBottom: 8 }}
-          title={tr("Import a DXF (3DFACE / polyface mesh), OBJ or Leapfrog .msh solid (pit shell, stope, wireframe) over the drillholes, its coordinates as-is in the project CRS.")}
+          title={tr("Import a solid (pit shell, stope, wireframe): DXF, OBJ, Leapfrog .msh, GOCAD .ts or Surpac .dtm with its .str. Coordinates are used as-is.")}
         ><Box size={14} />{" "}{tr("Import solid (DXF / OBJ / MSH)…")}</button>
         {/* TASKS.csv #802 — solid blocks (unit volumes / a block model) from the surfaces in this list */}
         <button
@@ -6572,8 +6593,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           ref={importSolidRef}
           type="file"
           accept={SOLID_IMPORT_EXTENSIONS}
+          multiple /* TASKS.csv #4620 — a Surpac .dtm is picked with its .str */
           style={{ display: "none" }}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) importSolidFile(f); e.target.value = ""; }}
+          onChange={(e) => { const fs = [...(e.target.files || [])], dtm = fs.some((f) => /\.dtm$/i.test(f.name)); for (const f of fs) if (!(dtm && /\.str$/i.test(f.name))) importSolidFile(f, fs); e.target.value = ""; }}
         />
         {/* TASKS.csv #90 — topological relationship checking. #83 let a surface DECLARE that it sits
             below / above / must not cross another one, but nothing ever checked the geometry against

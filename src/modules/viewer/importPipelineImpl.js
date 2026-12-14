@@ -298,6 +298,13 @@ export function makeImportPipeline(ctx, h) {
       } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: couldn't read GOCAD ({message}).", { name: file.name, message: err.message }))]); }
       return;
     }
+    // TASKS.csv #4620 — a Surpac DTM picked in the Browser panel: its string file (named on its first line) is read from the same folder
+    if (/\.dtm$/.test(name)) {
+      let extras = side.files || [];
+      if (filePath && !extras.length) { const { surpacDtmStrName } = await import("../../lib/surpacDtm.js"); const head = await file.slice(0, 1024).text(); extras = await readSiblingFiles(filePath, [surpacDtmStrName(head), file.name.replace(/\.dtm$/i, ".str")]); }
+      importSolidFile(file, extras);
+      return;
+    }
     // TASKS.csv #4081 — a Surpac string file (.str): one boundary layer per string number, the points' own elevations kept
     if (/\.str$/.test(name)) {
       try {
@@ -1357,14 +1364,16 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #600 (40958Z) — grids (.tif/.gxf), CAD lines / solids (.dxf) and .obj solids dropped here used to
     // be refused ("Only .csv … can be dropped") although the Browser panel and the Raster / 3D Modelling buttons
     // import them: they go to those same handlers (importBrowserFile / importSolidFile), outside the table queue.
-    const direct = grouped.files.filter((f) => /\.(tiff?|gxf|grd|ers|dxf|obj|ts|gp|pl|str)$/i.test(f.name)); // grd: #1347; ers: #4066 (its data file is paired by rasterFileSet); ts / gp / pl: GOCAD, #1992; str: Surpac, #4081
+    const dtmDropped = grouped.files.some((f) => /\.dtm$/i.test(f.name)); // TASKS.csv #4620 — a .str dropped with a .dtm is its points, not lines
+    const dtmStrN = dtmDropped ? grouped.files.filter((f) => /\.str$/i.test(f.name)).length : 0;
+    const direct = grouped.files.filter((f) => /\.(tiff?|gxf|grd|ers|dxf|obj|ts|gp|pl|str|dtm)$/i.test(f.name) && !(dtmDropped && /\.str$/i.test(f.name))); // grd: #1347; ers: #4066 (its data file is paired by rasterFileSet); ts / gp / pl: GOCAD, #1992; str: Surpac, #4081
     // TASKS.csv #2901 — a world file / .prj / Geosoft .xml with the raster of the same name goes with it (a .prj or .xml with no .shp is among `unmatched`)
     const rasterSides = rasterFileSet([...grouped.files, ...grouped.unmatched]);
     const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.data].filter(Boolean))); // data: an ER Mapper data file, #4066
     const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {};
     grouped.unmatched = grouped.unmatched.filter((f) => !sideUsed.has(f));
     const sideInFiles = grouped.files.filter((f) => sideUsed.has(f)).length;
-    for (const f of direct) { if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else await importBrowserFile(f, undefined, sideOf(f)); }
+    for (const f of direct) { if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else await importBrowserFile(f, undefined, sideOf(f)); }
     // TASKS.csv #1992 — a GOCAD VSet (points with properties) is a point survey: read on the Geophysics tab
     const vsNames = grouped.files.filter((f) => /\.vs$/i.test(f.name)).map((f) => f.name);
     // TASKS.csv #1991 — a Leapfrog .msh is a solid; a UBC-GIF tensor mesh (also .msh, text 'NX NY NZ') is a block model mesh
@@ -1419,9 +1428,9 @@ export function makeImportPipeline(ctx, h) {
       advised.push(notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: xyzFiles.slice(0, 4).map((f) => f.name).join(", ") + (xyzFiles.length > 4 ? " …" : "") }));
     }
     if (advised.length) setNotices((p) => [...p, ...advised]);
-    const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
+    const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - dtmStrN /* #4620: read with their .dtm */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
     // TASKS.csv #3738 — the skipped files are NAMED ('1 unrecognized file(s) skipped' said nothing a person could act on)
-    const handledName = (f) => files.includes(f) || direct.includes(f) || lonLatFiles.includes(f) || voFiles.includes(f) || voSide.has(f.name) || /\.(msh|vs|edi|la[sz]|xyz|omf)$/i.test(f.name) || sideUsed.has(f) || ubcPaired.has(f) || meshAdvised.has(f) || invFiles.includes(f) || loneNamed.has(f) /* #4078 */ || !!unreadableFormatAdvice(f.name);
+    const handledName = (f) => files.includes(f) || direct.includes(f) || lonLatFiles.includes(f) || voFiles.includes(f) || voSide.has(f.name) || /\.(msh|vs|edi|la[sz]|xyz|omf)$/i.test(f.name) || sideUsed.has(f) || ubcPaired.has(f) || meshAdvised.has(f) || invFiles.includes(f) || loneNamed.has(f) /* #4078 */ || (dtmDropped && /\.str$/i.test(f.name)) /* #4620 */ || !!unreadableFormatAdvice(f.name);
     const skippedNames = [...grouped.files.filter((f) => !handledName(f)), ...grouped.unmatched].map((f) => f.name);
     { // TASKS.csv #3737 — a skipped file that reads as a text table (.sur, .tx ...) is named as one, with the way in
       const tableLike = [];
