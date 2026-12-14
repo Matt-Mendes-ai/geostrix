@@ -2,7 +2,7 @@
 // name / notes edits do not change the memo key, and the pierce-point angle comes from the triangle the hole crosses.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks } from "../src/lib/plannedHoleChecks.js";
+import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks, segClosest } from "../src/lib/plannedHoleChecks.js";
 import { desurveyHole } from "../src/lib/desurvey.js";
 import { plannedTrace } from "../src/lib/holePlanning.js";
 import { piercePoints } from "../src/lib/piercePoints.js";
@@ -16,7 +16,7 @@ function bruteForce(plannedHoles, collars, survey, voxelModels, method) {
     let nearestReal = null;
     realTraces.forEach((rt) => {
       let best = Infinity;
-      pts.forEach((p) => { rt.pts.forEach((q) => { const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (d < best) best = d; }); });
+      for (let i = 1; i < pts.length; i++) for (let j = 1; j < rt.pts.length; j++) { const d = segClosest(pts[i - 1], pts[i], rt.pts[j - 1], rt.pts[j]).d; if (d < best) best = d; } // every pair of segments (#4900)
       if (best < Infinity && (!nearestReal || best < nearestReal.distance)) nearestReal = { hole_id: rt.hole_id, distance: best };
     });
     const targetHits = targetModels.map((model) => {
