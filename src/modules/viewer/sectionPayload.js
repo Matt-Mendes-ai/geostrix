@@ -58,15 +58,19 @@ export function makeSectionPayload(c) {
   };
   const buildSectionPayload = (a, b, corridor, scope = {}, secId = null) => {
     const azimuth = (Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI + 360) % 360;
-    const holesInBand = tracesRef.current.filter((t) => (visibleHoles[t.hole_id] !== false || t.hole_id === scope.holeAsked /* #3680 — asked for by name */) && t.wx.some((wx, i) => distToSegment(wx, t.wy[i], a.x, a.y, b.x, b.y) <= corridor));
-    const holeIds = new Set(holesInBand.map((t) => t.hole_id));
+    // TASKS.csv #4726 — a hole is on the section when a piece of its trace crosses the corridor (corridorRuns clips each piece), not only when a
+    // trace point falls in it: a hole crossing between two points 3 m apart was left off. A box test skips the holes nowhere near.
+    const bx0 = Math.min(a.x, b.x) - corridor, bx1 = Math.max(a.x, b.x) + corridor, by0 = Math.min(a.y, b.y) - corridor, by1 = Math.max(a.y, b.y) + corridor;
+    const nearBox = (t) => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < t.wx.length; i++) { const x = t.wx[i], y = t.wy[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 >= bx0 && x0 <= bx1 && y1 >= by0 && y0 <= by1; };
     // TASKS.csv #499 — each hole carries the depth runs that are actually inside the corridor and its offset
     // from the line; everything drawn on the hole is clipped to those runs below (sectionCorridor.js).
-    const holes = holesInBand.map((t) => {
+    const holes = tracesRef.current.filter((t) => (visibleHoles[t.hole_id] !== false || t.hole_id === scope.holeAsked /* #3680 — asked for by name */) && nearBox(t)).map((t) => {
       const trace = t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] }));
       const cr = corridorRuns(trace, a, b, corridor);
+      if (!cr.runs.length) return null;
       return { hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset, ...(t.assumed?.length ? { assumed: t.assumed.map((sp) => ({ from: sp.from, to: sp.to })) } : {}) /* #4174 — the stretches with no survey station (unsurveyedSpans) */, ...(highlighted?.has(String(t.hole_id)) ? { highlighted: true } : {}) /* #4319 */ };
-    });
+    }).filter(Boolean);
+    const holeIds = new Set(holes.map((h) => h.hole_id));
 
     // User request: "make the geophysics voxel display on the cross section too" (reference: a Rogue
     // Geoscience section PDF showing a classified geophysics grid draped as a colored background behind
@@ -262,7 +266,7 @@ export function makeSectionPayload(c) {
     const plannedOnSection = [];
     (plannedHoles || []).forEach((h) => {
       const tr = plannedHoleTrace(h);
-      if (!tr?.length || !tr.some((p) => distToSegment(p.x, p.y, a.x, a.y, b.x, b.y) <= corridor)) return;
+      if (!tr?.length || !corridorRuns(tr, a, b, corridor).runs.length) return; // #4726 — crossing between trace points counts
       // TASKS.csv #1010 — with the depths along the planned trace (ticks and the end depth on the section) and where it
       // crosses the visible modelled surfaces (#1009), labelled with their depths
       plannedOnSection.push({ name: h.name || h.id, width: plannedWidthOf(project) /* #4165 */, trace: tr.map((p) => ({ x: p.x, y: p.y, z: p.z, md: p.md })), pierces: surfacePierces(tr, pierceSurfaces).map((q) => ({ x: q.x, y: q.y, z: q.z, md: q.md, name: q.surfaceName })) });
