@@ -3,7 +3,9 @@
 import { gridRlOf } from "../localGridDatum.js"; // TASKS.csv #2809
 import * as THREE from "three";
 import { b64ToF32 } from "../inversion.js";
-import { pointInRings, STRUCTURE_CLASS_LABELS } from "../mapLayers.js"; // labels: TASKS.csv #2271
+import { pointInRings, STRUCTURE_CLASS_LABELS, layerCategoryValue } from "../mapLayers.js"; // labels: TASKS.csv #2271; layerCategoryValue: #4773
+import { hitsInSlice } from "./sliceHits.js"; // TASKS.csv #4770
+import { objectDrawn } from "./drawnObject.js"; // TASKS.csv #4774
 import { t as tr } from "../i18n.js";
 import { sampleIdentifyFields, orderedElements } from "./sampleTip.js"; // TASKS.csv #1821; orderedElements: #2520
 import { gradeText } from "../gradeText.js"; // TASKS.csv #2515
@@ -128,11 +130,21 @@ export function voxelCellAt(model, x, y, z) {
 }
 
 // The feature of a map layer at a point: inside a polygon, or within tol of a line or point. Layers drape as one image, so the mesh answers for its whole box.
+// TASKS.csv #4773 (Codex audit 17, GS-135) — a polygon's rings are tested together, even-odd, as the map fills them (drawMapLayer): a click in a
+// hole is not the polygon around it, and an island in the hole is found. The feature drawn last is on top, so polygons are tried from the
+// last; a hidden category is not drawn, so it is not identified.
 export function mapFeatureAt(layer, x, y, tol) {
+  const feats = layer?.features || [];
+  const cats = layer?.styleField ? new Map((layer.categories || []).map((c) => [c.value, c])) : null;
+  const shown = (f) => !cats || cats.get(layerCategoryValue(layer, f))?.visible !== false;
+  if (layer?.geomType === "polygon") {
+    for (let i = feats.length - 1; i >= 0; i--) if (shown(feats[i]) && pointInRings([x, y], feats[i].parts || [])) return feats[i];
+    return null;
+  }
   let best = null, bestD = Infinity;
-  for (const f of layer?.features || []) {
+  for (const f of feats) {
+    if (!shown(f)) continue;
     for (const part of f.parts || []) {
-      if (layer.geomType === "polygon") { if (pointInRings([x, y], [part])) return f; continue; }
       const pts = typeof part[0] === "number" ? [part] : part;
       if (pts.length === 1) { const d = Math.hypot(pts[0][0] - x, pts[0][1] - y); if (d <= tol && d < bestD) { bestD = d; best = f; } continue; }
       for (let i = 0; i < pts.length - 1; i++) {
@@ -169,7 +181,6 @@ export function rasterValueText(grid, x, y, v, unit = "") {
     : tr("{v} (mean of {f} × {f} nodes)", { v: val, f: grid.averagedBy });
 }
 
-const visibleChain = (o) => { for (let n = o; n; n = n.parent) if (n.visible === false) return false; return true; };
 
 const fromTip = (tip) => (tip ? String(tip).split("\n") : []);
 // #2520 — one element's value as reported: '<0.01 %' for a below-detection result (stored at half the limit), '>10 %' at its ceiling
@@ -311,7 +322,7 @@ export function describeHits(hits, ctx, max = 20) {
   const seen = new Set(), out = [];
   const backdrop = (d) => d.backdrop === true;
   for (const h of [...hits].sort((a, b) => a.distance - b.distance)) {
-    if (seen.has(h.object) || !visibleChain(h.object)) continue;
+    if (seen.has(h.object) || !objectDrawn(h.object)) continue; // #4774 — its material too, as the cursor checks
     const d = describe(h, ctx);
     if (!d) continue;
     seen.add(h.object);
@@ -324,6 +335,13 @@ export function describeHits(hits, ctx, max = 20) {
   return [...kept.filter((d) => !backdrop(d)), ...kept.filter(backdrop)];
 }
 
+// TASKS.csv #4775 (Codex audit 17, GS-137) — px screen pixels at a hit, in metres. A perspective camera: at the hit's distance, through the
+// field of view. An orthographic one (the flat map view, which also carries the perspective fov, orthoTop.js): its frustum height over its zoom,
+// the same at every depth; the perspective formula made the reach grow with the hit's depth.
+export function pickTolerance(camera, distance, cssHeight, px = 6) {
+  if (camera?.isOrthographicCamera) return (px * (camera.top - camera.bottom)) / ((camera.zoom || 1) * cssHeight);
+  return (px * 2 * distance * Math.tan(((camera?.fov || 45) * Math.PI) / 360)) / cssHeight;
+}
 export { clickPoint } from "./clickPoint.js"; // TASKS.csv #2796 (moved for #2803)
 
 // One click: the ray, everything it meets, described. r: the view's refs and data (useIdentify). { items, point of the first, camera distance }.
@@ -333,7 +351,7 @@ export function identifyAt(r, clientX, clientY) {
   rc.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), camera);
   const hits = [...r.pickHits(rc)];
   // what hover never looks at: map layers and surface structures
-  hits.push(...rc.intersectObjects([r.mapLayerGroupRef.current, r.surfStructGroupRef.current].filter(Boolean), true));
+  hits.push(...hitsInSlice(rc.intersectObjects([r.mapLayerGroupRef.current, r.surfStructGroupRef.current].filter(Boolean), true), r.slicePlanesRef?.current)); // #4770 — as pickHits
   const byObject = (ref) => new Map(Object.entries(ref.current).map(([id, m]) => [m, id]));
   const rasterIds = byObject(r.rasterMeshesRef), mapIds = byObject(r.mapLayerMeshesRef), setIds = byObject(r.surfStructObjsRef);
   const groups = new Map(Object.entries(r.layerGroupsRef.current).map(([k, g]) => [g, k]));
@@ -360,7 +378,7 @@ export function identifyAt(r, clientX, clientY) {
     terrainMesh: r.terrainMeshRef.current,
     groundAt: r.terrain ? (x, y) => terrainGroundAt(r.terrain, x, y) : null, // #4177
     kindOf: (o) => { for (let n = o.parent; n; n = n.parent) { const k = kinds.find(([g]) => g === n); if (k) return k[1]; } return null; },
-    tolerance: (h) => (6 * 2 * h.distance * Math.tan(((camera.fov || 45) * Math.PI) / 360)) / rect.height, // 6 screen pixels at the hit, in metres
+    tolerance: (h) => pickTolerance(camera, h.distance, rect.height), // 6 screen pixels at the hit, in metres (#4775: an orthographic view's too)
   });
   return barItem ? [barItem, ...items] : items;
 }
