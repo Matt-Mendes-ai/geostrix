@@ -12,6 +12,16 @@ import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math
 
 const fin = Number.isFinite;
 
+// TASKS.csv #4888 — the columns of the level plans: the median block size, from the lowest block edge. x0 / y0: the first column's centre
+export function columnGrid(cells) {
+  const ok = (cells || []).filter((c) => fin(c.x) && fin(c.y) && c.dx > 0 && c.dy > 0);
+  const med = (k) => ok.map((c) => c[k]).sort((a, b) => a - b)[ok.length >> 1];
+  const dx = med("dx"), dy = med("dy");
+  let X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
+  for (const c of ok) { if (c.x - c.dx / 2 < X0) X0 = c.x - c.dx / 2; if (c.x + c.dx / 2 > X1) X1 = c.x + c.dx / 2; if (c.y - c.dy / 2 < Y0) Y0 = c.y - c.dy / 2; if (c.y + c.dy / 2 > Y1) Y1 = c.y + c.dy / 2; }
+  return { dx, dy, x0: X0 + dx / 2, y0: Y0 + dy / 2, nx: Math.max(1, Math.ceil((X1 - X0) / dx - 1e-6)), ny: Math.max(1, Math.ceil((Y1 - Y0) / dy - 1e-6)) };
+}
+
 // model: { cells: [{ x, y, z, dx, dy, dz, value, coverage }] }; opts: cutoff, levelH, zMin / zMax (level floors run from zMin by levelH up
 // to zMax), minWidth, minLength, skin, density (t / m3). -> { levels: [{ rl, stopes: [{ outline: [[x, y, z]], positions, indices, volume,
 // tonnes, metalU, grade, oreTonnes, oreGrade, columns, holesFilled }], tonnes, oreTonnes, grade }], totals, cell: [dx, dy], grid: [nx, ny],
@@ -41,14 +51,23 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   const unshear = ([x, y], z) => [x - shift(z) * ux, y - shift(z) * uy];
   if (dipping) { minWidth = minWidth / sinD; skin = skin / sinD; } // typed across the vein, applied on the ground
   const med = (k) => cells.map((c) => c[k]).sort((a, b) => a - b)[cells.length >> 1];
-  const dx = med("dx"), dy = med("dy");
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, zLo = Infinity, zHi = -Infinity;
-  for (const c of cells) { if (c.x < x0) x0 = c.x; if (c.x > x1) x1 = c.x; if (c.y < y0) y0 = c.y; if (c.y > y1) y1 = c.y; if (c.z - c.dz / 2 < zLo) zLo = c.z - c.dz / 2; if (c.z + c.dz / 2 > zHi) zHi = c.z + c.dz / 2; }
+  const grid = columnGrid(cells), { dx, dy } = grid;
+  let zLo = Infinity, zHi = -Infinity;
+  for (const c of cells) { if (c.z - c.dz / 2 < zLo) zLo = c.z - c.dz / 2; if (c.z + c.dz / 2 > zHi) zHi = c.z + c.dz / 2; }
   const pad = Math.ceil(Math.max(0, skin) / Math.min(dx, dy)) + 1;
-  const gx0 = x0 - pad * dx, gy0 = y0 - pad * dy; // the first column centre
-  const nx = Math.round((x1 - x0) / dx) + 1 + 2 * pad, ny = Math.round((y1 - y0) / dy) + 1 + 2 * pad, N = nx * ny;
+  const gx0 = grid.x0 - pad * dx, gy0 = grid.y0 - pad * dy; // the first column centre
+  const nx = grid.nx + 2 * pad, ny = grid.ny + 2 * pad, N = nx * ny;
   if (N > 4_000_000) return { failed: "too-many-columns", columns: N };
-  const col = (c) => { const i = Math.round((c.x - gx0) / dx), j = Math.round((c.y - gy0) / dy); return i >= 0 && i < nx && j >= 0 && j < ny ? j * nx + i : -1; };
+  // TASKS.csv #4888 — each block goes to the columns it lies over, by the share of the column it covers: a wide parent block and narrow
+  // sub-blocks keep their own tonnes and metal (each used to weigh the median block). Block n: entries start[n] to start[n + 1]
+  const start = new Int32Array(cells.length + 1), atQ = [], atF = [];
+  const spans = (mid, size, g0, step, count) => { const lo = (mid - size / 2 - g0) / step + 0.5, hi = (mid + size / 2 - g0) / step + 0.5, out = []; for (let i = Math.max(0, Math.floor(lo + 1e-6)); i < Math.min(count, Math.ceil(hi - 1e-6)); i++) { const f = Math.min(hi, i + 1) - Math.max(lo, i); if (f > 1e-6) out.push(i, f > 1 - 1e-6 ? 1 : f); } return out; };
+  for (let n = 0; n < cells.length; n++) {
+    const c = cells[n], I = spans(c.x, c.dx, gx0, dx, nx), J = spans(c.y, c.dy, gy0, dy, ny);
+    for (let b = 0; b < J.length; b += 2) for (let a = 0; a < I.length; a += 2) { atQ.push(J[b] * nx + I[a]); atF.push(I[a + 1] * J[b + 1]); }
+    start[n + 1] = atQ.length;
+    if (atQ.length > 20_000_000) return { failed: "too-many-columns", columns: atQ.length };
+  }
   // #1919 — a blank From RL starts at the model's base, so a level interval equal to the block height puts each slab on one block
   const from = fin(zMin) ? zMin : zLo, to = fin(zMax) ? zMax : zHi;
   if (!(to > from)) return { failed: "range", from, to }; // #1893
@@ -63,7 +82,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   let oreColumns = 0, unbuilt = 0, pitShut = 0, pitSkin = 0, groundShut = 0, groundSkin = 0; // #1964; ground: #2438
   const pil = fin(pillar) && pillar > 0 ? pillar : 0;
   const colTop = new Float64Array(ceilingAt ? N : 0).fill(-Infinity); // #1964 — the top of each column's blocks
-  if (ceilingAt) for (const c of cells) { const q = col(c); if (q >= 0 && c.z + c.dz / 2 > colTop[q]) colTop[q] = c.z + c.dz / 2; }
+  if (ceilingAt) for (let n = 0; n < cells.length; n++) { const top_ = cells[n].z + cells[n].dz / 2; for (let e = start[n]; e < start[n + 1]; e++) if (top_ > colTop[atQ[e]]) colTop[atQ[e]] = top_; }
   const openUnder = (q, rl, top) => { // #1964 — the slab and the pillar below the pit's surface at both rings
     const j = Math.floor(q / nx), i = q - j * nx, sx = gx0 + i * dx, sy = gy0 + j * dy;
     for (const z of dipping ? [rl, top] : [top]) { const [x, y] = unshear([sx, sy], z), c = ceilingAt(x, y); if (fin(c) && c < colTop[q] - 1e-6 && c < top + pil - 1e-9) return false; }
@@ -93,14 +112,15 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
     const tA = new Float64Array(N), mA = new Float64Array(N);
     const tH = new Float64Array(N), tX = new Float64Array(N), tB = new Float64Array(N); // #3794 — the ore tonnes resting on one hole / classed extrapolated / beyond the samples
     const aM = Array.from({ length: nAlso }, () => new Float64Array(N)), aT = Array.from({ length: nAlso }, () => new Float64Array(N)); // #3084
-    for (const c of cells) {
-      const q = col(c); if (q < 0) continue;
-      const h = Math.min(c.z + c.dz / 2, top) - Math.max(c.z - c.dz / 2, rl);
+    for (let n = 0; n < cells.length; n++) {
+      const c = cells[n], h = Math.min(c.z + c.dz / 2, top) - Math.max(c.z - c.dz / 2, rl);
       if (h <= 0) continue;
-      const tt = h * area * (fin(c.coverage) ? c.coverage : 1) * density;
-      t[q] += tt; if (fin(c.value)) m[q] += tt * c.value; cover[q] += h;
-      if (fin(c.value) && c.value >= cutoff) { tA[q] += tt; mA[q] += tt * c.value; if (oneHoleBlock(c)) tH[q] += tt; if (c.support === "extrapolated" || c.support === "unsupported") tX[q] += tt; if (c.beyond === "above" || c.beyond === "below") tB[q] += tt; } // #2107; #3794
-      for (let k = 0; k < nAlso; k++) { const g = c.also?.[k]; if (fin(g)) { aM[k][q] += tt * g; aT[k][q] += tt; } } // #3084
+      for (let e = start[n]; e < start[n + 1]; e++) { // #4888
+        const q = atQ[e], tt = h * area * atF[e] * (fin(c.coverage) ? c.coverage : 1) * density;
+        t[q] += tt; if (fin(c.value)) m[q] += tt * c.value; cover[q] += h * atF[e];
+        if (fin(c.value) && c.value >= cutoff) { tA[q] += tt; mA[q] += tt * c.value; if (oneHoleBlock(c)) tH[q] += tt; if (c.support === "extrapolated" || c.support === "unsupported") tX[q] += tt; if (c.beyond === "above" || c.beyond === "below") tB[q] += tt; } // #2107; #3794
+        for (let k = 0; k < nAlso; k++) { const g = c.also?.[k]; if (fin(g)) { aM[k][q] += tt * g; aT[k][q] += tt; } } // #3084
+      }
     }
     let mask = new Uint8Array(N);
     const slabH = top - rl;

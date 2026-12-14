@@ -7,7 +7,7 @@ import { Box, Download, Layers3 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the outlines land only in the project they were run for
-import { stopeRows } from "../lib/stopeOutlines.js";
+import { stopeRows, columnGrid } from "../lib/stopeOutlines.js";
 import { elementOfModel, gradeWithElement, gradeUnitText, cutoffUnits, pitMetalOf, priceUnitsFor, metalAmountText, metalCells, shortModelName } from "../lib/pitShell.js"; // TASKS.csv #2594; units: #2111; cutoffUnits: #2666; metal: #3795
 import { runStopeOutlinesAsync } from "../lib/stopeOutlinesClient.js"; // TASKS.csv #2279 — off the UI thread
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
@@ -75,6 +75,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const levels = useMemo(() => (ground.underground ? drillLevels(collars) : null), [ground.underground, collars]); // #2284 — the mine's drill levels
   const zRange = useMemo(() => { if (!model) return null; let lo = Infinity, hi = -Infinity; for (const c of model.cells) { if (c.z - c.dz / 2 < lo) lo = c.z - c.dz / 2; if (c.z + c.dz / 2 > hi) hi = c.z + c.dz / 2; } return [lo, hi]; }, [model]);
   const blockH = model?.cells?.[0]?.dz; // #1886 — the level interval's placeholder and the slicing warning
+  const cols = useMemo(() => (model?.cells?.length ? columnGrid(model.cells) : null), [model]); // #4888 — the run's columns (the median block)
   const set = (k) => (e) => { setF((p) => ({ ...p, [k]: e.target.value })); setMsg(null); };
   const v = (k) => (f[k] === "" ? null : Number(f[k]));
   // TASKS.csv #2111 — a Cu model in ppm takes its cut-off in % too (0.3 % = 3000 ppm); the run, its record and the names stay in the model's unit
@@ -101,10 +102,10 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
     if (pit) {
       const mesh = meshOf?.(pit.id);
       if (!mesh) { setMsg(tr("The pit's mesh is not in the view: show it and try again.")); return; }
-      const P = mesh.positions, c0 = model.cells[0], dx = c0.dx, dy = c0.dy;
+      const P = mesh.positions, { dx, dy, x0: cx, y0: cy } = cols; // #4888
       let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
       for (let i = 0; i < P.length; i += 3) { if (P[i] < ax) ax = P[i]; if (P[i] > bx) bx = P[i]; if (P[i + 1] < ay) ay = P[i + 1]; if (P[i + 1] > by) by = P[i + 1]; }
-      const x0 = c0.x + Math.floor((ax - c0.x) / dx) * dx, y0 = c0.y + Math.floor((ay - c0.y) / dy) * dy;
+      const x0 = cx + Math.floor((ax - cx) / dx) * dx, y0 = cy + Math.floor((ay - cy) / dy) * dy;
       const frame = { x0, y0, dx, dy, nx: Math.ceil((bx - x0) / dx) + 1, ny: Math.ceil((by - y0) / dy) + 1 };
       if (frame.nx * frame.ny > 4_000_000) { setMsg(tr("The model has too many columns ({n}) for this tool.", { n: frame.nx * frame.ny })); return; }
       ceilingAt = { values: pitCeiling(P, mesh.indices, frame), frame }; // #2279 — the grid goes to the worker, which builds the lookup
@@ -208,7 +209,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         {field("density", tr("Density (t/m³)"))}
         {sg && !f.density && <div style={{ ...note, marginTop: 2 }}><button onClick={() => setF((p) => ({ ...p, density: String(sg.mean) }))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Use the logged mean, {v}", { v: sg.mean })}</button>{sg.left > 0 && <span style={{ marginLeft: 6 }}>{tr("{n} density value(s) outside {min}–{max} t/m³ left out (the range is set in Data QC).", { n: sg.left.toLocaleString(), min: sg.range.min, max: sg.range.max })}</span> /* #3587 */}</div>}
         {dipBad && <div style={warn}>{tr("A dip needs both the dip (0–90°) and the dip direction (0–360°).")}</div>}
-        {model && v("minWidth") > 0 && v("minWidth") < Math.min(model.cells[0]?.dx ?? Infinity, model.cells[0]?.dy ?? Infinity) - 1e-9 && <div style={warn}>{tr("A minimum mining width of {w} m is under this model's {c} m columns: a stope outline here is never narrower than one column, so the result is the grade shell's thickness mined, not a {w} m vein. For a body this narrow, estimate a model with a cell of {w} m or less, or read the intercepts diluted to the width below.", { w: v("minWidth"), c: Math.min(model.cells[0].dx, model.cells[0].dy) })}</div>}
+        {cols && v("minWidth") > 0 && v("minWidth") < Math.min(cols.dx, cols.dy) - 1e-9 && <div style={warn}>{tr("A minimum mining width of {w} m is under this model's {c} m columns: a stope outline here is never narrower than one column, so the result is the grade shell's thickness mined, not a {w} m vein. For a body this narrow, estimate a model with a cell of {w} m or less, or read the intercepts diluted to the width below.", { w: v("minWidth"), c: Math.min(cols.dx, cols.dy) })}</div>}
         {rangeBad && <div style={warn}>{tr("From RL must be below To RL.")}</div>}
             </>) },
           ]}
@@ -272,7 +273,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         {ground.at && field("crown", tr("Crown under the ground (m)"), { placeholder: "0", title: tr("Rock left between the ground and the top of the highest stope. Blank: none; no stope reaches above the ground.") })}
         {!ground.at && <div style={note}>{ground.underground ? tr("The collars look like underground drill positions, so no ground is known: the levels are not checked against the surface. Load a terrain (Maps > Terrain).") : tr("No terrain or collar elevations: the levels are not checked against the ground.")}</div>}
         {ground.source === "collars" && <CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ />}
-        {model && <div style={note}>{tr("Columns of {dx} × {dy} m (the model's blocks); widths and skins round to whole columns.", { dx: model.cells[0]?.dx ?? "?", dy: model.cells[0]?.dy ?? "?" })}</div>}
+        {cols && <div style={note}>{tr("Columns of {dx} × {dy} m (the model's blocks); widths and skins round to whole columns.", { dx: cols.dx, dy: cols.dy })}</div>}
         {/* TASKS.csv #3796 — a minimum width under one column, said BEFORE the run: the outline is never narrower than the model's column */}
         {model && !dipTyped && modelSearchPlane(model.params) && (() => { const pl = modelSearchPlane(model.params); return <div style={{ ...note, marginTop: 2 }}>{tr("The model's estimate searched along a plane dipping {d}° towards {a}°.", { d: pl.dipDeg, a: pl.dipDirDeg })} <button onClick={() => setF((p) => ({ ...p, dip: String(pl.dipDeg), dipDir: String(pl.dipDirDeg) }))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Use it as the dip")}</button></div>; })()}
         {model && !(v("zMin") > 0 || f.zMin !== "") && zRange && <div style={note}>{tr("Levels start at the model's base ({rl} m): type a round From RL to get round floors.", { rl: Math.round(zRange[0] * 10) / 10 })}</div>}{/* #3801 (6) */}
