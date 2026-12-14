@@ -62,7 +62,8 @@ export const quantileLinear = (values, p) => quantileSorted(finiteSorted(values)
 // search in the original order, which is exactly a stable sort by value (equal values keep their input order).
 // values / weights: arrays (weights null = 1 each). Kept: a finite value whose weight is finite and > 0 (keepZero: >= 0). coerce: read each
 // value and weight through Number() first (probPlot's old rule: null counts as 0, '2' as 2); otherwise only numbers are kept.
-// -> { v, w, n, total }. Cached per (values, weights) pair while both arrays live and are not changed (callers pass fresh arrays).
+// -> { v, w, n, total }. Cached per (values, weights) pair while both arrays live and are not changed (callers pass fresh arrays). Both
+// levels are weak (TASKS.csv #4662): a strong inner map kept every dropped weights array and its two sorted columns while the values lived.
 const sortedCache = new WeakMap();
 export function sortedWeighted(values, weights = null, { keepZero = false, coerce = false } = {}) {
   const vals = values || [];
@@ -95,7 +96,7 @@ export function sortedWeighted(values, weights = null, { keepZero = false, coerc
     w[lo + used[lo]++] = wx[k]; total += wx[k];
   }
   const out = { v, w, n, total, coerce, keepZero, nonNumber, zeroW };
-  if (vals && typeof vals === "object") { if (!byW) sortedCache.set(vals, (byW = new Map())); const slot = byW.get(key) || []; slot[opt] = out; byW.set(key, slot); }
+  if (vals && typeof vals === "object") { if (!byW) sortedCache.set(vals, (byW = new WeakMap())); const slot = byW.get(key) || []; slot[opt] = out; byW.set(key, slot); }
   return out;
 }
 export const median = (values) => quantileSorted(finiteSorted(values), 0.5); // the mean of the two middle values for an even count; NaN when empty
