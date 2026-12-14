@@ -42,7 +42,7 @@ import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx";
 import DrillPlanElement, { drillPlanDrawing } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
-import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
+import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -2425,14 +2425,7 @@ function UtmGridOverlay({ el, crs = "" }) {
   const eMin = Math.min(...corners.map((c) => c[0])), eMax = Math.max(...corners.map((c) => c[0]));
   const nMin = Math.min(...corners.map((c) => c[1])), nMax = Math.max(...corners.map((c) => c[1]));
   const step = legibleGridStep(el.utmGridStep > 0 ? el.utmGridStep : niceGridStep(Math.max(eMax - eMin, nMax - nMin)), m).step; // #1488 — never closer than 10 mm on paper
-  // A line {p : n . p = c} (page px, centred) clipped to the frame; returns its two end points.
-  const clip = (nx, ny, c) => {
-    const pts = [];
-    const tryPt = (u, v) => { if (u >= -W / 2 - 1e-6 && u <= W / 2 + 1e-6 && v >= -H / 2 - 1e-6 && v <= H / 2 + 1e-6) pts.push([u, v]); };
-    if (Math.abs(ny) > 1e-9) { tryPt(-W / 2, (c + nx * W / 2) / ny); tryPt(W / 2, (c - nx * W / 2) / ny); }
-    if (Math.abs(nx) > 1e-9) { tryPt((c + ny * H / 2) / nx, -H / 2); tryPt((c - ny * H / 2) / nx, H / 2); }
-    return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null;
-  };
+  const clip = (nx, ny, c) => clipLineToFrame(nx, ny, c, W, H); // #4763 — a line clipped to the frame (page px, centred)
   const lines = [];
   for (let e = Math.ceil(eMin / step) * step; e <= eMax; e += step) {
     const seg = clip(cb, -sb, (e - E0) / m); // E = e  <=>  u cb - v sb = (e - E0)/m

@@ -122,6 +122,24 @@ export function legibleGridStep(step, mPerPx, minMm = MIN_GRID_MM) {
   const mag = 10 ** Math.floor(Math.log10(min));
   return { step: [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= min * (1 - 1e-9)), bumped: true, mm };
 }
+// TASKS.csv #4763 — the grid line {p : nx u + ny v = c} (page px from the frame's centre, u right, v down) clipped to a W x H frame:
+// its two end points, or null when it misses the frame or only touches a corner. A line through a corner meets two edges there, so
+// the hits are deduplicated and the farthest pair kept (taking the first and last hit lost a whole diagonal line at 45°).
+export function clipLineToFrame(nx, ny, c, W, H, tol = 1e-6) {
+  const hits = [];
+  const add = (u, v) => {
+    if (!(Math.abs(u) <= W / 2 + tol && Math.abs(v) <= H / 2 + tol)) return;
+    if (!hits.some(([a, b]) => Math.abs(a - u) <= tol && Math.abs(b - v) <= tol)) hits.push([u, v]);
+  };
+  if (Math.abs(ny) > 1e-9) { add(-W / 2, (c + nx * W / 2) / ny); add(W / 2, (c - nx * W / 2) / ny); }
+  if (Math.abs(nx) > 1e-9) { add((c + ny * H / 2) / nx, -H / 2); add((c - ny * H / 2) / nx, H / 2); }
+  let best = null, far = tol;
+  for (let i = 0; i < hits.length; i++) for (let j = i + 1; j < hits.length; j++) {
+    const d = Math.hypot(hits[j][0] - hits[i][0], hits[j][1] - hits[i][1]);
+    if (d > far) { far = d; best = [hits[i], hits[j]]; }
+  }
+  return best;
+}
 // Labels that would print over one another: keep each only if its box clears every box kept before it (in order, so pass
 // the ones that must stay first). boxes: [{ x, y, w, h }] (page px) -> a parallel array of booleans.
 export function keepLabelsApart(boxes, pad = 2) {
