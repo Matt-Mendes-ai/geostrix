@@ -549,12 +549,27 @@ export function nearestAmong(queries, pts, accept) {
 
 // TASKS.csv #3015 (WA iron review) — the share of holes within `maxTiltDeg` of vertical (collar and every survey station; dip positive
 // down or negative down, either sign read as its size). -> 0..1 (0 with no hole)
+// TASKS.csv #4862 (Codex audit 23, GS-215) — a collar with no dip counted as vertical (Number(undefined) is NaN, which passed) and a null or blank
+// one as 0° (Number(null) is 0). A hole is now vertical only on a measured dip (its collar's or a survey station's) with none off vertical; with
+// no measured dip it is unknown, never vertical: the Downhole default and the flat search need positive evidence.
+const measuredDip = (v) => (typeof v === "number" ? (Number.isFinite(v) ? Math.abs(v) : null) : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Math.abs(Number(v)) : null);
+// -> { n, vertical, inclined, unknown } over the collars
+export function holeAttitudes(collars, survey, maxTiltDeg = 5) {
+  const lim = 90 - maxTiltDeg, off = new Set(), seen = new Set();
+  for (const s of survey || []) { const d = measuredDip(s?.dip); if (d == null) continue; seen.add(s.hole_id); if (d < lim) off.add(s.hole_id); }
+  const out = { n: 0, vertical: 0, inclined: 0, unknown: 0 };
+  for (const c of collars || []) {
+    out.n++;
+    const d = measuredDip(c?.dip);
+    if (off.has(c.hole_id) || (d != null && d < lim)) out.inclined++;
+    else if (d != null || seen.has(c.hole_id)) out.vertical++;
+    else out.unknown++;
+  }
+  return out;
+}
 export function verticalShare(collars, survey, maxTiltDeg = 5) {
-  const bad = new Set(), lim = 90 - maxTiltDeg;
-  for (const s of survey || []) { const d = Math.abs(Number(s?.dip)); if (Number.isFinite(d) && d < lim) bad.add(s.hole_id); }
-  let n = 0, v = 0;
-  for (const c of collars || []) { const d = Math.abs(Number(c?.dip)); n++; if ((!Number.isFinite(d) || d >= lim) && !bad.has(c.hole_id)) v++; }
-  return n ? v / n : 0;
+  const a = holeAttitudes(collars, survey, maxTiltDeg);
+  return a.n ? a.vertical / a.n : 0;
 }
 
 function randomSubsample(points, maxPoints, seed = 1) {
