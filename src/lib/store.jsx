@@ -1629,11 +1629,20 @@ export function StoreProvider({ children }) {
   // remaining tab is equivalent to New Project rather than leaving zero tabs, which the tab bar isn't
   // built to represent.
   const closeWorkspaceTab = useLatestCallback(async (tabId) => {
+    if (!workspaceTabs.some((t) => t.id === tabId)) return;
+    if (tabId === activeTabId && !(await sectionWindowsMayClose())) return; // #2620 — closing the shown project closes its section windows
+    await closeNow(tabId, null);
+  });
+  // TASKS.csv #4743 — on the tabs as they are NOW (a question waits: a job can finish, a project can be opened meanwhile). `agreed`: the
+  // tab's change count the person said to discard; changed since, they are asked again
+  const closeNow = useLatestCallback(async (tabId, agreed) => {
     const tab = workspaceTabs.find((t) => t.id === tabId);
     if (!tab) return;
-    if (tabId === activeTabId && !(await sectionWindowsMayClose())) return; // #2620 — closing the shown project closes its section windows
-    const dirty = tabId === activeTabId ? activeTabDirty : tab.dirty;
-    if (dirty && !await askConfirm(tr("Close \"{name}\" without saving? Unsaved changes will be lost.", { name: tabId === activeTabId ? project.name : tab.name }))) return;
+    const dirty = tabId === activeTabId ? activeTabDirty : tab.dirty, edits = editsRef.current.get(tabId) || 0;
+    if (dirty && agreed !== edits) {
+      if (await askConfirm(tr("Close \"{name}\" without saving? Unsaved changes will be lost.", { name: tabId === activeTabId ? project.name : tab.name }))) await closeNow(tabId, edits);
+      return;
+    }
     const remaining = workspaceTabs.filter((t) => t.id !== tabId);
     if (tabId !== activeTabId) { setWorkspaceTabs(remaining); return; }
     if (!remaining.length) {
