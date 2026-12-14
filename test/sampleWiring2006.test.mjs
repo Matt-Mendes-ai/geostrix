@@ -32,7 +32,7 @@ test("#2006 Osborne's loader: the readings load as a magnetic survey in UTM 54S,
   assert.equal(calls.layers.geophys_pts.length, 24927); // twice replaces, does not double
   assert.deepEqual(POINT_GRID_DIRS, { blake: "blake_river", osborne: "osborne" });
   const vm = src("../src/modules/ViewerModule.jsx");
-  assert.match(vm, /if \(which === "blake" \|\| which === "osborne"\)/);
+  assert.match(src("../src/modules/viewer/sampleExtras.js"), /if \(which === "blake" \|\| which === "osborne"\)/); // #4712: the loaders moved there
   assert.ok(Buffer.byteLength(vm) <= 735000, "ViewerModule stays under its cap");
 });
 
@@ -52,5 +52,5 @@ test("#2006 GeoMet's wiring: a local grid (no CRS) in the import queue, its assa
   assert.equal(WA_SAMPLES.geomet.epsg, null);
   const vm = src("../src/modules/ViewerModule.jsx");
   assert.match(vm, /setLocalGrid: store\.setLocalGrid,/);
-  assert.match(vm, /which === "geomet" \/\* #2006 \*\//);
+  assert.match(src("../src/modules/viewer/sampleExtras.js"), /which === "geomet" \/\* #2006 \*\//); // #4712
 });

@@ -85,6 +85,6 @@ test("the 3D View's sample loader is bound to the project that opened it", () =>
   const wrap = src.slice(i, src.indexOf("const loadSampleBound = async", i));
   for (const s of ["getProjectToken()", "bindStore(tok, store)", "setNoticesToTab(id, u)", "b(setAssays)", "b(addVoxelModel)", "b(addOmfObject)", "b(saveDcipLine)", "b(setStoreCustomLayers)", "untilShown(tok)"]) assert.ok(wrap.includes(s), s);
   assert.match(src, /sampleBinder\.flush\(\)/, "flushed on a tab switch");
-  const body = src.slice(src.indexOf("const loadSampleBound = async"), src.indexOf("const removeCustomLayer ="));
+  const body = readFileSync(new URL("../src/modules/viewer/sampleExtras.js", import.meta.url), "utf8"); // #4712: the body moved there
   assert.match(body, /const ok = await loadSampleProject\(which\);\s*\n\s*if \(ok && !\(await untilShown\(\)\)\) return;/, "waits for its project after the import queue");
 });

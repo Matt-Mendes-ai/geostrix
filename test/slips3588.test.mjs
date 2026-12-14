@@ -42,6 +42,6 @@ test("(6) the north a survey was read from is kept on the project and read back;
 
 test("(1) the Macpass sample turns Zn on once its assays have landed", () => {
   assert.equal(WA_SAMPLES.yk_macpass.showFirst, "Zn");
-  assert.match(read("../src/modules/ViewerModule.jsx"), /showOnLoad\.current = WA_SAMPLES\[which\]\.showFirst;/);
+  assert.match(read("../src/modules/viewer/sampleExtras.js") /* #4712 */, /showOnLoad\.current = WA_SAMPLES\[which\]\.showFirst;/);
   assert.match(read("../src/modules/viewer/useShowOnLoad.js"), /toggle\.current\(sym\)/);
 });

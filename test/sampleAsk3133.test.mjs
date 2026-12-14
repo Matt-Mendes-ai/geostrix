@@ -20,7 +20,8 @@ test("a BC sample not on this computer asks, and nothing else does", async () =>
 test("loadSample asks before it renames the tab", () => {
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(v, /const loadSample = async \(which\) => \{\n\s*if \(await askSampleDownload\(which\)\) return;[^\n]*\n\s*const tok = getProjectToken\(\)[^\n]*\n\s*return loadSampleBound\(which,/); // #4656 — the body runs bound to the sample's project
-  assert.match(v, /const loadSampleBound = async \(which, \{[^\n]*\}\) => \{\n\s*store\.setProjectName\(/, "the rename is the bound body's first step, after the ask");
+  assert.match(v, /const loadSampleBound = async \(which, bound\) => \(await import\("\.\/viewer\/sampleExtras\.js"\)\)\.loadSampleBound\(which, bound, \{/); // #4712 — the body, not in the startup bundle
+  assert.match(fs.readFileSync(new URL("../src/modules/viewer/sampleExtras.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /const loadSampleBound = async \(which, \{[^\n]*\}\) => \{\n\s*store\.setProjectName\(/, "the rename is the bound body's first step, after the ask");
   const app = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.ok(app.includes('window.addEventListener("geostrix-sample-missing"'), "App answers the event with the download dialog");
 });
