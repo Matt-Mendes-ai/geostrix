@@ -44,14 +44,25 @@ export function directionVector(azimuth, dip) {
 }
 
 // Deterministic subsample: variogram cost is O(n^2) in sample points, so a 6,000-composite dataset is
-// 18M pairs — fine, but 40,000 would not be. Stride sampling (not a random shuffle) keeps the result
-// reproducible run-to-run, which matters when the number a user reads off drives a search radius.
+// 18M pairs — fine, but 40,000 would not be. The result must be reproducible run-to-run, as the number a user reads off drives a search radius.
+// TASKS.csv #4849 (Codex audit 23, GS-202) — it was a stride in file order (every n-th record): composites a metre apart with grades
+// alternating 0 and 10 kept only the zeros (variance 0, every lag 0). The points kept are now those with the lowest hash of their own position,
+// hole and value: the same points whatever the order of the file, and no stride for a pattern along it to line up with.
+const hashBuf = new Float64Array(1), hashWords = new Uint32Array(hashBuf.buffer);
+function pointHash(p) {
+  let h = 2166136261;
+  const mix = (w) => { h = Math.imul(h ^ (w & 0xffff), 16777619); h = Math.imul(h ^ (w >>> 16), 16777619); };
+  for (const v of [p.x, p.y, p.z, p.value]) { hashBuf[0] = v; mix(hashWords[0]); mix(hashWords[1]); }
+  const id = String(p.hole_id ?? "");
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; // fmix32: spreads nearby inputs
+  return h >>> 0;
+}
 function subsample(points, maxPoints) {
   if (!maxPoints || points.length <= maxPoints) return { pts: points, subsampled: false };
-  const stride = points.length / maxPoints;
-  const out = [];
-  for (let i = 0; out.length < maxPoints && Math.floor(i) < points.length; i += stride) out.push(points[Math.floor(i)]);
-  return { pts: out, subsampled: true };
+  const keys = points.map((p, i) => [pointHash(p), p.x, p.y, p.z, p.value, i]);
+  keys.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]); // ties: identical points, interchangeable
+  return { pts: keys.slice(0, maxPoints).map((k) => points[k[5]]), subsampled: true };
 }
 
 // TASKS.csv #1572 (review #1497, Lawyers) — the downhole variogram exists to resolve the nugget, and the stride above kept
@@ -208,12 +219,14 @@ export function experimentalVariogram(points, opts = {}) {
   // Reference variance (population, /n) — the level a variogram of a stationary variable should
   // flatten out at. Reported so the panel can draw it as the "expected sill" line: a variogram that
   // never reaches it, or climbs straight past it, is telling the user there's a trend, not a sill.
+  // #4849 — over every point, not the subsample: it is the population's level the sill is read against
+  const nAll = clean.length;
   let mean = 0;
-  for (let i = 0; i < n; i++) mean += pts[i].value;
-  mean = n ? mean / n : 0;
+  for (let i = 0; i < nAll; i++) mean += clean[i].value;
+  mean = nAll ? mean / nAll : 0;
   let variance = 0;
-  for (let i = 0; i < n; i++) variance += (pts[i].value - mean) ** 2;
-  variance = n ? variance / n : 0;
+  for (let i = 0; i < nAll; i++) variance += (clean[i].value - mean) ** 2;
+  variance = nAll ? variance / nAll : 0;
 
   const maxDist = nLags * lagDistance + lagTol;
   const maxDist2 = maxDist * maxDist;
