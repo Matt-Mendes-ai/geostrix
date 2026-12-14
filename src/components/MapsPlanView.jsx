@@ -22,6 +22,7 @@ import { keyedCanvas } from "../lib/rasterKey.js";
 import { createPlanImageCache, planRasterFrame, loadPlanImage, inView } from "../lib/planImageCache.js"; // TASKS.csv #4660
 import { planDataExtent, planFarLayers } from "../lib/mapsPlan.js"; // planFarLayers: TASKS.csv #2125
 import { figureSamples, colourFromStops } from "../lib/sampleGrid.js"; // TASKS.csv #1622
+import { breakLabels } from "../lib/classBreaks.js"; // TASKS.csv #4846
 import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, readBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
 import { sampleColourChoices, sampleColouring, sampleDotRadius } from "../lib/sampleMapStyle.js"; // TASKS.csv #3883 (#3830) — the samples coloured / sized, with ids and a legend
 import { planTraces, highestAt, drawTraces } from "../lib/planTraces.js"; // TASKS.csv #3337 — the holes' traces in plan
@@ -778,14 +779,18 @@ function FigureLegend({ f, chip }) {
   const how = g.method === "mincurv" ? tr("minimum curvature, tension {t}", { t: g.tension }) : g.method === "natneigh" ? tr("natural neighbour") : g.method === "spline" ? tr("spline") : tr("IDW power {pw}", { pw: g.power ?? 2 }); // #1985 spline
   const parts = [how, tr("{c} m cells", { c: g.cellM }), g.log ? tr("on log10 values") : null, g.blankM ? tr("blank beyond {d} m", { d: g.blankM }) : null].filter(Boolean);
   const grad = `linear-gradient(to right, ${stops.map((s, i) => `${s.color} ${Math.round((100 * i) / Math.max(1, stops.length - 1))}%`).join(", ")})`;
+  // TASKS.csv #4846 — a grid in typed classes: its classes, one swatch each (the stops are two per class), not a ramp
+  const breaks = f.r.colourStyle?.stretch === "classes" ? [...new Set((f.r.colourStyle.breaks || []).filter(Number.isFinite))].sort((a, b) => a - b) : [];
+  const classes = breaks.length && stops.length === 2 * (breaks.length + 1) ? breakLabels(breaks, unit).map((l, i) => [l, stops[2 * i].color]) : null;
   return (
     <div style={{ ...chip, left: 10, bottom: 52, maxWidth: 300, display: "flex", flexDirection: "column", gap: 4, lineHeight: 1.35 }} aria-label={tr("Figure legend")}>
       <span style={{ fontWeight: 700 }}>{f.r.name}</span>
       <span style={{ fontSize: "var(--font-size-xs)" }}>{parts.join(" · ")}</span>
+      {classes ? classes.map(([l, c]) => <span key={l} data-figure-class="" style={{ fontSize: "var(--font-size-xs)", display: "flex", alignItems: "center", gap: 5, fontVariantNumeric: "tabular-nums" }}><span style={{ width: 12, height: 9, background: c, border: "1px solid rgba(0,0,0,0.25)", flex: "0 0 auto" }} />{l}</span>) : <>
       <div style={{ height: 9, background: grad, border: "1px solid rgba(0,0,0,0.25)" }} />
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--font-size-xs)", fontVariantNumeric: "tabular-nums" }}>
         <span>{fmtV(stops[0].value)}</span><span>{f.log ? tr("{unit}, log scale", { unit }) : unit}</span><span>{fmtV(stops[stops.length - 1].value)}</span>
-      </div>
+      </div></>}
       <span style={{ fontSize: "var(--font-size-xs)", display: "flex", alignItems: "center", gap: 5 }}>
         <span style={{ width: 9, height: 9, borderRadius: "50%", border: "1px solid #14181e", background: stops[Math.floor(stops.length / 2)].color, flex: "0 0 auto" }} />
         {g.source === "holes" ? (g.placeAt === "intercept" ? tr("{n} holes at their intercepts, on the grid's colour scale", { n: f.pts.length.toLocaleString() }) /* #3350 */ : tr("{n} holes at their collars, on the grid's colour scale", { n: f.pts.length.toLocaleString() })) /* #2658 */ : tr("{n} {el} samples{m}, on the grid's colour scale", { n: f.pts.length.toLocaleString(), el: g.symbol, m: g.medium ? tr(" ({medium})", { medium: g.medium }) : "" })}

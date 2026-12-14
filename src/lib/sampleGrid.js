@@ -158,8 +158,9 @@ export function colourFromStops(stops, v, log = false) {
   if (v >= stops[stops.length - 1].value) return stops[stops.length - 1].color;
   for (let i = 0; i < stops.length - 1; i++) {
     const a = stops[i], b = stops[i + 1];
-    if (v <= b.value) {
-      const t = (f(v) - f(a.value)) / (f(b.value) - f(a.value) || 1), ca = hex(a.color), cb = hex(b.color);
+    if (v <= b.value && !(v === b.value && stops[i + 2]?.value === b.value)) { // TASKS.csv #4846 — at a step (typed classes: two stops at one value) a break value takes the class above, as the grid does
+      if (f(b.value) === f(a.value)) return b.color; // #4846 — a step: the class above
+      const t = (f(v) - f(a.value)) / (f(b.value) - f(a.value)), ca = hex(a.color), cb = hex(b.color);
       return `#${ca.map((c, k) => Math.round(c + (cb[k] - c) * t).toString(16).padStart(2, "0")).join("")}`;
     }
   }

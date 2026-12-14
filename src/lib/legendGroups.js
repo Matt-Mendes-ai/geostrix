@@ -21,6 +21,7 @@ import { makeSurveyColorer, surveyKey, SURVEY_METHODS } from "./geophysSurveys.j
 import { airDilutedFloor, voxelStretch } from "./voxelStretch.js"; // TASKS.csv #1872; voxelStretch: #3765
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
 import { fieldColourer } from "./fieldColours.js"; // TASKS.csv #3553
+import { breakLabels } from "./classBreaks.js"; // TASKS.csv #4846
 import { plainLith } from "./lithText.js"; // TASKS.csv #3936: a Macrostrat unit's lithology block in words
 
 // the per-element identity hues of assay markers (moved from ViewerModule; TASKS.csv #306)
@@ -163,7 +164,11 @@ export function rasterLegendGroups(rasters, { pictureNote = null } = {}) {
     const u = rasterUnitOf(r) || method?.units || "", named = u && !String(base).includes(`(${u})`) ? `${base} (${u})` : r.grid && !u ? `${base} · ${tr("unit not stated")}` : base;
     // TASKS.csv #2845 — an IDW grid saved before it was given colour fields: its stretch (drawn in viridis) is the ramp
     if (!r.colourStops && r.grid && r.stretch && !r.colourStyle) r = { ...r, ...idwColourFields(r.stretch) };
-    if (r.colourStops?.length > 1 && r.colourRange) {
+    // TASKS.csv #4846 — typed classes: one swatch per class, labelled with the typed values (the stops are two per class, one colour)
+    const typedBreaks = r.colourStyle?.stretch === "classes" ? [...new Set((r.colourStyle.breaks || []).filter(Number.isFinite))].sort((a, b) => a - b) : [];
+    if (typedBreaks.length && r.colourStops?.length === 2 * (typedBreaks.length + 1)) {
+      groups.push({ key: `raster_${r.id}`, label: named, items: breakLabels(typedBreaks).map((l, i) => [l, r.colourStops[2 * i].color, { kind: "fill" }]), grade: true });
+    } else if (r.colourStops?.length > 1 && r.colourRange) {
       const g = scaleLegendGroup(`raster_${r.id}`, r.colourStyle?.stretch === "equalise" ? `${named} (equalized)` : named, { colorMode: "continuous", stops: r.colourStops }, r.colourRange[0], r.colourRange[1], { linearTicks: true });
       // #4280 — a value grid coloured on its 2-98 % stretch (gridPicture, rasterColour 'p2-98') holds values past both ends of the bar
       if (g.ramp && r.grid && /^p\d/.test(r.colourStyle?.stretch || "p2-98")) g.ramp = { ...g.ramp, minLabel: g.ramp.minLabel.startsWith("≤") ? g.ramp.minLabel : `≤ ${g.ramp.minLabel}`, maxLabel: g.ramp.maxLabel.startsWith("≥") ? g.ramp.maxLabel : `≥ ${g.ramp.maxLabel}`, stretched: true };

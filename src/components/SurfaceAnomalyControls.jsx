@@ -13,6 +13,8 @@ import { anomalyClassRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import { useStore } from "../lib/store.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { hiddenOf, toggleHidden } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
+import BreaksBox, { ClassColours } from "./BreaksBox.jsx"; // TASKS.csv #4846
+import { ALL_SAMPLES } from "../lib/anomalyMap.js";
 
 export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSamples, surfaceElements, mapLayers, thresholds = [], result, drawn = [] }) {
   const cfg = { ...DEFAULT_ANOMALY, ...(cfg0 || {}) };
@@ -59,9 +61,11 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
               <select value={cfg.scheme} onChange={(e) => set({ scheme: e.target.value })} style={selStyle}>
                 <option value="threshold">{tr("Saved threshold (Geochem > Thresholds)")}</option>
                 <option value="percentile">{tr("Percentiles 50 / 75 / 90 / 95 / 98")}</option>
+                <option value="custom">{tr("Custom")}</option>{/* TASKS.csv #4846 */}
               </select>
             </label>
           )}
+          {cfg.mode === "element" && cfg.scheme === "custom" && result?.custom && <CustomClasses cfg={cfg} set={set} custom={result.custom} />}
           {cfg.mode === "hotspot" && (
             <>
               <label style={row}>{tr("Element")}
@@ -71,7 +75,7 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
                 </select>
               </label>
               <label style={row}>{tr("Neighbours within (m)")}<NumberInput min="1" step="10" value={cfg.hotRadius} onChange={(v) => set({ hotRadius: Math.max(1, v ?? 250) })} style={{ ...selStyle, width: 70 }} /></label>
-              <div style={{ color: "var(--color-text-muted)" }}>{tr("A hot spot is a sample that is high along with its neighbours, not a lone spike among background. Use a radius that reaches a few neighbours.")}</div>
+              <div style={{ color: "var(--color-text-muted)" }}>{tr("A hot spot is high along with its neighbours, not a lone spike.") /* TASKS.csv #4846 — shortened (Less UI text) */}</div>
             </>
           )}
           {cfg.mode === "index" && (
@@ -94,9 +98,9 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
           )}
           {cfg.mode !== "hotspot" && <label style={row}>{tr("Populations")}
             <select value={cfg.groupBy || ""} onChange={(e) => set({ groupBy: e.target.value || null })} style={{ ...selStyle, maxWidth: 190 }}>
-              <option value="">{cfg.mode === "element" && cfg.scheme === "threshold" ? tr("As saved with the threshold") : tr("Sampling medium")}</option>
+              <option value="">{cfg.mode === "element" && cfg.scheme === "threshold" ? tr("As saved with the threshold") : cfg.mode === "element" && cfg.scheme === "custom" ? tr("All samples") /* #4846 */ : tr("Sampling medium")}</option>
               {/* #1393 — the blank option IS 'Sampling medium' outside a saved threshold: not listed twice */}
-              {gOpts.filter((o) => o.value !== "medium" || (cfg.mode === "element" && cfg.scheme === "threshold")).map((o) => <option key={o.value} value={o.value}>{o.kind === "column" ? tr("Column: {v}", { v: o.label }) : o.kind === "labmeta" ? tr("Lab column: {v}", { v: o.label }) /* #1828 */ : o.kind === "map" ? tr("Map: {v}", { v: o.label }) : tr(o.label)}</option>)}
+              {gOpts.filter((o) => o.value !== "medium" || (cfg.mode === "element" && cfg.scheme === "threshold") || (cfg.mode === "element" && cfg.scheme === "custom") /* #4846 — its blank is All samples */).filter((o) => !(cfg.scheme === "custom" && o.value === "none") /* #4846 — the blank already is */).map((o) => <option key={o.value} value={o.value}>{o.kind === "column" ? tr("Column: {v}", { v: o.label }) : o.kind === "labmeta" ? tr("Lab column: {v}", { v: o.label }) /* #1828 */ : o.kind === "map" ? tr("Map: {v}", { v: o.label }) : tr(o.label)}</option>)}
             </select>
           </label>}
           {cfg.mode !== "hotspot" && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -126,6 +130,24 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
           <button data-btn-own="" type="button" onClick={exportCsv} style={{ ...linkBtn, alignSelf: "flex-start" }}>{tr("Samples with classes (CSV)")}</button>{/* TASKS.csv #854 */}
         </div>
       )}
+    </div>
+  );
+}
+// TASKS.csv #4846 — Custom classes: the breaks of each population (all samples, or each of the chosen populations), typed in the element's
+// unit and started from the percentile cuts; a colour per class. Kept in cfg.custom[symbol] ({ breaks: { [population]: [...] }, colours }).
+function CustomClasses({ cfg, set, custom }) {
+  const sym = cfg.symbol, own = cfg.custom?.[sym] || {};
+  const save = (patch) => set({ custom: { ...(cfg.custom || {}), [sym]: { ...own, ...patch } } });
+  const multi = custom.keys.length > 1 || custom.keys[0] !== ALL_SAMPLES;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {custom.keys.map((k) => (
+        <BreaksBox key={k} label={multi ? String(k) : undefined} rowStyle={row} inputStyle={selStyle} breaks={custom.breaks[k] || []} onCommit={(b) => { const next = { ...(own.breaks || {}) }; if (b.length) next[k] = b; else delete next[k]; save({ breaks: next }); }} />
+      ))}
+      <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+        <ClassColours colours={custom.colours} onPick={(i, c) => { const next = [...(own.colours || [])]; next[i] = c; save({ colours: next }); }} />
+        {(own.breaks || own.colours) && <button data-btn-own="" type="button" onClick={() => set({ custom: { ...(cfg.custom || {}), [sym]: undefined } })} style={linkBtn}>{tr("Reset")}</button>}
+      </div>
     </div>
   );
 }

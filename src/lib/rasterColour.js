@@ -5,6 +5,7 @@ import { makeStretch } from "./idw.js";
 import { PALETTES } from "./layers.js";
 import { hexToRgb } from "./colorRamp.js";
 import { hillshadeValues } from "./hillshade.js"; // TASKS.csv #2863
+import { classOfValue, classColours } from "./classBreaks.js"; // TASKS.csv #4846
 
 export const RASTER_RAMPS = ["viridis", "rainbow", "geosoft", "spectrum", "resistivity", "diverging", "grayscale"];
 // #1857 — how many decades the positive values span between their 2nd and 98th percentiles (the log stretch is suggested past one: a factor of ten)
@@ -38,23 +39,34 @@ export function rampRgb(anchors, t) {
   return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
 }
 
+// TASKS.csv #4846 — typed classes: stretch "classes", style.breaks (values, low to high) and style.classColours (a '#rrggbb' per class, or null for
+// the ramp's colour at that class). Each cell takes its class's flat colour; the legend lists the classes.
+export const classBreaksOf = (style) => [...new Set((style?.breaks || []).filter(Number.isFinite))].sort((a, b) => a - b);
+export function rasterClassColours(style) {
+  const k = classBreaksOf(style).length + 1, anchors = anchorsOf(style.palette);
+  const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  return classColours(k, style.classColours, (n) => Array.from({ length: n }, (_, i) => { const u = n === 1 ? 0.5 : i / (n - 1); return hex(rampRgb(anchors, style.invert ? 1 - u : u)); }));
+}
+const isClasses = (style) => style?.stretch === "classes" && classBreaksOf(style).length > 0;
 // stretch: makeStretch's "p2-98" | "linear" | "equalise" | "log" (#1857), or "custom" with style.min and style.max -> { lo, hi, t, log? }
 export function rasterRange(values, style) {
+  if (isClasses(style)) { const { lo, hi } = makeStretch(values, "linear"), b = classBreaksOf(style); return { lo, hi, t: (x) => classOfValue(x, b) / b.length }; } // #4846
   if (style.stretch === "custom" && Number.isFinite(style.min) && Number.isFinite(style.max) && style.max > style.min) {
     const { min: lo, max: hi } = style;
     return { lo, hi, t: (x) => Math.min(1, Math.max(0, (x - lo) / (hi - lo))) };
   }
-  return makeStretch(values, style.stretch === "custom" ? "p2-98" : style.stretch);
+  return makeStretch(values, style.stretch === "custom" || style.stretch === "classes" ? "p2-98" : style.stretch);
 }
 
 // Row 0 = north, as the grid and the image both are; a blank node is transparent. -> { rgba, lo, hi }
 export function rasterRGBA(values, style) {
   const anchors = anchorsOf(style.palette), { lo, hi, t, log } = rasterRange(values, style);
   const rgba = new Uint8ClampedArray(values.length * 4);
+  const flat = isClasses(style) ? rasterClassColours(style).map(hexToRgb) : null, breaks = flat && classBreaksOf(style); // #4846
   for (let k = 0; k < values.length; k++) {
     const v = values[k];
     if (!Number.isFinite(v)) continue;
-    const u = t(v), [r, g, b] = rampRgb(anchors, style.invert ? 1 - u : u);
+    const u = flat ? 0 : t(v), [r, g, b] = flat ? flat[classOfValue(v, breaks)] : rampRgb(anchors, style.invert ? 1 - u : u);
     rgba[k * 4] = r; rgba[k * 4 + 1] = g; rgba[k * 4 + 2] = b; rgba[k * 4 + 3] = 255;
   }
   return { rgba, lo, hi, log: !!log };
@@ -63,6 +75,10 @@ export function rasterRGBA(values, style) {
 // The ramp as stops over the values, for the legend. Equalized colours do not scale with the value, so its legend says so.
 // #1857 — a log stretch's stops are log-spaced, which the legend reads as a log bar with decade ticks (legendScale's stopsAreLogSpaced)
 export function rasterStops(style, lo, hi, log = false) {
+  if (isClasses(style)) { // #4846 — two stops per class (its start and end, one colour): a stepped bar; the ends clamped to the range
+    const b = classBreaksOf(style), cols = rasterClassColours(style), at = (x) => Math.min(hi, Math.max(lo, x));
+    return cols.flatMap((color, i) => [{ value: i === 0 ? lo : at(b[i - 1]), color }, { value: i === b.length ? hi : at(b[i]), color }]);
+  }
   const anchors = anchorsOf(style.palette), n = anchors.length - 1;
   const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
   return anchors.map((_, i) => ({ value: log && lo > 0 && hi > lo ? lo * (hi / lo) ** (i / n) : lo + (i / n) * (hi - lo), color: hex(anchors[style.invert ? n - i : i]) }));
