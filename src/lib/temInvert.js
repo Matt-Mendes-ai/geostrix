@@ -3,6 +3,7 @@
 // preset (approximate: the real numbers are in the survey's logistics report); the job request (lib: python-sidecar/app/geophys/tem1d.py
 // run_job); and the finished stations gathered from the progress events, so a cancelled run keeps them.
 import { channelMatrix } from "./temLines.js";
+import { layerMid } from "./fdem.js";
 import { loopEquivalentRadius, loopCentroid } from "./cronePem.js"; // TASKS.csv #4132
 
 // The current waveform per moment: a long on-time (a sharp switch-on, then flat), a linear ramp-off ending at t = 0. Approximate shapes for a
@@ -326,7 +327,7 @@ export function modelsCsv(data, result, pick) {
     const geoCells = geo.map((k) => `,${f(result[k + "M"][j], 2)},${f(result[k + "SdM"]?.[j], 2)}`).join("");
     cond.forEach((c, k) => {
       const top = tops[k], bottom = k < tops.length - 1 ? tops[k + 1] : null;
-      const above = Number.isFinite(doi) ? (top < doi ? "yes" : "no") : "";
+      const above = Number.isFinite(doi) ? (layerMid(result.thick, k) <= doi ? "yes" : "no") : ""; // #4959
       const line = String(data.line[i]).includes(",") ? `"${String(data.line[i]).replace(/"/g, '""')}"` : String(data.line[i]);
       lines.push([i + 1, line, f(data.x[i], 2), f(data.y[i], 2), z ? f(z[i], 2) : "", f(top, 2), bottom == null ? "" : f(bottom, 2), f(c, 4), c > 0 ? f(1000 / c, 3) : "", above, f(chi, 3), f(doi, 1), f(sdl?.[k], 3)].join(",") + geoCells);
       rows++;

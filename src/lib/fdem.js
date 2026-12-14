@@ -100,6 +100,14 @@ export function fdemFromWorkbenchInv(w, name = "") {
 // TASKS.csv #4951 — the layer thicknesses of sounding j: its own when the file's differ by station, else the result's
 export const layersOf = (result, j) => result.thickBy?.[j] || result.thick;
 
+// TASKS.csv #4959 — the middle of layer i (the half-space's: half its last layer's thickness below its top). A layer counts as above the depth
+// of investigation when its middle is, in the 3D points and in the CSV alike (the CSV went by the top)
+export function layerMid(thick, i) {
+  let top = 0;
+  for (let k = 0; k < i && k < thick.length; k++) top += thick[k];
+  return top + (i < thick.length ? thick[i] : thick[thick.length - 1] || 1) / 2;
+}
+
 // ---- instrument CSVs -----------------------------------------------------------------------------------------------------
 function splitCsv(text) {
   const lines = String(text).split(/\r?\n/);
@@ -223,12 +231,10 @@ function modelPointsAll(stations, result, { pick, src, aboveDoi }) {
     const k = pick ? pick[j] : j, z0 = stations.z[k];
     if (!Number.isFinite(z0)) { if (c.some((v) => v != null)) noZ++; return; }
     const doi = result.doi?.[j], thick = layersOf(result, j);
-    const tops = [0]; for (const t of thick) tops.push(tops[tops.length - 1] + t);
-    const last = tops[N - 1] + (thick[N - 2] || 1);
     for (let i = 0; i < N; i++) {
       const v = c[i];
       if (v == null || !(v > 0)) continue;
-      const mid = i < N - 1 ? (tops[i] + tops[i + 1]) / 2 : (tops[i] + last) / 2;
+      const mid = layerMid(thick, i);
       if (aboveDoi && Number.isFinite(doi) && mid > doi) break;
       rows.push({ x: stations.x[k], y: stations.y[k], z: +(z0 - mid).toFixed(2), value: +Math.log10(v).toFixed(4), depth: +mid.toFixed(2), _src: src });
       Object.defineProperty(rows[rows.length - 1], "_j", { value: j, enumerable: false }); // the sounding, for thinning (not saved)
