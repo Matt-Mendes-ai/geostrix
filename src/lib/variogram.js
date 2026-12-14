@@ -1,4 +1,4 @@
-import { arrMax } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
+import { arrMax, arrMin } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 // TASKS.csv #147 — experimental variogram / spatial-continuity analysis per domain.
 //
 // WHY THIS EXISTS. estimation.js's own header says, in as many words, that GeoStrix does NOT do
@@ -452,6 +452,10 @@ export function fitVariogramModel(bins, opts = {}) {
   }
   const totalW = usable.reduce((t, b) => t + b.nPairs, 0);
   const meanY = usable.reduce((t, b) => t + b.nPairs * b.gamma, 0) / (totalW || 1);
+  // TASKS.csv #4709 — a best model that is flat over every lag (no structured part left, or its sill reached before the first lag) is
+  // the same curve whatever the range: none is determined. It used to report the first step of the scan (0.3 m) as a distance.
+  const at = usable.map((b) => best.nugget + (best.sill - best.nugget) * shape(b.h, best.range));
+  if (arrMax(at) - arrMin(at) <= 1e-6 * arrMax(at)) return { model, nugget: meanY, sill: meanY, range: null, pureNugget: true, maxLag: hMax, beyondData: false, nuggetRatio: meanY > 0 ? 1 : null, rSquared: null, nBinsUsed: usable.length };
   const tss = usable.reduce((t, b) => t + b.nPairs * (b.gamma - meanY) ** 2, 0);
   return {
     model,

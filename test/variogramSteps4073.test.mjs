@@ -1,5 +1,5 @@
 // TASKS.csv #4073 — the Variogram dialog as steps on the shared StepDialog (Data, Model, Run): every setting it had is in its step, the one gold primary is Compute variogram,
-// "This is a diagnostic, not an estimator." stays seen first with its reasons behind Why, the result's cautions are in one fold, the description is in Help.
+// "A diagnostic, not an estimator." stays seen first with its reasons behind Why, the result's cautions are in one fold, the description is in Help.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readSrc, stepSplit, misplaced, localeMissing } from "./helpers/stepSplit.mjs";
@@ -22,7 +22,7 @@ test("#4073 on the shared shell: three steps, Compute variogram the one primary"
 });
 
 test("#4073 a diagnostic, not an estimator: one line seen first, the reasons behind Why; the result's cautions in one fold; the description in Help", () => {
-  assert.match(m, /<b>\{tr\("This is a diagnostic, not an estimator\."\)\}<\/b>\{" "\}<MoreFold summary=\{tr\("Why"\)\}/);
+  assert.match(m, /<b>\{tr\("A diagnostic, not an estimator\."\)\}<\/b>\{" "\}<MoreFold summary=\{tr\("Why"\)\}/);
   assert.ok(m.includes("It does") && m.includes("Fitting here changes no estimate already run."), "the whole wording is kept");
   const r = m.slice(m.indexOf("{result && plot && ("));
   assert.ok(r.indexOf('<CautionFold>') < r.indexOf("<svg"), "the cautions fold, then the plot and the numbers");

@@ -38,7 +38,7 @@ export async function prepareGrade(s, { element = null } = {}) {
   const { points } = await samplePointsSliced(intervals, s.collars, s.survey, desurveyHole, s.desurveyMethod);
   const values = points.map((p) => p.value).filter(Number.isFinite);
   const model = await runPlanner({ kind: "fit", points: points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, hole_id: p.hole_id })), modelType: source.vgModel, searchTrend: source.searchTrend });
-  if (model.error) return { error: model.error === "few" ? `Too few ${source.element} composites for a grade model (${model.n}).` : `No variogram fits the ${source.element} normal scores: too few pairs.` };
+  if (model.error) return { error: model.error === "few" ? `Too few ${source.element} composites for a grade model (${model.n}).` : `No variogram range for the ${source.element} normal scores: too few pairs, or pure nugget.` };
   return { source, unit, step, model, values, points };
 }
 

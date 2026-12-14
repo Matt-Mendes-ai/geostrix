@@ -137,7 +137,7 @@ function resolveVariogram(pts, given, cellSize) {
   const lag = (between ? between / 4 : suggestLagDistance(pts)) || cellSize?.dx || 10;
   const ev = experimentalVariogram(pts, { lagDistance: lag, nLags: between ? 24 : 12 });
   const fit = fitVariogramModel(ev.bins, { model });
-  if (!fit || !(fit.sill > 0) || !(fit.range > 0)) throw new Error(tr("Enter the nugget, sill and range, or choose them with the Variogram tool: no variogram could be fitted to these composites (too few pairs at most lags)."));
+  if (!fit || !(fit.sill > 0) || !(fit.range > 0)) throw new Error(tr("Enter the nugget, sill and range, or choose them with the Variogram tool: these composites give no range (too few pairs, or pure nugget)."));
   let nugget = Math.min(Math.max(0, fit.nugget), fit.sill), nuggetFrom = null;
   // TASKS.csv #1572 (review #1497, Lawyers) — the omnidirectional fit runs on a stride subsample whose closest pairs sit several
   // composites apart (16 m on Lawyers, 50,653 composites / 6,000), so its nugget is read off lags that hold no short pair.

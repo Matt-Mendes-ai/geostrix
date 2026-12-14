@@ -55,7 +55,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     // the standard deviation of the GT kriging as a fourth panel: lowest beside the pierce points, highest where they are farthest apart
     if (ok && showSd && grid.sdGT) panels.push({ title: `(d) GT kriging standard deviation (${gtLabel})`, values: grid.sdGT, levels: contourLevels(grid.sdGT, {}), unit: gtLabel });
     // what the kriging fitted, said as the plan says it (a variable with no fit stays inverse distance)
-    const fitMsg = (what, vg) => (vg?.fit ? tr("{what}: variogram nugget {n}, sill {s}, range {r} m, r² {q} ({p} pairs).", { what, n: +vg.fit.nugget.toPrecision(3), s: +vg.fit.sill.toPrecision(3), r: Math.round(vg.fit.range), q: vg.fit.rSquared != null ? +vg.fit.rSquared.toFixed(2) : "—", p: vg.nPairs }) : tr("{what}: no variogram could be fitted (too few holes or pairs, or every hole the same): estimated by inverse distance.", { what }));
+    const fitMsg = (what, vg) => (vg?.fit ? tr("{what}: variogram nugget {n}, sill {s}, range {r} m, r² {q} ({p} pairs).", { what, n: +vg.fit.nugget.toPrecision(3), s: +vg.fit.sill.toPrecision(3), r: Math.round(vg.fit.range), q: vg.fit.rSquared != null ? +vg.fit.rSquared.toFixed(2) : "—", p: vg.nPairs }) : tr("{what}: no variogram could be fitted (too few holes or pairs, no range, or one value): estimated by inverse distance.", { what }));
     const L = layoutLongSection(grid, { width: 1600, count: panels.length });
     const c = document.createElement("canvas"); c.width = L.width; c.height = L.height;
     drawLongSection(c.getContext("2d"), L, grid, panels, { points, azimuth: frame.strikeAz, labels,
