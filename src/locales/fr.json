@@ -16665,5 +16665,6 @@
   "Lost the add-on ({message}): model ended.": "Module perdu ({message}) : modèle déjà terminé.",
   "Lost the add-on ({message}): model may be running.": "Module perdu ({message}) : le modèle est peut-être encore en cours.",
   "An earlier model is running: cancel it first.": "Un modèle précédent est en cours : annulez-le d'abord.",
-  "geoML: it had already ended.": "geoML : il était déjà terminé."
+  "geoML: it had already ended.": "geoML : il était déjà terminé.",
+  " Fault readings disagree, not used: {list}.": " Les mesures de la faille divergent, non utilisées : {list}."
 }

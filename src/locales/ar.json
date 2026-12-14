@@ -16665,5 +16665,6 @@
   "Lost the add-on ({message}): model ended.": "انقطعت الإضافة ({message}): كان النموذج قد انتهى.",
   "Lost the add-on ({message}): model may be running.": "انقطعت الإضافة ({message}): قد يكون النموذج قيد التشغيل.",
   "An earlier model is running: cancel it first.": "نموذج سابق قيد التشغيل: ألغِه أولاً.",
-  "geoML: it had already ended.": "geoML: كان قد انتهى."
+  "geoML: it had already ended.": "geoML: كان قد انتهى.",
+  " Fault readings disagree, not used: {list}.": " قراءات الصدع متعارضة، لم تُستخدم: {list}."
 }

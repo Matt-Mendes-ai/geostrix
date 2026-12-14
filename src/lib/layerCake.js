@@ -122,17 +122,42 @@ export function fieldThrough(obs) {
 
 // TASKS.csv #3086 — a fault of the stack as a plane: through its points' centroid, with the normal of its orientations' mean pole (a fault
 // picked along its trace has its points in a line) or, with no orientation, of the plane through its points. API frame (x east, y north,
-// z up). -> { c: [x, y, z], n: [nx, ny, nz] (unit) } or null (no orientation and the points in a line, or none)
-export function faultPlane(fault) {
+// z up). -> { c: [x, y, z], n: [nx, ny, nz] (unit), conflicting? } or null (no usable orientation and the points in a line, or none)
+// TASKS.csv #4835 — the orientations' poles were summed, so two readings of one steep fault with opposite dip directions (89° toward 90 and
+// toward 270, 2° apart as planes) cancelled to a vertical pole: a horizontal fault. The normal is the principal axis of the poles'
+// orientation tensor (a pole and its opposite are the same; summed in a fixed order, so the order of the readings does not matter). Readings
+// with no clear axis (S1 < 0.7 or S2 > 0.2, the stereonet sheet suggestion's rule) are not used: the plane comes from the points when they
+// span one (conflicting: true), else null; info.conflicting says which (the run names the fault).
+const tensorAxis = (vs) => {
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const v of vs) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A[i][j] += (v[i] * v[j]) / vs.length;
+  for (let s = 0; s < 60; s++) { // Jacobi rotations
+    let p = 0, q = 1;
+    if (Math.abs(A[0][2]) > Math.abs(A[p][q])) { p = 0; q = 2; }
+    if (Math.abs(A[1][2]) > Math.abs(A[p][q])) { p = 1; q = 2; }
+    if (Math.abs(A[p][q]) < 1e-15) break;
+    const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), cs = Math.cos(th), sn = Math.sin(th);
+    for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = cs * x - sn * y; A[k][q] = sn * x + cs * y; }
+    for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = cs * x - sn * y; A[q][k] = sn * x + cs * y; }
+    for (let k = 0; k < 3; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = cs * x - sn * y; V[k][q] = sn * x + cs * y; }
+  }
+  const e = [0, 1, 2].map((i) => ({ s: A[i][i], v: [V[0][i], V[1][i], V[2][i]] })).sort((a, b) => b.s - a.s);
+  const L = Math.hypot(...e[0].v) || 1, sg = e[0].v[2] < 0 ? -1 : 1;
+  return { axis: e[0].v.map((x) => (sg * x) / L), s1: e[0].s, s2: e[1].s };
+};
+export function faultPlane(fault, info = null) {
   const P = (fault?.points || []).filter((p) => [p.x, p.y, p.z].every(Number.isFinite));
   if (!P.length) return null;
   const c = [0, 1, 2].map((a) => P.reduce((t, p) => t + [p.x, p.y, p.z][a], 0) / P.length);
   const O = (fault.orientations || []).filter((o) => Number.isFinite(o.dip) && Number.isFinite(o.azimuth));
+  let conflicting = false;
   if (O.length) {
-    const n = [0, 0, 0];
-    for (const o of O) { const d = (o.dip * Math.PI) / 180, a = (o.azimuth * Math.PI) / 180; n[0] += Math.sin(d) * Math.sin(a); n[1] += Math.sin(d) * Math.cos(a); n[2] += Math.cos(d); }
-    const L = Math.hypot(...n);
-    if (L > 1e-9) return { c, n: n.map((v) => v / L) };
+    const poles = O.map((o) => { const d = (o.dip * Math.PI) / 180, a = (o.azimuth * Math.PI) / 180; return [Math.sin(d) * Math.sin(a), Math.sin(d) * Math.cos(a), Math.cos(d)]; })
+      .map((v) => (v[2] < 0 || (v[2] === 0 && (v[0] < 0 || (v[0] === 0 && v[1] < 0))) ? v.map((x) => -x) : v)).sort((u, v) => u[0] - v[0] || u[1] - v[1] || u[2] - v[2]);
+    const t = tensorAxis(poles);
+    if (t.s1 >= 0.7 && t.s2 <= 0.2) return { c, n: t.axis };
+    conflicting = true;
+    if (info) info.conflicting = true;
   }
   if (P.length < 3) return null;
   // the plane through the points: the covariance's least-variance direction (inverse iteration), if the points span a plane
@@ -152,7 +177,7 @@ export function faultPlane(fault) {
   const minor = (tr3 - least) / 2; // at most the middle spread
   const mid = tr3 - least - Math.max(C[0][0], C[1][1], C[2][2]);
   if (!(minor > 0) || !(least < 0.1 * minor) || !(mid > 1e-6 * tr3)) return null;
-  return { c, n: v };
+  return conflicting ? { c, n: v, conflicting } : { c, n: v };
 }
 // which side of every fault plane a point is on: one character per fault -> the fault block's key ("" with no faults)
 const blockKey = (planes, x, y, z) => planes.map((f) => ((x - f.c[0]) * f.n[0] + (y - f.c[1]) * f.n[1] + (z - f.c[2]) * f.n[2] >= 0 ? "+" : "-")).join("");
@@ -212,7 +237,11 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const pkgOf = specs.map((s) => s.package ?? 0);
   // #3086 — the fault planes and every pick's block
   const planes = [], faultNames = [];
-  for (const f of faults || []) { const pl = faultPlane(f); if (pl) { planes.push(pl); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName); }
+  for (const f of faults || []) {
+    const info = {}, pl = faultPlane(f, info);
+    if (info.conflicting) (report.faultsConflicting ||= []).push(f.meshName); // #4835 — its readings disagree: not used
+    if (pl) { planes.push(pl); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName);
+  }
   const keyOf = (x, y, z) => (planes.length ? blockKey(planes, x, y, z) : "");
   const pickKey = tops.map((t) => t.all.map((p) => keyOf(p.x, p.y, p.z)));
   const blockKeys = [...new Set(pickKey.flat())].sort();

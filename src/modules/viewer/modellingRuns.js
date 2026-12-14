@@ -623,7 +623,8 @@ export function createModellingRuns(ctx, mcRef) {
       const bl = rp.blocks; // #3086 — the fault blocks
       const blocks = bl ? tr(" Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks), so tops step at each fault (a plane through its picks, at its measured dip).", { list: bl.faults.join(", "), b: bl.blocks, picks: bl.picks.join(" / ") })
         + (bl.fromAll.length ? tr(" Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).", { list: [...new Set(bl.fromAll.map((f) => f.unit))].join(", ") }) : "") : "";
-      const leftOut = rp.faultsLeftOut?.length ? tr(" Left out of the layer-cake (no plane: no measured dip and its points in a line): {list}.", { list: rp.faultsLeftOut.join(", ") }) : "";
+      const leftOut = (rp.faultsConflicting?.length ? tr(" Fault readings disagree, not used: {list}.", { list: rp.faultsConflicting.join(", ") }) : "") // #4835
+        + (rp.faultsLeftOut?.length ? tr(" Left out of the layer-cake (no plane: no measured dip and its points in a line): {list}.", { list: rp.faultsLeftOut.join(", ") }) : "");
       return notice("Layer-cake: each package's first top gridded through its picks ({nx} x {ny} nodes of {cell} m), each lower top the one above minus the unit's thickness. Median thickness: {th}.{cut}", { nx: g.nx, ny: g.ny, cell: Math.round(g.cell * 10) / 10, th: th || "—", cut: (cut ? tr(" Held under the top above (an unconformity cutting the units under it, or picks above it): {list}.", { list: cut }) : "") + blocks + leftOut });
     };
     const byName = Object.fromEntries((res.surfaces || []).map((s) => [s.name, s]));

@@ -16665,5 +16665,6 @@
   "Lost the add-on ({message}): model ended.": "Se perdió el complemento ({message}): el modelo ya había terminado.",
   "Lost the add-on ({message}): model may be running.": "Se perdió el complemento ({message}): el modelo puede seguir en ejecución.",
   "An earlier model is running: cancel it first.": "Un modelo anterior en ejecución: cancélelo primero.",
-  "geoML: it had already ended.": "geoML: ya había terminado."
+  "geoML: it had already ended.": "geoML: ya había terminado.",
+  " Fault readings disagree, not used: {list}.": " Las lecturas de la falla no concuerdan, no se usan: {list}."
 }
