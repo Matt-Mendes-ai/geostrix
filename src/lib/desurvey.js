@@ -50,12 +50,24 @@ function dirNET(I, Az) {
 // be got right in one place.
 const shortAzDelta = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 
+// TASKS.csv #4730 (Codex audit 13, GS-102) — the dogleg from atan2(|t1 x t2|, t1 . t2): acos of the cosine loses about 1e-8 rad next to 0 and
+// 180 degrees. Two OPPOSITE directions (within REVERSED_RAD of 180) have no unique turn plane: the ratio factor (2 / dl) tan(dl / 2) and the
+// slerp's 1 / sin(dl) blew up there (horizontal 0 -> 180 over 120 m drew one 3 m step 115 m long). Such an interval is drawn as balanced
+// tangential (half out along the upper direction, half along the lower: every step within its measured depth); Data QC's dogleg check already
+// rates a 180-degree bend an error and names both depths. A NEAR reversal still has its plane and keeps its arc.
+const REVERSED_RAD = 1e-12;
+function doglegOf(t1, t2) {
+  const cx = t1.e * t2.d - t1.d * t2.e, cy = t1.d * t2.n - t1.n * t2.d, cz = t1.n * t2.e - t1.e * t2.n;
+  return Math.atan2(Math.hypot(cx, cy, cz), t1.n * t2.n + t1.e * t2.e + t1.d * t2.d);
+}
+const reversed = (dl) => Math.PI - dl < REVERSED_RAD;
+
 function mcStep(md1, I1, Az1, md2, I2, Az2) {
   const dMD = md2 - md1;
   if (dMD <= 0) return { dN: 0, dE: 0, dTVD: 0 };
   const i1 = toRad(I1), i2 = toRad(I2), a1 = toRad(Az1), a2 = toRad(Az2);
-  const cosDL = Math.cos(i2 - i1) - Math.sin(i1) * Math.sin(i2) * (1 - Math.cos(a2 - a1));
-  const dogleg = Math.acos(clamp1(cosDL));
+  const dogleg = doglegOf(dirNET(I1, Az1), dirNET(I2, Az2)); // #4730
+  if (reversed(dogleg)) return methodStep("balancedTangential", dMD, I1, Az1, I2, Az2);
   const RF = dogleg < 1e-9 ? 1 : (2 / dogleg) * Math.tan(dogleg / 2);
   const dN = (dMD / 2) * (Math.sin(i1) * Math.cos(a1) + Math.sin(i2) * Math.cos(a2)) * RF;
   const dE = (dMD / 2) * (Math.sin(i1) * Math.sin(a1) + Math.sin(i2) * Math.sin(a2)) * RF;
@@ -135,7 +147,8 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
     return out;
   }
   const t1 = dirNET(I1, Az1), t2 = dirNET(I2, Az2);
-  const phi = Math.acos(clamp1(t1.n * t2.n + t1.e * t2.e + t1.d * t2.d)); // the dogleg angle
+  const phi = doglegOf(t1, t2); // the dogleg angle (#4730: atan2, not acos)
+  if (reversed(phi)) return segmentSamples("balancedTangential", dMD, I1, Az1, I2, Az2); // #4730 — no unique arc
   for (let k = 1; k <= nSub; k++) {
     const f = k / nSub;
     let I = I1, Az = Az1;
@@ -269,9 +282,9 @@ function directionAt(withI, md, method) {
   if (m === "tangential") v = d2;
   else if (m === "balancedTangential") v = t < 0.5 ? d1 : t > 0.5 ? d2 : { n: d1.n + d2.n, e: d1.e + d2.e, d: d1.d + d2.d };
   else {
-    const phi = Math.acos(clamp1(d1.n * d2.n + d1.e * d2.e + d1.d * d2.d));
+    const phi = doglegOf(d1, d2);
     if (phi < 1e-9) v = d2;
-    else if (Math.PI - phi < 1e-9) v = t < 0.5 ? d1 : d2; // opposite directions: no unique arc (TASKS.csv #4730)
+    else if (reversed(phi)) v = t < 0.5 ? d1 : t > 0.5 ? d2 : { n: 0, e: 0, d: 0 }; // opposite directions: drawn as balanced tangential (#4730)
     else { const w1 = Math.sin((1 - t) * phi) / Math.sin(phi), w2 = Math.sin(t * phi) / Math.sin(phi); v = { n: d1.n * w1 + d2.n * w2, e: d1.e * w1 + d2.e * w2, d: d1.d * w1 + d2.d * w2 }; }
   }
   const len = Math.hypot(v.n, v.e, v.d), h = Math.hypot(v.n, v.e);
