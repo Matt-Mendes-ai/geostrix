@@ -1198,19 +1198,32 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
 // (exports go to saveFile as bytes since TASKS.csv #1040: the chunked base64 encoder that was here is gone)
 
 // TASKS.csv #326 — a raster's kept values as survey points ({x, y, value, _src}) for the SimPEG panel.
-// Every `stride`-th node each way; stride chosen so the count stays within the sidecar's station cap.
+// At most maxPoints, spread over the grid (TASKS.csv #4736): from each stride x stride block holding values, the node nearest its
+// centre; the stride grows until those blocks fit the cap (every stride-th node from (0, 0) missed sparse grids, or kept them whole).
 // No z: the points are grid NODES, not flight positions — the inversion drapes them at a stated sensor
 // height above the terrain (and they are not drawn in 3D without an elevation, #365).
 export function gridToSurveyRows(raster, maxPoints = 20000) {
   const g = raster.grid;
   if (!g) return { rows: [], stride: 0 };
   const vals = b64ToF32(g.values);
-  const stride = Math.max(1, Math.ceil(Math.sqrt((g.valid || g.nx * g.ny) / maxPoints)));
-  const rows = [];
-  for (let j = 0; j < g.ny; j += stride) for (let i = 0; i < g.nx; i += stride) {
-    const v = vals[j * g.nx + i];
-    if (Number.isFinite(v)) rows.push({ x: +(g.x0 + i * g.dx).toFixed(3), y: +(g.yTop - j * g.dy).toFixed(3), value: v, _src: `${raster.name} (grid)` });
+  const cap = Math.max(1, maxPoints), size = g.nx * g.ny;
+  let valid = 0;
+  for (let k = 0; k < size; k++) if (Number.isFinite(vals[k])) valid++;
+  let stride = Math.max(1, Math.ceil(Math.sqrt(valid / cap))), picked;
+  for (;; stride++) {
+    const bx = Math.ceil(g.nx / stride), mid = (stride - 1) / 2, blocks = bx * Math.ceil(g.ny / stride);
+    picked = new Int32Array(blocks).fill(-1);
+    const far = new Float64Array(blocks).fill(Infinity);
+    let n = 0;
+    for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+      if (!Number.isFinite(vals[j * g.nx + i])) continue;
+      const b = Math.floor(j / stride) * bx + Math.floor(i / stride), d = ((i % stride) - mid) ** 2 + ((j % stride) - mid) ** 2;
+      if (d < far[b]) { if (picked[b] < 0) n++; far[b] = d; picked[b] = j * g.nx + i; }
+    }
+    if (n <= cap) break;
   }
+  const rows = [];
+  for (const k of picked) if (k >= 0) rows.push({ x: +(g.x0 + (k % g.nx) * g.dx).toFixed(3), y: +(g.yTop - Math.floor(k / g.nx) * g.dy).toFixed(3), value: vals[k], _src: `${raster.name} (grid)` });
   return { rows, stride, spacing: [g.dx * stride, g.dy * stride] };
 }
 
