@@ -8,6 +8,7 @@
 import { ensureExportCrs } from "./projectCrsRequest.js";
 import { tieOf, localToWorld, worldToLocal } from "./localGridTie.js";
 import { t as tr } from "./i18n.js";
+import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #4754
 
 // -> { epsg, tie } (tie null on a project with a CRS of its own), or null when the user put the CRS question off
 export async function exportCrs(project) {
@@ -60,7 +61,16 @@ export function terrainToWorld(t, tie) {
   if (!tie) return t;
   const [x0, y0, x1, y1] = t.bbox, g = { nx: t.gridW, ny: t.gridH, x0, yTop: y1, dx: (x1 - x0) / Math.max(1, t.gridW - 1), dy: (y1 - y0) / Math.max(1, t.gridH - 1) };
   const m = gridMapToWorld(g, tie);
-  return { ...t, bbox: [m.x0, m.yTop - m.dy * (m.ny - 1), m.x0 + m.dx * (m.nx - 1), m.yTop], gridW: m.nx, gridH: m.ny, elevations: Array.from(applyGridMap(m, t.elevations)) };
+  return { ...t, bbox: [m.x0, m.yTop - m.dy * (m.ny - 1), m.x0 + m.dx * (m.nx - 1), m.yTop], gridW: m.nx, gridH: m.ny, elevations: Array.from(applyGridMap(m, t.elevations)), noDataMask: maskThroughMap(m, t.noDataMask) };
+}
+// TASKS.csv #4754 — the no-data mask (one bit per node: a filled DEM void, #421) through the same node map as the elevations, in the form it
+// came in (base64 or bytes). Kept as it was, its bits marked the new grid's nodes by the source's numbering: the gap moved, ground went missing.
+function maskThroughMap(m, mask) {
+  if (!mask) return mask ?? null;
+  const src = mask instanceof Uint8Array ? mask : b64ToBytes(String(mask)), out = new Uint8Array(Math.ceil(m.src.length / 8));
+  let any = false;
+  for (let k = 0; k < m.src.length; k++) { const s = m.src[k]; if (s >= 0 && src[s >> 3] & (1 << (s & 7))) { out[k >> 3] |= 1 << (k & 7); any = true; } }
+  return !any ? null : mask instanceof Uint8Array ? out : bytesToB64(out);
 }
 // an RGBA picture ({ width, height, data, bbox: pixel AREAS, row 0 north }) through the tie -> the same in the tie CRS (outside transparent)
 export function imageToWorld(img, tie, maxSide = 4096) {
