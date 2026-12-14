@@ -127,7 +127,8 @@ export function autoCutoffs(cells, { element = null, unit = null } = {}) {
 // density (2.53 t/m3 read off a rock of 2.71). A row in which no block has a density keeps every block, volume-weighted, with no tonnes.
 // TASKS.csv #2721 — logKnown (the estimate filled unsampled metres from a picked log): logShare, the share of the metal from that log's
 // readings (cell.fromLog, about the inverse-distance share of each block's informing samples), apart from any typed-barren metres
-const surrounded = (c) => c.support === "interpolated" && c.oneSided !== true; // #4231
+// TASKS.csv #4628 (audit GS-01) — one test for the row, its benches and the set members' means (setLimits.js): the benches tested support only
+export const surrounded = (c) => c.support === "interpolated" && c.oneSided !== true; // #4231
 export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null, interpolatedOnly = false, beyondKnown = false, densityOf = null, logKnown = false } = {}) {
   const m = metalOf(unit), rho = Number(density) > 0 ? Number(density) : null;
   const hasSupport = cells.some((c) => typeof c.support === "string"), hasHoles = cells.some((c) => Number.isFinite(c.nHoles));
@@ -203,13 +204,13 @@ export function gradeTonnageByBench(cells, { cutoff, benchH, datum = 0, density 
   const hasSupport = cells.some((c) => typeof c.support === "string");
   const benches = new Map();
   for (const c of cells || []) {
-    if (!Number.isFinite(c.value) || !(c.dx > 0 && c.dy > 0 && c.dz > 0) || c.value < cutoff || (interpolatedOnly && c.support !== "interpolated")) continue;
+    if (!Number.isFinite(c.value) || !(c.dx > 0 && c.dy > 0 && c.dz > 0) || c.value < cutoff || (interpolatedOnly && !surrounded(c))) continue;
     const vol = blockVolume(c);
     forEachBench(c, h, datum, (k, lo, share) => { // #3171 — the split shared with the members' means per bench
       const v = vol * share;
       let b = benches.get(k); if (!b) benches.set(k, (b = { floorRL: lo, blocks: 0, vol: 0, gv: 0, vi: 0, t: 0, gt: 0, dBlocks: 0, dVol: 0, dVi: 0 }));
-      b.blocks += share; b.vol += v; b.gv += v * c.value; if (c.support === "interpolated") b.vi += v;
-      if (densityOf) { const r = densityOf(c); if (r > 0) { b.t += v * r; b.gt += v * r * c.value; b.dBlocks += share; b.dVol += v; if (c.support === "interpolated") b.dVi += v; } } // #2637; d*: #3270
+      b.blocks += share; b.vol += v; b.gv += v * c.value; if (surrounded(c)) b.vi += v;
+      if (densityOf) { const r = densityOf(c); if (r > 0) { b.t += v * r; b.gt += v * r * c.value; b.dBlocks += share; b.dVol += v; if (surrounded(c)) b.dVi += v; } } // #2637; d*: #3270
     });
   }
   return [...benches.values()].sort((a, b) => b.floorRL - a.floorRL).map((b) => {
