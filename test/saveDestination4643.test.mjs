@@ -88,6 +88,6 @@ test("the main process refuses a path another tab holds before writing, and writ
 });
 
 test("the app and the error screen hand a refused save to the same words", () => {
-  assert.match(read("src/App.jsx"), /res\.error \|\| res\.inUse\) \(await import\("\.\/lib\/SaveRecoveredText\.js"\)\)\.saveFailed\(res, \(\) => doSave\(\{ saveAs: true \}\)\);/);
-  assert.match(read("src/components/ErrorBoundary.jsx"), /r\?\.inUse\) \(await import\("\.\.\/lib\/SaveRecoveredText\.js"\)\)\.saveFailed\(r\)/);
+  assert.match(read("src/App.jsx"), /res\.error \|\| res\.inUse\) \(await saveLazy\(\)\)\.saveFailed\(res, \(\) => doSave\(\{ saveAs: true \}\)\);/);
+  assert.match(read("src/components/ErrorBoundary.jsx"), /r\?\.inUse\) \(await saveLazy\(\)\)\.saveFailed\(r\)/);
 });

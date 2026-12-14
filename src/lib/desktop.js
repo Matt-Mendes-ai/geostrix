@@ -152,6 +152,7 @@ export function onSectionContacts(cb) {
 // (fine here — this is GeoStrix's own app code, not a claude.ai artifact, and it's the same kind of
 // "small local state that survives a reload" job sessionStorage already does for the section pop-out
 // above, just needing to survive a full app restart instead of one tab's lifetime).
+export const saveLazy = () => import("./saveLazy.js"); // #476: the one on-demand import for save messages, the autosave send step and the recovery read
 export const AUTOSAVE_KEY = "geox-autosave"; // the two calls that read the copy are in recoveryRead.js, loaded on use (#476)
 // TASKS.csv #1975 — only the changed top-level parts of the autosave cross to the main process (see electron/main.js)
 export async function autosaveWriteParts(parts) {

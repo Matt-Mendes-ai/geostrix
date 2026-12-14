@@ -34,7 +34,7 @@ import { rowsOf, isTable } from "./rowTable.js"; import { publishedLayers, inter
 import { noteRemovedLayers, releaseUnheld, noteRemovedItems, releaseUnheldItems, noteClosedTabs, releaseClosedTabs } from "./mapLayerRelease.js"; // TASKS.csv #2824; the others: #3881
 import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 follow-up — callbacks that keep only the current render's scope (the file says why)
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
-import { saveFile, saveFileTo, openFile, autosaveClear, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
+import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
@@ -1748,8 +1748,8 @@ export function StoreProvider({ children }) {
       autosaveBuildingRef.current = true;
       projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
         parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)]); // #3638
-        await (await import("./autosaveSend.js")).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef); // #1975 / #4646
-      }).catch(async (err) => (await import("./autosaveSend.js")).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
+        await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef); // #1975 / #4646
+      }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
     }, AUTOSAVE_INTERVAL_MS);
     return () => clearInterval(id);
@@ -1761,7 +1761,7 @@ export function StoreProvider({ children }) {
   const checkAutosave = useCallback(async () => {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
     let found; // lib/recoveryRead.js, loaded on use (#476). Should it not load, the hold stays: a copy that was not read is not written over
-    try { found = await (await import("./recoveryRead.js")).readRecovery(checkProjectFile); } catch (_) { return null; }
+    try { found = await (await saveLazy()).readRecovery(checkProjectFile); } catch (_) { return null; }
     if (found?.data) heldAutosaveRef.current = found.data; // #465
     else autosaveHoldRef.current = false;
     return found;

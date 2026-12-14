@@ -27,7 +27,7 @@ import ExportToast from "./components/ExportToast.jsx"; // TASKS.csv #1042 — e
 const UpdatePrompt = React.lazy(() => import("./components/UpdatePrompt.jsx")); // TASKS.csv #915 — loaded only when an update exists
 import { activateOnKey } from "./lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
 import { DESURVEY_METHODS } from "./lib/desurvey.js"; // TASKS.csv #135 — status-bar desurvey-method picker
-import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
+import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus, saveLazy } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
 import { EXPORT_RESULT_EVENT, onMenu, onSectionSnapshot, onSectionContacts, takeLaunchFile, onLaunchFile, pythonHealth, isSidecarRunning, onUpdaterEvent, downloadUpdate, installUpdate, isDesktop, setDirtyState, captureWindow, problemReportInfo } from "./lib/desktop.js";
 import ViewerModule from "./modules/ViewerModule.jsx";
 // TASKS.csv #438 — memoised so a store write while the viewer is hidden (FreezeStore below) skips it entirely
@@ -45,7 +45,7 @@ import { recoveryTabNames } from "./lib/recoveryNames.js"; // TASKS.csv #3047
 import { HIDDEN_TABS } from "./lib/features.js"; // TASKS.csv #3897 — Mine Design switched off
 import { groupModules, TIER_CAPTION, TIER_GROUP_LABEL } from "./lib/moduleTiers.js"; // TASKS.csv #3890
 import { useImportGate } from "./lib/useImportGate.js"; // TASKS.csv #3931 — every file input waits while a project is coming forward
-import { askConfirm, askAlert } from "./lib/confirmDialog.js"; // TASKS.csv #3957
+import { askAlert } from "./lib/confirmDialog.js"; // TASKS.csv #3957
 // TASKS.csv #224 (software-design-specialist audit finding: "grep for import()/React.lazy across src/
 // returns one hit -- a comment. A fresh launch eagerly fetches ~100 modules including three, geotiff,
 // proj4, d3-delaunay, sql.js") — ViewerModule stays a static import (it's the default landing tab and
@@ -375,15 +375,11 @@ export default function App() {
     const res = await saveProject(opts); // #553 — opts.saveAs for Save As
     if (res.ok) { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1800); }
     // TASKS.csv #467 / #4643 / #4644 — say why it was not saved
-    else if (res.error || res.inUse) (await import("./lib/SaveRecoveredText.js")).saveFailed(res, () => doSave({ saveAs: true }));
+    else if (res.error || res.inUse) (await saveLazy()).saveFailed(res, () => doSave({ saveAs: true }));
   }, [saveProject]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
-  const warnDropped = (res) => {
-    if (res?.dropped?.length) askAlert(tr("Save under another name to keep the original. Wrong form, left empty: {list}.", { list: res.dropped.join(", ") }));
-    // TASKS.csv #4633 — a local-grid tie saved with no inverse (every point in one place) is not used: said once, on opening
-    if (res?.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
-  };
+  const warnDropped = async (res) => { if (res?.dropped?.length || res?.tieSingular) (await saveLazy()).openNotes(res); };
   const doOpen = useCallback(async () => {
     const res = await openProject();
     if (res.ok) { setActive("viewer"); warnDropped(res); }
@@ -602,9 +598,7 @@ export default function App() {
   // TASKS.csv #340 — Discard permanently deletes the only copy of the recovered work, so it confirms
   // first (the button also no longer carries an X icon, which read as "close this banner").
   const doDiscardRecovery = useCallback(async () => {
-    const when = recovery?.autosavedAt ? ` autosaved ${timeAgo(recovery.autosavedAt)}` : "";
-    const others = recovery?.otherTabs?.length ? ` and ${recovery.otherTabs.length} other unsaved tab(s)` : "";
-    if (!await askConfirm(tr("Permanently delete the recovered work for \"{v}\"{others}{when}? This can't be undone.", { v: recovery?.projectName, others, when }))) return;
+    if (!await (await saveLazy()).confirmDiscard(recovery, timeAgo)) return;
     discardAutosave();
     setRecovery(null); recoveryCheck.settle(null);
   }, [discardAutosave, recovery]);

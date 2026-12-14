@@ -1,0 +1,5 @@
+// TASKS.csv #476 — what saving and recovery need only now and then, in ONE chunk loaded on use (desktop.js saveLazy): each separate
+// import() costs about 200 bytes of startup JavaScript for its loader.
+export * from "./SaveRecoveredText.js";
+export * from "./autosaveSend.js";
+export * from "./recoveryRead.js";
