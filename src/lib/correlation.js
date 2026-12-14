@@ -1,7 +1,10 @@
 // TASKS.csv #21 / #405 — correlation coefficients for the multi-element correlation matrix.
+// TASKS.csv #4923 — a constant column has no correlation: it is found by its values (all one value), not by a sum of squares of zero
+// (twelve 0.1 against twelve 0.2 left rounding residuals in the means and gave r = 1)
+const constant = (v) => { for (let i = 1; i < v.length; i++) if (v[i] !== v[0]) return false; return true; };
 export function pearson(xs, ys) {
   const n = xs.length;
-  if (n < 2) return null;
+  if (n < 2 || constant(xs) || constant(ys)) return null;
   const mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
   let sxy = 0, sxx = 0, syy = 0;
   for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
@@ -209,9 +212,12 @@ function spearmanGapped(pa, pb, scratch) {
 }
 // Pearson over the rows where both columns hold a number (NaN = missing): { r, n }, as pearson() on the paired values
 function pearsonPaired(x, y) {
-  let n = 0, sx = 0, sy = 0;
-  for (let i = 0; i < x.length; i++) { const a = x[i], b = y[i]; if (a === a && b === b) { n++; sx += a; sy += b; } }
-  if (n < 2) return { r: null, n };
+  let n = 0, sx = 0, sy = 0, a0 = NaN, b0 = NaN, varA = false, varB = false;
+  for (let i = 0; i < x.length; i++) {
+    const a = x[i], b = y[i];
+    if (a === a && b === b) { if (!n) { a0 = a; b0 = b; } else { if (a !== a0) varA = true; if (b !== b0) varB = true; } n++; sx += a; sy += b; }
+  }
+  if (n < 2 || !varA || !varB) return { r: null, n }; // #4923 — a constant column (of the pairs) has no r
   const mx = sx / n, my = sy / n;
   let sxy = 0, sxx = 0, syy = 0;
   for (let i = 0; i < x.length; i++) { const a = x[i], b = y[i]; if (a === a && b === b) { const dx = a - mx, dy = b - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; } }
