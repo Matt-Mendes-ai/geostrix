@@ -27,7 +27,20 @@ export function dedupe(points, tol) {
   for (const p of points) { if (g.hit(p)) continue; g.add(p); kept.push(p); }
   return { kept, removed: points.length - kept.length };
 }
+// the eigenvalues of a symmetric 3 x 3 matrix, largest first (the closed form for a real symmetric matrix: three real roots)
+export function symEigen3(a, b, c, d, e, f) { // [[a, b, c], [b, d, e], [c, e, f]]
+  const off = b * b + c * c + e * e, tr = a + d + f;
+  if (off <= 1e-30 * Math.max(1, tr * tr)) return [a, d, f].sort((x, y) => y - x);
+  const q = tr / 3, aa = a - q, dd = d - q, ff = f - q;
+  const p = Math.sqrt((aa * aa + dd * dd + ff * ff + 2 * off) / 6);
+  const det = (aa * (dd * ff - e * e) - b * (b * ff - e * c) + c * (b * e - dd * c)) / (p * p * p);
+  const phi = Math.acos(Math.max(-1, Math.min(1, det / 2))) / 3;
+  const l1 = q + 2 * p * Math.cos(phi), l3 = q + 2 * p * Math.cos(phi + (2 * Math.PI) / 3);
+  return [l1, tr - l1 - l3, l3];
+}
 // how far the points stray from the straight line through them (the second spread of a principal-axes fit), in metres
+// TASKS.csv #4836 (Codex audit 22, GS-194) — the main axis was found by power iteration from (1, 1, 1), which stalls on a line at right angles
+// to it: three points along (1, -1, 0) read 81.65 m and passed as a plane. The covariance's eigenvalues: the same in every direction.
 export function lineSpread(points) {
   const n = points.length;
   if (n < 3) return 0;
@@ -36,11 +49,8 @@ export function lineSpread(points) {
   mx /= n; my /= n; mz /= n;
   let cxx = 0, cxy = 0, cxz = 0, cyy = 0, cyz = 0, czz = 0;
   for (const p of points) { const x = p.x - mx, y = p.y - my, z = p.z - mz; cxx += x * x; cxy += x * y; cxz += x * z; cyy += y * y; cyz += y * z; czz += z * z; }
-  // the main axis by power iteration; the spread off it is what is left of the trace
-  let v = [1, 1, 1];
-  for (let it = 0; it < 50; it++) { const w = [cxx * v[0] + cxy * v[1] + cxz * v[2], cxy * v[0] + cyy * v[1] + cyz * v[2], cxz * v[0] + cyz * v[1] + czz * v[2]]; const L = Math.hypot(...w) || 1; v = w.map((q) => q / L); }
-  const along = cxx * v[0] * v[0] + cyy * v[1] * v[1] + czz * v[2] * v[2] + 2 * (cxy * v[0] * v[1] + cxz * v[0] * v[2] + cyz * v[1] * v[2]);
-  return Math.sqrt(Math.max(0, (cxx + cyy + czz - along) / n));
+  const [l1] = symEigen3(cxx, cxy, cxz, cyy, cyz, czz); // the spread along the main axis; what is left of the trace is off it
+  return Math.sqrt(Math.max(0, (cxx + cyy + czz - l1) / n));
 }
 
 // the check and its fixes -> { specs (a new list; the specs objects copied), fixes: { dupes, orientationDupes, shared, dropped, borrowed }, risks }
