@@ -13,7 +13,22 @@ import { t as tr } from "../../lib/i18n.js";
 // TASKS.csv #414 — imported solids, one tone per layer (grey-blue family: never the generated-surface gold).
 const IMPORTED_SOLID_COLORS = [0x8fa3b8, 0xa89bbd, 0x8fb8aa, 0xbfae92, 0x93b3c4, 0xb89aa4];
 
-export async function importSolidFile(c, file) {
+// extras: the other files picked or dropped with it, where a Surpac .dtm finds its string file (TASKS.csv #4620)
+// TASKS.csv #4620 — a Surpac DTM: its triangles in the .dtm, its points in the string file its first line names (or of the same name), which must
+// come with it. A string file alone holds lines, not a solid.
+const fileText = async (f) => (f.text ? f.text() : new TextDecoder().decode(await f.arrayBuffer()));
+async function readSurpacDtm(file, extras) {
+  if (/\.str$/i.test(file.name)) throw new Error(tr("needs {str}", { str: ".dtm" }));
+  const { parseSurpacDtm, surpacDtmSolid } = await import("../../lib/surpacDtm.js");
+  const dtm = parseSurpacDtm(await fileText(file));
+  const same = file.name.replace(/\.dtm$/i, ".str").toLowerCase(), named = (dtm.strName || "").toLowerCase();
+  const strs = (extras || []).filter((f) => f && /\.str$/i.test(f.name || ""));
+  const str = strs.find((f) => f.name.toLowerCase() === named) || strs.find((f) => f.name.toLowerCase() === same);
+  if (!str) throw new Error(tr("needs {str}", { str: dtm.strName || same }));
+  return surpacDtmSolid(dtm, await fileText(str), file.name.replace(/\.dtm$/i, ""));
+}
+
+export async function importSolidFile(c, file, extras = []) {
   const { setTaskProgress, startProjectJob, setNotices, project, importStateRef, originRef, implicitMeshesRef, implicitGroupRef, setImplicitSurfaces, fitBox } = c;
     if (!file) return;
     // TASKS.csv #414 — parsed in a worker (a 1M-face DXF used to freeze the UI for ~11 s and take ~2 GB),
@@ -23,7 +38,7 @@ export async function importSolidFile(c, file) {
     setTaskProgress({ label: progLabel, pct: 0 });
     const job = startProjectJob?.({ label: file.name }) || null; // TASKS.csv #3953 — the solid goes to the project it was imported in
     try {
-      const solid = await parseSolidInWorker(file, (read, total) => setTaskProgress((cur) => (cur && cur.label === progLabel ? { ...cur, pct: Math.round((read / Math.max(1, total)) * 100) } : cur)));
+      const solid = /\.(dtm|str)$/i.test(file.name) ? await readSurpacDtm(file, extras) /* #4620 */ : await parseSolidInWorker(file, (read, total) => setTaskProgress((cur) => (cur && cur.label === progLabel ? { ...cur, pct: Math.round((read / Math.max(1, total)) * 100) } : cur)));
       clearProgress();
       if (!(await landed(job))) return; // #3953
       const layered = solid.parts.length > 1;
@@ -45,13 +60,13 @@ export async function importSolidFile(c, file) {
       // TASKS.csv #3428 — more than 100 km from the holes froze the view for about a minute (fitted, with a scene origin that far): asked first, and
       // when imported anyway the view stays where it is
       const farSolid = (await import("../../lib/solidFar.js")).solidFarFromHoles(bounds, importStateRef.current?.collars);
-      if (farSolid?.far && !await askConfirm(tr("\"{name}\" lies about {km} km from your holes (E {e}, N {n}): probably another coordinate system or a local grid. A solid that far can freeze the 3D view. Import it anyway? OK: import it and leave the view where it is. Cancel: don't import it.", { name: file.name, km: Math.round(farSolid.distM / 1000).toLocaleString(), e: Math.round(farSolid.solid[0]).toLocaleString(), n: Math.round(farSolid.solid[1]).toLocaleString() }))) {
+      if (farSolid?.far && !await askConfirm(tr("\"{name}\" lies about {km} km from your holes (E {e}, N {n}): probably another coordinate system or a local grid. A solid that far can freeze the 3D view. Import it anyway, leaving the view where it is?", { name: file.name, km: Math.round(farSolid.distM / 1000).toLocaleString(), e: Math.round(farSolid.solid[0]).toLocaleString(), n: Math.round(farSolid.solid[1]).toLocaleString() }))) {
         setNotices((p) => [...p, notice("{name}: import cancelled (it lies about {km} km from the holes).", { name: file.name, km: Math.round(farSolid.distM / 1000).toLocaleString() })]);
         return;
       }
       if (!(await landed(job))) return; // #3953 — again, right before it is added (the checks above take a moment)
       const o = originRef.current;
-      const label = file.name.replace(/\.(dxf|obj|msh|ts|gp)$/i, "");
+      const label = file.name.replace(/\.(dxf|obj|msh|ts|gp|dtm)$/i, "");
       const stamp = Date.now(), importedBefore = Object.keys(implicitMeshesRef.current).filter((i) => i.includes("_imported")).length;
       const box = new THREE.Box3();
       const added = solid.parts.map((part, k) => {
@@ -104,7 +119,7 @@ export async function importSolidFile(c, file) {
         ? ` Extent: E ${bounds.min.x.toFixed(0)}–${bounds.max.x.toFixed(0)}, N ${bounds.min.y.toFixed(0)}–${bounds.max.y.toFixed(0)}, Z ${bounds.min.z.toFixed(0)}–${bounds.max.z.toFixed(0)}.`
         : "";
       const layerNote = layered ? tr(" One surface per {v} ({v2}).", { v: solid.format === "DXF" ? "layer" : "object", v2: solid.parts.map((p) => p.layer).join(", ") }) : "";
-      setNotices((p) => [...p, viaTie ? notice("Imported \"{name}\" as a solid: {vertexCount} vertices / {triangleCount} triangles ({format}, {note}).{layerNote} It appears under Generated surfaces with the same show/hide, remove and query controls.{bb} Placed onto the local grid through its tie to EPSG:{epsg} (x and y; elevation unchanged).", { name: file.name, vertexCount: solid.vertexCount.toLocaleString(), triangleCount: solid.triangleCount.toLocaleString(), format: solid.format, note: solid.note, layerNote, bb, epsg: gridTie.epsg }) /* #3186 */ : notice("Imported \"{name}\" as a solid: {vertexCount} vertices / {triangleCount} triangles ({format}, {note}).{layerNote} It appears under Generated surfaces with the same show/hide, remove and query controls.{bb} Coordinates are used AS-IS — a DXF/OBJ carries no CRS, so GeoStrix does not reproject it; if it lands away from your holes, the file is in a different CRS.", { name: file.name, vertexCount: solid.vertexCount.toLocaleString(), triangleCount: solid.triangleCount.toLocaleString(), format: solid.format, note: solid.note, layerNote, bb })]);
+      setNotices((p) => [...p, viaTie ? notice("Imported \"{name}\" as a solid: {vertexCount} vertices / {triangleCount} triangles ({format}, {note}).{layerNote} It appears under Generated surfaces with the same show/hide, remove and query controls.{bb} Placed onto the local grid through its tie to EPSG:{epsg} (x and y; elevation unchanged).", { name: file.name, vertexCount: solid.vertexCount.toLocaleString(), triangleCount: solid.triangleCount.toLocaleString(), format: solid.format, note: solid.note, layerNote, bb, epsg: gridTie.epsg }) /* #3186 */ : notice("Imported \"{name}\" as a solid: {vertexCount} vertices / {triangleCount} triangles ({format}, {note}).{layerNote} It appears under Generated surfaces with the same show/hide, remove and query controls.{bb} Coordinates are used as-is: if it lands away from your holes, the file is in another CRS.", { name: file.name, vertexCount: solid.vertexCount.toLocaleString(), triangleCount: solid.triangleCount.toLocaleString(), format: solid.format, note: solid.note, layerNote, bb })]);
       if (!farSolid?.far) fitBox(box); // #3428 — a far solid is imported where it is; the view is not moved to it
       import("../../lib/solidCheckNote.js").then(({ solidCheckNote }) => { const t = solidCheckNote(solid.parts, (k) => (layered ? `${label} — ${solid.parts[k].layer}` : label)); if (t) setNotices((p) => [...p, infoNotice(t)]); }).catch(() => {}); // #2801 — on demand
     } catch (e) {

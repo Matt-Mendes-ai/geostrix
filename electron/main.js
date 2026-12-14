@@ -1388,6 +1388,7 @@ const READABLE_EXT = new Set([".csv", ".txt", ".tsv", ".xyz", ".dat", ".zip", ".
   ".tab", ".map", ".id", // TASKS.csv #818 / #819 — MapInfo TAB (.dat is above); the Perk-Rocky sample is MapInfo
   ".ers", // TASKS.csv #4066 — an ER Mapper header (text); its data file is allowed below (ersSides), as named by it
   ".str", // TASKS.csv #4081 — Surpac string file (text)
+  ".dtm", // TASKS.csv #4620 — Surpac DTM (text); its string file is a .str, above
   ".vo", ".pl"]); // TASKS.csv #2725 — GOCAD Voxet header, GOCAD PLine (both text)
 // TASKS.csv #4105 — the geophysics text files of the bundled GSQ samples (a Maxwell / SMARTem .tem, a Zonge station file .stn, a TQIPdb .esf): read only from the samples (below), so the Browser panel's list is not widened
 const SAMPLE_ONLY_EXT = new Set([".tem", ".stn", ".esf"]);

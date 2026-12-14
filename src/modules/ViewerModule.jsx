@@ -3657,7 +3657,7 @@ ${describeTrend(t)}` };
   // shell re-exported six months later must not read as something this app modelled.
   const importSolidRef = useRef(null);
   // TASKS.csv #148 / #414 — the solid import, in viewer/importSolid.js since #3996 (loaded on use)
-  const importSolidFile = useCallback(async (file) => (await import("./viewer/importSolid.js")).importSolidFile({ setTaskProgress, startProjectJob, setNotices, project, importStateRef, originRef, implicitMeshesRef, implicitGroupRef, setImplicitSurfaces, fitBox }, file), [fitBox, project, setTaskProgress]); // project: its epsg / crsSet / localGrid (the tie, #3186)
+  const importSolidFile = useCallback(async (file, extras) => (await import("./viewer/importSolid.js")).importSolidFile({ setTaskProgress, startProjectJob, setNotices, project, importStateRef, originRef, implicitMeshesRef, implicitGroupRef, setImplicitSurfaces, fitBox }, file, extras /* #4620 */), [fitBox, project, setTaskProgress]); // project: its epsg / crsSet / localGrid (the tie, #3186)
   useModuleAction(["import-solid"], (a, payload) => { for (const f of payload?.files || []) importSolidFile(f); }); // TASKS.csv #1503 — a face-only DXF dropped on the Geophysics tab
 
 
@@ -6536,7 +6536,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <button
           onClick={() => importSolidRef.current?.click()}
           className="gs-btn gs-btn--block" style={{ marginBottom: 8 }}
-          title={tr("Import a DXF (3DFACE / polyface mesh), OBJ or Leapfrog .msh solid (pit shell, stope, wireframe) over the drillholes, its coordinates as-is in the project CRS.")}
+          title={tr("Import a solid (pit shell, stope, wireframe): DXF, OBJ, Leapfrog .msh, GOCAD .ts or Surpac .dtm with its .str. Coordinates are used as-is.")}
         ><Box size={14} />{" "}{tr("Import solid (DXF / OBJ / MSH)…")}</button>
         {/* TASKS.csv #802 — solid blocks (unit volumes / a block model) from the surfaces in this list */}
         <button
@@ -6572,8 +6572,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           ref={importSolidRef}
           type="file"
           accept={SOLID_IMPORT_EXTENSIONS}
+          multiple /* TASKS.csv #4620 — a Surpac .dtm is picked with its .str */
           style={{ display: "none" }}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) importSolidFile(f); e.target.value = ""; }}
+          onChange={(e) => { const fs = [...(e.target.files || [])], dtm = fs.some((f) => /\.dtm$/i.test(f.name)); for (const f of fs) if (!(dtm && /\.str$/i.test(f.name))) importSolidFile(f, fs); e.target.value = ""; }}
         />
         {/* TASKS.csv #90 — topological relationship checking. #83 let a surface DECLARE that it sits
             below / above / must not cross another one, but nothing ever checked the geometry against
