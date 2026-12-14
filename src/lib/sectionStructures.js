@@ -16,16 +16,38 @@ export function apparentDipOn(dipDeg, dipDirDeg, secAz) {
   return Math.atan(Math.tan(dipDeg * D2R) * Math.cos((dipDirDeg - secAz) * D2R)) * R2D;
 }
 
-// mean pole of oriented picks ([{ dip, azimuth }]), poles flipped into one hemisphere; null when none or no fabric
-// (|resultant| / n < 0.6 — random planes sit near 0.5 with this flip, see #1066)
-export function meanPole(picks) {
-  const ps = (picks || []).filter((p) => Number.isFinite(p.dip) && Number.isFinite(p.azimuth)).map((p) => poleFromDipDD(p.azimuth, p.dip));
+// mean pole of oriented picks ([{ dip, azimuth }]); null when none or no clear fabric.
+// TASKS.csv #4781 — it flipped each pole against the running sum of the ones before it, so the order of the rows decided the answer
+// (75° toward 0 / 60 / 130 gave 83° toward 3, reversed 66° toward 62). It is now the principal axis of the poles' orientation tensor
+// T = (1/n) sum(v v^T) (Woodcock 1977): a pole has no sign, and neither the order nor the sign of the rows changes T (the poles are also
+// summed in a fixed order, so the result is the same to the bit). Eigenvalues S1 >= S2 >= S3 (sum 1): a clear fabric needs S1 >= 0.7
+// (a cluster within about 30°) and S2 <= 0.2 (not a girdle or two sets); random readings pass 20 % of the time at n = 3, 6 % at n = 5
+// and never at n = 10, a Fisher cluster of kappa 10 about 90 %.
+export const FABRIC_S1 = 0.7, FABRIC_S2 = 0.2;
+export function poleFabric(picks) {
+  const ps = (picks || []).filter((p) => Number.isFinite(p.dip) && Number.isFinite(p.azimuth)).map((p) => poleFromDipDD(p.azimuth, p.dip))
+    .map((v) => (v[2] < 0 || (v[2] === 0 && (v[1] < 0 || (v[1] === 0 && v[0] < 0))) ? v.map((c) => -c) : v))
+    .sort((u, v) => u[0] - v[0] || u[1] - v[1] || u[2] - v[2]);
   if (!ps.length) return null;
-  let r = [0, 0, 0];
-  for (const v of ps) { const s = v[0] * r[0] + v[1] * r[1] + v[2] * r[2] < 0 ? -1 : 1; r = [r[0] + s * v[0], r[1] + s * v[1], r[2] + s * v[2]]; }
-  const len = Math.hypot(r[0], r[1], r[2]);
-  if (!(len / ps.length >= 0.6)) return null;
-  return r.map((c) => c / len);
+  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const v of ps) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A[i][j] += (v[i] * v[j]) / ps.length;
+  for (let sweep = 0; sweep < 60; sweep++) { // Jacobi rotations on the symmetric 3 x 3
+    let p = 0, q = 1;
+    if (Math.abs(A[0][2]) > Math.abs(A[p][q])) { p = 0; q = 2; }
+    if (Math.abs(A[1][2]) > Math.abs(A[p][q])) { p = 1; q = 2; }
+    if (Math.abs(A[p][q]) < 1e-15) break;
+    const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), s = Math.sin(th);
+    for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = c * x - s * y; A[k][q] = s * x + c * y; }
+    for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = c * x - s * y; A[q][k] = s * x + c * y; }
+    for (let k = 0; k < 3; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = c * x - s * y; V[k][q] = s * x + c * y; }
+  }
+  const e = [0, 1, 2].map((i) => ({ s: A[i][i], v: [V[0][i], V[1][i], V[2][i]] })).sort((x, y) => y.s - x.s);
+  const len = Math.hypot(...e[0].v) || 1, axis = e[0].v.map((c) => (c / len) * (e[0].v[2] < 0 ? -1 : 1));
+  return { axis, s1: e[0].s, s2: e[1].s, s3: e[2].s, n: ps.length };
+}
+export function meanPole(picks) {
+  const f = poleFabric(picks);
+  return f && f.s1 >= FABRIC_S1 && f.s2 <= FABRIC_S2 ? f.axis : null;
 }
 
 // alphaDeg, hole direction at the pick (azimuth, dip below horizontal, deg), section azimuth, prior mean pole (or null)
