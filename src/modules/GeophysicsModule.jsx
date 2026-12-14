@@ -1085,7 +1085,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const bytes = new Uint8Array(terrainToGeoTIFFArrayBuffer(terrainToWorld(terrain, ex.tie), epsg)); // #1040 — bytes over IPC
       const masked = terrainToGeoTIFFArrayBuffer.lastMasked || 0; // #1020
       const res = await saveFile({ suggestedName: `${safeFileName(terrain.name.replace(/\.(tif|tiff)$/i, ""), "terrain")}.tif`, filters: [{ name: "GeoTIFF", extensions: ["tif"] }], content: bytes });
-      if (res?.ok && masked) setTerrainError({ info: true, text: tr("{n} terrain nodes had no data (filled for display only) and are written as no-data (-9999).", { n: masked.toLocaleString() }) + tiedExportNote(ex.tie) });
+      if (res?.ok && masked) setTerrainError({ info: true, text: tr("{n} terrain nodes had no data (filled for display only) and are written as no-data ({v}).", { n: masked.toLocaleString(), v: terrainToGeoTIFFArrayBuffer.lastNoData }) + tiedExportNote(ex.tie) });
       else if (res?.ok && ex.tie) setTerrainError({ info: true, text: tiedExportNote(ex.tie).trim() });
     } catch (err) {
       setTerrainError({ info: false, text: tr("Couldn't export terrain: {message}", { message: err.message }) });

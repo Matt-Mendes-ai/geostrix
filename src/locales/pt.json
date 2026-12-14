@@ -7342,7 +7342,7 @@
   "{file} was not saved: {error}": "{file} não foi salvo: {error}",
   "The file": "O arquivo",
   "EPSG:{epsg} could not be converted to latitude / longitude, so no GPS file was written.": "EPSG:{epsg} não pôde ser convertido para latitude / longitude, então nenhum arquivo GPS foi gravado.",
-  "{n} terrain nodes had no data (filled for display only) and are written as no-data (-9999).": "{n} nós do terreno não tinham dados (preenchidos só para exibição) e foram gravados como sem dados (-9999).",
+  "{n} terrain nodes had no data (filled for display only) and are written as no-data ({v}).": "{n} nós do terreno não tinham dados (preenchidos só para exibição) e foram gravados como sem dados ({v}).",
   "Nothing to export: no collars, survey or hole logs are loaded.": "Nada para exportar: não há colares, survey nem registros de furos carregados.",
   "Exported {n} drillhole tables ({files}) as CSV in a .zip. Dips are negative = down and azimuths grid, so they import back with the defaults.": "{n} tabelas de furos ({files}) exportadas como CSV em um .zip. Os mergulhos são negativos = para baixo e os azimutes de quadrícula, então são importados de volta com os padrões.",
   "Nothing to export for \"{label}\" — it has no rows.": "Nada para exportar de \"{label}\": não tem linhas.",

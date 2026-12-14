@@ -7342,7 +7342,7 @@
   "{file} was not saved: {error}": "لم يُحفظ {file}: {error}",
   "The file": "الملف",
   "EPSG:{epsg} could not be converted to latitude / longitude, so no GPS file was written.": "تعذّر تحويل EPSG:{epsg} إلى خط عرض / خط طول، لذا لم يُكتب أي ملف GPS.",
-  "{n} terrain nodes had no data (filled for display only) and are written as no-data (-9999).": "{n} من عُقد التضاريس بلا بيانات (مُلئت للعرض فقط) وتُكتب كقيمة بلا بيانات (-9999).",
+  "{n} terrain nodes had no data (filled for display only) and are written as no-data ({v}).": "{n} من عُقد التضاريس بلا بيانات (مُلئت للعرض فقط) وتُكتب كقيمة بلا بيانات ({v}).",
   "Nothing to export: no collars, survey or hole logs are loaded.": "لا شيء للتصدير: لم تُحمَّل أطواق أو مسوحات أو سجلات آبار.",
   "Exported {n} drillhole tables ({files}) as CSV in a .zip. Dips are negative = down and azimuths grid, so they import back with the defaults.": "صُدّرت {n} جداول آبار ({files}) بصيغة CSV داخل ملف ‎.zip. الميل سالب = للأسفل والسمت شبكي، لذا تُستورد مجددًا بالإعدادات الافتراضية.",
   "Nothing to export for \"{label}\" — it has no rows.": "لا شيء للتصدير من \"{label}\": لا توجد صفوف.",

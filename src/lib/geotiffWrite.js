@@ -10,6 +10,14 @@ const HEADER = 1000; // geotiff.js's numBytesInIfd: the strip always starts here
 const FAST = { Float32Array: 4, Float64Array: 8, Uint8Array: 1, Uint16Array: 2, Uint32Array: 4 }; // what encodeImage writes
 
 // same arguments and result as geotiff.js's writeArrayBuffer(values, metadata) (flat, pixel-interleaved values)
+// TASKS.csv #4741 — the no-data value of a float32 GeoTIFF: -9999, unless a value being written is that number as float32 (it would
+// read back as missing); then -99999, -999999 ...
+export function freeNoData(arrays) {
+  let s = -9999;
+  while (arrays.some((a) => { for (let i = 0; i < a.length; i++) if (Math.fround(a[i]) === s) return true; return false; })) s = Math.fround(s * 10 - 9);
+  return s;
+}
+
 export function writeGeoTiff(values, metadata) {
   const w = metadata.width ?? metadata.ImageWidth, h = metadata.height ?? metadata.ImageLength;
   const es = ArrayBuffer.isView(values) ? FAST[values.constructor.name] : 0;

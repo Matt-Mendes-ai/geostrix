@@ -22,7 +22,7 @@ import { ersDataOf, rasterFileSet } from "./rasterSideFiles.js"; // rasterFileSe
 import { isGridDemName, rowsDemTile, rowsNodeBbox } from "./gridDemTile.js"; // TASKS.csv #4151 — a .grd / .gxf / .ers as the terrain
 import { sideFileCrs } from "./geosoftXml.js"; // sideFileCrs: #4277
 import GeoTIFF, { fromArrayBuffer } from "geotiff"; // GeoTIFF.fromSource: #1351
-import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
+import { writeGeoTiff, freeNoData } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { f32ToB64, b64ToF32 } from "./inversion.js"; // TASKS.csv #326 — compact grid values
 import { getProj4Def, getProj4DefSync, reprojectXY, isGeographicCrs, isMetricProjectedEpsg, nadCsrsNote } from "./reproject.js"; // nadCsrsNote: #4159
 import { reprojectGrid, reprojectImageRGBA, bilinearSample, guessEpsgFromPrjWkt } from "./reprojectMore.js"; // TASKS.csv #3590 // isGeographicCrs: #1862; isMetricProjectedEpsg: #2127
@@ -1168,7 +1168,7 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
   // not every GIS tool's no-data handling treats a NaN pixel consistently — GDAL_NODATA is the widely-
   // recognized tag (GDAL, QGIS, ArcGIS) for "this pixel has no data", so gaps in the merged terrain
   // (tile edges, missing coverage) round-trip as an explicit, tool-recognized no-data value instead.
-  const NODATA = -9999;
+  const NODATA = freeNoData([elevations]); // #4741
   // TASKS.csv #1020 (review #1016) — a filled node (demFill.js #421: a DEM void, or everything outside a TIN built from
   // points / contours) holds the MEAN elevation; the app treats it as "no ground" (#927) but this wrote it as a real
   // elevation, so QGIS / an inversion code read an invented plateau. Masked nodes are now NODATA too.
@@ -1192,6 +1192,7 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
   };
   const buf = writeGeoTiff(values, metadata);
   terrainToGeoTIFFArrayBuffer.lastMasked = masked; // #1020 — for the export notice
+  terrainToGeoTIFFArrayBuffer.lastNoData = NODATA;
   return buf;
 }
 
