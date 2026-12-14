@@ -6,7 +6,7 @@
 // point: it is not a zero. Pure.
 import { perHoleAssay } from "./collarMapStyle.js";
 import { numericSourceChoices, sourceAssays } from "./numericSources.js";
-import { desurveyHole, pointOnTrace } from "./desurvey.js"; // TASKS.csv #2745
+import { desurveyHole, intervalXYZ } from "./desurvey.js"; // TASKS.csv #2745
 import { domainLayerChoices } from "./domainLayers.js"; // TASKS.csv #2991
 import { numericLayerFields } from "./evidenceSources.js"; // TASKS.csv #2991
 
@@ -174,10 +174,12 @@ export function holeSamplesAt(collars, values, spans, { key = "value", survey = 
     const span = spans.get(c.hole_id);
     let tr = [];
     try { tr = span && (at === "intercept" || verticalDepth || rl) ? desurveyHole(c, bySurvey.get(c.hole_id) || [], desurveyMethod) || [] : []; } catch { tr = []; }
-    const mid = at === "intercept" && tr.length ? pointOnTrace(tr, (span.from + span.to) / 2) : null;
+    const p = tr.length ? intervalXYZ(tr, span.from, span.to) : null; // #4668 — null past the trace: never the end point
+    const mid = at === "intercept" ? p?.mid : null;
     if (verticalDepth || rl) {
-      const top = tr.length ? pointOnTrace(tr, span.from) : null;
+      const top = p?.from;
       if (rl) { if (top && Number.isFinite(top.z)) v = top.z; else { noRl++; continue; } } // #2991 — the RL of the top (or base) itself
+      else if (p && !top) { noRl++; continue; } // #4668 — the top is past the trace: its vertical depth is not known
       else if (top && Number.isFinite(top.z) && Number.isFinite(c.z)) v = c.z - top.z; // z up: the collar's elevation minus the interval top's
     }
     if (mid && Number.isFinite(mid.x) && Number.isFinite(mid.y)) samples.push({ x: mid.x, y: mid.y, values: { [key]: v }, hole_id: c.hole_id });
