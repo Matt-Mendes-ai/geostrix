@@ -584,7 +584,7 @@ export default function App() {
 
   const doRestore = useCallback(() => {
     const r = restoreAutosave(recovery.data);
-    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" was restored into a new tab (marked unsaved), next to what you have open.", { projectName: recovery.projectName }));
+    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" was restored into a new tab, next to what you have open.", { projectName: recovery.projectName }));
     setRecovery(null); recoveryCheck.settle(null);
     setActive("viewer");
   }, [recovery, restoreAutosave]);
@@ -593,7 +593,7 @@ export default function App() {
   useEffect(() => {
     if (!recoveryStashed) return;
     setRecovery((r) => (r && !r.unreadable ? null : r)); recoveryCheck.settle(null);
-    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.", { recoveryStashed }));
+    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.", { recoveryStashed }));
   }, [recoveryStashed]);
   // TASKS.csv #340 — Discard permanently deletes the only copy of the recovered work, so it confirms
   // first (the button also no longer carries an X icon, which read as "close this banner").
