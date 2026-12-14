@@ -30,7 +30,7 @@ test("the sliced project text equals projectParts', field for field", async () =
 
 test("the autosave tick builds its parts sliced and waits for the last write", () => {
   const s = fs.readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.ok(s.includes("projectPartsSliced(payload, { activeDirty: activeWorth }).then((parts) => {"));
+  assert.ok(s.includes("projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {"));
   assert.ok(s.includes("if (autosaveBuildingRef.current) return;") && s.includes(".finally(() => { autosaveBuildingRef.current = false; });"));
   assert.ok(!/const parts = projectParts\(payload/.test(s));
 });
