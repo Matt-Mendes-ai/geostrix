@@ -872,14 +872,20 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
       for (let i = 0; i <= j; i++) if (shellCells[i].every((q) => minedOf[j][q])) for (const q of shellCells[i]) if (!taken[q]) { taken[q] = 1; order.push(q); }
       let cum = 0, npv = 0, undiscounted = 0;
       const years = [];
+      // #4882 (Codex audit 25, GS-234) — a cell is mined over a span of time: split at each year's end, its rock, ore and cash in proportion,
+      // and each part discounted from the middle of its own span (it was booked whole in the year it finished)
       for (const q of order) {
-        const rock = baseGrid.rockT[q], t = (cum + rock / 2) / rate; // years from the start to the middle of this cell
+        const rock = baseGrid.rockT[q], ore = baseGrid.oreT[q], cash = baseGrid.value[q], from = cum / rate;
         cum += rock;
-        const cash = baseGrid.value[q];
-        npv += discount != null ? cash / Math.pow(1 + discount, t) : cash; undiscounted += cash;
-        const y = Math.max(0, Math.floor(cum / rate - 1e-9)); // never below year 1: a first cell holding a sliver of rock under an interpolated ground (#1850)
-        while (years.length <= y) years.push({ year: years.length + 1, rockT: 0, oreT: 0, cash: 0 });
-        years[y].rockT += rock; years[y].oreT += baseGrid.oreT[q]; years[y].cash += cash;
+        const to = cum / rate;
+        let at = from;
+        do {
+          const y = Math.floor(at + 1e-9), next = Math.min(to, y + 1), share = to > from ? (next - at) / (to - from) : 1;
+          while (years.length <= y) years.push({ year: years.length + 1, rockT: 0, oreT: 0, cash: 0 });
+          years[y].rockT += rock * share; years[y].oreT += ore * share; years[y].cash += cash * share;
+          npv += discount != null ? (cash * share) / Math.pow(1 + discount, (at + next) / 2) : cash * share; undiscounted += cash * share;
+          at = next;
+        } while (at < to - 1e-9);
       }
       r.years = cum / rate; r.npv = discount != null ? npv : null; r.undiscounted = undiscounted;
       if (order.length) yearly = years; // the year-by-year rows are the largest factor's pit
