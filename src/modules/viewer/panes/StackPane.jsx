@@ -15,6 +15,7 @@ import RemoveAllUnits from "../RemoveAllUnits.jsx";
 import SortByHoles from "../SortByHoles.jsx";
 import { Fragment } from "react";
 
+import { packageStarts } from "../../../lib/viewer/stackPackages.js"; // TASKS.csv #4831
 export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
   return (<>
 {toolPane === "stack" && (<>
@@ -122,6 +123,7 @@ export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUn
           // stack: a cover laid down after the fault stays whole), and the faults listed after it that it also displaces
           const cfg = (stackFaultOffsets || {})[k] || {}, later = stackFaults.slice(fi + 1);
           const setCfg = (patch) => setStackFaultOffsets?.((p) => ({ ...p, [k]: { ...(p[k] || {}), ...patch } }));
+          const starts = packageStarts(stackUnits, stackBreaks); // #4831
           const label = (x) => { const b = faultCandidates.find((c) => c.key === x && c.built); return b ? tr("{name} (from the Faults pane)", { name: b.label }) : x.startsWith("surf|") ? tr("Not in this project (left out)") : x.replace(/\|$/, " (all picks)").replace("|", " — "); }; // built: #4006 (a fault left over from another project, e.g. after #4030 per-tab faults, reads as not in this project)
           return (
           <div key={k} style={{ padding: "4px 8px", marginTop: 4, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)" }}>
@@ -132,7 +134,7 @@ export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUn
             {(stackRelation === "erode" || stackBreaks.some((b) => stackUnits.includes(b))) && stackUnits.length > 1 && (
               <select value={cfg.from || ""} onChange={(e) => setCfg({ from: e.target.value })} style={{ ...smallSel, width: "100%", marginTop: 3 }} aria-label={tr("Units this fault offsets")} title={tr("Units younger than the chosen one were laid down after the fault and are not offset by it")}>
                 <option value="">{tr("Offsets every unit")}</option>
-                {stackUnits.slice(1).map((u) => <option key={u} value={u}>{tr("Offsets {unit} and the units below it", { unit: resolveLithoTarget(u)?.name || u })}</option>)}
+                {stackUnits.slice(1).map((u) => <option key={u} value={u} disabled={!starts.has(u)}>{tr("Offsets {unit} and the units below it", { unit: resolveLithoTarget(u)?.name || u })}</option>)}
               </select>
             )}
             {stackMethod !== "layercake" && later.map((g) => ( /* #4830: the layer-cake's faults are fixed planes */

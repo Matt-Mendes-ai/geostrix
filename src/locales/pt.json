@@ -16672,5 +16672,6 @@
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientação(ões) conflitante(s) descartada(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "As paredes cruzam o topo ou umas às outras: use paredes mais íngremes.",
   "· {n} flat omitted": "· {n} horizontais excluídos",
-  " Strike-parallel quadrant: {rows}.": " Quadrante paralelo à direção: {rows}."
+  " Strike-parallel quadrant: {rows}.": " Quadrante paralelo à direção: {rows}.",
+  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} divide o pacote com {above}. Marque uma discordância entre elas ou escolha outra unidade."
 }

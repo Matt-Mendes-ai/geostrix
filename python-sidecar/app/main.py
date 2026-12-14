@@ -1070,6 +1070,15 @@ def _implicit_frame(req):
     elements = []
     fault_elements = []  # TASKS.csv #360
     deduped = None
+    # TASKS.csv #4842 — a surface without a package number among packaged ones fell out of the frame, and of two surfaces with one name
+    # only one stayed: every requested surface is in the frame exactly once, or the request is refused
+    unassigned = [s.name for s in req.surfaces if s.package is None]
+    if unassigned and len(unassigned) < len(req.surfaces):
+        raise HTTPException(400, f"Give every surface a package number, or none: {', '.join(unassigned)} have none.")
+    names = [s.name for s in list(req.faults) + list(req.surfaces)]
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        raise HTTPException(400, f"Surface names must differ: {', '.join(twice)} is used more than once.")
     # TASKS.csv #1309 — runs of surfaces with one package number, in request order
     packaged = []
     for surf in req.surfaces:
@@ -1173,7 +1182,16 @@ def _implicit_geomodel(req, res, frame, fault_group_names):
             if f.offsets is None:
                 continue
             i = next(k for k, g in enumerate(sg) if g.name == gname)
-            targets = [g for g in sg[i + 1:] if any(e.name in f.offsets for e in g.elements)]
+            # TASKS.csv #4831 — GemPy offsets a group whole: a selection inside a shared group (a package) is refused
+            targets = []
+            for g in sg[i + 1:]:
+                names = [e.name for e in g.elements]
+                chosen = [n for n in names if n in f.offsets]
+                if chosen and len(chosen) < len(names):
+                    raise HTTPException(400, f"{f.name} cannot offset only {', '.join(chosen)}: it shares a package with "
+                                             f"{', '.join(n for n in names if n not in f.offsets)}. Mark an unconformity between them, or choose another unit.")
+                if chosen:
+                    targets.append(g)
             sg[i].fault_relations = targets if targets else FaultsRelationSpecialCase.OFFSET_NONE
     # TASKS.csv #655 — GemPy's input rescale is NOT isotropic as built: transforms.py computes its per-axis
     # ratios once and rewrites them with a stale list, so whenever the vertical span lies between the two
@@ -1235,6 +1253,8 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
             ev.number_octree_levels_surface = req.surface_detail
         surface_level_used = int(model.interpolation_options.evaluation_options.number_octree_levels_surface)
         sol = gp.compute_model(model, engine_config=gp.data.GemPyEngineConfig(backend=gp.data.AvailableBackends.numpy, dtype=req.precision))  # #767
+    except HTTPException:
+        raise  # #4831 — a refusal already worded for the user
     except Exception as err:  # GemPy raises a variety of exception types depending on what's ill-posed
         raise HTTPException(status_code=400, detail=f"GemPy could not solve this model: {err}")
 

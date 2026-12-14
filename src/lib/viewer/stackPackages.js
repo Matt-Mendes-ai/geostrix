@@ -17,6 +17,22 @@ export function surfacePackages(n, breaks) {
   return out;
 }
 
+// TASKS.csv #4831 — a package is one solved group, which a fault offsets whole: "from this unit down" starts at a package's top only.
+// -> { from: index of the first offset surface } or { blocked: the surface above, in the same package }
+export function faultFromIndex(specs, fromSpec, relation) {
+  const i = Math.max(0, specs.indexOf(fromSpec));
+  if (!specs.some((s) => s.package != null)) return { from: relation === "erode" ? i : 0 }; // no packages: each its own group, or all one
+  return i > 0 && specs[i].package === specs[i - 1].package ? { blocked: specs[i - 1].meshName } : { from: i };
+}
+// the units a fault's "from" can name, youngest first (breaks: the units with an unconformity marked under them). The top right under
+// an unconformity still belongs to the package above it (surfacePackages)
+export function packageStarts(units, breaks) {
+  const at = new Set(units.flatMap((u, i) => (i < units.length - 2 && breaks.includes(u) ? [i] : []))); // #2381 — none under the last unit
+  if (!at.size) return new Set(units);
+  const pk = surfacePackages(units.length, at);
+  return new Set(units.filter((u, i) => i === 0 || pk[i] !== pk[i - 1]));
+}
+
 // The package of the ROCK of unit i: its bedding belongs here, though its top may be the unconformity above
 export function unitPackage(i, breaks) {
   let pkg = 0;
