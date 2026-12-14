@@ -155,7 +155,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   };
   const addStrings = () => {
     const strings = [];
-    res.levels.forEach((l, li) => l.stopes.forEach((s, si) => strings.push({ id: `string_stope_${Date.now()}_${li}_${si}`, stopeRun: res.runId /* #1968 */, name: tr("Stope {rl} m #{n}", { rl: Math.round(l.rl), n: si + 1 }), color: LEVEL_COLOURS[li % LEVEL_COLOURS.length], visible: true, closed: true, vertices: s.outline.map((p) => p.map((x) => +x.toFixed(3))) })));
+    res.levels.forEach((l, li) => l.stopes.forEach((s, si) => [s.outline, ...(s.holes || [])].forEach((ring, ri) => strings.push({ id: `string_stope_${Date.now()}_${li}_${si}${ri ? `_${ri}` : ""}`, stopeRun: res.runId /* #1968 */, name: tr("Stope {rl} m #{n}", { rl: Math.round(l.rl), n: si + 1 }), color: LEVEL_COLOURS[li % LEVEL_COLOURS.length], visible: true, closed: true, vertices: ring.map((p) => p.map((x) => +x.toFixed(3))) })))); // a hole the pit keeps is its own string (#4887)
     setDesignStrings((L) => [...L, ...strings]);
     if (kept === res) { kept = { ...res, addedStringIds: strings.map((s) => s.id) }; setRes(kept); } // #1922
     setAdded((a) => ({ ...a, strings: true })); setMsg(tr("{n} outline(s) added as design strings (Strings tool).", { n: strings.length }));

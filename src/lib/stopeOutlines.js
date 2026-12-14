@@ -129,7 +129,9 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       patches.push(members);
     }
     const stopes = [];
-    for (const members of patches) {
+    for (const patch of fillHoles(patches, shut, nx)) {
+      if (!patch) continue; // inside another patch's hole: part of that stope (#4887)
+      const { members, added: filled } = patch;
       let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity, tonnes = 0, metalU = 0, oreT = 0, oreM = 0, unestT = 0, thinT = 0, extrapT = 0, beyondT = 0;
       const sAM = new Float64Array(nAlso), sAT = new Float64Array(nAlso); // #3084
       for (const q of members) {
@@ -148,11 +150,14 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       if (!loops.length) continue;
       const outer = loops.reduce((a, b) => (Math.abs(b.area) > Math.abs(a.area) ? b : a));
       const outline = outer.points.map((p) => [...unshear(p, rl), rl]); // the bottom ring, back in the ground frame (#1953)
+      // #4887 — what is still a hole (the pit or the ground has it) stays out of the solid and is kept as an inner outline
+      const inner = loops.filter((x) => x !== outer), holes = inner.map((x) => x.points.map((p) => [...unshear(p, rl), rl]));
+      const before = filled ? boundaryLoops(patch.own, nx, gx0, gy0, dx, dy).length - 1 : inner.length;
       // #1884 — an outline the ear clipper refuses keeps its tonnes and outline without a solid, and the run goes on
       let solid = null;
       try {
-        solid = extrudeString(outline, rl, top);
-        if (solid && dipping) { // #1953 — the top ring leans with the dip: the extrusion lists the bottom ring first, then the top
+        solid = holes.length ? columnSolid(members, nx, gx0, gy0, dx, dy, (p, top_) => unshear(p, top_ ? top : rl), rl, top) : extrudeString(outline, rl, top);
+        if (solid && dipping && !holes.length) { // #1953 — the top ring leans with the dip: the extrusion lists the bottom ring first, then the top
           const n = outline.length, d = shift(top) - shift(rl), P = solid.positions;
           for (let i = 0; i < n; i++) { P[3 * (n + i)] -= d * ux; P[3 * (n + i) + 1] -= d * uy; }
           solid.volume = Math.abs(meshVolume(P, solid.indices));
@@ -160,7 +165,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       } catch { solid = null; }
       if (!solid) unbuilt++;
       for (let k = 0; k < nAlso; k++) { totAM[k] += sAM[k]; totAT[k] += sAT[k]; } // #3084
-      stopes.push({ thinT, extrapT, beyondT /* #3794 */, alsoGrades: Array.from(sAT, (t, k) => (t > 0 ? sAM[k] / t : null)), alsoM: Array.from(sAM), alsoT: Array.from(sAT) /* #3084 */, unestimatedTonnes: unestT /* #2118 */, outline, positions: solid?.positions || null, indices: solid?.indices || null, volume: solid?.volume ?? null, tonnes, metalU, grade: tonnes > 0 ? metalU / tonnes : null, oreTonnes: oreT, oreGrade: oreT > 0 ? oreM / oreT : null, columns: members.length, holesFilled: loops.length - 1 });
+      stopes.push({ thinT, extrapT, beyondT /* #3794 */, alsoGrades: Array.from(sAT, (t, k) => (t > 0 ? sAM[k] / t : null)), alsoM: Array.from(sAM), alsoT: Array.from(sAT) /* #3084 */, unestimatedTonnes: unestT /* #2118 */, outline, positions: solid?.positions || null, indices: solid?.indices || null, volume: solid?.volume ?? null, tonnes, metalU, grade: tonnes > 0 ? metalU / tonnes : null, oreTonnes: oreT, oreGrade: oreT > 0 ? oreM / oreT : null, columns: members.length, holes, holesFilled: filled ? Math.max(1, before - inner.length) : 0 });
       totals.unestimatedTonnes = (totals.unestimatedTonnes || 0) + unestT; // #2118
       totals.thinT = (totals.thinT || 0) + thinT; totals.extrapT = (totals.extrapT || 0) + extrapT; totals.beyondT = (totals.beyondT || 0) + beyondT; // #3794
       totals.tonnes += tonnes; totals.metalU += metalU; totals.oreTonnes += oreT; totals.oreMetalU += oreM; totals.stopes++;
@@ -174,6 +179,54 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   totals.dilutionPct = totals.oreTonnes > 0 ? ((totals.tonnes - totals.oreTonnes) / totals.oreTonnes) * 100 : null;
   return { levels, totals, evidence, cell: [dx, dy], grid: [nx, ny], from, to, widthCols: k, skinCols: rS, blockH: med("dz"), oreColumns, unbuilt, pit: ceilingAt ? { shut: pitShut, skinShut: pitSkin, pillar: pil } : null /* #1964 */, ground: groundAt ? { shut: groundShut, skinShut: groundSkin, crown: cr } : null /* #2438 */,
     dip: dipping ? { dipDeg, dipDirDeg, widthOnGroundM: minWidth, skinOnGroundM: skin } : null /* #1953 */ };
+}
+
+// TASKS.csv #4887 — a hole inside a patch is part of the stope (its solid always covered it), so the hole's columns join the patch: their
+// rock is in the tonnes and grade, and an ore patch inside the hole is the same stope, counted once. A column the pit or the ground has
+// shut stays out, and stays a hole. -> one entry per patch: { members, own (before), added }, or null for a patch another one took in
+function fillHoles(patches, shut, nx) {
+  const boxes = patches.map((m) => { let i0 = Infinity, i1 = -Infinity, j0 = Infinity, j1 = -Infinity; for (const q of m) { const j = Math.floor(q / nx), i = q - j * nx; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; } return { i0, i1, j0, j1 }; });
+  const size = (b) => (b.i1 - b.i0 + 1) * (b.j1 - b.j0 + 1), out = new Array(patches.length).fill(null), taken = new Set();
+  const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const p of patches.map((_, k) => k).sort((a, b) => size(boxes[b]) - size(boxes[a]))) { // the widest first: a hole's patch is smaller
+    const own = patches[p];
+    if (taken.has(own[0])) continue;
+    const { i0, i1, j0, j1 } = boxes[p], w = i1 - i0 + 3, h = j1 - j0 + 3; // the patch's box with one ring of outside round it
+    const seen = new Uint8Array(w * h), local = (i, j) => (j - j0 + 1) * w + (i - i0 + 1);
+    for (const q of own) seen[local(q % nx, Math.floor(q / nx))] = 1;
+    seen[0] = 2;
+    for (const stack = [0]; stack.length;) { // outside: everything the box's ring reaches
+      const a = stack.pop(), x = a % w, y = (a - x) / w;
+      for (const [u, v] of steps) { const X = x + u, Y = y + v; if (X < 0 || X >= w || Y < 0 || Y >= h) continue; const b = Y * w + X; if (!seen[b]) { seen[b] = 2; stack.push(b); } }
+    }
+    const members = [...own];
+    for (const stack = [...own]; stack.length;) {
+      const q = stack.pop(), i = q % nx, j = Math.floor(q / nx);
+      for (const [u, v] of steps) { const I = i + u, J = j + v; if (I < i0 || I > i1 || J < j0 || J > j1) continue; const c = local(I, J), r = J * nx + I; if (!seen[c] && !(shut && shut[r])) { seen[c] = 1; members.push(r); stack.push(r); } }
+    }
+    for (const q of members) taken.add(q);
+    out[p] = { members, own, added: members.length - own.length };
+  }
+  return out;
+}
+
+// TASKS.csv #4887 — the solid of columns with a hole through them (extrudeString takes one ring): a top and a bottom face per column and a
+// wall on every outer edge. corner(p, top) -> the plan position of a corner on the bottom or top face
+function columnSolid(members, nx, gx0, gy0, dx, dy, corner, rl, top) {
+  const set = new Set(members), ids = new Map(), pos = [], idx = [];
+  const v = (i, j, up) => { const k = `${i},${j},${up}`; let n = ids.get(k); if (n === undefined) { n = pos.length / 3; const [x, y] = corner([gx0 + (i - 0.5) * dx, gy0 + (j - 0.5) * dy], up); pos.push(x, y, up ? top : rl); ids.set(k, n); } return n; };
+  const wall = (a, b) => { idx.push(v(...a, 0), v(...b, 0), v(...b, 1), v(...a, 0), v(...b, 1), v(...a, 1)); }; // the column on the left of a -> b
+  for (const q of members) {
+    const i = q % nx, j = Math.floor(q / nx), c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+    const t = c.map((p) => v(...p, 1)), b = c.map((p) => v(...p, 0));
+    idx.push(t[0], t[1], t[2], t[0], t[2], t[3], b[0], b[2], b[1], b[0], b[3], b[2]);
+    if (j === 0 || !set.has(q - nx)) wall(c[0], c[1]);
+    if (i === nx - 1 || !set.has(q + 1)) wall(c[1], c[2]);
+    if (!set.has(q + nx)) wall(c[2], c[3]);
+    if (i === 0 || !set.has(q - 1)) wall(c[3], c[0]);
+  }
+  const positions = Float64Array.from(pos), indices = Uint32Array.from(idx);
+  return { positions, indices, volume: Math.abs(meshVolume(positions, indices)) };
 }
 
 // the boundary of a set of grid squares as closed loops in world coordinates (the squares are centred on the column centres)

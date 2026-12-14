@@ -23,11 +23,11 @@ test("a hole touching the outside at a corner: one stope, one hole filled, a clo
   const l = r.levels[0];
   assert.equal(l.stopes.length, 1, "the ore is one 4-connected patch");
   const s = l.stopes[0];
-  assert.equal(s.columns, 10);
+  assert.equal(s.columns, 11, "the filled hole is part of the stope (#4887)");
   assert.equal(s.holesFilled, 1, "the one-column hole is a loop of its own");
   assert.ok(s.positions && isMeshClosed(s.positions, s.indices), "the outer loop is simple: the solid builds and closes");
   assert.ok(Math.abs(s.volume - 11 * 100 * 10) < 1e-6, `the solid fills the hole: ${s.volume}`);
-  assert.ok(Math.abs(s.tonnes - 10 * 100 * 10 * 2) < 1e-6, "the tonnes count the ore columns only (no skin)");
+  assert.ok(Math.abs(s.tonnes - 11 * 100 * 10 * 2) < 1e-6, "the tonnes are the solid's: the filled hole too (#4887)");
   assert.equal(r.unbuilt, 0);
   assert.equal(r.oreColumns, 10);
 });
