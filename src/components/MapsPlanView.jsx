@@ -15,7 +15,7 @@ import { colorForMedium } from "../lib/layers.js"; // TASKS.csv #3830
 // TASKS.csv #4280 — the plain samples by medium, in the colours the plan draws them (lib/mapSnapshot.js key)
 const mediaOf = (samples) => { const m = new Map(); for (const s of samples || []) if (Number.isFinite(s.x)) { const k = String(s.medium || "").toLowerCase(); m.set(k, (m.get(k) || 0) + 1); } return [...m].map(([medium, n]) => ({ medium, colour: colorForMedium(medium), n })); };
 import { niceScaleBar } from "../lib/surfacePlan.js";
-import { hillshadeRGBA } from "../lib/hillshade.js"; // TASKS.csv #2990 — the no-data cells transparent
+import { hillshadeRGBA, pixelAreaBbox } from "../lib/hillshade.js"; // TASKS.csv #2990 — the no-data cells transparent; #4739: over its pixel area
 import { decodeNoDataMask } from "../lib/demFill.js"; // TASKS.csv #2990
 import { drawMapLayer, mapStyleSignature, mapTextureSize } from "../lib/mapLayers.js";
 import { keyedCanvas } from "../lib/rasterKey.js";
@@ -271,7 +271,7 @@ export default function MapsPlanView() {
     const X = (x) => (x - left) / v.mPerPx, Y = (y) => (top - y) / v.mPerPx;
     const drawAt = (img, b, alpha = 1) => { if (!img) return; ctx.globalAlpha = alpha; ctx.drawImage(img, X(b[0]), Y(b[3]), (b[2] - b[0]) / v.mPerPx, (b[3] - b[1]) / v.mPerPx); ctx.globalAlpha = 1; };
     const redraw = () => setTick((t) => t + 1);
-    if (hill && terrain.visible !== false) drawAt(hill, terrain.bbox, 0.9); // #3463 — the terrain's eye is honoured on the plan
+    if (hill && terrain.visible !== false) drawAt(hill, pixelAreaBbox(terrain.bbox, terrain.gridW, terrain.gridH), 0.9); // #3463 — the terrain's eye is honoured on the plan; #4739: one pixel per node
     const viewBoxL = [left, top - size.h * v.mPerPx, left + size.w * v.mPerPx, top];
     // TASKS.csv #4660 — the pictures of the rasters in view, through the cache: drawn here when they fit its budget, else painted in order
     // into a staging canvas over a few frames (then each raster's detail tiles go over the whole set rather than between pictures)

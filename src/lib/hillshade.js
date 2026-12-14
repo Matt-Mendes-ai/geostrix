@@ -118,6 +118,14 @@ export function hillshadeValues(elevations, gridW, gridH, cellSizeX, cellSizeY, 
   return out;
 }
 
+// TASKS.csv #4739 — a picture of one pixel per terrain node covers the nodes' pixel AREA: half a cell beyond the outer nodes. Given the node
+// extent, a 3 x 3 terrain over 0-20 m drew its pixel centres at 3.33 / 10 / 16.67 m against nodes at 0 / 10 / 20 (squeezed half a cell at
+// each edge, on the Maps plan, in its capture and on the 3D drape). The terrain's nodes and the numeric grids stay where they are.
+export function pixelAreaBbox([xmin, ymin, xmax, ymax], gridW, gridH) {
+  const hx = gridW > 1 ? (xmax - xmin) / (gridW - 1) / 2 : 0, hy = gridH > 1 ? (ymax - ymin) / (gridH - 1) / 2 : 0;
+  return [xmin - hx, ymin - hy, xmax + hx, ymax + hy];
+}
+
 export function hillshadeToRasterInput({ bbox, gridW, gridH, elevations, noDataMask }, { azimuthDeg = 315, altitudeDeg = 45, zFactor = 1, name = "hillshade" } = {}) {
   const [xmin, ymin, xmax, ymax] = bbox;
   const cellSizeX = (xmax - xmin) / Math.max(1, gridW - 1);
@@ -135,7 +143,7 @@ export function hillshadeToRasterInput({ bbox, gridW, gridH, elevations, noDataM
     imgData.data[i * 4] = g; imgData.data[i * 4 + 1] = g; imgData.data[i * 4 + 2] = g; imgData.data[i * 4 + 3] = hide?.[i] ? 0 : 255; // #797
   }
   ctx.putImageData(imgData, 0, 0);
-  return { name, bbox, dataUrl: canvas.toDataURL("image/png") };
+  return { name, bbox: pixelAreaBbox(bbox, gridW, gridH), dataUrl: canvas.toDataURL("image/png") }; // #4739
 }
 
 // TASKS.csv #797 — terrain derivatives from the same 3x3 window (Horn gradients; Zevenbergen & Thorne curvature):
@@ -248,7 +256,7 @@ export function terrainDerivativeToRasterInput({ bbox, gridW, gridH, elevations,
     for (let k = 0; k < v.length; k++) { const ok = Number.isFinite(v[k]) && !hide?.[k]; vals[k] = ok ? v[k] : NaN; if (ok) valid++; }
     grid = { nx: gridW, ny: gridH, x0: xmin, yTop: ymax, dx: cx, dy: cy, values: bytesToB64(new Uint8Array(vals.buffer)), valid };
   }
-  return { name: name || `${kind}`, bbox, dataUrl: canvas.toDataURL("image/png"), scale, ...(grid ? { grid } : {}) };
+  return { name: name || `${kind}`, bbox: pixelAreaBbox(bbox, gridW, gridH) /* #4739 */, dataUrl: canvas.toDataURL("image/png"), scale, ...(grid ? { grid } : {}) };
 }
 
 // TASKS.csv #1764 (review #1645, Copley) — every terrain derivative was one more visible drape at the same opacity on the same terrain, and
