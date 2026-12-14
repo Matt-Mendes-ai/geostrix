@@ -20,7 +20,8 @@ test("a version-28 file with an estimate saved as raw cells (the #3257 regressio
 });
 
 test("#342 a file from a newer GeoStrix is opened with a warning, not refused; an older or current one opens plainly", () => {
-  const src = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const src = read("../src/lib/projectFileCheck.js"), store = read("../src/lib/store.jsx");
   const start = src.indexOf("export function checkProjectFile(data) {");
   const body = src.slice(start, src.indexOf("\n}\n", start) + 2).replace("export function", "function");
   const checkProjectFile = new Function("PROJECT_VERSION", `${body}; return checkProjectFile;`)(PROJECT_VERSION);
@@ -29,7 +30,7 @@ test("#342 a file from a newer GeoStrix is opened with a warning, not refused; a
   assert.deepEqual(checkProjectFile({ version: PROJECT_VERSION, collars: [] }), { ok: true });
   assert.equal(checkProjectFile({ name: "package" }).ok, false, "not a project");
   // the store turns `newer` into the warning (a tab opened from a newer format), it does not stop the load
-  assert.match(src, /const newerFormatTabsRef = useRef\(new Set\(\)\); \/\/ TASKS\.csv #342/);
+  assert.match(store, /const newerFormatTabsRef = useRef\(new Set\(\)\); \/\/ TASKS\.csv #342/);
 });
 
 test("an older GeoStrix (no presence bitsets) reading a v29 model sees null for an absent text key, not another cell's word", async () => {
