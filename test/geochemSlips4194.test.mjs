@@ -27,5 +27,5 @@ test("(1)(2)(4)(9) wired", () => {
   assert.match(g, /P97\.5 = \{a\}, P99 = \{b\} \{unit\}", \{ a: capText\(prob\.p975\), b: capText\(prob\.p99\)/);
   const c = read("../src/components/CorrelationMatrix.jsx");
   assert.match(c, /const surfaceWithResults = useMemo\(\(\) => \(surface \? assays\.filter\(\(a\) => symbols\.some\(\(s\) => a\.values\?\.\[s\] != null\)\)\.length : assays\.length\)/);
-  assert.match(c, /n: surfaceWithResults, MIN_PAIRS/); assert.match(c, /\$\{surfaceWithResults\} surface samples with a result/);
+  assert.match(c, /n: surfaceWithResults, MIN_PAIRS/); assert.match(c, /\$\{surfaceWithResults\} surface samples with a result|correlationCsvBasis\(\{[^}]*samples: surfaceWithResults/); // #4922 — the header line moved to lib/correlation.js
 });

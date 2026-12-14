@@ -237,3 +237,11 @@ export function belowDetectionPairs(ca, cb, la, ra, rb, method = null) {
   for (const i of rb) if (!la[i] && both(i)) k++;
   return k;
 }
+
+// TASKS.csv #4922 — the Correlation CSV's first line: what the file is (method, deletion, the rows, QAQC) and whether below-detection
+// values were left out of the pairs ('Detected pairs only' changes the coefficients, and the n alone cannot say why rows went)
+export function correlationCsvBasis({ surface, methodLabel, samples = 0, includeQAQC = false, qaqcCount = 0, intervals = 0, detectedOnly = false }) {
+  const rows = surface ? `${samples} surface samples with a result (QC split off at import)` : `QAQC inserts ${includeQAQC ? "INCLUDED" : `excluded (${qaqcCount} rows)`}; ${intervals} intervals, not length-weighted`;
+  const lt = detectedOnly ? "below-detection values left out of every pair (detected pairs only)" : "below-detection values kept in the pairs";
+  return `# ${methodLabel}; pairwise deletion; ${rows}; ${lt}.`;
+}
