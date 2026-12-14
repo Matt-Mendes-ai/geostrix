@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { median } from "./arrayStats.js"; // TASKS.csv #1988 — worms
+import { median } from "./arrayStats.js"; // TASKS.csv #1988 — worms; tilt-depth: #4943
 // TASKS.csv #373 — potential-field grid filters on a raster's kept values (#326): reduction to the pole,
 // first vertical derivative, upward continuation (Fourier domain), and the tilt derivative and analytic
 // signal built from those derivatives. These, not inversion, are how most mag grids are read day to day;
@@ -380,8 +380,9 @@ export function tiltDepth(grid) {
     const d = g > 0 ? 1 / g : Infinity;
     if (d > 0 && d <= maxDepth) { out[k] = d; depths.push(d); }
   }
-  depths.sort((x, y) => x - y);
-  return { values: out, count: depths.length, median: depths.length ? depths[depths.length >> 1] : null };
+  // TASKS.csv #4943 (Codex audit 29, GS-295) — the shared median (the mean of the middle pair for an even count): depths[n >> 1] was the upper
+  // middle (8.15260 m for 7.48161 / 8.15260)
+  return { values: out, count: depths.length, median: depths.length ? median(depths) : null };
 }
 
 // Radially averaged power spectrum (Spector & Grant 1970, Geophysics 35, 293): for an ensemble of sources whose tops
