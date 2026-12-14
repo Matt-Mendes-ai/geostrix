@@ -16613,5 +16613,6 @@
   "Conductivity with depth": "Conductivité en profondeur",
   "A point survey to grid": "Un levé ponctuel à mailler",
   "needs {str}": "il faut aussi {str}",
-  "A row with no density at all is weighted by volume and has no tonnes.": "Une ligne sans aucune densité est pondérée par le volume et n'a pas de tonnes."
+  "A row with no density at all is weighted by volume and has no tonnes.": "Une ligne sans aucune densité est pondérée par le volume et n'a pas de tonnes.",
+  "GemPy returned triangles that point at missing vertices; they were left out: {badFaces}.": "GemPy a renvoyé des triangles qui pointent vers des sommets absents ; ils ont été omis : {badFaces}."
 }
