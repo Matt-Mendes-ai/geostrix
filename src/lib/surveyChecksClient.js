@@ -14,6 +14,16 @@ const start = () => {
   return worker;
 };
 
+// TASKS.csv #4665 (audit of 5dd0fc2, GS-43) — one request: posted to the worker, or run here after a tick. A post that throws (a DataCloneError) takes its
+// entry out of pending again: it used to stay there with its packed columns (2.4 MB per 100,000 stations), as no answer would ever remove it.
+function request(w, input) {
+  if (!w) return new Promise((resolve, reject) => setTimeout(() => { try { resolve(runHere(input)); } catch (err) { reject(err); } }, 0));
+  return new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject, input });
+    try { w.postMessage({ id, ...input }); } catch (err) { pending.delete(id); reject(err); }
+  });
+}
 const runHere = (input) => (input.kind === "points" ? pointDefaults(input.packed, input.opts) : surveyChecks(input.packed, input.terrain, input.collars));
 // TASKS.csv #4658 (audit of 5dd0fc2, GS-36) — what names a survey's checks: the survey and a fingerprint of everything the checks read (each station's x, y,
 // z, value and line; the terrain's bbox, grid, elevations and no-data mask; each collar's x, y, z). The key was the name, the size, the two end stations, the
@@ -59,6 +69,8 @@ const numsPrint = (a) => printOf(a, (h, xs) => {
 });
 const terrainPrint = (t) => (t ? [t.gridW || 0, t.gridH || 0, numsPrint(t.bbox), numsPrint(t.elevations), numsPrint(t.noDataMask)].join(":") : "-");
 const collarsPrint = (cs) => printOf(cs, (h, xs) => { h.word(xs.length); for (const c of xs) { h.num(c?.x); h.num(c?.y); h.num(c?.z); } });
+// TASKS.csv #4665 — for the tests: requests waiting on the worker
+export const pendingRequests = () => pending.size;
 export function surveyChecksKey(survey, rows, terrain, collars) {
   return [survey || "", rows?.length || 0, rowsPrint(rows), terrainPrint(terrain), collarsPrint(collars)].join("|");
 }
@@ -68,9 +80,7 @@ export function surveyChecksFor(key, rows, terrain, collars) {
   if (cache.has(key)) { const p = cache.get(key); cache.delete(key); cache.set(key, p); return p; }
   const input = surveyChecksInput(rows, terrain, collars);
   const w = start();
-  const p = w
-    ? new Promise((resolve, reject) => { const id = ++nextId; pending.set(id, { resolve, reject, input }); w.postMessage({ id, ...input }); })
-    : new Promise((resolve, reject) => setTimeout(() => { try { resolve(runHere(input)); } catch (err) { reject(err); } }, 0));
+  const p = request(w, input); // #4665
   return keep(key, p);
 }
 function keep(key, p) {
@@ -86,8 +96,6 @@ export function pointDefaultsFor(key, rows, opts = {}) {
   if (cache.has(k)) { const p = cache.get(k); cache.delete(k); cache.set(k, p); return p; }
   const input = { kind: "points", packed: packSurvey(rows, { values: true }), opts };
   const w = start();
-  const p = w
-    ? new Promise((resolve, reject) => { const id = ++nextId; pending.set(id, { resolve, reject, input }); w.postMessage({ id, ...input }); })
-    : new Promise((resolve, reject) => setTimeout(() => { try { resolve(runHere(input)); } catch (err) { reject(err); } }, 0));
+  const p = request(w, input); // #4665
   return keep(k, p);
 }
