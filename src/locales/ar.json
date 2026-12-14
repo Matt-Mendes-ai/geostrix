@@ -7838,7 +7838,7 @@
   "Also score the model on holes held back from training (about twice the time)": "قيّم أيضًا على ثقوب محجوزة خارج التدريب (نحو ضعف الوقت)",
   "Databases": "قواعد البيانات",
   "No saved connections yet: use the Database button in the ribbon to add one.": "لا توجد اتصالات محفوظة: استخدم زر قاعدة البيانات في الشريط لإضافة اتصال.",
-  "{n} survey stations for hole \"{hole_id}\", which has no matching collar: this hole cannot be desurveyed and won't render.{v}": "{n} محطة مسح للثقب «{hole_id}» دون فوهة مطابقة: لا يمكن حساب مساره ولا عرضه.{v}",
+  "{n} survey stations for hole \"{hole_id}\" with no matching collar: not drawn.{v}": "{n} محطة مسح للثقب «{hole_id}» دون فوهة مطابقة: لا تُرسم.{v}",
   "Missed intercepts: {m} of {n}": "التقاطعات غير المُصابة: {m} من {n}",
   "Highest %": "أعلى نسبة %",
   "The highest probability of the unit anywhere in the intercept. The model shows the unit from 50%.": "أعلى احتمال للوحدة في أي موضع من التقاطع. يعرض النموذج الوحدة ابتداءً من 50%.",
@@ -12023,7 +12023,7 @@
   "Leave out the {stations} station(s) of {n} hole id(s) with no collar in the project ({ids}): they cannot be placed.": "استبعاد {stations} محطة لـ{n} معرّف ثقب بلا فوهة في المشروع ({ids}): لا يمكن وضعها.",
   " {n} hole id(s) in the file have no collar ({ids}): their {stations} station(s) were left out.": " لا فوهة لـ{n} معرّف ثقب في الملف ({ids}): استُبعدت محطاتها البالغة {stations}.",
   " {n} hole id(s) in the file have no collar ({ids}): their {stations} station(s) were kept, and cannot be placed until a collar is loaded.": " لا فوهة لـ{n} معرّف ثقب في الملف ({ids}): أُبقيت محطاتها البالغة {stations}، ولا يمكن وضعها حتى تُحمَّل فوهة.",
-  "{n} survey hole ids have no matching collar ({ids}): their {stations} stations cannot be desurveyed and won't render.": "لا فوهة مطابقة لـ{n} معرّف ثقب في المسح ({ids}): لا يمكن حساب مساراتها البالغة {stations} محطة ولن تُرسم.",
+  "{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.": "لا فوهة مطابقة لـ{n} معرّف ثقب في المسح ({ids}): لا تُرسم محطاتها البالغة {stations} محطة.",
   "No column name matched, so {col} was chosen: the file's only number column left. Check it is the one to draw.": "لم يطابق أي اسم عمود، فاختير {col}: العمود الرقمي الوحيد المتبقي في الملف. تحقّق من أنه العمود المراد رسمه.",
   "{col}: {n} row(s) are QC samples (standards, blanks or duplicates), not the rock: they are left out. Tick their value to keep them.": "{col}: {n} صف هي عينات ضبط جودة (معايير أو فراغات أو مكررات)، لا الصخر: تُستبعد. علّم قيمتها لإبقائها.",
   "{header} ({n} value(s), up to {max} {unit})": "{header} ({n} قيمة، حتى {max} {unit})",
@@ -16641,5 +16641,8 @@
   "Not moved: the project changed meanwhile. Nothing was lost.": "لم يُنقل: تغيّر المشروع في أثناء ذلك. لم يُفقد شيء.",
   "Not moved: the terrain would be empty in EPSG:{toEpsg}.": "لم يُنقل: ستكون التضاريس فارغة في EPSG:{toEpsg}.",
   "Terrain: {pct}% kept; reload it in the new CRS.": "التضاريس: احتُفظ بـ {pct}%؛ أعد تحميلها في نظام الإحداثيات الجديد.",
-  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({deg}°): أعد استيراد المسح."
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({deg}°): أعد استيراد المسح.",
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({deg}°): أعد استيراد المسح.",
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({deg}°): أعد استيراد المسح.",
+  "No dip or azimuth @ {depth}m: left out of the trace.": "لا ميل ولا سمت @ {depth}م: خارج المسار."
 }

@@ -155,7 +155,7 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
 // import notice counts them, and Data QC rates each one a warning. The attitude itself stays unknown: surveyAzimuthDipAt
 // still returns null for it, so nothing structural (core-orientation maths, alpha / beta picks) is computed from a guess.
 export function holeAttitudeAssumed(collar, survey) {
-  if (survey && survey.length) return false;
+  if (survey && survey.some((s) => !stationLeftOut(s))) return false; // #4727 — rows with no usable attitude are not a survey
   return collar.azimuth == null || collar.dip == null || isNaN(collar.azimuth) || isNaN(collar.dip);
 }
 
@@ -166,10 +166,30 @@ export function holeAttitudeAssumed(collar, survey) {
 // collars of a district compilation (x / y / z / depth only) were imported, counted in the status bar and then never drawn
 // (nor fitted, nor found by Targeting's nearest-hole checks). Leapfrog and Micromine draw such a hole vertical; so does
 // GeoStrix now, for the trace only (holeAttitudeAssumed above tells everything else to say so).
+// TASKS.csv #4727 (Codex audit 13, GS-99) — I = 90 - dip read a station with no dip (null, and "" through Number) as dip 0, horizontal: a hole
+// surveyed 0 / 60 with a blank dip at 120 m bent flat and ended 46 m too high. A station with no dip, or no azimuth where the hole is not
+// vertical, is left out (the trace runs between its neighbours, or carries the last attitude to the end of hole); Data QC names each one
+// (dataQC.js stationLeftOut). A vertical station with no azimuth takes the previous station's (any azimuth is the same straight down). 0 is a dip.
+const surveyNum = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
+export function stationLeftOut(s) {
+  const dip = surveyNum(s?.dip);
+  return !Number.isFinite(surveyNum(s?.depth)) || !Number.isFinite(dip) || (Math.abs(dip) !== 90 && !Number.isFinite(surveyNum(s?.azimuth)));
+}
+function usableStations(survey) {
+  const out = [];
+  let az = 0;
+  for (const s of [...(survey || [])].filter((r) => !stationLeftOut(r)).sort((p, q) => surveyNum(p.depth) - surveyNum(q.depth))) {
+    const a = surveyNum(s.azimuth);
+    if (Number.isFinite(a)) az = a;
+    out.push(Number.isFinite(a) && s.depth === surveyNum(s.depth) && s.dip === surveyNum(s.dip) ? s : { ...s, depth: surveyNum(s.depth), azimuth: az, dip: surveyNum(s.dip) });
+  }
+  return out;
+}
+
 function stationsWithInclination(collar, survey, assumeVertical = false) {
-  let stations = survey && survey.length ? [...survey].sort((a, b) => a.depth - b.depth) : [];
+  let stations = usableStations(survey); // #4727 — stations with a usable attitude only
   if (!stations.length) {
-    const assumed = holeAttitudeAssumed(collar, survey);
+    const assumed = holeAttitudeAssumed(collar, stations);
     if (assumed && !assumeVertical) return [];
     const azimuth = assumed ? 0 : collar.azimuth, dip = assumed ? 90 : collar.dip;
     const md = collar.length && !isNaN(collar.length) ? collar.length : 300;

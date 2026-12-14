@@ -7838,7 +7838,7 @@
   "Also score the model on holes held back from training (about twice the time)": "Evaluar también en sondajes reservados del entrenamiento (cerca del doble de tiempo)",
   "Databases": "Bases de datos",
   "No saved connections yet: use the Database button in the ribbon to add one.": "Aún no hay conexiones guardadas: use el botón Base de datos de la cinta para agregar una.",
-  "{n} survey stations for hole \"{hole_id}\", which has no matching collar: this hole cannot be desurveyed and won't render.{v}": "{n} estaciones de levantamiento del sondaje «{hole_id}», sin collar correspondiente: no se puede calcular su trayectoria ni dibujar.{v}",
+  "{n} survey stations for hole \"{hole_id}\" with no matching collar: not drawn.{v}": "{n} estaciones de levantamiento del sondaje «{hole_id}», sin collar correspondiente: no se dibujan.{v}",
   "Missed intercepts: {m} of {n}": "Intersecciones no alcanzadas: {m} de {n}",
   "Highest %": "% máximo",
   "The highest probability of the unit anywhere in the intercept. The model shows the unit from 50%.": "La probabilidad más alta de la unidad en cualquier punto de la intersección. El modelo muestra la unidad desde 50%.",
@@ -12023,7 +12023,7 @@
   "Leave out the {stations} station(s) of {n} hole id(s) with no collar in the project ({ids}): they cannot be placed.": "Dejar fuera las {stations} estación(es) de {n} id(s) de sondaje sin collar en el proyecto ({ids}): no se pueden ubicar.",
   " {n} hole id(s) in the file have no collar ({ids}): their {stations} station(s) were left out.": " {n} id(s) de sondaje del archivo no tienen collar ({ids}): sus {stations} estación(es) se dejaron fuera.",
   " {n} hole id(s) in the file have no collar ({ids}): their {stations} station(s) were kept, and cannot be placed until a collar is loaded.": " {n} id(s) de sondaje del archivo no tienen collar ({ids}): sus {stations} estación(es) se conservaron y no se pueden ubicar hasta cargar un collar.",
-  "{n} survey hole ids have no matching collar ({ids}): their {stations} stations cannot be desurveyed and won't render.": "{n} id(s) de sondaje del survey no tienen collar correspondiente ({ids}): sus {stations} estaciones no se pueden calcular y no se dibujarán.",
+  "{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.": "{n} id(s) de sondaje del survey no tienen collar correspondiente ({ids}): sus {stations} estaciones no se dibujan.",
   "No column name matched, so {col} was chosen: the file's only number column left. Check it is the one to draw.": "Ningún nombre de columna coincidió, así que se eligió {col}: la única columna numérica que queda en el archivo. Compruebe que sea la que hay que dibujar.",
   "{col}: {n} row(s) are QC samples (standards, blanks or duplicates), not the rock: they are left out. Tick their value to keep them.": "{col}: {n} fila(s) son muestras de control de calidad (estándares, blancos o duplicados), no la roca: se dejan fuera. Marque su valor para conservarlas.",
   "{header} ({n} value(s), up to {max} {unit})": "{header} ({n} valor(es), hasta {max} {unit})",
@@ -16641,5 +16641,8 @@
   "Not moved: the project changed meanwhile. Nothing was lost.": "No se movió: el proyecto cambió mientras tanto. No se perdió nada.",
   "Not moved: the terrain would be empty in EPSG:{toEpsg}.": "No se movió: el terreno quedaría vacío en EPSG:{toEpsg}.",
   "Terrain: {pct}% kept; reload it in the new CRS.": "Terreno: se conservó el {pct}%; vuelva a cargarlo en el nuevo SRC.",
-  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({deg}°): vuelva a importar el levantamiento."
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({deg}°): vuelva a importar el levantamiento.",
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({deg}°): vuelva a importar el levantamiento.",
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} medición(es) alfa/beta anteriores a esta dirección del sondaje ({deg}°): vuelva a importar el levantamiento.",
+  "No dip or azimuth @ {depth}m: left out of the trace.": "Sin inclinación o azimut @ {depth}m: fuera de la trayectoria."
 }
