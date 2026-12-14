@@ -5,12 +5,19 @@ import { terrainNodeIsFill } from "./viewer/geomath.js";
 // absolute gravity is ~978,000-983,000 mGal; an anomaly is tens to hundreds
 export const looksAbsoluteGravity = (median) => Number.isFinite(median) && median > 900000;
 
-// the terrain as the engine's grid: nodes at the bbox (row 0 north), as terrain grids are kept; no-data fill nodes are NaN (sea level
-// in the engine, as a node with no height)
+// the terrain as the engine's grid: nodes at the bbox (row 0 north), as terrain grids are kept; no-data fill nodes are NaN (#4648: the
+// engine fills the enclosed ones and leaves the outer ones out of the coverage)
 export function terrainGrid(t) {
   const [x0, y0, x1, y1] = t.bbox;
   return { nx: t.gridW, ny: t.gridH, dx: (x1 - x0) / Math.max(1, t.gridW - 1), dy: (y1 - y0) / Math.max(1, t.gridH - 1), x0, yTop: y1, values: f32ToB64(Float32Array.from(t.elevations, (v, i) => (Number.isFinite(v) && !terrainNodeIsFill(t, i) ? v : NaN))) };
 }
+// TASKS.csv #4648 — the stations the engine names (indices into `rows`), as a short list: a reading's station, its label, its fid, else
+// its number in the survey (`numberOf`)
+export function stationList(rows, indices, numberOf = (r, i) => i + 1, max = 6) {
+  const name = (i) => { const r = rows[i] || {}; return String(r.station || (r.label && !/^(line|tie)\s/i.test(r.label) ? r.label : "") || (r.fid != null ? `fid ${r.fid}` : `#${numberOf(r, i)}`)); };
+  return indices.slice(0, max).map(name).join(", ") + (indices.length > max ? ` +${indices.length - max}` : "");
+}
+
 // TASKS.csv #2841 (GSC review B8, Blake River) — the reductions ran on a survey labelled 'Gravity (Bouguer)' with the proposed 'a free-air
 // anomaly' and 'Bouguer plate' and took the plate off a second time (station 20713: -65.53 -> -100.84 mGal), without a word. True when the
 // survey's method says the readings are already a Bouguer anomaly and their values are not absolute gravity (an observed-gravity column

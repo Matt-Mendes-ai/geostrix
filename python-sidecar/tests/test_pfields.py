@@ -102,6 +102,50 @@ def check_gravred():
     assert 0.98 < ratio < 0.995 and rt["nearestEdgeM"] == 20000.0
 
 
+def check_gravred_gaps_4648():
+    """TASKS.csv #4648 — terrain nodes with no elevation: enclosed gaps filled and their stations named, nodes outside the coverage
+    left out (and their stations without a value), an empty terrain refused, ground at 0 m still ground"""
+    def run(vals, e, n, h):
+        terr = {"nx": 11, "ny": 11, "dx": 100.0, "dy": 100.0, "x0": 0.0, "yTop": 1000.0, "values": base64.b64encode(np.asarray(vals, "<f4").tobytes()).decode()}
+        k = len(e)
+        return gravred({"lon": [0] * k, "lat": [45] * k, "height": h, "g": [0.0] * k, "input": "freeair", "correction": "topo", "density": 2670,
+                        "terrain": terr, "easting": e, "northing": n}, lambda ev: None)
+    full = np.full((11, 11), 100.0)  # row 0 north
+    one = ([500.0], [500.0], [101.0])
+    want = run(full.ravel(), *one)
+    assert want["gapNodes"] == 0 and want["gapStations"] == [] and want["offTerrain"] == []
+    hole = full.copy(); hole[5, 5] = np.nan
+    got = run(hole.ravel(), *one)
+    assert abs(got["correctionMgal"][0] - want["correctionMgal"][0]) < 1e-9, (got["correctionMgal"], want["correctionMgal"])
+    assert got["gapNodes"] == 1 and got["gapStations"] == [0] and 4.0 < got["gapMaxMgal"] < 5.0, got
+    # a station far from the gap is not named (its share of the correction from the filled node is under 0.1 mGal)
+    far = run(hole.ravel(), [500.0, 100.0], [500.0, 100.0], [101.0, 101.0])
+    assert far["gapStations"] == [0], far["gapStations"]
+    try:
+        run(np.full(121, np.nan), *one)
+    except ValueError as err:
+        assert "no elevations" in str(err)
+    else:
+        raise AssertionError("an empty terrain should be refused")
+    # the western three columns have no data: outside the coverage, not a gap. A station on them gets no value, the other's edge is that limit
+    west = full.copy(); west[:, :3] = np.nan
+    r = run(west.ravel(), [500.0, 100.0], [500.0, 500.0], [101.0, 101.0])
+    assert r["offTerrain"] == [1] and r["correctionMgal"][1] is None and r["bouguer"][1] is None, r
+    assert r["gapNodes"] == 0 and r["nearestEdgeM"] == 300.0 and r["correctionMgal"][0] < want["correctionMgal"][0], r
+    # off the rectangle too
+    r = run(full.ravel(), [500.0, 2000.0], [500.0, 500.0], [101.0, 101.0])
+    assert r["offTerrain"] == [1] and r["correctionMgal"][1] is None, r
+    try:
+        run(full.ravel(), [2000.0], [500.0], [101.0])
+    except ValueError as err:
+        assert "No station is on the terrain" in str(err)
+    else:
+        raise AssertionError("no station on the terrain should be refused")
+    sea = run(np.zeros(121), *one)  # ground at sea level is ground: nothing missing, nothing to correct
+    assert sea["gapNodes"] == 0 and sea["offTerrain"] == [] and abs(sea["correctionMgal"][0]) < 1e-9, sea
+    print(f"gravity terrain gaps: a filled node carries {got['gapMaxMgal']:.3f} mGal under the station")
+
+
 def check_spline_small():
     """TASKS.csv #1985 — a survey small beside the CV block: 36 readings on a 250 m square at 25 m blocks had 4 CV blocks
     (5 x 25 m) and Verde refused 5 folds; the block now shrinks until there are 10, and the folds follow"""
@@ -195,6 +239,7 @@ def check_eqs_request_draped_4107():
 
 if __name__ == "__main__":
     check_gravred()
+    check_gravred_gaps_4648()
     check_spline_small()
     check_spline()
     check_euler()
