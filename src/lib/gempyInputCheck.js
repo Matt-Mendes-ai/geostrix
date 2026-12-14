@@ -66,13 +66,26 @@ export function checkStackInputs(specs, { tol = 0.5, needOrientation = true } = 
     if (o.removed) { fixes.orientationDupes += o.removed; s.orientations = o.kept; }
   }
   // 2. a later surface's points sitting on an earlier surface's (two contacts at one spot): removed from the later one
-  const seen = [];
-  for (const s of out) {
-    if (s.fault) continue;
-    const byOther = new Map();
-    s.points = s.points.filter((p) => { for (const t of seen) if (t.g.hit(p)) { byOther.set(t.label, (byOther.get(t.label) || 0) + 1); return false; } return true; });
-    for (const [other, n] of byOther) fixes.shared.push({ label: s.label, other, n });
-    const g = grid(tol); s.points.forEach((p) => g.add(p)); seen.push({ label: s.label, g });
+  // TASKS.csv #4837 (Codex audit 22, GS-195) — a surface left out in step 3 took points first: A (one point after its own duplicates) claimed B's
+  // only shared point, B fell below two, and the run kept nothing (listed B first, B was kept). A surface with under two points claims nothing; a
+  // surface brought under two by the claims is left out too and the claims are made again, until none changes. The earlier kept surface still wins.
+  const dead = new Set(out.filter((s) => !s.fault && s.points.length < 2));
+  for (;;) {
+    const seen = [], next = new Map(), shared = [];
+    for (const s of out) {
+      if (s.fault) continue;
+      const byOther = new Map();
+      const pts = s.points.filter((p) => { for (const t of seen) if (t.g.hit(p)) { byOther.set(t.label, (byOther.get(t.label) || 0) + 1); return false; } return true; });
+      next.set(s, pts);
+      for (const [other, n] of byOther) shared.push({ label: s.label, other, n });
+      if (dead.has(s)) continue; // left out: claims nothing
+      const g = grid(tol); pts.forEach((p) => g.add(p)); seen.push({ label: s.label, g });
+    }
+    const fell = out.filter((s) => !s.fault && !dead.has(s) && next.get(s).length < 2);
+    if (fell.length) { fell.forEach((s) => dead.add(s)); continue; }
+    for (const [sp, pts] of next) sp.points = pts;
+    fixes.shared.push(...shared);
+    break;
   }
   // 3. fewer than two points: left out
   out = out.filter((s) => { if (s.points.length >= 2) return true; fixes.dropped.push({ label: s.label, n: s.points.length }); return false; });
