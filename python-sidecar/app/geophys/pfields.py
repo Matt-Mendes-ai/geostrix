@@ -152,6 +152,28 @@ def euler(req, progress):
             "windows": len(starts_j) * len(range(0, max(1, nx - wi + 1), si_))}
 
 
+def _bilinear(xs, ys, grid, x, y):
+    """The grid's value at each point, bilinearly from the four nodes around it; NaN outside the nodes, or where a node that carries
+    weight is blank. TASKS.csv #4649: a point on a node or an edge takes nothing from the blank node beside it (scipy's interpolator
+    multiplies that NaN by 0 and drops the point)."""
+    def along(a, q):
+        if a.size == 1:
+            return np.zeros(q.size, int), np.zeros(q.size, int), np.zeros(q.size), np.abs(q - a[0]) <= 1e-6
+        step = a[1] - a[0]
+        f = (q - a[0]) / step
+        f = np.where(np.abs(f - np.round(f)) < 1e-6, np.round(f), f)
+        i = np.clip(np.floor(f).astype(int), 0, a.size - 2)
+        return i, i + 1, f - i, (f >= 0) & (f <= a.size - 1)
+    i0, i1, tx, inx = along(xs, x)
+    j0, j1, ty, iny = along(ys, y)
+    out = np.zeros(x.size)
+    for j, wy in ((j0, 1 - ty), (j1, ty)):
+        for i, wx in ((i0, 1 - tx), (i1, tx)):
+            w = wx * wy
+            out = out + np.where(w > 0, grid[j, i] * w, 0.0)
+    return np.where(inx & iny, out, np.nan)
+
+
 def eqs(req, progress):
     load_s = _engine(progress)  # #2955
     import harmonica as hm
@@ -222,8 +244,7 @@ def eqs(req, progress):
     within = float(np.sqrt(np.mean((v - bv[inv]) ** 2)))
     # #2839 — the GRID against the readings themselves (not their block means): the grid's nodes interpolated bilinearly to each reading
     # inside the node area, so a continuation away from the readings and the cell size both show in the message
-    from scipy.interpolate import RegularGridInterpolator
-    at = RegularGridInterpolator((n[:, 0], e[0, :]), pred, bounds_error=False, fill_value=np.nan)(np.column_stack([y, x]))
+    at = _bilinear(e[0, :], n[:, 0], pred, x, y)
     use = np.isfinite(at)
     grid_rms = float(np.sqrt(np.mean((v[use] - at[use]) ** 2))) if use.any() else None
     grid_max = float(np.max(np.abs(v[use] - at[use]))) if use.any() else None

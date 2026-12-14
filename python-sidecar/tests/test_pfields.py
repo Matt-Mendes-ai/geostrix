@@ -218,6 +218,26 @@ def check_eqs_draped():
     assert np.isfinite(vals).sum() > 0.8 * vals.size
 
 
+def check_eqs_compared_4649():
+    """TASKS.csv #4649 — the grid-vs-readings figures and how many readings they are of: a 4 x 4 survey on 100 m nodes with its last
+    station moved off them (350, 350). Blank 60 m leaves that one beside blank nodes; a station ON a node beside a blank node is
+    still compared (it takes nothing from the blank one); 300 m compares all; a blank under the node distance compares none."""
+    xy = [(100.0 * (i % 4), 100.0 * (i // 4)) for i in range(16)]
+    xy[15] = (350.0, 350.0)
+    x = [p[0] for p in xy]; y = [p[1] for p in xy]
+    v = [x[i] / 100 + y[i] / 100 + (i % 2) for i in range(16)]
+    base = {"x": x, "y": y, "z": [100.0] * 16, "value": v, "cell": 100.0, "elevation": 100.0, "region": [0.0, 400.0, 0.0, 400.0], "depth": 120.0}
+    r = eqs({**base, "blank": 60.0}, lambda ev: None)
+    assert (r["grid_n"], r["readings"]) == (15, 16) and r["grid_rms"] < 1e-9, (r["grid_n"], r["grid_rms"])
+    r = eqs({**base, "blank": 300.0}, lambda ev: None)
+    assert r["grid_n"] == 16 and abs(r["grid_rms"] - 0.18868) < 1e-4 and abs(r["grid_max"] - 0.75472) < 1e-4, r
+    # every station between nodes, blanked round them: none can be compared
+    off = {**base, "x": [100.0 * (i % 4) + 50.0 for i in range(16)], "y": [100.0 * (i // 4) + 50.0 for i in range(16)], "blank": 60.0}
+    r = eqs(off, lambda ev: None)
+    assert r["grid_n"] == 0 and r["grid_rms"] is None and r["grid_max"] is None, r
+    print("eqs compared: 15 of 16 at a 60 m blank, 16 of 16 at 300 m, none where every node beside them is blank")
+
+
 def check_eqs_request_draped_4107():
     """TASKS.csv #4107 — the API's own check refused elevation "draped" (the default since #2839), so the pane's default Grid with
     equivalent sources ended in "Equivalent sources need x, y, z, value, cell, elevation and region." eqs() itself took it (above)."""
@@ -246,5 +266,6 @@ if __name__ == "__main__":
     check_eqs()
     check_eqs_narrow()
     check_eqs_draped()
+    check_eqs_compared_4649()
     check_eqs_request_draped_4107()
     print("ok")
