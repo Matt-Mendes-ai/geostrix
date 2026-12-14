@@ -11,7 +11,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // disk: path -> text; autosave: the recovery file's text (kept over mount(), as over a restart)
-export const fake = { pending: [], log: [], disk: new Map(), autosave: null, clears: 0 };
+export const fake = { pending: [], log: [], disk: new Map(), autosave: null, clears: 0, writes: 0, failWrites: 0, readGate: null, kept: [] };
 const held = (entry) => new Promise((resolve) => fake.pending.push({ ...entry, resolve }));
 globalThis.window = globalThis;
 // the save text is built a field per task (projectPartsSliced): a 0 ms timer waits 15 ms on Windows, so a whole build takes seconds
@@ -21,13 +21,23 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 globalThis.window.confirm = () => true;
 // the app's own confirm dialog (lib/confirmDialog.js): answered yes, and what it asked is kept
 globalThis.__geostrixConfirm = { host: (req) => { fake.log.push(req.message); req.resolve(req.kind === "confirm" ? true : null); }, waiting: [], started: false, expired: false };
+// the desktop's parts write (electron/main.js "autosave-write-parts"): switched on by a test
+const parts = new Map();
+export const writeParts = async ({ order, changed, reset }) => {
+  if (reset) parts.clear();
+  for (const [k, v] of Object.entries(changed || {})) parts.set(k, v);
+  const missing = order.filter((k) => !parts.has(k));
+  if (missing.length) return { ok: false, missing };
+  fake.writes++; fake.autosave = `{${order.map((k) => `${JSON.stringify(k)}:${parts.get(k)}`).join(",")}}`;
+  return { ok: true };
+};
 globalThis.window.desktop = {
   saveFile: (o) => held({ via: "saveFile", ...o }),
   saveFileTo: (o) => held({ via: "saveFileTo", ...o }),
-  autosaveWrite: async ({ content }) => { fake.autosave = content; return { ok: true }; },
-  autosaveRead: async () => (fake.autosave != null ? { ok: true, content: fake.autosave } : { ok: false }),
-  autosaveClear: async () => { fake.clears++; fake.autosave = null; return { ok: true }; },
-  autosaveQuarantine: async () => { fake.log.push("quarantine"); const kept = fake.autosave; fake.autosave = null; return { ok: true, unreadable: "C:/userData/autosave.unreadable.json", kept }; },
+  autosaveWrite: async ({ content }) => { fake.writes++; if (fake.failWrites > 0) { fake.failWrites--; return { ok: false, error: "ENOSPC: no space left" }; } fake.autosave = content; return { ok: true }; },
+  autosaveRead: async () => { await fake.readGate; return fake.autosave != null ? { ok: true, content: fake.autosave } : { ok: false }; },
+  autosaveClear: async () => { fake.clears++; fake.autosave = null; parts.clear(); return { ok: true }; },
+  autosaveQuarantine: async (o) => { if (fake.autosave == null) return { ok: false }; fake.kept.push(fake.autosave); if (!o?.keep) fake.autosave = null; return { ok: true, unreadable: `C:/userData/autosave.unreadable-${fake.kept.length}.json` }; },
   setDirtyState: () => {},
 };
 
@@ -78,4 +88,4 @@ export async function answer(m, { ok = true, filePath, error, i = 0 } = {}) {
   await m.run(() => w.resolve(ok ? { ok: true, filePath: dest } : { ok: false, error: error || "disk full" }), 60);
   return w;
 }
-export function reset() { fake.pending.length = 0; fake.log.length = 0; fake.disk.clear(); fake.autosave = null; fake.clears = 0; }
+export function reset() { fake.pending.length = 0; fake.log.length = 0; fake.disk.clear(); fake.autosave = null; fake.clears = 0; fake.writes = 0; fake.failWrites = 0; fake.readGate = null; fake.kept.length = 0; parts.clear(); delete globalThis.window.desktop.autosaveWriteParts; }

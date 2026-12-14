@@ -163,9 +163,10 @@ export async function autosaveWrite(content) {
   catch (err) { return { ok: false, error: err.message }; }
 }
 // TASKS.csv #475 — move an unreadable autosave aside (desktop); the browser fallback just drops it.
-export async function autosaveQuarantine() {
-  if (d && d.autosaveQuarantine) return d.autosaveQuarantine();
-  try { localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
+// TASKS.csv #4645 — opts.keep: a copy goes aside and the autosave stays where it is
+export async function autosaveQuarantine(opts) {
+  if (d && d.autosaveQuarantine) return d.autosaveQuarantine(opts);
+  try { if (opts?.keep) localStorage.setItem(`${AUTOSAVE_KEY}-kept`, localStorage.getItem(AUTOSAVE_KEY)); else localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
   return { ok: false };
 }
 export async function autosaveRead() {

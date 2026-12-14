@@ -745,7 +745,6 @@
   "To (leave unset if point data)": "Até (deixe vazio se forem dados pontuais)",
   "Depth (for point data)": "Profundidade (para dados pontuais)",
   "Value / category": "Valor / categoria",
-  "The autosave from a previous session could not be read (damaged file). It was kept, not deleted, at:": "Não foi possível ler o salvamento automático de uma sessão anterior (arquivo danificado). Ele foi mantido, não apagado, em:",
   "Dismiss": "Dispensar",
   "Recovered unsaved work from a previous session — \"{name}\"": "Trabalho não salvo recuperado de uma sessão anterior — “{name}”",
   " plus {n} other tab(s) ({names})": " e mais {n} aba(s) ({names})",
@@ -5584,7 +5583,6 @@
   "Templates ({n})": "Modelos ({n})",
   "Couldn't open that file: {error}": "Não foi possível abrir esse arquivo: {error}",
   "\"{projectName}\" was restored into a new tab (marked unsaved), next to what you have open.": "\"{projectName}\" foi restaurado numa aba nova (marcada como não salva), ao lado do que você tem aberto.",
-  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect your new work too.": "Seu trabalho recuperado (\"{recoveryStashed}\") foi movido para a própria aba, marcada como não salva, para o salvamento automático proteger também seu trabalho novo.",
   "Permanently delete the recovered work for \"{v}\"{others}{when}? This can't be undone.": "Excluir definitivamente o trabalho recuperado de \"{v}\"{others}{when}? Isto não pode ser desfeito.",
   " — click for what it does and what to do if it won't start": " — clique para ver o que ele faz e o que fazer se não iniciar",
   "Cancel this task": "Cancelar esta tarefa",
@@ -13659,7 +13657,6 @@
   "More samples": "Mais exemplos",
   "Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.": "Salve em outra pasta: o projeto não pôde ser salvo aqui.\n\n{error}\n\nSeu trabalho continua aberto. Um disco cheio, uma pasta sincronizada ou um antivírus podem bloquear o salvamento.",
   "Save under another name to keep the original: this file's {list} had the wrong form and were left empty; everything else was read.": "Salve com outro nome para manter o original: {list} deste arquivo tinham o formato errado e ficaram vazios; todo o resto foi lido.",
-  "Save the project to keep it: the unsaved work was copied for recovery at {time}, offered back after a crash.": "Salve o projeto para mantê-lo: o trabalho não salvo foi copiado para recuperação às {time} e é oferecido de volta após uma falha.",
   "Checks collars, surveys, assays and logs for problems that distort a model. It fixes nothing: correct the source and run it again.": "Verifica colares, levantamentos, análises e perfis em busca de problemas que distorcem um modelo. Não corrige nada: corrija a origem e execute de novo.",
   "The densities this project accepts (t/m³). A value outside is flagged and left out of the density mean the tonnages use; raise the top for massive sulphide.": "As densidades que este projeto aceita (t/m³). Um valor fora é marcado e deixado fora da densidade média das tonelagens; aumente o máximo para sulfeto maciço.",
   "Bends sharper than this are listed, one row per hole. Deviated holes bend 3–7° per 30 m; under 2° is not counted; 20° per 30 m (over 5°) is an error.": "Curvas mais fortes que isto são listadas, uma linha por furo. Furos desviados curvam 3–7° a cada 30 m; abaixo de 2° não conta; 20° a cada 30 m (acima de 5°) é um erro.",
@@ -16618,5 +16615,11 @@
   "Control points coincide.": "Os pontos de controle coincidem.",
   "Tie ignored: points coincide.": "Amarração ignorada: os pontos coincidem.",
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "Amarração da grade local ignorada (os pontos coincidem): corrija em Mapas › SRC do projeto.",
-  "No minus with N or E.": "Sem sinal de menos com N ou E."
+  "No minus with N or E.": "Sem sinal de menos com N ou E.",
+  "The autosave from a previous session could not be read. Kept at:": "Não foi possível ler o salvamento automático de uma sessão anterior. Ele foi mantido em:",
+  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.": "Seu trabalho recuperado (\"{recoveryStashed}\") foi movido para a própria aba, marcada como não salva, para o salvamento automático proteger também seu trabalho novo.",
+  "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Salve o projeto para mantê-lo: o trabalho não salvo foi copiado para recuperação às {time} e é oferecido de volta após uma falha.",
+  "Unreadable, left empty: {list}.": "Ilegível, ficou vazio: {list}.",
+  "Original kept: {path}": "Original mantido: {path}",
+  "Autosave failed": "Falha no salvamento automático"
 }

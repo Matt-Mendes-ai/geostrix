@@ -15,7 +15,7 @@ import { setKnownHoleIds, setQcByName } from "./qaqcCore.js"; // TASKS.csv #400;
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import * as holeEditLib from "./holeEdit.js"; // TASKS.csv #3681
-import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
+import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, recoveryDamage, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
@@ -1417,7 +1417,7 @@ export function StoreProvider({ children }) {
       ...(t.payload ? { payload: { ...t.payload, project: titled(t.payload.project || {}) } } : {}) } : t)));
     // A real save just happened — the crash-recovery snapshot's whole job was to protect work that
     // hadn't reached a real save yet. TASKS.csv #340 / #4640 — it goes only when no tab, as they are now, has unsaved work
-    if (unchanged && !tabs.some((t) => t.id !== tabId && (t.id === shown ? shownDirty : t.dirty))) autosaveClear();
+    if (unchanged && !tabs.some((t) => t.id !== tabId && (t.id === shown ? shownDirty : t.dirty))) dropRecoveryCopy();
   };
 
   // Shared by openProject (loading a user-picked file), restoreAutosave (loading the silent
@@ -1614,7 +1614,7 @@ export function StoreProvider({ children }) {
     if (tabId !== activeTabId) { setWorkspaceTabs(remaining); return; }
     if (!remaining.length) {
       const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      autosaveClear(); // the only tab, closed after a confirm — nothing left to protect
+      dropRecoveryCopy(); // the only tab, closed after a confirm
       newProject();
       setWorkspaceTabs([{ id, name: "Untitled project", payload: null, dirty: false }]);
       setActiveTabId(id);
@@ -1693,6 +1693,14 @@ export function StoreProvider({ children }) {
   const autosaveSentRef = useRef(new Map()); // #1975 — the parts the main process holds (key -> the JSON text sent)
   const autosaveBgRef = useRef(null); // #1975 — { key: [payload, name, ...], text } of the background tabs last written
   const autosaveBuildingRef = useRef(false); // TASKS.csv #3104 — a write is being built a piece at a time: the next tick waits
+  // TASKS.csv #4642 / #4646 — drop the recovery copy (a save, or the last tab closed): never while its question is waiting (it is another
+  // session's work). The main process forgets its parts with it, so the next write sends every part
+  const dropRecoveryCopy = () => {
+    if (autosaveHoldRef.current) return;
+    autosaveClear();
+    autosaveSentRef.current = new Map();
+    lastAutosaveSigRef.current = lastAutosaveSigRef.current && []; // still set: with nothing unsaved the next tick takes the status line down
+  };
   useEffect(() => {
     const AUTOSAVE_INTERVAL_MS = 60000; // frequent enough to matter after a crash, infrequent enough not to be a perf/disk concern for a JSON payload this size
     const id = setInterval(() => {
@@ -1737,17 +1745,22 @@ export function StoreProvider({ children }) {
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
+      // TASKS.csv #3619 / #4646 — the status bar says when the copy was written, or that it was not; a failed write is tried again next tick
+      const say = (detail) => { try { window.dispatchEvent(new CustomEvent("geostrix:autosaved", { detail })); } catch { /* no window */ } };
+      const resend = () => { autosaveSentRef.current = new Map(); lastAutosaveSigRef.current = []; };
+      const failed = (error) => { resend(); say({ at: null, failed: true, error: String(error || "") }); };
       projectPartsSliced(payload, { activeDirty: activeWorth }).then((parts) => {
         parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)]); // #3638
         // only the parts whose text changed cross to the main process, which keeps the rest and writes the file (#1975)
         const sent = autosaveSentRef.current, changed = {};
         for (const [k, j] of parts) if (sent.get(k) !== j) changed[k] = j;
-        return autosaveWriteParts({ order: parts.map((p) => p[0]), changed, reset: sent.size === 0 }).then((r) => {
-          if (r?.ok) { autosaveSentRef.current = new Map(parts); try { window.dispatchEvent(new CustomEvent("geostrix:autosaved", { detail: { at: Date.now() } })); } catch { /* no window */ } /* TASKS.csv #3619 — the status bar says when */ return; }
-          if (r?.unsupported) { autosaveWrite(joinParts(parts)); return; } // the browser build: one write, as before
-          autosaveSentRef.current = new Map(); lastAutosaveSigRef.current = null; // a part was missing or the write failed: everything next tick
+        return autosaveWriteParts({ order: parts.map((p) => p[0]), changed, reset: sent.size === 0 }).then(async (r) => {
+          if (r?.ok) { autosaveSentRef.current = new Map(parts); say({ at: Date.now() }); return; }
+          if (r?.unsupported) { const w = await autosaveWrite(joinParts(parts)); if (w?.ok) say({ at: Date.now() }); else failed(w?.error); return; } // the browser build: one write
+          if (r?.missing) resend(); // the main process no longer holds a part: everything next tick
+          else failed(r?.error);
         });
-      }).catch(() => { autosaveSentRef.current = new Map(); lastAutosaveSigRef.current = null; }).finally(() => { autosaveBuildingRef.current = false; });
+      }).catch((err) => failed(err?.message || err)).finally(() => { autosaveBuildingRef.current = false; });
     }, AUTOSAVE_INTERVAL_MS);
     return () => clearInterval(id);
   }, []);
@@ -1756,28 +1769,29 @@ export function StoreProvider({ children }) {
   // Returns metadata only — doesn't touch current state — so App.jsx can show a banner and let the
   // user choose restore vs. discard rather than silently overwriting whatever's already open.
   const checkAutosave = useCallback(async () => {
+    autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
+    const release = (r) => { autosaveHoldRef.current = false; return r; };
+    // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
+    const aside = async () => { const q = await autosaveQuarantine(); return release(q.ok ? { unreadable: q.unreadable } : null); };
     const res = await autosaveRead();
-    if (res.unreadable) return { unreadable: res.unreadable }; // #341 — kept aside, say so
-    if (!res.ok) return null;
-    let data;
-    try { data = JSON.parse(res.content); }
-    catch (_) {
-      // TASKS.csv #475 — parsed only here now (not also in the main process); unreadable -> moved aside, say where
-      const q = await autosaveQuarantine();
-      return q.ok ? { unreadable: q.unreadable } : null;
-    }
+    if (res.unreadable) return release({ unreadable: res.unreadable }); // #341 — kept aside, say so
+    if (!res.ok) return release(null);
     try {
+      let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here now (not also in the main process)
       const chk = checkProjectFile(data);
-      if (!chk.ok) return null; // #342
+      if (!chk.ok) return await aside(); // #342 / #4645
       data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
-      autosaveHoldRef.current = true; // #340 — keep it intact until the user chooses
+      // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
+      const checked = recoveryDamage(data);
+      data = checked.data;
+      const kept = checked.damaged.length ? (await autosaveQuarantine({ keep: true })).unreadable || null : null;
       heldAutosaveRef.current = data; // #465
       const bgNames = (data.backgroundTabs || []).map((t) => t.name);
       // TASKS.csv #686 — say when the recovery copy was written by a NEWER GeoStrix (the banner shows it, and restore
       // marks the tabs so Save asks first, as opening a newer file does).
-      return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}) };
+      return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept } : {}) };
     } catch (_) {
-      return null;
+      return aside();
     }
   }, []);
   const restoreAutosave = useLatestCallback((data) => {
@@ -1810,7 +1824,7 @@ export function StoreProvider({ children }) {
     clearUndoHistory();
     return { intoNewTab: false };
   });
-  const discardAutosave = useCallback(() => { autosaveHoldRef.current = false; heldAutosaveRef.current = null; lastAutosaveSigRef.current = null; autosaveClear(); }, []);
+  const discardAutosave = useCallback(() => { autosaveHoldRef.current = false; heldAutosaveRef.current = null; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); autosaveClear(); }, []);
 
   // TASKS.csv #31 — undo/redo. Snapshot-based rather than instrumenting every individual setter call
   // site across every module (collars/survey/layers/assays/customLayers/layoutElements/sections/

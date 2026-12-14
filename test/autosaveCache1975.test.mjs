@@ -74,5 +74,5 @@ test("#1975 only the changed parts cross to the main process, which keeps the re
   const main = readFileSync(new URL("../electron/main.js", import.meta.url), "utf8");
   assert.ok(main.includes('ipcMain.handle("autosave-write-parts"') && main.includes("if (missing.length) return { ok: false, missing };") && main.includes("autosaveParts.clear(); // #1975"));
   const store = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.ok(store.includes("for (const [k, j] of parts) if (sent.get(k) !== j) changed[k] = j;") && store.includes("if (r?.unsupported) { autosaveWrite(joinParts(parts)); return; }"));
+  assert.ok(store.includes("for (const [k, j] of parts) if (sent.get(k) !== j) changed[k] = j;") && store.includes("if (r?.unsupported) { const w = await autosaveWrite(joinParts(parts));"));
 });

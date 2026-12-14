@@ -8,11 +8,11 @@ const loc = (lang) => JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}
 
 test("the store announces each autosave (and the clearing of it) and the status bar shows the time", () => {
   const s = read("../src/lib/store.jsx");
-  assert.match(s, /if \(r\?\.ok\) \{ autosaveSentRef\.current = new Map\(parts\); try \{ window\.dispatchEvent\(new CustomEvent\("geostrix:autosaved", \{ detail: \{ at: Date\.now\(\) \} \}\)\); \}/);
+  assert.match(s, /if \(r\?\.ok\) \{ autosaveSentRef\.current = new Map\(parts\); say\(\{ at: Date\.now\(\) \}\); return; \}/);
   assert.match(s, /autosaveClear\(\); lastAutosaveSigRef\.current = null; autosaveSentRef\.current = new Map\(\); try \{ window\.dispatchEvent\(new CustomEvent\("geostrix:autosaved", \{ detail: \{ at: null \} \}\)\)/);
   const a = read("../src/App.jsx");
-  assert.match(a, /const h = \(e\) => setAutosavedAt\(e\.detail && "at" in e\.detail \? e\.detail\.at : Date\.now\(\)\);/);
-  assert.match(a, /\{autosavedAt && <span title=\{tr\("Save the project to keep it: the unsaved work was copied for recovery at \{time\}/); // #3899: shorter, the action first
+  assert.match(a, /const h = \(e\) => \{ setAutosaveError\(e\.detail\?\.failed \? e\.detail\.error \|\| "" : null\); setAutosavedAt\(e\.detail && "at" in e\.detail \? e\.detail\.at : Date\.now\(\)\); \};/);
+  assert.match(a, /\{autosavedAt && <span title=\{tr\("Save the project to keep it: the work was copied for recovery at \{time\}/); // #3899: shorter, the action first
   assert.match(a, /tr\("Autosaved \{time\}", \{ time: new Date\(autosavedAt\)\.toLocaleTimeString\(\[\], \{ hour: "2-digit", minute: "2-digit" \}\) \}\)/);
-  for (const lang of ["es", "pt", "fr", "ar"]) { const d = loc(lang); for (const k of ["Autosaved {time}", "Save the project to keep it: the unsaved work was copied for recovery at {time}, offered back after a crash."]) assert.ok(d[k], `${lang}: ${k.slice(0, 30)}`); }
+  for (const lang of ["es", "pt", "fr", "ar"]) { const d = loc(lang); for (const k of ["Autosaved {time}", "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash."]) assert.ok(d[k], `${lang}: ${k.slice(0, 30)}`); }
 });

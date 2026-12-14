@@ -597,7 +597,7 @@ export default function App() {
   useEffect(() => {
     if (!recoveryStashed) return;
     setRecovery((r) => (r && !r.unreadable ? null : r)); recoveryCheck.settle(null);
-    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect your new work too.", { recoveryStashed }));
+    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.", { recoveryStashed }));
   }, [recoveryStashed]);
   // TASKS.csv #340 — Discard permanently deletes the only copy of the recovered work, so it confirms
   // first (the button also no longer carries an X icon, which read as "close this banner").
@@ -616,7 +616,7 @@ export default function App() {
       {recovery?.unreadable && (
         <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", background: "#2a1616", borderBottom: "1px solid #5a2a2a", fontSize: "var(--font-size-base)", color: "#e8b4b4" }}>
           <RotateCcw size={14} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{tr("The autosave from a previous session could not be read (damaged file). It was kept, not deleted, at:")}{" "}{recovery.unreadable}</span>
+          <span style={{ flex: 1 }}>{tr("The autosave from a previous session could not be read. Kept at:")}{" "}{recovery.unreadable}</span>
           <button className="gs-btn gs-btn--sm" onClick={() => { setRecovery(null); recoveryCheck.settle(null); }}>{tr("Dismiss")}</button>
         </div>
       )}
@@ -628,6 +628,7 @@ export default function App() {
             {recovery.otherTabs?.length ? tr(" plus {n} other tab(s) ({names})", { n: recovery.otherTabs.length, names: recoveryTabNames(recovery.otherTabs) }) : ""}{/* #3047 */}
             {recovery.autosavedAt ? tr(" (autosaved {when})", { when: timeAgo(recovery.autosavedAt) }) : ""}.
             {recovery.newer ? ` It was written by a newer GeoStrix (project format ${recovery.newer}); this version will ask before saving over anything that version added.` : ""}{/* #686 */}
+            {recovery.damaged ? ` ${tr("Unreadable, left empty: {list}.", { list: recovery.damaged.join(", ") })}` : ""}{recovery.kept ? ` ${tr("Original kept: {path}", { path: recovery.kept })}` : ""}{/* TASKS.csv #4645 */}
           </span>
           <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={doRestore}>{tr("Restore")}</button>
           <button className="gs-btn gs-btn--sm" onClick={doDiscardRecovery}>{tr("Discard…")}</button>
@@ -841,8 +842,9 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   const { project, collars, desurveyMethod, setDesurveyMethod, activeTabId } = useStore();
   // TASKS.csv #3619 (Fireweed rehearsal) — autosave worked and survived a kill, but nothing on screen said it ran: the time of the last one beside the project name (store.jsx announces it)
   const [autosavedAt, setAutosavedAt] = useState(null);
+  const [autosaveError, setAutosaveError] = useState(null); // TASKS.csv #4646 — the last recovery write failed (the OS's words)
   useEffect(() => { setAutosavedAt(null); }, [activeTabId]); // #3719 (b) — the time belongs to the tab it was written for: a new empty tab showed the other one's
-  useEffect(() => { const h = (e) => setAutosavedAt(e.detail && "at" in e.detail ? e.detail.at : Date.now()); window.addEventListener("geostrix:autosaved", h); return () => window.removeEventListener("geostrix:autosaved", h); }, []);
+  useEffect(() => { const h = (e) => { setAutosaveError(e.detail?.failed ? e.detail.error || "" : null); setAutosavedAt(e.detail && "at" in e.detail ? e.detail.at : Date.now()); }; window.addEventListener("geostrix:autosaved", h); return () => window.removeEventListener("geostrix:autosaved", h); }, []);
   // TASKS.csv #226/#214 — cursor and taskProgress both live in their own tiny contexts now (see
   // store.jsx's own comments on CursorProvider/TaskProgressProvider), not the big shared store,
   // specifically so this component re-renders on every mousemove-driven cursor update / progress tick
@@ -861,7 +863,8 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   return (
     <div className="ge-status">
       <span className="ge-status-name" title={project.name || undefined}>{!project.name || project.name === "Untitled project" ? tr("Untitled project") : project.name}</span>{/* #1448; the class: #3661 */}
-      {autosavedAt && <span title={tr("Save the project to keep it: the unsaved work was copied for recovery at {time}, offered back after a crash.", { time: new Date(autosavedAt).toLocaleTimeString() })} style={{ color: "var(--color-text-muted)" }}>{tr("Autosaved {time}", { time: new Date(autosavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> /* TASKS.csv #3619 */}
+      {autosaveError != null && <span role="status" data-autosave-failed="" title={autosaveError} style={{ color: "var(--color-warn-text)" }}>{tr("Autosave failed")}</span>}{/* #4646 */}
+      {autosavedAt && <span title={tr("Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.", { time: new Date(autosavedAt).toLocaleTimeString() })} style={{ color: "var(--color-text-muted)" }}>{tr("Autosaved {time}", { time: new Date(autosavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> /* TASKS.csv #3619 */}
       {project.dataCredit && <span className="ge-credit" title={project.dataCredit}>{project.dataCredit}</span> /* TASKS.csv #3527 — the data owner's credit stays on the open project (saved with it), not only in the notice that opens the sample */}
       <span>{tr("Holes:")} <span className="val">{collars.length}</span></span>
       <span>E <span className="val">{fmt(cursor.x)}</span></span>

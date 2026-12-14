@@ -926,13 +926,13 @@ ipcMain.handle("autosave-read", async () => {
   } catch (err) { return { ok: false, error: err.message }; }
 });
 // TASKS.csv #475 / #341 — the renderer found the autosave unreadable: move it aside (never overwrite it), say where.
-ipcMain.handle("autosave-quarantine", async () => {
+ipcMain.handle("autosave-quarantine", async (_e, { keep } = {}) => { // keep: #4645, a copy goes aside and the autosave stays
   try {
     const p = fs.existsSync(AUTOSAVE_PATH()) ? AUTOSAVE_PATH() : (fs.existsSync(OLD_AUTOSAVE_PATH()) ? OLD_AUTOSAVE_PATH() : null);
     if (!p) return { ok: false };
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const dest = path.join(path.dirname(p), `${path.basename(p).replace(/\.json$/i, "")}.unreadable-${stamp}.json`);
-    await autosaveTurn(() => fs.promises.rename(p, dest));
+    await autosaveTurn(() => (keep ? fs.promises.copyFile(p, dest) : fs.promises.rename(p, dest)));
     return { ok: true, unreadable: dest };
   } catch (err) { return { ok: false, error: err.message }; }
 });
