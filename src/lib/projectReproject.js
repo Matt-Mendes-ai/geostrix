@@ -15,7 +15,7 @@
 //
 // Returns { fields: { <only the fields that changed> }, report: { counts, notes, maxRotationDeg } }. Every
 // changed object is a NEW object (the #321 / #374 compaction caches are keyed by object identity).
-import { pointTransform, getProj4DefSync, turnGridBearing, bearingTurn } from "./reproject.js";
+import { pointTransform, getProj4DefSync, turnGridBearing, bearingTurn, lineBearing } from "./reproject.js"; // lineBearing: #4756
 import { reprojectGrid } from "./reprojectMore.js"; // TASKS.csv #3590
 import { f32ToB64, b64ToF32 } from "./inversion.js";
 import { fillNoData } from "./demFill.js";
@@ -24,8 +24,6 @@ export { movePlan } from "./planKept.js"; // TASKS.csv #4670 — for the store's
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
-
-const DEG = 180 / Math.PI;
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -163,7 +161,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       if (![s.ax, s.ay, s.bx, s.by].every(fin)) return s;
       const [ax, ay] = xy(s.ax, s.ay), [bx, by] = xy(s.bx, s.by);
       const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
-      const azimuth = Math.round((((Math.atan2(bx - ax, by - ay) * DEG) % 360 + 360) % 360) * 100) / 100;
+      const azimuth = Math.round(lineBearing(T, ax, ay, bx, by) * 100) / 100; // #4756: in metres on the ground, a geographic target too
       const contacts = (s.contacts || []).map((c) => ({
         ...c,
         points: (c.points || []).map((p) => {
@@ -225,7 +223,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         if (params.lineStart) params.lineStart = pt(params.lineStart);
         if (params.lineEnd) params.lineEnd = pt(params.lineEnd);
         if (Array.isArray(params.lineStart) && Array.isArray(params.lineEnd) && fin(params.lineAzimuth)) {
-          params.lineAzimuth = +((((Math.atan2(params.lineEnd[0] - params.lineStart[0], params.lineEnd[1] - params.lineStart[1]) * DEG) % 360) + 360) % 360).toFixed(2);
+          params.lineAzimuth = +lineBearing(T, params.lineStart[0], params.lineStart[1], params.lineEnd[0], params.lineEnd[1]).toFixed(2); // #4756
         }
         if (params.localOrigin) params.localOrigin = pt(params.localOrigin);
       }
