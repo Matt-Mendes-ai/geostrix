@@ -313,10 +313,23 @@ function simplifyCollinear(pts) {
   return out;
 }
 
+// TASKS.csv #4897 — two other grades with the same element and unit would share one column: the model's name tells them apart
+export function distinctLabels(labels = [], names = []) {
+  const seen = new Set();
+  return labels.map((l, i) => {
+    const base = names[i] && labels.indexOf(l) !== labels.lastIndexOf(l) ? `${l} ${names[i]}` : l;
+    let label = base;
+    for (let n = 2; seen.has(label); n++) label = `${base} (${n})`;
+    seen.add(label);
+    return label;
+  });
+}
+
 // metalOf(metalU, prefix) -> cells (pitShell.js metalCells): the contained metal beside each grade (#3795); level_top: #3799
 export function stopeRows(result, unit, alsoLabels = [], metalOf = null) { // alsoLabels: #3084
   const out = [];
+  const labels = distinctLabels(alsoLabels || []); // #4897
   const boundsOf = (s) => s.bounds || [arrMin(s.outline.map((p) => p[0])), arrMax(s.outline.map((p) => p[0])), arrMin(s.outline.map((p) => p[1])), arrMax(s.outline.map((p) => p[1]))];
-  result.levels.forEach((l) => l.stopes.forEach((s, i) => { const b = boundsOf(s); out.push({ level_rl: l.rl, ...(Number.isFinite(l.top) ? { level_top: l.top } : {}), stope: i + 1, columns: s.columns, tonnes: Math.round(s.tonnes), [`grade_${String(unit || "").replace("%", "pct")}`]: s.grade == null ? "" : +s.grade.toPrecision(4), ...Object.fromEntries((alsoLabels || []).map((lab, k) => [`mean_${lab}`, s.alsoGrades?.[k] == null ? "" : +s.alsoGrades[k].toPrecision(4)])), ...(metalOf ? { ...metalOf(s.metalU, "contained"), ...metalOf(s.oreGrade == null ? 0 : s.oreGrade * s.oreTonnes, "ore_contained") } : {}) /* #3795 */, ore_tonnes: Math.round(s.oreTonnes), ore_grade: s.oreGrade == null ? "" : +s.oreGrade.toPrecision(4), volume_m3: s.volume == null ? "" : Math.round(s.volume), holes_filled: s.holesFilled, min_x: +b[0].toFixed(1) || 0, max_x: +b[1].toFixed(1) || 0, min_y: +b[2].toFixed(1) || 0, max_y: +b[3].toFixed(1) || 0 }); })); // || 0: never -0
+  result.levels.forEach((l) => l.stopes.forEach((s, i) => { const b = boundsOf(s); out.push({ level_rl: l.rl, ...(Number.isFinite(l.top) ? { level_top: l.top } : {}), stope: i + 1, columns: s.columns, tonnes: Math.round(s.tonnes), [`grade_${String(unit || "").replace("%", "pct")}`]: s.grade == null ? "" : +s.grade.toPrecision(4), ...Object.fromEntries(labels.map((lab, k) => [`mean_${lab}`, s.alsoGrades?.[k] == null ? "" : +s.alsoGrades[k].toPrecision(4)])), ...(metalOf ? { ...metalOf(s.metalU, "contained"), ...metalOf(s.oreGrade == null ? 0 : s.oreGrade * s.oreTonnes, "ore_contained") } : {}) /* #3795 */, ore_tonnes: Math.round(s.oreTonnes), ore_grade: s.oreGrade == null ? "" : +s.oreGrade.toPrecision(4), volume_m3: s.volume == null ? "" : Math.round(s.volume), holes_filled: s.holesFilled, min_x: +b[0].toFixed(1) || 0, max_x: +b[1].toFixed(1) || 0, min_y: +b[2].toFixed(1) || 0, max_y: +b[3].toFixed(1) || 0 }); })); // || 0: never -0
   return out;
 }
