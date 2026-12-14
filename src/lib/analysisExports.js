@@ -12,7 +12,7 @@ export function qaqcStandardRows(points, standardId, symbol) {
 }
 export function qaqcBlankRows(blanks, symbol, limit) {
   // TASKS.csv #2772 — a blank judged against its own method's limit says the method and that limit
-  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.flagged }));
+  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? "unresolved" : b.flagged }));
 }
 // kindLabels: duplicate type -> its name; limitOf(d): the RPD limit for that pair's type
 export function qaqcDuplicateRows(dups, kindLabels, limitOf) {

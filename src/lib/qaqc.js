@@ -169,6 +169,10 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
   return { points: flagged, limits, observed, biasPct, strays };
 }
 
+// TASKS.csv #4718 — a blank's verdict. A '<' result is stored at half its limit for grade statistics, which is no evidence here: its bound (the
+// reported limit) is what can be compared, and a bound above the threshold decides nothing. -> "pass" | "fail" | "unresolved" | null (no threshold)
+export const blankVerdict = (value, below, limit) => (limit == null ? null : below ? (2 * value > limit * (1 + 1e-9) ? "unresolved" : "pass") : value > limit ? "fail" : "pass");
+
 // Blank rows for a given element, flagged against `threshold` (an absolute value in the element's
 // display unit — e.g. 0.05 ppm Au — since there's no universal "5x detection limit" GeoStrix can
 // derive automatically without a detection-limit field in the assay schema, which it doesn't have).
@@ -178,13 +182,13 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
 export function blankRows(assays, symbol, elementUnits, threshold, patterns = DEFAULT_QAQC_PATTERNS, { methodLimits = null } = {}) {
   return assays.filter((a) => classifyQAQCRow(a, patterns) === "blank") // #400: the row (sample_type), not just the name
     .map((a) => {
-      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits) };
+      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits), ...(a.qualifiers?.[symbol] === "<" ? { below: true } : {}) /* #4718 */ };
       if (!methodLimits) return r;
       const method = a.valueSources?.[symbol] ?? null, own = methodLimits.get(method);
       return { ...r, method, limit: own != null ? own : threshold };
     })
     .filter((r) => r.value != null)
-    .map((r) => { const lim = methodLimits ? r.limit : threshold; return { ...r, flagged: lim != null && r.value > lim }; });
+    .map((r) => { const lim = methodLimits ? r.limit : threshold; const v = blankVerdict(r.value, r.below, lim); return { ...r, flagged: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; });
 }
 // TASKS.csv #2772 — methodDetectionLimits' groups as blankRows' methodLimits: each method's limit times `mult` (5 x DL by default)
 export function methodBlankLimits(methodLimits, mult) {

@@ -16,7 +16,7 @@
 // Detection limits are read from the data (a "<x" result is stored at x / 2 with the element in sample.bdl).
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
-import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank } from "./qaqc.js";
+import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank, blankVerdict } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
   batchBy: "certificate", // "certificate" | "attr:<column>"
@@ -267,7 +267,7 @@ export function standardsByCode(records, symbol, elementUnits, certificates = {}
 
 export function blankResults(records, symbol, elementUnits, limit) {
   return records.filter((r) => r.kind === "blank").map((r) => ({ sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits), bdl: !!r.bdl?.includes(symbol) }))
-    .filter((r) => r.value != null).map((r) => ({ ...r, fails: limit != null && !r.bdl && r.value > limit }));
+    .filter((r) => r.value != null).map((r) => { const v = blankVerdict(r.value, r.bdl, limit); return { ...r, fails: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; }); // #4718
 }
 
 // Duplicate pairs: the original from the project's samples by id, else from the certificate (r.orig)
