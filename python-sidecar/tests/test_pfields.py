@@ -45,6 +45,30 @@ def check_euler():
     assert np.median(np.hypot(x[near] - xs, y[near] - ys)) < 40
 
 
+def check_gap_fill_4650():
+    """TASKS.csv #4650 — Euler's no-data fill takes the node nearest in METRES. 5 x 5 grid, 10 m rows and 100 m columns, a gap whose
+    neighbour one column away (100 m) and whose node two rows away (20 m) differ; the same grid transposed; a square one; a constant."""
+    import xarray as xr
+    from app.geophys.pfields import _filled
+
+    def fill(values, dn, de):
+        ny, nx = values.shape
+        return _filled(xr.DataArray(values, coords={"northing": dn * np.arange(ny), "easting": de * np.arange(nx)}, dims=("northing", "easting")))
+
+    g = np.full((5, 5), np.nan); g[2, 1] = 100.0; g[0, 2] = 10.0  # from [2, 2]: 100 m west and 20 m south
+    out, bad = fill(g, 10.0, 100.0)
+    assert out.values[2, 2] == out.values[0, 2], (out.values[2, 2], out.values[0, 2], out.values[2, 1])
+    assert np.array_equal(bad, ~np.isfinite(g)), "the original mask is still returned"
+    out, _ = fill(g.T.copy(), 100.0, 10.0)  # rows 100 m apart, columns 10 m
+    assert out.values[2, 2] == out.values[2, 0], (out.values[2, 2], out.values[2, 0])
+    out, _ = fill(g, 50.0, 50.0)  # square cells: the node one away (50 m) before the one two away
+    assert out.values[2, 2] == out.values[2, 1]
+    flat = np.where(np.isfinite(g), 7.0, np.nan)
+    out, _ = fill(flat, 10.0, 100.0)
+    assert np.allclose(out.values, 0.0), "a constant field with gaps stays constant (its mean removed)"
+    print("euler gap fill: the nearest node in metres")
+
+
 def check_eqs():
     rng = np.random.default_rng(1)
     n = 3000
@@ -100,6 +124,50 @@ def check_gravred():
     ratio = rt["correctionMgal"][0] / slab
     print(f"gravity: free air 0 at sea level for Somigliana gravity; free-air gradient {grad.mean():.1f} mGal/km; plate {rp['correctionMgal'][0]:.3f} mGal at 1 km; 40 km of flat terrain {ratio:.3f} x the slab (a 20 km disc keeps ~0.988)")
     assert 0.98 < ratio < 0.995 and rt["nearestEdgeM"] == 20000.0
+
+
+def check_gravred_gaps_4648():
+    """TASKS.csv #4648 — terrain nodes with no elevation: enclosed gaps filled and their stations named, nodes outside the coverage
+    left out (and their stations without a value), an empty terrain refused, ground at 0 m still ground"""
+    def run(vals, e, n, h):
+        terr = {"nx": 11, "ny": 11, "dx": 100.0, "dy": 100.0, "x0": 0.0, "yTop": 1000.0, "values": base64.b64encode(np.asarray(vals, "<f4").tobytes()).decode()}
+        k = len(e)
+        return gravred({"lon": [0] * k, "lat": [45] * k, "height": h, "g": [0.0] * k, "input": "freeair", "correction": "topo", "density": 2670,
+                        "terrain": terr, "easting": e, "northing": n}, lambda ev: None)
+    full = np.full((11, 11), 100.0)  # row 0 north
+    one = ([500.0], [500.0], [101.0])
+    want = run(full.ravel(), *one)
+    assert want["gapNodes"] == 0 and want["gapStations"] == [] and want["offTerrain"] == []
+    hole = full.copy(); hole[5, 5] = np.nan
+    got = run(hole.ravel(), *one)
+    assert abs(got["correctionMgal"][0] - want["correctionMgal"][0]) < 1e-9, (got["correctionMgal"], want["correctionMgal"])
+    assert got["gapNodes"] == 1 and got["gapStations"] == [0] and 4.0 < got["gapMaxMgal"] < 5.0, got
+    # a station far from the gap is not named (its share of the correction from the filled node is under 0.1 mGal)
+    far = run(hole.ravel(), [500.0, 100.0], [500.0, 100.0], [101.0, 101.0])
+    assert far["gapStations"] == [0], far["gapStations"]
+    try:
+        run(np.full(121, np.nan), *one)
+    except ValueError as err:
+        assert "no elevations" in str(err)
+    else:
+        raise AssertionError("an empty terrain should be refused")
+    # the western three columns have no data: outside the coverage, not a gap. A station on them gets no value, the other's edge is that limit
+    west = full.copy(); west[:, :3] = np.nan
+    r = run(west.ravel(), [500.0, 100.0], [500.0, 500.0], [101.0, 101.0])
+    assert r["offTerrain"] == [1] and r["correctionMgal"][1] is None and r["bouguer"][1] is None, r
+    assert r["gapNodes"] == 0 and r["nearestEdgeM"] == 300.0 and r["correctionMgal"][0] < want["correctionMgal"][0], r
+    # off the rectangle too
+    r = run(full.ravel(), [500.0, 2000.0], [500.0, 500.0], [101.0, 101.0])
+    assert r["offTerrain"] == [1] and r["correctionMgal"][1] is None, r
+    try:
+        run(full.ravel(), [2000.0], [500.0], [101.0])
+    except ValueError as err:
+        assert "No station is on the terrain" in str(err)
+    else:
+        raise AssertionError("no station on the terrain should be refused")
+    sea = run(np.zeros(121), *one)  # ground at sea level is ground: nothing missing, nothing to correct
+    assert sea["gapNodes"] == 0 and sea["offTerrain"] == [] and abs(sea["correctionMgal"][0]) < 1e-9, sea
+    print(f"gravity terrain gaps: a filled node carries {got['gapMaxMgal']:.3f} mGal under the station")
 
 
 def check_spline_small():
@@ -174,6 +242,48 @@ def check_eqs_draped():
     assert np.isfinite(vals).sum() > 0.8 * vals.size
 
 
+def check_eqs_line_4651():
+    """TASKS.csv #4651 — draped gridding of one straight line ended in a QhullError: refused in words before the fit, as is a near
+    straight one; a level grid of the same line, and a draped grid of a two-line survey, still run"""
+    def survey(x, y, z, elevation, cell=20.0):
+        k = len(x)
+        return {"x": x, "y": y, "z": z, "value": [float(i % 3) for i in range(k)], "cell": cell, "elevation": elevation,
+                "region": [min(x), max(x), min(y), max(y)]}
+    line = [20.0 * i for i in range(16)]
+    jitter = [c + 0.01 * (i % 2) for i, c in enumerate(line)]
+    for x, y, z in ((line, line, [100.0] * 16), (line, jitter, [100.0 + i for i in range(16)])):
+        try:
+            eqs(survey(x, y, z, "draped"), lambda ev: None)
+        except ValueError as err:
+            assert "along one line" in str(err), err
+        else:
+            raise AssertionError("a line cannot be draped on")
+    assert eqs(survey(line, line, [100.0] * 16, 100.0), lambda ev: None)["grid_n"] == 16
+    two = eqs(survey(line[:8] * 2, [0.0] * 8 + [60.0] * 8, [100.0 + i for i in range(16)], "draped"), lambda ev: None)
+    assert two["draped"] and two["surface"] == [100.0, 115.0], two["surface"]
+    print("eqs one line: refused draped, level and two-line grids run")
+
+
+def check_eqs_compared_4649():
+    """TASKS.csv #4649 — the grid-vs-readings figures and how many readings they are of: a 4 x 4 survey on 100 m nodes with its last
+    station moved off them (350, 350). Blank 60 m leaves that one beside blank nodes; a station ON a node beside a blank node is
+    still compared (it takes nothing from the blank one); 300 m compares all; a blank under the node distance compares none."""
+    xy = [(100.0 * (i % 4), 100.0 * (i // 4)) for i in range(16)]
+    xy[15] = (350.0, 350.0)
+    x = [p[0] for p in xy]; y = [p[1] for p in xy]
+    v = [x[i] / 100 + y[i] / 100 + (i % 2) for i in range(16)]
+    base = {"x": x, "y": y, "z": [100.0] * 16, "value": v, "cell": 100.0, "elevation": 100.0, "region": [0.0, 400.0, 0.0, 400.0], "depth": 120.0}
+    r = eqs({**base, "blank": 60.0}, lambda ev: None)
+    assert (r["grid_n"], r["readings"]) == (15, 16) and r["grid_rms"] < 1e-9, (r["grid_n"], r["grid_rms"])
+    r = eqs({**base, "blank": 300.0}, lambda ev: None)
+    assert r["grid_n"] == 16 and abs(r["grid_rms"] - 0.18868) < 1e-4 and abs(r["grid_max"] - 0.75472) < 1e-4, r
+    # every station between nodes, blanked round them: none can be compared
+    off = {**base, "x": [100.0 * (i % 4) + 50.0 for i in range(16)], "y": [100.0 * (i // 4) + 50.0 for i in range(16)], "blank": 60.0}
+    r = eqs(off, lambda ev: None)
+    assert r["grid_n"] == 0 and r["grid_rms"] is None and r["grid_max"] is None, r
+    print("eqs compared: 15 of 16 at a 60 m blank, 16 of 16 at 300 m, none where every node beside them is blank")
+
+
 def check_eqs_request_draped_4107():
     """TASKS.csv #4107 — the API's own check refused elevation "draped" (the default since #2839), so the pane's default Grid with
     equivalent sources ended in "Equivalent sources need x, y, z, value, cell, elevation and region." eqs() itself took it (above)."""
@@ -195,11 +305,15 @@ def check_eqs_request_draped_4107():
 
 if __name__ == "__main__":
     check_gravred()
+    check_gravred_gaps_4648()
     check_spline_small()
     check_spline()
     check_euler()
+    check_gap_fill_4650()
     check_eqs()
     check_eqs_narrow()
     check_eqs_draped()
+    check_eqs_compared_4649()
+    check_eqs_line_4651()
     check_eqs_request_draped_4107()
     print("ok")

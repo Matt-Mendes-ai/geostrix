@@ -5,7 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { runPfieldsJob } from "../lib/desktop.js";
 import { getProj4Def, reprojectXY } from "../lib/reproject.js";
-import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867
+import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { t as tr } from "../lib/i18n.js";
@@ -60,7 +60,8 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     const out = [];
     const faName = `${survey} — ${tr("free-air anomaly")}`;
     const bName = correction === "topo" ? `${survey} — ${tr("Bouguer anomaly (ρ {d}, terrain)", { d: dens })}` : `${survey} — ${tr("Bouguer anomaly (ρ {d}, plate)", { d: dens })}`;
-    const mk = (vals, name) => withZ.map((r, i) => ({ x: r.x, y: r.y, z: r.z, value: +Number(vals[i]).toFixed(3), _src: name, ...(r.line != null ? { line: r.line } : {}) }));
+    // #4648 — a station off the terrain has no Bouguer value (null): it is left out of that survey
+    const mk = (vals, name) => withZ.flatMap((r, i) => (vals[i] == null ? [] : [{ x: r.x, y: r.y, z: r.z, value: +Number(vals[i]).toFixed(3), _src: name, ...(r.line != null ? { line: r.line } : {}) }]));
     if (input === "observed") out.push(...mk(d.freeAir, faName));
     if (d.bouguer) out.push(...mk(d.bouguer, bName));
     if (!out.length) { setMsg({ ok: false, text: tr("Nothing to add: the readings are already a free-air anomaly and no Bouguer correction was asked for.") }); return; }
@@ -68,14 +69,22 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     if (input === "observed") updateGeophysSurvey(faName, { method: "grav_fa", units: "mGal" });
     if (d.bouguer) updateGeophysSurvey(bName, { method: "grav", units: "mGal" });
     const stat = (a) => { const s = a.slice().sort((x, y) => x - y); return `${s[Math.floor(0.02 * (s.length - 1))].toFixed(1)} … ${s[Math.floor(0.98 * (s.length - 1))].toFixed(1)}`; };
-    setMsg({ ok: true, text: [
-      tr("{n} station(s) reduced in {s} s.", { n: withZ.length.toLocaleString(), s: Math.round((Date.now() - t0) / 1000) }),
+    // #4648 — what the terrain could not give, shown outside the folded note
+    const named = (ix) => stationList(withZ, ix, (r) => pts.indexOf(r) + 1);
+    const warn = [
+      d.offTerrain?.length ? tr("No terrain, no Bouguer: {names}.", { names: named(d.offTerrain) }) : "",
+      d.gapNodes ? tr("{n} terrain gap node(s) filled.", { n: d.gapNodes.toLocaleString() }) : "",
+      d.gapStations?.length ? tr("Fill adds over 0.1 mGal at: {names}.", { names: named(d.gapStations) }) : "",
+    ].filter(Boolean).join(" ");
+    const reduced = input === "observed" ? withZ.length : d.bouguer.filter((v) => v != null).length; // #4648 — off-terrain stations gained nothing
+    setMsg({ ok: true, warn, text: [
+      tr("{n} station(s) reduced in {s} s.", { n: reduced.toLocaleString(),s: Math.round((Date.now() - t0) / 1000) }),
       input === "observed" ? (grs ? tr("Free-air anomaly (observed less GRS67 normal gravity, plus 0.3086 mGal/m × the station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })
         : tr("Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })) : "",
-      d.bouguer ? tr("Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".", { d: dens, how: correction === "topo" ? tr("less the gravity of the terrain's prisms") : tr("less the Bouguer plate"), r: stat(d.bouguer), name: bName }) : "",
-      correction === "topo" && Number.isFinite(d.nearestEdgeM) ? tr("The terrain reaches {near} km past the nearest station ({med} km for half): masses beyond it are left out, so widen the terrain if that is close.", { near: (d.nearestEdgeM / 1000).toFixed(1), med: (d.medianEdgeM / 1000).toFixed(1) }) : "",
+      d.bouguer ? tr("Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".", { d: dens, how: correction === "topo" ? tr("less the gravity of the terrain's prisms") : tr("less the Bouguer plate"), r: stat(d.bouguer.filter((v) => v != null)), name: bName }) : "",
+      correction === "topo" && Number.isFinite(d.nearestEdgeM) ? tr("Terrain reaches {near} km past the nearest station ({med} km for half); widen it if close.", { near: (d.nearestEdgeM / 1000).toFixed(1), med: (d.medianEdgeM / 1000).toFixed(1) }) : "",
       pts.length > withZ.length ? tr("{n} reading(s) with no elevation were left out.", { n: (pts.length - withZ.length).toLocaleString() }) : "",
-      tr("Heights are the readings' elevations (above sea level): with heights above the ellipsoid the free-air result is the gravity disturbance instead."),
+      tr("Heights are above sea level; ellipsoid heights give the gravity disturbance."),
     ].filter(Boolean).join(" ") });
   };
   return (
@@ -106,6 +115,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
         : <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><span style={{ ...note, marginTop: 0, flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
       {msg && (msg.ok ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
         : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}
+      {msg?.warn && <div role="status" style={{ ...note, color: "var(--color-warn-text)" }}>{msg.warn}</div>}
     </div>
   );
 }

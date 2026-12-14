@@ -25,8 +25,8 @@ test("the source depth follows the station spacing (or the cell, if larger)", ()
 });
 
 test("the message says how far the grid is from the readings themselves", () => {
-  assert.match(box, /tr\("The grid is within \{rms\} \{units\} RMS of the readings themselves \(worst \{max\}\), its nodes interpolated to their positions\."/);
+  assert.match(box, /tr\("The grid at \{k\} of \{n\} readings: \{rms\} \{units\} RMS, worst \{max\}\."/); // #4649: the number compared
   assert.match(py, /draped = req\.get\("elevation"\) == "draped"/);
-  assert.match(py, /RegularGridInterpolator\(\(n\[:, 0\], e\[0, :\]\), pred, bounds_error=False, fill_value=np\.nan\)/);
+  assert.match(py, /at = _bilinear\(e\[0, :\], n\[:, 0\], pred, x, y\)/);
   assert.match(py, /"grid_rms": grid_rms, "grid_max": grid_max, "grid_n": grid_n,/);
 });

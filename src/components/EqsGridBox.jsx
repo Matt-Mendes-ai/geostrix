@@ -6,6 +6,7 @@ import { runPfieldsJob } from "../lib/desktop.js";
 import { rasterFromGrid } from "../lib/raster.js";
 import { suggestSampleGrid } from "../lib/sampleGrid.js";
 import { snappedNodeRegion } from "../lib/idw.js"; // TASKS.csv #2872
+import { planWidth } from "../lib/planWidth.js"; // TASKS.csv #4651
 import { b64ToF32 } from "../lib/inversion.js";
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { cloudShape } from "../lib/cloudShape.js"; // TASKS.csv #3321 — a 3D cloud is not a field measured on one surface
@@ -51,6 +52,13 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
     const z0 = Number(flatZ);
     if (noZ && !(flatZ !== "" && Number.isFinite(z0))) { setMsg({ info: false, text: tr("{n} of the readings have no elevation: enter the height they were all taken at.", { n: (pts.length - withZ).toLocaleString() }) }); return; }
     if (!draped && !Number.isFinite(elevM)) { setMsg({ info: false, text: tr("Enter the elevation to grid at.") }); return; }
+    // #4651 — readings along one line have no surface to follow: at one height, the level grid there is offered
+    if (draped && planWidth(pts) < cellM) {
+      const zMin = pts.reduce((m, r) => Math.min(m, r.z), Infinity);
+      setMsg(zMax - zMin <= 0.5 ? { info: false, text: tr("Readings on one line: no surface."), level: +zMedian.toFixed(1) }
+        : { info: false, text: tr("One line cannot define a surface: enter an elevation.") });
+      return;
+    }
     let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
     for (const p of pts) { if (p.x < xmin) xmin = p.x; if (p.x > xmax) xmax = p.x; if (p.y < ymin) ymin = p.y; if (p.y > ymax) ymax = p.y; }
     [xmin, xmax, ymin, ymax] = snappedNodeRegion({ xmin, xmax, ymin, ymax }, cellM); // #2872 — nodes on multiples of the cell, the spacing as typed
@@ -75,12 +83,15 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
       // collars' median RL (331 m under a grid at 340 m; ~200 m off on an underground project), as the IDW route since #2239
       const drawAt = Number.isFinite(elevM) ? elevM : draped && Number.isFinite(zMedian) ? zMedian : defaultElevation; // #2839: a draped grid at the readings' median
       const raster = rasterFromGrid({ name, values: b64ToF32(d.values), nx: d.nx, ny: d.ny, x0: d.x0, yTop: d.yTop, dx: d.dx, dy: d.dy, elevation: drawAt,
-        extra: { levelM: Number.isFinite(elevM) ? elevM : null /* #2553: the level Euler hangs its depths from */, surveyMethod: method || undefined, units: units || undefined /* #2639 — as the IDW grid keeps them (#2557) */, filter: { kind: "equivalent-sources", label: "Equivalent sources (Harmonica)", params: { elevationM: draped ? "the readings' surface" : elevM, cellM, blankM: Math.round(blankM), sourceDepthM: d.depth, readings: d.readings, gradientBoosted: d.gradient_boosted, rmsMisfit: d.rms_misfit, gridVsReadingsRms: d.grid_rms /* #2839 */, readingsElevation: noZ ? `all at ${z0} m (entered)` : "their own" }, sourceRaster: survey, method: "harmonica.EquivalentSources (EquivalentSourcesGB above 5,000 readings), block size = cell, sources 1.2 x the cell below the readings unless entered, default damping, predicted at one elevation; nodes beyond the blanking distance of every reading left empty (python-sidecar/app/geophys/pfields.py)", at: new Date().toISOString() } } });
+        extra: { levelM: Number.isFinite(elevM) ? elevM : null /* #2553: the level Euler hangs its depths from */, surveyMethod: method || undefined, units: units || undefined /* #2639 — as the IDW grid keeps them (#2557) */, filter: { kind: "equivalent-sources", label: "Equivalent sources (Harmonica)", params: { elevationM: draped ? "the readings' surface" : elevM, cellM, blankM: Math.round(blankM), sourceDepthM: d.depth, readings: d.readings, gradientBoosted: d.gradient_boosted, rmsMisfit: d.rms_misfit, gridVsReadingsRms: d.grid_rms /* #2839 */, gridVsReadingsN: d.grid_n /* #4649 */,readingsElevation: noZ ? `all at ${z0} m (entered)` : "their own" }, sourceRaster: survey, method: "harmonica.EquivalentSources (EquivalentSourcesGB above 5,000 readings), block size = cell, sources 1.2 x the cell below the readings unless entered, default damping, predicted at one elevation; nodes beyond the blanking distance of every reading left empty (python-sidecar/app/geophys/pfields.py)", at: new Date().toISOString() } } });
       addRaster({ ...raster, provenance: { tool: "Equivalent sources gridding", survey, readings: d.readings, cellM, elevationM: elevM, sourceDepthM: d.depth, blankingM: Math.round(blankM), drawnAtM: drawAt } }); // #2392
       const pct = d.data_std > 0 ? (100 * d.rms_misfit) / d.data_std : 0;
       // #2839 — and how far the GRID is from the readings themselves (its nodes interpolated to them), which a continuation shows
       const spacedOff = [d.dx, d.dy].some((v) => Number.isFinite(v) && Math.abs(v - cellM) > 1e-6 * cellM) ? " " + tr("The nodes are {dx} × {dy} m apart, not the {cell} m asked for.", { dx: +Number(d.dx).toPrecision(7), dy: +Number(d.dy).toPrecision(7), cell: cellM }) : ""; // #2872
-      const gridFit = d.grid_rms != null ? " " + tr("The grid is within {rms} {units} RMS of the readings themselves (worst {max}), its nodes interpolated to their positions.", { rms: d.grid_rms.toPrecision(3), max: d.grid_max.toPrecision(3), units }) : "";
+      // #4649 — how many readings the grid was compared at (one beside a blank node is not), with both figures
+      const gridFit = d.grid_rms != null ? " " + tr("The grid at {k} of {n} readings: {rms} {units} RMS, worst {max}.", { k: d.grid_n.toLocaleString(), n: d.readings.toLocaleString(), rms: d.grid_rms.toPrecision(3), max: d.grid_max.toPrecision(3), units })
+        + (d.grid_n < d.readings ? " " + tr("The rest sit beside blank nodes.") : "")
+        : " " + tr("Grid unchecked: blank nodes beside every reading.");
       const where = draped ? " " + tr("Drawn flat at {z} m, the readings' median elevation; the field was computed on their surface ({lo} to {hi} m).", { z: Math.round(drawAt).toLocaleString(), lo: Math.round(d.surface?.[0]), hi: Math.round(d.surface?.[1]) }) : tr(" Drawn flat at {z} m, the elevation the field was computed at.", { z: Math.round(drawAt).toLocaleString() });
       const vars = { name, s: ((Date.now() - t0) / 1000).toFixed(1), n: d.readings.toLocaleString(), nx: d.nx, ny: d.ny, elev: elevM, depth: d.depth, cell: cellM, rms: d.rms_misfit.toPrecision(3), units, pct: pct.toFixed(1), within: d.within_block_rms.toPrecision(3), v: d.gradient_boosted ? tr("; solved in overlapping windows (gradient-boosted), as for any survey over 5,000 readings") : "" };
       setMsg({ info: true, text: (draped ? tr("Added \"{name}\" in {s} s: {n} readings, {nx} × {ny} nodes on their surface, sources {depth} m below. Fits {cell} m block means to {rms} {units} RMS ({pct} % of the spread){v}; within a block, readings vary {within} {units}.", vars) : tr("Added \"{name}\" in {s} s: {n} readings, {nx} × {ny} nodes at {elev} m, sources {depth} m below. Fits {cell} m block means to {rms} {units} RMS ({pct} % of the spread){v}; within a block, readings vary {within} {units}.", vars)) + gridFit + spacedOff + where
@@ -97,7 +108,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
   );
   return (
     <div style={{ marginTop: 6, padding: "7px 8px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", fontSize: "var(--font-size-sm)" }}>
-      {!method && <div style={{ ...note, marginTop: 0, marginBottom: 6 }}>{tr("This survey has no method: equivalent sources assume it is a magnetic or gravity field measured on or above the ground.")}</div>}{/* #3321 */}
+      {!method && <div style={{ ...note, marginTop: 0, marginBottom: 6 }}>{tr("This survey has no method: equivalent sources assume a magnetic or gravity field.")}</div>}{/* #3321 */}
       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 6px", alignItems: "center" }}>
         <span>{tr("Cell (m)")}</span><NumberInput allowEmpty min={0} value={cell} placeholder={String(cellM)} aria-label={tr("Equivalent-source cell size")} onChange={(v) => setCell((v == null ? "" : String(v)))} style={numInput} />
         <span>{tr("Grid at elevation (m)")}</span><NumberInput allowEmpty value={elev} placeholder={draped ? tr("the readings' surface") : Number.isFinite(elevM) ? String(elevM) : ""} aria-label={tr("Elevation to grid at")} onChange={(v) => setElev((v == null ? "" : String(v)))} style={numInput} />
@@ -106,8 +117,8 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
         <span>{tr("Blank beyond (m)")}</span><NumberInput allowEmpty min={0} value={blank} placeholder={String(sug?.blankM ?? 3 * cellM)} aria-label={tr("Equivalent-source blanking distance")} onChange={(v) => setBlank((v == null ? "" : String(v)))} style={numInput} />
       </div>
       {/* #4089 — the caution (no elevations) stays seen; the standing note on the grid's elevation is behind More */}
-      {noZ ? <div style={note}>{tr("{n} of the readings have no elevation, so all are taken at one height and the grid is a continuation from it.", { n: (pts.length - withZ).toLocaleString() })}</div>
-        : <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("Blank: the grid follows the readings' surface. An elevation gives a level grid; above the highest reading ({z} m) it is smoother, showing deeper sources.", { z: Number.isFinite(zMax) ? Math.ceil(zMax) : "?" })}</MoreFold>}
+      {noZ ? <div style={note}>{tr("{n} reading(s) have no elevation: all are taken at one height.", { n: (pts.length - withZ).toLocaleString() })}</div>
+        : <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("Blank: the grid follows the readings' surface. A level above {z} m is smoother.", { z: Number.isFinite(zMax) ? Math.ceil(zMax) : "?" })}</MoreFold>}
       {busy ? (
         <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}><span style={{ flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>
       ) : (
@@ -115,6 +126,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
       )}
       {msg && (msg.info ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
         : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}
+      {msg?.level != null && <button className="gs-btn" type="button" style={{ marginTop: 4 }} onClick={() => { setElev(String(msg.level)); setMsg(null); }}>{tr("Use {z} m", { z: msg.level })}</button>}
     </div>
   );
 }

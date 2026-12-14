@@ -55,14 +55,16 @@ def _grid(req):
 
 
 def _filled(da):
-    """No-data filled by the nearest valid node (FFT derivatives need a complete grid); the mean removed."""
+    """No-data filled by the nearest valid node (FFT derivatives need a complete grid); the mean removed. Nearest in metres
+    (TASKS.csv #4650: counted in cells, a 10 x 100 m grid took a value 100 m away over one 20 m away)."""
     from scipy.ndimage import distance_transform_edt
     v = da.values
     bad = ~np.isfinite(v)
     if bad.all():
         raise ValueError("The grid has no values.")
     if bad.any():
-        idx = distance_transform_edt(bad, return_distances=False, return_indices=True)
+        step = [abs(float(da[d][1] - da[d][0])) if da.sizes[d] > 1 else 1.0 for d in da.dims]  # in the array's axis order
+        idx = distance_transform_edt(bad, sampling=step, return_distances=False, return_indices=True)
         v = v[tuple(idx)]
     out = da.copy(data=v - np.nanmean(v))
     return out, bad
@@ -152,6 +154,35 @@ def euler(req, progress):
             "windows": len(starts_j) * len(range(0, max(1, nx - wi + 1), si_))}
 
 
+def _bilinear(xs, ys, grid, x, y):
+    """The grid's value at each point, bilinearly from the four nodes around it; NaN outside the nodes, or where a node that carries
+    weight is blank. TASKS.csv #4649: a point on a node or an edge takes nothing from the blank node beside it (scipy's interpolator
+    multiplies that NaN by 0 and drops the point)."""
+    def along(a, q):
+        if a.size == 1:
+            return np.zeros(q.size, int), np.zeros(q.size, int), np.zeros(q.size), np.abs(q - a[0]) <= 1e-6
+        step = a[1] - a[0]
+        f = (q - a[0]) / step
+        f = np.where(np.abs(f - np.round(f)) < 1e-6, np.round(f), f)
+        i = np.clip(np.floor(f).astype(int), 0, a.size - 2)
+        return i, i + 1, f - i, (f >= 0) & (f <= a.size - 1)
+    i0, i1, tx, inx = along(xs, x)
+    j0, j1, ty, iny = along(ys, y)
+    out = np.zeros(x.size)
+    for j, wy in ((j0, 1 - ty), (j1, ty)):
+        for i, wx in ((i0, 1 - tx), (i1, tx)):
+            w = wx * wy
+            out = out + np.where(w > 0, grid[j, i] * w, 0.0)
+    return np.where(inx & iny, out, np.nan)
+
+
+def _plan_width(x, y):
+    """How wide the readings are across their long axis, in metres (0 on a straight line)."""
+    c = np.column_stack([x - x.mean(), y - y.mean()])
+    across = c @ np.linalg.eigh(c.T @ c)[1][:, 0]  # the minor axis
+    return float(across.max() - across.min())
+
+
 def eqs(req, progress):
     load_s = _engine(progress)  # #2955
     import harmonica as hm
@@ -170,7 +201,11 @@ def eqs(req, progress):
     # continued up to its highest station (Matagami: 370 m against a median of 270 m, 0.74 mGal off the stations)
     draped = req.get("elevation") == "draped"
     elev = None if draped else float(req["elevation"])
-    blank = float(req.get("blank") or 3 * spacing)
+    # TASKS.csv #4651 — a surface through the readings' heights needs them to cover an area: a straight line ended in a QhullError, and
+    # a near-straight one would take its off-line heights from nowhere. A level grid needs no surface.
+    if draped and _plan_width(x, y) < spacing:
+        raise ValueError("The readings lie along one line, so they cannot define a surface: enter an elevation.")
+    blank =float(req.get("blank") or 3 * spacing)
     region = [float(r) for r in req["region"]]  # w, e, s, n of the node centres
     mean = float(np.mean(v))
     damping = req.get("damping")
@@ -222,8 +257,7 @@ def eqs(req, progress):
     within = float(np.sqrt(np.mean((v - bv[inv]) ** 2)))
     # #2839 — the GRID against the readings themselves (not their block means): the grid's nodes interpolated bilinearly to each reading
     # inside the node area, so a continuation away from the readings and the cell size both show in the message
-    from scipy.interpolate import RegularGridInterpolator
-    at = RegularGridInterpolator((n[:, 0], e[0, :]), pred, bounds_error=False, fill_value=np.nan)(np.column_stack([y, x]))
+    at = _bilinear(e[0, :], n[:, 0], pred, x, y)
     use = np.isfinite(at)
     grid_rms = float(np.sqrt(np.mean((v[use] - at[use]) ** 2))) if use.any() else None
     grid_max = float(np.max(np.abs(v[use] - at[use]))) if use.any() else None
@@ -246,7 +280,36 @@ def eqs(req, progress):
 # correction "topo": the gravity of every terrain node as a prism from sea level to the ground (Harmonica prism_layer, as its
 # topographic-correction tutorial), rock rho above sea level, water against rock below: a complete Bouguer anomaly over the
 # terrain's extent, and a station near its edge misses the masses beyond it (the nearest edge is returned).
+# TASKS.csv #4648 — a terrain node with no elevation was taken as ground at 0 m (one missing node under a station: 5.74 mGal for
+# 10.27). The missing nodes reached from the grid's edge are outside the coverage (no prism, like the ground past the edge; a
+# station on them gets no Bouguer value); the ones enclosed by ground are gaps, filled from the nodes around them, and the
+# stations whose correction rests on the fill are named.
 GRAVRED_MAX_PAIRS = 3e9  # stations x prisms
+GRAVRED_GAP_MGAL = 0.1  # a station with more than this of its correction from filled ground is named
+
+
+def _terrain_coverage(topo, easting, northing):
+    """(elevations with the enclosed gaps filled and 0 outside the coverage, the outside nodes, the gap nodes); south row first."""
+    from scipy.ndimage import binary_dilation, label
+    v = topo.values
+    bad = ~np.isfinite(v)
+    if bad.all():
+        raise ValueError("The terrain has no elevations.")
+    lab, _ = label(bad)
+    rim = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    outer = bad & np.isin(lab, rim[rim > 0])
+    inner = bad & ~outer
+    out = np.where(bad, 0.0, v)
+    if inner.any():
+        from scipy.interpolate import griddata
+        E, N = np.meshgrid(easting, northing)
+        ring = binary_dilation(inner) & ~bad
+        pts, at = np.column_stack([E[ring], N[ring]]), np.column_stack([E[inner], N[inner]])
+        fill = griddata(pts, v[ring], at, method="linear")
+        if not np.isfinite(fill).all():
+            fill = np.where(np.isfinite(fill), fill, griddata(pts, v[ring], at, method="nearest"))
+        out[inner] = fill
+    return out, outer, inner
 
 
 def gravred(req, progress):
@@ -276,18 +339,42 @@ def gravred(req, progress):
         npr = topo.size
         if n * npr > GRAVRED_MAX_PAIRS:
             raise ValueError(f"{n:,} stations x {npr:,} terrain nodes is too much to compute here: use a coarser terrain (Terrain detail) or fewer stations.")
-        tv = np.where(np.isfinite(topo.values), topo.values, 0.0)
+        tv, outer, inner = _terrain_coverage(topo, easting, northing)  # #4648
         topo = topo.copy(data=tv)
         dens = np.where(tv >= 0, density, 1040.0 - density)
+        e = np.asarray(req["easting"], float); nn = np.asarray(req["northing"], float)
+        dx, dy = easting[1] - easting[0] if easting.size > 1 else 1.0, northing[1] - northing[0] if northing.size > 1 else 1.0
+        i = np.floor((e - easting[0]) / dx + 0.5).astype(int); j = np.floor((nn - northing[0]) / dy + 0.5).astype(int)
+        on = (i >= 0) & (i < easting.size) & (j >= 0) & (j < northing.size)
+        on[on] = ~outer[j[on], i[on]]
+        if not on.any():
+            raise ValueError("No station is on the terrain.")
         progress({"stage": "topography", "message": f"Gravity of the terrain ({npr:,} prisms) at {n:,} stations…"})
         layer = hm.prism_layer((easting, northing), surface=topo, reference=0, properties={"density": dens})
-        e = np.asarray(req["easting"], float); nn = np.asarray(req["northing"], float)
-        gt = layer.prism_layer.gravity((e, nn, h), field="g_z", progressbar=False)
-        out["correctionMgal"] = np.asarray(gt).tolist()
-        out["bouguer"] = (fa - gt).tolist()
-        # how close a station is to the end of the terrain: the masses beyond it are not in the correction
+        gt = np.full(n, np.nan)
+        gt[on] = layer.prism_layer.gravity((e[on], nn[on], h[on]), field="g_z", progressbar=False)
+        said = lambda a: [float(q) if np.isfinite(q) else None for q in a]
+        out["correctionMgal"] = said(gt)
+        out["bouguer"] = said(fa - gt)
+        out["offTerrain"] = np.flatnonzero(~on).tolist()
+        out["gapNodes"] = int(inner.sum())
+        out["gapStations"], out["gapMaxMgal"] = [], 0.0
+        E, N = np.meshgrid(easting, northing)
+        if inner.any():
+            # the part of each correction that comes from the filled ground: those nodes' prisms alone
+            top = tv[inner]
+            prisms = np.column_stack([E[inner] - dx / 2, E[inner] + dx / 2, N[inner] - dy / 2, N[inner] + dy / 2, np.minimum(top, 0), np.maximum(top, 0)])
+            part = np.abs(np.asarray(hm.prism_gravity((e[on], nn[on], h[on]), prisms, dens[inner], field="g_z")))
+            out["gapStations"] = np.flatnonzero(on)[part >= GRAVRED_GAP_MGAL].tolist()
+            out["gapMaxMgal"] = float(part.max())
+        # how close a station is to the end of the terrain (its rectangle, or nodes outside the coverage): the masses beyond it are
+        # not in the correction
         x0, x1, y0, y1 = easting.min(), easting.max(), northing.min(), northing.max()
-        edge = np.minimum.reduce([e - x0, x1 - e, nn - y0, y1 - nn])
+        edge = np.minimum.reduce([e[on] - x0, x1 - e[on], nn[on] - y0, y1 - nn[on]])
+        if outer.any():
+            from scipy.spatial import cKDTree
+            edge = np.minimum(edge, cKDTree(np.column_stack([E[outer], N[outer]])).query(np.column_stack([e[on], nn[on]]))[0])
+        edge = np.maximum(edge, 0.0)
         out["nearestEdgeM"] = float(np.min(edge)); out["medianEdgeM"] = float(np.median(edge))
     out["density"] = density
     progress({"stage": "done", "message": "Done."})
