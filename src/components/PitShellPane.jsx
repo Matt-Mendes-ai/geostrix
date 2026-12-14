@@ -273,6 +273,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           : r.failed === "by-grid" || r.failed === "pen-grid" || r.failed === "also-grid" ? tr("\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.", { by: (r.failed === "by-grid" ? byModel : (r.failed === "pen-grid" ? penRows.map(penModelOf) : alsoChosen)[r.which])?.name || "?", model: model.name } /* #4879 */) // #1917
           : r.failed === "by-units" ? tr("The by-product model's grade unit cannot be priced.")
           : r.failed === "also-units" ? tr("The grade unit of \"{m}\" cannot be priced: clear its price to report it only.", { m: alsoChosen[r.which]?.name || "" }) /* #3311 */
+          : r.failed === "slope" ? tr("The pit run failed: {v}", { v: `${r.slopeDeg}°, ${+r.cell[0].toFixed(1)} × ${+r.cell[1].toFixed(1)} m` }) // #4884: no wall pattern on these blocks
           : tr("The block model has no blocks with values."));
         return;
       }
@@ -413,7 +414,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           {(res.slopeDeg > 65 || (res.maxDepth > 500 && !pitWideForDepth(res))) && <div style={warn}>{/* #3315 — not for a pit wide for its depth: a bulk porphyry's pit does go past 500 m */}{tr("Steeper than 65° overall or deeper than 500 m is beyond most open pits: treat it as a sign the body is an underground question.")}</div>}
           {res.oreAboveGroundBlocks > 0 && <div style={warn}>{tr("{t} t in {n} ore-grade block(s) sit wholly above the ground and were left out: the estimate was not clipped to the ground (3D Modelling › Estimation, \"Only blocks below the ground\").", { t: big(res.oreAboveGroundT), n: res.oreAboveGroundBlocks })}</div>}{/* #1616 */}
           {res.touchesBase && <div style={warn}>{tr("The pit reaches the bottom of the block model: it may go deeper if the body does.")}</div>}
-          {res.touchesEdge && <div style={warn}>{tr("The pit reaches the edge of the grid, so it was cut off there.")}</div>}
+          {res.touchesEdge && <div style={warn}>{tr("The pit is cut off at the edge of the grid.")}</div>}
           {res.barrenShare > 0.02 && (res.outside?.samples > 0
             ? <div style={warn}>{tr("{p} % of the rock in this pit is outside the block model and counted as barren, and it is drilled: {n} sample(s) ({m} m) in {h} hole(s) lie there, {om} m in {oh} hole(s) at or above the cut-off{list}. Estimate a model that covers the pit before reading its waste and margin.", { p: Math.round(res.barrenShare * 100), n: res.outside.samples.toLocaleString(), m: Math.round(res.outside.metres).toLocaleString(), h: res.outside.holes, om: Math.round(res.outside.oreMetres).toLocaleString(), oh: res.outside.oreHoles, list: res.outside.holeIds.length ? ` (${res.outside.holeIds.slice(0, 3).join(", ")}${res.outside.holeIds.length > 3 ? ", …" : ""})` : "" })}</div>
             : <div style={warn}>{tr("{p} % of the rock in this pit is outside the block model and counted as barren: undrilled rock could hold ore or need a different cost.", { p: Math.round(res.barrenShare * 100) })}</div>)}{/* #2593 — drilled, assayed rock is not 'undrilled' */}

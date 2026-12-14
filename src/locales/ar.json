@@ -8103,7 +8103,7 @@
   "Grid cell": "خلية الشبكة",
   "Solved in": "حُلّ في",
   "The pit reaches the bottom of the block model: it may go deeper if the body does.": "تصل الحفرة إلى قاع نموذج الكتل: قد تتعمق إن تعمق الجسم.",
-  "The pit reaches the edge of the grid, so it was cut off there.": "تصل الحفرة إلى حافة الشبكة، فقُطعت هناك.",
+  "The pit is cut off at the edge of the grid.": "الحفرة مقطوعة عند حافة الشبكة.",
   "{p} % of the rock in this pit is outside the block model and counted as barren: undrilled rock could hold ore or need a different cost.": "{p} % من صخر هذه الحفرة خارج نموذج الكتل ويُحتسب عقيمًا: قد يحوي الصخر غير المحفور خامًا أو يتطلب تكلفة أخرى.",
   "The terrain does not cover {p} % of the grid; the top of the block model stands in there.": "لا تغطي التضاريس {p} % من الشبكة؛ ويحل محلها هناك أعلى نموذج الكتل.",
   "Conceptual, from your inputs and this block model. It is not a Mineral Reserve or Resource, and the margin is not a value of the project.": "تصوري، من مدخلاتك ونموذج الكتل هذا. ليس احتياطيًا أو موردًا معدنيًا، والهامش ليس قيمة للمشروع.",

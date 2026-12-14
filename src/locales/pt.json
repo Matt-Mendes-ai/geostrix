@@ -8103,7 +8103,7 @@
   "Grid cell": "Célula da grade",
   "Solved in": "Resolvido em",
   "The pit reaches the bottom of the block model: it may go deeper if the body does.": "A cava chega ao fundo do modelo de blocos: pode ser mais profunda se o corpo for.",
-  "The pit reaches the edge of the grid, so it was cut off there.": "A cava chega à borda da grade, então foi cortada ali.",
+  "The pit is cut off at the edge of the grid.": "A cava está cortada na borda da grade.",
   "{p} % of the rock in this pit is outside the block model and counted as barren: undrilled rock could hold ore or need a different cost.": "{p} % da rocha desta cava está fora do modelo de blocos e é contada como estéril: rocha não sondada pode ter minério ou exigir outro custo.",
   "The terrain does not cover {p} % of the grid; the top of the block model stands in there.": "O terreno não cobre {p} % da grade; ali se usa o topo do modelo de blocos.",
   "Conceptual, from your inputs and this block model. It is not a Mineral Reserve or Resource, and the margin is not a value of the project.": "Conceitual, a partir dos seus dados e deste modelo de blocos. Não é Reserva nem Recurso Mineral, e a margem não é um valor do projeto.",

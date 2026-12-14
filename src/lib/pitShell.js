@@ -362,7 +362,7 @@ function chooseArcs(dx, dy, dz, slopeDeg, sectorSlopes) {
   }
   let best = null;
   const Lmax = arcLevelsFor(dx, dy, dz, Math.min(89, slopeDeg + 20)); // #2985
-  for (let d = 0; d <= 20 && slopeDeg + d < 89; d += 0.5) for (let L = 1; L <= Lmax; L++) {
+  for (let d = 0; d === 0 || (d <= 20 && slopeDeg + d < 89); d += 0.5) /* d 0 always: #4884 */ for (let L = 1; L <= Lmax; L++) {
     const a = precedenceArcs(dx, dy, dz, slopeDeg + d, L);
     if (a.length > MAX_ARCS) break;
     const w = coneWalls(a, dx, dy, dz);
@@ -370,6 +370,9 @@ function chooseArcs(dx, dy, dz, slopeDeg, sectorSlopes) {
   }
   return best ? best.a : null;
 }
+// TASKS.csv #4884 (Codex audit 25, GS-236) — the first typed slope no pattern of MAX_ARCS arcs can be drawn for on these blocks (tall, narrow
+// ones), or null: the solve would have thrown
+const slopeWithoutPattern = (g, inp) => [[inp.slopeDeg, inp.sectorSlopes], ...(inp.upperSlope?.slopeDeg > 0 && inp.upperSlope.slopeDeg < 90 ? [[inp.upperSlope.slopeDeg, null]] : [])].find(([s, sectors]) => !precedenceArcs(g.dx, g.dy, g.dz, s, null, sectors))?.[0] ?? null;
 export function precedenceArcs(dx, dy, dz, slopeDeg, maxLevels = null, sectorSlopes = null) {
   if (maxLevels == null) {
     const key = JSON.stringify([dx, dy, dz, slopeDeg, sectorSlopes || null]);
@@ -797,6 +800,8 @@ export function runPitShell(inputs, { groundAt = null, collars = null, survey = 
   const grid = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: groundAt || fromCollars || fromModel });
   if (!grid) return { failed: "no-cells" };
   if (grid.empty) return { empty: true, cutoff: economics.cutoff, cell: [] };
+  const flat = slopeWithoutPattern(grid, inputs);
+  if (flat != null) return { failed: "slope", slopeDeg: flat, cell: [grid.dx, grid.dz] };
   const groundSource = groundAt ? "terrain" : fromCollars ? "collars" : "model top";
   const solve = solvePit(grid, inputs.slopeDeg, { onProgress, sectorSlopes: inputs.sectorSlopes, upper: inputs.upperSlope || null /* #2439 */ }); // #1881
   const summary = pitSummary(grid, solve.mined);
@@ -841,6 +846,8 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   const top = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics: eco(topRf), miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground });
   if (!top) return { failed: "no-cells" };
   if (top.empty) return { empty: true, cutoff: base.cutoff };
+  const flat = slopeWithoutPattern(top, inputs);
+  if (flat != null) return { failed: "slope", slopeDeg: flat, cell: [top.dx, top.dz] };
   const fixed = { nx: top.nx, ny: top.ny, nz: top.nz, x0: top.x0, y0: top.y0, z0: top.z0, dx: top.dx, dy: top.dy, dz: top.dz, ground: top.ground, topAssumed: top.topAssumed, coarsened: top.coarsened };
   // every shell is reported and valued on the ENTERED price's grid: its ore / waste decisions and cash per cell (#1609)
   const baseGrid = topRf === 1 ? top : buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: base, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground, fixed });

@@ -8103,7 +8103,7 @@
   "Grid cell": "Cellule de la grille",
   "Solved in": "Résolu en",
   "The pit reaches the bottom of the block model: it may go deeper if the body does.": "La fosse atteint le bas du modèle de blocs : elle pourrait être plus profonde si le corps l'est.",
-  "The pit reaches the edge of the grid, so it was cut off there.": "La fosse atteint le bord de la grille : elle y est coupée.",
+  "The pit is cut off at the edge of the grid.": "La fosse est coupée au bord de la grille.",
   "{p} % of the rock in this pit is outside the block model and counted as barren: undrilled rock could hold ore or need a different cost.": "{p} % de la roche de cette fosse est hors du modèle de blocs et comptée comme stérile : la roche non sondée pourrait contenir du minerai ou coûter autrement.",
   "The terrain does not cover {p} % of the grid; the top of the block model stands in there.": "Le terrain ne couvre pas {p} % de la grille; le haut du modèle de blocs y sert de surface.",
   "Conceptual, from your inputs and this block model. It is not a Mineral Reserve or Resource, and the margin is not a value of the project.": "Conceptuel, d'après vos données et ce modèle de blocs. Ce n'est ni une Réserve ni une Ressource minérale, et la marge n'est pas une valeur du projet.",
