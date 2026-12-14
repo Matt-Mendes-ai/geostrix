@@ -117,9 +117,11 @@ export function parseEdi(text, name = "file.edi") {
   // Units: the file's own apparent resistivity decides when it has one; else a note in >INFO; else the SEG default
   const warnings = [];
   let units = "field", unitsFrom = "standard";
-  const probe = ["xy", "yx"].find((c) => z[c] && fileRho[c]);
+  // TASKS.csv #4952 — only a component with usable pairs can choose: an empty or zero RHO block turned declared SI into field units
+  const ratios = (c, fn) => freqs.map((f, i) => Math.log10(fileRho[c][i] / fn(z[c].re[i], z[c].im[i], f))).filter(Number.isFinite);
+  const probe = ["xy", "yx"].find((c) => z[c] && fileRho[c] && ratios(c, rhoSI).length);
   if (probe) {
-    const misfit = (fn) => Math.abs(median(freqs.map((f, i) => Math.log10(fileRho[probe][i] / fn(z[probe].re[i], z[probe].im[i], f)))));
+    const misfit = (fn) => Math.abs(median(ratios(probe, fn)));
     const mSI = misfit(rhoSI), mField = misfit(rhoField);
     units = mSI <= mField ? "SI" : "field";
     unitsFrom = "rho";
