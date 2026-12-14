@@ -19,6 +19,7 @@ import { hillshadeRGBA } from "../lib/hillshade.js"; // TASKS.csv #2990 — the 
 import { decodeNoDataMask } from "../lib/demFill.js"; // TASKS.csv #2990
 import { drawMapLayer, mapStyleSignature, mapTextureSize } from "../lib/mapLayers.js";
 import { keyedCanvas } from "../lib/rasterKey.js";
+import { createPlanImageCache, planRasterFrame, loadPlanImage, inView } from "../lib/planImageCache.js"; // TASKS.csv #4660
 import { planDataExtent, planFarLayers } from "../lib/mapsPlan.js"; // planFarLayers: TASKS.csv #2125
 import { figureSamples, colourFromStops } from "../lib/sampleGrid.js"; // TASKS.csv #1622
 import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, readBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
@@ -46,20 +47,12 @@ import { graticule, graticuleLabel } from "../lib/planGraticule.js"; // TASKS.cs
 import { useFenceBoxOnPlan } from "./MapsFenceBox.jsx"; // TASKS.csv #4004 — the fence series' box, drawn and edited here too
 import { perHoleValuesOf, perHoleFigureAtIntercepts } from "../lib/holeValueGrid.js"; // TASKS.csv #2658; perHoleValuesOf: #2991 (a coded log's values too)
 
-const imageCache = new Map(); // dataUrl (+ key colour) -> { img, ready }
-function cachedImage(url, keyColour, onReady) {
-  const k = keyColour ? `${keyColour}|${url}` : url;
-  let e = imageCache.get(k);
-  if (!e) {
-    e = { img: null, ready: false };
-    imageCache.set(k, e);
-    const im = new Image();
-    im.onload = () => { e.img = keyColour ? keyedCanvas(im, keyColour) : im; e.ready = true; onReady(); };
-    im.src = url;
-    if (imageCache.size > 64) imageCache.delete(imageCache.keys().next().value);
-  }
-  return e.ready ? e.img : null;
-}
+// TASKS.csv #4660 (GS-38) — the decoded raster pictures: culled to the view, kept through the frame that draws them, evicted by a memory
+// budget, staged when the visible ones alone exceed it (lib/planImageCache.js). The old 64-entry map evicted the next picture needed
+// once 65 were visible, and the plan reloaded them on every redraw without ever drawing one.
+const planImages = createPlanImageCache({ load: (url, keyColour, done, fail) => loadPlanImage(url, keyColour, done, fail, keyedCanvas) });
+const listIds = new WeakMap(); let listSeq = 0; // the staging canvas is kept while the same rasters array is drawn in the same view
+const listId = (a) => { let id = listIds.get(a); if (!id) { id = ++listSeq; listIds.set(a, id); } return id; };
 
 function hillshadeCanvas(t) {
   const c = document.createElement("canvas");
@@ -95,7 +88,7 @@ const surveyHoverText = (h, meta) => (h ? `  ·  ${h.name}${h.line ? ` ${h.line}
 const readoutNumber = (v) => v.toLocaleString(undefined, { maximumSignificantDigits: Math.min(10, Math.max(4, Math.floor(Math.log10(Math.abs(v) || 1)) + 2)) });
 const cursorValueText = (rasters, c) => { const t = topRasterValueAt(rasters, c.x, c.y); return t ? `  ·  ${t.name.length > 28 ? `…${t.name.slice(-27)}` : t.name}: ${readoutNumber(t.value)}${t.unit ? ` ${t.unit}` : ""}` : ""; };
 export default function MapsPlanView() {
-  const { voxelModels = [], generatedSurfaces = [], rasters = [], terrain, mapLayers = [], boundaries = [], collars: allCollars = [], surfaceSamples = [], surfaceElements = [] /* #3883 (#3830) */, assays = [], assayElements = [], layers = {}, customLayers = [], project, survey = [], desurveyMethod, addLayoutImage, goToModule, mapLayoutPagesElements /* #3491 */, setNotices /* #3491 */, addBoundary, updateRaster, updateTerrain, geophysSurveys } = useStore(); // updateRaster, updateTerrain: #3463 // addBoundary: #3342 // addLayoutImage / goToModule: #3194 // assays: #2459; layers, customLayers: #2658; project: #2128; survey, desurveyMethod: #2991 (a coded RL figure)
+  const { voxelModels = [], generatedSurfaces = [], rasters = [], terrain, mapLayers = [], boundaries = [], collars: allCollars = [], surfaceSamples = [], surfaceElements = [] /* #3883 (#3830) */, assays = [], assayElements = [], layers = {}, customLayers = [], project, survey = [], desurveyMethod, addLayoutImage, goToModule, mapLayoutPagesElements /* #3491 */, setNotices /* #3491 */, addBoundary, updateRaster, updateTerrain, geophysSurveys, getProjectToken /* #4660 */ } = useStore(); // updateRaster, updateTerrain: #3463 // addBoundary: #3342 // addLayoutImage / goToModule: #3194 // assays: #2459; layers, customLayers: #2658; project: #2128; survey, desurveyMethod: #2991 (a coded RL figure)
   const scope = planScope(project, allCollars); // TASKS.csv #3604 — the set-up kept for the session
   // TASKS.csv #3605 — the plan follows the holes checked in the 3D View (a switch below says so and shows them all)
   const vis = useHoleVisibility(), hiddenN = hiddenIn(allCollars, vis), [onlyChecked, setOnlyChecked] = useKept(scope, "onlyChecked", true);
@@ -131,6 +124,12 @@ export default function MapsPlanView() {
   const [view, setView] = useKept(scope, "view", null); // { cx, cy, mPerPx }
   const [cursor, setCursor] = useState(null);
   const [tick, setTick] = useState(0); // an image finished decoding
+  // TASKS.csv #4660 — one redraw per finished decode, the listener removed with the plan; a project closed or opened drops the pictures
+  useEffect(() => planImages.subscribe(() => setTick((t) => t + 1)), []);
+  const rasterStage = useRef(null);
+  const projectTok = getProjectToken ? (({ tabId, seq, key }) => `${tabId}|${seq}|${key}`)(getProjectToken()) : "";
+  const shownTok = useRef(projectTok);
+  useEffect(() => { if (shownTok.current !== projectTok) { shownTok.current = projectTok; planImages.clear(); rasterStage.current = null; } }, [projectTok]);
   // TASKS.csv #3342 — the Geophysics point surveys (thinned to 5,000 points each), drawn on the plan in a colour each, listed with their outline
   const surveys = useMemo(() => surveysOnPlan(layers.geophys_pts), [layers.geophys_pts]);
   const [surveysHidden, setSurveysHidden] = useState(() => new Set());
@@ -274,8 +273,21 @@ export default function MapsPlanView() {
     const redraw = () => setTick((t) => t + 1);
     if (hill && terrain.visible !== false) drawAt(hill, terrain.bbox, 0.9); // #3463 — the terrain's eye is honoured on the plan
     const viewBoxL = [left, top - size.h * v.mPerPx, left + size.w * v.mPerPx, top];
+    // TASKS.csv #4660 — the pictures of the rasters in view, through the cache: drawn here when they fit its budget, else painted in order
+    // into a staging canvas over a few frames (then each raster's detail tiles go over the whole set rather than between pictures)
+    const keyOf = (r) => { const kc = !r.grid ? r.keyColour : null; return kc ? `${kc}|${r.dataUrl}` : r.dataUrl; };
+    const shown = rasters.filter((r) => r.visible !== false && r.dataUrl && r.bbox && inView(r.bbox, viewBoxL));
+    const frame = planRasterFrame(planImages, shown.map((r) => ({ key: keyOf(r), url: r.dataUrl, keyColour: !r.grid ? r.keyColour : null, r })), {
+      sig: `${listId(rasters)}|${v.cx}|${v.cy}|${v.mPerPx}|${cv.width}|${cv.height}|${dpr}`, stage: rasterStage.current,
+      makeStage: () => { const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return g; },
+      compose: (item, img, g) => { const b = item.r.bbox; g.globalAlpha = item.r.opacity ?? 0.85; g.drawImage(img, X(b[0]), Y(b[3]), (b[2] - b[0]) / v.mPerPx, (b[3] - b[1]) / v.mPerPx); g.globalAlpha = 1; },
+    });
+    rasterStage.current = frame.stage;
+    if (frame.again) setTimeout(redraw, 0); // the budget was reached with nothing decoding: the next frame stages
+    if (frame.staged) ctx.drawImage(frame.stage.target.canvas, 0, 0, size.w, size.h);
     rasters.forEach((r) => {
-      if (r.visible !== false && r.dataUrl && r.bbox) drawAt(cachedImage(r.dataUrl, !r.grid ? r.keyColour : null, redraw), r.bbox, r.opacity ?? 0.85);
+      const img = frame.images && r.visible !== false && r.dataUrl && r.bbox ? frame.images.get(keyOf(r)) : null;
+      if (img) drawAt(img, r.bbox, r.opacity ?? 0.85);
       // #3252 — the detail tiles already read, over the fetched picture, coarse to fine, inside the raster's own box
       const L = lodLoader.current;
       if (!L || !r.lod || r.visible === false || !r.bbox) return;

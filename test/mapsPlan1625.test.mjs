@@ -21,6 +21,8 @@ test("wired: Maps shows the plan when there is data, the card otherwise", () => 
   assert.match(m, /hasPlan && <div className="ge-main"[^\n]*<MapsPlanView \/>/);
   assert.match(m, /!hasPlan && \(/);
   const p = readFileSync(new URL("../src/components/MapsPlanView.jsx", import.meta.url), "utf8");
-  assert.match(p, /keyedCanvas\(im, keyColour\)/, "the #1623 transparent colour applies in the plan too");
+  // #4660: the decode moved to lib/planImageCache.js, which is handed keyedCanvas
+  assert.match(p, /loadPlanImage\(url, keyColour, done, fail, keyedCanvas\)/, "the #1623 transparent colour applies in the plan too");
+  assert.match(readFileSync(new URL("../src/lib/planImageCache.js", import.meta.url), "utf8"), /if \(keyColour && keyed\) img = keyed\(im, keyColour\)/);
   assert.match(p, /mapStyleSignature\(l\)/, "map layers cached per style");
 });
