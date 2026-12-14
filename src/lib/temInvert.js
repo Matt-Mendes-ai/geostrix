@@ -3,7 +3,7 @@
 // preset (approximate: the real numbers are in the survey's logistics report); the job request (lib: python-sidecar/app/geophys/tem1d.py
 // run_job); and the finished stations gathered from the progress events, so a cancelled run keeps them.
 import { channelMatrix } from "./temLines.js";
-import { loopEquivalentRadius } from "./cronePem.js"; // TASKS.csv #4132
+import { loopEquivalentRadius, loopCentroid } from "./cronePem.js"; // TASKS.csv #4132
 
 // The current waveform per moment: a long on-time (a sharp switch-on, then flat), a linear ramp-off ending at t = 0. Approximate shapes for a
 // first model, NOT a system's real waveform (SkyTEM / VTEM / a ground transmitter each have their own; the report gives them).
@@ -96,10 +96,10 @@ export function fileSystemGuess(data) {
   const bfield = !!bUnit || /^(yes|y|true|1)$/i.test(String(H.BFIELD || "").trim());
   const area = num("TXAREA") > 0 ? num("TXAREA") : num("LSIDE") > 0 && num("LSIDEACROSS") > 0 ? num("LSIDE") * num("LSIDEACROSS") : null;
   const loopR = loopEquivalentRadius(data?.loop) || (area ? Math.sqrt(area / Math.PI) : null);
-  // TASKS.csv #4140 — a fixed loop's centre (its corners' mean, in the file's coordinates), when the file gives the corners: each receiver
+  // TASKS.csv #4140 — a fixed loop's centre (of its area, in the file's coordinates), when the file gives the corners: each receiver
   // is then modelled at its own distance from it (an in-loop survey's receivers are not at the centre)
   const lp = Array.isArray(data?.loop) && data.loop.length >= 3 ? data.loop.filter((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y)) : [];
-  const centre = lp.length >= 3 ? { x: lp.reduce((t, q) => t + q.x, 0) / lp.length, y: lp.reduce((t, q) => t + q.y, 0) / lp.length } : null;
+  const centre = lp.length >= 3 ? loopCentroid(lp) : null; // #4954
   return { centre,
     ground: !!(data?.components || loopR), bfield, unit: bfield ? bUnit || "pT/A" : null, loopR, turns: num("TXTURNS") > 0 ? num("TXTURNS") : 1,
     onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
