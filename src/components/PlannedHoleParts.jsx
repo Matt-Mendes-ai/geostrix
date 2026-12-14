@@ -439,7 +439,6 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const holesRef = useRef(plannedHoles);
   holesRef.current = plannedHoles;
   const pierceInfo = useMemo(() => new Map(holesRef.current.map((h) => { const trace = plannedHoleTrace(h), ps = surfacePierces(trace, surfaces); return [h.id, { ps, groups: pierceGroups(trace, surfaces, ps) /* #3823 */ }]; })), [geomKey, surfaces]);
-  const pierces = useMemo(() => new Map([...pierceInfo].map(([id, v]) => [id, v.ps])), [pierceInfo]);
   // TASKS.csv #2581 — a rate per hole type, kept with the project (the single field was forgotten on reopen)
   const { project, setDrillRates } = useStore();
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur); // TASKS.csv #3877 - the drilling rates and the program cost print the project currency (blank: $), as the mine-design panes do (#3797)
@@ -518,8 +517,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
             )}
             {/* TASKS.csv #1009 — pierce points */}
             {surfaces.length > 0 && (() => {
-              const ps = pierces.get(hole.id) || [];
-              if (!ps.length) return <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>{tr("Crosses none of the visible modelled surfaces.")}</div>;
+              if (!(pierceInfo.get(hole.id)?.groups.length)) return <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>{tr("Crosses none of the visible modelled surfaces.")}</div>;
               return (
                 <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
                   <thead><tr style={{ color: "var(--color-text-muted)", textAlign: "right" }}>

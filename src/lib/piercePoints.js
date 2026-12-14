@@ -3,7 +3,7 @@
 // trace, lift and drift included), the point, its vertical depth below the collar, and the angle between the hole and the
 // surface at that point (90 deg = the hole meets it square on; a low angle means a long, oblique intercept).
 // Pure: traces and meshes in world coordinates (E, N, elevation).
-import { buildMeshQuery, segmentHits, intervalsInsideMesh, isMeshClosed } from "./meshQuery.js";
+import { buildMeshQuery, segmentHits, intervalsInsideMesh, isMeshClosed, isPointInsideMesh } from "./meshQuery.js";
 
 const queries = new WeakMap(); // surface object -> its mesh query, built once per surface geometry
 
@@ -74,7 +74,15 @@ export function pierceGroups(trace, surfaces, pierces) {
     }
     out.push(g);
   }
-  return out.sort((a, b) => a.rows[0].md - b.rows[0].md);
+  // TASKS.csv #4910 (Codex audit 27, GS-262) — a trace wholly inside a solid crosses none of its faces: it was not listed at all
+  for (const s of surfaces || []) {
+    if (by.has(s.id) || !(trace?.length > 1) || !isClosedSurface(s)) continue;
+    const q = queryOf(s), a = trace[0], b = trace[1];
+    if (!q || !isPointInsideMesh(q, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 })) continue;
+    out.push({ surfaceId: s.id, surfaceName: s.name, closed: true, rows: [], runs: [{ fromMd: first, toMd: last, metres: last - first, atCollar: true, atEnd: true, entry: null }], insideM: last - first });
+  }
+  const begins = (g) => (g.rows.length ? g.rows[0].md : g.runs[0].fromMd), at = (g) => (g.runs.some((r) => r.atCollar) ? first : begins(g));
+  return out.sort((a, b) => at(a) - at(b));
 }
 
 // CSV rows for every planned hole's pierce points (hole name, surface, depths, coordinates, angle)
