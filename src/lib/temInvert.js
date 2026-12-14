@@ -102,7 +102,7 @@ export function fileSystemGuess(data) {
   const centre = lp.length >= 3 ? loopCentroid(lp) : null; // #4954
   return { centre,
     ground: !!(data?.components || loopR), bfield, unit: bfield ? bUnit || "pT/A" : null, loopR, turns: num("TXTURNS") > 0 ? num("TXTURNS") : 1,
-    onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
+    onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") != null && num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null /* #4955 — null >= 0 is true: a missing TURNOFF was a zero ramp */, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
   };
 }
 
