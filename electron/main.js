@@ -33,7 +33,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { writeFileAtomic, backupBeforeOverwrite } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { writeFileAtomic, withFileTurn, backupBeforeOverwrite } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -819,15 +819,17 @@ ipcMain.handle("export-pdf-data", async (ev, { preferCSSPageSize } = {}) => {
 const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
 async function writeChosenFile(filePath, content, encoding) {
-  // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
-  let backup = null;
-  try { backup = await backupBeforeOverwrite(filePath); } catch (_) { backup = null; }
-  // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
-  if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));
-  else if (content instanceof ArrayBuffer) await writeFileAtomic(filePath, Buffer.from(content));
-  else if (encoding === "base64") await writeFileAtomic(filePath, Buffer.from(content, "base64"));
-  else await writeFileAtomic(filePath, content, "utf8");
-  return backup;
+  return withFileTurn(filePath, async () => { // #4641 — one write of a file at a time, the backup included
+    // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
+    let backup = null;
+    try { backup = await backupBeforeOverwrite(filePath); } catch (_) { backup = null; }
+    // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
+    if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));
+    else if (content instanceof ArrayBuffer) await writeFileAtomic(filePath, Buffer.from(content));
+    else if (encoding === "base64") await writeFileAtomic(filePath, Buffer.from(content, "base64"));
+    else await writeFileAtomic(filePath, content, "utf8");
+    return backup;
+  });
 }
 ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding }) => {
   if (!filePath || !userChosenPaths.has(pathKey(filePath))) return { ok: false, notAllowed: true, error: "Choose where to save first." };
@@ -893,6 +895,7 @@ const OLD_AUTOSAVE_PATH = () => path.join(app.getPath("userData"), "autosave.geo
 // others are kept here, so a 54 MB project is not copied across the process boundary (nor assembled on the UI thread) every minute.
 // `order` is every key of the file in order; a key this process does not hold yet comes back as `missing` (the renderer then sends all).
 const autosaveParts = new Map();
+const autosaveTurn = (fn) => withFileTurn(AUTOSAVE_PATH(), fn); // TASKS.csv #4641 — so a clear cannot be overtaken by a write asked before it
 ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}) => {
   try {
     if (!Array.isArray(order) || !order.every((k) => typeof k === "string") || (changed && typeof changed !== "object")) return { ok: false, error: "bad autosave parts" };
@@ -902,12 +905,13 @@ ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}
     if (missing.length) return { ok: false, missing };
     const keep = new Set(order);
     for (const k of [...autosaveParts.keys()]) if (!keep.has(k)) autosaveParts.delete(k);
-    await writeFileAtomic(AUTOSAVE_PATH(), `{${order.map((k) => `${JSON.stringify(k)}:${autosaveParts.get(k)}`).join(",")}}`, "utf8");
+    const text = `{${order.map((k) => `${JSON.stringify(k)}:${autosaveParts.get(k)}`).join(",")}}`; // built now: a later call may change the parts
+    await autosaveTurn(() => writeFileAtomic(AUTOSAVE_PATH(), text, "utf8"));
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-write", async (_e, { content }) => {
-  try { await writeFileAtomic(AUTOSAVE_PATH(), content, "utf8"); return { ok: true }; } // #341
+  try { await autosaveTurn(() => writeFileAtomic(AUTOSAVE_PATH(), content, "utf8")); return { ok: true }; } // #341
   catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-read", async () => {
@@ -928,15 +932,17 @@ ipcMain.handle("autosave-quarantine", async () => {
     if (!p) return { ok: false };
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const dest = path.join(path.dirname(p), `${path.basename(p).replace(/\.json$/i, "")}.unreadable-${stamp}.json`);
-    await fs.promises.rename(p, dest);
+    await autosaveTurn(() => fs.promises.rename(p, dest));
     return { ok: true, unreadable: dest };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-clear", async () => {
   autosaveParts.clear(); // #1975
   try {
-    if (fs.existsSync(AUTOSAVE_PATH())) fs.unlinkSync(AUTOSAVE_PATH());
-    if (fs.existsSync(OLD_AUTOSAVE_PATH())) fs.unlinkSync(OLD_AUTOSAVE_PATH());
+    await autosaveTurn(async () => {
+      if (fs.existsSync(AUTOSAVE_PATH())) fs.unlinkSync(AUTOSAVE_PATH());
+      if (fs.existsSync(OLD_AUTOSAVE_PATH())) fs.unlinkSync(OLD_AUTOSAVE_PATH());
+    });
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
 });
