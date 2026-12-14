@@ -73,7 +73,7 @@ export function sdSummary(sd) {
 // #2820 — sdGT / sdTh: each node's kriging standard deviation (the square root of the kriging variance, in the variable's own unit), 0 on a
 // hole, NaN where the node is not kriged (unestimated, a singular system, or that variable has no variogram: then the array is null).
 // It depends on the holes' layout and the variogram only, not on their values: it says where the plan is least sure.
-// -> the grid plus { method: "ok", kriged: { gt, thickness }, clamped, fallback, maxSamples, sdGT, sdTh }
+// -> the grid plus { method: "ok" (#4759: "idw" when neither has a variogram), kriged: { gt, thickness }, clamped, fallback, maxSamples, sdGT, sdTh }
 export function planGridOK(points, { cell, radius, pad = 0, maxNodes = 250000, maxSamples = 12, vgGT = null, vgTh = null }) {
   const g = planGrid(points, { cell, radius, pad, maxNodes });
   if (!g) return null;
@@ -115,7 +115,7 @@ export function planGridOK(points, { cell, radius, pad = 0, maxNodes = 250000, m
       (v ? th : gt)[idx] = val;
     }
   }
-  return { ...g, gt, thickness: th, method: "ok", kriged: { gt: !!vgGT, thickness: !!vgTh }, clamped, fallback, maxSamples, sdGT, sdTh };
+  return { ...g, gt, thickness: th, method: vgGT || vgTh ? "ok" : "idw", kriged: { gt: !!vgGT, thickness: !!vgTh }, clamped, fallback, maxSamples, sdGT, sdTh };
 }
 
 // TASKS.csv #2820 — RGBA pixels for a standard deviation grid (node i + nx * j, j north from the grid's south row): row 0 of the image is

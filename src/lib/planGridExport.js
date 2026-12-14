@@ -2,6 +2,10 @@
 // node, as CSV rows or as GeoTIFF bands (gridExport.js writes the file). Pure.
 // grid: accumulation.js planGrid / planKriging planGridOK ({ nx, ny, x0, y0, cell, gt, thickness, sdGT?, sdTh? }; x0, y0 the first node, j = 0 the south row)
 
+// TASKS.csv #4759 — the method a grid was really made with, for export text: kriging with one variable left at inverse distance names it
+export const gridMethodText = (grid) => grid.method !== "ok" ? "inverse distance squared"
+  : grid.kriged.gt && grid.kriged.thickness ? "ordinary kriging" : `ordinary kriging (${grid.kriged.gt ? "thickness" : "GT"} by inverse distance squared: no variogram)`;
+
 // the estimated nodes only -> rows { x, y, <gtName>, thickness_m, gt_sd?, thickness_sd? } (a node with no hole in reach has no row)
 export function planGridRows(grid, gtName = "gt") {
   if (!grid) return [];

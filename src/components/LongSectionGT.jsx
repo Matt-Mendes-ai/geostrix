@@ -9,6 +9,7 @@ import { toCsv, FORMULA_LEAD } from "../lib/tabular.js";
 import { sectionFrame, projectPierces, sectionGrids, sectionGridsOK, sectionSpacing, contourLevels, pierceRows } from "../lib/longSection.js"; // sectionGridsOK: #3122
 import { layoutLongSection, drawLongSection } from "../lib/longSectionFigure.js";
 import { imagePdf, dataUrlBytes } from "../lib/imagePdf.js";
+import { gridMethodText } from "../lib/planGridExport.js"; // TASKS.csv #4759
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4090 — the how behind a closed More
 
@@ -59,10 +60,10 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     const L = layoutLongSection(grid, { width: 1600, count: panels.length });
     const c = document.createElement("canvas"); c.width = L.width; c.height = L.height;
     drawLongSection(c.getContext("2d"), L, grid, panels, { points, azimuth: frame.strikeAz, labels,
-      method: `${symbol}: intercepts at ${cut} ${shownGrade}; ${points.length} pierce points, ${ok ? "ordinary kriging" : "inverse distance"} (${+grid.cell.toFixed(1)} m cells, ${grid.radius} m search).`,
+      method: `${symbol}: intercepts at ${cut} ${shownGrade}; ${points.length} pierce points, ${gridMethodText(grid)} (${+grid.cell.toFixed(1)} m cells, ${grid.radius} m search).`,
       note: `Long section along ${Math.round(frame.strikeAz)}°${mode === "fit" ? ` (strike of the intercepts' best-fit plane, dip ${Math.round(frame.dip)}°)` : ""}; contours stop ${maskM > 0 ? `${Math.round(maskM)} m from a pierce point` : "at the pierce points' outline (dashed)"}. Not a resource estimate.` });
     setFig({ png: c.toDataURL("image/png"), jpeg: c.toDataURL("image/jpeg", 0.92), w: c.width, h: c.height, grid, levels, ok });
-    setMsg(ok ? [fitMsg("GT", grid.vgGT), fitMsg(tr("Thickness"), grid.vgTh)].join(" ") : null);
+    setMsg(grid.vgGT ? [fitMsg("GT", grid.vgGT), fitMsg(tr("Thickness"), grid.vgTh)].join(" ") : null);
   };
   const base = `gt_long_section_${symbol}`;
   const savePng = () => fig && saveFile({ suggestedName: `${base}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: dataUrlBytes(fig.png) });
