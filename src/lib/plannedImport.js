@@ -78,10 +78,16 @@ export function plannedHolesFromRows(rows, headers, { fallback = null, groundAt 
 }
 
 // TASKS.csv #4903 (Codex audit 27, GS-255) — bearings measured from `ref` (the file's, or the form's) to grid, once, at each hole's own collar, kept
-// beside them as entered. offsetAt(x, y) -> { offset }
+// beside them as entered. offsetAt(x, y) -> { offset } or null (it may throw). #4904 (GS-256): a bearing with no conversion is not a grid bearing, so
+// its hole is left out (`failed`) instead of going in unchanged; a straight vertical hole uses no bearing and goes in as it is
 export function holesToGrid(holes, ref, date, offsetAt) {
-  const out = holes.map((h) => {
-    try { const o = offsetAt(Number(h.x), Number(h.y)); return { ...h, azimuthEntered: { value: h.azimuth, ref, date }, azimuth: Math.round(((((h.azimuth + o.offset) % 360) + 360) % 360) * 100) / 100 }; } catch { return h; }
-  });
-  return { holes: out };
+  const out = [], failed = [];
+  for (const h of holes) {
+    let o = null;
+    try { o = offsetAt(Number(h.x), Number(h.y)); } catch { o = null; }
+    if (Number.isFinite(o?.offset)) out.push({ ...h, azimuthEntered: { value: h.azimuth, ref, date }, azimuth: Math.round(((((h.azimuth + o.offset) % 360) + 360) % 360) * 100) / 100 });
+    else if (isVertical(h.dip) && !h.lift && !h.drift) out.push(h);
+    else failed.push(h);
+  }
+  return { holes: out, failed };
 }

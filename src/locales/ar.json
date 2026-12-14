@@ -16745,5 +16745,6 @@
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" ليس على الشبكة نفسها مثل \"{model}\": لا يتطابق أي مركز كتلة. قدِّره بحجم الخلية نفسه على المساحة نفسها (الثقوب نفسها أو الصندوق نفسه) وشغِّل مجددًا.",
   "Gone or off the grid: {list}. Run Pit shell again.": "مفقود أو خارج الشبكة: {list}. أعد تشغيل غلاف الحفرة.",
   "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "من \"{pit}\": {price} {unit}، {what} {rec} %، تعدين ${mc}/طن، معالجة ${pc}/طن، كثافة {d}، ميل {s}°{sec}.",
-  "mass yield": "المردود الكتلي"
+  "mass yield": "المردود الكتلي",
+  "Not added, unconverted: {list}.": "لم تُضف، لم تُحوَّل: {list}."
 }

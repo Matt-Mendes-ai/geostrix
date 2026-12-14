@@ -16745,5 +16745,6 @@
   "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "« {by} » n'est pas sur la même grille que « {model} » : aucun centre de bloc ne coïncide. Estimez-le avec la même taille de cellule sur la même zone (les mêmes sondages ou la même boîte) et relancez.",
   "Gone or off the grid: {list}. Run Pit shell again.": "Absent ou hors de la grille : {list}. Relancez l’Enveloppe de fosse.",
   "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De « {pit} » : {price} {unit}, {what} {rec} %, extraction ${mc}/t, traitement ${pc}/t, densité {d}, pente {s}°{sec}.",
-  "mass yield": "rendement massique"
+  "mass yield": "rendement massique",
+  "Not added, unconverted: {list}.": "Non ajoutés, non convertis : {list}."
 }
