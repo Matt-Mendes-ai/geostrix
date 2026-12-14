@@ -63,3 +63,15 @@ test("#4712 every engine caller imports the jobs from desktopJobs.js, none from 
   const bad = walk("../src/").filter((f) => (read(f).match(/^import \{[^}]*\} from "[^"]*\/desktop\.js";/gm) || []).some((l) => moved.test(l)));
   assert.deepEqual(bad, []);
 });
+
+// found live (2026-12-14): the moved code kept ViewerModule's "../lib/…" dynamic imports, one folder too shallow from src/modules/viewer/, so
+// opening a bundled sample failed (Vite: "Failed to resolve import") and the production build stopped. Every relative import must exist.
+test("#4712 every relative import in the moved modules points at a file that exists", async () => {
+  const fs = await import("node:fs"), path = await import("node:path"), { fileURLToPath } = await import("node:url");
+  for (const rel of ["../src/modules/viewer/sampleExtras.js", "../src/modules/viewer/vectorExport.js", "../src/lib/desktopJobs.js"]) {
+    const file = fileURLToPath(new URL(rel, import.meta.url)), text = fs.readFileSync(file, "utf8");
+    const specs = [...text.matchAll(/(?:import\(\s*|from\s+)"(\.{1,2}\/[^"]+)"/g)].map((m) => m[1]);
+    assert.ok(specs.length > 0, rel);
+    for (const s of specs) assert.ok(fs.existsSync(path.resolve(path.dirname(file), s)), `${rel}: ${s}`);
+  }
+});
