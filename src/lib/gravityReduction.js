@@ -12,6 +12,16 @@ export function gravityStations(pts, zMeaning) {
   return pts.filter((r) => Number.isFinite(r.z));
 }
 
+// TASKS.csv #4933 (Codex audit 29, GS-285) — the reductions read every survey as mGal: a free-air anomaly stored as 1,000 µGal went in as
+// 1,000 mGal. The factor from a survey's units to mGal: none stated is mGal (as before); units that are not gravity's give null (refused).
+const MGAL_PER = [[/^mgal$/, 1], [/^(µ|μ|u|micro)gal$/, 0.001], [/^gal$/, 1000], [/^(gu|g\.u\.|(µ|μ|u)m\/s(²|2|\^2))$/, 0.1], [/^m\/s(²|2|\^2)$/, 1e5]];
+export function gravityUnitScale(units) {
+  const u = String(units ?? "").trim().toLowerCase().replace(/\s+/g, "");
+  if (!u) return 1;
+  const hit = MGAL_PER.find(([re]) => re.test(u));
+  return hit ? hit[1] : null;
+}
+
 // absolute gravity is ~978,000-983,000 mGal; an anomaly is tens to hundreds
 export const looksAbsoluteGravity = (median) => Number.isFinite(median) && median > 900000;
 

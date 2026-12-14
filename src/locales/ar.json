@@ -10211,7 +10211,7 @@
   "free-air anomaly": "شذوذ الهواء الحر",
   "Bouguer anomaly (ρ {d}, terrain)": "شذوذ بوجيه (ρ {d}، التضاريس)",
   "Bouguer anomaly (ρ {d}, plate)": "شذوذ بوجيه (ρ {d}، الصفيحة)",
-  "Nothing to add: the readings are already a free-air anomaly and no Bouguer correction was asked for.": "لا شيء لإضافته: القراءات شذوذ هواء حر أصلًا ولم يُطلب تصحيح بوجيه.",
+  "Nothing to add: free-air readings and no Bouguer correction.": "لا شيء لإضافته: قراءات هواء حر بلا تصحيح بوجيه.",
   "{n} station(s) reduced in {s} s.": "اختُزلت {n} محطة في {s} ث.",
   "Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".": "شذوذ الهواء الحر (المرصود ناقص الجاذبية العادية WGS84 عند ارتفاع كل محطة): {r} ملي غال (2-98 %)، المسح \"{name}\".",
   "Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".": "شذوذ بوجيه، الكثافة {d} كغ/م³، {how}: {r} ملي غال (2-98 %)، المسح \"{name}\".",
@@ -16674,5 +16674,6 @@
   "· {n} flat omitted": "· استُبعد {n} أفقي",
   " Strike-parallel quadrant: {rows}.": " ربع موازٍ للمضرب: {rows}.",
   "UTC offsets applied.": "طُبّقت فروق التوقيت العالمي.",
-  "One file states no UTC offset.": "ملف لا يذكر فرق التوقيت العالمي."
+  "One file states no UTC offset.": "ملف لا يذكر فرق التوقيت العالمي.",
+  "Unknown units \"{u}\": set mGal or µGal.": "وحدات غير معروفة \"{u}\": اختر mGal أو µGal."
 }

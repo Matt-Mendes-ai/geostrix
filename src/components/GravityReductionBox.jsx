@@ -5,7 +5,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { getProj4Def, reprojectXY } from "../lib/reproject.js";
-import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList, gravityStations } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648; gravityStations: #4932
+import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir, stationList, gravityStations, gravityUnitScale } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867; stationList: #4648; gravityStations: #4932; gravityUnitScale: #4933
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { replaceSurveyPoints } from "../lib/geophysSurveyTools.js"; // TASKS.csv #3590
 import { t as tr } from "../lib/i18n.js";
@@ -19,11 +19,14 @@ const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)"
 const lbl = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: "var(--font-size-sm)", marginTop: 5 };
 
 // zMeaning (#4932): the survey's z meaning ("elevation" | "agl" | "none" | null): a height above ground is no elevation until converted
-export default function GravityReductionBox({ survey, rows, epsg, terrain, setLayers, updateGeophysSurvey, numInput, method = null, zMeaning = null }) {
+// units (#4933): the survey's units; its values are scaled to mGal (µGal / 1,000) before they are classified and reduced, unknown units refused
+export default function GravityReductionBox({ survey, rows, epsg, terrain, setLayers, updateGeophysSurvey, numInput, method = null, zMeaning = null, units = "" }) {
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const pts = useMemo(() => rows.filter((r) => surveyKey(r) === survey && Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)), [rows, survey]);
   const withZ = useMemo(() => gravityStations(pts, zMeaning), [pts, zMeaning]); // #4932 — the survey's z meaning, not every finite z
-  const median = useMemo(() => { const v = pts.map((r) => r.value).sort((a, b) => a - b); return v[v.length >> 1]; }, [pts]);
+  const scale = gravityUnitScale(units); // #4933 — to mGal; null: not gravity's units
+  const mg = (r) => r.value * (scale ?? 1);
+  const median = useMemo(() => { const v = pts.map(mg).sort((a, b) => a - b); return v[v.length >> 1]; }, [pts, scale]); // mg reads scale
   const looksAbsolute = looksAbsoluteGravity(median);
   const [input, setInput] = useState(looksAbsolute ? "observed" : "freeair");
   const [correction, setCorrection] = useState(terrain ? "topo" : "plate");
@@ -38,6 +41,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
   const run = async () => {
     setMsg(null);
     if (twice && !anyway) return;
+    if (scale == null) { setMsg({ ok: false, text: tr("Unknown units \"{u}\": set mGal or µGal.", { u: units }) }); return; } // #4933
     if (!withZ.length) { setMsg({ ok: false, text: tr("The readings have no elevation: a gravity reduction needs each station's height.") }); return; }
     if (input === "observed" && !(await getProj4Def(epsg)) ) { setMsg({ ok: false, text: tr("The project's coordinate system (EPSG:{code}) is not one GeoStrix can convert to latitude, which the normal gravity needs.", { code: epsg }) }); return; }
     if (correction === "topo" && !terrain) { setMsg({ ok: false, text: tr("A topographic correction needs a terrain (Maps > Terrain).") }); return; }
@@ -45,7 +49,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     const grs = input === "observed" && normal === "grs67"; // #2867 — the free-air anomaly here; the engine then reduces it
     const req = {
       op: "gravred", input: grs ? "freeair" : input, correction, density: Number(density) || 2670,
-      lon: ll.map((q) => q?.x ?? 0), lat: ll.map((q) => q?.y ?? 0), height: withZ.map((r) => r.z), g: grs ? withZ.map((r, i) => grs67FreeAir(r.value, ll[i]?.y ?? 0, r.z)) : withZ.map((r) => r.value),
+      lon: ll.map((q) => q?.x ?? 0), lat: ll.map((q) => q?.y ?? 0), height: withZ.map((r) => r.z), g: grs ? withZ.map((r, i) => grs67FreeAir(mg(r), ll[i]?.y ?? 0, r.z)) : withZ.map(mg /* #4933 — in mGal */),
       ...(correction === "topo" ? { terrain: terrainGrid(terrain), easting: withZ.map((r) => r.x), northing: withZ.map((r) => r.y) } : {}),
     };
     abort.current = new AbortController();
@@ -65,7 +69,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     const mk = (vals, name) => withZ.flatMap((r, i) => (vals[i] == null ? [] : [{ x: r.x, y: r.y, z: r.z, value: +Number(vals[i]).toFixed(3), _src: name, ...(r.line != null ? { line: r.line } : {}) }]));
     if (input === "observed") out.push(...mk(d.freeAir, faName));
     if (d.bouguer) out.push(...mk(d.bouguer, bName));
-    if (!out.length) { setMsg({ ok: false, text: tr("Nothing to add: the readings are already a free-air anomaly and no Bouguer correction was asked for.") }); return; }
+    if (!out.length) { setMsg({ ok: false, text: tr("Nothing to add: free-air readings and no Bouguer correction.") }); return; }
     setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, out).rows }));
     if (input === "observed") updateGeophysSurvey(faName, { method: "grav_fa", units: "mGal" });
     if (d.bouguer) updateGeophysSurvey(bName, { method: "grav", units: "mGal" });

@@ -10211,7 +10211,7 @@
   "free-air anomaly": "anomalía de aire libre",
   "Bouguer anomaly (ρ {d}, terrain)": "anomalía de Bouguer (ρ {d}, terreno)",
   "Bouguer anomaly (ρ {d}, plate)": "anomalía de Bouguer (ρ {d}, placa)",
-  "Nothing to add: the readings are already a free-air anomaly and no Bouguer correction was asked for.": "Nada que agregar: las lecturas ya son una anomalía de aire libre y no se pidió corrección de Bouguer.",
+  "Nothing to add: free-air readings and no Bouguer correction.": "Nada que agregar: lecturas de aire libre y sin corrección de Bouguer.",
   "{n} station(s) reduced in {s} s.": "{n} estación(es) reducida(s) en {s} s.",
   "Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".": "Anomalía de aire libre (observada menos la gravedad normal WGS84 a la altura de cada estación): {r} mGal (2-98 %), el levantamiento \"{name}\".",
   "Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".": "Anomalía de Bouguer, densidad {d} kg/m³, {how}: {r} mGal (2-98 %), el levantamiento \"{name}\".",
@@ -16674,5 +16674,6 @@
   "· {n} flat omitted": "· {n} horizontales excluidos",
   " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}.",
   "UTC offsets applied.": "Desfases UTC aplicados.",
-  "One file states no UTC offset.": "Un archivo no indica desfase UTC."
+  "One file states no UTC offset.": "Un archivo no indica desfase UTC.",
+  "Unknown units \"{u}\": set mGal or µGal.": "Unidades desconocidas \"{u}\": indique mGal o µGal."
 }
