@@ -327,7 +327,11 @@ export function reprojectValueGrid(g, fromDef, toDef) {
   const [bx0, by0, bx1, by1] = rp.bbox;
   let valid = 0;
   for (const v of rp.elevations) if (fin(v)) valid++;
-  return { ...g, x0: bx0, yTop: by1, dx: (bx1 - bx0) / Math.max(1, g.nx - 1), dy: (by1 - by0) / Math.max(1, g.ny - 1), values: f32ToB64(rp.elevations), valid };
+  // TASKS.csv #4737 (Codex GS-109) — a block-mean grid's per-cell highest / lowest values (#2831) belong to the old cells: kept, a resampled mean
+  // fell outside its own limits (6.68 with min = max = 7). Dropped; the source range and the averaging factor still describe the file.
+  const kept = { ...g };
+  delete kept.maxValues; delete kept.minValues;
+  return { ...kept, x0: bx0, yTop: by1, dx: (bx1 - bx0) / Math.max(1, g.nx - 1), dy: (by1 - by0) / Math.max(1, g.ny - 1), values: f32ToB64(rp.elevations), valid };
 }
 
 function maskBits(b64, n) {
