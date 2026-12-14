@@ -11,7 +11,7 @@ import { pagePx, pageFormatOf } from "./pageFormats.js"; // TASKS.csv #2740 — 
 let layoutKit = null;
 const loadLayoutKit = () => (layoutKit ? Promise.resolve(layoutKit)
   : Promise.all([import("./layoutGeometry.js"), import("./layoutLinks.js"), import("./layoutPlace.js")]).then(([g, l, p]) => (layoutKit = { ...g, ...l, ...p })));
-import { setKnownHoleIds, setQcByName } from "./qaqcCore.js"; // TASKS.csv #400; qaqcCore: #1345
+import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; // TASKS.csv #400; qaqcCore: #1345
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import * as holeEditLib from "./holeEdit.js"; // TASKS.csv #3681
@@ -639,7 +639,8 @@ export function StoreProvider({ children }) {
   groundRef.current = { collars, surfaceSamples, voxelModels }; // TASKS.csv #1823 — read by addMapLayer
   // TASKS.csv #400 — collar hole ids are real drillholes: the QAQC classifier must never read one as a QC
   // insert because of its name ("BLK-22-01").
-  useEffect(() => { setKnownHoleIds(new Set((collars || []).map((c) => c.hole_id))); }, [collars]);
+  useMemo(() => setKnownHoleIds(new Set((collars || []).map((c) => c.hole_id))), [collars]); // during render (#4720): the memos of this render read it
+  const assaysView = useRef({}); // #4720
   setQcByName(project?.qcByName !== false); // TASKS.csv #4115 — during render, not in an effect: the memos of this render read it (idempotent: a module flag set to the same value)
   // Perf fix (user report: importing a real ~200,000-cell OMF block model froze the 3D view for a long
   // time). A 0.85 default opacity forces THREE's `transparent: true` blending path on the whole
@@ -2147,7 +2148,7 @@ export function StoreProvider({ children }) {
     collars, setCollars,
     get survey() { return rowsOf(survey); }, get surveyTable() { return isTable(survey) ? survey : null; }, setSurvey: setSurveyRows, // TASKS.csv #3424
     layers, setLayers, mergeLayer, replaceLayer, renameHole, deleteHole /* #3681 */,
-    get assays() { return rowsOf(assays); }, get assaysTable() { return isTable(assays) ? assays : null; }, setAssays: setAssaysRows, // TASKS.csv #3424
+    get assays() { return freshOnQcChange(rowsOf(assays), assaysView.current); }, get assaysTable() { return isTable(assays) ? assays : null; }, setAssays: setAssaysRows, // TASKS.csv #3424
     assayElements: presentAssayElements, setAssayElements, // #1679 — only the elements some assay row has a value for
     surfaceSamples, setSurfaceSamples,
     surfaceElements, setSurfaceElements,

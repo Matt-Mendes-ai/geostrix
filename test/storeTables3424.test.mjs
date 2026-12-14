@@ -275,7 +275,7 @@ test("wiring: the 9 store edits", () => {
   assert.match(s, /survey: rowsOf\(live\.survey\) \/\* #3424 \*\//);
   assert.match(s, /applyCalcUndo\(snap\.assays, rowsOf\(live\.assays\) \/\* #3424 \*\/\)/);
   assert.match(s, /get survey\(\) \{ return rowsOf\(survey\); \}, get surveyTable\(\) \{ return isTable\(survey\) \? survey : null; \}, setSurvey: setSurveyRows, \/\/ TASKS\.csv #3424/);
-  assert.match(s, /get assays\(\) \{ return rowsOf\(assays\); \}, get assaysTable\(\) \{ return isTable\(assays\) \? assays : null; \}, setAssays: setAssaysRows, \/\/ TASKS\.csv #3424/);
+  assert.match(s, /get assays\(\) \{ return freshOnQcChange\(rowsOf\(assays\), assaysView\.current\); \}, get assaysTable\(\) \{ return isTable\(assays\) \? assays : null; \}, setAssays: setAssaysRows, \/\/ TASKS\.csv #3424/);
   assert.match(s, /get customLayers\(\) \{ return publishedLayers\(customLayers\); \}, setCustomLayers: setCustomLayersRows, \/\/ TASKS\.csv #3424/);
   assert.match(s, /survey: \[survey, setSurvey\]/, "fieldState keeps the raw pairs");
   assert.match(s, /assays: \[assays, setAssays\], assayElements: \[assayElements, setAssayElements\], customLayers: \[customLayers, setCustomLayers\]/);
