@@ -2709,7 +2709,6 @@
   "Forward model the geology": "Modelagem direta da geologia",
   "iteration {iter} of {maxIter}": "iteração {iter} de {maxIter}",
   "Misfit {v}× the target": "Desajuste {v}× o alvo",
-  "Cancelled — the worker process was stopped and its memory released.": "Cancelado — o processo de trabalho foi parado e sua memória liberada.",
   "Geology model against the data": "Modelo geológico contra os dados",
   "Forward model result": "Resultado do modelo direto",
   "RMS about the mean {v} {unit}; after the plate and a base level of {v2} {unit}: {v3} {unit} ({plateCells} cells). Nearer zero: this body explains more.": "RMS em relação à média {v} {unit}; após a placa e um nível de base de {v2} {unit}: {v3} {unit} ({plateCells} células). Mais perto de zero: este corpo explica mais.",
@@ -16673,5 +16672,6 @@
   "Walls cross the top or each other: use steeper walls.": "As paredes cruzam o topo ou umas às outras: use paredes mais íngremes.",
   "· {n} flat omitted": "· {n} horizontais excluídos",
   " Strike-parallel quadrant: {rows}.": " Quadrante paralelo à direção: {rows}.",
-  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} divide o pacote com {above}. Marque uma discordância entre elas ou escolha outra unidade."
+  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} divide o pacote com {above}. Marque uma discordância entre elas ou escolha outra unidade.",
+  "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "\"{name}\" foi removida ou reimportada durante a inversão: sua seção não foi salva."
 }

@@ -9,6 +9,7 @@ import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174
 import { Upload, Play, Download, Trash2 } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
+import { dcipRevision, newDcipLineId } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
 import { guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
@@ -52,7 +53,7 @@ const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const FIELDS = [["a", "A (current)"], ["b", "B (current; blank = pole)"], ["m", "M (potential)"], ["n", "N (potential; blank = pole)"], ["rho", "Apparent resistivity (ohm·m)"], ["ip", "Chargeability (mV/V, optional)"], ["err", "Reading error (optional)"]];
 
 export default function DcipPanel({ numInput, resultSlot = null }) {
-  const { terrain, project, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, projectIsEmpty, setEpsg } = useStore();
+  const { terrain, project, addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */, dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, projectIsEmpty, setEpsg } = useStore();
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
@@ -406,7 +407,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       ...(ipRequest(parsed.ip) ? { ipUncertainty: { percent: num(opts.ipPct) || 0, floor: num(opts.ipFloor) || 0, ...(parsed.err && opts.errKind === "ipMvV" ? { floorPerReadingMvV: parsed.err } : {}) } } : {}),
     };
     const name = lineName;
-    keepLine();
+    const lineId = dcipLines.find((l) => l.name === name)?.id || newDcipLineId(), revision = dcipRevision(parsed); // #4816
+    keepLine({ id: lineId });
     const lineAtRun = { ...line, ...(line.positions === "slope" ? { scale: "" } : {}) }, ranOpts = { ...opts }; // #539 — the section is in horizontal metres
     const meta = { label: `DC/IP inversion (${name})` };
     const params = {
@@ -425,13 +427,14 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       onDone: (result) => {
         if (parsed.ip) result.ipKind = parsed.ipKind; // #4059 — what its IP model is of
         setLast({ result, geom: lineGeom, name, thick: num(opts.cell), obs: { readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind } }); // obs: #683 — for the data-fit view
-        saveDcipLine({ name, section: { result: slimDcipResult(result), line: lineAtRun, opts: ranOpts, ranAt: new Date().toISOString() } });
+        const attached = attachDcipSection(lineId, (l) => dcipRevision(l) === revision, { result: slimDcipResult(result), line: lineAtRun, opts: ranOpts, ranAt: new Date().toISOString() });
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.history?.length }, versions: result.versions, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) };
         // #683 follow-up — the observed and / or the extrapolated voxel, as chosen under "3D voxels"
         const kinds = [opts.voxObserved !== false && "observed", opts.voxExtrapolated && "extrapolated"].filter(Boolean);
         lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: Number(opts.supportCutoff) || 0, params: runParams, kinds, dataRho: parsed.rho }).forEach((m) => addVoxelModelToTab(token, m)); // dataRho: #2072
         // TASKS.csv #2077 (review #2013, Woodjam) — the status line kept 'Inverting 335 readings …' after the result was on screen
-        setMsg({ ok: true, text: Number.isFinite(result?.seconds) ? tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: parsed.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote }) : tr("Inverted {readings} readings ({groundNote}).", { readings: parsed.readings.length, groundNote }) });
+        if (!attached) setMsg({ ok: false, text: tr("\"{name}\" was removed or re-imported while inverting: its section was not saved.", { name }) }); // #4816
+        else setMsg({ ok: true, text: Number.isFinite(result?.seconds) ? tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: parsed.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote }) : tr("Inverted {readings} readings ({groundNote}).", { readings: parsed.readings.length, groundNote }) });
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });

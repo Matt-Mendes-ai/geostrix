@@ -43,6 +43,7 @@ import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv 
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
+import { attachTo, newDcipLineId } from "./dcipBind.js"; // TASKS.csv #4816
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -535,10 +536,18 @@ export function StoreProvider({ children }) {
   const [dcipLines, setDcipLines] = useState([]);
   const saveDcipLine = useCallback((entry) => setDcipLines((p) => {
     const i = p.findIndex((l) => l.name === entry.name);
-    if (i < 0) return [...p, { id: `dcip_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, ...entry }];
+    if (i < 0) return [...p, { id: newDcipLineId(), ...entry }];
     const next = p.slice(); next[i] = { ...p[i], ...entry, id: p[i].id }; return next;
   }), []);
   const removeDcipLine = useCallback((id) => setDcipLines((p) => p.filter((l) => l.id !== id)), []);
+  // TASKS.csv #4816 — a finished run's section, to the line it was run on. -> false when that line is gone or holds other readings
+  const dcipLinesRef = useRef(dcipLines);
+  dcipLinesRef.current = dcipLines;
+  const attachDcipSection = useCallback((id, same, section) => {
+    if (!attachTo(dcipLinesRef.current, id, same, section)) return false;
+    setDcipLines((p) => attachTo(p, id, same, section) || p);
+    return true;
+  }, []);
   // TASKS.csv #503 — AI / CCPI least-altered boxes + protolith map (null = provisional defaults)
   const [alterationBoxes, setAlterationBoxes] = useState(null);
   // TASKS.csv #599 — modelling codes ({ codes, assign, ties }, see lib/modellingCodes.js)
@@ -2183,7 +2192,7 @@ export function StoreProvider({ children }) {
     lithoGroups, addLithoGroup, updateLithoGroup, removeLithoGroup,
     geophysSurveys, setGeophysSurveys, updateGeophysSurvey, // TASKS.csv #451
     crmCertificates, setCrmCertificate, // TASKS.csv #400
-    dcipLines, saveDcipLine, removeDcipLine, // TASKS.csv #322
+    dcipLines, saveDcipLine, removeDcipLine, attachDcipSection, // TASKS.csv #322
     modellingCodes, setModellingCodes, // TASKS.csv #599
     structuralTrends, setStructuralTrends, // TASKS.csv #650
     stratStack, setStratStack, // TASKS.csv #4025

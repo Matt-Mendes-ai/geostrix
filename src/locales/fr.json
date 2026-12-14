@@ -2709,7 +2709,6 @@
   "Forward model the geology": "Modéliser directement la géologie",
   "iteration {iter} of {maxIter}": "itération {iter} sur {maxIter}",
   "Misfit {v}× the target": "Écart {v}× la cible",
-  "Cancelled — the worker process was stopped and its memory released.": "Annulé — le processus de travail a été arrêté et sa mémoire libérée.",
   "Geology model against the data": "Modèle géologique face aux données",
   "Forward model result": "Résultat du modèle direct",
   "RMS about the mean {v} {unit}; after the plate and a base level of {v2} {unit}: {v3} {unit} ({plateCells} cells). Nearer zero: this body explains more.": "RMS autour de la moyenne {v} {unit} ; après la plaque et un niveau de base de {v2} {unit} : {v3} {unit} ({plateCells} cellules). Plus proche de zéro : ce corps explique davantage.",
@@ -16673,5 +16672,6 @@
   "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides.",
   "· {n} flat omitted": "· {n} horizontaux exclus",
   " Strike-parallel quadrant: {rows}.": " Quadrant parallèle à la direction : {rows}.",
-  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault} : {unit} partage un ensemble avec {above}. Marquez une discordance entre elles ou choisissez une autre unité."
+  "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault} : {unit} partage un ensemble avec {above}. Marquez une discordance entre elles ou choisissez une autre unité.",
+  "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "« {name} » a été supprimé ou réimporté pendant l'inversion : sa section n'a pas été enregistrée."
 }

@@ -810,7 +810,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 </div>
               )}
               {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)", marginTop: 6 }}>{job.error}</div>}
-              {job && !running && job.status?.state === "cancelled" && <div style={{ ...small, marginTop: 6 }}>{tr("Cancelled — the worker process was stopped and its memory released.")}</div>}
+              {job && !running && job.status?.state === "cancelled" && <div style={{ ...small, marginTop: 6 }}>{tr("Cancelled.")}</div>}
               {msg && <div role={msg.ok ? "status" : "alert"} style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
           {engine?.available && (
             <MoreFold summary={tr("Forward models…")} data-more-forward="" open={!allRows.length}>{/* a body, a geology model, a planned grid: open in a project with no survey (the planned grid is the way in there) */}
