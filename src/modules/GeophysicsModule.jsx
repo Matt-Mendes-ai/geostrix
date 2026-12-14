@@ -6,7 +6,7 @@ import { exportCrs, terrainToWorld, tiedExportNote } from "../lib/tiedExport.js"
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js";
 import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
 import { askAdoptCrs, projectEpsgChooser, medianLonLat, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
-import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile } from "../lib/xyzBatch.js"; // TASKS.csv #1329
+import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
@@ -1811,9 +1811,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // TASKS.csv #3319 — a file without the chosen value column but with one other numeric column (the resistivity file's AppRho beside
         // the IP file's AppMx) takes that one, as a survey of its own, and says so
         let vCol = valueCol;
-        if (columns.includes(xCol) && columns.includes(yCol) && !columns.includes(valueCol)) { const alt = soleValueColumn(columns, raw, [xCol, yCol, zCol]); if (alt) { vCol = alt; ownColumns.push({ file: f.name, col: alt }); } }
+        if (columns.includes(xCol) && columns.includes(yCol) && !columns.includes(valueCol)) { const alt = soleValueColumn(columns, raw, [xCol, yCol, zCol]); if (alt) vCol = alt; }
         if (!columns.includes(xCol) || !columns.includes(yCol) || !columns.includes(vCol)) { const lack = [xCol, yCol, valueCol].filter((c) => !columns.includes(c)); throw new Error(lack.length === 1 ? tr("it has no {c} column.", { c: lack[0] }) : tr("it has none of the columns {c}.", { c: lack.join(", ") })); } // #3330 (5) — only the missing one
         read += raw.length;
+        // #4931 — a file read on its own column is a survey of that column, never merged into the batch's Value survey
+        const src = batchSourceOf({ merged, surveyName, fileName: f.name, vCol, valueCol });
+        if (vCol !== valueCol) ownColumns.push({ file: f.name, col: vCol, src });
         const base = f.name.replace(/\.[^.]+$/, "");
         const cleaned = cleanRows(raw, cleaning, (r) => r[vCol], (r) => r._line ?? null); // #1583; vCol: #3319
         lowQuality += cleaned.lowQuality; spikes += cleaned.spikes;
@@ -1828,7 +1831,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             dcFiles++; dcUsed += dc.res.used; dcLeft += dc.res.outside + dc.res.gaps + dc.res.noTime;
           } else if (dc.why === "noBase") noBase.push(day ? `${f.name} (${day})` : `${f.name} (${tr("day unknown")})`);
         }
-        let mapped = cleaned.rows.map((r) => ({ x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[vCol], ...(r._line != null ? { line: merged ? `${base} ${r._line}` : String(r._line), label: `Line ${r._line}` } : {}), _src: surveyName || f.name }))
+        let mapped = cleaned.rows.map((r) => ({ x: r[xCol], y: r[yCol], z: zCol && Number.isFinite(r[zCol]) ? r[zCol] : null, value: r[vCol], ...(r._line != null ? { line: merged ? `${base} ${r._line}` : String(r._line), label: `Line ${r._line}` } : {}), _src: src }))
           .filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value) && !(r.x === 0 && r.y === 0)); // #538 — no GPS fix
         mapped = everyNth(mapped, keepEvery);
         const gpsName = pairGpsFile(f.name, gpsFiles.map((g) => g.name));
@@ -1855,7 +1858,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const named = await keepOrReplace(points); points = named.rows; clashNote = named.note.trim(); // #3319
       setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, points).rows }));
       // #3319 — each survey's method from its own value column (a file read on another column guesses from that one)
-      const colOf = new Map(ownColumns.map((o) => [o.file, o.col]));
+      const colOf = new Map(ownColumns.map((o) => [o.src, o.col])); // by survey, merged or not: #4931
       for (const src of new Set(points.map((r) => r._src))) {
         const orig = Object.keys(named.renamed).find((k) => named.renamed[k] === src) || src;
         const g = methodWithHint(guessSurveyMethodFrom(colOf.get(orig) || valueCol, [], { instrument: xyzPending.header?.instrument, columns: xyzPending.columns }), methodHint, { header: colOf.get(orig) || valueCol }); // hints: #1586; the method button: #3400; #4248
