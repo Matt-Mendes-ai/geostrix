@@ -3,12 +3,12 @@
 // such a shell gives wrong volumes, wrong "Restrict to a modelled volume" membership and wrong Solid blocks. The #855
 // review linked a figure-8 outline into a "closed" 0 m3 solid with 111 self-intersecting triangle pairs.
 //
-// validateSolid(positions, indices, { maxTriangles }) -> { triangles, openEdges, nonManifoldEdges, windingConflicts,
+// validateSolid(positions, indices, { maxTriangles }) -> { triangles, openEdges, nonManifoldEdges, windingConflicts, flatParts (#4699),
 //   selfIntersectingPairs, checked, firstIntersection }
 //   openEdges: edges used once; nonManifoldEdges: used more than twice; windingConflicts: edges traversed twice in the
 //   same direction (neighbouring triangles facing opposite ways); selfIntersectingPairs: triangle pairs sharing no
 //   vertex whose interiors cross (an edge of one passing through the other), found with a uniform grid over the
-//   triangles' boxes. Above maxTriangles the intersection test is skipped (checked: false) - it is said, not guessed.
+//   triangles' boxes; #4699: also faces of two parts in one plane facing the same way, and parts passing through each other. Above maxTriangles the intersection test is skipped (checked: false) - it is said, not guessed.
 // TASKS.csv #2633 (Matt 2026-11-11, from the OpenGeode-Inspector review) — four more checks, linear in the triangles, each with a count
 // and a first example: degenerateTriangles (two indices equal, or no area: they pass every edge count), isolatedVertices (positions no
 // triangle uses: they stretch a box and an export), nonManifoldVertices (a 'bow-tie': two fans of triangles meeting at one vertex - every
@@ -34,6 +34,138 @@ function segHitsTri(p, q, a, b, c, eps) {
   if (v <= eps || u + v >= 1 - eps) return false;
   const t = f * dot(e2, qv);
   return t > eps && t < 1 - eps;
+}
+
+// TASKS.csv #4699 — do coplanar triangles A and B (3 points each, relative coordinates), both facing along n, overlap over an area? Two
+// bodies whose faces lie in one plane facing the same way have material on the same side there: they overlap (the tetrahedron and its
+// copy shifted along x met only in shared planes, with no crossing for segHitsTri). Separating axes in the plane, with a margin relative
+// to the triangles' size, so faces only touching along an edge, or rounding at world coordinates, are not an overlap.
+function coplanarOverlap(A, B, n, size) {
+  const k = Math.abs(n[0]) >= Math.abs(n[1]) && Math.abs(n[0]) >= Math.abs(n[2]) ? 0 : Math.abs(n[1]) >= Math.abs(n[2]) ? 1 : 2;
+  const i = (k + 1) % 3, j = (k + 2) % 3, P = A.map((p) => [p[i], p[j]]), Q = B.map((p) => [p[i], p[j]]), margin = 1e-7 * size;
+  for (const T of [P, Q]) for (let e = 0; e < 3; e++) {
+    const a = T[e], b = T[(e + 1) % 3], ax = b[1] - a[1], ay = a[0] - b[0], len = Math.hypot(ax, ay);
+    if (!len) return false;
+    let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity;
+    for (const [x, y] of P) { const w = (x * ax + y * ay) / len; if (w < p0) p0 = w; if (w > p1) p1 = w; }
+    for (const [x, y] of Q) { const w = (x * ax + y * ay) / len; if (w < q0) q0 = w; if (w > q1) q1 = w; }
+    if (Math.min(p1, q1) - Math.max(p0, q0) <= margin) return false;
+  }
+  return true;
+}
+
+// #4699 — triangles s and t parallel and facing the same way, each part's faces taken as wound outward
+function coplanarSameWay({ normal: N, sign, part }, s, t) {
+  const ax = N[3 * s], ay = N[3 * s + 1], az = N[3 * s + 2], bx = N[3 * t], by = N[3 * t + 1], bz = N[3 * t + 2];
+  const l2 = (ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz), cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+  return l2 > 0 && cx * cx + cy * cy + cz * cz <= 1e-18 * l2 && (ax * bx + ay * by + az * bz) * sign[part[s]] * sign[part[t]] > 0;
+}
+
+// TASKS.csv #4699 — the connected parts (by shared vertices): each part's orientation (+1 wound outward, -1 inside-out, by its signed
+// volume relative to one of its own vertices) and how many enclose no volume (a flat two-sided sheet, or an empty part)
+function partsOf(positions, indices, nT) {
+  const nV = (positions.length / 3) | 0, parent = new Int32Array(nV);
+  for (let v = 0; v < nV; v++) parent[v] = v;
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  for (let t = 0; t < 3 * nT; t += 3) { const a = find(indices[t]), b = find(indices[t + 1]), c = find(indices[t + 2]); parent[a] = c; parent[b] = c; }
+  const part = new Int32Array(nT), normal = new Float64Array(3 * nT), ids = new Map(), refs = [], vol6 = [], box = [], X = positions;
+  for (let t = 0; t < nT; t++) {
+    const r = find(indices[3 * t]);
+    let p = ids.get(r);
+    if (p === undefined) { p = refs.length; ids.set(r, p); refs.push(3 * indices[3 * t]); vol6.push(0); box.push([Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]); }
+    part[t] = p;
+    const o = refs[p], bx = box[p], a = 3 * indices[3 * t], b = 3 * indices[3 * t + 1], c = 3 * indices[3 * t + 2];
+    for (const q of [a, b, c]) for (let d = 0; d < 3; d++) { if (X[q + d] < bx[2 * d]) bx[2 * d] = X[q + d]; if (X[q + d] > bx[2 * d + 1]) bx[2 * d + 1] = X[q + d]; }
+    const ax = X[a] - X[o], ay = X[a + 1] - X[o + 1], az = X[a + 2] - X[o + 2], bx_ = X[b] - X[o], by = X[b + 1] - X[o + 1], bz = X[b + 2] - X[o + 2];
+    const cx = X[c] - X[o], cy = X[c + 1] - X[o + 1], cz = X[c + 2] - X[o + 2];
+    vol6[p] += ax * (by * cz - bz * cy) + ay * (bz * cx - bx_ * cz) + az * (bx_ * cy - by * cx);
+    const e1x = bx_ - ax, e1y = by - ay, e1z = bz - az, e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+    normal[3 * t] = e1y * e2z - e1z * e2y; normal[3 * t + 1] = e1z * e2x - e1x * e2z; normal[3 * t + 2] = e1x * e2y - e1y * e2x;
+  }
+  let flatParts = 0;
+  const sign = vol6.map((v, p) => {
+    const b = box[p], span = Math.max(b[1] - b[0], b[3] - b[2], b[5] - b[4]);
+    if (!(Math.abs(v) > 6e-9 * span ** 3)) flatParts++;
+    return v < 0 ? -1 : 1;
+  });
+  return { part, sign, flatParts, box, normal };
+}
+
+// TASKS.csv #4699 — parts whose surfaces pass through each other without a crossing segHitsTri can see (grid-aligned boxes overlapping
+// symmetrically meet only through each other's face diagonals, where the edge test is undecided). A part with sample points strictly
+// inside another AND strictly outside it overlaps it; wholly inside is a cavity or an island (legal), points on the other's surface (bodies
+// face to face) decide nothing. Up to 64 triangle centres per part, against the other part's triangles, only for parts whose boxes overlap.
+const RAY = [0.5773, 0.3141, 0.7536]; // oblique: no grid-aligned edge or face lies along it
+function overlappingParts(positions, indices, nT, parts) {
+  const nP = parts.box.length;
+  if (nP < 2) return null;
+  const B = parts.box, meet = (a, b) => B[a][0] <= B[b][1] && B[b][0] <= B[a][1] && B[a][2] <= B[b][3] && B[b][2] <= B[a][3] && B[a][4] <= B[b][5] && B[b][4] <= B[a][5];
+  let tris = null;
+  for (let a = 0; a < nP; a++) for (let b = a + 1; b < nP; b++) {
+    if (!meet(a, b)) continue;
+    if (!tris) { tris = Array.from({ length: nP }, () => []); for (let t = 0; t < nT; t++) tris[parts.part[t]].push(t); }
+    const hit = sidesOf(positions, indices, tris[a], tris[b], B[b]) || sidesOf(positions, indices, tris[b], tris[a], B[a]);
+    if (hit) return hit;
+  }
+  return null;
+}
+// samples of part `mine` both strictly inside and strictly outside the closed part `other`? -> a point inside, or null
+function sidesOf(X, ix, mine, other, obox) {
+  const size = Math.max(obox[1] - obox[0], obox[3] - obox[2], obox[5] - obox[4]) || 1, step = Math.max(1, Math.floor(mine.length / 64));
+  let inside = null, outside = false, grid = null;
+  for (let k = 0; k < mine.length && !(inside && outside); k += step) {
+    const t = mine[k], c = [0, 1, 2].map((d) => (X[3 * ix[3 * t] + d] + X[3 * ix[3 * t + 1] + d] + X[3 * ix[3 * t + 2] + d]) / 3);
+    if (c[0] < obox[0] || c[0] > obox[1] || c[1] < obox[2] || c[1] > obox[3] || c[2] < obox[4] || c[2] > obox[5]) { outside = true; continue; }
+    if (!grid) grid = rayGrid(X, ix, other);
+    const r = rayParity(X, ix, grid.cell(c), c, size);
+    if (r === 1) inside = inside || c; else if (r === 0) outside = true;
+  }
+  return inside && outside ? inside : null;
+}
+// a part's triangles bucketed across the ray (a grid in the plane square to RAY), so a sample tests only the triangles its ray can meet
+const U = [RAY[1], -RAY[0], 0], W = cross(RAY, U); // both exactly square to RAY (to rounding): a ray stays in its cell however far it goes
+function rayGrid(X, ix, tris) {
+  const n = tris.length, bb = new Float64Array(4 * n);
+  let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+  for (let k = 0; k < n; k++) {
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (let j = 0; j < 3; j++) {
+      const q = 3 * ix[3 * tris[k] + j], u = X[q] * U[0] + X[q + 1] * U[1] + X[q + 2] * U[2], w = X[q] * W[0] + X[q + 1] * W[1] + X[q + 2] * W[2];
+      if (u < a0) a0 = u; if (u > a1) a1 = u; if (w < b0) b0 = w; if (w > b1) b1 = w;
+    }
+    bb[4 * k] = a0; bb[4 * k + 1] = a1; bb[4 * k + 2] = b0; bb[4 * k + 3] = b1;
+    if (a0 < u0) u0 = a0; if (a1 > u1) u1 = a1; if (b0 < w0) w0 = b0; if (b1 > w1) w1 = b1;
+  }
+  const G = Math.max(1, Math.min(256, Math.round(Math.sqrt(n / 2)))), su = (u1 - u0) / G || 1, sw = (w1 - w0) / G || 1;
+  const at = (x, lo, st) => Math.min(G - 1, Math.max(0, Math.floor((x - lo) / st)));
+  // each triangle in the cells its box covers, widened by a hair so a ray on a cell border still meets every triangle it can touch;
+  // one flat table (counts, then fill), not an array per cell
+  const span = (k) => [at(bb[4 * k] - 1e-9 * su, u0, su), at(bb[4 * k + 1] + 1e-9 * su, u0, su), at(bb[4 * k + 2] - 1e-9 * sw, w0, sw), at(bb[4 * k + 3] + 1e-9 * sw, w0, sw)];
+  const start = new Int32Array(G * G + 1);
+  for (let k = 0; k < n; k++) { const [i0, i1, j0, j1] = span(k); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) start[i * G + j + 1]++; }
+  for (let c = 0; c < G * G; c++) start[c + 1] += start[c];
+  const fill = start.slice(0, G * G), list = new Int32Array(start[G * G]);
+  for (let k = 0; k < n; k++) { const [i0, i1, j0, j1] = span(k); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) list[fill[i * G + j]++] = tris[k]; }
+  return { cell: (p) => { const c = at(p[0] * U[0] + p[1] * U[1] + p[2] * U[2], u0, su) * G + at(p[0] * W[0] + p[1] * W[1] + p[2] * W[2], w0, sw); return list.subarray(start[c], start[c + 1]); } };
+}
+// 1 inside, 0 outside, -1 on the surface (a hit at the start of the ray); scalar arithmetic
+function rayParity(X, ix, tris, o, size) {
+  const [dx, dy, dz] = RAY, ox = o[0], oy = o[1], oz = o[2], tol = 1e-9 * size;
+  let hits = 0;
+  for (let n = 0; n < tris.length; n++) {
+    const t = 3 * tris[n], a = 3 * ix[t], b = 3 * ix[t + 1], c = 3 * ix[t + 2], ax = X[a], ay = X[a + 1], az = X[a + 2];
+    const e1x = X[b] - ax, e1y = X[b + 1] - ay, e1z = X[b + 2] - az, e2x = X[c] - ax, e2y = X[c + 1] - ay, e2z = X[c + 2] - az;
+    const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz;
+    if (!(Math.abs(det) > 1e-12 * (e1x * e1x + e1y * e1y + e1z * e1z) * Math.sqrt(e2x * e2x + e2y * e2y + e2z * e2z))) continue;
+    const sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * hx + sy * hy + sz * hz) / det;
+    if (u < 0 || u > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (dx * qx + dy * qy + dz * qz) / det;
+    if (v < 0 || u + v > 1) continue;
+    const w = (e2x * qx + e2y * qy + e2z * qz) / det;
+    if (Math.abs(w) <= tol) return -1;
+    if (w > 0) hits++;
+  }
+  return hits % 2;
 }
 
 // TASKS.csv #3791 — a solid's check kept for the session (a solid's arrays are not edited: a change makes new ones), so the second estimate restricted to
@@ -70,7 +202,9 @@ export function validateSolid(positions, indices, { maxTriangles = 200000 } = {}
     else if (n > 2) nonManifoldEdges++;
     else if (fwd !== 1) windingConflicts++;
   }
-  const out = { triangles: nT, openEdges, nonManifoldEdges, windingConflicts, selfIntersectingPairs: 0, checked: nT <= maxTriangles, firstIntersection: null, ...meshDefects(positions, indices) };
+  const parts = partsOf(positions, indices, nT);
+  // flatParts: #4699 — parts of a closed mesh enclosing no volume (an open surface has none to say; an empty mesh has no triangles: isValidSolid refuses both)
+  const out = { triangles: nT, openEdges, nonManifoldEdges, windingConflicts, flatParts: openEdges ? 0 : parts.flatParts, selfIntersectingPairs: 0, checked: nT <= maxTriangles, firstIntersection: null, ...meshDefects(positions, indices) };
   if (!out.checked || nT < 2) return out;
   // a uniform grid over the bounding box, cell ~ mean triangle size; each triangle registered in the cells its box covers
   const P = (i) => [positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]];
@@ -119,9 +253,18 @@ export function validateSolid(positions, indices, { maxTriangles = 200000 } = {}
         const A = [P(a0), P(a1), P(a2)], B = [P(b0), P(b1), P(b2)];
         let hit = false;
         for (let k = 0; k < 3 && !hit; k++) hit = segHitsTri(A[k], A[(k + 1) % 3], B[0], B[1], B[2], eps) || segHitsTri(B[k], B[(k + 1) % 3], A[0], A[1], A[2], eps);
+        if (!hit && coplanarSameWay(parts, s, t)) { // #4699 — faces in one plane facing the same way: relative to A's first corner, for precision
+          const nA = [parts.normal[3 * s], parts.normal[3 * s + 1], parts.normal[3 * s + 2]], lA = Math.sqrt(dot(nA, nA)), size = Math.sqrt(lA);
+          const RA = A.map((p) => sub(p, A[0])), RB = B.map((p) => sub(p, A[0]));
+          if (RB.every((p) => Math.abs(dot(nA, p)) <= 1e-9 * lA * size)) hit = coplanarOverlap(RA, RB, nA, size);
+        }
         if (hit) { out.selfIntersectingPairs++; if (!out.firstIntersection) out.firstIntersection = A[0]; }
       }
     }
+  }
+  if (!out.selfIntersectingPairs) { // #4699 — overlapping parts no triangle pair shows
+    const p = overlappingParts(positions, indices, nT, parts);
+    if (p) { out.selfIntersectingPairs = 1; out.firstIntersection = p; }
   }
   return out;
 }
@@ -186,8 +329,8 @@ export function meshDefects(positions, indices) {
   return { degenerateTriangles, firstDegenerate, isolatedVertices, nonManifoldVertices, firstNonManifoldVertex, coincidentVertices };
 }
 
-// a valid solid: closed, manifold, consistently wound, not self-intersecting (when checked)
-export const isValidSolid = (v) => v.openEdges === 0 && v.nonManifoldEdges === 0 && v.windingConflicts === 0 && v.selfIntersectingPairs === 0;
+// a valid solid: closed, manifold, consistently wound, not self-intersecting (when checked); #4699: not empty, no part without volume
+export const isValidSolid = (v) => v.triangles > 0 && !v.flatParts && v.openEdges === 0 && v.nonManifoldEdges === 0 && v.windingConflicts === 0 && v.selfIntersectingPairs === 0;
 
 // TASKS.csv #1058 (review #1016, explicit modeller) — turn an OPEN mesh's triangles to face one way. The fault-side tests
 // (explicitTrim inputsBySide, crosscut splitAcrossSurface) read the side from the nearest triangle's own normal, so a

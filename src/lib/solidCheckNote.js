@@ -14,6 +14,7 @@ export function solidProblems(v) {
   if (v.windingConflicts) out.push(tr("{n} edge(s) whose triangles face opposite ways", { n: v.windingConflicts.toLocaleString() }));
   if (v.selfIntersectingPairs) out.push(tr("{n} pair(s) of triangles crossing each other", { n: v.selfIntersectingPairs.toLocaleString() }));
   if (v.nonManifoldVertices) out.push(tr("{n} vertex(es) where two parts touch at a point (bow-ties)", { n: v.nonManifoldVertices.toLocaleString() }));
+  if (v.flatParts) out.push(tr("{n} flat part(s), no volume", { n: v.flatParts.toLocaleString() })); // #4699
   if (v.degenerateTriangles) out.push(tr("{n} triangle(s) with no area", { n: v.degenerateTriangles.toLocaleString() }));
   if (v.isolatedVertices) out.push(tr("{n} vertex(es) no triangle uses", { n: v.isolatedVertices.toLocaleString() }));
   if (v.coincidentVertices) out.push(tr("{n} vertex(es) repeated at the same place (weld them in the program that made the file)", { n: v.coincidentVertices.toLocaleString() }));
@@ -34,7 +35,7 @@ export function solidCheckNote(parts, nameOf = () => "", { maxTriangles = 300000
   });
   if (!lines.length && !skipped.length) return clean ? tr("Checked as solids: {n} closed, without bow-ties, zero-area triangles or repeated vertices.", { n: clean }) : "";
   return [
-    lines.length ? tr("Checked as solids: {lines} Volumes and the inside test can be off where a solid is open or broken.", { lines: lines.join(" ") }) : "",
+    lines.length ? tr("Checked as solids: {lines} Volumes may be off for open or broken solids.", { lines: lines.join(" ") }) : "",
     clean ? tr("{n} part(s) are clean closed solids.", { n: clean }) : "",
     skipped.length ? tr("Not checked (over {max} triangles): {names}.", { max: maxTriangles.toLocaleString(), names: skipped.join(", ") }) : "",
   ].filter(Boolean).join(" ");
