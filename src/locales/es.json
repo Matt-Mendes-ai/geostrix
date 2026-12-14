@@ -9978,7 +9978,7 @@
   "SI 3: magnetic sphere (dipole)": "IE 3: esfera magnética (dipolo)",
   "Structural index": "Índice estructural",
   "The job failed.": "El trabajo falló.",
-  "This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.": "Este motor Python es anterior a la aplicación: reinicie GeoStrix para que inicie el motor que vino con ella.",
+  "This Python engine is older than the app: restart GeoStrix.": "Este motor de Python es anterior a la aplicación: reinicia GeoStrix.",
   "Window (m)": "Ventana (m)",
   "Working…": "Procesando…",
   "{n} reading(s) have no elevation: all are taken at one height.": "{n} lectura(s) sin elevación: todas se toman a una misma altura.",

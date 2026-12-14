@@ -61,7 +61,8 @@ test("the domain update", () => {
 
 test("inversions: the engine's job is the project's; its result (voxels, the DC/IP line, the panel's result) only after landing; closing cancels it in the engine", () => {
   const j = read("lib/inversionJobs.js");
-  assert.match(j, /current\.projectJob = startJob\?\.\(\{ label: meta\?\.label \|\| "Inversion", cancel: \(\) => \{ if \(current === own && own\.status\?\.state === "running"\) sidecarCancelJob\(own\.id\); \} \}\)/);
+  assert.match(j, /projectJob = startJob\?\.\(\{ label: meta\?\.label \|\| "Inversion", cancel: \(\) => \{ if \(current === own && own\?\.status\?\.state === "running"\) sidecarCancelJob\(own\.id\); \} \}\)/);
+  assert.match(j, /current\.projectJob = projectJob;/);
   landsBefore("inversion", j, { start: "const r = await sidecarJobResult(job.id);", land: "!(await landed(job.projectJob))", deliver: "onDone?.(r.data, job)" });
   assert.match(j, /job\.projectJob\?\.end\(\);/);
   for (const [f, n] of [["components/InversionPanel.jsx", 3], ["components/DcipPanel.jsx", 1], ["components/Dcip3dPanel.jsx", 1], ["components/Dcip3dArrayPanel.jsx", 1]]) {

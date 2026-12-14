@@ -9978,7 +9978,7 @@
   "SI 3: magnetic sphere (dipole)": "م ب 3: كرة مغناطيسية (ثنائي قطب)",
   "Structural index": "المؤشر البنيوي",
   "The job failed.": "فشلت المهمة.",
-  "This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.": "محرك بايثون هذا أقدم من التطبيق: أعد تشغيل GeoStrix ليبدأ المحرك المرافق له.",
+  "This Python engine is older than the app: restart GeoStrix.": "محرك Python هذا أقدم من التطبيق: أعد تشغيل GeoStrix.",
   "Window (m)": "النافذة (م)",
   "Working…": "جارٍ العمل…",
   "{n} reading(s) have no elevation: all are taken at one height.": "{n} قراءة بلا ارتفاع: تُؤخذ كلها على ارتفاع واحد.",

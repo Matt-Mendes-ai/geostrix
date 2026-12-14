@@ -96,7 +96,7 @@ export const runTem1dJob = (request, opts) => runSidecarJobKind("tem1d", request
 export const runStructfitJob = (request, opts) => runSidecarJobKind("structfit", request, opts);
 async function runSidecarJobKind(kind, request, { signal = null, onProgress = null } = {}) {
   const start = await startSidecarJob(kind, request);
-  if (!start.ok) return { ok: false, error: start.status === 400 && /jobKind/i.test(start.error || "") ? tr("This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.") : start.error };
+  if (!start.ok) return { ok: false, error: start.status === 400 && /jobKind/i.test(start.error || "") ? tr("This Python engine is older than the app: restart GeoStrix.") : start.error };
   const id = start.data.id;
   const stopped = () => ({ ok: false, cancelled: true, error: tr("Cancelled.") });
   let misses = 0;
