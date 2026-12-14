@@ -3,3 +3,4 @@
 export * from "./SaveRecoveredText.js";
 export * from "./autosaveSend.js";
 export * from "./recoveryRead.js";
+export { withoutBadCounts } from "./storedCounts.js"; // #4686

@@ -342,6 +342,7 @@ export function emptyFields() {
 // function" on first render. checkProjectFile (#342) only looks at which keys exist. A compact table (#555) stands for a list.
 export function fieldShapeOk(value, empty) {
   if (value == null) return true; // absent: the empty value is used anyway
+  if (value === false) return false; // #4686 — a field whose stored counts do not hold (lib/storedCounts.js); none is a boolean
   if (Array.isArray(empty)) return Array.isArray(value) || isTable(value) /* #3424 */ || (typeof value === "object" && (!!value.__compactTable || !!value.__layoutImages)); // #1631
   if (empty && typeof empty === "object") return typeof value === "object" && !Array.isArray(value);
   if (empty == null) return true; // an optional field (terrain, a number range...): its own load() guards it

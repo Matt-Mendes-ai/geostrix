@@ -4,6 +4,7 @@ import { AUTOSAVE_KEY } from "./desktop.js";
 import { FIELDS, fieldShapeOk, expandPayloadSliced } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
 import { t as tr } from "./i18n.js";
+import { withoutBadCounts } from "./storedCounts.js";
 
 // The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
 // TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is
@@ -49,6 +50,8 @@ export async function readRecovery(checkProjectFile) {
     let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here (not also in the main process)
     const chk = checkProjectFile(data);
     if (!chk.ok) return await aside(); // #342 / #4645
+    data = withoutBadCounts(data); // #4686 — the shown project's fields, then each other tab's: a failing one is named with the rest below
+    if (Array.isArray(data.backgroundTabs)) data = { ...data, backgroundTabs: data.backgroundTabs.map((t) => (t?.payload ? { ...t, payload: withoutBadCounts(t.payload) } : t)) };
     data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
     // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
     const checked = recoveryDamage(data);
