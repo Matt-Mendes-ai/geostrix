@@ -7524,7 +7524,7 @@
   "Import claim boundary (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…": "Importar límite de concesión (.ply / .dxf / .zip / .shp / .gpkg / .kml / .gpx / .geojson)…",
   "no points, lines or polygons in this file": "no hay puntos, líneas ni polígonos en este archivo",
   "Coordinates could not be converted to EPSG:{v}.": "Las coordenadas no se pudieron convertir a EPSG:{v}.",
-  "No lines or polygons found in this file (GPX waypoints and GeoJSON points are imported as a map layer in Geological Mapping).": "No se encontraron líneas ni polígonos en este archivo (los waypoints GPX y los puntos GeoJSON se importan como capa de mapa en Mapeo geológico).",
+  "No lines or polygons in this file: its points go to Geological Mapping as a map layer.": "No hay líneas ni polígonos en este archivo: sus puntos van a Mapeo geológico como capa de mapa.",
   "This file is not GPX (no <gpx> element).": "Este archivo no es GPX (no tiene elemento <gpx>).",
   "This file is not valid GeoJSON (it does not parse as JSON).": "Este archivo no es GeoJSON válido (no se puede leer como JSON).",
   "This file is not GeoJSON.": "Este archivo no es GeoJSON.",
@@ -16655,5 +16655,6 @@
   "\"{projectName}\" was restored into a new tab.": "\"{projectName}\" se restauró en una pestaña nueva.",
   "Unreadable tab: {error}": "Pestaña ilegible: {error}",
   "No volume (no inside)": "Sin volumen (sin interior)",
-  "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido."
+  "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido.",
+  "Unknown CRS \"{name}\": set the Source CRS.": "CRS desconocido \"{name}\": indique el CRS de origen."
 }

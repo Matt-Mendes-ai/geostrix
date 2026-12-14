@@ -84,6 +84,8 @@ export function parseGeoJSON(text) {
   const crsName = doc.crs?.properties?.name || "";
   const cm = String(crsName).match(/EPSG:{1,2}(\d+)/i);
   const epsg = cm ? Number(cm[1]) : /CRS84/i.test(crsName) || !crsName ? 4326 : null;
+  // TASKS.csv #4799 (Codex audit 19, GS-161) — a name GeoStrix cannot resolve (LOCAL_GRID) is kept, so no importer takes the file as WGS 84
+  const crsUnknown = epsg == null ? String(crsName) : null;
   const feats = doc.type === "FeatureCollection" ? doc.features || [] : doc.type === "Feature" ? [doc] : doc.type ? [{ type: "Feature", geometry: doc, properties: {} }] : [];
   const by = { point: [], polyline: [], polygon: [] };
   let skipped = 0;
@@ -141,8 +143,8 @@ export function parseGeoJSON(text) {
   }
   const epsgOut = notDegrees ? null : epsg;
   const names = { point: "points", polyline: "lines", polygon: "polygons" };
-  const layers = Object.entries(by).filter(([, l]) => l.length).map(([geomType, features], i) => ({ name: names[geomType], geomType, epsg: epsgOut, ...(notDegrees ? { notDegrees } : {}), features, skippedCount: i === 0 ? skipped : 0 }));
-  return { layers, epsg: epsgOut, skipped, damaged, crsNamed: crsName || null, notDegrees };
+  const layers = Object.entries(by).filter(([, l]) => l.length).map(([geomType, features], i) => ({ name: names[geomType], geomType, epsg: epsgOut, ...(notDegrees ? { notDegrees } : {}), ...(crsUnknown ? { crsUnknown } : {}), features, skippedCount: i === 0 ? skipped : 0 }));
+  return { layers, epsg: epsgOut, skipped, damaged, crsNamed: crsName || null, crsUnknown, notDegrees };
 }
 
 // lines and polygon rings of map layers as boundary polylines [{x, y}] in the project CRS. reproject(x, y, from, to)
@@ -159,10 +161,11 @@ export function layersToBoundaryPolylines(layers, epsg, reproject, toLocal = nul
   let failed = 0;
   for (const l of layers) {
     if (l.geomType === "point") continue;
-    const from = l.notDegrees ? Number(epsg) : l.epsg || 4326; // #1757 — not degrees: already in the project CRS
+    const from = l.notDegrees ? Number(epsg) : l.epsg || (l.crsUnknown ? null : 4326); // #1757 — not degrees: already in the project CRS
     for (const f of l.features) {
       let fi = -1;
       for (const part of f.parts) {
+      if (from == null) { failed += part.length; continue; } // #4799 — a CRS named but unknown: never read as degrees (the importer asks for its Source CRS)
       const pts = [];
       for (const [x, y] of part) {
         const p = toLocal ? (l.notDegrees ? { x, y } : toLocal(x, y, from)) : epsg && from !== Number(epsg) ? reproject(x, y, from, Number(epsg)) : { x, y };
