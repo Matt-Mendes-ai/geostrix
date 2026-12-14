@@ -53,6 +53,16 @@ export const hasAtlasTokens = (text, tokens) => typeof text === "string" && toke
 
 function fmt(n, d = 1) { return Number.isFinite(n) ? n.toFixed(d) : "?"; }
 
+// TASKS.csv #4767 — {lithology_summary} rounded depths to whole metres ('0-0m Q, 0-0m R' for 0.10-0.40 and 0.40-0.49 m). A depth prints as
+// logged, to 3 decimals at most and with no trailing zeros (12 stays '12'); more decimals (up to 6) only if two different depths of
+// the hole would otherwise print alike, so a gap never reads as a shared contact.
+function depthPrinter(values) {
+  const vs = [...new Set(values.filter(Number.isFinite).map((v) => Math.round(v * 1e9) / 1e9))];
+  let d = 3;
+  while (d < 6 && new Set(vs.map((v) => v.toFixed(d))).size < vs.length) d++;
+  return (v) => (Number.isFinite(v) ? String(Number(v.toFixed(d))) : "?");
+}
+
 export function holeAtlasValues(holeId, collars, layers) {
   const c = collars.find((cc) => cc.hole_id === holeId);
   const litho = (layers.litho || []).filter((r) => r.hole_id === holeId && !isNaN(r.from)).sort((a, b) => a.from - b.from);
@@ -60,7 +70,7 @@ export function holeAtlasValues(holeId, collars, layers) {
   // reader can tell what this hole intersected at a glance on a report page, not a full data table
   // (a real interval table is a bigger, separate feature — see this row's own TASKS.csv notes).
   const lithology_summary = litho.length
-    ? litho.map((r) => `${fmt(r.from, 0)}-${fmt(r.to, 0)}m ${r.value}`).join(", ")
+    ? (() => { const depth = depthPrinter(litho.flatMap((r) => [r.from, r.to])); return litho.map((r) => `${depth(r.from)}-${depth(r.to)}m ${r.value}`).join(", "); })() // #4767
     : "No lithology logged";
   return {
     hole_id: holeId,
