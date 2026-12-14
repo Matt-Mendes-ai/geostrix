@@ -11,6 +11,29 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 // reverse-engineered from the DXF Reference's own documented group codes (autodesk's public DXF spec),
 // not guessed.
 
+// TASKS.csv #4795 — a vertex's bulge (group 42) makes the segment to the next vertex an arc: bulge = tan(included angle / 4), positive
+// counter-clockwise. Returned as points on it: 48 a turn as for ARC, more where the chords would leave the curve by over 0.05 drawing units.
+function unbulge(verts, isClosed) {
+  if (!verts.some((v) => v.b)) return verts;
+  const out = [];
+  verts.forEach((p, k) => {
+    out.push(p);
+    const q = verts[k + 1] ?? (isClosed ? verts[0] : null);
+    if (!q || !(Math.abs(p.b) > 1e-9)) return;
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) / 2;
+    if (!(d > 0)) return;
+    const s = p.b * d, r = (d * d + s * s) / (2 * s), R = Math.abs(r); // sagitta and radius, signed as the bulge
+    const cx = (p.x + q.x) / 2 - ((r - s) * dy) / (2 * d), cy = (p.y + q.y) / 2 + ((r - s) * dx) / (2 * d);
+    const sweep = 4 * Math.atan(p.b), a0 = Math.atan2(p.y - cy, p.x - cx);
+    const n = Math.min(2000, Math.ceil(Math.abs(sweep) / Math.min(Math.PI / 24, Math.sqrt((8 * 0.05) / R))));
+    for (let j = 1; j < n; j++) {
+      const a = a0 + (sweep * j) / n;
+      out.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), z: p.z == null || q.z == null ? p.z : p.z + ((q.z - p.z) * j) / n });
+    }
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Import: LINE, LWPOLYLINE, (old-style) POLYLINE+VERTEX+SEQEND, and POINT entities inside the
 // ENTITIES section become boundary-shaped polylines ({x,y}[][], same shape parsePLYBoundary/geosoft.js
@@ -35,7 +58,7 @@ export function parseDXF(text) {
   for (let i = 0; i < pairs.length - 1; i++) {
     if (pairs[i][0] === 2 && pairs[i][1] === "ENTITIES") { entStart = i + 1; break; }
   }
-  if (entStart === -1) throw new Error(tr("No ENTITIES section found — this may not be a valid DXF file, or uses the binary DXF variant (unsupported)."));
+  if (entStart === -1) throw new Error(tr("No ENTITIES section: not a DXF file, or a binary DXF (unsupported)."));
   for (let i = entStart; i < pairs.length; i++) {
     if (pairs[i][0] === 0 && pairs[i][1] === "ENDSEC") { entEnd = i; break; }
   }
@@ -82,11 +105,12 @@ export function parseDXF(text) {
         else if (c === 70) flags = parseInt(v, 10) || 0;
         else if (c === 10) { if (cur) verts.push(cur); cur = { x: num(v), y: null, z: null }; }
         else if (c === 20 && cur) cur.y = num(v);
+        else if (c === 42 && cur) cur.b = num(v);
         i++;
       }
       if (cur) verts.push(cur);
       const usable = verts.filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y)).map((q) => ({ ...q, z: elev })); // #550 — 0 is resolved file-wide below
-      if (usable.length > 1) push(usable, layer, flags & 1);
+      if (usable.length > 1) push(unbulge(usable, flags & 1), layer, flags & 1);
     } else if (type === "POLYLINE") {
       // Old-style polyline: the POLYLINE entity itself carries no vertices — each is a separate
       // VERTEX entity immediately following, terminated by a SEQEND. Flag 8 = 3D polyline, 1 = closed,
@@ -108,6 +132,7 @@ export function parseDXF(text) {
             if (pairs[i][0] === 10) v.x = num(pairs[i][1]);
             else if (pairs[i][0] === 20) v.y = num(pairs[i][1]);
             else if (pairs[i][0] === 30) v.z = num(pairs[i][1]);
+            else if (pairs[i][0] === 42) v.b = num(pairs[i][1]);
             i++;
           }
           if (Number.isFinite(v.x) && Number.isFinite(v.y)) verts.push(v);
@@ -116,7 +141,7 @@ export function parseDXF(text) {
         }
       }
       // #550 — a 2D polyline's vertices sit at the header's elevation (code 30); without one, a vertex's own non-zero z
-      if (!(flags & 16) && !(flags & 64) && verts.length > 1) push(flags & 8 ? verts : verts.map((q) => ({ ...q, z: headerZ != null ? headerZ : q.z || null })), layer, flags & 1);
+      if (!(flags & 16) && !(flags & 64) && verts.length > 1) push(flags & 8 ? verts : unbulge(verts.map((q) => ({ ...q, z: headerZ != null ? headerZ : q.z || null })), flags & 1), layer, flags & 1); // a 3D polyline has no arcs
       else if (flags & 64) faces++;
       i++; // past SEQEND
     } else if (type === "POINT") {
@@ -420,7 +445,7 @@ export function createDXFMeshParser(opts = {}) {
     get triangleCount() { let t = 0; buckets.forEach((b) => { t += b.triangles; }); return t; },
     finish() {
       lines.end(); finishEntity(); if (poly) finishPolyline();
-      if (!sawEntities) throw new Error(tr("No ENTITIES section found — this may not be a valid DXF file, or uses the binary DXF variant (unsupported)."));
+      if (!sawEntities) throw new Error(tr("No ENTITIES section: not a DXF file, or a binary DXF (unsupported)."));
       const parts = [...buckets.values()].filter((b) => b.triangles > 0).map((b) => b.result());
       if (!parts.length) {
         throw new Error(tr("No 3D faces found (no 3DFACE entities or polyface mesh in this DXF). Import a plan-view DXF (lines / polylines) as a boundary from the Geophysics tab instead."));
