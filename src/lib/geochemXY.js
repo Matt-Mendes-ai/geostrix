@@ -145,13 +145,14 @@ export function fitLine(xs, ys) {
   const slope = sxy / sxx;
   return { slope, intercept: my - slope * mx, r2: syy > 0 ? (sxy * sxy) / (sxx * syy) : 1, n };
 }
-export function xyStats(xAxis, yAxis, samples, units, { xMin = null } = {}) {
+// logX / logY (TASKS.csv #4918): the plot's own scales — a sample a log axis cannot draw is not in the line either
+export function xyStats(xAxis, yAxis, samples, units, { xMin = null, logX = false, logY = false } = {}) {
   const xs = [], ys = [], ratios = [];
   let sx = 0, sy = 0;
   const k = ratioFactor(xAxis, yAxis); // #3219
   for (const s of samples || []) {
     const x = xAxis?.value(s, units), y = yAxis?.value(s, units);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || (xMin != null && !(x >= xMin))) continue;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (xMin != null && !(x >= xMin)) || (logX && !(x > 0)) || (logY && !(y > 0))) continue; // log: #4918
     xs.push(x); ys.push(y);
     if (x > 0) {
       ratios.push((y / x) * k);
