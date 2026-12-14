@@ -205,9 +205,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       try {
         if (n.endsWith(".gpx") || n.endsWith(".geojson") || n.endsWith(".json")) {
           // TASKS.csv #1106 — GPX (waypoints, tracks, routes) and GeoJSON, one layer per geometry kind, reprojected from WGS 84
-          const { parseGPX, gpxToLayers, parseGeoJSON } = await import("../lib/gpxGeojson.js");
+          const { parseGPX, gpxToLayers, geojsonImportLayers } = await import("../lib/gpxGeojson.js");
           const text = await f.text();
-          const layers = n.endsWith(".gpx") ? gpxToLayers(parseGPX(text)) : parseGeoJSON(text).layers;
+          const layers = n.endsWith(".gpx") ? gpxToLayers(parseGPX(text)) : geojsonImportLayers(text); // skipped features said: #4800
           if (!layers.length) throw new Error(tr("no points, lines or polygons in this file"));
           layers.forEach((l) => addParsed({ ...l, name: layers.length > 1 ? l.name : null }, base(f), { wgs84: l.epsg === 4326 }));
         } else if (n.endsWith(".kml") || n.endsWith(".kmz")) { // #1247

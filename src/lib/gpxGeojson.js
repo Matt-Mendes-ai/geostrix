@@ -147,6 +147,13 @@ export function parseGeoJSON(text) {
   return { layers, epsg: epsgOut, skipped, damaged, crsNamed: crsName || null, crsUnknown, notDegrees };
 }
 
+// TASKS.csv #4800 (follow-up) — the map import's layers from a GeoJSON file: the file's skipped count (a feature or part dropped, e.g. a ring
+// with a bad vertex) rides on its first layer as skippedCount, which the import's result line says; it was counted and never shown.
+export function geojsonImportLayers(text) {
+  const { layers, skipped } = parseGeoJSON(text);
+  return layers.map((l, i) => (i === 0 && skipped > 0 ? { ...l, skippedCount: skipped } : l));
+}
+
 // lines and polygon rings of map layers as boundary polylines [{x, y}] in the project CRS. reproject(x, y, from, to)
 // -> {x, y} | null is passed in (lib/reproject.js reprojectXY) so this file stays dependency-free.
 // TASKS.csv #1760 (review #1645, Copley) — closedFlags: a polygon ring is closed, a line (a road, a GPX track) is open; without them every
