@@ -160,9 +160,8 @@ export function xyStats(xAxis, yAxis, samples, units, { xMin = null, logX = fals
       sx += x * w; sy += y * w;
     }
   }
-  ratios.sort((a, b) => a - b);
   const ratioOk = ratioMeaningful(xAxis, yAxis);
-  return { n: xs.length, ratioOk, medianY: median(ys), meanY: xs.length ? ys.reduce((t, v) => t + v, 0) / xs.length : NaN, fit: fitLine(xs, ys), r: xs.length >= 3 ? correlate(xs, ys, "spearman").r : NaN, medianRatio: ratios.length ? ratios[ratios.length >> 1] : NaN, weightedRatio: sx > 0 ? (sy / sx) * k : NaN, inPpm: k !== 1 };
+  return { n: xs.length, ratioOk, medianY: median(ys), meanY: xs.length ? ys.reduce((t, v) => t + v, 0) / xs.length : NaN, fit: fitLine(xs, ys), r: xs.length >= 3 ? correlate(xs, ys, "spearman").r : NaN, medianRatio: median(ratios), /* #4919 */ weightedRatio: sx > 0 ? (sy / sx) * k : NaN, inPpm: k !== 1 };
 }
 
 // TASKS.csv #2719 — the elements with no numeric value in these samples (a pXRF-only element when the lab results are shown, or the
