@@ -1754,9 +1754,10 @@ export function StoreProvider({ children }) {
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
+      const sent = autosaveSentRef.current; // #4683 — every drop of the copy puts a new map here
       projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
         parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)]); // #3638
-        await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef); // #1975 / #4646
+        await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
     }, AUTOSAVE_INTERVAL_MS);

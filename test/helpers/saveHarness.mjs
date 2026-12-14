@@ -70,6 +70,7 @@ export async function mount() {
     // a save asked for and left waiting (run() would await its promise): { done }
     save: async (opts) => { let p; await run(() => { p = m.s.saveProject(opts); }, 150); return { done: p }; },
     tick: (ms = 120) => run(() => tick(), ms),
+    tickNow: () => tick(), // without waiting: the build goes on a piece at a time
     unmount: () => act(() => r.unmount()),
   };
   return m;
