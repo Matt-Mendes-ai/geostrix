@@ -8,13 +8,13 @@ import { customAlphaPicks, orientPairedPicks } from "./alphaPicks.js";
 import { orientFromAlphaBeta, betaReferenceCounts } from "./coreOrientation.js";
 import { surveyAzimuthDipAt } from "./desurvey.js";
 
-export function orientedLayerPicks({ structure, customLayers, veins, collars, survey }) {
+export function orientedLayerPicks({ structure, customLayers, veins, collars, survey, method }) { // method: the project's desurvey method (#4725)
   const raw = customAlphaPicks(customLayers, veins);
   const b = betaReferenceCounts(structure || []), ref = b.top > b.bottom ? "top" : "bottom", refAssumed = b.top + b.bottom === 0;
   if (!raw.some((p) => Number.isFinite(p.beta))) return { picks: raw, oriented: [], ref, refAssumed };
   const collarById = new Map((collars || []).map((c) => [c.hole_id, c])), byHole = new Map();
   for (const s of survey || []) { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); }
-  const att = (p) => { const c = collarById.get(p.hole_id); return c ? surveyAzimuthDipAt(c, byHole.get(p.hole_id) || [], Number(p.depth)) : null; };
+  const att = (p) => { const c = collarById.get(p.hole_id); return c ? surveyAzimuthDipAt(c, byHole.get(p.hole_id) || [], Number(p.depth), method) : null; };
   const picks = orientPairedPicks(raw, att, ref, orientFromAlphaBeta).map((p) => (p.alphaOnly ? p : { ...p, refAssumed }));
   return { picks, oriented: picks.filter((p) => !p.alphaOnly), ref, refAssumed };
 }

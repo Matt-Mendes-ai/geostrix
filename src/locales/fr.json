@@ -7842,7 +7842,7 @@
   "Also score the model on holes held back from training (about twice the time)": "Évaluer aussi sur des sondages réservés hors entraînement (environ deux fois plus long)",
   "Databases": "Bases de données",
   "No saved connections yet: use the Database button in the ribbon to add one.": "Aucune connexion enregistrée : utilisez le bouton Base de données du ruban pour en ajouter une.",
-  "{n} survey stations for hole \"{hole_id}\", which has no matching collar: this hole cannot be desurveyed and won't render.{v}": "{n} stations de levé du sondage « {hole_id} », sans collet correspondant : sa trajectoire ne peut être calculée ni dessinée.{v}",
+  "{n} survey stations for hole \"{hole_id}\" with no matching collar: not drawn.{v}": "{n} stations de levé du sondage « {hole_id} », sans collet correspondant : non dessinées.{v}",
   "Missed intercepts: {m} of {n}": "Intersections manquées : {m} sur {n}",
   "Highest %": "% maximal",
   "The highest probability of the unit anywhere in the intercept. The model shows the unit from 50%.": "La probabilité la plus élevée de l'unité dans l'intersection. Le modèle montre l'unité à partir de 50 %.",
@@ -12026,7 +12026,7 @@
   "Leave out the {stations} station(s) of {n} hole id(s) with no collar in the project ({ids}): they cannot be placed.": "Laisser de côté les {stations} station(s) de {n} identifiant(s) de sondage sans collet dans le projet ({ids}) : elles ne peuvent pas être placées.",
   " {n} hole id(s) in the file have no collar ({ids}): their {stations} station(s) were left out.": " {n} identifiant(s) de sondage du fichier n'ont pas de collet ({ids}) : leurs {stations} station(s) ont été laissées de côté.",
   " {n} hole id(s) in the file have no collar ({ids}): their {stations} station(s) were kept, and cannot be placed until a collar is loaded.": " {n} identifiant(s) de sondage du fichier n'ont pas de collet ({ids}) : leurs {stations} station(s) ont été gardées et ne pourront être placées qu'une fois un collet chargé.",
-  "{n} survey hole ids have no matching collar ({ids}): their {stations} stations cannot be desurveyed and won't render.": "{n} identifiant(s) de sondage du levé n'ont pas de collet correspondant ({ids}) : leurs {stations} stations ne peuvent pas être calculées et ne seront pas affichées.",
+  "{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.": "{n} identifiant(s) de sondage du levé n'ont pas de collet correspondant ({ids}) : leurs {stations} stations ne sont pas dessinées.",
   "No column name matched, so {col} was chosen: the file's only number column left. Check it is the one to draw.": "Aucun nom de colonne ne correspondait, donc {col} a été choisie : la seule colonne de nombres restante du fichier. Vérifiez que c'est celle à tracer.",
   "{col}: {n} row(s) are QC samples (standards, blanks or duplicates), not the rock: they are left out. Tick their value to keep them.": "{col} : {n} ligne(s) sont des échantillons de contrôle qualité (standards, blancs ou duplicatas), pas la roche : elles sont laissées de côté. Cochez leur valeur pour les garder.",
   "{header} ({n} value(s), up to {max} {unit})": "{header} ({n} valeur(s), jusqu'à {max} {unit})",
@@ -13741,7 +13741,7 @@
   "Assay interval with a negative depth ({from}–{to}m): downhole depths can't be below zero, so usually a sign flip or a stray minus.": "Intervalle d'analyse à profondeur négative ({from}–{to}m) : une profondeur ne peut être sous zéro, c'est d'habitude un signe inversé ou un moins égaré.",
   "Two samples at {from}–{to}m ({a}, {b}): a field or lab duplicate pair. Both count in the statistics unless one is marked a QAQC duplicate.": "Deux échantillons à {from}–{to}m ({a}, {b}) : une paire de doublons terrain ou labo. Les deux comptent dans les statistiques sauf si l'un est marqué doublon QAQC.",
   "Collar elevation {z} m is {v} m {v2} the terrain ({dem} m): a GPS, datum or units error, or a coarse DEM. Every intercept elevation on the hole moves with it.": "L'altitude du collet {z} m est {v} m {v2} le terrain ({dem} m) : une erreur de GPS, de datum ou d'unités, ou un MNT trop grossier. Chaque altitude d'intersection du sondage bouge avec elle.",
-  "Re-enter the structure pick at {depth} m in the core orientation calculator: it was set with the hole at {az0}° / {dip0}°, the survey now gives {az1}° / {dip1}° ({angle}° apart).": "Ressaisissez la structure à {depth} m dans le calculateur d'orientation de carotte : elle a été fixée avec le sondage à {az0}° / {dip0}°, le levé donne maintenant {az1}° / {dip1}° ({angle}° d'écart).",
+  "Re-enter the pick at {depth} m in the core orientation calculator: hole {az0}° / {dip0}° then, {az1}° / {dip1}° now ({angle}° apart).": "Ressaisissez la structure à {depth} m dans le calculateur d'orientation de carotte : sondage à {az0}° / {dip0}° alors, {az1}° / {dip1}° maintenant ({angle}° d'écart).",
   "To show more labels, narrow the buffer, raise the VE, shrink the text or drag labels: ones with no free room are left out. Hover a hole for its name.": "Pour voir plus d'étiquettes, réduisez la zone tampon, augmentez l'EV, réduisez le texte ou déplacez des étiquettes : celles sans place libre sont omises. Survolez un sondage pour son nom.",
   "A click within ≈ 12 px of a hole snaps to the unit's logged top (any boundary for faults / strings), else to the trace, at the hole's exact position (square marker)": "Un clic à ≈ 12 px d'un sondage s'accroche au toit décrit de l'unité (toute limite pour les failles / chaînes), sinon à la trace, à la position exacte du sondage (repère carré)",
   "On: points snapped to a hole stay on this section's plane, so the cut follows what you draw. Off: they keep the hole's real position, off the section.": "Activé : les points accrochés à un sondage restent sur le plan de cette coupe, la coupe suit donc ce que vous dessinez. Désactivé : ils gardent la vraie position du sondage, hors de la coupe.",
@@ -16647,5 +16647,7 @@
   "Bearings turned up to {maxRot}° to keep their ground direction.": "Orientations tournées jusqu’à {maxRot}° pour garder leur direction sur le terrain.",
   "Design line {name}: up to {m} m off its ground position.": "Ligne de conception {name} : jusqu’à {m} m de sa position sur le terrain.",
   "Named as a blank.": "Le nom l'identifie comme blanc.",
-  "{file}: {read} of {of} samples read.": "{file} : {read} échantillons lus sur {of}."
+  "{file}: {read} of {of} samples read.": "{file} : {read} échantillons lus sur {of}.",
+  "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} mesure(s) alpha/bêta antérieures à cette direction du sondage ({deg}°) : réimportez le levé.",
+  "No dip or azimuth @ {depth}m: left out of the trace.": "Pas de pendage ni d'azimut @ {depth}m : hors de la trajectoire."
 }

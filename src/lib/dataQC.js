@@ -20,7 +20,8 @@ import { terrainGroundAt } from "./viewer/geomath.js"; // TASKS.csv #558; #927 �
 import { didYouMean } from "./holeIds.js"; // TASKS.csv #541 (own module: dataQC stays out of the startup bundle)
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
-import { surveyAzimuthDipAt } from "./desurvey.js"; // TASKS.csv #1109
+import { surveyAzimuthDipAt, stationLeftOut } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
+import { reorientAlphaBetaPicks } from "./coreOrientation.js"; // TASKS.csv #4725
 import { surveyMethodByHole } from "./surveyMethod.js"; // TASKS.csv #2494
 import { surveyGapFinder } from "./surveyGaps.js"; // TASKS.csv #3730
 import { coverageInfos } from "./dataQcCoverage.js"; // TASKS.csv #2493
@@ -182,12 +183,14 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     if (!Number.isFinite(s.depth) || s.depth < 0) pushIssue(issues, "error", "Survey", s.hole_id, tr("Survey station has an invalid depth ({depth}).", { depth: s.depth }));
     if (Number.isFinite(s.azimuth) && (s.azimuth < 0 || s.azimuth >= 360)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.", { azimuth: s.azimuth, depth: s.depth }));
     if (Number.isFinite(s.dip) && (s.dip < -90 || s.dip > 90)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey dip {dip}° is outside -90–90° @ {depth}m.", { dip: s.dip, depth: s.depth }));
+    // TASKS.csv #4727 — a station with no dip (or no azimuth, the hole not vertical there) was read as horizontal; now left out of the trace
+    if (Number.isFinite(s.depth) && s.depth >= 0 && stationLeftOut(s)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("No dip or azimuth @ {depth}m: left out of the trace.", { depth: s.depth }));
   }
   // TASKS.csv #3202 — many ids with no collar (a file's 91 test pits) are one line naming them, not 91 errors; a few keep their own lines (and their 'did you mean')
   if (orphanStations.size > 3) {
     const ids = [...orphanStations.keys()], total = [...orphanStations.values()].reduce((a, b) => a + b, 0);
-    pushIssue(issues, "error", "Survey", ids[0], tr("{n} survey hole ids have no matching collar ({ids}): their {stations} stations cannot be desurveyed and won't render.", { n: ids.length, ids: ids.slice(0, 8).join(", ") + (ids.length > 8 ? ", …" : ""), stations: total }));
-  } else orphanStations.forEach((n, id) => pushIssue(issues, "error", "Survey", id, tr("{n} survey stations for hole \"{hole_id}\", which has no matching collar: this hole cannot be desurveyed and won't render.{v}", { n, hole_id: id, v: didYouMean(collarIds, id) })));
+    pushIssue(issues, "error", "Survey", ids[0], tr("{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.", { n: ids.length, ids: ids.slice(0, 8).join(", ") + (ids.length > 8 ? ", …" : ""), stations: total }));
+  } else orphanStations.forEach((n, id) => pushIssue(issues, "error", "Survey", id, tr("{n} survey stations for hole \"{hole_id}\" with no matching collar: not drawn.{v}", { n, hole_id: id, v: didYouMean(collarIds, id) })));
   const lengthOf = new Map(collars.map((c) => [c.hole_id, Number(c.length)]));
   const collarOnly = []; // TASKS.csv #2335 — holes surveyed at the collar only (see below)
   const gapsIn = surveyGapFinder(byHole); // #3730
@@ -792,8 +795,11 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
   yield;
   const tail2 = [
     // #1109 — calculator picks solved with a hole direction the survey no longer gives
-    ...staleCalculatorPicks(collars, survey, layers.structure).map(({ pick, angle, now }) => ({ severity: "warning", category: tr("Core orientation calculator"), holeId: pick.hole_id,
-      message: tr("Re-enter the structure pick at {depth} m in the core orientation calculator: it was set with the hole at {az0}° / {dip0}°, the survey now gives {az1}° / {dip1}° ({angle}° apart).", { depth: Number(pick.depth).toFixed(1), az0: pick.hole_az_used.toFixed(1), dip0: pick.hole_dip_used.toFixed(1), az1: now.azimuth.toFixed(1), dip1: now.dip.toFixed(1), angle: angle.toFixed(1) }) })),
+    ...staleCalculatorPicks(collars, survey, layers.structure, 0.5, project?.desurveyMethod).map(({ pick, angle, now }) => ({ severity: "warning", category: tr("Core orientation calculator"), holeId: pick.hole_id,
+      message: tr("Re-enter the pick at {depth} m in the core orientation calculator: hole {az0}° / {dip0}° then, {az1}° / {dip1}° now ({angle}° apart).", { depth: Number(pick.depth).toFixed(1), az0: pick.hole_az_used.toFixed(1), dip0: pick.hole_dip_used.toFixed(1), az1: now.azimuth.toFixed(1), dip1: now.dip.toFixed(1), angle: angle.toFixed(1) }) })),
+    // #4725 — alpha / beta picks oriented (at their import) with a hole direction the survey and the desurvey method no longer give
+    ...staleAlphaBetaPicks(collars, survey, layers.structure, project?.desurveyMethod).map(({ hole_id, n, maxDeg }) => ({ severity: "warning", category: "Structure", holeId: hole_id, // the point layer checks' category
+      message: tr("{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.", { n, deg: maxDeg.toFixed(1) }) })),
   ];
   yield;
   const tail3 = [
@@ -862,7 +868,23 @@ export function qcIssueRows(issues) {
 // magnetic) moved the calibrated pole a median 5.7 deg, max 87 deg in the review's test. These are the picks whose hole
 // now points more than tolDeg away from the direction they were solved with. -> [{ pick, angle, now: { azimuth, dip } }]
 const dirOf = (az, dip) => { const a = (az * Math.PI) / 180, d = (dip * Math.PI) / 180; return [Math.sin(a) * Math.cos(d), Math.cos(a) * Math.cos(d), -Math.sin(d)]; };
-export function staleCalculatorPicks(collars, survey, structure, tolDeg = 0.5) {
+// TASKS.csv #4725 — alpha / beta picks keep the dip / dip direction derived at their import (#427, #548). Those the hole's direction now gives
+// more than tolDeg otherwise (the desurvey method's own trajectory since #4725, or a survey changed since), per hole; nothing is rewritten here.
+// -> [{ hole_id, n, maxDeg }]
+export function staleAlphaBetaPicks(collars, survey, structure, method, tolDeg = 0.5) {
+  const collarBy = new Map((collars || []).map((c) => [c.hole_id, c])), surveyBy = new Map(), by = new Map();
+  for (const s of survey || []) { const l = surveyBy.get(s.hole_id); if (l) l.push(s); else surveyBy.set(s.hole_id, [s]); }
+  const att = (c, sv, d) => surveyAzimuthDipAt(c, sv, d, method);
+  for (const p of structure || []) {
+    if (!Number.isFinite(p.dip) || !Number.isFinite(p.azimuth)) continue;
+    const r = reorientAlphaBetaPicks([p], () => collarBy.get(p.hole_id) || null, surveyBy, null, att);
+    if (!r.changed || !(r.maxChangeDeg > tolDeg)) continue;
+    const h = by.get(p.hole_id) || { hole_id: p.hole_id, n: 0, maxDeg: 0 };
+    h.n++; h.maxDeg = Math.max(h.maxDeg, r.maxChangeDeg); by.set(p.hole_id, h);
+  }
+  return [...by.values()];
+}
+export function staleCalculatorPicks(collars, survey, structure, tolDeg = 0.5, method) { // method: the project's desurvey method (#4725)
   const collarBy = new Map((collars || []).map((c) => [c.hole_id, c]));
   const surveyBy = new Map();
   for (const s of survey || []) { const l = surveyBy.get(s.hole_id); if (l) l.push(s); else surveyBy.set(s.hole_id, [s]); }
@@ -871,7 +893,7 @@ export function staleCalculatorPicks(collars, survey, structure, tolDeg = 0.5) {
     if (!Number.isFinite(p.hole_az_used) || !Number.isFinite(p.hole_dip_used) || !Number.isFinite(Number(p.depth))) continue;
     const c = collarBy.get(p.hole_id);
     if (!c) continue;
-    const now = surveyAzimuthDipAt(c, surveyBy.get(p.hole_id) || [], Number(p.depth));
+    const now = surveyAzimuthDipAt(c, surveyBy.get(p.hole_id) || [], Number(p.depth), method);
     if (!now || !Number.isFinite(now.azimuth) || !Number.isFinite(now.dip)) continue;
     const a = dirOf(p.hole_az_used, p.hole_dip_used), b = dirOf(now.azimuth, now.dip);
     const angle = (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI;

@@ -317,8 +317,14 @@ test("#526 surveyAzimuthDipAt holds the last station's attitude below it (no cho
   const survey = [{ hole_id: "A", depth: 0, azimuth: 90, dip: -50 }, { hole_id: "A", depth: 100, azimuth: 100, dip: -60 }, { hole_id: "A", depth: 200, azimuth: 110, dip: -70 }];
   const below = surveyAzimuthDipAt(collar, survey, 300);
   assert.ok(Math.abs(Math.abs(below.dip) - 70) < 1e-9 && Math.abs(below.azimuth - 110) < 1e-9, JSON.stringify(below));
-  const mid = surveyAzimuthDipAt(collar, survey, 150);
+  const mid = surveyAzimuthDipAt(collar, survey, 150, "radiusOfCurvature"); // #4725: the angle-by-angle model is radius of curvature's
   assert.ok(Math.abs(Math.abs(mid.dip) - 65) < 1e-6 && Math.abs(mid.azimuth - 105) < 1e-6, JSON.stringify(mid));
+  // minimum curvature, the default: the arc's tangent, which is the direction of the trace's own chord about 150 m (104.06 / -65.08 here)
+  const { desurveyHole } = await import("../src/lib/desurvey.js");
+  const arc = surveyAzimuthDipAt(collar, survey, 150), pts = desurveyHole({ ...collar, length: 200 }, survey, "minimumCurvature");
+  const i = pts.findIndex((r) => Math.abs(r.md - 150) < 1e-6), p = pts[i - 1], q = pts[i + 1]; // samples either side, the same distance off: their chord is the tangent's direction
+  const caz = ((Math.atan2(q.x - p.x, q.y - p.y) * 180) / Math.PI + 360) % 360, cdip = (Math.atan2(p.z - q.z, Math.hypot(q.x - p.x, q.y - p.y)) * 180) / Math.PI;
+  assert.ok(Math.abs(arc.azimuth - caz) < 1e-3 && Math.abs(arc.dip - cdip) < 1e-3, JSON.stringify({ arc, caz, cdip }));
 });
 
 test("#545 survey QC uses dogleg severity: a near-vertical azimuth swing is fine, a short sharp kink is flagged", async () => {

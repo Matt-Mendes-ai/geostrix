@@ -50,12 +50,24 @@ function dirNET(I, Az) {
 // be got right in one place.
 const shortAzDelta = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 
+// TASKS.csv #4730 (Codex audit 13, GS-102) — the dogleg from atan2(|t1 x t2|, t1 . t2): acos of the cosine loses about 1e-8 rad next to 0 and
+// 180 degrees. Two OPPOSITE directions (within REVERSED_RAD of 180) have no unique turn plane: the ratio factor (2 / dl) tan(dl / 2) and the
+// slerp's 1 / sin(dl) blew up there (horizontal 0 -> 180 over 120 m drew one 3 m step 115 m long). Such an interval is drawn as balanced
+// tangential (half out along the upper direction, half along the lower: every step within its measured depth); Data QC's dogleg check already
+// rates a 180-degree bend an error and names both depths. A NEAR reversal still has its plane and keeps its arc.
+const REVERSED_RAD = 1e-12;
+function doglegOf(t1, t2) {
+  const cx = t1.e * t2.d - t1.d * t2.e, cy = t1.d * t2.n - t1.n * t2.d, cz = t1.n * t2.e - t1.e * t2.n;
+  return Math.atan2(Math.hypot(cx, cy, cz), t1.n * t2.n + t1.e * t2.e + t1.d * t2.d);
+}
+const reversed = (dl) => Math.PI - dl < REVERSED_RAD;
+
 function mcStep(md1, I1, Az1, md2, I2, Az2) {
   const dMD = md2 - md1;
   if (dMD <= 0) return { dN: 0, dE: 0, dTVD: 0 };
   const i1 = toRad(I1), i2 = toRad(I2), a1 = toRad(Az1), a2 = toRad(Az2);
-  const cosDL = Math.cos(i2 - i1) - Math.sin(i1) * Math.sin(i2) * (1 - Math.cos(a2 - a1));
-  const dogleg = Math.acos(clamp1(cosDL));
+  const dogleg = doglegOf(dirNET(I1, Az1), dirNET(I2, Az2)); // #4730
+  if (reversed(dogleg)) return methodStep("balancedTangential", dMD, I1, Az1, I2, Az2);
   const RF = dogleg < 1e-9 ? 1 : (2 / dogleg) * Math.tan(dogleg / 2);
   const dN = (dMD / 2) * (Math.sin(i1) * Math.cos(a1) + Math.sin(i2) * Math.cos(a2)) * RF;
   const dE = (dMD / 2) * (Math.sin(i1) * Math.sin(a1) + Math.sin(i2) * Math.sin(a2)) * RF;
@@ -118,12 +130,18 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
   const out = [];
   if (method === "tangential" || method === "balancedTangential") {
     const d1 = dirNET(I1, Az1), d2 = dirNET(I2, Az2), h = dMD / 2;
-    for (let k = 1; k <= nSub; k++) {
-      const s = (dMD * k) / nSub;
+    const at = (s) => {
       // tangential: all of it along d2. balanced: first half along d1, second half along d2.
       const s1 = method === "tangential" ? 0 : Math.min(s, h);
       const s2 = method === "tangential" ? s : Math.max(0, s - h);
       out.push({ md: s, dN: d1.n * s1 + d2.n * s2, dE: d1.e * s1 + d2.e * s2, dTVD: d1.d * s1 + d2.d * s2 });
+    };
+    // TASKS.csv #4731 (Codex audit 13, GS-103) — balanced tangential bends at half depth; with an odd step count no sample fell there, so a 9 m
+    // north -> east interval read (0.75, 3.75) at 4.5 m instead of (0, 4.5). The half-depth vertex is always a sample (once, depths increasing).
+    const bend = method === "balancedTangential" && nSub % 2 === 1;
+    for (let k = 1; k <= nSub; k++) {
+      if (bend && 2 * k === nSub + 1) at(h);
+      at((dMD * k) / nSub);
     }
     return out;
   }
@@ -135,7 +153,8 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
     return out;
   }
   const t1 = dirNET(I1, Az1), t2 = dirNET(I2, Az2);
-  const phi = Math.acos(clamp1(t1.n * t2.n + t1.e * t2.e + t1.d * t2.d)); // the dogleg angle
+  const phi = doglegOf(t1, t2); // the dogleg angle (#4730: atan2, not acos)
+  if (reversed(phi)) return segmentSamples("balancedTangential", dMD, I1, Az1, I2, Az2); // #4730 — no unique arc
   for (let k = 1; k <= nSub; k++) {
     const f = k / nSub;
     let I = I1, Az = Az1;
@@ -155,7 +174,7 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
 // import notice counts them, and Data QC rates each one a warning. The attitude itself stays unknown: surveyAzimuthDipAt
 // still returns null for it, so nothing structural (core-orientation maths, alpha / beta picks) is computed from a guess.
 export function holeAttitudeAssumed(collar, survey) {
-  if (survey && survey.length) return false;
+  if (survey && survey.some((s) => !stationLeftOut(s))) return false; // #4727 — rows with no usable attitude are not a survey
   return collar.azimuth == null || collar.dip == null || isNaN(collar.azimuth) || isNaN(collar.dip);
 }
 
@@ -166,10 +185,30 @@ export function holeAttitudeAssumed(collar, survey) {
 // collars of a district compilation (x / y / z / depth only) were imported, counted in the status bar and then never drawn
 // (nor fitted, nor found by Targeting's nearest-hole checks). Leapfrog and Micromine draw such a hole vertical; so does
 // GeoStrix now, for the trace only (holeAttitudeAssumed above tells everything else to say so).
+// TASKS.csv #4727 (Codex audit 13, GS-99) — I = 90 - dip read a station with no dip (null, and "" through Number) as dip 0, horizontal: a hole
+// surveyed 0 / 60 with a blank dip at 120 m bent flat and ended 46 m too high. A station with no dip, or no azimuth where the hole is not
+// vertical, is left out (the trace runs between its neighbours, or carries the last attitude to the end of hole); Data QC names each one
+// (dataQC.js stationLeftOut). A vertical station with no azimuth takes the previous station's (any azimuth is the same straight down). 0 is a dip.
+const surveyNum = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
+export function stationLeftOut(s) {
+  const dip = surveyNum(s?.dip);
+  return !Number.isFinite(surveyNum(s?.depth)) || !Number.isFinite(dip) || (Math.abs(dip) !== 90 && !Number.isFinite(surveyNum(s?.azimuth)));
+}
+function usableStations(survey) {
+  const out = [];
+  let az = 0;
+  for (const s of [...(survey || [])].filter((r) => !stationLeftOut(r)).sort((p, q) => surveyNum(p.depth) - surveyNum(q.depth))) {
+    const a = surveyNum(s.azimuth);
+    if (Number.isFinite(a)) az = a;
+    out.push(Number.isFinite(a) && s.depth === surveyNum(s.depth) && s.dip === surveyNum(s.dip) ? s : { ...s, depth: surveyNum(s.depth), azimuth: az, dip: surveyNum(s.dip) });
+  }
+  return out;
+}
+
 function stationsWithInclination(collar, survey, assumeVertical = false) {
-  let stations = survey && survey.length ? [...survey].sort((a, b) => a.depth - b.depth) : [];
+  let stations = usableStations(survey); // #4727 — stations with a usable attitude only
   if (!stations.length) {
-    const assumed = holeAttitudeAssumed(collar, survey);
+    const assumed = holeAttitudeAssumed(collar, stations);
     if (assumed && !assumeVertical) return [];
     const azimuth = assumed ? 0 : collar.azimuth, dip = assumed ? 90 : collar.dip;
     const md = collar.length && !isNaN(collar.length) ? collar.length : 300;
@@ -231,10 +270,41 @@ function interpAtStation(withI, md) {
 // an arbitrary depth — used by the core-orientation calculator to auto-fill a hole's true attitude at
 // the depth of a structural pick, instead of requiring it typed in by hand. Returns null for a hole
 // with no usable survey/collar dip data (mirrors desurveyHole's own empty-array case).
-export function surveyAzimuthDipAt(collar, survey, depth) {
+// TASKS.csv #4725 (Codex audit 13, GS-97) — `method`: the project's desurvey method (DESURVEY_METHODS; anything else is minimum curvature, the
+// default). The direction is the tangent of that method's own trajectory: angle-by-angle interpolation (interpAtStation) is radius of curvature's
+// model only. For the others it let a VERTICAL station's arbitrary azimuth change the answer (vertical at 0 m, 90 / 60 at 120 m: 45 or 135 at
+// 60 m, though the minimum-curvature trace is the same either way; now 90 / 75). Minimum curvature: the tangent swept along the arc (slerp);
+// tangential: the lower station's direction over the whole interval; balanced tangential: the upper station's over the first half, the lower's
+// over the second, their bisector at the very middle. At a station depth, every method gives that station's own attitude.
+function directionAt(withI, md, method) {
+  const m = normalizeDesurveyMethod(method);
+  const first = withI[0], last = withI[withI.length - 1];
+  if (m === "radiusOfCurvature" || md >= last.md || md <= first.md) return interpAtStation(withI, md);
+  let k = 1;
+  while (k < withI.length - 1 && !(md > withI[k - 1].md && md <= withI[k].md)) k++;
+  const lo = withI[k - 1], hi = withI[k], span = hi.md - lo.md, t = span > 0 ? (md - lo.md) / span : 1;
+  const d1 = dirNET(lo.I, lo.Az), d2 = dirNET(hi.I, hi.Az);
+  let v;
+  if (m === "tangential") v = d2;
+  else if (m === "balancedTangential") v = t < 0.5 ? d1 : t > 0.5 ? d2 : { n: d1.n + d2.n, e: d1.e + d2.e, d: d1.d + d2.d };
+  else {
+    const phi = doglegOf(d1, d2);
+    if (phi < 1e-9) v = d2;
+    else if (reversed(phi)) v = t < 0.5 ? d1 : t > 0.5 ? d2 : { n: 0, e: 0, d: 0 }; // opposite directions: drawn as balanced tangential (#4730)
+    else { const w1 = Math.sin((1 - t) * phi) / Math.sin(phi), w2 = Math.sin(t * phi) / Math.sin(phi); v = { n: d1.n * w1 + d2.n * w2, e: d1.e * w1 + d2.e * w2, d: d1.d * w1 + d2.d * w2 }; }
+  }
+  const len = Math.hypot(v.n, v.e, v.d), h = Math.hypot(v.n, v.e);
+  if (!(len > 0)) return interpAtStation(withI, md);
+  const I = toDeg(Math.acos(clamp1(v.d / len)));
+  // straight down (or up) has no azimuth of its own: the angle-by-angle one, as before
+  const Az = h / len < 1e-12 ? interpAtStation(withI, md).Az : ((toDeg(Math.atan2(v.e, v.n)) % 360) + 360) % 360;
+  return { md, I, Az };
+}
+
+export function surveyAzimuthDipAt(collar, survey, depth, method) {
   const withI = stationsWithInclination(collar, survey);
   if (!withI.length) return null;
-  const { I, Az } = interpAtStation(withI, depth);
+  const { I, Az } = directionAt(withI, depth, method);
   return { azimuth: Az, dip: 90 - I };
 }
 

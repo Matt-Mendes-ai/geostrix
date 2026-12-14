@@ -20,7 +20,7 @@ test("Data QC: many ids with no collar are one line naming them; a few keep thei
   const survey = [{ hole_id: "DH1", depth: 0, azimuth: 0, dip: 60 }, ...Array.from({ length: 12 }, (_, i) => ({ hole_id: `TP-${i}`, depth: 0, azimuth: 0, dip: 90 }))];
   const many = runDataQC({ project: { epsg: 26910, name: "t" }, collars, survey, layers: {}, boundaries: [], assays: [] }).issues.filter((i) => /no matching collar/.test(i.message));
   assert.equal(many.length, 1);
-  assert.match(many[0].message, /^12 survey hole ids have no matching collar \(TP-0, TP-1, TP-2, TP-3, TP-4, TP-5, TP-6, TP-7, …\): their 12 stations cannot be desurveyed and won't render\.$/);
+  assert.match(many[0].message, /^12 survey hole ids have no matching collar \(TP-0, TP-1, TP-2, TP-3, TP-4, TP-5, TP-6, TP-7, …\): their 12 stations are not drawn\.$/);
   const few = runDataQC({ project: { epsg: 26910, name: "t" }, collars, survey: survey.slice(0, 3), layers: {}, boundaries: [], assays: [] }).issues.filter((i) => /no matching collar/.test(i.message));
   assert.equal(few.length, 2);
 });
