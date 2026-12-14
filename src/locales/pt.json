@@ -8466,7 +8466,6 @@
   "Contained metal at it": "Metal contido nela",
   "Discount rate": "Taxa de desconto",
   "Discount rate (% / year)": "Taxa de desconto (% / ano)",
-  "Enter a range with a step, or a list of factors.": "Informe um intervalo com passo, ou uma lista de fatores.",
   "Grade in {unit}; margin and NPV at the entered price, {price} {pu}. The eye puts a shell in the view (its colour follows the row).": "Teor em {unit}; margem e VPL ao preço informado, {price} {pu}. O olho coloca uma cava na vista (a cor segue a linha).",
   "Hide the shell at {rf}": "Ocultar a cava em {rf}",
   "Largest undiscounted margin": "Maior margem sem desconto",
@@ -8729,7 +8728,6 @@
   "{p} % of the main model's blocks have a {el} grade: the rest count no {el}.": "{p} % dos blocos do modelo principal têm teor de {el}: o resto não conta {el}.",
   "Not offered: {list}, whose unit is \"index\". Give the calculated element a grade unit (Geochem › Calc. element: % for a CuEq, g/t for an AuEq) and estimate it again.": "Não oferecido: {list}, cuja unidade é \"index\". Dê ao elemento calculado uma unidade de teor (Geoquímica › Elem. calculado: % para um CuEq, g/t para um AuEq) e estime-o de novo.",
   "By-product: {el} at {price} {unit}, recovery {rec} %.": "Subproduto: {el} a {price} {unit}, recuperação {rec} %.",
-  "The by-product model the shell was run with (\"{m}\") is not in the project any more.": "O modelo do subproduto com que a cava foi executada (\"{m}\") já não está no projeto.",
   "Contained {el} at it": "{el} contido nele",
   "The by-product model the shell was run with (\"{m}\") is not in the project any more: the ore is decided on the main metal alone, at its cut-off.": "O modelo do subproduto com que a cava foi executada (\"{m}\") já não está no projeto: o minério é decidido só pelo metal principal, ao seu teor de corte.",
   "Unit of the calculated element": "Unidade do elemento calculado",
@@ -16742,5 +16740,9 @@
   "Hole dip (0-90°)": "Mergulho do furo (0-90°)",
   "Upward hole": "Furo ascendente",
   "Not deleted: {error}": "Não foi excluído: {error}",
-  "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix mais novo (formato {newer}): Salvar pergunta antes."
+  "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix mais novo (formato {newer}): Salvar pergunta antes.",
+  "Enter a range with a step, or a list.": "Informe um intervalo com passo, ou uma lista de fatores.",
+  "The shell's by-product model (\"{m}\") is gone.": "O modelo do subproduto com que a cava foi executada (\"{m}\") já não está no projeto.",
+  "pit area \"{name}\"": "área de cava \"{name}\"",
+  "No pit area \"{name}\": run Pit shell again.": "Área de cava \"{name}\" não encontrada: execute a Cava matemática de novo."
 }

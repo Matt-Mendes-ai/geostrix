@@ -8466,7 +8466,6 @@
   "Contained metal at it": "المعدن المحتوى عنده",
   "Discount rate": "معدل الخصم",
   "Discount rate (% / year)": "معدل الخصم (% / سنة)",
-  "Enter a range with a step, or a list of factors.": "أدخل نطاقًا بخطوة، أو قائمة عوامل.",
   "Grade in {unit}; margin and NPV at the entered price, {price} {pu}. The eye puts a shell in the view (its colour follows the row).": "المحتوى بـ {unit}؛ الهامش والقيمة الحالية الصافية بالسعر المُدخل، {price} {pu}. تضع العين غلافًا في العرض (لونه يتبع الصف).",
   "Hide the shell at {rf}": "إخفاء الغلاف عند {rf}",
   "Largest undiscounted margin": "أكبر هامش غير مخصوم",
@@ -8729,7 +8728,6 @@
   "{p} % of the main model's blocks have a {el} grade: the rest count no {el}.": "{p} % من كتل النموذج الرئيسي لها محتوى {el}: الباقي لا يحتسب {el}.",
   "Not offered: {list}, whose unit is \"index\". Give the calculated element a grade unit (Geochem › Calc. element: % for a CuEq, g/t for an AuEq) and estimate it again.": "غير معروض: {list}، ووحدته \"index\". أعطِ العنصر المحسوب وحدة محتوى (الجيوكيمياء › عنصر محسوب: % لـCuEq، g/t لـAuEq) وقدِّره مجددًا.",
   "By-product: {el} at {price} {unit}, recovery {rec} %.": "منتج ثانوي: {el} عند {price} {unit}، استرداد {rec} %.",
-  "The by-product model the shell was run with (\"{m}\") is not in the project any more.": "نموذج المنتج الثانوي الذي شُغِّلت به الحفرة (\"{m}\") لم يعد في المشروع.",
   "Contained {el} at it": "{el} المحتوى عنده",
   "The by-product model the shell was run with (\"{m}\") is not in the project any more: the ore is decided on the main metal alone, at its cut-off.": "نموذج المنتج الثانوي الذي شُغِّلت به الحفرة (\"{m}\") لم يعد في المشروع: يُقرَّر الخام على المعدن الرئيسي وحده عند حد قطعه.",
   "Unit of the calculated element": "وحدة العنصر المحسوب",
@@ -16742,5 +16740,9 @@
   "Hole dip (0-90°)": "ميل الثقب (0-90°)",
   "Upward hole": "ثقب صاعد",
   "Not deleted: {error}": "لم يتم الحذف: {error}",
-  "Newer GeoStrix (format {newer}): Save asks first.": "إصدار أحدث من GeoStrix (التنسيق {newer}): سيسأل الحفظ أولًا."
+  "Newer GeoStrix (format {newer}): Save asks first.": "إصدار أحدث من GeoStrix (التنسيق {newer}): سيسأل الحفظ أولًا.",
+  "Enter a range with a step, or a list.": "أدخل نطاقًا بخطوة، أو قائمة عوامل.",
+  "The shell's by-product model (\"{m}\") is gone.": "نموذج المنتج الثانوي الذي شُغِّلت به الحفرة (\"{m}\") لم يعد في المشروع.",
+  "pit area \"{name}\"": "منطقة الحفرة «{name}»",
+  "No pit area \"{name}\": run Pit shell again.": "منطقة الحفرة «{name}» غير موجودة: أعد تشغيل غلاف الحفرة."
 }

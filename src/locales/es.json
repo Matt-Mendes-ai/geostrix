@@ -8466,7 +8466,6 @@
   "Contained metal at it": "Metal contenido en él",
   "Discount rate": "Tasa de descuento",
   "Discount rate (% / year)": "Tasa de descuento (% / año)",
-  "Enter a range with a step, or a list of factors.": "Ingrese un rango con paso, o una lista de factores.",
   "Grade in {unit}; margin and NPV at the entered price, {price} {pu}. The eye puts a shell in the view (its colour follows the row).": "Ley en {unit}; margen y VAN al precio ingresado, {price} {pu}. El ojo pone un cono en la vista (su color sigue la fila).",
   "Hide the shell at {rf}": "Ocultar el cono en {rf}",
   "Largest undiscounted margin": "Mayor margen sin descontar",
@@ -8729,7 +8728,6 @@
   "{p} % of the main model's blocks have a {el} grade: the rest count no {el}.": "El {p} % de los bloques del modelo principal tiene ley de {el}: el resto no cuenta {el}.",
   "Not offered: {list}, whose unit is \"index\". Give the calculated element a grade unit (Geochem › Calc. element: % for a CuEq, g/t for an AuEq) and estimate it again.": "No se ofrece: {list}, cuya unidad es «index». Dé al elemento calculado una unidad de ley (Geoquímica › Elem. calculado: % para un CuEq, g/t para un AuEq) y estímelo de nuevo.",
   "By-product: {el} at {price} {unit}, recovery {rec} %.": "Subproducto: {el} a {price} {unit}, recuperación {rec} %.",
-  "The by-product model the shell was run with (\"{m}\") is not in the project any more.": "El modelo del subproducto con el que se corrió el rajo («{m}») ya no está en el proyecto.",
   "Contained {el} at it": "{el} contenido en él",
   "The by-product model the shell was run with (\"{m}\") is not in the project any more: the ore is decided on the main metal alone, at its cut-off.": "El modelo del subproducto con el que se corrió el rajo («{m}») ya no está en el proyecto: el mineral se decide solo por el metal principal, a su ley de corte.",
   "Unit of the calculated element": "Unidad del elemento calculado",
@@ -16742,5 +16740,9 @@
   "Hole dip (0-90°)": "Manteo del sondaje (0-90°)",
   "Upward hole": "Sondaje ascendente",
   "Not deleted: {error}": "No se eliminó: {error}",
-  "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix más nuevo (formato {newer}): Guardar pregunta antes."
+  "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix más nuevo (formato {newer}): Guardar pregunta antes.",
+  "Enter a range with a step, or a list.": "Ingrese un rango con paso, o una lista de factores.",
+  "The shell's by-product model (\"{m}\") is gone.": "El modelo del subproducto con el que se corrió el rajo («{m}») ya no está en el proyecto.",
+  "pit area \"{name}\"": "área de rajo \"{name}\"",
+  "No pit area \"{name}\": run Pit shell again.": "No se encontró el área de rajo \"{name}\": vuelva a ejecutar la Envolvente de rajo."
 }

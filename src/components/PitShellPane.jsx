@@ -10,6 +10,7 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a pit lands only in the project it was run for
 import { shortModelName, highStripRatio, HIGH_STRIP_RATIO, cutoffUnits /* #3318 */, joinByProduct /* #2115 */, pitEconomics, pitMetalOf, elementOfModel, SECTORS, hasSectorSlopes, slopeForSector, priceUnitsFor, PRICED_MASS_T, metalAmountText, gradeWithElement, oxideSuffix /* #2594 */, gradeUnitText /* #2111 */, planCellForSlope /* #2985 */, UNIT_PRICED /* #2986 */, unitWithElement /* #2995 */ } from "../lib/pitShell.js"; // pitMetalOf / elementOfModel: #1748; SECTORS: #1881
+import { clipToRing, ringWithWaste, ringOf } from "../lib/pitArea.js"; // TASKS.csv #4874
 import { sgSummary } from "../lib/gradeTonnage.js";
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3587
 import { valueUnit } from "../lib/blockModelExport.js";
@@ -25,7 +26,6 @@ import { topCutRecord } from "../lib/topCutCells.js";
 import NotOfferedGrades from "./NotOfferedGrades.jsx"; // TASKS.csv #2436
 import { drilledOutsideModel } from "../lib/pitDrilledOutside.js"; // TASKS.csv #2593
 import { weatheredBasePoints, weatheringCodes } from "../lib/weatheredZone.js"; // TASKS.csv #2597
-import { ringContains } from "../lib/polygonRings.js"; // TASKS.csv #2120
 import { holeTraces } from "../lib/evidenceSources.js";
 import { excludeQAQC } from "../lib/qaqc.js";
 import { valueIn } from "../lib/geochem.js";
@@ -161,26 +161,9 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   // it are priced, so one prospect of a property-wide model gets its own grid (Woodjam's 10 m model was forced to 30.5 m cells over three)
   const areas = useMemo(() => designStrings.filter((s) => s.closed && s.vertices.length > 2 && !s.stopeRun), [designStrings]);
   const area = areas.find((s) => s.id === f.areaId) || null;
-  const clip = (m) => { if (!m || !area) return m; const ring = area.vertices.map((p) => [p[0], p[1]]); return { ...m, cells: m.cells.filter((c) => ringContains(ring, [c.x, c.y])) }; };
-  // TASKS.csv #3314 (review Galore Creek) — with a Pit area the model's blocks outside it were left out of the run, so the walls cut through
-  // them as rock 'outside the block model', costed as barren and blamed on undrilled ground (246 Mt of estimated, paying rock; 55 % 'outside
-  // the model' where 29 % was). They now go in as known waste (grade 0, their own tonnage): the area still limits what is priced, and the
-  // barren share counts only rock outside the model. The by-product and other grades stay clipped, so no outside block earns revenue.
-  // Only the blocks the walls can reach: within the area's box padded by the model's height over tan(slope) (the area still keeps the grid
-  // to one prospect of a model that covers several).
-  const areaWithWaste = (m) => {
-    if (!m || !area) return m;
-    const ring = area.vertices.map((p) => [p[0], p[1]]), xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]);
-    let z0 = Infinity, z1 = -Infinity;
-    for (const c of m.cells) { if (c.z - (c.dz || 0) / 2 < z0) z0 = c.z - (c.dz || 0) / 2; if (c.z + (c.dz || 0) / 2 > z1) z1 = c.z + (c.dz || 0) / 2; }
-    const sl = Number(f.slopeDeg) > 0 && Number(f.slopeDeg) < 90 ? Number(f.slopeDeg) : 45, pad = Number.isFinite(z1 - z0) ? (z1 - z0) / Math.tan((sl * Math.PI) / 180) : 0;
-    let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity; // no Math.min(...spread) (#371)
-    for (let k = 0; k < xs.length; k++) { if (xs[k] < bx0) bx0 = xs[k]; if (xs[k] > bx1) bx1 = xs[k]; if (ys[k] < by0) by0 = ys[k]; if (ys[k] > by1) by1 = ys[k]; }
-    bx0 -= pad; bx1 += pad; by0 -= pad; by1 += pad;
-    const cells = [];
-    for (const c of m.cells) { if (ringContains(ring, [c.x, c.y])) cells.push(c); else if (c.x >= bx0 && c.x <= bx1 && c.y >= by0 && c.y <= by1) cells.push({ ...c, value: 0, areaOut: true }); }
-    return { ...m, cells };
-  };
+  // TASKS.csv #2120 / #3314 — the area's filters (lib/pitArea.js, shared with Nested pits: #4874)
+  const clip = (m) => (area ? clipToRing(m, ringOf(area)) : m);
+  const areaWithWaste = (m) => (area ? ringWithWaste(m, ringOf(area), f.slopeDeg) : m);
   const set = (k) => (e) => { setF((p) => ({ ...p, [k]: e.target.value })); setMsg(null); }; // #1613
   // #1355 — a price belongs to the unit it was typed in: switching from a % model ($/lb) to a ppm one ($/oz) blanks it, never re-reads it
   const priceStale = f.priceBasis !== "product" && f.price !== "" && !!f.priceUnit && !!prices && !prices.some(([k]) => k === f.priceUnit); // product: #2986 part 2
@@ -255,7 +238,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     const rf = Number(f.revenueFactor) > 0 ? Number(f.revenueFactor) : 1, size = Number(f.size) > 0 ? Number(f.size) : null;
     // #1881 — the sector slopes that are set, as numbers; none set: no key at all, so an older project's inputs read the same
     const sectors = Object.fromEntries(SECTORS.filter((k) => Number(f.sectorSlopes?.[k]) > 0 && Number(f.sectorSlopes?.[k]) < 90).map((k) => [k, Number(f.sectorSlopes[k])]));
-    const inputs = { unit, element, ...(typedCut ? { typedCutoff: typedCut } : {}) /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2: saved with the pit */, price: value("price"), priceUnit, recovery: value("recovery"), miningCost: value("miningCost"), processingCost: value("processingCost"), density: value("density"), ...(Number(f.wasteDensity) > 0 ? { wasteDensity: Number(f.wasteDensity) } : {}) /* #2437 */, ...(f.densityLayer && typedCodeDensities(f.densityByCode) ? { densityLayer: f.densityLayer, densityByCode: typedCodeDensities(f.densityByCode) } : {}) /* #2647 */, slopeDeg: value("slopeDeg"), revenueFactor: rf, size, ...(Object.keys(sectors).length ? { sectorSlopes: sectors } : {}), ...(byInputs ? { by: byInputs } : {}), ...(weathInputs ? { weathered: weathInputs } : {}) /* #2597 */, ...(upperTyped && !upperBad ? { upperSlope: { slopeDeg: Number(f.upperDeg), rl: Number(f.upperRL) } } : {}) /* #2439 */, ...(f.limitM !== "" && f.limitM != null && Number(f.limitM) >= 0 ? { limitM: Number(f.limitM) } : {}) /* #2665 */ }; // by: #1917
+    const inputs = { unit, element, ...(typedCut ? { typedCutoff: typedCut } : {}) /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2: saved with the pit */, price: value("price"), priceUnit, recovery: value("recovery"), miningCost: value("miningCost"), processingCost: value("processingCost"), density: value("density"), ...(Number(f.wasteDensity) > 0 ? { wasteDensity: Number(f.wasteDensity) } : {}) /* #2437 */, ...(f.densityLayer && typedCodeDensities(f.densityByCode) ? { densityLayer: f.densityLayer, densityByCode: typedCodeDensities(f.densityByCode) } : {}) /* #2647 */, slopeDeg: value("slopeDeg"), revenueFactor: rf, size, ...(Object.keys(sectors).length ? { sectorSlopes: sectors } : {}), ...(byInputs ? { by: byInputs } : {}), ...(weathInputs ? { weathered: weathInputs } : {}) /* #2597 */, ...(area ? { areaId: area.id, areaRing: ringOf(area) } : {}) /* #4874: Nested pits runs in the same outline */, ...(upperTyped && !upperBad ? { upperSlope: { slopeDeg: Number(f.upperDeg), rl: Number(f.upperRL) } } : {}) /* #2439 */, ...(f.limitM !== "" && f.limitM != null && Number(f.limitM) >= 0 ? { limitM: Number(f.limitM) } : {}) /* #2665 */ }; // by: #1917
     setBusy(0); setMsg(null); // the previous result stays until a new one arrives (#1366)
     const t0 = performance.now();
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Pit shell"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Pit shell")); // TASKS.csv #3953 — closing its project stops the worker

@@ -18,7 +18,7 @@ test("#3311 a 'report too' grade can be priced; the run, the saved pit and the d
 
 test("#3314 the model's blocks outside a Pit area go in as waste (grade 0), within the walls' reach, and the pane says so", () => {
   const s = read("../src/components/PitShellPane.jsx");
-  assert.match(s, /cells\.push\(\{ \.\.\.c, value: 0, areaOut: true \}\)/);
+  assert.match(read("../src/lib/pitArea.js"), /cells\.push\(\{ \.\.\.c, value: 0, areaOut: true \}\)/); // moved: #4874
   assert.match(s, /coded = modelWithCodeDensity\(areaWithWaste\(model\),/);
   assert.match(s, /const byIn = clip\(byModel\)/, "the by-product stays clipped: no outside block earns revenue");
   assert.match(s, /res\.areaOutBlocks > 0 && <div style=\{note\}>/);
