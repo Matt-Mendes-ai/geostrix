@@ -28,3 +28,10 @@ test("the box leaves a station without a Bouguer value out of that survey and sa
   for (const k of ["No terrain, no Bouguer: {names}.", "{n} terrain gap node(s) filled.", "Fill adds over 0.1 mGal at: {names}."]) assert.ok(box.includes(`tr("${k}"`), k);
   assert.match(box, /\{msg\?\.warn && <div role="status"/);
 });
+
+test("the count of stations reduced leaves out those that got no value", () => {
+  const box = readFileSync(new URL("../src/components/GravityReductionBox.jsx", import.meta.url), "utf8");
+  // free-air readings have nothing but the Bouguer value to gain; observed ones always get a free-air anomaly
+  assert.match(box, /const reduced = input === "observed" \? withZ\.length : d\.bouguer\.filter\(\(v\) => v != null\)\.length;/);
+  assert.match(box, /tr\("\{n\} station\(s\) reduced in \{s\} s\.", \{ n: reduced\.toLocaleString\(\)/);
+});

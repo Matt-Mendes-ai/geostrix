@@ -76,8 +76,9 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
       d.gapNodes ? tr("{n} terrain gap node(s) filled.", { n: d.gapNodes.toLocaleString() }) : "",
       d.gapStations?.length ? tr("Fill adds over 0.1 mGal at: {names}.", { names: named(d.gapStations) }) : "",
     ].filter(Boolean).join(" ");
+    const reduced = input === "observed" ? withZ.length : d.bouguer.filter((v) => v != null).length; // #4648 — off-terrain stations gained nothing
     setMsg({ ok: true, warn, text: [
-      tr("{n} station(s) reduced in {s} s.", { n: withZ.length.toLocaleString(), s: Math.round((Date.now() - t0) / 1000) }),
+      tr("{n} station(s) reduced in {s} s.", { n: reduced.toLocaleString(),s: Math.round((Date.now() - t0) / 1000) }),
       input === "observed" ? (grs ? tr("Free-air anomaly (observed less GRS67 normal gravity, plus 0.3086 mGal/m × the station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })
         : tr("Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })) : "",
       d.bouguer ? tr("Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".", { d: dens, how: correction === "topo" ? tr("less the gravity of the terrain's prisms") : tr("less the Bouguer plate"), r: stat(d.bouguer.filter((v) => v != null)), name: bName }) : "",
