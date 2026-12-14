@@ -15,19 +15,21 @@ export function stopeGroundSource(terrain, collars) {
   return { at, source: at ? "collars" : null, underground: false };
 }
 
-// cells: the model's blocks; at(x, y) -> z. -> { values: Float64Array, frame: { x0, y0, dx, dy, nx, ny } } or null
-export function groundGrid(cells, at, maxNodes = 4_000_000) {
+// cells: the model's blocks; at(x, y) -> z. skin (m) and dipDeg: the run's, so the grid reaches as far as an outline can (#4891).
+// -> { values: Float64Array, frame: { x0, y0, dx, dy, nx, ny } }, null, or { tooLarge: nodes } past the budget
+export function groundGrid(cells, at, maxNodes = 4_000_000, { skin = 0, dipDeg = null } = {}) {
   if (!at || !cells?.length) return null;
   const fin = Number.isFinite, ok = cells.filter((c) => fin(c.x) && fin(c.y) && fin(c.z) && c.dx > 0 && c.dy > 0 && c.dz > 0);
   if (!ok.length) return null;
   const { dx, dy, x0, y0, nx: cx, ny: cy } = columnGrid(ok); // the outlines' own columns (#4888)
   let zLo = Infinity, zHi = -Infinity;
   for (const c of ok) { if (c.z - c.dz / 2 < zLo) zLo = c.z - c.dz / 2; if (c.z + c.dz / 2 > zHi) zHi = c.z + c.dz / 2; }
-  const reach = zHi - zLo; // a stope leaning at 45° or steeper moves at most this far in plan
+  // an outline reaches past the model by the skin (measured across a dipping body) and, leaning, by the dip over the model's height
+  const dipping = dipDeg > 0 && dipDeg < 90, dip = ((dipping ? dipDeg : 90) * Math.PI) / 180;
+  const reach = (dipping ? (zHi - zLo) / Math.tan(dip) : 0) + Math.max(0, skin) / Math.sin(dip);
   const pi = Math.ceil(reach / dx) + 1, pj = Math.ceil(reach / dy) + 1;
-  let nx = cx + 2 * pi, ny = cy + 2 * pj;
-  let gx0 = x0 - pi * dx, gy0 = y0 - pj * dy;
-  if (nx * ny > maxNodes) { gx0 = x0; gy0 = y0; nx = cx; ny = cy; if (nx * ny > maxNodes) return null; }
+  const nx = cx + 2 * pi, ny = cy + 2 * pj, gx0 = x0 - pi * dx, gy0 = y0 - pj * dy;
+  if (nx * ny > maxNodes) return { tooLarge: nx * ny }; // never cut to the footprint: what lies outside would pass unchecked
   const values = new Float64Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const g = at(gx0 + i * dx, gy0 + j * dy); values[j * nx + i] = fin(g) ? g : NaN; }
   return { values, frame: { x0: gx0, y0: gy0, dx, dy, nx, ny } };

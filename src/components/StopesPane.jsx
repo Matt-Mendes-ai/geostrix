@@ -111,7 +111,8 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
       ceilingAt = { values: pitCeiling(P, mesh.indices, frame), frame }; // #2279 — the grid goes to the worker, which builds the lookup
     }
     // TASKS.csv #2438 — no stope above the ground (less the crown): the ground sampled on the model's columns, for the worker
-    const groundIn = ground.at ? groundGrid(model.cells, ground.at) : null;
+    const groundIn = ground.at ? groundGrid(model.cells, ground.at, undefined, { skin: v("skin") || 0, dipDeg: dipTyped ? v("dip") : null }) : null; // #4891
+    if (groundIn?.tooLarge) { setMsg(tr("The model has too many columns ({n}) for this tool.", { n: groundIn.tooLarge })); return; }
     let r;
     setBusy({ level: 0, levels: 0 }); setMsg(null);
     const pj = startProjectJob ? startProjectJob({ label: tr("Stopes"), cancel: () => job.current?.cancel() }) : noJob(tr("Stopes")); // TASKS.csv #3953 — closing its project stops the worker
