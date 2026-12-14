@@ -273,6 +273,15 @@ export function worldFileBbox(w, width, height) {
   const x0 = w.c - w.a / 2, y0 = w.f - w.e / 2, x1 = x0 + w.a * width, y1 = y0 + w.e * height;
   return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
 }
+// TASKS.csv #4734 — a world file (or a ModelTransformation) may run its columns east to west or its rows south to north. The extent
+// is sorted and the picture draws row 0 north, column 0 west, so the bands are turned north-up as they are read.
+function turnBands(bands, w, h, { flipX, flipY }) {
+  for (const a of bands) {
+    if (flipX) for (let y = 0; y < h; y++) a.subarray(y * w, (y + 1) * w).reverse();
+    if (flipY) for (let y = 0; y < h >> 1; y++) { const i = y * w, k = (h - 1 - y) * w, row = a.slice(i, i + w); a.copyWithin(i, k, k + w); a.set(row, k); }
+  }
+  return bands;
+}
 // TASKS.csv #1855 — any TIFF geotiff.js reads (RGB, palette, grey, YCbCr...) as an RGBA canvas for the Georeferencer, which
 // had refused TIFFs ("browsers can't decode plain TIFF") the GeoTIFF import decodes. Kept to maxSide on the long side.
 export async function decodeTiffImage(file, maxSide = FULL_DETAIL_SIZE) {
@@ -344,14 +353,17 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData0 = nd; } catch (_) { /* not all files have it */ }
   const isNoData0 = (v) => noData0 !== null && v === noData0;
   const sel = samples ? { samples } : {}; // #807
+  const m = placedBy ? null : tiffTag(image, "ModelTransformation"); // #4734
+  const turn = { flipX: (placedBy ? worldFile.a : m?.[0]) < 0, flipY: (placedBy ? worldFile.e : m?.[5]) > 0 };
+  const readBands = async (opts) => { const b = await readRastersCapped(tiff, image, opts, `"${file.name}"`); return turn.flipX || turn.flipY ? turnBands(b, opts.width, opts.height, turn) : b; };
   // TASKS.csv #1351 — a single-band file too big to decode whole is read ONCE, at the value grid's size (the mean per cell), and the
   // texture shrunk from that: two streamed passes over a 226-million-value DTM would cost twice the ~20 s
   const oneBand = !bandFn && !samples && (image.getSamplesPerPixel() || 1) === 1;
   const streamOnce = oneBand && srcW * srcH > MAX_DECODE_SAMPLES;
   const pre = srcW * srcH <= 16_000_000 ? 1 : Math.max(srcW, srcH) / 4096;
   const rw = Math.max(1, Math.round(srcW / pre)), rh = Math.max(1, Math.round(srcH / pre));
-  const gridRead = streamOnce ? await readRastersCapped(tiff, image, { width: rw, height: rh, resampleMethod: "bilinear" }, `"${file.name}"`) : null;
-  const read0 = gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readRastersCapped(tiff, image, { width: outW, height: outH, ...sel }, `"${file.name}"`); // #561
+  const gridRead = streamOnce ? await readBands({ width: rw, height: rh, resampleMethod: "bilinear" }) : null;
+  const read0 = gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
   const sourceBands = read0.length;
   const rasters = bandFn ? [bandFn(read0, isNoData0)] : read0; // #783
   const bandCount = rasters.length;
@@ -408,7 +420,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   if (bandCount === 1) {
     // Full resolution when it fits in ~64 MB of float32 (then BLOCK-AVERAGED by makeValueGrid); a larger
     // file is first read at 4096 on its longest side by geotiff's own resampling (nearest), then averaged.
-    const [band] = gridRead ? gridRead : rw === outW && rh === outH ? rasters : await (async () => { const r = await readRastersCapped(tiff, image, { width: rw, height: rh, ...sel }, `"${file.name}"`); return bandFn ? [bandFn(r, isNoData0)] : r; })(); // #561; bandFn: #783
+    const [band] = gridRead ? gridRead : rw === outW && rh === outH ? rasters : await (async () => { const r = await readBands({ width: rw, height: rh, ...sel }); return bandFn ? [bandFn(r, isNoData0)] : r; })(); // #561; bandFn: #783
     const pw = (bbox[2] - bbox[0]) / rw, ph = (bbox[3] - bbox[1]) / rh; // pixel-area file: values sit at pixel centres
     grid = makeValueGrid(band, rw, rh, bbox[0] + pw / 2, bbox[3] - ph / 2, pw, ph, (v) => !Number.isFinite(v) || (noData !== null && v === noData));
     grid.sourceSize = [srcW, srcH];
