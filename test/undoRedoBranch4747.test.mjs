@@ -1,0 +1,59 @@
+// TASKS.csv #4747 — the store's undo history itself, rendered: the first edit after an Undo ends the old Redo branch at once. Made-up values.
+import test from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildSync } from "esbuild";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
+const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-undo4747-"));
+process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
+const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
+const entry = path.join(dir, "entry.jsx"), out = path.join(dir, "bundle.mjs");
+writeFileSync(entry, `export { StoreProvider, useStore } from ${abs("src/lib/store.jsx")};\n`);
+writeFileSync(out, buildSync({ entryPoints: [entry], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text);
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const { StoreProvider, useStore } = await import(pathToFileURL(out).href);
+const React = (await import("react")).default, { create, act } = (await import("react-test-renderer")).default;
+
+async function mount() {
+  const ref = { store: null };
+  const Probe = () => { ref.store = useStore(); return null; };
+  let tree;
+  await act(async () => { tree = create(React.createElement(StoreProvider, null, React.createElement(Probe))); });
+  const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const run = async (fn) => { await act(async () => { fn(ref.store); }); };
+  const name = () => ref.store.collars[0]?.hole_id ?? null;
+  const set = (id) => run((s) => s.setCollars([{ hole_id: id, x: 0, y: 0, z: 0 }]));
+  return { ref, wait, run, name, set, close: () => act(async () => tree.unmount()) };
+}
+const SETTLE = 650; // past the 500 ms quiet period
+
+// A -> B committed, undone to A, then C
+async function branched(t) {
+  await t.set("A"); await t.wait(SETTLE); await t.set("B"); await t.wait(SETTLE);
+  await t.run((s) => s.undo()); await t.wait(20);
+  assert.equal(t.name(), "A");
+  await t.set("C");
+}
+
+test("#4747 a new edit ends the Redo branch before and after the quiet period", async () => {
+  const t = await mount();
+  await branched(t);
+  assert.equal(t.ref.store.canRedo, false, "at once");
+  await t.run((s) => s.redo()); assert.equal(t.name(), "C");
+  await t.wait(SETTLE); await t.run((s) => s.redo()); assert.equal(t.name(), "C");
+  await t.close();
+});
+
+test("#4747 undone at once, Redo brings back the new edit and not the abandoned one", async () => {
+  const t = await mount();
+  await branched(t);
+  await t.run((s) => s.undo()); await t.wait(20); assert.equal(t.name(), "A");
+  await t.run((s) => s.redo()); await t.wait(20); assert.equal(t.name(), "C");
+  await t.run((s) => s.redo()); await t.wait(20); assert.equal(t.name(), "C");
+  assert.equal(t.ref.store.canRedo, false);
+  await t.close();
+});

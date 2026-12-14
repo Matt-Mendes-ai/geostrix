@@ -1958,7 +1958,7 @@ export function StoreProvider({ children }) {
       sysLayoutPagesRef.current = null; markTabDirty(); undoPrevSnapshot.current = current; return;
     }
     markTabDirty(); // TASKS.csv #34 — see activeTabDirty's own comment above for scope/limits; #4266: only when not already set
-    if (!undoBeforeBurst.current) { undoBeforeBurst.current = undoPrevSnapshot.current; undoBurstAt.current = Date.now(); undoPageOf.current.set(undoBeforeBurst.current, activePageSeen.current); } // page: #3935
+    if (!undoBeforeBurst.current) { undoBeforeBurst.current = undoPrevSnapshot.current; undoBurstAt.current = Date.now(); undoPageOf.current.set(undoBeforeBurst.current, activePageSeen.current); if (undoFuture.current.length) { undoFuture.current = []; setRedoCount(0); } } // page: #3935; #4747: a new edit ends the Redo branch at once
     undoPrevSnapshot.current = current;
     if (undoOwnStep.current) { undoOwnStep.current = false; const step = undoBeforeBurst.current; commitUndoBurst(); lastOwnStep.current = step; return; } // #3935 — a page added / deleted
     // TASKS.csv #3110 — a calculated element's Add: its step keeps a token ('remove the element'), not the old assay table, and is its own step
