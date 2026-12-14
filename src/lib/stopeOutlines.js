@@ -175,6 +175,9 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       if (!loops.length) continue;
       const outer = loops.reduce((a, b) => (Math.abs(b.area) > Math.abs(a.area) ? b : a));
       const outline = outer.points.map((p) => [...unshear(p, rl), rl]); // the bottom ring, back in the ground frame (#1953)
+      // #4896 — the bounds hold both rings of a leaning stope
+      const lean = shift(top) - shift(rl), xs = outline.flatMap((p) => [p[0], p[0] - lean * ux]), ys = outline.flatMap((p) => [p[1], p[1] - lean * uy]);
+      const bounds = [arrMin(xs), arrMax(xs), arrMin(ys), arrMax(ys)];
       // #4887 — what is still a hole (the pit or the ground has it) stays out of the solid and is kept as an inner outline
       const inner = loops.filter((x) => x !== outer), holes = inner.map((x) => x.points.map((p) => [...unshear(p, rl), rl]));
       const before = filled ? boundaryLoops(patch.own, nx, gx0, gy0, dx, dy).length - 1 : inner.length;
@@ -190,7 +193,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       } catch { solid = null; }
       if (!solid) unbuilt++;
       for (let k = 0; k < nAlso; k++) { totAM[k] += sAM[k]; totAT[k] += sAT[k]; } // #3084
-      stopes.push({ thinT, extrapT, beyondT /* #3794 */, alsoGrades: Array.from(sAT, (t, k) => (t > 0 ? sAM[k] / t : null)), alsoM: Array.from(sAM), alsoT: Array.from(sAT) /* #3084 */, unestimatedTonnes: unestT /* #2118 */, outline, positions: solid?.positions || null, indices: solid?.indices || null, volume: solid?.volume ?? null, tonnes, metalU, grade: tonnes > 0 ? metalU / tonnes : null, oreTonnes: oreT, oreGrade: oreT > 0 ? oreM / oreT : null, columns: members.length, holes, holesFilled: filled ? Math.max(1, before - inner.length) : 0 });
+      stopes.push({ thinT, extrapT, beyondT /* #3794 */, alsoGrades: Array.from(sAT, (t, k) => (t > 0 ? sAM[k] / t : null)), alsoM: Array.from(sAM), alsoT: Array.from(sAT) /* #3084 */, unestimatedTonnes: unestT /* #2118 */, outline, positions: solid?.positions || null, indices: solid?.indices || null, volume: solid?.volume ?? null, tonnes, metalU, grade: tonnes > 0 ? metalU / tonnes : null, oreTonnes: oreT, oreGrade: oreT > 0 ? oreM / oreT : null, columns: members.length, bounds, holes, holesFilled: filled ? Math.max(1, before - inner.length) : 0 });
       totals.unestimatedTonnes = (totals.unestimatedTonnes || 0) + unestT; // #2118
       totals.thinT = (totals.thinT || 0) + thinT; totals.extrapT = (totals.extrapT || 0) + extrapT; totals.beyondT = (totals.beyondT || 0) + beyondT; // #3794
       totals.tonnes += tonnes; totals.metalU += metalU; totals.oreTonnes += oreT; totals.oreMetalU += oreM; totals.stopes++;
@@ -313,6 +316,7 @@ function simplifyCollinear(pts) {
 // metalOf(metalU, prefix) -> cells (pitShell.js metalCells): the contained metal beside each grade (#3795); level_top: #3799
 export function stopeRows(result, unit, alsoLabels = [], metalOf = null) { // alsoLabels: #3084
   const out = [];
-  result.levels.forEach((l) => l.stopes.forEach((s, i) => out.push({ level_rl: l.rl, ...(Number.isFinite(l.top) ? { level_top: l.top } : {}), stope: i + 1, columns: s.columns, tonnes: Math.round(s.tonnes), [`grade_${String(unit || "").replace("%", "pct")}`]: s.grade == null ? "" : +s.grade.toPrecision(4), ...Object.fromEntries((alsoLabels || []).map((lab, k) => [`mean_${lab}`, s.alsoGrades?.[k] == null ? "" : +s.alsoGrades[k].toPrecision(4)])), ...(metalOf ? { ...metalOf(s.metalU, "contained"), ...metalOf(s.oreGrade == null ? 0 : s.oreGrade * s.oreTonnes, "ore_contained") } : {}) /* #3795 */, ore_tonnes: Math.round(s.oreTonnes), ore_grade: s.oreGrade == null ? "" : +s.oreGrade.toPrecision(4), volume_m3: s.volume == null ? "" : Math.round(s.volume), holes_filled: s.holesFilled, min_x: +arrMin(s.outline.map((p) => p[0])).toFixed(1), max_x: +arrMax(s.outline.map((p) => p[0])).toFixed(1), min_y: +arrMin(s.outline.map((p) => p[1])).toFixed(1), max_y: +arrMax(s.outline.map((p) => p[1])).toFixed(1) })));
+  const boundsOf = (s) => s.bounds || [arrMin(s.outline.map((p) => p[0])), arrMax(s.outline.map((p) => p[0])), arrMin(s.outline.map((p) => p[1])), arrMax(s.outline.map((p) => p[1]))];
+  result.levels.forEach((l) => l.stopes.forEach((s, i) => { const b = boundsOf(s); out.push({ level_rl: l.rl, ...(Number.isFinite(l.top) ? { level_top: l.top } : {}), stope: i + 1, columns: s.columns, tonnes: Math.round(s.tonnes), [`grade_${String(unit || "").replace("%", "pct")}`]: s.grade == null ? "" : +s.grade.toPrecision(4), ...Object.fromEntries((alsoLabels || []).map((lab, k) => [`mean_${lab}`, s.alsoGrades?.[k] == null ? "" : +s.alsoGrades[k].toPrecision(4)])), ...(metalOf ? { ...metalOf(s.metalU, "contained"), ...metalOf(s.oreGrade == null ? 0 : s.oreGrade * s.oreTonnes, "ore_contained") } : {}) /* #3795 */, ore_tonnes: Math.round(s.oreTonnes), ore_grade: s.oreGrade == null ? "" : +s.oreGrade.toPrecision(4), volume_m3: s.volume == null ? "" : Math.round(s.volume), holes_filled: s.holesFilled, min_x: +b[0].toFixed(1) || 0, max_x: +b[1].toFixed(1) || 0, min_y: +b[2].toFixed(1) || 0, max_y: +b[3].toFixed(1) || 0 }); })); // || 0: never -0
   return out;
 }
