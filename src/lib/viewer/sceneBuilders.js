@@ -494,6 +494,7 @@ export function syncSurfaceStructures(group, cache, surfaceStructures, { origin,
     const lineScale = lineScaleOf(set);
     const g = new THREE.Group();
     const pick = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 20), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), rows.length);
+    pick.userData.pickProxy = true; // TASKS.csv #4774 — never drawn, there to be clicked: Identify keeps it (drawnObject.js)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(size, size, size), col = new THREE.Color();
     const lines = [], lineCol = [], tris = [], triCol = [], lineCtr = [], triCtr = [];
     const floorU = { value: Math.max(0, (STRUCTURE_MIN_PX * mpp) / size) || 0 };

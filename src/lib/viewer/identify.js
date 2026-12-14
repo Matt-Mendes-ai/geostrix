@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { b64ToF32 } from "../inversion.js";
 import { pointInRings, STRUCTURE_CLASS_LABELS, layerCategoryValue } from "../mapLayers.js"; // labels: TASKS.csv #2271; layerCategoryValue: #4773
 import { hitsInSlice } from "./sliceHits.js"; // TASKS.csv #4770
+import { objectDrawn } from "./drawnObject.js"; // TASKS.csv #4774
 import { t as tr } from "../i18n.js";
 import { sampleIdentifyFields, orderedElements } from "./sampleTip.js"; // TASKS.csv #1821; orderedElements: #2520
 import { gradeText } from "../gradeText.js"; // TASKS.csv #2515
@@ -180,7 +181,6 @@ export function rasterValueText(grid, x, y, v, unit = "") {
     : tr("{v} (mean of {f} × {f} nodes)", { v: val, f: grid.averagedBy });
 }
 
-const visibleChain = (o) => { for (let n = o; n; n = n.parent) if (n.visible === false) return false; return true; };
 
 const fromTip = (tip) => (tip ? String(tip).split("\n") : []);
 // #2520 — one element's value as reported: '<0.01 %' for a below-detection result (stored at half the limit), '>10 %' at its ceiling
@@ -322,7 +322,7 @@ export function describeHits(hits, ctx, max = 20) {
   const seen = new Set(), out = [];
   const backdrop = (d) => d.backdrop === true;
   for (const h of [...hits].sort((a, b) => a.distance - b.distance)) {
-    if (seen.has(h.object) || !visibleChain(h.object)) continue;
+    if (seen.has(h.object) || !objectDrawn(h.object)) continue; // #4774 — its material too, as the cursor checks
     const d = describe(h, ctx);
     if (!d) continue;
     seen.add(h.object);
