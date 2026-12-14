@@ -32,6 +32,6 @@ test("viewports carry capturedAt, loads stamp the legend, and a refresh reloads 
   assert.match(l, /const stamp = \(all\) => \{ const items = keepGroups\(all, legend\?\.groupsShown\); return \{ items: carryColumnBreaks\(legend\?\.items, items\), loadedItems: items, loadedCapturedAt: vp\.capturedAt \|\| null, autoReloaded: auto \}; \};/ /* #3959: the column breaks kept, a split legend's own groups */);
   assert.match(l, /\{legendReloaded && <div style=\{note\}>\{tr\("The bound legend reloaded with the refreshed viewport\."\)\}<\/div>\}/);
   assert.match(l, /legendSyncState\(e, byId\.get\(e\.boundViewportId\)\) === "reload"[^\n]*\)\.forEach\(\(l\) => syncLegendFromView\(l\.id, \{ auto: true \}\)\)/);
-  assert.match(l, /const staleLegends = staleBoundLegends\(layoutPages\)\.length;/);
+  assert.match(l, /const staleLegends = staleBoundLegends\(exportPages\)\.length;/); // #4769: the pages printed (a PNG: this page)
   assert.match(l, /label: tr\("Captured"\), value: new Date\(sel\.capturedAt\)/); // #4070 part 4 — a Result row now
 });

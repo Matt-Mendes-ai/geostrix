@@ -44,7 +44,7 @@ test("the store keeps print images apart from the elements; the export waits for
   assert.match(s, /it\.trueScale \?\? true/);
   assert.ok(!/printSrcs/.test(s.slice(s.indexOf("function serializeProject"), s.indexOf("function serializeProject") + 4000)) || !s.includes("function serializeProject"));
   const l = fs.readFileSync("src/modules/LayoutModule.jsx", "utf8");
-  assert.match(l, /const items = printPassItems\(toPrint\);/);
+  assert.match(l, /const items = printPassItems\(exportPages\);/);
   assert.match(l, /if \(!viewportBatchDone\?\.printPass \|\| !pendingPrint\) return;/);
   assert.match(l, /pages=\{pagesWithPrintSrcs\(/);
   assert.match(l, /\{ dpi: PAGE_DPI, \.\.\.opts \}/);
