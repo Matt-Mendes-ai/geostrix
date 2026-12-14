@@ -19,7 +19,8 @@ const firstText = (xml, name) => {
   const m = xml.match(new RegExp(`<${tag(name)}\\b[^>]*>([\\s\\S]*?)</${tag(name)}>`, "i"));
   return m ? decode(m[1]) : "";
 };
-const attr = (open, name) => { const m = open.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i")); return m ? Number(m[1]) : NaN; };
+// TASKS.csv #4802 (Codex audit 19, GS-164) — a blank value is missing, not 0 (Number("") is 0: a waypoint with no longitude sat on the meridian)
+const attr = (open, name) => { const m = open.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i")); return m && m[1].trim() !== "" ? Number(m[1]) : NaN; };
 const okLonLat = (lon, lat) => Number.isFinite(lon) && Number.isFinite(lat) && Math.abs(lon) <= 180 && Math.abs(lat) <= 90;
 
 // a GPX point element (wpt / trkpt / rtept): its lon / lat, and the child fields kept as attributes
