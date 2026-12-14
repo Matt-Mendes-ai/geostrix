@@ -16640,7 +16640,7 @@
   "Not moved: the project changed meanwhile. Nothing was lost.": "Não movido: o projeto mudou nesse meio-tempo. Nada foi perdido.",
   "Not moved: the terrain would be empty in EPSG:{toEpsg}.": "Não movido: o terreno ficaria vazio em EPSG:{toEpsg}.",
   "Terrain: {pct}% kept; reload it in the new CRS.": "Terreno: {pct}% mantido; carregue-o de novo no novo SRC.",
-  "Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.": "Os azimutes e direções de mergulho foram girados até {maxRot}° para continuarem apontando igual no terreno (o norte de grade difere entre os dois SRC).",
+  "Bearings turned up to {maxRot}° to keep their ground direction.": "Rumos girados até {maxRot}° para manter a direção no terreno.",
   "Design line {name}: up to {m} m off its ground position.": "Linha de projeto {name}: até {m} m da sua posição no terreno.",
   "Named as a blank.": "O nome o identifica como branco.",
   "{file}: {read} of {of} samples read.": "{file}: {read} de {of} amostras lidas."

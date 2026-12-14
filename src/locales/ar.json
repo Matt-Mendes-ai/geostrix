@@ -16640,7 +16640,7 @@
   "Not moved: the project changed meanwhile. Nothing was lost.": "لم يُنقل: تغيّر المشروع في أثناء ذلك. لم يُفقد شيء.",
   "Not moved: the terrain would be empty in EPSG:{toEpsg}.": "لم يُنقل: ستكون التضاريس فارغة في EPSG:{toEpsg}.",
   "Terrain: {pct}% kept; reload it in the new CRS.": "التضاريس: احتُفظ بـ {pct}%؛ أعد تحميلها في نظام الإحداثيات الجديد.",
-  "Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.": "أُديرت السموت واتجاهات الميل حتى {maxRot}° لتبقى متجهة بالطريقة نفسها على الأرض (يختلف شمال الشبكة بين النظامين).",
+  "Bearings turned up to {maxRot}° to keep their ground direction.": "أُديرت الاتجاهات حتى {maxRot}° لتحافظ على اتجاهها على الأرض.",
   "Design line {name}: up to {m} m off its ground position.": "خط التصميم {name}: حتى {m} م عن موضعه على الأرض.",
   "Named as a blank.": "يدل الاسم على أنها عينة فارغة.",
   "{file}: {read} of {of} samples read.": "{file}: قُرئت {read} من {of} عينة."

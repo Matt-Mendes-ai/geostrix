@@ -326,7 +326,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
 
   f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true }; // #615
-  if (maxRot > 0.005) notes.push(tr("Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.", { maxRot: maxRot.toFixed(2) }));
+  if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }
 
