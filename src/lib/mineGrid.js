@@ -2,7 +2,7 @@
 // exists only while the CRS is "not set", so on an MGA project a mine-grid outline with no .prj landed 6,240 km from the collars and could
 // not be moved onto them. Here project.mineGrid = { name, tie } holds the same kind of tie (lib/localGridTie.js: mine grid -> tie.epsg,
 // a 2D similarity), beside the project's own CRS; project.localGrid keeps meaning "no CRS" (#2180). Pure: no UI.
-import { localToWorld, worldToLocal } from "./localGridTie.js";
+import { localToWorld, worldToLocal, tieInvertible } from "./localGridTie.js";
 import { reprojectXY } from "./reproject.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #2684 — the mine-grid Source CRS notes
 
@@ -10,7 +10,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #2684 — the mine-grid Source
 export function mineGridOf(project) {
   const mg = project?.crsSet !== false ? project?.mineGrid : null;
   const t = mg?.tie;
-  return t && Number(t.epsg) > 0 && [t.a, t.b, t.tx, t.ty].every(Number.isFinite) ? { name: String(mg.name || "").trim(), tie: t } : null;
+  return tieInvertible(t) ? { name: String(mg.name || "").trim(), tie: t } : null; // tieInvertible: #4633, a scale-0 tie has no inverse
 }
 
 // mine-grid metres -> the project CRS (through the tie's CRS when the project has since moved to another)

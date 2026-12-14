@@ -126,6 +126,13 @@ export function collarCentreLonLat(collars, epsg) {
 // eastings are zone-50 values: picking one put them 607 km away, with no way on but retyping. With collars, the candidates are the typed
 // point's zone AND both neighbours, each with where the collars land, nearest to the typed point first. -> [{ code, name, zone, km }]
 // (km null: the collars do not fit that CRS; those last)
+// TASKS.csv #4635 (audit GS-15) — the shortest signed longitude difference b - a in degrees, east positive, in (-180, 180]: across the
+// 180th meridian 179.9 E to 179.9 W is +0.2, not -359.8 (the true zone ranked third at 39,932 km). Used by the three distances below.
+export function lonDelta(a, b) {
+  const d = (((b - a) % 360) + 360) % 360;
+  return d > 180 ? d - 360 : d;
+}
+
 export function crsCandidatesByLanding(lon, lat, collars) {
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return [];
   const seen = new Set(), list = [];
@@ -133,7 +140,7 @@ export function crsCandidatesByLanding(lon, lat, collars) {
   const coslat = Math.cos((lat * Math.PI) / 180);
   const out = list.map((c, i) => {
     const p = collarCentreLonLat(collars, c.code);
-    const km = p ? Math.round(Math.hypot((p.lat - lat) * 111, (p.lon - lon) * 111 * coslat)) : null;
+    const km = p ? Math.round(Math.hypot((p.lat - lat) * 111, lonDelta(lon, p.lon) * 111 * coslat)) : null;
     return { ...c, km, i };
   });
   out.sort((a, b) => (a.km === null) - (b.km === null) || (a.km ?? 0) - (b.km ?? 0) || a.i - b.i);
@@ -150,7 +157,7 @@ export function collarSpread(collars, epsg, maxKm = 50) {
   let far = 0, worst = 0;
   for (const c of pts) {
     const [lon, lat] = T(c.x, c.y);
-    const km = Number.isFinite(lon) && Number.isFinite(lat) ? Math.hypot((lat - mid.lat) * 111.2, (lon - mid.lon) * 111.2 * Math.cos((mid.lat * Math.PI) / 180)) : Infinity;
+    const km = Number.isFinite(lon) && Number.isFinite(lat) ? Math.hypot((lat - mid.lat) * 111.2, lonDelta(mid.lon, lon) * 111.2 * Math.cos((mid.lat * Math.PI) / 180)) : Infinity;
     if (km > maxKm) { far++; worst = Math.max(worst, Number.isFinite(km) ? km : worst); }
   }
   return { far, total: pts.length, km: Math.round(worst) };
@@ -160,7 +167,7 @@ export function collarSpread(collars, epsg, maxKm = 50) {
 // compass key ("N" ... "NW"); km to the nearest 1 (good to ~1 % here, as collarSpread)
 export function offsetFrom(a, b) {
   if (!a || !b) return null;
-  const dn = (b.lat - a.lat) * 111.2, de = (b.lon - a.lon) * 111.2 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
+  const dn = (b.lat - a.lat) * 111.2, de = lonDelta(a.lon, b.lon) * 111.2 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
   const deg = (Math.atan2(de, dn) * 180) / Math.PI, dir = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((deg + 360) % 360) / 45) % 8];
   return { km: Math.round(Math.hypot(dn, de)), dir };
 }
@@ -168,10 +175,16 @@ export function offsetFrom(a, b) {
 export const formatLonLat = ({ lon, lat }) => `${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(3)}° ${lon >= 0 ? "E" : "W"}`;
 
 // "52.2, -121.3", "52.2 N 121.3 W", "-23.5 -46.6" -> { lat, lon } (lat first, as people say it), or null.
+const latLonMatch = (text) => /^(-?\d+(?:[.,]\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:[.,]\d+)?)\s*°?\s*([EW])?$/.exec(String(text || "").trim().toUpperCase());
+// TASKS.csv #4637 (audit GS-17) — a minus sign with N or E contradicts itself ("-12 N -34 E" was read as 12 S 34 W): "sign", else null.
+// A matching minus ("-12 S") stays allowed, as before.
+export function latLonProblem(text) {
+  const m = latLonMatch(text);
+  return m && ((m[2] === "N" && m[1].startsWith("-")) || (m[4] === "E" && m[3].startsWith("-"))) ? "sign" : null;
+}
 export function parseLatLon(text) {
-  const s = String(text || "").trim().toUpperCase();
-  const m = /^(-?\d+(?:[.,]\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:[.,]\d+)?)\s*°?\s*([EW])?$/.exec(s);
-  if (!m) return null;
+  const m = latLonMatch(text);
+  if (!m || latLonProblem(text)) return null; // latLonProblem: #4637
   let lat = Number(m[1].replace(",", ".")), lon = Number(m[3].replace(",", "."));
   if (m[2] === "S") lat = -Math.abs(lat);
   if (m[4] === "W") lon = -Math.abs(lon);
