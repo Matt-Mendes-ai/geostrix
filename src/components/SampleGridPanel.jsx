@@ -8,7 +8,7 @@ import { t as tr } from "../lib/i18n.js";
 import { gridSamples, logByDefault, samplePoints, suggestSampleGrid, MINCURV_MAX_CELLS, SPLINE_MAX_CELLS, splineRequest, splineFinish } from "../lib/sampleGrid.js";
 import { rasterColourFields } from "../lib/rasterColour.js";
 import { f32ToB64, b64ToF32 } from "../lib/inversion.js";
-import { runPfieldsJob } from "../lib/desktop.js";
+import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { defaultDrapeElevation } from "../lib/drapeElevation.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 4

@@ -556,7 +556,7 @@ export function onUpdaterEvent(cb) {
 // TASKS.csv #2241 — the engine's port is the one this instance's main process chose (8765, or the next free one when another GeoStrix
 // holds 8765); asked each time, since it is chosen when the engine first starts. A plain-browser dev session uses 8765.
 const sidecarPort = async () => { try { return (d?.getSidecarPort && (await d.getSidecarPort())) || 8765; } catch { return 8765; } };
-const sidecarBase = async () => `http://127.0.0.1:${await sidecarPort()}`;
+export const sidecarBase = async () => `http://127.0.0.1:${await sidecarPort()}`;
 
 // TASKS.csv #321 — the sidecar requires a per-launch token (electron/main.js). Fetched once over IPC and
 // sent on every request. In a plain-browser dev session there is no Electron, no token, and a hand-started
@@ -583,7 +583,7 @@ async function verifySidecarIdentity(token) {
     throw e;
   }
 }
-async function sidecarHeaders(extra = {}) {
+export async function sidecarHeaders(extra = {}) {
   if (!sidecarTokenPromise) sidecarTokenPromise = d?.getSidecarToken ? d.getSidecarToken().catch(() => null) : Promise.resolve(null);
   const token = await sidecarTokenPromise;
   if (!token) return extra;
@@ -622,11 +622,11 @@ export async function isSidecarRunning() {
 }
 
 // #391 follow-up — the README this used to point to isn't installed; the status bar's "Py" opens the in-app help
-const SIDECAR_UNREACHABLE = "GeoStrix's Python engine isn't reachable (not started, still starting, or blocked) — click \"Py\" in the status bar for what to check.";
+export const SIDECAR_UNREACHABLE = "GeoStrix's Python engine isn't reachable (not started, still starting, or blocked) — click \"Py\" in the status bar for what to check.";
 // TASKS.csv #563 — the pip advice only means something when running from source (no desktop bridge): the
 // installer ships the engine frozen, with no requirements.txt and no pip.
-const DEV_PIP_HINT = () => (d ? "" : " (Running from source: pip install -r python-sidecar/requirements.txt in python-sidecar's venv.)");
-async function sidecarJson(path, { method = "GET", body, timeoutMs = 30000, signal } = {}) {
+export const DEV_PIP_HINT = () => (d ? "" : " (Running from source: pip install -r python-sidecar/requirements.txt in python-sidecar's venv.)");
+export async function sidecarJson(path, { method = "GET", body, timeoutMs = 30000, signal } = {}) {
   await ensureSidecarUp();
   try {
     const res = await fetch(`${await sidecarBase()}${path}`, {
@@ -650,113 +650,8 @@ async function sidecarJson(path, { method = "GET", body, timeoutMs = 30000, sign
   }
 }
 
-// TASKS.csv #321 — SimPEG potential-field jobs. plan() never allocates anything heavy; a job runs in its
-// own sidecar process, so cancel really frees its memory.
-export const sidecarPlanPotential = (request) => sidecarJson("/v1/geophys/plan", { method: "POST", body: request, timeoutMs: 60000 });
-export const sidecarStartPotentialJob = (request) => startSidecarJob("potential", request);
-// TASKS.csv #322 — 2D DC resistivity / IP inversion job
-export const sidecarStartDcipJob = (request) => startSidecarJob("dcip2d", request);
-// TASKS.csv #643 — true 3D DC/IP of several lines: the estimate (mesh, memory, time) and the job
-export const sidecarPlanDcip3d = (request) => sidecarJson("/v1/geophys/dcip3d/plan", { method: "POST", body: request, timeoutMs: 120000 });
-export const sidecarStartDcip3dJob = (request) => startSidecarJob("dcip3d", request);
-export const sidecarJobStatus = (id) => sidecarJson(`/v1/jobs/${encodeURIComponent(id)}`, { timeoutMs: 10000 });
-// TASKS.csv #325 — asks for the per-cell columns as base64 binary (main.py binary_cells) and turns them back
-// into plain number arrays here, so every caller sees exactly the shape it always did. An older sidecar that
-// ignores ?binary=1 returns plain lists, which pass through untouched.
-export function decodeBinaryCells(data) {
-  const cells = data?.cells;
-  if (!cells || typeof cells !== "object" || Array.isArray(cells)) return data;
-  const out = {};
-  for (const [k, v] of Object.entries(cells)) {
-    if (v && typeof v === "object" && typeof v.b64 === "string" && (v.dtype === "f4" || v.dtype === "f8")) {
-      const bytes = b64ToBytes(v.b64);
-      if (v.dtype === "f8") { out[k] = Array.from(new Float64Array(bytes.buffer)); continue; }
-      // float32 offsets from `base`, rounded back to the column's decimals (exact: the sidecar checked it)
-      const f = new Float32Array(bytes.buffer), base = Number(v.base) || 0, arr = new Array(f.length);
-      const p = Number.isInteger(v.decimals) ? 10 ** v.decimals : null;
-      for (let i = 0; i < f.length; i++) { const x = f[i] + base; arr[i] = p ? Math.round(x * p) / p : x; }
-      out[k] = arr;
-    } else out[k] = v;
-  }
-  return { ...data, cells: out };
-}
-export const sidecarJobResult = (id) => sidecarJson(`/v1/jobs/${encodeURIComponent(id)}/result?binary=1`, { timeoutMs: 120000 })
-  .then((r) => (r.ok ? { ...r, data: decodeBinaryCells(r.data) } : r));
-export const sidecarCancelJob = (id) => sidecarJson(`/v1/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", body: {}, timeoutMs: 10000 });
-
-// TASKS.csv #515 — the sidecar runs ONE job at a time. A poll loop that gave up (lost contact, deadline) without
-// cancelling used to leave that job holding the slot — still using CPU and RAM — and every later run got 409
-// "cancel it first" with no job left in the app to cancel. Now giving up always sends /cancel; if that cannot
-// get through either, the id is remembered, and the next start that hits a 409 naming it cancels it and retries.
-const abandonedJobs = new Set();
-export async function abandonSidecarJob(id) {
-  if (!id) return { ok: false };
-  abandonedJobs.add(id);
-  const r = await sidecarCancelJob(id);
-  if (r.ok) abandonedJobs.delete(id);
-  return r;
-}
-export async function startSidecarJob(jobKind, request) {
-  const post = () => sidecarJson("/v1/jobs", { method: "POST", body: { jobKind, request }, timeoutMs: 60000 });
-  let res = await post();
-  const stale = res.status === 409 ? res.data?.running_job : null;
-  if (stale && abandonedJobs.has(stale)) {
-    await sidecarCancelJob(stale);
-    for (let i = 0; i < 20; i++) { // the process is terminated on cancel; give it up to ~10 s to free the slot
-      const st = await sidecarJobStatus(stale);
-      if (!st.ok || st.data?.state !== "running") break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    abandonedJobs.delete(stale);
-    res = await post();
-  }
-  return res;
-}
-// #4655 — one poll's wait: a second, or until the signal aborts. The listener goes with the wait.
-function pollWait(signal) {
-  return new Promise((resolve) => {
-    const done = () => { clearTimeout(t); signal?.removeEventListener?.("abort", done); resolve(); };
-    const t = setTimeout(done, 1000);
-    signal?.addEventListener?.("abort", done, { once: true });
-  });
-}
-// Poll misses tolerated before a loop gives up (a busy machine can miss one 10 s status call).
-export const JOB_POLL_MAX_MISSES = 5;
-
-// TASKS.csv #1985 — Harmonica's potential-field tools (python-sidecar/app/geophys/pfields.py): { op: "euler" | "eqs", ... }. Started as a
-// job (its own process: Cancel frees it), polled once a second; onProgress gets the engine's { stage, message }. -> { ok, data } | { ok: false, error }
-export const runPfieldsJob = (request, opts) => runSidecarJobKind("pfields", request, opts);
-// TASKS.csv #1986 — the 1D inversion of loop-loop FDEM soundings (python-sidecar/app/geophys/em1d.py), the same way
-export const runEm1dJob = (request, opts) => runSidecarJobKind("em1d", request, opts);
-export const runTem1dJob = (request, opts) => runSidecarJobKind("tem1d", request, opts); // TASKS.csv #3440
-// TASKS.csv #2640 Stage 1 — which contacts of a geology model a gravity / magnetic survey can see (python-sidecar/app/geophys/structfit.py)
-export const runStructfitJob = (request, opts) => runSidecarJobKind("structfit", request, opts);
-async function runSidecarJobKind(kind, request, { signal = null, onProgress = null } = {}) {
-  const start = await startSidecarJob(kind, request);
-  if (!start.ok) return { ok: false, error: start.status === 400 && /jobKind/i.test(start.error || "") ? tr("This Python engine is older than the app: restart GeoStrix so it starts the engine that came with it.") : start.error };
-  const id = start.data.id;
-  const stopped = () => ({ ok: false, cancelled: true, error: tr("Cancelled.") });
-  let misses = 0;
-  for (;;) {
-    if (signal?.aborted) { await sidecarCancelJob(id); return stopped(); }
-    await pollWait(signal);
-    if (signal?.aborted) continue;
-    const st = await sidecarJobStatus(id);
-    if (signal?.aborted) continue; // #4653 — cancelled while that was in flight: the top of the loop answers
-    if (!st.ok) {
-      if (++misses < JOB_POLL_MAX_MISSES) continue;
-      await abandonSidecarJob(id);
-      return { ok: false, error: tr("Lost contact with the Python engine: {v}", { v: st.error }) };
-    }
-    misses = 0;
-    if (st.data.progress) onProgress?.(st.data.progress);
-    if (st.data.state === "done") break;
-    if (st.data.state === "cancelled") return stopped();
-    if (st.data.state === "failed") return { ok: false, error: st.data.error || tr("The job failed.") };
-  }
-  const r = await sidecarJobResult(id);
-  return signal?.aborted ? stopped() : r; // #4653
-}
+// TASKS.csv #4712 — the jobs (start, poll, cancel, results, the geophysics runners, the implicit model) are in desktopJobs.js, loaded with
+// the tabs that run them: not in the startup bundle. The connection (port, token, identity, sidecarJson) stays here for both.
 
 export async function pythonHealth() {
   try {
@@ -780,7 +675,7 @@ export async function pythonHealth() {
 // validation (one entry per invalid field, in this case 3). This helper renders both shapes into an
 // actual readable string; a plain-string `detail` (a handled application error the sidecar raises
 // deliberately, e.g. "not enough points") still passes through unchanged.
-function formatSidecarErrorDetail(detail, status) {
+export function formatSidecarErrorDetail(detail, status) {
   if (typeof detail === "string" && detail) return detail;
   if (Array.isArray(detail) && detail.length) {
     return detail
@@ -793,121 +688,6 @@ function formatSidecarErrorDetail(detail, status) {
       .join("; ");
   }
   return `Sidecar returned HTTP ${status}`;
-}
-
-// TASKS.csv #406 — pythonInterpolate (and the sidecar's /interpolate) removed: no caller, unbounded RBF.
-
-// TASKS.csv #29 — implicit surface modelling (GemPy, via the sidecar's /implicit-model endpoint).
-// surfaces: [{ name, points: [{x,y,z}], orientations: [{x,y,z,dip,azimuth}] }]
-// TASKS.csv #355 — runs as a sidecar JOB (its own process) so Cancel really stops the solve: the job is
-// started, polled once a second, and cancelled (process terminated) when opts.signal fires. Same
-// signature and return shape as before, so no caller changes. Falls back to the old synchronous endpoint
-// when talking to an older sidecar that doesn't know jobKind "implicit".
-export async function pythonImplicitModel(extent, surfaces, opts = {}) {
-  const request = {
-    extent, surfaces,
-    resolution: opts.resolution || [40, 40, 40],
-    relation: opts.relation || "erode",
-    ...(opts.rangeMultiplier ? { range_multiplier: opts.rangeMultiplier } : {}),
-    ...(opts.returnBlock ? { return_block: true } : {}), // TASKS.csv #356
-    ...(opts.faults?.length ? { faults: opts.faults } : {}), // TASKS.csv #360 — faults that offset the stack
-    ...(opts.evaluateAt?.length ? { evaluate_at: opts.evaluateAt } : {}), // TASKS.csv #756 — exact units at these points
-    ...(opts.surfaceDetail > 4 ? { surface_detail: opts.surfaceDetail } : {}), // TASKS.csv #766 — finer surface triangulation
-  };
-  const start = await startSidecarJob("implicit", request); // #515
-  // #593 — any "this sidecar doesn't know jobKind implicit" refusal (the old wording matched exactly before)
-  if (!start.ok && start.status === 400 && /jobKind/i.test(start.error || "") && !/implicit/i.test(start.error || "")) return pythonImplicitModelSync(extent, surfaces, opts);
-  if (!start.ok) return { ok: false, error: start.error }; // #563 — the real reason (identity / timeout / unreachable / HTTP), unchanged
-  const id = start.data.id;
-  const deadline = opts.maxMinutes === 0 ? Infinity : Date.now() + 15 * 60 * 1000; // safety net only; Cancel is the real control now. maxMinutes 0: none (Model from map's full detail, #3198 follow-up)
-  const cancelled = () => opts.signal?.aborted;
-  let misses = 0; // #515
-  for (;;) {
-    if (cancelled()) { await sidecarCancelJob(id); return { ok: false, cancelled: true, error: "Cancelled." }; }
-    if (Date.now() > deadline) { await sidecarCancelJob(id); return { ok: false, error: "Stopped after 15 minutes. Try a coarser resolution or fewer points/orientations." }; }
-    await pollWait(opts.signal);
-    if (cancelled()) continue;
-    const st = await sidecarJobStatus(id);
-    if (cancelled()) continue; // #4653
-    if (!st.ok) {
-      if (++misses < JOB_POLL_MAX_MISSES) continue;
-      const c = await abandonSidecarJob(id); // #515 — never leave it holding the engine
-      return { ok: false, error: `Lost contact with the Python engine during the run (${misses} status checks in a row failed: ${st.error})${c.ok ? " — the job was cancelled." : " — it will be cancelled automatically when you start the next run."}` };
-    }
-    misses = 0;
-    if (st.data.state === "done") break;
-    if (st.data.state === "cancelled") return { ok: false, cancelled: true, error: "Cancelled." };
-    if (st.data.state === "failed") return { ok: false, error: st.data.error || "The modelling job failed." };
-  }
-  const r = await sidecarJobResult(id);
-  if (cancelled()) return { ok: false, cancelled: true, error: "Cancelled." }; // #4653
-  if (!r.ok) return { ok: false, error: r.error };
-  const data = r.data;
-  return { ok: true, surfaces: data.surfaces, rangeUsed: data.range_used, rangeDefault: data.range_default, cO: data.c_o, block: data.block || null, orientationsDeduplicated: data.orientations_deduplicated ?? null, precision: data.precision ?? null, evaluated: data.evaluated ?? null, surfaceDetail: data.surface_detail ?? null, faultOffsets: data.fault_offsets ?? null /* #1054 */ }; // #512; precision: #767
-}
-
-// The pre-#355 synchronous call, kept only as a fallback for an older sidecar.
-async function pythonImplicitModelSync(extent, surfaces, opts = {}) {
-  await ensureSidecarUp(); // #440
-  try {
-    const res = await fetch(`${await sidecarBase()}/implicit-model`, {
-      method: "POST",
-      headers: await sidecarHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        extent, surfaces,
-        resolution: opts.resolution || [40, 40, 40],
-        relation: opts.relation || "erode",
-        ...(opts.faults?.length ? { faults: opts.faults } : {}), // TASKS.csv #360
-        // TASKS.csv #274 — omitted entirely (not sent as 1) when the user leaves it on Auto, so the
-        // request the sidecar sees is identical to a pre-#274 one in that case.
-        ...(opts.rangeMultiplier ? { range_multiplier: opts.rangeMultiplier } : {}),
-        ...(opts.returnBlock ? { return_block: true } : {}), // TASKS.csv #593 — was not forwarded on this path
-        ...(opts.evaluateAt?.length ? { evaluate_at: opts.evaluateAt } : {}), // TASKS.csv #756
-        ...(opts.surfaceDetail > 4 ? { surface_detail: opts.surfaceDetail } : {}), // TASKS.csv #766
-      }),
-      // Real bug found here: this used to be 60s, and a fetch that hits an AbortSignal timeout
-      // throws the exact same generic error as a genuinely-unreachable sidecar, so a slow-but-
-      // working request looked identical to a broken one ("Python sidecar not reachable" — while
-      // the Py status-bar indicator sat green the whole time, since /health is a separate, fast
-      // request unaffected by how long /implicit-model takes). GemPy's own import is heavy (numba/
-      // JIT-backed), and that cost lands entirely on the FIRST call each time the sidecar process
-      // starts — a cold first run against a real multi-hole property can genuinely take well over
-      // a minute before any compute even begins. 300s gives real (if slow) runs room to finish
-      // instead of being cut off and misreported as a connectivity problem.
-      // TASKS.csv #231 — a real GemPy run can take 80s+ on a real property; opts.signal lets the
-      // caller offer a genuine cancel button (ViewerModule wires an AbortController's signal through
-      // and a "Cancel" action in the status bar) rather than making the user wait out the fixed 5-
-      // minute timeout below or force-quit the app. AbortSignal.any combines both — whichever fires
-      // first (user cancel or the safety-net timeout) aborts the fetch; Electron's Chromium is recent
-      // enough to have AbortSignal.any (shipped Chrome 116+).
-      signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(300000)]) : AbortSignal.timeout(300000),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      return { ok: false, error: formatSidecarErrorDetail(body?.detail, res.status) };
-    }
-    const data = await res.json();
-    // TASKS.csv #274 — rangeUsed/rangeDefault/cO are what the run notice and the exported surface's
-    // provenance report, so "why did this look different than last time" has an answer. Older sidecars
-    // don't send them; undefined then, and every consumer treats that as "unknown".
-    return { ok: true, surfaces: data.surfaces, rangeUsed: data.range_used, rangeDefault: data.range_default, cO: data.c_o, block: data.block || null, orientationsDeduplicated: data.orientations_deduplicated ?? null, precision: data.precision ?? null, evaluated: data.evaluated ?? null, surfaceDetail: data.surface_detail ?? null, faultOffsets: data.fault_offsets ?? null /* #1054 */ }; // #512; block: #593; precision: #767
-  } catch (err) {
-    if (err?.code === "SIDECAR_IDENTITY") return { ok: false, error: err.message }; // #353
-    // A user-triggered cancel (opts.signal aborted with this specific reason) gets its own quiet,
-    // non-error message — distinct from a genuine timeout/connectivity problem, which the two branches
-    // below still handle exactly as before.
-    if (opts.signal?.aborted && opts.signal.reason === "user-cancelled") {
-      return { ok: false, cancelled: true, error: "Cancelled." };
-    }
-    // Distinguish "the request timed out" (sidecar is there and presumably still working, just
-    // slow) from "the sidecar genuinely isn't reachable" (not started, crashed, or gempy missing)
-    // — these used to share one misleading message that always pointed at connectivity/install
-    // even when the real cause was just needing more time.
-    if (err?.name === "TimeoutError" || err?.name === "AbortError") {
-      return { ok: false, error: "Timed out after 5 minutes waiting on the sidecar. GemPy's first run after the sidecar starts is slow (importing its numba-backed dependencies alone can take a while) — if this was the first run this session, try again now that it's warmed up. If it keeps timing out, try a coarser resolution or fewer points/orientations." };
-    }
-    return { ok: false, error: SIDECAR_UNREACHABLE + DEV_PIP_HINT() }; // #563
-  }
 }
 
 const b64toBlob = (b64) => new Blob([b64ToBytes(b64)]); // base64.js: #1114

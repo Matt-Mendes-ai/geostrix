@@ -33,7 +33,7 @@ test("the engine: a 'pfields' job, validated, run in its own process", () => {
 });
 
 test("the app: Euler in the grid filters, equivalent sources on each survey, one job helper", () => {
-  const d = read("src/lib/desktop.js"), r = read("src/modules/RasterModule.jsx"), g = read("src/modules/GeophysicsModule.jsx"), box = read("src/components/EqsGridBox.jsx");
+  const d = read("src/lib/desktopJobs.js"), r = read("src/modules/RasterModule.jsx"), g = read("src/modules/GeophysicsModule.jsx"), box = read("src/components/EqsGridBox.jsx");
   // #1986: one runner for the job kinds (pfields, em1d)
   assert.match(d, /export const runPfieldsJob = \(request, opts\) => runSidecarJobKind\("pfields", request, opts\);/);
   assert.match(d, /async function runSidecarJobKind\(kind, request, \{ signal = null, onProgress = null \} = \{\}\) \{\n  const start = await startSidecarJob\(kind, request\);/);

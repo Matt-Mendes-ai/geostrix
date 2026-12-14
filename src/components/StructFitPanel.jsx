@@ -8,7 +8,8 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { useKeptState } from "../lib/keptState.js";
-import { runStructfitJob, saveFile } from "../lib/desktop.js";
+import { saveFile } from "../lib/desktop.js";
+import { runStructfitJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { requestModuleAction } from "../lib/menuRequests.js"; // #2640 Stage 2 — the fitted model as a new version
 import { movableSurfaces, propertyUnits, modelProblem, buildStructfitRequest, everyNth, resultRows, verdictPoints, recordIsFull, buildFitRequest, fitRows, fitPointsCsv, FIT_STOPPED, MAX_FIT_POINTS, recordWithFit } from "../lib/structFit.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";

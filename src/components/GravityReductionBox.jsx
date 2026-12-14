@@ -3,7 +3,7 @@
 // anomaly; less the Bouguer plate (2 pi G rho h) or less the gravity of the loaded terrain (Harmonica's prism layer: every terrain
 // node a prism from sea level to the ground) it is the Bouguer anomaly. The results are new point surveys beside the readings.
 import React, { useMemo, useRef, useState } from "react";
-import { runPfieldsJob } from "../lib/desktop.js";
+import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { getProj4Def, reprojectXY } from "../lib/reproject.js";
 import { terrainGrid, looksAbsoluteGravity, alreadyBouguer, grs67FreeAir } from "../lib/gravityReduction.js"; // grs67FreeAir: #2867
 import { surveyKey } from "../lib/geophysSurveys.js";

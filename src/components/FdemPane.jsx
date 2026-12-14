@@ -9,7 +9,7 @@ import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbe
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { askAdoptCrs } from "../lib/adoptCrs.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
-import { runEm1dJob } from "../lib/desktop.js";
+import { runEm1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { smallSel } from "../lib/sidebarStyles.js";
 import { percentile } from "../lib/arrayStats.js";
 import { t as tr } from "../lib/i18n.js";

@@ -121,7 +121,7 @@ test("full detail (Model from map): nothing thinned, the run says the points and
   assert.match(s, /fullDetail: !!p\.fullDetail/);
   assert.match(s, /let overWork = stackOpts\.fromMap && !cakeRun && stackOpts\.fullDetail \? gempyWork\(specs, workOpts\) \/ GEMPY_WORK_BUDGET : 0;/);
   assert.match(s, /\.\.\.\(overWork > 1 \? \{ maxMinutes: 0 \} : \{\}\)/);
-  const d = readFileSync(new URL("../src/lib/desktop.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const d = readFileSync(new URL("../src/lib/desktopJobs.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // #4712: moved from desktop.js
   assert.match(d, /const deadline = opts\.maxMinutes === 0 \? Infinity : Date\.now\(\) \+ 15 \* 60 \* 1000;/);
   const panel = readFileSync(new URL("../src/components/MapModelPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(panel, /holeCodes: useHoles && holeCount > 0 \? codeUnit : null, fullDetail \}\)/);

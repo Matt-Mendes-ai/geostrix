@@ -30,7 +30,8 @@ import { missOverHalfCell, restrictRowsToHoles, checkedHoleCount } from "../../l
 import { sanitizeMesh } from "../../lib/meshSanitize.js";
 import { niceNumber } from "../../lib/auto/autoCommon.js"; // TASKS.csv #3876
 import { checkAgainstLogs, unitVolumes, resampleWarpedBlock, capBlockAtGround, modelledAsTally /* #3262 */ } from "../../lib/modelCheck.js";
-import { pythonImplicitModel, problemReportInfo } from "../../lib/desktop.js"; // problemReportInfo: #3215 (the total memory)
+import { problemReportInfo } from "../../lib/desktop.js"; // problemReportInfo: #3215 (the total memory)
+import { pythonImplicitModel } from "../../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { makeRng, perturbPoints, perturbOrientation, pointsToMeshDistance, spreadSummary, spreadColor, SPREAD_NOT_REPRODUCED } from "../../lib/surfaceSpread.js";
 import { colorForLithology, colorForAlteration, colorForStructure, minMax, roleForLithology, groupMcodeRole } from "../../lib/layers.js";
 import { computeMeshVolume } from "../../lib/volumetrics.js";
@@ -249,7 +250,7 @@ export function createModellingRuns(ctx, mcRef) {
     const traces = tracesRef.current;
     // TASKS.csv #187 — bug fix: a real user hit "Stratigraphic stack (DACT, VCL, SED) failed:
     // [object Object],[object Object],[object Object]" (fixed the unreadable-error half of this in
-    // desktop.js's pythonImplicitModel/pythonInterpolate — FastAPI's 422 `detail` is an array of
+    // desktopJobs.js's pythonImplicitModel (desktop.js's until #4712) / pythonInterpolate — FastAPI's 422 `detail` is an array of
     // {loc,msg,type} objects, not a string, and used to be handed straight to a template string).
     // This half addresses the likely CAUSE of a validation error in the first place: any point or
     // orientation carrying a non-finite x/y/z/dip/azimuth (e.g. a bad/blank cell surviving CSV

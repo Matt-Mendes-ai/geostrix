@@ -7,7 +7,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Play, Box } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, linesHaveIp } from "../lib/dcip3d.js";
-import { sidecarPlanDcip3d, ensureSidecarUp } from "../lib/desktop.js";
+import { ensureSidecarUp } from "../lib/desktop.js";
+import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { ipFitOf, ipFitStored } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";

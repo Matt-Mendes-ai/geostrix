@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 
 globalThis.window = { desktop: { isDesktop: true, getSidecarToken: async () => "tok", ensureSidecar: async () => ({ spawned: false }) }, dispatchEvent() {} };
 const D = await import("../src/lib/desktop.js");
+const J = await import("../src/lib/desktopJobs.js"); // TASKS.csv #4712: the jobs moved out of desktop.js
 
 let calls, server;
 const json = (o, s = 200) => ({ ok: s < 400, status: s, text: async () => JSON.stringify(o), json: async () => o });
@@ -31,8 +32,8 @@ function run(runner, during, state = "done") {
 }
 
 const RUNNERS = {
-  "runSidecarJobKind": (signal) => D.runPfieldsJob({}, { signal }),
-  "pythonImplicitModel": (signal) => D.pythonImplicitModel([0, 1, 0, 1, 0, 1], [], { signal }),
+  "runSidecarJobKind": (signal) => J.runPfieldsJob({}, { signal }),
+  "pythonImplicitModel": (signal) => J.pythonImplicitModel([0, 1, 0, 1, 0, 1], [], { signal }),
 };
 
 for (const [name, runner] of Object.entries(RUNNERS)) {
