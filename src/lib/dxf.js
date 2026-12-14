@@ -58,7 +58,7 @@ export function parseDXF(text) {
   for (let i = 0; i < pairs.length - 1; i++) {
     if (pairs[i][0] === 2 && pairs[i][1] === "ENTITIES") { entStart = i + 1; break; }
   }
-  if (entStart === -1) throw new Error(tr("No ENTITIES section found — this may not be a valid DXF file, or uses the binary DXF variant (unsupported)."));
+  if (entStart === -1) throw new Error(tr("No ENTITIES section: not a DXF file, or a binary DXF (unsupported)."));
   for (let i = entStart; i < pairs.length; i++) {
     if (pairs[i][0] === 0 && pairs[i][1] === "ENDSEC") { entEnd = i; break; }
   }
@@ -445,7 +445,7 @@ export function createDXFMeshParser(opts = {}) {
     get triangleCount() { let t = 0; buckets.forEach((b) => { t += b.triangles; }); return t; },
     finish() {
       lines.end(); finishEntity(); if (poly) finishPolyline();
-      if (!sawEntities) throw new Error(tr("No ENTITIES section found — this may not be a valid DXF file, or uses the binary DXF variant (unsupported)."));
+      if (!sawEntities) throw new Error(tr("No ENTITIES section: not a DXF file, or a binary DXF (unsupported)."));
       const parts = [...buckets.values()].filter((b) => b.triangles > 0).map((b) => b.result());
       if (!parts.length) {
         throw new Error(tr("No 3D faces found (no 3DFACE entities or polyface mesh in this DXF). Import a plan-view DXF (lines / polylines) as a boundary from the Geophysics tab instead."));

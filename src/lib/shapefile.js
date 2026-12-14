@@ -682,6 +682,15 @@ const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export async function listZipNames(zipBytes) {
   return Object.keys(await readZipEntries(zipBytes, /(?!)/)); // central directory only — nothing decompressed
 }
+// TASKS.csv #4797 — a layer's file by extension, whatever its case (EXPORT.DBF beside export.shp): the exact spelling first, else the one file
+// matching without case that is not another layer's own; two such files are refused, not guessed
+function layerFile(names, base, ext, bases) {
+  const exact = `${base}.${ext}`;
+  if (names.includes(exact)) return exact;
+  const found = names.filter((n) => { const stem = n.slice(0, -ext.length - 1); return n.toLowerCase() === exact.toLowerCase() && (stem === base || !bases.includes(stem)); });
+  if (found.length > 1) throw new Error(tr("This .zip has both \"{a}\" and \"{b}\": keep one.", { a: found[0], b: found[1] }));
+  return found[0] ?? null;
+}
 export async function parseShapefileZip(zipBytes, wantLayer = null) {
   const shpNames = (await listZipNames(zipBytes)).filter((n) => /\.shp$/i.test(n));
   if (!shpNames.length) throw new Error(tr("No .shp file found inside this .zip."));
@@ -690,13 +699,14 @@ export async function parseShapefileZip(zipBytes, wantLayer = null) {
   // picker is built from `layerNames`, so this only happens if the two ever get out of sync.
   const base = (wantLayer && baseNames.includes(wantLayer)) ? wantLayer : baseNames[0];
   const entries = await readZipEntries(zipBytes, new RegExp(`^${escapeRe(base)}\\.(shp|dbf|prj|cpg)$`, "i"));
+  const at = (ext) => entries[layerFile(Object.keys(entries), base, ext, baseNames)];
   // TASKS.csv #223 — the .prj sidecar (if the zip bundles one) was previously ignored entirely. Text-
   // decode it and hand it along so the caller can run it through reproject.js's guessEpsgFromPrjWkt.
-  const prjBytes = entries[`${base}.prj`];
+  const prjBytes = at("prj");
   const prjWkt = prjBytes ? new TextDecoder().decode(prjBytes) : null;
-  const cpgBytes = entries[`${base}.cpg`]; // #415 — the .dbf's text encoding
+  const cpgBytes = at("cpg"); // #415 — the .dbf's text encoding
   const cpg = cpgBytes ? new TextDecoder().decode(cpgBytes) : null;
-  const parsed = parseShapefileParts({ shp: entries[`${base}.shp`], dbf: entries[`${base}.dbf`], cpg }, baseNames.length - 1, prjWkt);
+  const parsed = parseShapefileParts({ shp: at("shp"), dbf: at("dbf"), cpg }, baseNames.length - 1, prjWkt);
   return { ...parsed, layerNames: baseNames, layerName: base };
 }
 // Parses raw .shp (+ optional .dbf) bytes directly — used when the user drops loose .shp/.dbf/.shx
