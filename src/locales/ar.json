@@ -8720,7 +8720,6 @@
   "The by-product price must be above 0.": "يجب أن يكون سعر المنتج الثانوي أكبر من 0.",
   "The {el} recovery is above 0, at most 100 %.": "استرداد {el} أكبر من 0 ولا يتجاوز 100 %.",
   "Cut-off at these inputs: a block is ore when its revenue over both metals is at least the ${p}/t processing cost; alone, {el} {c} {unit} or {el2} {c2} {unit2}.": "حد القطع عند هذه المدخلات: تكون الكتلة خامًا عندما يبلغ إيرادها من المعدنين تكلفة المعالجة ${p}/طن؛ وحده، {el} {c} {unit} أو {el2} {c2} {unit2}.",
-  "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" ليس على الشبكة نفسها مثل \"{model}\": لا يتطابق أي مركز كتلة. قدِّر المنتج الثانوي بحجم الخلية نفسه على المساحة نفسها (الثقوب نفسها أو الصندوق نفسه) وشغِّل مجددًا.",
   "The by-product model's grade unit cannot be priced.": "لا يمكن تسعير وحدة المحتوى لنموذج المنتج الثانوي.",
   "Mean {el} grade": "متوسط محتوى {el}",
   "Contained {el}": "{el} المحتوى",
@@ -16742,7 +16741,8 @@
   "Not deleted: {error}": "لم يتم الحذف: {error}",
   "Newer GeoStrix (format {newer}): Save asks first.": "إصدار أحدث من GeoStrix (التنسيق {newer}): سيسأل الحفظ أولًا.",
   "Enter a range with a step, or a list.": "أدخل نطاقًا بخطوة، أو قائمة عوامل.",
-  "The shell's by-product model (\"{m}\") is gone.": "نموذج المنتج الثانوي الذي شُغِّلت به الحفرة (\"{m}\") لم يعد في المشروع.",
   "pit area \"{name}\"": "منطقة الحفرة «{name}»",
-  "No pit area \"{name}\": run Pit shell again.": "منطقة الحفرة «{name}» غير موجودة: أعد تشغيل غلاف الحفرة."
+  "No pit area \"{name}\": run Pit shell again.": "منطقة الحفرة «{name}» غير موجودة: أعد تشغيل غلاف الحفرة.",
+  "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" ليس على الشبكة نفسها مثل \"{model}\": لا يتطابق أي مركز كتلة. قدِّره بحجم الخلية نفسه على المساحة نفسها (الثقوب نفسها أو الصندوق نفسه) وشغِّل مجددًا.",
+  "Gone or off the grid: {list}. Run Pit shell again.": "مفقود أو خارج الشبكة: {list}. أعد تشغيل غلاف الحفرة."
 }

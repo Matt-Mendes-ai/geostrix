@@ -17,6 +17,7 @@ import { categoricalModels } from "../lib/geologyForward.js";
 import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
 import { PRICE_UNITS, pitMetalOf, elementOfModel, priceUnitsFor, metalAmountText, wallAngles, gradeUnitText /* #3326 */, pitSettingsCells /* #3799 */ } from "../lib/pitShell.js"; // priceUnitsFor / metalAmountText: TASKS.csv #2434; wallAngles: #2433
 import { clipToRing, ringWithWaste, savedPitArea } from "../lib/pitArea.js"; // TASKS.csv #4874
+import { seriesModels } from "../lib/pitForm.js"; // TASKS.csv #4879
 import { slopeName } from "../lib/pitWalls.js"; // TASKS.csv #2433
 import { valueUnit } from "../lib/blockModelExport.js";
 import { toExportCsv, crsCell } from "../lib/tabular.js";
@@ -90,7 +91,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
   const priceLabel = metal && inputs ? ((priceUnitsFor(metal, element) || []).find(([k]) => k === inputs.priceUnit) || [])[1] || "" : "";
   // TASKS.csv #1917 — the shell's by-product model, for the series; gone from the project: the series cannot run as the shell did
   // TASKS.csv #3084 — the shell's other grades (#2995: params.otherGrades), by the same models (a model gone: left out)
-  const alsoPairs = (lastPit?.params?.otherGrades || []).map((g) => ({ g, m: models.find((x) => x.name === g.blockModel) || voxelModels.find((x) => x.name === g.blockModel) })).filter((x) => x.m);
+  const { also: alsoPairs, penalty: penaltyModels, lost } = useMemo(() => seriesModels(lastPit?.params, voxelModels, model), [lastPit, voxelModels, model]); // #4879: a priced or penalty model that is gone or off the grid stops the series
   const alsoPrices = alsoPairs.map(({ g }) => g.pricing || null); // TASKS.csv #3311 — aligned with alsoPairs, as the series joins them
   const byModel = inputs?.by ? models.find((m) => (m.id ?? m.name) === inputs.by.modelId) || models.find((m) => m.name === lastPit?.params?.byProduct?.blockModel) || null : null;
   const byMissing = !!inputs?.by && !byModel, byEl = inputs?.by?.element || byModel?.name || "";
@@ -102,13 +103,13 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
   const shells = useMemo(() => surfaces.filter((s) => s.type === "pit_shell" && s.params?.seriesId), [surfaces]);
 
   const run = async () => {
-    if (!inputs || !model || !factors.length || byMissing || areaMissing) return;
+    if (!inputs || !model || !factors.length || byMissing || areaMissing || lost.length) return;
     setBusy({ idx: 0, of: factors.length }); setMsg(null);
     const t0 = performance.now();
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Nested pits"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Nested pits")); // TASKS.csv #3953 — closing its project stops the worker
     try {
       const coded = modelWithCodeDensity(ringWithWaste(model, ring, inputs.slopeDeg), inputs, layers, collars, survey, desurveyMethod); // #2647 — weighed as the shell was
-      job.current = runPitSeriesAsync(coded.model, { ...inputs, unit, element, alsoPrices /* #3311 */, ...(inputs.weathered?.freshCode ? { weathered: { ...inputs.weathered, points: weatheredBasePoints(layers?.weath || [], holeTraces(collars, survey, desurveyMethod), inputs.weathered.freshCode).points } } : {}) /* #2597 — the shell's weathered zone, rebuilt from the log */ }, factors, { rate, discountPct: Number.isFinite(discount) ? discount : null, terrain, collars: collarsForGround(collars, survey), byModel: clipToRing(byModel, ring) /* #1917 */, penaltyModels: (inputs.priceBasis === "product" ? inputs.penalties || [] : []).map((l) => models.find((m) => (m.id ?? m.name) === l.modelId) || models.find((m) => m.name === l.modelName) || { cells: [] }).map((m) => clipToRing(m, ring)) /* #2986 part 2 — the shell's penalty lines; a model gone joins nothing */, alsoModels: alsoPairs.map(({ m }) => clipToRing(m, ring)) /* #3084 */, onProgress: (p) => setBusy(p) });
+      job.current = runPitSeriesAsync(coded.model, { ...inputs, unit, element, alsoPrices /* #3311 */, ...(inputs.weathered?.freshCode ? { weathered: { ...inputs.weathered, points: weatheredBasePoints(layers?.weath || [], holeTraces(collars, survey, desurveyMethod), inputs.weathered.freshCode).points } } : {}) /* #2597 — the shell's weathered zone, rebuilt from the log */ }, factors, { rate, discountPct: Number.isFinite(discount) ? discount : null, terrain, collars: collarsForGround(collars, survey), byModel: clipToRing(byModel, ring) /* #1917 */, penaltyModels: penaltyModels.map((m) => clipToRing(m, ring)) /* #2986 part 2 — the shell's penalty lines */, alsoModels: alsoPairs.map(({ m }) => clipToRing(m, ring)) /* #3084 */, onProgress: (p) => setBusy(p) });
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
@@ -168,7 +169,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
         {(inputs.typedCutoff > 0 || inputs.limitM != null || inputs.size > 0 || ring) && <div style={note}>{tr("The series keeps the shell's {list}.", { list: [inputs.typedCutoff > 0 ? tr("typed cut-off of {c} {u}", { c: inputs.typedCutoff, u: unit ? gradeUnitText(unit, element) + (element ? ` ${element}` : "") : "" }) : null, inputs.limitM != null ? tr("limit (keep within {m} m of the model)", { m: inputs.limitM }) : null, inputs.size > 0 ? tr("{s} m pit blocks", { s: inputs.size }) : null, ring ? tr("pit area \"{name}\"", { name: area.name }) : null].filter(Boolean).join(", ") })}</div>}{/* #3326 */}
         {inputs.by && !byMissing && <div style={note}>{tr("By-product: {el} at {price} {unit}, recovery {rec} %.", { el: byEl, price: inputs.by.price, unit: byPriceLabel, rec: inputs.by.recovery })}</div>}{/* #1917 */}
         {areaMissing && <div style={warn}>{tr("No pit area \"{name}\": run Pit shell again.", { name: area.name })}</div>}{/* #4874 */}
-        {byMissing && <div style={warn}>{tr("The shell's by-product model (\"{m}\") is gone.", { m: lastPit.params?.byProduct?.blockModel || "?" })}</div>}
+        {(byMissing || lost.length > 0) && <div style={warn}>{tr("Gone or off the grid: {list}. Run Pit shell again.", { list: [...(byMissing ? [lastPit.params?.byProduct?.blockModel || byEl] : []), ...lost].join(", ") })}</div>}{/* #1917, #4879 */}
           </>}
           steps={[
             { key: "factors", label: tr("Factors"), question: tr("Which revenue factors?"), body: (<>
@@ -176,7 +177,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
         <div style={note}>{factors.length ? tr("{n} factor(s): {list}", { n: factors.length, list: factors.join(", ") }) : tr("Enter a range with a step, or a list.")}{droppedFactors(f.factors).length > 0 && <> {tr("Ignored: {list} (a factor must be above 0).", { list: droppedFactors(f.factors).join(", ") })}</>}</div>
             </>) },
           ]}
-          action={busy == null ? { label: tr("Run the series"), onClick: run, disabled: !factors.length || byMissing || areaMissing, icon: <Layers size={14} /> } : { label: tr("Solving shell {i} of {n}: cancel", { i: (busy.idx || 0) + 1, n: busy.of || factors.length }), onClick: cancel }}
+          action={busy == null ? { label: tr("Run the series"), onClick: run, disabled: !factors.length || byMissing || areaMissing || lost.length > 0, icon: <Layers size={14} /> } : { label: tr("Solving shell {i} of {n}: cancel", { i: (busy.idx || 0) + 1, n: busy.of || factors.length }), onClick: cancel }}
           result={{ key: nestKey, body: res && (<>
           <Chart runs={res.runs} best={res.bestNpv} cur={cur} />
           <div style={{ marginTop: 6, maxHeight: 260, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 4 }}>

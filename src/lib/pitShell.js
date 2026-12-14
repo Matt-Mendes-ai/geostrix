@@ -228,6 +228,8 @@ export function joinByProduct(cells, byCells) {
   return { cells: out, matched };
 }
 
+// TASKS.csv #4879 (Codex audit 25, GS-231) — a PRICED grade that matches no block would earn nothing, unsaid; one only reported may miss
+const pricedMiss = (inputs, matched) => (inputs.alsoPrices || []).findIndex((p, k) => p && !matched[k]);
 // TASKS.csv #2995 (review #2876, WA iron) — other grades of the same blocks ('Report these grades too': SiO2, Al2O3, P beside the Fe of the
 // ore), joined by block centre as the by-product is. also: [{ label, unit, cells: [{ x, y, z, value }] }] -> { cells (each with .also: a
 // value or NaN per entry), matched: [count per entry] }
@@ -779,10 +781,10 @@ export function runPitShell(inputs, { groundAt = null, collars = null, survey = 
   if (inputs.by) { const j = joinByProduct(cells, inputs.byCells); if (!j.matched) return { failed: "by-grid" }; cells = j.cells; byMatched = j.matched / cells.length; }
   // #2986 part 2 — the penalty lines' grades on the blocks (each line's own model, joined by centre)
   let penMatched = null;
-  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) { const j = joinAlso(cells, inputs.penaltyCells, "pen"); cells = j.cells; penMatched = j.matched.map((n) => (cells.length ? n / cells.length : 0)); }
+  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) { const j = joinAlso(cells, inputs.penaltyCells, "pen"); const miss = j.matched.indexOf(0); if (miss >= 0) return { failed: "pen-grid", which: miss }; /* #4879: it would charge nothing */ cells = j.cells; penMatched = j.matched.map((n) => (cells.length ? n / cells.length : 0)); }
   // #2995 — other grades of the same blocks (not priced: reported only)
   let alsoInfo = null;
-  if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); cells = j.cells; alsoInfo = inputs.alsoCells.map((a, k) => ({ label: a.label, unit: a.unit || "", element: a.element || null, matchedShare: cells.length ? j.matched[k] / cells.length : 0 })); }
+  if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); const miss = pricedMiss(inputs, j.matched); if (miss >= 0) return { failed: "also-grid", which: miss }; cells = j.cells; alsoInfo = inputs.alsoCells.map((a, k) => ({ label: a.label, unit: a.unit || "", element: a.element || null, matchedShare: cells.length ? j.matched[k] / cells.length : 0 })); }
   // TASKS.csv #2276 — collars drilled from underground are not the ground: a pit cut from the cuddies (2.38 Moz, $2.94B, 50-320 m below the real
   // surface) is refused, with the counts, instead of being priced
   if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; }
@@ -824,8 +826,8 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   if (base.byFailed) return { failed: "by-units" }; // #1917
   let cells = inputs.cells;
   if (inputs.by) { const j = joinByProduct(cells, inputs.byCells); if (!j.matched) return { failed: "by-grid" }; cells = j.cells; } // #1917
-  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) cells = joinAlso(cells, inputs.penaltyCells, "pen").cells; // #2986 part 2
-  if (inputs.alsoCells?.length) cells = joinAlso(cells, inputs.alsoCells).cells; // #3084 — the shell's other grades: each run's summary carries them (also)
+  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) { const j = joinAlso(cells, inputs.penaltyCells, "pen"); const miss = j.matched.indexOf(0); if (miss >= 0) return { failed: "pen-grid", which: miss }; cells = j.cells; } // #2986 part 2; #4879
+  if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); const miss = pricedMiss(inputs, j.matched); if (miss >= 0) return { failed: "also-grid", which: miss }; cells = j.cells; } // #3084 — the shell's other grades: each run's summary carries them (also)
   const list = [...new Set(rfs.filter((r) => Number.isFinite(r) && r > 0))].sort((a, b) => a - b);
   if (!list.length) return { failed: "factors" };
   if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; } // #2276

@@ -8720,7 +8720,6 @@
   "The by-product price must be above 0.": "El precio del subproducto debe ser mayor que 0.",
   "The {el} recovery is above 0, at most 100 %.": "La recuperación de {el} es mayor que 0 y como máximo 100 %.",
   "Cut-off at these inputs: a block is ore when its revenue over both metals is at least the ${p}/t processing cost; alone, {el} {c} {unit} or {el2} {c2} {unit2}.": "Ley de corte con estos datos: un bloque es mineral cuando su ingreso por ambos metales alcanza el costo de procesamiento de ${p}/t; por sí solo, {el} {c} {unit} o {el2} {c2} {unit2}.",
-  "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.": "«{by}» no está en la misma grilla que «{model}»: ningún centro de bloque coincide. Estime el subproducto con el mismo tamaño de celda sobre la misma área (los mismos sondajes o la misma caja) y vuelva a ejecutar.",
   "The by-product model's grade unit cannot be priced.": "La unidad de ley del modelo del subproducto no se puede valorizar.",
   "Mean {el} grade": "Ley media de {el}",
   "Contained {el}": "{el} contenido",
@@ -16742,7 +16741,8 @@
   "Not deleted: {error}": "No se eliminó: {error}",
   "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix más nuevo (formato {newer}): Guardar pregunta antes.",
   "Enter a range with a step, or a list.": "Ingrese un rango con paso, o una lista de factores.",
-  "The shell's by-product model (\"{m}\") is gone.": "El modelo del subproducto con el que se corrió el rajo («{m}») ya no está en el proyecto.",
   "pit area \"{name}\"": "área de rajo \"{name}\"",
-  "No pit area \"{name}\": run Pit shell again.": "No se encontró el área de rajo \"{name}\": vuelva a ejecutar la Envolvente de rajo."
+  "No pit area \"{name}\": run Pit shell again.": "No se encontró el área de rajo \"{name}\": vuelva a ejecutar la Envolvente de rajo.",
+  "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "«{by}» no está en la misma grilla que «{model}»: ningún centro de bloque coincide. Estímelo con el mismo tamaño de celda sobre la misma área (los mismos sondajes o la misma caja) y vuelva a ejecutar.",
+  "Gone or off the grid: {list}. Run Pit shell again.": "Falta o está fuera de la malla: {list}. Vuelva a ejecutar la Envolvente de rajo."
 }

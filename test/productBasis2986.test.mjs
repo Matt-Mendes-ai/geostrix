@@ -53,6 +53,7 @@ test("#2986 part 2 the pane: the basis, the product fields, Mass yield, penalty 
   assert.ok(p.includes('k !== "sectorSlopes" && k !== "penalties"'), "the penalty lines restored as rows, not String(array)");
   assert.ok(p.includes("{model && !isProduct && <label style={row}>{tr(\"By-product (optional)\")}"), "no by-product with the product basis");
   const n = fs.readFileSync(new URL("../src/components/NestedPitsPane.jsx", import.meta.url), "utf8");
-  assert.ok(n.includes('penaltyModels: (inputs.priceBasis === "product" ? inputs.penalties || [] : [])'));
+  assert.ok(n.includes("penaltyModels: penaltyModels.map((m) => clipToRing(m, ring))")); // #4879: from the saved lines (lib/pitForm.js)
+  assert.ok(fs.readFileSync(new URL("../src/lib/pitForm.js", import.meta.url), "utf8").includes('params?.inputs?.priceBasis === "product" ? params.inputs.penalties || [] : []'));
   for (const w of ["pitShell.worker.js", "pitSeries.worker.js"]) assert.ok(fs.readFileSync(new URL(`../src/lib/${w}`, import.meta.url), "utf8").includes("penaltyCells"), w);
 });

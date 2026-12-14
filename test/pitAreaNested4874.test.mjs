@@ -46,5 +46,5 @@ test("the panes save the outline and Nested pits applies it to every model", () 
   assert.match(nested, /modelWithCodeDensity\(ringWithWaste\(model, ring, inputs\.slopeDeg\)/);
   assert.match(nested, /byModel: clipToRing\(byModel, ring\)/);
   assert.match(nested, /alsoModels: alsoPairs\.map\(\(\{ m \}\) => clipToRing\(m, ring\)\)/);
-  assert.match(nested, /disabled: !factors\.length \|\| byMissing \|\| areaMissing/);
+  assert.match(nested, /disabled: !factors\.length \|\| byMissing \|\| areaMissing \|\| lost/);
 });

@@ -8720,7 +8720,6 @@
   "The by-product price must be above 0.": "O preço do subproduto deve ser maior que 0.",
   "The {el} recovery is above 0, at most 100 %.": "A recuperação de {el} é maior que 0 e no máximo 100 %.",
   "Cut-off at these inputs: a block is ore when its revenue over both metals is at least the ${p}/t processing cost; alone, {el} {c} {unit} or {el2} {c2} {unit2}.": "Teor de corte com estes dados: um bloco é minério quando a sua receita pelos dois metais atinge o custo de processamento de ${p}/t; sozinho, {el} {c} {unit} ou {el2} {c2} {unit2}.",
-  "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" não está na mesma grade que \"{model}\": nenhum centro de bloco coincide. Estime o subproduto com o mesmo tamanho de célula sobre a mesma área (os mesmos furos ou a mesma caixa) e execute de novo.",
   "The by-product model's grade unit cannot be priced.": "A unidade de teor do modelo do subproduto não pode ser precificada.",
   "Mean {el} grade": "Teor médio de {el}",
   "Contained {el}": "{el} contido",
@@ -16742,7 +16741,8 @@
   "Not deleted: {error}": "Não foi excluído: {error}",
   "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix mais novo (formato {newer}): Salvar pergunta antes.",
   "Enter a range with a step, or a list.": "Informe um intervalo com passo, ou uma lista de fatores.",
-  "The shell's by-product model (\"{m}\") is gone.": "O modelo do subproduto com que a cava foi executada (\"{m}\") já não está no projeto.",
   "pit area \"{name}\"": "área de cava \"{name}\"",
-  "No pit area \"{name}\": run Pit shell again.": "Área de cava \"{name}\" não encontrada: execute a Cava matemática de novo."
+  "No pit area \"{name}\": run Pit shell again.": "Área de cava \"{name}\" não encontrada: execute a Cava matemática de novo.",
+  "\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.": "\"{by}\" não está na mesma grade que \"{model}\": nenhum centro de bloco coincide. Estime-o com o mesmo tamanho de célula sobre a mesma área (os mesmos furos ou a mesma caixa) e execute de novo.",
+  "Gone or off the grid: {list}. Run Pit shell again.": "Ausente ou fora da malha: {list}. Execute a Cava matemática de novo."
 }
