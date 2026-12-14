@@ -16669,5 +16669,8 @@
   "{n} clashing orientation(s) dropped ({labels})": "استُبعد {n} اتجاه متعارض ({labels})",
   "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً.",
   "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "على طول الاتجاه «{name}»: دون نصف قطر يبلغ البحث قطر الشبكة على طول الاتجاه و{v}% و{v2}% منه عبره ({v3}).",
-  " (unlimited)": " (بلا حد)"
+  " (unlimited)": " (بلا حد)",
+  "Estimate {el} by inverse distance": "تقدير {el} بمقلوب المسافة",
+  "Leave {el} out": "استبعاد {el}",
+  "Krige {el} anyway": "تطبيق الكريغينغ على {el} على أي حال"
 }

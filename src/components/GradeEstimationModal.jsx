@@ -296,6 +296,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [error, setError] = useState("");
   // TASKS.csv #3273 — a weak automatic variogram fit stops the run and asks: inverse distance, or krige with it anyway
   const [weakFitAsk, setWeakFitAsk] = useState(null), weakFitAccepted = useRef(false), [rerun, setRerun] = useState(0);
+  const weakOkMembers = useRef(new Set()), seenRerun = useRef(0); // #4857 — the set's elements answered 'krige anyway'; a run with a new rerun count came from an answer
   // the Variogram tool's 'Use this model in Estimation': what it sent, while the fields still hold it. TASKS.csv #4120 — state, so a model sent
   // while this dialog is open lands in it (it was read once from the stored settings, and the dialog's own close then overwrote the hand-off)
   const [vgSent, setVgSent] = useState(() => (sameElement && saved.vgFrom ? { from: saved.vgFrom, model: saved.vgModel, nugget: saved.vgNugget, sill: saved.vgSill, range: saved.vgRange } : null));
@@ -543,6 +544,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const run = () => {
     setError(""); setResult(null); runSig.current = sigNow.current; setProgress(0); runStartedAt.current = performance.now(); etaRef.current = makeEta(runStartedAt.current / 1000); // #3256; #3876
     setWeakFitAsk(null); // #3273
+    if (seenRerun.current === rerun) { weakFitAccepted.current = false; weakOkMembers.current.clear(); } // #4857 — answers carry over only to the runs they start
+    seenRerun.current = rerun;
     if (!collars.length) { setError(tr("No collars loaded — nothing to estimate from.")); return; }
     // TASKS.csv #676 — with fewer samples than holes, no block can ever reach the hole rule (it just reported 0 blocks)
     // #4703 — nor can one with fewer samples allowed (Max samples, or the per-hole cap over every hole) than Min samples
@@ -845,8 +848,12 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           if (j >= 0) me = { cells: sharedRun.cells[j], supportCounts: sharedRun.supportCounts, dominatedCells: sharedRun.dominated, mlsCounts: sharedRun.mlsCounts };
           else {
             try {
-              me = await runEstimation("block", mp, { ...baseOpts, method: mMethod /* #3164 */, ...(mMethod === "ok" ? { variogram: { model: vgModel } } : {}), ...(mUns.length ? { unsampledPoints: mUns } : {}) }, { onProgress: (f) => setProgress(share * (1 + ownRuns + f)), signal: ac.signal });
-            } catch (err) { if (err.cancelled) throw err; throw new Error(`${el}: ${err.message}`); }
+              me = await runEstimation("block", mp, { ...baseOpts, method: mMethod /* #3164 */, ...(mMethod === "ok" ? { variogram: { model: vgModel } } : {}), ...(mMethod === "ok" && !weakOkMembers.current.has(el) ? { askOnWeakFit: true } : {}) /* #4857 */, ...(mUns.length ? { unsampledPoints: mUns } : {}) }, { onProgress: (f) => setProgress(share * (1 + ownRuns + f)), signal: ac.signal });
+            } catch (err) {
+              if (err.cancelled) throw err;
+              if (err.weakFit) throw Object.assign(err, { weakFit: { ...err.weakFit, element: el, unit: u } }); // #4857
+              throw new Error(`${el}: ${err.message}`);
+            }
             ownRuns++;
           }
           const t = await trimLikeSliced(me.cells, { inShell: msh ? msh.inShell : inShell, inArea, groundAt: cutGround }, { signal: ac.signal }); // #3589; sliced: #3791: the same raised ground
@@ -882,7 +889,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (e.weakFit) setWeakFitAsk(e.weakFit); // #3273 — asked below the Run button, not an error
         else setError(e.cancelled ? tr("Estimation cancelled.") : (e.message || tr("Estimation failed.")));
       }
-      weakFitAccepted.current = false; // #3273 — 'Krige with it anyway' covers the one run
       abortRef.current = null; setProgress(null); setStage(null);
       setRunning(false);
       job.end(); // TASKS.csv #3953
@@ -1336,10 +1342,16 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {result && !running && <button type="button" onClick={run} disabled={!canRun} className="gs-btn" style={{ alignSelf: "flex-start", padding: "6px 14px" }}>{tr("Run again")}</button>}
           {weakFitAsk && !running && ( /* TASKS.csv #3273 */
             <div role="alertdialog" aria-label={tr("Weak variogram fit")} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>
-              {tr("The variogram fitted to these composites is weak (r² {r}): nugget {n}, sill {s}, range {range} m. Kriging with it would rest the weights on a guess.", { r: weakFitAsk.rSquared.toFixed(2), n: `${fmtSemi(weakFitAsk.nugget)}${logValues ? "" : ` ${gradeUnitLabel(symbol, unit)}²`}`, s: `${fmtSemi(weakFitAsk.sill)}${logValues ? "" : ` ${gradeUnitLabel(symbol, unit)}²`}`, range: Math.round(weakFitAsk.range) })}
+              {weakFitAsk.element ? `${weakFitAsk.element}: ` : ""}{tr("The variogram fitted to these composites is weak (r² {r}): nugget {n}, sill {s}, range {range} m. Kriging with it would rest the weights on a guess.", { r: weakFitAsk.rSquared.toFixed(2), n: `${fmtSemi(weakFitAsk.nugget)}${logValues ? "" : ` ${gradeUnitLabel(weakFitAsk.element || symbol, weakFitAsk.unit || unit)}²`}`, s: `${fmtSemi(weakFitAsk.sill)}${logValues ? "" : ` ${gradeUnitLabel(weakFitAsk.element || symbol, weakFitAsk.unit || unit)}²`}`, range: Math.round(weakFitAsk.range) })}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-                <button type="button" className="gs-btn gs-btn--primary" /* gs-primary-alt: this question replaces the form while it is open */ style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setMethod("idw2"); setRerun((k) => k + 1); }}>{tr("Estimate by inverse distance (power 2)")}</button>
-                <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); weakFitAccepted.current = true; setRerun((k) => k + 1); }}>{tr("Krige with it anyway")}</button>
+                {weakFitAsk.element ? (<>{/* #4857 — a set member: inverse distance, leave it out, or krige it */}
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setMemberMethods((mm) => { const n = { ...mm }; n[weakFitAsk.element] = "idw2"; return n; }); setRerun((k) => k + 1); }}>{tr("Estimate {el} by inverse distance", { el: weakFitAsk.element })}</button>
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setSetPicked(setPicked.filter((s) => s !== weakFitAsk.element)); setRerun((k) => k + 1); }}>{tr("Leave {el} out", { el: weakFitAsk.element })}</button>
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); weakOkMembers.current.add(weakFitAsk.element); setRerun((k) => k + 1); }}>{tr("Krige {el} anyway", { el: weakFitAsk.element })}</button>
+                </>) : (<>
+                  <button type="button" className="gs-btn gs-btn--primary" /* gs-primary-alt: this question replaces the form while it is open */ style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); setMethod("idw2"); setRerun((k) => k + 1); }}>{tr("Estimate by inverse distance (power 2)")}</button>
+                  <button type="button" className="gs-btn" style={{ padding: "5px 12px" }} onClick={() => { setWeakFitAsk(null); weakFitAccepted.current = true; setRerun((k) => k + 1); }}>{tr("Krige with it anyway")}</button>
+                </>)}
               </div>
               <div style={{ marginTop: 4, color: "var(--color-text-secondary)" }}>{tr("Or read the variogram in the Variogram tool and send its model here with 'Use this model in Estimation'.")}</div>
             </div>

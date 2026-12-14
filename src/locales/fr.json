@@ -16669,5 +16669,8 @@
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientation(s) contradictoire(s) écartée(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides.",
   "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Selon la tendance « {name} » : sans rayon, la recherche atteint la diagonale de la grille selon la tendance, et {v} % et {v2} % de celle-ci perpendiculairement ({v3}).",
-  " (unlimited)": " (sans limite)"
+  " (unlimited)": " (sans limite)",
+  "Estimate {el} by inverse distance": "Estimer {el} par l'inverse de la distance",
+  "Leave {el} out": "Laisser {el} de côté",
+  "Krige {el} anyway": "Kriger {el} quand même"
 }
