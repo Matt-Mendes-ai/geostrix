@@ -119,10 +119,9 @@ function readWkbGeometry(dv, off) {
   const readCoord = () => {
     const x = dv.getFloat64(off, le); off += 8;
     const y = dv.getFloat64(off, le); off += 8;
-    let z = 0;
-    if (hasZ) { z = dv.getFloat64(off, le); off += 8; }
+    const z = hasZ ? dv.getFloat64(off, le) : undefined; if (hasZ) off += 8; // #4794 — a 2D vertex has no height, not 0
     if (hasM) off += 8;
-    return [x, y, z];
+    return hasZ ? [x, y, z] : [x, y];
   };
   const readRing = () => {
     const n = dv.getUint32(off, le); off += 4;
@@ -206,6 +205,9 @@ export async function buildGeoPackage(layers) {
     ('WGS 84 geodetic', 4326, 'EPSG', 4326, 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]', 'longitude/latitude coordinates in WGS 84');`);
 
   const usedSrsIds = new Set([-1, 0, 4326]);
+  // TASKS.csv #4803 — one table per layer: names that clean alike ('A B', 'A-B'), differ only by case or past 60 characters, or match a
+  // GeoPackage system table get a number; the layer's own label stays in gpkg_contents.identifier (unique too)
+  const tables = new Set(["gpkg_spatial_ref_sys", "gpkg_contents", "gpkg_geometry_columns", "sqlite_sequence"]), labels = new Set();
   layers.forEach((layer) => {
     if (!layer.features?.length) return;
     const epsg = Number(layer.epsg);
@@ -217,7 +219,13 @@ export async function buildGeoPackage(layers) {
       usedSrsIds.add(srsId);
     }
 
-    const tableName = (layer.name || "layer").replace(/[^a-zA-Z0-9_]+/g, "_").replace(/^(\d)/, "_$1").slice(0, 60) || "layer";
+    const stem = (layer.name || "layer").replace(/[^a-zA-Z0-9_]+/g, "_").replace(/^(\d)/, "_$1").slice(0, 60) || "layer";
+    let tableName = stem;
+    for (let k = 2; tables.has(tableName.toLowerCase()); k++) tableName = `${stem.slice(0, 59 - String(k).length)}_${k}`;
+    tables.add(tableName.toLowerCase());
+    let label = layer.name || tableName;
+    for (let k = 2; labels.has(label); k++) label = `${layer.name || tableName} (${k})`;
+    labels.add(label);
     const columns = Array.from(layer.features.reduce((set, f) => { Object.keys(f.attributes || {}).forEach((k) => set.add(k)); return set; }, new Set()));
     // TASKS.csv #1067 — a NaN / Infinity (a blank or rejected dip) is NULL, not a reason to make the column TEXT of "NaN"
     const isNull = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
@@ -253,7 +261,7 @@ export async function buildGeoPackage(layers) {
     });
     stmt.free();
     if (!Number.isFinite(xmin)) { xmin = ymin = xmax = ymax = 0; }
-    db.run("INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?, 'features', ?, ?, ?, ?, ?, ?, ?);", [tableName, layer.name || tableName, layer.credit ? String(layer.credit) : "", xmin, ymin, xmax, ymax, srsId]); // description: the data owner's credit (TASKS.csv #3659)
+    db.run("INSERT INTO gpkg_contents (table_name, data_type, identifier, description, min_x, min_y, max_x, max_y, srs_id) VALUES (?, 'features', ?, ?, ?, ?, ?, ?, ?);", [tableName, label, layer.credit ? String(layer.credit) : "", xmin, ymin, xmax, ymax, srsId]); // description: the data owner's credit (TASKS.csv #3659)
   });
 
   const bytes = db.export();
@@ -280,7 +288,7 @@ export async function parseGeoPackage(gpkgBytes) {
       if (!geomInfo) continue; // no registered geometry column — not something this app can render
       const rowsRes = db.exec(`SELECT * FROM "${tableName}";`);
       if (!rowsRes.length) { layers.push({ name: tableName, features: [], geomType: "point", epsg: epsgBySrsId[geomInfo.srsId], skippedCount: 0 }); continue; }
-      layers.push(layerFromRows(tableName, rowsRes[0].columns, rowsRes[0].values, geomInfo.col, epsgBySrsId[geomInfo.srsId]));
+      layers.push(...layersFromRows(tableName, rowsRes[0].columns, rowsRes[0].values, geomInfo.col, epsgBySrsId[geomInfo.srsId]));
     }
     return { layers };
   } finally {
@@ -299,39 +307,51 @@ export function epsgBySrsRows(rows) {
   return epsgBySrsId;
 }
 
-// One feature table's rows (arrays in `cols` order, the geometry as a GeoPackage blob) as a layer. Shared by the whole-file read above
-// and the main-process read of a big file (TASKS.csv #1716, gpkgInPlace.js).
-export function layerFromRows(tableName, cols, values, geomCol, epsg) {
+// One feature table's rows (arrays in `cols` order, the geometry as a GeoPackage blob) as layers. Shared by the whole-file read above
+// and the main-process read of a big file (TASKS.csv #1716, gpkgInPlace.js). TASKS.csv #4796 — one layer per geometry type: a table of
+// mixed types (declared GEOMETRY) took its first feature's, and a line after a point kept one vertex.
+const FAMILY = { point: "points", polyline: "lines", polygon: "polygons" };
+export function layersFromRows(tableName, cols, values, geomCol, epsg) {
   const geomIdx = cols.indexOf(geomCol);
   const fidIdx = cols.indexOf("fid");
-  const features = [];
+  const byType = new Map(); // geometry type -> its features
   let skippedCount = 0;
-  let geomTypeSeen = null;
   values.forEach((row) => {
     const blob = row[geomIdx];
     const parsed = blob instanceof Uint8Array ? parseGpbBlob(blob) : null;
     if (!parsed) { skippedCount++; return; }
-    geomTypeSeen = geomTypeSeen || parsed.type;
+    if (!byType.has(parsed.type)) byType.set(parsed.type, []);
+    const features = byType.get(parsed.type);
     const attributes = {};
     cols.forEach((c, i) => { if (i !== geomIdx && i !== fidIdx) attributes[c] = row[i]; });
     // #728 — a MultiPoint is one feature per point, as shapefile.js reads it (#415): same layer, same row count
     if (parsed.type === "point" && parsed.parts.length > 1) parsed.parts.forEach((pt) => features.push({ geometry: pt, parts: [pt], attributes: { ...attributes } }));
     else features.push({ geometry: parsed.pts, parts: parsed.parts, attributes });
   });
-  return { name: tableName, features, geomType: geomTypeSeen || "point", epsg, skippedCount };
+  if (!byType.size) return [{ name: tableName, features: [], geomType: "point", epsg, skippedCount }];
+  const name = (geomType) => (byType.size > 1 ? `${tableName} (${FAMILY[geomType]})` : tableName);
+  return Array.from(byType, ([geomType, features], i) => ({ name: name(geomType), features, geomType, epsg, skippedCount: i ? 0 : skippedCount }));
 }
 
-// Mirrors shapefile.js's shapefileFeaturesToRows exactly — same flattening rule (first vertex ->
+// Mirrors shapefile.js's shapefileFeaturesToRows — same flattening rule (first vertex ->
 // x/y/z, last vertex of a multi-vertex geometry -> x2/y2/z2), so a .gpkg and a .zip shapefile import
 // through the identical downstream mapping/commit code with no format-specific special-casing.
+// TASKS.csv #4794 — z: the geometry's own height, else the table's (a 2D geometry, or a Z of 0 as in #4150); both, when they differ, with
+// the table's as z_table. A table with a height column under another name keeps it unshadowed; one with none reads z = 0, as a shapefile.
+const HEIGHT_COL = /^(z|elev|elevation|elev_m|elevation_m|rl|rl_m|utm_z|z_m|height|altitude|alt_ahd|alt_msl)$/i;
 export function gpkgFeaturesToRows({ features, geomType }) {
   const rows = features.map((f) => {
-    const [x, y, z] = f.geometry[0] || [];
-    const row = { ...f.attributes, x, y, z };
-    if (geomType !== "point" && f.geometry.length > 1) {
-      const [x2, y2, z2] = f.geometry[f.geometry.length - 1];
-      row.x2 = x2; row.y2 = y2; row.z2 = z2;
-    }
+    const row = { ...f.attributes };
+    const tableHeight = Object.keys(f.attributes).some((k) => HEIGHT_COL.test(k));
+    const put = ([x, y, z] = [], end) => {
+      row[`x${end}`] = x; row[`y${end}`] = y;
+      const key = `z${end}`, own = f.attributes[key];
+      if (!z && (tableHeight || own != null)) return;
+      if (own != null && own !== "" && Number(own) !== z && z) row[`${key}_table`] = own;
+      row[key] = z ?? 0;
+    };
+    put(f.geometry[0], "");
+    if (geomType !== "point" && f.geometry.length > 1) put(f.geometry[f.geometry.length - 1], "2");
     return row;
   });
   const headers = Array.from(rows.reduce((set, r) => { Object.keys(r).forEach((k) => set.add(k)); return set; }, new Set()));

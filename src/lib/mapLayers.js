@@ -168,7 +168,7 @@ export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
     if (!parts.length) return;
     features.push({ parts, attributes: f.attributes || {} });
   });
-  // #1601 - every z exactly 0 is no elevation: the shapefile and GeoPackage readers fill 0 for 2D shapes, and many 3D files carry a blank Z
+  // #1601 - every z exactly 0 is no elevation: the shapefile reader fills 0 for 2D shapes, and many 3D files carry a blank Z
   if (withZ && !nonZeroZ) { withZ = 0; features.forEach((f) => { f.parts = f.parts.map((part) => part.map((v) => (v.length > 2 ? [v[0], v[1]] : v))); }); }
   const fields = Array.from(features.reduce((s, f) => { Object.keys(f.attributes).forEach((k) => s.add(k)); return s; }, new Set()));
   return {

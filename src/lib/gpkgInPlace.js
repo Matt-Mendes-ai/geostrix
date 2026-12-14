@@ -2,7 +2,7 @@
 // (electron/gpkgReader.js), lists its feature tables with their extents, and reads from each only the features inside the project
 // area through the table's R-tree index. The 791 MB BC surficial geology file read whole froze the window 55 s and took the heap to
 // 2.7 GB; read this way, a project's area comes back in well under a second.
-import { epsgBySrsRows, layerFromRows } from "./gpkg.js";
+import { epsgBySrsRows, layersFromRows } from "./gpkg.js";
 import { getProj4Def } from "./reproject.js";
 import { projectedBounds } from "./reprojectMore.js"; // TASKS.csv #3590
 import { gpkgIndex, gpkgRead } from "./desktop.js";
@@ -41,8 +41,7 @@ export async function readGeoPackageNear(file, { clipBox, projectEpsg, sourceEps
     const r = await read(file, { table: t.name, bbox: box, max: maxFeatures });
     if (!r.ok) throw new Error(`${t.name}: ${r.error}`);
     if (!r.rows.length) { outside.push(t.name); continue; }
-    const layer = layerFromRows(t.name, r.columns, r.rows, r.geomCol, epsg);
-    layers.push({ ...layer, inPlace: { kept: r.rows.length, total: t.count, truncated: !!r.truncated } });
+    layersFromRows(t.name, r.columns, r.rows, r.geomCol, epsg).forEach((layer, i) => layers.push({ ...layer, inPlace: { kept: r.rows.length, total: t.count, truncated: !!r.truncated && i === 0 } })); // #4796
   }
   return { layers, outside };
 }
