@@ -92,10 +92,10 @@ test("#485 rotateAzimuths:false keeps the numbers; a datum-only change hardly tu
   assert.ok(report.maxRotationDeg < 0.001, `${report.maxRotationDeg}`);
 });
 
-test("#485 terrain regridded (same node count, new bbox); unknown CRS refused", () => {
+test("#485 terrain regridded (new bbox; #4693: denser when the same node count would lose most of the ground); unknown CRS refused", () => {
   const live = sample();
   const { fields: f } = reprojectProject(live, 3156, 3157);
-  assert.equal(f.terrain.gridW, 4); assert.equal(f.terrain.elevations.length, 16);
+  assert.equal(f.terrain.gridW, 8); assert.equal(f.terrain.elevations.length, 64); // #4693: 4 x 4 kept 4 of its 16 nodes (the rest filled), so it is warped twice as dense
   const c = reprojectXY(439000, 6252000, 3156, 3157);
   assert.ok(f.terrain.bbox[0] <= c.x + 1 && f.terrain.bbox[3] >= c.y - 1, "new bbox covers the old corner");
   assert.ok(f.terrain.elevations.every(Number.isFinite));

@@ -14420,7 +14420,7 @@
   "grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are (its nodes carry no elevation the way a mesh's vertices do)": "سطح قائم على شبكة (SurfaceGridGeometry): غير مدعوم، المدعوم الأسطح المثلثة فقط (عُقده لا تحمل ارتفاعًا كما تحمله رؤوس الشبكة المثلثة)",
   "Choose the project's coordinate system first: this export places your data on Earth (latitude / longitude, a .prj, a GeoTIFF's coordinate system), and with only a placeholder set it would put your data in the wrong place.": "اختر نظام إحداثيات المشروع أولًا: هذا التصدير يضع بياناتك على الأرض (خط العرض / الطول، ملف ‎.prj، نظام إحداثيات GeoTIFF)، ومع قيمة مؤقتة فقط سيضعها في المكان الخطأ.",
   "NAD83 and WGS 84 are treated as the same datum in this move (no shift); today they differ by about 1–2 m in North America.": "يُعامل NAD83 وWGS 84 كمرجع واحد في هذا النقل (بلا إزاحة)؛ ويختلفان اليوم بنحو 1–2 م في أمريكا الشمالية.",
-  "Voxel models: re-run an inversion in the new CRS if the orientation matters. Cell centres moved exactly, but the cells keep the grid axes, so blocks are turned {worst}° against the ground (grid north differs between the two CRSs).": "نماذج الفوكسل: أعد تشغيل انعكاس في نظام الإحداثيات الجديد إن كان الاتجاه مهمًا. نُقلت مراكز الخلايا بدقة، لكن الخلايا تبقى على محاور الشبكة، فالكتل مدوّرة {worst}° عن الأرض (يختلف شمال الشبكة بين النظامين).",
+  "Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.": "نماذج الفوكسل: نُقلت مراكز الخلايا، لكن الكتل تحتفظ بمحاور الشبكة القديمة، مُدارة بمقدار {worst}° عن الأرض؛ أعد تشغيل الانعكاس إذا كان الاتجاه مهمًا.",
   "Crop {label} to your area, or add overviews (gdaladdo) / thin it (gdalwarp -tr) in QGIS or GDAL first: it is {v} × {v2} px{v3}, over the {v4} million-value limit GeoStrix decodes at once, with no smaller overview inside.": "اقتطع {label} على منطقتك، أو أضف معاينات (gdaladdo) / خفّفه (gdalwarp -tr) في QGIS أو GDAL أولًا: أبعاده {v} × {v2} بكسل{v3}، فوق حد {v4} مليون قيمة يفكّها GeoStrix دفعة واحدة، ولا معاينة أصغر بداخله.",
   "Check where it lies: it kept its own numbers, as GeoStrix cannot bring EPSG:{src} through the local grid's tie to EPSG:{tie} (no definition for one of them).": "تحقّق من موقعه: احتفظ بأرقامه، إذ لا يستطيع GeoStrix تمرير EPSG:{src} عبر ربط الشبكة المحلية بـ EPSG:{tie} (لا تعريف لأحدهما).",
   "Check where it lies: it kept its own numbers, as GeoStrix cannot bring it through the mine grid's tie to EPSG:{dst} (no definition for one of the CRSs).": "تحقّق من موقعه: احتفظ بأرقامه، إذ لا يستطيع GeoStrix نقله عبر ربط شبكة المنجم إلى EPSG:{dst} (لا تعريف لأحد نظامي الإحداثيات).",
@@ -16638,5 +16638,7 @@
   "{file} is open in another tab: not saved.": "{file} مفتوح في تبويب آخر: لم يُحفظ.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "لا توجد نسخة احتياطية من {file}، لذلك لم يُحفظ. حفظ باسم؟\n\n{error}",
   "Recovery copy kept, not read: autosave off until restart. {error}": "نسخة الاسترداد محفوظة ولم تُقرأ: الحفظ التلقائي متوقف حتى إعادة التشغيل. {error}",
-  "Not moved: the project changed meanwhile. Nothing was lost.": "لم يُنقل: تغيّر المشروع في أثناء ذلك. لم يُفقد شيء."
+  "Not moved: the project changed meanwhile. Nothing was lost.": "لم يُنقل: تغيّر المشروع في أثناء ذلك. لم يُفقد شيء.",
+  "Not moved: the terrain would be empty in EPSG:{toEpsg}.": "لم يُنقل: ستكون التضاريس فارغة في EPSG:{toEpsg}.",
+  "Terrain: {pct}% kept; reload it in the new CRS.": "التضاريس: احتُفظ بـ {pct}%؛ أعد تحميلها في نظام الإحداثيات الجديد."
 }

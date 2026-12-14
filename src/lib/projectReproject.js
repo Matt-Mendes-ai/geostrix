@@ -228,7 +228,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}) };
     });
     count("voxel models", f.voxelModels.length);
-    if (worst > 0.2) notes.push(tr("Voxel models: re-run an inversion in the new CRS if the orientation matters. Cell centres moved exactly, but the cells keep the grid axes, so blocks are turned {worst}° against the ground (grid north differs between the two CRSs).", { worst: worst.toFixed(2) }));
+    if (worst > 0.2) notes.push(tr("Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.", { worst: worst.toFixed(2) }));
   }
 
   // ---- terrain (node grid) and raster value grids ----
@@ -237,9 +237,21 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     const src = Float32Array.from(t.elevations);
     const mask = t.noDataMask ? maskBits(t.noDataMask, src.length) : null;
     if (mask) for (let i = 0; i < src.length; i++) if (mask[i]) src[i] = NaN; // filled cells are not data
-    const rp = reprojectGrid({ xmin, ymin, xmax, ymax, gridW: t.gridW, gridH: t.gridH, band: src }, fromDef, toDef, t.gridW, t.gridH, { nanAware: true }); // #2983 — no erosion of the ground
+    const warp = (w, h) => reprojectGrid({ xmin, ymin, xmax, ymax, gridW: t.gridW, gridH: t.gridH, band: src }, fromDef, toDef, w, h, { nanAware: true }); // #2983 — no erosion of the ground
+    // TASKS.csv #4693 (Codex GS-66) — the same node count over the target box: for a small grid the box's turned corners fall outside the source, so a
+    // 2 x 2 terrain lost every node (3 x 3 kept one). Under half the source's share of ground: warped again on a grid 2, 4, 8, 16 times denser (up to
+    // 4,096 nodes or 4 times the source), the best kept; no ground at all refuses the move; a loss that remains is said.
+    const share = (e) => { let k = 0; for (const v of e) if (Number.isFinite(v)) k++; return k / Math.max(1, e.length); };
+    const want = share(src) / 2;
+    let rp = warp(t.gridW, t.gridH), got = share(rp.elevations);
+    for (let k = 2; want > 0 && got < want && k <= 16 && t.gridW * k * t.gridH * k <= Math.max(4096, 4 * src.length); k *= 2) {
+      const d = warp(t.gridW * k, t.gridH * k), g = share(d.elevations);
+      if (g > got) { rp = d; got = g; }
+    }
+    if (want > 0 && !got) throw new Error(tr("Not moved: the terrain would be empty in EPSG:{toEpsg}.", { toEpsg }));
+    if (got < want) notes.push(tr("Terrain: {pct}% kept; reload it in the new CRS.", { pct: Math.round(got * 100) }));
     const fill = fillNoData(rp.elevations);
-    f.terrain = { ...t, bbox: rp.bbox, elevations: fill.elevations, noDataMask: fill.noDataMask };
+    f.terrain = { ...t, gridW: rp.gridW, gridH: rp.gridH, bbox: rp.bbox, elevations: fill.elevations, noDataMask: fill.noDataMask };
     count("terrain", 1);
   }
   if (live.rasters?.some((r) => r.grid)) {
