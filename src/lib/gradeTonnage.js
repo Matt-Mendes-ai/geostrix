@@ -163,6 +163,9 @@ export const tonnesShown = (cells, { density = null, densityOf = null } = {}) =>
 // by block centre (whole blocks, as the Strings tool reports), or by the SHARE of each block inside, sampled on a lattice of
 // `samples` points per axis (2 -> the eight sub-block centres). A kept block carries its share as `coverage` (times any coverage it
 // had), which blockVolume already honours, so the grade-tonnage sums need no other change. -> { cells, inside, partial, outside }
+// TASKS.csv #4864 (audit 24, GS-217) — and `zCover`, the share inside of each horizontal layer of samples, bottom to top: the benches split a
+// clipped block by where its inside part is (forEachBench), not over its full height (a cube half in at its top put half its volume on the
+// bench below the solid).
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js";
 export function blocksInsideSolid(cells, positions, indices, { mode = "centre", samples = 2 } = {}) {
   const q = buildMeshQuery(positions, indices);
@@ -177,11 +180,12 @@ export function blocksInsideSolid(cells, positions, indices, { mode = "centre", 
       continue;
     }
     let hit = 0, total = 0;
-    for (const a of offs) for (const b of offs) for (const d of offs) { total++; if (isPointInsideMesh(q, { x: c.x + a * c.dx, y: c.y + b * c.dy, z: c.z + d * c.dz })) hit++; }
+    const layers = offs.map(() => 0); // #4864 — hits per z layer
+    for (const a of offs) for (const b of offs) offs.forEach((d, l) => { total++; if (isPointInsideMesh(q, { x: c.x + a * c.dx, y: c.y + b * c.dy, z: c.z + d * c.dz })) { hit++; layers[l]++; } });
     if (!hit) { outside++; continue; }
     const share = hit / total;
     if (share >= 1) inside++; else partial++;
-    out.push(share >= 1 ? c : { ...c, coverage: (Number.isFinite(c.coverage) ? c.coverage : 1) * share });
+    out.push(share >= 1 ? c : { ...c, coverage: (Number.isFinite(c.coverage) ? c.coverage : 1) * share, ...(n > 1 ? { zCover: layers.map((h) => h / (n * n)) } : {}) });
   }
   return { cells: out, inside, partial, outside };
 }
@@ -193,13 +197,20 @@ export function blocksInsideSolid(cells, positions, indices, { mode = "centre", 
 // tonnes and metal summed block by block and its mean grade tonnage-weighted; a block with no density counts in the volume, not the tonnes
 // TASKS.csv #3171 — the benches a block spans and the share of its height in each (a block spanning two benches is split by its vertical
 // overlap): fn(k, floorRL, share) per bench. Shared by gradeTonnageByBench and the set members' means per bench (setLimits.js), so the two agree.
+// #4864 — a block clipped by a solid (zCover, blocksInsideSolid): its height in layers, each weighted by its share inside, so the volume kept
+// lands on the benches that hold it; the shares still add to 1 (of the block's kept volume)
 export function forEachBench(c, h, datum, fn) {
   const zlo = c.z - c.dz / 2, zhi = c.z + c.dz / 2;
+  const zc = Array.isArray(c.zCover) && c.zCover.length > 1 ? c.zCover : null, zMean = zc ? zc.reduce((s, f) => s + f, 0) / zc.length : 0;
   const k0 = Math.floor((zlo - datum) / h + 1e-9), k1 = Math.ceil((zhi - datum) / h - 1e-9) - 1;
   for (let k = k0; k <= Math.max(k0, k1); k++) {
     const lo = datum + k * h, hi = lo + h, overlap = Math.min(zhi, hi) - Math.max(zlo, lo);
     if (!(overlap > 1e-9)) continue;
-    fn(k, lo, Math.min(1, overlap / c.dz));
+    if (!(zMean > 0)) { fn(k, lo, Math.min(1, overlap / c.dz)); continue; }
+    const t = c.dz / zc.length;
+    let s = 0;
+    zc.forEach((f, l) => { const a = zlo + l * t, o = Math.min(a + t, hi) - Math.max(a, lo); if (o > 1e-9) s += (o / c.dz) * f; });
+    if (s / zMean > 1e-9) fn(k, lo, Math.min(1, s / zMean));
   }
 }
 export function gradeTonnageByBench(cells, { cutoff, benchH, datum = 0, density = null, unit = null, interpolatedOnly = false, densityOf = null } = {}) {
