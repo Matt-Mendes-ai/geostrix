@@ -11,7 +11,7 @@ import { azimuthToGridOffset, loadIgrf, wrap360 } from "../lib/azimuthRef.js";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
-import { pickDepthCheck } from "../lib/coreCalcPick.js"; // TASKS.csv #4784
+import { pickDepthCheck, nearbyOutcropRefs, outcropRefOf } from "../lib/coreCalcPick.js"; // TASKS.csv #4784; reference ids: #4785
 
 // User request: "we need to find a way to calculate the beta angle for non-oriented drilling based on
 // field structural measurements." Core-logging reality: alpha (the acute angle between the core axis
@@ -96,17 +96,13 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
 
   // TASKS.csv #428 — outcrop measurements (Geophysics > Surface structures) near the chosen collar can
   // be the calibration reference directly: the 10 nearest within 1 km, nearest first.
-  const nearbyOutcrop = useMemo(() => {
-    const c = collars.find((x) => x.hole_id === holeId);
-    if (!c) return [];
-    return outcropMeasurements.map((m) => ({ ...m, dist: Math.hypot(m.x - c.x, m.y - c.y) }))
-      .filter((m) => Number.isFinite(m.dist) && m.dist <= 1000 && Number.isFinite(m.dip) && Number.isFinite(m.dipDir))
-      .sort((a, b) => a.dist - b.dist).slice(0, 10);
-  }, [collars, holeId, outcropMeasurements]);
+  // TASKS.csv #4785 — each named by its place in the whole list ('oc:<index>'), so a change of hole keeps the selection on the reading whose
+  // angles are in the fields (it stays listed, with its distance from the new hole)
+  const nearbyOutcrop = useMemo(() => nearbyOutcropRefs(outcropMeasurements, collars.find((x) => x.hole_id === holeId), selectedRefId), [collars, holeId, outcropMeasurements, selectedRefId]);
   const pickRef = (id) => {
     setSelectedRefId(id);
     if (id.startsWith("oc:")) {
-      const m = nearbyOutcrop[Number(id.slice(3))];
+      const m = outcropRefOf(outcropMeasurements, id);
       if (m) { setKnownDipDir(String(m.dipDir)); setKnownDip(String(m.dip)); }
       return;
     }
@@ -144,7 +140,8 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     if (!canSave) return;
     // TASKS.csv #429 — keep how this orientation was obtained on the pick itself: the raw measurements,
     // the calibration and its QC, so a later reviewer can redo or distrust it (they used to be dropped).
-    const refName = selectedRefId.startsWith("oc:") ? "outcrop measurement"
+    const oc = outcropRefOf(outcropMeasurements, selectedRefId); // #4785 — which reading, on the pick
+    const refName = oc ? `outcrop measurement at ${Math.round(oc.x)} E, ${Math.round(oc.y)} N`
       : (fieldStructuralRefs.find((r) => r.id === selectedRefId)?.label || "ad hoc reference");
     onSaveStructurePick({
       hole_id: holeId, depth: depthCheck.depth, value: unkLabel || "(unnamed)",
@@ -193,7 +190,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
               <select aria-label={tr("Calibration set")} value={selectedRefId} onChange={(e) => pickRef(e.target.value)} style={sel}>
                 <option value="">{tr("Ad hoc (enter below)")}</option>
                 {fieldStructuralRefs.length > 0 && <optgroup label={tr("Saved field references")}>{fieldStructuralRefs.map((r) => <option key={r.id} value={r.id}>{r.label || tr("(unlabeled)")} — {r.dipDirDeg}°/{r.dipDeg}°</option>)}</optgroup>}
-                {nearbyOutcrop.length > 0 && <optgroup label={tr("Outcrop measurements near {holeId}", { holeId })}>{nearbyOutcrop.map((m, i) => <option key={i} value={`oc:${i}`}>{tr("{v} — {v2}°/{v3}° ({v4} m away)", { v: m.cls || tr("structure"), v2: Math.round(m.dipDir), v3: Math.round(m.dip), v4: Math.round(m.dist) })}</option>)}</optgroup>}
+                {nearbyOutcrop.length > 0 && <optgroup label={tr("Outcrop measurements near {holeId}", { holeId })}>{nearbyOutcrop.map((m) => <option key={m.id} value={m.id}>{tr("{v} — {v2}°/{v3}° ({v4} m away)", { v: m.cls || tr("structure"), v2: Math.round(m.dipDir), v3: Math.round(m.dip), v4: Math.round(m.dist) })}</option>)}</optgroup>}
               </select>
             </div>
             <div style={row}>
