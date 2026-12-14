@@ -5820,6 +5820,7 @@
   "Built through {n} points ({picks} picks, {lines} section lines) in {ms} ms; largest misfit at a point {mm} mm. {frame}{cut}": "Construite par {n} points ({picks} pointés, {lines} lignes de coupe) en {ms} ms ; plus grand écart en un point {mm} mm. {frame}{cut}",
   "Coarse": "Grossier",
   "Cut at the terrain": "Couper au terrain",
+  "outdated": "périmée",
   "Cut at the terrain (no terrain loaded)": "Couper au terrain (aucun terrain chargé)",
   "Delete this explicit surface and its mesh": "Supprimer cette surface explicite et son maillage",
   "Explicit modelling": "Modélisation explicite",

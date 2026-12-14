@@ -5820,6 +5820,7 @@
   "Built through {n} points ({picks} picks, {lines} section lines) in {ms} ms; largest misfit at a point {mm} mm. {frame}{cut}": "بُني عبر {n} نقطة ({picks} نقطة محددة، {lines} خط مقطع) في {ms} مللي ثانية؛ أكبر انحراف عند نقطة {mm} مم. {frame}{cut}",
   "Coarse": "خشن",
   "Cut at the terrain": "القطع عند التضاريس",
+  "outdated": "قديمة",
   "Cut at the terrain (no terrain loaded)": "القطع عند التضاريس (لا توجد تضاريس محمّلة)",
   "Delete this explicit surface and its mesh": "حذف هذا السطح الصريح وشبكته",
   "Explicit modelling": "النمذجة الصريحة",
