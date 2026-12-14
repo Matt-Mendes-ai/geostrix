@@ -6,6 +6,7 @@
 import { lineOf, polygonSpans, lineTicks, stripSpans } from "./sectionMaps.js";
 import { drawMapLayer } from "./mapLayers.js";
 import { rasterLegendGroups } from "./legendGroups.js"; // TASKS.csv #4303 — a value grid's colour bar for the section's key
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 export const PICK_PX = 1024, OVERVIEW_PX = 256;
 
@@ -60,7 +61,7 @@ export async function buildSectionMaps({ section, profile = null, overview = nul
     const L = lineOf(section);
     if (!L) return null;
     const ds = (profile || []).map((p) => p.d).filter(Number.isFinite);
-    const range = [Math.min(0, ...ds), Math.max(L.len, ...ds)];
+    const range = [Math.min(0, arrMin(ds)), Math.max(L.len, arrMax(ds))];
     const ends = [[L.ax + L.ux * range[0], L.ay + L.uy * range[0]], [L.ax + L.ux * range[1], L.ay + L.uy * range[1]]];
     const lineBox = [Math.min(ends[0][0], ends[1][0]), Math.min(ends[0][1], ends[1][1]), Math.max(ends[0][0], ends[1][0]), Math.max(ends[0][1], ends[1][1])];
     const ext = overview?.origin && overview?.size ? [overview.origin[0], overview.origin[1], overview.origin[0] + overview.size[0], overview.origin[1] + overview.size[1]] : null;

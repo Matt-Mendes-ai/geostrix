@@ -23,6 +23,7 @@ import { toExportCsv, crsCell } from "../lib/tabular.js"; // TASKS.csv #1022 —
 import { catchmentRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
+import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const fmt = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Math.abs(v) >= 1 || v === 0 ? v.toFixed(d) : v.toPrecision(Math.max(2, d))); // small values (Cu in %) keep their digits
 
@@ -72,7 +73,7 @@ export default function CatchmentsPanel({ onClose }) {
   const showStreams = () => {
     const lines = streamNetwork(route, terrain, a.minCells);
     // open lines (#408: boundaries without closedFlags are drawn closed), lifted clear of the terrain mesh
-    addBoundary({ name: `Streams (over ${opts.minAreaKm2} km², Strahler order 1-${Math.max(0, ...lines.map((l) => l.order))})`, polylines: lines.map((l) => l.points.map(([x, y]) => ({ x, y }))), closedFlags: lines.map(() => false), lift: 4, color: "#2f7fc1", drapeMode: "terrain" });
+    addBoundary({ name: `Streams (over ${opts.minAreaKm2} km², Strahler order 1-${Math.max(0, arrMax(lines.map((l) => l.order)))})`, polylines: lines.map((l) => l.points.map(([x, y]) => ({ x, y }))), closedFlags: lines.map(() => false), lift: 4, color: "#2f7fc1", drapeMode: "terrain" });
     setMsg(tr("Added {n} stream links as lines draped on the terrain.", { n: lines.length }));
   };
   const showReaches = () => {

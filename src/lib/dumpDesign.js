@@ -5,6 +5,7 @@
 // the in-situ density over the swell factor. Pure: no three.js, no React.
 import { ringContains } from "./polygonRings.js";
 import { meshVolume } from "./unitVolumes.js";
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const RAD = Math.PI / 180;
 export const MAX_DUMP_CELLS = 250000;
@@ -17,7 +18,7 @@ export function dumpFromFootprint(footprint, { crestZ, reposeDeg, groundAt = nul
   if (ring.length < 3 || !Number.isFinite(crestZ) || !(reposeDeg > 0 && reposeDeg < 90)) return null;
   const tanR = Math.tan(reposeDeg * RAD);
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
-  const fx0 = Math.min(...xs), fx1 = Math.max(...xs), fy0 = Math.min(...ys), fy1 = Math.max(...ys);
+  const fx0 = arrMin(xs), fx1 = arrMax(xs), fy0 = arrMin(ys), fy1 = arrMax(ys);
   const ground = (x, y) => { const g = groundAt ? groundAt(x, y) : NaN; return Number.isFinite(g) ? g : (Number.isFinite(flatZ) ? flatZ : NaN); };
   // the lowest ground near the footprint decides how far the slope can reach
   let gMin = Infinity, gMax = -Infinity;

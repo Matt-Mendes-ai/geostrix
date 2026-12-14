@@ -9,7 +9,7 @@
 // from points (the collars) has no data over its voids, not a DEM hole: those samples are drawn flat too, and since
 // #2571 they are marked as lying over a gap of that terrain (zTinGap), not outside it.
 
-import { median } from "../arrayStats.js";
+import { median, arrMax } from "../arrayStats.js";
 import { collarGround } from "../collarGround.js"; // TASKS.csv #3368
 
 // TASKS.csv #3368 (#3195, Galore Creek) — with no terrain the three things a mapper puts on the map lay on three grounds: unit polygons and
@@ -37,7 +37,7 @@ const zMedian = (rows) => { const m = median(rows.map((r) => r.z)); return Numbe
 // The plan elevation a sample without a z is drawn flat at. #2264: collars drilled from underground put the median
 // 200 m down; the highest collar is then the nearest the surface. `underground` is the caller's verdict on the collars.
 export function surfaceFlatElevation(collars, samples, underground) {
-  const top = collars.length > 1 && underground ? Math.max(...collars.map((c) => c.z).filter(Number.isFinite)) : null;
+  const top = collars.length > 1 && underground ? arrMax(collars.map((c) => c.z).filter(Number.isFinite)) : null;
   return (Number.isFinite(top) ? top : null) ?? zMedian(collars) ?? zMedian(samples) ?? 0;
 }
 

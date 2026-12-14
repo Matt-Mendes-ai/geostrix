@@ -8,6 +8,7 @@
 import { extrudeString } from "./stringSolids.js";
 import { meshVolume } from "./unitVolumes.js"; // #1953
 import { oneHoleBlock } from "./pitShell.js"; // TASKS.csv #3794 — the support of the ore, as Pit shell reads it
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const fin = Number.isFinite;
 
@@ -233,6 +234,6 @@ function simplifyCollinear(pts) {
 // metalOf(metalU, prefix) -> cells (pitShell.js metalCells): the contained metal beside each grade (#3795); level_top: #3799
 export function stopeRows(result, unit, alsoLabels = [], metalOf = null) { // alsoLabels: #3084
   const out = [];
-  result.levels.forEach((l) => l.stopes.forEach((s, i) => out.push({ level_rl: l.rl, ...(Number.isFinite(l.top) ? { level_top: l.top } : {}), stope: i + 1, columns: s.columns, tonnes: Math.round(s.tonnes), [`grade_${String(unit || "").replace("%", "pct")}`]: s.grade == null ? "" : +s.grade.toPrecision(4), ...Object.fromEntries((alsoLabels || []).map((lab, k) => [`mean_${lab}`, s.alsoGrades?.[k] == null ? "" : +s.alsoGrades[k].toPrecision(4)])), ...(metalOf ? { ...metalOf(s.metalU, "contained"), ...metalOf(s.oreGrade == null ? 0 : s.oreGrade * s.oreTonnes, "ore_contained") } : {}) /* #3795 */, ore_tonnes: Math.round(s.oreTonnes), ore_grade: s.oreGrade == null ? "" : +s.oreGrade.toPrecision(4), volume_m3: s.volume == null ? "" : Math.round(s.volume), holes_filled: s.holesFilled, min_x: +Math.min(...s.outline.map((p) => p[0])).toFixed(1), max_x: +Math.max(...s.outline.map((p) => p[0])).toFixed(1), min_y: +Math.min(...s.outline.map((p) => p[1])).toFixed(1), max_y: +Math.max(...s.outline.map((p) => p[1])).toFixed(1) })));
+  result.levels.forEach((l) => l.stopes.forEach((s, i) => out.push({ level_rl: l.rl, ...(Number.isFinite(l.top) ? { level_top: l.top } : {}), stope: i + 1, columns: s.columns, tonnes: Math.round(s.tonnes), [`grade_${String(unit || "").replace("%", "pct")}`]: s.grade == null ? "" : +s.grade.toPrecision(4), ...Object.fromEntries((alsoLabels || []).map((lab, k) => [`mean_${lab}`, s.alsoGrades?.[k] == null ? "" : +s.alsoGrades[k].toPrecision(4)])), ...(metalOf ? { ...metalOf(s.metalU, "contained"), ...metalOf(s.oreGrade == null ? 0 : s.oreGrade * s.oreTonnes, "ore_contained") } : {}) /* #3795 */, ore_tonnes: Math.round(s.oreTonnes), ore_grade: s.oreGrade == null ? "" : +s.oreGrade.toPrecision(4), volume_m3: s.volume == null ? "" : Math.round(s.volume), holes_filled: s.holesFilled, min_x: +arrMin(s.outline.map((p) => p[0])).toFixed(1), max_x: +arrMax(s.outline.map((p) => p[0])).toFixed(1), min_y: +arrMin(s.outline.map((p) => p[1])).toFixed(1), max_y: +arrMax(s.outline.map((p) => p[1])).toFixed(1) })));
   return out;
 }

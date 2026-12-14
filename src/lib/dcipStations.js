@@ -1,5 +1,6 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { smallGridCoordinates } from "./crsFromColumns.js"; // TASKS.csv #4059 — a headerless station file on a local grid is not a map position
+import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 // TASKS.csv #602 — DC/IP line stations: place the line and take the ground profile from the contractor's station /
 // GPS file instead of only a terrain grid or one flat elevation.
 //
@@ -140,7 +141,7 @@ export function fitStationLine(stations) {
   // off-line scatter alone (as if the chainage were exact): the perpendicular distance to the fitted line
   const across = st.map((p) => Math.abs((p.x - mx) * -u[1] + (p.y - my) * u[0]));
   const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
-  return { start, end, u, scale, n, maxResidual: Math.max(...res), rmsResidual: rms(res), maxAcross: Math.max(...across), azimuth: ((Math.atan2(u[0], u[1]) * 180) / Math.PI + 360) % 360 };
+  return { start, end, u, scale, n, maxResidual: arrMax(res), rmsResidual: rms(res), maxAcross: arrMax(across), azimuth: ((Math.atan2(u[0], u[1]) * 180) / Math.PI + 360) % 360 };
 }
 
 // Ground profile [[s, z]] from the stations' elevations, extended flat to s0 / s1 (the mesh padding); null with

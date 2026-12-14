@@ -20,7 +20,7 @@ import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
 import { checkBlocks, blockPoints, blockCells } from "../lib/geomlClip.js"; // TASKS.csv #741
 import { errorNotice, notice } from "../lib/notices.js"; // TASKS.csv #739
-import { percentileSorted } from "../lib/arrayStats.js"; // TASKS.csv #740
+import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane, { StepChoices } from "./StepPane.jsx"; // TASKS.csv #4070 — the panel as steps
@@ -324,7 +324,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       const gparams = { tool: "geoML grade model", element, unit: el?.unit || null, quality: QUALITY[quality].label, compositeLengthM: gq.composite, iterations: QUALITY[quality].grade.iterations, inducingPoints: QUALITY[quality].grade.inducing, blockSizeM: b.cell, simulations: nsim, startingRangeM: res.range?.start ?? range, trainedRangeM: res.range?.trained ?? null, kernel: res.kernel || "gaussian" /* #4106: an add-on before 0.1.7 used geoML's default */, trend: trend?.name || null, sampleIntervals: samples.length, composites: res.composites, qaqcExcluded: all.length - regular.length, addonVersion: st?.version || null, generatedAt: new Date().toISOString() };
       R.voxel("blocks", { name: `geoML — ${element}${unitTxt}`, source: "geoml", cells, min, max, colorMode: "continuous", stops: gradeStops(min, max) /* #702 — the same ramp an IDW estimate gets */, threshold: p75, opacity: 0.6, params: { ...gparams, value: "predicted grade (back-transformed mean)" } });
       if (spread.length) {
-        const sv = spread.map((c) => c.value), smax = Math.max(...sv);
+        const sv = spread.map((c) => c.value), smax = arrMax(sv);
         R.voxel("blocks", { name: `geoML — ${element} P90 − P10 from ${nsim} simulations`, source: "geoml", cells: spread, min: 0, max: smax, colorMode: "continuous", stops: sequentialStops(0, smax), visible: false, params: { ...gparams, value: `P90 - P10 of ${nsim} simulations` } });
       }
       // TASKS.csv #4017 (b) — closed shells at the cut-offs, from the predicted grade (and the P10 / P90 of its simulations), cut at the ground like the Grade shell

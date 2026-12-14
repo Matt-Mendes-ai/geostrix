@@ -25,6 +25,7 @@
 // Pure: no three.js.
 import { t as tr } from "./i18n.js"; // TASKS.csv #786
 import { earClip as capEarClip } from "./intrusionBody.js"; // TASKS.csv #1032 — the #937 ear clipper for the flat caps
+import { arrMin } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 function centroid(pts) {
   let x = 0, y = 0, z = 0;
@@ -178,7 +179,7 @@ export function linkOutlines(outlines, { n = 128, ends = "flat" } = {}) {
 // turned round again to face outward. plans: [{ name, rl, points: [{ x, y }] }] -> linkOutlines' result (sections =
 // the plans, named "<name> at <RL> m").
 export function linkPlanOutlines(plans, opts = {}) {
-  const x0 = Math.min(...plans.flatMap((p) => p.points.map((q) => q.x)));
+  const x0 = arrMin(plans.flatMap((p) => p.points.map((q) => q.x)));
   const outlines = plans.map((p) => ({ section: `${p.name} at ${Math.round(p.rl)} m`, ax: x0 - 100, ay: p.rl, bx: x0 + 900, by: p.rl, points: p.points.map((q) => ({ x: q.x, y: p.rl, z: q.y })) }));
   const w = linkOutlines(outlines, opts);
   const P = w.positions;

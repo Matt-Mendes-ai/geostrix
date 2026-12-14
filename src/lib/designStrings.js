@@ -2,6 +2,7 @@
 // A string is { id, name, color, closed, visible, vertices: [[E, N, Z], ...] } in world coordinates; the drawing, snapping and
 // editing live in DesignStringsPane, the geometry here. Pure: no three.js, no React.
 import { parseDXF } from "./dxf.js";
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const RAD = Math.PI / 180;
 export const norm360 = (a) => ((a % 360) + 360) % 360;
@@ -15,7 +16,7 @@ export function stringStats(vertices, closed = false) {
   const seg = (a, b) => { length2d += Math.hypot(b[0] - a[0], b[1] - a[1]); length3d += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); };
   for (let i = 1; i < n; i++) seg(v[i - 1], v[i]);
   if (closed && n > 2) { seg(v[n - 1], v[0]); for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; area2 += a[0] * b[1] - b[0] * a[1]; } }
-  const box = n ? [Math.min(...v.map((p) => p[0])), Math.min(...v.map((p) => p[1])), Math.min(...v.map((p) => p[2])), Math.max(...v.map((p) => p[0])), Math.max(...v.map((p) => p[1])), Math.max(...v.map((p) => p[2]))] : null;
+  const box = n ? [arrMin(v.map((p) => p[0])), arrMin(v.map((p) => p[1])), arrMin(v.map((p) => p[2])), arrMax(v.map((p) => p[0])), arrMax(v.map((p) => p[1])), arrMax(v.map((p) => p[2]))] : null;
   return { n, length2d, length3d, area: closed ? Math.abs(area2) / 2 : 0, ccw: area2 > 0, box };
 }
 

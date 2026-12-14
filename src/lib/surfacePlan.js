@@ -3,6 +3,7 @@
 // an elevation), drawn on a canvas that goes to Layout as an image with its real-world width (so a scale bar binds to it) and its
 // legend. Soils carry no elevation as a rule, so a plan is how a geochemist reads them. These are the pure parts.
 import { maskAirCells } from "./voxelAir.js"; // TASKS.csv #3159: not voxel.js, which put the UBC / block-model parsers in startup
+import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // The air value of a model saved before air was masked at import (#481 / #1659: Kodiak's chargeability keeps -1 above the ground),
 // by the import's own rule, on a copy (the model is not changed), or null
@@ -72,7 +73,7 @@ export function defaultPlanLevel(model) {
   const air = modelAirValue(model), n = new Map();
   for (const c of model?.cells || []) if (hasValue(c, air) && Number.isFinite(c.z)) { const k = +c.z.toFixed(3); n.set(k, (n.get(k) || 0) + 1); }
   if (!n.size) return null;
-  const most = Math.max(...n.values());
+  const most = arrMax([...n.values()]);
   return [...n.entries()].filter(([, v]) => v >= 0.5 * most).map(([z]) => z).sort((a, b) => b - a)[0];
 }
 

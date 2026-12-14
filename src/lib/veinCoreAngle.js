@@ -1,6 +1,7 @@
 // TASKS.csv #1739 — the true thickness a vein's logged angle to core axis (alpha / TCA) implies, to set beside the modelled one.
 // A vein crossed at alpha degrees to the core axis is downhole length × sin(alpha) thick. The angle may sit on the vein layer
 // itself or on a custom interval layer of the same intervals (Copley's Veins table carries Vein_AvgAngle_TCA1).
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 const ANGLE_COL = /(^|[^a-z])(tca|alpha)([^a-z]|$)|angle_?to_?core|core_?angle/i;
 
 // the angle column of a set of interval rows: numeric values in it, a name like TCA / alpha / angle to core; an unnumbered
@@ -38,7 +39,7 @@ export function coreAngleThickness(intercepts, veinValue, sources) {
       }
       if (w > 0) t.push((i.to - i.from) * Math.sin(((s / w) * Math.PI) / 180));
     }
-    if (t.length) return { column, layer: src.name, n: t.length, of: (intercepts || []).length, min: Math.min(...t), max: Math.max(...t), mean: t.reduce((a, b) => a + b, 0) / t.length };
+    if (t.length) return { column, layer: src.name, n: t.length, of: (intercepts || []).length, min: arrMin(t), max: arrMax(t), mean: t.reduce((a, b) => a + b, 0) / t.length };
   }
   return null;
 }

@@ -24,6 +24,7 @@ import { surfaceQaqcRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { flagsToOffer, applyFlags, offerCount, idsText } from "../lib/certificateFlags.js"; // TASKS.csv #4195
+import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(3));
 const oneIn = (r) => (r == null ? "—" : `1:${Math.round(r)}`);
@@ -225,7 +226,7 @@ function ControlChart({ g, unit }) {
   if (!g?.limits || !g.points.length) return null;
   const w = 760, h = 220, pl = 52, pr = 10, pt = 10, pb = 22, { mean, sd } = g.limits;
   const vals = [...g.points.map((p) => p.value), mean + 3.3 * sd, mean - 3.3 * sd];
-  const y0 = Math.min(...vals), y1 = Math.max(...vals) + 1e-12, n = g.points.length;
+  const y0 = arrMin(vals), y1 = arrMax(vals) + 1e-12, n = g.points.length;
   const X = (i) => pl + (n === 1 ? (w - pl - pr) / 2 : (i / (n - 1)) * (w - pl - pr)), Y = (v) => h - pb - ((v - y0) / (y1 - y0)) * (h - pb - pt);
   const band = (k, dash, colour) => <line x1={pl} x2={w - pr} y1={Y(mean + k * sd)} y2={Y(mean + k * sd)} style={{ stroke: colour, strokeDasharray: dash }} />;
   return (
@@ -244,7 +245,7 @@ function ControlChart({ g, unit }) {
 function DupScatter({ pairs, unit }) {
   const pos = pairs.filter((p) => p.v1 > 0 && p.v2 > 0);
   if (!pos.length) return null;
-  const w = 320, h = 300, p0 = 40, all = pos.flatMap((p) => [p.v1, p.v2]).map(Math.log10), lo = Math.min(...all), hi = Math.max(...all) + 1e-9;
+  const w = 320, h = 300, p0 = 40, all = pos.flatMap((p) => [p.v1, p.v2]).map(Math.log10), lo = arrMin(all), hi = arrMax(all) + 1e-9;
   const S = (v) => p0 + ((Math.log10(v) - lo) / (hi - lo)) * (w - p0 - 10), T = (v) => h - p0 - ((Math.log10(v) - lo) / (hi - lo)) * (h - p0 - 10);
   const lim = pos[0].limit / 100, k = (1 + lim / 2) / (1 - lim / 2); // RPD = lim  <=>  v2 / v1 = k
   const a = 10 ** lo, b = 10 ** hi;

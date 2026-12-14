@@ -918,7 +918,7 @@ function FitView({ last, method, mapSize = 78 }) {
         <div style={{ color: "var(--color-text)", fontSize: "var(--font-size-sm)" }}>{result.body === "model" ? tr("Geology model against the data") : tr("Forward model result")}</div>
         {result.body === "model" && runs[0] && <GeoModelFit run={runs[0]} rmsObserved={result.rmsObserved} geo={geo} unit={unit} />}
         {last.meta?.plannedGrid && runs.length === 1 && (() => { // TASKS.csv #1710 — no observed values: the prediction is the answer
-          const pred = forwardMapValues(obs, runs[0]).predicted, fin = pred.filter(Number.isFinite), lo = fin.length ? Math.min(...fin) : NaN, hi = fin.length ? Math.max(...fin) : NaN;
+          const pred = forwardMapValues(obs, runs[0]).predicted, fin = pred.filter(Number.isFinite), lo = fin.length ? arrMin(fin) : NaN, hi = fin.length ? arrMax(fin) : NaN;
           const name = `${tr("Planned grid")}: ${tr("predicted")} ${method === "grav" ? "gz" : "TMI"}`;
           const add = () => { const pts = st.map((s, i) => ({ x: s[0], y: s[1], z: s[2], value: pred[i], _src: name, line: `L${Math.round(s[0])}` })); setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, pts).rows })); updateGeophysSurvey(name, { method: method === "grav" ? "grav" : "mag", units: SM[method === "grav" ? "grav" : "mag"].units, predicted: true }); setAddedPlanned(true); };
           return (<div style={small}>

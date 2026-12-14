@@ -7,7 +7,7 @@
 import { lineGeometry, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, suggestModelDepth, ipRequest } from "./dcip.js"; // ipRequest: #2704
 import { stationGroundProfile } from "./dcipStations.js";
 import { terrainElevationAt, logStops, sequentialStops } from "./inversion.js";
-import { percentile } from "./arrayStats.js";
+import { percentile, arrMin, arrMax } from "./arrayStats.js";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
@@ -35,14 +35,14 @@ export function lineIn3d(entry, terrain) {
     toH = st.length >= 2 ? slopeToHorizontalFromStations(st, [x0, y0], geom.u) : null;
     if (!toH && terrain) {
       const flat = entry.readings.flat().filter((v) => v != null);
-      const prof = terrainProfile(terrain, geom, Math.min(0, Math.min(...flat)) - 50, Math.max(...flat) + 50, 400);
+      const prof = terrainProfile(terrain, geom, Math.min(0, arrMin(flat)) - 50, arrMax(flat) + 50, 400);
       if (prof) toH = slopeToHorizontalFromProfile(prof);
     }
     if (!toH) return { ok: false, reason: "slope distances need stations or a terrain" };
     readings = readingsToHorizontal(entry.readings, toH).readings;
   }
   const flat = readings.flat().filter((v) => v != null);
-  const s0 = Math.min(...flat), s1 = Math.max(...flat);
+  const s0 = arrMin(flat), s1 = arrMax(flat);
   const stH = toH ? st.map((p) => ({ ...p, s: toH(p.s) })) : st;
   const prof = stationGroundProfile(stH, s0 - 1, s1 + 1);
   const zAt = (s) => {

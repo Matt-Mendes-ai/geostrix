@@ -18,7 +18,7 @@ import { iconAction } from "../lib/a11y.js";
 import { pBtn, smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
-import { median } from "../lib/arrayStats.js";
+import { median, arrMin, arrMax } from "../lib/arrayStats.js";
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4091 — the two alternative routes behind their headings
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
@@ -110,7 +110,7 @@ export default function DesignLinesPane({ view, onAdd, surfaces = [], onClose })
   const groundKnown = !!terrain || collars.some((k) => Number.isFinite(k.z));
   const collarZs = collars.map((k) => k.z).filter(Number.isFinite);
   // #1852 — a start far outside any elevation the project knows (or the planet) is probably a slip
-  const startZOdd = line && Number.isFinite(line.start?.z) && (line.start.z > 9000 || line.start.z < -500 || (collarZs.length && (line.start.z > Math.max(...collarZs) + 1500 || line.start.z < Math.min(...collarZs) - 3000)));
+  const startZOdd = line && Number.isFinite(line.start?.z) && (line.start.z > 9000 || line.start.z < -500 || (collarZs.length && (line.start.z > arrMax(collarZs) + 1500 || line.start.z < arrMin(collarZs) - 3000)));
   // #1612 — a typed start takes the ground under it when nobody typed a Z
   const setStart = (k, v) => {
     const next = { ...line.start, [k]: v, ...(k === "z" ? { zAuto: false } : {}) };
