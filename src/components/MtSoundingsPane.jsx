@@ -173,7 +173,7 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       }).join("; ");
       setMsg({ info: !failed.length, text: [
         tr("Read {n} sounding(s) from {files} file(s), {lo} to {hi} Hz; impedances in {how}.", { n: parsed.length, files: files.length, lo: fmt(arrMin(freqs)), hi: fmt(arrMax(freqs)), how }),
-        merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations (a station read again replaced its earlier copy).", { name, n: merged.length }) : "",
+        merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations.", { name, n: merged.length }) : "",
         read.numbered.length ? tr("Repeated names numbered: {v}.", { v: read.numbered.slice(0, 4).join(", ") }) : "",
         rows.length ? tr("{pts} Niblett–Bostick point(s) under {st} station(s) are the point survey \"{name}\" in 3D, coloured by log₁₀ of the resistivity: approximate 1D depths, not an inversion.", { pts: rows.length.toLocaleString(), st: merged.length - noPlace, name }) : "",
         noPlace ? tr("{n} station(s) have no latitude / longitude or no elevation: their curves are here, with no points in 3D.", { n: noPlace }) : "",
