@@ -53,13 +53,89 @@ function boxOf(positions, indices, triIndices, from, to) {
   return { minx, miny, minz, maxx, maxy, maxz };
 }
 
+// TASKS.csv #4634 (audit of 5dd0fc2, GS-14) — repeated triangles: the same three vertex positions, whatever the winding or the vertex
+// numbers. The inside test counts crossings by parity, so a pair of copies cancels. That is right for two closed blocks sharing a face
+// (the face twice, opposite ways: parity gives their union), and wrong for a solid whose triangles were all repeated (a unit cube's 12
+// triangles twice: every crossing counted twice, its centre outside, the grade-tonnage solid filter empty). So: when the triangles left
+// after cancelling pairs make a closed shell, nothing changes; when they do not (empty, or open) but one copy of each does, the extra
+// copies are left out of the inside test; otherwise (an open mesh) nothing changes either. Hash tables in typed arrays (open addressing):
+// about 0.1 s on 320,000 triangles, paid only by the first inside question (insideQuery). -> null (no repeats) | { keep: Uint32Array of
+// the triangles to query, or null to keep them all, dropped, sets }
+const mix = (h, x) => Math.imul(h ^ x, 0x9e3779b1) ^ (h >>> 15);
+function repeatedTriangles(positions, indices, triCount) {
+  const nV = Math.floor(positions.length / 3);
+  // one id per position: a copy on vertices of its own is still a copy (-0 and 0 are one position)
+  const xyz = new Float64Array(3 * nV);
+  for (let k = 0; k < 3 * nV; k++) xyz[k] = positions[k] + 0;
+  const bits = new Uint32Array(xyz.buffer), canon = new Int32Array(nV);
+  let size = 1; while (size < 2 * nV) size <<= 1;
+  const slotV = new Int32Array(size).fill(-1), maskV = size - 1;
+  let nC = 0;
+  const firstOf = new Int32Array(nV); // canonical id -> its first vertex
+  for (let v = 0; v < nV; v++) {
+    let h = 0x811c9dc5;
+    for (let w = 6 * v; w < 6 * v + 6; w++) h = mix(h, bits[w]);
+    let at = h & maskV;
+    for (;;) {
+      const c = slotV[at];
+      if (c < 0) { slotV[at] = nC; firstOf[nC] = v; canon[v] = nC++; break; }
+      const u = firstOf[c];
+      if (xyz[3 * u] === xyz[3 * v] && xyz[3 * u + 1] === xyz[3 * v + 1] && xyz[3 * u + 2] === xyz[3 * v + 2]) { canon[v] = c; break; }
+      at = (at + 1) & maskV;
+    }
+  }
+  // triangles by their sorted id triple
+  const ta = new Int32Array(triCount), tb = new Int32Array(triCount), tc = new Int32Array(triCount);
+  size = 1; while (size < 2 * triCount) size <<= 1;
+  const slotT = new Int32Array(size).fill(-1), maskT = size - 1, count = new Int32Array(triCount), rep = new Int32Array(triCount);
+  let sets = 0;
+  for (let t = 0; t < triCount; t++) {
+    let a = canon[indices[3 * t]], b = canon[indices[3 * t + 1]], c = canon[indices[3 * t + 2]], x;
+    if (a > b) { x = a; a = b; b = x; } if (b > c) { x = b; b = c; c = x; } if (a > b) { x = a; a = b; b = x; }
+    ta[t] = a; tb[t] = b; tc[t] = c;
+    let at = mix(mix(mix(0x811c9dc5, a), b), c) & maskT;
+    for (;;) {
+      const f = slotT[at];
+      if (f < 0) { slotT[at] = t; rep[t] = t; count[t] = 1; break; }
+      if (ta[f] === a && tb[f] === b && tc[f] === c) { rep[t] = f; if (count[f]++ === 1) sets++; break; }
+      at = (at + 1) & maskT;
+    }
+  }
+  if (!sets) return null;
+  const closedOf = (tris) => { // every edge used an even number of times (#2907), and something there
+    if (!tris.length) return false;
+    const uses = new Map();
+    for (const t of tris) for (const [p, q] of [[ta[t], tb[t]], [tb[t], tc[t]], [ta[t], tc[t]]]) { const k = p * nC + q; uses.set(k, (uses.get(k) || 0) + 1); }
+    for (const u of uses.values()) if (u % 2) return false;
+    return true;
+  };
+  const once = [], odd = [];
+  for (let t = 0; t < triCount; t++) if (rep[t] === t) { once.push(t); if (count[t] % 2) odd.push(t); }
+  if (closedOf(odd) || !closedOf(once)) return { keep: null, dropped: 0, sets };
+  return { keep: Uint32Array.from(once), dropped: triCount - once.length, sets };
+}
+
+// #4634 — the query the inside test uses: q itself, or one over q's triangles less the extra copies (built once, on the first inside
+// question; triangle numbers unchanged)
+function insideQuery(q) {
+  if (q.inside === undefined) {
+    const rep = repeatedTriangles(q.positions, q.indices, q.triCount);
+    q.repeatsFound = rep ? { dropped: rep.dropped, sets: rep.sets } : null;
+    q.inside = rep?.keep ? buildMeshQuery(q.positions, q.indices, rep.keep) : q;
+    if (q.inside !== q) q.inside.inside = q.inside;
+  }
+  return q.inside;
+}
+
 /**
  * Build a reusable query object for one triangle mesh.
  * @param {ArrayLike<number>} positions flat [x,y,z, x,y,z, ...] vertex coordinates
  * @param {ArrayLike<number>} indices flat [i0,i1,i2, ...] triangle vertex indices
- * @returns {{positions, indices, triCount, bounds, root}|null} null for an empty/degenerate mesh
+ * @param {Uint32Array} [only] #4634 — query these triangles only (their numbers unchanged)
+ * @returns {{positions, indices, triCount, bounds, root, repeats}|null} null for an empty/degenerate mesh; repeats (#4634, worked out
+ *   when first read): null, or { dropped, sets }: the repeated triangles found and how many copies the inside test leaves out
  */
-export function buildMeshQuery(positions, indices) {
+export function buildMeshQuery(positions, indices, only = null) {
   if (!positions || !indices || indices.length < 3) return null;
   const triCount = Math.floor(indices.length / 3);
   if (!triCount) return null;
@@ -72,8 +148,8 @@ export function buildMeshQuery(positions, indices) {
     cy[t] = (positions[a + 1] + positions[b + 1] + positions[c + 1]) / 3;
     cz[t] = (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3;
   }
-  const triIndices = new Uint32Array(triCount);
-  for (let t = 0; t < triCount; t++) triIndices[t] = t;
+  let triIndices = only;
+  if (!triIndices) { triIndices = new Uint32Array(triCount); for (let t = 0; t < triCount; t++) triIndices[t] = t; }
 
   // TASKS.csv #2945 (review #2876 modelA-2) — the build was most of the 0.7-2 s stall when a GemPy result lands (the fold-back check builds
   // one per surface): every node rescanned its triangles' vertices for its box (log n full passes) and sorted its whole slice for the median.
@@ -112,9 +188,10 @@ export function buildMeshQuery(positions, indices) {
       maxx: Math.max(left.maxx, right.maxx), maxy: Math.max(left.maxy, right.maxy), maxz: Math.max(left.maxz, right.maxz), from, to, left, right };
   };
 
-  const root = build(0, triCount, 0);
+  const root = build(0, triIndices.length, 0);
   return {
     positions, indices, triIndices, triCount,
+    get repeats() { insideQuery(this); return this.repeatsFound; },
     bounds: { min: { x: root.minx, y: root.miny, z: root.minz }, max: { x: root.maxx, y: root.maxy, z: root.maxz } },
     root,
   };
@@ -322,6 +399,7 @@ function voteDir(i) {
  */
 export function isPointInsideMesh(q, p) {
   if (!q || !q.root) return false;
+  q = insideQuery(q); // #4634 — less the extra copies of a solid whose triangles were all repeated
   const b = q.bounds;
   // Cheap reject: outside the bounding box is unambiguously outside, and this is the common case when
   // sweeping a whole project's holes past a small shell.
@@ -424,7 +502,7 @@ export function segmentHits(q, a, b) {
  * @param q         mesh query object (buildMeshQuery)
  * @param trace     [{md, x, y, z}, ...] — a desurveyed hole polyline, in the SAME coordinate frame as
  *                  the mesh
- * @param opts.fromMd / opts.toMd  optional MD window (defaults to the whole trace)
+ * @param opts.fromMd / opts.toMd  optional MD window (defaults to the whole trace; cut to the trace, #4638)
  * @returns {{intervals:[{from,to,length,inside}], insideLength:number, totalLength:number,
  *           crossings:[{md, point}]}}
  *
@@ -437,8 +515,11 @@ export function segmentHits(q, a, b) {
 export function intervalsInsideMesh(q, trace, opts = {}) {
   const empty = { intervals: [], insideLength: 0, totalLength: 0, crossings: [] };
   if (!q || !q.root || !trace || trace.length < 2) return empty;
-  const fromMd = opts.fromMd != null ? opts.fromMd : trace[0].md;
-  const toMd = opts.toMd != null ? opts.toMd : trace[trace.length - 1].md;
+  // TASKS.csv #4638 (audit of 5dd0fc2, GS-18) — the window is cut to the trace's depths: past the trace the samples were clamped to its
+  // end but the whole window was counted (1-2 m asked of a 0-0.5 m trace inside a solid said 1 m inside). No overlap: nothing counted.
+  const first = trace[0].md, last = trace[trace.length - 1].md;
+  const fromMd = opts.fromMd != null ? Math.max(opts.fromMd, first) : first;
+  const toMd = opts.toMd != null ? Math.min(opts.toMd, last) : last;
   if (!(toMd > fromMd)) return empty;
 
   // Crossing MDs, plus the window ends.

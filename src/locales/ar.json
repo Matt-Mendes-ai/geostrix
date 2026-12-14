@@ -16613,5 +16613,6 @@
   "Conductivity with depth": "الموصلية مع العمق",
   "A point survey to grid": "مسح نقطي للتشبيك",
   "needs {str}": "يحتاج إلى {str}",
-  "A row with no density at all is weighted by volume and has no tonnes.": "الصف الخالي من أي كثافة يُرجَّح بالحجم ولا أطنان له."
+  "A row with no density at all is weighted by volume and has no tonnes.": "الصف الخالي من أي كثافة يُرجَّح بالحجم ولا أطنان له.",
+  "GemPy returned triangles that point at missing vertices; they were left out: {badFaces}.": "أعاد GemPy مثلثات تشير إلى رؤوس غير موجودة؛ وقد استُبعدت: {badFaces}."
 }
