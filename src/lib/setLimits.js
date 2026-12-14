@@ -1,7 +1,7 @@
 // TASKS.csv #3014 part b (design: docs/ideas/multi-element-estimation.md) — Grade-tonnage across a set of same-lattice models (params.set, part a):
 // limits on the set's other elements (Fe >= cut-off with SiO2 < 4 % and Al2O3 < 2.5 %), and each member's mean over the blocks counted. The
 // members are joined by lattice index, as the density model is (#3012). Pure; loaded with the Grade-tonnage dialog only.
-import { blockVolume, metalOf, metalColumns, forEachBench } from "./gradeTonnage.js"; // metalOf / metalColumns: #3274; forEachBench: #3171
+import { blockVolume, metalOf, metalColumns, forEachBench, surrounded } from "./gradeTonnage.js"; // metalOf / metalColumns: #3274; forEachBench: #3171; surrounded: #4628
 
 // the lattice index of a block centre ({ dx, dy, dz, ox, oy, oz } from blockModelLattice), as one number
 const keyer = ({ dx, dy, dz, ox, oy, oz }) => (c) => {
@@ -42,7 +42,7 @@ export function applyLimits(cells, join, limits) {
 // with a density per block, else by volume. `covered`: the share of that volume with a value of the member (a member's own search may leave
 // a block of the primary un-estimated). -> [{ cutoff, means: [{ mean, covered }] }]
 export function memberMeans(cells, join, { cutoffs, interpolatedOnly = false, densityOf = null } = {}) {
-  const blocks = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0 && (!interpolatedOnly || c.support === "interpolated"))
+  const blocks = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0 && (!interpolatedOnly || surrounded(c)))
     .map((c) => { const vol = blockVolume(c), rho = densityOf ? densityOf(c) : null; return { v: c.value, vol, w: densityOf ? (rho > 0 ? vol * rho : 0) : vol, at: join.members.map((_, m) => join.valueAt(c, m)) }; });
   return [...cutoffs].sort((a, b) => a - b).map((cutoff) => {
     const means = join.members.map((_, m) => {
@@ -73,7 +73,7 @@ export function memberMeansByBench(cells, join, { cutoff, benchH, datum = 0, int
   const benches = new Map();
   const acc = () => ({ wsum: 0, gsum: 0, vAll: 0, vHas: 0, volW: 0, volG: 0, wAll: 0, vAllW: 0, vHasW: 0 });
   for (const c of cells || []) {
-    if (!Number.isFinite(c.value) || !(c.dx > 0 && c.dy > 0 && c.dz > 0) || c.value < cutoff || (interpolatedOnly && c.support !== "interpolated")) continue;
+    if (!Number.isFinite(c.value) || !(c.dx > 0 && c.dy > 0 && c.dz > 0) || c.value < cutoff || (interpolatedOnly && !surrounded(c))) continue;
     const vol = blockVolume(c), rho = densityOf ? densityOf(c) : null, at = join.members.map((_, m) => join.valueAt(c, m));
     forEachBench(c, h, datum, (k, lo, share) => {
       const v = vol * share, w = densityOf ? (rho > 0 ? v * rho : 0) : v;

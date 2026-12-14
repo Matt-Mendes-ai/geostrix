@@ -152,7 +152,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     const rows = compositeSetCsvRows(results, syms, elementUnits, { base, sig6 }); // #3567 — every element, its coverage, the density
     // TASKS.csv #404 — the parameters behind these composites, at the top of the file.
     const stamp = stampLines({ tool: "Downhole compositing", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
-      `Coordinates: from/to/mid of each composite on traces desurveyed by ${desurveyMethod || "minimum curvature"} (blank = hole has no collar)`,
+      `Coordinates: from/to/mid of each composite on traces desurveyed by ${desurveyMethod || "minimum curvature"} (blank = hole has no collar, or the depth is outside its trace: see xyz_note)`,
       `Element: ${symbol} (${unit}) | composite length: ${length} m | min coverage: ${Math.round(minCoverage * 100)}% | high-grade cap: ${capStored == null ? "none" : `${capStored} ${unit} (applied to raw intervals before compositing)`}`,
       ...(shownUnit !== unit ? [`Display unit: ${symbol} is shown in ${shownUnit} on screen; every value in this file is in ${unit} (as stored)`] : []), // #3475
       ...(capStored == null ? [] : [`Capping audit: ${capAuditText(capAudit(compAssays, symbol, unit, elementUnits, capStored), unit)}`]), // #533

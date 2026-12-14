@@ -18,7 +18,7 @@ import { stampLines, withStamp, NOT_A_RESOURCE } from "../lib/provenance.js";
 import { valueUnit, valueColumnName } from "../lib/blockModelExport.js";
 import { metalColumns } from "../lib/gradeTonnage.js"; // TASKS.csv #1577
 import { shareAtOrAbove } from "../lib/metalCarriers.js"; // TASKS.csv #3784
-import { gradeTonnageTable, gradeTonnageRows, autoCutoffs, cutoffPct /* #1747 */, metalOf, sgSummary, EXPLORATION_TARGET_CAUTION, blocksInsideSolid, gradeTonnageByBench } from "../lib/gradeTonnage.js"; // blocksInsideSolid: #1949; gradeTonnageByBench: #1957
+import { gradeTonnageTable, gradeTonnageRows, autoCutoffs, cutoffPct /* #1747 */, metalOf, sgSummary, EXPLORATION_TARGET_CAUTION, blocksInsideSolid, gradeTonnageByBench, curveRuns } from "../lib/gradeTonnage.js"; // blocksInsideSolid: #1949; gradeTonnageByBench: #1957; curveRuns: #4629
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1216
 import { isMeshClosed } from "../lib/meshQuery.js"; // TASKS.csv #2061
 import { version as APP_VERSION } from "../../package.json";
@@ -191,7 +191,8 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   // TASKS.csv #3171 — the set's other elements bench by bench, over the blocks each bench row counts
   const benchMeans = useMemo(() => (join && benchRows.length ? memberMeansByBench(cellsUsed, join, { cutoff: benchCut, benchH: Number(benchH), datum: Number(benchDatum) || 0, interpolatedOnly: interpOnly, densityOf: byModel?.of || byCode?.of || null }) : null), [join, benchRows, cellsUsed, benchCut, benchH, benchDatum, interpOnly, byModel, byCode]);
   // TASKS.csv #3270 (Galore Creek review) — with a density per block, a row counts only the blocks that have one; the others are counted apart
-  const perBlock = !!(byModel?.of || byCode?.of), noDensCol = perBlock && rows.some((r) => r.noDensityBlocks > 0), noDensBench = perBlock && benchRows.some((r) => r.noDensityBlocks > 0);
+  const perBlock = !!(byModel?.of || byCode?.of), noDensCol = perBlock && rows.some((r) => r.noDensityBlocks > 0 || r.volumeOnly), noDensBench = perBlock && benchRows.some((r) => r.noDensityBlocks > 0 || r.volumeOnly); // volumeOnly: #4629
+  const anyVolumeOnly = perBlock && (rows.some((r) => r.volumeOnly) || benchRows.some((r) => r.volumeOnly));
   // TASKS.csv #3274 — the set's other elements' contained metal beside their means (with tonnes)
   const memberMcols = useMemo(() => members.map((m) => (floorHeavy.has(m.element) ? [] : metalColumns(metalOf(m.unit), m.element))), [members, model.params?.floorValues]); // floorHeavy follows model.params.floorValues
   const metalMembers = members.map((m) => (floorHeavy.has(m.element) ? { ...m, skipMetal: true } : m)); // #3825 — for the CSV's columns
@@ -202,9 +203,13 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
 
   // the curve: tonnes (or volume without a density) and mean grade against the cutoff
   const W = 460, H = 200, L = 52, R = 52, T = 12, B = 30;
-  const xs = rows.map((r) => r.cutoff), qty = rows.map((r) => (tonnesOn ? r.tonnes : r.volumeM3) || 0), gr = rows.map((r) => r.meanGrade || 0);
-  const x0 = Math.min(...xs, 0), xm = Math.max(...xs), x1 = xm > x0 ? xm : x0 + 1, q1 = Math.max(...qty, 1), g1 = Math.max(...gr, 1e-9);
+  const xs = rows.map((r) => r.cutoff), qty = rows.map((r) => (tonnesOn ? r.tonnes : r.volumeM3) ?? null), gr = rows.map((r) => r.meanGrade); // #4629 — unknown is null: a gap
+  const x0 = Math.min(...xs, 0), xm = Math.max(...xs), x1 = xm > x0 ? xm : x0 + 1, q1 = Math.max(...qty.filter(Number.isFinite), 1), g1 = Math.max(...gr.filter(Number.isFinite), 1e-9);
   const sx = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R), sq = (v) => T + (1 - v / q1) * (H - T - B), sg = (v) => T + (1 - v / g1) * (H - T - B);
+  // one line per unbroken run; a lone point between gaps as a dot
+  const curve = (ys, sy, color, dash) => curveRuns(xs, ys).map((run) => (run.length > 1
+    ? <polyline key={run[0][0]} fill="none" stroke={color} strokeWidth="2" strokeDasharray={dash} points={run.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" ")} />
+    : <circle key={run[0][0]} cx={sx(run[0][0])} cy={sy(run[0][1])} r="2.5" fill={color} />));
 
   const exportCsv = () => {
     const vname = valueColumnName(model);
@@ -224,13 +229,14 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
       ...(byCode ? [`Density by ${densityLayer === "weath" ? "Weathering" : densityLayer === "litho" ? "Lithology" : "Alteration"}: each block takes the nearest logged interval within ${Math.round(reachM)} m and its code's density: ${Object.entries(codeDensity).filter(([, v]) => Number(v) > 0).map(([c, v]) => `${c} ${Number(v)}`).join(", ") || "none typed"}; other blocks take the Density below${logFill && logFill.layer === densityLayer && logFill.taken.length ? ` | filled from the mean of the log "${logFill.label}" per code (${logFill.readings} readings${logFill.validRange ? `, its valid range ${logFill.validRange.map((v) => (Number.isFinite(v) ? v : "open")).join(" to ")}` : ""}; means outside ${logFill.range[0]}-${logFill.range[1]} t/m3 not taken${logFill.outside.length ? `: ${logFill.outside.map((t) => t.code).join(", ")}` : ""}), then as shown` : ""}`] : []),
       ...(byModel ? [`Density by block: the block model "${densityModel.name}" on the same blocks, its value where it is ${densityRange.min}-${densityRange.max} t/m3 (${byModel.stats().taken} of the model's blocks), else the Density below`] : []), // #3012
       `Density: ${rho ? (fromSg ? `${rho} t/m3, length-weighted mean of ${sgLayer.n} Specific gravity rows${sgLayer.holes ? ` of the ${sgLayer.holes} holes this model was estimated from` : " (the whole layer)"}, ${sgLayer.min}-${sgLayer.max}${sgLayer.left ? `, ${sgLayer.left} outside ${sgLayer.range.min}-${sgLayer.range.max} t/m3 left out` : ""}${sgLayer.methods ? ` (${sgLayer.methods.measured} measured, ${sgLayer.methods.calculated} calculated${sgLayer.methods.other ? `, ${sgLayer.methods.other} other` : ""} by the "${sgLayer.methods.field}" column)` : ""} (one value for every block)` : `${rho} t/m3, entered by the user (${byModel ? "the blocks the density model does not cover" : "one value for every block"})`) : byModel ? "no default entered: a block the density model does not cover has no tonnes" /* #3012 */ : tonnesOn ? "no default entered: every block counted takes its code's density (above)" /* #2637 */ : "not entered: volumes only"}${merged ? " | merged blocks counted at their COVERAGE share" : ""}`,
-      perBlock && rows.some((r) => r.tonnes != null) ? `Mean grade: tonnage-weighted (block volume x its density) over the blocks with a density at or above the cut-off; blocks, volume and tonnes count those blocks only${noDensCol ? "; blocks_no_density / volume_no_density_m3: the blocks at the cutoff left out for want of a density" : ""}` : "Mean grade: volume-weighted over the blocks at or above the cut-off", // #3270
+      perBlock && rows.some((r) => r.tonnes > 0) ? `Mean grade: tonnage-weighted (block volume x its density) over the blocks with a density at or above the cut-off; blocks, volume and tonnes count those blocks only${noDensCol ? "; blocks_no_density / volume_no_density_m3: the blocks at the cutoff left out for want of a density" : ""}` : "Mean grade: volume-weighted over the blocks at or above the cut-off", // #3270
+      ...(anyVolumeOnly ? ["volume_only_no_density = yes: no block of that row has a density, so it keeps them all by volume (its mean grade volume-weighted), with blank tonnes and metal; blocks_no_density counts blocks left OUT of a row"] : []), // #4629
       ...(hasSupport ? [interpOnly ? "Blocks: only those the estimate classed interpolated" : "Blocks: every estimated block; interpolated_pct / one_hole_pct give the volume share by support"] : []), // #1409
       ...(logKnown ? [`from_log_metal_pct: about the share of the metal from the readings of the log "${model.params.unsampledLog}" x ${model.params.unsampledLogFactor} that filled the unsampled metres (picked by the user)`] : []), // #2721
       ...(beyondKnown ? [`beyond_samples_metal_pct: share of the metal in blocks wholly above or below every sample informing them | unsampled metres: ${model.params?.unsampledMetres || "not known (left out)"}`] : []), // #2417
       EXPLORATION_TARGET_CAUTION,
     ] });
-    const benchOut = byBench && benchRows.length ? benchRows.map((r) => ({ bench_floor_rl: Math.round(r.floorRL * 100) / 100, cutoff: benchCut, blocks: r.blocks, volume_m3: Math.round(r.volumeM3), [`mean_${vname}`]: r.meanGrade == null ? "" : Number(r.meanGrade.toPrecision(5)), ...(tonnesOn ? { tonnes: Math.round(r.tonnes || 0) } : {}), ...(tonnesOn && metal ? Object.fromEntries(mcols.map((c) => [c.key, r.metal == null ? "" : Number((r.metal * c.factor).toPrecision(6))])) : {}), /* #1577 */ ...(r.interpolatedShare != null ? { interpolated_pct: Math.round(r.interpolatedShare * 100) } : {}) })) : null; // #1957
+    const benchOut = byBench && benchRows.length ? gradeTonnageRows(benchRows.map((r) => ({ ...r, cutoff: benchCut })), { vname, density: tonnesOn ? (rho || "per block") : null, metal, columns: mcols }) : null; // #1957; the table's own rows and columns: #4629
     // TASKS.csv #3171 — the set's other elements per bench, in the main table's column names (rows in the same order: highest bench first)
     const benchExtra = benchOut && benchMeans ? memberMeanColumns(benchMeans, members.map((m) => ({ col: m.col, element: m.element }))) : null;
     const benchExtraM = benchExtra && memberMetalOn ? memberMetalColumns(benchMeans, metalMembers, { perBlock, rho }) : null;
@@ -314,7 +320,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
       <div style={col}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 8, fontSize: "var(--font-size-sm)" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Inside the solid")}
-            <select value={solidId} onChange={(e) => setSolidId(e.target.value)} style={{ ...inp, maxWidth: 220 }} aria-label={tr("Solid to report inside")}><option value="">{solids.length ? tr("— the whole model —") : tr("— no closed solid in the project —")}</option>{solids.map((s) => <option key={s.id} value={s.id}>{s.name}{s.closure === "artificial" ? ` · ${tr("closed artificially")}` : ""}</option>)}</select></label>
+            <select value={solidId} onChange={(e) => setSolidId(e.target.value)} style={{ ...inp, maxWidth: 220 }} aria-label={tr("Solid to report inside")}><option value="">{solids.length ? tr("— the whole model —") : tr("— no closed solid —")}</option>{solids.map((s) => <option key={s.id} value={s.id}>{s.name}{s.closure === "artificial" ? ` · ${tr("closed artificially")}` : ""}</option>)}</select></label>
           {solid && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Count")}
             <select value={insideMode} onChange={(e) => setInsideMode(e.target.value)} style={inp} aria-label={tr("How a block is counted inside")}><option value="centre">{tr("whole blocks by their centre")}</option><option value="share">{tr("the share of each block inside")}</option></select></label>}
           <label style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={byBench} onChange={(e) => setByBench(e.target.checked)} />{tr("By bench")}</label>
@@ -348,7 +354,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
                 {hasSupport && <td style={td}>{r.interpolatedShare == null ? "—" : `${Math.round(r.interpolatedShare * 100)} %`}</td>}
                 {benchMeans && benchMeans.find((x) => x.floorRL === r.floorRL)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3171 */}
                 {benchMeans && memberMetalOn && members.map((mb, i) => { const x = benchMeans.find((q) => q.floorRL === r.floorRL)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: mb.unit, element: mb.element }); return memberMcols[i].map((c, j) => <td key={`${mb.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value)}</td>); })}{/* #3171 */}
-                {noDensBench && <td style={td}>{fmt(r.noDensityBlocks || 0, 1)}</td>}{/* #3270 */}
+                {noDensBench && <td style={td}>{r.volumeOnly ? tr("all") : fmt(r.noDensityBlocks || 0, 1)}</td>}{/* #3270 */}
               </tr>))}</tbody>
           </table>
         )}
@@ -376,15 +382,15 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
               {logKnown && <td style={td}>{r.logShare == null ? "—" : `${Math.round(r.logShare * 100)} %`}</td>}{/* #2721 */}
               {means && means.find((x) => x.cutoff === r.cutoff)?.means.map((x, m) => <td key={members[m].element} style={td} title={x.covered != null && x.covered < 0.9995 ? tr("{el} has a value in {p} % of this volume", { el: members[m].element, p: Math.round(x.covered * 100) }) : undefined}>{sig(x.mean)}{x.covered != null && x.covered < 0.9995 ? "*" : ""}</td>)}{/* #3014 part b */}
               {memberMetalOn && members.map((m, i) => { const x = means.find((q) => q.cutoff === r.cutoff)?.means[i]; const vals = memberMetal(x, { perBlock, rho, unit: m.unit, element: m.element }); return memberMcols[i].map((c, j) => <td key={`${m.element}_${c.key}`} style={td} title={exactTitle(vals[j]?.value)}>{vals[j]?.value == null ? "—" : sig(vals[j].value) /* #3284 */}</td>); })}{/* #3274 */}
-              {noDensCol && <td style={td}>{fmt(r.noDensityBlocks || 0)}</td>}{/* #3270 */}
+              {noDensCol && <td style={td}>{r.volumeOnly ? tr("all") : fmt(r.noDensityBlocks || 0)}</td>}{/* #3270 */}
             </tr>))}</tbody>
         </table>
         {hasSupport && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}><input type="checkbox" checked={interpOnly} onChange={(e) => setInterpOnly(e.target.checked)} />{tr("Only blocks classed interpolated")}</label>}
         {rows.length > 1 && (
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={tr("Grade-tonnage curve")} style={{ display: "block", marginBottom: 8 }} dir="ltr">
             <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="#94a1b0" /><line x1={L} y1={T} x2={L} y2={H - B} stroke="#94a1b0" /><line x1={W - R} y1={T} x2={W - R} y2={H - B} stroke="#94a1b0" />
-            <polyline fill="none" stroke="#2f6fe0" strokeWidth="2" points={rows.map((r, i) => `${sx(xs[i])},${sq(qty[i])}`).join(" ")} />
-            <polyline fill="none" stroke="#c0392b" strokeWidth="2" strokeDasharray="5 3" points={rows.map((r, i) => `${sx(xs[i])},${sg(gr[i])}`).join(" ")} />
+            {curve(qty, sq, "#2f6fe0")}
+            {curve(gr, sg, "#c0392b", "5 3")}
             <text x={L - 4} y={T + 8} fontSize="10" textAnchor="end" fill="#2f6fe0">{compact(q1)}</text>
             <text x={L - 4} y={H - B} fontSize="10" textAnchor="end" fill="#2f6fe0">0</text>
             <text x={W - R + 4} y={T + 8} fontSize="10" fill="#c0392b">{compact(g1)}</text>
@@ -429,7 +435,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         )}
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 6 }}>
           {tonnesOn && <>{tr("Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum.")}{" "}</>}{/* #3284 */}
-          {perBlock && rows.some((r) => r.tonnes != null) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}{/* #3270 */}{means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)) ? ` ${tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has.")}` : ""}{merged ? ` ${tr("Blocks merged on import count only the share of the block the model filled (COVERAGE).")}` : ""}{!rho && !perBlock ? ` ${tr("Enter a density to get tonnes: no default is assumed.")}` : !rho && (noDensCol || noDensBench) ? ` ${tr("Enter a Density to give the blocks with none a value: no default is assumed.")}` : ""}{/* #3270 */}
+          {perBlock && rows.some((r) => r.tonnes > 0) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}{anyVolumeOnly ? ` ${tr("A row with no density at all is weighted by volume and has no tonnes.")}` : ""}{/* #3270; #4629 */}{means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)) ? ` ${tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has.")}` : ""}{merged ? ` ${tr("Blocks merged on import count only the share of the block the model filled (COVERAGE).")}` : ""}{!rho && !perBlock ? ` ${tr("Enter a density to get tonnes: no default is assumed.")}` : !rho && (noDensCol || noDensBench) ? ` ${tr("Enter a Density to give the blocks with none a value: no default is assumed.")}` : ""}{/* #3270 */}
         </div>
         </CautionFold>
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "7px 9px", lineHeight: 1.5, marginBottom: 10 }}>

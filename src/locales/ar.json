@@ -8759,7 +8759,7 @@
   "Inside the solid": "داخل المجسم",
   "Solid to report inside": "المجسم المراد التقرير داخله",
   "— the whole model —": "— النموذج كله —",
-  "— no closed solid in the project —": "— لا مجسم مغلق في المشروع —",
+  "— no closed solid —": "— لا مجسم مغلق —",
   "Count": "العدّ",
   "How a block is counted inside": "كيف تُحتسب الكتلة في الداخل",
   "whole blocks by their centre": "كتل كاملة بمركزها",
@@ -16612,5 +16612,6 @@
   "Profiles down each hole": "مقاطع على طول كل ثقب",
   "Conductivity with depth": "الموصلية مع العمق",
   "A point survey to grid": "مسح نقطي للتشبيك",
-  "needs {str}": "يحتاج إلى {str}"
+  "needs {str}": "يحتاج إلى {str}",
+  "A row with no density at all is weighted by volume and has no tonnes.": "الصف الخالي من أي كثافة يُرجَّح بالحجم ولا أطنان له."
 }

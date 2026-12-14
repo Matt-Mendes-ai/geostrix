@@ -312,8 +312,15 @@ export function pointOnTrace(pts, md) {
 
 // TASKS.csv #411 — from / to / mid-point coordinates of a downhole interval, for exports that feed
 // estimation software (which needs XYZ, not just hole + depth). null when the hole has no trace.
+// TASKS.csv #4631 (audit GS-11) — a depth outside the trace (past the end of hole, beyond the 1 cm pointOnTrace allows) has no position in a
+// file: that point is null, with past: true and endMd, where the trace ends. pointOnTrace itself keeps holding the end point, for drawing.
 export function intervalXYZ(pts, from, to) {
   if (!pts || !pts.length) return null;
-  const a = pointOnTrace(pts, from), b = pointOnTrace(pts, to), m = pointOnTrace(pts, (from + to) / 2);
-  return a && b && m ? { from: a, to: b, mid: m } : null;
+  const endMd = pts[pts.length - 1].md;
+  const at = (md) => (md >= pts[0].md - 0.01 && md <= endMd + 0.01 ? pointOnTrace(pts, md) : null);
+  const p = { from: at(from), to: at(to), mid: at((from + to) / 2) };
+  return p.from && p.to && p.mid ? p : { ...p, past: true, endMd };
 }
+
+// what an export's xyz_note column says of a blank left by the above
+export const outsideTraceNote = (endMd) => `outside the hole's trace (0 to ${+endMd.toFixed(2)} m): no XYZ there`;

@@ -18,16 +18,22 @@ export function densityLookup(rows, range = DEFAULT_DENSITY_RANGE) {
     a.push({ from: f, to: t, v });
     n++;
   }
-  for (const a of byHole.values()) a.sort((x, y) => x.from - y.from || x.to - y.to);
+  // TASKS.csv #4630 (audit GS-03) — reach: the deepest end of any row up to each one. Overlapping rows are kept (Data QC warns about them), and a
+  // long interval can start any number of rows above the span: a scan back of 8 rows missed it behind 8 short ones.
+  for (const a of byHole.values()) {
+    a.sort((x, y) => x.from - y.from || x.to - y.to);
+    let reach = -Infinity;
+    for (const r of a) r.reach = reach = Math.max(reach, r.to);
+  }
   if (!n) return null;
   const EPS = 1e-6;
   const at = (hole, from, to) => {
     const a = byHole.get(hole);
     if (!a) return null;
-    let lo = 0, hi = a.length; // first row that may reach past `from`: rows are sorted by start, so scan back a little for a long row that started earlier
-    while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].from < from - EPS) lo = m + 1; else hi = m; }
+    let lo = 0, hi = a.length; // the first row that, or one before it, reaches past `from`: no earlier row can overlap the span
+    while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].reach <= from + EPS) lo = m + 1; else hi = m; }
     let w = 0, s = 0;
-    for (let i = Math.max(0, lo - 8); i < a.length && a[i].from < to - EPS; i++) {
+    for (let i = lo; i < a.length && a[i].from < to - EPS; i++) {
       const ov = Math.min(a[i].to, to) - Math.max(a[i].from, from);
       if (ov <= EPS) continue;
       w += ov; s += ov * a[i].v;

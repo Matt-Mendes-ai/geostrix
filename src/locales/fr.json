@@ -8759,7 +8759,7 @@
   "Inside the solid": "Dans le solide",
   "Solid to report inside": "Solide dans lequel rapporter",
   "— the whole model —": "— tout le modèle —",
-  "— no closed solid in the project —": "— aucun solide fermé dans le projet —",
+  "— no closed solid —": "— aucun solide fermé —",
   "Count": "Compter",
   "How a block is counted inside": "Comment un bloc est compté à l'intérieur",
   "whole blocks by their centre": "blocs entiers par leur centre",
@@ -16612,5 +16612,6 @@
   "Profiles down each hole": "Profils le long de chaque sondage",
   "Conductivity with depth": "Conductivité en profondeur",
   "A point survey to grid": "Un levé ponctuel à mailler",
-  "needs {str}": "il faut aussi {str}"
+  "needs {str}": "il faut aussi {str}",
+  "A row with no density at all is weighted by volume and has no tonnes.": "Une ligne sans aucune densité est pondérée par le volume et n'a pas de tonnes."
 }
