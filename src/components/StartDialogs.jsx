@@ -213,7 +213,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   const flow = [
     { key: "ground", label: tr("Ground"), skipped: ground === "skip" /* #4158 (10): Skip for now is not a tick */, primary: { label: noDrill ? tr("Next: your data") : tr("Next: your drilling"), onClick: next, attrs: { "data-start-next": "" } }, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
-          <DropArea busy={busy} accept=".tif,.tiff,.grd,.gxf,.ers,.csv,.txt,.xlsx,.xls,.zip,.gpkg,.shp" onFiles={onGroundFiles} picture="terrain"
+          <DropArea busy={busy} accept=".tif,.tiff,.grd,.gxf,.ers,.tfw,.tifw,.tiffw,.wld,.prj,.csv,.txt,.xlsx,.xls,.zip,.gpkg,.shp" onFiles={onGroundFiles} picture="terrain"
             label={tr("Drop your terrain (DEM) here.")} />
           {noteLine(note)}
           {picker && (

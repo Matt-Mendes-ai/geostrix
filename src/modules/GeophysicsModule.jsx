@@ -737,7 +737,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // "imported but won't display": an un-reprojected lon/lat DEM was landing at coordinates numerically
   // unrelated to (and roughly 500,000 units away from) the rest of a UTM-metres project.
   const importTerrain = async (fileList) => {
-    const files = Array.from(fileList || []).filter(Boolean);
+    const grid = (f) => /\.(tiff?|grd|gxf|ers)$/i.test(f.name);
+    const files = Array.from(fileList || []).filter(Boolean).sort((a, b) => grid(b) - grid(a)); // #4758 — not a .tfw first: files[0] names the DEM
     if (!files.length) return;
     setTerrainError(null);
     setTerrainBusy(true);
@@ -2342,8 +2343,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // the last — everything else keeps importing one file at a time as before.
         const demTifs = tifs.filter((tif) => /dem|dtm|dsm|srtm|elev|terrain|topo/i.test(tif.name)); // dtm / dsm: #1351 (a drone DTM)
         const drapeTifs = tifs.filter((tif) => !/dem|dtm|dsm|srtm|elev|terrain|topo/i.test(tif.name));
-        if (demTifs.length) importTerrain(demTifs);
         const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {}; // #2901
+        if (demTifs.length) importTerrain([...demTifs, ...demTifs.flatMap((f) => [sideOf(f).world, sideOf(f).prj].filter(Boolean))]); // #4758
         drapeTifs.forEach((tif) => importRaster(tif, sideOf(tif)));
         gxfs.forEach((gxf) => importRaster(gxf, sideOf(gxf)));
         if (plys.length) importBoundaries(plys);
@@ -3043,7 +3044,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         <input
           ref={terrainInput}
           type="file"
-          accept=".tif,.tiff,.grd,.gxf,.ers,.xml,.prj,.gi" /* grids: TASKS.csv #4151; .gi: #4277 */
+          accept=".tif,.tiff,.grd,.gxf,.ers,.tfw,.tifw,.tiffw,.wld,.xml,.prj,.gi" /* grids: TASKS.csv #4151; .gi: #4277; world files: #4758 */
           multiple
           style={{ display: "none" }}
           onChange={(e) => { const files = e.target.files; importTerrain(files); e.target.value = ""; }}

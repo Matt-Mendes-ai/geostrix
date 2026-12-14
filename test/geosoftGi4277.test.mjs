@@ -47,7 +47,7 @@ test("#4277 every raster door reads it and the pickers take .gi", () => {
   }
   assert.match(src("lib/raster.js"), /\(await sideFileCrs\(im\)\)\.sideCrs\?\.epsg/);
   assert.match(src("modules/RasterModule.jsx"), /accept="[^"]*\.prj,\.gi"/);
-  assert.match(src("modules/GeophysicsModule.jsx"), /accept="\.tif,\.tiff,\.grd,\.gxf,\.ers,\.xml,\.prj,\.gi"/);
+  assert.match(src("modules/GeophysicsModule.jsx"), /accept="\.tif,\.tiff,\.grd,\.gxf,\.ers,\.tfw,\.tifw,\.tiffw,\.wld,\.xml,\.prj,\.gi"/); // world files: #4758
 });
 
 // found live: once the .gi was read, a contractor's value grid was reprojected (WGS 84 / UTM 9N into NAD83(CSRS) / UTM 9N, 1.3 m) and kept only its

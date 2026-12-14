@@ -23,7 +23,7 @@ export function groundSplit(files) {
   const grids = all.filter((f) => groundFileKind(f.name) === "terrain");
   const side = (f) => grids.some((g) => {
     const n = low(f), gn = low(g), gs = stem(gn);
-    return n.startsWith(`${gn}.`) || (stem(n) === gs && /\.(prj|xml|gi|tfw|tifw|wld|aux)$/.test(n)) || (/\.ers$/.test(gn) && (n === gs || n === `${gs}.dat`));
+    return n.startsWith(`${gn}.`) || (stem(n) === gs && /\.(prj|xml|gi|tfw|tifw|tiffw|wld|aux)$/.test(n)) || (/\.ers$/.test(gn) && (n === gs || n === `${gs}.dat`));
   });
   const terrain = [...grids, ...all.filter((f) => !grids.includes(f) && side(f))]; // the grids first: the first one names the terrain
   return { terrain, rest: all.filter((f) => !terrain.includes(f)) };
