@@ -182,6 +182,21 @@ export function batchDiurnalPlan(fileNames, bases) {
   return { days: [...days.keys()].sort(), files, withoutBase: files.filter((f) => !f.bases), basesWithoutDay: (bases || []).filter((b) => !b.date).map((b) => b.name) };
 }
 
+// TASKS.csv #4936 (Codex audit 29, GS-288) — the column picker's diurnal step took every column ending in "_dc" for its own: applying a base
+// removed a file's own other_dc, and would have overwritten its rawmag_dc. The step's column is recorded (dcCol) and named to collide with
+// nothing; only that one is removed. p: the picker's pending ({ columns, rows, valueCol, dcCol?, diurnalNote? }); raw: the raw reading column.
+export function withoutDiurnalColumn(p, raw) {
+  if (!p.dcCol) return p;
+  const { dcCol, diurnalNote: _note, ...rest } = p;
+  return { ...rest, columns: p.columns.filter((c) => c !== dcCol), rows: p.rows.map((r) => { const { [dcCol]: _v, ...o } = r; return o; }), valueCol: p.valueCol === dcCol ? raw : p.valueCol };
+}
+export function withDiurnalColumn(p, raw, corrected, note) {
+  const s = withoutDiurnalColumn(p, raw);
+  let out = `${raw}_dc`;
+  for (let n = 2; s.columns.includes(out); n++) out = `${raw}_dc${n}`;
+  return { ...s, columns: [...s.columns, out], rows: s.rows.map((r, i) => ({ ...r, [out]: corrected[i] })), valueCol: out, dcCol: out, diurnalNote: note };
+}
+
 // One-line report for the import notice.
 export function diurnalSummaryText(res, roverCount) {
   const b = res.bases.map((x) => `${x.name || "base"} ${formatClock(x.start)}–${formatClock(x.end)}`).join(", ");

@@ -1995,7 +1995,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const skipped = (jobs ? cleanedRows.length * jobs.length : cleanedRows.length) - mapped.length - noFix; // #538; #2395: per channel survey
     if (jobs) reprojectNote += tr(" As {k} survey(s): {list}.", { k: jobs.length, list: jobs.map((j) => j.src).join(", ") }); // #2395 — the no-fix readings are reported separately; #1583: after the cleaning
     if (noFix) reprojectNote += tr(" Left out {noFix} reading(s) at X = 0, Y = 0 (no GPS fix).", { noFix });
-    const dcNote = /_dc$/.test(valueCol) && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610
+    const dcNote = valueCol === xyzPending.dcCol && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610; the step's own column, not any *_dc: #4936
     setXyzError({ info: true, text: tr("Imported {mapped} point(s) from \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}", { mapped: mapped.length.toLocaleString() /* #3815 (2) */, fileName, doorNote, zNote: zCol ? (isGpsAltitudeName(zCol) ? tr(" Elevation: {col} (GPS altitude, possibly above the ellipsoid).", { col: zCol }) : "") : tr(" No elevation: not drawn in 3D."), /* #4239 */ v: skipped ? tr(" (skipped {skipped} row(s) with {v} values in the chosen columns)", { skipped: skipped.toLocaleString() /* #4253 (2) */, v: xyzPending.source === "csv" ? (jobs?.some((j) => j.ratio) ? tr("blank, non-numeric or divide-by-zero") /* #4253 (1) */ : tr("blank or non-numeric")) : tr("no-data \"*\"") }) : "", reprojectNote, dcNote }) + cleaningNote(cleaned) /* #1583 */ });
     setXyzPending(null);
     if (xyzPending.source === "csv") setError(null);
