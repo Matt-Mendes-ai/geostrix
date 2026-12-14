@@ -88,16 +88,37 @@ export function pointTransform(fromEpsg, toEpsg) {
   const fromDef = getProj4DefSync(fromEpsg), toDef = getProj4DefSync(toEpsg);
   if (!fromDef || !toDef) return null;
   const c = converter(fromDef, toDef);
-  return (x, y) => c.forward([x, y]);
+  const f = (x, y) => c.forward([x, y]);
+  // TASKS.csv #4690 — which ends are longitude / latitude in degrees, for turnGridBearing's 10 m probe
+  const gs = isLongLat(fromDef), gt = isLongLat(toDef);
+  if (gs || gt) f.geographic = gs && gt ? "both" : gs ? "source" : "target";
+  return f;
+}
+const isLongLat = (def) => /\+proj=longlat\b/.test(def || "");
+// metres per degree of latitude and of longitude at latitude lat (degrees), on the WGS 84 / GRS80 ellipsoid (the two differ by 0.1 mm here)
+function metresPerDegree(lat) {
+  const p = lat * Math.PI / 180, e2 = 0.00669437999014, w = Math.sqrt(1 - e2 * Math.sin(p) ** 2);
+  return [6378137 * (1 - e2) / w ** 3 * Math.PI / 180, 6378137 / w * Math.cos(p) * Math.PI / 180];
 }
 // TASKS.csv #485 / #490 — a grid bearing (azimuth / dip direction, degrees from the SOURCE grid's north) at
 // source point (x, y), re-expressed against the target grid's north: rebuilt from two transformed points 10 m
 // apart, so it carries the full convergence difference (a few degrees between neighbouring UTM zones, ~0 for
 // a datum change inside one zone). T is a pointTransform(). Rounded to 0.01°; non-finite input is returned.
+// TASKS.csv #4690 (audit GS-63) — 10 m on the ground in a geographic CRS too: the step was 10 SOURCE units, 10 degrees from EPSG 4326 (an
+// east-facing collar at 60° N turned to 85.66° in UTM 10), and a geographic target's lon / lat differences are now measured in metres.
 export function turnGridBearing(T, x, y, a) {
   if (!T || !Number.isFinite(a) || !Number.isFinite(x) || !Number.isFinite(y)) return a;
-  const r = a * Math.PI / 180, [x0, y0] = T(x, y), [x1, y1] = T(x + 10 * Math.sin(r), y + 10 * Math.cos(r));
-  const out = ((Math.atan2(x1 - x0, y1 - y0) * 180 / Math.PI) % 360 + 360) % 360;
+  const g = T.geographic, r = a * Math.PI / 180;
+  let dx = 10 * Math.sin(r), dy = 10 * Math.cos(r);
+  if (g === "source" || g === "both") {
+    const [my, mx] = metresPerDegree(y);
+    if (!(mx > 1e-6)) return a; // a pole: no east
+    dx /= mx; dy /= my;
+  }
+  const [x0, y0] = T(x, y), [x1, y1] = T(x + dx, y + dy);
+  let ex = x1 - x0, ny = y1 - y0;
+  if (g === "target" || g === "both") { const [my, mx] = metresPerDegree(y0); ex *= mx; ny *= my; }
+  const out = ((Math.atan2(ex, ny) * 180 / Math.PI) % 360 + 360) % 360;
   // TASKS.csv #1470 (review #1352, Silvertip) — no rounding to 0.01 deg here (a NAD83 -> WGS 84 move turned 278.43353 into 278.43):
   // the bearing as given when grid north does not turn, else to 1e-6 deg (float noise of the 10 m step, far below any reading)
   if (Math.abs(bearingTurn(a, out)) < 1e-7) return a;

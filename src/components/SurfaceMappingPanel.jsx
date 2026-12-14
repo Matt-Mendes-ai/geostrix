@@ -51,9 +51,9 @@ import MoreFold from "./MoreFold.jsx";
 import StepPane, { requestStep } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } from "../lib/mapGraduated.js"; // TASKS.csv #1600
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
-import { tieOf, fileToLocal, bearingToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320
+import { tieOf, fileToLocal, fileBearingToLocal } from "../lib/localGridTie.js"; // TASKS.csv #2320; fileBearingToLocal: #4691
 import { structureIconSet, lineScaleOf } from "../lib/structureKmzIcons.js"; // TASKS.csv #3066 / #3068 — the USGS symbols replace #2681's strike icon (shared with the project KMZ)
-import { mineGridOf, mineSourceOf, isMineSource, mineChoiceToProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2684
+import { mineGridOf, mineSourceOf, isMineSource, mineChoiceToProject, mineSourceSentence, mineBearingToProject } from "../lib/mineGrid.js"; // mineBearingToProject: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2684
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2265
 import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { structureGroundCounts, surfaceFlatElevation, noTerrainGround } from "../lib/viewer/surfacePlacement.js"; import { terrainGroundAt } from "../lib/viewer/geomath.js"; import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #2485 (2); surfaceFlatElevation: #2753; noTerrainGround, mapLayerOnCollars: #3368
@@ -551,22 +551,24 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const gridTie = tieOf(project); // TASKS.csv #2320 — a local-grid project: a file with a CRS comes into the grid through its tie
     if (isMineSource(p.sourceEpsg)) { // TASKS.csv #2684 — 'Local mine grid (no CRS)': read on the grid, a grid bearing turned by the grid's rotation
       const ms = mineSourceOf(project), T = ms?.kind === "tie" ? mineChoiceToProject(ms, dst) : null;
-      const rot = ms?.mg?.tie?.rotationDeg || 0, turn = (d) => Math.round((((d - rot) % 360) + 360) % 360 * 100) / 100;
+      // #4691 — the tie's rotation, and the convergence between the tie's CRS and the project's at each point when they differ (rounded to 0.01° as before)
+      let firstTurn = null;
+      const turnAt = (x0, y0, d) => Math.round(mineBearingToProject(ms.mg, dst, x0, y0, d) * 100) / 100;
       if (T) out.rows.forEach((r) => {
-        const [x, y] = T(r.x, r.y);
+        const x0 = r.x, y0 = r.y, [x, y] = T(x0, y0);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         r.x = x; r.y = y;
-        if (north.ref === "grid" && Number.isFinite(r.dipDir)) { r.dipDir = turn(r.dipDir); if (Number.isFinite(r.strike)) r.strike = turn(r.strike); }
+        if (north.ref === "grid" && Number.isFinite(r.dipDir)) { const d = r.dipDir; r.dipDir = turnAt(x0, y0, d); if (firstTurn == null) firstTurn = bearingTurn(d, mineBearingToProject(ms.mg, dst, x0, y0, d)); if (Number.isFinite(r.strike)) r.strike = turnAt(x0, y0, r.strike); }
       });
       mineTurned = !!(T && north.ref === "grid");
-      crsNote = mineSourceSentence(ms, dst) + (T && north.ref === "grid" && rot ? " " + tr("Dip directions were turned from the mine grid's north to the project grid's ({deg}°).", { deg: (-rot).toFixed(2) }) : "");
+      crsNote = mineSourceSentence(ms, dst) + (T && north.ref === "grid" && firstTurn ? " " + tr("Dip directions were turned from the mine grid's north to the project grid's ({deg}°).", { deg: firstTurn.toFixed(2) }) : "");
     } else if (gridTie && src && src !== dst) {
       let n = 0;
       out.rows.forEach((r) => {
-        const t = fileToLocal(gridTie, r.x, r.y, src);
+        const x0 = r.x, y0 = r.y, t = fileToLocal(gridTie, x0, y0, src);
         if (!t) return;
         r.x = t.x; r.y = t.y; n++;
-        if (north.ref === "grid" && Number.isFinite(r.dipDir)) { r.dipDir = bearingToLocal(gridTie, r.dipDir); if (Number.isFinite(r.strike)) r.strike = bearingToLocal(gridTie, r.strike); }
+        if (north.ref === "grid" && Number.isFinite(r.dipDir)) { r.dipDir = fileBearingToLocal(gridTie, x0, y0, src, r.dipDir); if (Number.isFinite(r.strike)) r.strike = fileBearingToLocal(gridTie, x0, y0, src, r.strike); } // #4691: and the convergence to the tie's CRS
       });
       crsNote = " " + tr("{n} brought into the local grid through its tie to EPSG:{tie}.", { n, tie: gridTie.epsg });
     } else if (project?.crsSet === false && project?.localGrid) {

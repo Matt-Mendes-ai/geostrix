@@ -322,15 +322,20 @@ export function reprojectImageRGBA({ xmin, ymin, xmax, ymax, width, height, data
 
   const out = new Uint8ClampedArray(outW * outH * 4);
   const inv = converter(toDef, fromDef); // #416 — once, not per pixel
-  const row2src = rowInverse(inv, txmin, txmax, outW, (xmax - xmin) / Math.max(1, width - 1) / 8, (ymax - ymin) / Math.max(1, height - 1) / 8); // #450
+  // TASKS.csv #4735 (Codex GS-107) — an image's bounds are its pixels' outer EDGES (not the centres of its outer pixels, as for a value grid's
+  // nodes): each output pixel is sampled at its centre and takes the source pixel whose area holds it. The node convention here sampled the box's
+  // edges and dropped a sample a rounding error outside, so a 4 x 4 image kept 4 of 16 pixels, and a one-row image (height - 1 = 0) none.
+  const hx = (txmax - txmin) / (2 * outW), hy = (tymax - tymin) / (2 * outH), pw = (xmax - xmin) / width, ph = (ymax - ymin) / height;
+  const ex = edgeTol(xmin, xmax), ey = edgeTol(ymin, ymax);
+  const row2src = rowInverse(inv, txmin + hx, txmax - hx, outW, pw / 8, ph / 8); // #450
   for (let row = 0; row < outH; row++) {
-    const ty = tymax - (row / Math.max(1, outH - 1)) * (tymax - tymin); // row 0 = north, same top-down convention as raster.js
+    const ty = tymax - hy - row * 2 * hy; // row 0 = north, same top-down convention as raster.js
     const rowSrc = row2src(ty);
     for (let col = 0; col < outW; col++) {
       const sx = rowSrc.sx[col], sy = rowSrc.sy[col];
-      if (sx < xmin || sx > xmax || sy < ymin || sy > ymax) continue; // leaves alpha 0
-      const px = Math.min(width - 1, Math.max(0, Math.round(((sx - xmin) / (xmax - xmin)) * (width - 1))));
-      const py = Math.min(height - 1, Math.max(0, Math.round(((ymax - sy) / (ymax - ymin)) * (height - 1))));
+      if (!(sx >= xmin - ex && sx <= xmax + ex && sy >= ymin - ey && sy <= ymax + ey)) continue; // leaves alpha 0
+      const px = Math.min(width - 1, Math.max(0, Math.floor((sx - xmin) / pw)));
+      const py = Math.min(height - 1, Math.max(0, Math.floor((ymax - sy) / ph)));
       const si = (py * width + px) * 4, di = (row * outW + col) * 4;
       out[di] = data[si]; out[di + 1] = data[si + 1]; out[di + 2] = data[si + 2]; out[di + 3] = data[si + 3];
     }

@@ -24,11 +24,11 @@ import { terrainGroundAt } from "../../lib/viewer/geomath.js"; // #2169 — a co
 import { azimuthToGridOffset, wrap360, loadIgrf, detectAzimuthRef } from "../../lib/azimuthRef.js"; // loadIgrf: #552; detectAzimuthRef: #1647
 import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../../lib/coreOrientation.js";
 import { fitSimilarity, parseControlPoints, transformImportRows } from "../../lib/localGrid.js";
-import { tieOf, fileToLocal, bearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288
+import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
 import { depthUnitHint } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
-import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox } from "../../lib/mineGrid.js"; // TASKS.csv #2586; the mine-grid Source CRS: #2811
+import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox, mineBearingToProject, projectToMine } from "../../lib/mineGrid.js"; // mineBearingToProject, projectToMine: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2811
 import { dipConventionFields, upwardHoles } from "../../lib/dipSign.js"; // TASKS.csv #2886
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
 import { codeOverlap, otherCodeSystem } from "../../lib/codeOverlap.js"; // TASKS.csv #2893
@@ -514,16 +514,28 @@ export function makeImportPipeline(ctx, h) {
     // hole's collar (project CRS) is taken back into that CRS and the bearing is rebuilt in the project grid.
     function applyGridOf(rows, locate) {
       const projEpsg = (importStateRef.current.project || project)?.epsg;
+      const noCollarAzNote = (failed) => { const note = failed.size ? tr(" {size} hole(s) have no collar yet, so their azimuths were left as they are: {v}.", { size: failed.size, v: [...failed].slice(0, 6).join(", ") }) : ""; return note; }; // #4691: both paths (a notice)
       // TASKS.csv #2811 — 'Grid of' the local mine grid: a grid bearing is turned by the grid's rotation (as Surface Geology's structures, #2684); on
       // a project with no CRS its numbers are the project's own grid, nothing to turn; with no mine grid set up, left as they are and said
       if (target !== "collars" && isMineSource(azimuthGridEpsg)) {
         const ms = mineSourceOf(importStateRef.current.project || project);
         if (ms?.kind === "none") return { rows, note: tr(" Azimuths left as they are: the project has no mine grid to read them on (set one up under Maps > Project CRS).") };
         const rot = ms?.kind === "tie" ? Number(ms.mg?.tie?.rotationDeg) || 0 : 0;
-        if (!rot) return { rows, note: "" };
-        let fixed = 0;
-        const out = rows.map((r) => { if (!Number.isFinite(r.azimuth)) return r; fixed++; return { ...r, azimuth: wrap360(r.azimuth - rot) }; });
-        return { rows: out, note: fixed ? tr(" {fixed} azimuth(s) turned from the mine grid's north to the project grid ({deg}°).", { fixed, deg: (-rot).toFixed(2) }) : "" };
+        // TASKS.csv #4691 — the tie's CRS is not the project's (the project moved since): the convergence between the two at each hole too, through its collar
+        const mg = ms?.kind === "tie" ? ms.mg : null, zones = !!(mg && Number(projEpsg) && Number(mg.tie.epsg) && Number(projEpsg) !== Number(mg.tie.epsg));
+        if (!rot && !zones) return { rows, note: "" };
+        const toMine = zones ? projectToMine(mg, projEpsg) : null;
+        let fixed = 0, deg = -rot; const failed = new Set();
+        const out = rows.map((r) => {
+          if (!Number.isFinite(r.azimuth)) return r;
+          if (!zones) { fixed++; return { ...r, azimuth: wrap360(r.azimuth - rot) }; }
+          const loc = locate(r), [lx, ly] = loc && Number.isFinite(loc.x) && Number.isFinite(loc.y) ? toMine(loc.x, loc.y) : [NaN, NaN];
+          if (!Number.isFinite(lx) || !Number.isFinite(ly)) { failed.add(r.hole_id); return r; }
+          const a = mineBearingToProject(mg, projEpsg, lx, ly, r.azimuth);
+          if (!fixed) deg = bearingTurn(r.azimuth, a);
+          fixed++; return { ...r, azimuth: a };
+        });
+        return { rows: out, note: (fixed ? tr(" {fixed} azimuth(s) turned from the mine grid's north to the project grid ({deg}°).", { fixed, deg: deg.toFixed(2) }) : "") + noCollarAzNote(failed) };
       }
       if (target === "collars" || !azimuthGridEpsg || !projEpsg || Number(azimuthGridEpsg) === Number(projEpsg)) return { rows, note: "" };
       const fwd = pointTransform(azimuthGridEpsg, projEpsg), inv = pointTransform(projEpsg, azimuthGridEpsg);
@@ -539,7 +551,7 @@ export function makeImportPipeline(ctx, h) {
         return { ...r, azimuth: a };
       });
       const note = (fixed ? tr(" {fixed} azimuth(s) turned from the grid north of {v} to the project grid (up to {maxTurn}°).", { fixed, v: crsName(azimuthGridEpsg) || tr("EPSG:{azimuthGridEpsg}", { azimuthGridEpsg }), maxTurn: maxTurn.toFixed(2) }) : "")
-        + (failed.size ? tr(" {size} hole(s) have no collar yet, so their azimuths were left as they are: {v}.", { size: failed.size, v: [...failed].slice(0, 6).join(", ") }) : "");
+        + noCollarAzNote(failed);
       return { rows: out, note };
     }
     if (AZ_TARGETS.has(target) && azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(azimuthDate || "")) { // AZ_TARGETS: #2895 — a magnetic choice left from another kind does not block a log
@@ -689,10 +701,10 @@ export function makeImportPipeline(ctx, h) {
           const fromEpsg = Number(r._rowEpsg || srcEpsg) || null;
           if (!fromEpsg) { kept++; return; }
           if (!gridTie) { kept++; return; }
-          const p = fileToLocal(gridTie, r.x, r.y, fromEpsg);
+          const x0 = r.x, y0 = r.y, p = fileToLocal(gridTie, x0, y0, fromEpsg);
           if (!p) { failed++; return; }
           r.x = p.x; r.y = p.y; moved++;
-          if (Number.isFinite(r.azimuth) && (!azimuthRef || azimuthRef === "grid")) r.azimuth = bearingToLocal(gridTie, r.azimuth);
+          if (Number.isFinite(r.azimuth) && (!azimuthRef || azimuthRef === "grid")) r.azimuth = fileBearingToLocal(gridTie, x0, y0, fromEpsg, r.azimuth); // #4691: and the convergence to the tie's CRS
         });
         reprojectNote = gridTie
           ? " " + tr("On import: {moved} row(s) brought into the local grid through its tie to EPSG:{tie}{v}.", { moved, tie: gridTie.epsg, v: failed ? tr("; {failed} could not be placed and kept their numbers", { failed }) : "" })

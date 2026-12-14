@@ -50,7 +50,7 @@ test("only a local-grid project's own tie counts", () => {
 test("the import, the panel, the store and the status bar use it", () => {
   const u = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(u, /const gridTie = liveProject\?\.crsSet === false && liveProject\?\.localGrid \? tieOf\(liveProject\) : null;/);
-  assert.match(u, /const p = fileToLocal\(gridTie, r\.x, r\.y, fromEpsg\);/);
+  assert.match(u, /const x0 = r\.x, y0 = r\.y, p = fileToLocal\(gridTie, x0, y0, fromEpsg\);/); // #4691: the file's point kept for its bearings
   assert.match(u, /\} else if \(liveProject\?\.epsg && \(perRowEpsgCol/); // the placeholder is never the target on a local grid
   assert.match(readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8"), /const setLocalGridTie = useCallback/);
   assert.match(readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8"), /\{project\.crsSet === false && <React\.Suspense fallback=\{null\}><LocalGridPanel \/><\/React\.Suspense>\}/);

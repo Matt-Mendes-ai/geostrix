@@ -3,7 +3,7 @@
 // not be moved onto them. Here project.mineGrid = { name, tie } holds the same kind of tie (lib/localGridTie.js: mine grid -> tie.epsg,
 // a 2D similarity), beside the project's own CRS; project.localGrid keeps meaning "no CRS" (#2180). Pure: no UI.
 import { localToWorld, worldToLocal, tieInvertible } from "./localGridTie.js";
-import { reprojectXY } from "./reproject.js";
+import { reprojectXY, pointTransform, turnGridBearing, bearingTurn } from "./reproject.js"; // the bearing helpers: TASKS.csv #4691
 import { t as tr } from "./i18n.js"; // TASKS.csv #2684 — the mine-grid Source CRS notes
 
 // the project's mine grid, when it has a CRS and a tie
@@ -160,6 +160,17 @@ export function mineRowsToProject(rows, project) {
   return { rows: out, note: mineSourceSentence(s, project?.epsg) };
 }
 
+// TASKS.csv #4691 (audit GS-64) — a bearing from the mine grid's north at mine-grid (x, y) -> from the project grid's north there: the tie's rotation, and
+// when the project has since moved to another CRS than the tie's, the convergence between the two at that point too (positions go through both
+// steps, mineToProject; the bearing used to take the rotation only). Same CRS: the rotation alone, as before.
+export function mineBearingToProject(mg, projectEpsg, x, y, deg) {
+  if (!Number.isFinite(deg)) return deg;
+  const dst = Number(projectEpsg), te = Number(mg.tie.epsg), inTie = (((deg - (Number(mg.tie.rotationDeg) || 0)) % 360) + 360) % 360;
+  if (!dst || !te || dst === te) return inTie;
+  const w = localToWorld(mg.tie, x, y);
+  return turnGridBearing(pointTransform(te, dst), w.x, w.y, inTie);
+}
+
 // TASKS.csv #2811 — collars read on the mine grid (the 3D View import's Source CRS 'Local mine grid (no CRS)'): each row with no per-row EPSG of its
 // own (_rowEpsg, which still wins row by row) goes through the grid's tie into the project CRS, and a grid azimuth is turned by the grid's rotation
 // (counter-clockwise from the grid's x to the world's, so a bearing loses it), as Surface Geology's structures are (#2684). A project with no CRS
@@ -167,15 +178,18 @@ export function mineRowsToProject(rows, project) {
 // -> { moved, turned, note } (note: a sentence with a leading space)
 export function collarsOnMineGrid(rows, project, { gridAzimuths = true } = {}) {
   const ms = mineSourceOf(project), T = mineChoiceToProject(ms, project?.epsg);
-  const rot = ms?.kind === "tie" ? Number(ms.mg?.tie?.rotationDeg) || 0 : 0;
-  let moved = 0, turned = 0;
+  let moved = 0, turned = 0, firstTurn = 0;
   if (T) for (const r of rows || []) {
     if (r._rowEpsg) continue;
     const [x, y] = T(r.x, r.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (ms.kind === "tie" && gridAzimuths && Number.isFinite(r.azimuth)) { // #4691: the rotation, and the convergence when the tie's CRS is not the project's
+      const a = mineBearingToProject(ms.mg, project?.epsg, r.x, r.y, r.azimuth);
+      const d = bearingTurn(r.azimuth, a);
+      if (d) { if (!turned) firstTurn = d; r.azimuth = a; turned++; } // no turn: the number as given (360 stays 360)
+    }
     r.x = x; r.y = y; moved++;
-    if (rot && gridAzimuths && Number.isFinite(r.azimuth)) { r.azimuth = (((r.azimuth - rot) % 360) + 360) % 360; turned++; }
   }
-  const note = mineSourceSentence(ms, project?.epsg) + (turned ? " " + tr("{n} grid azimuth(s) turned from the mine grid's north to the project grid ({deg}°).", { n: turned, deg: (-rot).toFixed(2) }) : "");
+  const note = mineSourceSentence(ms, project?.epsg) + (turned ? " " + tr("{n} grid azimuth(s) turned from the mine grid's north to the project grid ({deg}°).", { n: turned, deg: firstTurn.toFixed(2) }) : "");
   return { moved, turned, note };
 }

@@ -25,6 +25,9 @@ import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 const DEG = 180 / Math.PI;
 const fin = Number.isFinite;
+// TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
+// endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
+const num = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
 
 // TASKS.csv #1470 — the original NAD83 (GRS80 with a zero shift) and WGS 84: proj4 moves nothing between them (0.1 mm in the review)
 const isWgs84 = (d) => /\+datum=WGS84\b/.test(d || "") || (/\+ellps=WGS84\b/.test(d || "") && !/\+towgs84=/.test(d || ""));
@@ -49,10 +52,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     return out;
   };
   // how far grid north turns at (x, y), whatever opts.rotateAzimuths says (for the voxel note)
-  const convergence = (x, y) => {
-    const [x0, y0] = T(x, y), [x1, y1] = T(x, y + 10);
-    return Math.abs(Math.atan2(x1 - x0, y1 - y0) * DEG);
-  };
+  const convergence = (x, y) => Math.abs(bearingTurn(0, turnGridBearing(T, x, y, 0))); // #4690: its 10 m probe (was 10 source units: degrees from EPSG 4326)
   const turn = bearingTurn;
   const f = {};
 
@@ -231,7 +231,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       return { ...m, cells, ...(params ? { params } : {}), ...(stationData ? { stationData } : {}) };
     });
     count("voxel models", f.voxelModels.length);
-    if (worst > 0.2) notes.push(tr("Voxel models: re-run an inversion in the new CRS if the orientation matters. Cell centres moved exactly, but the cells keep the grid axes, so blocks are turned {worst}° against the ground (grid north differs between the two CRSs).", { worst: worst.toFixed(2) }));
+    if (worst > 0.2) notes.push(tr("Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.", { worst: worst.toFixed(2) }));
   }
 
   // ---- terrain (node grid) and raster value grids ----
@@ -240,9 +240,21 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     const src = Float32Array.from(t.elevations);
     const mask = t.noDataMask ? maskBits(t.noDataMask, src.length) : null;
     if (mask) for (let i = 0; i < src.length; i++) if (mask[i]) src[i] = NaN; // filled cells are not data
-    const rp = reprojectGrid({ xmin, ymin, xmax, ymax, gridW: t.gridW, gridH: t.gridH, band: src }, fromDef, toDef, t.gridW, t.gridH, { nanAware: true }); // #2983 — no erosion of the ground
+    const warp = (w, h) => reprojectGrid({ xmin, ymin, xmax, ymax, gridW: t.gridW, gridH: t.gridH, band: src }, fromDef, toDef, w, h, { nanAware: true }); // #2983 — no erosion of the ground
+    // TASKS.csv #4693 (Codex GS-66) — the same node count over the target box: for a small grid the box's turned corners fall outside the source, so a
+    // 2 x 2 terrain lost every node (3 x 3 kept one). Under half the source's share of ground: warped again on a grid 2, 4, 8, 16 times denser (up to
+    // 4,096 nodes or 4 times the source), the best kept; no ground at all refuses the move; a loss that remains is said.
+    const share = (e) => { let k = 0; for (const v of e) if (Number.isFinite(v)) k++; return k / Math.max(1, e.length); };
+    const want = share(src) / 2;
+    let rp = warp(t.gridW, t.gridH), got = share(rp.elevations);
+    for (let k = 2; want > 0 && got < want && k <= 16 && t.gridW * k * t.gridH * k <= Math.max(4096, 4 * src.length); k *= 2) {
+      const d = warp(t.gridW * k, t.gridH * k), g = share(d.elevations);
+      if (g > got) { rp = d; got = g; }
+    }
+    if (want > 0 && !got) throw new Error(tr("Not moved: the terrain would be empty in EPSG:{toEpsg}.", { toEpsg }));
+    if (got < want) notes.push(tr("Terrain: {pct}% kept; reload it in the new CRS.", { pct: Math.round(got * 100) }));
     const fill = fillNoData(rp.elevations);
-    f.terrain = { ...t, bbox: rp.bbox, elevations: fill.elevations, noDataMask: fill.noDataMask };
+    f.terrain = { ...t, gridW: rp.gridW, gridH: rp.gridH, bbox: rp.bbox, elevations: fill.elevations, noDataMask: fill.noDataMask };
     count("terrain", 1);
   }
   if (live.rasters?.some((r) => r.grid)) {
@@ -270,18 +282,18 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const cxy = cs.length ? [cs.reduce((a, c) => a + c.x, 0) / cs.length, cs.reduce((a, c) => a + c.y, 0) / cs.length] : null;
   if (live.structuralTrends?.trends?.length) {
     if (cxy) {
-      f.structuralTrends = { ...live.structuralTrends, trends: live.structuralTrends.trends.map((t) => (fin(Number(t.dipAzimuth)) ? { ...t, dipAzimuth: az(cxy[0], cxy[1], Number(t.dipAzimuth)) } : t)) };
+      f.structuralTrends = { ...live.structuralTrends, trends: live.structuralTrends.trends.map((t) => (fin(num(t.dipAzimuth)) ? { ...t, dipAzimuth: az(cxy[0], cxy[1], num(t.dipAzimuth)) } : t)) };
       count("structural trends", f.structuralTrends.trends.length);
     } else notes.push(tr("Structural trends were not turned (no collars to tell where grid north changes); check their dip azimuths."));
   }
   if (live.fieldStructuralRefs?.length && cxy) {
-    f.fieldStructuralRefs = live.fieldStructuralRefs.map((r) => (fin(Number(r.dipDirDeg)) ? { ...r, dipDirDeg: az(cxy[0], cxy[1], Number(r.dipDirDeg)) } : r));
+    f.fieldStructuralRefs = live.fieldStructuralRefs.map((r) => (fin(num(r.dipDirDeg)) ? { ...r, dipDirDeg: az(cxy[0], cxy[1], num(r.dipDirDeg)) } : r));
   }
   if (live.dcipLines?.length) {
     const s2 = (v) => String(+v.toFixed(2));
     const pair = (o, kx, ky) => {
-      const x = Number(o[kx]), y = Number(o[ky]);
-      if (o[kx] === "" || o[ky] === "" || !fin(x) || !fin(y)) return {};
+      const x = num(o[kx]), y = num(o[ky]);
+      if (!fin(x) || !fin(y)) return {};
       const [nx, ny] = xy(x, y);
       return typeof o[kx] === "string" ? { [kx]: s2(nx), [ky]: s2(ny) } : { [kx]: nx, [ky]: ny };
     };
@@ -318,7 +330,11 @@ export function reprojectValueGrid(g, fromDef, toDef) {
   const [bx0, by0, bx1, by1] = rp.bbox;
   let valid = 0;
   for (const v of rp.elevations) if (fin(v)) valid++;
-  return { ...g, x0: bx0, yTop: by1, dx: (bx1 - bx0) / Math.max(1, g.nx - 1), dy: (by1 - by0) / Math.max(1, g.ny - 1), values: f32ToB64(rp.elevations), valid };
+  // TASKS.csv #4737 (Codex GS-109) — a block-mean grid's per-cell highest / lowest values (#2831) belong to the old cells: kept, a resampled mean
+  // fell outside its own limits (6.68 with min = max = 7). Dropped; the source range and the averaging factor still describe the file.
+  const kept = { ...g };
+  delete kept.maxValues; delete kept.minValues;
+  return { ...kept, x0: bx0, yTop: by1, dx: (bx1 - bx0) / Math.max(1, g.nx - 1), dy: (by1 - by0) / Math.max(1, g.ny - 1), values: f32ToB64(rp.elevations), valid };
 }
 
 function maskBits(b64, n) {

@@ -5,7 +5,7 @@
 //   world = [a -b; b a] * local + [tx, ty]   (a = s cos t, b = s sin t, t counter-clockwise from local x to world x)
 import { fitSimilarity, parseControlPoints, applySimilarity, MIN_TIE_SCALE, tieInvertible } from "./localGrid.js";
 export { tieInvertible, singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — there, so the store reads them without the reprojection code
-import { reprojectXY } from "./reproject.js";
+import { reprojectXY, pointTransform, turnGridBearing } from "./reproject.js"; // the bearing helpers: TASKS.csv #4691
 
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
 // -> a tie { epsg, mode: "points", controlText, a, b, tx, ty, scale, rotationDeg, rmsM, n, residuals } (throws as fitSimilarity does)
@@ -39,3 +39,11 @@ export function fileToLocal(tie, x, y, srcEpsg) {
 }
 // a bearing measured from the tie CRS's grid north -> from the local grid's north (#490: local -> world lowers it by the rotation)
 export const bearingToLocal = (tie, deg) => (((deg + tie.rotationDeg) % 360) + 360) % 360;
+// TASKS.csv #4691 (audit GS-64) — a grid bearing at a file's point (x, y in srcEpsg) -> from the local grid's north: when the file is in another CRS than
+// the tie's, first the convergence between the two grids at that point (as its position is reprojected), then the tie's rotation. bearingToLocal
+// alone is right only for a file in the tie's CRS (a UTM 11 file on a grid tied in UTM 10 was 4.92° off at the audit's point).
+export function fileBearingToLocal(tie, x, y, srcEpsg, deg) {
+  if (!Number.isFinite(deg)) return deg;
+  const s = Number(srcEpsg), te = Number(tie.epsg);
+  return bearingToLocal(tie, s && te && s !== te ? turnGridBearing(pointTransform(s, te), x, y, deg) : deg);
+}
