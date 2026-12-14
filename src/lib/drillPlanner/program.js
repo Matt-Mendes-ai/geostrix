@@ -188,6 +188,9 @@ export function selectProgram(model0, candidates, rules, opts = {}) {
     }
     if (!best) break;
     if (best.s.stale) { score(best.c); continue; }
+    // #4907 (GS-259): the spacing is geometry, not prediction. Only candidates within the variogram range of a pick were marked for another look,
+    // so with a wider spacing a near twin was still taken: every one is judged against the holes chosen so far before it is accepted
+    if (twin(best.c)) { counts.twins++; state.set(best.c.id, { skip: "twin" }); continue; }
     const { c, s, k } = best;
     s.taken = true;
     cumCost += k.cost; cumMetres += c.length;
