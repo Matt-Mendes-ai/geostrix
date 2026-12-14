@@ -7,7 +7,7 @@ const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8"
 
 test("the plan switches its terrain and rasters off from the plan itself, and honours the terrain's eye", () => {
   const p = read("components/MapsPlanView.jsx");
-  assert.match(p, /if \(hill && terrain\.visible !== false\) drawAt\(hill, terrain\.bbox, 0\.9\);/);
+  assert.match(p, /if \(hill && terrain\.visible !== false\) drawAt\(hill, pixelAreaBbox\(terrain\.bbox, terrain\.gridW, terrain\.gridH\), 0\.9\);/); // the box: #4739
   assert.match(p, /updateTerrain\(\{ visible: e\.target\.checked \}\)/);
   assert.match(p, /updateRaster\(r\.id, \{ visible: e\.target\.checked \}\)/);
   assert.match(p, /tr\("Layers on the plan"\)/);

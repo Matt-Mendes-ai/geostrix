@@ -36,10 +36,45 @@ function ringsOf(polylines) {
     }
     rings.push({ pts, x0, y0, x1, y1, area: Math.abs(a / 2), depth: 0 });
   }
-  const box = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
-  rings.forEach((r) => { const { x, y } = r.pts[0]; r.depth = rings.filter((o) => o !== r && o.area > r.area && box(o, x, y) && pointInPolygon(x, y, o.pts)).length; });
+  // TASKS.csv #4733 — nested only when the WHOLE ring is inside the other (its box inside the other's, no vertex outside, no edge crossing):
+  // the first vertex alone made a part overlapping a larger one a hole whenever it started inside, so the start vertex decided the shape
+  const boxIn = (r, o) => r.x0 >= o.x0 && r.x1 <= o.x1 && r.y0 >= o.y0 && r.y1 <= o.y1;
+  rings.forEach((r) => { r.depth = rings.filter((o) => o !== r && o.area > r.area && boxIn(r, o) && ringInside(r.pts, o.pts)).length; });
   ringCache.set(polylines, rings);
   return rings;
+}
+// #4733 — is ring `r` inside ring `o` (touching its edge allowed)? Every vertex inside or on o, at least one strictly inside or an edge's
+// midpoint inside, and no edge of r properly crossing an edge of o (a concave o: all of r's corners inside, an edge spanning a notch)
+function onSegment(px, py, ax, ay, bx, by) {
+  const cr = (bx - ax) * (py - ay) - (by - ay) * (px - ax), len2 = (bx - ax) ** 2 + (by - ay) ** 2;
+  if (!len2) return px === ax && py === ay; // a repeated closing vertex: a point, not a line
+  if (cr * cr > 1e-18 * len2 * len2) return false;
+  const d = (px - ax) * (bx - ax) + (py - ay) * (by - ay);
+  return d >= 0 && d <= len2;
+}
+function onRing(px, py, o) { for (let i = 0, j = o.length - 1; i < o.length; j = i++) if (onSegment(px, py, o[j].x, o[j].y, o[i].x, o[i].y)) return true; return false; }
+function properCross(a, b, c, d) {
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+}
+export function ringInside(r, o) {
+  let strictly = false;
+  for (const p of r) {
+    if (onRing(p.x, p.y, o)) continue;
+    if (!pointInPolygon(p.x, p.y, o)) return false;
+    strictly = true;
+  }
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const a = r[j], b = r[i], ex0 = Math.min(a.x, b.x), ex1 = Math.max(a.x, b.x), ey0 = Math.min(a.y, b.y), ey1 = Math.max(a.y, b.y);
+    for (let k = 0, m = o.length - 1; k < o.length; m = k++) {
+      const c = o[m], d = o[k];
+      if (Math.max(c.x, d.x) < ex0 || Math.min(c.x, d.x) > ex1 || Math.max(c.y, d.y) < ey0 || Math.min(c.y, d.y) > ey1) continue;
+      if (properCross(a, b, c, d)) return false;
+    }
+    // a ring whose corners all lie on o's edge: its edges' midpoints say whether it runs inside
+    if (!strictly) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if (!onRing(mx, my, o)) { if (!pointInPolygon(mx, my, o)) return false; strictly = true; } }
+  }
+  return strictly;
 }
 export function pointInBoundary(x, y, polylines) {
   if (!polylines?.length) return false;

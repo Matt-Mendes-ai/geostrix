@@ -75,7 +75,6 @@ import { withFilteredLogs } from "../lib/logFilter.js"; // TASKS.csv #3241 (not 
 const SurfaceGeologyProjection = lazyModal(() => import("../components/SurfaceGeologyProjection.jsx")); // TASKS.csv #476 // TASKS.csv #318
 import { spreadColor, SPREAD_NOT_REPRODUCED } from "../lib/spreadColor.js"; // TASKS.csv #52 (a), #1290
 import { supportShadeFactors } from "../lib/explicitSupport.js"; // TASKS.csv #977
-import { pointInBoundary } from "../lib/pointInPolygon.js"; // TASKS.csv #903 — not geoprocessing.js, which loads d3-delaunay
 import { buildPickIndex, queryPickIndex } from "../lib/pickIndex.js"; // TASKS.csv #304 — object-level BVH for hover/click picking
 import { useMenuKeys } from "../lib/useMenuKeys.js"; // TASKS.csv #730
 import { layerStamp, isStaleStamp } from "../lib/layerStamp.js"; // TASKS.csv #2388
@@ -3304,7 +3303,7 @@ ${describeTrend(t)}` };
     const m = surfaceWorldMesh(s.id);
     if (!b || !m) return;
     try {
-      const { clipSurfaceToArea } = await import("../lib/clipMesh.js");
+      const [{ clipSurfaceToArea }, { pointInBoundary }] = await Promise.all([import("../lib/clipMesh.js"), import("../lib/pointInPolygon.js")]); // #4733: on use
       const r = clipSurfaceToArea(m.positions, m.indices, (x, y) => pointInBoundary(x, y, b.polylines));
       if (!r.indices.length) { setNotices((p) => [...p, notice("\"{name}\" has no part inside \"{b}\": nothing to keep.", { name: s.name, b: b.name })]); return; }
       const o = originRef.current, scene = new Float32Array(r.positions.length);
@@ -5095,9 +5094,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #124 — select the collars within a boundary polygon, reusing visibleHoles / toggleHole (the attribute half is the SQL panel, #50).
   const [selectByLocationBoundaryId, setSelectByLocationBoundaryId] = useState("");
   const [selectByLocationPart, setSelectByLocationPart] = useState(""); // TASKS.csv #3234 — one named part ("" = every part)
-  const selectByLocation = (mode) => {
+  const selectByLocation = async (mode) => {
     const boundary = boundaryPart(boundaries.find((b) => b.id === selectByLocationBoundaryId), selectByLocationPart); // #3234
     if (!boundary) return;
+    const { pointInBoundary } = await import("../lib/pointInPolygon.js"); // TASKS.csv #4733 — on use: its ring nesting grew, and startup is at its budget
     const inside = new Set(collars.filter((c) => pointInBoundary(c.x, c.y, boundary.polylines)).map((c) => c.hole_id));
     if (mode === "isolate") {
       setVisibleHoles(Object.fromEntries(collars.map((c) => [c.hole_id, inside.has(c.hole_id)])));

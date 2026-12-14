@@ -56,9 +56,10 @@ export function boundaryAreaHectares(polylines) {
   }
   let m2 = 0;
   rings.forEach((r, i) => {
-    const { x, y } = r.pts[0];
+    // TASKS.csv #4733 — nested only when the whole ring is inside (pointInPolygon.js ringInside), not its first vertex: a part overlapping a
+    // larger one was taken away whenever it started inside
     let depth = 0;
-    rings.forEach((o, k) => { if (k !== i && o.area > r.area && x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && pointInPolygon(x, y, o.pts)) depth++; });
+    rings.forEach((o, k) => { if (k !== i && o.area > r.area && r.x0 >= o.x0 && r.x1 <= o.x1 && r.y0 >= o.y0 && r.y1 <= o.y1 && ringInside(r.pts, o.pts)) depth++; });
     m2 += depth % 2 ? -r.area : r.area;
   });
   const ha = Math.max(0, m2) / 10000;
@@ -69,7 +70,7 @@ export function boundaryAreaHectares(polylines) {
 // pointInPolygon / pointInBoundary live in pointInPolygon.js (TASKS.csv #903: the 3D View needs them at startup,
 // and this module's d3-delaunay import should not come along); re-exported here for the existing callers.
 export { pointInPolygon, pointInBoundary } from "./pointInPolygon.js";
-import { pointInPolygon } from "./pointInPolygon.js";
+import { ringInside } from "./pointInPolygon.js"; // TASKS.csv #4733
 
 // Padded bounding box: geoprocessing.js's own helper rather than reusing a raster/section bbox
 // helper, since those pad in pixel/SVG space — this pads in world units, sized relative to point
