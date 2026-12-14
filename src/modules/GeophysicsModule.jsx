@@ -1828,6 +1828,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           const dayBases = day ? bases.filter((b) => b.date === day) : [];
           // #4930 — on the column this file is read on: a file read on its own non-magnetic column (#3319) is imported as read
           const dc = correctBatchRows(cleaned.rows, { vCol, timeCol, columns, dayBases, roverUtcOffsetH: hdr.utcOffsetH, hints: dcHints }); // roverUtcOffsetH: #4929
+          if (dc.why === "noCover") throw new Error(tr("no reading")); // #4939 — none in its base's recording: a problem by name, not a corrected file
           if (dc.res) {
             cleaned.rows = dc.rows;
             dcFiles++; dcUsed += dc.res.used; dcLeft += dc.res.outside + dc.res.gaps + dc.res.noTime;
