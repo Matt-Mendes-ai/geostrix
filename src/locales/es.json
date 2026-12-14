@@ -16655,5 +16655,6 @@
   "\"{projectName}\" was restored into a new tab.": "\"{projectName}\" se restauró en una pestaña nueva.",
   "Unreadable tab: {error}": "Pestaña ilegible: {error}",
   "No volume (no inside)": "Sin volumen (sin interior)",
-  "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido."
+  "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido.",
+  "Cannot read these pictures: {list}. Export without them?": "No se pueden leer estas imágenes: {list}. ¿Exportar sin ellas?"
 }

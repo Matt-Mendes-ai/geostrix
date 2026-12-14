@@ -113,7 +113,7 @@ const SCALE_PRESETS = [500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20
 // the two can never quietly disagree about what a metre is.
 
 // TASKS.csv #923 — the seq of the last print request carried out; module scope, so it outlives a remount
-import { printPassItems, pagesWithPrintSrcs, PAGE_DPI, exportPageSet } from "../lib/layoutPrintPass.js"; // TASKS.csv #2303; exportPageSet: #4769
+import { printPassItems, pagesWithPrintSrcs, decodePrintImages, PAGE_DPI, exportPageSet } from "../lib/layoutPrintPass.js"; // TASKS.csv #2303; exportPageSet: #4769
 import MapRedrawControl from "../components/MapRedrawControl.jsx"; // TASKS.csv #3491
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
@@ -311,8 +311,15 @@ export default function LayoutModule() {
     (async () => {
       try {
         if (printing.kind !== "png") setExportNote({ text: tr("Preparing the PDF: {n} page(s)…", { n: layoutPages.length }), error: false }); // TASKS.csv #3875 - the pictures are decoded and the pages printed before the file dialog: say so
-        const imgs = [...(printRootRef.current?.querySelectorAll("img") || [])];
-        await Promise.all(imgs.map((im) => im.decode().catch(() => null)));
+        // TASKS.csv #4766 — a picture that cannot be read is named and asked about before either kind of file is made
+        const { missing, fromPage } = await decodePrintImages(printRootRef.current, exportPageSet(layoutPages, activeLayoutPageId, printing.kind));
+        if (cancelled) return;
+        if (missing.length) {
+          const what = (el) => `${tr(ELEMENT_KIND_NAMES[elementKind(el)] || "Element")}${elementCaption(el) ? ` "${elementCaption(el)}"` : ""}`;
+          const list = missing.map(({ page, el }) => tr("on {page}: {list}", { page: page?.name, list: what(el) })).join("; ");
+          if (!(await askConfirm(tr("Cannot read these pictures: {list}. Export without them?", { list })))) { setExportNote(null); return; }
+        }
+        const done = { ...printing, printFailed: (printing.printFailed || 0) + fromPage };
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (cancelled) return;
         const base = String(project?.name || "layout").replace(/[^\w.-]+/g, "_");
@@ -331,13 +338,13 @@ export default function LayoutModule() {
           const png = await canvasPngBytes(canvas); // #1040 — an A3 page at 300 dpi is ~17 Mpx
           const name = `${base}_p${pageNo}_${dpi}dpi.png`;
           const res = await saveFile({ quiet: "success", suggestedName: name, filters: [{ name: "PNG", extensions: ["png"] }], content: png });
-          if (res?.ok) setExportNote({ text: tr("Exported page {n} as a {w} × {h} px PNG ({dpi} dpi) to {path}.", { n: pageNo, w: canvas.width, h: canvas.height, dpi, path: res.filePath || name }) + printFailedText(printing), error: false });
+          if (res?.ok) setExportNote({ text: tr("Exported page {n} as a {w} × {h} px PNG ({dpi} dpi) to {path}.", { n: pageNo, w: canvas.width, h: canvas.height, dpi, path: res.filePath || name }) + printFailedText(done), error: false });
           return;
         }
         const name = `${base}.pdf`;
         const oldTitle = document.title; document.title = documentTitle(layoutPages, project); // #3612 (1) — the PDF's document title
         let res; try { res = await savePDF(name, { ...pdfOptions(layoutPages[0]?.format), preferCSSPageSize: true }); } finally { document.title = oldTitle; }
-        if (res?.ok) setExportNote({ text: tr("Exported {n} page(s) to {path}.", { n: layoutPages.length, path: res.filePath || name }) + printFailedText(printing), error: false });
+        if (res?.ok) setExportNote({ text: tr("Exported {n} page(s) to {path}.", { n: layoutPages.length, path: res.filePath || name }) + printFailedText(done), error: false });
       } catch (e) { setExportNote({ text: e.message || String(e), error: true }); }
       finally { if (!cancelled) { setPrinting(null); setPrintSrcs({}); /* #2303 — the print images are for this export only */ } }
     })();

@@ -25,7 +25,8 @@ test("wiring: a depth picture added to Layout goes through patternsAsVectors; th
   const s = read("../src/modules/LayoutModule.jsx");
   assert.match(s, /src: img\.depthHeightAtCaptureM > 0 \? patternsAsVectors\(img\.src, img\.naturalH\)/);
   assert.match(s, /if \(printing\.kind !== "png"\) setExportNote\(\{ text: tr\("Preparing the PDF: \{n\} page\(s\)…", \{ n: layoutPages\.length \}\)/);
-  assert.ok(s.indexOf('"Preparing the PDF: {n} page(s)…"') < s.indexOf('await Promise.all(imgs.map((im) => im.decode()'), "said before the pictures are decoded");
+  const decoded = s.indexOf("await decodePrintImages("); // #4766
+  assert.ok(decoded > 0 && s.indexOf('"Preparing the PDF: {n} page(s)…"') < decoded, "said before the pictures are decoded");
 });
 
 test("a filled text draws as tall as its wrapped lines; one that stores a height, or is not a text, has none to add", () => {
