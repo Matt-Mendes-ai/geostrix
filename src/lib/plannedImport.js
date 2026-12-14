@@ -76,3 +76,12 @@ export function plannedHolesFromRows(rows, headers, { fallback = null, groundAt 
   holes.forEach((h) => { delete h.line; });
   return { holes, skipped, cols, missing, allDipsPositive: holes.length > 0 && holes.every((h) => h.dip > 0), onlyNonGridAzimuth, verticalBlankAz, usedFallback, noOrientation, zFromGround, lonePositive };
 }
+
+// TASKS.csv #4903 (Codex audit 27, GS-255) — bearings measured from `ref` (the file's, or the form's) to grid, once, at each hole's own collar, kept
+// beside them as entered. offsetAt(x, y) -> { offset }
+export function holesToGrid(holes, ref, date, offsetAt) {
+  const out = holes.map((h) => {
+    try { const o = offsetAt(Number(h.x), Number(h.y)); return { ...h, azimuthEntered: { value: h.azimuth, ref, date }, azimuth: Math.round(((((h.azimuth + o.offset) % 360) + 360) % 360) * 100) / 100 }; } catch { return h; }
+  });
+  return { holes: out };
+}

@@ -29,7 +29,7 @@ import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 �
 import MoreFold from "./MoreFold.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { requestStep } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
-import { plannedHolesFromRows } from "../lib/plannedImport.js"; // TASKS.csv #2651
+import { plannedHolesFromRows, holesToGrid } from "../lib/plannedImport.js"; // TASKS.csv #2651
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2702
 import { parseTableText } from "../lib/tabular.js"; // TASKS.csv #2651
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js";
@@ -136,9 +136,9 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       const groundForZ = ground && !underground ? groundFill : null; // #3335 — the collar ground as judged (NaN too far: the row is skipped)
       let r = plannedHolesFromRows(rows, headers, { groundAt: groundForZ });
       // TASKS.csv #2963 — no azimuth or dip column (a vertical program is a list of E, N and depth): the form's Az / Dip for every row, asked
-      // first, never assumed. The form's azimuth goes to grid as the form's own (a true / magnetic one needs its offset, else only a vertical dip)
+      // first, never assumed. The form's azimuth is taken as typed: converted below, at each hole's collar, like the file's would be (#4903)
       if (r.noOrientation && r.missing.join(",") === "azimuth,dip") {
-        const d = Number(draft.dip), az = Number.isFinite(Number(draft.azimuth)) ? (azOffset ? wrap360(Number(draft.azimuth) + azOffset.offset) : Math.abs(Math.abs(d) - 90) < 1e-9 ? 0 : NaN) : NaN;
+        const d = Number(draft.dip), az = Number.isFinite(Number(draft.azimuth)) ? wrap360(Number(draft.azimuth)) : NaN;
         if (Number.isFinite(az) && Number.isFinite(d) && await askConfirm(tr("{f} has no azimuth or dip column. Add every hole at the form's Az {a}° / Dip {d}°?", { f: file.name, a: Math.round(az * 10) / 10, d }))) r = plannedHolesFromRows(rows, headers, { fallback: { azimuth: az, dip: d }, groundAt: groundForZ });
       }
       if (r.missing.length) { setImportMsg({ warn: true, text: r.onlyNonGridAzimuth && r.missing.join(",") === "azimuth" ? tr("{f} has {col} but no grid azimuth column (azimuth, azimuth_grid, az): a true or magnetic bearing is not converted on import. Nothing was added.", { f: file.name, col: r.onlyNonGridAzimuth }) : tr("{f} lacks the column(s) {cols} (E / N / Elev, azimuth, dip, length are needed). Nothing was added.", { f: file.name, cols: r.missing.join(", ") }) }); return; }
@@ -149,12 +149,12 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       // true or magnetic north the sheet is asked about, and each hole converted at its own collar (kept beside it, as a typed one is); with grid north the notice says how they were read
       let northNote = "";
       if (holes.length && azRef !== "grid") {
-        if (await askConfirm(tr("Are the azimuths in {f} measured from {ref} (the form's 'Azimuth from')? OK converts each to grid at its own collar; Cancel reads them as grid north.", { f: file.name, ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }))) {
+        if (r.usedFallback || await askConfirm(tr("Are the azimuths in {f} measured from {ref} (the form's 'Azimuth from')? OK converts each to grid at its own collar; Cancel reads them as grid north.", { f: file.name, ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }))) {
           if (azRef === "magnetic") await loadIgrf();
-          holes = holes.map((h) => { try { const o = azimuthToGridOffset(azRef, Number(h.x), Number(h.y), epsg, today); return { ...h, azimuthEntered: { value: h.azimuth, ref: azRef, date: today }, azimuth: Math.round(wrap360(h.azimuth + o.offset) * 100) / 100 }; } catch { return h; } });
+          ({ holes } = holesToGrid(holes, azRef, today, (x, y) => azimuthToGridOffset(azRef, x, y, epsg, today)));
           northNote = " " + tr("Azimuths read as {ref} and converted to grid at each collar.", { ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") });
         } else northNote = " " + tr("Azimuths read as grid north.");
-      } else if (holes.length) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");
+      } else if (holes.length && !r.usedFallback) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");
       const groundWords = groundAt ? "the terrain under the hole" : "the ground interpolated between the nearest collars (no terrain)"; // the pattern's words
       holes.forEach((h) => { const { zFromGround, zSourceFile, ...rest } = h; onAdd({ ...rest, zSource: zFromGround ? `${groundAt ? groundWords : collarFillSource(fillAt(h.x, h.y))} (Elev blank in ${file.name})` : zSourceFile ? `${zSourceFile} (as written in ${file.name})` /* #3612 (6) — the note of the sheet this came from is kept */ : `imported from ${file.name}` }); }); // #3335 — the collar ground's distance and range
       // TASKS.csv #4265 — a row left out because no collar is near enough to offer its Elev is not "a missing or bad value": said as what it is
