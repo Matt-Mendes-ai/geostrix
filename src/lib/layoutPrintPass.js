@@ -5,20 +5,38 @@
 import { metresPerPagePx } from "./layoutGeometry.js";
 import { printKey } from "./captureScale.js";
 export const PRINT_DPI = 300, PAGE_DPI = 200;
+// TASKS.csv #4761 — the projection of the picture the frame shows: el.trueScale may carry a choice still waiting on its capture
+const capturedProjection = (el) => !!(el.capturedTrueScale ?? el.trueScale);
 export function printPassItems(pages) {
   const items = [];
   for (const pg of pages || []) for (const el of pg.elements || []) {
     if (el?.type !== "viewport" || !el.src) continue;
-    const trueScale = !!el.trueScale, scale = el.capturedFixedScale > 0 ? el.capturedFixedScale : el.fixedScale > 0 ? el.fixedScale : null;
+    // TASKS.csv #4761 — the last capture's scale (a fixed 1 : N, else its metres per page px), never one asked for and not captured;
+    // el.fixedScale only for an old capture that recorded no extent
+    const trueScale = capturedProjection(el), measured = metresPerPagePx(el);
+    const scale = el.capturedFixedScale > 0 ? el.capturedFixedScale : !measured && el.fixedScale > 0 ? el.fixedScale : null;
     const tw = el.targetWorld && Number.isFinite(el.targetWorld.x) && Number.isFinite(el.targetWorld.y) ? { x: el.targetWorld.x, y: el.targetWorld.y } : null;
     // TASKS.csv #3965 — without a fixed scale, at the metres per page px the page shows (a frame captured again after a resize framed more ground than its camera does)
-    const mPerPx = trueScale && scale ? null : metresPerPagePx(el);
+    const mPerPx = trueScale && scale ? null : measured;
     items.push({ pageId: pg.id, elementId: el.id, themeId: el.themeId || null, viewState: el.themeId ? null : el.viewState || null, trueScale, fixedScale: trueScale ? scale : null, ...(mPerPx ? { mPerPx } : {}), elementW: el.capW > 0 ? el.capW : el.w, elementH: el.capH > 0 ? el.capH : el.h, centreWorld: trueScale ? tw : null, dpi: PRINT_DPI, printPass: true });
   }
   return items;
 }
-// the pages as the print root draws them: each viewport with its print-pass image when it has one
-export const pagesWithPrintSrcs = (pages, printSrcs) => (printSrcs && Object.keys(printSrcs).length ? (pages || []).map((pg) => ({ ...pg, elements: (pg.elements || []).map((el) => {
-  const src = el.type === "viewport" && printSrcs[printKey(pg.id, el.id)];
-  return src ? { ...el, src } : el;
-}) })) : pages);
+// the pages as the print root draws them: each viewport with its print-pass image when it has one, described by its capture
+function asPrinted(el, src) {
+  if (el.type !== "viewport") return el;
+  const trueScale = capturedProjection(el), patch = {};
+  if (src) patch.src = src;
+  if (trueScale !== !!el.trueScale) patch.trueScale = trueScale; // #4761
+  return Object.keys(patch).length ? { ...el, ...patch } : el;
+}
+export function pagesWithPrintSrcs(pages, printSrcs) {
+  let changed = false;
+  const out = (pages || []).map((pg) => {
+    const elements = (pg.elements || []).map((el) => asPrinted(el, printSrcs?.[printKey(pg.id, el.id)]));
+    if (elements.every((el, i) => el === pg.elements[i])) return pg;
+    changed = true;
+    return { ...pg, elements };
+  });
+  return changed ? out : pages;
+}
