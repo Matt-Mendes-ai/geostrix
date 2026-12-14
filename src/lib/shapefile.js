@@ -160,13 +160,15 @@ function buildDbf(features, columns, { keepCase = false } = {}) {
   });
   // DBF field names must be unique within the 10-char limit — dedupe collisions (e.g. two source
   // columns both truncating to the same 10 chars) by appending a numeric suffix.
-  const seen = new Map();
-  fieldDefs.forEach((fd) => {
-    const key = fd.name.toUpperCase(); // DBF names are case-insensitive
-    const count = seen.get(key) || 0;
-    if (count > 0) fd.name = (fd.name.slice(0, 8) + "_" + count).slice(0, 10);
-    seen.set(key, count + 1);
-  });
+  // TASKS.csv #4793 — names compare without case. Each name's first column keeps it (also one that looks suffixed, abcdefgh_1); the others get
+  // the whole suffix (_1, _12, _100) after a prefix cut to fit, skipping names already taken: a reader keeps one value per name
+  const used = new Set();
+  const later = fieldDefs.filter((fd) => used.has(fd.name.toUpperCase()) || !used.add(fd.name.toUpperCase()));
+  for (const fd of later) {
+    let name;
+    for (let n = 1; !name || used.has(name.toUpperCase()); n++) name = fd.name.slice(0, 9 - String(n).length) + "_" + n;
+    used.add((fd.name = name).toUpperCase());
+  }
 
   const recordLen = 1 + fieldDefs.reduce((s, f) => s + f.len, 0); // +1 for the deletion flag byte
   const headerLen = 32 + fieldDefs.length * 32 + 1;
