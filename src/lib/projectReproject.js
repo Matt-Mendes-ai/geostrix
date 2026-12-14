@@ -25,6 +25,9 @@ import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 const DEG = 180 / Math.PI;
 const fin = Number.isFinite;
+// TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
+// endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
+const num = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
 
 // TASKS.csv #1470 — the original NAD83 (GRS80 with a zero shift) and WGS 84: proj4 moves nothing between them (0.1 mm in the review)
 const isWgs84 = (d) => /\+datum=WGS84\b/.test(d || "") || (/\+ellps=WGS84\b/.test(d || "") && !/\+towgs84=/.test(d || ""));
@@ -279,18 +282,18 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const cxy = cs.length ? [cs.reduce((a, c) => a + c.x, 0) / cs.length, cs.reduce((a, c) => a + c.y, 0) / cs.length] : null;
   if (live.structuralTrends?.trends?.length) {
     if (cxy) {
-      f.structuralTrends = { ...live.structuralTrends, trends: live.structuralTrends.trends.map((t) => (fin(Number(t.dipAzimuth)) ? { ...t, dipAzimuth: az(cxy[0], cxy[1], Number(t.dipAzimuth)) } : t)) };
+      f.structuralTrends = { ...live.structuralTrends, trends: live.structuralTrends.trends.map((t) => (fin(num(t.dipAzimuth)) ? { ...t, dipAzimuth: az(cxy[0], cxy[1], num(t.dipAzimuth)) } : t)) };
       count("structural trends", f.structuralTrends.trends.length);
     } else notes.push(tr("Structural trends were not turned (no collars to tell where grid north changes); check their dip azimuths."));
   }
   if (live.fieldStructuralRefs?.length && cxy) {
-    f.fieldStructuralRefs = live.fieldStructuralRefs.map((r) => (fin(Number(r.dipDirDeg)) ? { ...r, dipDirDeg: az(cxy[0], cxy[1], Number(r.dipDirDeg)) } : r));
+    f.fieldStructuralRefs = live.fieldStructuralRefs.map((r) => (fin(num(r.dipDirDeg)) ? { ...r, dipDirDeg: az(cxy[0], cxy[1], num(r.dipDirDeg)) } : r));
   }
   if (live.dcipLines?.length) {
     const s2 = (v) => String(+v.toFixed(2));
     const pair = (o, kx, ky) => {
-      const x = Number(o[kx]), y = Number(o[ky]);
-      if (o[kx] === "" || o[ky] === "" || !fin(x) || !fin(y)) return {};
+      const x = num(o[kx]), y = num(o[ky]);
+      if (!fin(x) || !fin(y)) return {};
       const [nx, ny] = xy(x, y);
       return typeof o[kx] === "string" ? { [kx]: s2(nx), [ky]: s2(ny) } : { [kx]: nx, [ky]: ny };
     };
