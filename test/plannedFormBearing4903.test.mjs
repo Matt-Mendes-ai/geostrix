@@ -14,5 +14,5 @@ test("Import CSV takes the form's angle as typed and does not ask about the file
   const p = fs.readFileSync("src/components/PlannedHoleParts.jsx", "utf8");
   assert.match(p, /if \(r\.usedFallback \|\| await askConfirm\(tr\("Are the azimuths in \{f\}/);
   const form = p.slice(p.indexOf("if (r.noOrientation && r.missing.join"), p.indexOf("r = plannedHolesFromRows(rows, headers, { fallback"));
-  assert.ok(form.includes("wrap360(Number(draft.azimuth))") && !form.includes("azOffset"), form);
+  assert.ok(form.includes("wrap360(ang.azimuth)") && !form.includes("azOffset"), form);
 });

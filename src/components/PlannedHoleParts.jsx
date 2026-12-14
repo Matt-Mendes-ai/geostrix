@@ -29,7 +29,7 @@ import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 �
 import MoreFold from "./MoreFold.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { requestStep } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
-import { plannedHolesFromRows, holesToGrid } from "../lib/plannedImport.js"; // TASKS.csv #2651
+import { plannedHolesFromRows, holesToGrid, typed, typedAngles } from "../lib/plannedImport.js"; // TASKS.csv #2651
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2702
 import { parseTableText } from "../lib/tabular.js"; // TASKS.csv #2651
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js";
@@ -128,6 +128,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   // TASKS.csv #2651 — planned holes from a CSV: the rig sheet's columns (name, E, N, Elev, azimuth, dip, length), GeoStrix's own export included
   const importRef = useRef(null);
   const [importMsg, setImportMsg] = useState(null);
+  const ang = typedAngles(draft.azimuth, draft.dip); // #4909
   const importCsv = async (file) => {
     if (!file) return;
     try {
@@ -138,7 +139,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       // TASKS.csv #2963 — no azimuth or dip column (a vertical program is a list of E, N and depth): the form's Az / Dip for every row, asked
       // first, never assumed. The form's azimuth is taken as typed: converted below, at each hole's collar, like the file's would be (#4903)
       if (r.noOrientation && r.missing.join(",") === "azimuth,dip") {
-        const d = Number(draft.dip), az = Number.isFinite(Number(draft.azimuth)) ? wrap360(Number(draft.azimuth)) : NaN;
+        const d = ang.dip, az = Number.isFinite(ang.azimuth) ? wrap360(ang.azimuth) : NaN; // blank boxes are not 0: #4909
         if (Number.isFinite(az) && Number.isFinite(d) && await askConfirm(tr("{f} has no azimuth or dip column. Add every hole at the form's Az {a}° / Dip {d}°?", { f: file.name, a: Math.round(az * 10) / 10, d }))) r = plannedHolesFromRows(rows, headers, { fallback: { azimuth: az, dip: d }, groundAt: groundForZ });
       }
       if (r.missing.length) { setImportMsg({ warn: true, text: r.onlyNonGridAzimuth && r.missing.join(",") === "azimuth" ? tr("{f} has {col} but no grid azimuth column (azimuth, azimuth_grid, az): a true or magnetic bearing is not converted on import. Nothing was added.", { f: file.name, col: r.onlyNonGridAzimuth }) : tr("{f} lacks the column(s) {cols} (E / N / Elev, azimuth, dip, length are needed). Nothing was added.", { f: file.name, cols: r.missing.join(", ") }) }); return; }
@@ -227,7 +228,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   // TASKS.csv #1835 — the other way round: keep the dip and azimuth, move the collar to where that line through the target meets
   // the terrain (or the typed Elev when no terrain is loaded)
   const typedElev = typedElevOf(draft.z, zSource); // #4311 / #4312 — an Elev the app filled does not stand for a typed one
-  const collarReady = targetReady && Number(draft.dip) < 0 && !isNaN(Number(draft.azimuth)) && !!azOffset && (!!ground || Number.isFinite(typedElev)); // ground: #2100
+  const collarReady = targetReady && ang.dip < 0 && Number.isFinite(ang.azimuth) && !!azOffset && (!!ground || Number.isFinite(typedElev)); // ground: #2100
   const solveCollar = () => {
     if (!collarReady) return;
     const az = wrap360(Number(draft.azimuth) + azOffset.offset); // grid
@@ -256,7 +257,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     setUpward(false);
   };
   const shallow = isShallowDip(Number(draft.dip)); // #1835
-  const canAdd = draft.x !== "" && draft.y !== "" && draft.z !== "" && !isNaN(Number(draft.x)) && !isNaN(Number(draft.y)) && !isNaN(Number(draft.z)) && !isNaN(Number(draft.azimuth)) && !isNaN(Number(draft.dip)) && Number(draft.length) > 0 && !!azOffset;
+  const canAdd = [draft.x, draft.y, draft.z, ang.azimuth, ang.dip].every((v) => Number.isFinite(typed(v))) && Number(draft.length) > 0 && !!azOffset;
   // TASKS.csv #2451 — the ground under a typed E / N when Elev is blank (not on a project drilled from underground: no ground there)
   const zOffer = useMemo(() => {
     if (draft.z !== "" || draft.x === "" || draft.y === "" || !ground || underground) return null;
@@ -269,8 +270,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const gridAz = azOffset ? Math.round(wrap360(Number(draft.azimuth) + azOffset.offset) * 100) / 100 : null;
   const submit = () => {
     if (!canAdd) return;
-    onAdd({ ...(draft.name.trim() ? { name: draft.name.trim() } : nameOffer ? { name: nameOffer } : {}) /* a blank name: the project's next id (#3347), else the store's PLAN-n (an undefined key overrode it, #1838) */, x: Number(draft.x), y: Number(draft.y), z: Number(draft.z), azimuth: wrapAz(azRef === "grid" ? Number(draft.azimuth) : gridAz), dip: limitDip(Number(draft.dip)) /* #3824 (1): held to the ranges even when Add is pressed before the field is left */, length: Number(draft.length),
-      ...(azRef !== "grid" ? { azimuthEntered: { value: Number(draft.azimuth), ref: azRef, date: today } } : {}), // #1729
+    onAdd({ ...(draft.name.trim() ? { name: draft.name.trim() } : nameOffer ? { name: nameOffer } : {}) /* a blank name: the project's next id (#3347), else the store's PLAN-n (an undefined key overrode it, #1838) */, x: Number(draft.x), y: Number(draft.y), z: Number(draft.z), azimuth: ang.azBlank ? 0 : wrapAz(azRef === "grid" ? Number(draft.azimuth) : gridAz), dip: limitDip(Number(draft.dip)) /* #3824 (1): held to the ranges even when Add is pressed before the field is left */, length: Number(draft.length),
+      ...(azRef !== "grid" && !ang.azBlank ? { azimuthEntered: { value: Number(draft.azimuth), ref: azRef, date: today } } : {}), // #1729
       zSource, // #1835
       ...(targetReady ? { target: { x: Number(target.x), y: Number(target.y), z: Number(target.z) }, pastTargetM: PAST_TARGET_M } : {}) }); // #1456 — the target goes with the hole
     setDraft((p) => ({ name: "", x: "", y: "", z: "", azimuth: p.azimuth, dip: p.dip, length: p.length })); // #2450 — the next hole starts like the last one

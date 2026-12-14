@@ -23,7 +23,7 @@ export function plannedColumns(headers) {
   for (const [k, list] of Object.entries(ALIASES)) for (const a of list) { const h = byNorm.get(norm(a)); if (h != null) { out[k] = h; break; } }
   return out;
 }
-const num = (v) => { if (v == null || v === "") return NaN; const n = typeof v === "number" ? v : Number(String(v).trim().replace(/,(\d+)$/, ".$1")); return Number.isFinite(n) ? n : NaN; };
+const num = (v) => { if (v == null || String(v).trim() === "") return NaN; const n = typeof v === "number" ? v : Number(String(v).trim().replace(/,(\d+)$/, ".$1")); return Number.isFinite(n) ? n : NaN; };
 
 // rows (objects by header), headers -> { holes: [{ name?, x, y, z, azimuth, dip, length, ... }], skipped: [{ row, why }], cols, missing: [fields],
 // allDipsPositive, onlyNonGridAzimuth: header | null, verticalBlankAz: rows read as azimuth 0, usedFallback, noOrientation }
@@ -35,6 +35,13 @@ const num = (v) => { if (v == null || v === "") return NaN; const n = typeof v =
 // gives one (the terrain, else the ground between the trusted collars: #3004 / #2962), as 'Line / grid of holes' does; without one it is
 // skipped as before. zFromGround counts the rows that took it; each such hole carries zFromGround: true.
 const isVertical = (d) => Math.abs(Math.abs(d) - 90) < 1e-9;
+// TASKS.csv #4909 (Codex audit 27, GS-261) — a box left blank is not 0. typed(v) is NaN for it; typedAngles is the form's Az / Dip as typed,
+// where only a vertical hole may go without an azimuth (#2963: it then reads 0)
+export const typed = (v) => (v == null || String(v).trim() === "" ? NaN : Number(v));
+export function typedAngles(azimuth, dip) {
+  const d = typed(dip), a = typed(azimuth), azBlank = Number.isNaN(a);
+  return { azimuth: azBlank && isVertical(d) ? 0 : a, dip: d, azBlank };
+}
 export function plannedHolesFromRows(rows, headers, { fallback = null, groundAt = null } = {}) {
   const cols = plannedColumns(headers);
   const fb = fallback && Number.isFinite(Number(fallback.azimuth)) && Number.isFinite(Number(fallback.dip)) && Math.abs(Number(fallback.dip)) <= 90 ? { azimuth: Number(fallback.azimuth), dip: Number(fallback.dip) } : null;
