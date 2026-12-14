@@ -111,3 +111,13 @@ export function modelWithCodeDensity(model, inputs, layers, collars, survey, des
   const j = cellsWithCodeDensity(model.cells, look.codeOf, table);
   return { model: { ...model, cells: j.cells }, used: j.used, untyped: j.untyped /* #2993 */, reachM: look.reachM };
 }
+
+// TASKS.csv #4871 (audit 24, GS-224) — the densities typed per code, kept per layer ({ [layer]: { code: t/m³ } }): one object for every layer
+// let Weathering's code A give its density to Lithology's own A. codeDensitiesOf: the chosen layer's (one shared empty object when none);
+// setCodeDensitiesOf: that layer's entries replaced (upd an object, or a function of the layer's current entries), the others untouched.
+const NO_CODES = Object.freeze({});
+export const codeDensitiesOf = (all, layer) => (layer && all?.[layer]) || NO_CODES;
+export function setCodeDensitiesOf(all, layer, upd) {
+  const cur = codeDensitiesOf(all, layer);
+  return { ...(all || {}), [layer]: typeof upd === "function" ? upd(cur) : upd };
+}

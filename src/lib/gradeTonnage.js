@@ -118,7 +118,7 @@ export function autoCutoffs(cells, { element = null, unit = null } = {}) {
 // TASKS.csv #4231 (Kendal review) — a block between holes but estimated from samples on one side (cell.oneSided, #3275) is not counted
 // interpolated: one row read 'Interpolated 100 %' beside 'Beyond the samples 52 %'.
 // TASKS.csv #2417 / #2542 — beyondKnown (the model's estimate flagged its blocks, params.beyondFlagged): beyondShare, the share of the
-// metal (grade x volume) in blocks above or below every sample that informs them
+// metal (grade x volume; grade x tonnes with a density per block, #4867) in blocks above or below every sample that informs them
 // TASKS.csv #2550 — densityOf(cell): a density per block (by a logged code, lib/densityByCode.js); tonnes, metal and the mean grade (then
 // tonnage-weighted) are summed block by block.
 // TASKS.csv #3270 (Galore Creek review) — one population per row: with densityOf, a row counts only the blocks that have a density (Blocks,
@@ -142,11 +142,13 @@ export function gradeTonnageTable(cells, { cutoffs, density = null, unit = null,
         interpolatedShare: hasSupport && vol > 0 ? vi / vol : null, singleHoleShare: hasHoles && vol > 0 ? v1 / vol : null,
         ...(beyondKnown ? { beyondShare: gv > 0 ? gvo / gv : null } : {}), ...(logKnown ? { logShare: gv > 0 ? gvl / gv : null } : {}) };
       // #3270 — the blocks with a density only
-      let dn = 0, dvol = 0, dvi = 0, dv1 = 0, dgv = 0, dgvo = 0, dgvl = 0;
-      for (const b of blocks) if (b.v >= cutoff && b.rho > 0) { dn++; dvol += b.vol; dgv += b.v * b.vol; if (b.interp) dvi += b.vol; if (b.one) dv1 += b.vol; if (b.out) dgvo += b.v * b.vol; dgvl += b.v * b.vol * b.lg; }
+      // TASKS.csv #4867 (audit 24, GS-220) — the metal shares by grade x TONNES (they were grade x volume: a block four times as dense, holding
+      // 80 % of the metal, read 50 %); the support shares stay shares of the volume
+      let dn = 0, dvol = 0, dvi = 0, dv1 = 0, dgto = 0, dgtl = 0;
+      for (const b of blocks) if (b.v >= cutoff && b.rho > 0) { dn++; dvol += b.vol; if (b.interp) dvi += b.vol; if (b.one) dv1 += b.vol; const gtb = b.v * b.vol * b.rho; if (b.out) dgto += gtb; dgtl += gtb * b.lg; }
       return { cutoff, blocks: dn, volumeM3: dvol, meanGrade: gt / t, tonnes: t, metal: m ? gt * m.factor : null, noDensityBlocks: n - dn, noDensityVolumeM3: vol - dvol,
         interpolatedShare: hasSupport && dvol > 0 ? dvi / dvol : null, singleHoleShare: hasHoles && dvol > 0 ? dv1 / dvol : null,
-        ...(beyondKnown ? { beyondShare: dgv > 0 ? dgvo / dgv : null } : {}), ...(logKnown ? { logShare: dgv > 0 ? dgvl / dgv : null } : {}) };
+        ...(beyondKnown ? { beyondShare: gt > 0 ? dgto / gt : null } : {}), ...(logKnown ? { logShare: gt > 0 ? dgtl / gt : null } : {}) };
     }
     const meanGrade = vol > 0 ? gv / vol : null, tonnes = rho ? vol * rho : null; // #4629 — nothing at the cut-off is 0 t, not unknown
     return { cutoff, blocks: n, volumeM3: vol, meanGrade, tonnes, metal: m && tonnes != null ? tonnes * (meanGrade || 0) * m.factor : null,
@@ -163,6 +165,9 @@ export const tonnesShown = (cells, { density = null, densityOf = null } = {}) =>
 // by block centre (whole blocks, as the Strings tool reports), or by the SHARE of each block inside, sampled on a lattice of
 // `samples` points per axis (2 -> the eight sub-block centres). A kept block carries its share as `coverage` (times any coverage it
 // had), which blockVolume already honours, so the grade-tonnage sums need no other change. -> { cells, inside, partial, outside }
+// TASKS.csv #4864 (audit 24, GS-217) — and `zCover`, the share inside of each horizontal layer of samples, bottom to top: the benches split a
+// clipped block by where its inside part is (forEachBench), not over its full height (a cube half in at its top put half its volume on the
+// bench below the solid).
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js";
 export function blocksInsideSolid(cells, positions, indices, { mode = "centre", samples = 2 } = {}) {
   const q = buildMeshQuery(positions, indices);
@@ -177,11 +182,12 @@ export function blocksInsideSolid(cells, positions, indices, { mode = "centre", 
       continue;
     }
     let hit = 0, total = 0;
-    for (const a of offs) for (const b of offs) for (const d of offs) { total++; if (isPointInsideMesh(q, { x: c.x + a * c.dx, y: c.y + b * c.dy, z: c.z + d * c.dz })) hit++; }
+    const layers = offs.map(() => 0); // #4864 — hits per z layer
+    for (const a of offs) for (const b of offs) offs.forEach((d, l) => { total++; if (isPointInsideMesh(q, { x: c.x + a * c.dx, y: c.y + b * c.dy, z: c.z + d * c.dz })) { hit++; layers[l]++; } });
     if (!hit) { outside++; continue; }
     const share = hit / total;
     if (share >= 1) inside++; else partial++;
-    out.push(share >= 1 ? c : { ...c, coverage: (Number.isFinite(c.coverage) ? c.coverage : 1) * share });
+    out.push(share >= 1 ? c : { ...c, coverage: (Number.isFinite(c.coverage) ? c.coverage : 1) * share, ...(n > 1 ? { zCover: layers.map((h) => h / (n * n)) } : {}) });
   }
   return { cells: out, inside, partial, outside };
 }
@@ -193,13 +199,20 @@ export function blocksInsideSolid(cells, positions, indices, { mode = "centre", 
 // tonnes and metal summed block by block and its mean grade tonnage-weighted; a block with no density counts in the volume, not the tonnes
 // TASKS.csv #3171 — the benches a block spans and the share of its height in each (a block spanning two benches is split by its vertical
 // overlap): fn(k, floorRL, share) per bench. Shared by gradeTonnageByBench and the set members' means per bench (setLimits.js), so the two agree.
+// #4864 — a block clipped by a solid (zCover, blocksInsideSolid): its height in layers, each weighted by its share inside, so the volume kept
+// lands on the benches that hold it; the shares still add to 1 (of the block's kept volume)
 export function forEachBench(c, h, datum, fn) {
   const zlo = c.z - c.dz / 2, zhi = c.z + c.dz / 2;
+  const zc = Array.isArray(c.zCover) && c.zCover.length > 1 ? c.zCover : null, zMean = zc ? zc.reduce((s, f) => s + f, 0) / zc.length : 0;
   const k0 = Math.floor((zlo - datum) / h + 1e-9), k1 = Math.ceil((zhi - datum) / h - 1e-9) - 1;
   for (let k = k0; k <= Math.max(k0, k1); k++) {
     const lo = datum + k * h, hi = lo + h, overlap = Math.min(zhi, hi) - Math.max(zlo, lo);
     if (!(overlap > 1e-9)) continue;
-    fn(k, lo, Math.min(1, overlap / c.dz));
+    if (!(zMean > 0)) { fn(k, lo, Math.min(1, overlap / c.dz)); continue; }
+    const t = c.dz / zc.length;
+    let s = 0;
+    zc.forEach((f, l) => { const a = zlo + l * t, o = Math.min(a + t, hi) - Math.max(a, lo); if (o > 1e-9) s += (o / c.dz) * f; });
+    if (s / zMean > 1e-9) fn(k, lo, Math.min(1, s / zMean));
   }
 }
 export function gradeTonnageByBench(cells, { cutoff, benchH, datum = 0, density = null, unit = null, interpolatedOnly = false, densityOf = null } = {}) {

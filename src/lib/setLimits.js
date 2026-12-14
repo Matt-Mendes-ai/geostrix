@@ -2,12 +2,10 @@
 // limits on the set's other elements (Fe >= cut-off with SiO2 < 4 % and Al2O3 < 2.5 %), and each member's mean over the blocks counted. The
 // members are joined by lattice index, as the density model is (#3012). Pure; loaded with the Grade-tonnage dialog only.
 import { blockVolume, metalOf, metalColumns, forEachBench, surrounded } from "./gradeTonnage.js"; // metalOf / metalColumns: #3274; forEachBench: #3171; surrounded: #4628
+import { latticeKeyer } from "./densityFromModel.js"; // TASKS.csv #4863 — the packed key overflowed: neighbours swapped member values
 
-// the lattice index of a block centre ({ dx, dy, dz, ox, oy, oz } from blockModelLattice), as one number
-const keyer = ({ dx, dy, dz, ox, oy, oz }) => (c) => {
-  const i = Math.round((c.x - ox) / dx - 0.5), j = Math.round((c.y - oy) / dy - 0.5), k = Math.round((c.z - oz) / dz - 0.5);
-  return (i * 2000003 + j) * 2000003 + k;
-};
+// the lattice index of a block centre ({ dx, dy, dz, ox, oy, oz } from blockModelLattice), as a key no two blocks share (#4863)
+const keyer = latticeKeyer;
 
 // members: [{ element, unit, name, cells }] on `lattice` -> { members: [{ element, unit, name }], valueAt(cell, m) -> number | undefined }
 export function setJoin(lattice, members) {
@@ -54,9 +52,11 @@ export function memberMeans(cells, join, { cutoffs, interpolatedOnly = false, de
         if (x === undefined) continue;
         vHas += b.vol; wsum += b.w; gsum += b.w * x; volW += b.vol; volG += b.vol * x; if (b.w > 0) vHasW += b.vol;
       }
-      const mean = wsum > 0 ? gsum / wsum : volW > 0 ? volG / volW : null; // no tonnes at all: by volume, as the table does
       // TASKS.csv #3270 — with tonnes, the row counts only the blocks with a density, so the covered share is of their volume
       const tons = densityOf && wAll > 0;
+      // TASKS.csv #4866 (audit 24, GS-219) — the row decides the weighting: with tonnes, only blocks with a density count (none with the member:
+      // no mean; it fell back to volume and took the mean from blocks the row leaves out); a row with no tonnes at all: by volume, as the table does
+      const mean = tons || (!densityOf && wsum > 0) ? (wsum > 0 ? gsum / wsum : null) : volW > 0 ? volG / volW : null;
       // TASKS.csv #3274 — wx / w: the weighted sum and weight (t x grade with a density per block, m3 x grade without), for the contained metal
       return { mean, covered: tons ? (vAllW > 0 ? vHasW / vAllW : null) : vAll > 0 ? vHas / vAll : null, wx: gsum, w: wsum };
     });
@@ -91,7 +91,7 @@ export function memberMeansByBench(cells, join, { cutoff, benchH, datum = 0, int
     floorRL: b.floorRL,
     means: b.by.map((a) => {
       const tons = densityOf && a.wAll > 0;
-      return { mean: a.wsum > 0 ? a.gsum / a.wsum : a.volW > 0 ? a.volG / a.volW : null, covered: tons ? (a.vAllW > 0 ? a.vHasW / a.vAllW : null) : a.vAll > 0 ? a.vHas / a.vAll : null, wx: a.gsum, w: a.wsum };
+      return { mean: tons || (!densityOf && a.wsum > 0) ? (a.wsum > 0 ? a.gsum / a.wsum : null) : a.volW > 0 ? a.volG / a.volW : null /* #4866 */, covered: tons ? (a.vAllW > 0 ? a.vHasW / a.vAllW : null) : a.vAll > 0 ? a.vHas / a.vAll : null, wx: a.gsum, w: a.wsum };
     }),
   }));
 }
@@ -103,7 +103,10 @@ export function memberMeansByBench(cells, join, { cutoff, benchH, datum = 0, int
 export function memberMetal(x, { perBlock = false, rho = null, unit, element }) {
   const m = metalOf(unit);
   if (!m || !x) return [];
-  const tg = perBlock ? (x.w > 0 ? x.wx : null) : Number(rho) > 0 && Number.isFinite(x.wx) ? x.wx * Number(rho) : null;
+  // TASKS.csv #4868 (audit 24, GS-221) — a value only where the member has blocks (w > 0) in either density mode: no Cu on the counted blocks
+  // read 0 t with one density. Nothing at the cut-off (covered null: no counted volume) is a known 0.
+  const none = x.covered === null, tons = perBlock ? true : Number(rho) > 0;
+  const tg = !tons ? null : none ? 0 : x.w > 0 ? (perBlock ? x.wx : x.wx * Number(rho)) : null;
   return metalColumns(m, element).map((c) => ({ key: c.key, label: c.label, args: c.args || null, value: tg == null ? null : tg * m.factor * c.factor }));
 }
 // the CSV columns of the members' contained metal, one object per cutoff row: <element>_<kg | oz | t | mlb | t_<oxide>>
