@@ -15,8 +15,10 @@ import { sheetDisplayName } from "./shownName.js"; // TASKS.csv #4162
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const unxml = (s) => String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) =>
   e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e.toLowerCase()]);
-const textOf = (xml) => { const t = []; xml.replace(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g, (_, v) => { t.push(v); return ""; }); return unxml(t.join("")); };
+// #4671 — a self-closed <t/> holds nothing (read as an opening tag it took the next run's markup as text)
+const textOf = (xml) => { const t = []; xml.replace(/<t(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/t>)/g, (_, v = "") => { t.push(v); return ""; }); return unxml(t.join("")); };
 const attrs = (s) => { const o = {}; s.replace(/([\w:]+)="([^"]*)"/g, (_, k, v) => { o[k] = v; return ""; }); return o; };
+const colLetters = (i) => (i >= 26 ? colLetters(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
 const colIndex = (ref) => { const letters = /^[A-Z]+/i.exec(ref || "")?.[0].toUpperCase() || ""; let n = 0; for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
 
 export const isXlsxName = (name) => /\.xlsx$/i.test(String(name || ""));
@@ -26,6 +28,7 @@ export const isXlsxName = (name) => /\.xlsx$/i.test(String(name || ""));
 // 1,048,576; a sheet is also capped at XLSX_MAX_CELLS cells after padding.
 export const XLSX_MAX_COL = 16384, XLSX_MAX_ROW = 1048576, XLSX_MAX_CELLS = 20_000_000;
 const EMPTY_ROW = Object.freeze([]);
+const beyondLimits = () => new Error(tr("Not a valid workbook: a cell lies beyond Excel's limits (column XFD, row 1,048,576)."));
 
 // bytes -> [{ name, rows: string[][] }] in workbook order (hidden sheets included, flagged).
 export async function readXlsxSheets(bytes) {
@@ -37,7 +40,9 @@ export async function readXlsxSheets(bytes) {
   const rels = {};
   (dec("xl/_rels/workbook.xml.rels") || "").replace(/<Relationship\b([^>]*)\/?>/g, (_, a) => { const r = attrs(a); rels[r.Id] = r.Target; return ""; });
   const shared = [];
-  (dec("xl/sharedStrings.xml") || "").replace(/<si>([\s\S]*?)<\/si>/g, (_, si) => { shared.push(textOf(si)); return ""; });
+  // TASKS.csv #4671 (Codex audit 07) — cells name a string by its position, so every item takes a slot, empty (<si/>) or with attributes: only literal
+  // <si> was counted, and each one skipped moved every later text up a place (grades on the wrong holes)
+  (dec("xl/sharedStrings.xml") || "").replace(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g, (_, si = "") => { shared.push(textOf(si)); return ""; });
   const sheets = [];
   wb.replace(/<sheet\b([^>]*)\/?>/g, (_, a) => { const s = attrs(a); sheets.push({ name: unxml(s.name || "Sheet"), rid: s["r:id"], hidden: s.state && s.state !== "visible" }); return ""; });
   return sheets.map((s) => {
@@ -49,15 +54,18 @@ export async function readXlsxSheets(bytes) {
     let cells = 0;
     xml.replace(/<row\b([^>]*)>([\s\S]*?)<\/row>/g, (_, ra, body) => {
       const r = Number(attrs(ra).r) - 1;
-      if (r >= XLSX_MAX_ROW) throw new Error(tr("Not a valid workbook: a cell lies beyond Excel's limits (column XFD, row 1,048,576)."));
+      if (r >= XLSX_MAX_ROW) throw beyondLimits();
       const row = [];
       body.replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (__, ca, inner = "") => {
         const c = attrs(ca);
         const ci = c.r ? colIndex(c.r) : row.length;
-        if (ci >= XLSX_MAX_COL) throw new Error(tr("Not a valid workbook: a cell lies beyond Excel's limits (column XFD, row 1,048,576)."));
+        if (ci >= XLSX_MAX_COL) throw beyondLimits();
         const v = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
         let val = "";
-        if (c.t === "s") val = shared[Number(v)] ?? "";
+        if (c.t === "s") {
+          if (v != null) val = /^\s*\d+\s*$/.test(v) ? shared[Number(v)] : undefined;
+          if (val === undefined) throw new Error(tr("{sheet}, cell {cell}: its text is missing from the workbook.", { sheet: s.name, cell: c.r || `${colLetters(ci)}${Number.isFinite(r) ? r + 1 : rows.length + 1}` })); // #4671 — never a blank or another cell's text
+        }
         else if (c.t === "inlineStr") val = textOf(inner);
         else if (c.t === "b") val = v === "1" ? "TRUE" : "FALSE";
         else if (c.t === "e") val = "";
