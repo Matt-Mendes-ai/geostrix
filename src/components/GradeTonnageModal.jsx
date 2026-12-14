@@ -24,7 +24,7 @@ import { isMeshClosed } from "../lib/meshQuery.js"; // TASKS.csv #2061
 import { version as APP_VERSION } from "../../package.json";
 import { gradeUnitLabel } from "../lib/geochem.js"; // TASKS.csv #2218
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3587
-import { nearestCodeLookup, densityByCode, intervalCodePoints, codesByMetres } from "../lib/densityByCode.js"; // TASKS.csv #2550; codesByMetres: #3013
+import { nearestCodeLookup, densityByCode, intervalCodePoints, codesByMetres, codeDensitiesOf, setCodeDensitiesOf } from "../lib/densityByCode.js"; // TASKS.csv #2550; codesByMetres: #3013; per layer: #4871
 import { numericSourceChoices } from "../lib/numericSources.js"; // TASKS.csv #3109
 import { densityMeansByCode } from "../lib/densityFromLog.js"; // TASKS.csv #3109 / #3081
 import { blockModelLattice } from "../lib/estimationMeta.js"; // TASKS.csv #3012
@@ -115,7 +115,10 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const codeLayers = useMemo(() => ["weath", "litho", "alt"].filter((k) => (layers?.[k] || []).some((r) => r.value != null && String(r.value).trim() !== "")), [layers]);
   const [densityLayer, setDensityLayer] = useState("");
   const [densityKept, setDensityKept] = useState(false); // TASKS.csv #3297
-  const [codeDensity, setCodeDensity] = useState({});
+  // TASKS.csv #4871 — kept per layer: Lithology's code A no longer takes the density typed for Weathering's A
+  const [codeDensityAll, setCodeDensityAll] = useState({});
+  const codeDensity = codeDensitiesOf(codeDensityAll, densityLayer);
+  const setCodeDensity = (upd) => setCodeDensityAll((all) => setCodeDensitiesOf(all, densityLayer, upd));
   // TASKS.csv #3013 (WA iron review) — the first 30 codes by NAME had boxes: SC, SNAM, SONAM and TNAM (the second ore strand) took the default
   // without a word. All the layer's codes now, those the blocks take first (most blocks first), then the rest by logged metres (#2993's order);
   // 30 shown until 'Show all'
