@@ -11,6 +11,11 @@ export function tieTemToMap(d, text) {
     const p = applySimilarity(fit, d.localXY.x[i], d.localXY.y[i]);
     d.x[i] = Number.isFinite(d.localXY.x[i]) ? p.x : NaN; d.y[i] = Number.isFinite(d.localXY.y[i]) ? p.y : NaN;
   }
+  // TASKS.csv #4945 — the transmitter loop moves with the receivers (from the file's own corners, so a second tie replaces the first)
+  if (Array.isArray(d.loop)) {
+    if (!d.localLoop) d.localLoop = d.loop;
+    d.loop = d.localLoop.map((q) => (Number.isFinite(q?.x) && Number.isFinite(q?.y) ? { ...q, ...applySimilarity(fit, q.x, q.y) } : q));
+  }
   d.placed = "tie";
   d.tie = { n: fit.residuals.length, scale: fit.scale, rotationDeg: fit.rotationDeg, rmsM: fit.rmsM };
   return d.tie;
