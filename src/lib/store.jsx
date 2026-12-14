@@ -1689,10 +1689,10 @@ export function StoreProvider({ children }) {
   const [recoveryStashed, setRecoveryStashed] = useState(null);
   // The recovered project (and its background tabs) as workspace tabs, marked unsaved.
   const recoveredTabs = (data) => {
-    const { version: _v, activeDirty: _a, backgroundTabs, autosavedAt: _t, activeFilePath, ...payload } = data; // activeFilePath: #3638
+    const { version: _v, activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, ...payload } = data; // activeFilePath: #3638
     const stamp = Date.now();
     return [
-      { id: `tab_${stamp}_rec`, name: `Recovered: ${data.project?.name || "Untitled project"}`, payload, dirty: true, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638
+      { id: `tab_${stamp}_rec`, name: `Recovered: ${data.project?.name || "Untitled project"}`, payload, dirty: activeDirty !== false, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638; a copy that says saved stays saved (#4684)
       ...(backgroundTabs || []).filter((t) => t && t.payload).map((t, i) => ({ id: `tab_${stamp}_r${i}`, name: t.name || "Recovered project", payload: t.payload, dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
     ];
   };
