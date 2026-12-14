@@ -1,0 +1,66 @@
+// TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
+// The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
+import { AUTOSAVE_KEY } from "./desktop.js";
+import { FIELDS, fieldShapeOk, expandPayloadSliced } from "./projectFields.js";
+import { recoveryNote } from "./SaveRecoveredText.js";
+import { t as tr } from "./i18n.js";
+
+// The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
+// TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is
+async function autosaveQuarantine(opts) {
+  if (window.desktop?.autosaveQuarantine) return window.desktop.autosaveQuarantine(opts);
+  try { if (opts?.keep) localStorage.setItem(`${AUTOSAVE_KEY}-kept`, localStorage.getItem(AUTOSAVE_KEY)); else localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
+  return { ok: false };
+}
+async function autosaveRead() {
+  if (window.desktop) return window.desktop.autosaveRead();
+  try {
+    const content = localStorage.getItem(AUTOSAVE_KEY);
+    if (!content) return { ok: false };
+    return { ok: true, content, fallback: true };
+  } catch (err) { return { ok: false, error: err.message }; }
+}
+
+// What of a copy would come back empty, for the open project and every other tab in it (a tab with no project at all is left out).
+// -> { data, damaged: ["collars", "Other tab: survey", "Broken tab"] }
+export function recoveryDamage(data) {
+  const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const misshapen = (d) => FIELDS.filter((f) => !fieldShapeOk(d[f.key], f.empty())).map((f) => f.key);
+  const damaged = misshapen(data), tabs = [];
+  if (data.backgroundTabs != null && !Array.isArray(data.backgroundTabs)) damaged.push("backgroundTabs");
+  for (const t of Array.isArray(data.backgroundTabs) ? data.backgroundTabs : []) {
+    const name = String(t?.name || "?");
+    if (!isObject(t?.payload)) { damaged.push(name); continue; }
+    tabs.push(t); damaged.push(...misshapen(t.payload).map((k) => `${name}: ${k}`));
+  }
+  return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
+}
+
+// -> null (no copy) | { unread } (there is one, or may be: it could not be read or moved aside, and is left as it is) |
+// { unreadable } (moved aside, at that path) | { data, projectName, otherTabs, ... } (to offer: `data` is set)
+export async function readRecovery(checkProjectFile) {
+  const unread = (error) => ({ unread: tr("Recovery copy kept, not read: autosave off until restart. {error}", { error }) });
+  // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
+  const aside = async () => { const q = await autosaveQuarantine(); return q.ok ? { unreadable: q.unreadable } : q.error ? unread(q.error) : null; };
+  const res = await autosaveRead();
+  if (res.unreadable) return { unreadable: res.unreadable }; // #341 — kept aside, say so
+  if (!res.ok) return res.error ? unread(res.error) : null; // no error: there is no copy
+  try {
+    let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here (not also in the main process)
+    const chk = checkProjectFile(data);
+    if (!chk.ok) return await aside(); // #342 / #4645
+    data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
+    // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
+    const checked = recoveryDamage(data);
+    data = checked.data;
+    const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true }) : null;
+    if (keep?.error) return unread(keep.error); // no copy of it as it is: nothing may be restored over it yet
+    const kept = keep?.unreadable || null;
+    const bgNames = (data.backgroundTabs || []).map((t) => t.name);
+    // TASKS.csv #686 — say when the copy was written by a NEWER GeoStrix (the banner shows it, and restore marks the tabs so Save
+    // asks first, as opening a newer file does).
+    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
+  } catch (_) {
+    return aside();
+  }
+}

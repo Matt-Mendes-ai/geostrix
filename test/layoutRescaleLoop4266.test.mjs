@@ -12,7 +12,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("#4266 the undo watcher sets the tab dirty only when it is not already: no synchronous render of its own once dirty", () => {
   const s = read("../src/lib/store.jsx");
-  assert.match(s, /const markTabDirty = \(\) => \{ if \(!activeTabDirty\) setActiveTabDirty\(true\); \};\r?\n  useLayoutEffect\(\(\) => \{/);
+  assert.match(s, /const markTabDirty = \(\) => \{ noteEdit\(\); if \(!activeTabDirty\) setActiveTabDirty\(true\); \};[^\r\n]*\r?\n  useLayoutEffect\(\(\) => \{/);
   const watcher = s.slice(s.indexOf("const markTabDirty = () =>"), s.indexOf("}, [...UNDO_KEYS.map((k) => live[k]), surfaceIds]);"));
   assert.ok(watcher.length > 500, "the watcher follows the helper");
   assert.equal((watcher.match(/setActiveTabDirty\(true\)/g) || []).length, 1, "only inside markTabDirty");

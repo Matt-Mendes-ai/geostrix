@@ -7,6 +7,7 @@
 //
 // backupBeforeOverwrite: before a PROJECT file is overwritten, the previous version is kept as
 // "<name>.bak" (one generation), so a bad save — wrong project in the wrong tab, a bug — is recoverable.
+// A backup that cannot be made stops the write (#4644).
 //
 // quarantineUnreadable: an autosave that no longer parses used to be treated as "no autosave" and then
 // overwritten by the next autosave tick — the one copy of the lost work, destroyed. It is now moved
@@ -19,28 +20,48 @@ const path = require("node:path");
 // Now the temp file is removed only after a successful copy; on a failed copy it is kept and its path is
 // in the error (err.keptAt), so the message the user sees says where the complete copy is. A failed first
 // write no longer leaves a stray temp file behind. `fsp` is injectable for tests.
+// TASKS.csv #4647 — the temp name is this write's own (two writes in one millisecond shared one, and the second found it gone), and it is
+// created only if not there ("wx"); a failed copy names a kept file only after finding it.
+let tmpCount = 0;
 async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises) {
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  try { await fsp.writeFile(tmp, data, encoding); }
-  catch (err) { await fsp.unlink(tmp).catch(() => {}); throw err; }
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
+  try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); }
+  catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
   try { await fsp.copyFile(tmp, filePath); }
   catch (err) {
-    const e = new Error(`${err.message} — the complete copy was kept at ${tmp}`);
-    e.code = err.code; e.keptAt = tmp;
+    const kept = await fsp.access(tmp).then(() => true, () => false);
+    const e = new Error(kept ? `${err.message} — the complete copy was kept at ${tmp}` : err.message);
+    e.code = err.code; if (kept) e.keptAt = tmp;
     throw e;
   }
   await fsp.unlink(tmp).catch(() => {});
 }
 
+// TASKS.csv #4641 — work on one file goes one at a time, in the order asked (two saves of a project could finish the older one last). The key
+// ignores case and slash direction, as Windows does; a failed job does not hold up the next. -> fn's own promise
+const turns = new Map();
+function withFileTurn(filePath, fn) {
+  const key = path.resolve(String(filePath || "")).toLowerCase();
+  const run = (turns.get(key) || Promise.resolve()).then(fn);
+  const tail = run.catch(() => {}).then(() => { if (turns.get(key) === tail) turns.delete(key); });
+  turns.set(key, tail);
+  return run;
+}
+
 const PROJECT_FILE = /\.geostrix(\.json)?$/i;
-async function backupBeforeOverwrite(filePath) {
-  if (!PROJECT_FILE.test(filePath)) return null;
+// TASKS.csv #4644 — `project` marks a project write whatever the file is called (older .geox.json / .json names too). Only a missing file
+// means there is nothing to keep: any other failure throws, and the .bak that was there stays (the new one is made beside it, then moved
+// over). `fsp` is injectable for tests. -> the .bak's path, or null
+async function backupBeforeOverwrite(filePath, { project = false } = {}, fsp = fs.promises) {
+  if (!project && !PROJECT_FILE.test(filePath)) return null;
+  try { await fsp.stat(filePath); }
+  catch (err) { if (err.code === "ENOENT") return null; throw err; }
+  const bak = `${filePath}.bak`, tmp = `${bak}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
   try {
-    await fs.promises.access(filePath);
-  } catch { return null; } // nothing to back up
-  const bak = `${filePath}.bak`;
-  await fs.promises.copyFile(filePath, bak);
+    await fsp.copyFile(filePath, tmp);
+    await fsp.rename(tmp, bak).catch(() => fsp.copyFile(tmp, bak)); // a sync client can hold the old .bak against a rename
+  } finally { await fsp.unlink(tmp).catch(() => {}); } // gone already after a rename
   return bak;
 }
 
@@ -52,4 +73,4 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { writeFileAtomic, backupBeforeOverwrite, quarantineUnreadable };
+module.exports = { writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable };

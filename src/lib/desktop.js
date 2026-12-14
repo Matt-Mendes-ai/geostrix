@@ -34,13 +34,14 @@ const announce = (detail) => { try { if (typeof window !== "undefined") window.d
 // "-" only, at most 60 characters. Several names went to the save dialog unsanitized (a DC/IP line, a GPR file).
 export const safeFileName = (s, fallback = "grid") => String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || fallback;
 
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false }) {
+// TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid }) {
   // TASKS.csv #1097 — a UTF-8 byte-order mark on every exported CSV, so Excel on Windows reads accents, "°", "±" and "²"
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;
   if (d) {
     let res;
-    try { res = await d.saveFile({ suggestedName, filters, content, encoding }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
+    try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
     res = res || { ok: false };
     // quiet: true = the caller reports the result; "success" = it reports success, the toast still shows a failure
     if ((res.ok && !quiet) || (res.error && quiet !== true)) announce({ ok: !!res.ok, filePath: res.filePath || null, error: res.error || null, name: suggestedName });
@@ -60,9 +61,9 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
 
 // TASKS.csv #553 — write to a path the user already chose this session (the project's own file); refused by the
 // main process otherwise ({ notAllowed }), and unavailable in a plain browser.
-export async function saveFileTo({ filePath, content, encoding }) {
+export async function saveFileTo({ filePath, content, encoding, project }) {
   if (!d?.saveFileTo) return { ok: false, notAllowed: true };
-  return d.saveFileTo({ filePath, content, encoding });
+  return d.saveFileTo({ filePath, content, encoding, project });
 }
 
 export async function openFile({ filters } = {}) {
@@ -151,7 +152,8 @@ export function onSectionContacts(cb) {
 // (fine here — this is GeoStrix's own app code, not a claude.ai artifact, and it's the same kind of
 // "small local state that survives a reload" job sessionStorage already does for the section pop-out
 // above, just needing to survive a full app restart instead of one tab's lifetime).
-const AUTOSAVE_KEY = "geox-autosave";
+export const saveLazy = () => import("./saveLazy.js"); // #476: the one on-demand import for save messages, the autosave send step and the recovery read
+export const AUTOSAVE_KEY = "geox-autosave"; // the two calls that read the copy are in recoveryRead.js, loaded on use (#476)
 // TASKS.csv #1975 — only the changed top-level parts of the autosave cross to the main process (see electron/main.js)
 export async function autosaveWriteParts(parts) {
   if (d?.autosaveWriteParts) return d.autosaveWriteParts(parts);
@@ -163,19 +165,6 @@ export async function autosaveWrite(content) {
   catch (err) { return { ok: false, error: err.message }; }
 }
 // TASKS.csv #475 — move an unreadable autosave aside (desktop); the browser fallback just drops it.
-export async function autosaveQuarantine() {
-  if (d && d.autosaveQuarantine) return d.autosaveQuarantine();
-  try { localStorage.removeItem(AUTOSAVE_KEY); } catch (_) { /* ignore */ }
-  return { ok: false };
-}
-export async function autosaveRead() {
-  if (d) return d.autosaveRead();
-  try {
-    const content = localStorage.getItem(AUTOSAVE_KEY);
-    if (!content) return { ok: false };
-    return { ok: true, content, fallback: true };
-  } catch (err) { return { ok: false, error: err.message }; }
-}
 // User-reported bug: closing the app with unsaved changes didn't work at all — no dialog, no
 // feedback, only killable via Task Manager. Root cause was App.jsx's beforeunload handler: the
 // standard e.preventDefault() pattern shows a real "leave site?" dialog in an actual browser, but

@@ -33,7 +33,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { writeFileAtomic, backupBeforeOverwrite } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { writeFileAtomic, withFileTurn, backupBeforeOverwrite } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -818,23 +818,32 @@ ipcMain.handle("export-pdf-data", async (ev, { preferCSSPageSize } = {}) => {
 // overwrite; after a restart the set is empty and the renderer falls back to the dialog.
 const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
-async function writeChosenFile(filePath, content, encoding) {
-  // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
-  let backup = null;
-  try { backup = await backupBeforeOverwrite(filePath); } catch (_) { backup = null; }
-  // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
-  if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));
-  else if (content instanceof ArrayBuffer) await writeFileAtomic(filePath, Buffer.from(content));
-  else if (encoding === "base64") await writeFileAtomic(filePath, Buffer.from(content, "base64"));
-  else await writeFileAtomic(filePath, content, "utf8");
-  return backup;
+async function writeChosenFile(filePath, content, encoding, project) {
+  return withFileTurn(filePath, async () => { // #4641 — one write of a file at a time, the backup included
+    // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
+    let backup; // #4644 — no backup of a project, no write
+    try { backup = await backupBeforeOverwrite(filePath, { project }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+    // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
+    if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));
+    else if (content instanceof ArrayBuffer) await writeFileAtomic(filePath, Buffer.from(content));
+    else if (encoding === "base64") await writeFileAtomic(filePath, Buffer.from(content, "base64"));
+    else await writeFileAtomic(filePath, content, "utf8");
+    return backup;
+  });
 }
-ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding }) => {
+ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding, project }) => {
   if (!filePath || !userChosenPaths.has(pathKey(filePath))) return { ok: false, notAllowed: true, error: "Choose where to save first." };
-  const backup = await writeChosenFile(filePath, content, encoding);
-  return { ok: true, filePath, backup };
+  try {
+    const backup = await writeChosenFile(filePath, content, encoding, project);
+    return { ok: true, filePath, backup };
+  } catch (err) {
+    if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
+    throw err;
+  }
 });
-ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding }) => {
+// TASKS.csv #4643 — a project Save As never lands on a file another tab holds (`avoid`), nor on one this process is writing for another save
+const newProjectWrites = new Set();
+ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encoding, project, avoid }) => {
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
   const { canceled, filePath } = await pickSavePath(win, {
     title: L("Save"), // #1119
@@ -842,19 +851,24 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
     filters: filters || [{ name: L("All Files"), extensions: ["*"] }],
   });
   if (canceled || !filePath) return { ok: false };
+  if (avoid?.some((p) => pathKey(p) === pathKey(filePath))) return { ok: false, inUse: true, filePath };
+  if (project && newProjectWrites.has(pathKey(filePath))) return { ok: false, inUse: true, filePath };
   userChosenPaths.add(pathKey(filePath)); // #553
   // TASKS.csv #1042 — a locked target (open in Excel, a viewer, OneDrive) answered with a rejected promise most callers
   // never saw, and left the complete temp copy beside the user's file. Now a plain { ok: false, error }; for an export
   // the temp copy is removed (a project keeps it, #469, and the message says where).
+  if (project) newProjectWrites.add(pathKey(filePath));
   try {
-    const backup = await writeChosenFile(filePath, content, encoding);
+    const backup = await writeChosenFile(filePath, content, encoding, project);
     return { ok: true, filePath, backup };
   } catch (err) {
-    const isProject = /\.geostrix(\.json)?$/i.test(filePath);
+    if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
+    const isProject = !!project || /\.geostrix(\.json)?$/i.test(filePath); // #4644: older names too
     if (err?.keptAt && !isProject) await fs.promises.unlink(err.keptAt).catch(() => {});
     const locked = ["EBUSY", "EPERM", "EACCES"].includes(err?.code);
     return { ok: false, filePath, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.${isProject && err?.keptAt ? ` The complete copy is at ${err.keptAt}.` : ""}` : (err?.message || String(err)) };
   }
+  finally { newProjectWrites.delete(pathKey(filePath)); }
 });
 
 // ---------- open file (for importers that want a native dialog) ----------
@@ -893,6 +907,7 @@ const OLD_AUTOSAVE_PATH = () => path.join(app.getPath("userData"), "autosave.geo
 // others are kept here, so a 54 MB project is not copied across the process boundary (nor assembled on the UI thread) every minute.
 // `order` is every key of the file in order; a key this process does not hold yet comes back as `missing` (the renderer then sends all).
 const autosaveParts = new Map();
+const autosaveTurn = (fn) => withFileTurn(AUTOSAVE_PATH(), fn); // TASKS.csv #4641 — so a clear cannot be overtaken by a write asked before it
 ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}) => {
   try {
     if (!Array.isArray(order) || !order.every((k) => typeof k === "string") || (changed && typeof changed !== "object")) return { ok: false, error: "bad autosave parts" };
@@ -902,12 +917,13 @@ ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}
     if (missing.length) return { ok: false, missing };
     const keep = new Set(order);
     for (const k of [...autosaveParts.keys()]) if (!keep.has(k)) autosaveParts.delete(k);
-    await writeFileAtomic(AUTOSAVE_PATH(), `{${order.map((k) => `${JSON.stringify(k)}:${autosaveParts.get(k)}`).join(",")}}`, "utf8");
+    const text = `{${order.map((k) => `${JSON.stringify(k)}:${autosaveParts.get(k)}`).join(",")}}`; // built now: a later call may change the parts
+    await autosaveTurn(() => writeFileAtomic(AUTOSAVE_PATH(), text, "utf8"));
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-write", async (_e, { content }) => {
-  try { await writeFileAtomic(AUTOSAVE_PATH(), content, "utf8"); return { ok: true }; } // #341
+  try { await autosaveTurn(() => writeFileAtomic(AUTOSAVE_PATH(), content, "utf8")); return { ok: true }; } // #341
   catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-read", async () => {
@@ -922,21 +938,23 @@ ipcMain.handle("autosave-read", async () => {
   } catch (err) { return { ok: false, error: err.message }; }
 });
 // TASKS.csv #475 / #341 — the renderer found the autosave unreadable: move it aside (never overwrite it), say where.
-ipcMain.handle("autosave-quarantine", async () => {
+ipcMain.handle("autosave-quarantine", async (_e, { keep } = {}) => { // keep: #4645, a copy goes aside and the autosave stays
   try {
     const p = fs.existsSync(AUTOSAVE_PATH()) ? AUTOSAVE_PATH() : (fs.existsSync(OLD_AUTOSAVE_PATH()) ? OLD_AUTOSAVE_PATH() : null);
     if (!p) return { ok: false };
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const dest = path.join(path.dirname(p), `${path.basename(p).replace(/\.json$/i, "")}.unreadable-${stamp}.json`);
-    await fs.promises.rename(p, dest);
+    await autosaveTurn(() => (keep ? fs.promises.copyFile(p, dest) : fs.promises.rename(p, dest)));
     return { ok: true, unreadable: dest };
   } catch (err) { return { ok: false, error: err.message }; }
 });
 ipcMain.handle("autosave-clear", async () => {
   autosaveParts.clear(); // #1975
   try {
-    if (fs.existsSync(AUTOSAVE_PATH())) fs.unlinkSync(AUTOSAVE_PATH());
-    if (fs.existsSync(OLD_AUTOSAVE_PATH())) fs.unlinkSync(OLD_AUTOSAVE_PATH());
+    await autosaveTurn(async () => {
+      if (fs.existsSync(AUTOSAVE_PATH())) fs.unlinkSync(AUTOSAVE_PATH());
+      if (fs.existsSync(OLD_AUTOSAVE_PATH())) fs.unlinkSync(OLD_AUTOSAVE_PATH());
+    });
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
 });

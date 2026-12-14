@@ -27,7 +27,7 @@ import ExportToast from "./components/ExportToast.jsx"; // TASKS.csv #1042 — e
 const UpdatePrompt = React.lazy(() => import("./components/UpdatePrompt.jsx")); // TASKS.csv #915 — loaded only when an update exists
 import { activateOnKey } from "./lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
 import { DESURVEY_METHODS } from "./lib/desurvey.js"; // TASKS.csv #135 — status-bar desurvey-method picker
-import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
+import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus, saveLazy } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
 import { EXPORT_RESULT_EVENT, onMenu, onSectionSnapshot, onSectionContacts, takeLaunchFile, onLaunchFile, pythonHealth, isSidecarRunning, onUpdaterEvent, downloadUpdate, installUpdate, isDesktop, setDirtyState, captureWindow, problemReportInfo } from "./lib/desktop.js";
 import ViewerModule from "./modules/ViewerModule.jsx";
 // TASKS.csv #438 — memoised so a store write while the viewer is hidden (FreezeStore below) skips it entirely
@@ -45,7 +45,7 @@ import { recoveryTabNames } from "./lib/recoveryNames.js"; // TASKS.csv #3047
 import { HIDDEN_TABS } from "./lib/features.js"; // TASKS.csv #3897 — Mine Design switched off
 import { groupModules, TIER_CAPTION, TIER_GROUP_LABEL } from "./lib/moduleTiers.js"; // TASKS.csv #3890
 import { useImportGate } from "./lib/useImportGate.js"; // TASKS.csv #3931 — every file input waits while a project is coming forward
-import { askConfirm, askAlert } from "./lib/confirmDialog.js"; // TASKS.csv #3957
+import { askAlert } from "./lib/confirmDialog.js"; // TASKS.csv #3957
 // TASKS.csv #224 (software-design-specialist audit finding: "grep for import()/React.lazy across src/
 // returns one hit -- a comment. A fresh launch eagerly fetches ~100 modules including three, geotiff,
 // proj4, d3-delaunay, sql.js") — ViewerModule stays a static import (it's the default landing tab and
@@ -374,16 +374,12 @@ export default function App() {
   const doSave = useCallback(async (opts) => {
     const res = await saveProject(opts); // #553 — opts.saveAs for Save As
     if (res.ok) { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1800); }
-    // TASKS.csv #467 — say so when the file could not be written; the project stays open and unchanged.
-    else if (res.error) askAlert(tr("Save to another folder: the project could not be saved here.\n\n{error}\n\nYour work is still open. A full disk, a synced folder or antivirus can block a save.", { error: res.error }));
+    // TASKS.csv #467 / #4643 / #4644 — say why it was not saved
+    else if (res.error || res.inUse) (await saveLazy()).saveFailed(res, () => doSave({ saveAs: true }));
   }, [saveProject]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
-  const warnDropped = (res) => {
-    if (res?.dropped?.length) askAlert(tr("Save under another name to keep the original: this file's {list} had the wrong form and were left empty; everything else was read.", { list: res.dropped.join(", ") }));
-    // TASKS.csv #4633 — a local-grid tie saved with no inverse (every point in one place) is not used: said once, on opening
-    if (res?.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
-  };
+  const warnDropped = async (res) => { if (res?.dropped?.length || res?.tieSingular) (await saveLazy()).openNotes(res); };
   const doOpen = useCallback(async () => {
     const res = await openProject();
     if (res.ok) { setActive("viewer"); warnDropped(res); }
@@ -597,14 +593,12 @@ export default function App() {
   useEffect(() => {
     if (!recoveryStashed) return;
     setRecovery((r) => (r && !r.unreadable ? null : r)); recoveryCheck.settle(null);
-    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect your new work too.", { recoveryStashed }));
+    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.", { recoveryStashed }));
   }, [recoveryStashed]);
   // TASKS.csv #340 — Discard permanently deletes the only copy of the recovered work, so it confirms
   // first (the button also no longer carries an X icon, which read as "close this banner").
   const doDiscardRecovery = useCallback(async () => {
-    const when = recovery?.autosavedAt ? ` autosaved ${timeAgo(recovery.autosavedAt)}` : "";
-    const others = recovery?.otherTabs?.length ? ` and ${recovery.otherTabs.length} other unsaved tab(s)` : "";
-    if (!await askConfirm(tr("Permanently delete the recovered work for \"{v}\"{others}{when}? This can't be undone.", { v: recovery?.projectName, others, when }))) return;
+    if (!await (await saveLazy()).confirmDiscard(recovery, timeAgo)) return;
     discardAutosave();
     setRecovery(null); recoveryCheck.settle(null);
   }, [discardAutosave, recovery]);
@@ -616,7 +610,7 @@ export default function App() {
       {recovery?.unreadable && (
         <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", background: "#2a1616", borderBottom: "1px solid #5a2a2a", fontSize: "var(--font-size-base)", color: "#e8b4b4" }}>
           <RotateCcw size={14} style={{ flexShrink: 0 }} />
-          <span style={{ flex: 1 }}>{tr("The autosave from a previous session could not be read (damaged file). It was kept, not deleted, at:")}{" "}{recovery.unreadable}</span>
+          <span style={{ flex: 1 }}>{tr("The autosave from a previous session could not be read. Kept at:")}{" "}{recovery.unreadable}</span>
           <button className="gs-btn gs-btn--sm" onClick={() => { setRecovery(null); recoveryCheck.settle(null); }}>{tr("Dismiss")}</button>
         </div>
       )}
@@ -628,6 +622,7 @@ export default function App() {
             {recovery.otherTabs?.length ? tr(" plus {n} other tab(s) ({names})", { n: recovery.otherTabs.length, names: recoveryTabNames(recovery.otherTabs) }) : ""}{/* #3047 */}
             {recovery.autosavedAt ? tr(" (autosaved {when})", { when: timeAgo(recovery.autosavedAt) }) : ""}.
             {recovery.newer ? ` It was written by a newer GeoStrix (project format ${recovery.newer}); this version will ask before saving over anything that version added.` : ""}{/* #686 */}
+            {recovery.note}{/* TASKS.csv #4645 */}
           </span>
           <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={doRestore}>{tr("Restore")}</button>
           <button className="gs-btn gs-btn--sm" onClick={doDiscardRecovery}>{tr("Discard…")}</button>
@@ -841,8 +836,9 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   const { project, collars, desurveyMethod, setDesurveyMethod, activeTabId } = useStore();
   // TASKS.csv #3619 (Fireweed rehearsal) — autosave worked and survived a kill, but nothing on screen said it ran: the time of the last one beside the project name (store.jsx announces it)
   const [autosavedAt, setAutosavedAt] = useState(null);
+  const [autosaveError, setAutosaveError] = useState(null); // TASKS.csv #4646 — the last recovery write failed (the OS's words)
   useEffect(() => { setAutosavedAt(null); }, [activeTabId]); // #3719 (b) — the time belongs to the tab it was written for: a new empty tab showed the other one's
-  useEffect(() => { const h = (e) => setAutosavedAt(e.detail && "at" in e.detail ? e.detail.at : Date.now()); window.addEventListener("geostrix:autosaved", h); return () => window.removeEventListener("geostrix:autosaved", h); }, []);
+  useEffect(() => { const h = (e) => { setAutosaveError(e.detail?.failed ? e.detail.error || "" : null); setAutosavedAt(e.detail && "at" in e.detail ? e.detail.at : Date.now()); }; window.addEventListener("geostrix:autosaved", h); return () => window.removeEventListener("geostrix:autosaved", h); }, []);
   // TASKS.csv #226/#214 — cursor and taskProgress both live in their own tiny contexts now (see
   // store.jsx's own comments on CursorProvider/TaskProgressProvider), not the big shared store,
   // specifically so this component re-renders on every mousemove-driven cursor update / progress tick
@@ -861,7 +857,8 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   return (
     <div className="ge-status">
       <span className="ge-status-name" title={project.name || undefined}>{!project.name || project.name === "Untitled project" ? tr("Untitled project") : project.name}</span>{/* #1448; the class: #3661 */}
-      {autosavedAt && <span title={tr("Save the project to keep it: the unsaved work was copied for recovery at {time}, offered back after a crash.", { time: new Date(autosavedAt).toLocaleTimeString() })} style={{ color: "var(--color-text-muted)" }}>{tr("Autosaved {time}", { time: new Date(autosavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> /* TASKS.csv #3619 */}
+      {autosaveError != null && <span role="status" data-autosave-failed="" title={autosaveError} style={{ color: "var(--color-warn-text)" }}>{tr("Autosave failed")}</span>}{/* #4646 */}
+      {autosavedAt && <span title={tr("Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.", { time: new Date(autosavedAt).toLocaleTimeString() })} style={{ color: "var(--color-text-muted)" }}>{tr("Autosaved {time}", { time: new Date(autosavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> /* TASKS.csv #3619 */}
       {project.dataCredit && <span className="ge-credit" title={project.dataCredit}>{project.dataCredit}</span> /* TASKS.csv #3527 — the data owner's credit stays on the open project (saved with it), not only in the notice that opens the sample */}
       <span>{tr("Holes:")} <span className="val">{collars.length}</span></span>
       <span>E <span className="val">{fmt(cursor.x)}</span></span>
