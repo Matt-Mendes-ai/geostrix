@@ -32,7 +32,7 @@ test("#4682 decimal fiducials come back exact; mixed text and numbers keep their
 test("#4682 small whole fiducials are stored as before (the smaller columns)", () => {
   const c = compactPointRows(table(2000, (i) => i));
   assert.ok(c.cols.fid);
-  assert.equal(c.cols64, undefined);
+  assert.equal(c.fid64, undefined);
 });
 
 test("#4682 a survey with no elevation at all keeps z null", () => {
