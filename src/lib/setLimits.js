@@ -52,9 +52,11 @@ export function memberMeans(cells, join, { cutoffs, interpolatedOnly = false, de
         if (x === undefined) continue;
         vHas += b.vol; wsum += b.w; gsum += b.w * x; volW += b.vol; volG += b.vol * x; if (b.w > 0) vHasW += b.vol;
       }
-      const mean = wsum > 0 ? gsum / wsum : volW > 0 ? volG / volW : null; // no tonnes at all: by volume, as the table does
       // TASKS.csv #3270 — with tonnes, the row counts only the blocks with a density, so the covered share is of their volume
       const tons = densityOf && wAll > 0;
+      // TASKS.csv #4866 (audit 24, GS-219) — the row decides the weighting: with tonnes, only blocks with a density count (none with the member:
+      // no mean; it fell back to volume and took the mean from blocks the row leaves out); a row with no tonnes at all: by volume, as the table does
+      const mean = tons || (!densityOf && wsum > 0) ? (wsum > 0 ? gsum / wsum : null) : volW > 0 ? volG / volW : null;
       // TASKS.csv #3274 — wx / w: the weighted sum and weight (t x grade with a density per block, m3 x grade without), for the contained metal
       return { mean, covered: tons ? (vAllW > 0 ? vHasW / vAllW : null) : vAll > 0 ? vHas / vAll : null, wx: gsum, w: wsum };
     });
@@ -89,7 +91,7 @@ export function memberMeansByBench(cells, join, { cutoff, benchH, datum = 0, int
     floorRL: b.floorRL,
     means: b.by.map((a) => {
       const tons = densityOf && a.wAll > 0;
-      return { mean: a.wsum > 0 ? a.gsum / a.wsum : a.volW > 0 ? a.volG / a.volW : null, covered: tons ? (a.vAllW > 0 ? a.vHasW / a.vAllW : null) : a.vAll > 0 ? a.vHas / a.vAll : null, wx: a.gsum, w: a.wsum };
+      return { mean: tons || (!densityOf && a.wsum > 0) ? (a.wsum > 0 ? a.gsum / a.wsum : null) : a.volW > 0 ? a.volG / a.volW : null /* #4866 */, covered: tons ? (a.vAllW > 0 ? a.vHasW / a.vAllW : null) : a.vAll > 0 ? a.vHas / a.vAll : null, wx: a.gsum, w: a.wsum };
     }),
   }));
 }
