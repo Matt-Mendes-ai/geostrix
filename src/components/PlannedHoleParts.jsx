@@ -232,6 +232,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     if (!collarReady) return;
     const az = wrap360(Number(draft.azimuth) + azOffset.offset); // grid
     let r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: ground || null, surfaceZ: typedElev }); // ground: #2100 — the collars' ground without a terrain
+    if (r && !r.converged) r = null; // #4902: a collar that is not on the ground is not written; the form keeps what was typed
     // TASKS.csv #3818 — the collars' ground is judged where the line meets it, as the collar boxes judge it (#3335): past three site spacings it says nothing, so the
     // typed Elev is used if there is one, else no collar is placed; past one spacing the Elev is to the metre; the distance goes into z_source
     let judged = r && r.source === "terrain" && !groundAt && !underground ? judgedCollarZ(null, collarZ, siteSpacing, r.x, r.y) : null;
