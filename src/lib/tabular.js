@@ -394,6 +394,7 @@ const FLOAT = /^\s*-?(\d+\.?|\.\d+|\d+\.\d+)([eE][-+]?\d+)?\s*$/; // Papa 5's ow
 const ISO_DATE = /^((\d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d\.\d+([+-][0-2]\d:[0-5]\d|Z))|(\d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d([+-][0-2]\d:[0-5]\d|Z))|(\d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d([+-][0-2]\d:[0-5]\d|Z)))$/;
 const MAX_FLOAT = 2 ** 53;
 const IDX = Symbol("row");
+const FIELDS = Symbol("fields"); // TASKS.csv #4679 — a column view's header list, on its prototype (not enumerable): toExportCsv reads it
 const K_NUM = 0, K_NULL = 1, K_OTHER = 2;
 
 export function parseTableColumns(text, opts) {
@@ -469,6 +470,7 @@ export function rowsFromColumns({ headers, cols, n, errors, droppedByHole }) {
       : function () { const i = this[IDX], k = c.kind[i]; return k === K_NUM ? c.num[i] : k === K_NULL ? null : c.other[i]; };
     Object.defineProperty(proto, h, { get, enumerable: true, configurable: false });
   });
+  Object.defineProperty(proto, FIELDS, { value: headers }); // #4679
   const rows = new Array(n);
   for (let i = 0; i < n; i++) { const r = Object.create(proto); r[IDX] = i; rows[i] = r; }
   return { rows, headers, note: "", errors, columnar: true, ...(droppedByHole != null ? { droppedByHole } : {}) };
@@ -718,8 +720,9 @@ export function toExportCsv(rows, opts = {}) {
   // rows that are plain lists (a sectioned report: project report, surface compare) carry their own header lines; keying
   // them by index wrote a "0,1,2,..." header row (#1083 found it, from #1022)
   if (rows.length && rows.every(Array.isArray)) { const w = arrMax(rows.map((r) => r.length)); /* #3031 — every row of a sheet */ return Papa.unparse(rows.map((r) => Array.from({ length: w }, (_, i) => r[i] ?? "")), { escapeFormulae: FORMULA_LEAD, ...opts }); }
+  // TASKS.csv #4679 — a column view (#611) has no own keys: its fields come from its prototype's header list (it exported as a lone line end)
   const fields = [], seen = new Set();
-  for (const r of rows) for (const k of Object.keys(r || {})) if (!seen.has(k)) { seen.add(k); fields.push(k); }
+  for (const r of rows) for (const k of r?.[FIELDS] || Object.keys(r || {})) if (!seen.has(k)) { seen.add(k); fields.push(k); }
   return Papa.unparse({ fields, data: rows.map((r) => fields.map((k) => r?.[k] ?? "")) }, { escapeFormulae: FORMULA_LEAD, ...opts });
 }
 
