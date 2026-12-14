@@ -279,7 +279,7 @@ export async function parseGeoPackage(gpkgBytes) {
       if (!geomInfo) continue; // no registered geometry column — not something this app can render
       const rowsRes = db.exec(`SELECT * FROM "${tableName}";`);
       if (!rowsRes.length) { layers.push({ name: tableName, features: [], geomType: "point", epsg: epsgBySrsId[geomInfo.srsId], skippedCount: 0 }); continue; }
-      layers.push(layerFromRows(tableName, rowsRes[0].columns, rowsRes[0].values, geomInfo.col, epsgBySrsId[geomInfo.srsId]));
+      layers.push(...layersFromRows(tableName, rowsRes[0].columns, rowsRes[0].values, geomInfo.col, epsgBySrsId[geomInfo.srsId]));
     }
     return { layers };
   } finally {
@@ -298,26 +298,30 @@ export function epsgBySrsRows(rows) {
   return epsgBySrsId;
 }
 
-// One feature table's rows (arrays in `cols` order, the geometry as a GeoPackage blob) as a layer. Shared by the whole-file read above
-// and the main-process read of a big file (TASKS.csv #1716, gpkgInPlace.js).
-export function layerFromRows(tableName, cols, values, geomCol, epsg) {
+// One feature table's rows (arrays in `cols` order, the geometry as a GeoPackage blob) as layers. Shared by the whole-file read above
+// and the main-process read of a big file (TASKS.csv #1716, gpkgInPlace.js). TASKS.csv #4796 — one layer per geometry type: a table of
+// mixed types (declared GEOMETRY) took its first feature's, and a line after a point kept one vertex.
+const FAMILY = { point: "points", polyline: "lines", polygon: "polygons" };
+export function layersFromRows(tableName, cols, values, geomCol, epsg) {
   const geomIdx = cols.indexOf(geomCol);
   const fidIdx = cols.indexOf("fid");
-  const features = [];
+  const byType = new Map(); // geometry type -> its features
   let skippedCount = 0;
-  let geomTypeSeen = null;
   values.forEach((row) => {
     const blob = row[geomIdx];
     const parsed = blob instanceof Uint8Array ? parseGpbBlob(blob) : null;
     if (!parsed) { skippedCount++; return; }
-    geomTypeSeen = geomTypeSeen || parsed.type;
+    if (!byType.has(parsed.type)) byType.set(parsed.type, []);
+    const features = byType.get(parsed.type);
     const attributes = {};
     cols.forEach((c, i) => { if (i !== geomIdx && i !== fidIdx) attributes[c] = row[i]; });
     // #728 — a MultiPoint is one feature per point, as shapefile.js reads it (#415): same layer, same row count
     if (parsed.type === "point" && parsed.parts.length > 1) parsed.parts.forEach((pt) => features.push({ geometry: pt, parts: [pt], attributes: { ...attributes } }));
     else features.push({ geometry: parsed.pts, parts: parsed.parts, attributes });
   });
-  return { name: tableName, features, geomType: geomTypeSeen || "point", epsg, skippedCount };
+  if (!byType.size) return [{ name: tableName, features: [], geomType: "point", epsg, skippedCount }];
+  const name = (geomType) => (byType.size > 1 ? `${tableName} (${FAMILY[geomType]})` : tableName);
+  return Array.from(byType, ([geomType, features], i) => ({ name: name(geomType), features, geomType, epsg, skippedCount: i ? 0 : skippedCount }));
 }
 
 // Mirrors shapefile.js's shapefileFeaturesToRows — same flattening rule (first vertex ->
