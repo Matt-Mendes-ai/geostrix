@@ -42,7 +42,7 @@ import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx";
 import DrillPlanElement, { drillPlanDrawing } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
-import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
+import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -199,6 +199,7 @@ export default function LayoutModule() {
   // text is added to a page that does not print it (lib/layoutCredits.js). Since #3854 the store's addLayoutPages adds it, for every caller (Best intercepts from the 3D View too);
   // this ref is the credit line for the starter pages made here (it is computed further down)
   const creditsRef = useRef("");
+  const frameTraces = () => planTraces(collars, survey, project?.desurveyMethod); // TASKS.csv #4765 — the holes a frame shows follow their surveyed paths (kept per collars / survey / method)
   const setTaskProgress = useSetTaskProgress();
   useEffect(() => { if (viewportBatchDone) setTaskProgress?.(null); }, [viewportBatchDone, setTaskProgress]);
   const [selected, setSelected] = useState(null);
@@ -937,7 +938,7 @@ export default function LayoutModule() {
     if (type === "legend") {
       // TASKS.csv #1224 — what the 3D view shows now, bound to the page's viewport if there is just one: a stock row on a printed figure says nothing true
       const only = elements.filter((el) => el.type === "viewport");
-      const { groups: newGroups, items } = legendFromView(viewerUiState || {}, { frameHoles: only.length === 1 ? holesInFrame(only[0], collars) : null, frame: only.length === 1 ? frameTest(only[0]) : null, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, null) /* #3130 */ }); // #1633; frame: #2134
+      const { groups: newGroups, items } = legendFromView(viewerUiState || {}, { frameHoles: only.length === 1 ? holesInFrame(only[0], collars, frameTraces()) : null, frame: only.length === 1 ? frameTest(only[0]) : null, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, null) /* #3130 */ }); // #1633; frame: #2134
       // the whole view can run off the page: Load from view brings the rest. #1482 — samples and grades first, and a line says what was left out
       const ranked = rankLegendGroups(items), kept = firstLegendGroups(ranked), left = legendGroupCount(ranked) - legendGroupCount(kept);
       if (newGroups.length) base.loadedGroups = newGroups.map((g) => g.label); // #3130 — its arrows record the order it is given
@@ -1424,7 +1425,7 @@ export default function LayoutModule() {
     // TASKS.csv #948 — a viewport captured from the current view (no theme) carries that view's own settings
     const theme = themes.find((t) => t.id === vp.themeId) || (!vp.themeId && vp.viewState ? { ...vp.viewState, name: tr("the current view") } : null);
     if (!theme) { say(tr("Rebind this viewport to a theme in its panel, or resave the theme, then sync again: its saved theme is gone (renamed or deleted).")); return; }
-    const frameHoles = holesInFrame(vp, collars); // #1633 — a top-down true-scale frame: what it shows; else the whole view
+    const frameHoles = holesInFrame(vp, collars, frameTraces()); // #1633 — a top-down true-scale frame: what it shows; else the whole view
     const { groups, items } = legendFromView(theme, { frameHoles, frame: frameTest(vp), perGroup: perGroup ?? legend.codesPerLayer ?? (isLegendBox(legend) ? "all" : 12) /* #3395 — a sized box shows what fits */, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, legendId) /* #3130 */, shown: vp.shownRasters /* #4304 */ }); // frame: #2134; perGroup: #3021
     if (!items.length && auto && legend.autoLoad) { setElementsQuietly((els) => els.filter((el) => el.id !== legendId)); return; } // #4227 (12b) — nothing in the view has a legend: no empty box
     if (!items.length) { setElements((els) => els.map((el) => el.id === legendId ? { ...el, ...stamp([]) } : el)); setSyncNotice(tr("Nothing that view shows has a legend: no category layer, assay classes, block model, surface samples, map layer, raster or boundary.") /* #4304: rasters too */); return; }
@@ -1922,7 +1923,7 @@ export default function LayoutModule() {
               );
             })()}
             {sel.type === "viewport" && (
-              <ViewportControls crsUnset={project?.crsSet === false} steepHoles={!!(sel.planView && sel.trueScale && allHolesSteep(tableCollars, holesInFrame(sel, tableCollars)))} /* #2473 */
+              <ViewportControls crsUnset={project?.crsSet === false} steepHoles={!!(sel.planView && sel.trueScale && allHolesSteep(tableCollars, holesInFrame(sel, tableCollars, frameTraces())))} /* #2473 */
                 legendReloaded={elements.some((el) => el.type === "legend" && el.boundViewportId === sel.id && el.autoReloaded && el.loadedCapturedAt === sel.capturedAt)} /* #2471 */
                 sel={sel} themes={themes} updateSelected={updateSelected} syncNotice={syncNotice}
                 onRefresh={() => startViewportRender(sel.themeId, sel.id, sel.trueScale, { fixedScale: sel.fixedScale, elementW: sel.w, elementH: sel.h })}
@@ -1934,7 +1935,7 @@ export default function LayoutModule() {
                 noHoleInFrame={(() => { // #3371 — a fixed scale that leaves none of the holes the view shows inside the frame
                   if (!(sel.fixedScale > 0) || sel.capturedFixedScale !== sel.fixedScale) return false;
                   const hs = fitHoleSet(collars, viewportHoleVisibility(sel, themes, viewerUiState)), cs = hs.ids ? (collars || []).filter((c) => hs.ids.has(c.hole_id)) : (collars || []);
-                  const f = holesInFrame(sel, cs);
+                  const f = holesInFrame(sel, cs, frameTraces());
                   return !!f && cs.length > 0 && f.size === 0;
                 })()}
                 // TASKS.csv #1007 — Matt: "when I select the scale, it won't change. it only changes when I click on fit all
@@ -2432,22 +2433,15 @@ function UtmGridOverlay({ el, crs = "" }) {
   const eMin = Math.min(...corners.map((c) => c[0])), eMax = Math.max(...corners.map((c) => c[0]));
   const nMin = Math.min(...corners.map((c) => c[1])), nMax = Math.max(...corners.map((c) => c[1]));
   const step = legibleGridStep(el.utmGridStep > 0 ? el.utmGridStep : niceGridStep(Math.max(eMax - eMin, nMax - nMin)), m).step; // #1488 — never closer than 10 mm on paper
-  // A line {p : n . p = c} (page px, centred) clipped to the frame; returns its two end points.
-  const clip = (nx, ny, c) => {
-    const pts = [];
-    const tryPt = (u, v) => { if (u >= -W / 2 - 1e-6 && u <= W / 2 + 1e-6 && v >= -H / 2 - 1e-6 && v <= H / 2 + 1e-6) pts.push([u, v]); };
-    if (Math.abs(ny) > 1e-9) { tryPt(-W / 2, (c + nx * W / 2) / ny); tryPt(W / 2, (c - nx * W / 2) / ny); }
-    if (Math.abs(nx) > 1e-9) { tryPt((c + ny * H / 2) / nx, -H / 2); tryPt((c - ny * H / 2) / nx, H / 2); }
-    return pts.length >= 2 ? [pts[0], pts[pts.length - 1]] : null;
-  };
+  const clip = (nx, ny, c) => clipLineToFrame(nx, ny, c, W, H); // #4763 — a line clipped to the frame (page px, centred)
   const lines = [];
-  for (let e = Math.ceil(eMin / step) * step; e <= eMax; e += step) {
+  for (const e of gridValues(eMin, eMax, step)) { // #4764 — k·step, labelled to the step's decimals
     const seg = clip(cb, -sb, (e - E0) / m); // E = e  <=>  u cb - v sb = (e - E0)/m
-    if (seg) lines.push({ key: `e${e}`, seg, label: `${Math.round(e).toLocaleString()} E` });
+    if (seg) lines.push({ key: `e${e}`, seg, label: `${gridLabel(e, step)} E` });
   }
-  for (let n = Math.ceil(nMin / step) * step; n <= nMax; n += step) {
+  for (const n of gridValues(nMin, nMax, step)) {
     const seg = clip(-sb, -cb, (n - N0) / m); // N = n  <=>  -(u sb + v cb) = (n - N0)/m
-    if (seg) lines.push({ key: `n${n}`, seg, label: `${Math.round(n).toLocaleString()} N` });
+    if (seg) lines.push({ key: `n${n}`, seg, label: `${gridLabel(n, step)} N` });
   }
   const toPx = ([u, v]) => [u + W / 2, v + H / 2];
   // #1488 — a label that would print over another (or over the grid's own note, bottom left) is left off; its line stays
