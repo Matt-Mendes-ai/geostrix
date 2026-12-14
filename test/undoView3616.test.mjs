@@ -37,7 +37,7 @@ test("#3616 colouring and hiding holes are view changes the tracker sees (so the
 test("#3616 the store: a view change newer than the step (past 2 s) makes the first undo only a notice, once; the buttons peek", () => {
   const s = read("../src/lib/store.jsx");
   assert.match(s, /const lastViewChangeAt = useRef\(0\), viewNoticeFor = useRef\(0\);/);
-  assert.match(s, /if \(stylingChanged\.current\(viewerUiState, viewerUiStateSeq\)\) \{ lastViewChangeAt\.current = Date\.now\(\); setViewSeq\(\(n\) => n \+ 1\); setActiveTabDirty\(true\); \}/);
+  assert.match(s, /if \(stylingChanged\.current\(viewerUiState, viewerUiStateSeq\)\) \{ lastViewChangeAt\.current = Date\.now\(\); setViewSeq\(\(n\) => n \+ 1\); noteEdit\(\); setActiveTabDirty\(true\); \}/);
   const u = s.slice(s.indexOf("const undo = useLatestCallback"), s.indexOf("const redo = useLatestCallback"));
   assert.match(u, /if \(!undoPast\.current\.length\) return null;[\s\S]*if \(lastViewChangeAt\.current > topAt \+ 2000 && viewNoticeFor\.current !== lastViewChangeAt\.current\) \{ viewNoticeFor\.current = lastViewChangeAt\.current; setViewSeq\(\(n\) => n \+ 1\); return \{ viewOnly: true,/);
   assert.ok(u.indexOf("viewOnly: true") < u.indexOf("undoPast.current.pop()"), "nothing is popped for the notice");

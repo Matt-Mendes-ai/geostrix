@@ -678,12 +678,14 @@ export function StoreProvider({ children }) {
       if (tok.key === projectKeyRef.current) { addVoxelModel(model); return "active"; }
       const tabId = [...tabKeysRef.current].find(([id, k]) => k === tok.key && id !== activeTabIdRef.current)?.[0];
       if (!tabId || !autosaveTabsRef.current.workspaceTabs.some((t) => t.id === tabId && t.payload)) return "gone";
+      noteEdit(tabId); // #4639 — a save of that tab still running does not hold this model
       setWorkspaceTabs((prev) => prev.map((t) => (t.id === tabId && t.payload ? { ...t, dirty: true, payload: { ...t.payload, voxelModels: [...(t.payload.voxelModels || []), prepareVoxelModel(model)] } } : t)));
       return "tab";
     }
     if (tok && tok.tabId === activeTabIdRef.current && tok.seq === projectSeqRef.current) { addVoxelModel(model); return "active"; }
     const exists = autosaveTabsRef.current.workspaceTabs.some((t) => t.id === tok?.tabId && t.payload);
     if (!exists || tok.tabId === activeTabIdRef.current) return "gone"; // same tab but a different project now
+    noteEdit(tok.tabId); // #4639
     setWorkspaceTabs((prev) => prev.map((t) => (t.id === tok.tabId && t.payload ? { ...t, dirty: true, payload: { ...t.payload, voxelModels: [...(t.payload.voxelModels || []), prepareVoxelModel(model)] } } : t)));
     return "tab";
   });
@@ -1131,7 +1133,7 @@ export function StoreProvider({ children }) {
     applyLoadedFields({ ...liveRef.current, ...fields }); // TASKS.csv #3493 — the moved fields as they are (was a write to columns and a read back of the whole project)
     moveEstimates(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4659
     plan.movePlan(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4670: without the view
-    setActiveTabDirty(true); // after the load (which marks a loaded project clean): this one has changed
+    noteEdit(); setActiveTabDirty(true); // after the load (which marks a loaded project clean): this one has changed
     clearUndoHistory();
     return report;
   }, []);
@@ -1185,7 +1187,7 @@ export function StoreProvider({ children }) {
     applyLoadedFields({ ...liveRef.current, ...changed }); // TASKS.csv #3493 — as reprojectProjectTo
     moveEstimates(keyBefore, projectKeyRef.current); // #4659
     plan.movePlan(keyBefore, projectKeyRef.current); // #4670
-    setActiveTabDirty(true);
+    noteEdit(); setActiveTabDirty(true);
     clearUndoHistory();
     return report;
   }, []);
@@ -1315,6 +1317,12 @@ export function StoreProvider({ children }) {
   const [lastImplicitRequest, setLastImplicitRequestRaw] = useState(null);
   const setLastImplicitRequest = useCallback((r) => setLastImplicitRequestRaw(r ? { ...r, projectToken: getProjectToken() } : null), []); // getProjectToken is stable (#2769: no deps here)
   const newerFormatTabsRef = useRef(new Set()); // TASKS.csv #342 — tabs opened from a newer file format
+  // TASKS.csv #4639-#4641 — a save takes the text when it is asked and lands later. Each tab counts the changes made to it, so a finished save
+  // marks it saved only if there were none meanwhile; the writes of one tab go one after the other, so an older text never lands on a newer one
+  const editsRef = useRef(new Map()); // tab id -> changes made to it
+  const noteEdit = (id = activeTabIdRef.current) => editsRef.current.set(id, (editsRef.current.get(id) || 0) + 1);
+  const replacedRef = useRef(new Map()); // tab id -> times another project was put into the same tab (restoreAutosave)
+  const saveTurnsRef = useRef(new Map()); // tab id -> the latest save's turn: resolves with the path written
   // Whether the active tab has changed since it was last loaded/created/saved. Piggybacks on the
   // undo-tracking effect further down (which already detects "a real tracked change happened" on
   // every meaningful edit) rather than a separate deep-diff against a saved snapshot — cheap, and
@@ -1334,28 +1342,38 @@ export function StoreProvider({ children }) {
   const askSaveChoice = (file) => new Promise((resolve) => { saveChoiceResolveRef.current?.("cancel"); saveChoiceResolveRef.current = resolve; setSaveChoice({ file }); });
   const answerSaveChoice = useCallback((choice) => { const r = saveChoiceResolveRef.current; saveChoiceResolveRef.current = null; setSaveChoice(null); r?.(choice); }, []);
   const saveProject = useLatestCallback(async ({ saveAs = false } = {}) => {
+    const tabId = activeTabId; // #4640 — the tab this save belongs to, whichever is shown when it lands
     // TASKS.csv #342 — last chance before an older build overwrites fields it can't see.
-    if (newerFormatTabsRef.current.has(activeTabId) && !await askConfirm(tr("This project came from a newer version of GeoStrix. Saving it with this version will permanently drop anything that version added. Save anyway?"))) return { ok: false, cancelled: true };
+    if (newerFormatTabsRef.current.has(tabId) && !await askConfirm(tr("This project came from a newer version of GeoStrix. Saving it with this version will permanently drop anything that version added. Save anyway?"))) return { ok: false, cancelled: true };
     // TASKS.csv #467 — a failed save (disk full, no permission, OneDrive lock, a project too big to
     // serialise) used to be an unhandled rejection whose only sign was a missing "Saved". It now returns
     // {ok:false, error} for the caller to show; nothing about the open project changes.
     // TASKS.csv #3638 — before anything is built: a recovered tab asks once whether to write over the original file
     let saveAsNew = saveAs;
-    const recoveredTab = workspaceTabs.find((t) => t.id === activeTabId);
+    const recoveredTab = workspaceTabs.find((t) => t.id === tabId);
     if (!saveAs && recoveredTab?.recovered && recoveredTab.filePath) {
       const answer = await askSaveChoice(recoveredTab.filePath.split(/[\\/]/).pop());
       if (answer !== "over" && answer !== "new") return { ok: false, cancelled: true };
       if (answer === "new") saveAsNew = true;
     }
+    // #4640 — a question was up and another tab is shown now: what is live is not this project, and must not be written to its file
+    if (activeTabIdRef.current !== tabId) return { ok: false, cancelled: true };
+    const taken = { edits: editsRef.current.get(tabId) || 0, replaced: replacedRef.current.get(tabId) || 0 }; // #4639 — as the text is taken
+    const before = saveTurnsRef.current.get(tabId) || Promise.resolve(null); // #4641 — the save of this tab asked before this one
+    let done, earlier = null, wrote = null;
+    saveTurnsRef.current.set(tabId, new Promise((r) => { done = r; }));
     let res, keptTitle = null; // keptTitle: TASKS.csv #3611 / #3612 — the title this save keeps (set inside the try, used after it)
+    try {
     try {
     // TASKS.csv #3140 — the file's text from the per-field JSON the autosave caches (projectPartsSliced: the same characters as JSON.stringify of
     // snapshotCurrentPayload(), which is payloadFromFields(liveRef.current); test/forgetCompact3140): a big Table layer is not encoded a second time,
     // and the autosave can forget its compact copy. liveRef.current is this render's own object: an edit made while the build awaits is a new one.
     // TASKS.csv #3611 / #3612 — the first save of a project that already has a name (a sample's, one typed) keeps it as its title, in the file written now: the file's name replaces project.name below, and a sheet must not change its title
-    keptTitle = titleToKeep(liveRef.current.project, { hadFile: !!workspaceTabs.find((t) => t.id === activeTabId)?.filePath });
+    keptTitle = titleToKeep(liveRef.current.project, { hadFile: !!workspaceTabs.find((t) => t.id === tabId)?.filePath });
     const content = joinParts(await projectPartsSliced(keptTitle ? { ...liveRef.current, project: withProjectTitle(liveRef.current.project, keptTitle) } : liveRef.current));
-    const knownPath = !saveAsNew ? workspaceTabs.find((t) => t.id === activeTabId)?.filePath : null; // saveAsNew: #3638
+    earlier = await before; // #4641 — the older text is on disk (or has failed) before this one is written
+    // the file the earlier save just chose, or the tab's own (saveAsNew: #3638)
+    const knownPath = !saveAsNew ? earlier || autosaveTabsRef.current.workspaceTabs.find((t) => t.id === tabId)?.filePath : null;
     if (knownPath) res = await saveFileTo({ filePath: knownPath, content });
     if (!res || res.notAllowed) res = await saveFile({ quiet: true,
       // TASKS.csv #186 — project format renamed from .geox(.json) to .geostrix(.json). "json" stays
@@ -1369,28 +1387,38 @@ export function StoreProvider({ children }) {
       // strip Electron's IPC wrapper ("Error invoking remote method 'save-file': Error: ...") so the user sees the OS message
       return { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "") };
     }
-    // A real save just happened — the crash-recovery snapshot's whole job was to protect work that
-    // hadn't reached a real save yet, so it's redundant now (and stale-recovery-prompt bait later).
-    if (res.ok) {
-      // TASKS.csv #340 — only drop the recovery copy when no OTHER tab still has unsaved work in it.
-      if (!workspaceTabs.some((t) => t.id !== activeTabId && t.dirty)) autosaveClear();
-      setActiveTabDirty(false);
-      // TASKS.csv #199 — derive the display name from the actual saved file path (a "Save As" can
-      // rename the file), not from whatever project.name happened to be before this save — that field
-      // was never being kept in sync with the real on-disk file name, which is the actual bug behind
-      // the tab/title bar always reading "Untitled project" even for a saved, named file.
-      const savedFileName = res.filePath ? res.filePath.split(/[\\/]/).pop() : null;
-      const displayName = fileNameToProjectName(savedFileName) || project.name;
-      setProject((p) => ({ ...withProjectTitle(p, keptTitle || p.title), name: displayName })); // #3611 / #3612 — the title kept in the file is the live project's too
-      // TASKS.csv #34 — keep the workspace tab bar's label in sync with whatever the project was
-      // just saved as, and clear its own dirty flag now that this tab's on-disk copy matches what's
-      // live. Undo history deliberately still survives a save (you can undo past a save point, same
-      // as most editors) — only the tab-dirty *indicator* resets here, tracked separately from undo
-      // for exactly this reason.
-      setWorkspaceTabs((tabs) => tabs.map((t) => (t.id === activeTabId ? { ...t, name: displayName, dirty: false, recovered: false /* #3638 */, ...(res.filePath ? { filePath: res.filePath } : {}) } : t)));
-    }
+    if (res.ok) { wrote = res.filePath || null; savedInto(tabId, taken, res.filePath, keptTitle); }
     return res;
+    } finally { done(wrote || earlier); }
   });
+  // TASKS.csv #4639 / #4640 — what a finished save does: to the tab it was taken from, marked saved only if nothing changed in it since
+  const savedInto = (tabId, taken, filePath, keptTitle) => {
+    const { workspaceTabs: tabs, activeTabDirty: shownDirty } = autosaveTabsRef.current, shown = activeTabIdRef.current;
+    const tab = tabs.find((t) => t.id === tabId);
+    if (!tab || (replacedRef.current.get(tabId) || 0) !== taken.replaced) return; // closed, or the tab holds another project now
+    const unchanged = (editsRef.current.get(tabId) || 0) === taken.edits;
+    // TASKS.csv #199 — derive the display name from the actual saved file path (a "Save As" can
+    // rename the file), not from whatever project.name happened to be before this save — that field
+    // was never being kept in sync with the real on-disk file name, which is the actual bug behind
+    // the tab/title bar always reading "Untitled project" even for a saved, named file.
+    const savedFileName = filePath ? filePath.split(/[\\/]/).pop() : null;
+    const displayName = fileNameToProjectName(savedFileName) || (tabId === shown ? liveRef.current.project.name : tab.name);
+    const titled = (p) => ({ ...withProjectTitle(p, keptTitle || p.title), name: displayName }); // #3611 / #3612 — the title kept in the file is the project's too
+    if (tabId === shown) {
+      if (unchanged) setActiveTabDirty(false);
+      setProject(titled);
+    }
+    // TASKS.csv #34 — keep the workspace tab bar's label in sync with whatever the project was
+    // just saved as, and clear its own dirty flag now that this tab's on-disk copy matches what it
+    // holds. Undo history deliberately still survives a save (you can undo past a save point, same
+    // as most editors) — only the tab-dirty *indicator* resets here, tracked separately from undo
+    // for exactly this reason. A tab left meanwhile gets the name in its stored payload too.
+    setWorkspaceTabs((list) => list.map((t) => (t.id === tabId ? { ...t, name: displayName, recovered: false /* #3638 */, ...(unchanged ? { dirty: false } : {}), ...(filePath ? { filePath } : {}),
+      ...(t.payload ? { payload: { ...t.payload, project: titled(t.payload.project || {}) } } : {}) } : t)));
+    // A real save just happened — the crash-recovery snapshot's whole job was to protect work that
+    // hadn't reached a real save yet. TASKS.csv #340 / #4640 — it goes only when no tab, as they are now, has unsaved work
+    if (unchanged && !tabs.some((t) => t.id !== tabId && (t.id === shown ? shownDirty : t.dirty))) autosaveClear();
+  };
 
   // Shared by openProject (loading a user-picked file), restoreAutosave (loading the silent
   // crash-recovery snapshot), and workspace-tab switching (TASKS.csv #34) — same payload shape, same
@@ -1626,7 +1654,7 @@ export function StoreProvider({ children }) {
     tabOfKey: (key) => { const id = backgroundTabOfKey(key), t = id && autosaveTabsRef.current.workspaceTabs.find((x) => x.id === id); return t ? { name: t.name } : null; },
     loading: () => projectLoadingRef.current || tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current,
     whenLoaded: () => new Promise((ok) => (projectLoadingRef.current ? loadWaitersRef.current : tabSyncWaitersRef.current).push(ok)),
-    markUnsaved: (key) => { const id = backgroundTabOfKey(key); if (id) setWorkspaceTabs((prev) => prev.map((t) => (t.id === id ? { ...t, dirty: true } : t))); },
+    markUnsaved: (key) => { const id = backgroundTabOfKey(key); if (id) { noteEdit(id); setWorkspaceTabs((prev) => prev.map((t) => (t.id === id ? { ...t, dirty: true } : t))); } },
     notify: (e) => setJobNotes((p) => [...p.slice(-2), { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, level: e.kind === "held" || e.kind === "delivered" ? "info" : "warning",
       text: e.kind === "held" ? tr("{label} finished for \"{project}\", which is open in another tab: it is added there when you show that tab.", { label: e.label, project: e.project })
         : e.kind === "delivered" ? tr("{label}: added to \"{project}\" now that it is shown.", { label: e.label, project: e.project })
@@ -1766,6 +1794,7 @@ export function StoreProvider({ children }) {
       return { intoNewTab: true };
     }
     loadProjectPayload(data);
+    { const id = activeTabIdRef.current; replacedRef.current.set(id, (replacedRef.current.get(id) || 0) + 1); noteEdit(id); } // #4640 — a save still running was of what the tab held before
     if (newer) newerFormatTabsRef.current.add(activeTabIdRef.current);
     // TASKS.csv #340 — unsaved background tabs come back as tabs, still marked unsaved.
     const bg = (data.backgroundTabs || []).filter((t) => t && t.payload);
@@ -1873,13 +1902,13 @@ export function StoreProvider({ children }) {
   // TASKS.csv #1286 — a recoloured legend or layer style is work: unsaved, autosaved, asked about on quit. Orbiting still is not.
   const stylingChanged = useRef(stylingTracker());
   const markViewerUiBaseline = useCallback((s, seq) => stylingChanged.current.rebase(s, seq), []); // #1656
-  useEffect(() => { if (stylingChanged.current(viewerUiState, viewerUiStateSeq)) { lastViewChangeAt.current = Date.now(); setViewSeq((n) => n + 1); setActiveTabDirty(true); } }, [viewerUiState, viewerUiStateSeq]);
+  useEffect(() => { if (stylingChanged.current(viewerUiState, viewerUiStateSeq)) { lastViewChangeAt.current = Date.now(); setViewSeq((n) => n + 1); noteEdit(); setActiveTabDirty(true); } }, [viewerUiState, viewerUiStateSeq]);
   useEffect(() => {
     const prev = extraDirtyBaseline.current;
     extraDirtyBaseline.current = extraDirtyFields;
     if (!prev) return; // just loaded / new project: this is the baseline
     if (extraDirtyFields.some((v, i) => v !== prev[i])) {
-      setActiveTabDirty(true);
+      noteEdit(); setActiveTabDirty(true);
       const keys = DIRTY_KEYS.filter((k, i) => extraDirtyFields[i] !== prev[i]); // the first DIRTY_KEYS.length entries are the dirty fields
       if (keys.length) lastOutsideUndo.current = { at: Date.now(), keys }; // #1888
     }
@@ -1913,7 +1942,7 @@ export function StoreProvider({ children }) {
   // capture was coming back. A function update of the pages still queued behind a lower-priority one is run again on every render of this provider,
   // so each render held a NEW pages array; this watcher read that as a change and set the tab dirty again, and React cannot drop a same-value set
   // while an update is pending: a synchronous render, a new array, the watcher again, 50 times. The watcher sets the flag only when it is not set.
-  const markTabDirty = () => { if (!activeTabDirty) setActiveTabDirty(true); };
+  const markTabDirty = () => { noteEdit(); if (!activeTabDirty) setActiveTabDirty(true); }; // noteEdit: #4639
   useLayoutEffect(() => {
     // TASKS.csv #3935 (Main) — the data credit added late to a page is not a step (Ctrl+Z must never take it off): it goes into every step that holds the page
     if (creditRefreshIds.current) {
