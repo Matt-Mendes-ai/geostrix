@@ -219,7 +219,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const markOverLimit = () => {
     if (!ceil) return;
     const surface = source === "surface";
-    const r = markCeiling(surface ? store.surfaceSamples : store.assays, symbol, ceil.ceiling, ceilUnit, surface ? surfaceElementUnits : elementUnits);
+    const r = markCeiling(surface ? store.surfaceSamples : store.assays, symbol, ceil.ceiling, ceilUnit, surface ? surfaceElementUnits : elementUnits, surface ? surfaceSamples : statsAssays); // #4915: the counted rows
     if (!r.n) return;
     if (surface) store.setSurfaceSamples(r.rows); else store.setAssays(r.rows);
     setCeilDone({ symbol: symLabel, n: r.n, max: toShown(ceil.ceiling) });
