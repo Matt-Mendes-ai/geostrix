@@ -3086,7 +3086,7 @@
   "Chargeability (mV/V, optional)": "Cargabilidad (mV/V, opcional)",
   "Reading error (optional)": "Error de lectura (opcional)",
   "No collars loaded — nothing to estimate from.": "No hay collares cargados — nada desde donde estimar.",
-  "Max samples per block ({maxSamples}) is below Min distinct holes ({minHoles}), so no block could ever be estimated. Raise Max samples or lower Min holes.": "Máx. muestras por bloque ({maxSamples}) es menor que Mín. sondajes distintos ({minHoles}), así que ningún bloque podría estimarse nunca. Suba Máx. muestras o baje Mín. sondajes.",
+  "These sample limits leave no block to estimate. Check Min and Max samples, Max samples/hole and Min holes.": "Con estos límites de muestras no se estima ningún bloque. Revise Mín. y Máx. muestras, Máx. muestras/sondaje y Mín. sondajes.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges) — it has no inside to restrict to.": "\"{name}\" no es un sólido cerrado ({boundaryEdges} aristas abiertas) — no tiene un interior al cual restringirse.",
   "That volume is no longer in the project.": "Ese volumen ya no está en el proyecto.",
   "No {symbol} samples fall inside \"{name}\".": "Ninguna muestra de {symbol} cae dentro de \"{name}\".",

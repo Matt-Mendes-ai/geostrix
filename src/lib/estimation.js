@@ -693,6 +693,7 @@ function makeCellEstimator(samplePoints, opts = {}) {
       if (candidates.length < minSamples) return null;
     }
     const used = selectUsed(candidates, maxSamples, minHoles, maxPerHole); // #642 — per-hole cap when minHoles > 1
+    if (used.length < minSamples) return null; // #4703 — Min samples counts the samples used, after the per-hole and Max samples limits
 
     // TASKS.csv #258 — minimum DISTINCT drillholes. minSamples counts sample points, and a single hole
     // composited at 2 m supplies ~25 of them inside a 50 m radius, so it can never express "at least
@@ -1058,6 +1059,7 @@ export function makeSupportClassifier(samplePoints, opts = {}) {
       if (candidates.length < minSamples) return none;
     }
     const used = selectUsed(candidates, maxSamples, minHoles, maxPerHole); // #642 — the estimator's own selection
+    if (used.length < minSamples) return none; // #4703
     const holes = useMaterialRule(minHoles, wantMaterial, opts.nearHoleM, used) ? materialHoles(used, 2) : new Set(used.map((s) => s.hole_id)); // #1573 / #3255 — the estimator's rule, so the support class describes the same estimate
     if (sitesOf(holes, used) < minHoles) return none; // #4231
     return supportFrom(candidates, used, holes, cx, cy, cz, bracketTol, bracketMax, searchRadius, false, holeBr ? holeBr(cx, cy, cz, cellDom) : null); // holeBr: #3275
