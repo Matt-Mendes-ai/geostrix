@@ -16643,7 +16643,7 @@
   "{file}: {read} of {of} samples read.": "{file}: {read} de {of} amostras lidas.",
   "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} medida(s) alfa/beta anteriores a esta direção do furo ({deg}°): importe o levantamento de novo.",
   "No dip or azimuth @ {depth}m: station skipped.": "Sem inclinação nem azimute @ {depth}m: estação ignorada.",
-  "\"{projectName}\" was restored into a new tab.": "\"{projectName}\" foi restaurado numa aba nova.",
+  "\"{projectName}\" restored in a new tab.": "\"{projectName}\" foi restaurado numa aba nova.",
   "Unreadable tab: {error}": "Aba ilegível: {error}",
   "No volume (no inside)": "Sem volume (sem interior)",
   "Its faces can't all point one way.": "As faces não podem apontar todas para um lado.",
@@ -16741,5 +16741,6 @@
   "Too few pixels with every band ({n}).": "Muito poucos pixels com todas as bandas ({n}).",
   "Hole dip (0-90°)": "Mergulho do furo (0-90°)",
   "Upward hole": "Furo ascendente",
-  "Not deleted: {error}": "Não foi excluído: {error}"
+  "Not deleted: {error}": "Não foi excluído: {error}",
+  "Newer GeoStrix (format {newer}): Save asks first.": "GeoStrix mais novo (formato {newer}): Salvar pergunta antes."
 }

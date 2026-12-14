@@ -584,7 +584,7 @@ export default function App() {
 
   const doRestore = useCallback(() => {
     const r = restoreAutosave(recovery.data);
-    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" was restored into a new tab.", { projectName: recovery.projectName }));
+    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" restored in a new tab.", { projectName: recovery.projectName }));
     setRecovery(null); recoveryCheck.settle(null);
     setActive("viewer");
   }, [recovery, restoreAutosave]);
@@ -622,7 +622,7 @@ export default function App() {
           <span style={{ flex: 1 }}>{tr("Recovered unsaved work from a previous session — \"{name}\"", { name: recovery.projectName })}
             {recovery.otherTabs?.length ? tr(" plus {n} other tab(s) ({names})", { n: recovery.otherTabs.length, names: recoveryTabNames(recovery.otherTabs) }) : ""}{/* #3047 */}
             {recovery.autosavedAt ? tr(" (autosaved {when})", { when: timeAgo(recovery.autosavedAt) }) : ""}.
-            {recovery.newer ? ` It holds work from a newer GeoStrix (project format ${recovery.newer}); this version will ask before saving over anything that version added.` : ""}{/* #686 */}
+            {recovery.newer ? ` ${tr("Newer GeoStrix (format {newer}): Save asks first.", { newer: recovery.newer })}` : ""}{/* #686, #4848 */}
             {recovery.note}{/* TASKS.csv #4645 */}
           </span>
           <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={doRestore}>{tr("Restore")}</button>
