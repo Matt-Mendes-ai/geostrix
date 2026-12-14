@@ -173,14 +173,19 @@ class JobManager:
         self._kept_lock = threading.Lock()
         self._warm = None  # #3124 — { kind, proc, queue, inbox, idleSince } of a gridding worker waiting for its next job
 
+    def stopping(self):
+        """#4819 — cancelled, but the worker process is not confirmed gone: it still holds its memory."""
+        j = self._job
+        return bool(j and j["state"] == "cancelled" and j["proc"].is_alive())
+
     def busy(self):
         j = self._job
-        return bool(j and j["state"] in ("queued", "running"))
+        return bool(j and j["state"] in ("queued", "running")) or self.stopping()
 
     def running_id(self):
         """TASKS.csv #515 — the id of the job holding the slot (None when free), so a 409 can name it."""
         j = self._job
-        return j["id"] if j and j["state"] in ("queued", "running") else None
+        return j["id"] if self.busy() else None
 
     def start(self, kind, req):
         with self._lock:
@@ -220,8 +225,16 @@ class JobManager:
             except Exception:
                 pass
             if p.is_alive():
-                p.terminate()
-                p.join(5)
+                self._stop(p)
+
+    @staticmethod
+    def _stop(p):
+        """#4819 — terminate, then kill, each with a bounded wait."""
+        p.terminate()
+        p.join(5)
+        if p.is_alive():
+            p.kill()
+            p.join(5)
 
     def _drain(self, job):
         q, proc = job["queue"], job["proc"]
@@ -336,10 +349,7 @@ class JobManager:
             p = j["proc"]
             if self._warm and self._warm["proc"] is p:
                 self._warm = None  # #3124 — a cancelled warm worker is not reused
-            p.terminate()
-            p.join(5)
-            if p.is_alive():
-                p.kill()
+            self._stop(p)  # #4819 — busy() holds the slot until the process is gone
         return j["state"]
 
 
