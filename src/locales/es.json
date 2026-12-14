@@ -12094,7 +12094,7 @@
   "{n} negative value(s) were left out.": "Se omitieron {n} valor(es) negativos.",
   "{shown} of {count}": "{shown} de {count}",
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} de {count} intervalos ocultos por el filtro de códigos (Filtro / leyenda)",
-  "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "Deshacer no pudo quitar {symbol}: la tabla de ensayes cambió desde que se agregó, así que se dejó como está.",
+  "Undo could not remove {symbol}: the assay table changed.": "Deshacer no pudo quitar {symbol}: la tabla de ensayes cambió.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "Solo se pueden soltar directamente archivos .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, logueos .las, grillas GeoTIFF / .gxf / .grd y archivos .dxf / .obj.",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} sondaje",
@@ -16624,7 +16624,7 @@
   "{list}: pick the unit, or untick.": "{list}: elija la unidad, o desmarque.",
   "{list}: unit not read.": "{list}: unidad no leída.",
   "The previous session's autosave could not be read. Kept at:": "No se pudo leer el autoguardado de una sesión anterior. Se conservó en:",
-  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.": "Su trabajo recuperado (\"{recoveryStashed}\") se movió a su propia pestaña, para que el autoguardado pudiera proteger también su trabajo nuevo.",
+  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.": "Su trabajo recuperado (\"{recoveryStashed}\") está en su propia pestaña; el autoguardado cubre ambos.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Guarde el proyecto para conservarlo: el trabajo sin guardar se copió para recuperación a las {time} y se ofrece de nuevo tras un cierre inesperado.",
   "Unreadable, left empty: {list}.": "Ilegible, queda vacío: {list}.",
   "Original kept: {path}": "Original conservado: {path}",
@@ -16740,5 +16740,6 @@
   "Components": "Componentes",
   "Too few pixels with every band ({n}).": "Muy pocos píxeles con todas las bandas ({n}).",
   "Hole dip (0-90°)": "Manteo del sondaje (0-90°)",
-  "Upward hole": "Sondaje ascendente"
+  "Upward hole": "Sondaje ascendente",
+  "Not deleted: {error}": "No se eliminó: {error}"
 }

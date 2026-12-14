@@ -1813,7 +1813,16 @@ export function StoreProvider({ children }) {
     lastAutosaveSigRef.current = []; // #4810 — the copy on disk is this session's now: the next tick rewrites it, or drops it when nothing is unsaved
     return restored;
   });
-  const discardAutosave = useCallback(() => { autosaveHoldRef.current = false; heldAutosaveRef.current = null; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); autosaveClear(); }, []);
+  // #4814 — answers what the delete did. Failed: the copy is still held (nothing writes over it) and can be discarded again
+  const discardAutosave = useCallback(async () => {
+    const held = heldAutosaveRef.current;
+    heldAutosaveRef.current = null; // no tick moves it into tabs while it is being deleted
+    let r;
+    try { r = await autosaveClear(); } catch (err) { r = { ok: false, error: err.message }; }
+    if (r?.ok === false) { heldAutosaveRef.current = held; return r; }
+    autosaveHoldRef.current = false; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map();
+    return { ok: true };
+  }, []);
 
   // TASKS.csv #31 — undo/redo. Snapshot-based rather than instrumenting every individual setter call
   // site across every module (collars/survey/layers/assays/customLayers/layoutElements/sections/
@@ -1985,7 +1994,7 @@ export function StoreProvider({ children }) {
     const replay = { ...undoSnapshotRef.current() };
     if (snap.assays?.__inverse) { // TASKS.csv #3110 — the token of a calculated element's Add; a table that no longer matches it is left as it is
       const live = undoSnapshotRef.current(), r = applyCalcUndo(snap.assays, rowsOf(live.assays) /* #3424 */), symbol = snap.assays.__inverse.removeElement;
-      if (r.failed) { snap = { ...snap, assays: live.assays, assayElements: live.assayElements }; try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.", { symbol }) } })); } catch { /* no window */ } }
+      if (r.failed) { snap = { ...snap, assays: live.assays, assayElements: live.assayElements }; try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Undo could not remove {symbol}: the assay table changed.", { symbol }) } })); } catch { /* no window */ } }
       else snap = { ...snap, assays: r.assays };
     }
     for (const f of FIELDS) if (f.track === "undo" && f.key !== "layoutPages") fieldState[f.key][1]((replay[f.key] = snap[f.key] ?? f.empty()));

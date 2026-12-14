@@ -12094,7 +12094,7 @@
   "{n} negative value(s) were left out.": "استُبعدت {n} قيمة سالبة.",
   "{shown} of {count}": "{shown} من {count}",
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} من {count} فترة مخفية بواسطة مرشّح الرموز (المرشّح / المفتاح)",
-  "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "تعذّر على التراجع إزالة {symbol}: تغيّر جدول التحاليل منذ إضافته، لذا تُرك كما هو.",
+  "Undo could not remove {symbol}: the assay table changed.": "تعذّر على التراجع إزالة {symbol}: تغيّر جدول التحاليل.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "يمكن إسقاط ملفات .csv و.xlsx و.zip (shapefile) و.shp و.gpkg و.kml/.kmz وسجلات .las وشبكات GeoTIFF / .gxf / .grd وملفات .dxf / .obj مباشرة فقط.",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} ثقب",
@@ -16624,7 +16624,7 @@
   "{list}: pick the unit, or untick.": "{list}: اختر الوحدة، أو ألغِ التحديد.",
   "{list}: unit not read.": "{list}: وحدة لم تُقرأ.",
   "The previous session's autosave could not be read. Kept at:": "تعذّرت قراءة الحفظ التلقائي لجلسة سابقة. حُفظ في:",
-  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.": "نُقل عملك المستعاد («{recoveryStashed}») إلى تبويب خاص به، كي يحمي الحفظ التلقائي عملك الجديد أيضًا.",
+  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.": "عملك المستعاد («{recoveryStashed}») في تبويب خاص به؛ الحفظ التلقائي يشمل الاثنين.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "احفظ المشروع للاحتفاظ به: نُسخ العمل غير المحفوظ للاسترداد في {time}، ويُعرض مجدداً بعد أي تعطّل.",
   "Unreadable, left empty: {list}.": "تعذّرت قراءته وتُرك فارغًا: {list}.",
   "Original kept: {path}": "حُفظ الأصل في: {path}",
@@ -16740,5 +16740,6 @@
   "Components": "المكونات",
   "Too few pixels with every band ({n}).": "عدد البكسلات التي تحوي كل النطاقات قليل جدًا ({n}).",
   "Hole dip (0-90°)": "ميل الثقب (0-90°)",
-  "Upward hole": "ثقب صاعد"
+  "Upward hole": "ثقب صاعد",
+  "Not deleted: {error}": "لم يتم الحذف: {error}"
 }

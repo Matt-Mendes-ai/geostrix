@@ -593,13 +593,14 @@ export default function App() {
   useEffect(() => {
     if (!recoveryStashed) return;
     setRecovery((r) => (r && !r.unreadable ? null : r)); recoveryCheck.settle(null);
-    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.", { recoveryStashed }));
+    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.", { recoveryStashed }));
   }, [recoveryStashed]);
   // TASKS.csv #340 — Discard permanently deletes the only copy of the recovered work, so it confirms
   // first (the button also no longer carries an X icon, which read as "close this banner").
   const doDiscardRecovery = useCallback(async () => {
     if (!await (await saveLazy()).confirmDiscard(recovery, timeAgo)) return;
-    discardAutosave();
+    const r = await discardAutosave();
+    if (r?.ok === false) { setRecovery((v) => v && { ...v, note: `${recovery.note || ""} ${tr("Not deleted: {error}", { error: r.error })}` }); return; } // #4814
     setRecovery(null); recoveryCheck.settle(null);
   }, [discardAutosave, recovery]);
 

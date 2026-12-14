@@ -12094,7 +12094,7 @@
   "{n} negative value(s) were left out.": "{n} valeur(s) négative(s) ont été laissées de côté.",
   "{shown} of {count}": "{shown} sur {count}",
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} intervalles sur {count} masqués par le filtre de codes (Filtre / légende)",
-  "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "Annuler n'a pas pu retirer {symbol} : la table des analyses a changé depuis son ajout, elle a donc été laissée telle quelle.",
+  "Undo could not remove {symbol}: the assay table changed.": "Annuler n'a pas pu retirer {symbol} : la table des analyses a changé.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "Seuls les fichiers .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, les journaux .las, les grilles GeoTIFF / .gxf / .grd et les fichiers .dxf / .obj peuvent être déposés directement.",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} sondage",
@@ -16624,7 +16624,7 @@
   "{list}: pick the unit, or untick.": "{list} : choisissez l’unité, ou décochez.",
   "{list}: unit not read.": "{list} : unité non lue.",
   "The previous session's autosave could not be read. Kept at:": "La sauvegarde automatique d'une session précédente n'a pas pu être lue. Elle a été conservée ici :",
-  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.": "Votre travail récupéré (« {recoveryStashed} ») a été déplacé dans son propre onglet, pour que l'enregistrement automatique puisse protéger aussi votre nouveau travail.",
+  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.": "Votre travail récupéré (« {recoveryStashed} ») est dans son propre onglet ; l'enregistrement automatique couvre les deux.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Enregistrez le projet pour le garder : le travail non enregistré a été copié pour récupération à {time}, proposé de nouveau après un plantage.",
   "Unreadable, left empty: {list}.": "Illisible, laissé vide : {list}.",
   "Original kept: {path}": "Original conservé : {path}",
@@ -16740,5 +16740,6 @@
   "Components": "Composantes",
   "Too few pixels with every band ({n}).": "Trop peu de pixels avec toutes les bandes ({n}).",
   "Hole dip (0-90°)": "Pendage du sondage (0-90°)",
-  "Upward hole": "Sondage montant"
+  "Upward hole": "Sondage montant",
+  "Not deleted: {error}": "Non supprimé : {error}"
 }

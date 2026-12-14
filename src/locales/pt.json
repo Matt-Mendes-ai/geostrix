@@ -12094,7 +12094,7 @@
   "{n} negative value(s) were left out.": "{n} valor(es) negativos foram deixados de fora.",
   "{shown} of {count}": "{shown} de {count}",
   "{hidden} of {count} intervals hidden by the code filter (Filter / legend)": "{hidden} de {count} intervalos ocultos pelo filtro de códigos (Filtro / legenda)",
-  "Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.": "Desfazer não conseguiu remover {symbol}: a tabela de análises mudou desde que ele foi adicionado, então ela foi deixada como está.",
+  "Undo could not remove {symbol}: the assay table changed.": "Desfazer não conseguiu remover {symbol}: a tabela de análises mudou.",
   "Only .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files can be dropped in directly.": "Só arquivos .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml/.kmz, perfis .las, grades GeoTIFF / .gxf / .grd e arquivos .dxf / .obj podem ser soltos diretamente.",
   "{v} · {v2} · {v3} · {v4}{v5}{v6}": "{v} · {v2} · {v3} · {v4}{v5}{v6}",
   "{n} hole": "{n} furo",
@@ -16624,7 +16624,7 @@
   "{list}: pick the unit, or untick.": "{list}: escolha a unidade, ou desmarque.",
   "{list}: unit not read.": "{list}: unidade não lida.",
   "The previous session's autosave could not be read. Kept at:": "Não foi possível ler o salvamento automático de uma sessão anterior. Ele foi mantido em:",
-  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.": "Seu trabalho recuperado (\"{recoveryStashed}\") foi movido para a própria aba, para o salvamento automático proteger também seu trabalho novo.",
+  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.": "Seu trabalho recuperado (\"{recoveryStashed}\") está na própria aba; o salvamento automático cobre os dois.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Salve o projeto para mantê-lo: o trabalho não salvo foi copiado para recuperação às {time} e é oferecido de volta após uma falha.",
   "Unreadable, left empty: {list}.": "Ilegível, ficou vazio: {list}.",
   "Original kept: {path}": "Original mantido: {path}",
@@ -16740,5 +16740,6 @@
   "Components": "Componentes",
   "Too few pixels with every band ({n}).": "Muito poucos pixels com todas as bandas ({n}).",
   "Hole dip (0-90°)": "Mergulho do furo (0-90°)",
-  "Upward hole": "Furo ascendente"
+  "Upward hole": "Furo ascendente",
+  "Not deleted: {error}": "Não foi excluído: {error}"
 }
