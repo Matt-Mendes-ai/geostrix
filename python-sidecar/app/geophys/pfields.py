@@ -55,14 +55,16 @@ def _grid(req):
 
 
 def _filled(da):
-    """No-data filled by the nearest valid node (FFT derivatives need a complete grid); the mean removed."""
+    """No-data filled by the nearest valid node (FFT derivatives need a complete grid); the mean removed. Nearest in metres
+    (TASKS.csv #4650: counted in cells, a 10 x 100 m grid took a value 100 m away over one 20 m away)."""
     from scipy.ndimage import distance_transform_edt
     v = da.values
     bad = ~np.isfinite(v)
     if bad.all():
         raise ValueError("The grid has no values.")
     if bad.any():
-        idx = distance_transform_edt(bad, return_distances=False, return_indices=True)
+        step = [abs(float(da[d][1] - da[d][0])) if da.sizes[d] > 1 else 1.0 for d in da.dims]  # in the array's axis order
+        idx = distance_transform_edt(bad, sampling=step, return_distances=False, return_indices=True)
         v = v[tuple(idx)]
     out = da.copy(data=v - np.nanmean(v))
     return out, bad

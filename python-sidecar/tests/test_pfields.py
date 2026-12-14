@@ -45,6 +45,30 @@ def check_euler():
     assert np.median(np.hypot(x[near] - xs, y[near] - ys)) < 40
 
 
+def check_gap_fill_4650():
+    """TASKS.csv #4650 — Euler's no-data fill takes the node nearest in METRES. 5 x 5 grid, 10 m rows and 100 m columns, a gap whose
+    neighbour one column away (100 m) and whose node two rows away (20 m) differ; the same grid transposed; a square one; a constant."""
+    import xarray as xr
+    from app.geophys.pfields import _filled
+
+    def fill(values, dn, de):
+        ny, nx = values.shape
+        return _filled(xr.DataArray(values, coords={"northing": dn * np.arange(ny), "easting": de * np.arange(nx)}, dims=("northing", "easting")))
+
+    g = np.full((5, 5), np.nan); g[2, 1] = 100.0; g[0, 2] = 10.0  # from [2, 2]: 100 m west and 20 m south
+    out, bad = fill(g, 10.0, 100.0)
+    assert out.values[2, 2] == out.values[0, 2], (out.values[2, 2], out.values[0, 2], out.values[2, 1])
+    assert np.array_equal(bad, ~np.isfinite(g)), "the original mask is still returned"
+    out, _ = fill(g.T.copy(), 100.0, 10.0)  # rows 100 m apart, columns 10 m
+    assert out.values[2, 2] == out.values[2, 0], (out.values[2, 2], out.values[2, 0])
+    out, _ = fill(g, 50.0, 50.0)  # square cells: the node one away (50 m) before the one two away
+    assert out.values[2, 2] == out.values[2, 1]
+    flat = np.where(np.isfinite(g), 7.0, np.nan)
+    out, _ = fill(flat, 10.0, 100.0)
+    assert np.allclose(out.values, 0.0), "a constant field with gaps stays constant (its mean removed)"
+    print("euler gap fill: the nearest node in metres")
+
+
 def check_eqs():
     rng = np.random.default_rng(1)
     n = 3000
@@ -263,6 +287,7 @@ if __name__ == "__main__":
     check_spline_small()
     check_spline()
     check_euler()
+    check_gap_fill_4650()
     check_eqs()
     check_eqs_narrow()
     check_eqs_draped()
