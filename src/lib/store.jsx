@@ -1496,7 +1496,7 @@ export function StoreProvider({ children }) {
     try { loadProjectPayload(payload, name); return true; }
     catch (err) {
       restoreKeyRef.current = null;
-      try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Couldn't open that file: {error}", { error: err.message }) } })); } catch { /* no window */ }
+      try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Unreadable tab: {error}", { error: err.message }) } })); } catch { /* no window */ }
       return false;
     }
   };

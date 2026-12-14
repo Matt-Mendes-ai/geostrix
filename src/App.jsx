@@ -584,7 +584,7 @@ export default function App() {
 
   const doRestore = useCallback(() => {
     const r = restoreAutosave(recovery.data);
-    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" was restored into a new tab, next to what you have open.", { projectName: recovery.projectName }));
+    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" was restored into a new tab.", { projectName: recovery.projectName }));
     setRecovery(null); recoveryCheck.settle(null);
     setActive("viewer");
   }, [recovery, restoreAutosave]);
