@@ -307,14 +307,14 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const blockOr0 = (b) => (fields.has(b) ? b : blockKeys[0]); // a place in a block with no picks at all: the first block's cake
   const fromAll = []; // #3086 — [{ unit, block, picks }] where a block had too few picks of a top
   // every top at places (xs, ys) in block b, in order, each held at or under the one above (an unconformity truncates the cake under it;
-  // nothing crosses). upTo: the tops 0 .. upTo only; clamped (optional): per top, how many places were held under the one above.
+  // nothing crosses). upTo: the tops 0 .. upTo only; clamped (optional): per top, a mask of the places held under the one above (#4839).
   const topsAt = (xs, ys, upTo = n - 1, clamped = null, b = blockKeys[0]) => {
     const out = [], F = fields.get(blockOr0(b));
     for (let k = 0; k <= upTo; k++) {
       const f = F[k], z = new Float64Array(xs.length);
       for (let i = 0; i < xs.length; i++) {
         z[i] = f.top ? f.top(xs[i], ys[i]) : out[k - 1][i] - Math.max(0, f.thick(xs[i], ys[i]));
-        if (k > 0 && z[i] > out[k - 1][i] + 1e-9) { z[i] = out[k - 1][i]; if (clamped) clamped[k]++; } else if (k > 0 && z[i] > out[k - 1][i]) z[i] = out[k - 1][i];
+        if (k > 0 && z[i] > out[k - 1][i] + 1e-9) { z[i] = out[k - 1][i]; if (clamped) clamped[k][i] = 1; } else if (k > 0 && z[i] > out[k - 1][i]) z[i] = out[k - 1][i];
       }
       out.push(z);
     }
@@ -364,17 +364,24 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   // the grid: the meshes and the block (the clamp counted per top, as nodes held under the one above)
   const gx = new Float64Array(N), gy = new Float64Array(N);
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cellX; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cellY; } // #4841
+  // every block's tops on the whole grid (one block: as before), with a mask per top of the nodes held under the one above in that block.
+  // TASKS.csv #4839 — only the first block was counted, and the count was reset when a fault split the model: a top held at every node
+  // with no fault was reported as never held with one. A node now counts once per top, in the block its surface shows.
+  const ZB = new Map(), heldIn = new Map();
+  for (const b of blockKeys) { const m = specs.map(() => new Uint8Array(N)); heldIn.set(b, m); ZB.set(b, topsAt(gx, gy, n - 1, m, b).map((z) => Float32Array.from(z))); }
   const held = new Array(n).fill(0);
-  // every block's tops on the whole grid (one block: as before)
-  const ZB = new Map(blockKeys.map((b, i) => [b, topsAt(gx, gy, n - 1, i === 0 ? held : null, b).map((z) => Float32Array.from(z))]));
   let Z = ZB.get(blockKeys[0]), nodeBlock = null;
-  if (multi) {
+  if (!multi) for (let k = 1; k < n; k++) held[k] = heldIn.get(blockKeys[0])[k].reduce((s, v) => s + v, 0);
+  else {
     // #3086 — a node takes its block's tops, its block found at each top's median elevation; then held under the top above again
     const zRef = tops.map((t) => median(t.all.map((p) => p.z)));
     nodeBlock = zRef.map((zr) => Array.from({ length: N }, (_, i) => blockOr0(keyOf(gx[i], gy[i], zr))));
-    held.fill(0);
     Z = specs.map((_, k) => Float32Array.from({ length: N }, (_, i) => ZB.get(nodeBlock[k][i])[k][i]));
-    for (let k = 1; k < n; k++) for (let i = 0; i < N; i++) if (Z[k][i] > Z[k - 1][i]) { Z[k][i] = Z[k - 1][i]; held[k]++; }
+    for (let k = 1; k < n; k++) for (let i = 0; i < N; i++) {
+      let h = heldIn.get(nodeBlock[k][i])[k][i];
+      if (Z[k][i] > Z[k - 1][i]) { Z[k][i] = Z[k - 1][i]; h = 1; }
+      held[k] += h;
+    }
   }
   for (let k = 1; k < n; k++) if (held[k]) report.clamped.push({ unit: specs[k].meshName, nodes: held[k], of: N });
   // meshes: the grid's nodes, two triangles a cell (#3086: none across a fault)
