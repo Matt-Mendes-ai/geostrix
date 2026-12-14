@@ -28,7 +28,7 @@ test("#4753 mass units are converted per row: ug/kg, ng/g, µg/g, mg/kg", () => 
     [0, "Cu", 1.2, "%"], [1, "Cu", 2, "wt%"], [2, "Cu", 4000, "µg/g"], [3, "Cu", 5000, "mg/kg"],
   ]));
   assert.deepEqual(column(pv, "Au_ppb"), [500, 300, 200, "<5"]);
-  assert.deepEqual(column(pv, "Cu_pct"), [1.2, 2, 0.4, 0.5]);
+  assert.deepEqual(column(pv, "Cu_ppm"), [12000, 20000, 4000, 5000]); // two rows in %, two in ppm: a tie, so the usual unit
 });
 
 test("#4753 a unit GeoStrix does not read is never taken as the column's unit: the cell stays text, which the import lists as not read", () => {
@@ -67,4 +67,22 @@ test("#4753 the hand-mapped long path (hole / from / to under other names): each
   const plain = long.longRowsInOneUnit(rows, headers.slice(0, 5), (a) => a, () => "ppm");
   assert.equal(plain.rows, rows);
   assert.equal(plain.unitOf.size, 0);
+});
+
+// found by an independent repro: with as many ppm as ppb rows, the column took the first one met, so a row with no unit was read 1000x apart
+// depending on the order of the file
+test("#4753 a tie between units is not decided by the order of the file: the element's usual unit", () => {
+  const two = [[0, "Au", 2, "ppm"], [1, "Au", 500, "ppb"]];
+  for (const list of [two, [...two].reverse()]) {
+    const t = table("unit", [...list, [2, "Au", 3, ""]]);
+    for (const usual of ["ppm", "ppb"]) {
+      const at = (pv, from) => pv.rows.find((r) => Number(r.from) === from);
+      const pv = pivotLongAssays(t.rows, t.headers, () => usual), k = usual === "ppm" ? 1 : 1000;
+      assert.deepEqual(pv.headers, ["hole_id", "from", "to", `Au_${usual}`]);
+      assert.deepEqual([0, 1, 2].map((f) => at(pv, f)[`Au_${usual}`]), [2 * k, 0.5 * k, 3]);
+      const one = long.longRowsInOneUnit(t.rows, t.headers, (a) => a, () => usual);
+      assert.equal(one.unitOf.get("Au") || usual, usual);
+      assert.deepEqual([0, 1, 2].map((f) => Number(at(one, f).value)), [2 * k, 0.5 * k, 3]);
+    }
+  }
 });

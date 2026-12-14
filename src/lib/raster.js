@@ -515,7 +515,17 @@ function gridDemRows(file) {
   return p;
 }
 const notTerrain = (file, err) => new Error(tr("\"{name}\" is not a GeoTIFF, .grd, .gxf or .ers terrain ({message}).", { name: file.name, message: err.message })); // #4151 — named, with the formats read
-async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg = null) { // sideEpsg: #4151 — a grid's CRS from its .xml / .prj
+// TASKS.csv #4758 — a DEM's node extent: its own georeferencing, else its world file (C, F are the first pixel's centre), whose columns may run
+// westward and rows northward (flipX / flipY). -> { bbox: null } with neither
+function demExtent(image, world) {
+  let bbox = null;
+  try { bbox = demNodeBbox(image); } catch (err) { if (err.code === "rotated") throw err; } // #560
+  if (bbox?.every(Number.isFinite)) return { bbox };
+  if (!world) return { bbox: null };
+  const b = worldFileBbox(world, image.getWidth(), image.getHeight()), hx = Math.abs(world.a) / 2, hy = Math.abs(world.e) / 2; // a rotated one is refused
+  return { bbox: [b[0] + hx, b[1] + hy, b[2] - hx, b[3] - hy], flipX: world.a < 0, flipY: world.e > 0 };
+}
+async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg = null, world = null) { // sideEpsg: #4151 — a grid's (or a world-filed TIFF's, #4758) CRS from its .xml / .prj
   if (isGridDemName(file.name)) { const rows = await gridDemRows(file); return rowsDemTile(rows, { crop, readMax, epsgTag: rows.epsgTag || sideEpsg || null }); }
   let tiff, image;
   try {
@@ -528,9 +538,8 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
   // (its white background 255 m) about 1,500 m under the collars. 3+ bands of 8 bits, or a Photometric RGB / palette image, is refused.
   { const fd = image.fileDirectory || {}, bands = image.getSamplesPerPixel?.() || 1, bits = Array.isArray(fd.BitsPerSample) ? fd.BitsPerSample[0] : fd.BitsPerSample ?? image.getBitsPerSample?.(0), pi = fd.PhotometricInterpretation;
     if (pi === 2 || pi === 3 || (bands >= 3 && bits <= 8)) throw new Error(tr("\"{name}\" is a colour picture ({bands} band(s) of {bits} bits), not elevations. Import it under Maps to drape it.", { name: file.name, bands, bits: bits ?? "?" })); }
-  let bbox;
-  try { bbox = demNodeBbox(image); } catch (err) { if (err.code === "rotated") throw err; bbox = null; } // #560
-  if (!bbox || bbox.some((v) => !Number.isFinite(v))) {
+  let { bbox, flipX, flipY } = demExtent(image, world);
+  if (!bbox) {
     throw new Error(tr("\"{name}\" has no readable georeferencing (bounding box): it may be a plain, non-georeferenced TIFF. Select its world file (.tfw / .tifw / .wld) together with it, or place it with Maps > Georeference.", { name: file.name })); // #1861 — says where to go, as #1855's refusal does
   }
   const fullW = image.getWidth(), fullH = image.getHeight();
@@ -545,7 +554,8 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
   const scale = Math.min(1, readMax / Math.max(winW, winH));
   const srcW = Math.max(2, Math.round(winW * scale)), srcH = Math.max(2, Math.round(winH * scale));
   const resampled = srcW !== winW || srcH !== winH;
-  const rasters = await readRastersCapped(tiff, image, { window: [c0, r0, c1 + 1, r1 + 1], ...(resampled ? { width: srcW, height: srcH, resampleMethod: "bilinear" } : {}) }, `"${file.name}"`); // #561
+  const fc0 = flipX ? fullW - 1 - c1 : c0, fr0 = flipY ? fullH - 1 - r1 : r0; // #4758 — the window in the file's own order
+  const rasters = await readRastersCapped(tiff, image, { window: [fc0, fr0, fc0 + winW, fr0 + winH], ...(resampled ? { width: srcW, height: srcH, resampleMethod: "bilinear" } : {}) }, `"${file.name}"`); // #561
   if (!rasters.length) throw new Error(tr("\"{name}\" has no readable elevation band.", { name: file.name }));
   const rawBand = rasters[0]; // DEMs are single-band; if given a multi-band file, just take the first
   // Node bbox of what was read: the window's nodes, or — resampled — the centres of srcW x srcH pixels
@@ -560,6 +570,7 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
   try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData = nd; } catch (_) { /* not all files have it */ }
   // NaN out nodata cells up front so every downstream bilinear sample (mosaic + reprojection) can just
   // check Number.isFinite() rather than re-threading a noData sentinel through several call sites.
+  if (flipX || flipY) turnBands([rawBand], srcW, srcH, { flipX, flipY }); // #4758 — turned north-up
   const band = new Float32Array(rawBand.length);
   for (let i = 0; i < rawBand.length; i++) {
     const v = rawBand[i];
@@ -572,18 +583,19 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
     epsgTag = epsgFromGeoKeys(geoKeys); // #707
     geographic = isGeographicGeoKeys(geoKeys);
   } catch (_) { /* optional, best-effort */ }
+  epsgTag = epsgTag || sideEpsg; // #4758
 
   return { name: file.name, bbox, srcW, srcH, band, epsgTag, geographic, fullW, fullH, cropped: !!crop, resampled };
 }
 // Just the georeferencing + CRS of a tile, without decoding pixels (#422: needed to express the crop area
 // in the tile's own CRS before reading).
-async function peekDemTile(file, sideEpsg = null) {
+async function peekDemTile(file, sideEpsg = null, world = null) {
   if (isGridDemName(file.name)) { const rows = await gridDemRows(file); return { epsgTag: rows.epsgTag || sideEpsg || null, bbox: rowsNodeBbox(rows) }; } // #4151
   let tiff, image;
   try { tiff = await openTiff(file); image = await tiff.getImage(); } catch (err) { throw notTerrain(file, err); } // #1351 — the header only; #4151 — the file named (it said only 'Invalid byte order value.')
   let epsgTag = null;
   try { epsgTag = epsgFromGeoKeys(image.getGeoKeys()); /* #707 */ } catch (_) { /* optional */ }
-  return { epsgTag, bbox: demNodeBbox(image) };
+  return { epsgTag: epsgTag || sideEpsg, bbox: demExtent(image, world).bbox }; // #4758 — no georeferencing: the read says so, not the library
 }
 
 // files: one or more browser Files (GeoTIFFs) — pass several adjacent tiles (e.g. two neighboring
@@ -602,12 +614,14 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
   let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
   // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
-  // its data file; #4277 — a Geosoft .gi names its CRS too); the rest (a GeoTIFF's world file) is set aside
-  const sideEpsg = new Map();
+  // its data file; #4277 — a Geosoft .gi names its CRS too); #4758 — a GeoTIFF's world file places it when it has no georeferencing of its own
+  const sideEpsg = new Map(), worldOf = new Map();
   const set = list.some((f) => !/\.tiff?$/i.test(f.name)) ? rasterFileSet(list) : null;
   if (set?.images.length) {
     for (const im of set.images) {
-      if (!isGridDemName(im.file.name)) continue;
+      const world = /\.tiff?$/i.test(im.file.name) && im.world;
+      if (world) worldOf.set(im.file, parseWorldFile(await world.text(), world.name)); // #4758
+      else if (!isGridDemName(im.file.name)) continue;
       sideEpsg.set(im.file, (await sideFileCrs(im)).sideCrs?.epsg || null); // #4277 — a Geosoft .gi names it too
     }
     list = set.images.map((im) => im.file);
@@ -627,7 +641,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
       if (b) { const padX = (b[2] - b[0]) * 0.02, padY = (b[3] - b[1]) * 0.02; crop = [b[0] - padX, b[1] - padY, b[2] + padX, b[3] + padY]; }
     } else if (cropTo && mineSrc && mineSource.kind !== "tie") crop = cropTo; // a project with no CRS: the grid's own numbers
     else if (cropTo && !mineSrc) {
-      const head = await peekDemTile(file, sideEpsg.get(file));
+      const head = await peekDemTile(file, sideEpsg.get(file), worldOf.get(file));
       const tileEpsg = sourceEpsgOverride ? Number(sourceEpsgOverride) : head.epsgTag;
       const viaTie = !!(tieCrop && tileEpsg && tieReaches(tie, tileEpsg)); // #2648 — the local crop box, in the tie's CRS
       const cropFrom = viaTie ? tieTo : targetEpsg;
@@ -640,7 +654,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
         crop = [arrMin(xs) - padX, arrMin(ys) - padY, arrMax(xs) + padX, arrMax(ys) + padY];
       }
     }
-    const t = await readDemTile(file, crop, Math.max(DEM_READ_MAX, Math.ceil(gridMax * 1.6)), sideEpsg.get(file)); // #796: read finer for a finer grid
+    const t = await readDemTile(file, crop, Math.max(DEM_READ_MAX, Math.ceil(gridMax * 1.6)), sideEpsg.get(file), worldOf.get(file)); // #796: read finer for a finer grid
     if (t) tiles.push(t);
   }
   if (!tiles.length) throw new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
