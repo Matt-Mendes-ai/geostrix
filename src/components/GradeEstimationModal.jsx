@@ -11,6 +11,7 @@ import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSli
 import { rawSampleIntervals, PRECIOUS_METALS, capAudit, lengthWeightedPercentile, gradeUnitLabel, resolvedSegments } from "../lib/geochem.js"; // gradeUnitLabel: #2218; // rawSampleIntervals: #571; lengthWeightedPercentile: #1573
 import CapAuditHint from "./CapAuditHint.jsx"; // TASKS.csv #533
 import EstimateCheck from "./EstimateCheck.jsx"; // TASKS.csv #1051
+import GradeEstimationCrossVal from "./GradeEstimationCrossVal.jsx"; // TASKS.csv #4963 — the hole-out check
 import { NEAR_UNSAMPLED_HOLES } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3507
 import { isNonMetal } from "../lib/nonMetal.js"; // TASKS.csv #3497
@@ -882,7 +883,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         resultProject.current = { key: job.key };
         const withBlocks = members.filter((m) => m.cells.length);
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
-        setResult({ ...est, params, members, nnCells: nnCheck /* #3060 */, checkPoints: points, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
+        // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
+        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel } } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}) }, back: logInfo ? unlogValue : null };
+        setResult({ ...est, params, members, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setAdded(false); setAddedSupport(false); setAddedKv(false); // a fresh run invalidates every "Added ✓" state
       } catch (e) {
@@ -1476,6 +1479,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               )}
               </CautionFold>
               {result.blocksEstimated > 0 && result.nnCells && <EstimateCheck cells={result.cells} nnCells={result.nnCells} points={result.checkPoints} unit={gradeUnitLabel(symbol, unit) /* #2218: display only */} symbol={symbol} method={result.params.method} epsg={stampEpsg(project)} composited={result.params.composited !== false} />}
+              {result.blocksEstimated > 0 && result.cvRun && <GradeEstimationCrossVal run={result.cvRun} symbol={symbol} unit={gradeUnitLabel(symbol, unit)} method={result.params.method} epsg={stampEpsg(project)} />}{/* #4963 */}
               {result.blocksEstimated > 0 && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
                   <input placeholder={modelName.trim() ? "" : resultName() /* #1737 — the name the result will get, not the form's current settings */} value={modelName} onChange={(e) => { setModelName(e.target.value); setAdded(false); setAddedSupport(false); }} style={{ ...inp, flex: 1, width: "auto" }} />

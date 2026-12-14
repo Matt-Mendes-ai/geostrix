@@ -16686,5 +16686,8 @@
   "UTC offsets applied.": "طُبّقت فروق التوقيت العالمي.",
   "One file states no UTC offset.": "ملف لا يذكر فرق التوقيت العالمي.",
   "Unknown units \"{u}\": set mGal or µGal.": "وحدات غير معروفة \"{u}\": اختر mGal أو µGal.",
-  "Hole attitudes not all measured: no flat search.": "اتجاهات الثقوب غير مقيسة كلها: لا بحث مسطح."
+  "Hole attitudes not all measured: no flat search.": "اتجاهات الثقوب غير مقيسة كلها: لا بحث مسطح.",
+  "Hole-out check": "فحص بإخراج الثقب",
+  "Estimates each hole's composites from the other holes with this run's settings, to compare variograms or methods by the error": "يقدّر مركّبات كل ثقب من الثقوب الأخرى بإعدادات هذا التشغيل، لمقارنة المخططات التباينية أو الطرق بالخطأ",
+  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} من {total} مركّبًا، {h} ثقوب: متوسط الخطأ {me}، RMSE {rmse}، r {r}"
 }

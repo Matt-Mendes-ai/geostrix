@@ -23,6 +23,7 @@ export { MAX_BLOCKS, SUPPORT_COLORS, ESTIMATION_METHODS };
 import { pointOnTrace } from "./desurvey.js";
 import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBetweenHoleLag, variogramModelValue, variogramStationarity } from "./variogram.js"; // #709; #1027
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { crossValStats } from "./crossValRows.js"; // TASKS.csv #4963
 
 // Squared distance below which a query point counts as sitting ON a sample: every non-nearest-neighbour
 // method here is an EXACT interpolator, i.e. it must return the sample's own value at the sample's
@@ -1482,6 +1483,60 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
     return inDom.kth <= safeD2 ? SETTLED : 0;
   }
   return all.kth <= safeD2 ? SETTLED : 0;
+}
+
+// TASKS.csv #4963 (Matt, 2026-12-14, after the PyVista post on pyvista-krige: the idea of a hold-out score, no code from it) — cross-validation
+// for Grade estimation: each hole's composites estimated from the OTHER holes with the run's own search, method, variogram, trend and domain
+// rule, so two variograms, or kriging against IDW, can be compared with a number. A hole is left out whole: its own composites a metre away
+// would otherwise predict it and flatter every method alike. A point with no hole id is left out alone. Each hole left out costs one rebuild
+// of the neighbour search over the rest, so on big data a stable sample is checked: at most CROSSVAL_MAX_GROUPS holes and CROSSVAL_MAX_POINTS
+// composites, chosen by a hash of each hole id and position (the same sample in any file order, and for any settings, so two runs compare like
+// with like). A variogram fitted automatically is fitted once on every composite. -> { n, skipped, holes, totalHoles, totalPoints, capped,
+// meanError (estimate - actual), rmse, mae, correlation (Pearson; null under 3 pairs or no spread), actual, estimate (Float64Array, n),
+// holeIds (n), xyz (Float64Array, 3n), variogram }
+export const CROSSVAL_MAX_POINTS = 2000, CROSSVAL_MAX_GROUPS = 200;
+const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+export function crossValidate(samplePoints, opts = {}) {
+  const { method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts;
+  const maxPoints = opts.maxPoints || CROSSVAL_MAX_POINTS, maxGroups = opts.maxGroups || CROSSVAL_MAX_GROUPS;
+  const pts = (samplePoints || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && Number.isFinite(p.value));
+  const keys = pts.map((p, i) => (p.hole_id != null ? `h\u0000${p.hole_id}` : `p\u0000${p.x}|${p.y}|${p.z}|${i}`));
+  const groups = new Map();
+  pts.forEach((p, i) => { const k = keys[i]; let g = groups.get(k); if (!g) groups.set(k, (g = [])); g.push(i); });
+  const order = [...groups.keys()].map((k) => ({ k, h: fnv(k) })).sort((a, b) => a.h - b.h || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+  // an even share of the composites per hole, so a few long holes do not take the whole budget
+  const chosen = [];
+  const nG = Math.min(maxGroups, order.length), share = Math.max(1, Math.floor(maxPoints / Math.max(1, nG)));
+  for (const { k } of order.slice(0, nG)) {
+    let idx = groups.get(k);
+    if (idx.length > share) idx = idx.map((i) => ({ i, h: fnv(`${keys[i]}|${pts[i].x}|${pts[i].y}|${pts[i].z}`) })).sort((a, b) => a.h - b.h || a.i - b.i).slice(0, share).map((o) => o.i);
+    chosen.push({ k, idx });
+  }
+  const targets = chosen.reduce((s, g) => s + g.idx.length, 0);
+  const tw = withTrend(pts, opts);
+  const variogram = method === "ok" && pts.length ? resolveVariogram(tw.pts, opts.variogram, opts.cellSize) : null;
+  const cs = opts.cellSize || {};
+  const estOpts = { method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null, variogram, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(cs.dx || 0, cs.dy || 0, cs.dz || 0) || undefined };
+  const actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
+  let n = 0, skipped = 0, done = 0;
+  for (const g of chosen) {
+    const rest = [];
+    for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
+    const est0 = rest.length ? makeCellEstimator(rest, estOpts) : null;
+    for (const i of g.idx) {
+      const p = pts[i];
+      const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z)) : est0(p.x, p.y, p.z)) : null;
+      if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
+      actual[n] = p.value; estimate[n] = r.value; xyz[3 * n] = p.x; xyz[3 * n + 1] = p.y; xyz[3 * n + 2] = p.z; holeIds.push(p.hole_id ?? null); n++;
+    }
+    done++;
+    opts.onProgress?.(done / chosen.length);
+  }
+  const A = actual.slice(0, n), E = estimate.slice(0, n);
+  return {
+    skipped, holes: chosen.length, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
+    ...crossValStats(A, E), actual: A, estimate: E, xyz: xyz.slice(0, 3 * n), holeIds, variogram,
+  };
 }
 
 // TASKS.csv #142 — dense-grid sibling of estimateBlockModel for the numeric (grade-shell) implicit

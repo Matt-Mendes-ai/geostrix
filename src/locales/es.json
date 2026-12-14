@@ -16686,5 +16686,8 @@
   "UTC offsets applied.": "Desfases UTC aplicados.",
   "One file states no UTC offset.": "Un archivo no indica desfase UTC.",
   "Unknown units \"{u}\": set mGal or µGal.": "Unidades desconocidas \"{u}\": indique mGal o µGal.",
-  "Hole attitudes not all measured: no flat search.": "Orientación de los sondajes no medida en todos: sin búsqueda plana."
+  "Hole attitudes not all measured: no flat search.": "Orientación de los sondajes no medida en todos: sin búsqueda plana.",
+  "Hole-out check": "Prueba sin el sondaje",
+  "Estimates each hole's composites from the other holes with this run's settings, to compare variograms or methods by the error": "Estima los compósitos de cada sondaje a partir de los demás sondajes con los parámetros de esta corrida, para comparar variogramas o métodos por el error",
+  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} de {total} compósitos, {h} sondajes: error medio {me}, RMSE {rmse}, r {r}"
 }
