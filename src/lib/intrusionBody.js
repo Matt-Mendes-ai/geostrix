@@ -16,6 +16,8 @@
 // Pure: no three.js (its earcut would add ~7 kB to the startup bundle: three is one startup chunk), no React.
 import { t as tr } from "./i18n.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { delaunayCap } from "./capMesh.js"; // TASKS.csv #4847
+import { validateSolid } from "./meshValidate.js"; // TASKS.csv #4847
 
 const area2 = (r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
@@ -42,32 +44,6 @@ const segX = (a, b, c, d) => { // proper intersection of segments ab and cd
   const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
   return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
 };
-// TASKS.csv #4834 — does a sloping wall pass above the roof? A wall leaning in over the outcrop (narrowing walls, a sheet's up-dip wall) is
-// crossed by a valley inside the outline when a roof vertex lies under it. Each wall triangle against the roof vertices under it in plan (a
-// grid of the roof vertices, cells about the cap's spacing); the triangle's own vertices are skipped. -> true when one is found
-export function roofUnderWall(positions, nRoof, wallTris, cell) {
-  const X = positions, key = (i, j) => i * 1048576 + j, g = new Map();
-  let mx = Infinity, my = Infinity;
-  for (let v = 0; v < nRoof; v++) { mx = Math.min(mx, X[3 * v]); my = Math.min(my, X[3 * v + 1]); }
-  const ci = (x, m) => Math.floor((x - m) / cell);
-  for (let v = 0; v < nRoof; v++) { const k = key(ci(X[3 * v], mx), ci(X[3 * v + 1], my)); let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(v); }
-  for (let t = 0; t < wallTris.length; t += 3) {
-    const a = wallTris[t], b = wallTris[t + 1], c = wallTris[t + 2];
-    const ax = X[3 * a], ay = X[3 * a + 1], bx = X[3 * b], by = X[3 * b + 1], cx = X[3 * c], cy = X[3 * c + 1];
-    const det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-    if (Math.abs(det) < 1e-9) continue; // a vertical triangle covers no plan area
-    for (let i = ci(Math.min(ax, bx, cx), mx); i <= ci(Math.max(ax, bx, cx), mx); i++) for (let j = ci(Math.min(ay, by, cy), my); j <= ci(Math.max(ay, by, cy), my); j++) {
-      for (const v of g.get(key(i, j)) || []) {
-        if (v === a || v === b || v === c) continue;
-        const px = X[3 * v], py = X[3 * v + 1];
-        const u = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / det, w = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / det, z = 1 - u - w;
-        if (u < -1e-9 || w < -1e-9 || z < -1e-9) continue; // on an edge counts: the roof vertices lie on the walls' strip edges
-        if (u * X[3 * a + 2] + w * X[3 * b + 2] + z * X[3 * c + 2] > X[3 * v + 2] + 0.01) return true;
-      }
-    }
-  }
-  return false;
-}
 // TASKS.csv #939 — is (x, y) inside the ring (even-odd)
 const inRing = (x, y, r) => { let inside = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
 export function selfIntersects(r) {
@@ -201,7 +177,8 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   const n = r.length, tris = earClip(r);
   const P = r.map((p) => [p[0], p[1]]);
   const ccw = (a, b, c, Q) => (Q[b][0] - Q[a][0]) * (Q[c][1] - Q[a][1]) - (Q[b][1] - Q[a][1]) * (Q[c][0] - Q[a][0]) > 0;
-  let T = tris.map((t) => (ccw(t[0], t[1], t[2], P) ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]])); // CCW in plan (earcut does not promise a winding)
+  // CCW in plan (earcut does not promise a winding); #4847 — then interior points about a step apart and Delaunay edges (lib/capMesh.js)
+  let T = delaunayCap(P, tris.map((t) => (ccw(t[0], t[1], t[2], P) ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]])), step);
   let maxE = 0;
   for (const [a, b, c] of T) for (const [u, v] of [[a, b], [b, c], [c, a]]) maxE = Math.max(maxE, Math.hypot(P[u][0] - P[v][0], P[u][1] - P[v][1]));
   let levels = 0;
@@ -343,16 +320,17 @@ export function intrusionBody(ring, groundAt, { depthM = 500, wallDip = 90, flar
   baseRing.forEach(([x, y], j) => { const i = nTop + j; positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = baseZ; });
   const idx = [];
   for (const [a, b, c] of T) idx.push(a, b, c); // top, CCW from above = outward (up)
-  const wallFrom = idx.length;
   for (let j = 0; j < m; j++) { // walls: outward
     const t0 = topRing[j], t1 = topRing[(j + 1) % m], b0 = nTop + j, b1 = nTop + ((j + 1) % m);
     idx.push(t0, b0, b1, t0, b1, t1);
   }
   const btris = earClip(baseRing);
   for (const [a, b, c] of btris) { if (ccw(a, b, c, baseRing)) idx.push(nTop + a, nTop + c, nTop + b); else idx.push(nTop + a, nTop + b, nTop + c); } // base: clockwise from above = facing down
-  // #4834 — walls that lean in over the roof (narrowing, or a sheet's up-dip wall) can pass under a valley inside the outline: refused
-  if ((sheet || (cot && sign < 0)) && roofUnderWall(positions, nTop, idx.slice(wallFrom, wallFrom + 6 * m), step)) throw new Error(tr("The ground inside this outline dips under its walls: use steeper walls."));
+  // #4834 — walls that lean in over the roof (narrowing, or a sheet's up-dip wall) can pass under a valley inside the outline: refused.
+  // #4847 — the whole solid is checked (lib/meshValidate.js): with the Delaunay cap a 2 km body is ~13,500 triangles, 1.3 s; vertical or widening
+  // walls are not checked, as the roof lies inside the outline in plan and those walls on it or outside it.
   const indices = Uint32Array.from(idx);
+  if ((sheet || (cot && sign < 0)) && validateSolid(positions, indices).selfIntersectingPairs > 0) throw new Error(tr("This body's walls cross its top or each other: use steeper walls."));
   const offs = base.map((q, i) => Math.hypot(q[0] - r[i][0], q[1] - r[i][1]) * sign);
   // TASKS.csv #939 — the wall dip actually built at each outline point (atan(height / horizontal move)): the simplified
   // or centroid-shrunk base can make it differ from the dip asked for, and the caller says so

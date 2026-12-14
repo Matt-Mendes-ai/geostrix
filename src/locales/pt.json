@@ -16657,5 +16657,5 @@
   "No volume (no inside)": "Sem volume (sem interior)",
   "Its faces can't all point one way.": "As faces não podem apontar todas para um lado.",
   "{n} clashing orientation(s) left out ({labels})": "{n} orientação(ões) conflitante(s) deixada(s) de fora ({labels})",
-  "The ground inside this outline dips under its walls: use steeper walls.": "O terreno dentro deste contorno passa abaixo das paredes: use paredes mais íngremes."
+  "This body's walls cross its top or each other: use steeper walls.": "As paredes deste corpo cruzam o topo ou umas às outras: use paredes mais íngremes."
 }

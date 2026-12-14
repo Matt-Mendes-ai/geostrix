@@ -40,6 +40,6 @@ test("outward walls over the valley stay a valid solid; a narrowing body whose w
   const out = intrusionBody(square, valley, { depthM: 100, wallDip: 60, flare: "out" });
   assert.equal(validateSolid(out.positions, out.indices).selfIntersectingPairs, 0);
   const deep = (x, y) => (Math.abs(x - C[0]) < 185 && Math.abs(y - C[1]) < 185 ? 50 : 500); // a pit reaching nearly to the rim
-  assert.throws(() => intrusionBody(square, deep, { depthM: 100, wallDip: 80, flare: "in" }), /ground inside this outline/);
-  assert.throws(() => intrusionBody(square, deep, { depthM: 100, sheet: { dip: 45, dipDir: 90 } }), /ground inside this outline/);
+  assert.throws(() => intrusionBody(square, deep, { depthM: 100, wallDip: 80, flare: "in" }), /walls cross its top/);
+  assert.throws(() => intrusionBody(square, deep, { depthM: 100, sheet: { dip: 45, dipDir: 90 } }), /walls cross its top/);
 });
