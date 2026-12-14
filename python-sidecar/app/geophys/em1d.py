@@ -61,7 +61,11 @@ def layer_thicknesses(n=20, first=0.2, bottom=15.0):
     k = n - 1
     if first * k >= bottom:
         return np.full(k, bottom / k)
+    if k == 1:  # TASKS.csv #4949: two layers, the one over the half-space is the whole depth asked for
+        return np.array([float(bottom)])
     lo, hi = 1.0 + 1e-12, 4.0
+    while first * (hi ** k - 1) / (hi - 1) < bottom:  # #4949: few layers need a ratio over 4
+        hi *= 2.0
     for _ in range(200):
         q = 0.5 * (lo + hi)
         s = first * (q ** k - 1) / (q - 1)

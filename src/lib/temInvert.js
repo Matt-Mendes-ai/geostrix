@@ -354,7 +354,9 @@ export function layerThicknesses(n = 20, first = 3, bottom = 300) {
   if (n < 2) return [];
   const k = n - 1;
   if (first * k >= bottom) return Array(k).fill(bottom / k);
+  if (k === 1) return [bottom]; // #4949 — two layers: the one over the half-space is the whole depth asked for
   let lo = 1 + 1e-12, hi = 4, q = 2;
+  while (first * (hi ** k - 1) / (hi - 1) < bottom) hi *= 2; // #4949 — few layers need a ratio over 4 (3 layers stopped at 15 m of 300)
   for (let it = 0; it < 200; it++) { q = 0.5 * (lo + hi); const s = first * (q ** k - 1) / (q - 1); if (s < bottom) lo = q; else hi = q; }
   return Array.from({ length: k }, (_, i) => first * q ** i);
 }
