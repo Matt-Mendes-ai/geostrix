@@ -87,31 +87,51 @@ export function parseGeoJSON(text) {
   const feats = doc.type === "FeatureCollection" ? doc.features || [] : doc.type === "Feature" ? [doc] : doc.type ? [{ type: "Feature", geometry: doc, properties: {} }] : [];
   const by = { point: [], polyline: [], polygon: [] };
   let skipped = 0;
+  const damaged = []; // TASKS.csv #4800 — { feature (its id, else its number), part (1-based), hole, why: "gap" (a line split) | "ring" (a ring dropped) }
   const num = (c) => Array.isArray(c) && c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]);
-  const add = (g, attributes) => {
+  // TASKS.csv #1601 (review #1497, Lawyers) — a third coordinate (elevation) is kept: 1,278 rock stations with lidar Z were drawn on one plane
+  const v = (p) => (Number.isFinite(p[2]) ? [p[0], p[1], p[2]] : [p[0], p[1]]);
+  // TASKS.csv #4800 (Codex audit 19, GS-162) — a bad vertex was filtered out and the line drawn straight across the gap ([1,2], null, [4,5] as one
+  // segment, nothing skipped), and a two-vertex ring was kept. A line is split at a bad vertex; a ring needs every vertex and three distinct ones.
+  const pieces = (line) => { const out = []; let cur = [], gap = false; for (const p of line || []) { if (num(p)) cur.push(v(p)); else { gap = true; if (cur.length) out.push(cur); cur = []; } } if (cur.length) out.push(cur); return { out, gap }; };
+  const ringOk = (r) => Array.isArray(r) && r.length >= 3 && r.every(num) && new Set(r.map((p) => `${p[0]},${p[1]}`)).size >= 3;
+  const add = (g, attributes, fref) => {
     if (!g) { skipped++; return; }
     const t = g.type, c = g.coordinates;
-    if (t === "GeometryCollection") { (g.geometries || []).forEach((x) => add(x, attributes)); return; }
-    let kind, parts;
-    // TASKS.csv #1601 (review #1497, Lawyers) — a third coordinate (elevation) is kept: 1,278 rock stations with lidar Z were drawn on one plane
-    const v = (p) => (Number.isFinite(p[2]) ? [p[0], p[1], p[2]] : [p[0], p[1]]);
+    if (t === "GeometryCollection") { (g.geometries || []).forEach((x) => add(x, attributes, fref)); return; }
+    let kind, parts, dropped = 0;
     if (t === "Point" && num(c)) { kind = "point"; parts = [[v(c)]]; }
     else if (t === "MultiPoint" && Array.isArray(c)) { c.filter(num).forEach((p) => by.point.push({ parts: [[v(p)]], attributes })); return; }
-    else if (t === "LineString" && Array.isArray(c)) { kind = "polyline"; parts = [c.filter(num).map(v)]; }
-    else if (t === "MultiLineString" && Array.isArray(c)) { kind = "polyline"; parts = c.map((l) => (l || []).filter(num).map(v)); }
-    else if (t === "Polygon" && Array.isArray(c)) { kind = "polygon"; parts = c.map((r) => (r || []).filter(num).map(v)); }
-    else if (t === "MultiPolygon" && Array.isArray(c)) { kind = "polygon"; parts = c.flatMap((poly) => (poly || []).map((r) => (r || []).filter(num).map(v))); }
+    else if ((t === "LineString" || t === "MultiLineString") && Array.isArray(c)) {
+      kind = "polyline"; parts = [];
+      (t === "LineString" ? [c] : c).forEach((l, i) => {
+        const { out, gap } = pieces(l);
+        if (gap) damaged.push({ feature: fref, part: i + 1, hole: false, why: "gap" });
+        for (const piece of out) { if (piece.length >= 2) parts.push(piece); else dropped++; }
+      });
+    } else if ((t === "Polygon" || t === "MultiPolygon") && Array.isArray(c)) {
+      kind = "polygon"; parts = []; let k = 0;
+      for (const poly of t === "Polygon" ? [c] : c) {
+        const rings = Array.isArray(poly) ? poly : [];
+        rings.forEach((r, i) => {
+          k++;
+          if (i > 0 && !ringOk(rings[0])) return; // its outer ring went: its holes go with it (said once, for the outer ring)
+          if (ringOk(r)) { parts.push(r.map(v)); return; }
+          damaged.push({ feature: fref, part: k, hole: i > 0, why: "ring" }); dropped++;
+        });
+      }
+    }
     else { skipped++; return; }
-    parts = parts.filter((p) => p.length >= (kind === "point" ? 1 : 2));
     if (!parts.length) { skipped++; return; }
+    skipped += dropped; // a part dropped from a feature that is kept is counted too
     by[kind].push({ parts, attributes });
   };
-  for (const f of feats) {
+  feats.forEach((f, i) => {
     const props = f?.properties && typeof f.properties === "object" ? f.properties : {};
     const attributes = Object.fromEntries(Object.entries(props).filter(([, v]) => v == null || typeof v !== "object").map(([k, v]) => [k, v ?? ""]));
     if (f?.id != null && attributes.id == null) attributes.id = f.id;
-    add(f?.geometry, attributes);
-  }
+    add(f?.geometry, attributes, f?.id ?? i + 1);
+  });
   // TASKS.csv #1757 (review #1645, Copley) — RFC 7946 says longitude / latitude, but a GeoJSON written in UTM with no "crs" member was read as
   // degrees and placed ~15,000 km away, with "Imported" said. Coordinates outside +-180 / +-90 cannot be degrees: such a file is taken as the
   // project CRS (notDegrees), which the importers then say.
@@ -122,7 +142,7 @@ export function parseGeoJSON(text) {
   const epsgOut = notDegrees ? null : epsg;
   const names = { point: "points", polyline: "lines", polygon: "polygons" };
   const layers = Object.entries(by).filter(([, l]) => l.length).map(([geomType, features], i) => ({ name: names[geomType], geomType, epsg: epsgOut, ...(notDegrees ? { notDegrees } : {}), features, skippedCount: i === 0 ? skipped : 0 }));
-  return { layers, epsg: epsgOut, skipped, crsNamed: crsName || null, notDegrees };
+  return { layers, epsg: epsgOut, skipped, damaged, crsNamed: crsName || null, notDegrees };
 }
 
 // lines and polygon rings of map layers as boundary polylines [{x, y}] in the project CRS. reproject(x, y, from, to)
