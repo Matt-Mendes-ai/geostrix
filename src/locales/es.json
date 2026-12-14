@@ -1128,7 +1128,6 @@
   "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person.": "Para divulgar públicamente un tonelaje se requiere una estimación preparada por una Persona Calificada.",
   "Parameters used": "Parámetros usados",
   "{el} cut-off {cutoff} {unit} · {method} · search {search} m{unlimited} · {cell} m cells · pad {pad} m · {samples} · cap {cap} · min {minHoles} hole(s) · QC {qc} · closure {closure} · {points} sample points · {cells} cells estimated{single}": "{el} ley de corte {cutoff} {unit} · {method} · búsqueda {search} m{unlimited} · celdas de {cell} m · margen {pad} m · {samples} · recorte {cap} · mín. {minHoles} sondaje(s) · control {qc} · cierre {closure} · {points} puntos de muestra · {cells} celdas estimadas{single}",
-  " (unlimited, capped at the grid diagonal)": " (sin límite, recortado a la diagonal de la grilla)",
   "{n} m composites": "compósitos de {n} m",
   "raw intervals": "intervalos originales",
   "included": "incluidas",
@@ -3108,7 +3107,6 @@
   "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "Vacío = ajustado a estos compósitos al correr. Valores en la unidad estimada ({unit}), al cuadrado para pepita y meseta.",
   "Search radius (m, 0 = no limit)": "Radio de búsqueda (m, 0 = sin límite)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "A lo largo de la tendencia \"{name}\": un elipsoide de {searchRadius} × {v} × {v2} m ({v3})",
-  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Según la tendencia «{name}»: sin radio, la búsqueda alcanza la diagonal de la grilla a lo largo de la tendencia y el {v}% y el {v2}% de ella a través ({v3}).",
   "Min samples/block": "Mín. muestras/bloque",
   "Min distinct holes per block": "Mín. sondajes distintos por bloque",
   "High-grade cap ({v})": "Recorte de altas leyes ({v})",
@@ -13972,8 +13970,7 @@
   "Tested against the drilling: {ang}° from the plane of all {all} samples, grade ignored (random draws of as many reach {draw}°); {k} of the {h} holes run within 30° of it.": "Probado contra la perforación: a {ang}° del plano de las {all} muestras, sin mirar la ley (sorteos al azar del mismo tamaño llegan a {draw}°); {k} de los {h} sondajes corren a menos de 30° de él.",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m sample spacing).": "Radio de búsqueda de {r} m a lo largo de la tendencia: el eje largo de un elipsoide de {a} × {b} × {c} m, el volumen de una esfera de {s} m (2,5 veces el espaciado de muestras de {m} m).",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical spacing).": "Radio de búsqueda de {r} m a lo largo de la tendencia: el eje largo de un elipsoide de {a} × {b} × {c} m, el volumen de una esfera de {s} m (2,5 veces el espaciamiento típico de {m} m).",
-  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no radius: the search stops at the grid's diagonal.": "Un bloque sin ninguna muestra a esta distancia queda sin estimar, así la ley no se extrapola lejos de los datos. 0 = sin radio: la búsqueda se detiene en la diagonal de la grilla.",
-  "Along trend \"{name}\": with no radius the search reaches {d} m (the grid diagonal) along the trend but only {v} × {v2} m across ({v3}); samples farther across are left out.": "A lo largo de la tendencia «{name}»: sin radio, la búsqueda llega a {d} m (la diagonal de la grilla) a lo largo de la tendencia pero solo {v} × {v2} m a lo ancho ({v3}); las muestras más lejanas a lo ancho quedan fuera.",
+  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit.": "Un bloque sin ninguna muestra a esta distancia queda sin estimar, así la ley no se extrapola lejos de los datos. 0 = sin límite.",
   "Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.": "Cuenta muestras, no sondajes: un solo sondaje puede aportar la mayoría. Para exigir más de un sondaje por bloque, use Mín. sondajes distintos.",
   "A block is estimated only if at least this many different holes lie within its search radius; holes of one pad count once where their samples lie close together. With 1, one intercept fills a whole search sphere; two or three is usual.": "Un bloque se estima solo si al menos esta cantidad de sondajes distintos cae dentro de su radio de búsqueda; los sondajes de una misma plataforma cuentan como uno donde sus muestras quedan juntas. Con 1, una sola intersección llena toda una esfera de búsqueda; lo habitual es dos o tres.",
   "A hole with under 5 % of the inverse-distance weight does not count as a second hole, so the block waits for real support.": "Un sondaje con menos del 5 % del peso de distancia inversa no cuenta como segundo sondaje, así el bloque espera un soporte real.",
@@ -16670,5 +16667,7 @@
   " A layer-cake fault cannot offset a fault; ignored: {list}.": " Una falla del modelo en capas no puede desplazar otra falla; se ignora: {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "CRS desconocido \"{name}\": indique el CRS de origen.",
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})",
-  "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas."
+  "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas.",
+  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "Según la tendencia «{name}»: sin radio, la búsqueda alcanza la diagonal de la grilla a lo largo de la tendencia y el {v}% y el {v2}% de ella a través ({v3}).",
+  " (unlimited)": " (sin límite)"
 }

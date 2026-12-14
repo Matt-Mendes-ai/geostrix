@@ -149,7 +149,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     const q = provenance;
     out.push(`Tool: ${q.tool}`);
     out.push(`Element: ${q.element} (${q.unit}) | cutoff: ${q.cutoff}`);
-    out.push(`Method: ${q.method} | search radius: ${Math.round(q.searchRadiusM)} m${q.searchRadiusWasUnlimited ? " (entered as unlimited, capped at grid diagonal)" : ""} | cell size: ${q.cellSizeM} m | padding: ${q.paddingM} m`);
+    out.push(`Method: ${q.method} | search radius: ${Math.round(q.searchRadiusM)} m${q.searchRadiusWasUnlimited ? " (entered as unlimited)" : ""} | cell size: ${q.cellSizeM} m | padding: ${q.paddingM} m`);
     // TASKS.csv #262 — min coverage is a real estimation parameter (it decides whether a half-missing-core
     // composite counts as a full sample), so it belongs in the audit trail alongside the composite length.
     out.push(`Compositing: ${q.composited ? `${q.compositeLengthM} m${q.minCoverage != null ? `, min coverage ${Math.round(q.minCoverage * 100)}%` : ""}` : "none (raw intervals)"} | high-grade cap: ${q.capValue == null ? "none" : q.capValue} | min distinct holes: ${q.minHoles} | QC samples: ${q.includeQAQC ? "included" : "excluded"}`);

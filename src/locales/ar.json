@@ -1128,7 +1128,6 @@
   "Public disclosure of a tonnage requires an estimate prepared by a Qualified Person.": "يتطلب الإفصاح العلني عن حمولة تقديرًا يعدّه شخص مؤهل.",
   "Parameters used": "المعاملات المستخدمة",
   "{el} cut-off {cutoff} {unit} · {method} · search {search} m{unlimited} · {cell} m cells · pad {pad} m · {samples} · cap {cap} · min {minHoles} hole(s) · QC {qc} · closure {closure} · {points} sample points · {cells} cells estimated{single}": "{el} حد القطع {cutoff} {unit} · {method} · بحث {search} م{unlimited} · خلايا {cell} م · هامش {pad} م · {samples} · قص {cap} · أدنى {minHoles} ثقب · ضبط الجودة {qc} · الإغلاق {closure} · {points} نقطة عينة · {cells} خلية مقدَّرة{single}",
-  " (unlimited, capped at the grid diagonal)": " (غير محدود، بحد قطر الشبكة)",
   "{n} m composites": "عينات مركّبة {n} م",
   "raw intervals": "فترات خام",
   "included": "مضمّنة",
@@ -3108,7 +3107,6 @@
   "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "فارغ = يُطابق لهذه العينات المركّبة عند التشغيل. القيم بالوحدة المقدرة ({unit})، مربعة للأثر الكتلي والعتبة.",
   "Search radius (m, 0 = no limit)": "نصف قطر البحث (م، 0 = بلا حد)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "على طول الاتجاه «{name}»: إهليلجي بأبعاد {searchRadius} × {v} × {v2} م ({v3})",
-  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "على طول الاتجاه «{name}»: دون نصف قطر يبلغ البحث قطر الشبكة على طول الاتجاه و{v}% و{v2}% منه عبره ({v3}).",
   "Min samples/block": "أدنى عينات/كتلة",
   "Min distinct holes per block": "أدنى عدد ثقوب مختلفة لكل كتلة",
   "High-grade cap ({v})": "سقف المحتوى العالي ({v})",
@@ -13972,8 +13970,7 @@
   "Tested against the drilling: {ang}° from the plane of all {all} samples, grade ignored (random draws of as many reach {draw}°); {k} of the {h} holes run within 30° of it.": "مُختبر مقابل الحفر: على بعد {ang}° من مستوى كل العينات الـ {all}، مع تجاهل المحتوى (تبلغ السحوبات العشوائية بالعدد نفسه {draw}°)؛ و{k} من الثقوب الـ {h} تمتد ضمن 30° منه.",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m sample spacing).": "نصف قطر البحث {r} م على طول الاتجاه: المحور الطويل لمجسم إهليلجي {a} × {b} × {c} م، بحجم كرة {s} م (2.5 ضعف تباعد العينات {m} م).",
   "Search radius {r} m along the trend: the long axis of a {a} × {b} × {c} m ellipsoid, the volume of a {s} m sphere (2.5 times the {m} m typical spacing).": "نصف قطر البحث {r} م على طول الاتجاه: المحور الطويل لمجسم إهليلجي {a} × {b} × {c} م، بحجم كرة {s} م (2.5 ضعف التباعد النموذجي {m} م).",
-  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no radius: the search stops at the grid's diagonal.": "تبقى الكتلة التي لا عينة ضمن هذه المسافة منها دون تقدير، كي لا يُستقرأ المحتوى بعيدًا عن البيانات. 0 = بلا نصف قطر: يتوقف البحث عند قطر الشبكة.",
-  "Along trend \"{name}\": with no radius the search reaches {d} m (the grid diagonal) along the trend but only {v} × {v2} m across ({v3}); samples farther across are left out.": "على طول الاتجاه «{name}»: بلا نصف قطر يبلغ البحث {d} م (قطر الشبكة) على طول الاتجاه لكن {v} × {v2} م فقط عرضيًا ({v3})؛ وتُستبعد العينات الأبعد عرضيًا.",
+  "A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit.": "تبقى الكتلة التي لا عينة ضمن هذه المسافة منها دون تقدير، كي لا يُستقرأ المحتوى بعيدًا عن البيانات. 0 = بلا حد.",
   "Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.": "يعدّ العينات لا الثقوب: قد يوفر ثقب واحد معظمها. لاشتراط أكثر من ثقب لكل كتلة، استخدم الحد الأدنى للثقوب المتمايزة.",
   "A block is estimated only if at least this many different holes lie within its search radius; holes of one pad count once where their samples lie close together. With 1, one intercept fills a whole search sphere; two or three is usual.": "لا تُقدّر الكتلة إلا إذا وقع هذا العدد على الأقل من الثقوب المختلفة داخل نصف قطر بحثها؛ وتُحتسب ثقوب المنصة الواحدة ثقبًا واحدًا حيث تتقارب عيناتها. مع 1، يملأ تقاطع واحد كرة بحث كاملة؛ والمعتاد اثنان أو ثلاثة.",
   "A hole with under 5 % of the inverse-distance weight does not count as a second hole, so the block waits for real support.": "الثقب الذي له أقل من 5 % من وزن مقلوب المسافة لا يُحتسب ثقبًا ثانيًا، فتنتظر الكتلة دعمًا حقيقيًا.",
@@ -16670,5 +16667,7 @@
   " A layer-cake fault cannot offset a fault; ignored: {list}.": " لا يستطيع صدع النموذج الطبقي إزاحة صدع آخر؛ تم التجاهل: {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "نظام إحداثيات غير معروف \"{name}\": حدّد نظام الإحداثيات المصدر.",
   "{n} clashing orientation(s) dropped ({labels})": "استُبعد {n} اتجاه متعارض ({labels})",
-  "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً."
+  "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً.",
+  "Along trend \"{name}\": with no radius the search reaches the grid diagonal along the trend and {v}% and {v2}% of it across ({v3}).": "على طول الاتجاه «{name}»: دون نصف قطر يبلغ البحث قطر الشبكة على طول الاتجاه و{v}% و{v2}% منه عبره ({v3}).",
+  " (unlimited)": " (بلا حد)"
 }

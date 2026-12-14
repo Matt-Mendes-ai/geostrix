@@ -114,6 +114,20 @@ function trendFrame(trend, center) {
     return [(dx * a.x + dy * a.y + dz * a.z) * s.major, (dx * b.x + dy * b.y + dz * b.z) * s.semiMajor, (dx * c.x + dy * c.y + dz * c.z) * s.minor];
   };
 }
+// TASKS.csv #4852 — the radius that means 'no limit': the farthest any sample lies from any corner of the grid, measured in the search frame (a trend
+// stretches distances, so the grid's own diagonal left out samples inside the grid). pointSets: the run's points and its members'.
+export function unlimitedReach(pointSets, bounds, trend = null) {
+  const mid = { x: (bounds.xmin + bounds.xmax) / 2, y: (bounds.ymin + bounds.ymax) / 2, z: (bounds.zmin + bounds.zmax) / 2 };
+  const f = trendFrame(trend, mid) || ((x, y, z) => [x, y, z]);
+  const corners = [];
+  for (const x of [bounds.xmin, bounds.xmax]) for (const y of [bounds.ymin, bounds.ymax]) for (const z of [bounds.zmin, bounds.zmax]) corners.push(f(x, y, z));
+  let far2 = 0;
+  for (const set of pointSets) for (const p of set) {
+    const [x, y, z] = f(p.x, p.y, p.z);
+    for (const c of corners) { const d2 = (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2; if (d2 > far2) far2 = d2; }
+  }
+  return Math.sqrt(far2) * 1.001 + 1e-6;
+}
 // TASKS.csv #709 — the variogram ordinary kriging uses: the one given (nugget, sill, range), or one fitted to these
 // composites (omnidirectional). `pts` are already in the search frame (after a trend's warp), so a fitted range is the
 // range along the trend's major axis. TASKS.csv #1027 — the lag is a quarter of the median spacing BETWEEN holes, 24 lags
@@ -516,7 +530,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
   const r2 = searchRadius != null ? searchRadius * searchRadius : null;
   // TASKS.csv #3816 (#3784) — a high-grade search restriction: a composite at or above opts.highGrade.min informs only the blocks within `factor` of the search radius
   // (a spike is not spread over the whole neighbourhood). It is simply not a candidate beyond that, so the stopping test of the ring walk stays exact.
-  const hg = opts.highGrade && Number.isFinite(opts.highGrade.min) && opts.highGrade.factor > 0 && opts.highGrade.factor < 1 && r2 != null ? { min: opts.highGrade.min, r2: r2 * opts.highGrade.factor * opts.highGrade.factor } : null;
+  const hg = opts.highGrade && Number.isFinite(opts.highGrade.min) && opts.highGrade.factor > 0 && opts.highGrade.factor < 1 && r2 != null ? { min: opts.highGrade.min, r2: opts.highGrade.radiusM > 0 ? opts.highGrade.radiusM ** 2 : r2 * opts.highGrade.factor * opts.highGrade.factor } : null; // radiusM: #4852
   const index = buildSampleIndex(samplePoints, searchRadius);
   // TASKS.csv #262 — a composite's own length is its declared support; weighting by length/d^p is the
   // standard length-weighted IDW. Missing/unknown length falls back to 1 (i.e. old behaviour) rather
