@@ -90,17 +90,46 @@ export function standardCodeOf(id) {
   return m ? m[1].toUpperCase() : s;
 }
 
+// TASKS.csv #4715 (Codex audit 12, GS-87) — a lab duplicate's original was looked up by sample id alone, so the certificate loaded last won. Now: its own
+// certificate, then the one the project sample came from, then only what every certificate holding it agrees on. certs: certificate -> original.
+function addOriginal(into, v) {
+  for (const [sym, x] of Object.entries(v.values)) {
+    if (into.clash.has(sym)) continue;
+    const isOver = v.over.includes(sym);
+    if (sym in into.values && (into.values[sym] !== x || into.over.has(sym) !== isOver)) { delete into.values[sym]; into.over.delete(sym); into.clash.add(sym); continue; }
+    into.values[sym] = x;
+    if (isOver) into.over.add(sym);
+  }
+}
+const emptyOriginal = () => ({ values: {}, over: new Set(), clash: new Set() });
+function originalOf(certs, own, sampleCert) {
+  if (!certs) return null;
+  let cert = [own, sampleCert].find((c) => certs.has(c)), o = certs.get(cert);
+  if (!o) {
+    o = emptyOriginal();
+    const all = [...certs.keys()].sort();
+    for (const c of all) { const e = certs.get(c); addOriginal(o, { values: e.values, over: [...e.over] }); e.clash.forEach((s) => { delete o.values[s]; o.clash.add(s); }); }
+    cert = all[0];
+  }
+  return Object.keys(o.values).length ? { orig: o.values, ...(o.over.size ? { origOver: [...o.over] } : {}), origCert: cert } : null;
+}
+
 export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   const fieldIds = new Set(surfaceSamples.map((s) => String(s.sample_id || "").trim()).filter(Boolean));
   // TASKS.csv #4181 — the id as the sample table writes it, by its loose form (no spaces / hyphens / case): '600 10551' on a certificate is '60010551' in the table
   const byLoose = new Map(); for (const id of fieldIds) { const k = looseId(id); if (k && !byLoose.has(k)) byLoose.set(k, id); else if (k) byLoose.set(k, null); /* two table ids alike: no guess */ }
   let loose = 0;
   const records = [], certificates = [], joined = {}, unclassified = [], flagged = {}; // flagged: #4195 — a matched sample's '<' results, { id: { symbol: half the limit } }
-  const finalizedValues = new Map(); // sample id -> values from a Finalized certificate (a lab duplicate's original)
+  const originals = new Map(); // sample id -> certificate -> its values in a Finalized certificate (a lab duplicate's original)
+  const certOf = (p) => p.meta?.certificate || p.meta?.file || "certificate";
+  const certOfSample = new Map(surfaceSamples.map((s) => [String(s.sample_id || "").trim(), s.cert]));
   const isQcFile = (p) => isQcCertificate(p.meta);
-  parsed.filter((p) => !isQcFile(p)).forEach((p) => p.rows.forEach((r) => finalizedValues.set(String(r.sample_id).trim(), certValues(r, p.columns, elementUnits))));
+  parsed.filter((p) => !isQcFile(p)).forEach((p) => p.rows.forEach((r) => {
+    const id = String(r.sample_id).trim(), certs = originals.get(id) || originals.set(id, new Map()).get(id);
+    addOriginal(certs.get(certOf(p)) || certs.set(certOf(p), emptyOriginal()).get(certOf(p)), certValues(r, p.columns, elementUnits));
+  }));
   for (const p of parsed) {
-    const cert = p.meta?.certificate || p.meta?.file || "certificate";
+    const cert = certOf(p);
     const qcFile = isQcFile(p);
     const entry = certificates.find((c) => c.id === cert) || (certificates.push({ id: cert, received: p.meta?.received || null, finalized: p.meta?.finalized || null, project: p.meta?.project || null, samples: 0, methods: {} }), certificates[certificates.length - 1]);
     p.columns.forEach((c) => { if (c.symbol && c.method) (entry.methods[c.symbol] ||= new Set()).add(c.method); });
@@ -114,7 +143,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
         if (!c) continue;
         const rec = { id: `${cert}|${id}|${records.length}`, sample_id: id, kind: c.kind, source: "lab", batch: cert, ...v };
         if (c.kind === "standard") rec.code = c.code;
-        if (c.kind === "duplicate") { rec.parent_id = c.parent; rec.dupType = "lab"; const o = finalizedValues.get(c.parent); if (o) { rec.orig = o.values; if (o.over.length) rec.origOver = o.over; } }
+        if (c.kind === "duplicate") { rec.parent_id = c.parent; rec.dupType = "lab"; Object.assign(rec, originalOf(originals.get(c.parent), cert, certOfSample.get(c.parent))); } // #4715
         records.push(rec);
         continue;
       }
@@ -128,8 +157,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
         if (kind === "standard") rec.code = standardCodeOf(id); // #919
         if (kind === "duplicate") {
           rec.dupType = "field"; rec.parent_id = DUP_SUFFIX.exec(id)?.[1]?.trim() || null;
-          const o = rec.parent_id ? finalizedValues.get(rec.parent_id) : null; // the field original, when it is not a project sample
-          if (o) { rec.orig = o.values; if (o.over.length) rec.origOver = o.over; }
+          if (rec.parent_id) Object.assign(rec, originalOf(originals.get(rec.parent_id), cert, certOfSample.get(rec.parent_id))); // the field original (#4715)
         }
         records.push(rec);
       } else unclassified.push(id);
@@ -139,6 +167,15 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   const counts = { standard: 0, blank: 0, duplicate: 0 };
   records.forEach((r) => counts[r.kind]++);
   return { records, certificates, joined, unclassified, counts, loose, flagged }; // loose: #4181 — certificate samples matched only with spaces / hyphens ignored
+}
+
+// TASKS.csv #4715 — adding certificates again adds nothing twice, and corrects the original a stored lab duplicate holds. -> { records, fresh }
+export function addCertificateRecords(held, incoming) {
+  const key = (x) => `${x.batch}|${x.sample_id}|${x.kind}|${JSON.stringify(x.values)}`;
+  const again = new Map(incoming.map((x) => [key(x), x])), known = new Set(held.map(key));
+  const records = held.map((x) => { const n = again.get(key(x)); return n?.origCert != null ? { ...x, orig: n.orig, origOver: n.origOver, origCert: n.origCert } : x; });
+  const fresh = incoming.filter((x) => !known.has(key(x)));
+  return { records: [...records, ...fresh], fresh: fresh.length };
 }
 
 // Rows of a surface-sample FILE marked as QC by their sample-type value -> records (kept even without coordinates)
@@ -279,7 +316,8 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
   records.filter((r) => r.kind === "duplicate").forEach((r) => {
     // the project sample when it has this element, else the original's result on the certificate
     const found = r.parent_id ? byId.get(String(r.parent_id).trim()) : null;
-    const parent = found && found.values?.[symbol] != null ? found : null;
+    const sameCert = r.source === "lab" && r.orig?.[symbol] != null && r.origCert != null && r.origCert === r.batch; // #4715 — the lab's own run of it
+    const parent = !sameCert && found && found.values?.[symbol] != null ? found : null;
     const v1 = parent ? valueIn(parent, symbol, unit, elementUnits) : r.orig?.[symbol] != null ? valueIn({ values: r.orig }, symbol, unit, elementUnits) : null;
     const v2 = valueIn(r, symbol, unit, elementUnits);
     if (v1 == null || v2 == null) return;
