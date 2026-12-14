@@ -39,6 +39,8 @@ function parseCoords(text) {
   return { coords, bad };
 }
 
+const altitudeMode = (xml) => (xml.match(/<(?:[\w-]+:)?altitudeMode>\s*(\w+)\s*</i)?.[1] || "").toLowerCase();
+
 export function parseKML(text) {
   const src = String(text);
   const features = [];
@@ -57,6 +59,9 @@ export function parseKML(text) {
     const sdRe = new RegExp(`<${tag("SimpleData")}\\b[^>]*name="([^"]*)"[^>]*>([\\s\\S]*?)</${tag("SimpleData")}>`, "gi");
     while ((d = sdRe.exec(body))) attrs[decode(d[1])] = decode(d[2]);
     let found = 0;
+    // TASKS.csv #4798 — a polygon's altitudeMode is written on the Polygon, around its rings
+    const polygons = [...body.matchAll(new RegExp(`<${tag("Polygon")}\\b[^>]*>([\\s\\S]*?)</${tag("Polygon")}>`, "gi"))]
+      .map((p) => ({ from: p.index, to: p.index + p[0].length, mode: altitudeMode(p[1].replace(new RegExp(`<${tag("LinearRing")}\\b[\\s\\S]*?</${tag("LinearRing")}>`, "gi"), "")) }));
     const geomRe = new RegExp(`<(${tag("Point")}|${tag("LineString")}|${tag("LinearRing")})\\b[^>]*>([\\s\\S]*?)</\\1>`, "gi");
     let g;
     while ((g = geomRe.exec(body))) {
@@ -65,7 +70,9 @@ export function parseKML(text) {
       badTuples += bad;
       if (!coords.length) continue;
       found++;
-      const absolute = /<(?:[\w-]+:)?altitudeMode>\s*absolute\s*</i.test(g[2]); // #1601 - KML altitudes count only when absolute (the default clamps to the ground)
+      // #1601 - KML altitudes count only when absolute (the default clamps to the ground); #4798: a ring takes its polygon's mode
+      const around = kind === "LinearRing" ? polygons.find((p) => g.index >= p.from && g.index < p.to) : null;
+      const absolute = (around?.mode || altitudeMode(g[2])) === "absolute";
       features.push({ name, description, attrs, placemark: nPlacemark, geomType: kind === "Point" ? "point" : kind === "LinearRing" ? "polygon" : "line", coords, ...(absolute ? { absolute } : {}) });
     }
     if (!found) skipped++;
