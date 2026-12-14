@@ -21,8 +21,8 @@ test("a map layer in the tie's CRS lands on the local grid, and its note says so
 test("the map-layer importers, the outcrop structures and the surface samples pass the tie", () => {
   const sm = readFileSync(new URL("../src/components/SurfaceMappingPanel.jsx", import.meta.url), "utf8");
   assert.match(sm, /tie: tieOf\(project\) \/\* #2320 \*\//);
-  assert.match(sm, /const t = fileToLocal\(gridTie, r\.x, r\.y, src\);/);
-  assert.match(sm, /r\.dipDir = bearingToLocal\(gridTie, r\.dipDir\)/);
+  assert.match(sm, /const x0 = r\.x, y0 = r\.y, t = fileToLocal\(gridTie, x0, y0, src\);/ /* #4691 */);
+  assert.match(sm, /r\.dipDir = fileBearingToLocal\(gridTie, x0, y0, src, r\.dipDir\)/); // #4691: with the convergence to the tie's CRS
   assert.match(sm, /\} else if \(project\?\.crsSet === false && project\?\.localGrid\) \{/); // no tie: kept
   assert.match(readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8"), /tie: tieOf\(live\.project\) \/\* #2320 \*\//);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
