@@ -450,15 +450,15 @@ function* validateIntervalLayerSteps(rows, layerLabel, collarIds, holeLengths, {
     for (let i = 0; i < sorted.length; i++) {
       const cur = sorted[i];
       if (i > 0) {
-        const prev = sorted[i - 1];
         // #1532 — the same run logged again with another value (several vein types, each with its own %, over one interval) is a
         // multi-valued log, not an overlap: counted once per layer below. 7,240 of Lawyers' 7,574 warnings were these.
         if (maxEndOwner && Math.abs(cur.from - maxEndOwner.from) < 0.01 && Math.abs(cur.to - maxEndOwner.to) < 0.01 && String(cur.value) !== String(maxEndOwner.value)) multiValued++;
         else if (cur.from < maxEnd - 0.01 && maxEndOwner) {
           pushIssue(issues, "warning", layerLabel, holeId, tr("Overlapping intervals: {from}–{to}m ({value}) and {from2}–{to2}m ({value2}).", { from: maxEndOwner.from, to: maxEndOwner.to, value: maxEndOwner.value, from2: cur.from, to2: cur.to, value2: cur.value }));
-        } else if (cur.from > prev.to + 0.01 && cur.from >= maxEnd - 0.01) {
-          const gap = cur.from - prev.to;
-          if (gaps && gap > 1) pushIssue(issues, "info", layerLabel, holeId, tr("Gap of {gap}m between {to}m and {from}m (unlogged interval).", { gap: gap.toFixed(1), to: prev.to, from: cur.from }));
+        } else if (cur.from > maxEnd + 0.01) {
+          // TASKS.csv #4728 — from the furthest end covered so far, not the previous row's: 0-100, 10-20, 100-120 said an 80 m gap after 20 m
+          const gap = cur.from - maxEnd;
+          if (gaps && gap > 1) pushIssue(issues, "info", layerLabel, holeId, tr("Gap of {gap}m between {to}m and {from}m (unlogged interval).", { gap: gap.toFixed(1), to: maxEnd, from: cur.from }));
         }
       }
       if (cur.to > maxEnd) { maxEnd = cur.to; maxEndOwner = cur; }

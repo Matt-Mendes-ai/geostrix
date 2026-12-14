@@ -8,6 +8,7 @@ import { t as tr } from "./i18n.js";
 import { LAYER_META } from "./layers.js";
 import { SKIP_REASONS } from "./viewer/importHelpersCore.js";
 import { importLeftOutList } from "./importLeftOut.js";
+import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #4729
 
 export const SHORT_M = 1;
 const LOG_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "mnlgy", "structure", "geotech", "recovery", "litho_gc", "alt_gc", "magsusc"]; // any of these is a log (#3530); density is not: it is a measurement
@@ -18,8 +19,11 @@ const label = (key) => LAYER_META[key]?.label || key; // the category: English, 
 const named = (key) => tr(label(key)); // in a message: the interface language
 
 // -> [{ category, holeId: null, message }] (Data QC's issue shape, severity "info" added by the caller)
-export function coverageInfos({ collars = [], layers = {}, assays = [], lengths = new Map(), project = null, customLayers = [] }) {
+export function coverageInfos({ collars = [], layers = {}, assays: allAssays = [], lengths = new Map(), project = null, customLayers = [] }) {
   const out = [];
+  // TASKS.csv #4729 — drill samples only: a standard, blank or marked duplicate (the rule the interval checks use, #601) filled an unsampled
+  // gap and made a hole with no sample count as assayed
+  const assays = allAssays.filter((a) => !isMarkedQcRow(a));
   const ids = [...new Set(collars.map((c) => c.hole_id).filter(Boolean))];
   const assayed = new Set(assays.map((a) => a.hole_id));
   for (const [key, rows] of Object.entries(layers || {})) {
