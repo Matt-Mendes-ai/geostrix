@@ -56,7 +56,7 @@ export function buildTable(source, store) {
     const attrNames = assayAttrNames(raw); // TASKS.csv #3755 — the sample fields kept at import (Zone, Target ...), after the sample columns
     attrNames.forEach((k) => base.push({ key: `attr:${k}`, label: k, numeric: false }));
     columns = [...base, ...els.map((e) => ({ key: `el:${e.symbol}`, label: e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol, numeric: true, unit: e.unit || undefined, element: e.symbol }))]; // g/t for a precious metal stored in ppm (#3698)
-    rows = raw.map((a) => [a.hole_id, a.from, a.to, ...(hasId ? [a.sample_id] : []), ...(hasType ? [a.sample_type] : []), ...attrNames.map((k) => assayAttrValue(a, k)), ...els.map((e) => { const v = a.values?.[e.symbol]; return isNum(v) ? v : v == null ? null : v; })]);
+    rows = raw.map((a) => [a.hole_id, a.from, a.to, ...(hasId ? [a.sample_id] : []), ...(hasType ? [a.sample_type] : []), ...attrNames.map((k) => assayAttrValue(a, k)), ...els.map((e) => a.values?.[e.symbol] ?? a.notRead?.[e.symbol] ?? null)]); // notRead: #4678 — a cell that was no number, as written
     const c0 = base.length;
     raw.forEach((a, i) => { if (!a.qualifiers) return; els.forEach((e, k) => { if (a.qualifiers[e.symbol] === "<" && isNum(a.values?.[e.symbol])) { if (!lt) lt = new Map(); (lt.get(i) || lt.set(i, new Set()).get(i)).add(c0 + k); } }); });
   } else {

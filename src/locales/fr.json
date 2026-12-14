@@ -16619,5 +16619,6 @@
   "Tie ignored: points coincide.": "Rattachement ignoré : les points coïncident.",
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "Rattachement de la grille locale ignoré (les points coïncident) : corrigez-le dans Cartes › SCR du projet.",
   "No minus with N or E.": "Pas de signe moins avec N ou E.",
-  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, cellule {cell} : son texte manque dans le classeur."
+  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, cellule {cell} : son texte manque dans le classeur.",
+  "{n} cell(s) not read (not a number): {list}.": "{n} cellule(s) non lue(s) (pas un nombre) : {list}."
 }

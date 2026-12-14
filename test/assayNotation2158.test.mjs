@@ -19,7 +19,7 @@ test("#2158 below-detection notations: half the column's limit, or blank (counte
 test("#2158 not-assayed notations are counted, not silently blank", () => {
   for (const s of ["NULL", "X", "N/L", "-", "NA", "N/A", "NS", "NR", "LNS", "IS", "not analysed"]) assert.equal(readAssayCell(s).kind, "na_text", s);
   assert.equal(readAssayCell("1.25").value, 1.25);
-  assert.equal(readAssayCell("Xx").kind, null); // only the codes, not any text
+  assert.equal(readAssayCell("Xx").kind, "bad_text"); // only the codes are not-assayed; other text is kept as written and reported (#4678)
 });
 
 test("#2158 -1 and -9: no-data codes when the column's limit is something else; '<1' when it is 1; as before with no limit", () => {

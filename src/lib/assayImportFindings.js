@@ -67,7 +67,7 @@ export function assayImportFindings({ rows = [], elements = [], unitOf = () => "
   const notImported = headers.filter((h) => {
     if (!h || usedSet.has(h) || isElementColumn(h) || isLoiHeader(h) /* #2734: 'LOI371' too */) return false; // LOI: the import's own line says it
     let filled = 0, numeric = 0;
-    for (const r of sample) { const v = r?.[h]; if (v == null || String(v).trim() === "") continue; filled++; if (Number.isFinite(Number(String(v).replace(/^[<>]/, "")))) numeric++; }
+    for (const r of sample) { const v = r?.[h]; if (v == null || String(v).trim() === "") continue; filled++; if (Number.isFinite(Number(String(v).replace(/^(?:[<>]=?|[≤≥])/, "")))) numeric++; }
     return filled > 0 && numeric >= 0.8 * filled;
   });
   // sample types that are not drill intervals (grab, rock chip, soil ...), taken in as rows of their hole

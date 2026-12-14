@@ -5,7 +5,7 @@ import { loadGpkg, SKIP_REASONS } from "./importHelpersCore.js"; // TASKS.csv #3
 export { SHAPEFILE_SIDECAR, groupShapefileParts, loadGpkg, SKIP_REASONS, codeList } from "./importHelpersCore.js";
 import { guessEpsgFromPrjWkt } from "../reprojectMore.js"; // TASKS.csv #3590
 import { isNullText } from "../nullText.js"; // TASKS.csv #4163
-import { isElementColumn, parseAssayValue } from "../geochemColumns.js"; // TASKS.csv #600; parseAssayValue: #2185; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
+import { isElementColumn } from "../geochemColumns.js"; // TASKS.csv #600; parseAssayValue: #2185; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 // TASKS.csv #552 — the KML / xlsx / shapefile readers load on first use (they were ~20 kB of startup JavaScript)
 const loadKml = () => import("../kml.js");
 const loadLas = () => import("../las.js"); // TASKS.csv #492 — on demand
@@ -158,7 +158,7 @@ export function columnHasNumbers(rows, h, sample = 50) {
   for (const r of rows || []) {
     const v = r?.[h];
     if (v == null || String(v).trim() === "") continue;
-    if (Number.isFinite(parseAssayValue(v))) return true;
+    if (Number.isFinite(parseFloat(String(v).trim().replace(/^(?:[<>]=?|[≤≥])/, "")))) return true; // a guess only: the import reads the whole cell (#4678)
     if (++seen >= sample) return false;
   }
   return seen === 0; // an empty column says nothing either way: kept as before

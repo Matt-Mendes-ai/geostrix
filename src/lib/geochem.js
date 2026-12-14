@@ -1,8 +1,9 @@
 import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #601; #3159: from qaqcCore (#1345), so geochem.js no longer pulls all of qaqc.js into startup
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
-import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, oxideUnit, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS, parseAssayValue } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
+import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, oxideUnit, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
+import { splitAssay } from "./assayCells.js"; // TASKS.csv #4678
 // ============================================================
 // Geochemistry: element handling + diagram projections
 // ============================================================
@@ -122,7 +123,7 @@ export function pickElementColumns(headers, rows, stats = null) {
     if (stats?.has(h)) ({ n, max } = stats.get(h));
     else for (const r of rows) { const v = parseAssayValue(r[h]); if (isResultValue(v)) { n++; if (v > max) max = v; } } // #3213 — a -999 code is no result
     // TASKS.csv #2185 — a column of words (P_TSA_A_Mineral1 = IntChlorite) is no element, whatever its header starts with
-    if (!n && rows?.length) { let text = 0; for (let i = 0; i < rows.length && i < 200; i++) { const s = String(rows[i]?.[h] ?? "").trim(); if (s && !/^[<>]?\s*[-+]?[\d.]/.test(s)) text++; } if (text) return; }
+    if (!n && rows?.length) { let text = 0; for (let i = 0; i < rows.length && i < 200; i++) { const s = String(rows[i]?.[h] ?? "").trim(); if (s && !/^(?:[<>]=?|[≤≥])?\s*[-+]?[\d.]/.test(s)) text++; } if (text) return; }
     const leach = sym !== LOI ? partialLeachCode(h) : null, key = leach ? `${sym}_${leach}` : sym; // #3242 — its own symbol
     if (!bySym.has(key)) bySym.set(key, []);
     // #2157 — a lab repeat / duplicate / check column (AuRp1, Au-Rp1, Au_Rep, Au_Dup, Au_Check) is never the main column beside one that is not
@@ -214,18 +215,28 @@ export function numberedRepeatCandidates(headers, rows, chosen, { minPairs = 3 }
   return out;
 }
 
-// TASKS.csv #3159 — PRECIOUS_METALS / gradeUnitLabel (#270, #1680) and parseAssayValue (#261) are in geochemColumns.js, re-exported above.
+// TASKS.csv #3159 — PRECIOUS_METALS / gradeUnitLabel (#270, #1680) are in geochemColumns.js, re-exported above.
+
+// TASKS.csv #261 — qualifier handling for censored assay values.
+//   "<x"  below detection limit  -> x/2  (half-detection substitution: standard practice)
+//   ">x"  OVER-RANGE             -> x    (the detection CEILING, NOT a fabricated multiple of it)
+// The ">" branch used to return v * 1.5, inventing 50% of grade in exactly the highest-leverage
+// samples in the dataset — a lab reporting ">100 ppm Au" means "this needs a gravimetric re-assay",
+// not "150 ppm". x1.5 is not a convention anywhere; reading over-range AT the ceiling is the
+// conservative and defensible choice, and the qualifier is now recorded so dataQC.js can tell the user
+// these are placeholders rather than letting the substitution stay invisible.
+export function parseAssayValue(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw === "number") return raw;
+  const c = splitAssay(raw); // #4678 — the whole cell, or no number
+  return !c ? null : c.q === "<" ? c.v / 2 : c.v;
+}
 
 // The qualifier ('<' below detection / '>' over-range / null plain number) that parseAssayValue
 // applied, for callers that need to flag a value rather than just use it (dataQC's over-range warning).
-export function assayQualifier(raw) {
-  if (raw === null || raw === undefined || raw === "") return null;
-  if (typeof raw === "number") return null;
-  const s = String(raw).trim();
-  if (s.startsWith("<") && !isNaN(parseFloat(s.slice(1)))) return "<";
-  if (s.startsWith(">") && !isNaN(parseFloat(s.slice(1)))) return ">";
-  return null;
-}
+export const assayQualifier = (raw) => (raw == null || raw === "" || typeof raw === "number" ? null : splitAssay(raw)?.q ?? null);
+// TASKS.csv #4678 — a filled cell that is no number (and none of the notations above): the importers keep its text on the row
+const isUnread = (raw, value) => value == null && typeof raw === "string" && raw.trim() !== "";
 
 // TASKS.csv #333 — negative assay numbers are never grades: labs and databases use them as codes.
 // "-0.005" means "below 0.005" (the detection limit, negated), and -99 / -999 / -9999 mean "not assayed /
@@ -250,7 +261,7 @@ export function isNoDataCode(value, posMax = 0) {
 export const LOI_MIN_REAL = -10;
 export function readLoiCell(raw, posMax = 0) {
   const value = parseAssayValue(raw);
-  if (value == null || !Number.isFinite(value)) return { value: null, qualifier: null, kind: null };
+  if (value == null || !Number.isFinite(value)) return { value: null, qualifier: null, kind: isUnread(raw, value) && !BDL_TEXT.test(raw.trim()) && !NOT_ASSAYED_TEXT.test(raw.trim()) ? "bad_text" : null };
   if (value < 0 && (value <= LOI_MIN_REAL || isNoDataCode(value, posMax))) return { value: null, qualifier: null, kind: "neg_missing" };
   return { value, qualifier: assayQualifier(raw), kind: null };
 }
@@ -286,10 +297,9 @@ export function columnDetectionLimit(cells) {
   for (const raw of cells || []) {
     if (raw == null) continue;
     if (typeof raw === "number") { if (raw < 0 && raw > -1) neg.set(-raw, (neg.get(-raw) || 0) + 1); continue; }
-    const s = String(raw).trim();
-    if (s.startsWith("<")) { const x = parseFloat(s.slice(1)); if (x > 0) lt.set(x, (lt.get(x) || 0) + 1); continue; }
-    const v = parseFloat(s);
-    if (v < 0 && v > -1) neg.set(-v, (neg.get(-v) || 0) + 1);
+    const c = splitAssay(raw);
+    if (c?.q === "<") { if (c.v > 0) lt.set(c.v, (lt.get(c.v) || 0) + 1); continue; }
+    if (c && !c.q && c.v < 0 && c.v > -1) neg.set(-c.v, (neg.get(-c.v) || 0) + 1);
   }
   const top = (m) => { let best = null, n = -1; m.forEach((c, x) => { if (c > n || (c === n && x < best)) { best = x; n = c; } }); return best; };
   return lt.size ? top(lt) : neg.size ? top(neg) : null;
@@ -306,7 +316,7 @@ export function readAssayCell(raw, negativeMode = "bdl", colMax = 0, dl = null, 
   }
   const value = parseAssayValue(raw);
   const qualifier = assayQualifier(raw);
-  if (value == null || value >= 0) return { value, qualifier, kind: null };
+  if (value == null || value >= 0) return { value, qualifier, kind: isUnread(raw, value) ? "bad_text" : null };
   if (negativeMode !== "missing" && isOverLimitCode(value, colMax)) return { value: -value, qualifier: ">", kind: "neg_over" };
   if (dl > 0 && (value === -1 || value === -9) && Math.abs(value) !== dl) return { value: null, qualifier: null, kind: "neg_missing" }; // #2158
   if (isNoDataCode(value, posMax) || negativeMode === "missing") return { value: null, qualifier: null, kind: "neg_missing" }; // #2336
@@ -325,10 +335,9 @@ export function blankDetectionLimit(cells) {
   let minPos = Infinity;
   for (const raw of cells) {
     if (isBlankAssayCell(raw)) continue;
-    const s = String(raw).trim();
-    if (s.startsWith("<")) { const x = parseFloat(s.slice(1)); if (x > 0) lt.set(x, (lt.get(x) || 0) + 1); continue; }
-    const v = typeof raw === "number" ? raw : parseFloat(s);
-    if (v > 0 && v < minPos) minPos = v;
+    const c = typeof raw === "number" ? { q: null, v: raw } : splitAssay(raw);
+    if (c?.q === "<") { if (c.v > 0) lt.set(c.v, (lt.get(c.v) || 0) + 1); continue; }
+    if (c && !c.q && c.v > 0 && c.v < minPos) minPos = c.v;
   }
   if (lt.size) { let best = null, n = -1; lt.forEach((c, x) => { if (c > n || (c === n && x < best)) { best = x; n = c; } }); return { limit: best, basis: "lt" }; }
   return Number.isFinite(minPos) ? { limit: minPos, basis: "min" } : { limit: null, basis: null };
@@ -412,6 +421,13 @@ export function dropHoleAssays(prev, holes) {
   return (prev || []).filter((r) => isMarkedQcRow(r) || !keys.has(`${r.hole_id}|${r.source || ""}`));
 }
 
+// #4678 — the unreadable texts of a merged row: the newer file's, and the older ones for elements it says nothing about
+function keptText(a, b) {
+  const out = { ...a.notRead };
+  for (const sym of [...Object.keys(b.values || {}), ...(b.cleared || []), ...(b.nd || [])]) delete out[sym];
+  Object.assign(out, b.notRead);
+  return Object.keys(out).length ? out : null;
+}
 export function mergeAssayRows(prev, incoming) {
   // #601 — a row marked as a QC sample keys on its own sample id too: a duplicate shares its original's interval
   // and must never be merged INTO the original (re-importing the same QC sample still merges with itself)
@@ -437,11 +453,14 @@ export function mergeAssayRows(prev, incoming) {
     // TASKS.csv #3196 — r.cleared: the elements this file says have no value on the row (a no-data code such as -999, or 'NA'): a corrected
     // re-import removes the earlier value (the false 999 ppm survived it). A blank cell clears nothing: another file may simply not hold the element.
     delete next.cleared;
-    for (const sym of r.cleared || []) { if (r.values && sym in r.values) continue; delete next.values[sym]; delete quals[sym]; }
+    // TASKS.csv #4678 — a cell this file holds as unreadable text clears the earlier value too ('1.00-1.25' had been stored as 1); its text is kept
+    const gone = [...(r.cleared || []), ...Object.keys(r.notRead || {})];
+    for (const sym of gone) { if (r.values && sym in r.values) continue; delete next.values[sym]; delete quals[sym]; }
+    const unread = keptText(old, r); if (unread) next.notRead = unread; else delete next.notRead;
     // TASKS.csv #2629 — the other method results of an element follow it: a re-imported element replaces its own, others are kept
     const mv = { ...(old.methodValues || {}) };
     Object.keys(r.values || {}).forEach((sym) => { delete mv[sym]; });
-    for (const sym of r.cleared || []) delete mv[sym]; // #3196
+    for (const sym of gone) delete mv[sym]; // #3196
     Object.assign(mv, r.methodValues || {});
     if (Object.keys(mv).length) next.methodValues = mv; else delete next.methodValues;
     const files = unionSrcFiles(old.srcFile, r.srcFile); // #624 — a merged interval came from both files
@@ -1354,13 +1373,14 @@ export function mergeSurfaceSamples(prev, rows) {
     if (i == null) { samples.push(b); added++; continue; }
     const a = samples[i];
     const values = { ...a.values, ...b.values };
-    const fresh = (sym) => b.values?.[sym] != null || b.nd?.includes(sym); // the new row reports this element
+    const notRead = keptText(a, b); for (const sym of Object.keys(b.notRead || {})) if (b.values?.[sym] == null) delete values[sym]; // #4678
+    const fresh = (sym) => b.values?.[sym] != null || b.nd?.includes(sym) || b.notRead?.[sym] != null; // the new row reports this element
     const bdl = [...(a.bdl || []).filter((s) => !fresh(s)), ...(b.bdl || [])];
     const nd = [...new Set([...(a.nd || []).filter((s) => !fresh(s)), ...(b.nd || [])])].filter((s) => values[s] == null);
     const attrs = { ...a.attrs, ...b.attrs };
     const m = { ...a, ...b, z: b.z ?? a.z, values };
-    delete m.bdl; delete m.nd; delete m.attrs;
-    samples[i] = { ...m, ...(bdl.length ? { bdl } : {}), ...(nd.length ? { nd } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) };
+    delete m.bdl; delete m.nd; delete m.attrs; delete m.notRead;
+    samples[i] = { ...m, ...(bdl.length ? { bdl } : {}), ...(nd.length ? { nd } : {}), ...(notRead ? { notRead } : {}), ...(Object.keys(attrs).length ? { attrs } : {}) };
     updated++;
   }
   return { samples, updated, added };
@@ -1380,7 +1400,7 @@ export function assayExportRows(assays, assayElements) {
     const row = { hole_id: a.hole_id, from: a.from, to: a.to, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
     for (const e of els) {
       const v = a.values?.[e.symbol], q = a.qualifiers?.[e.symbol];
-      row[e.header] = v == null || !Number.isFinite(Number(v)) ? "" : q === "<" ? `<${num(v * 2)}` : q === ">" ? `>${num(v)}` : num(v);
+      row[e.header] = v == null || !Number.isFinite(Number(v)) ? a.notRead?.[e.symbol] ?? "" /* #4678 — the text as written */ : q === "<" ? `<${num(v * 2)}` : q === ">" ? `>${num(v)}` : num(v);
     }
     return row;
   });

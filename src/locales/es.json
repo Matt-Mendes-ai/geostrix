@@ -16619,5 +16619,6 @@
   "Tie ignored: points coincide.": "Amarre ignorado: los puntos coinciden.",
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "Amarre de la grilla local ignorado (los puntos coinciden): corríjalo en Mapas › SRC del proyecto.",
   "No minus with N or E.": "Sin signo menos con N o E.",
-  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, celda {cell}: su texto no está en el libro."
+  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}, celda {cell}: su texto no está en el libro.",
+  "{n} cell(s) not read (not a number): {list}.": "{n} celda(s) sin leer (no son números): {list}."
 }

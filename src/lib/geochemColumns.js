@@ -1,5 +1,5 @@
 // TASKS.csv #3159 — the parts of geochem.js the startup code needs, moved verbatim: element / oxide column names and units (the
-// layers, the legends, the import helpers and the store's oxide basis), PRECIOUS_METALS / gradeUnitLabel, parseAssayValue and the
+// layers, the legends, the import helpers and the store's oxide basis), PRECIOUS_METALS / gradeUnitLabel and the
 // surface-sample attribute columns. Importing these from geochem.js put all of it (intercepts, compositing, statistics) in the
 // startup bundle. geochem.js re-exports everything here, so its other importers and the tests are unchanged.
 import { dateColumnReader, withDateFields } from "./dateColumns.js"; // TASKS.csv #3200
@@ -148,24 +148,6 @@ const baseElement = (symbol) => String(symbol ?? "").replace(/ \([^()]*composite
 // TASKS.csv #3923 — a precious-metal equivalent supplied by the file (AuEq, Ag_Eq, "Au Eq"): grams per tonne as well
 const PRECIOUS_EQUIVALENT = /^(Au|Ag|Pt|Pd)[\s_.-]*(Eq|Equiv)/i;
 export const gradeUnitLabel = (symbol, unit) => ((PRECIOUS_METALS.has(baseElement(symbol)) || PRECIOUS_EQUIVALENT.test(baseElement(symbol))) && (unit || "ppm") === "ppm" ? "g/t" : unit || "ppm");
-
-// TASKS.csv #261 — qualifier handling for censored assay values.
-//   "<x"  below detection limit  -> x/2  (half-detection substitution: standard practice)
-//   ">x"  OVER-RANGE             -> x    (the detection CEILING, NOT a fabricated multiple of it)
-// The ">" branch used to return v * 1.5, inventing 50% of grade in exactly the highest-leverage
-// samples in the dataset — a lab reporting ">100 ppm Au" means "this needs a gravimetric re-assay",
-// not "150 ppm". x1.5 is not a convention anywhere; reading over-range AT the ceiling is the
-// conservative and defensible choice, and the qualifier is now recorded so dataQC.js can tell the user
-// these are placeholders rather than letting the substitution stay invisible.
-export function parseAssayValue(raw) {
-  if (raw === null || raw === undefined || raw === "") return null;
-  if (typeof raw === "number") return raw;
-  const s = String(raw).trim();
-  if (s.startsWith("<")) { const v = parseFloat(s.slice(1)); return isNaN(v) ? null : v / 2; }
-  if (s.startsWith(">")) { const v = parseFloat(s.slice(1)); return isNaN(v) ? null : v; }
-  const v = parseFloat(s);
-  return isNaN(v) ? null : v;
-}
 
 // TASKS.csv #841 — the descriptive columns of a surface-sample file (horizon, landform, lab, year, sample type...) are
 // kept on each sample as `attrs`, so thresholds and backgrounds can be judged per population. Kept: every column that

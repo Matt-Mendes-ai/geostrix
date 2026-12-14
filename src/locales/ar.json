@@ -16619,5 +16619,6 @@
   "Tie ignored: points coincide.": "تم تجاهل الربط: النقاط متطابقة.",
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "تم تجاهل ربط الشبكة المحلية (النقاط متطابقة): صحّحه في الخرائط › نظام إحداثيات المشروع.",
   "No minus with N or E.": "لا إشارة سالب مع N أو E.",
-  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}، الخلية {cell}: نصها غير موجود في المصنف."
+  "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}، الخلية {cell}: نصها غير موجود في المصنف.",
+  "{n} cell(s) not read (not a number): {list}.": "{n} خلية لم تُقرأ (ليست أرقامًا): {list}."
 }
