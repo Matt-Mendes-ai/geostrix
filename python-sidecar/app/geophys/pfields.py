@@ -176,6 +176,13 @@ def _bilinear(xs, ys, grid, x, y):
     return np.where(inx & iny, out, np.nan)
 
 
+def _plan_width(x, y):
+    """How wide the readings are across their long axis, in metres (0 on a straight line)."""
+    c = np.column_stack([x - x.mean(), y - y.mean()])
+    across = c @ np.linalg.eigh(c.T @ c)[1][:, 0]  # the minor axis
+    return float(across.max() - across.min())
+
+
 def eqs(req, progress):
     load_s = _engine(progress)  # #2955
     import harmonica as hm
@@ -194,7 +201,11 @@ def eqs(req, progress):
     # continued up to its highest station (Matagami: 370 m against a median of 270 m, 0.74 mGal off the stations)
     draped = req.get("elevation") == "draped"
     elev = None if draped else float(req["elevation"])
-    blank = float(req.get("blank") or 3 * spacing)
+    # TASKS.csv #4651 — a surface through the readings' heights needs them to cover an area: a straight line ended in a QhullError, and
+    # a near-straight one would take its off-line heights from nowhere. A level grid needs no surface.
+    if draped and _plan_width(x, y) < spacing:
+        raise ValueError("The readings lie along one line, so they cannot define a surface: enter an elevation.")
+    blank =float(req.get("blank") or 3 * spacing)
     region = [float(r) for r in req["region"]]  # w, e, s, n of the node centres
     mean = float(np.mean(v))
     damping = req.get("damping")

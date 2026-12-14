@@ -242,6 +242,28 @@ def check_eqs_draped():
     assert np.isfinite(vals).sum() > 0.8 * vals.size
 
 
+def check_eqs_line_4651():
+    """TASKS.csv #4651 — draped gridding of one straight line ended in a QhullError: refused in words before the fit, as is a near
+    straight one; a level grid of the same line, and a draped grid of a two-line survey, still run"""
+    def survey(x, y, z, elevation, cell=20.0):
+        k = len(x)
+        return {"x": x, "y": y, "z": z, "value": [float(i % 3) for i in range(k)], "cell": cell, "elevation": elevation,
+                "region": [min(x), max(x), min(y), max(y)]}
+    line = [20.0 * i for i in range(16)]
+    jitter = [c + 0.01 * (i % 2) for i, c in enumerate(line)]
+    for x, y, z in ((line, line, [100.0] * 16), (line, jitter, [100.0 + i for i in range(16)])):
+        try:
+            eqs(survey(x, y, z, "draped"), lambda ev: None)
+        except ValueError as err:
+            assert "along one line" in str(err), err
+        else:
+            raise AssertionError("a line cannot be draped on")
+    assert eqs(survey(line, line, [100.0] * 16, 100.0), lambda ev: None)["grid_n"] == 16
+    two = eqs(survey(line[:8] * 2, [0.0] * 8 + [60.0] * 8, [100.0 + i for i in range(16)], "draped"), lambda ev: None)
+    assert two["draped"] and two["surface"] == [100.0, 115.0], two["surface"]
+    print("eqs one line: refused draped, level and two-line grids run")
+
+
 def check_eqs_compared_4649():
     """TASKS.csv #4649 — the grid-vs-readings figures and how many readings they are of: a 4 x 4 survey on 100 m nodes with its last
     station moved off them (350, 350). Blank 60 m leaves that one beside blank nodes; a station ON a node beside a blank node is
@@ -292,5 +314,6 @@ if __name__ == "__main__":
     check_eqs_narrow()
     check_eqs_draped()
     check_eqs_compared_4649()
+    check_eqs_line_4651()
     check_eqs_request_draped_4107()
     print("ok")
