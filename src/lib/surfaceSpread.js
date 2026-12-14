@@ -1,4 +1,3 @@
-import { arrMax } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 // TASKS.csv #52 (a) — "spread across N realisations": how far a GemPy surface moves when its inputs are
 // perturbed by the uncertainty the GEOLOGIST states. Pure, no React / three.js, checked in Node.
 //
@@ -94,7 +93,7 @@ export function perturbOrientation(o, sigmaDeg, rng) {
 
 // Closest point on triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5). Returns squared
 // distance. All arguments are [x, y, z].
-function distSqPointTriangle(p, a, b, c) {
+export function distSqPointTriangle(p, a, b, c) { // exported for the brute-force reference in tests (#4626)
   const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
   const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
   const d1 = dot(ab, ap), d2 = dot(ac, ap);
@@ -121,63 +120,120 @@ function distSqPointTriangle(p, a, b, c) {
 }
 
 // Distance from every query point to the nearest point of a triangle mesh. verts: [[x,y,z]...],
-// faces: [[i,j,k]...]. A uniform grid over the triangles' bounding boxes (cell ~2x the median edge) is
-// searched in growing shells until no closer triangle can exist, so this is exact, not approximate.
+// faces: [[i,j,k]...]. Exact, not approximate: every distance is distSqPointTriangle's, and a triangle is
+// skipped only when its box is already further than the nearest one found.
 // A point further than maxDist from every triangle gets Infinity — the caller treats that as "this
 // realisation produced no surface near here", which is itself a finding, not a number to average.
+// TASKS.csv #4626 (audit of 5dd0fc2) — this was a uniform grid searched in growing cube shells: each shell
+// enumerated the whole (2r+1)^3 cube and skipped all but its surface, over empty space and cells already
+// passed, so a contact 300-600 m above a 5 m mesh took 0.2 s and 200 of them 46 s, on the main thread after
+// every surface. It is now a bounding-volume tree over the triangles (triangleTree), searched nearest box
+// first; each query starts from the previous point's nearest triangle as its first bound. Same distances,
+// same maxDist behaviour (test/pointsToMesh4626.test.mjs holds it to a brute-force reference).
 export function pointsToMeshDistance(points, verts, faces, { maxDist = Infinity } = {}) {
   if (!faces.length) return points.map(() => Infinity);
-  const edges = [];
-  for (let i = 0; i < faces.length; i += Math.max(1, Math.floor(faces.length / 500))) {
-    const [a, b] = faces[i];
-    const A = verts[a], B = verts[b];
-    edges.push(Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]));
-  }
-  edges.sort((x, y) => x - y);
-  const cell = Math.max(1e-6, (edges[Math.floor(edges.length / 2)] || 1) * 2);
-  const key = (i, j, k) => `${i},${j},${k}`;
-  const grid = new Map();
-  let gmin = [Infinity, Infinity, Infinity], gmax = [-Infinity, -Infinity, -Infinity];
-  faces.forEach((f, fi) => {
-    const tv = f.map((idx) => verts[idx]);
-    const lo = [0, 1, 2].map((ax) => Math.floor(Math.min(tv[0][ax], tv[1][ax], tv[2][ax]) / cell));
-    const hi = [0, 1, 2].map((ax) => Math.floor(Math.max(tv[0][ax], tv[1][ax], tv[2][ax]) / cell));
-    for (let ax = 0; ax < 3; ax++) { gmin[ax] = Math.min(gmin[ax], lo[ax]); gmax[ax] = Math.max(gmax[ax], hi[ax]); }
-    for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) {
-      const kk = key(i, j, k);
-      let arr = grid.get(kk);
-      if (!arr) { arr = []; grid.set(kk, arr); }
-      arr.push(fi);
-    }
-  });
-  const maxShell = Math.max(gmax[0] - gmin[0], gmax[1] - gmin[1], gmax[2] - gmin[2]) + 2;
+  const tree = triangleTree(verts, faces);
+  // a box further than maxDist cannot hold a counted triangle; a hair of slack so a rounding never drops one
+  const lim = Number.isFinite(maxDist) ? maxDist * maxDist * (1 + 1e-9) : Infinity;
+  let lastF = -1;
   return points.map((p) => {
-    const c = [Math.floor(p[0] / cell), Math.floor(p[1] / cell), Math.floor(p[2] / cell)];
-    // Shells can start far from the grid if the point is outside it; jump straight to the first shell
-    // that can intersect the grid's box.
-    const gap = Math.max(0, arrMax([0, 1, 2].map((ax) => Math.max(gmin[ax] - c[ax], c[ax] - gmax[ax]))));
-    let best = Infinity;
-    const seen = new Set();
-    for (let r = gap; r <= gap + maxShell; r++) {
-      // Every triangle not yet visited lies at least (r - 1) * cell away.
-      if (best !== Infinity && Math.sqrt(best) <= (r - 1) * cell) break;
-      if ((r - 1) * cell > maxDist) break;
-      for (let i = c[0] - r; i <= c[0] + r; i++) for (let j = c[1] - r; j <= c[1] + r; j++) for (let k = c[2] - r; k <= c[2] + r; k++) {
-        if (Math.max(Math.abs(i - c[0]), Math.abs(j - c[1]), Math.abs(k - c[2])) !== r) continue; // shell only
-        const arr = grid.get(key(i, j, k));
-        if (!arr) continue;
-        for (const fi of arr) {
-          if (seen.has(fi)) continue;
-          seen.add(fi);
-          const [a, b, cc] = faces[fi];
-          const d = distSqPointTriangle(p, verts[a], verts[b], verts[cc]);
-          if (d < best) best = d;
-        }
-      }
-    }
-    const dist = Math.sqrt(best);
+    if (!(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]))) return Infinity;
+    let best = Infinity, bestF = -1;
+    if (lastF >= 0) { const [a, b, c] = faces[lastF]; best = distSqPointTriangle(p, verts[a], verts[b], verts[c]); bestF = lastF; }
+    const near = tree.nearest(p, best, bestF, lim);
+    if (near.f >= 0) lastF = near.f;
+    const dist = Math.sqrt(near.d2);
     return dist <= maxDist ? dist : Infinity;
   });
+}
+
+const LEAF_TRIANGLES = 4;
+
+// TASKS.csv #4626 — a bounding-volume tree over a mesh's triangles: each node an axis-aligned box, split at the middle of its triangles'
+// centres along their longest extent, down to LEAF_TRIANGLES a leaf. Built in O(n log n), typed arrays grown as needed (a 320,000-triangle
+// mesh: about 230,000 nodes). nearest(p, best, bestF, lim) searches it nearest box first from a known bound (best = a triangle's squared
+// distance, or Infinity), never opening a box at or past the best so far or past lim, and returns { d2, f }: the squared distance to the
+// nearest triangle and its index (f -1 and d2 Infinity when nothing within lim).
+export function triangleTree(verts, faces) {
+  const n = faces.length, tmin = new Float64Array(3 * n), tmax = new Float64Array(3 * n), cen = new Float64Array(3 * n);
+  for (let f = 0; f < n; f++) {
+    const A = verts[faces[f][0]], B = verts[faces[f][1]], C = verts[faces[f][2]];
+    for (let ax = 0; ax < 3; ax++) {
+      const lo = Math.min(A[ax], B[ax], C[ax]), hi = Math.max(A[ax], B[ax], C[ax]);
+      tmin[3 * f + ax] = lo; tmax[3 * f + ax] = hi; cen[3 * f + ax] = (lo + hi) / 2;
+    }
+  }
+  const order = new Int32Array(n);
+  for (let k = 0; k < n; k++) order[k] = k;
+  let cap = Math.max(16, Math.ceil(n / 2)), box = new Float64Array(6 * cap), kid = new Int32Array(2 * cap), span = new Int32Array(2 * cap), count = 0;
+  const grow = () => {
+    cap *= 2;
+    const b2 = new Float64Array(6 * cap), k2 = new Int32Array(2 * cap), s2 = new Int32Array(2 * cap);
+    b2.set(box); k2.set(kid); s2.set(span); box = b2; kid = k2; span = s2;
+  };
+  const stack = [[0, n, -1, 0, 0]]; // [start, end, parent, which child, depth]
+  let depth = 0;
+  while (stack.length) {
+    const [start, end, parent, side, dep] = stack.pop();
+    if (dep > depth) depth = dep;
+    if (count === cap) grow();
+    const node = count++;
+    if (parent >= 0) kid[2 * parent + side] = node;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    let cx0 = Infinity, cy0 = Infinity, cz0 = Infinity, cx1 = -Infinity, cy1 = -Infinity, cz1 = -Infinity; // the centres' bounds
+    for (let k = start; k < end; k++) {
+      const f = 3 * order[k];
+      if (tmin[f] < x0) x0 = tmin[f]; if (tmin[f + 1] < y0) y0 = tmin[f + 1]; if (tmin[f + 2] < z0) z0 = tmin[f + 2];
+      if (tmax[f] > x1) x1 = tmax[f]; if (tmax[f + 1] > y1) y1 = tmax[f + 1]; if (tmax[f + 2] > z1) z1 = tmax[f + 2];
+      const cx = cen[f], cy = cen[f + 1], cz = cen[f + 2];
+      if (cx < cx0) cx0 = cx; if (cx > cx1) cx1 = cx; if (cy < cy0) cy0 = cy; if (cy > cy1) cy1 = cy; if (cz < cz0) cz0 = cz; if (cz > cz1) cz1 = cz;
+    }
+    box[6 * node] = x0; box[6 * node + 1] = y0; box[6 * node + 2] = z0; box[6 * node + 3] = x1; box[6 * node + 4] = y1; box[6 * node + 5] = z1;
+    const ex = cx1 - cx0, ey = cy1 - cy0, ez = cz1 - cz0, ax = ex >= ey && ex >= ez ? 0 : ey >= ez ? 1 : 2, e = ax === 0 ? ex : ax === 1 ? ey : ez;
+    if (end - start <= LEAF_TRIANGLES || !(e > 0)) { kid[2 * node] = -1; span[2 * node] = start; span[2 * node + 1] = end; continue; }
+    const mid = ax === 0 ? (cx0 + cx1) / 2 : ax === 1 ? (cy0 + cy1) / 2 : (cz0 + cz1) / 2;
+    let lo = start, hi = end - 1;
+    while (lo <= hi) { // centres below the middle to the left: both sides non-empty, as the extent is > 0
+      if (cen[3 * order[lo] + ax] < mid) lo++;
+      else { const t = order[lo]; order[lo] = order[hi]; order[hi] = t; hi--; }
+    }
+    stack.push([lo, end, node, 1, dep + 1], [start, lo, node, 0, dep + 1]);
+  }
+  const boxD2 = (node, x, y, z) => {
+    const o = 6 * node;
+    let d = 0, v;
+    v = box[o] - x; if (v > 0) d += v * v; else { v = x - box[o + 3]; if (v > 0) d += v * v; }
+    v = box[o + 1] - y; if (v > 0) d += v * v; else { v = y - box[o + 4]; if (v > 0) d += v * v; }
+    v = box[o + 2] - z; if (v > 0) d += v * v; else { v = z - box[o + 5]; if (v > 0) d += v * v; }
+    return d;
+  };
+  const todo = new Int32Array(2 * depth + 8); // a search holds at most one waiting sibling a level
+  return {
+    nodes: count,
+    nearest(p, best = Infinity, bestF = -1, lim = Infinity) {
+      const x = p[0], y = p[1], z = p[2];
+      let top = 0;
+      if (boxD2(0, x, y, z) <= lim) todo[top++] = 0;
+      while (top) {
+        const node = todo[--top];
+        const d = boxD2(node, x, y, z);
+        if (d >= best || d > lim) continue;
+        const l = kid[2 * node];
+        if (l < 0) {
+          for (let k = span[2 * node]; k < span[2 * node + 1]; k++) {
+            const fi = order[k], [a, b, c] = faces[fi];
+            const t = distSqPointTriangle(p, verts[a], verts[b], verts[c]);
+            if (t < best) { best = t; bestF = fi; }
+          }
+          continue;
+        }
+        const r = kid[2 * node + 1], dl = boxD2(l, x, y, z), dr = boxD2(r, x, y, z);
+        if (dl <= dr) { if (dr < best && dr <= lim) todo[top++] = r; if (dl < best && dl <= lim) todo[top++] = l; } // the nearer one on top
+        else { if (dl < best && dl <= lim) todo[top++] = l; if (dr < best && dr <= lim) todo[top++] = r; }
+      }
+      return { d2: best, f: bestF };
+    },
+  };
 }
 
 // Per-vertex summary across realisations. distances: one array per realisation, aligned with the base
