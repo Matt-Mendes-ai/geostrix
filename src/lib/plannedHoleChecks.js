@@ -231,6 +231,12 @@ export function nearestPlannedOf(holes, traces, reach = MAX_PLANNED_REACH, padM 
   }
   return out;
 }
+// TASKS.csv #4912 (Codex audit 27, GS-264) — the checks are kept while only names and notes change, so every name they show is looked up as they are
+// drawn: the hole's own, and its neighbour's (which kept the old one)
+export function withCurrentHoles(checked, plannedHoles) {
+  const now = new Map((plannedHoles || []).map((h) => [h.id, h]));
+  return checked.map((r) => ({ ...r, hole: now.get(r.hole.id) || r.hole, ...(r.nearestPlanned && now.has(r.nearestPlanned.id) ? { nearestPlanned: { ...r.nearestPlanned, name: now.get(r.nearestPlanned.id).name } } : {}) }));
+}
 function nearestOf(pts, drilled, target = null, padM = PAD_M) {
     let nearestReal = null;
     const c0 = pts[0], samePad = (drilled?.holes || []).filter((h) => h.pts[0] && Math.hypot(h.pts[0].x - c0.x, h.pts[0].y - c0.y, h.pts[0].z - c0.z) <= padM).map((h) => h.hole_id);

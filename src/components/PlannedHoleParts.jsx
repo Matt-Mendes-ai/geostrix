@@ -10,7 +10,7 @@ import { colors } from "../lib/theme.js";
 import { lazyModal } from "../lib/lazyModal.jsx";
 import { solveOrientationToTarget, plannedTrace, solveCollarForTarget, isShallowDip, SHALLOW_DIP_DEG, nearestCollarsToTarget } from "../lib/holePlanning.js"; // nearestCollarsToTarget: #2250; // solveCollarForTarget / shallow: TASKS.csv #1835
 import { azimuthToGridOffset, loadIgrf, wrap360 } from "../lib/azimuthRef.js"; // TASKS.csv #1729
-import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks, COLLAR_ZONE_M, padClearance, minSpacingFrom /* #2976 */, padRadius /* #3824 */ } from "../lib/plannedHoleChecks.js"; // TASKS.csv #1039; COLLAR_ZONE_M: #1454
+import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks, withCurrentHoles, COLLAR_ZONE_M, padClearance, minSpacingFrom /* #2976 */, padRadius /* #3824 */ } from "../lib/plannedHoleChecks.js"; // TASKS.csv #1039; COLLAR_ZONE_M: #1454
 import { piercePoints as surfacePierces, pierceGroups } from "../lib/piercePoints.js"; // TASKS.csv #1009
 import { drilledDefaults } from "../lib/plannedDefaults.js"; // TASKS.csv #2450
 import { costByType, fixedCosts, FIXED_KEYS, collarHoleTypes } from "../lib/drillProgram.js"; // TASKS.csv #2581
@@ -449,7 +449,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   modelsRef.current = voxelModels;
   const targets = useMemo(() => modelsRef.current.filter(isTargetModel).map(targetBandIndex), [targetKey]);
   const checked = useMemo(() => planChecks(holesRef.current, drilled, targets, plannedHoleTrace, { padM: padRadius(minSpacing) /* #3824 (3) */ }), [geomKey, drilled, targets, minSpacing]);
-  const results = checked.map((r) => ({ ...r, hole: plannedHoles.find((h) => h.id === r.hole.id) || r.hole })); // the current name
+  const results = withCurrentHoles(checked, plannedHoles); // the current names: #4912
   const totalM = plannedHoles.reduce((s, h) => s + (Number(h.length) || 0), 0);
   const byType = useMemo(() => costByType(plannedHoles, rates), [plannedHoles, rates]);
   const typed = byType.rows.some((r) => r.type !== "");
