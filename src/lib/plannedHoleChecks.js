@@ -154,12 +154,26 @@ export function targetBandIndex(model) {
     const k0 = Math.floor((c.z - c.dz / 2) / b), k1 = Math.floor((c.z + c.dz / 2) / b);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const key = `${i},${j},${k}`; (grid.get(key) || grid.set(key, []).get(key)).push(c); }
   }
-  const cellAt = (m) => { // #3821 — the block a point is in (its support is the estimate's own record)
-    const list = grid.get(`${Math.floor(m.x / b)},${Math.floor(m.y / b)},${Math.floor(m.z / b)}`);
-    return list ? list.find((c) => Math.abs(m.x - c.x) <= c.dx / 2 && Math.abs(m.y - c.y) <= c.dy / 2 && Math.abs(m.z - c.z) <= c.dz / 2) || null : null;
+  // TASKS.csv #4901 (Codex audit 27, GS-253) — the stretches of the segment p-q inside in-band blocks: [[from, to, block]], fractions along it.
+  // Each ~3 m stretch used to count whole or not at all, by its midpoint: a 1 m target read 0 or 3 m
+  const hits = (p, q) => {
+    const out = [], seen = new Set(), EPS = 1e-6;
+    const lo = (k) => Math.floor((Math.min(p[k], q[k]) - EPS) / b), hi = (k) => Math.floor((Math.max(p[k], q[k]) + EPS) / b);
+    for (let i = lo("x"); i <= hi("x"); i++) for (let j = lo("y"); j <= hi("y"); j++) for (let k = lo("z"); k <= hi("z"); k++) for (const c of grid.get(`${i},${j},${k}`) || []) {
+      if (seen.has(c)) continue;
+      seen.add(c);
+      let t0 = 0, t1 = 1;
+      for (const [axis, size] of [["x", "dx"], ["y", "dy"], ["z", "dz"]]) {
+        const d = q[axis] - p[axis], min = c[axis] - c[size] / 2, max = c[axis] + c[size] / 2;
+        if (Math.abs(d) < EPS) { if (p[axis] < min - EPS || p[axis] > max + EPS) t1 = -1; continue; } // alongside: in or out all the way
+        const u = (min - p[axis]) / d, v = (max - p[axis]) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+      }
+      if (t1 > t0) out.push([t0, t1, c]);
+    }
+    return out;
   };
-  const inside = (m) => !!cellAt(m);
-  return { modelId: model.id, modelName: model.name, band: targetBandText(model), inside, cellAt, estimate: !!model.params?.tool || !!model.params?.element, cells: cells.length }; // band: #1832
+  return { modelId: model.id, modelName: model.name, band: targetBandText(model), hits, estimate: !!model.params?.tool || !!model.params?.element, cells: cells.length }; // band: #1832
 }
 
 // TASKS.csv #1454 (review #1352, Silvertip) — a hole drilled from an existing pad was always "0.0 m from" its neighbour: the
@@ -275,14 +289,21 @@ export function padClearance(profile, minSpacing) {
 }
 // TASKS.csv #3821 — every band gets its line (0 m included: a hole that misses the band is not a hole that was not checked), with the metres in blocks the estimate
 // informed by one hole or classed extrapolated / unsupported (the cell's own flags): the band is a model, not an intercept
+function covered(sorted) { // the length of the union of [from, to] stretches, in `from` order
+  let total = 0, end = 0;
+  for (const [a, b] of sorted) if (b > end) { total += b - Math.max(a, end); end = b; }
+  return total;
+}
 function targetHitsOf(pts, targets) {
     return (targets || []).map((t) => {
       let metres = 0, oneHole = 0, extrap = 0;
       for (let i = 1; i < pts.length; i++) {
-        const mid = { x: (pts[i].x + pts[i - 1].x) / 2, y: (pts[i].y + pts[i - 1].y) / 2, z: (pts[i].z + pts[i - 1].z) / 2 }, c = t.cellAt ? t.cellAt(mid) : t.inside(mid) ? {} : null;
-        if (!c) continue;
-        const m = pts[i].md - pts[i - 1].md;
-        metres += m; if (oneHoleBlock(c)) oneHole += m; if (c.support === "extrapolated" || c.support === "unsupported") extrap += m;
+        const found = t.hits(pts[i - 1], pts[i]);
+        if (!found.length) continue;
+        const m = pts[i].md - pts[i - 1].md, unsupported = (c) => c.support === "extrapolated" || c.support === "unsupported";
+        found.sort((a, b) => a[0] - b[0]);
+        // each stretch counted once however many blocks share it (a trace along a face), and one-hole / extrapolated over the metres inside only
+        metres += covered(found) * m; oneHole += covered(found.filter(([, , c]) => oneHoleBlock(c))) * m; extrap += covered(found.filter(([, , c]) => unsupported(c))) * m;
       }
       return { modelId: t.modelId, modelName: t.modelName, band: t.band, metres, estimate: !!t.estimate, ...(t.estimate && metres > 0 ? { oneHoleM: oneHole, extrapM: extrap } : {}) };
     });
