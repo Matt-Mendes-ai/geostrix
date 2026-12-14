@@ -551,7 +551,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
     const ddx = p.x - qx, ddy = p.y - qy, ddz = p.z - qz;
     const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
     if (r2 != null && d2 > r2) return;
-    if (hg && d2 > hg.r2 && p.value >= hg.min) return; // #3816
+    if (hg && d2 > hg.r2 && (p.rawValue ?? p.value) >= hg.min) return; // #3816; rawValue: #4853
     if (n === D2.length) { const g = new Float64Array(n * 2); g.set(D2); D2 = g; P.length = n * 2; }
     D2[n] = d2; P[n] = p; n++;
     if (inc) {
