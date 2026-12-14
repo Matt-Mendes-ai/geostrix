@@ -15,7 +15,7 @@ import { setKnownHoleIds, setQcByName } from "./qaqcCore.js"; // TASKS.csv #400;
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import * as holeEditLib from "./holeEdit.js"; // TASKS.csv #3681
-import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, recoveryDamage, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
+import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
@@ -34,7 +34,7 @@ import { rowsOf, isTable } from "./rowTable.js"; import { publishedLayers, inter
 import { noteRemovedLayers, releaseUnheld, noteRemovedItems, releaseUnheldItems, noteClosedTabs, releaseClosedTabs } from "./mapLayerRelease.js"; // TASKS.csv #2824; the others: #3881
 import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 follow-up — callbacks that keep only the current render's scope (the file says why)
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
-import { saveFile, saveFileTo, openFile, autosaveWrite, autosaveWriteParts /* #1975 */, autosaveRead, autosaveQuarantine, autosaveClear, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
+import { saveFile, saveFileTo, openFile, autosaveWrite, autosaveWriteParts /* #1975 */, autosaveClear, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
@@ -1772,29 +1772,11 @@ export function StoreProvider({ children }) {
   // user choose restore vs. discard rather than silently overwriting whatever's already open.
   const checkAutosave = useCallback(async () => {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
-    const release = (r) => { autosaveHoldRef.current = false; return r; };
-    // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
-    const aside = async () => { const q = await autosaveQuarantine(); return release(q.ok ? { unreadable: q.unreadable } : null); };
-    const res = await autosaveRead();
-    if (res.unreadable) return release({ unreadable: res.unreadable }); // #341 — kept aside, say so
-    if (!res.ok) return release(null);
-    try {
-      let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here now (not also in the main process)
-      const chk = checkProjectFile(data);
-      if (!chk.ok) return await aside(); // #342 / #4645
-      data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
-      // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
-      const checked = recoveryDamage(data);
-      data = checked.data;
-      const kept = checked.damaged.length ? (await autosaveQuarantine({ keep: true })).unreadable || null : null;
-      heldAutosaveRef.current = data; // #465
-      const bgNames = (data.backgroundTabs || []).map((t) => t.name);
-      // TASKS.csv #686 — say when the recovery copy was written by a NEWER GeoStrix (the banner shows it, and restore
-      // marks the tabs so Save asks first, as opening a newer file does).
-      return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(chk.newer ? { newer: chk.newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept } : {}) };
-    } catch (_) {
-      return aside();
-    }
+    let found; // lib/recoveryRead.js, loaded on use (#476). Should it not load, the hold stays: a copy that was not read is not written over
+    try { found = await (await import("./recoveryRead.js")).readRecovery(checkProjectFile); } catch (_) { return null; }
+    if (found?.data) heldAutosaveRef.current = found.data; // #465
+    else autosaveHoldRef.current = false;
+    return found;
   }, []);
   const restoreAutosave = useLatestCallback((data) => {
     autosaveHoldRef.current = false; heldAutosaveRef.current = null;

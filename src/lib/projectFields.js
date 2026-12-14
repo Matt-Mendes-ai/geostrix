@@ -350,21 +350,6 @@ export function fieldShapeOk(value, empty) {
   if (empty == null) return true; // an optional field (terrain, a number range...): its own load() guards it
   return typeof empty === typeof value;
 }
-// TASKS.csv #4645 — what of a crash-recovery copy would come back empty, for the open project and every other tab in it (a tab with no
-// project at all is left out). -> { data, damaged: ["collars", "Other tab: survey", "Broken tab"] }
-export function recoveryDamage(data) {
-  const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-  const misshapen = (d) => FIELDS.filter((f) => !fieldShapeOk(d[f.key], f.empty())).map((f) => f.key);
-  const damaged = misshapen(data), tabs = [];
-  if (data.backgroundTabs != null && !Array.isArray(data.backgroundTabs)) damaged.push("backgroundTabs");
-  for (const t of Array.isArray(data.backgroundTabs) ? data.backgroundTabs : []) {
-    const name = String(t?.name || "?");
-    if (!isObject(t?.payload)) { damaged.push(name); continue; }
-    tabs.push(t); damaged.push(...misshapen(t.payload).map((k) => `${name}: ${k}`));
-  }
-  return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
-}
-
 export function fieldsFromPayload(data, name, dropped = []) {
   const out = {};
   for (const f of FIELDS) {
