@@ -819,6 +819,9 @@ ipcMain.handle("export-pdf-data", async (ev, { preferCSSPageSize } = {}) => {
 const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
 async function writeChosenFile(filePath, content, encoding, project) {
+  // TASKS.csv #4812 — a project neither Open would read back is not written over the one on disk (bytes, not characters)
+  const bytes = project && typeof content === "string" ? Buffer.byteLength(content, "utf8") : 0;
+  if (bytes > MAX_OPEN_BYTES) throw Object.assign(new Error(`This project is ${Math.ceil(bytes / 1048576)} MB, more than GeoStrix opens (512 MB), so it was not saved. The file on disk is unchanged. Remove large grids, block models or surfaces, or split the project.`), { tooLarge: true });
   return withFileTurn(filePath, async () => { // #4641 — one write of a file at a time, the backup included
     // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
     let backup; // #4644 — no backup of a project, no write
@@ -831,6 +834,7 @@ async function writeChosenFile(filePath, content, encoding, project) {
     return backup;
   });
 }
+const MAX_OPEN_BYTES = 512 * 1024 * 1024;
 ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding, project }) => {
   if (!filePath || !userChosenPaths.has(pathKey(filePath))) return { ok: false, notAllowed: true, error: "Choose where to save first." };
   try {
@@ -838,6 +842,7 @@ ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding, projec
     return { ok: true, filePath, backup };
   } catch (err) {
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
+    if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };
     throw err;
   }
 });
@@ -863,6 +868,7 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
     return { ok: true, filePath, backup };
   } catch (err) {
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
+    if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };
     const isProject = !!project || /\.geostrix(\.json)?$/i.test(filePath); // #4644: older names too
     if (err?.keptAt && !isProject) await fs.promises.unlink(err.keptAt).catch(() => {});
     const locked = ["EBUSY", "EPERM", "EACCES"].includes(err?.code);
@@ -881,7 +887,6 @@ ipcMain.handle("open-file", async (ev, { filters }) => {
   if (canceled || !filePaths.length) return { ok: false };
   // TASKS.csv #475 — non-blocking read, with a size cap: a multi-GB file read synchronously froze every window
   // and could exhaust memory (the renderer then parses it again).
-  const MAX_OPEN_BYTES = 512 * 1024 * 1024;
   const { size } = await fs.promises.stat(filePaths[0]);
   if (size > MAX_OPEN_BYTES) return { ok: false, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
   const content = await fs.promises.readFile(filePaths[0], "utf8");
@@ -1820,7 +1825,7 @@ ipcMain.handle("take-launch-file", async () => {
   const more = pendingLaunchFiles.length > 0;
   try {
     const { size } = await fs.promises.stat(file);
-    if (size > 512 * 1024 * 1024) return { ok: false, more, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
+    if (size > MAX_OPEN_BYTES) return { ok: false, more, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
     const content = await fs.promises.readFile(file, "utf8");
     userChosenPaths.add(pathKey(file));
     return { ok: true, more, filePath: file, content, name: path.basename(file) };
