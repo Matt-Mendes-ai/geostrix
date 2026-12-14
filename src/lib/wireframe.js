@@ -53,15 +53,55 @@ export function resampleLoop(pts, n) {
 
 // (the flat caps use intrusionBody.js's ear clipper since TASKS.csv #1032: see cap() below)
 
-// TASKS.csv #860 — does a closed 2D loop cross itself? (non-adjacent segments that properly intersect; O(n^2), n small)
+// TASKS.csv #860 — does a closed 2D loop cross itself? (non-adjacent segments i < j that properly intersect)
+const orient = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function segmentsCross(q, m, i, j) {
+  if (j === i + 1 || (i === 0 && j === m - 1)) return false;
+  const a = q[i], b = q[(i + 1) % m], c = q[j], d = q[(j + 1) % m];
+  const d1 = orient(a, b, c), d2 = orient(a, b, d), d3 = orient(c, d, a), d4 = orient(c, d, b);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+// TASKS.csv #4669 — testing every pair took minutes at 100,000 points. Past 64 points each segment's box goes into the cells of a
+// sparse grid, and a pair is tested once, in the cell holding the low corner of the two boxes' overlap (both boxes cover it, and the
+// cell index is monotone, so no crossing pair is missed). A segment with a non-finite box, or one spanning many cells, is tested
+// against every other segment instead. Same answer as the pair-by-pair test.
 export function loopSelfIntersects(q) {
-  const m = q.length, o = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) {
-    if (j === i + 1 || (i === 0 && j === m - 1)) continue;
-    const a = q[i], b = q[(i + 1) % m], c = q[j], d = q[(j + 1) % m];
-    const d1 = o(a, b, c), d2 = o(a, b, d), d3 = o(c, d, a), d4 = o(c, d, b);
-    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+  const m = q.length;
+  if (m < 64) {
+    for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) if (segmentsCross(q, m, i, j)) return true;
+    return false;
   }
+  const lx = new Float64Array(m), ly = new Float64Array(m), hx = new Float64Array(m), hy = new Float64Array(m);
+  const wide = [], boxed = [];
+  let gx = Infinity, gy = Infinity, w = -Infinity, h = -Infinity, span = 0;
+  for (let i = 0; i < m; i++) {
+    const a = q[i], b = q[(i + 1) % m];
+    lx[i] = Math.min(a[0], b[0]); hx[i] = Math.max(a[0], b[0]); ly[i] = Math.min(a[1], b[1]); hy[i] = Math.max(a[1], b[1]);
+    if (![lx[i], hx[i], ly[i], hy[i]].every(Number.isFinite)) { wide.push(i); continue; }
+    boxed.push(i); span += Math.max(hx[i] - lx[i], hy[i] - ly[i]);
+    if (lx[i] < gx) gx = lx[i]; if (ly[i] < gy) gy = ly[i]; if (hx[i] > w) w = hx[i]; if (hy[i] > h) h = hy[i];
+  }
+  w -= gx; h -= gy;
+  let cs = Math.max((2 * span) / Math.max(1, boxed.length), Math.max(w, h) / (4 * m));
+  if (!(cs > 0 && Number.isFinite(cs))) cs = 1;
+  const nx = Math.floor(w / cs) + 1, cx = (x) => Math.floor((x - gx) / cs), cy = (y) => Math.floor((y - gy) / cs);
+  const cells = new Map();
+  for (const i of boxed) {
+    const x0 = cx(lx[i]), x1 = cx(hx[i]), y0 = cy(ly[i]), y1 = cy(hy[i]);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 256) { wide.push(i); continue; }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = y * nx + x, list = cells.get(k);
+      if (list) list.push(i); else cells.set(k, [i]);
+    }
+  }
+  for (const [k, list] of cells) {
+    for (let s = 0; s < list.length; s++) for (let t = s + 1; t < list.length; t++) {
+      const i = list[s], j = list[t]; // ascending: inserted in segment order
+      if (cy(Math.max(ly[i], ly[j])) * nx + cx(Math.max(lx[i], lx[j])) !== k) continue; // tested in another cell
+      if (segmentsCross(q, m, i, j)) return true;
+    }
+  }
+  for (const i of wide) for (let j = 0; j < m; j++) if (j !== i && segmentsCross(q, m, Math.min(i, j), Math.max(i, j))) return true;
   return false;
 }
 
