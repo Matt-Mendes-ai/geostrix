@@ -138,21 +138,6 @@ export const useTaskProgressValue = () => useContext(TaskProgressValueContext);
 export const useSetTaskProgress = () => useContext(TaskProgressSetterContext);
 
 
-// TASKS.csv #342 — PROJECT_VERSION used to be written but never read. A file from a NEWER GeoStrix can
-// carry fields this build doesn't know; loadProjectPayload silently drops unknown keys, and saving the
-// file again would make that loss permanent. And any JSON (a package.json, a GeoJSON) used to "open" as
-// an empty project. Returns { ok, error?, newer? }. Older versions need no migration today (every format
-// change so far was additive with defaults in loadProjectPayload); an ordered migrations table goes here
-// the first time one isn't.
-export function checkProjectFile(data) {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "This file isn't a GeoStrix project (it isn't a project object)." };
-  const known = ["collars", "survey", "layers", "assays", "project"];
-  if (!known.some((k) => k in data)) return { ok: false, error: "This file isn't a GeoStrix project (none of collars/survey/layers/assays/project is in it)." };
-  const v = Number(data.version);
-  if (Number.isFinite(v) && v > PROJECT_VERSION) return { ok: true, newer: v };
-  return { ok: true };
-}
-
 // TASKS.csv #199 — user request: "we need the project name (file name) instead of untitled." The tab
 // bar/title previously always showed whatever project.name happened to be (usually still "Untitled
 // project" forever, since nothing updated it on save/open — see saveProject/openProject below), never
@@ -1196,7 +1181,8 @@ export function StoreProvider({ children }) {
     return report;
   }, []);
   const setProjectName = useCallback((name) => setProject((p) => ({ ...p, name })), []);
-  const setProjectTitle = useCallback((title) => setProject((p) => withProjectTitle(p, title)), []); // TASKS.csv #3611 / #3612 — the title sheets print, apart from the file's name (lib/projectTitle.js); blank removes it
+  // #4681 — a changed title is an edit (a save also sets one, so extraDirtyValues leaves it out)
+  const setProjectTitle = useCallback((title) => { if (withProjectTitle(liveRef.current.project, title) !== liveRef.current.project) { noteEdit(); setActiveTabDirty(true); } setProject((p) => withProjectTitle(p, title)); }, []);
   // TASKS.csv #3496 — a sample's data owner's credit, kept with the project (saved in the project file; Layout's {credits} prints it); "" removes it
   // TASKS.csv #3409 — the QC links a link table gave (sample id -> parent sample id / QC category), kept with the project so assays imported later pair up; null / empty removes them
   const setProjectQcLinks = useCallback((qcLinks) => setProject((p) => { const { qcLinks: _old, ...rest } = p; return qcLinks && (Array.isArray(qcLinks) ? qcLinks.length : qcLinks.ids?.length) ? { ...rest, qcLinks } : rest; }), []); // the packed shape of lib/qcLinks.js packLinks: parallel arrays
@@ -1504,15 +1490,24 @@ export function StoreProvider({ children }) {
     expandPayloadSliced(stashed).then((expanded) => { if (seq === switchSeqRef.current && activeTabIdRef.current === from) switchNow(tabId, stashed, expanded); })
       .finally(() => { if (seq === switchSeqRef.current) setTimeout(endProjectLoad, 0); }); // #3931 — the latest switch ends it (after its state lands); a newer one ends its own
   });
+  // #4745 — loadProjectPayload builds every field before it sets any, so it goes first: one that cannot be built is said and changes nothing
+  const loadTabOrSay = (tabId, payload, name) => {
+    restoreKeyRef.current = tabKeysRef.current.get(tabId) || null; // #3953 — the same project as before, by its key
+    try { loadProjectPayload(payload, name); return true; }
+    catch (err) {
+      restoreKeyRef.current = null;
+      try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Unreadable tab: {error}", { error: err.message }) } })); } catch { /* no window */ }
+      return false;
+    }
+  };
   const switchNow = useLatestCallback((tabId, stashed, expanded) => {
     const target = workspaceTabs.find((t) => t.id === tabId);
     if (!target || tabId === activeTabId) return;
     const current = snapshotCurrentPayload();
+    if (!loadTabOrSay(tabId, expanded && target.payload === stashed ? expanded : target.payload, target.name)) return;
     // TASKS.csv #3885 — the tab coming forward drops its stored payload (payload: null, as every active tab: its data is live now). It kept it, so the tab list
     // itself held the snapshot it was loaded from, and anything removed or replaced in that tab afterwards stayed alive through it (and counted as 'held by a tab')
-    restoreKeyRef.current = tabKeysRef.current.get(tabId) || null; // #3953 — the same project as before, by its key
     setWorkspaceTabs(workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t.id === tabId ? { ...t, payload: null } : t)));
-    loadProjectPayload(expanded && target.payload === stashed ? expanded : target.payload, target.name);
     // TASKS.csv #479 — loadProjectPayload marks a project clean (right for Open), but a tab you switch to keeps
     // ITS OWN unsaved state: switching used to clear it, so an unsaved tab could be closed with no prompt and
     // dropped out of autosave. (Called after loadProjectPayload: the later setState in the batch wins.)
@@ -1553,6 +1548,43 @@ export function StoreProvider({ children }) {
   // this replaces the old single-project openProject, which used to overwrite the only project in
   // place; File > Open / Ctrl+O now always means "open into a new tab").
   // TASKS.csv #914 — `preRead`: a file already read (one Windows opened GeoStrix with), instead of the open dialog
+  const tabOfFile = (filePath) => {
+    const key = (p) => String(p || "").replace(/\//g, "\\").toLowerCase(); // Windows paths: case and slash insensitive
+    return filePath ? autosaveTabsRef.current.workspaceTabs.find((t) => t.filePath && key(t.filePath) === key(filePath)) : undefined;
+  };
+  const openTurnRef = useRef(Promise.resolve());
+  // TASKS.csv #4742 — the rest of an open, on the tabs as they are NOW: the picker, the question and the decode all wait, and a tab changed
+  // or opened meanwhile must keep its work and its unsaved mark
+  const openNow = useLatestCallback((res, data, newer) => {
+    const open = tabOfFile(res.filePath);
+    if (open) { switchToTab(open.id); return { ok: true, alreadyOpen: true }; }
+    const current = snapshotCurrentPayload();
+    const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    // TASKS.csv #199 — the tab/title should show the actual opened file's name, not whatever
+    // project.name happens to be stored inside that file's own JSON (see loadProjectPayload's
+    // comment for why that field can be stale/wrong). res.filePath (Electron) or res.name (browser
+    // fallback, already just a bare file name) both still carry GeoStrix's own save extension.
+    const openedFileName = res.filePath ? res.filePath.split(/[\\/]/).pop() : res.name;
+    const displayName = fileNameToProjectName(openedFileName) || data.project?.name || "Untitled project";
+    // #914 — the one empty, untouched tab a fresh start shows is replaced rather than left beside the project
+    // #983 — and never a tab that is itself an opened file, even an empty one (a second launch file replaced the first)
+    const replaceEmpty = workspaceTabs.length === 1 && !activeTabDirty && !autosaveRef.current?.hasWork && !workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
+    const tLoad = performance.now();
+    loadProjectPayload(data, displayName); // first (#4745): a file it cannot build changes nothing
+    performance.measure?.("GeoStrix: loadProjectPayload", { start: tLoad }); // #1657
+    switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
+    setWorkspaceTabs([
+      ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
+      { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
+    ]);
+    setActiveTabId(id);
+    if (newer) newerFormatTabsRef.current.add(id);
+    // TASKS.csv #340 — opening a project into a new tab no longer deletes the crash-recovery copy:
+    // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
+    // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
+    clearUndoHistory();
+    return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
+  });
   const openProject = useLatestCallback(async (preRead = null) => {
     // Generic "json" filter (not "geostrix.json" specifically) so both new .geostrix.json files and
     // pre-rename .geox.json files a user already has saved are still selectable/openable here.
@@ -1561,46 +1593,27 @@ export function StoreProvider({ children }) {
     if (!(await sectionWindowsMayClose())) return { ok: false, canceled: true }; // #2620
     // TASKS.csv #955 — a file already open in a tab (double-clicked again in Explorer, or picked again in File > Open)
     // switches to that tab: a second tab on the same file let two copies be saved over each other
-    if (res.filePath) {
-      const key = (p) => String(p || "").replace(/\//g, "\\").toLowerCase(); // Windows paths: case and slash insensitive
-      const open = workspaceTabs.find((t) => t.filePath && key(t.filePath) === key(res.filePath));
-      if (open) { if (open.id !== activeTabId) switchToTab(open.id); return { ok: true, alreadyOpen: true }; }
-    }
+    const open = tabOfFile(res.filePath);
+    if (open) { switchToTab(open.id); return { ok: true, alreadyOpen: true }; }
     try {
       // TASKS.csv #1657 — the open's two costs as performance measures (DevTools > Performance, or performance.getEntriesByType("measure")),
       // so a slow open can say which: the file's JSON.parse, then loadProjectPayload (expanding the compact tables, every collection set)
       const tParse = performance.now();
       let data = JSON.parse(res.content);
       performance.measure?.("GeoStrix: project JSON.parse", { start: tParse, detail: { bytes: res.content.length } });
-      const check = checkProjectFile(data); // TASKS.csv #342
+      const lazy = await saveLazy(), check = lazy.checkProjectFile(data); // TASKS.csv #342
       if (!check.ok) return { ok: false, error: check.error };
       if (check.newer && !await askConfirm(tr("This project was saved by a newer GeoStrix (file format {newer}; this version reads up to {reads}). What that version added will not be shown, and saving it here would remove it from the file for good.\n\nOpen it anyway? (Update GeoStrix to keep everything.)", { newer: check.newer, reads: PROJECT_VERSION }))) return { ok: false, cancelled: true };
-      data = await expandPayloadSliced(data); // TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
-      const current = snapshotCurrentPayload();
-      const id = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      // TASKS.csv #199 — the tab/title should show the actual opened file's name, not whatever
-      // project.name happens to be stored inside that file's own JSON (see loadProjectPayload's
-      // comment for why that field can be stale/wrong). res.filePath (Electron) or res.name (browser
-      // fallback, already just a bare file name) both still carry GeoStrix's own save extension.
-      const openedFileName = res.filePath ? res.filePath.split(/[\\/]/).pop() : res.name;
-      const displayName = fileNameToProjectName(openedFileName) || data.project?.name || "Untitled project";
-      // #914 — the one empty, untouched tab a fresh start shows is replaced rather than left beside the project
-      // #983 — and never a tab that is itself an opened file, even an empty one (a second launch file replaced the first)
-      const replaceEmpty = workspaceTabs.length === 1 && !activeTabDirty && !autosaveRef.current?.hasWork && !workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
-      setWorkspaceTabs([
-        ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
-        { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
-      ]);
-      const tLoad = performance.now();
-      loadProjectPayload(data, displayName);
-      performance.measure?.("GeoStrix: loadProjectPayload", { start: tLoad }); // #1657
-      setActiveTabId(id);
-      if (check.newer) newerFormatTabsRef.current.add(id);
-      // TASKS.csv #340 — opening a project into a new tab no longer deletes the crash-recovery copy:
-      // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
-      // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
-      clearUndoHistory();
-      return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
+      data = await expandPayloadSliced(lazy.withoutBadCounts(data)); // #4686; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
+      // #4742 — opens go one at a time, each on the tabs the one before has rendered
+      const turn = openTurnRef.current.then(async () => {
+        const shown = new Promise((ok) => tabSyncWaitersRef.current.push(ok)); // asked before the commit: it may render at once
+        const r = openNow(res, data, check.newer);
+        if (!r.alreadyOpen) await shown;
+        return r;
+      });
+      openTurnRef.current = turn.catch(() => {});
+      return await turn;
     } catch (err) {
       return { ok: false, error: err.message };
     }
@@ -1610,11 +1623,20 @@ export function StoreProvider({ children }) {
   // remaining tab is equivalent to New Project rather than leaving zero tabs, which the tab bar isn't
   // built to represent.
   const closeWorkspaceTab = useLatestCallback(async (tabId) => {
+    if (!workspaceTabs.some((t) => t.id === tabId)) return;
+    if (tabId === activeTabId && !(await sectionWindowsMayClose())) return; // #2620 — closing the shown project closes its section windows
+    await closeNow(tabId, null);
+  });
+  // TASKS.csv #4743 — on the tabs as they are NOW (a question waits: a job can finish, a project can be opened meanwhile). `agreed`: the
+  // tab's change count the person said to discard; changed since, they are asked again
+  const closeNow = useLatestCallback(async (tabId, agreed) => {
     const tab = workspaceTabs.find((t) => t.id === tabId);
     if (!tab) return;
-    if (tabId === activeTabId && !(await sectionWindowsMayClose())) return; // #2620 — closing the shown project closes its section windows
-    const dirty = tabId === activeTabId ? activeTabDirty : tab.dirty;
-    if (dirty && !await askConfirm(tr("Close \"{name}\" without saving? Unsaved changes will be lost.", { name: tabId === activeTabId ? project.name : tab.name }))) return;
+    const dirty = tabId === activeTabId ? activeTabDirty : tab.dirty, edits = editsRef.current.get(tabId) || 0;
+    if (dirty && agreed !== edits) {
+      if (await askConfirm(tr("Close \"{name}\" without saving? Unsaved changes will be lost.", { name: tabId === activeTabId ? project.name : tab.name }))) await closeNow(tabId, edits);
+      return;
+    }
     const remaining = workspaceTabs.filter((t) => t.id !== tabId);
     if (tabId !== activeTabId) { setWorkspaceTabs(remaining); return; }
     if (!remaining.length) {
@@ -1626,8 +1648,7 @@ export function StoreProvider({ children }) {
       return;
     }
     const next = remaining[0];
-    restoreKeyRef.current = tabKeysRef.current.get(next.id) || null; // #3953
-    loadProjectPayload(next.payload, next.name);
+    if (!loadTabOrSay(next.id, next.payload, next.name)) return;
     setActiveTabDirty(!!next.dirty); // #479 — see switchToTab
     setActiveTabId(next.id);
     clearUndoHistory(); // #340 — no autosaveClear(): other tabs may still hold unsaved work
@@ -1640,7 +1661,10 @@ export function StoreProvider({ children }) {
   // "Save", not a replacement for it — real saves and explicit discards both clear it (see
   // saveProject, openProject, newProject, discardAutosave above/below) so a stale snapshot never
   // outlives its usefulness or gets offered up after the user has already moved on.
-  const hasWork = projectHasContent(live); hasWorkRef.current = hasWork; // hasWorkRef: #1120 // #513 — every project field, not a hand-kept list (#316/#317 had to add map layers by hand)
+  // TASKS.csv #4680 — what may not be replaced or left out of the recovery copy: data, unsaved edits of any kind (a layout page, a setting) or a
+  // file of its own. A pristine new project is none of these. hasData alone is "nothing loaded yet" (an import may adopt its CRS, #607)
+  const hasData = projectHasContent(live), hasWork = hasData || activeTabDirty || !!workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
+  hasWorkRef.current = hasWork; // hasWorkRef: #1120 // #513 — every project field, not a hand-kept list (#316/#317 had to add map layers by hand)
   const autosaveRef = useRef({ ...live, hasWork });
   autosaveRef.current = { ...live, hasWork };
   // TASKS.csv #340 — the tabs themselves ride along so the autosave can include every DIRTY background
@@ -1683,15 +1707,7 @@ export function StoreProvider({ children }) {
   // was moved into tabs automatically.
   const heldAutosaveRef = useRef(null);
   const [recoveryStashed, setRecoveryStashed] = useState(null);
-  // The recovered project (and its background tabs) as workspace tabs, marked unsaved.
-  const recoveredTabs = (data) => {
-    const { version: _v, activeDirty: _a, backgroundTabs, autosavedAt: _t, activeFilePath, ...payload } = data; // activeFilePath: #3638
-    const stamp = Date.now();
-    return [
-      { id: `tab_${stamp}_rec`, name: `Recovered: ${data.project?.name || "Untitled project"}`, payload, dirty: true, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638
-      ...(backgroundTabs || []).filter((t) => t && t.payload).map((t, i) => ({ id: `tab_${stamp}_r${i}`, name: t.name || "Recovered project", payload: t.payload, dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
-    ];
-  };
+  const recoveryRef = useRef(null); // lib/saveLazy.js: there once checkAutosave has a copy to offer (lib/recoveryRestore.js)
   // TASKS.csv #341 — references of what was last written; an unchanged project is not re-serialised
   // every 60 s (the old tick stringified rasters/terrain/surfaces every minute regardless).
   const lastAutosaveSigRef = useRef(null);
@@ -1720,7 +1736,7 @@ export function StoreProvider({ children }) {
         const newWork = (autosaveRef.current.hasWork && t.activeTabDirty) || t.workspaceTabs.some((x) => x.id !== t.activeTabId && x.dirty && x.payload);
         if (!held || !newWork) return;
         autosaveHoldRef.current = false; heldAutosaveRef.current = null;
-        setWorkspaceTabs((prev) => [...prev, ...recoveredTabs(held)]);
+        setWorkspaceTabs((prev) => [...prev, ...recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current)]);
         setRecoveryStashed(held.project?.name || "Untitled project");
         return; // the next tick writes everything, the recovered tab included
       }
@@ -1750,9 +1766,10 @@ export function StoreProvider({ children }) {
       // TASKS.csv #3104 — built a piece at a time (projectPartsSliced: the same text as projectParts), not in one main-thread task; the payload
       // is the snapshot taken above, so a change meanwhile is simply the next tick's
       autosaveBuildingRef.current = true;
+      const sent = autosaveSentRef.current; // #4683 — every drop of the copy puts a new map here
       projectPartsSliced(payload, { activeDirty: activeWorth }).then(async (parts) => {
         parts.push(["backgroundTabs", bgText], ["autosavedAt", String(Date.now())], ["activeFilePath", JSON.stringify(activeFile)]); // #3638
-        await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef); // #1975 / #4646
+        await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
     }, AUTOSAVE_INTERVAL_MS);
@@ -1765,7 +1782,7 @@ export function StoreProvider({ children }) {
   const checkAutosave = useCallback(async () => {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
     let found; // lib/recoveryRead.js, loaded on use (#476). A copy that was not read is not written over: the hold stays, and it is said
-    try { found = await (await saveLazy()).readRecovery(checkProjectFile); } catch (err) { found = { unread: err.message }; }
+    try { found = await (recoveryRef.current = await saveLazy()).readRecovery(); } catch (err) { found = { unread: err.message }; }
     if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); return null; }
     if (found?.data) heldAutosaveRef.current = found.data; // #465
     else autosaveHoldRef.current = false;
@@ -1773,33 +1790,11 @@ export function StoreProvider({ children }) {
   }, []);
   const restoreAutosave = useLatestCallback((data) => {
     autosaveHoldRef.current = false; heldAutosaveRef.current = null;
-    // TASKS.csv #465 — never replace a project the user has opened or started since launch: the recovered
-    // work comes back as new tab(s) beside it (marked unsaved) instead.
-    // TASKS.csv #686 — a recovery copy from a newer GeoStrix: register every restored tab like openProject does for a
-    // newer file, so saving it with this (older) build asks before dropping what the newer one added.
-    const newer = !!checkProjectFile(data).newer;
-    if (autosaveRef.current.hasWork) {
-      const tabs = recoveredTabs(data);
-      if (newer) tabs.forEach((t) => newerFormatTabsRef.current.add(t.id));
-      setWorkspaceTabs((prev) => [...prev, ...tabs]);
-      return { intoNewTab: true };
-    }
-    loadProjectPayload(data);
-    { const id = activeTabIdRef.current; replacedRef.current.set(id, (replacedRef.current.get(id) || 0) + 1); noteEdit(id); } // #4640 — a save still running was of what the tab held before
-    if (newer) newerFormatTabsRef.current.add(activeTabIdRef.current);
-    // TASKS.csv #340 — unsaved background tabs come back as tabs, still marked unsaved.
-    const bg = (data.backgroundTabs || []).filter((t) => t && t.payload);
-    if (bg.length) {
-      const stamp = Date.now();
-      const tabs = bg.map((t, i) => ({ id: `tab_${stamp}_r${i}`, name: t.name || "Recovered project", payload: t.payload, dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })); // #3638
-      if (newer) tabs.forEach((t) => newerFormatTabsRef.current.add(t.id));
-      setWorkspaceTabs((prev) => [...prev, ...tabs]);
-    }
-    setActiveTabDirty(data.activeDirty !== false);
-    // TASKS.csv #3638 — the open tab takes the file the recovered work was on, so Save knows where it goes (and asks before writing over it)
-    if (data.activeFilePath) setWorkspaceTabs((prev) => prev.map((t) => (t.id === activeTabIdRef.current ? { ...t, filePath: data.activeFilePath, recovered: true } : t)));
-    clearUndoHistory();
-    return { intoNewTab: false };
+    return recoveryRef.current.restoreRecovered(data, recoveryRef.current.checkProjectFile(data).newer, {
+      hasWork: autosaveRef.current.hasWork, activeId: activeTabIdRef.current, newerTabs: newerFormatTabsRef.current,
+      load: loadProjectPayload, setTabs: setWorkspaceTabs, setDirty: setActiveTabDirty, clearUndo: clearUndoHistory,
+      replaced: (id) => { replacedRef.current.set(id, (replacedRef.current.get(id) || 0) + 1); noteEdit(id); }, // #4640 — a save still running was of what the tab held before
+    });
   });
   const discardAutosave = useCallback(() => { autosaveHoldRef.current = false; heldAutosaveRef.current = null; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); autosaveClear(); }, []);
 
@@ -2142,7 +2137,7 @@ export function StoreProvider({ children }) {
   const value = {
     project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
     sampleRequest, requestSampleProject, clearSampleRequest, // TASKS.csv #1120
-    projectIsEmpty: !hasWork, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
+    projectIsEmpty: !hasData, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
     desurveyMethod, setDesurveyMethod, // TASKS.csv #135
     setStructureCodeClasses, setStructureSymbolByType /* #3094 */, // #2266
     collars, setCollars,

@@ -5587,7 +5587,6 @@
   "Use this area": "استخدام هذه المنطقة",
   "Templates ({n})": "القوالب ({n})",
   "Couldn't open that file: {error}": "تعذر فتح ذلك الملف: {error}",
-  "\"{projectName}\" was restored into a new tab (marked unsaved), next to what you have open.": "استُعيد «{projectName}» في تبويب جديد (معلّم كغير محفوظ)، بجانب ما هو مفتوح لديك.",
   "Permanently delete the recovered work for \"{v}\"{others}{when}? This can't be undone.": "حذف العمل المستعاد لـ«{v}»{others}{when} نهائيًا؟ لا يمكن التراجع عن هذا.",
   " — click for what it does and what to do if it won't start": " — انقر لمعرفة ما يفعله وما العمل إن لم يبدأ",
   "Cancel this task": "إلغاء هذه المهمة",
@@ -16631,7 +16630,7 @@
   "{list}: pick the unit, or untick.": "{list}: اختر الوحدة، أو ألغِ التحديد.",
   "{list}: unit not read.": "{list}: وحدة لم تُقرأ.",
   "The previous session's autosave could not be read. Kept at:": "تعذّرت قراءة الحفظ التلقائي لجلسة سابقة. حُفظ في:",
-  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, marked unsaved, so autosave could protect new work too.": "نُقل عملك المستعاد («{recoveryStashed}») إلى تبويب خاص به، معلّم كغير محفوظ، كي يحمي الحفظ التلقائي عملك الجديد أيضًا.",
+  "Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.": "نُقل عملك المستعاد («{recoveryStashed}») إلى تبويب خاص به، كي يحمي الحفظ التلقائي عملك الجديد أيضًا.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "احفظ المشروع للاحتفاظ به: نُسخ العمل غير المحفوظ للاسترداد في {time}، ويُعرض مجدداً بعد أي تعطّل.",
   "Unreadable, left empty: {list}.": "تعذّرت قراءته وتُرك فارغًا: {list}.",
   "Original kept: {path}": "حُفظ الأصل في: {path}",
@@ -16649,5 +16648,7 @@
   "Named as a blank.": "يدل الاسم على أنها عينة فارغة.",
   "{file}: {read} of {of} samples read.": "{file}: قُرئت {read} من {of} عينة.",
   "{n} alpha/beta pick(s) predate this hole direction ({deg}°): re-import the survey.": "{n} من قياسات ألفا/بيتا أقدم من اتجاه الثقب هذا ({deg}°): أعد استيراد المسح.",
-  "No dip or azimuth @ {depth}m: station skipped.": "لا ميل ولا سمت @ {depth}م: أُهملت المحطة."
+  "No dip or azimuth @ {depth}m: station skipped.": "لا ميل ولا سمت @ {depth}م: أُهملت المحطة.",
+  "\"{projectName}\" was restored into a new tab.": "استُعيد «{projectName}» في تبويب جديد.",
+  "Unreadable tab: {error}": "تبويب غير قابل للقراءة: {error}"
 }

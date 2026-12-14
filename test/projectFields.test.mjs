@@ -106,7 +106,7 @@ test("#448 the file name wins over the name stored in the file (#199)", () => {
 test("#448 every non-view field marks the project unsaved when it changes", () => {
   const live = sampleLive();
   const base = extraDirtyValues(live);
-  assert.equal(base.length, DIRTY_KEYS.length + 2);
+  assert.equal(base.length, DIRTY_KEYS.length + 3); // EPSG, desurvey method, the other settings (#4681)
   for (const k of DIRTY_KEYS) {
     const next = extraDirtyValues({ ...live, [k]: Array.isArray(live[k]) ? [...live[k]] : { ...live[k] } });
     assert.ok(next.some((v, i) => v !== base[i]), `${k}: change not seen`);

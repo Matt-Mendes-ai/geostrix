@@ -1,9 +1,11 @@
 // TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
 // The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
 import { AUTOSAVE_KEY } from "./desktop.js";
-import { FIELDS, fieldShapeOk, expandPayloadSliced } from "./projectFields.js";
+import { FIELDS, fieldShapeOk, fieldsFromPayload, expandPayloadSliced } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
 import { t as tr } from "./i18n.js";
+import { checkProjectFile } from "./projectFileCheck.js";
+import { withoutBadCounts } from "./storedCounts.js";
 
 // The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
 // TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is
@@ -38,7 +40,7 @@ export function recoveryDamage(data) {
 
 // -> null (no copy) | { unread } (there is one, or may be: it could not be read or moved aside, and is left as it is) |
 // { unreadable } (moved aside, at that path) | { data, projectName, otherTabs, ... } (to offer: `data` is set)
-export async function readRecovery(checkProjectFile) {
+export async function readRecovery() {
   const unread = (error) => ({ unread: tr("Recovery copy kept, not read: autosave off until restart. {error}", { error }) });
   // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
   const aside = async () => { const q = await autosaveQuarantine(); return q.ok ? { unreadable: q.unreadable } : q.error ? unread(q.error) : null; };
@@ -49,10 +51,13 @@ export async function readRecovery(checkProjectFile) {
     let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here (not also in the main process)
     const chk = checkProjectFile(data);
     if (!chk.ok) return await aside(); // #342 / #4645
+    data = withoutBadCounts(data); // #4686 — the shown project's fields, then each other tab's: a failing one is named with the rest below
+    if (Array.isArray(data.backgroundTabs)) data = { ...data, backgroundTabs: data.backgroundTabs.map((t) => (t?.payload ? { ...t, payload: withoutBadCounts(t.payload) } : t)) };
     data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
     // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
     const checked = recoveryDamage(data);
     data = checked.data;
+    fieldsFromPayload(data); // #4745 — a copy whose project cannot be built is moved aside (below), not offered and then lost half restored
     const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true }) : null;
     if (keep?.error) return unread(keep.error); // no copy of it as it is: nothing may be restored over it yet
     const kept = keep?.unreadable || null;

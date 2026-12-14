@@ -68,8 +68,15 @@ export async function mount() {
     get s() { return ref.s; },
     run,
     // a save asked for and left waiting (run() would await its promise): { done }
-    save: async (opts) => { let p; await run(() => { p = m.s.saveProject(opts); }, 150); return { done: p }; },
+    save: async (opts) => {
+      let p, answered = false; const before = fake.pending.length;
+      await run(() => { p = m.s.saveProject(opts); p.then(() => { answered = true; }, () => { answered = true; }); }, 150);
+      // on a loaded machine the text may not be built yet: wait for the write (or the save's own answer), 5 s at most
+      for (let i = 0; i < 100 && !answered && fake.pending.length === before; i++) await run(() => {}, 50);
+      return { done: p };
+    },
     tick: (ms = 120) => run(() => tick(), ms),
+    tickNow: () => tick(), // without waiting: the build goes on a piece at a time
     unmount: () => act(() => r.unmount()),
   };
   return m;
