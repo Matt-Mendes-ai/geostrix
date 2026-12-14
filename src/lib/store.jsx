@@ -1800,11 +1800,13 @@ export function StoreProvider({ children }) {
   }, []);
   const restoreAutosave = useLatestCallback((data) => {
     autosaveHoldRef.current = false; heldAutosaveRef.current = null;
-    return recoveryRef.current.restoreRecovered(data, recoveryRef.current.checkProjectFile(data).newer, {
+    const restored = recoveryRef.current.restoreRecovered(data, recoveryRef.current.checkProjectFile(data).newer, {
       hasWork: autosaveRef.current.hasWork, activeId: activeTabIdRef.current, open: autosaveTabsRef.current.workspaceTabs, newerTabs: newerFormatTabsRef.current,
       load: loadProjectPayload, setTabs: setWorkspaceTabs, setDirty: setActiveTabDirty, clearUndo: clearUndoHistory,
       replaced: (id) => { replacedRef.current.set(id, (replacedRef.current.get(id) || 0) + 1); noteEdit(id); }, // #4640 — a save still running was of what the tab held before
     });
+    lastAutosaveSigRef.current = []; // #4810 — the copy on disk is this session's now: the next tick rewrites it, or drops it when nothing is unsaved
+    return restored;
   });
   const discardAutosave = useCallback(() => { autosaveHoldRef.current = false; heldAutosaveRef.current = null; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); autosaveClear(); }, []);
 
