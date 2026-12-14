@@ -1122,20 +1122,20 @@ export function StoreProvider({ children }) {
   // Returns the report ({ counts, notes, maxRotationDeg }). setEpsg alone = "relabel only".
   const reprojectProjectTo = useCallback(async (toEpsg, opts = {}) => {
     if (!(await sectionWindowsMayClose())) return { cancelled: true }; // #2620 — the reload closes the section windows: their unsaved lines first
-    const live = liveRef.current;
+    const tok = getProjectToken(), live = liveRef.current; // TASKS.csv #4687 — checked again just before applying (assertFreshRun)
     const fromEpsg = live.project?.epsg;
-    const { reprojectProject } = await import("./projectReproject.js");
+    const { reprojectProject, assertFreshRun, movePlan } = await import("./projectReproject.js"); // movePlan: #4670
     const { fields, report } = reprojectProject(live, fromEpsg, toEpsg, opts);
     if (live.rasters?.some((r) => r.dataUrl)) {
       const { reprojectRasterImages } = await import("./rasterImagesReproject.js");
       fields.rasters = await reprojectRasterImages(fields.rasters || live.rasters, fromEpsg, toEpsg, opts.onProgress);
       report.counts.rasters = fields.rasters.length;
     }
-    const plan = await planKeptModule(); // loaded before the key changes, so the move below is not raced by the close of the old key
+    assertFreshRun(isSameProject(tok), live, liveRef.current, fields); // #4687: after the last await
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...fields }); // TASKS.csv #3493 — the moved fields as they are (was a write to columns and a read back of the whole project)
     moveEstimates(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4659
-    plan.movePlan(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4670: without the view
+    movePlan(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4670: without the view; loaded with projectReproject.js, so not raced by the close of the old key
     noteEdit(); setActiveTabDirty(true); // after the load (which marks a loaded project clean): this one has changed
     clearUndoHistory();
     return report;
@@ -1146,15 +1146,15 @@ export function StoreProvider({ children }) {
   //   "voxelModels" | "generatedSurfaces" | "rasters" | "boundaries" | "mapLayers" | "surfaceStructures" |
   //   "omfObjects" (id = object id) }.
   const reprojectObjectTo = useCallback(async (target, fromEpsg, opts = {}) => {
-    const live = liveRef.current;
+    const tok = getProjectToken(), live = liveRef.current; // TASKS.csv #4687 — as reprojectProjectTo
     const toEpsg = live.project?.epsg;
-    const { reprojectProject } = await import("./projectReproject.js");
+    const { reprojectProject, assertFreshRun, movePlan } = await import("./projectReproject.js"); // movePlan: #4670
     // TASKS.csv #2826 (Main's OK, 2026-11-14) — Maps > A layer 'Its coordinates are really in: Local mine grid': the layer moves through the project's
     // mine grid tie (mineToProject) instead of a CRS; the bearings turn with it (reprojectProject builds each from two transformed points)
     if (String(fromEpsg).toLowerCase() === "mine") {
       const { mineGridOf, mineToProject } = await import("./mineGrid.js"), mg = mineGridOf(live.project);
       if (!mg) throw new Error("This project has no mine grid to read the layer on.");
-      if (target.kind === "rasters" || target.kind === "terrain") throw new Error("A raster or a terrain is resampled between two CRSs, not through a mine grid's tie: bring it in with Maps > Georeference, or reproject the file (A file) first.");
+      if (target.kind === "rasters" || target.kind === "terrain") throw new Error("A raster or terrain is resampled between CRSs, not through a mine grid's tie: use Maps > Georeference, or reproject the file first.");
       opts = { ...opts, transform: mineToProject(mg, toEpsg) }; fromEpsg = Number(mg.tie.epsg);
     }
     let sub, merge;
@@ -1185,11 +1185,11 @@ export function StoreProvider({ children }) {
       const [moved] = await reprojectRasterImages([r], fromEpsg, toEpsg);
       changed.rasters = changed.rasters.map((x) => (x.id === target.id ? moved : x));
     }
-    const plan = await planKeptModule();
+    assertFreshRun(isSameProject(tok), live, liveRef.current, changed); // #4687
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...changed }); // TASKS.csv #3493 — as reprojectProjectTo
     moveEstimates(keyBefore, projectKeyRef.current); // #4659
-    plan.movePlan(keyBefore, projectKeyRef.current); // #4670
+    movePlan(keyBefore, projectKeyRef.current); // #4670
     noteEdit(); setActiveTabDirty(true);
     clearUndoHistory();
     return report;

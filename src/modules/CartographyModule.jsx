@@ -105,7 +105,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const moveAll = async () => {
     // TASKS.csv #528 — one click moved every object and cleared Undo, picked from a long list of look-alike names
     const from = project.epsg, to = Number(newCrs);
-    if (!await confirmDestructive(tr("Move every loaded object from {v} to {v2}?", { v: nameOf(from), v2: nameOf(to) }), { recover: tr("Undo history is cleared, and moving back re-samples the terrain and raster images (a slightly larger box, slightly coarser cells).") })) return;
+    if (!await confirmDestructive(tr("Move every loaded object from {v} to {v2}?", { v: nameOf(from), v2: nameOf(to) }), { recover: tr("Undo history is cleared; moving back re-samples the terrain and raster images (slightly coarser).") })) return;
     return run(async () => {
     const report = await reprojectProjectTo(to, { rotateAzimuths: rotate });
     if (report?.cancelled) { setMsg(null); return; } // #2620 — a section's unsaved lines were kept

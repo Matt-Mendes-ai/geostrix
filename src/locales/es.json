@@ -1710,7 +1710,7 @@
   "Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.": "No se puede reproyectar de EPSG:{fromEpsg} a EPSG:{toEpsg} — uno de los dos no es un SRC que GeoStrix pueda construir.",
   "Layout pages: refresh each map viewport and north arrow (their pictures and grid-north angle were captured in the old CRS).": "Páginas de lámina: actualice cada vista de mapa y flecha norte (sus imágenes y el ángulo del norte de grilla se capturaron en el SRC anterior).",
   "Structural trends were not turned (no collars to tell where grid north changes); check their dip azimuths.": "Las tendencias estructurales no se giraron (no hay collares para saber dónde cambia el norte de grilla); revise sus azimuts de manteo.",
-  "Azimuths and dip directions were turned by up to {maxRot}° so they still point the same way on the ground (grid north differs between the two CRSs).": "Los azimuts y direcciones de manteo se giraron hasta {maxRot}° para que sigan apuntando igual sobre el terreno (el norte de grilla difiere entre los dos SRC).",
+  "Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.": "Los azimuts y las direcciones de buzamiento se giraron hasta {maxRot}° para conservar su dirección en el terreno.",
   " × {bands} bands": " × {bands} bandas",
   "Not a readable GeoTIFF ({message}).": "No es un GeoTIFF legible ({message}).",
   "\"{name}\" is not a TIFF, .gxf or .grd: a table goes to Geochem (surface samples) or StrixViewer (collars and logs).": "«{name}» no es un TIFF, .gxf ni .grd: una tabla va a Geoquímica (muestras de superficie) o a StrixViewer (collares y registros).",
@@ -9785,7 +9785,7 @@
   "1 label left out: no room": "1 etiqueta omitida: sin espacio",
   "{n} labels left out: no room": "{n} etiquetas omitidas: sin espacio",
   "The interval layers and assay elements shown in StrixViewer are offered here: turn one on there (Recovery %, or an element under Assays) to colour the plan by it": "Aquí se ofrecen las capas de intervalos y los elementos de ensaye que se muestran en StrixViewer: active uno allí (Recuperación %, o un elemento en Ensayes) para colorear el plano con él",
-  "Undo history is cleared, and moving back re-samples the terrain and raster images (a slightly larger box, slightly coarser cells).": "Se borra el historial de deshacer, y volver atrás remuestrea el terreno y las imágenes ráster (un recuadro algo mayor, celdas algo más gruesas).",
+  "Undo history is cleared; moving back re-samples the terrain and raster images (slightly coarser).": "Se borra el historial de deshacer; volver atrás remuestrea el terreno y las imágenes ráster (algo más gruesas).",
   "Common services": "Servicios comunes",
   "Choose one, or type a URL below…": "Elija uno, o escriba una URL abajo…",
   "WMS only": "solo WMS",
@@ -16637,5 +16637,6 @@
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Guarde con otro nombre para conservar el original. Forma incorrecta, quedó vacío: {list}.",
   "{file} is open in another tab: not saved.": "{file} está abierto en otra pestaña: no se guardó.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "No hay respaldo de {file}, así que no se guardó. ¿Guardar como?\n\n{error}",
-  "Recovery copy kept, not read: autosave off until restart. {error}": "Copia de recuperación conservada, sin leer: autoguardado desactivado hasta reiniciar. {error}"
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Copia de recuperación conservada, sin leer: autoguardado desactivado hasta reiniciar. {error}",
+  "Not moved: the project changed meanwhile. Nothing was lost.": "No se movió: el proyecto cambió mientras tanto. No se perdió nada."
 }

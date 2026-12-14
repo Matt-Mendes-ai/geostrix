@@ -75,6 +75,8 @@ test("the plan and the store use the project key; the store loads planKept.js on
   assert.doesNotMatch(store, /^import .*planKept/m); // a static import would put it in the startup bundle
   assert.match(store, /const planKeptModule = \(\) => import\("\.\/planKept\.js"\);/);
   assert.match(store, /forgetEstimates\(key\); planKeptModule\(\)\.then\(\(m\) => m\.forgetPlan\(key\)\);/);
-  assert.equal((store.match(/plan\.movePlan\(keyBefore, projectKeyRef\.current/g) || []).length, 2); // both reprojections
-  assert.match(store, /plan\.movePlan\(keyBefore, projectKeyRef\.current, \{ newCoordinates: true \}\)/);
+  assert.equal((store.match(/ movePlan\(keyBefore, projectKeyRef\.current/g) || []).length, 2); // both reprojections
+  assert.equal((store.match(/const \{ reprojectProject, assertFreshRun, movePlan \} = await import\("\.\/projectReproject\.js"\);/g) || []).length, 2); // #4687: with the module both load
+  assert.match(read("../src/lib/projectReproject.js"), /^export \{ movePlan \} from "\.\/planKept\.js";/m);
+  assert.match(store, / movePlan\(keyBefore, projectKeyRef\.current, \{ newCoordinates: true \}\)/);
 });
