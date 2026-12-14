@@ -7,11 +7,11 @@ import { terrainGroundAt } from "./viewer/geomath.js";
 import { columnGrid } from "./stopeOutlines.js";
 
 // -> { at(x, y) | null, source: "terrain" | "collars" | null, underground }
-export function stopeGroundSource(terrain, collars) {
+export function stopeGroundSource(terrain, collars, survey) { // survey: #4893 — holes that start upward with no collar dip
   if (terrain) return { at: (x, y) => terrainGroundAt(terrain, x, y), source: "terrain", underground: false };
-  const ug = collarsLookUnderground(collars || []);
+  const ug = collarsLookUnderground(collars || [], survey);
   if (ug.underground) return { at: null, source: null, underground: true };
-  const at = collarGround(collars || []);
+  const at = collarGround(collars || [], survey);
   return { at, source: at ? "collars" : null, underground: false };
 }
 

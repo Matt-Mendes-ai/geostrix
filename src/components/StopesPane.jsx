@@ -71,7 +71,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const unit = model ? valueUnit(model) || "" : "";
   const element = model ? elementOfModel(model) : null; // #2594 — 'Cut-off (% Li)', not 'Cut-off (%)'
   const stopeDensityRange = densityRangeOf(project), sg = useMemo(() => sgSummary(layers?.sg, stopeDensityRange), [layers?.sg, stopeDensityRange.min, stopeDensityRange.max]); // the range: #3587
-  const ground = useMemo(() => stopeGroundSource(terrain, collars), [terrain, collars]); // #2438 — the ground the pit tools use
+  const ground = useMemo(() => stopeGroundSource(terrain, collars, survey), [terrain, collars, survey]); // #2438 — the ground the pit tools use
   const levels = useMemo(() => (ground.underground ? drillLevels(collars) : null), [ground.underground, collars]); // #2284 — the mine's drill levels
   const zRange = useMemo(() => { if (!model) return null; let lo = Infinity, hi = -Infinity; for (const c of model.cells) { if (c.z - c.dz / 2 < lo) lo = c.z - c.dz / 2; if (c.z + c.dz / 2 > hi) hi = c.z + c.dz / 2; } return [lo, hi]; }, [model]);
   const blockH = model?.cells?.[0]?.dz; // #1886 — the level interval's placeholder and the slicing warning
