@@ -7296,7 +7296,7 @@
   "elevation": "altitude",
   "Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle": "Les traversées de chaque sondage prévu avec les surfaces modélisées visibles : sondage, surface, profondeur le long du trou et verticale, est, nord, altitude et angle",
   "Export pierce points (CSV)": "Exporter les points de percée (CSV)",
-  "Build or show a modelled surface (3D Modelling) to list where the planned holes cross it.": "Construisez ou affichez une surface modélisée (Modélisation 3D) pour lister où les sondages prévus la traversent.",
+  "Build or show a modelled surface (3D Modelling) to list where planned holes cross it.": "Construisez ou affichez une surface modélisée (Modélisation 3D) pour lister où les sondages prévus la traversent.",
   "planned EOH {v} m": "fond prévu {v} m",
   "{md} m · {surface}": "{md} m · {surface}",
   "{hole} crosses {surface} at {md} m downhole": "{hole} traverse {surface} à {md} m le long du trou",
@@ -16746,5 +16746,6 @@
   "Gone or off the grid: {list}. Run Pit shell again.": "Absent ou hors de la grille : {list}. Relancez l’Enveloppe de fosse.",
   "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De « {pit} » : {price} {unit}, {what} {rec} %, extraction ${mc}/t, traitement ${pc}/t, densité {d}, pente {s}°{sec}.",
   "mass yield": "rendement massique",
-  "Not added, unconverted: {list}.": "Non ajoutés, non convertis : {list}."
+  "Not added, unconverted: {list}.": "Non ajoutés, non convertis : {list}.",
+  " (untyped rate)": " (tarif sans type)"
 }

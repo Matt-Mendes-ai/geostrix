@@ -7296,7 +7296,7 @@
   "elevation": "cota",
   "Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle": "Los cruces de cada sondaje planificado con las superficies modeladas visibles: sondaje, superficie, profundidad a lo largo del sondaje y vertical, este, norte, cota y ángulo",
   "Export pierce points (CSV)": "Exportar puntos de intersección (CSV)",
-  "Build or show a modelled surface (3D Modelling) to list where the planned holes cross it.": "Construya o muestre una superficie modelada (Modelado 3D) para listar dónde la cruzan los sondajes planificados.",
+  "Build or show a modelled surface (3D Modelling) to list where planned holes cross it.": "Construya o muestre una superficie modelada (Modelado 3D) para listar dónde la cruzan los sondajes planificados.",
   "planned EOH {v} m": "fin planificado {v} m",
   "{md} m · {surface}": "{md} m · {surface}",
   "{hole} crosses {surface} at {md} m downhole": "{hole} cruza {surface} a {md} m a lo largo del sondaje",
@@ -16746,5 +16746,6 @@
   "Gone or off the grid: {list}. Run Pit shell again.": "Falta o está fuera de la malla: {list}. Vuelva a ejecutar la Envolvente de rajo.",
   "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De \"{pit}\": {price} {unit}, {what} {rec} %, minado ${mc}/t, proceso ${pc}/t, densidad {d}, talud {s}°{sec}.",
   "mass yield": "rendimiento en masa",
-  "Not added, unconverted: {list}.": "No agregados, sin convertir: {list}."
+  "Not added, unconverted: {list}.": "No agregados, sin convertir: {list}.",
+  " (untyped rate)": " (tarifa sin tipo)"
 }

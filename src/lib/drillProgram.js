@@ -53,8 +53,8 @@ export function costByType(holes, rates = {}) {
   let totalM = 0, totalCost = 0;
   const missing = [];
   for (const r of rows) {
-    const rate = Number(rates?.[r.type]);
-    r.rate = Number.isFinite(rate) && rate > 0 ? rate : null;
+    r.rate = rateFor(rates, r.type); // #4913: as the suggested program prices it
+    r.fallback = r.type !== "" && r.rate != null && !(Number(rates?.[r.type]) > 0); // the untyped rate stood in
     r.cost = r.rate != null ? r.m * r.rate : null;
     totalM += r.m;
     if (r.cost != null) totalCost += r.cost; else if (r.m > 0) missing.push(r.type);

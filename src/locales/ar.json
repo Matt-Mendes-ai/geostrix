@@ -7296,7 +7296,7 @@
   "elevation": "الارتفاع",
   "Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle": "تقاطعات كل ثقب مخطط مع الأسطح المنمذجة الظاهرة: الثقب، السطح، العمق على امتداد الثقب والعمق الرأسي، الشرقيات، الشماليات، الارتفاع والزاوية",
   "Export pierce points (CSV)": "تصدير نقاط الاختراق (CSV)",
-  "Build or show a modelled surface (3D Modelling) to list where the planned holes cross it.": "ابنِ سطحًا منمذجًا أو أظهره (النمذجة ثلاثية الأبعاد) لسرد مواضع قطع الثقوب المخططة له.",
+  "Build or show a modelled surface (3D Modelling) to list where planned holes cross it.": "ابنِ سطحًا منمذجًا أو أظهره (النمذجة ثلاثية الأبعاد) لسرد مواضع قطع الثقوب المخططة له.",
   "planned EOH {v} m": "النهاية المخططة {v} م",
   "{md} m · {surface}": "{md} م · {surface}",
   "{hole} crosses {surface} at {md} m downhole": "يقطع {hole} السطح {surface} عند {md} م على امتداد الثقب",
@@ -16746,5 +16746,6 @@
   "Gone or off the grid: {list}. Run Pit shell again.": "مفقود أو خارج الشبكة: {list}. أعد تشغيل غلاف الحفرة.",
   "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "من \"{pit}\": {price} {unit}، {what} {rec} %، تعدين ${mc}/طن، معالجة ${pc}/طن، كثافة {d}، ميل {s}°{sec}.",
   "mass yield": "المردود الكتلي",
-  "Not added, unconverted: {list}.": "لم تُضف، لم تُحوَّل: {list}."
+  "Not added, unconverted: {list}.": "لم تُضف، لم تُحوَّل: {list}.",
+  " (untyped rate)": " (سعر بلا نوع)"
 }

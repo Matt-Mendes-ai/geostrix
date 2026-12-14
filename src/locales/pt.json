@@ -7296,7 +7296,7 @@
   "elevation": "cota",
   "Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle": "Os cruzamentos de cada furo planejado com as superfícies modeladas visíveis: furo, superfície, profundidade ao longo do furo e vertical, este, norte, cota e ângulo",
   "Export pierce points (CSV)": "Exportar pontos de interseção (CSV)",
-  "Build or show a modelled surface (3D Modelling) to list where the planned holes cross it.": "Construa ou mostre uma superfície modelada (Modelagem 3D) para listar onde os furos planejados a cruzam.",
+  "Build or show a modelled surface (3D Modelling) to list where planned holes cross it.": "Construa ou mostre uma superfície modelada (Modelagem 3D) para listar onde os furos planejados a cruzam.",
   "planned EOH {v} m": "fim planejado {v} m",
   "{md} m · {surface}": "{md} m · {surface}",
   "{hole} crosses {surface} at {md} m downhole": "{hole} cruza {surface} a {md} m ao longo do furo",
@@ -16746,5 +16746,6 @@
   "Gone or off the grid: {list}. Run Pit shell again.": "Ausente ou fora da malha: {list}. Execute a Cava matemática de novo.",
   "From \"{pit}\": {price} {unit}, {what} {rec} %, mining ${mc}/t, processing ${pc}/t, density {d}, slope {s}°{sec}.": "De \"{pit}\": {price} {unit}, {what} {rec} %, lavra ${mc}/t, processo ${pc}/t, densidade {d}, talude {s}°{sec}.",
   "mass yield": "rendimento mássico",
-  "Not added, unconverted: {list}.": "Não adicionados, sem conversão: {list}."
+  "Not added, unconverted: {list}.": "Não adicionados, sem conversão: {list}.",
+  " (untyped rate)": " (preço sem tipo)"
 }
