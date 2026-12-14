@@ -142,7 +142,7 @@ export function skipPreamble(text, maxLines = 300) {
 // Text -> { rows, headers, note, errors }. Header row, typed values (identifier columns kept as text, #509),
 // blank lines skipped, "#" lines before the header skipped (#404 / #720), comma decimals converted where provable
 // (#284).
-const QUOTED_COMMA_NUMBER = /"\s*[+-]?\d+(?:\.\d{3})*,\d+\s*"/;
+const QUOTED_COMMA_NUMBER = /"\s*(?:(?:[<>]=?|[≤≥])\s*)?[+-]?\d+(?:\.\d{3})*,\d+\s*(?:%|\*+)?\s*"/; // a limit sign or mark: #4672
 const ID_LIKE_VALUE_IN = /(^|[,;\t"\n])\s*0\d+\s*("|[,;\t\r\n]|$)/; // #1071 — a cheap test of the whole text
 // TASKS.csv #2017 (review #2013, Import) — a whitespace-aligned table (a contractor's n = 1 IP file, a Geosoft-style .dat export:
 // 'LINE STN GRID_X GRID_Y MX RHO') came in as ONE column, so no picker could map it. When the header has no comma, semicolon or tab
