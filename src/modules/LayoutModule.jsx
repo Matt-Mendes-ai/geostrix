@@ -113,7 +113,7 @@ const SCALE_PRESETS = [500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20
 // the two can never quietly disagree about what a metre is.
 
 // TASKS.csv #923 — the seq of the last print request carried out; module scope, so it outlives a remount
-import { printPassItems, pagesWithPrintSrcs, PAGE_DPI } from "../lib/layoutPrintPass.js"; // TASKS.csv #2303
+import { printPassItems, pagesWithPrintSrcs, PAGE_DPI, exportPageSet } from "../lib/layoutPrintPass.js"; // TASKS.csv #2303; exportPageSet: #4769
 import MapRedrawControl from "../components/MapRedrawControl.jsx"; // TASKS.csv #3491
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
@@ -250,6 +250,7 @@ export default function LayoutModule() {
     // kinds of element; #2482 — the other pages of a PDF are checked as well, from the elements' own boxes (only the open page is drawn)
     const pg = pageRef.current;
     const past = [];
+    const exportPages = exportPageSet(layoutPages, activeLayoutPageId, layoutPrintRequest.kind); // TASKS.csv #4769 — what this export prints: every check below and the print pass
     // TASKS.csv #2700 — each element by its kind and caption, with the side(s) it crosses: 'Legend past the right edge'
     const kindName = (t) => tr(ELEMENT_KIND_NAMES[t] || "Element");
     const sideName = (sd) => ({ left: tr("left edge"), top: tr("top edge"), right: tr("right edge"), bottom: tr("bottom edge") })[sd];
@@ -260,8 +261,8 @@ export default function LayoutModule() {
       const offEls = [...pg.querySelectorAll("[data-el-id]")].map((e) => { const el = elements.find((x) => x.id === e.getAttribute("data-el-id")); const rects = [e, ...e.querySelectorAll("text, td, th") /* td / th: #3374 — a table's cells */].map((n) => n.getBoundingClientRect()); return { type: elementKind(el) /* #3028 (3) */, caption: elementCaption(el), sides: rectSidesPast(rects, r), out: rectsWhollyOff(rects, r) /* #3703 */ }; }).filter((it) => it.sides.length);
       if (offEls.length) past.push(tr("on this page: {list}", { list: offEls.map(namePast).join(", ") }));
     }
-    // TASKS.csv #3395 — a legend that leaves rows out (its box too small, or the sheet's foot), this page and the others
-    for (const pp of layoutPages) {
+    // TASKS.csv #3395 — a legend that leaves rows out (its box too small, or the sheet's foot), this page and the others printed
+    for (const pp of exportPages) {
       const els = pp.id === activeLayoutPageId ? elements : pp.elements || [], P = pagePx(pageFormatOf(pp));
       const cut = els.filter((e) => e.type === "legend" && (e.items || []).length).map((e) => legendLayout(e, P.w, P.h)).filter((f) => f.left > 0);
       if (cut.length) past.push(tr("on {page}: {list}", { page: pp.id === activeLayoutPageId ? tr("this page") : pp.name, list: cut.map((f) => (f.box ? tr("Legend: {n} row(s) left out, its box is too small", { n: f.left }) : tr("Legend: {n} row(s) left out, no room on the sheet", { n: f.left }))).join(", ") }));
@@ -269,14 +270,13 @@ export default function LayoutModule() {
     if (layoutPrintRequest.kind !== "png") for (const o of offSheetPages(layoutPages, activeLayoutPageId, (pp) => pagePx(pageFormatOf(pp)))) past.push(tr("on {page}: {list}", { page: o.name, list: o.items.map(namePast).join(", ") }));
     if (past.length && !(await askConfirm(tr("Some elements reach past the sheet's edge ({list}): what lies outside is left out, and pages print at true size. Export anyway?", { list: past.join("; ") }) /* #3703 — says plainly what is left out */))) return;
     // TASKS.csv #2471 — a legend whose viewport was refreshed after it was loaded, and whose rows were edited, still lists the old view
-    const staleLegends = staleBoundLegends(layoutPages).length;
+    const staleLegends = staleBoundLegends(exportPages).length;
     if (staleLegends && !(await askConfirm(tr(staleLegends === 1 ? "{n} legend is out of step with its viewport, which was refreshed after its edited rows were loaded; they were kept. Export anyway?" : "{n} legends are out of step with their viewports, refreshed after their edited rows were loaded; they were kept. Export anyway?", { n: staleLegends })))) return;
     // TASKS.csv #3636 — the project has a data credit and a page that is about to print does not carry it: say which, and let the user add it or export anyway
     if (creditsRef.current) {
-      const toCheck = layoutPrintRequest.kind === "png" ? layoutPages.filter((pg) => pg.id === activeLayoutPageId) : layoutPages;
-      const bare = pagesWithoutCredit(toCheck, activeLayoutPageId, elements);
+      const bare = pagesWithoutCredit(exportPages, activeLayoutPageId, elements);
       // TASKS.csv #3707 — the credit is on the page but under an opaque element (a drill plan over the whole sheet): it prints without it
-      const hidden = pagesWithHiddenCredit(toCheck, activeLayoutPageId, elements);
+      const hidden = pagesWithHiddenCredit(exportPages, activeLayoutPageId, elements);
       if (hidden.length && !(await askConfirm(hidden.length === 1
         ? tr("Send the element over \"{page}\"'s data credit to the back (or move it) so the data owner is credited. Export without the credit?", { page: hidden[0] })
         : tr("Send the elements over the data credit of {n} pages ({list}) to the back (or move them) so the data owner is credited. Export without the credit?", { n: hidden.length, list: hidden.slice(0, 5).join(", ") + (hidden.length > 5 ? ", …" : "") })))) return;
@@ -286,8 +286,7 @@ export default function LayoutModule() {
     }
     // TASKS.csv #2303 — the page's viewports are 200 dpi captures: the export renders each again at 300 dpi first (in the 3D View, as an
     // atlas batch), then prints from those images; the page keeps its own
-    const toPrint = layoutPrintRequest.kind === "png" ? layoutPages.filter((pg) => pg.id === activeLayoutPageId) : layoutPages;
-    const items = printPassItems(toPrint);
+    const items = printPassItems(exportPages);
     if (items.length) {
       pendingPrint = layoutPrintRequest;
       setPrintSrcs({});

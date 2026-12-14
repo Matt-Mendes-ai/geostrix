@@ -1,6 +1,6 @@
 // TASKS.csv #3959 (Matt's first-time test: "I want to be able to split the legend into columns and rearrange it") — a Layout legend's rows
 // are [label, colour, options]; a row whose options carry colBreak starts a new column (drawn with CSS break-before: column, counted by
-// legendFit.js legendBoxFit). Breaks are kept by 'Load from view / section' (matched by the row's label), until the user clears them. Pure.
+// legendFit.js legendBoxFit). Breaks are kept by 'Load from view / section' (matched by the row's group and label, #4768), until the user clears them. Pure.
 
 const optsOf = (it) => (it && typeof it[2] === "object" && it[2] ? it[2] : null);
 export const startsColumn = (it) => !!optsOf(it)?.colBreak;
@@ -121,11 +121,32 @@ export function moveLegendGroup(items, headingIndex, to) {
   return [...rest.slice(0, at), ...block, ...rest.slice(at)];
 }
 
-// 'Load from view' made new rows: the breaks of the rows it had, put back on the rows of the same label (a label gone: its break goes too)
+// TASKS.csv #4768 — each row's place by its group, not its list position: a heading by its label and which heading of that label it is; a
+// row by its group, its label and which row of that label in the group it is. So a break stays on its own row when groups are reordered,
+// and 'A' in Lithology is not 'A' in Alteration.
+function rowKeys(items) {
+  const heads = new Map(), seen = new Map();
+  let group = "";
+  return (items || []).map((it) => {
+    const label = String(it?.[0]);
+    if (optsOf(it)?.heading) {
+      const n = (heads.get(label) || 0) + 1;
+      heads.set(label, n);
+      group = JSON.stringify([label, n]);
+      return JSON.stringify(["h", group]);
+    }
+    const k = JSON.stringify([group, label]), n = (seen.get(k) || 0) + 1;
+    seen.set(k, n);
+    return JSON.stringify(["r", group, label, n]);
+  });
+}
+
+// 'Load from view' made new rows: the breaks of the rows it had, put back on the same rows (a row gone: its break goes too)
 export function carryColumnBreaks(oldItems, newItems) {
-  const at = new Set((oldItems || []).filter(startsColumn).map((it) => String(it[0])));
+  const oldKeys = rowKeys(oldItems);
+  const at = new Set((oldItems || []).map((it, i) => (startsColumn(it) ? oldKeys[i] : null)).filter(Boolean));
   if (!at.size) return newItems;
   let out = newItems || [];
-  out.forEach((it, i) => { if (i > 0 && at.has(String(it?.[0])) && !startsColumn(it)) out = toggleColumnBreak(out, i); });
+  rowKeys(out).forEach((k, i) => { if (i > 0 && at.has(k) && !startsColumn(out[i])) out = toggleColumnBreak(out, i); });
   return out;
 }

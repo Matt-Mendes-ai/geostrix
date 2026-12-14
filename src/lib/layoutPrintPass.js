@@ -16,5 +16,8 @@ export function printPassItems(pages) {
   }
   return items;
 }
+// TASKS.csv #4769 — the pages an export prints: a PNG the open page only, a PDF all of them. Chosen once, for every check before the
+// export and for the print pass, so a PNG is not held up by another page's legend.
+export const exportPageSet = (pages, activeId, kind) => (kind === "png" ? (pages || []).filter((pg) => pg.id === activeId) : pages);
 // the pages as the print root draws them: each viewport with its print-pass image when it has one
 export const pagesWithPrintSrcs = (pages, printSrcs) => (printSrcs && Object.keys(printSrcs).length ? (pages || []).map((pg) => ({ ...pg, elements: (pg.elements || []).map((el) => (el.type === "viewport" && printSrcs[el.id] ? { ...el, src: printSrcs[el.id] } : el)) })) : pages);

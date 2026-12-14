@@ -52,5 +52,5 @@ test("#3636 pagesWithoutCredit names the pages (the open page by its live elemen
   assert.deepEqual(pagesWithoutCredit(pages, "a", [{ type: "text", text: "Data: {credits}" }]), []);
   assert.deepEqual(pagesWithoutCredit(pages, "b", []), ["Plan", "Section"]);
   const src = (await import("node:fs")).readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src, /if \(creditsRef\.current\) \{\n\s+const toCheck = layoutPrintRequest\.kind === "png"/); assert.match(src, /pagesWithoutCredit\(toCheck, activeLayoutPageId, elements\)/);
+  assert.match(src, /if \(creditsRef\.current\) \{\n/); assert.match(src, /pagesWithoutCredit\(exportPages, activeLayoutPageId, elements\)/); // #4769: the pages printed (a PNG: this page), test/exportPageSet4769
 });
