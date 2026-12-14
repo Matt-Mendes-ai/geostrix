@@ -49,10 +49,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     return out;
   };
   // how far grid north turns at (x, y), whatever opts.rotateAzimuths says (for the voxel note)
-  const convergence = (x, y) => {
-    const [x0, y0] = T(x, y), [x1, y1] = T(x, y + 10);
-    return Math.abs(Math.atan2(x1 - x0, y1 - y0) * DEG);
-  };
+  const convergence = (x, y) => Math.abs(bearingTurn(0, turnGridBearing(T, x, y, 0))); // #4690: its 10 m probe (was 10 source units: degrees from EPSG 4326)
   const turn = bearingTurn;
   const f = {};
 
