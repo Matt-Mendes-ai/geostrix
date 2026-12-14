@@ -16685,5 +16685,6 @@
   " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} sondages sur {total} pour le calcul des paires ; les longs sondages en tronçons)",
   "UTC offsets applied.": "Décalages UTC appliqués.",
   "One file states no UTC offset.": "Un fichier n'indique aucun décalage UTC.",
-  "Unknown units \"{u}\": set mGal or µGal.": "Unités inconnues « {u} » : indiquez mGal ou µGal."
+  "Unknown units \"{u}\": set mGal or µGal.": "Unités inconnues « {u} » : indiquez mGal ou µGal.",
+  "Hole attitudes not all measured: no flat search.": "Orientation des sondages non mesurée partout : pas de recherche plate."
 }

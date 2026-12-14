@@ -51,12 +51,12 @@ export function sendFlatSearchToEstimation(projectKey, { radiusM, reachM }) {
 // dipping 41-67 degrees through a steep zone. No conclusion from a fit under minR2 (weak), and a flat search only where the holes are near-vertical (vertical: verticalShare >= 0.5, the test
 // 'Compute both' uses); on inclined holes 'down the holes' is not 'up and down'.
 export const ANISOTROPY_MIN_R2 = 0.3;
-export function anisotropyFromFits(downhole, across, { minR2 = ANISOTROPY_MIN_R2, vertical = true } = {}) {
+export function anisotropyFromFits(downhole, across, { minR2 = ANISOTROPY_MIN_R2, vertical = true, unknown = false } = {}) { // unknown: #4962
   const a = Number(downhole?.range), b = Number(across?.range);
   if (!(a > 0) || !(b > 0)) return null;
   const weakOf = (f) => f?.rSquared != null && Number.isFinite(f.rSquared) && f.rSquared < minR2;
   const weak = weakOf(downhole) || weakOf(across);
-  return { downholeM: a, acrossM: b, ratio: b / a, weak, weakFit: weak ? (weakOf(across) ? "across" : "downhole") : null, inclined: !vertical, flat: !weak && vertical && b / a >= 2 };
+  return { downholeM: a, acrossM: b, ratio: b / a, weak, weakFit: weak ? (weakOf(across) ? "across" : "downhole") : null, inclined: !vertical && !unknown, unknownAttitude: !vertical && unknown, flat: !weak && vertical && b / a >= 2 };
 }
 
 // TASKS.csv #3499 (from #3079) — the Variogram tool's last anisotropy (downhole and across ranges) per project and element, for the Grade shell

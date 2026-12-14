@@ -16685,5 +16685,6 @@
   " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} de {total} furos para o cálculo de pares; furos longos em trechos)",
   "UTC offsets applied.": "Fusos UTC aplicados.",
   "One file states no UTC offset.": "Um arquivo não indica fuso UTC.",
-  "Unknown units \"{u}\": set mGal or µGal.": "Unidades desconhecidas \"{u}\": defina mGal ou µGal."
+  "Unknown units \"{u}\": set mGal or µGal.": "Unidades desconhecidas \"{u}\": defina mGal ou µGal.",
+  "Hole attitudes not all measured: no flat search.": "Atitude dos furos não medida em todos: sem busca plana."
 }
