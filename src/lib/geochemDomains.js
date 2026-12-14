@@ -150,10 +150,13 @@ export function writeDomains(samples, result) {
   const byIndex = new Map(result.index.map((i, r) => [i, `D${result.labels[r] + 1}`]));
   return samples.map((s, i) => withDomain(s, byIndex.get(i)));
 }
+// TASKS.csv #4621 — only the samples the run was about are written: every other one is returned as it is, so a soil run keeps the
+// rock domains ("All media together" is the project-wide write). A sample of the run left out for a missing element keeps no value.
 // TASKS.csv #4625 — result.index is into the samples the run was given (`analysed`, one medium or all). They are found in the
 // project's list by identity in one pass (an indexOf per row took 2.6 s for 80,000 samples). Two records with one sample id are two
 // samples; one record listed twice is one, and both entries get its label.
 export function writeDomainsTo(samples, analysed, result) {
   const labelOf = new Map(result.index.map((i, r) => [analysed[i], `D${result.labels[r] + 1}`]));
-  return samples.map((s) => withDomain(s, labelOf.get(s)));
+  const mine = new Set(analysed);
+  return samples.map((s) => (mine.has(s) ? withDomain(s, labelOf.get(s)) : s));
 }
