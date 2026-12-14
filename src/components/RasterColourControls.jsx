@@ -9,6 +9,9 @@ import { averagedInfo, averagedRangeText } from "../lib/gridMeans.js"; // TASKS.
 import { guessRasterMethod } from "../lib/rasterMethod.js"; // TASKS.csv #2835 / #2842
 import { SURVEY_METHODS, SURVEY_METHOD_GROUPS } from "../lib/geophysSurveys.js"; // TASKS.csv #2835 / #2842
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import BreaksBox, { ClassColours } from "./BreaksBox.jsx"; // TASKS.csv #4846
+import { startBreaks } from "../lib/classBreaks.js"; // TASKS.csv #4846
+import { rasterClassColours, classBreaksOf } from "../lib/rasterColour.js"; // TASKS.csv #4846
 
 // TASKS.csv #1236 — ramp, stretch, typed range and inverted ramp for a raster that kept its values, and a bar with the value range
 const fmt = rangeValueText; // #2866 — 4 significant figures (was cut to 3 decimals)
@@ -69,15 +72,16 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
       </div>
       <div style={row}>
         <span style={lbl}>{tr("Stretch")}</span>
-        <select value={style.stretch} aria-label={tr("Colour stretch of \"{name}\"", { name: r.name })} onChange={(e) => { const stretch = e.target.value; apply(stretch === "custom" ? { stretch, min: sig4(range[0]), max: sig4(range[1]) } : { stretch }); }} style={{ ...inputStyle, minWidth: 0 }} /* #1859 — its 'Log (suggested: …)' option widened the card too */>
+        <select value={style.stretch} aria-label={tr("Colour stretch of \"{name}\"", { name: r.name })} onChange={(e) => { const stretch = e.target.value; apply(stretch === "custom" ? { stretch, min: sig4(range[0]), max: sig4(range[1]) } : stretch === "classes" ? { stretch, breaks: classBreaksOf(style).length ? style.breaks : startBreaks(values) } /* #4846 — started from the percentile cuts */ : { stretch }); }} style={{ ...inputStyle, minWidth: 0 }} /* #1859 — its 'Log (suggested: …)' option widened the card too */>
           <option value="p2-98">{tr("2-98% percentile clip")}</option>
           <option value="linear">{tr("Linear min-max")}</option>
           <option value="log">{decades > 1 ? tr("Log (suggested: the values span {n} decades)", { n: decades.toFixed(1) }) : signed.nonPositive > LOG_NONPOSITIVE_MAX ? tr("Log (positive values only: {pct}% of the cells are not)", { pct: Math.round(signed.nonPositive * 100) }) : tr("Log (positive values)")}</option>
           <option value="equalise">{tr("Histogram equalized")}</option>
           <option value="custom">{tr("Typed range")}</option>
+          <option value="classes">{tr("Typed classes")}</option>{/* TASKS.csv #4846 */}
         </select>
       </div>
-      {decades > 1 && style.stretch !== "log" && (
+      {decades > 1 && style.stretch !== "log" && style.stretch !== "classes" /* #4846 — typed classes do not stretch */ && (
         <div style={{ ...row, color: "var(--color-text-caption)", fontSize: "var(--font-size-xs)" }}>{/* #2851 — the suggestion the Stretch list makes, one click away */}
           <span>{tr("The values span {n} decades: on this stretch most of the grid sits in the lowest colours.", { n: decades.toFixed(1) })}</span>
           <button className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }} type="button" onClick={() => apply({ stretch: "log" })}>{tr("Use a log scale")}</button>
@@ -98,6 +102,14 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
           ))}
         </div>
       )}
+      {style.stretch === "classes" && ( /* TASKS.csv #4846 — breaks in the grid's unit, a colour per class */
+        <>
+          <div style={row}><BreaksBox labelStyle={lbl} breaks={classBreaksOf(style)} onCommit={(b) => apply({ breaks: b.length ? b : startBreaks(values), classColours: null })} inputStyle={{ ...inputStyle, minWidth: 0 }} /></div>
+          <div style={{ ...row, flexWrap: "wrap", gap: 4 }}>
+            <ClassColours colours={rasterClassColours(style)} onPick={(i, c) => { const next = [...(style.classColours || [])]; next[i] = c; apply({ classColours: next }); }} />
+          </div>
+        </>
+      )}
       {/* TASKS.csv #2863 — shaded relief: the grid sun-shaded over its colours (structure in a magnetic or 1VD grid) */}
       <div style={row}>
         <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }}><input type="checkbox" checked={!!style.shade} onChange={(e) => apply({ shade: e.target.checked ? { ...SHADE_DEFAULT } : null })} />{tr("Shaded relief")}</label>
@@ -107,7 +119,7 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
       </div>
       {stops.length > 1 && (
         <div style={{ marginTop: 6 }}>
-          <div aria-hidden="true" style={{ height: 8, borderRadius: 2, background: `linear-gradient(to right, ${stops.map((s) => s.color).join(", ")})` }} />
+          <div aria-hidden="true" style={{ height: 8, borderRadius: 2, background: style.stretch === "classes" ? `linear-gradient(to right, ${stops.map((s, i) => `${s.color} ${(Math.floor(i / 2) + (i % 2)) * (200 / stops.length)}%`).join(", ")})` /* #4846 — even steps, one per class */ : `linear-gradient(to right, ${stops.map((s) => s.color).join(", ")})` }} />
           <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", marginTop: 2 }}><span>{fmt(range[0])}</span>{style.stretch === "equalise" && <span>{tr("equalized: colour does not scale with value")}</span>}{style.stretch === "log" && <span>{tr("log scale")}</span>}{unit && <span>{unit}</span>}{/* #1858 */}<span>{fmt(range[1])}</span></div>
         </div>
       )}

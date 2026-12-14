@@ -29,6 +29,7 @@ import { rampColours } from "./mapGraduated.js"; // TASKS.csv #4261
 import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
+import { startBreaks, classOfValue, breakLabels, classColours } from "./classBreaks.js"; // TASKS.csv #4846
 
 export const PATHFINDER_PRESETS = [
   { id: "porphyry", label: "Porphyry Cu (± Au, Mo)", elements: ["Cu", "Mo", "Au", "Ag"], ref: "Sillitoe 2010; Halley et al. 2015" },
@@ -54,6 +55,34 @@ const SCHEMES = {
   percentile: ["#bdbdbd", "#fed976", "#feb24c", "#fd8d3c", "#e31a1c", "#800026"],
   index: ["#bdbdbd", "#fecc5c", "#fd8d3c", "#e31a1c"],
 };
+// TASKS.csv #4846 — Custom classes for one element: the breaks the user typed (cfg.custom[symbol].breaks: { [population key, or ALL_SAMPLES]:
+// [values in the element's unit] }), each population's own; until typed, its percentile cuts rounded (startBreaks), so editing starts from
+// the classes shown. No population grouping chosen: all samples together. Colours: cfg.custom[symbol].colours per class, low to high, else
+// grey then a warm ramp (the percentile classes' colours at six classes). With populations, class k is each population's k-th range.
+export const ALL_SAMPLES = "*";
+const WARM = ["#fed976", "#feb24c", "#fd8d3c", "#e31a1c", "#800026"];
+export const customDefaultColours = (n) => (n <= 1 ? ["#bdbdbd"] : ["#bdbdbd", ...rampColours(n - 1, WARM)]);
+function customClasses(samples, c, sym, unit, units, mapLayers, classOf) {
+  const own = c.custom?.[sym] || {}, typed = own.breaks || {}, groupBy = c.groupBy && c.groupBy !== "none" ? c.groupBy : null; // "none": all samples, as no choice
+  const keyOf = groupBy ? groupKeyFn(groupBy, mapLayers, samples) : () => ALL_SAMPLES;
+  const pops = populations(samples, { valueOf: (s) => valueIn(s, sym, unit, units), keyOf });
+  const breaks = {}, started = [];
+  for (const p of pops) {
+    const t = Array.isArray(typed[p.key]) ? [...new Set(typed[p.key].filter(Number.isFinite))].sort((a, b) => a - b) : null;
+    if (t) breaks[p.key] = t; else { breaks[p.key] = startBreaks(p.values); started.push(p.key); }
+    p.idx.forEach((i, k) => { classOf[i] = classOfValue(p.values[k], breaks[p.key]); });
+  }
+  const K = pops.reduce((m, p) => Math.max(m, breaks[p.key].length + 1), 1), u = gradeUnitLabel(sym, unit);
+  const count = new Array(K).fill(0);
+  for (const p of pops) p.idx.forEach((i) => { count[classOf[i]]++; });
+  const colours = classColours(K, own.colours, customDefaultColours);
+  const classes = Array.from({ length: K }, (_, i) => ({
+    label: pops.length === 1 ? `${breakLabels(breaks[pops[0].key], u)[i]} (${count[i]})` : pops.filter((p) => i <= breaks[p.key].length).map((p) => `${breakLabels(breaks[p.key], u)[i]} ${p.key}`).join("; ") + ` (${count[i]})`,
+    color: colours[i],
+  }));
+  const label = `${sym} (${u}): typed classes${groupBy ? ` within each population (${groupLabelOf(groupBy)})` : ""}`;
+  return { classes, label, anomalousFrom: K - 1, custom: { breaks, started, keys: pops.map((p) => p.key), colours } };
+}
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 100 ? Math.round(v).toLocaleString() : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toPrecision(2));
 
 // TASKS.csv #1820 (review #1646, Kodiak) — a population too small for percentiles or a threshold: grouped by rock Lithology, every
@@ -84,12 +113,14 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
   const values = new Float64Array(n).fill(NaN);
   let valueName = null;
   const c = { ...DEFAULT_ANOMALY, ...cfg };
-  let classes = [], label = "", anomalousFrom = Infinity;
+  let classes = [], label = "", anomalousFrom = Infinity, custom = null; // custom: #4846
   let fieldName = null, textOf = null; // #1822 — the field a categorical map is coloured by, and each sample's text
   if (c.mode === "element" && c.symbol) {
     const sym = c.symbol, unit = units[sym] || "ppm";
     samples.forEach((s, i) => { const v = valueIn(s, sym, unit, units); if (v != null) values[i] = v; });
     valueName = `${sym}_${unit.replace("%", "pct")}`;
+    if (c.scheme === "custom") ({ classes, label, anomalousFrom, custom } = customClasses(samples, c, sym, unit, units, mapLayers, classOf)); // #4846
+    else {
     const saved = thresholds.find((t) => t.symbol === sym && t.source !== "drill"); // #2196 — a drill threshold is not a surface one
     const scheme = c.scheme === "threshold" && saved ? "threshold" : "percentile";
     if (c.scheme === "threshold" && !saved) notes.push({ text: "No threshold saved for {sym} (Geochem > Thresholds): percentile classes shown instead.", params: { sym } });
@@ -121,6 +152,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
       label = `${sym} (${gradeUnitLabel(sym, unit)}): percentile classes within each population (${groupLabelOf(groupBy)})`;
     }
     classes = classes.map((x, i) => ({ ...x, color: SCHEMES[scheme][i] }));
+    }
   } else if (c.mode === "index") {
     const preset = PATHFINDER_PRESETS.find((p) => p.id === c.preset) || null;
     if (!preset && !c.elements?.length) notes.push({ text: "Choose a deposit type for this index." });
@@ -231,7 +263,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
       ? { text: "{n} of {m} anomalous samples are isolated (no other anomalous sample within {r} m): drawn small.", params: { n: isolatedCount, m: anomalousCount, r: R } }
       : { text: "{n} of {m} anomalous samples are isolated (fewer than {need} anomalous neighbours within {r} m): drawn small.", params: { n: isolatedCount, m: anomalousCount, need, r: R } });
   }
-  return { classOf, isolated, classes, label, notes, anomalousFrom, noDataColor: NODATA, coherence: !!c.coherence, radius: c.radius, minNeighbours: c.minNeighbours, stat, mode: c.mode, values, valueName, fieldName, textOf }; // fieldName, textOf: #1822
+  return { classOf, isolated, classes, label, notes, anomalousFrom, noDataColor: NODATA, coherence: !!c.coherence, radius: c.radius, minNeighbours: c.minNeighbours, stat, mode: c.mode, values, valueName, fieldName, textOf, custom }; // fieldName, textOf: #1822
 }
 function groupLabelOf(groupBy) {
   if (!groupBy || groupBy === "none") return "all samples together";

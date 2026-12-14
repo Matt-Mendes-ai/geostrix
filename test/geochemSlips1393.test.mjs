@@ -30,7 +30,7 @@ test("4: colour by element in the element's own unit", () => {
 });
 
 test("5: 'Sampling medium' listed once", () => {
-  assert.match(read("../src/components/SurfaceAnomalyControls.jsx"), /gOpts\.filter\(\(o\) => o\.value !== "medium" \|\| \(cfg\.mode === "element" && cfg\.scheme === "threshold"\)\)/);
+  assert.match(read("../src/components/SurfaceAnomalyControls.jsx"), /gOpts\.filter\(\(o\) => o\.value !== "medium" \|\| \(cfg\.mode === "element" && cfg\.scheme === "threshold"\)(?: \|\| \(cfg\.mode === "element" && cfg\.scheme === "custom"\) \/\* #4846 — its blank is All samples \*\/)?\)/); // #4846: Custom's blank option is All samples, so it lists the medium
 });
 
 test("6: no-terrain messages name the offline route", () => {

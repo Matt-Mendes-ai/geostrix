@@ -14372,7 +14372,7 @@
   "Green: the terrain along this picture with the typed adjustment. Dashed grey: where it stands now.": "Vert : le terrain le long de cette image avec l'ajustement saisi. Gris en tirets : sa position actuelle.",
   "Move it and stretch its heights about the clicks' mean height (least squares). Needs 3 clicks that differ in height by 5 m or more.": "La déplace et étire ses hauteurs autour de la hauteur moyenne des clics (moindres carrés). Demande 3 clics dont les hauteurs diffèrent de 5 m ou plus.",
   "Bend the picture so its drawn ground meets the terrain at every click, for a drawing not to scale throughout. The terrain is not changed.": "Courbe l'image pour que son sol dessiné rejoigne le terrain à chaque clic, pour un dessin qui n'est pas à l'échelle partout. Le terrain n'est pas modifié.",
-  "A hot spot is a sample that is high along with its neighbours, not a lone spike among background. Use a radius that reaches a few neighbours.": "Un point chaud est un échantillon élevé avec ses voisins, pas un pic isolé dans le fond. Utilisez un rayon qui atteint quelques voisins.",
+  "A hot spot is high along with its neighbours, not a lone spike.": "Un point chaud est élevé avec ses voisins, pas un pic isolé.",
   "Step of the closest-approach sweep along each trace. It limits only that number's precision: pierce depths and metres inside are exact intersections. Coarser is faster.": "Pas du balayage d'approche minimale le long de chaque trace. Il ne borne que la précision de ce nombre : les profondeurs de percée et les mètres à l'intérieur sont des intersections exactes. Plus grossier est plus rapide.",
   "This surface is NOT closed ({boundaryEdges} of its {edges} edges are open), so it has no inside: metres-inside is left blank, not guessed, while distances and pierce depths stay exact. A draped contact or fault plane is open by nature; a shell that should be closed was probably clipped by a modelling domain or the grid boundary.": "Cette surface n'est PAS fermée ({boundaryEdges} de ses {edges} arêtes sont ouvertes) : elle n'a pas d'intérieur, et les mètres à l'intérieur sont laissés vides plutôt que devinés, tandis que distances et profondeurs de percée restent exactes. Un contact drapé ou un plan de faille est ouvert par nature ; une enveloppe qui devrait être fermée a probablement été coupée par un domaine de modélisation ou le bord de la grille.",
   "Closest approach is the true distance to the nearest face, edge or vertex, not just the nearest mesh vertex. Rows that cross the surface are highlighted and show 0. Hover an \"Inside\" cell for its intercepts.": "L'approche minimale est la vraie distance à la face, l'arête ou le sommet le plus proche, pas seulement au sommet de maillage le plus proche. Les lignes qui recoupent la surface sont surlignées et indiquent 0. Survolez une cellule « À l'intérieur » pour ses intersections.",
@@ -16675,5 +16675,9 @@
   "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault} : {unit} partage un ensemble avec {above}. Marquez une discordance entre elles ou choisissez une autre unité.",
   "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "« {name} » a été supprimé ou réimporté pendant l'inversion : sa section n'a pas été enregistrée.",
   "Invalid result: column {column}, row {row}.": "Résultat d'inversion non valide : colonne {column}, ligne {row}.",
-  "Engine: unreadable reply.": "Le moteur a envoyé une réponse illisible."
+  "Engine: unreadable reply.": "Le moteur a envoyé une réponse illisible.",
+  "Breaks": "Seuils",
+  "Colour of class {n}": "Couleur de la classe {n}",
+  "Not read: {list}": "Non lu : {list}",
+  "Typed classes": "Classes saisies"
 }
