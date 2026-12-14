@@ -95,13 +95,14 @@ export async function startSidecarJob(jobKind, request) {
   let res = await post();
   const stale = res.status === 409 ? res.data?.running_job : null;
   if (stale && abandonedJobs.has(stale)) {
-    await sidecarCancelJob(stale);
+    await abandonSidecarJob(stale);
     for (let i = 0; i < 20; i++) { // the process is terminated on cancel; give it up to ~10 s to free the slot
       const st = await sidecarJobStatus(stale);
-      if (!st.ok || st.data?.state !== "running") break;
+      // TASKS.csv #4822 — forgotten only once the engine says it stopped or is gone: a failed check keeps it for the next start
+      if (st.status === 404 || (st.ok && st.data.state !== "running")) { abandonedJobs.delete(stale); break; }
+      if (!st.ok) break;
       await new Promise((r) => setTimeout(r, 500));
     }
-    abandonedJobs.delete(stale);
     res = await post();
   }
   return res;
