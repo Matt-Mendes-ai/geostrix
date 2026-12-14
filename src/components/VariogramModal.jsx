@@ -362,7 +362,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
               <label style={fieldLabel}>{tr("Cap percentile")}<NumberInput min="50" max="100" step="0.5" value={capPercentile} onChange={(n) => setCapPercentile(n)} style={inp} />
               </label>
             )}
-            <label style={fieldLabel} title={tr("Half-width of a bin as a fraction of the lag distance. 0.5 = contiguous bins (the usual choice).")}>{tr("Lag tolerance")}<NumberInput min="0.1" max="1" step="0.05" value={lagTolerance} onChange={(n) => setLagTolerance(n)} style={inp} />
+            <label style={fieldLabel} title={tr("Half-width of a bin as a fraction of the lag distance. 0.5 = contiguous bins (the usual choice).")}>{tr("Lag tolerance")}<NumberInput min="0.1" max="0.5" step="0.05" value={lagTolerance} onChange={(n) => setLagTolerance(n)} style={inp} />
             </label>
             <label style={fieldLabel} title={tr("Downhole-only pairs are the classic way to resolve the nugget — only samples in the same hole get close enough together to see it.")}>{tr("Pairs")}<select value={holeMode} onChange={(e) => setHoleMode(e.target.value)} style={inp}>
                 <option value="all">{tr("All pairs")}</option>

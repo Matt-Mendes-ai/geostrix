@@ -170,7 +170,7 @@ export function applyValueTransform(points, transform = "none", capPercentile = 
 //   nLags         number of bins; nLags * lagDistance should be about half the field's extent — past
 //                 that, pair counts collapse and the "variogram" is noise (see maxReliableLag below).
 //   lagTolerance  half-width of a bin as a FRACTION of lagDistance (0.5 = contiguous bins, the default
-//                 and what almost every package does).
+//                 and what almost every package does; also the most: bins do not overlap, TASKS.csv #4708).
 //   direction     null = omnidirectional; else {azimuth, dip, angleTol (deg), bandwidth (m|null)}.
 //                 TASKS.csv #2424 — or { plane: { normal: {x, y, z}, halfWidth (m) } }: every azimuth within the plane, a pair kept
 //                 when its offset across the plane is at most halfWidth (bedding: the horizontal range a layered deposit's search needs).
@@ -195,7 +195,7 @@ export function experimentalVariogram(points, opts = {}) {
   const lagDistance = Number(opts.lagDistance) > 0 ? Number(opts.lagDistance) : 10;
   const nLags = Math.max(1, Math.round(opts.nLags ?? 12));
   const lagTolFrac = opts.lagTolerance != null ? Number(opts.lagTolerance) : 0.5;
-  const lagTol = lagDistance * (lagTolFrac > 0 ? lagTolFrac : 0.5);
+  const lagTol = lagDistance * (lagTolFrac > 0 ? Math.min(0.5, lagTolFrac) : 0.5); // TASKS.csv #4708 — a pair goes to its nearest bin only
   const holeMode = opts.holeMode || "all";
   const dir = opts.direction || null;
 
