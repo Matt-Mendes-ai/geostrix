@@ -32,6 +32,7 @@ import { sgMethodsText } from "../lib/sgMethodsText.js"; // TASKS.csv #3595
 import { poolBasis, poolBasisLine, decadesText, typesText } from "../lib/poolBasis.js"; // TASKS.csv #3598
 import { topCutOf, topCutLine } from "../lib/topCutNote.js"; // TASKS.csv #3783 — the cap the estimate was made under
 import { sameLattice, densityFromModel, isDensityModel } from "../lib/densityFromModel.js"; // TASKS.csv #3012; isDensityModel: #3172
+import { keptDensities } from "../lib/densityFromModel.js"; // TASKS.csv #4865
 import { desurveyHole } from "../lib/desurvey.js"; // TASKS.csv #2550 — the code intervals placed in 3D
 import { setMembersOf } from "../lib/estimateSet.js"; // TASKS.csv #3014 part b
 import { setJoin, applyLimits, memberMeans, memberMeansByBench, memberMeanColumns, memberMetal, memberMetalColumns /* #3274 */ } from "../lib/setLimits.js"; // TASKS.csv #3014 part b
@@ -281,7 +282,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         {updateVoxelModel && model.id != null && voxelModels.some((m) => m.id === model.id) && (rho || byModel || byCode) && (
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
             <button type="button" className="gs-btn gs-btn--sm" style={{ cursor: "pointer" }} title={tr("Writes each block's density into the block model, so its CSV, OMF and VTK exports carry a DENSITY column and tonnes agree everywhere.")}
-              onClick={() => { const of = byModel?.of || byCode?.of || null; const cells = (model.cells || []).map((c) => { const d = of ? of(c) : null; const v = Number.isFinite(d) && d > 0 ? d : rho; return v ? { ...c, density: v } : c; }); updateVoxelModel(model.id, { cells, params: { ...(model.params || {}), densityKept: byModel ? "density model" : byCode ? `by ${densityLayer}` : "one value", densityDefault: rho } }); setDensityKept(true); }}>{tr("Keep this density with the block model")}</button>
+              onClick={() => { const { cells, kept, none } = keptDensities(model.cells, { of: byModel?.of || byCode?.of || null, fallback: rho }); /* #4865 — replaces: a block the new source misses loses its old density */ updateVoxelModel(model.id, { cells, params: { ...(model.params || {}), densityKept: byModel ? "density model" : byCode ? `by ${densityLayer}` : "one value", densityDefault: rho, densityKeptBlocks: kept, densityKeptNone: none } }); setDensityKept(true); }}>{tr("Keep this density with the block model")}</button>
             {densityKept && <span>{tr("Kept: the block model now carries a density per block (a DENSITY column in its exports).")}</span>}
           </div>
         )}

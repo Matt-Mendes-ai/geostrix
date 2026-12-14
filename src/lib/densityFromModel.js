@@ -47,3 +47,22 @@ export function densityFromModel(densityCells, lattice, fallback = null, range =
   const def = Number(fallback) > 0 ? Number(fallback) : null;
   return { of: (c) => { const v = by.get(key(c)); return v !== undefined ? v : def; }, has: (c) => by.has(key(c)), stats: () => ({ taken, outOfRange }) };
 }
+
+// TASKS.csv #4865 (audit 24, GS-218) — the densities 'Keep this density with the block model' writes: each block's density from `of` (a density
+// model or a logged code), else `fallback` (the typed density), else NONE. A keep replaces the last one: a block the new source does not cover
+// loses any density kept before (it kept its old 3 t/m³, which Grade-tonnage left out of the tonnes but the CSV still exported).
+// -> { cells, kept (blocks with a density), none (blocks without one) }
+export function keptDensities(cells, { of = null, fallback = null } = {}) {
+  const def = Number(fallback) > 0 ? Number(fallback) : null;
+  let kept = 0, none = 0;
+  const out = (cells || []).map((c) => {
+    const d = of ? of(c) : null, v = Number.isFinite(d) && d > 0 ? d : def;
+    if (v) { kept++; return { ...c, density: v }; }
+    none++;
+    if (!("density" in c)) return c;
+    const rest = { ...c };
+    delete rest.density;
+    return rest;
+  });
+  return { cells: out, kept, none };
+}
