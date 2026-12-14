@@ -1640,7 +1640,10 @@ export function StoreProvider({ children }) {
   // "Save", not a replacement for it — real saves and explicit discards both clear it (see
   // saveProject, openProject, newProject, discardAutosave above/below) so a stale snapshot never
   // outlives its usefulness or gets offered up after the user has already moved on.
-  const hasWork = projectHasContent(live); hasWorkRef.current = hasWork; // hasWorkRef: #1120 // #513 — every project field, not a hand-kept list (#316/#317 had to add map layers by hand)
+  // TASKS.csv #4680 — what may not be replaced or left out of the recovery copy: data, unsaved edits of any kind (a layout page, a setting) or a
+  // file of its own. A pristine new project is none of these. hasData alone is "nothing loaded yet" (an import may adopt its CRS, #607)
+  const hasData = projectHasContent(live), hasWork = hasData || activeTabDirty || !!workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
+  hasWorkRef.current = hasWork; // hasWorkRef: #1120 // #513 — every project field, not a hand-kept list (#316/#317 had to add map layers by hand)
   const autosaveRef = useRef({ ...live, hasWork });
   autosaveRef.current = { ...live, hasWork };
   // TASKS.csv #340 — the tabs themselves ride along so the autosave can include every DIRTY background
@@ -2142,7 +2145,7 @@ export function StoreProvider({ children }) {
   const value = {
     project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
     sampleRequest, requestSampleProject, clearSampleRequest, // TASKS.csv #1120
-    projectIsEmpty: !hasWork, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
+    projectIsEmpty: !hasData, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
     desurveyMethod, setDesurveyMethod, // TASKS.csv #135
     setStructureCodeClasses, setStructureSymbolByType /* #3094 */, // #2266
     collars, setCollars,
