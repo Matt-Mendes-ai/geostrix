@@ -5098,7 +5098,7 @@
   "{codes} negative value(s) between {NO_DATA_SENTINEL_MAX} and 0. Assays can't be negative, so these are codes. What do they mean?": "{codes} قيمة سالبة بين {NO_DATA_SENTINEL_MAX} و0. التحاليل لا يمكن أن تكون سالبة، لذا هذه رموز. ماذا تعني؟",
   "{blanks} empty element cell(s) in rows that have other results. What does an empty cell mean in this file?": "{blanks} خلية عنصر فارغة في صفوف لها نتائج أخرى. ماذا تعني الخلية الفارغة في هذا الملف؟",
   "{sentinels} value(s) at or below {NO_DATA_SENTINEL_MAX} (e.g. -9999) will be treated as not assayed: they are no-data codes, not grades.": "{sentinels} قيمة عند {NO_DATA_SENTINEL_MAX} أو أقل (مثل ‎-9999) ستُعامل كغير محللة: إنها رموز انعدام بيانات، لا محتويات.",
-  "Already in this project in another unit: {v}. These values will be converted to the project's unit so earlier assays keep their meaning.": "موجود مسبقًا في هذا المشروع بوحدة أخرى: {v}. ستُحوّل هذه القيم إلى وحدة المشروع كي تحتفظ التحاليل السابقة بمعناها.",
+  "Already in this project in another unit: {v}. These values will be converted, so earlier assays keep their meaning.": "موجود مسبقًا في هذا المشروع بوحدة أخرى: {v}. ستُحوّل هذه القيم إلى وحدة المشروع كي تحتفظ التحاليل السابقة بمعناها.",
   "Style {symbol}": "نمط {symbol}",
   "Data range: {min} – {max} {unit}": "نطاق البيانات: {min} – {max} {unit}",
   "Data range: <{dl} ({n} below detection) – {max} {unit}": "مدى البيانات: <{dl} ({n} دون حد الكشف) – {max} {unit}",
@@ -16620,5 +16620,7 @@
   "Local grid tie ignored (points coincide): fix in Maps › Project CRS.": "تم تجاهل ربط الشبكة المحلية (النقاط متطابقة): صحّحه في الخرائط › نظام إحداثيات المشروع.",
   "No minus with N or E.": "لا إشارة سالب مع N أو E.",
   "{sheet}, cell {cell}: its text is missing from the workbook.": "{sheet}، الخلية {cell}: نصها غير موجود في المصنف.",
-  "{n} cell(s) not read (not a number): {list}.": "{n} خلية لم تُقرأ (ليست أرقامًا): {list}."
+  "{n} cell(s) not read (not a number): {list}.": "{n} خلية لم تُقرأ (ليست أرقامًا): {list}.",
+  "{list}: pick the unit, or untick.": "{list}: اختر الوحدة، أو ألغِ التحديد.",
+  "{list}: unit not read.": "{list}: وحدة لم تُقرأ."
 }

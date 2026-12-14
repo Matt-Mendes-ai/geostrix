@@ -13,8 +13,6 @@ export const ELEMENT_SYMBOLS = ["Ag","Al","As","Au","B","Ba","Be","Bi","Br","Ca"
 // report them in ppm, and Cr at 5-100 ppm (normal in felsic / intermediate volcanics) was read as 5-100 % (the #210
 // rule only switches to ppm above 100). Whole-rock Cr2O3 / MnO / P2O5 arrive as oxide headers (#403) and stay %.
 export const MAJOR_PCT = new Set(["Al","Ca","Fe","K","Mg","Na","S","Ti","Si"]);
-// TASKS.csv #718 — the unit was not in the header: it came from the element symbol alone (shown as "assumed")
-export const unitAssumed = (header) => !/ppm|ppb|gpt|g\/t|pct|%/i.test(String(header || "")) && !oxideOfHeader(header);
 
 // TASKS.csv #210 — real-world lab exports rarely use a bare element symbol as the header: a
 // method/instrument code commonly sits BETWEEN the element and its unit (e.g. pXRF exports like
@@ -113,9 +111,6 @@ export function fromOxideHeader(value, header) {
   const ox = oxideOfHeader(header);
   return ox ? value / ox.factor : value;
 }
-// TASKS.csv #718 — whole-rock oxides are wt% (was implied by Cr / Mn / P being on MAJOR_PCT); #2157 — unless the header says ppm / ppb
-// (Ta2O5_ppm: 85 ppm Ta2O5 was read as 85 % and stored as 696,150 ppm Ta). The unit an oxide column's values are in.
-export const oxideUnit = (header) => { const h = String(header).toLowerCase(); return h.includes("ppb") ? "ppb" : h.includes("ppm") ? "ppm" : "%"; };
 // TASKS.csv #2487 (review #2486, WA lithium) — a grade REPORTED AS its oxide: the element stays the symbol (Li), the unit carries the
 // basis ("% Li2O", "ppm Ta2O5") and the stored numbers are the oxide's, as the lab reports them. Every reader that converts through
 // convertUnit / valueIn gets the element when it asks for "%" / "ppm" / "ppb" (the diagrams, ratios, the oxide factor once), and the

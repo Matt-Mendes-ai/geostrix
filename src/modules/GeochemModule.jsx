@@ -52,7 +52,7 @@ import { isSurfaceSampleTable, surfaceXYColumns } from "../lib/viewer/importHelp
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3698 — g/t for a precious metal stored in ppm, in the X-Y axis lists
-import { notReadNote } from "../lib/assayCells.js"; // TASKS.csv #4678
+import { notReadNote, headerUnit } from "../lib/assayCells.js"; // TASKS.csv #4673, #4678
 import { assayFileSummary, removeAssayFile, removeAssayElement, carbonateShare, VOLCANIC_DIAGRAMS, LOI, isLoiHeader, readLoiCell, projectKeepsOxide, unitBasis, oxideAliases } from "../lib/geochem.js"; // oxideAliases: #2914; // LOI: #2734; // TASKS.csv #624; carbonateShare: #1392
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #624
 import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.csv #2627
@@ -611,7 +611,9 @@ export default function GeochemModule() {
       return;
     }
     const columns = parsed.flatMap((p) => p.columns).filter((c, i, a) => a.findIndex((x) => x.header === c.header) === i);
-    const elementCols = pickElementColumns(all.headers.filter((h) => h !== "sample_id" && h !== "certificate"), all.rows);
+    // #4673 — no dialog asks here, so a certificate column in a unit that is not read (oz/t) is left out and said
+    const picked = pickElementColumns(all.headers.filter((h) => h !== "sample_id" && h !== "certificate"), all.rows), elementCols = picked.filter((e) => !headerUnit(e.header)?.unknown);
+    if (picked.length > elementCols.length) setNotices((p) => [...p, errorNotice(tr("{list}: unit not read.", { list: picked.filter((e) => !elementCols.includes(e)).map((e) => e.header).join(", ") }))]);
     // value check + what the certificates could add
     let mismatchCount = 0, fillable = 0; const mismatchExamples = [], fillElements = new Set();
     for (const { cert, assay } of join.matched) {

@@ -1,9 +1,14 @@
 import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #601; #3159: from qaqcCore (#1345), so geochem.js no longer pulls all of qaqc.js into startup
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
-import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, oxideUnit, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
+import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
-import { splitAssay } from "./assayCells.js"; // TASKS.csv #4678
+import { splitAssay, headerUnit } from "./assayCells.js"; // TASKS.csv #4673, #4678
+// TASKS.csv #718 — the unit was not in the header: it came from the element symbol alone (shown as "assumed")
+export const unitAssumed = (header) => !headerUnit(header) && !oxideOfHeader(header);
+// TASKS.csv #718 — whole-rock oxides are wt% (was implied by Cr / Mn / P being on MAJOR_PCT); #2157 — unless the header says ppm / ppb
+// (Ta2O5_ppm: 85 ppm Ta2O5 was read as 85 % and stored as 696,150 ppm Ta). The unit an oxide column's values are in.
+export const oxideUnit = (header) => headerUnit(header)?.unit || "%";
 // ============================================================
 // Geochemistry: element handling + diagram projections
 // ============================================================
@@ -52,15 +57,9 @@ const fromElementPpm = (ppm, unit) => {
   const b = unitBasis(unit); const p = ppm * b.factor; return b.base === "%" ? p / 10000 : b.base === "ppb" ? p * 1000 : p;
 };
 export function inferUnit(header, symbol) {
-  const h = String(header).toLowerCase();
-  if (oxideOfHeader(header)) return oxideUnit(header);
-  if (h.includes("ppb")) return "ppb";
-  // TASKS.csv #210 — "gpt" (grams per tonne) is the standard unit lab reports use for Au/Ag/Pt/Pd
-  // grades and is numerically identical to ppm for a solid (g/tonne = mg/kg = ppm), so it belongs in
-  // the same bucket as ppm here — this only affects which unit shows up in the display dropdown and
-  // valueIn()'s unit-conversion bucketing, not the raw stored value.
-  if (h.includes("ppm") || h.includes("gpt") || h.includes("g/t")) return "ppm";
-  if (h.includes("pct") || h.includes("%") || /percent|(^|[\s_-]|[a-z])pc$|wt_?pc/.test(h)) return "%"; // percent / pc / wt_pc: #2157
+  const stated = headerUnit(header)?.unit; // #4673
+  if (stated) return stated;
+  if (oxideOfHeader(header)) return "%";
   if (symbol === "Au") return "ppm";
   return MAJOR_PCT.has(symbol) ? "%" : "ppm";
 }
@@ -80,7 +79,7 @@ export function inferUnit(header, symbol) {
 // of 100 g/t rarer still); rows sampled evenly, at most 20,000. -> { median, max } when the values read as ppb, else null
 const PPB_METALS = new Set(["Au", "Pt", "Pd"]);
 export function preciousReadsPpb(symbol, header, rows, max) {
-  if (!PPB_METALS.has(symbol) || /ppm|ppb|gpt|g\/t|pct|%|oz/i.test(String(header)) || !(max > 100) || !rows?.length) return null;
+  if (!PPB_METALS.has(symbol) || headerUnit(header) || !(max > 100) || !rows?.length) return null;
   const step = Math.max(1, Math.floor(rows.length / 20000)), v = [];
   for (let i = 0; i < rows.length; i += step) { const x = parseAssayValue(rows[i][header]); if (x != null && Number.isFinite(x) && x > 0) v.push(x); }
   if (!v.length) return null;
@@ -132,11 +131,13 @@ export function pickElementColumns(headers, rows, stats = null) {
   });
   const out = [];
   bySym.forEach((cands, symbol) => {
-    const sorted = [...cands].sort((a, b) => Number(a.repeat) - Number(b.repeat) || (symbol === LOI ? a.rank - b.rank : 0) || b.n - a.n || Number(b.exact) - Number(a.exact) || a.order - b.order); // repeat: #2157; rank: #2734
+    // #4673 — a column in a unit that is not read (Au_oz/t) is not chosen over one that is, nor joined to it or used for its over-limit samples
+    const unread = (c) => !!headerUnit(c.header)?.unknown;
+    const sorted = [...cands].sort((a, b) => Number(unread(a)) - Number(unread(b)) || Number(a.repeat) - Number(b.repeat) || (symbol === LOI ? a.rank - b.rank : 0) || b.n - a.n || Number(b.exact) - Number(a.exact) || a.order - b.order); // repeat: #2157; rank: #2734
     const main = sorted[0];
     const el = cands[0].partialOf || symbol; // #3242 — a partial digest's units are its element's
     let unit = symbol === LOI ? "%" : inferUnit(main.header, el); // #2734 — LOI is a weight per cent
-    const unitInHeader = /ppm|ppb|gpt|g\/t|pct|%/i.test(main.header);
+    const unitInHeader = !!headerUnit(main.header);
     // TASKS.csv #2490 (review #2486, WA lithium) — not for an oxide column: Fe2O3 / SiO2 in per cent with one impossible value over 100 were
     // relabelled ppm; that value is flagged by the dialog instead (oxidesOver100)
     if (unit === "%" && !unitInHeader && main.max > 100 && !oxideOfHeader(main.header)) unit = "ppm";
@@ -145,7 +146,7 @@ export function pickElementColumns(headers, rows, stats = null) {
     let overLimit = null;
     if (main.n && Number.isFinite(main.max)) {
       for (const c of sorted.slice(1)) {
-        if (!c.n) continue;
+        if (!c.n || unread(c)) continue;
         let atCap = 0;
         for (const r of rows) { const og = parseAssayValue(r[c.header]); if (og == null) continue; if (parseAssayValue(r[main.header]) === main.max) atCap++; }
         if (atCap / c.n >= 0.9) { overLimit = { header: c.header, unit: inferUnit(c.header, el), limit: main.max, n: c.n }; break; }
@@ -154,7 +155,7 @@ export function pickElementColumns(headers, rows, stats = null) {
     // TASKS.csv #2328 (review #2325, WA uranium) — the other method columns of the element (U_100, U_101, U, U_103 beside U_102): each sample
     // was analysed by one method set, so they hardly overlap; read from the fullest only, U kept 5,060 of 9,746 values. Their counts and how
     // many rows carry two or more of them; joined by default when at most 5 % of the rows with a value carry several (first value wins).
-    const methodCols = symbol === LOI ? [] /* #2734 — LOI371 / LOI650 / LOI1000 are other measurements, not methods of one */ : sorted.slice(1).filter((c) => c.n > 0 && !c.repeat && (!overLimit || c.header !== overLimit.header)).map((c) => ({ header: c.header, n: c.n, unit: inferUnit(c.header, symbol), max: c.max }))
+    const methodCols = symbol === LOI ? [] /* #2734 — LOI371 / LOI650 / LOI1000 are other measurements, not methods of one */ : sorted.slice(1).filter((c) => c.n > 0 && !c.repeat && !unread(c) && (!overLimit || c.header !== overLimit.header)).map((c) => ({ header: c.header, n: c.n, unit: inferUnit(c.header, symbol), max: c.max }))
       // TASKS.csv #3213 — a method column whose values are a thousandfold from the main column's, read in the same unit (partial copper in true per cent
       // beside a _pct column holding ppm): said, and never joined by default
       .map((c) => { const a = convertUnit(c.max, c.unit, unit), b = main.max; return Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 && Math.max(a / b, b / a) >= 1000 ? { ...c, rangeClash: true } : c; });

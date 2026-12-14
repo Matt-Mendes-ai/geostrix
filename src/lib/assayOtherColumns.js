@@ -3,7 +3,8 @@
 // neither offered nor read, and the one line that said so came after the import. Now the dialog offers every numeric column it did not read as an assay of
 // its own, named and given a unit from its header as typed, kept AS SUPPLIED (the lab's or the company's number, never recalculated) and treated everywhere
 // as an ordinary numeric assay. Pure.
-import { isElementColumn, isLoiHeader } from "./geochem.js"; // as assayExtraFields.js (the column helpers)
+import { isElementColumn, isLoiHeader } from "./geochem.js";
+import { headerUnit } from "./assayCells.js"; // TASKS.csv #4673 // as assayExtraFields.js (the column helpers)
 import { isTextColumn } from "./assayExtraFields.js";
 
 // a column whose name says what it is (geometry, ids, dates, flags) is not a grade
@@ -23,7 +24,8 @@ export function nameAndUnit(header) {
   const unit = tok === "ppb" ? "ppb" : tok === "ppm" ? "ppm" : /^(pct|pc|percent|%|wt%|wt_?pct)$/.test(tok) ? "%" : /^(gpt|g\/t|g_t)$/.test(tok) ? "ppm" : null;
   let name = (m ? h.slice(0, m.index) : h).replace(/[\s_-]+$/, "").replace(/[^\p{L}\p{N} _.+-]/gu, "").trim();
   if (!name) name = h.replace(/[^\p{L}\p{N} _.+-]/gu, "").trim() || h;
-  return { name, unit: unit || "ppm", unitLabel: /^(gpt|g\/t|g_t)$/.test(tok) ? "g/t" : null, assumed: !unit };
+  const stated = headerUnit(h)?.unit; // #4673 — 'TREO_ug/kg' is ppb
+  return { name, unit: stated || unit || "ppm", unitLabel: /^(gpt|g\/t|g_t)$/.test(tok) ? "g/t" : null, assumed: !stated && !unit };
 }
 
 // the file's numeric columns the import did not read -> [{ header, name, unit, unitLabel, assumed, kind, filled }], equivalents and totals first, then file order.

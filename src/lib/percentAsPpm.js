@@ -3,6 +3,7 @@
 // total or a typo; most of them cannot), so the dialog says so while the unit menu is in reach, and offers ppm. Nothing is converted until the
 // user chooses. Real per-cent columns (Fe, S: medians of a few %) are never flagged. Loaded with the assay dialog only.
 import { parseAssayValue, oxideOfHeader, LOI } from "./geochem.js";
+import { headerUnit } from "./assayCells.js"; // TASKS.csv #4673
 
 // rows: the file's rows; elements: the dialog's ticked elements ({ symbol, header, unit, unitChosen }). Rows sampled evenly, at most 20,000.
 // -> [{ symbol, header, median, max, n }] for each element read in % (not chosen by the user, not an oxide, not LOI) whose median is over 100
@@ -12,7 +13,7 @@ export function percentColumnsReadingPpm(rows, elements, { cap = 20000 } = {}) {
   if (!n) return out;
   const step = Math.max(1, Math.floor(n / cap));
   for (const e of elements || []) {
-    if (e.unit !== "%" || e.unitChosen || e.symbol === LOI || oxideOfHeader(e.header)) continue;
+    if (e.unit !== "%" || e.unitChosen || e.symbol === LOI || oxideOfHeader(e.header) || headerUnit(e.header)?.unknown) continue; // unread unit: #4673
     const v = [];
     let max = -Infinity;
     for (let i = 0; i < n; i += step) { const x = parseAssayValue(rows[i]?.[e.header]); if (x != null && Number.isFinite(x) && x > 0) { v.push(x); if (x > max) max = x; } }
@@ -37,7 +38,7 @@ export function ppmColumnsReadingPpb(rows, elements, { cap = 20000 } = {}) {
   const step = Math.max(1, Math.floor(n / cap));
   for (const e of elements || []) {
     const crust = UPPER_CRUST_PPM[e.symbol];
-    if (!crust || e.unit !== "ppm" || e.unitChosen || oxideOfHeader(e.header)) continue;
+    if (!crust || e.unit !== "ppm" || e.unitChosen || oxideOfHeader(e.header) || headerUnit(e.header)?.unknown) continue;
     const v = [];
     for (let i = 0; i < n; i += step) { const x = parseAssayValue(rows[i]?.[e.header]); if (x != null && Number.isFinite(x) && x > 0) v.push(x); }
     if (v.length < 3) continue;
