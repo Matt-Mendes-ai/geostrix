@@ -502,7 +502,7 @@ export function segmentHits(q, a, b) {
  * @param q         mesh query object (buildMeshQuery)
  * @param trace     [{md, x, y, z}, ...] — a desurveyed hole polyline, in the SAME coordinate frame as
  *                  the mesh
- * @param opts.fromMd / opts.toMd  optional MD window (defaults to the whole trace)
+ * @param opts.fromMd / opts.toMd  optional MD window (defaults to the whole trace; cut to the trace, #4638)
  * @returns {{intervals:[{from,to,length,inside}], insideLength:number, totalLength:number,
  *           crossings:[{md, point}]}}
  *
@@ -515,8 +515,11 @@ export function segmentHits(q, a, b) {
 export function intervalsInsideMesh(q, trace, opts = {}) {
   const empty = { intervals: [], insideLength: 0, totalLength: 0, crossings: [] };
   if (!q || !q.root || !trace || trace.length < 2) return empty;
-  const fromMd = opts.fromMd != null ? opts.fromMd : trace[0].md;
-  const toMd = opts.toMd != null ? opts.toMd : trace[trace.length - 1].md;
+  // TASKS.csv #4638 (audit of 5dd0fc2, GS-18) — the window is cut to the trace's depths: past the trace the samples were clamped to its
+  // end but the whole window was counted (1-2 m asked of a 0-0.5 m trace inside a solid said 1 m inside). No overlap: nothing counted.
+  const first = trace[0].md, last = trace[trace.length - 1].md;
+  const fromMd = opts.fromMd != null ? Math.max(opts.fromMd, first) : first;
+  const toMd = opts.toMd != null ? Math.min(opts.toMd, last) : last;
   if (!(toMd > fromMd)) return empty;
 
   // Crossing MDs, plus the window ends.
