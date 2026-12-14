@@ -102,6 +102,14 @@ export function defaultCutoffs({ median, q3, p90 } = {}) {
   return [...new Set([median, q3, p90].filter((v) => Number.isFinite(v) && v > 0).map((v) => +v.toPrecision(2)))].sort((a, b) => a - b);
 }
 
+// TASKS.csv #4928 — a number for a CSV cell: four decimals, except where that would lose a value under 1 (0.00001 % was written 0.0000);
+// those keep six significant figures
+export function csvNumber(v, d = 4) {
+  if (v == null || !Number.isFinite(v)) return "";
+  const s = v.toFixed(d);
+  return Math.abs(v) >= 1 || v === 0 || Number(s) === v ? s : String(+v.toPrecision(6));
+}
+
 // TASKS.csv #3069 — the Grade stats CSV: the per-domain rows (objects, gradeStatsRows), then a blank line and the Above cut-off table
 // (all domains together) as a second section with its own header. rows: aboveCutoffRows output; unit / alsoUnits: the stored units.
 // Without cut-off rows the per-domain rows are returned unchanged (one plain table, as before).
@@ -112,12 +120,11 @@ export function gradeStatsCsvRows(domainRows, cutRows, { unit, alsoUnits = {}, l
   for (const r of domainRows) for (const k of Object.keys(r)) if (!fields.includes(k)) fields.push(k);
   const syms = Object.keys(cutRows[0].also || {});
   const covers = (s) => lengths && cutRows[0].alsoLength?.[s] != null; // #4916 — the metres each second element was assayed over
-  const fx = (v, d = 4) => (v == null || !Number.isFinite(v) ? "" : v.toFixed(d));
   return [
     fields, ...domainRows.map((r) => fields.map((k) => r[k] ?? "")),
     [],
     ["Above cut-off (all domains together)"],
     [`cutoff_${u(unit)}`, "n", "pct_samples", ...(lengths ? ["metres", "pct_metres"] : []), `mean_${u(unit)}`, "pct_metal", ...syms.flatMap((s) => [`mean_${s}_${u(alsoUnits[s])}`, ...(covers(s) ? [`metres_${s}`] : [])]), "basis"],
-    ...cutRows.map((r) => [r.cutoff, r.n, fx(r.pctN, 2), ...(lengths ? [fx(r.length, 2), fx(r.pctLength, 2)] : []), fx(r.mean), fx(r.pctMetal, 2), ...syms.flatMap((s) => [fx(r.also[s]), ...(covers(s) ? [fx(r.alsoLength[s], 2)] : [])]), weighted ? "length-weighted (assay interval length)" : "unweighted arithmetic"]),
+    ...cutRows.map((r) => [r.cutoff, r.n, csvNumber(r.pctN, 2), ...(lengths ? [csvNumber(r.length, 2), csvNumber(r.pctLength, 2)] : []), csvNumber(r.mean), csvNumber(r.pctMetal, 2), ...syms.flatMap((s) => [csvNumber(r.also[s]), ...(covers(s) ? [csvNumber(r.alsoLength[s], 2)] : [])]), weighted ? "length-weighted (assay interval length)" : "unweighted arithmetic"]),
   ];
 }
