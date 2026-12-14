@@ -26,13 +26,20 @@ export function pxToWorld(im, px, py) {
   const u = px / f.W, v = py / f.H;
   return { x: f.tl[0] + u * (f.tr[0] - f.tl[0]) + v * (f.bl[0] - f.tl[0]), y: f.tl[1] + u * (f.tr[1] - f.tl[1]) + v * (f.bl[1] - f.tl[1]), z: f.tl[2] + u * (f.tr[2] - f.tl[2]) + v * (f.bl[2] - f.tl[2]) };
 }
-// the picture pixel at a world position on the image's plane (x, y along the line, z the height): the way back, for drawing the terrain over the picture
+// the picture pixel at a world position on the image's plane (x, y along the line, z the height): the way back, for drawing the terrain over the picture.
+// TASKS.csv #4732 (Codex audit 13, GS-104) — the exact inverse of pxToWorld in (distance along the top edge, height): u and v from both edges. It
+// took u from the top edge and v from the heights alone, so a picture whose left edge leans (BL not under TL) came back off: (500, 500) -> (600, 510).
+// A frame whose edges are parallel (no area) has no inverse: null.
 export function worldToPx(im, x, y, z) {
   const f = imageFrame(im);
   if (!f) return null;
-  const u = ((x - f.tl[0]) * f.ux + (y - f.tl[1]) * f.uy) / f.hLen; // along the picture's top edge
-  const dz = f.zBL - f.zTL, v = Math.abs(dz) > 1e-9 ? (z - f.zTL - u * (f.zTR - f.zTL)) / dz : NaN;
-  return { px: u * f.W, py: v * f.H };
+  const along = (px, py) => (px - f.tl[0]) * f.ux + (py - f.tl[1]) * f.uy;
+  const as = f.hLen, az = f.zTR - f.zTL, bs = along(f.bl[0], f.bl[1]), bz = f.zBL - f.zTL; // TR - TL and BL - TL in (along, height)
+  const det = as * bz - az * bs;
+  if (!(Math.abs(det) > 1e-9 * Math.max(1, as * as, bs * bs + bz * bz))) return null;
+  const s = along(x, y), h = z - f.zTL;
+  const u = (s * bz - h * bs) / det, v = (as * h - az * s) / det;
+  return { px: u * f.W + 0, py: v * f.H + 0 }; // + 0: no -0 at the edges
 }
 
 // the picture's own vertical exaggeration: its vertical pixels per metre over its horizontal ones (a section drawn at 2 : 1 reads 2). The 3D View places it in metres, so this is only stated.
