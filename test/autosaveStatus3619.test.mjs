@@ -9,7 +9,8 @@ const loc = (lang) => JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}
 test("the store announces each autosave (and the clearing of it) and the status bar shows the time", () => {
   const s = read("../src/lib/store.jsx");
   assert.match(read("../src/lib/autosaveSend.js"), /if \(r\?\.ok\) \{ sentRef\.current = new Map\(parts\); say\(\{ at: Date\.now\(\) \}\); return; \}/); // #476: the send step, loaded on use
-  assert.match(s, /autosaveClear\(\); lastAutosaveSigRef\.current = null; autosaveSentRef\.current = new Map\(\); try \{ window\.dispatchEvent\(new CustomEvent\("geostrix:autosaved", \{ detail: \{ at: null \} \}\)\)/);
+  assert.match(s, /autosaveClear\(\); lastAutosaveSigRef\.current = null; autosaveSentRef\.current = new Map\(\); sayAutosave\(\{ at: null \}\)/);
+  assert.match(s, /const sayAutosave = \(detail\) => \{ try \{ window\.dispatchEvent\(new CustomEvent\("geostrix:autosaved", \{ detail \}\)\)/);
   const a = read("../src/App.jsx");
   assert.match(a, /const h = \(e\) => \{ setAutosaveError\(e\.detail\?\.failed \? e\.detail\.error \|\| "" : null\); setAutosavedAt\(e\.detail && "at" in e\.detail \? e\.detail\.at : Date\.now\(\)\); \};/);
   assert.match(a, /\{autosavedAt && <span title=\{tr\("Save the project to keep it: the work was copied for recovery at \{time\}/); // #3899: shorter, the action first

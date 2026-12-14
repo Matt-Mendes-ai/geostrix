@@ -16623,5 +16623,6 @@
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "هذا من إصدار أحدث من GeoStrix: الحفظ هنا يحذف نهائيًا ما أضافه. هل تريد الحفظ على أي حال؟",
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "احفظ باسم آخر للإبقاء على الأصل. صيغة خاطئة، تُرك فارغًا: {list}.",
   "{file} is open in another tab: not saved.": "{file} مفتوح في تبويب آخر: لم يُحفظ.",
-  "No backup of {file}, so not saved. Save As?\n\n{error}": "لا توجد نسخة احتياطية من {file}، لذلك لم يُحفظ. حفظ باسم؟\n\n{error}"
+  "No backup of {file}, so not saved. Save As?\n\n{error}": "لا توجد نسخة احتياطية من {file}، لذلك لم يُحفظ. حفظ باسم؟\n\n{error}",
+  "Recovery copy kept, not read: autosave off until restart. {error}": "نسخة الاسترداد محفوظة ولم تُقرأ: الحفظ التلقائي متوقف حتى إعادة التشغيل. {error}"
 }

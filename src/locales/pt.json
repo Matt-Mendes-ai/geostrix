@@ -16623,5 +16623,6 @@
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Isto vem de um GeoStrix mais novo: salvar aqui apaga para sempre o que ele acrescentou. Salvar mesmo assim?",
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Salve com outro nome para manter o original. Formato errado, ficou vazio: {list}.",
   "{file} is open in another tab: not saved.": "{file} está aberto em outra aba: não foi salvo.",
-  "No backup of {file}, so not saved. Save As?\n\n{error}": "Sem backup de {file}, então não foi salvo. Salvar como?\n\n{error}"
+  "No backup of {file}, so not saved. Save As?\n\n{error}": "Sem backup de {file}, então não foi salvo. Salvar como?\n\n{error}",
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Cópia de recuperação mantida, não lida: salvamento automático desligado até reiniciar. {error}"
 }

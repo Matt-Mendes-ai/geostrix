@@ -3,6 +3,7 @@
 import { AUTOSAVE_KEY } from "./desktop.js";
 import { FIELDS, fieldShapeOk, expandPayloadSliced } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
+import { t as tr } from "./i18n.js";
 
 // The two desktop calls only the reading needs (desktop.js has the others), each with its browser fallback.
 // TASKS.csv #475 / #4645 — opts.keep: a copy goes aside and the autosave stays where it is
@@ -35,13 +36,15 @@ export function recoveryDamage(data) {
   return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
 }
 
-// -> null (nothing to offer) | { unreadable } (moved aside, at that path) | { data, projectName, otherTabs, ... } (to offer: `data` is set)
+// -> null (no copy) | { unread } (there is one, or may be: it could not be read or moved aside, and is left as it is) |
+// { unreadable } (moved aside, at that path) | { data, projectName, otherTabs, ... } (to offer: `data` is set)
 export async function readRecovery(checkProjectFile) {
+  const unread = (error) => ({ unread: tr("Recovery copy kept, not read: autosave off until restart. {error}", { error }) });
   // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
-  const aside = async () => { const q = await autosaveQuarantine(); return q.ok ? { unreadable: q.unreadable } : null; };
+  const aside = async () => { const q = await autosaveQuarantine(); return q.ok ? { unreadable: q.unreadable } : q.error ? unread(q.error) : null; };
   const res = await autosaveRead();
   if (res.unreadable) return { unreadable: res.unreadable }; // #341 — kept aside, say so
-  if (!res.ok) return null;
+  if (!res.ok) return res.error ? unread(res.error) : null; // no error: there is no copy
   try {
     let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here (not also in the main process)
     const chk = checkProjectFile(data);
@@ -50,7 +53,9 @@ export async function readRecovery(checkProjectFile) {
     // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
     const checked = recoveryDamage(data);
     data = checked.data;
-    const kept = checked.damaged.length ? (await autosaveQuarantine({ keep: true })).unreadable || null : null;
+    const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true }) : null;
+    if (keep?.error) return unread(keep.error); // no copy of it as it is: nothing may be restored over it yet
+    const kept = keep?.unreadable || null;
     const bgNames = (data.backgroundTabs || []).map((t) => t.name);
     // TASKS.csv #686 — say when the copy was written by a NEWER GeoStrix (the banner shows it, and restore marks the tabs so Save
     // asks first, as opening a newer file does).

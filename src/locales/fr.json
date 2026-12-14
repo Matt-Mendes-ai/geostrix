@@ -16623,5 +16623,6 @@
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Ceci vient d’un GeoStrix plus récent : enregistrer ici efface définitivement ses ajouts. Enregistrer quand même ?",
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Enregistrez sous un autre nom pour garder l’original. Forme incorrecte, laissé vide : {list}.",
   "{file} is open in another tab: not saved.": "{file} est ouvert dans un autre onglet : non enregistré.",
-  "No backup of {file}, so not saved. Save As?\n\n{error}": "Pas de copie de sauvegarde de {file} : non enregistré. Enregistrer sous ?\n\n{error}"
+  "No backup of {file}, so not saved. Save As?\n\n{error}": "Pas de copie de sauvegarde de {file} : non enregistré. Enregistrer sous ?\n\n{error}",
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Copie de récupération conservée, non lue : enregistrement automatique désactivé jusqu'au redémarrage. {error}"
 }

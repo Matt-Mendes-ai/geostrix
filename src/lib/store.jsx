@@ -164,6 +164,9 @@ function fileNameToProjectName(fileName) {
   return fileName.replace(/\.(geostrix\.json|geox\.json|json)$/i, "");
 }
 
+// the status bar's autosave line (App listens)
+const sayAutosave = (detail) => { try { window.dispatchEvent(new CustomEvent("geostrix:autosaved", { detail })); } catch { /* no window */ } };
+
 export function StoreProvider({ children }) {
   const [project, setProject] = useState({ name: "Untitled project", epsg: 3156, crsSet: false }); // 3156 = NAD83 UTM 9N, a placeholder until crsSet (#615)
   // TASKS.csv #462 — baseline for the "saved but not undo-tracked" dirty watcher (see it near the undo
@@ -1726,7 +1729,7 @@ export function StoreProvider({ children }) {
       const activeWorth = snap.hasWork && activeDirty;
       if (!activeWorth && !background.length) {
         // Nothing unsaved anywhere: a leftover recovery file would only offer already-saved work later.
-        if (lastAutosaveSigRef.current) { autosaveClear(); lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); try { window.dispatchEvent(new CustomEvent("geostrix:autosaved", { detail: { at: null } })); } catch { /* no window */ } } // #3619 — nothing unsaved: the line goes
+        if (lastAutosaveSigRef.current) { autosaveClear(); lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); sayAutosave({ at: null }); } // #3619 — nothing unsaved: the line goes
         return;
       }
       const { hasWork: _drop, ...payload } = snap;
@@ -1760,8 +1763,9 @@ export function StoreProvider({ children }) {
   // user choose restore vs. discard rather than silently overwriting whatever's already open.
   const checkAutosave = useCallback(async () => {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
-    let found; // lib/recoveryRead.js, loaded on use (#476). Should it not load, the hold stays: a copy that was not read is not written over
-    try { found = await (await saveLazy()).readRecovery(checkProjectFile); } catch (_) { return null; }
+    let found; // lib/recoveryRead.js, loaded on use (#476). A copy that was not read is not written over: the hold stays, and it is said
+    try { found = await (await saveLazy()).readRecovery(checkProjectFile); } catch (err) { found = { unread: err.message }; }
+    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); return null; }
     if (found?.data) heldAutosaveRef.current = found.data; // #465
     else autosaveHoldRef.current = false;
     return found;
