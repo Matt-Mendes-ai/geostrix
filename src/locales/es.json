@@ -16613,5 +16613,6 @@
   "needs {str}": "necesita {str}",
   "The control points coincide in the CRS.": "Los puntos de control coinciden en el SRC.",
   "The saved tie is not used: every point lands in one place.": "El amarre guardado no se usa: todos los puntos caen en un solo lugar.",
-  "The local grid's tie is not used: every point lands in one place. Fix it in Maps › Project CRS.": "El amarre de la grilla local no se usa: todos los puntos caen en un solo lugar. Corríjalo en Mapas › SRC del proyecto."
+  "The local grid's tie is not used: every point lands in one place. Fix it in Maps › Project CRS.": "El amarre de la grilla local no se usa: todos los puntos caen en un solo lugar. Corríjalo en Mapas › SRC del proyecto.",
+  "A minus sign cannot go with N or E.": "Un signo menos no puede ir con N o E."
 }

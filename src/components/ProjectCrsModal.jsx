@@ -10,7 +10,7 @@ import CrsPicker from "./CrsPicker.jsx";
 import { useStore } from "../lib/store.jsx";
 import { crsName, datumNote, loadEpsgRegistry, onEpsgRegistry, crsAreaOf, getProj4DefSync } from "../lib/reproject.js"; // crsAreaOf: #3339
 import { crsMapArea, inCrsArea, areaText } from "../lib/crsMapArea.js"; // TASKS.csv #3339
-import { crsCandidatesAt, crsCandidatesByLanding, localCrsAt, parseLatLon, collarCentreLonLat, formatLonLat, collarSpread, lonDelta } from "../lib/projectCrs.js"; // collarSpread: #2181; ByLanding: #2892; lonDelta: #4635
+import { crsCandidatesAt, crsCandidatesByLanding, localCrsAt, parseLatLon, latLonProblem, collarCentreLonLat, formatLonLat, collarSpread, lonDelta } from "../lib/projectCrs.js"; // collarSpread: #2181; ByLanding: #2892; lonDelta: #4635; latLonProblem: #4637
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { smallGridCoordinates } from "../lib/crsFromColumns.js"; // TASKS.csv #2180 — a local grid pre-selected by the magnitude check
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
@@ -103,7 +103,7 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       <div>
         <div style={label}>{tr("Where is the project? (latitude, longitude — roughly is enough)")}</div>
         <input value={where} onChange={(e) => setWhere(e.target.value)} placeholder={tr("e.g. 12.5, -45.5 or 12.5 N 45.5 W")} /* TASKS.csv #3076 — one point both ways (it was a place in BC, then another in Brazil) */ aria-label={tr("Project latitude and longitude")} style={inp} />
-        {where && !at && <div style={{ ...note, marginTop: 4 }}>{tr("Type latitude then longitude in decimal degrees (south and west negative, or add S / W).")}</div>}
+        {where && !at && <div style={{ ...note, marginTop: 4 }}>{latLonProblem(where) === "sign" ? tr("A minus sign cannot go with N or E.") : tr("Type latitude then longitude in decimal degrees (south and west negative, or add S / W).")}</div>}
         {candidates.length > 0 && (
           <div role="listbox" aria-label={tr("Suggested CRSs")} style={{ ...listBox, marginTop: 6, maxHeight: undefined }}>
             {candidates.slice(0, 8).map((c, i) => option(c, hasCollars ? (c.km == null ? tr("— the collars do not fit this CRS") : tr("— your collars land {km} km from here", { km: c.km.toLocaleString() })) : i === 0 ? tr("— most used here") : null))}{/* the landing: #2892 */}

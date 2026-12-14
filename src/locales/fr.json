@@ -16613,5 +16613,6 @@
   "needs {str}": "il faut aussi {str}",
   "The control points coincide in the CRS.": "Les points de contrôle coïncident dans le SCR.",
   "The saved tie is not used: every point lands in one place.": "Le rattachement enregistré n'est pas utilisé : tous les points tombent au même endroit.",
-  "The local grid's tie is not used: every point lands in one place. Fix it in Maps › Project CRS.": "Le rattachement de la grille locale n'est pas utilisé : tous les points tombent au même endroit. Corrigez-le dans Cartes › SCR du projet."
+  "The local grid's tie is not used: every point lands in one place. Fix it in Maps › Project CRS.": "Le rattachement de la grille locale n'est pas utilisé : tous les points tombent au même endroit. Corrigez-le dans Cartes › SCR du projet.",
+  "A minus sign cannot go with N or E.": "Un signe moins ne peut pas aller avec N ou E."
 }

@@ -175,10 +175,16 @@ export function offsetFrom(a, b) {
 export const formatLonLat = ({ lon, lat }) => `${Math.abs(lat).toFixed(3)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(3)}° ${lon >= 0 ? "E" : "W"}`;
 
 // "52.2, -121.3", "52.2 N 121.3 W", "-23.5 -46.6" -> { lat, lon } (lat first, as people say it), or null.
+const latLonMatch = (text) => /^(-?\d+(?:[.,]\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:[.,]\d+)?)\s*°?\s*([EW])?$/.exec(String(text || "").trim().toUpperCase());
+// TASKS.csv #4637 (audit GS-17) — a minus sign with N or E contradicts itself ("-12 N -34 E" was read as 12 S 34 W): "sign", else null.
+// A matching minus ("-12 S") stays allowed, as before.
+export function latLonProblem(text) {
+  const m = latLonMatch(text);
+  return m && ((m[2] === "N" && m[1].startsWith("-")) || (m[4] === "E" && m[3].startsWith("-"))) ? "sign" : null;
+}
 export function parseLatLon(text) {
-  const s = String(text || "").trim().toUpperCase();
-  const m = /^(-?\d+(?:[.,]\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:[.,]\d+)?)\s*°?\s*([EW])?$/.exec(s);
-  if (!m) return null;
+  const m = latLonMatch(text);
+  if (!m || latLonProblem(text)) return null; // latLonProblem: #4637
   let lat = Number(m[1].replace(",", ".")), lon = Number(m[3].replace(",", "."));
   if (m[2] === "S") lat = -Math.abs(lat);
   if (m[4] === "W") lon = -Math.abs(lon);
