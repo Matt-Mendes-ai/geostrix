@@ -1710,7 +1710,6 @@
   "Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.": "Não é possível reprojetar de EPSG:{fromEpsg} para EPSG:{toEpsg} — um dos dois não é um SRC que o GeoStrix consiga construir.",
   "Layout pages: refresh each map viewport and north arrow (their pictures and grid-north angle were captured in the old CRS).": "Páginas da prancha: atualize cada vista de mapa e seta norte (as imagens e o ângulo do norte de grade foram capturados no SRC anterior).",
   "Structural trends were not turned (no collars to tell where grid north changes); check their dip azimuths.": "As tendências estruturais não foram giradas (não há bocas de furo para saber onde o norte de grade muda); verifique os azimutes de mergulho.",
-  "Azimuths and dip directions were turned by up to {maxRot}° so they still point the same way on the ground (grid north differs between the two CRSs).": "Os azimutes e direções de mergulho foram girados até {maxRot}° para continuarem apontando igual no terreno (o norte de grade difere entre os dois SRC).",
   " × {bands} bands": " × {bands} bandas",
   "Not a readable GeoTIFF ({message}).": "Não é um GeoTIFF legível ({message}).",
   "\"{name}\" is not a TIFF, .gxf or .grd: a table goes to Geochem (surface samples) or StrixViewer (collars and logs).": "\"{name}\" não é um TIFF, .gxf ou .grd: uma tabela vai para Geoquímica (amostras de superfície) ou para o StrixViewer (bocas de furo e perfis).",
@@ -16637,5 +16636,7 @@
   "Save under another name to keep the original. Wrong form, left empty: {list}.": "Salve com outro nome para manter o original. Formato errado, ficou vazio: {list}.",
   "{file} is open in another tab: not saved.": "{file} está aberto em outra aba: não foi salvo.",
   "No backup of {file}, so not saved. Save As?\n\n{error}": "Sem backup de {file}, então não foi salvo. Salvar como?\n\n{error}",
-  "Recovery copy kept, not read: autosave off until restart. {error}": "Cópia de recuperação mantida, não lida: salvamento automático desligado até reiniciar. {error}"
+  "Recovery copy kept, not read: autosave off until restart. {error}": "Cópia de recuperação mantida, não lida: salvamento automático desligado até reiniciar. {error}",
+  "Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.": "Os azimutes e direções de mergulho foram girados até {maxRot}° para continuarem apontando igual no terreno (o norte de grade difere entre os dois SRC).",
+  "Design line {name}: up to {m} m off its ground position.": "Linha de projeto {name}: até {m} m da sua posição no terreno."
 }

@@ -22,6 +22,8 @@ import { fillNoData } from "./demFill.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
+import { moveDesigns } from "./reprojectDesign.js"; // TASKS.csv #4688
+
 const DEG = 180 / Math.PI;
 const fin = Number.isFinite;
 
@@ -201,6 +203,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     count("surfaces", f.generatedSurfaces.length);
   }
 
+  // ---- design linework (reprojectDesign.js: #4688) ----
+  const d = moveDesigns(live, T);
+  Object.assign(f, d.fields);
+  for (const [k, n] of d.counts) count(k, n);
+  if (d.worst.off > 0.5) notes.push(tr("Design line {name}: up to {m} m off its ground position.", { name: d.worst.name, m: d.worst.off.toFixed(1) }));
+
   // ---- voxel models: cell centres (cells stay axis-aligned — see the note) ----
   if (live.voxelModels?.length) {
     let worst = 0;
@@ -305,7 +313,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
 
   f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true }; // #615
-  if (maxRot > 0.005) notes.push(tr("Azimuths and dip directions were turned by up to {maxRot}° so they still point the same way on the ground (grid north differs between the two CRSs).", { maxRot: maxRot.toFixed(2) }));
+  if (maxRot > 0.005) notes.push(tr("Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }
 
