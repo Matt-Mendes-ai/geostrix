@@ -107,7 +107,7 @@ test("the TSurf of a generated surface reads back with the same vertices, faces 
 
 test("wired in the 3D View: a handler beside the DXF one, an item in the overlay and the layer menus, lazy imports, keys in every language", async () => {
   const fs = await import("node:fs");
-  const s = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const s = (fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/vectorExport.js", import.meta.url), "utf8") /* #4712: the writers */).replace(/\r\n/g, "\n");
   assert.match(s, /const exportVectorGocad = async \(kind, key, label, built = null\) => \{/);
   assert.match(s, /await import\("\.\.\/lib\/viewer\/vectorGocad\.js"\)/, "loaded on demand: not in the startup bundle");
   assert.doesNotMatch(s, /^import .*vectorGocad|^import .*gocadWrite/m);

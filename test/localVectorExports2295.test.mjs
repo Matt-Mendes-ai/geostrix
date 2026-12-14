@@ -11,7 +11,7 @@ test("#2295 a shapefile with no CRS: no .prj, a READ_ME that says why", () => {
   assert.match(new TextDecoder().decode(rm.data), /project's coordinate system was not chosen/);
 });
 test("#2295 wiring: Shapefile and GeoPackage skip the CRS question on a no-CRS project; KML does not", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = readFileSync(new URL("../src/modules/viewer/vectorExport.js", import.meta.url), "utf8"); // #4712: the writers moved out of ViewerModule.jsx
   // #2322 — the same rule through tiedExport.js: a no-CRS project with no tie skips the question (no .prj); a TIED one goes through its tie
   assert.equal((v.match(/ex = project\?\.crsSet === false && !tx\.tieOf\(project\) \? null : await tx\.exportCrs\(project\); if \(!ex && project\?\.crsSet !== false\) return; const epsg = ex\?\.epsg \?\? null;/g) || []).length, 2);
   const kml = v.slice(v.indexOf("const exportVectorKML = async"), v.indexOf("const exportVectorKML = async") + 600);
