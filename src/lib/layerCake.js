@@ -76,37 +76,48 @@ export function topsByHole(points) {
 // inverse-distance field over the K_NEAR nearest beyond (a bucket grid finds them; a pick returns its own value), the mean when the
 // observations cannot carry a surface (fewer than 3, in a line).
 const MAX_SPLINE = 600, K_NEAR = 12;
+// TASKS.csv #4832 — the search stopped one ring after the list first filled; with one cell count on both axes an elongated survey had cells
+// 5,600 m wide and 100 m tall, and nearer points were never reached (twelve 100s 20 m away lost to twelve 0s 150 m away). The cells are now
+// near-square (their own counts across and down), and the search stops only when no unvisited cell can hold a point nearer than the 12th.
 function nearField(obs) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const o of obs) { if (o.x < x0) x0 = o.x; if (o.x > x1) x1 = o.x; if (o.y < y0) y0 = o.y; if (o.y > y1) y1 = o.y; }
-  const g = Math.max(1, Math.round(Math.sqrt(obs.length / 4))), sx = (x1 - x0) / g || 1, sy = (y1 - y0) / g || 1;
-  const ci = (v, lo, st) => Math.min(g - 1, Math.max(0, Math.floor((v - lo) / st)));
-  const lists = Array.from({ length: g * g }, () => []);
-  for (const o of obs) lists[ci(o.x, x0, sx) * g + ci(o.y, y0, sy)].push(o);
-  const cells = lists.map((l) => ({ x: Float64Array.from(l, (o) => o.x), y: Float64Array.from(l, (o) => o.y), v: Float64Array.from(l, (o) => o.v) }));
+  const w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9), side = Math.sqrt((w * h) / Math.max(1, obs.length / 4));
+  const gx = Math.max(1, Math.min(4096, Math.round(w / side))), gy = Math.max(1, Math.min(4096, Math.round(h / side)));
+  const sx = (x1 - x0) / gx || 1, sy = (y1 - y0) / gy || 1;
+  const ci = (v, lo, st, n) => Math.min(n - 1, Math.max(0, Math.floor((v - lo) / st)));
+  const lists = new Map();
+  for (const o of obs) { const k = ci(o.x, x0, sx, gx) * gy + ci(o.y, y0, sy, gy); const l = lists.get(k); if (l) l.push(o); else lists.set(k, [o]); }
+  const cells = new Map([...lists].map(([k, l]) => [k, { x: Float64Array.from(l, (o) => o.x), y: Float64Array.from(l, (o) => o.y), v: Float64Array.from(l, (o) => o.v) }]));
   const kd = new Float64Array(K_NEAR), kv = new Float64Array(K_NEAR);
+  const visit = (i, j, x, y) => {
+    const c = cells.get(i * gy + j);
+    if (!c) return;
+    for (let m0 = 0; m0 < c.x.length; m0++) {
+      const d2 = (c.x[m0] - x) ** 2 + (c.y[m0] - y) ** 2;
+      if (d2 >= kd[K_NEAR - 1]) continue;
+      let m = K_NEAR - 1;
+      while (m > 0 && kd[m - 1] > d2) { kd[m] = kd[m - 1]; kv[m] = kv[m - 1]; m--; }
+      kd[m] = d2; kv[m] = c.v[m0];
+    }
+  };
   return (x, y) => {
     kd.fill(Infinity);
-    const cx = ci(x, x0, sx), cy = ci(y, y0, sy);
-    let stopAt = -1;
-    for (let r = 0; r <= g; r++) {
-      for (let i = cx - r; i <= cx + r; i++) {
-        if (i < 0 || i >= g) continue;
-        const edge = Math.abs(i - cx) === r;
-        for (let j = cy - r; j <= cy + r; j += edge ? 1 : 2 * r || 1) {
-          if (j < 0 || j >= g) continue;
-          const c = cells[i * g + j];
-          for (let m0 = 0; m0 < c.x.length; m0++) {
-            const d2 = (c.x[m0] - x) ** 2 + (c.y[m0] - y) ** 2;
-            if (d2 >= kd[K_NEAR - 1]) continue;
-            let m = K_NEAR - 1;
-            while (m > 0 && kd[m - 1] > d2) { kd[m] = kd[m - 1]; kv[m] = kv[m - 1]; m--; }
-            kd[m] = d2; kv[m] = c.v[m0];
-          }
-        }
+    const cx = ci(x, x0, sx, gx), cy = ci(y, y0, sy, gy);
+    for (let r = 0; ; r++) {
+      const i0 = cx - r, i1 = cx + r, j0 = cy - r, j1 = cy + r;
+      for (let i = Math.max(0, i0); i <= Math.min(gx - 1, i1); i++) {
+        if (i === i0 || i === i1) { for (let j = Math.max(0, j0); j <= Math.min(gy - 1, j1); j++) visit(i, j, x, y); continue; }
+        if (j0 >= 0) visit(i, j0, x, y);
+        if (j1 < gy && j1 !== j0) visit(i, j1, x, y);
       }
-      if (stopAt < 0 && kd[K_NEAR - 1] < Infinity) stopAt = r + 1; // one ring more: a nearer one can sit in the next ring's corners
-      if (stopAt >= 0 && r >= stopAt) break;
+      // the nearest any unvisited cell can be: the distance to the visited square's sides that still have cells beyond them
+      let bound = Infinity;
+      if (i0 > 0) bound = Math.min(bound, x - (x0 + i0 * sx));
+      if (i1 < gx - 1) bound = Math.min(bound, x0 + (i1 + 1) * sx - x);
+      if (j0 > 0) bound = Math.min(bound, y - (y0 + j0 * sy));
+      if (j1 < gy - 1) bound = Math.min(bound, y0 + (j1 + 1) * sy - y);
+      if (bound === Infinity || (bound > 0 && kd[K_NEAR - 1] <= bound * bound)) break;
     }
     let sw = 0, sv = 0;
     for (let m = 0; m < K_NEAR && kd[m] < Infinity; m++) { if (kd[m] < 1e-12) return kv[m]; sw += 1 / kd[m]; sv += kv[m] / kd[m]; }
