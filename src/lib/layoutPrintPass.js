@@ -21,3 +21,21 @@ export function printPassItems(pages) {
 export const exportPageSet = (pages, activeId, kind) => (kind === "png" ? (pages || []).filter((pg) => pg.id === activeId) : pages);
 // the pages as the print root draws them: each viewport with its print-pass image when it has one
 export const pagesWithPrintSrcs = (pages, printSrcs) => (printSrcs && Object.keys(printSrcs).length ? (pages || []).map((pg) => ({ ...pg, elements: (pg.elements || []).map((el) => (el.type === "viewport" && printSrcs[el.id] ? { ...el, src: printSrcs[el.id] } : el)) })) : pages);
+
+// TASKS.csv #4766 — the print sheets' pictures, decoded before anything is made of them. One that fails is tried again, a viewport's 300 dpi
+// image giving way to its page image; what still fails is returned once per element, for the export to name (it used to be passed over and
+// the file reported as done). pages: the pages printed, in the sheets' order, each element with its own src. -> { missing: [{ page, el }], fromPage }
+export async function decodePrintImages(root, pages) {
+  const decodes = (img) => img.decode().then(() => true, () => false);
+  const missing = new Map(), fromPage = new Set();
+  const sheets = [...(root?.querySelectorAll(".ge-print-page") || [])];
+  const read = await Promise.all(sheets.flatMap((sheet, i) => [...sheet.querySelectorAll("img")].map(async (img) => {
+    if (await decodes(img)) return null;
+    const page = pages[i], id = img.closest("[data-el-id]")?.getAttribute("data-el-id"), el = page?.elements?.find((e) => e.id === id);
+    const src = img.getAttribute("src"), own = el?.type === "viewport" ? el.src : null;
+    if (own || src) img.src = own || src; // setting it again loads it again
+    return { key: `${page?.id}|${id}`, page, el, ok: await decodes(img), swapped: !!own && own !== src };
+  })));
+  for (const r of read) if (r && !r.ok) missing.set(r.key, { page: r.page, el: r.el }); else if (r?.swapped) fromPage.add(r.key);
+  return { missing: [...missing.values()], fromPage: fromPage.size };
+}
