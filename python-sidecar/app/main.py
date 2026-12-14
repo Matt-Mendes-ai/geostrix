@@ -1069,6 +1069,15 @@ def _implicit_frame(req):
     elements = []
     fault_elements = []  # TASKS.csv #360
     deduped = None
+    # TASKS.csv #4842 — a surface without a package number among packaged ones fell out of the frame, and of two surfaces with one name
+    # only one stayed: every requested surface is in the frame exactly once, or the request is refused
+    unassigned = [s.name for s in req.surfaces if s.package is None]
+    if unassigned and len(unassigned) < len(req.surfaces):
+        raise HTTPException(400, f"Give every surface a package number, or none: {', '.join(unassigned)} have none.")
+    names = [s.name for s in list(req.faults) + list(req.surfaces)]
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        raise HTTPException(400, f"Surface names must differ: {', '.join(twice)} is used more than once.")
     # TASKS.csv #1309 — runs of surfaces with one package number, in request order
     packaged = []
     for surf in req.surfaces:

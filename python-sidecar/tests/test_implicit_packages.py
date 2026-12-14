@@ -1,5 +1,5 @@
-"""TASKS.csv #4831 — packages are solved as one GemPy group each, so a fault offsets a package whole or not at all.
-Real GemPy, made-up surfaces. Run: venv python tests/test_implicit_packages.py
+"""TASKS.csv #4831 / #4842 — packages are solved as one GemPy group each, so a fault offsets a package whole or not at all, and a
+request gives every surface a package number or none. Real GemPy, made-up surfaces. Run: venv python tests/test_implicit_packages.py
 """
 import os
 import sys
@@ -51,6 +51,14 @@ def main():
     out = implicit_model(_req(offsets=["cover", "older"]))
     assert sorted(out.fault_offsets["F1"]) == ["cover", "older"], out.fault_offsets
     print("ok a whole package can be chosen")
+
+    msg = _refused(_req(packages=(0, None, None)))
+    assert "older" in msg and "deep" in msg and "cover" not in msg, msg
+    print("ok a package number on some surfaces only is refused:", msg)
+
+    msg = _refused(_req(names=("cover", "cover", "deep")))
+    assert "cover" in msg, msg
+    print("ok a surface name used twice is refused (one of the two would be dropped)")
 
     out = implicit_model(_req())
     assert sorted(s.name for s in out.surfaces) == ["cover", "deep", "older"], [s.name for s in out.surfaces]
