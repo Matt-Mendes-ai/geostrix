@@ -8,13 +8,18 @@
 // Pure; any one frame for faults and tops (the run's api frame). Tested in test/faultSides4021.test.mjs.
 
 const RAD = Math.PI / 180;
+// TASKS.csv #4702 — below this dip a fault is taken as flat: its sides are above and below it, not along a dip direction
+const FLAT_DIP = 1;
 
 // the signed distance of p (x, y, z) from a fault given by its trace (points on the ground) and its dip / dip direction: positive on the
 // hangingwall side (the way it dips). The fault plane at depth: below a trace point by dz it lies dz / tan(dip) further along the dip
 // direction. The nearest trace segment in plan stands for the fault there; a fault is extended along strike past its ends, as GemPy's is.
+// TASKS.csv #4702 — the dip as given (vertical is exactly vertical: clamped to 89.9 the plane moved 1.7 m per km of depth, and to at
+// least 5 a flat one was tilted). Under FLAT_DIP degrees the distance is the height above the fault (positive: hangingwall).
 export function faultSide(p, trace, dip, dipDir) {
   const h = [Math.sin(dipDir * RAD), Math.cos(dipDir * RAD)];
-  const t = Math.tan(Math.max(5, Math.min(89.9, dip)) * RAD);
+  const d = Math.max(0, Math.min(90, dip));
+  const cot = d >= 90 ? 0 : 1 / Math.tan(d * RAD);
   let best = null;
   for (let i = 0; i < trace.length; i++) {
     const a = trace[i], b = trace[Math.min(i + 1, trace.length - 1)];
@@ -26,7 +31,8 @@ export function faultSide(p, trace, dip, dipDir) {
   }
   if (!best) return NaN;
   const q = best.q;
-  return (p.x - q.x) * h[0] + (p.y - q.y) * h[1] - (q.z - p.z) / t;
+  if (d < FLAT_DIP) return p.z - q.z;
+  return (p.x - q.x) * h[0] + (p.y - q.y) * h[1] - (q.z - p.z) * cot;
 }
 
 /**
