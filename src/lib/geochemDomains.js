@@ -18,7 +18,11 @@ import { floorElements, FLOOR_MAX_SHARE } from "./floorShare.js"; // TASKS.csv #
 // ticked and Run disabled. -> { symbols, base (the samples the rule was applied to), setAside (the others) }
 export function elementCoverage(samples, elements, units, minCoverage = 0.9) {
   const has = elements.map((e) => samples.map((s) => valueIn(s, e.symbol, units[e.symbol] || "ppm", units) > 0));
-  const multi = samples.map((_, i) => has.reduce((c, col) => c + (col[i] ? 1 : 0), 0) > elements.length / 2);
+  // TASKS.csv #4927 — "more than half" of the MEASURED elements: two empty calculated columns beside Cu and Zn asked for three of four,
+  // and no sample qualified (all of them, when the project has only calculated columns)
+  const anyMeasured = elements.some((e) => !e.calculated), judged = elements.map((e) => !anyMeasured || !e.calculated);
+  const nJudged = judged.reduce((c, j) => c + (j ? 1 : 0), 0);
+  const multi = samples.map((_, i) => has.reduce((c, col, j) => c + (judged[j] && col[i] ? 1 : 0), 0) > nJudged / 2);
   const base = multi.reduce((c, m) => c + (m ? 1 : 0), 0);
   const symbols = base ? elements.filter((e, j) => has[j].reduce((c, v, i) => c + (v && multi[i] ? 1 : 0), 0) / base >= minCoverage).map((e) => e.symbol) : [];
   return { symbols, base, setAside: samples.length - base };
