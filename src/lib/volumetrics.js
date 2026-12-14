@@ -98,7 +98,9 @@ export function computeMeshVolume(geometry) {
   for (let t = 0; t < triCount; t++) {
     const r = patch ? patch[t] : parent ? find(tri[3 * t]) : 0;
     let p = partIndex.get(r);
-    if (p === undefined) { p = refs.length; partIndex.set(r, p); refs.push([0, 0, 0]); }
+    // TASKS.csv #4698 — each part summed relative to one of its own vertices: products of absolute coordinates lost the volume far from
+    // the origin (a 1 m cube at 500000 / 6100000 came out 0.894 m3)
+    if (p === undefined) { p = refs.length; partIndex.set(r, p); const v = tri[3 * t]; refs.push([pos.getX(v), pos.getY(v), pos.getZ(v)]); }
     partOf[t] = p;
   }
   const nParts = refs.length, vol6 = new Float64Array(nParts);
