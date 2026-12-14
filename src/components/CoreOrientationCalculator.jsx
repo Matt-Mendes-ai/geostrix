@@ -11,6 +11,7 @@ import { azimuthToGridOffset, loadIgrf, wrap360 } from "../lib/azimuthRef.js";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { pickDepthCheck } from "../lib/coreCalcPick.js"; // TASKS.csv #4784
 
 // User request: "we need to find a way to calculate the beta angle for non-oriented drilling based on
 // field structural measurements." Core-logging reality: alpha (the acute angle between the core axis
@@ -56,7 +57,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     let dipDirDeg = raw, extra = {};
     if (newRefNorth.ref !== "grid") {
       const c = collars.find((x) => x.hole_id === holeId);
-      if (!c) { setNewRefMsg(tr("Pick a hole above first — a true / magnetic bearing is converted to grid north at its collar.")); return; }
+      if (!c) { setNewRefMsg(tr("Pick a hole first: true or magnetic bearings turn to grid north at its collar.")); return; }
       if (newRefNorth.ref === "magnetic" && !newRefNorth.date) { setNewRefMsg(tr("Enter the date the reference was measured (the declination depends on it).")); return; }
       // TASKS.csv #2231 (review #2174, WA gold) — with the CRS not set the placeholder EPSG:3156 was used, so a WA bearing was turned by a
       // northern-BC convergence / declination. No conversion without a real CRS: said, nothing saved.
@@ -137,7 +138,8 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     return { ...res, dipNote, holeAz: azN, holeDip: Math.abs(dipN) };
   }, [azimuth, dip, knownDipDir, knownDip, refAlpha, refBeta, unkAlpha, unkBeta]);
 
-  const canSave = result && !result.error && holeId && depth !== "" && !isNaN(Number(depth));
+  const depthCheck = pickDepthCheck(depth, collars.find((x) => x.hole_id === holeId)); // #4784 — in the hole: not negative, not past its length
+  const canSave = result && !result.error && holeId && depthCheck.ok;
   const save = () => {
     if (!canSave) return;
     // TASKS.csv #429 — keep how this orientation was obtained on the pick itself: the raw measurements,
@@ -145,7 +147,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
     const refName = selectedRefId.startsWith("oc:") ? "outcrop measurement"
       : (fieldStructuralRefs.find((r) => r.id === selectedRefId)?.label || "ad hoc reference");
     onSaveStructurePick({
-      hole_id: holeId, depth: Number(depth), value: unkLabel || "(unnamed)",
+      hole_id: holeId, depth: depthCheck.depth, value: unkLabel || "(unnamed)",
       dip: Number(result.dipDeg.toFixed(2)), azimuth: roundAzimuth(result.dipDirDeg),
       alpha: Number(unkAlpha), beta_scribed: Number(unkBeta),
       ref_dipdir: Number(knownDipDir), ref_dip: Number(knownDip), ref_alpha: Number(refAlpha), ref_beta_scribed: Number(refBeta),
@@ -180,6 +182,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
               <NumberInput allowEmpty placeholder={tr("Hole azimuth (°)")} value={azimuth === "" ? null : azimuth} onChange={(v) => { const s = v == null ? "" : String(v); setAzimuth(s); }} style={numFill} wrapStyle={numWrap} />
               <NumberInput allowEmpty placeholder={tr("Hole dip below horiz. (0-90°)")} value={dip === "" ? null : dip} onChange={(v) => { const s = v == null ? "" : String(v); setDip(s); }} style={numFill} wrapStyle={numWrap} />
             </div>
+            {holeId && (depthCheck.error || depthCheck.note) && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: depthCheck.error ? "var(--color-danger-solid)" : "var(--color-text-muted)", marginTop: 4 }}>{depthCheck.error || depthCheck.note}</div>}{/* #4784 */}
             {holeNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginTop: 4 }}>{holeNote}</div>}
             {leftOut > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr(leftOut === 1 ? "1 collar with no survey and no azimuth / dip is not listed: use Manual entry for it." : "{n} collars with no survey and no azimuth / dip are not listed: use Manual entry for them.", { n: leftOut.toLocaleString() })}</div>}
             {/* TASKS.csv #497 — the bottom/top-of-hole toggle changed nothing (proved in test/core.test.mjs), so it is a note now */}

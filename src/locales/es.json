@@ -3948,7 +3948,7 @@
   "Hard (exact) — click to make soft": "Dura (exacta) — clic para volverla blanda",
   "In the set being edited — click to remove": "En el conjunto en edición — clic para quitar",
   "Not in the set being edited — click to add": "Fuera del conjunto en edición — clic para agregar",
-  "Pick a hole above first — a true / magnetic bearing is converted to grid north at its collar.": "Elija primero un sondaje arriba — un rumbo verdadero / magnético se convierte a norte de cuadrícula en su collar.",
+  "Pick a hole first: true or magnetic bearings turn to grid north at its collar.": "Elija primero un sondaje: los rumbos verdaderos o magnéticos pasan a norte de cuadrícula en su collar.",
   "Enter the date the reference was measured (the declination depends on it).": "Ingrese la fecha en que se midió la referencia (la declinación depende de ella).",
   "Couldn't convert to grid north here (no project CRS, or a date outside IGRF's range).": "No se pudo convertir a norte de cuadrícula aquí (sin SRC del proyecto, o una fecha fuera del rango del IGRF).",
   "Saved at {dipDirDeg}° grid ({raw}° {azimuthRef} {v} at {holeId}).": "Guardado a {dipDirDeg}° de cuadrícula ({raw}° {azimuthRef} {v} en {holeId}).",
@@ -11419,7 +11419,7 @@
   "every medium": "todos los medios",
   "Added polygon {unit} ({ha} ha) to \"{layer}\".": "Se agregó el polígono {unit} ({ha} ha) a \"{layer}\".",
   "Use the drillholes' logged contacts ({n} of the {m} holes have a lithology log)": "Usar los contactos registrados en los sondajes ({n} de los {m} sondajes tienen registro litológico)",
-  "No unit is in the stratigraphic role: a model needs at least two units in order. Set their roles above.": "Ninguna unidad tiene el rol estratigráfico: un modelo necesita al menos dos unidades en orden. Asigne sus roles arriba.",
+  "No unit is in the stratigraphic role: a model needs two or more, in order. Set their roles above.": "Ninguna unidad tiene el rol estratigráfico: un modelo necesita dos o más, en orden. Defina sus roles arriba.",
   " Dip directions were taken as grid north (the project grid); for compass or true-north readings, set North on the import card and import again.": " Las direcciones de buzamiento se tomaron como norte de cuadrícula (la cuadrícula del proyecto); para lecturas de brújula o de norte verdadero, ajuste Norte en la tarjeta de importación e importe de nuevo.",
   "The map is an online basemap ({layer}): its tiles load from the internet as you look around. Nothing is fetched for the project until you press {confirm}.": "El mapa es un mapa base en línea ({layer}): sus teselas se cargan desde internet a medida que se recorre. No se descarga nada para el proyecto hasta pulsar {confirm}.",
   "The map is an online basemap ({layer}): its tiles load from the internet as you look around.": "El mapa es un mapa base en línea ({layer}): sus teselas se cargan desde internet a medida que se recorre.",
@@ -14284,7 +14284,7 @@
   "Terrain under {a} of {n} contact point(s) and {b} of {m} measurement(s). The rest sit at the map layer's elevation{z}, where the surfaces are cut; a terrain over the whole map (Maps > Terrain) fixes that.": "Terreno bajo {a} de {n} punto(s) de contacto y {b} de {m} medición(es). El resto queda a la elevación de la capa del mapa{z}, donde se cortan las superficies; un terreno sobre todo el mapa (Mapas > Terreno) lo corrige.",
   "Only one unit ({unit}) is in the stratigraphic role: a model needs at least two. Set another unit's role to stratigraphic above, or build the unit as an intrusion body below.": "Solo una unidad ({unit}) tiene el rol estratigráfico: un modelo necesita al menos dos. Asigne el rol estratigráfico a otra unidad arriba, o construya la unidad como cuerpo intrusivo abajo.",
   "No orientation to build from: none of the {n} outcrop measurement(s) is in a ticked 'Orientations from' class ({other} are classed Other), and no contact dip could be fitted. Tick a class above, or classify the type codes in Geological Mapping.": "No hay orientaciones para construir: ninguna de las {n} medición(es) de afloramiento está en una clase marcada en 'Orientaciones de' ({other} están clasificadas como Otro), y no se pudo ajustar ningún buzamiento de contacto. Marque una clase arriba, o clasifique los códigos de tipo en Mapeo geológico.",
-  "No orientation to build from: no outcrop measurements, and no contact dip could be fitted on this terrain (a trace needs enough relief). Import bedding or contact measurements in Geological Mapping.": "No hay orientaciones para construir: no hay mediciones de afloramiento y no se pudo ajustar ningún buzamiento de contacto sobre este terreno (una traza necesita relieve suficiente). Importe estratificación o mediciones de contacto en Mapeo geológico.",
+  "No orientation to build from: no outcrop measurements, and no contact dip fits this terrain (a trace needs relief). Import bedding or contact measurements in Geological Mapping.": "Sin orientación para construir: no hay mediciones de afloramiento y ningún buzamiento de contacto se ajusta a este terreno (una traza necesita relieve). Importe mediciones de estratificación o de contacto en Cartografía geológica.",
   "Each polygon of an intrusion-role unit becomes a closed body: the ground on top, walls down to a flat base. A construction from the map and the settings below, not a fitted model.": "Cada polígono de una unidad con el papel de intrusión se convierte en un cuerpo cerrado: el terreno arriba y paredes hasta una base plana. Una construcción a partir del mapa y de los ajustes de abajo, no un modelo ajustado.",
   "The base is the outline moved down-dip, so both walls dip the same way; the thickness is the map width across the dip, said when built.": "La base es el contorno desplazado según el buzamiento, así que ambas paredes buzan hacia el mismo lado; el espesor es el ancho en el mapa a través del buzamiento, indicado al construirla.",
   "{k} of {n} outline point(s) fell in gaps of the terrain and took the ground of the nearest point that has some.": "{k} de {n} punto(s) del contorno cayeron en vacíos del terreno y tomaron el suelo del punto más cercano que lo tiene.",
@@ -16656,5 +16656,8 @@
   "Unreadable tab: {error}": "Pestaña ilegible: {error}",
   "No volume (no inside)": "Sin volumen (sin interior)",
   "Its faces can't all point one way.": "Sus caras no pueden orientarse todas en un sentido.",
-  "{label}: parallel to the section, no trace": "{label}: paralela a la sección, sin traza"
+  "{label}: parallel to the section, no trace": "{label}: paralela a la sección, sin traza",
+  "Negative depth.": "Profundidad negativa.",
+  "{hole} has no length: end not checked.": "{hole} no tiene longitud: final sin comprobar.",
+  "Past {hole}'s end ({length} m).": "Más allá del final de {hole} ({length} m)."
 }
