@@ -245,6 +245,10 @@ function parentOf(dup, candidates) {
 // different result is its duplicate ("repeated interval", type not stated). A later row whose values are all
 // identical is a double import, not a re-assay (an RPD of 0 would flatter the precision): it is skipped and
 // counted in pairs.identicalRepeats.
+// TASKS.csv #4719 — an over-range side ('>x', stored at x) is a floor, not a result: the pair has no RPD and is left out of the percentages (the
+// surface path already drops it). A value taken from a method column is a measured one
+const overSides = (v1, v2, o1, o2, mean) => (o1 || o2 ? { rpd: null, over: true, ...(o1 ? { over1: true } : {}), ...(o2 ? { over2: true } : {}) } : { rpd: mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0 });
+
 export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_QAQC_PATTERNS, { minMean = 0, repeatedIntervals = false } = {}) {
   const originals = new Map(), bySampleId = new Map(), repeats = [];
   let repeatedRows = 0; // TASKS.csv #3230 (#2925 (2)) — counted with the tick off too, so the tab can say how many there are to read
@@ -276,8 +280,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
     const mean = (v1 + v2) / 2;
-    const rpd = mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, rpd, how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...overSides(v1, v2, !m && orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   const sid = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   repeats.forEach((a0) => { // #579
@@ -290,8 +293,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
     const mean = (v1 + v2) / 2;
-    const rpd = mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, rpd, how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...overSides(v1, v2, orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   pairs.identicalRepeats = identicalRepeats;
   pairs.unmatched = unmatched; // #4716
@@ -375,11 +377,11 @@ export const isDifferentMeasurement = (g) => g?.medianRatio != null && Number.is
 // old behaviour) or a per-kind table (TASKS.csv #534: DUP_RPD_LIMITS), with a per-kind breakdown.
 export function duplicateSummary(pairs, limits = 20) {
   const limitOf = (p) => (typeof limits === "number" ? limits : limits[p.kind] ?? limits.unknown ?? 20);
-  const used = pairs.filter((p) => !p.belowLimit);
+  const used = pairs.filter((p) => !p.belowLimit && !p.over), over = pairs.filter((p) => p.over).length; // #4719
   const within = used.filter((p) => p.rpd <= limitOf(p)).length;
   const byKind = {};
   used.forEach((p) => { const k = p.kind || "unknown"; const b = byKind[k] || (byKind[k] = { used: 0, within: 0, limit: limitOf(p) }); b.used++; if (p.rpd <= limitOf(p)) b.within++; });
-  return { used: used.length, below: pairs.length - used.length, within, pctWithin: used.length ? (100 * within) / used.length : null, byKind };
+  return { used: used.length, below: pairs.length - used.length - over, ...(over ? { over } : {}), within, pctWithin: used.length ? (100 * within) / used.length : null, byKind };
 }
 
 // ---------- TASKS.csv #534 — limits that suit the element and the duplicate type ----------
