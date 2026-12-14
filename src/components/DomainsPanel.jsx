@@ -5,7 +5,7 @@
 // (the scatter, the loadings, the clusters; Write, the gold primary). Why log-ratios and what the clusters mean moved into the Help card.
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
-import { elementCoverage, defaultDomainElements /* #4193 */, writeDomains, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
+import { elementCoverage, defaultDomainElements /* #4193 */, writeDomainsTo, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
 import { geochemDomainsAsync } from "../lib/geochemDomainsClient.js"; // TASKS.csv #1797 — in a worker
 import { backdropProps, sel, th, td, label } from "../lib/modalStyles.js";
 import { fontSizes } from "../lib/theme.js";
@@ -41,10 +41,7 @@ export default function DomainsPanel({ onClose }) {
     } catch (e) { setMsg(e.message); } finally { setBusy(false); }
   };
   const write = () => {
-    // the subset's indices map back to the full list
-    const full = surfaceSamples.map((s) => s);
-    const mapped = { ...result, index: result.index.map((i) => full.indexOf(subset[i])) };
-    setSurfaceSamples((prev) => writeDomains(prev, mapped));
+    setSurfaceSamples((prev) => writeDomainsTo(prev, subset, result));
     setWritten(true);
     setMsg(tr("\"{attr}\" written to {n} samples: it is now a population choice in Thresholds and in StrixViewer's anomaly maps.", { attr: DOMAIN_ATTR, n: result.index.length }));
   };

@@ -137,8 +137,23 @@ export function geochemDomains(samples, symbols, units, { k = 3, elbowMax = 8 } 
 }
 
 export const DOMAIN_ATTR = "Geochemical domain";
+// one sample with its domain; without one it keeps no value. Its other columns stay
+function withDomain(s, domain) {
+  const attrs = { ...(s.attrs || {}) };
+  if (domain) attrs[DOMAIN_ATTR] = domain; else delete attrs[DOMAIN_ATTR];
+  if (Object.keys(attrs).length) return { ...s, attrs };
+  const { attrs: _none, ...rest } = s;
+  return rest;
+}
 // the samples with the domain written into attrs[DOMAIN_ATTR] (those left out keep no value)
 export function writeDomains(samples, result) {
   const byIndex = new Map(result.index.map((i, r) => [i, `D${result.labels[r] + 1}`]));
-  return samples.map((s, i) => { const attrs = { ...(s.attrs || {}) }; if (byIndex.has(i)) attrs[DOMAIN_ATTR] = byIndex.get(i); else delete attrs[DOMAIN_ATTR]; return Object.keys(attrs).length ? { ...s, attrs } : (() => { const { attrs: _a, ...rest } = s; return rest; })(); });
+  return samples.map((s, i) => withDomain(s, byIndex.get(i)));
+}
+// TASKS.csv #4625 — result.index is into the samples the run was given (`analysed`, one medium or all). They are found in the
+// project's list by identity in one pass (an indexOf per row took 2.6 s for 80,000 samples). Two records with one sample id are two
+// samples; one record listed twice is one, and both entries get its label.
+export function writeDomainsTo(samples, analysed, result) {
+  const labelOf = new Map(result.index.map((i, r) => [analysed[i], `D${result.labels[r] + 1}`]));
+  return samples.map((s) => withDomain(s, labelOf.get(s)));
 }
