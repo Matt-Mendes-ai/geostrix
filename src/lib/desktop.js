@@ -627,7 +627,7 @@ export async function sidecarJson(path, { method = "GET", body, timeoutMs = 3000
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = { detail: text }; }
-    if (!res.ok) return { ok: false, status: res.status, error: formatSidecarErrorDetail(data?.detail) || `Sidecar returned HTTP ${res.status}`, data }; // data: #515 (running_job)
+    if (!res.ok) return { ok: false, status: res.status, error: formatSidecarErrorDetail(data?.detail, res.status), data }; // status: #4825 // data: #515 (running_job)
     return { ok: true, status: res.status, data };
   } catch (err) {
     // TASKS.csv #563 — say WHY: every failure used to read "isn't reachable", so a slow /result on a weak machine
