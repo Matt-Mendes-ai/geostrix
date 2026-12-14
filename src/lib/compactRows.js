@@ -4,7 +4,9 @@
 // (x / y as offsets from the first point — Float32 alone would lose ~0.5 m at UTM northings), text fields
 // dictionary-encoded (a survey name or line number repeats thousands of times). Missing values survive
 // (null / absent stays null / absent). Float32 keeps ~7 significant digits: 56,123.46 nT, 1,234.567 m.
-import { f32ToB64, b64ToF32 } from "./base64.js"; // TASKS.csv #3159: not inversion.js, which put the inversion helpers in startup
+// TASKS.csv #4682 — a fiducial is an identifier: where Float32 would change one (above 16,777,216, or decimals) that column is
+// Float64, under `cols64` (project version 34).
+import { f32ToB64, b64ToF32, bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #3159: not inversion.js, which put the inversion helpers in startup
 
 export const COMPACT_MIN_ROWS = 2000; // below this the plain JSON is small and easier to read
 const NUMERIC = ["x", "y", "z", "value", "zAgl", "fid"];
@@ -18,15 +20,16 @@ export function compactPointRows(rows) {
   if (hit) return hit;
   const n = rows.length;
   const base = [rows[0].x || 0, rows[0].y || 0];
-  const cols = {}, text = {};
+  const cols = {}, cols64 = {}, text = {};
   for (const k of NUMERIC) {
-    let any = false;
+    let any = false, wide = false;
     const a = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const v = rows[i][k];
-      if (typeof v === "number" && Number.isFinite(v)) { a[i] = k === "x" ? v - base[0] : k === "y" ? v - base[1] : v; any = true; } else a[i] = NaN;
+      if (typeof v === "number" && Number.isFinite(v)) { a[i] = k === "x" ? v - base[0] : k === "y" ? v - base[1] : v; any = true; if (k === "fid" && a[i] !== v) wide = true; } else { a[i] = NaN; if (k === "z" && v === null) any = true; } // all-null z stays null
     }
-    if (any) cols[k] = f32ToB64(a);
+    if (wide) cols64[k] = bytesToB64(new Uint8Array(Float64Array.from(rows, (r) => (Number.isFinite(r[k]) ? r[k] : NaN)).buffer));
+    else if (any) cols[k] = f32ToB64(a);
   }
   for (const k of TEXT) {
     const dict = [], index = new Map(), codes = new Array(n);
@@ -44,15 +47,16 @@ export function compactPointRows(rows) {
   const known = new Set([...NUMERIC, ...TEXT]);
   const extras = {};
   rows.forEach((r, i) => { const e = {}; let has = false; for (const k in r) if (!known.has(k)) { e[k] = r[k]; has = true; } if (has) extras[i] = e; });
-  const out = { __compactRows: 1, n, base, cols, text, ...(Object.keys(extras).length ? { extras } : {}) };
+  const out = { __compactRows: 1, n, base, cols, ...(Object.keys(cols64).length ? { cols64 } : {}), text, ...(Object.keys(extras).length ? { extras } : {}) };
   cache.set(rows, out);
   return out;
 }
 
 export function expandPointRows(stored) {
   if (!stored || !stored.__compactRows) return stored;
-  const { n, base, cols, text, extras = {} } = stored;
+  const { n, base, cols, cols64 = {}, text, extras = {} } = stored;
   const num = Object.fromEntries(Object.entries(cols).map(([k, b]) => [k, b64ToF32(b)]));
+  for (const [k, b] of Object.entries(cols64)) num[k] = new Float64Array(b64ToBytes(b).buffer);
   const rows = new Array(n);
   for (let i = 0; i < n; i++) {
     const r = {};
