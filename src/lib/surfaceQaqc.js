@@ -16,6 +16,7 @@
 // Detection limits are read from the data (a "<x" result is stored at x / 2 with the element in sample.bdl).
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
+import { isQcCertificate } from "./labCertificate.js";
 import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
@@ -89,17 +90,46 @@ export function standardCodeOf(id) {
   return m ? m[1].toUpperCase() : s;
 }
 
+// TASKS.csv #4715 (Codex audit 12, GS-87) — a lab duplicate's original was looked up by sample id alone, so the certificate loaded last won. Now: its own
+// certificate, then the one the project sample came from, then only what every certificate holding it agrees on. certs: certificate -> original.
+function addOriginal(into, v) {
+  for (const [sym, x] of Object.entries(v.values)) {
+    if (into.clash.has(sym)) continue;
+    const isOver = v.over.includes(sym);
+    if (sym in into.values && (into.values[sym] !== x || into.over.has(sym) !== isOver)) { delete into.values[sym]; into.over.delete(sym); into.clash.add(sym); continue; }
+    into.values[sym] = x;
+    if (isOver) into.over.add(sym);
+  }
+}
+const emptyOriginal = () => ({ values: {}, over: new Set(), clash: new Set() });
+function originalOf(certs, own, sampleCert) {
+  if (!certs) return null;
+  let cert = [own, sampleCert].find((c) => certs.has(c)), o = certs.get(cert);
+  if (!o) {
+    o = emptyOriginal();
+    const all = [...certs.keys()].sort();
+    for (const c of all) { const e = certs.get(c); addOriginal(o, { values: e.values, over: [...e.over] }); e.clash.forEach((s) => { delete o.values[s]; o.clash.add(s); }); }
+    cert = all[0];
+  }
+  return Object.keys(o.values).length ? { orig: o.values, ...(o.over.size ? { origOver: [...o.over] } : {}), origCert: cert } : null;
+}
+
 export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   const fieldIds = new Set(surfaceSamples.map((s) => String(s.sample_id || "").trim()).filter(Boolean));
   // TASKS.csv #4181 — the id as the sample table writes it, by its loose form (no spaces / hyphens / case): '600 10551' on a certificate is '60010551' in the table
   const byLoose = new Map(); for (const id of fieldIds) { const k = looseId(id); if (k && !byLoose.has(k)) byLoose.set(k, id); else if (k) byLoose.set(k, null); /* two table ids alike: no guess */ }
   let loose = 0;
   const records = [], certificates = [], joined = {}, unclassified = [], flagged = {}; // flagged: #4195 — a matched sample's '<' results, { id: { symbol: half the limit } }
-  const finalizedValues = new Map(); // sample id -> values from a Finalized certificate (a lab duplicate's original)
-  const isQcFile = (p) => /\bqc\b/i.test(p.meta?.status || "") || /qc\.csv$/i.test(p.meta?.file || "");
-  parsed.filter((p) => !isQcFile(p)).forEach((p) => p.rows.forEach((r) => finalizedValues.set(String(r.sample_id).trim(), certValues(r, p.columns, elementUnits))));
+  const originals = new Map(); // sample id -> certificate -> its values in a Finalized certificate (a lab duplicate's original)
+  const certOf = (p) => p.meta?.certificate || p.meta?.file || "certificate";
+  const certOfSample = new Map(surfaceSamples.map((s) => [String(s.sample_id || "").trim(), s.cert]));
+  const isQcFile = (p) => isQcCertificate(p.meta);
+  parsed.filter((p) => !isQcFile(p)).forEach((p) => p.rows.forEach((r) => {
+    const id = String(r.sample_id).trim(), certs = originals.get(id) || originals.set(id, new Map()).get(id);
+    addOriginal(certs.get(certOf(p)) || certs.set(certOf(p), emptyOriginal()).get(certOf(p)), certValues(r, p.columns, elementUnits));
+  }));
   for (const p of parsed) {
-    const cert = p.meta?.certificate || p.meta?.file || "certificate";
+    const cert = certOf(p);
     const qcFile = isQcFile(p);
     const entry = certificates.find((c) => c.id === cert) || (certificates.push({ id: cert, received: p.meta?.received || null, finalized: p.meta?.finalized || null, project: p.meta?.project || null, samples: 0, methods: {} }), certificates[certificates.length - 1]);
     p.columns.forEach((c) => { if (c.symbol && c.method) (entry.methods[c.symbol] ||= new Set()).add(c.method); });
@@ -113,7 +143,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
         if (!c) continue;
         const rec = { id: `${cert}|${id}|${records.length}`, sample_id: id, kind: c.kind, source: "lab", batch: cert, ...v };
         if (c.kind === "standard") rec.code = c.code;
-        if (c.kind === "duplicate") { rec.parent_id = c.parent; rec.dupType = "lab"; const o = finalizedValues.get(c.parent); if (o) { rec.orig = o.values; if (o.over.length) rec.origOver = o.over; } }
+        if (c.kind === "duplicate") { rec.parent_id = c.parent; rec.dupType = "lab"; Object.assign(rec, originalOf(originals.get(c.parent), cert, certOfSample.get(c.parent))); } // #4715
         records.push(rec);
         continue;
       }
@@ -127,8 +157,7 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
         if (kind === "standard") rec.code = standardCodeOf(id); // #919
         if (kind === "duplicate") {
           rec.dupType = "field"; rec.parent_id = DUP_SUFFIX.exec(id)?.[1]?.trim() || null;
-          const o = rec.parent_id ? finalizedValues.get(rec.parent_id) : null; // the field original, when it is not a project sample
-          if (o) { rec.orig = o.values; if (o.over.length) rec.origOver = o.over; }
+          if (rec.parent_id) Object.assign(rec, originalOf(originals.get(rec.parent_id), cert, certOfSample.get(rec.parent_id))); // the field original (#4715)
         }
         records.push(rec);
       } else unclassified.push(id);
@@ -138,6 +167,15 @@ export function qcFromCertificates(parsed, surfaceSamples, elementUnits) {
   const counts = { standard: 0, blank: 0, duplicate: 0 };
   records.forEach((r) => counts[r.kind]++);
   return { records, certificates, joined, unclassified, counts, loose, flagged }; // loose: #4181 — certificate samples matched only with spaces / hyphens ignored
+}
+
+// TASKS.csv #4715 — adding certificates again adds nothing twice, and corrects the original a stored lab duplicate holds. -> { records, fresh }
+export function addCertificateRecords(held, incoming) {
+  const key = (x) => `${x.batch}|${x.sample_id}|${x.kind}|${JSON.stringify(x.values)}`;
+  const again = new Map(incoming.map((x) => [key(x), x])), known = new Set(held.map(key));
+  const records = held.map((x) => { const n = again.get(key(x)); return n?.origCert != null ? { ...x, orig: n.orig, origOver: n.origOver, origCert: n.origCert } : x; });
+  const fresh = incoming.filter((x) => !known.has(key(x)));
+  return { records: [...records, ...fresh], fresh: fresh.length };
 }
 
 // Rows of a surface-sample FILE marked as QC by their sample-type value -> records (kept even without coordinates)
@@ -157,20 +195,45 @@ export function looksLikeQcTypeColumn(values, isMedium = () => null) {
   return n > 0 && qc / n >= 0.8;
 }
 
-// TASKS.csv #1794 — a re-import of the same file must not double the QC set (Kodiak: 122 duplicates became 244 and a '(blank)'
-// batch appeared): an incoming record with a sample id replaces the held record of the same kind and id; a record without an id
-// is added. -> { records, replaced, added }
+// TASKS.csv #1794 — a re-import of the same file must not double the QC set (Kodiak: 122 duplicates became 244 and a '(blank)' batch appeared).
+// TASKS.csv #4714 (Codex audit 12, GS-86) — but a control is not its id alone: a blank of the same id in another batch replaced a failed one. Each held
+// record is matched once: first the same reading (a re-import, even of a renamed copy), then the same id, batch and file (a corrected file).
+const fromFile = (r) => String(r.id || "").startsWith("file|");
+const sorted = (o) => Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1));
+const reading = (r) => JSON.stringify([r.batch ?? "", sorted(r.values), [...(r.bdl || [])].sort(), r.parent_id || "", r.type || "", sorted(r.attrs)]);
+function sameReading(held, r) {
+  if (fromFile(held)) return reading(held) === reading(r);
+  // a certificate's record holds more elements, and a sample file may name no batch
+  if ((r.batch ?? "") !== "" && String(r.batch) !== String(held.batch)) return false;
+  const shared = Object.keys(r.values || {}).filter((s) => held.values?.[s] != null);
+  return shared.length > 0 && shared.every((s) => Math.abs(held.values[s] - r.values[s]) <= 1e-9 * Math.max(1, Math.abs(r.values[s])));
+}
+// -> { records, replaced, added }
 export function mergeQcRecords(prev, incoming) {
-  const key = (r) => (r.sample_id ? `${r.kind}|${r.sample_id}` : null);
-  const out = (prev || []).slice(), at = new Map();
-  out.forEach((r, i) => { const k = key(r); if (k) at.set(k, i); });
+  const out = (prev || []).slice(), at = new Map(), used = new Set();
+  const key = (r) => `${r.kind}|${r.sample_id || ""}`;
+  out.forEach((r, i) => (at.get(key(r)) || at.set(key(r), []).get(key(r))).push(i));
+  const take = (r, test) => { const i = (at.get(key(r)) || []).find((j) => !used.has(j) && test(out[j])); if (i !== undefined) used.add(i); return i; };
   let replaced = 0, added = 0;
+  const rest = [];
   for (const r of incoming || []) {
-    const k = key(r);
-    if (k && at.has(k)) { out[at.get(k)] = { ...r, id: out[at.get(k)].id }; replaced++; }
-    else { if (k) at.set(k, out.length); out.push(r); added++; }
+    const i = r.sample_id ? take(r, (h) => sameReading(h, r)) : undefined; // a record without an id is always added (#1794)
+    if (i === undefined) rest.push(r);
+    else if (fromFile(out[i])) { out[i] = { ...r, id: out[i].id }; replaced++; }
+  }
+  for (const r of rest) {
+    const i = r.sample_id ? take(r, (h) => h.file === r.file && String(h.batch ?? "") === String(r.batch ?? "")) : undefined;
+    if (i === undefined) { out.push(r); added++; } else { out[i] = { ...r, id: out[i].id }; replaced++; }
   }
   return { records: out, replaced, added };
+}
+
+// TASKS.csv #4713 (Codex audit 12, GS-85) — the reference material a sample-file row names in its own column ('Y' or 'STD' there is a flag, not a name)
+const CRM_COLUMN = /^(crm|std|standard|reference|reference[\s_]*material)$|(standard|crm)[\s_]*(type|name|id|code)/i;
+const NOT_A_NAME = /^(std|standard|crm|sr|ref|yes|no|y|n|true|false|x|0|1)$/i;
+export function crmFieldOf(attrs) {
+  for (const [k, v] of Object.entries(attrs || {})) { const s = String(v ?? "").trim(); if (s && CRM_COLUMN.test(k.trim()) && !NOT_A_NAME.test(s)) return s; }
+  return null;
 }
 
 export function qcRecordFromFileRow({ sample_id, type, values, bdl, parent_id, attrs }) {
@@ -180,7 +243,7 @@ export function qcRecordFromFileRow({ sample_id, type, values, bdl, parent_id, a
   if (!kind && type && crmName) kind = /\b(blk|blank)\b|^blk|blank/i.test(String(crmName)) ? "blank" : "standard";
   if (kind !== "standard" && kind !== "blank" && kind !== "duplicate") return null;
   const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(attrs ? { attrs } : {}) };
-  if (kind === "standard") rec.code = attrs?.CRM || attrs?.crm || attrs?.Standard || attrs?.STANDARD || crmName || String(type); // crmName: #1794
+  if (kind === "standard") rec.code = crmFieldOf(attrs) || crmName || String(type); // crmName: #1794
   if (kind === "duplicate") { rec.parent_id = parent_id || null; rec.dupType = /lab|pulp|rep/i.test(type) ? "lab" : "field"; }
   return rec;
 }
@@ -202,7 +265,7 @@ export function certificateColumns(samples) {
 export const certificateColumn = (samples) => certificateColumns(samples)[0] || null;
 export const batchKeyOf = (settings, samples = null) => {
   const by = settings.batchBy || "certificate";
-  if (by.startsWith("attr:")) { const k = by.slice(5); return (s) => (s.attrs?.[k] ?? "(blank)"); }
+  if (by.startsWith("attr:")) { const k = by.slice(5); return (s) => { const v = s.attrs?.[k]; return v == null || v === "" ? "(blank)" : v; }; }
   const cols = samples ? certificateColumns(samples) : []; // #1798
   const fromCols = (s) => { for (const c of cols) { const v = s.attrs?.[c]; if (v != null && v !== "") return String(v); } return null; };
   return (s) => s.cert || s.batch || fromCols(s) || "(no certificate)";
@@ -215,7 +278,8 @@ export function batchSummary(samples, records, settings, certificates = []) {
   const key = batchKeyOf(settings, samples), by = new Map(); // samples: #1798
   const get = (k) => by.get(k) || (by.set(k, { batch: k, samples: 0, standard: 0, blank: 0, duplicate: 0, lab: { standard: 0, blank: 0, duplicate: 0 } }), by.get(k));
   samples.forEach((s) => get(String(key(s))).samples++);
-  records.forEach((r) => { const b = get(String(r.batch ?? key(r))); if (r.source === "lab") b.lab[r.kind]++; else b[r.kind]++; });
+  const byColumn = String(settings.batchBy || "").startsWith("attr:"); // #4723 — by a column, a control's certificate does not override it
+  records.forEach((r) => { const b = get(String(byColumn ? key(r) : r.batch ?? key(r))); if (r.source === "lab") b.lab[r.kind]++; else b[r.kind]++; });
   if ((settings.batchBy || "certificate") === "certificate") {
     certificates.forEach((c) => {
       const b = get(String(c.id));
@@ -251,9 +315,9 @@ export function detectionLimitOf(rows, symbol) {
 // Standards grouped by code, each with its points (in record order), limits (certified when given) and flags
 export function standardsByCode(records, symbol, elementUnits, certificates = {}) {
   const by = new Map();
-  // #919 — a program insert's code is re-derived from its name, so a project saved with the old pooled codes ("OREAS")
-  // charts each CRM apart without re-importing; the lab's own standards keep the code the QC file gave them
-  records.filter((r) => r.kind === "standard").forEach((r) => { const k = r.source === "inserted" ? standardCodeOf(r.sample_id) : (r.code || r.sample_id); (by.get(k) || by.set(k, []).get(k)).push(r); });
+  // #4713 — a program insert is charted under the CRM its own column names; #919 — with none, under a code re-derived from its sample id, so a project
+  // saved with the old pooled codes ("OREAS") charts each CRM apart without re-importing; the lab's own standards keep the code the QC file gave them
+  records.filter((r) => r.kind === "standard").forEach((r) => { const k = r.source === "inserted" ? crmFieldOf(r.attrs) || standardCodeOf(r.sample_id) : (r.code || r.sample_id); (by.get(k) || by.set(k, []).get(k)).push(r); });
   return [...by.entries()].map(([code, rows]) => {
     const points = rows.map((r, i) => ({ i, sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits) })).filter((p) => p.value != null);
     const observed = controlLimits(points.map((p) => p.value));
@@ -278,7 +342,8 @@ export function duplicatePairsSurface(records, samples, symbol, elementUnits, { 
   records.filter((r) => r.kind === "duplicate").forEach((r) => {
     // the project sample when it has this element, else the original's result on the certificate
     const found = r.parent_id ? byId.get(String(r.parent_id).trim()) : null;
-    const parent = found && found.values?.[symbol] != null ? found : null;
+    const sameCert = r.source === "lab" && r.orig?.[symbol] != null && r.origCert != null && r.origCert === r.batch; // #4715 — the lab's own run of it
+    const parent = !sameCert && found && found.values?.[symbol] != null ? found : null;
     const v1 = parent ? valueIn(parent, symbol, unit, elementUnits) : r.orig?.[symbol] != null ? valueIn({ values: r.orig }, symbol, unit, elementUnits) : null;
     const v2 = valueIn(r, symbol, unit, elementUnits);
     if (v1 == null || v2 == null) return;

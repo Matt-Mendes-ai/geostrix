@@ -33,6 +33,28 @@ export function isLabCertificateText(text) {
   return /^\s*"?\S+ - [A-Za-z ]+"?\s*$/.test(first) && /^SAMPLE,/m.test(head) && /^DESCRIPTION,/m.test(head);
 }
 
+// TASKS.csv #4721 (Codex audit 12, GS-93) — a certificate's title is its whole structure: "<number> - <status>" alone on the line, then only header
+// lines up to SAMPLE and DESCRIPTION. "H - 002" was read as the next title, and every later row was dropped.
+const cell = (l) => String(l?.[0] ?? "").trim();
+function isTitle(lines, i) {
+  if (!/^\S+ - [A-Za-z][A-Za-z ]*$/.test(cell(lines[i])) || lines[i].slice(1).some((c) => String(c).trim())) return false;
+  for (let j = i + 1; j < Math.min(lines.length, i + 12); j++) {
+    const c = cell(lines[j]);
+    if (c === "SAMPLE") return cell(lines[j + 1]) === "DESCRIPTION";
+    if (c && !/^[A-Z #]+ ?:/.test(c)) return false;
+  }
+  return false;
+}
+export const isQcCertificate = (meta) => /\bqc\b/i.test(meta?.status || "") || /qc\.csv$/i.test(meta?.file || "");
+// TASKS.csv #4721 — a certificate declares how many samples it reports; fewer read is said. Not a lab's QC file, which declares the client's samples.
+export function shortCertificates(parsed) {
+  return (parsed || []).flatMap(({ meta, rows }) => {
+    const of = Number.parseInt(meta?.samples, 10);
+    return rows.length < of && !isQcCertificate(meta) ? [{ file: meta.file || meta.certificate, read: rows.length, of }] : [];
+  });
+}
+export const shortNote = (parsed) => shortCertificates(parsed).map((c) => tr("{file}: {read} of {of} samples read.", c)).join(" ");
+
 const META_KEYS = { "CLIENT": "client", "# of SAMPLES": "samples", "DATE RECEIVED": "received", "DATE FINALIZED": "finalized", "PROJECT": "project", "CERTIFICATE COMMENTS": "comments", "PO NUMBER": "po" };
 
 // text -> { meta, columns: [{ header, symbol, unit, method }], rows: [{ sample_id, certificate, [header]: raw }] }
@@ -71,7 +93,7 @@ export function parseLabCertificate(text, fileName = "") {
       const row = lines[r];
       const id = String(row[0] ?? "").trim();
       if (!id || id === "SAMPLE" || (row.length === 1 && !id)) break;
-      if (/ - /.test(id) || /^[A-Z #]+ :/.test(id)) break; // the next certificate's header block
+      if (/^[A-Z #]+ :/.test(id) || isTitle(lines, r)) break; // the next certificate's header block (#4721)
       const out = { sample_id: id, certificate: meta.certificate || fileName };
       blockCols.forEach((c, k) => { if (c) out[c.header] = String(row[k + 1] ?? "").trim(); });
       rows.push(out);
@@ -94,29 +116,39 @@ export function combineCertificates(parsed) {
 
 const norm = (id) => String(id ?? "").trim().toUpperCase();
 
+// TASKS.csv #4722 (Codex audit 12, GS-94) — the one way a certificate id finds its assay row, for the join and for the coverage: the exact id first,
+// then (#4181: '600 10551' on the certificate, '60010551' in the table) spaces / hyphens ignored, only when one id answers to it.
+function assayFinder(assays) {
+  const byId = new Map(), byLoose = new Map();
+  for (const a of assays || []) {
+    const k = norm(a.sample_id), l = looseId(a.sample_id);
+    if (!k) continue;
+    if (!byId.has(k)) byId.set(k, a);
+    if (l) byLoose.set(l, !byLoose.has(l) || norm(byLoose.get(l)?.sample_id) === k ? byId.get(k) : null);
+  }
+  return (id) => { const exact = byId.get(norm(id)); if (exact) return { assay: exact }; const a = byLoose.get(looseId(id)); return a ? { assay: a, loose: true } : null; };
+}
 // certificate rows <-> loaded assays by sample id. matched: [{ cert, assay }]; unmatched: cert rows with no assay
 // sample; assaysWithoutId: how many loaded assay rows carry no sample id at all.
 export function joinCertificatesToAssays(certRows, assays) {
-  const byId = new Map();
-  let withoutId = 0;
-  const byLoose = new Map(); // TASKS.csv #4181 — '600 10551' on the certificate, '60010551' in the table: matched with spaces / hyphens ignored when the exact id finds nothing
-  for (const a of assays || []) { const k = norm(a.sample_id); if (!k) { withoutId++; continue; } if (!byId.has(k)) byId.set(k, a); const l = looseId(a.sample_id); if (l) byLoose.set(l, byLoose.has(l) ? null : a); }
+  const find = assayFinder(assays);
+  const withoutId = (assays || []).filter((a) => !norm(a.sample_id)).length;
   const matched = [], unmatched = [];
   let loose = 0;
-  for (const r of certRows) { let a = byId.get(norm(r.sample_id)); if (!a) { a = byLoose.get(looseId(r.sample_id)); if (a) loose++; } if (a) matched.push({ cert: r, assay: a }); else unmatched.push(r); }
+  for (const r of certRows) { const m = find(r.sample_id), a = m?.assay; if (m?.loose) loose++; if (a) matched.push({ cert: r, assay: a }); else unmatched.push(r); }
   return { matched, unmatched, assaysWithoutId: withoutId, loose };
 }
 // TASKS.csv #2024 (review #2013, Woodjam) — the review reported the certificate side only; the drill side too: the drill samples (with a
 // sample id) that no certificate row in these files names. keep(assay): which rows count (the caller passes 'a regular lab sample', so QC
 // inserts and pXRF readings are not counted). -> { count, examples: [sample_id, …] (up to 6) }
 export function assaysWithoutCertificate(certRows, assays, keep = () => true) {
-  const ids = new Set((certRows || []).map((r) => norm(r.sample_id)).filter(Boolean));
-  const looseIds = new Set((certRows || []).map((r) => looseId(r.sample_id)).filter(Boolean)); // #4181
+  const find = assayFinder(assays), covered = new Set(); // #4722
+  for (const r of certRows || []) { const m = find(r.sample_id); if (m) covered.add(norm(m.assay.sample_id)); }
   let count = 0;
   const examples = [];
   for (const a of assays || []) {
     const k = norm(a?.sample_id);
-    if (!k || ids.has(k) || looseIds.has(looseId(a.sample_id)) || !keep(a)) continue;
+    if (!k || covered.has(k) || !keep(a)) continue;
     count++;
     if (examples.length < 6) examples.push(String(a.sample_id));
   }
@@ -308,7 +340,7 @@ export function suggestQcTypes(unmatched, drillRows, columns, { blankRank = 0.1,
     if (type === "regular" || out.get(c.id)?.type === type) continue;
     if (type === "duplicate") out.set(c.id, { sample_id: c.id, type, ...(original ? { parent_id: original } : {}), reason: original ? tr("The name marks it as a duplicate of {parent}.", { parent: original }) : tr("The name marks it as a duplicate; enter its original sample.") });
     else if (type === "standard") out.set(c.id, { sample_id: c.id, type, qc_code: name.replace(/[-_ ]\d+$/, ""), reason: tr("The name marks it as a standard.") });
-    else out.set(c.id, { sample_id: c.id, type, reason: tr("The name marks it as a blank.") });
+    else out.set(c.id, { sample_id: c.id, type, reason: tr("Named as a blank.") });
   }
   return cand.map((c) => (out.get(c.id) ? (({ strong, ...r }) => r)(out.get(c.id)) : null) || { sample_id: c.id, type: "unclassified", reason: tr("No clear match: not low enough for a blank, no repeated signature, no close neighbour — decide from the lab's QC list") });
 }

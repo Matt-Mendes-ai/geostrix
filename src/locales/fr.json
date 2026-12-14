@@ -7901,7 +7901,6 @@
   "The name marks it as a duplicate of {parent}.": "Le nom l'identifie comme doublon de {parent}.",
   "The name marks it as a duplicate; enter its original sample.": "Le nom l'identifie comme doublon ; indiquez son échantillon d'origine.",
   "The name marks it as a standard.": "Le nom l'identifie comme étalon.",
-  "The name marks it as a blank.": "Le nom l'identifie comme blanc.",
   "Placement": "Emplacement",
   "Cannot be placed: give its original sample": "Placement impossible : indiquez l'échantillon d'origine",
   "Under its own name: no drill sample with a nearby number": "Sous son propre nom : aucun échantillon de sondage au numéro voisin",
@@ -16642,5 +16641,7 @@
   "Not moved: the terrain would be empty in EPSG:{toEpsg}.": "Non déplacé : le terrain serait vide en EPSG:{toEpsg}.",
   "Terrain: {pct}% kept; reload it in the new CRS.": "Terrain : {pct} % conservé ; rechargez-le dans le nouveau SCR.",
   "Azimuths and dip directions were turned by up to {maxRot}° to keep their direction on the ground.": "Les azimuts et directions de pendage ont été tournés jusqu'à {maxRot}° pour qu'ils pointent toujours dans le même sens sur le terrain (le nord du quadrillage diffère entre les deux SCR).",
-  "Design line {name}: up to {m} m off its ground position.": "Ligne de conception {name} : jusqu’à {m} m de sa position sur le terrain."
+  "Design line {name}: up to {m} m off its ground position.": "Ligne de conception {name} : jusqu’à {m} m de sa position sur le terrain.",
+  "Named as a blank.": "Le nom l'identifie comme blanc.",
+  "{file}: {read} of {of} samples read.": "{file} : {read} échantillons lus sur {of}."
 }

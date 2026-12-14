@@ -69,7 +69,9 @@ test("#842 duplicates pair with their original (certificate or project sample); 
   const s4 = cu.find((p) => p.sample_id === "S004 DUP");
   assert.ok(Math.abs(s4.rpd - 14.2857) < 1e-3 && !s4.fails, "field limit 30 %");
   const withSample = duplicatePairsSurface(r.records, [{ sample_id: "S001", values: { Cu: 90 } }], "Cu", units);
-  assert.equal(withSample.find((p) => p.sample_id === "S001-DUP").v1, 90, "a project sample wins over the certificate copy");
+  assert.equal(withSample.find((p) => p.sample_id === "S001-DUP").v1, 45, "a lab duplicate is compared with its own certificate's run (#4715)");
+  const before = r.records.map(({ origCert, ...x }) => x); // saved before #4715: the project sample still wins
+  assert.equal(duplicatePairsSurface(before, [{ sample_id: "S001", values: { Cu: 90 } }], "Cu", units).find((p) => p.sample_id === "S001-DUP").v1, 90);
   const floored = duplicatePairsSurface(r.records, samples, "Cu", units, { floor: 100 });
   assert.equal(duplicateStats(floored).used, 1, "pairs under the floor are shown but not counted");
 });
