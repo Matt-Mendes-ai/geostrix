@@ -20,7 +20,7 @@ test("#3787: a trend from the direction table is stored as ratios (min = 1), not
   const rangeOf = (axes, v) => 1 / Math.sqrt(axes.reduce((s, [u, a]) => s + ((v.x * u.x + v.y * u.y + v.z * u.z) / a) ** 2, 0));
   const b = trendBasis(cleanTrend({ dip: 50, dipAzimuth: 110, pitch: 70, ratios: { max: 400, int: 200, min: 100 } }));
   const axes = [[b.major, 400], [b.semiMajor, 200], [b.minor, 100]];
-  const rows = DIRECTION_TABLE.map((d) => ({ ...d, nPairs: 500, range: rangeOf(axes, directionVector(d.azimuth, d.dip)), rSquared: 0.9, maxReliableLag: 0 }));
+  const rows = DIRECTION_TABLE.map((d) => ({ ...d, nPairs: 500, range: rangeOf(axes, directionVector(d.azimuth, d.dip)), rSquared: 0.9, maxReliableLag: 1000 })); // a span that covers them (0 means no lag is reliable: #4707)
   const t = trendFromDirections(wellFittedDirections(rows), directionVector);
   assert.equal(t.ratios.min, 1); assert.ok(t.ratios.max < 10 && t.ratios.max > 2, `max ${t.ratios.max}`);
 });

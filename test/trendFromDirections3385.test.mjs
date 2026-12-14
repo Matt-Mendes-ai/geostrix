@@ -10,7 +10,7 @@ test("recovers the major axis and the ranges of a known ellipsoid (a 60 deg plun
   const truth = cleanTrend({ dip: 50, dipAzimuth: 110, pitch: 70, ratios: { max: 400, int: 200, min: 100 } });
   const b = trendBasis(truth);
   const axes = [[b.major, 400], [b.semiMajor, 200], [b.minor, 100]];
-  const rows = DIRECTION_TABLE.map((d) => ({ ...d, nPairs: 500, range: rangeOf(axes, directionVector(d.azimuth, d.dip)), rSquared: 0.9, maxReliableLag: 0 }));
+  const rows = DIRECTION_TABLE.map((d) => ({ ...d, nPairs: 500, range: rangeOf(axes, directionVector(d.azimuth, d.dip)), rSquared: 0.9, maxReliableLag: 1000 }));
   assert.equal(wellFittedDirections(rows).length, rows.length);
   const t = trendFromDirections(wellFittedDirections(rows), directionVector);
   assert.ok(t);
@@ -21,7 +21,7 @@ test("recovers the major axis and the ranges of a known ellipsoid (a 60 deg plun
   assert.ok(t.ratios.max / t.ratios.min > 2, "an anisotropic body reads as anisotropic");
 });
 test("an isotropic table, a single direction and near-parallel extremes give no trend", () => {
-  const iso = DIRECTION_TABLE.map((d) => ({ ...d, nPairs: 500, range: 300, rSquared: 0.9, maxReliableLag: 0 }));
+  const iso = DIRECTION_TABLE.map((d) => ({ ...d, nPairs: 500, range: 300, rSquared: 0.9, maxReliableLag: 1000 }));
   assert.equal(trendFromDirections(iso.slice(0, 1), directionVector), null);
   // two directions 10 degrees apart: not enough to say a plane
   assert.equal(trendFromDirections([{ azimuth: 0, dip: 0, range: 400 }, { azimuth: 10, dip: 0, range: 100 }], directionVector), null);

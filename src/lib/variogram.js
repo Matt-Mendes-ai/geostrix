@@ -371,8 +371,9 @@ export function variogramModelValue(h, { model = "spherical", nugget = 0, sill =
 export function variogramStationarity(vg, fit) {
   const out = { noSill: false, rising: false, endRatio: null, rangeBeyond: false, reliableLagM: null };
   const variance = Number(vg?.variance);
-  const limit = vg?.maxReliableLag > 0 ? vg.maxReliableLag : Infinity;
-  const rel = (vg?.bins || []).filter((b) => b.nPairs >= 30 && b.gamma != null && Number.isFinite(b.h) && b.lag <= limit);
+  // TASKS.csv #4707 — the bins' own reliability (30 pairs; between holes also MIN_HOLE_PAIRS): a known span of 0 means no lag is, not all
+  const limit = vg?.maxReliableLag > 0 ? vg.maxReliableLag : vg?.maxReliableLag === 0 ? -1 : Infinity;
+  const rel = (vg?.bins || []).filter((b) => (b.reliable ?? b.nPairs >= 30) && b.gamma != null && Number.isFinite(b.h) && b.lag <= limit);
   if (rel.length) out.reliableLagM = rel[rel.length - 1].h;
   if (variance > 0 && rel.length >= 4) {
     const last = rel.slice(-3), mean = last.reduce((s, b) => s + b.gamma, 0) / 3;
@@ -398,7 +399,8 @@ export function directionRow(points, base, dir, model = "spherical") {
 // the direction to read the long axis from: the longest range among the fits that mean something (r² of 0.5 or more, 30 pairs, and a
 // range within 1.5 × that direction's reliable lags); null when none does. On Woodjam Cu the longest raw range (993 m) had r² 0.10.
 // TASKS.csv #3385 — the fits that mean something (the rule above), for the trend built from the table
-export const wellFittedDirections = (rows) => (rows || []).filter((r) => r.range != null && r.nPairs >= 30 && r.rSquared >= 0.5 && !(r.maxReliableLag > 0 && r.range > 1.5 * r.maxReliableLag));
+// TASKS.csv #4707 — a direction with no reliable lag at all (0) is not one either: it passed here, and into the trend
+export const wellFittedDirections = (rows) => (rows || []).filter((r) => r.range != null && r.nPairs >= 30 && r.rSquared >= 0.5 && (r.maxReliableLag == null || (r.maxReliableLag > 0 && r.range <= 1.5 * r.maxReliableLag)));
 export function longestDirection(rows) {
   return wellFittedDirections(rows).sort((a, b) => b.range - a.range)[0] || null;
 }
