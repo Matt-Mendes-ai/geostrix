@@ -29,7 +29,7 @@ import MiningWidthIntercepts from "./MiningWidthIntercepts.jsx"; // TASKS.csv #3
 import { modelSearchPlane } from "../lib/miningWidthIntercepts.js";
 import TopCutNote from "./TopCutNote.jsx"; // TASKS.csv #3794
 import { topCutCells, topCutRecord } from "../lib/topCutCells.js";
-import { stopeEconomicsSetup, stopeValue, stopeValueCells, NOT_INCLUDED } from "../lib/stopeEconomics.js"; // TASKS.csv #3797 — the optional economics
+import { stopeEconomicsSetup, stopeValue, stopeValueCells, NOT_INCLUDED, priceFor } from "../lib/stopeEconomics.js"; // TASKS.csv #3797 — the optional economics
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
@@ -87,8 +87,9 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   // TASKS.csv #3797 (Matt's decision, 2026-11-16) — the optional Economics: price, recovery and a mining / processing / other cost per tonne; a proposed cut-off that names the costs in it
   const cur = currencyOf(project), eMetal = model ? pitMetalOf(unit, element) : null, ePrices = eMetal ? priceUnitsFor(eMetal, element) : null;
   const ePriceUnit = ePrices ? (ePrices.some(([k]) => k === f.priceUnit) ? f.priceUnit : ePrices[0][0]) : "";
-  const econ = useMemo(() => (model && eMetal ? stopeEconomicsSetup({ unit, element, price: f.price, priceUnit: ePriceUnit, recovery: f.recovery, miningCost: f.miningCost, processingCost: f.processingCost, otherCost: f.otherCost }) : null), [model, eMetal, unit, element, f.price, ePriceUnit, f.recovery, f.miningCost, f.processingCost, f.otherCost]);
-  const econTyped = ["price", "recovery", "miningCost", "processingCost", "otherCost"].some((k) => f[k] !== "");
+  const price = priceFor(f, element); // #4898 — blank on a model of another element
+  const econ = useMemo(() => (model && eMetal ? stopeEconomicsSetup({ unit, element, price, priceUnit: ePriceUnit, recovery: f.recovery, miningCost: f.miningCost, processingCost: f.processingCost, otherCost: f.otherCost }) : null), [model, eMetal, unit, element, price, ePriceUnit, f.recovery, f.miningCost, f.processingCost, f.otherCost]);
+  const econTyped = [price, f.recovery, f.miningCost, f.processingCost, f.otherCost].some((x) => x !== "");
   const econBad = econTyped && !econ;
   const money = (x) => `${x < 0 ? "−" : ""}${moneyText(cur, big(Math.abs(x)))}`; // a negative margin reads −$1.2M
   const missing = !model || !(cutV >= 0) || !(v("levelH") > 0) || !(v("density") > 0) || rangeBad || dipBad;
@@ -283,7 +284,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         {/* TASKS.csv #3797 (Matt's decision, 2026-11-16) — the optional Economics: revenue, cost and margin of the outlines, and a cut-off that carries the mining cost */}
         {model && eMetal && <details open={econTyped} style={{ marginTop: 6 }}><summary style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("Economics (optional)")}</summary>
           <label style={row} title={tr("The currency the typed prices and costs are in, printed by Pit shell, Nested pits, Pit design and Stope outlines. A label only: nothing is converted. Blank: $.")}>{tr("Currency (blank: $)")}<input type="text" maxLength={8} value={project?.currency || ""} placeholder="$" onChange={(e) => setProjectCurrency?.(e.target.value)} style={{ ...num, width: 64 }} aria-label={tr("Currency")} /></label>
-          <label style={row}>{tr("Price")}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={f.price} onChange={asEvent(set("price"))} style={num} aria-label={tr("Price")} /><select value={ePriceUnit} onChange={set("priceUnit")} style={{ ...smallSel, width: (ePrices || []).some(([, l]) => l.length > 6) ? 96 : 62 }} aria-label={tr("Price unit")}>{(ePrices || []).map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select></span></label>
+          <label style={row}>{tr("Price")}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={price} onChange={asEvent((e) => { setF((p) => ({ ...p, price: e.target.value, priceOf: element || "" })); setMsg(null); })} style={num} aria-label={tr("Price")} /><select value={ePriceUnit} onChange={set("priceUnit")} style={{ ...smallSel, width: (ePrices || []).some(([, l]) => l.length > 6) ? 96 : 62 }} aria-label={tr("Price unit")}>{(ePrices || []).map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select></span></label>
           {field("recovery", tr("Recovery (%)"))}
           {field("miningCost", tr("Mining cost ({cur}/t)", { cur }), { title: tr("Per tonne of the diluted outline (the whole stope, not only the material above the cut-off).") })}
           {field("processingCost", tr("Processing cost ({cur}/t)", { cur }), { title: tr("Per tonne of the diluted outline, as the mining cost.") })}
