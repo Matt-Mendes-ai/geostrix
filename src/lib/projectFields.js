@@ -224,7 +224,7 @@ export const settleRefreshing = (pages) => (Array.isArray(pages) ? pages.map((p)
 export const FIELDS = [
   // `project` holds name / EPSG / desurvey method (#135: a project setting, so it travels with the file). Its
   // name comes from the file name when there is one (#199), so load() takes the display name too. Its own
-  // edits mark the project unsaved through extraDirtyValues (EPSG and desurvey method only — a rename is not).
+  // edits mark the project unsaved through extraDirtyValues (every setting, #4681 — a rename is not).
   { key: "project", track: "view",
     // TASKS.csv #615 — crsSet: did the USER choose the CRS? A new project still carries a number (97 call sites read
     // project.epsg), but 3156 is only a placeholder until crsSet: the status bar says "CRS not set" and imports /
@@ -458,6 +458,16 @@ export function formatFingerprint() {
 
 // Values the unsaved-change watcher reference-compares (every "dirty" field, plus the project settings that
 // change geometry; a rename alone is handled by Save As, not an edit). Always the same length.
+// TASKS.csv #4681 — every other saved setting of `project` (CRS chosen, local grid, rates, programs, code classes, currency ...) as one value;
+// not the name and title, which a save sets itself (setProjectTitle marks the user's own change). Kept per object: this runs every render
+const settingsSeen = new WeakMap();
+const sorted = (_k, v) => (v === null ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v);
+function settingsOf(project) {
+  if (!project) return "";
+  let text = settingsSeen.get(project);
+  if (text === undefined) { const { name, title, epsg, desurveyMethod, ...rest } = project; settingsSeen.set(project, (text = JSON.stringify(rest, sorted))); }
+  return text;
+}
 export function extraDirtyValues(live) {
-  return [...DIRTY_KEYS.map((k) => live[k]), live.project?.epsg, normalizeDesurveyMethod(live.project?.desurveyMethod)];
+  return [...DIRTY_KEYS.map((k) => live[k]), live.project?.epsg, normalizeDesurveyMethod(live.project?.desurveyMethod), settingsOf(live.project)];
 }

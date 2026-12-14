@@ -1196,7 +1196,8 @@ export function StoreProvider({ children }) {
     return report;
   }, []);
   const setProjectName = useCallback((name) => setProject((p) => ({ ...p, name })), []);
-  const setProjectTitle = useCallback((title) => setProject((p) => withProjectTitle(p, title)), []); // TASKS.csv #3611 / #3612 — the title sheets print, apart from the file's name (lib/projectTitle.js); blank removes it
+  // #4681 — a changed title is an edit (a save also sets one, so extraDirtyValues leaves it out)
+  const setProjectTitle = useCallback((title) => { if (withProjectTitle(liveRef.current.project, title) !== liveRef.current.project) { noteEdit(); setActiveTabDirty(true); } setProject((p) => withProjectTitle(p, title)); }, []);
   // TASKS.csv #3496 — a sample's data owner's credit, kept with the project (saved in the project file; Layout's {credits} prints it); "" removes it
   // TASKS.csv #3409 — the QC links a link table gave (sample id -> parent sample id / QC category), kept with the project so assays imported later pair up; null / empty removes them
   const setProjectQcLinks = useCallback((qcLinks) => setProject((p) => { const { qcLinks: _old, ...rest } = p; return qcLinks && (Array.isArray(qcLinks) ? qcLinks.length : qcLinks.ids?.length) ? { ...rest, qcLinks } : rest; }), []); // the packed shape of lib/qcLinks.js packLinks: parallel arrays
