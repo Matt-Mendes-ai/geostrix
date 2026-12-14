@@ -160,3 +160,6 @@ export function writeDomainsTo(samples, analysed, result) {
   const mine = new Set(analysed);
   return samples.map((s) => (mine.has(s) ? withDomain(s, labelOf.get(s)) : s));
 }
+// TASKS.csv #4623 — is a run's answer still about what the project holds? `asked` keeps the two lists as they were when the run
+// started (an import, an edit or a removal makes a new list) and `analysed`, the samples handed to the run
+export const sameInputs = (asked, samples, elements) => asked.samples === samples && asked.elements === elements;
