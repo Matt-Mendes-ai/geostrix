@@ -197,9 +197,12 @@ export function faultPlane(fault, info = null) {
 }
 // which side of every fault plane a point is on: one character per fault -> the fault block's key ("" with no faults)
 const blockKey = (planes, x, y, z) => planes.map((f) => ((x - f.c[0]) * f.n[0] + (y - f.c[1]) * f.n[1] + (z - f.c[2]) * f.n[2] >= 0 ? "+" : "-")).join("");
-// a fault plane as a mesh, cut to the box: a grid over the plane along strike and down dip, each spanning the box as projected on it (a box
-// 24 km wide and 300 m tall gets fine steps down dip: one step size from the box's diagonal left no row of cells inside it), the triangles
-// whose centre is inside kept, their corners held to the box
+// a fault plane as a mesh, cut to the box: a grid over the plane along strike and down dip (a box 24 km wide and 300 m tall gets fine steps
+// down dip: one step size from the box's diagonal left no row of cells inside it).
+// TASKS.csv #4840 — the triangles whose centre was in the box were kept and their corners clamped to the box one coordinate at a time, which
+// moved corners off the plane (1.0 m on a fault dipping 60 toward 45 through a 100 m cube). The plane's own section of the box (a convex
+// polygon of 3-6 corners, from the box's 12 edges) is cut out of the grid instead: a triangle inside it is kept as it is, one across its edge
+// is clipped to it (Sutherland-Hodgman) and fanned. Every vertex is on the plane and in the box; the triangles cover exactly that polygon.
 function faultMesh(plane, extent, name, steps = 48) {
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent, n = plane.n;
   let e1 = [-n[1], n[0], 0];
@@ -210,26 +213,62 @@ function faultMesh(plane, extent, name, steps = 48) {
   const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2, cz = (zmin + zmax) / 2;
   const t = (cx - plane.c[0]) * n[0] + (cy - plane.c[1]) * n[1] + (cz - plane.c[2]) * n[2];
   const o = [cx - t * n[0], cy - t * n[1], cz - t * n[2]]; // the box centre, on the plane
+  const to2 = (p) => { const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; return [d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2]]; };
+  const to3 = ([a, b]) => [o[0] + a * e1[0] + b * e2[0], o[1] + a * e1[1] + b * e2[1], o[2] + a * e1[2] + b * e2[2]];
+  // the plane's section of the box: where it crosses the 12 edges (and any corner on it), in plane coordinates, around their centre
+  const corners = [];
+  for (const x of [xmin, xmax]) for (const y of [ymin, ymax]) for (const z of [zmin, zmax]) corners.push([x, y, z]);
+  const side = (p) => (p[0] - plane.c[0]) * n[0] + (p[1] - plane.c[1]) * n[1] + (p[2] - plane.c[2]) * n[2];
+  const span = Math.max(xmax - xmin, ymax - ymin, zmax - zmin, 1e-9), eps = 1e-12 * span;
+  const hits = [];
+  const add = (p) => { const q = to2(p); if (!hits.some((h) => Math.abs(h[0] - q[0]) <= 1e-9 * span && Math.abs(h[1] - q[1]) <= 1e-9 * span)) hits.push(q); };
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) {
+    const p = corners[i], q = corners[j];
+    if ((p[0] !== q[0]) + (p[1] !== q[1]) + (p[2] !== q[2]) !== 1) continue; // a box edge
+    const s0 = side(p), s1 = side(q);
+    if (Math.abs(s0) <= eps) add(p);
+    if (Math.abs(s1) <= eps) add(q);
+    if ((s0 < -eps && s1 > eps) || (s0 > eps && s1 < -eps)) { const u = s0 / (s0 - s1); add([p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1]), p[2] + u * (q[2] - p[2])]); }
+  }
+  if (hits.length < 3) return { name, vertices: [], faces: [] };
+  const ma = hits.reduce((s, h) => s + h[0], 0) / hits.length, mb = hits.reduce((s, h) => s + h[1], 0) / hits.length;
+  const poly = hits.sort((p, q) => Math.atan2(p[1] - mb, p[0] - ma) - Math.atan2(q[1] - mb, q[0] - ma)); // counter-clockwise
+  const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const tol = 1e-9 * span * span;
+  const inPoly = (r) => poly.every((p, i) => cross(p, poly[(i + 1) % poly.length], r) >= -tol);
+  const clip = (tri) => { // the triangle cut to the polygon (both convex)
+    let out = tri;
+    for (let i = 0; i < poly.length && out.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], inp = out, res = [];
+      for (let k = 0; k < inp.length; k++) {
+        const s = inp[k], e = inp[(k + 1) % inp.length], cs = cross(p, q, s), ce = cross(p, q, e);
+        if (cs >= -tol) res.push(s);
+        if ((cs >= -tol) !== (ce >= -tol)) { const u = cs / (cs - ce); res.push([s[0] + u * (e[0] - s[0]), s[1] + u * (e[1] - s[1])]); }
+      }
+      out = res;
+    }
+    return out;
+  };
   let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-  for (const x of [xmin, xmax]) for (const y of [ymin, ymax]) for (const z of [zmin, zmax]) {
-    const d = [x - o[0], y - o[1], z - o[2]], a = d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], b = d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2];
-    a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
-  }
-  const inBox = (v) => v[0] >= xmin && v[0] <= xmax && v[1] >= ymin && v[1] <= ymax && v[2] >= zmin && v[2] <= zmax;
-  const clamp = (v) => [Math.min(xmax, Math.max(xmin, v[0])), Math.min(ymax, Math.max(ymin, v[1])), Math.min(zmax, Math.max(zmin, v[2]))];
-  const raw = [];
-  for (let j = 0; j <= steps; j++) for (let i = 0; i <= steps; i++) {
-    const a = a0 + ((a1 - a0) * i) / steps, b = b0 + ((b1 - b0) * j) / steps;
-    raw.push([o[0] + a * e1[0] + b * e2[0], o[1] + a * e1[1] + b * e2[1], o[2] + a * e1[2] + b * e2[2]]);
-  }
-  const mid = (p, q, r) => [(raw[p][0] + raw[q][0] + raw[r][0]) / 3, (raw[p][1] + raw[q][1] + raw[r][1]) / 3, (raw[p][2] + raw[q][2] + raw[r][2]) / 3];
-  const faces = [];
+  for (const [a, b] of poly) { a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+  const grid = [];
+  for (let j = 0; j <= steps; j++) for (let i = 0; i <= steps; i++) grid.push([a0 + ((a1 - a0) * i) / steps, b0 + ((b1 - b0) * j) / steps]);
+  const inside = grid.map(inPoly), vertices = grid.map(to3), faces = [];
+  const area2 = (p, q, r) => Math.abs(cross(p, q, r));
+  const keep = (ids) => {
+    if (ids.every((k) => inside[k])) { faces.push(ids); return; }
+    const piece = clip(ids.map((k) => grid[k]));
+    if (piece.length < 3) return;
+    const base = vertices.length;
+    piece.forEach((p) => vertices.push(to3(p)));
+    for (let k = 1; k < piece.length - 1; k++) if (area2(piece[0], piece[k], piece[k + 1]) > tol) faces.push([base, base + k, base + k + 1]);
+  };
   for (let j = 0; j < steps; j++) for (let i = 0; i < steps; i++) {
     const a = j * (steps + 1) + i, b = a + 1, c = a + steps + 1, d = c + 1;
-    if (inBox(mid(a, c, b))) faces.push([a, c, b]);
-    if (inBox(mid(b, c, d))) faces.push([b, c, d]);
+    keep([a, c, b]);
+    keep([b, c, d]);
   }
-  return { name, vertices: raw.map(clamp), faces };
+  return { name, vertices, faces };
 }
 
 // specs: the stack's units youngest first [{ meshName, points: [{ x, y, z, hole_id? }], package? }]; extent [xmin, xmax, ymin, ymax, zmin,
