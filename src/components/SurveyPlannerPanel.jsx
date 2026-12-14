@@ -20,6 +20,7 @@ import { StepChoices } from "./StepPane.jsx";
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const DEFAULT_QC = [{ kind: "standard", every: 20, label: "standard", on: true }, { kind: "blank", every: 30, label: "blank", on: true }, { kind: "duplicate", every: 20, label: "field duplicate", on: true }];
 const LS = "geostrix.surveyPlanner";
@@ -57,7 +58,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
     // #1795 — one area per grid (a Target-like column, else spatial clusters), before the box around them all
     const grids = sampleAreas(pts);
     (grids?.areas || []).forEach((a, i) => out.push({ id: `grid:${i}`, label: grids.by === "cluster" ? tr("Around sample cluster {name} ({n} samples)", { name: a.name, n: a.n.toLocaleString() }) : tr("Around the samples of {name} ({n})", { name: a.name, n: a.n.toLocaleString() }), ring: box(...a.box), box: a.box }));
-    if (pts.length) { const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), b = [Math.min(...xs) - 200, Math.min(...ys) - 200, Math.max(...xs) + 200, Math.max(...ys) + 200]; out.push({ id: "samples", label: grids ? tr("Around all the surface samples") : tr("Around the surface samples"), ring: box(...b), box: b }); }
+    if (pts.length) { const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), b = [arrMin(xs) - 200, arrMin(ys) - 200, arrMax(xs) + 200, arrMax(ys) + 200]; out.push({ id: "samples", label: grids ? tr("Around all the surface samples") : tr("Around the surface samples"), ring: box(...b), box: b }); }
     const r = rect; if ([r.x0, r.y0, r.x1, r.y1].every((v) => v !== "" && Number.isFinite(Number(v))) && Number(r.x1) > Number(r.x0) && Number(r.y1) > Number(r.y0)) out.push({ id: "rect", label: tr("Typed corners"), ring: box(Number(r.x0), Number(r.y0), Number(r.x1), Number(r.y1)) });
     return out;
   }, [boundaries, terrain, surfaceSamples, rect]);

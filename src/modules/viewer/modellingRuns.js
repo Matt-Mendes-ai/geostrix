@@ -78,6 +78,7 @@ import { findNumericSource, sourceAssays, logPoints, unlogGrid } from "../../lib
 import { askConfirm, askChoice } from "../../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #3994
 import { holesOrderPlan, movesText } from "../../lib/holesOrder.js"; // TASKS.csv #3994
 import { setLastShellCells } from "../../lib/lastShellCells.js"; // TASKS.csv #3932 batch 3
+import { arrMin, arrMax } from "../../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // TASKS.csv #803 — the interpolated grid intersected with "below the terrain" (lib/groundCap.js), so a grade shell or
 // alteration envelope that reaches the surface closes ON the ground instead of in the air. toReal: grid frame ->
@@ -931,7 +932,7 @@ export function createModellingRuns(ctx, mcRef) {
         // TASKS.csv #2617 (re-test of #2528) — the box the same data get WITHOUT a trend, by the same padding rules as that branch (reachPad
         // across, verticalPad on the drilled column), not the bare data span no run uses ('0.0 km³'); both in Mm³ under 1 km³, with the direction
         const volNT = reachLib?.noTrendBoxVolume ? reachLib.noTrendBoxVolume(extentApiPts, { column: colHit /* real space; colR may be the warped range */, reachM: reachOf.size ? Math.max(...[...reachOf.values()].map((f) => f.margin)) : 0, capM: MODEL_EXTENT_PAD_M })
-          : (() => { const r = (k) => { const v = extentApiPts.map((q) => q[k]); return Math.max(1, Math.max(...v) - Math.min(...v)); }; const pp = (sp) => Math.min(sp * 0.15, MODEL_EXTENT_PAD_M); return ["x", "y", "z"].reduce((acc, k) => acc * (r(k) + 2 * pp(r(k))), 1); })(); // no contact reach: the plain 15 % pad
+          : (() => { const r = (k) => { const v = extentApiPts.map((q) => q[k]); return Math.max(1, arrMax(v) - arrMin(v)); }; const pp = (sp) => Math.min(sp * 0.15, MODEL_EXTENT_PAD_M); return ["x", "y", "z"].reduce((acc, k) => acc * (r(k) + 2 * pp(r(k))), 1); })(); // no contact reach: the plain 15 % pad
         const volT = ((extent[1] - extent[0]) * (extent[3] - extent[2]) * (extent[5] - extent[4])) / warpDet;
         setNotices((p) => [...p, notice(volT >= volNT ? "With a trend the model box is about {a}, larger than the {b} the same data get without one (the same padding rules), so a unit's volume cannot be compared between the two runs." : "With a trend the model box is about {a}, smaller than the {b} the same data get without one (the same padding rules), so a unit's volume cannot be compared between the two runs.", { a: fmtVol(volT), b: fmtVol(volNT) })]);
       }

@@ -1758,7 +1758,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     }
     // #1804 — no hole traces: the data's own box (block models, samples, rasters), as the build recorded it
     const box = (lastTracesRef.current || []).flat();
-    if (box.length) return { x0: Math.min(...box.map((p) => p.x)), x1: Math.max(...box.map((p) => p.x)), y0: Math.min(...box.map((p) => p.y)), y1: Math.max(...box.map((p) => p.y)), z0: Math.min(...box.map((p) => p.z)), z1: Math.max(...box.map((p) => p.z)) };
+    if (box.length) return { x0: arrMin(box.map((p) => p.x)), x1: arrMax(box.map((p) => p.x)), y0: arrMin(box.map((p) => p.y)), y1: arrMax(box.map((p) => p.y)), z0: arrMin(box.map((p) => p.z)), z1: arrMax(box.map((p) => p.z)) };
     return null;
   }, [slice3d.on, collars, survey, rebuildSeq, visibleHoles]);
   // #3258 — a vertical slab opens on the checked holes' median collar (once per turn-on; the slider is the user's after that)

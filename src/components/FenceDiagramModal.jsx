@@ -12,6 +12,7 @@ import { fenceFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, sectionTilePx, patternKey } from "../lib/lithoPatterns.js"; // TASKS.csv #1995; patternKey: #4320
 import { buildBentPanel } from "../lib/fenceBent.js"; // TASKS.csv #3560 B3
 import { numericTrackSources, numericTrackRows, trackFraction } from "../lib/fenceTrack.js"; // TASKS.csv #2786
+import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // TASKS.csv #139 — FENCE / PANEL DIAGRAM (hole-to-hole lithology correlation along a drill line).
 //
@@ -183,8 +184,8 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     // TASKS.csv #1375 — room above the collars for a stack of fan-hole labels (19 px a label): Silvertip's four PAD42 labels ran up
     // into the offset ribbon. The tallest stack, from the collars as drawn at the first scale.
     const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: h.pts[0].s / sPerPx, y: (-h.pts[0].z * ve) / sPerPx })), { dx: 52 }); // #3900: a 10 px id is about 52 px wide (40 was set for 8.6 px)
-    const need = 26 + 19 * Math.min(FENCE_LABEL_SLOTS - 1, Math.max(0, ...Object.values(slots))); // #2327 — a stack of at most three labels
-    const topCollar = Math.max(...panel.holes.map((h) => h.pts[0].z));
+    const need = 26 + 19 * Math.min(FENCE_LABEL_SLOTS - 1, Math.max(0, arrMax(Object.values(slots)))); // #2327 — a stack of at most three labels
+    const topCollar = arrMax(panel.holes.map((h) => h.pts[0].z));
     const room = ((z1 - topCollar) * ve) / sPerPx;
     if (room < need) { z1 += ((need - room) * sPerPx) / ve * 1.1; sPerPx = Math.max(sSpan / PLOT_W, ((z1 - z0) * ve) / PLOT_H); }
     const xFor = (s) => PAD_L + PLOT_W / 2 + (s - (s0 + s1) / 2) / sPerPx;

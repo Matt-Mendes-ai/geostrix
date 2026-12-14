@@ -13,6 +13,7 @@
 // each type on its own rate - the numbers are reserved in the stream, so the inserts are actually inserted.
 import { pointInRings } from "./mapLayers.js";
 import { gridGeometry, strahler, downstreamOf } from "./hydrology.js";
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -22,13 +23,13 @@ const rad = (d) => (d * Math.PI) / 180;
 // sample n at the north end of L+0, sample n+1 500 m away at the south end of L+100.
 export function soilGrid(polygon, { azimuth = 0, lineSpacing = 100, stationSpacing = 25, stagger = false, serpentine = true, origin = null, maxStations = 50000 } = {}) {
   const ring = polygon, xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
-  const o = origin || [Math.min(...xs), Math.min(...ys)];
+  const o = origin || [arrMin(xs), arrMin(ys)];
   const ux = Math.sin(rad(azimuth)), uy = Math.cos(rad(azimuth)); // along the lines
   const vx = uy, vy = -ux; // across (90° clockwise)
   const toLocal = ([x, y]) => [(x - o[0]) * vx + (y - o[1]) * vy, (x - o[0]) * ux + (y - o[1]) * uy]; // [across, along]
   const toWorld = (a, s) => [o[0] + a * vx + s * ux, o[1] + a * vy + s * uy];
   const loc = ring.map(toLocal), as = loc.map((p) => p[0]);
-  const a0 = Math.ceil(Math.min(...as) / lineSpacing) * lineSpacing, a1 = Math.max(...as);
+  const a0 = Math.ceil(arrMin(as) / lineSpacing) * lineSpacing, a1 = arrMax(as);
   const stations = [], lines = [];
   let lineM = 0, walked = 0;
   for (let a = a0, li = Math.round(a0 / lineSpacing); a <= a1 + 1e-9; a += lineSpacing, li++) {

@@ -21,6 +21,7 @@
 import { Delaunay } from "d3-delaunay";
 import { clipMesh } from "./clipMesh.js";
 import { t as tr } from "./i18n.js";
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -434,7 +435,7 @@ function fitSurface(points, { margin = null, marginBasis = "short", resolution =
   let residualMax = 0;
   for (let i = 0; i < U.length; i++) residualMax = Math.max(residualMax, Math.abs(f(U[i], V[i]) - W[i]));
   // grid over the points' extent + margin, then every point inserted as a vertex
-  const umin = Math.min(...U), umax = Math.max(...U), vmin = Math.min(...V), vmax = Math.max(...V);
+  const umin = arrMin(U), umax = arrMax(U), vmin = arrMin(V), vmax = arrMax(V);
   const span = Math.max(umax - umin, vmax - vmin);
   // TASKS.csv #1013 — the automatic margin is 15 % of the inputs' SHORTER span (at least a quarter of the longer one's
   // 15 %, so a narrow strip still reaches past its ends). It was 15 % of the longest span on every side: a steep contact's
@@ -468,7 +469,7 @@ function fitSurface(points, { margin = null, marginBasis = "short", resolution =
   {
     hull = U.length >= 3 ? new Delaunay(Float64Array.from(uvw.flatMap((q) => [q[0], q[1]]))).hullPolygon() : null;
     if (hull) supportHull = { origin: F.origin.slice(), e1: F.e1.slice(), e2: F.e2.slice(), uv: hull.flat() };
-    const wmin = Math.min(...W), wmax = Math.max(...W);
+    const wmin = arrMin(W), wmax = arrMax(W);
     quality.reliefM = wmax - wmin; // TASKS.csv #4207 — the inputs' own relief, which the leave-one-out miss is read against
     const nGrid = node2.length / 2 - U.length;
     let outside = 0, kept = 0;

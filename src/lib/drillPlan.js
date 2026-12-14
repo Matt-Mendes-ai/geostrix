@@ -9,6 +9,7 @@ import { collarsMatchingList } from "./holeFilter.js"; // TASKS.csv #2141; #3357
 import { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js";
 import { desurveyHole, normalizeDesurveyMethod, DESURVEY_METHODS, stationsBend } from "./desurvey.js"; // TASKS.csv #3367 (desurvey.js imports nothing)
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
+import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 export { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js"; // TASKS.csv #3159 — moved there for the startup code
 
 // The hole in plan, straight from the collar's azimuth, dip and length (a survey bends it little at plan scale). Dip may be
@@ -481,7 +482,7 @@ export function drillPlanColouring(el, holes, collars, { segs = null, unit = "",
     const withUnit = (t) => (u ? `${t} ${u}` : t);
     const key2 = [];
     if (shown.length) {
-      if (!breaks.length) key2.push({ label: withUnit(fmtClassNumber(shown[0]) === fmtClassNumber(Math.max(...shown)) ? fmtClassNumber(shown[0]) : `${fmtClassNumber(Math.min(...shown))} – ${fmtClassNumber(Math.max(...shown))}`), ...dot(GRADE_COLOURS[rampIndex(0, 1)], GRADE_RADIUS_MM[rampIndex(0, 1)]) });
+      if (!breaks.length) key2.push({ label: withUnit(fmtClassNumber(shown[0]) === fmtClassNumber(arrMax(shown)) ? fmtClassNumber(shown[0]) : `${fmtClassNumber(arrMin(shown))} – ${fmtClassNumber(arrMax(shown))}`), ...dot(GRADE_COLOURS[rampIndex(0, 1)], GRADE_RADIUS_MM[rampIndex(0, 1)]) });
       else for (let i = 0; i < n; i++) {
         const lo = i ? breaks[i - 1] : null, hi = i < breaks.length ? breaks[i] : null, c = rampIndex(i, n);
         key2.push({ label: withUnit(lo == null ? `< ${fmtClassNumber(hi)}` : hi == null ? `≥ ${fmtClassNumber(lo)}` : `${fmtClassNumber(lo)} – ${fmtClassNumber(hi)}`), ...dot(GRADE_COLOURS[c], GRADE_RADIUS_MM[c]) });

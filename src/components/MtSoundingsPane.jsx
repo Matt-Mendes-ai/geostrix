@@ -14,7 +14,7 @@ import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as steps
 import { zongeKind, zongeRefusal, zongeStations, csAvgToSoundings } from "../lib/zonge.js"; // TASKS.csv #4076 — Zonge CSAMT averages
-import { percentile } from "../lib/arrayStats.js"; // #1114
+import { percentile, arrMin, arrMax } from "../lib/arrayStats.js"; // #1114
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -67,7 +67,7 @@ function Pseudosection({ ordered, comp, quantity, selected, onPick }) {
   const cells = [], allV = [];
   const lpAll = ordered.flatMap(({ s }) => s.freqs.map((f) => Math.log10(1 / f)));
   if (!ordered.length || !lpAll.length) return null;
-  const y0 = Math.min(...lpAll), y1 = Math.max(...lpAll), dMax = ordered[ordered.length - 1].d || 1;
+  const y0 = arrMin(lpAll), y1 = arrMax(lpAll), dMax = ordered[ordered.length - 1].d || 1;
   const sx = (d) => pl + (d / dMax) * (w - pl - pr), sy = (v) => pt + ((v - y0) / ((y1 - y0) || 1)) * ph;
   ordered.forEach(({ s, d }, i) => {
     const a = i ? (d + ordered[i - 1].d) / 2 : d - (ordered[1] ? (ordered[1].d - d) / 2 : 50), b = i < ordered.length - 1 ? (d + ordered[i + 1].d) / 2 : d + (i ? (d - ordered[i - 1].d) / 2 : 50);
@@ -171,7 +171,7 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
         return from === "rho" ? tr("{unit}, checked against the file's own apparent resistivity", { unit }) : from === "info" ? tr("{unit}, as the file's notes say", { unit }) : tr("{unit}, the EDI standard's default", { unit });
       }).join("; ");
       setMsg({ info: !failed.length, text: [
-        tr("Read {n} sounding(s) from {files} file(s), {lo} to {hi} Hz; impedances in {how}.", { n: parsed.length, files: files.length, lo: fmt(Math.min(...freqs)), hi: fmt(Math.max(...freqs)), how }),
+        tr("Read {n} sounding(s) from {files} file(s), {lo} to {hi} Hz; impedances in {how}.", { n: parsed.length, files: files.length, lo: fmt(arrMin(freqs)), hi: fmt(arrMax(freqs)), how }),
         merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations (a station read again replaced its earlier copy).", { name, n: merged.length }) : "",
         rows.length ? tr("{pts} Niblett–Bostick point(s) under {st} station(s) are the point survey \"{name}\" in 3D, coloured by log₁₀ of the resistivity: approximate 1D depths, not an inversion.", { pts: rows.length.toLocaleString(), st: merged.length - noPlace, name }) : "",
         noPlace ? tr("{n} station(s) have no latitude / longitude or no elevation: their curves are here, with no points in 3D.", { n: noPlace }) : "",

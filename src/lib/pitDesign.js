@@ -23,6 +23,7 @@
 // waste and bench table carry the road's rock. One spiral only: where a bench's wall is shorter than the run (the arc would pass
 // 350 degrees) the ramp stops there and says a switchback is needed; none is drawn.
 import { contourLevel } from "./contours.js";
+import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const RAD = Math.PI / 180;
 export const DESIGN_SECTORS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -145,7 +146,7 @@ export function benchedPit(shell, { groundAt = null, cells = [], cutoff = Infini
       sizes.push(n);
     }
     if (sizes.length > 1) {
-      const keep = sizes.indexOf(Math.max(...sizes)), kept = new Float64Array(floor.length).fill(NaN);
+      const keep = sizes.indexOf(arrMax(sizes)), kept = new Float64Array(floor.length).fill(NaN);
       for (let c = 0; c < floor.length; c++) if (label[c] === keep) kept[c] = floor[c];
       shell = { ...shell, floor: kept, mined: sizes[keep] };
       partsDropped = sizes.length - 1;
