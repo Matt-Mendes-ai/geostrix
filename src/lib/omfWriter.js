@@ -9,7 +9,7 @@
 // volume_to_vtk reads it and as omf.js's importer (verified on a real Geosoft file) reads it.
 // Empty cells are NaN (OMF has no no-data sentinel; Leapfrog shows NaN as blank).
 import { tensorFromCells } from "./modelExport.js";
-import { valueColumnName, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
+import { blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
 import { SUPPORT_CODES } from "./estimation.js";
 import { NOT_A_RESOURCE } from "./provenance.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -128,12 +128,13 @@ export function volumeElementFromModel(model) {
     if (Number.isFinite(c.supportIndex)) { sIndex[idx] = c.supportIndex; hasIndex = true; }
   }
   // TASKS.csv #1050 — the other per-block fields (support and its index are written above, under their existing names)
-  const extra = numericCellFields(model.cells, model.exportExtra /* #3014 part c */).filter((f) => !/^SUPPORT/.test(f.name)).map(({ name, get }) => {
+  const map = blockFieldMap(model, null); // TASKS.csv #4677 — names unique against the per-block arrays (a property called KV)
+  const extra = numericCellFields(model.cells, map.extraFields /* #3014 part c */).filter((f) => !/^SUPPORT/.test(f.name)).map(({ name, get }) => {
     const a = new Float64Array(n).fill(NaN);
     for (const c of model.cells) { const iu = t.x.index.get(k(c.x)), iv = t.y.index.get(k(c.y)), iw = t.z.index.get(k(c.z)); const v = get(c); if (iu != null && iv != null && iw != null && v != null) a[(iu * t.ny + iv) * t.nz + iw] = v; }
     return { name: name.toLowerCase(), values: a };
   });
-  const valueName = valueColumnName(model); // #529 — "Au_ppm"
+  const valueName = map.value; // #529 — "Au_ppm"
   const estimate = NOT_A_RESOURCE_SOURCE.test(String(model.source || "")); // geoml: #677; kriging-variance: #1026
   const codes = (model.cells.some((c) => typeof c.support === "string") ? ` support = ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} ${k}`).join(", ")}.` : "") + (domainLegendText(model.cells) ? ` ${domainLegendText(model.cells)}` : ""); // domainLegendText: #3179
   return {
