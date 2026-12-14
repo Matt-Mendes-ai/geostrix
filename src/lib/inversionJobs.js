@@ -69,6 +69,7 @@ async function follow(job, setTaskProgress, onDone) {
         const c = await abandonSidecarJob(job.id);
         job.status = { ...job.status, state: "failed" };
         job.error = `Lost contact with the Python engine (${misses} status checks in a row failed: ${st.error})${cancelNote(c)}`;
+        job.projectJob?.end(); // TASKS.csv #4821 — given up on: closing the project has nothing to cancel
         setTaskProgress?.(null); emit(); return;
       }
     } else {

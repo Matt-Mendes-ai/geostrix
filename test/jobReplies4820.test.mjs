@@ -19,6 +19,7 @@ async function fails(status, result) {
   assert.equal(J.currentInversionJob().status.state, "failed");
   assert.equal(delivered, false);
   assert.equal(chip.at(-1) ?? null, null, "progress cleared");
+  assert.equal(t.registered("A"), 0); // #4821 — given up on: nothing left registered
   return J.currentInversionJob().error;
 }
 
