@@ -16672,5 +16672,6 @@
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientación(es) en conflicto omitida(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "Las paredes cortan el techo o se cortan entre sí: use paredes más empinadas.",
   "· {n} flat omitted": "· {n} horizontales excluidos",
-  " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}."
+  " Strike-parallel quadrant: {rows}.": " Cuadrante paralelo al rumbo: {rows}.",
+  "No layer depths: {n}.": "Sin profundidades de capa: {n}."
 }

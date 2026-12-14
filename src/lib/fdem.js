@@ -79,18 +79,26 @@ export function fdemFromWorkbenchDat(w, name = "") {
 export function fdemFromWorkbenchInv(w, name = "") {
   const N = Number(w.header["NUMBER OF LAYERS"]) || w.cols.filter((c) => /^RHO_\d+$/.test(c)).length;
   if (!N || !w.cols.includes("RHO_1")) throw new Error("This Workbench export has no models (RHO_1 ...): a *_dat.xyz holds data, read it to invert.");
-  const bot = []; for (let i = 1; i < N; i++) bot.push(w.col[`DEP_BOT_${i}`]?.find(Number.isFinite));
-  const thick = bot.map((b, i) => b - (i ? bot[i - 1] : 0));
+  // TASKS.csv #4951 — each station's own layer depths (the first station's were used for all); one without a full, downward set has no model
+  const cols = []; for (let i = 1; i < N; i++) cols.push(w.col[`DEP_BOT_${i}`]);
+  const grid = (k) => { const b = cols.map((c) => c?.[k]); return b.every((v, i) => Number.isFinite(v) && v > (i ? b[i - 1] : 0)) ? b.map((v, i) => +(v - (i ? b[i - 1] : 0)).toPrecision(9)) : null; };
+  const grids = Array.from({ length: w.n }, (_, k) => grid(k));
+  const deepest = grids.filter(Boolean).reduce((a, g) => (!a || g.reduce((s, v) => s + v, 0) > a.reduce((s, v) => s + v, 0) ? g : a), null);
+  if (!deepest) throw new Error("This Workbench export's layer depths (DEP_BOT_1 ...) are missing or do not increase downward.");
+  const varies = grids.some((g) => g && g.some((v, i) => v !== deepest[i]));
   const condMs = [], doi = [], chi = [];
   for (let k = 0; k < w.n; k++) {
     const row = [];
     for (let i = 1; i <= N; i++) { const r = w.col[`RHO_${i}`][k]; row.push(r > 0 ? 1000 / r : null); }
-    condMs.push(row);
+    condMs.push(grids[k] ? row : null);
     doi.push(Number.isFinite(w.col.DOI_STANDARD?.[k]) ? w.col.DOI_STANDARD[k] : null);
     chi.push(Number.isFinite(w.col.RESDATA?.[k]) ? w.col.RESDATA[k] : null);
   }
-  return { name, source: "Aarhus Workbench models", stations: stationsOf(w), epsg: w.epsg, result: { thick, condMs, doi, chi, pred: null, from: "workbench" } };
+  return { name, source: "Aarhus Workbench models", stations: stationsOf(w), epsg: w.epsg, result: { thick: deepest, ...(varies ? { thickBy: grids } : {}), condMs, doi, chi, pred: null, from: "workbench" }, badDepths: grids.filter((g) => !g).length };
 }
+
+// TASKS.csv #4951 — the layer thicknesses of sounding j: its own when the file's differ by station, else the result's
+export const layersOf = (result, j) => result.thickBy?.[j] || result.thick;
 
 // ---- instrument CSVs -----------------------------------------------------------------------------------------------------
 function splitCsv(text) {
@@ -207,15 +215,16 @@ export function modelPoints(stations, result, { pick = null, src = "FDEM 1D", ab
   return { rows, noZ: all.noZ, every };
 }
 function modelPointsAll(stations, result, { pick, src, aboveDoi }) {
-  const tops = [0]; for (const t of result.thick) tops.push(tops[tops.length - 1] + t);
-  const N = result.thick.length + 1, last = tops[N - 1] + (result.thick[N - 2] || 1);
+  const N = result.thick.length + 1;
   const rows = [];
   let noZ = 0;
   result.condMs.forEach((c, j) => {
     if (!c) return; // #4950 — a cancelled run: this station was not finished
     const k = pick ? pick[j] : j, z0 = stations.z[k];
     if (!Number.isFinite(z0)) { if (c.some((v) => v != null)) noZ++; return; }
-    const doi = result.doi?.[j];
+    const doi = result.doi?.[j], thick = layersOf(result, j);
+    const tops = [0]; for (const t of thick) tops.push(tops[tops.length - 1] + t);
+    const last = tops[N - 1] + (thick[N - 2] || 1);
     for (let i = 0; i < N; i++) {
       const v = c[i];
       if (v == null || !(v > 0)) continue;
