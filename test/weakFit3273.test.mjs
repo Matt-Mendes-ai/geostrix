@@ -31,7 +31,7 @@ test("the worker and the client carry the fit on the error", () => {
 });
 
 test("sendVariogramToEstimation: the next dialog opens on kriging with the model; another element's cap is dropped", () => {
-  const project = { id: "p3273" }, key = estimateSettingsKey(project);
+  const project = "p3273", key = estimateSettingsKey(project);
   lastEstimateSettings.set(key, { symbol: "Au", capValue: 7.5, capByDomain: { A: 3 }, method: "idw2", cellSize: 12 });
   const s = sendVariogramToEstimation(project, { symbol: "Cu", model: "spherical", nugget: 4130000.4, sill: 31600000, range: 64.93, from: "Downhole only, lag 2 m, r² 0.99" });
   assert.deepEqual([s.method, s.symbol, s.sourceKey, s.vgModel, s.vgNugget, s.vgSill, s.vgRange, s.cellSize], ["ok", "Cu", "assay", "spherical", "4130000", "31600000", "64.93", 12]);
@@ -55,7 +55,7 @@ test("wiring: the dialog asks, the Variogram tool sends, semivariances with thei
   assert.match(m, /tr\("With the trend \\"\{name\}\\", kriging reads distances in its frame/);
   assert.match(m, /tr\("From the Variogram tool: \{how\}\."/);
   const v = src("components/VariogramModal.jsx");
-  assert.match(v, /sendVariogramToEstimation\(project, \{ symbol, model: result\.fit\.model, nugget: result\.fit\.nugget, sill: result\.fit\.sill, range: result\.fit\.range, from: how \}\);/);
+  assert.match(v, /sendVariogramToEstimation\(result\.projectKey, \{ symbol, model: result\.fit\.model, nugget: result\.fit\.nugget, sill: result\.fit\.sill, range: result\.fit\.range, from: how \}\);/);
   assert.match(v, /result\.fit && result\.transform === "none" && \(/);
   assert.match(v, /<Stat label=\{tr\("Sill"\)\} value=\{semi\(result\.fit\.sill\)\} \/>/);
   // a Downhole-only model sends a range measured along the holes: said when it is sent (found live: 4.7 m on holes 23 m apart)

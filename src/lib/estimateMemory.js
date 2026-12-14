@@ -1,13 +1,15 @@
 // TASKS.csv #1580 — the Estimation dialog's settings per project, so it reopens as it was left (was inside GradeEstimationModal.jsx).
 // TASKS.csv #3273 (Galore Creek review) — moved here so the Variogram tool can hand the dialog a fitted model ("Use this model in
 // Estimation") without loading the dialog: three fits of one variogram, and the numbers had to be retyped by hand.
+// TASKS.csv #4659 (Codex review 06) — kept under the open project's KEY (#3953, getProjectToken().key), never its name: two 'Untitled project'
+// tabs, or one file name in two folders, shared the kriging model and the anisotropy. A rename or Save As keeps the key.
 export const lastEstimateSettings = new Map(); // project key -> settings
-export const estimateSettingsKey = (project) => String(project?.id ?? project?.name ?? "");
+export const estimateSettingsKey = (projectKey) => String(projectKey ?? "");
 
 // the next Estimation dialog of the project opens on ordinary kriging for `symbol` with this model. A cap (and per-domain caps) kept for
 // another element is dropped, as the dialog itself does when the element changes (#1736). `from` says where the model came from.
-export function sendVariogramToEstimation(project, { symbol, model, nugget, sill, range, from = "" }) {
-  const key = estimateSettingsKey(project);
+export function sendVariogramToEstimation(projectKey, { symbol, model, nugget, sill, range, from = "" }) {
+  const key = estimateSettingsKey(projectKey);
   const next = withHandoff(lastEstimateSettings.get(key) || {}, { symbol, vgModel: model || "spherical",
     vgNugget: String(+Number(nugget).toPrecision(4)), vgSill: String(+Number(sill).toPrecision(4)), vgRange: String(+Number(range).toPrecision(4)), vgFrom: from, handoffSeq: ++handoffSeq });
   lastEstimateSettings.set(key, next);
@@ -38,8 +40,8 @@ export function storeEstimateSettings(key, mine) {
 
 // TASKS.csv #3079 (from #3011) — the downhole range as the flat search's vertical reach: the next Estimation dialog opens with a flat search of
 // `radiusM` across and `reachM` up and down (the dialog's Search radius and Vertical reach). Never applied by itself: this is the geologist's click.
-export function sendFlatSearchToEstimation(project, { radiusM, reachM }) {
-  const key = estimateSettingsKey(project), prev = lastEstimateSettings.get(key) || {};
+export function sendFlatSearchToEstimation(projectKey, { radiusM, reachM }) {
+  const key = estimateSettingsKey(projectKey), prev = lastEstimateSettings.get(key) || {};
   const next = { ...prev, searchRadius: +Number(radiusM).toPrecision(4), flatReach: +Number(reachM).toPrecision(4) };
   lastEstimateSettings.set(key, next);
   return next;
@@ -59,9 +61,34 @@ export function anisotropyFromFits(downhole, across, { minR2 = ANISOTROPY_MIN_R2
 
 // TASKS.csv #3499 (from #3079) — the Variogram tool's last anisotropy (downhole and across ranges) per project and element, for the Grade shell
 // pane's offer of the flat search. Session only, like the rest of this module.
-const anisotropyMemory = new Map();
-export function rememberAnisotropy(project, symbol, an) { if (an && symbol) anisotropyMemory.set(`${estimateSettingsKey(project)}|${symbol}`, an); }
-export const anisotropyFor = (project, symbol) => anisotropyMemory.get(`${estimateSettingsKey(project)}|${symbol}`) || null;
+const anisotropyMemory = new Map(); // project key -> Map(element -> anisotropy)
+export function rememberAnisotropy(projectKey, symbol, an) {
+  if (!an || !symbol) return;
+  const key = estimateSettingsKey(projectKey);
+  if (!anisotropyMemory.has(key)) anisotropyMemory.set(key, new Map());
+  anisotropyMemory.get(key).set(symbol, an);
+}
+export const anisotropyFor = (projectKey, symbol) => anisotropyMemory.get(estimateSettingsKey(projectKey))?.get(symbol) || null;
+
+// TASKS.csv #4659 — the store drops a closed project's settings. A reprojection gives the same project a new key (#3953: its running jobs must
+// not land), so they move to it; a typed block-grid origin is left behind when the coordinates changed (newCoordinates)
+export function forgetEstimates(projectKey) {
+  const key = estimateSettingsKey(projectKey);
+  lastEstimateSettings.delete(key);
+  anisotropyMemory.delete(key);
+}
+export function moveEstimates(fromKey, toKey, { newCoordinates = false } = {}) {
+  const from = estimateSettingsKey(fromKey), to = estimateSettingsKey(toKey);
+  if (from === to) return;
+  const settings = lastEstimateSettings.get(from), aniso = anisotropyMemory.get(from);
+  if (settings) {
+    const next = { ...settings };
+    if (newCoordinates) { delete next.originE; delete next.originN; }
+    lastEstimateSettings.set(to, next);
+  }
+  if (aniso) anisotropyMemory.set(to, aniso);
+  forgetEstimates(fromKey);
+}
 
 // TASKS.csv #3508 (from #3499) - the block height that goes with a flat search from the downhole range: a quarter of it (four cells down a range),
 // to the half metre, at least half a metre. A suggestion the geologist applies with the flat search; never by itself.

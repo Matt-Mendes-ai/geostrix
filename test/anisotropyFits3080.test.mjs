@@ -22,7 +22,7 @@ test("close ranges are not flat; a missing fit gives nothing", () => {
   assert.equal(anisotropyFromFits({ range: 0 }, { range: 150 }), null);
 });
 test("the flat search goes to the next Estimation dialog's settings, nothing else is touched", () => {
-  const project = { id: "p3080" };
+  const project = "p3080";
   lastEstimateSettings.set(estimateSettingsKey(project), { symbol: "Fe", method: "ok" });
   const n = sendFlatSearchToEstimation(project, { radiusM: 412.3456, reachM: 41.239 });
   assert.deepEqual([n.searchRadius, n.flatReach, n.symbol, n.method], [412.3, 41.24, "Fe", "ok"]);
@@ -31,5 +31,5 @@ test("the flat search goes to the next Estimation dialog's settings, nothing els
 test("wiring", () => {
   const s = fs.readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(s, /anisotropyFromFits\(kept\.downhole, kept\.across, \{ vertical: verticalShare\(collars, survey\) >= 0\.5/); // #3786 — the holes' dip decides whether a flat search is offered
-  assert.match(s, /sendFlatSearchToEstimation\(project, \{ radiusM: an\.acrossM, reachM: an\.downholeM \}\)/);
+  assert.match(s, /sendFlatSearchToEstimation\(kept\.projectKey, \{ radiusM: an\.acrossM, reachM: an\.downholeM \}\)/);
 });
