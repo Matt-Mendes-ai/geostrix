@@ -135,7 +135,7 @@ export default function StackPane({ addAllC, addAllOpen, addAllStart, addStackUn
                 {stackUnits.slice(1).map((u) => <option key={u} value={u}>{tr("Offsets {unit} and the units below it", { unit: resolveLithoTarget(u)?.name || u })}</option>)}
               </select>
             )}
-            {later.map((g) => (
+            {stackMethod !== "layercake" && later.map((g) => ( /* #4830: the layer-cake's faults are fixed planes */
               <label key={g} style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
                 <input type="checkbox" checked={(cfg.faults || []).includes(g)} onChange={(e) => setCfg({ faults: e.target.checked ? [...(cfg.faults || []), g] : (cfg.faults || []).filter((x) => x !== g) })} />
                 {tr("Also offsets the fault {fault}", { fault: label(g) })}

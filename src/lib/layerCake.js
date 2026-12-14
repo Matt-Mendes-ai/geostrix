@@ -292,11 +292,18 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const pkgOf = specs.map((s) => s.package ?? 0);
   // #3086 — the fault planes and every pick's block
   const planes = [], faultNames = [];
+  // TASKS.csv #4830 — a fault's offsets (the units it offsets, from a chosen one down; absent: every unit) were dropped and every unit was split
+  // at every fault, so a cover laid down after the fault stepped at it too. A unit a fault does not offset is now fitted across it. A fault
+  // offsetting another fault cannot be modelled with fixed planes: that link is ignored and said (report.faultLinksIgnored).
+  const unitNames = new Set(specs.map((s) => s.meshName)), allFaults = new Set((faults || []).map((f) => f.meshName));
   for (const f of faults || []) {
     const info = {}, pl = faultPlane(f, info);
     if (info.conflicting) (report.faultsConflicting ||= []).push(f.meshName); // #4835 — its readings disagree: not used
-    if (pl) { planes.push(pl); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName);
+    const links = Array.isArray(f.offsets) ? f.offsets.filter((u) => allFaults.has(u) && !unitNames.has(u)) : [];
+    if (links.length) (report.faultLinksIgnored ||= []).push({ fault: f.meshName, faults: links });
+    if (pl) { planes.push({ ...pl, targets: Array.isArray(f.offsets) ? new Set(f.offsets) : null }); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName);
   }
+  const offsetBy = specs.map((s) => planes.map((pl) => !pl.targets || pl.targets.has(s.meshName))); // per unit, per plane: does it step there
   const keyOf = (x, y, z) => (planes.length ? blockKey(planes, x, y, z) : "");
   const pickKey = tops.map((t) => t.all.map((p) => keyOf(p.x, p.y, p.z)));
   const blockKeys = [...new Set(pickKey.flat())].sort();
@@ -320,10 +327,12 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     }
     return out;
   };
-  // the observations of top k in block b, or all of them when the block has too few
+  // the observations of top k in block b (on b's side of each fault that offsets unit k, #4830), or all of them when the block has too few
   const inBlock = (k, b, list) => {
     if (!multi) return list;
-    const own = list.filter((_, i) => pickKey[k][i] === b);
+    const on = offsetBy[k], same = (key) => { for (let f = 0; f < on.length; f++) if (on[f] && key[f] !== b[f]) return false; return true; };
+    const own = list.filter((_, i) => same(pickKey[k][i]));
+    if (own.length === list.length) return list; // no fault offsets this unit here
     if (own.length >= MIN_BLOCK_PICKS) return own;
     fromAll.push({ unit: specs[k].meshName, block: b, picks: own.length });
     return list;
