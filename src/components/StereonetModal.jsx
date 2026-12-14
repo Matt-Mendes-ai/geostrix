@@ -149,6 +149,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     () => (view === "rose" ? roseDiagramBins(roseMinDip > 0 ? filtered.filter((p) => Number(p.dip) >= roseMinDip) : filtered, { binSizeDeg: roseBin, mode: roseMode, terzaghi }) : null),
     [filtered, view, roseBin, roseMode, terzaghi, roseMinDip]
   );
+  // TASKS.csv #4782 — horizontal planes are in neither rose (a 'Dips of at least' filter has its own count, #2270)
+  const roseFlat = view === "rose" && !(roseMinDip > 0) ? filtered.filter((p) => p.dip === 0 && Number.isFinite(p.azimuth)).length : 0;
 
   // TASKS.csv #279 — the girdle ("possible fold") interpretation already fired below but stopped
   // there, even though fisherStats' eigendecomposition had already computed the fold axis. This is the
@@ -176,7 +178,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     if (!svgEl) return;
     // TASKS.csv #1068 — the caption and keys the dialog shows beside the net, drawn under it in the file
     const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted, filtered: filtered.length, total: picks.length, source, typeFilter,
-      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats, shape: fabric?.shape, showMean, roseN: rose?.n,
+      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats, shape: fabric?.shape, showMean, roseN: rose?.n, roseFlat, 
       contour: showContours && view === "stereonet" ? contour : null, contourLevels: CONTOUR_LEVELS, contourColors: CONTOUR_COLORS,
       types: (typeFilter === "all" ? types : [typeFilter]).map((t) => ({ label: labelOf.get(t) ?? t, color: colorForStructure(labelOf.get(t) ?? t) })), date: new Date().toISOString().slice(0, 10) });
     const content = exportSvgMarkup(svgEl, { furniture }).markup;
@@ -262,6 +264,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
               </span>
             )}
             {/* TASKS.csv #2270 — what the rose counts once 'Dips of at least' is set (the header kept '85/85' at 60°) */}
+            {roseFlat > 0 && <span style={{ fontWeight: 400, fontSize: "var(--font-size-sm)", color: "#55606e", marginLeft: 6 }}>{tr("· {n} flat left out", { n: roseFlat.toLocaleString() })}</span>}
             {view === "rose" && rose && roseMinDip > 0 && <span style={{ fontWeight: 400, fontSize: "var(--font-size-sm)", color: "#55606e", marginLeft: 6 }}>{tr("· the rose counts {n} of {m} plane(s): those dipping {d}° or more", { n: rose.n.toLocaleString(), m: plotted.toLocaleString(), d: roseMinDip })}</span>}
       </div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
