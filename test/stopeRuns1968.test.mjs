@@ -20,7 +20,7 @@ test("#1968 stopes group by run, newest first; earlier untagged stopes group by 
   assert.equal(runs.length, 3);
   assert.deepEqual(runs[0].ids, ["d", "e"], "r2 is newer");
   assert.deepEqual([runs[0].count, runs[0].visible, runs[0].levels], [2, 1, [1697, 1712]]);
-  assert.deepEqual(runs[1].levels, [1385, 1400]);
+  assert.deepEqual(runs[1].levels, [1385, 1400.2], "a level is its own floor, not a whole metre (#4894)");
   assert.equal(runs[1].tonnes, 3000);
   const earlier = runs.find((r) => r.key.startsWith("earlier|"));
   assert.deepEqual(earlier.ids, ["f", "g"]);
