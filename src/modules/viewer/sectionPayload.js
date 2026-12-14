@@ -3,7 +3,7 @@
 // modelled-unit backdrop (modelBackdropFor). TASKS.csv #3996 — moved out of ViewerModule.jsx as they were (its cap, and the startup bundle:
 // loaded with the first section, with modelSection / sectionScatter / sectionLegend / piercePoints). c: the viewer's state, refs and helpers.
 import { LAYER_META, colorForVoxelValue } from "../../lib/layers.js";
-import { alphaOnlyFan, meanPole } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
+import { alphaOnlyFan, meanPole, apparentDipOn } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
 import { assayLegendGroups, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
 import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
@@ -19,7 +19,6 @@ import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
 import { distToSegment } from "./ViewerParts.jsx";
 
-const toRad = (d) => (d * Math.PI) / 180;
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
 export function makeSectionPayload(c) {
@@ -124,14 +123,15 @@ export function makeSectionPayload(c) {
       rows.filter((s) => holeIds.has(s.hole_id) && isRowVisible("structure", s)).forEach((s) => {
         const color = effectiveColor("structure", s.value);
         const label = effectiveLabel("structure", s.value);
-        let apparentDip = null, fan = null;
+        let apparentDip = null, fan = null, inSection = false;
         if (s.dip != null && !isNaN(s.dip) && s.azimuth != null && !isNaN(s.azimuth)) {
-          const deltaAz = toRad(s.azimuth - azimuth);
-          apparentDip = Math.atan(Math.tan(toRad(s.dip)) * Math.cos(deltaAz)) * (180 / Math.PI);
+          apparentDip = apparentDipOn(s.dip, s.azimuth, azimuth); // #4790 — null for a vertical plane along the section (no trace)
+          inSection = apparentDip == null;
         } else if (Number.isFinite(s.alpha) && Number.isFinite(s.holeAz) && Number.isFinite(s.holeDip)) {
           fan = alphaOnlyFan(s.alpha, s.holeAz, s.holeDip, azimuth, priorFor(s.value)); // #1130
+          if (fan && fan.likely == null) { fan = null; inSection = true; } // #4790 — every possible plane lies along the section
         }
-        planes.push({ hole_id: s.hole_id, depth: s.depth, color, label: `Structure: ${label}`, apparentDip, ...(fan ? { fan: fan.fan, likely: fan.likely, likelyFrom: fan.likelyFrom, alpha: s.alpha } : {}) });
+        planes.push({ hole_id: s.hole_id, depth: s.depth, color, label: `Structure: ${label}`, apparentDip, ...(inSection ? { inSection } : {}), ...(fan ? { fan: fan.fan, likely: fan.likely, likelyFrom: fan.likelyFrom, alpha: s.alpha } : {}) });
       });
     }
 

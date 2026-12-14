@@ -1330,7 +1330,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
         }
         // TASKS.csv #394 — no orientation recorded and no alpha: an open ring, not an invented 45 deg line.
         if (row.apparentDip == null || !Number.isFinite(row.apparentDip)) {
-          return <circle key={i} cx={cx} cy={cy} r="4" fill="none" stroke={row.color} strokeWidth="1.5" opacity={structOpacity}><title>{tr("{label} — orientation not recorded", { label: row.label })}</title></circle>;
+          return <circle key={i} cx={cx} cy={cy} r="4" fill="none" stroke={row.color} strokeWidth="1.5" opacity={structOpacity}><title>{row.inSection ? tr("{label}: parallel to the section, no trace", { label: row.label }) /* #4790 */ : tr("{label} — orientation not recorded", { label: row.label })}</title></circle>;
         }
         const rad = Math.atan(Math.tan((row.apparentDip * Math.PI) / 180) * (kz / kx));
         return <g key={i} opacity={structOpacity}>{dipLine(row.apparentDip, { stroke: row.color, strokeWidth: 2.5 }, "d")}<title>{tr("{label} — apparent dip {v}°{v2}", { label: row.label, v: Math.abs(row.apparentDip).toFixed(0), v2: Math.abs(kz / kx - 1) > 0.01 ? tr(" (drawn at {v}° for the {v2}x vertical exaggeration)", { v: Math.abs((rad * 180) / Math.PI).toFixed(0), v2: (kz / kx).toFixed(1) }) : "" })}</title></g>;

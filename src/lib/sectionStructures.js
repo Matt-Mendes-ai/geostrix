@@ -12,8 +12,17 @@ import { holeDirection, referenceLine, poleFromAlphaBeta, poleFromDipDD, dipDDFr
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 // apparent dip (deg, signed: + = down towards B) of a plane on a section of azimuth secAz
+// TASKS.csv #4790 — the plane's trace is the line where it meets the section: pole x section normal. A vertical plane striking along the
+// section has no such line (|pole x normal| ~ 0) and gives null; atan(tan(dip) cos(ddir - secAz)) turned the rounding of that case into
+// 45° or -71.6° depending on how the dip direction was written.
 export function apparentDipOn(dipDeg, dipDirDeg, secAz) {
-  return Math.atan(Math.tan(dipDeg * D2R) * Math.cos((dipDirDeg - secAz) * D2R)) * R2D;
+  if (![dipDeg, dipDirDeg, secAz].every(Number.isFinite)) return null;
+  const n = poleFromDipDD(dipDirDeg, dipDeg), s = secAz * D2R, u = [Math.sin(s), Math.cos(s), 0], w = [Math.cos(s), -Math.sin(s), 0];
+  const d = [n[1] * w[2] - n[2] * w[1], n[2] * w[0] - n[0] * w[2], n[0] * w[1] - n[1] * w[0]];
+  if (Math.hypot(d[0], d[1], d[2]) < 1e-6) return null;
+  const along = d[0] * u[0] + d[1] * u[1], sign = along < 0 ? -1 : 1;
+  if (Math.abs(along) < 1e-12) return 90; // a vertical trace
+  return Math.atan2(-d[2] * sign, along * sign) * R2D;
 }
 
 // mean pole of oriented picks ([{ dip, azimuth }]); null when none or no clear fabric.
@@ -51,7 +60,7 @@ export function meanPole(picks) {
 }
 
 // alphaDeg, hole direction at the pick (azimuth, dip below horizontal, deg), section azimuth, prior mean pole (or null)
-// -> { fan: [apparent dips, one per 10° of beta], likely, likelyFrom: "prior" | "fan" } or null
+// -> { fan: [apparent dips, one per 10° of beta that has a trace], likely, likelyFrom: "prior" | "fan" | "parallel" (likely null) } or null
 export function alphaOnlyFan(alphaDeg, holeAzDeg, holeDipDeg, secAz, prior = null, stepDeg = 10) {
   if (![alphaDeg, holeAzDeg, holeDipDeg, secAz].every(Number.isFinite) || alphaDeg < 0 || alphaDeg > 90) return null;
   const hd = holeDirection(holeAzDeg, holeDipDeg);
@@ -62,10 +71,12 @@ export function alphaOnlyFan(alphaDeg, holeAzDeg, holeDipDeg, secAz, prior = nul
     const pole = poleFromAlphaBeta(alphaDeg, b, hd, ref);
     const { dipDeg, dipDirDeg } = dipDDFromPole(pole);
     const ad = apparentDipOn(dipDeg, dipDirDeg, secAz);
+    if (ad == null) continue; // #4790 — this beta's plane lies along the section: no trace
     fan.push(ad);
     if (prior) { const d = Math.abs(pole[0] * prior[0] + pole[1] * prior[1] + pole[2] * prior[2]) / (Math.hypot(...pole) || 1); if (d > bestDot) { bestDot = d; best = ad; } }
   }
   if (best != null) return { fan, likely: best, likelyFrom: "prior" };
+  if (!fan.length) return { fan, likely: null, likelyFrom: "parallel" }; // #4790 — every possible plane lies along the section
   const sorted = fan.slice().sort((a, b) => a - b);
   return { fan, likely: sorted[sorted.length >> 1], likelyFrom: "fan" };
 }
