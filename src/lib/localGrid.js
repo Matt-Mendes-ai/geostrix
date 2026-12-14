@@ -40,10 +40,10 @@ export function fitSimilarity(pairs) {
     num_a += x * u + y * v;
     num_b += x * v - y * u;
   });
-  if (!(sxx > 0)) throw new Error(tr("The control points coincide on the local grid — they must be at different places."));
+  if (!(sxx > 0)) throw new Error(tr("Control points coincide on the local grid."));
   const a = num_a / sxx, b = num_b / sxx;
   // TASKS.csv #4633 (audit GS-13) — CRS coordinates that coincide gave scale 0: every local point on one place, no inverse
-  if (!(Math.hypot(a, b) > MIN_TIE_SCALE)) throw new Error(tr("The control points coincide in the CRS."));
+  if (!(Math.hypot(a, b) > MIN_TIE_SCALE)) throw new Error(tr("Control points coincide."));
   const t ={ a, b, tx: mwx - (a * mlx - b * mly), ty: mwy - (b * mlx + a * mly) };
   const res = P.map((p) => { const w = applySimilarity(t, p.lx, p.ly); return Math.hypot(w.x - p.wx, w.y - p.wy); });
   return {

@@ -26,5 +26,5 @@ test("what was fine stays as it was", () => {
 
 test("the CRS dialog shows the reason instead of the general hint", () => {
   const src = fs.readFileSync(new URL("../src/components/ProjectCrsModal.jsx", import.meta.url), "utf8");
-  assert.match(src, /latLonProblem\(where\) === "sign" \? tr\("A minus sign cannot go with N or E\."\)/);
+  assert.match(src, /latLonProblem\(where\) === "sign" \? tr\("No minus with N or E\."\)/);
 });

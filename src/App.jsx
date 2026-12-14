@@ -382,7 +382,7 @@ export default function App() {
   const warnDropped = (res) => {
     if (res?.dropped?.length) askAlert(tr("Save under another name to keep the original: this file's {list} had the wrong form and were left empty; everything else was read.", { list: res.dropped.join(", ") }));
     // TASKS.csv #4633 — a local-grid tie saved with no inverse (every point in one place) is not used: said once, on opening
-    if (res?.tieSingular) askAlert(tr("The local grid's tie is not used: every point lands in one place. Fix it in Maps › Project CRS."));
+    if (res?.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
   };
   const doOpen = useCallback(async () => {
     const res = await openProject();

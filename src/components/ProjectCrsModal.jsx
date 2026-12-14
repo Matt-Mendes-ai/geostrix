@@ -103,7 +103,7 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
       <div>
         <div style={label}>{tr("Where is the project? (latitude, longitude — roughly is enough)")}</div>
         <input value={where} onChange={(e) => setWhere(e.target.value)} placeholder={tr("e.g. 12.5, -45.5 or 12.5 N 45.5 W")} /* TASKS.csv #3076 — one point both ways (it was a place in BC, then another in Brazil) */ aria-label={tr("Project latitude and longitude")} style={inp} />
-        {where && !at && <div style={{ ...note, marginTop: 4 }}>{latLonProblem(where) === "sign" ? tr("A minus sign cannot go with N or E.") : tr("Type latitude then longitude in decimal degrees (south and west negative, or add S / W).")}</div>}
+        {where && !at && <div style={{ ...note, marginTop: 4 }}>{latLonProblem(where) === "sign" ? tr("No minus with N or E.") : tr("Latitude, longitude in decimal degrees; S / W negative or as letters.")}</div>}
         {candidates.length > 0 && (
           <div role="listbox" aria-label={tr("Suggested CRSs")} style={{ ...listBox, marginTop: 6, maxHeight: undefined }}>
             {candidates.slice(0, 8).map((c, i) => option(c, hasCollars ? (c.km == null ? tr("— the collars do not fit this CRS") : tr("— your collars land {km} km from here", { km: c.km.toLocaleString() })) : i === 0 ? tr("— most used here") : null))}{/* the landing: #2892 */}

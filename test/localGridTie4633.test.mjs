@@ -11,8 +11,8 @@ import { mineGridOf } from "../src/lib/mineGrid.js";
 const SAME_PLACE = "0 0 500000 5500000\n100 0 500000 5500000";
 
 test("control points that land on one place in the CRS are refused, not fitted to scale 0", () => {
-  assert.throws(() => tieFromControlPoints(SAME_PLACE, 32610), /coincide in the CRS/);
-  assert.throws(() => fitSimilarity([{ lx: 0, ly: 0, wx: 1, wy: 1 }, { lx: 10, ly: 0, wx: 1, wy: 1 }, { lx: 0, ly: 10, wx: 1, wy: 1 }]), /coincide in the CRS/);
+  assert.throws(() => tieFromControlPoints(SAME_PLACE, 32610), /: Control points coincide\.$/);
+  assert.throws(() => fitSimilarity([{ lx: 0, ly: 0, wx: 1, wy: 1 }, { lx: 10, ly: 0, wx: 1, wy: 1 }, { lx: 0, ly: 10, wx: 1, wy: 1 }]), /: Control points coincide\.$/);
   assert.throws(() => tieFromControlPoints("0 0 5 5\n0 0 9 9", 32610), /coincide on the local grid/); // the old check still comes first
   assert.throws(() => tieFromOrigin({ lx: 0, ly: 0, wx: 1, wy: 1, rotationDeg: 0, scale: 1e-12, epsg: 32610 }), /scale/);
 });

@@ -45,7 +45,7 @@ export default function LocalGridPanel() {
   if (!lg) {
     return (
       <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 10px", marginTop: 10 }}>
-        <div style={note}>{tr("No CRS chosen. Keep a local mine grid as one: imports stop asking; tie it to a real CRS later.")}</div>
+        <div style={note}>{tr("No CRS chosen: a local mine grid. Imports stop asking; tie it to a CRS later.")}</div>
         <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0, justifyContent: "center" }} type="button" onClick={() => setLocalGrid("")}>{tr("Keep the coordinates as a local mine grid")}</button>
       </div>
     );
@@ -53,7 +53,7 @@ export default function LocalGridPanel() {
   const save = () => {
     if (!fit?.tie) return;
     setLocalGridTie(fit.tie);
-    setMsg(tr("Tied to {crs} (EPSG:{epsg}). Files with their own coordinate system are brought into the local grid through it on import.", { crs: crsName(fit.tie.epsg) || "", epsg: fit.tie.epsg }));
+    setMsg(tr("Tied to {crs} (EPSG:{epsg}). Files with their own CRS come into the local grid through it.", { crs: crsName(fit.tie.epsg) || "", epsg: fit.tie.epsg }));
   };
   return (
     <div style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 10px", marginTop: 10 }}>
@@ -63,10 +63,10 @@ export default function LocalGridPanel() {
       <label style={row} title={tr("Grid RL = elevation + this offset (a +1000 mine datum: RL 1,250 is 250 m above sea level). Blank: RLs are elevations.")}>{tr("RL datum: grid RL = elevation +")}<NumberInput allowEmpty value={rl === "" ? null : rl} onChange={(v) => { const s = v == null ? "" : String(v); setRl(s); setLocalGridDatum({ rlOffset: s }); }} placeholder={tr("blank")} aria-label={tr("RL datum offset (m)")} style={{ ...smallSel, width: 80 }} />{tr("m")}</label>
       <label style={row} title={tr("For an untied grid: grid north's turn from true north, east positive. True-north surveys are converted with it.")}>{tr("Grid north is")}<NumberInput allowEmpty value={north === "" ? null : north} disabled={!!saved} onChange={(v) => { const s = v == null ? "" : String(v); setNorth(s); setLocalGridDatum({ northDeg: s }); }} placeholder={saved ? tr("from the tie") : tr("blank")} aria-label={tr("Grid north from true north (degrees, east positive)")} style={{ ...smallSel, width: 80 }} />{tr("° east of true north")}</label>
       {north !== "" && !(Math.abs(Number(north)) <= 180) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Between -180 and 180°.")}</div>}
-      {bad && <div role="alert" style={{ ...note, marginTop: 8, color: "var(--color-warn-text)" }}>{tr("The saved tie is not used: every point lands in one place.")}</div>}{/* #4633 */}
+      {bad && <div role="alert" style={{ ...note, marginTop: 8, color: "var(--color-warn-text)" }}>{tr("Tie ignored: points coincide.")}</div>}{/* #4633 */}
       <div style={{ ...note, marginTop: 8 }}>{saved
         ?tr("Tied to {crs} (EPSG:{epsg}): rotation {rot}°, scale {scale}{rms}.", { crs: crsName(saved.epsg) || "", epsg: saved.epsg, rot: saved.rotationDeg.toFixed(4), scale: saved.scale.toFixed(6), rms: saved.rmsM != null ? tr(", {rms} m RMS over {n} control points", { rms: saved.rmsM.toFixed(3), n: saved.n }) : "" })
-        : bad ? null : tr("Not tied to a real CRS. A tie (optional) brings files with their own CRS into this grid; CRS exports need one.")}</div>
+        : bad ? null : tr("Not tied to a CRS. A tie (optional) brings in files with their own CRS and allows CRS exports.")}</div>
       <div style={{ marginTop: 6 }}><CrsPicker label={tr("Tie to")} value={epsg} onChange={setEpsgTie} height={140} hideMap /></div>
       <label style={row}>{tr("From")}<select value={mode} onChange={(e) => setMode(e.target.value)} style={{ ...smallSel, flex: 1 }} aria-label={tr("How the tie is given")}>
         <option value="points">{tr("2-3 control points (least squares)")}</option>
@@ -74,7 +74,7 @@ export default function LocalGridPanel() {
       </select></label>
       {mode === "points" ? (
         <>
-          <div style={{ ...note, marginTop: 6 }}>{tr("One point per line: local easting, northing, then its easting and northing in the CRS above (a pin or hole surveyed in both).")}</div>
+          <div style={{ ...note, marginTop: 6 }}>{tr("One point per line: local easting and northing, then the same point's in the CRS above.")}</div>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} spellCheck={false} placeholder={"32000 808000 412345.6 6612345.6\n32500 808400 412810.2 6612770.9"} aria-label={tr("Control points")} style={{ ...smallSel, width: "100%", boxSizing: "border-box", marginTop: 4, fontFamily: "monospace" }} />
         </>
       ) : (
