@@ -10,7 +10,7 @@ import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #405
 import { floorElements } from "../lib/floorShare.js"; // TASKS.csv #3748
-import { correlationMatrix, belowDetectionRows, belowDetectionPairs } from "../lib/correlation.js"; // TASKS.csv #405, #1514; belowDetection*: #3232
+import { correlationMatrix, belowDetectionRows, belowDetectionPairs, correlationCsvBasis /* #4922 */ } from "../lib/correlation.js"; // TASKS.csv #405, #1514; belowDetection*: #3232
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { correlationRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
@@ -139,12 +139,12 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
     return r;
   };
   const ltPairs = (a, b) => {
-    const key = `ltpair|${a < b ? a : b}|${a < b ? b : a}`;
+    const key = `ltpair|${method}|${a < b ? a : b}|${a < b ? b : a}`; // #4921 — the pairs counted are the method's
     let k = caches.pairs.get(key);
     if (k != null) return k;
     const ca = caches.cols[a], cb = caches.cols[b], la = caches.lt[a], lb = caches.lt[b];
     if (!ca || !cb || !la || !lb) return 0;
-    k = belowDetectionPairs(ca, cb, la, ltRows(a), ltRows(b));
+    k = belowDetectionPairs(ca, cb, la, ltRows(a), ltRows(b), method);
     caches.pairs.set(key, k);
     return k;
   };
@@ -157,7 +157,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   const exportCSV = () => {
     const { rows, nRows } = correlationRows(symbols, matrix); // #1083 — rows in lib, tested
     // TASKS.csv #405 — the file says what it is: method, QAQC handling, pairwise n.
-    const basis = surface ? `# ${METHOD_LABEL[method]}; pairwise deletion; ${surfaceWithResults} surface samples with a result (QC split off at import).` : `# ${METHOD_LABEL[method]}; pairwise deletion; QAQC inserts ${includeQAQC ? "INCLUDED" : `excluded (${qaqcCount} rows)`}; ${assays.length} intervals, not length-weighted.`; // #1799
+    const basis = correlationCsvBasis({ surface, methodLabel: METHOD_LABEL[method], samples: surfaceWithResults, includeQAQC, qaqcCount, intervals: assays.length, detectedOnly }); // #1799; #4922 — and the below-detection policy
     saveFile({ suggestedName: "correlation_matrix.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: `${basis}${symbols.some((s) => calcSyms.has(s)) ? `\n# Calculated, not measured: ${symbols.filter((s) => calcSyms.has(s)).join(", ")}` /* #2036 */ : ""}\n${toExportCsv(rows)}\n\n${toExportCsv(nRows)}` });
   };
 

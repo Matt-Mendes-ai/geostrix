@@ -18,7 +18,11 @@ import { floorElements, FLOOR_MAX_SHARE } from "./floorShare.js"; // TASKS.csv #
 // ticked and Run disabled. -> { symbols, base (the samples the rule was applied to), setAside (the others) }
 export function elementCoverage(samples, elements, units, minCoverage = 0.9) {
   const has = elements.map((e) => samples.map((s) => valueIn(s, e.symbol, units[e.symbol] || "ppm", units) > 0));
-  const multi = samples.map((_, i) => has.reduce((c, col) => c + (col[i] ? 1 : 0), 0) > elements.length / 2);
+  // TASKS.csv #4927 — "more than half" of the MEASURED elements: two empty calculated columns beside Cu and Zn asked for three of four,
+  // and no sample qualified (all of them, when the project has only calculated columns)
+  const anyMeasured = elements.some((e) => !e.calculated), judged = elements.map((e) => !anyMeasured || !e.calculated);
+  const nJudged = judged.reduce((c, j) => c + (j ? 1 : 0), 0);
+  const multi = samples.map((_, i) => has.reduce((c, col, j) => c + (judged[j] && col[i] ? 1 : 0), 0) > nJudged / 2);
   const base = multi.reduce((c, m) => c + (m ? 1 : 0), 0);
   const symbols = base ? elements.filter((e, j) => has[j].reduce((c, v, i) => c + (v && multi[i] ? 1 : 0), 0) / base >= minCoverage).map((e) => e.symbol) : [];
   return { symbols, base, setAside: samples.length - base };
@@ -49,12 +53,16 @@ export function clrMatrix(samples, symbols, units) {
 // Eigen-decomposition of a symmetric matrix by cyclic Jacobi rotations -> { values (desc), vectors (columns, same order) }
 export function symmetricEigen(A) {
   const n = A.length, a = A.map((r) => r.slice()), v = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
-  for (let sweep = 0; sweep < 100; sweep++) {
+  // TASKS.csv #4925 — converged when the off-diagonal part is small RELATIVE to the matrix (an absolute 1e-22 left a covariance of tiny
+  // log-ratios unrotated: one line in clr space read 50 % / 50 %); a zero matrix is already diagonal
+  let norm = 0;
+  for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) norm += a[p][q] * a[p][q];
+  for (let sweep = 0; sweep < 100 && norm > 0; sweep++) {
     let off = 0;
     for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
-    if (off < 1e-22) break;
+    if (off <= 1e-30 * norm) break;
     for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
-      if (Math.abs(a[p][q]) < 1e-300) continue;
+      if (a[p][q] * a[p][q] <= 1e-36 * norm) continue; // #4925 — negligible beside the matrix, not beside 1
       const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
       const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
       const c = 1 / Math.sqrt(t * t + 1), s = t * c;
@@ -192,8 +200,11 @@ export function biplotExtent(scores) {
     const lo = v.length ? arrMin(v) : 0, hi = v.length ? arrMax(v) : 0, wide = hi - lo >= 1e-9;
     return { from: wide ? lo : lo - 0.5, to: wide ? hi + 1e-9 : lo + 0.5, data: hi - lo + 1e-9 };
   };
-  const x = span(0), y = span(1);
-  return { x0: x.from, x1: x.to, y0: y.from, y1: y.to, reach: 0.45 * Math.min(x.data, y.data) };
+  const x = span(0), y = span(1), reach = 0.45 * Math.min(x.data, y.data);
+  // TASKS.csv #4924 — the arrows start at score zero (the PCA origin, not the middle of the range): the limits hold an arrow of full reach
+  // either way from it. Without arrows (nothing varies) the limits stay on the scores
+  if (reach > 1e-6) { x.from = Math.min(x.from, -reach); x.to = Math.max(x.to, reach); y.from = Math.min(y.from, -reach); y.to = Math.max(y.to, reach); }
+  return { x0: x.from, x1: x.to, y0: y.from, y1: y.to, reach };
 }
 // the samples drawn: all up to 5,000; above that one per 3 px cell and cluster, so the cloud and every lone sample still show
 export function biplotDots(scores, labels, X, Y) {

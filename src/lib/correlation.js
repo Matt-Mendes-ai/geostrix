@@ -1,7 +1,10 @@
 // TASKS.csv #21 / #405 — correlation coefficients for the multi-element correlation matrix.
+// TASKS.csv #4923 — a constant column has no correlation: it is found by its values (all one value), not by a sum of squares of zero
+// (twelve 0.1 against twelve 0.2 left rounding residuals in the means and gave r = 1)
+const constant = (v) => { for (let i = 1; i < v.length; i++) if (v[i] !== v[0]) return false; return true; };
 export function pearson(xs, ys) {
   const n = xs.length;
-  if (n < 2) return null;
+  if (n < 2 || constant(xs) || constant(ys)) return null;
   const mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
   let sxy = 0, sxx = 0, syy = 0;
   for (let i = 0; i < n; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
@@ -209,9 +212,12 @@ function spearmanGapped(pa, pb, scratch) {
 }
 // Pearson over the rows where both columns hold a number (NaN = missing): { r, n }, as pearson() on the paired values
 function pearsonPaired(x, y) {
-  let n = 0, sx = 0, sy = 0;
-  for (let i = 0; i < x.length; i++) { const a = x[i], b = y[i]; if (a === a && b === b) { n++; sx += a; sy += b; } }
-  if (n < 2) return { r: null, n };
+  let n = 0, sx = 0, sy = 0, a0 = NaN, b0 = NaN, varA = false, varB = false;
+  for (let i = 0; i < x.length; i++) {
+    const a = x[i], b = y[i];
+    if (a === a && b === b) { if (!n) { a0 = a; b0 = b; } else { if (a !== a0) varA = true; if (b !== b0) varB = true; } n++; sx += a; sy += b; }
+  }
+  if (n < 2 || !varA || !varB) return { r: null, n }; // #4923 — a constant column (of the pairs) has no r
   const mx = sx / n, my = sy / n;
   let sxy = 0, sxx = 0, syy = 0;
   for (let i = 0; i < x.length; i++) { const a = x[i], b = y[i]; if (a === a && b === b) { const dx = a - mx, dy = b - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; } }
@@ -227,10 +233,21 @@ export function belowDetectionRows(L) {
 }
 // the pairs where both values are present and at least one is below detection, read on the flagged rows only (ra / rb from
 // belowDetectionRows of la / lb); a row flagged in both is counted once
-export function belowDetectionPairs(ca, cb, la, ra, rb) {
-  const both = (i) => ca[i] != null && cb[i] != null && Number.isFinite(ca[i]) && Number.isFinite(cb[i]);
+// TASKS.csv #4921 — among the pairs the method uses: log10 Pearson drops a value of 0 or below (correlationMatrix's prep), so a pair it
+// drops is not counted (a count above the cell's n)
+export function belowDetectionPairs(ca, cb, la, ra, rb, method = null) {
+  const log = method === "log";
+  const both = (i) => ca[i] != null && cb[i] != null && Number.isFinite(ca[i]) && Number.isFinite(cb[i]) && (!log || (ca[i] > 0 && cb[i] > 0));
   let k = 0;
   for (const i of ra) if (both(i)) k++;
   for (const i of rb) if (!la[i] && both(i)) k++;
   return k;
+}
+
+// TASKS.csv #4922 — the Correlation CSV's first line: what the file is (method, deletion, the rows, QAQC) and whether below-detection
+// values were left out of the pairs ('Detected pairs only' changes the coefficients, and the n alone cannot say why rows went)
+export function correlationCsvBasis({ surface, methodLabel, samples = 0, includeQAQC = false, qaqcCount = 0, intervals = 0, detectedOnly = false }) {
+  const rows = surface ? `${samples} surface samples with a result (QC split off at import)` : `QAQC inserts ${includeQAQC ? "INCLUDED" : `excluded (${qaqcCount} rows)`}; ${intervals} intervals, not length-weighted`;
+  const lt = detectedOnly ? "below-detection values left out of every pair (detected pairs only)" : "below-detection values kept in the pairs";
+  return `# ${methodLabel}; pairwise deletion; ${rows}; ${lt}.`;
 }
