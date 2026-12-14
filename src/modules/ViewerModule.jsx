@@ -186,7 +186,6 @@ const ModellingCodesPane = React.lazy(() => import("../components/ModellingCodes
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
 import { LAYER_META, colorForLithology, rqdColor, magColor, distinctValues, minMax, colorForVoxelValue, makeVoxelColorResolverRGB, roleForLithology, groupMcodeRole, isCrossCuttingRole, colorForMedium, veinSourceUnits } from "../lib/layers.js";
-import { computeMeshVolume } from "../lib/volumetrics.js";
 import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 const SculptPanel = lazyModal(() => import("../components/SculptPanel.jsx")); // TASKS.csv #476 // TASKS.csv #145
@@ -1260,11 +1259,14 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // the tens of thousands of triangles and there's no reason to pay that cost for collapsed rows.
   // Re-runs when implicitSurfaces changes too, so regenerating the same surface (new vertex/face
   // counts) picks up the new mesh rather than showing a stale volume.
-  const expandedSurfaceVolume = useMemo(() => {
-    if (!expandedSurfaceId) return null;
-    const mesh = implicitMeshesRef.current[expandedSurfaceId];
-    if (!mesh?.geometry) return null;
-    return computeMeshVolume(mesh.geometry);
+  // TASKS.csv #4697 — volumetrics.js loads on the first expanded row (its winding / containment checks grew it; startup is at its budget)
+  const [expandedSurfaceVolume, setExpandedSurfaceVolume] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const mesh = expandedSurfaceId ? implicitMeshesRef.current[expandedSurfaceId] : null;
+    setExpandedSurfaceVolume(null);
+    if (mesh?.geometry) import("../lib/volumetrics.js").then(({ computeMeshVolume }) => { if (live) setExpandedSurfaceVolume(computeMeshVolume(mesh.geometry)); });
+    return () => { live = false; };
   }, [expandedSurfaceId, implicitSurfaces]);
   // TASKS.csv #89 — domains: named partitions of the modelling space, each an AND of fault-side
   // constraints ({id, name, constraints: [{faultId, side}]}). Not persisted yet, same as
