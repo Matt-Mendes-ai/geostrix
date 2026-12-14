@@ -130,12 +130,18 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
   const out = [];
   if (method === "tangential" || method === "balancedTangential") {
     const d1 = dirNET(I1, Az1), d2 = dirNET(I2, Az2), h = dMD / 2;
-    for (let k = 1; k <= nSub; k++) {
-      const s = (dMD * k) / nSub;
+    const at = (s) => {
       // tangential: all of it along d2. balanced: first half along d1, second half along d2.
       const s1 = method === "tangential" ? 0 : Math.min(s, h);
       const s2 = method === "tangential" ? s : Math.max(0, s - h);
       out.push({ md: s, dN: d1.n * s1 + d2.n * s2, dE: d1.e * s1 + d2.e * s2, dTVD: d1.d * s1 + d2.d * s2 });
+    };
+    // TASKS.csv #4731 (Codex audit 13, GS-103) — balanced tangential bends at half depth; with an odd step count no sample fell there, so a 9 m
+    // north -> east interval read (0.75, 3.75) at 4.5 m instead of (0, 4.5). The half-depth vertex is always a sample (once, depths increasing).
+    const bend = method === "balancedTangential" && nSub % 2 === 1;
+    for (let k = 1; k <= nSub; k++) {
+      if (bend && 2 * k === nSub + 1) at(h);
+      at((dMD * k) / nSub);
     }
     return out;
   }
