@@ -61,11 +61,59 @@ export function isIdentifierHeader(h) {
 // kept as text when its first rows hold a zero-padded integer ("0045"): no measurement is written that way. (Not "1E3":
 // a lab can write a grade that way; an id column named by its header still keeps it.)
 const ID_LIKE_VALUE = /^0\d+$/;
+// TASKS.csv #4674 — the first `preview` rows are parsed; the rest of the file is searched for a zero-padded value too, or an id column whose
+// first rows hold no such value (Site_ID: K0 ... K1999, then 00042 and 42) was typed, and "00042" and "42" both became 42.
 export function idLikeColumns(text, preview = 2000) {
   const out = new Set();
-  const res = Papa.parse(text, { header: true, dynamicTyping: false, skipEmptyLines: true, comments: false, preview });
-  for (const f of res.meta.fields || []) if (!isIdentifierHeader(f) && res.data.some((r) => ID_LIKE_VALUE.test(String(r[f] ?? "").trim()))) out.add(f);
+  // the header and `preview` lines are cut off first: Papa's preview still split the WHOLE text into lines (1.3 s of a 44 MB file)
+  let cut = -1;
+  for (let k = 0; k <= preview; k++) { cut = text.indexOf("\n", cut + 1); if (cut < 0) break; }
+  const from = cut < 0 ? text.length : cut + 1;
+  const res = Papa.parse(from < text.length ? text.slice(0, from) : text, { header: true, dynamicTyping: false, skipEmptyLines: true, comments: false });
+  const fields = res.meta.fields || [];
+  for (const f of fields) if (!isIdentifierHeader(f) && res.data.some((r) => ID_LIKE_VALUE.test(String(r[f] ?? "").trim()))) out.add(f);
+  if (from >= text.length) return out;
+  const open = fields.filter((f) => !isIdentifierHeader(f) && !out.has(f));
+  if (!open.length || !ID_LIKE_VALUE_IN.test(text.slice(from))) return out;
+  const late = text.indexOf('"', from) >= 0 ? lateIdLikeQuoted(text, fields, open) : lateIdLikePlain(text, from, fields, res.meta.delimiter, open);
+  for (const f of late) out.add(f);
   return out;
+}
+// #4674 — no quote past the preview: one pass over the characters, a cell looked at only in a column still open (a regex match per padded
+// hole id cost 1.4 s on a 44 MB file; this pass is a small share of the parse)
+function lateIdLikePlain(text, from, fields, d, open) {
+  const found = new Set(), dc = d.charCodeAt(0), n = text.length;
+  const want = fields.map((f) => open.includes(f));
+  let left = want.filter(Boolean).length, col = 0, i = from;
+  while (i < n && left) {
+    let c = text.charCodeAt(i);
+    if (want[col]) { // the cell's text: spaces, "0", digits, spaces, then the delimiter or the line end
+      let j = i; while (c === 32) c = text.charCodeAt(++j);
+      if (c === 48) {
+        c = text.charCodeAt(++j);
+        if (c >= 48 && c <= 57) {
+          do c = text.charCodeAt(++j); while (c >= 48 && c <= 57);
+          while (c === 32) c = text.charCodeAt(++j);
+          if (j >= n || c === dc || c === 10 || c === 13) { want[col] = false; left--; found.add(fields[col]); }
+        }
+      }
+      i = j; c = text.charCodeAt(i);
+    }
+    while (i < n && c !== dc && c !== 10) c = text.charCodeAt(++i);
+    if (c === 10) col = 0; else col++;
+    i++;
+  }
+  return found;
+}
+// #4674 — quotes can hold delimiters and line ends: the whole file is read without typing (only when a late padded value exists)
+function lateIdLikeQuoted(text, fields, open) {
+  const found = new Set(), want = new Set(open);
+  Papa.parse(text, { header: true, dynamicTyping: false, skipEmptyLines: true, comments: false, step: (r, p) => {
+    for (const f of want) if (ID_LIKE_VALUE.test(String(r.data[f] ?? "").trim())) { found.add(f); want.delete(f); }
+    if (!want.size) p.abort();
+  } });
+  void fields;
+  return found;
 }
 
 // TASKS.csv #720 — comment lines are skipped only at the TOP of the file, before the header: that is where GeoStrix's
