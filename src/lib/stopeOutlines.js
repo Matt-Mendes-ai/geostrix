@@ -34,7 +34,7 @@ export function columnGrid(cells) {
 // that / sin(dip). Without a dip everything is as before (vertical columns).
 // TASKS.csv #1964 — ceilingAt(x, y) -> z | NaN (lib/pitCeiling.js: a pit shell or design read as a height field) and pillar (m):
 // stopes start below the pit, column by column. A column is open on a level only where the whole slab, plus the pillar, lies
-// under the pit's surface above it (checked where the stope's bottom and top rings stand, so a leaning stope is checked at both);
+// under the pit's surface above it (checked at the top of a vertical column, and all along a leaning one, #4892);
 // NaN (the pit's mesh does not reach there) leaves the column open, and so does a surface at or above the top of the column's
 // blocks: the pit mines nothing there (a shell's unmined columns sit at the ground), so no pillar is kept under the ground. Ore columns shut this way are counted (pitShut), and so are the
 // skin columns the pit takes, so no stope reaches into the pit's volume.
@@ -84,17 +84,19 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
   const colTop = new Float64Array(ceilingAt ? N : 0).fill(-Infinity); // #1964 — the top of each column's blocks
   if (ceilingAt) for (let n = 0; n < cells.length; n++) { const top_ = cells[n].z + cells[n].dz / 2; for (let e = start[n]; e < start[n + 1]; e++) if (top_ > colTop[atQ[e]]) colTop[atQ[e]] = top_; }
   for (let q = 0; q < colTop.length; q++) if (colTop[q] === -Infinity) colTop[q] = zHi; // #4890 — a skin column with no block of its own: taken as reaching the model's top, or no pit could ever shut it
-  const openUnder = (q, rl, top) => { // #1964 — the slab and the pillar below the pit's surface at both rings
+  // TASKS.csv #4892 — a leaning stope is checked along its whole height, not only where its two rings stand: every half column in plan
+  const sweep = (rl, top) => { if (!dipping) return [top]; const n = Math.min(400, Math.max(1, Math.ceil(((top - rl) * cotD) / (Math.min(dx, dy) / 2) - 1e-9))); return Array.from({ length: n + 1 }, (_, i) => rl + ((top - rl) * i) / n); };
+  const openUnder = (q, zs, top) => { // #1964 — the slab and the pillar below the pit's surface
     const j = Math.floor(q / nx), i = q - j * nx, sx = gx0 + i * dx, sy = gy0 + j * dy;
-    for (const z of dipping ? [rl, top] : [top]) { const [x, y] = unshear([sx, sy], z), c = ceilingAt(x, y); if (fin(c) && c < colTop[q] - 1e-6 && c < top + pil - 1e-9) return false; }
+    for (const z of zs) { const [x, y] = unshear([sx, sy], z), c = ceilingAt(x, y); if (fin(c) && c < colTop[q] - 1e-6 && c < top + pil - 1e-9) return false; }
     return true;
   };
   // TASKS.csv #2438 (review #2325, WA uranium) — groundAt(x, y) -> z | NaN (the terrain or the collar surface the pit tools use) and crown (m):
-  // no stope reaches above the ground less the crown, at both rings of a leaning stope; NaN (no ground known there) leaves the column open
+  // no stope reaches above the ground less the crown, anywhere along a leaning stope (#4892); NaN (no ground known there) leaves the column open
   const cr = fin(crown) && crown > 0 ? crown : 0;
-  const openGround = (q, rl, top) => {
+  const openGround = (q, zs, top) => {
     const j = Math.floor(q / nx), i = q - j * nx, sx = gx0 + i * dx, sy = gy0 + j * dy;
-    for (const z of dipping ? [rl, top] : [top]) { const [x, y] = unshear([sx, sy], z), g = groundAt(x, y); if (fin(g) && top + cr > g + 1e-9) return false; }
+    for (const z of zs) { const [x, y] = unshear([sx, sy], z), g = groundAt(x, y); if (fin(g) && top + cr > g + 1e-9) return false; }
     return true;
   };
   const square = (lo, hi) => { const o = []; for (let j = lo; j <= hi; j++) for (let i = lo; i <= hi; i++) o.push([i, j]); return o; };
@@ -126,15 +128,15 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
     let mask = new Uint8Array(N);
     const slabH = top - rl;
     for (let q = 0; q < N; q++) if (t[q] > 0 && m[q] / t[q] >= cutoff && cover[q] >= 0.5 * slabH - 1e-9) { mask[q] = 1; oreColumns++; } // half the slab at least (#1919)
-    let shut = null;
+    let shut = null; // shut(q) -> 0 open, 1 the pit's, 2 above the ground; worked out once, for the columns asked about
     if (ceilingAt || groundAt) { // #1964; the ground (2): #2438
-      shut = new Uint8Array(N);
-      for (let q = 0; q < N; q++) if (ceilingAt && !openUnder(q, rl, top)) shut[q] = 1; else if (groundAt && !openGround(q, rl, top)) shut[q] = 2;
-      for (let q = 0; q < N; q++) if (mask[q] && shut[q]) { mask[q] = 0; if (shut[q] === 1) pitShut++; else groundShut++; }
+      const zs = sweep(rl, top), known = new Int8Array(N).fill(-1);
+      shut = (q) => (known[q] >= 0 ? known[q] : (known[q] = ceilingAt && !openUnder(q, zs, top) ? 1 : groundAt && !openGround(q, zs, top) ? 2 : 0));
+      for (let q = 0; q < N; q++) if (mask[q] && shut(q)) { mask[q] = 0; if (shut(q) === 1) pitShut++; else groundShut++; }
     }
     if (k > 1) mask = dilate(erode(mask, dE), dE); // opening: nothing thinner than the minimum width survives
     if (rS > 0) mask = dilate(mask, dS); // the skin
-    if (shut) for (let q = 0; q < N; q++) if (mask[q] && shut[q]) { mask[q] = 0; if (shut[q] === 1) pitSkin++; else groundSkin++; } // #1964 — no skin inside the pit (or above the ground, #2438) either
+    if (shut) for (let q = 0; q < N; q++) if (mask[q] && shut(q)) { mask[q] = 0; if (shut(q) === 1) pitSkin++; else groundSkin++; } // #1964 — no skin inside the pit (or above the ground, #2438) either
     // connected patches (4-neighbours)
     const label = new Int32Array(N).fill(-1);
     const patches = [];
@@ -223,7 +225,7 @@ function fillHoles(patches, shut, nx) {
     const members = [...own];
     for (const stack = [...own]; stack.length;) {
       const q = stack.pop(), i = q % nx, j = Math.floor(q / nx);
-      for (const [u, v] of steps) { const I = i + u, J = j + v; if (I < i0 || I > i1 || J < j0 || J > j1) continue; const c = local(I, J), r = J * nx + I; if (!seen[c] && !(shut && shut[r])) { seen[c] = 1; members.push(r); stack.push(r); } }
+      for (const [u, v] of steps) { const I = i + u, J = j + v; if (I < i0 || I > i1 || J < j0 || J > j1) continue; const c = local(I, J), r = J * nx + I; if (!seen[c] && !(shut && shut(r))) { seen[c] = 1; members.push(r); stack.push(r); } }
     }
     for (const q of members) taken.add(q);
     out[p] = { members, own, added: members.length - own.length };
