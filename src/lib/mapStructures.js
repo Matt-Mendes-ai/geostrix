@@ -117,6 +117,7 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
   const QUAD = { n: 0, nne: 22.5, ne: 45, ene: 67.5, e: 90, ese: 112.5, se: 135, sse: 157.5, s: 180, ssw: 202.5, sw: 225, wsw: 247.5, w: 270, wnw: 292.5, nw: 315, nnw: 337.5 };
   const angDiff = (a, b) => { const d = Math.abs((((a - b) % 360) + 360) % 360); return Math.min(d, 360 - d); };
   let skipped = 0, derivedFromStrike = 0, rhrMismatches = 0, fromQuadrant = 0, quadrantUnread = 0, horizontal = 0;
+  const tieNames = []; // #4789
   // TASKS.csv #2958 (WA iron review) — a horizontal reading (dip 0, or 'flat' / 'horizontal' in the dip column) has no dip direction: it was
   // skipped as 'a dip but no dip direction', so a flat-lying field kept only the beds that dip and every mean came out steeper. It is kept
   // as dip 0, dipDir 0 (any direction is the same plane; its pole is vertical) with horizontal: true, so the disc and Identify say so.
@@ -150,8 +151,15 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
         skip(why); return;
       }
       const q = cols.dipQuad ? String(r[cols.dipQuad] ?? "").trim().toLowerCase() : "";
-      if (q && q in QUAD) { const a = (strike + 90) % 360, b = (strike + 270) % 360; dipDir = angDiff(a, QUAD[q]) <= angDiff(b, QUAD[q]) ? a : b; fromQuadrant++; }
-      else { if (q) quadrantUnread++; dipDir = (strike + offset) % 360; derivedFromStrike++; }
+      // TASKS.csv #4789 — a quadrant within 5 deg of the strike line (N for strike 0 or 180) is about as far from one side as the other
+      const a = (strike + 90) % 360, b = (strike + 270) % 360, known = !!q && q in QUAD;
+      const tie = known && Math.abs(angDiff(a, QUAD[q]) - angDiff(b, QUAD[q])) <= 10;
+      if (known && !tie) { dipDir = angDiff(a, QUAD[q]) < angDiff(b, QUAD[q]) ? a : b; fromQuadrant++; }
+      else {
+        if (tie) tieNames.push((cols.station && String(r[cols.station] ?? "").trim()) || `row ${ri + 2}`);
+        else if (q) quadrantUnread++;
+        dipDir = (strike + offset) % 360; derivedFromStrike++;
+      }
     } else if (strike != null) {
       const d = Math.abs((((dipDir - strike) % 360) + 360) % 360 - offset);
       if (d > 2 && d < 358) rhrMismatches++;
@@ -159,6 +167,6 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
     const type = cols.type ? String(r[cols.type] ?? "") : "";
     rows.push({ x, y, z: cols.z ? num(r[cols.z]) : null, dip, dipDir: ((dipDir % 360) + 360) % 360, strike, type, cls: structureClass(type, codeClasses), ...(flat ? { horizontal: true } : {}), ...(cols.station ? { station: String(r[cols.station] ?? "").trim() } : {}), ...(cols.group && String(r[cols.group] ?? "").trim() ? { group: String(r[cols.group]).trim() } : {}), comment: cols.comment ? String(r[cols.comment] ?? "") : "" });
   });
-  return { rows, skipped, skipWhy, skipNames, horizontal, derivedFromStrike, rhrMismatches, fromQuadrant, quadrantUnread, strikeRule: rule };
+  return { rows, skipped, skipWhy, skipNames, horizontal, derivedFromStrike, rhrMismatches, fromQuadrant, quadrantUnread, quadrantTie: tieNames.length, tieNames, strikeRule: rule };
 }
 

@@ -439,7 +439,9 @@ export function roseDiagramBins(picks, { binSizeDeg = 10, mode = "strike", terza
   const counts = new Array(nBins).fill(0);
   const on = !!(terzaghi && terzaghi.enabled);
   const maxWeight = (terzaghi && terzaghi.maxWeight) || DEFAULT_TERZAGHI_MAX_WEIGHT;
-  const usable = (picks || []).filter((p) => !(p.dip == null || p.azimuth == null || isNaN(p.dip) || isNaN(p.azimuth)));
+  const readable = (picks || []).filter((p) => !(p.dip == null || p.azimuth == null || isNaN(p.dip) || isNaN(p.azimuth)));
+  // TASKS.csv #4782 — a horizontal plane has no strike and no dip direction (its stored dipDir 0 is a placeholder): not in either rose
+  const usable = readable.filter((p) => Number(p.dip) !== 0);
   const isWeighted = usable.map((p) => on && hasHoleAttitude(p));
   const weights = usable.map((p, i) => (isWeighted[i] ? terzaghiWeight(alphaAngle(p.azimuth, p.dip, p.holeAz, p.holeDip), maxWeight) : 1));
   normaliseMixed(weights, isWeighted); // #574 — same rule as the stereonet
@@ -462,7 +464,7 @@ export function roseDiagramBins(picks, { binSizeDeg = 10, mode = "strike", terza
     count: c,
     radius: maxCount > 0 ? Math.sqrt(c / maxCount) : 0, // area ∝ frequency (see header)
   }));
-  return { bins, binSizeDeg: size, nBins, n, maxCount, mode, bidirectional: mode !== "dipdir" };
+  return { bins, binSizeDeg: size, nBins, n, flat: readable.length - usable.length, maxCount, mode, bidirectional: mode !== "dipdir" };
 }
 
 // ============================================================

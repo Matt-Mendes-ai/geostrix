@@ -149,6 +149,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     () => (view === "rose" ? roseDiagramBins(roseMinDip > 0 ? filtered.filter((p) => Number(p.dip) >= roseMinDip) : filtered, { binSizeDeg: roseBin, mode: roseMode, terzaghi }) : null),
     [filtered, view, roseBin, roseMode, terzaghi, roseMinDip]
   );
+  // TASKS.csv #4782 — horizontal planes are in neither rose (a 'Dips of at least' filter has its own count, #2270)
+  const roseFlat = view === "rose" && !(roseMinDip > 0) ? filtered.filter((p) => p.dip === 0 && Number.isFinite(p.azimuth)).length : 0;
 
   // TASKS.csv #279 — the girdle ("possible fold") interpretation already fired below but stopped
   // there, even though fisherStats' eigendecomposition had already computed the fold axis. This is the
@@ -176,7 +178,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     if (!svgEl) return;
     // TASKS.csv #1068 — the caption and keys the dialog shows beside the net, drawn under it in the file
     const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted, filtered: filtered.length, total: picks.length, source, typeFilter,
-      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats, shape: fabric?.shape, showMean, roseN: rose?.n,
+      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats, shape: fabric?.shape, showMean, roseN: rose?.n, roseFlat, 
       contour: showContours && view === "stereonet" ? contour : null, contourLevels: CONTOUR_LEVELS, contourColors: CONTOUR_COLORS,
       types: (typeFilter === "all" ? types : [typeFilter]).map((t) => ({ label: labelOf.get(t) ?? t, color: colorForStructure(labelOf.get(t) ?? t) })), date: new Date().toISOString().slice(0, 10) });
     const content = exportSvgMarkup(svgEl, { furniture }).markup;
@@ -188,7 +190,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}>{tr("Lower hemisphere. Each point is a plane's pole: clusters are a consistent trend; scatter flags unreliable picks before they go into the anisotropy or structural-surface tools.")}</div>
-      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}><b>{tr("Density contours")}</b> {tr("Unshaded = no denser than a random spread. Higher σ = a tighter, more significant cluster.")}</div>
+      <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}><b>{tr("Density contours")}</b> {tr("Unshaded = no denser than random. Higher σ = a tighter, more significant cluster.")}</div>
     </details>
   );
   const nums = (rows) => <div role="table" style={{ display: "grid", gridTemplateColumns: "1fr auto", columnGap: 10, rowGap: 3, fontSize: "var(--font-size-sm)" }}>{rows.filter(Boolean).map(([k, v]) => <React.Fragment key={k}><span role="rowheader" style={{ color: "#55606e" }}>{k}</span><span role="cell" style={{ fontWeight: 600, textAlign: "end", color: "#1a2028" }}>{v}</span></React.Fragment>)}</div>;
@@ -262,6 +264,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
               </span>
             )}
             {/* TASKS.csv #2270 — what the rose counts once 'Dips of at least' is set (the header kept '85/85' at 60°) */}
+            {roseFlat > 0 && <span style={{ fontWeight: 400, fontSize: "var(--font-size-sm)", color: "#55606e", marginLeft: 6 }}>{tr("· {n} flat omitted", { n: roseFlat.toLocaleString() })}</span>}
             {view === "rose" && rose && roseMinDip > 0 && <span style={{ fontWeight: 400, fontSize: "var(--font-size-sm)", color: "#55606e", marginLeft: 6 }}>{tr("· the rose counts {n} of {m} plane(s): those dipping {d}° or more", { n: rose.n.toLocaleString(), m: plotted.toLocaleString(), d: roseMinDip })}</span>}
       </div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -441,7 +444,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
             <label
               style={{ ...rowLabel, flexDirection: "row", alignItems: "center", gap: 6, color: canTerzaghi ? "#55606e" : "#a8b0ba", cursor: canTerzaghi ? "pointer" : "default" }}
               title={canTerzaghi
-                ? tr("Terzaghi (1965) correction: a hole under-samples structures near-parallel to it, so each drillhole pick is weighted by 1/sin(alpha); this can change which set reads as dominant. Outcrop readings keep weight 1; with both shown, drillhole weights are scaled to average 1.")
+                ? tr("Terzaghi (1965) correction: a hole under-samples structures near-parallel to it, so each drillhole pick is weighted by 1/sin(alpha); this can change which set dominates. Outcrop readings keep weight 1; with both shown, drillhole weights are scaled to average 1.")
                 : tr("Needs each pick's hole attitude at its own depth (collar + survey data for the holes these picks came from).")}
             >
               <input type="checkbox" checked={terzaghiOn && canTerzaghi} disabled={!canTerzaghi} onChange={(e) => setTerzaghiOn(e.target.checked)} />{" "}{tr("Terzaghi correction")}</label>
@@ -505,7 +508,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
               <div style={{ background: "#f4f5f7", border: "1px solid #d9dce1", borderRadius: 6, padding: "7px 8px", fontSize: "var(--font-size-xs)", color: "#1a2028", lineHeight: 1.55 }}>
                 <div style={{ fontWeight: 600, marginBottom: 3, color: "#c0392b" }}>{tr("Mean orientation (n={n})", { n: stats.n })}</div>
                 {/* TASKS.csv #1207 — bedding, veins and faults are not one population */}
-                {typeFilter === "all" && types.length > 1 && <div style={{ marginBottom: 3, color: "#8a5a00" }}>{tr("Mixed types: this pools {n} structure types, so the figures below do not describe one population. Pick one structure type for a meaningful mean.", { n: types.length })}</div>}
+                {typeFilter === "all" && types.length > 1 && <div style={{ marginBottom: 3, color: "#8a5a00" }}>{tr("Mixed types: this pools {n} structure types, so the figures below do not describe one population. Pick one type for a meaningful mean.", { n: types.length })}</div>}
                 <div>{tr("Plane:")}{" "}<b>{stats.meanDip.toFixed(1)}° / {stats.meanDipDir.toFixed(1)}°</b> <span style={{ color: "#65717e" }}>{tr("(dip/dipdir)")}</span></div>
                 <div>{tr("Pole: {meanPlunge}° → {meanTrend}°", { meanPlunge: stats.meanPlunge.toFixed(1), meanTrend: stats.meanTrend.toFixed(1) })}{" "}<span style={{ color: "#65717e" }}>{tr("(plunge/trend)")}</span></div>
                 <div style={{ marginTop: 4, borderTop: "1px solid #e3e6ea", paddingTop: 4 }}>
@@ -527,7 +530,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                       : stats?.noPreferred && !isGirdle ? tr("No shape to speak of: the picks are spread as random planes would be.")
                       : isGirdle ? tr("Girdle — picks spread along a great circle (possible fold); a single mean plane is not meaningful, use the fold axis (β) below.")
                       : fabric.shape === "cluster" ? (!(stats?.k >= 20) ? tr("Cluster — one dominant orientation, loosely defined (k {k}).", { k: Number.isFinite(stats?.k) ? stats.k.toFixed(1) : "?" }) : tr("Tight cluster — a single dominant orientation."))
-                      : fabric.shape === "few" ? tr("Too few picks to judge the shape (fewer than 4) — the mean plane is only as good as these picks.")
+                      : fabric.shape === "few" ? tr("Too few picks to judge the shape (under 4) — the mean plane is only as good as these picks.")
                       : fabric.shape === "weak" ? tr("Weak / no preferred orientation — treat this mean with caution.")
                       : stats?.k < 5 ? tr("Weak clustering (k {k}): a broad set, spread about 45° or more around the mean.", { k: stats.k.toFixed(1) }) /* #1551 */
                       : tr("Moderate clustering.")}
