@@ -48,8 +48,16 @@ export async function abandonSidecarJob(id) {
   if (!id) return { ok: false };
   abandonedJobs.add(id);
   const r = await sidecarCancelJob(id);
-  if (r.ok) abandonedJobs.delete(id);
+  if (r.ok || r.status === 404) abandonedJobs.delete(id); // #4824 — 404: nothing left to cancel
   return r;
+}
+// TASKS.csv #4824 — what a cancel's answer means: an answered request is not a cancelled job
+export function cancelNote(r) {
+  if (r.status === 404) return " — the engine no longer has that job.";
+  if (!r.ok) return " — it will be cancelled automatically when you start the next run.";
+  if (r.data?.state === "done") return " — the job had already finished.";
+  if (r.data?.state === "failed") return " — the job had already failed.";
+  return " — the job was cancelled.";
 }
 export async function startSidecarJob(jobKind, request) {
   const post = () => sidecarJson("/v1/jobs", { method: "POST", body: { jobKind, request }, timeoutMs: 60000 });
@@ -150,7 +158,7 @@ export async function pythonImplicitModel(extent, surfaces, opts = {}) {
     if (!st.ok) {
       if (++misses < JOB_POLL_MAX_MISSES) continue;
       const c = await abandonSidecarJob(id); // #515 — never leave it holding the engine
-      return { ok: false, error: `Lost contact with the Python engine during the run (${misses} status checks in a row failed: ${st.error})${c.ok ? " — the job was cancelled." : " — it will be cancelled automatically when you start the next run."}` };
+      return { ok: false, error: `Lost contact with the Python engine during the run (${misses} status checks in a row failed: ${st.error})${cancelNote(c)}` };
     }
     misses = 0;
     if (st.data.state === "done") break;
