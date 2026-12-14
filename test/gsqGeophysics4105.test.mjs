@@ -80,7 +80,7 @@ test("the counts side 2 verified in the app: Edinburgh's IP arrays read once (1,
 });
 
 test("the sample's open calls the loader for a GSQ sample, after the holes' extras, with the solid import for the plates", () => {
-  const src = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const src = fs.readFileSync(new URL("../src/modules/viewer/sampleExtras.js", import.meta.url), "utf8"); // #4712: moved out of ViewerModule.jsx
   assert.match(src, /if \(which\.startsWith\("gsq_"\)\) \{ \/\/ TASKS\.csv #4105/);
   assert.match(src, /loadGsqGeophysics\(which, async \(rel\) => \(await loadSampleFiles\(WA_SAMPLES\[which\]\.dir, \[rel\]\)\)\[0\]/);
   assert.match(src, /importSolid: importSolidFile \}\)/);

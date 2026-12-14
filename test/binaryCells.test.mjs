@@ -2,7 +2,7 @@
 // and are decoded back to plain arrays on receipt (run: npm test).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeBinaryCells } from "../src/lib/desktop.js";
+import { decodeBinaryCells } from "../src/lib/desktopJobs.js"; // TASKS.csv #4712: moved from desktop.js
 
 const b64 = (typed) => Buffer.from(typed.buffer).toString("base64");
 

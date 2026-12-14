@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 
 globalThis.window = { desktop: { isDesktop: true, getSidecarToken: async () => "tok", ensureSidecar: async () => ({ spawned: false }) }, dispatchEvent() {} };
 const D = await import("../src/lib/desktop.js");
+const J = await import("../src/lib/desktopJobs.js"); // TASKS.csv #4712: the jobs moved out of desktop.js
 
 const realSetTimeout = globalThis.setTimeout;
 let server;
@@ -24,8 +25,8 @@ function watched() {
 }
 
 const RUNNERS = {
-  "runSidecarJobKind": (signal) => D.runPfieldsJob({}, { signal }),
-  "pythonImplicitModel": (signal) => D.pythonImplicitModel([0, 1, 0, 1, 0, 1], [], { signal, maxMinutes: 0 }),
+  "runSidecarJobKind": (signal) => J.runPfieldsJob({}, { signal }),
+  "pythonImplicitModel": (signal) => J.pythonImplicitModel([0, 1, 0, 1, 0, 1], [], { signal, maxMinutes: 0 }),
 };
 
 for (const [name, runner] of Object.entries(RUNNERS)) {
@@ -61,7 +62,7 @@ test("#4655 an abort during a wait ends it at once and removes its listener", as
   globalThis.setTimeout = (fn, ms, ...a) => (ms === 1000 ? (realSetTimeout(() => ac.abort(), 5), realSetTimeout(fn, 60000)) : realSetTimeout(fn, ms, ...a));
   try {
     const t0 = Date.now();
-    const r = await D.runPfieldsJob({}, { signal: ac.signal });
+    const r = await J.runPfieldsJob({}, { signal: ac.signal });
     assert.equal(r.cancelled, true, JSON.stringify(r));
     assert.ok(Date.now() - t0 < 5000);
   } finally {

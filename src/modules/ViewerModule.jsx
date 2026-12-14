@@ -57,8 +57,7 @@ import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.
 import { renameProblem, holeRowCounts, mapCustomLayers, renameInRows, deleteInRows } from "../lib/holeEdit.js"; // TASKS.csv #3681
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
 import { ABOVE_TOPS } from "../lib/aboveTops.js"; // TASKS.csv #356; blockToCells and modelledIntervals load on use (#4264), from lib/modelCheck.js
-import { openSectionWindow, saveFile, copyText, loadSampleFiles } from "../lib/desktop.js"; // copyText: TASKS.csv #589
-import { sampleProjectName } from "../lib/sampleProjectName.js"; // TASKS.csv #1218
+import { openSectionWindow, saveFile, copyText } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
 import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
 import SampleList from "./viewer/SampleList.jsx"; // TASKS.csv #4094 — the samples as one table (replaces #3541's buttons)
 import ManualLink from "../components/ManualLink.jsx"; // TASKS.csv #4321
@@ -190,7 +189,7 @@ import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 �
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 const SculptPanel = lazyModal(() => import("../components/SculptPanel.jsx")); // TASKS.csv #476 // TASKS.csv #145
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
-import { SUPPORT_COLORS, clampCellBudget, NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
+import { SUPPORT_COLORS, NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
 import { rectilinearGrid, buildExposedFaces, voxelBands } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 const SurfaceSolidsPanel = React.lazy(() => import("../components/SurfaceSolidsPanel.jsx")); // TASKS.csv #802 — loads when opened (startup budget)
 const ExplicitSurfacePanel = React.lazy(() => import("../components/ExplicitSurfacePanel.jsx")); // TASKS.csv #811 — loads when opened
@@ -219,7 +218,7 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, errorNotice, notice, appendNotice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, errorNotice, notice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
 import { searchEllipsoidBasis, searchEllipsoidDistSq, voxelCellShown, sampleTerrainElevation, terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #445
 import { assaySizeFor, assayPassesCutoff } from "../lib/viewer/assaySize.js"; // #1533 — moved out
@@ -278,7 +277,7 @@ import { useTraceBars } from "../lib/viewer/useTraceBars.js"; // TASKS.csv #3943
 import AssayBarsToggle from "../components/AssayBarsToggle.jsx"; // TASKS.csv #3943
 import { mineralBarColour } from "../lib/traceBarsData.js"; // TASKS.csv #3943
 import { isAreaBoundary } from "../lib/areaBoundary.js"; // TASKS.csv #1466; #3159: not boundaryImport.js (the vector / CRS import code)
-import { loadGpkg, groupShapefileParts, codeList } from "../lib/viewer/importHelpersCore.js"; // TASKS.csv #445 step 3; groupShapefileParts #600; codeList #1650
+import { groupShapefileParts, codeList } from "../lib/viewer/importHelpersCore.js"; // TASKS.csv #445 step 3; groupShapefileParts #600; codeList #1650
 import { useImportPipeline } from "./viewer/useImportPipeline.js"; // TASKS.csv #445 step 3
 import { useTabNotices } from "../lib/useTabNotices.js"; // TASKS.csv #1203
 import { categoryColor, categoryLabel } from "../lib/layers.js"; // TASKS.csv #1289
@@ -4997,97 +4996,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       untilShown: () => sampleBinder.untilShown(tok),
     });
   };
-  const loadSampleBound = async (which, { store, setNotices, setAssays, setAssayElements, addVoxelModel, addOmfObject, saveDcipLine, setLayers, setStoreCustomLayers, importSolidFile, untilShown }) => {
-    store.setProjectName(sampleProjectName(which, store.project?.name));
-    // TASKS.csv #819 — Perk-Rocky is a surface-mapping project with no drillhole tables: its own loader only
-    if (which === "perk") {
-      try {
-        const { loadPerkRocky, PERK_EPSG } = await import("../lib/samplePerkRocky.js");
-        if (store.project?.crsSet === false) { store.setEpsg(PERK_EPSG); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: "NAD83 / UTM zone 10N", epsg: PERK_EPSG })]); }
-        else if (store.project?.epsg && Number(store.project.epsg) !== PERK_EPSG) setNotices((p) => [...p, notice("The sample project's coordinates are EPSG:{epsg} ({crs}), but this project is EPSG:{epsg2}: the holes will not line up with anything else in it. Load the sample into a new project.", { epsg: PERK_EPSG, crs: "NAD83 / UTM zone 10N", epsg2: store.project.epsg })]);
-        const readFile = async (rel) => (await loadSampleFiles("perk_rocky", [rel]))[0];
-        const notes = await loadPerkRocky(readFile, { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain }, { projectEpsg: store.project?.crsSet === false ? PERK_EPSG : (store.project?.epsg || PERK_EPSG) });
-        setNotices((p) => [...p, ...notes]);
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
-      return;
-    }
-    if (which === "blake" || which === "osborne") { // TASKS.csv #2829; #2006 — a point survey + a grid, no drillhole tables: lib/samplePointGrid.js
-      try { const { loadPointGridSample, POINT_GRID_DIRS } = await import("../lib/samplePointGrid.js"); const notes = await loadPointGridSample(which, async (rel) => (await loadSampleFiles(POINT_GRID_DIRS[which], [rel]))[0], store, store.project); setNotices((p) => [...p, ...notes]); }
-      catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
-      return;
-    }
-    if (which.startsWith("fi_") || which.startsWith("qc_")) { // TASKS.csv #3107 — the regional samples (map layers, surface samples, a terrain): lib/sampleRegional.js
-      try {
-        const { loadRegionalSample, REGIONAL_SAMPLES } = await import("../lib/sampleRegional.js");
-        const S = REGIONAL_SAMPLES[which], unset = store.project?.crsSet === false;
-        if (unset && !S.queue) { store.setEpsg(S.epsg); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: S.crs, epsg: S.epsg })]); }
-        if (S.queue) await loadSampleProject(which); // its collars and surveys, through the normal import queue (which sets the CRS)
-        if (S.queue && !(await untilShown())) return; // #4656 — its project's CRS and elements, read below
-        const notes = await loadRegionalSample(which, async (rel) => (await loadSampleFiles(S.dir, [rel]))[0], { addMapLayer: store.addMapLayer, addTerrain: store.addTerrain, addSurfaceStructureSet: store.addSurfaceStructureSet, setSurfaceSamples: store.setSurfaceSamples, setSurfaceElements: store.setSurfaceElements },
-          { projectEpsg: unset ? S.epsg : (store.project?.epsg || S.epsg), existingSurfaceElements: surfaceElements });
-        setNotices((p) => [...p, ...notes]);
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
-      return;
-    }
-    if (which === "mount_raymond") { // TASKS.csv #3107 — GSC bedrock mapping on a terrain, no drillhole tables: lib/sampleMountRaymond.js
-      try {
-        const { loadMountRaymond, RAYMOND_EPSG, RAYMOND_CRS_NAME } = await import("../lib/sampleMountRaymond.js");
-        if (store.project?.crsSet === false) { store.setEpsg(RAYMOND_EPSG); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: RAYMOND_CRS_NAME, epsg: RAYMOND_EPSG })]); }
-        const notes = await loadMountRaymond(async (rel) => (await loadSampleFiles("mount_raymond", [rel]))[0], { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain }, { projectEpsg: store.project?.crsSet === false ? RAYMOND_EPSG : (store.project?.epsg || RAYMOND_EPSG) });
-        setNotices((p) => [...p, ...notes]);
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
-      return;
-    }
-    const ok = await loadSampleProject(which);
-    if (ok && !(await untilShown())) return; // #4656 — the extras read this project (its CRS, its elements): wait until it is shown
-    if (ok && which !== "wa_uranium" && (which.startsWith("wa_") || which.startsWith("qld_") || which.startsWith("yk_" /* #3496 */) || which.startsWith("gsq_" /* #4056 */) || which === "geomet" /* #2006 */)) { // TASKS.csv #3107 — assays, surface samples, downhole logs and a grid: lib/sampleWa.js
-      try {
-        const { loadWaSampleExtras, WA_SAMPLES } = await import("../lib/sampleWa.js");
-        if (WA_SAMPLES[which].showFirst) showOnLoad.current = WA_SAMPLES[which].showFirst; // #3588 (1) — before the load: the element is switched on when its assays land
-        const notes = await loadWaSampleExtras(which, async (rel) => (await loadSampleFiles(WA_SAMPLES[which].dir, [rel]))[0], { setAssays, setAssayElements, setSurfaceSamples: store.setSurfaceSamples, setSurfaceElements: store.setSurfaceElements, addCustomLayer: (l) => { if (sampleLithOnly.led()) sampleLithOnly.hideCustom(l.id); /* #4039 */ setStoreCustomLayers((p) => [...(p || []), l]); }, addRaster: store.addRaster, setProjectDataCredit: store.setProjectDataCredit /* #3496 */, setTaskProgress /* #3539 */ },
-          { existingElements: assayElements, existingSurfaceElements: surfaceElements, project: importStateRef.current?.project || store.project });
-        setNotices((p) => [...p, ...notes]);
-        if (which.startsWith("gsq_")) { // TASKS.csv #4105 — after the holes and their assays: the sample's geophysics and mapping, no dialog (lib/sampleGsqGeophysics.js)
-          const { loadGsqGeophysics } = await import("../lib/sampleGsqGeophysics.js");
-          const g = await loadGsqGeophysics(which, async (rel) => (await loadSampleFiles(WA_SAMPLES[which].dir, [rel]))[0], { saveDcipLine, setLayers, updateGeophysSurvey: store.updateGeophysSurvey, addBoundary: store.addBoundary, addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addCustomLayer: (l) => { if (sampleLithOnly.led()) sampleLithOnly.hideCustom(l.id); setStoreCustomLayers((q) => [...(q || []), l]); } },
-            { projectEpsg: importStateRef.current?.project?.epsg || store.project?.epsg || WA_SAMPLES[which].epsg, label: WA_SAMPLES[which].label, importSolid: importSolidFile });
-          setNotices((p) => [...p, ...g.notes]);
-        }
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
-      return;
-    }
-    if (ok && which === "silvertip") { // TASKS.csv #1346 — assays and surface samples
-      try {
-        const { loadSilvertipExtras } = await import("../lib/sampleSilvertip.js");
-        const notes = await loadSilvertipExtras(async (rel) => (await loadSampleFiles("silvertip", [rel]))[0], { setAssays, setAssayElements, setSurfaceSamples: store.setSurfaceSamples, setSurfaceElements: store.setSurfaceElements }, { existingElements: assayElements, existingSurfaceElements: surfaceElements });
-        setNotices((p) => [...p, ...notes]);
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("The Silvertip sample's assays and surface samples could not be loaded: {message}", { message: e.message }))]); }
-      return;
-    }
-    if (ok && which === "wa_uranium") { // TASKS.csv #2168 — assays into Geochem, the gamma log as a numeric custom layer (the store hydrates its group)
-      try {
-        const { loadWaUraniumExtras } = await import("../lib/sampleWaUranium.js");
-        const notes = await loadWaUraniumExtras(async (rel) => (await loadSampleFiles("wa_uranium", [rel]))[0], { setAssays, setAssayElements, addCustomLayer: (l) => { if (sampleLithOnly.led()) sampleLithOnly.hideCustom(l.id); /* #4039 */ setStoreCustomLayers((p) => [...(p || []), l]); } }, { existingElements: assayElements });
-        setNotices((p) => [...p, ...notes]);
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("The WA uranium sample's assays and gamma log could not be loaded: {message}", { message: e.message }))]); }
-      return;
-    }
-    if (ok && which === "harry") { // TASKS.csv #1124 — Harry's assays into Geochem with the drillhole tables
-      try {
-        const { loadHarryAssays } = await import("../lib/sampleHarry.js");
-        const notes = await loadHarryAssays(async (rel) => (await loadSampleFiles("harry_property", [rel]))[0], { setAssays, setAssayElements }, { existingElements: assayElements });
-        setNotices((p) => [...p, ...notes]);
-      } catch (e) { setNotices((p) => [...p, errorNotice(tr("Harry assays could not be loaded: {message}", { message: e.message }))]); }
-    }
-    if (!ok || which !== "woodjam") return;
-    try {
-      const { loadWoodjamExtras, WOODJAM_EPSG } = await import("../lib/sampleWoodjam.js");
-      const readFile = async (rel) => (await loadSampleFiles("woodjam", [rel]))[0];
-      const notes = await loadWoodjamExtras(readFile, { setAssays, setAssayElements, addVoxelModel, addOmfObject, saveDcipLine },
-        { projectEpsg: importStateRef.current?.project?.epsg || WOODJAM_EPSG, maxCells: clampCellBudget(voxelCellBudget) || undefined, existingElements: assayElements }); // existingElements: #722
-      setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("The Woodjam sample's assays, IP and ZTEM could not be loaded: {message}", { message: e.message }))]); } // #739
-  };
+  // TASKS.csv #4712 — the body is viewer/sampleExtras.js, loaded on the first sample opened (not in the startup bundle)
+  const loadSampleBound = async (which, bound) => (await import("./viewer/sampleExtras.js")).loadSampleBound(which, bound, { loadSampleProject, surfaceElements, assayElements, showOnLoad, sampleLithOnly, importStateRef, setTaskProgress, voxelCellBudget });
 
   const removeCustomLayer = (id) => { const g = layerGroupsRef.current[id]; if (g) { g.parent?.remove(g); delete layerGroupsRef.current[id]; } setCustomLayers((p) => p.filter((l) => l.id !== id)); };
   // TASKS.csv #222 — useCallback so this keeps a stable identity across renders, required for
@@ -5185,63 +5095,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #1083 — the features themselves are built in lib/viewer/vectorFeatures.js (tested there)
   const buildVectorFeatures = (kind, key) => buildVectorFeaturesOf(kind, key, { collars, survey /* #3623 — AZIM_GRID / DIP from the first station */, traces: tracesRef.current, layers, epsg: project?.epsg });
 
-  const exportVectorShapefile = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
-    const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
-    try {
-      const { buildShapefileZip } = await import("../lib/shapefile.js"); // #552 — on demand
-      const tx = await import("../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; const epsg = ex?.epsg ?? null; // #1021; #2295: no CRS = no .prj; #2322: a tied grid through its tie
-      const zipBytes = buildShapefileZip({ features: tx.featuresToWorld(features, ex?.tie), geomType, epsg, baseName: label, keepFieldCase: !!built, flat: !!built?.flat, credit: project?.dataCredit /* #3659 */ }); // #1025; #1246 — a map layer keeps its field names
-      const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
-        suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.zip`,
-        filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }],
-        content: zipBytes /* #1040 bytes */,
-      });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; } // cancelled: say nothing
-      setNotices((p) => [...p, appendNotice(notice("Exported {features} feature(s) from \"{label}\" as a shapefile (.zip — .shp/.shx/.dbf{v}).", { features: features.length, label, v: project?.epsg ? tr("/.prj") : "" }), tx.bearingAttributeNote(features, ex?.tie) /* #3187 */)]);
-    } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("Shapefile export failed: {message}", { message: err.message }))]);
-    }
-  };
+  // TASKS.csv #4712 — the five vector writers are viewer/vectorExport.js, loaded on the first export (not in the startup bundle)
+  const vectorExport = (name) => async (...a) => (await import("./viewer/vectorExport.js")).vectorExporters({ project, setNotices, buildVectorFeatures })[name](...a);
+  const exportVectorShapefile = vectorExport("exportVectorShapefile"), exportVectorGeoPackage = vectorExport("exportVectorGeoPackage"), exportVectorKML = vectorExport("exportVectorKML"), exportVectorDXF = vectorExport("exportVectorDXF"), exportVectorGocad = vectorExport("exportVectorGocad");
 
-  // TASKS.csv #191 — user request: "let's do those 3" (GeoPackage export was the previously-disabled
-  // context menu item — "needs an in-browser SQLite writer" — now built on sql.js, see src/lib/gpkg.js).
-  const exportVectorGeoPackage = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
-    const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
-    try {
-      const tableName = label.replace(/[^a-zA-Z0-9_]+/g, "_") || "layer";
-      const tx = await import("../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; const epsg = ex?.epsg ?? null; // #1021; #2295: srs -1; #2322: a tied grid through its tie
-      const gpkgBytes = await (await loadGpkg()).buildGeoPackage([{ name: tableName, features: tx.featuresToWorld(features, ex?.tie), geomType, epsg, credit: project?.dataCredit /* #3659 */ }]); // #439 lazy
-      const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
-        suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.gpkg`,
-        filters: [{ name: "GeoPackage", extensions: ["gpkg"] }],
-        content: gpkgBytes /* #1040 bytes */,
-      });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; } // cancelled: say nothing
-      setNotices((p) => [...p, appendNotice(notice("Exported {features} feature(s) from \"{label}\" as a GeoPackage (.gpkg).", { features: features.length, label }), tx.bearingAttributeNote(features, ex?.tie) /* #3187 */)]);
-    } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("GeoPackage export failed: {message}", { message: err.message }))]);
-    }
-  };
-
-  // TASKS.csv #1025 (review #1016) — map layers, boundaries / claims, surface samples: Shapefile / GeoPackage / DXF
-  // through the writers above, KML (WGS84) and CSV; the features come from lib/overlayExport.js (on demand)
-  const exportVectorKML = async (label, built, kmlOpts = {}, fmt = "kml") => { // fmt "geojson": #2759
-    if (!built.features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
-    try {
-      const tx = await import("../lib/tiedExport.js"), ex = await tx.exportCrs(project); if (!ex) return; const epsg = ex.epsg; // #1021; #2322 — a tied local grid: through its tie
-      const ox = await import("../lib/overlayExport.js");
-      const toLonLat = tx.lonLatThrough(ex.tie, await ox.lonLatTransform(epsg));
-      if (!toLonLat) throw new Error(tr("EPSG:{epsg} cannot be converted to latitude / longitude.", { epsg }));
-      const gj = fmt === "geojson", ext = gj ? "geojson" : "kml";
-      const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${ext}`, filters: [{ name: gj ? "GeoJSON" : "KML", extensions: [ext] }], content: gj ? ox.featuresToGeoJson(built, { name: label, toLonLat }) : ox.featuresToKml(built, { name: label, toLonLat, ...kmlOpts }) });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; }
-      setNotices((p) => [...p, gj ? notice("Exported {features} feature(s) from \"{label}\" as GeoJSON (WGS84 longitude / latitude).", { features: built.features.length, label }) : notice("Exported {features} feature(s) from \"{label}\" as KML (WGS84 latitude / longitude).", { features: built.features.length, label })]);
-    } catch (err) {
-      setNotices((p) => [...p, errorNotice(fmt === "geojson" ? tr("GeoJSON export failed: {message}", { message: err.message }) : tr("KML export failed: {message}", { message: err.message }))]);
-    }
-  };
   // the row-menu entries; build() -> Promise<{ features, geomType }>, csvRows() optional
   const overlayExportItems = (label, build, { kml = {}, csvRows = null } = {}) => [
     { label: tr("Export Shapefile (.zip)…"), onClick: async () => exportVectorShapefile(null, null, label, await build()) },
@@ -5254,46 +5111,6 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   ].filter(Boolean);
   const overlayLib = () => import("../lib/overlayExport.js");
 
-  // TASKS.csv #128 — DXF export, the CAD/GIS interop format surveyors and mine planners actually work
-  // in day to day, alongside Shapefile/GeoPackage above. Same buildVectorFeatures() data path, just a
-  // third output format. Elevations are written (#408) and the file is consistent R12 (#578), per src/lib/dxf.js.
-  const exportVectorDXF = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
-    const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
-    try {
-      // #1060 — one DXF layer per logged value, structure picks labelled dip/ddd: lib/viewer/vectorFeatures.js (#1017, tested)
-      const { vectorDxfText } = await import("../lib/viewer/vectorDxf.js"); // #552 — on demand
-      const { text: dxfText, perValue: valueLayer, picks: pickLabel } = vectorDxfText({ features, geomType }, { kind, key, built, label, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
-      const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
-        suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.dxf`,
-        filters: [{ name: "DXF", extensions: ["dxf"] }],
-        content: dxfText,
-      });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; } // cancelled: say nothing
-      setNotices((p) => [...p, notice("Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12, elevations kept). A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.", { features: features.length, label, v: valueLayer ? tr(" (one per logged value{v2})", { v2: pickLabel ? tr(", picks labelled dip/dip direction") : "" }) : "" })]); // #1060
-    } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("DXF export failed: {message}", { message: err.message }))]);
-    }
-  };
-  // TASKS.csv #2631 — GOCAD ASCII: points as a VSet (.vs) with the numeric attributes as properties, lines as a PLine (.pl); lib/gocadWrite.js
-  const exportVectorGocad = async (kind, key, label, built = null) => {
-    const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
-    try {
-      const tx = await import("../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; // as the Shapefile export: a tied grid through its tie, no CRS = 'Default'
-      const { vectorGocadText } = await import("../lib/viewer/vectorGocad.js");
-      const g = vectorGocadText({ features: tx.featuresToWorld(features, ex?.tie), geomType }, { label, epsg: ex?.epsg ?? null, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
-      const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${g.ext}`, filters: [{ name: g.ext === "vs" ? "GOCAD VSet" : "GOCAD PLine", extensions: [g.ext] }], content: g.text });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; }
-      setNotices((p) => [...p,
-        g.ext === "pl" ? notice("Exported {n} line(s) from \"{label}\" as a GOCAD PLine (.pl).", { n: g.count, label })
-          : g.properties.length ? notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs), with these numeric attributes as properties: {props}.", { n: g.count, label, props: g.properties.join(", ") })
-            : notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs).", { n: g.count, label }),
-        ...(g.zMissing ? [notice("{n} vertex/vertices of \"{label}\" have no elevation: written at 0 in the GOCAD file.", { n: g.zMissing, label })] : [])]);
-    } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("GOCAD export failed: {message}", { message: err.message }))]);
-    }
-  };
   // TASKS.csv #1034 — tables the CSV importer reads back (modules/viewer/drillholeExport.js)
   const exportDrillholeTables = async (kind, key, label) => (await import("./viewer/drillholeExport.js")).exportDrillholeTablesWith({ collars, survey, layers, customLayers, assays, assayElements, project, setNotices }, kind, key, label); // #1034, moved at the #1084 cap; loaded on use (#4264)
   // TASKS.csv #184 — a layer key "has data" once its rows array is non-empty (geophys_pts uses the

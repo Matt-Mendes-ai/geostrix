@@ -9,7 +9,8 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
 import { voxel3dModels } from "../lib/dcip3d.js";
 import { voxKinds, addedText, VoxelChoice } from "./Dcip3dPanel.jsx"; // TASKS.csv #1978
-import { sidecarPlanDcip3d, ensureSidecarUp } from "../lib/desktop.js";
+import { ensureSidecarUp } from "../lib/desktop.js";
+import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { terrainElevationAt } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";

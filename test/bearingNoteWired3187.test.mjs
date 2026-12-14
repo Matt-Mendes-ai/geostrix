@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { bearingAttributeNote } from "../src/lib/tiedExport.js";
 
 test("the exports' success notices carry the bearing sentence on a tied grid", () => {
-  const s = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const s = readFileSync(new URL("../src/modules/viewer/vectorExport.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // #4712: the writers moved out of ViewerModule.jsx
   assert.match(s, /appendNotice\(notice\("Exported \{features\} feature\(s\) from \\"\{label\}\\" as a shapefile [^\n]*\), tx\.bearingAttributeNote\(features, ex\?\.tie\) \/\* #3187 \*\/\)/);
   assert.match(s, /appendNotice\(notice\("Exported \{features\} feature\(s\) from \\"\{label\}\\" as a GeoPackage \(\.gpkg\)\.", \{ features: features\.length, label \}\), tx\.bearingAttributeNote\(features, ex\?\.tie\) \/\* #3187 \*\/\)/);
 });

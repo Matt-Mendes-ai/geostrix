@@ -20,7 +20,8 @@ import MoreFold from "./MoreFold.jsx";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import InfoButton from "./InfoButton.jsx";
 import { activateOnKey } from "../lib/a11y.js";
-import { pythonHealth, sidecarPlanPotential, ensureSidecarUp } from "../lib/desktop.js";
+import { pythonHealth, ensureSidecarUp } from "../lib/desktop.js";
+import { sidecarPlanPotential } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { toLonLat } from "../lib/reproject.js";
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
 import {

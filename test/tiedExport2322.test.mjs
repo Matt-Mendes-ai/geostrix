@@ -97,7 +97,7 @@ test("the exports that write through the tie: catchments GPX / GeoTIFF, the surv
   assert.match(e, /gridToGeoTIFF\(\{ \.\.\.tx\.gridBandsToWorld\(\{ \.\.\.grid, bands: \[\{ values: score \}\] \}, ex\.tie\), epsg: ex\.epsg \}\)/);
   assert.doesNotMatch(e, /^import .*tiedExport/m);
   // the 3D View's exports (ViewerModule, in the startup bundle: the helper loaded inside each handler) and the drillhole tables
-  const v = read("modules/ViewerModule.jsx");
+  const v = read("modules/ViewerModule.jsx") + read("modules/viewer/vectorExport.js"); // #4712: the vector writers moved there
   assert.doesNotMatch(v, /^import .*tiedExport/m);
   assert.match(v, /rigRows\(ex\?\.tie \? tx\.rowsToWorld\(plannedHoles, ex\.tie, \{ points: \["target"\] \}\) : plannedHoles, epsg, today, plannedHoleTrace\)/);
   assert.match(v, /buildShapefileZip\(\{ features: tx\.featuresToWorld\(features, ex\?\.tie\), geomType, epsg,/);

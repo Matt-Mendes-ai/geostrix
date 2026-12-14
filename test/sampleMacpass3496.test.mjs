@@ -103,7 +103,7 @@ test("the credit is kept with the project and printed by Layout; the project is 
 });
 
 test("wired: the id reaches the extras loader, the Sample menu and every language", () => {
-  assert.match(read("../src/modules/ViewerModule.jsx"), /which\.startsWith\("qld_"\) \|\| which\.startsWith\("yk_" \/\* #3496 \*\/\)/);
+  assert.match(read("../src/modules/viewer/sampleExtras.js") /* #4712 */, /which\.startsWith\("qld_"\) \|\| which\.startsWith\("yk_" \/\* #3496 \*\/\)/);
   assert.match(read("../electron/main.js"), /"sample:yk_macpass"/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));

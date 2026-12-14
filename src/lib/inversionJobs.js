@@ -4,7 +4,7 @@
 // collect the result or offer Cancel (software-design review, #321). Here it survives any UI change, and it
 // drives the status bar's progress chip through the store's stable setter.
 import { landed } from "./projectJobs.js"; // TASKS.csv #3953
-import { sidecarStartPotentialJob, sidecarStartDcipJob, sidecarStartDcip3dJob, sidecarJobStatus, sidecarJobResult, sidecarCancelJob, abandonSidecarJob, JOB_POLL_MAX_MISSES } from "./desktop.js";
+import { sidecarStartPotentialJob, sidecarStartDcipJob, sidecarStartDcip3dJob, sidecarJobStatus, sidecarJobResult, sidecarCancelJob, abandonSidecarJob, JOB_POLL_MAX_MISSES } from "./desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 
 let current = null; // { id, request, meta, status, result, error, onDone }
 const listeners = new Set();

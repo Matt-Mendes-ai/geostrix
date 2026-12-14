@@ -58,7 +58,7 @@ test("wiring: the import queue's end and the sample extras keep a label until qu
   assert.match(wa, /store\.setTaskProgress\?\.\(\(cur\) => \(cur && cur\.label === label \? null : cur\)\);/);
   assert.equal((wa.match(/await nextTask\(\); \/\/ #3539/g) || []).length, 1, "the assays step: parse (in slices, #3649) | align | commit");
   assert.match(wa, /await waAssaysSliced\(text, S\.assays\)/);
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = readFileSync(new URL("../src/modules/viewer/sampleExtras.js", import.meta.url), "utf8"); // #4712: the sample loaders moved out of ViewerModule.jsx
   assert.match(vm, /setProjectDataCredit: store\.setProjectDataCredit \/\* #3496 \*\/, setTaskProgress \/\* #3539 \*\/ \}/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));

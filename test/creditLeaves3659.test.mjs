@@ -28,7 +28,7 @@ test("the Shapefile zip has a credit text; the KMZ and the GeoPackage carry it i
     { toLonLat: (x, y) => [-130 + x / 1e5, 56 + y / 1e5], legendPng: () => ({ bytes: new Uint8Array([1]), width: 1, height: 1 }), rasterImage: () => null }).kml;
   assert.match(kml, /<description>[^<]*Data: Drilling data courtesy of Fireweed Metals Corp\./);
   assert.match(read("../src/lib/gpkg.js"), /layer\.credit \? String\(layer\.credit\)/); assert.match(read("../src/lib/projectKmzExport.js"), /dataCredit: project\.dataCredit/);
-  const v = read("../src/modules/ViewerModule.jsx"); assert.match(v, /credit: project\?\.dataCredit \/\* #3659 \*\/ \}\);/); assert.match(v, /geomType, epsg, credit: project\?\.dataCredit/);
+  const v = read("../src/modules/viewer/vectorExport.js"); /* #4712: the vector writers moved there */ assert.match(v, /credit: project\?\.dataCredit \/\* #3659 \*\/ \}\);/); assert.match(v, /geomType, epsg, credit: project\?\.dataCredit/);
   assert.match(read("../src/modules/viewer/drillholeExport.js"), /dataCredit: project\?\.dataCredit \}\); \/\/ custom layers/);
 });
 test("a project rebuilt from the tables takes the credit back from the data_credit field", () => {

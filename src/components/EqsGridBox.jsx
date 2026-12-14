@@ -2,7 +2,7 @@
 // different heights (a draped ground or drone survey, two surveys flown at different heights) come out on a level surface, and a
 // higher elevation continues the whole survey upward. The IDW gridder above treats every reading as if it were at the same height.
 import React, { useMemo, useRef, useState } from "react";
-import { runPfieldsJob } from "../lib/desktop.js";
+import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { rasterFromGrid } from "../lib/raster.js";
 import { suggestSampleGrid } from "../lib/sampleGrid.js";
 import { snappedNodeRegion } from "../lib/idw.js"; // TASKS.csv #2872

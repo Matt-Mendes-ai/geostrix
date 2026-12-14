@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const rd = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("#2640 the job: the app's wrapper, the job kind, the validator, the shared model build", () => {
-  assert.match(rd("../src/lib/desktop.js"), /export const runStructfitJob = \(request, opts\) => runSidecarJobKind\("structfit", request, opts\);/);
+  assert.match(rd("../src/lib/desktopJobs.js"), /export const runStructfitJob = \(request, opts\) => runSidecarJobKind\("structfit", request, opts\);/);
   const jobs = rd("../python-sidecar/app/jobs.py");
   assert.match(jobs, /elif kind == "structfit":[\s\S]*?from app\.geophys\.structfit import run_job as run_structfit/);
   const main = rd("../python-sidecar/app/main.py");

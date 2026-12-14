@@ -19,7 +19,7 @@ test("#4075 ViewerModule imports none of the moved parts statically", () => {
 
 test("#4075 the export builder and the interpretation snap are awaited where they are used", () => {
   assert.ok(vm.includes('(await import("../lib/viewer/vectorFeatures.js")).buildVectorFeatures(...a)'));
-  assert.equal((vm.match(/= built \|\| await buildVectorFeatures\(kind, key\);/g) || []).length, 4, "the four vector exports (shapefile, GeoPackage, DXF, GOCAD)");
+  assert.equal((read("src/modules/viewer/vectorExport.js").match(/= built \|\| await buildVectorFeatures\(kind, key\);/g) || []).length, 4, /* #4712: the writers moved there */ "the four vector exports (shapefile, GeoPackage, DXF, GOCAD)");
   assert.ok(vm.includes("const onInterpretClick = useCallback(async (e) => {") && vm.includes("const world = await snapInterpretClick("));
 });
 
