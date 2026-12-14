@@ -7,7 +7,8 @@
 //   so an Undo that far back restores the custom layers without it (the others of that step as they were).
 // - the assay table, one value: at most KEEP_ASSAY_TABLES big replaced tables stay. An older step's table becomes the oldest kept one
 //   (the table of the next step still held), so an Undo that far back restores everything else of that step and leaves the assays as they
-//   were at that later point, never an empty table.
+//   were at that later point, never an empty table. The element definitions go with the table (TASKS.csv #4744: never Cu values under Au's);
+//   only when both have the same elements in the same units does the step keep its own (its thresholds stay undoable).
 // Small tables are never dropped. Dropping is said once, in one notice (store.jsx). Pure.
 import { t as tr } from "./i18n.js";
 import { lengthOf } from "./rowTable.js"; // TASKS.csv #3424
@@ -17,6 +18,10 @@ export const KEEP_ASSAY_TABLES = 1; // big replaced assay tables the history kee
 export const BIG_ROWS = 100000; // a table this long or longer counts; smaller ones are kept whatever their number
 
 const len = (a) => lengthOf(a); // TASKS.csv #3424 — a Table counts its rows (it counted 0)
+
+const unitsKey = (els) => JSON.stringify((els || []).map((e) => [e.symbol, e.unit ?? ""]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+// `step` with the table of `from`, and definitions that describe it (#4744)
+const withTableOf = (step, from) => ({ ...step, assays: from?.assays ?? [], ...(unitsKey(step.assayElements) === unitsKey(from?.assayElements) ? {} : { assayElements: from?.assayElements ?? [] }) });
 
 // steps: the undo steps, oldest first ({ customLayers, assays, ... }); held: the snapshots that must stay whole (the project now, the redo
 // steps). -> { steps (the same array when nothing changed), layers (names of the custom layers dropped), assayRows (rows of each assay
@@ -47,9 +52,10 @@ export function capUndoTables(steps, held, { keep = KEEP_REMOVED, keepAssays = K
   for (let i = out.length - 1; i >= 0; i--) {
     let s = out[i];
     if (s?.customLayers?.some((l) => dropRows.has(l?.rows))) s = { ...s, customLayers: s.customLayers.filter((l) => !dropRows.has(l?.rows)) };
-    if (s && dropAssays.has(s.assays)) s = { ...s, assays: later ?? (held?.[0]?.assays ?? []) };
+    const dropped = !!s && dropAssays.has(s.assays);
+    if (dropped) s = withTableOf(s, later ?? held?.[0]);
     out[i] = s;
-    if (s && !dropAssays.has(s.assays) && Array.isArray(s.assays)) later = s.assays; // #3110 — never a calculated element's undo token
+    if (s && !dropped && s.assays && !s.assays.__inverse) later = s; // #3110 — never a calculated element's undo token
   }
   return { steps: out, layers, assayRows };
 }
