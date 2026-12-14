@@ -115,7 +115,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     // TASKS.csv #534 — what these figures were judged against travels with them
     const stamp = stampLines({ tool: "QAQC", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
       `Element: ${symbol} (${unit}) | detection limit: ${dl ? `${dl} ${unit}` : "not set"}`,
-      tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${series.limits?.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
+      tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${!series.limits ? "not judged (one reading, no certificate values)" : series.limits.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
       tab === "blanks" ? (blankByMethod ? `Blank limit per method column: ${blankMult} x each method's detection limit (${methodLimits.map((m) => `${m.method ?? "main column"} ${m.limit == null ? `none, ${blankLimit ?? "not judged"}` : `${m.limit} -> ${Number((blankMult * m.limit).toPrecision(6))}`} ${unit}`).join("; ")})` /* #2772 */ : `Blank limit: ${dl ? `${blankMult} x DL = ${blankLimit} ${unit}` : (blankThreshold == null ? "none set (no detection limit, no manual threshold): blanks not judged" : `${blankThreshold} ${unit} (manual; no detection limit set)`)}`) : "",
       tab === "duplicates" ? `RPD limits by duplicate type: field ${DUP_RPD_LIMITS.field}%, coarse reject ${DUP_RPD_LIMITS.coarse}%, pulp ${DUP_RPD_LIMITS.pulp}%, type not stated ${DUP_RPD_LIMITS.unknown}% | pairs with a mean below ${pairFloor} ${unit} not counted` : "",
       nameOn ? `QC recognized from a sample-type column when present, else hole_id patterns (${nameHits.n} row(s) by name): ${Object.entries(DEFAULT_QAQC_PATTERNS || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : v}`).join("; ")}` : `QC recognized from the sample-type column only: the project turned off recognizing QC by sample name (${nameHits.n} row(s) named like QC are counted as samples)`, // #4115
@@ -192,7 +192,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
           )}
           {tab === "standards" && (
             groups.length === 0 ? (
-              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{counts.standard ? tr("No standard is inserted more than once.") : tr("No standards found.") /* TASKS.csv #4202 (8): with no QC rows at all it read as if some were inserted once */}</div>
+              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No standards found.")}</div>
             ) : (
               <>
                 <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr(groups.length === 1 ? "Standard (1 CRM)" : "Standard ({groups} CRMs)", { groups: groups.length }) /* #2033 */}<select value={activeGroup?.id || ""} onChange={(e) => setSelectedStdId(e.target.value)} style={{ ...sel, display: "block", marginTop: 4 }}>
@@ -200,7 +200,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                   </select>
                 </label>
                 {!series.limits ? (
-                  <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No {symbol} values found for this standard.", { symbol })}</div>
+                  <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{series.points.length ? <>{tr("One reading: needs certificate values.")}<CertInputs key={`${activeGroup.id}|${symbol}`} cert={cert} unit={unitL} onSave={(c) => setCrmCertificate?.(activeGroup.id, symbol, c)} /></> /* #4724 */ : tr("No {symbol} values found for this standard.", { symbol })}</div>
                 ) : (
                   <>
                     <div style={label}>{tr("Control chart — {symbol} ({v}), {v2}", { symbol, v: gradeUnitLabel(symbol, elementUnits[symbol]) /* #3586 */, v2: series.limits.certified ? tr("certified mean ± 2SD/3SD") : tr("own mean ± 2SD/3SD") })}
@@ -251,8 +251,9 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                 </div>
               )}
               {!dl && blankThreshold == null && !blankByMethod && blanks.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "6px 0" }}>{tr("No threshold: {n} blank(s) listed, not judged.", { n: blanks.length, unit: unitL, symbol })}</div>}{/* #2733 */}
+              {blanks.some((b) => b.unresolved) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{n} unresolved", { n: blanks.filter((b) => b.unresolved).length })}</div>}{/* #4718 */}
               {blanks.length === 0 ? (
-                <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No blanks with a {symbol} value.", { symbol })}</div>
+                <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No {symbol} blanks.", { symbol })}</div>
               ) : (
                 <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
                   <thead><tr><th style={th}>{tr("Hole ID")}</th>{blanks.some((b) => b.sample_id) && <th style={th}>{tr("Sample ID")}</th>}<th style={th}>{tr("From")}</th><th style={th}>{tr("To")}</th><th style={th}>{symbol}</th>{blankByMethod && <th style={th}>{tr("Method")}</th>}{blankByMethod && <th style={th}>{tr("Limit")}</th>}<th style={th}>{tr("Flag")}</th></tr></thead>
@@ -260,9 +261,9 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                     {blanks.map((b, i) => (
                       <tr key={i} style={b.flagged ? { background: "var(--color-danger-bg-soft)" } : undefined}>
                         <td style={td}>{b.hole_id}</td>{blanks.some((x) => x.sample_id) && <td style={td}>{b.sample_id ?? ""}</td>}<td style={td}>{b.from}</td><td style={td}>{b.to}</td>
-                        <td style={{ ...td, color: b.flagged ? "var(--color-danger-fg)" : "var(--color-text)" }}>{b.value.toFixed(4)}</td>
+                        <td style={{ ...td, color: b.flagged ? "var(--color-danger-fg)" : "var(--color-text)" }}>{b.below ? `<${(2 * b.value).toFixed(4)}` : b.value.toFixed(4)}</td>
                         {blankByMethod && <td style={td}>{b.method ?? tr("main column")}</td>}{blankByMethod && <td style={td}>{b.limit == null ? "—" : formatLimit(b.limit)}</td>}{/* #2772 */}
-                        <td style={td}>{(blankByMethod ? b.limit : blankLimit) == null ? "—" /* #2733 — not judged */ : b.flagged ? tr("⚠ contaminated") : tr("ok")}</td>
+                        <td style={td}>{(blankByMethod ? b.limit : blankLimit) == null ? "—" /* #2733 — not judged */ : b.flagged ? tr("⚠ contaminated") : b.unresolved ? tr("unresolved") : tr("ok")}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -271,17 +272,18 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
             </>
           )}
 
+          {tab === "duplicates" && dups.unmatched > 0 && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{n} duplicate(s) unpaired.", { n: dups.unmatched.toLocaleString() })}</div>}{/* #4716 */}
           {/* TASKS.csv #579 */}
           {tab === "duplicates" && (
             <label style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}
               title={tr("The first row is the original; identical rows are skipped.")}>
               <input type="checkbox" checked={repeatedAsDup} onChange={(e) => setRepeatedAsDup(e.target.checked)} style={{ marginTop: 2 }} />
-              <span>{!repeatedAsDup && dups.repeatedRows > 0 ? tr("{n} repeated same-interval row(s): tick to read them as duplicate pairs", { n: dups.repeatedRows.toLocaleString() }) /* #3230 */ : tr("Repeated same-interval rows as duplicate pairs{v}", { v: repeatedAsDup ? tr(" — {n} pair(s) found{v}", { n: dups.filter((p) => p.how === "repeated interval").length, v: dups.identicalRepeats ? tr(", {identicalRepeats} identical repeat(s) skipped as double imports", { identicalRepeats: dups.identicalRepeats }) : "" }) : "" })}</span>
+              <span>{!repeatedAsDup && dups.repeatedRows > 0 ? tr("{n} repeated same-interval row(s): tick to read them as duplicate pairs", { n: dups.repeatedRows.toLocaleString() }) /* #3230 */ : tr("Repeated same-interval rows as duplicate pairs{v}", { v: repeatedAsDup ? tr(" — {n} pair(s) found{v}", { n: dups.filter((p) => p.how === "repeated interval").length, v: dups.identicalRepeats ? tr(", {identicalRepeats} double import(s) skipped", { identicalRepeats: dups.identicalRepeats }) : "" }) : "" })}</span>
             </label>
           )}
           {tab === "duplicates" && dups.repeatedRows > 0 && ( /* TASKS.csv #3549 — QC links step 2: the repeated intervals of assays with no sample ids, suggested as duplicate pairs and marked only as the user confirms them */
             <div style={{ margin: "4px 0" }}>
-              {!reviewOpen && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setReviewOpen(true)} title={tr("Writes a sample type and a parent id on the second row of each pair you tick.")}>{tr("Review {n} repeated interval(s) and mark duplicates…", { n: fmtNum(dups.repeatedRows) })}</button>}
+              {!reviewOpen && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setReviewOpen(true)} title={tr("Marks ticked pairs' second rows as duplicates.")}>{tr("Review {n} repeated interval(s) and mark duplicates…", { n: fmtNum(dups.repeatedRows) })}</button>}
               {reviewOpen && <QcPairReview assays={assays} symbol={symbol} unit={unit} elementUnits={elementUnits} unitLabel={unitL} onClose={() => setReviewOpen(false)}
                 onApply={(rows, marked) => { setAssays?.(rows); setReviewNote(tr("{n} pair(s) marked: each second row is now a field duplicate.", { n: fmtNum(marked) })); setReviewOpen(false); }} />}
               {reviewNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-success-text)", marginTop: 4 }}>{reviewNote}</div>}
@@ -297,18 +299,18 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                   <NumberInput allowEmpty min={0} value={dupMin} placeholder={dl ? String(Number((10 * dl).toPrecision(4))) : "0"} onChange={(v) => setDupMin(v == null ? "" : String(v))} style={{ ...sel, display: "block", marginTop: 4, width: 100 }} aria-label={tr("Minimum pair mean")} />
                 </label>
                 <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
-                  {dupSummary.used ? tr("{within} of {used} counted pairs ({pctWithin}%) within their limit", { within: dupSummary.within, used: dupSummary.used, pctWithin: dupSummary.pctWithin.toFixed(0) }) : tr("No pairs above the limit")}{dupSummary.below ? tr(" · {below} below the limit, not counted", { below: dupSummary.below }) : ""}.
+                  {dupSummary.used ? tr("{within} of {used} counted pairs ({pctWithin}%) within their limit", { within: dupSummary.within, used: dupSummary.used, pctWithin: dupSummary.pctWithin.toFixed(0) }) : tr("No pairs above the limit")}{dupSummary.below ? tr(" · {below} below the limit", { below: dupSummary.below }) : ""}{dupSummary.over ? tr(" · {n} over range", { n: dupSummary.over }) : ""}.
                   {Object.entries(dupSummary.byKind || {}).map(([k, b]) => <span key={k} style={{ marginLeft: 8, color: "var(--color-text-secondary)" }}>{DUP_KIND_LABELS[k]} (≤{b.limit}%): {b.within}/{b.used}</span>)}
                 </div>
                 <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
                   <thead><tr><th style={th}>{tr("Original")}</th><th style={th}>{tr("Duplicate")}</th><th style={th}>{tr("Type")}</th><th style={th}>{tr("Interval")}</th><th style={th}>V1</th><th style={th}>V2</th><th style={th}>{tr("RPD %")}</th></tr></thead>
                   <tbody>
                     {dups.map((d, i) => (
-                      <tr key={i} style={d.belowLimit ? { opacity: 0.45 } : d.rpd > dupLimit(d) ? { background: "var(--color-danger-bg-soft)" } : undefined} title={tr("paired by {how}{v}", { how: d.how, v: d.belowLimit ? tr("; below the limit, not counted") : "" })}>
+                      <tr key={i} style={d.belowLimit || d.over ? { opacity: 0.45 } : d.rpd > dupLimit(d) ? { background: "var(--color-danger-bg-soft)" } : undefined} title={tr("paired by {how}{v}", { how: d.how, v: d.belowLimit ? tr("; below the limit, not counted") : "" })}>
                         <td style={td}>{d.original_hole}</td><td style={td}>{d.duplicate_hole}</td><td style={td}>{DUP_KIND_LABELS[d.kind]} (≤{dupLimit(d)}%)</td>
                         <td style={td}>{d.from}–{d.to}</td>
-                        <td style={td}>{d.v1.toFixed(4)}</td><td style={td}>{d.v2.toFixed(4)}</td>
-                        <td style={{ ...td, color: d.rpd > dupLimit(d) ? "var(--color-danger-fg)" : "var(--color-text)" }}>{d.rpd.toFixed(1)}{d.rpd > dupLimit(d) ? " ⚠" : ""}</td>
+                        <td style={td}>{d.over1 ? ">" : ""}{d.v1.toFixed(4)}</td><td style={td}>{d.over2 ? ">" : ""}{d.v2.toFixed(4)}</td>
+                        <td style={{ ...td, color: d.rpd > dupLimit(d) ? "var(--color-danger-fg)" : "var(--color-text)" }}>{d.over ? "—" : d.rpd.toFixed(1)}{d.rpd > dupLimit(d) ? " ⚠" : ""}</td>
                       </tr>
                     ))}
                   </tbody>

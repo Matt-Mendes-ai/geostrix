@@ -58,7 +58,7 @@ export function surfaceQaqcRows({ batches, stds, blanks, pairs, symbol, unit, bl
   return [
     ...batches.map((b) => ({ section: "batch", batch: b.batch, samples: b.samples, standards: b.standard, blanks: b.blank, duplicates: b.duplicate, lab_standards: b.lab.standard, lab_blanks: b.lab.blank, lab_duplicates: b.lab.duplicate, below_target: ["standard", "blank", "duplicate"].filter((k) => b.short[k]).join(" ") })),
     ...stds.flatMap((g) => g.points.filter((p) => p.out2).map((p) => ({ section: `standard ${symbol} (${unit})`, batch: p.batch, sample_id: p.sample_id, code: g.code, value: p.value, expected: g.limits.mean, sd: g.limits.sd, basis: g.limits.certified ? "certified" : "own repeats", z: p.z.toFixed(2), result: p.out3 ? "outside 3 SD" : "outside 2 SD" }))),
-    ...blanks.filter((b) => b.fails).map((b) => ({ section: `blank ${symbol} (${unit})`, batch: b.batch, sample_id: b.sample_id, value: b.value, limit: blankLimit, result: "over limit" })),
+    ...blanks.filter((b) => b.fails || b.unresolved).map((b) => ({ section: `blank ${symbol} (${unit})`, batch: b.batch, sample_id: b.sample_id, value: b.bdl ? `<${2 * b.value}` : b.value, limit: blankLimit, result: b.unresolved ? "unresolved" : "over limit" })), // unresolved: #4718
     ...pairs.filter((p) => p.fails).map((p) => ({ section: `duplicate ${symbol} (${unit})`, batch: p.batch, sample_id: p.sample_id, parent: p.parent_id, original: p.v1, duplicate: p.v2, rpd_pct: p.rpd.toFixed(1), limit_pct: p.limit, type: p.type, result: "over RPD limit" })),
   ];
 }

@@ -33,6 +33,9 @@ export const DEFAULT_QAQC_PATTERNS = {
 import { sampleTypeClass, knownHoleIds, isPxrfRow, qcByNameOn, qcNameVersion } from "./qaqcCore.js";
 export { setKnownHoleIds, isMarkedQcRow, sampleTypeClass, isPxrfRow, setQcByName, qcByNameOn } from "./qaqcCore.js"; // isPxrfRow: #3159; the name rule's switch: #4115
 
+// TASKS.csv #4717 — does a CRM / control NAME say blank? 'BLK_02', 'Blank 3', 'Coarse BLK-1'; not 'Blanket'
+export const namesABlank = (name) => /(^|[^a-z])blk|blank(?!et)/i.test(String(name));
+
 // Order matters: blank and duplicate markers are checked before standard, since they're the more
 // specific/unambiguous signals — a hole_id can't simultaneously BE a blank and a standard, but
 // nothing stops an unlucky standard name from containing a duplicate-like substring by coincidence.
@@ -47,7 +50,7 @@ export function classifyQAQCRow(rowOrId, patterns = DEFAULT_QAQC_PATTERNS, known
 // the name rule alone (TASKS.csv #4115: also what the QAQC dialog counts to say how many rows it would take for QC)
 function classByName(row, patterns, knownHoles) {
   if (knownHoles && knownHoles.has(row.hole_id)) return "regular";
-  const id = (row.hole_id || "").toLowerCase();
+  const id = (row.hole_id || "").toLowerCase().replace(/blanket/g, ""); // #4717
   if (patterns.blank.some((p) => id.includes(p))) return "blank";
   if (patterns.duplicate.some((p) => id.includes(p))) return "duplicate";
   if (patterns.standard.some((p) => id.includes(p))) return "standard";
@@ -122,7 +125,7 @@ export function excludedQAQCIds(assays, patterns = DEFAULT_QAQC_PATTERNS) {
 
 // Groups every "standard"-classified assay row by its own exact hole_id (real labs commonly reuse
 // the identical insert ID, e.g. "OREAS622", across many batches — that repetition IS the population
-// a control chart is built from). Groups with fewer than 2 occurrences are dropped — nothing to chart.
+// a control chart is built from). A single reading is a group too (#4724): a certificate can judge it.
 export function standardGroups(assays, patterns = DEFAULT_QAQC_PATTERNS) {
   const byId = new Map();
   assays.forEach((a) => {
@@ -133,7 +136,7 @@ export function standardGroups(assays, patterns = DEFAULT_QAQC_PATTERNS) {
     if (!byId.has(k)) byId.set(k, []);
     byId.get(k).push(a);
   });
-  return Array.from(byId.entries()).filter(([, rows]) => rows.length >= 2).map(([id, rows]) => ({ id, rows }));
+  return Array.from(byId, ([id, rows]) => ({ id, rows }));
 }
 
 // One standard group's measurements for a given element, in insertion order, with control limits
@@ -154,6 +157,7 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
   const observed = controlLimits(values);
   if (!observed) return { points: [], limits: null };
   const cert = certified && Number.isFinite(certified.mean) && Number.isFinite(certified.sd) && certified.sd > 0 ? certified : null;
+  if (!cert && values.length < 2) return { points, limits: null }; // #4724 — limits from its own scatter need two readings
   let strays = 0, ownBasis = observed;
   const sorted = [...values].sort((a, b) => a - b), med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
   const isStray = (v) => !cert && values.length >= STRAY_MIN && med > 0 && (v > med * STRAY_FACTOR || v < med / STRAY_FACTOR);
@@ -166,6 +170,10 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
   return { points: flagged, limits, observed, biasPct, strays };
 }
 
+// TASKS.csv #4718 — a blank's verdict. A '<' result is stored at half its limit for grade statistics, which is no evidence here: its bound (the
+// reported limit) is what can be compared, and a bound above the threshold decides nothing. -> "pass" | "fail" | "unresolved" | null (no threshold)
+export const blankVerdict = (value, below, limit) => (limit == null ? null : below ? (2 * value > limit * (1 + 1e-9) ? "unresolved" : "pass") : value > limit ? "fail" : "pass");
+
 // Blank rows for a given element, flagged against `threshold` (an absolute value in the element's
 // display unit — e.g. 0.05 ppm Au — since there's no universal "5x detection limit" GeoStrix can
 // derive automatically without a detection-limit field in the assay schema, which it doesn't have).
@@ -175,13 +183,13 @@ export function standardSeries(rows, symbol, elementUnits, certified = null) {
 export function blankRows(assays, symbol, elementUnits, threshold, patterns = DEFAULT_QAQC_PATTERNS, { methodLimits = null } = {}) {
   return assays.filter((a) => classifyQAQCRow(a, patterns) === "blank") // #400: the row (sample_type), not just the name
     .map((a) => {
-      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits) };
+      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits), ...(a.qualifiers?.[symbol] === "<" ? { below: true } : {}) /* #4718 */ };
       if (!methodLimits) return r;
       const method = a.valueSources?.[symbol] ?? null, own = methodLimits.get(method);
       return { ...r, method, limit: own != null ? own : threshold };
     })
     .filter((r) => r.value != null)
-    .map((r) => { const lim = methodLimits ? r.limit : threshold; return { ...r, flagged: lim != null && r.value > lim }; });
+    .map((r) => { const lim = methodLimits ? r.limit : threshold; const v = blankVerdict(r.value, r.below, lim); return { ...r, flagged: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; });
 }
 // TASKS.csv #2772 — methodDetectionLimits' groups as blankRows' methodLimits: each method's limit times `mult` (5 x DL by default)
 export function methodBlankLimits(methodLimits, mult) {
@@ -204,6 +212,22 @@ function stripDuplicateMarker(hole_id, patterns) {
   return id;
 }
 
+// TASKS.csv #4716 — the original a duplicate's parent id names, among every row carrying that sample id: the duplicate's own hole, then its batch,
+// then its interval narrow them (a sample id repeats across holes, and the last row read used to win). Still more than one, and not the same
+// sample imported twice: none, rather than whichever the file listed last
+function parentOf(dup, candidates) {
+  let c = candidates;
+  for (const key of [(a) => a.hole_id, (a) => a.certificate || a.batch, (a) => `${a.from}|${a.to}`]) {
+    if (c.length < 2) break;
+    const want = key(dup);
+    if (want == null || want === "") continue;
+    const n = c.filter((a) => key(a) === want);
+    if (n.length) c = n;
+  }
+  const same = (a) => JSON.stringify([a.hole_id, a.from, a.to, a.values]);
+  return c.length === 1 || c.every((a) => same(a) === same(c[0])) ? c[0] : null;
+}
+
 // Matches each "duplicate"-classified row to a "regular" row sharing the same (stripped) hole_id and
 // EXACT from/to — the common case for a lab (pulp/reject) duplicate re-run on the same interval. A
 // field duplicate taken as a genuinely separate sample at a slightly different depth won't match this
@@ -211,7 +235,9 @@ function stripDuplicateMarker(hole_id, patterns) {
 // it simply won't appear as a pair rather than being force-matched to the wrong interval.
 // TASKS.csv #400 — pairing, in order: (1) the duplicate's parent_id = an original's sample_id (acQuire / MX
 // exports); (2) a regular row at the same hole_id + interval (a duplicate marked by sample_type under the
-// real hole_id); (3) the old name convention (strip "DUP" from the id). `minMean` drops pairs whose mean
+// real hole_id); (3) the old name convention (strip "DUP" from the id). #4716: a parent id that names no row is not replaced by (2) or (3)
+// unless the interval's row has no sample id of its own (`how` says so); pairs.unmatched counts the duplicates left without an original.
+// `minMean` drops pairs whose mean
 // is below it (RPD near the detection limit is noise — typically set to ~10x the detection limit): they
 // are returned with belowLimit: true so the table can show them greyed, and are left out of `summary`.
 // TASKS.csv #579 — repeatedIntervals: legacy / ARIS exports (Harry among them: 159 pairs) carry a duplicate as a
@@ -220,6 +246,10 @@ function stripDuplicateMarker(hole_id, patterns) {
 // different result is its duplicate ("repeated interval", type not stated). A later row whose values are all
 // identical is a double import, not a re-assay (an RPD of 0 would flatter the precision): it is skipped and
 // counted in pairs.identicalRepeats.
+// TASKS.csv #4719 — an over-range side ('>x', stored at x) is a floor, not a result: the pair has no RPD and is left out of the percentages (the
+// surface path already drops it). A value taken from a method column is a measured one
+const overSides = (v1, v2, o1, o2, mean) => (o1 || o2 ? { rpd: null, over: true, ...(o1 ? { over1: true } : {}), ...(o2 ? { over2: true } : {}) } : { rpd: mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0 });
+
 export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_QAQC_PATTERNS, { minMean = 0, repeatedIntervals = false } = {}) {
   const originals = new Map(), bySampleId = new Map(), repeats = [];
   let repeatedRows = 0; // TASKS.csv #3230 (#2925 (2)) — counted with the tick off too, so the tab can say how many there are to read
@@ -228,17 +258,21 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const k = `${a.hole_id}|${a.from}|${a.to}`;
     if (!originals.has(k)) originals.set(k, a); // the FIRST row of an interval is its original (#579)
     else { repeatedRows++; if (repeatedIntervals) repeats.push(a); }
-    if (a.sample_id) bySampleId.set(String(a.sample_id), a);
+    if (a.sample_id) { const id = String(a.sample_id); if (!bySampleId.has(id)) bySampleId.set(id, []); bySampleId.get(id).push(a); } // every row: #4716
   });
   const pairs = [];
-  let identicalRepeats = 0;
+  let identicalRepeats = 0, unmatched = 0;
   assays.forEach((a) => {
     if (classifyQAQCRow(a, patterns) !== "duplicate") return;
     let orig = null, how = "";
-    if (a.parent_id && bySampleId.has(String(a.parent_id))) { orig = bySampleId.get(String(a.parent_id)); how = "parent id"; }
-    else if (originals.has(`${a.hole_id}|${a.from}|${a.to}`)) { orig = originals.get(`${a.hole_id}|${a.from}|${a.to}`); how = "same interval"; }
+    const here = originals.get(`${a.hole_id}|${a.from}|${a.to}`);
+    if (a.parent_id) {
+      const named = bySampleId.get(String(a.parent_id));
+      if (named) { orig = parentOf(a, named); how = "parent id"; }
+      else if (here && !here.sample_id) { orig = here; how = "same interval, parent not found"; }
+    } else if (here) { orig = here; how = "same interval"; }
     else { orig = originals.get(`${stripDuplicateMarker(a.hole_id, patterns)}|${a.from}|${a.to}`) || null; how = "name"; }
-    if (!orig) return;
+    if (!orig) { unmatched++; return; }
     // TASKS.csv #2629 — a lab repeat of one method (Au2_100) pairs with the original's result by that method (Au_100) when the row
     // kept it, else with the element's value; an original whose only result is in a method column (not joined) pairs with it too
     const m = originalMethodValue(orig, a, symbol);
@@ -247,8 +281,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
     const mean = (v1 + v2) / 2;
-    const rpd = mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, rpd, how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...overSides(v1, v2, !m && orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   const sid = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   repeats.forEach((a0) => { // #579
@@ -261,10 +294,10 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
     const mean = (v1 + v2) / 2;
-    const rpd = mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, rpd, how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...overSides(v1, v2, orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   pairs.identicalRepeats = identicalRepeats;
+  pairs.unmatched = unmatched; // #4716
   pairs.repeatedRows = repeatedRows; // #3230
   return pairs;
 }
@@ -345,11 +378,11 @@ export const isDifferentMeasurement = (g) => g?.medianRatio != null && Number.is
 // old behaviour) or a per-kind table (TASKS.csv #534: DUP_RPD_LIMITS), with a per-kind breakdown.
 export function duplicateSummary(pairs, limits = 20) {
   const limitOf = (p) => (typeof limits === "number" ? limits : limits[p.kind] ?? limits.unknown ?? 20);
-  const used = pairs.filter((p) => !p.belowLimit);
+  const used = pairs.filter((p) => !p.belowLimit && !p.over), over = pairs.filter((p) => p.over).length; // #4719
   const within = used.filter((p) => p.rpd <= limitOf(p)).length;
   const byKind = {};
   used.forEach((p) => { const k = p.kind || "unknown"; const b = byKind[k] || (byKind[k] = { used: 0, within: 0, limit: limitOf(p) }); b.used++; if (p.rpd <= limitOf(p)) b.within++; });
-  return { used: used.length, below: pairs.length - used.length, within, pctWithin: used.length ? (100 * within) / used.length : null, byKind };
+  return { used: used.length, below: pairs.length - used.length - over, ...(over ? { over } : {}), within, pctWithin: used.length ? (100 * within) / used.length : null, byKind };
 }
 
 // ---------- TASKS.csv #534 — limits that suit the element and the duplicate type ----------

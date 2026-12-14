@@ -12,11 +12,11 @@ export function qaqcStandardRows(points, standardId, symbol) {
 }
 export function qaqcBlankRows(blanks, symbol, limit) {
   // TASKS.csv #2772 — a blank judged against its own method's limit says the method and that limit
-  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.flagged }));
+  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? "unresolved" : b.flagged }));
 }
 // kindLabels: duplicate type -> its name; limitOf(d): the RPD limit for that pair's type
 export function qaqcDuplicateRows(dups, kindLabels, limitOf) {
-  return dups.map((d) => ({ original_hole: d.original_hole, duplicate_hole: d.duplicate_hole, from: d.from, to: d.to, original_value: d.v1, duplicate_value: d.v2, rpd_pct: d.rpd.toFixed(2), duplicate_type: kindLabels[d.kind], rpd_limit_pct: limitOf(d), counted: !d.belowLimit, within_limit: !d.belowLimit && d.rpd <= limitOf(d) }));
+  return dups.map((d) => ({ original_hole: d.original_hole, duplicate_hole: d.duplicate_hole, from: d.from, to: d.to, original_value: d.over1 ? `>${d.v1}` : d.v1, duplicate_value: d.over2 ? `>${d.v2}` : d.v2, rpd_pct: d.over ? "" : d.rpd.toFixed(2), duplicate_type: kindLabels[d.kind], rpd_limit_pct: limitOf(d), counted: !d.belowLimit && !d.over, within_limit: !d.belowLimit && !d.over && d.rpd <= limitOf(d), ...(d.over ? { note: "over range" } : {}) /* #4719 */ }));
 }
 
 // Grade statistics per domain — TASKS.csv #1099: the unit in the column names. label(key): a domain's name.

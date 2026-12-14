@@ -1,6 +1,6 @@
 // TASKS.csv #1184 — the columns that make QAQC work: guessed from their header, shown in the import dialog, and changeable. A file with SAMPLE and PARENT
 // used to import with 0 standards grouped, because the names were not on a hidden list and nothing said so.
-import { sampleTypeClass } from "./qaqc.js";
+import { sampleTypeClass, namesABlank } from "./qaqc.js";
 
 const ALIASES = {
   sample_id: ["sample_id", "sampleid", "sample_no", "sample_number", "sample", "samp_id", "sample_num", "samp_num"], // samp_num: #1510 (40958Z's drill assays; the surface import knew it)
@@ -37,6 +37,6 @@ export function qcFields(row, cols) {
   if (!out.qc_code && out.parent_id && sampleTypeClass(out.sample_type) === "standard") out.qc_code = out.parent_id;
   // TASKS.csv #1661 (review #1646, Kodiak) — a type the rules do not know ("Control") with a CRM name beside it is a standard,
   // or a blank when the name says so (BLK-SiO2): 396 such rows were dropped as 'no from / to' and QAQC showed 0 standards
-  if (out.sample_type && !sampleTypeClass(out.sample_type) && out.qc_code) { out.sample_type_src = out.sample_type; out.sample_type = /\b(blk|blank)\b|^blk|blank/i.test(out.qc_code) ? "blank" : "standard"; }
+  if (out.sample_type && !sampleTypeClass(out.sample_type) && out.qc_code) { out.sample_type_src = out.sample_type; out.sample_type = namesABlank(out.qc_code) ? "blank" : "standard"; }
   return out;
 }

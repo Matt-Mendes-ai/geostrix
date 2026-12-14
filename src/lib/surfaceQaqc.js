@@ -17,7 +17,7 @@
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
 import { isQcCertificate } from "./labCertificate.js";
-import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits } from "./qaqc.js";
+import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank, blankVerdict } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
   batchBy: "certificate", // "certificate" | "attr:<column>"
@@ -34,7 +34,7 @@ const DUP_SUFFIX = /^(.+?)[\s_-]*(dup|dp|d|rep|re|r|fd|ld)\d*$/i;
 export function classifyLabQcName(name) {
   const s = String(name || "").trim();
   if (!s) return null;
-  if (/^(blank|blk|bl|method\s*blank|pulp\s*blank|reagent\s*blank)\b/i.test(s)) return { kind: "blank", code: s };
+  if (/^(blanks?|blk|bl|(method|pulp|reagent)[\s_-]*blanks?)(?![a-z])/i.test(s)) return { kind: "blank", code: s };
   const d = /^(.+?)[\s_-]+(dup|dupl|duplicate|rep|repeat|replicate)$/i.exec(s);
   if (d) return { kind: "duplicate", parent: d[1].trim() };
   return { kind: "standard", code: s };
@@ -240,7 +240,7 @@ export function qcRecordFromFileRow({ sample_id, type, values, bdl, parent_id, a
   let kind = sampleTypeClass(type);
   // TASKS.csv #1794 / #1661 — a type the rules do not know ('Control') beside a CRM name is a standard, or a blank when the name says so
   const crmName = attrs ? Object.entries(attrs).find(([k, v]) => /^(crm|std|standard|reference)|standard[\s_]*(type|name|id)|crm[\s_]*(type|name|id)/i.test(k) && String(v ?? "").trim())?.[1] : null;
-  if (!kind && type && crmName) kind = /\b(blk|blank)\b|^blk|blank/i.test(String(crmName)) ? "blank" : "standard";
+  if (!kind && type && crmName) kind = namesABlank(crmName) ? "blank" : "standard";
   if (kind !== "standard" && kind !== "blank" && kind !== "duplicate") return null;
   const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(attrs ? { attrs } : {}) };
   if (kind === "standard") rec.code = crmFieldOf(attrs) || crmName || String(type); // crmName: #1794
@@ -331,7 +331,7 @@ export function standardsByCode(records, symbol, elementUnits, certificates = {}
 
 export function blankResults(records, symbol, elementUnits, limit) {
   return records.filter((r) => r.kind === "blank").map((r) => ({ sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits), bdl: !!r.bdl?.includes(symbol) }))
-    .filter((r) => r.value != null).map((r) => ({ ...r, fails: limit != null && !r.bdl && r.value > limit }));
+    .filter((r) => r.value != null).map((r) => { const v = blankVerdict(r.value, r.bdl, limit); return { ...r, fails: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; }); // #4718
 }
 
 // Duplicate pairs: the original from the project's samples by id, else from the certificate (r.orig)

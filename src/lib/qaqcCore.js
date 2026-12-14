@@ -7,9 +7,13 @@
 //      (the store registers collar ids here — setKnownHoleIds);
 //   3. only then the hole_id substring patterns.
 let registeredHoles = null;
-export function setKnownHoleIds(ids) { registeredHoles = ids && ids.size !== 0 ? new Set(ids) : null; }
+export function setKnownHoleIds(ids) {
+  const next = ids && ids.size !== 0 ? new Set(ids) : null;
+  if (next?.size !== registeredHoles?.size || (next && [...next].some((id) => !registeredHoles.has(id)))) nameVersion++; // #4720
+  registeredHoles = next;
+}
 const TYPE_RULES = [
-  ["blank", /^(blk|blank|bl)\b|^(field_?blank|coarse_?blank|pulp_?blank)/],
+  ["blank", /^(blk|blanks?|bl)(?![a-z])|^(field_?blank|coarse_?blank|pulp_?blank)/],
   // #534 — also the coarse-reject / prep / lab labels exports use ("Coarse reject dup", "Prep Duplicate", "CRD", "Lab rep"): unrecognised,
   // such a row on its original's interval was read as a drill sample (counted twice in grades, missing from QAQC)
   ["duplicate", /^(dup|duplicate|fd|cd|pd|crd|rep|repeat|field_?dup|coarse_?(dup|rej|reject)|pulp_?(dup|rep)|prep_?dup|lab_?(dup|rep)|rej(ect)?_?dup|twin)/],
@@ -29,11 +33,19 @@ export function sampleTypeClass(t) {
 export const knownHoleIds = () => registeredHoles;
 // TASKS.csv #4115 — the third rule (a hole_id that looks like a QC insert) is a guess: an ordinary sample called "STD-12" or "BLK-3" would
 // leave the grade tools. The project can switch it off (project.qcByName === false, registered by the store); then only a sample-type
-// column marks QC. `qcNameVersion` changes with the switch, so a result cached per assay list is not reused across it.
+// column marks QC. `qcNameVersion` changes with the switch and with the registered holes (#4720), so a result cached per assay list is not reused across it.
 let nameRule = true, nameVersion = 0;
 export function setQcByName(on) { const next = on !== false; if (next !== nameRule) { nameRule = next; nameVersion++; } }
 export const qcByNameOn = () => nameRule;
 export const qcNameVersion = () => nameVersion;
+// TASKS.csv #4720 — the same rows read again after the holes or the switch changed come as a new array, so whatever is cached or memoized on the
+// list is worked out again. c: the caller's own { rows, v, out }
+export function freshOnQcChange(rows, c) {
+  if (c.rows !== rows) c.out = c.rows = rows;
+  else if (c.v !== nameVersion) c.out = rows.slice();
+  c.v = nameVersion;
+  return c.out;
+}
 // TASKS.csv #1673 — a pXRF reading, not a lab grade (qaqc.js's notes). TASKS.csv #3159: moved here from qaqc.js, which the 3D view's
 // import of it had put in the startup bundle; qaqc.js re-exports it.
 export const isPxrfRow = (a) => a?.source === "pXRF";
