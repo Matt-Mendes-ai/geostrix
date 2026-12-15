@@ -87,18 +87,27 @@ export function matchedFilter(pixels, target, bg = background(pixels)) {
 // ---- TASKS.csv #2003 (UI step) — a reference spectrum from pasted text, and the three maps on a cube read as one array per band ----
 // parseSpectrum: lines of 'wavelength reflectance' (comma, tab, semicolon or space; a header line is skipped); wavelengths in micrometres
 // (largest under 10) become nanometres. -> { wl: number[] (ascending, nm), value: number[] }, or null when fewer than 3 pairs
+// TASKS.csv #4988 — each field is checked BEFORE it becomes a number (Number("") is 0: a blank reflectance read as 0 made a false absorption
+// feature): a row with a wavelength and a blank or unreadable reflectance is a gap (NaN), kept so no band is interpolated across it; fewer
+// than three measured pairs is still no spectrum
+const numberOf = (tok) => (tok != null && tok !== "" && /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tok) ? Number(tok) : NaN);
 export function parseSpectrum(text) {
   const wl = [], value = [];
+  let measured = 0;
   for (const line of String(text || "").split(/\r?\n/)) {
-    const p = line.trim().split(/[\s,;]+/).map(Number);
-    if (p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])) { wl.push(p[0]); value.push(p[1]); }
+    const p = line.trim().split(/[\s,;]+/), w = numberOf(p[0]);
+    if (!Number.isFinite(w)) continue; // a header or an empty line
+    const v = numberOf(p[1]);
+    wl.push(w); value.push(v);
+    if (Number.isFinite(v)) measured++;
   }
-  if (wl.length < 3) return null;
+  if (measured < 3) return null;
   let top = -Infinity; for (const w of wl) if (w > top) top = w; /* no Math.max(...spread): #371 */
   const um = top < 10, idx = wl.map((_, i) => i).sort((a, b) => wl[a] - wl[b]);
   return { wl: idx.map((i) => wl[i] * (um ? 1000 : 1)), value: idx.map((i) => value[i]) };
 }
-// the spectrum at the cube's band wavelengths by linear interpolation: NaN outside its own range. -> { value: Float64Array, covered: share of bands inside }
+// the spectrum at the cube's band wavelengths by linear interpolation: NaN outside its own range and across a gap (#4988). -> { value: Float64Array,
+// covered: share of bands with a value }
 export function resampleSpectrum(ref, wl) {
   const out = new Float64Array(wl.length).fill(NaN);
   let inside = 0;
@@ -107,8 +116,10 @@ export function resampleSpectrum(ref, wl) {
     if (w < ref.wl[0] || w > ref.wl[ref.wl.length - 1]) continue;
     let j = 0;
     while (j < ref.wl.length - 2 && ref.wl[j + 1] < w) j++;
-    const t = (w - ref.wl[j]) / (ref.wl[j + 1] - ref.wl[j] || 1);
-    out[k] = ref.value[j] + t * (ref.value[j + 1] - ref.value[j]);
+    const a = ref.value[j], b = ref.value[j + 1];
+    const v = w === ref.wl[j + 1] ? b : w === ref.wl[j] ? a : a + ((w - ref.wl[j]) / (ref.wl[j + 1] - ref.wl[j] || 1)) * (b - a); // NaN across a gap (#4988)
+    if (!Number.isFinite(v)) continue;
+    out[k] = v;
     inside++;
   }
   return { value: out, covered: wl.length ? inside / wl.length : 0 };
