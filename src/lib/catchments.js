@@ -4,7 +4,7 @@
 // hydraulic sorting makes gold in sediments depend on site and fraction; Matysek & Day 1988 on moss mats).
 import { gridGeometry, snapSite, subcatchments, siteTree, hawkes, reachUpstream, strahler, streamPolylines } from "./hydrology.js";
 import { valueIn } from "./geochem.js";
-import { quantileSorted } from "./thresholds.js";
+import { quantileSorted, surfaceThresholdIn } from "./thresholds.js"; // surfaceThresholdIn: #5140
 import { pointInRings } from "./mapLayers.js";
 
 export const STREAM_MEDIA = ["stream sediment", "moss mat", "heavy mineral concentrate", "BLEG", "stream water"];
@@ -33,7 +33,7 @@ export function analyseCatchments(samples, route, terrain, opts, { units = {}, t
   const values = sites.map(({ s }) => valueIn(s, o.symbol, unit, units));
   const pos = values.filter((v) => v > 0).sort((a, b) => a - b);
   const background = o.background === "value" && o.backgroundValue > 0 ? o.backgroundValue : pos.length ? quantileSorted(pos, 0.5) : null;
-  const saved = thresholds.find((t) => t.symbol === o.symbol && t.source !== "drill"); // #2196
+  const { saved } = surfaceThresholdIn(thresholds, o.symbol, unit); // #2196; #5140 — in the samples' unit (a stale one: the percentile)
   let threshold = null, thresholdLabel = "";
   if (o.anomalyFrom === "saved" && saved) {
     threshold = saved.values?.[o.medium] ?? saved.values?.All ?? null;

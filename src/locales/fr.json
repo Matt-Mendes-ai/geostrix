@@ -16755,5 +16755,7 @@
   "Below the line: under a quarter of the first.": "Sous la ligne : moins d’un quart du premier.",
   "Hole too long: {m} composites, {max} fit. Use {s} m composites.": "Sondage trop long : {m} composites, {max} conviennent. Utilisez des composites de {s} m.",
   "Suggests holes from the pads, the best value per $ first, each chosen as if the ones before it were drilled. A suggestion: you decide.": "Suggère des sondages depuis les plateformes, la meilleure valeur par $ d’abord, chacun choisi comme si les précédents étaient forés. Une suggestion : vous décidez.",
-  "{next} has {total} rows but no collar. Merge {hole} into it?": "{next} a {total} lignes mais aucun collet. Y fusionner {hole} ?"
+  "{next} has {total} rows but no collar. Merge {hole} into it?": "{next} a {total} lignes mais aucun collet. Y fusionner {hole} ?",
+  "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "Le seuil enregistré de {sym} est dans une autre unité ({u}) : classes par centile affichées à la place.",
+  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} échantillon(s) sans statistique Gi* : le rayon englobe tous les échantillons du milieu, ou les valeurs ne varient pas."
 }

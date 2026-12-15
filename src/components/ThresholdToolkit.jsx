@@ -9,6 +9,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — Au o
 import { Download } from "./icons.js";
 import { valueIn } from "../lib/geochem.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #2902 — no Math.min / max(...spread) over a population (#371)
+import { missingThresholdIn } from "../lib/thresholds.js"; // TASKS.csv #5149
 import { THRESHOLD_METHODS, MIN_N_BREAKS, MIN_N_ROBUST, candidateThresholds, groupOptions, groupKeyFn, populations, normalQuantile, hasMixedSources, intervalLength, DRILL_DOMAINS, drillDomainKeyFn } from "../lib/thresholds.js"; import { thresholdUnreachable, usableDefaultMethod, LOG_RULES, thresholdScale, ARITH_RULES, isLowRule } from "../lib/thresholds.js"; import { linTicks } from "./GeochemPlot.jsx"; // ARITH_RULES / isLowRule: #3173; // LOG_RULES, thresholdScale, linTicks: #3070 // drill: TASKS.csv #2196
 import { DISPLAY_UNITS, isPlainUnit, displayUnitOf, displayFactor, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3236 / #3290
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in every label here
@@ -22,6 +23,7 @@ import { fontSizes } from "../lib/theme.js";
 import { t as tr } from "../lib/i18n.js";
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { thresholdRows, drillThresholdRows } from "../lib/analysisExports.js"; // TASKS.csv #1083; drill: #2196
+import { drillThresholdEligible, drillThresholdSegments, DRILL_POPULATION } from "../lib/drillThresholdData.js"; // TASKS.csv #5141; segments: #5142
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 
@@ -32,11 +34,11 @@ const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 100 ? Math.r
 export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements = [], mapLayers = [], geochemThresholds = [], setGeochemThresholds, onClose, assays = [], assayElements = [], projectLayers = {} /* #2196 */ }) {
   // TASKS.csv #2196 (Matt's decision 2026-11-09) — drill assays as a second source: length-weighted, populations by a logged domain at
   // each interval's middle (Lithology / Alteration / Weathering), saved apart from the surface threshold of the same element
-  const drillAssays = useMemo(() => assays.filter((a) => intervalLength(a) != null), [assays]);
+  const drillAssays = useMemo(() => drillThresholdEligible(assays), [assays]); // #5141 — no pXRF, QA/QC insert or excluded row, as Grade statistics
   const { collars = [], customLayers = [], project, setDisplayUnit } = useStore(); // #2504; customLayers: #3108; project / setDisplayUnit: #3236
   const [source, setSource] = useState(() => (surfaceElements.length ? "surface" : "drill"));
   const drill = source === "drill";
-  const elements = drill ? assayElements : surfaceElements, data = drill ? drillAssays : surfaceSamples;
+  const elements = drill ? assayElements : surfaceElements, data = drill ? drillAssays : surfaceSamples; // #5142 — the file's rows (the censoring floor); popData: what the rules read
   const units = useMemo(() => Object.fromEntries(elements.map((e) => [e.symbol, e.unit])), [elements]);
   const lead = useLeadCommodity();
   const [symbol, setSymbol] = useState(() => preferredElement(elements.map((e) => e.symbol), null, lead)); // #1523 — the project's lead commodity, not the first stored (S)
@@ -62,6 +64,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   useEffect(() => { if (saved) { setGroupBy(gOpts.some((o) => o.value === saved.groupBy) ? saved.groupBy : "none"); setMethod(saved.method); } }, [symbol]); // re-read the saved rule when the element changes
 
   const unit = units[symbol] || "ppm";
+  const popData = useMemo(() => (drill ? drillThresholdSegments(drillAssays, symbol, unit, units) : surfaceSamples), [drill, drillAssays, symbol, unit, units, surfaceSamples]); // #5142 — resolved, as Grade statistics
   // TASKS.csv #3236 / #3290 — the element in the project's display unit (project.displayUnits, as Best intercepts and Grade stats): the table, the notes and the
   // plot axes. The rules are worked, and a saved threshold is kept, in the stored unit (the record names it): display only.
   const shownUnit = displayUnitOf(project, symbol, unit), dk = displayFactor(unit, shownUnit);
@@ -77,9 +80,9 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   const keyOfNow = () => (drill ? drillDomainKeyFn(groupBy, domainLayers) /* #2504: + attribute domains */ : groupKeyFn(groupBy, mapLayers, surfaceSamples)); // samples: #1796 — split by medium; drill: #2196
   const pops = useMemo(() => {
     const keyOf = keyOfNow();
-    return populations(data, { valueOf: (s) => valueIn(s, symbol, unit, units), censoredOf: (s) => flaggedLt(s) || (floor != null && Math.abs(valueIn(s, symbol, unit, units) - floor.floor) <= floor.floor * 1e-9), zeroOf: (s) => !!s.nd?.includes(symbol), keyOf, ...(drill ? { weightOf: intervalLength } : {}) }) // zeroOf: #931; weightOf: #2196
+    return populations(popData, { valueOf: (s) => valueIn(s, symbol, unit, units), censoredOf: (s) => flaggedLt(s) || (floor != null && Math.abs(valueIn(s, symbol, unit, units) - floor.floor) <= floor.floor * 1e-9), zeroOf: (s) => !!s.nd?.includes(symbol), keyOf, ...(drill ? { weightOf: intervalLength } : {}) }) // zeroOf: #931; weightOf: #2196
       .map((p) => ({ ...p, cand: candidateThresholds(p.summary) }));
-  }, [data, drill, symbol, unit, units, groupBy, mapLayers, projectLayers, floor]);
+  }, [popData, drill, symbol, unit, units, groupBy, mapLayers, projectLayers, floor]);
   const [viewKey, setViewKey] = useState(null);
   const view = pops.find((p) => p.key === viewKey) || pops[0] || null;
   // TASKS.csv #3070 — a percentage-scale major (Fe, SiO2) opens on arithmetic axes without the log rules; the tick (kept per element and
@@ -94,7 +97,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   useEffect(() => { if (!saved && pops.length) setMethod((m) => usableDefaultMethod(pops, m || (logOn ? "median2mad" : null), unit)); }, [pops, symbol]); // saved / unit / logOn follow symbol and pops
   useEffect(() => { if ((!logOn && LOG_RULES.has(method)) || (logOn && ARITH_RULES.has(method))) setMethod(null); }, [logOn, method]); // #3070 / #3173 — no hidden rule stays chosen
   const unreachableIn = (id) => pops.filter((p) => thresholdUnreachable(p.cand.values[id], p.summary, unit, isLowRule(id))); // low: #3173
-  const chosenUnusable = method ? unreachableIn(method).length > 0 : true;
+  const chosenUnusable = method ? unreachableIn(method).length > 0 || missingThresholdIn(pops, method).length > 0 : true; // missing: #5149
   const unusableRules = shownMethods.filter((m) => unreachableIn(m.id).length > 0);
   const groupLabel = (k) => (k === "All" ? (drill ? tr("All assays") : tr("All samples")) : k);
   const gLabel = gOpts.find((o) => o.value === groupBy)?.label || groupBy;
@@ -109,7 +112,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
       ...(pops.some((p) => p.zero) ? { reportedZero: Object.fromEntries(pops.map((p) => [p.key, p.zero])) } : {}), // #931
       decided: localDate(), // #2358 — the local calendar's date, not UTC
       ...(isLowRule(method) ? { direction: "below" } : {}), // #3173 — a depletion: the anomaly maps flag the low side, the cut-off offers skip it
-      ...(drill ? { source: "drill", weighting: "length" } : {}), // #2196 — kept apart from the surface rule; project text stays English
+      ...(drill ? { source: "drill", weighting: "length", population: DRILL_POPULATION /* #5141 */ } : {}), // #2196 — kept apart from the surface rule; project text stays English
     };
     setGeochemThresholds((prev) => [...(prev || []).filter((r) => !isMine(r)), rec]);
   };
@@ -117,7 +120,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
 
   const exportCsv = () => {
     const keyOf = keyOfNow(); // #1796; drill: #2196
-    const rows = (drill ? drillThresholdRows : thresholdRows)(data, { symbol, unit, units, pops, keyOf, method, methodLabel: THRESHOLD_METHODS.find((x) => x.id === method)?.label || "none chosen" }); // #1083 — rows in lib, tested; #2507: none chosen
+    const rows = (drill ? drillThresholdRows : thresholdRows)(popData, { symbol, unit, units, pops, keyOf, method, floor: floor?.floor ?? null, methodLabel: THRESHOLD_METHODS.find((x) => x.id === method)?.label || "none chosen" }); // #1083 — rows in lib, tested; #2507: none chosen
     saveFile({ suggestedName: `${symbol}_${drill ? "drill_" : ""}thresholds.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows) });
   };
 

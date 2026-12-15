@@ -3,9 +3,16 @@
 // isocon mass balance and the project report. Pure: results in, CSV rows out (toExportCsv in tabular.js writes them).
 // The provenance stamps stay with the dialogs, which know the settings.
 import { valueIn } from "./geochem.js";
-import { robustZ } from "./thresholds.js";
+import { robustZ, isLowRule } from "./thresholds.js"; // isLowRule: TASKS.csv #5137
+// #5137 (GS-474) — a depletion rule (#3173) flags the low side, as the table and the anomaly map do: at or below its threshold
+// #5148 (GS-485) — below detection by the row's own flag (a drill '<' qualifier or a surface bdl list: isBelowDetection, the rule the pane
+// counts by), or 'inferred' on the file's censoring floor (floor: half a limit substituted in the file, #1520 — a guess)
+const bdlCell = (r, symbol, v, floor) => (isBelowDetection(r, symbol) ? "yes" : floor > 0 && Math.abs(v - floor) <= floor * 1e-9 ? "inferred" : "");
+const verdict = (v, t, method) => (t == null ? "" : (isLowRule(method) ? v <= t : v >= t) ? "yes" : "no");
 import { collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3623
 import { csvNumber } from "./cutoffTable.js"; // TASKS.csv #4928
+import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5148
+import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
 
 // QAQC — a standard's series, the blanks, the duplicate pairs
 export function qaqcStandardRows(points, standardId, symbol) {
@@ -32,30 +39,56 @@ export function gradeStatsRows(groups, { unit, label = (k) => k, weighted }) {
   }));
 }
 
+// TASKS.csv #5155 (Codex audit 40, GS-492) — the source lines of Grade statistics' CSV stamp. A numeric layer (density, a log) is stamped as
+// itself, its field, unit, valid range and despike; the assay QA/QC count and the lab reading rules belong to the assay path only (a density
+// analysis had been stamped 'drillhole assays' with both). log: { layer, field, validRange, outOfRange, despikeM, pointRows, pointSupport } or
+// null; element: the element and its unit as the dialog labels it. -> { element: [the line before the basis], samples: [the lines after it] }
+export function gradeStatsSourceLines({ source, element, domains, log = null, includeQAQC = false, qaqcExcluded = 0 }) {
+  if (log) {
+    const end = (v) => (Number.isFinite(v) ? String(v) : "…");
+    const range = log.validRange ? `valid range ${end(log.validRange[0])} to ${end(log.validRange[1])}${log.outOfRange ? `, ${log.outOfRange} readings outside it left out` : ""}` : "no valid range set";
+    return {
+      element: [`Element: ${element} | source: numeric layer '${log.layer}', field ${log.field} | domains: ${domains}`],
+      samples: [
+        `Readings: ${range}; ${log.despikeM > 0 ? `despiked over ${log.despikeM} m` : "not despiked"}${log.pointRows ? `; ${log.pointRows} depth-only readings given ${log.pointSupport} m of core each` : ""}`,
+        "Samples: the layer's readings as intervals, overlapping or repeated intervals counted once; negative readings kept as values",
+      ],
+    };
+  }
+  return {
+    element: [`Element: ${element} | source: ${source === "surface" ? "surface samples (one sample = weight 1)" : "drillhole assays"} | domains: ${domains}`],
+    samples: source === "surface" ? [] : [
+      `QAQC inserts: ${includeQAQC ? "INCLUDED" : `excluded (${qaqcExcluded} rows)`}`,
+      "Samples: resolved assay segments as compositing uses them (overlapping or repeated intervals counted once, exact duplicates dropped, negative lab codes not assayed)",
+      ASSAY_READING_RULES,
+    ],
+  };
+}
+
 // Surface-sample thresholds: every sample with a positive value, its population, robust z, threshold and verdict.
 // pops: populations() output; keyOf(sample): its population key; method / methodLabel: the threshold rule.
-export function thresholdRows(samples, { symbol, unit, units, pops, keyOf, method, methodLabel }) {
+export function thresholdRows(samples, { symbol, unit, units, pops, keyOf, method, methodLabel, floor = null }) { // floor: #5148
   const byKey = new Map(pops.map((p) => [p.key, p]));
   return samples.map((s) => {
     const v = valueIn(s, symbol, unit, units);
     if (!(v > 0)) return null;
     const p = byKey.get(keyOf(s));
     const t = p?.cand.values[method] ?? null, z = p ? robustZ(v, p.summary) : null;
-    return { sample_id: s.sample_id, x: s.x, y: s.y, medium: s.medium, population: p ? p.key : "", [`${symbol}_${unit}`]: v, below_detection: s.bdl?.includes(symbol) ? "yes" : "",
-      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, anomalous: t == null ? "" : v >= t ? "yes" : "no" };
+    return { sample_id: s.sample_id, x: s.x, y: s.y, medium: s.medium, population: p ? p.key : "", [`${symbol}_${unit}`]: v, below_detection: bdlCell(s, symbol, v, floor),
+      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, anomalous: verdict(v, t, method) };
   }).filter(Boolean);
 }
 
 // TASKS.csv #2196 — the drill-assay version: one row per interval with its length (the weight)
-export function drillThresholdRows(assays, { symbol, unit, units, pops, keyOf, method, methodLabel }) {
+export function drillThresholdRows(assays, { symbol, unit, units, pops, keyOf, method, methodLabel, floor = null }) { // floor: #5148
   const byKey = new Map(pops.map((p) => [p.key, p]));
   return assays.map((a) => {
     const v = valueIn(a, symbol, unit, units);
     if (!(v > 0)) return null;
     const p = byKey.get(keyOf(a));
     const t = p?.cand.values[method] ?? null, z = p ? robustZ(v, p.summary) : null, len = Number(a.to) - Number(a.from);
-    return { hole_id: a.hole_id, from: a.from, to: a.to, length_m: Number.isFinite(len) ? Math.round(len * 1000) / 1000 : "", population: p ? p.key : "", [`${symbol}_${unit}`]: v, below_detection: a.bdl?.includes(symbol) ? "yes" : "",
-      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, weighting: "length", anomalous: t == null ? "" : v >= t ? "yes" : "no" };
+    return { hole_id: a.hole_id, from: a.from, to: a.to, length_m: Number.isFinite(len) ? Math.round(len * 1000) / 1000 : "", population: p ? p.key : "", [`${symbol}_${unit}`]: v, below_detection: bdlCell(a, symbol, v, floor),
+      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, weighting: "length", anomalous: verdict(v, t, method) };
   }).filter(Boolean);
 }
 

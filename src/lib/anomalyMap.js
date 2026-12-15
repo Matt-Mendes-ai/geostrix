@@ -26,7 +26,7 @@ import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.c
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
 import { textAttrFields, textAttrFieldGroups, numericAttrValues } from "./textAttrFields.js"; // TASKS.csv #4263; numericAttrValues: #4261
 import { rampColours } from "./mapGraduated.js"; // TASKS.csv #4261
-import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
+import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary, surfaceThresholdIn } from "./thresholds.js"; // surfaceThresholdIn: #5140
 import { valueIn } from "./geochem.js";
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { startBreaks, classOfValue, breakLabels, classColours } from "./classBreaks.js"; // TASKS.csv #4846
@@ -121,9 +121,10 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     valueName = `${sym}_${unit.replace("%", "pct")}`;
     if (c.scheme === "custom") ({ classes, label, anomalousFrom, custom } = customClasses(samples, c, sym, unit, units, mapLayers, classOf)); // #4846
     else {
-    const saved = thresholds.find((t) => t.symbol === sym && t.source !== "drill"); // #2196 — a drill threshold is not a surface one
+    const { saved, stale } = surfaceThresholdIn(thresholds, sym, unit); // #2196 — a drill threshold is not a surface one; #5140 — in the samples' unit
     const scheme = c.scheme === "threshold" && saved ? "threshold" : "percentile";
-    if (c.scheme === "threshold" && !saved) notes.push({ text: "No threshold saved for {sym} (Geochem > Thresholds): percentile classes shown instead.", params: { sym } });
+    if (c.scheme === "threshold" && stale) notes.push({ text: "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.", params: { sym, u: stale.unit } });
+    else if (c.scheme === "threshold" && !saved) notes.push({ text: "No threshold saved for {sym} (Geochem > Thresholds): percentile classes shown instead.", params: { sym } });
     const groupBy = c.groupBy || (scheme === "threshold" ? saved.groupBy : defaultPopulations(samples)); // #932
     const pooledP = poolSmallPopulations(populations(samples, { valueOf: (s) => valueIn(s, sym, unit, units), keyOf: groupKeyFn(groupBy, mapLayers, samples) })); // #1820; samples: #1796
     const pops = pooledP.pops;
@@ -219,10 +220,12 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const byMedium = new Map();
     idx.forEach((i, k) => { const md = samples[i].medium || ""; (byMedium.get(md) || byMedium.set(md, []).get(md)).push(k); });
     const z = new Float32Array(samples.length).fill(NaN), few = [];
+    let undefinedZ = 0; // #5154
     byMedium.forEach((ks, md) => {
       const mm = ks.length;
       if (mm < HOTSPOT_MIN_SAMPLES) { few.push(md || "?"); return; }
       const mean = ks.reduce((a, k) => a + xs[k], 0) / mm, S = Math.sqrt(ks.reduce((a, k) => a + (xs[k] - mean) ** 2, 0) / mm);
+      const flat = !(S > 1e-12 * Math.max(1, Math.abs(mean))); // #5154 — equal values (a rounding residue is no variance)
       const cell = new Map(), key = (x, y) => `${Math.floor(x / R)},${Math.floor(y / R)}`;
       ks.forEach((k) => { const s = samples[idx[k]], kk = key(s.x, s.y); (cell.get(kk) || cell.set(kk, []).get(kk)).push(k); });
       ks.forEach((k) => {
@@ -230,12 +233,16 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
         let W = 0, sum = 0;
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of cell.get(`${cx + dx},${cy + dy}`) || []) { const t = samples[idx[j]]; if (Math.hypot(t.x - s.x, t.y - s.y) <= R) { W++; sum += xs[j]; } }
         const denom = S * Math.sqrt(Math.max(0, (mm * W - W * W) / (mm - 1)));
-        z[i] = denom > 0 ? (sum - mean * W) / denom : 0;
+        // TASKS.csv #5154 (Codex audit 40, GS-491) — no denominator (the neighbourhood takes in the whole medium, or the values do not vary): no
+        // statistic and no class, where z = 0 had read 'not significant'
+        if (flat || !(denom > 0)) { undefinedZ++; return; }
+        z[i] = (sum - mean * W) / denom;
         const g = z[i];
         classOf[i] = g <= -2.576 ? 0 : g <= -1.96 ? 1 : g < 1.96 ? 2 : g < 2.576 ? 3 : 4;
       });
     });
     if (few.length < byMedium.size) stat = z;
+    if (undefinedZ) notes.push({ text: "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.", params: { n: undefinedZ } }); // #5154
     if (few.length) notes.push({ text: "Fewer than {min} samples with {sym} in {media}: no hot-spot statistic there.", params: { min: HOTSPOT_MIN_SAMPLES, sym, media: few.join(", ") } });
     label = `${sym} (${gradeUnitLabel(sym, unit)}): Getis–Ord Gi* hot spots of log values, each medium against itself, neighbours within ${R} m (Getis & Ord 1992); two-sided 95 % / 99 %, no correction for multiple tests`;
     c.coherence = false; // already a spatial statistic

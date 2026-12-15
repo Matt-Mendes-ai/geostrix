@@ -52,13 +52,13 @@ test("a saved drill threshold is kept apart: the surface tools never read it", (
   const a = anomalyClasses(samples, { mode: "element", symbol: "Au", scheme: "threshold" }, { units: { Au: "ppm" }, thresholds: drillOnly });
   const b = anomalyClasses(samples, { mode: "element", symbol: "Au", scheme: "threshold" }, { units: { Au: "ppm" }, thresholds: [] });
   assert.deepEqual(JSON.stringify(a?.legend ?? a), JSON.stringify(b?.legend ?? b)); // as if no threshold was saved
-  for (const f of ["../src/lib/catchments.js", "../src/components/SurfacePlanMap.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /source !== "drill"/);
+  for (const f of ["../src/lib/catchments.js", "../src/components/SurfacePlanMap.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /source !== "drill"|surfaceThresholdIn\(/); // #5140 — catchments read thresholds.js's surfaceThresholdIn (isSurfaceThreshold)
 });
 
 test("the toolkit offers the drill source and saves it with its weighting", () => {
   const t = readFileSync(new URL("../src/components/ThresholdToolkit.jsx", import.meta.url), "utf8");
   assert.match(t, /aria-label=\{tr\("Threshold source"\)\}/);
-  assert.match(t, /\.\.\.\(drill \? \{ source: "drill", weighting: "length" \} : \{\}\)/);
+  assert.match(t, /\.\.\.\(drill \? \{ source: "drill", weighting: "length"[, }]/); // #5141 adds the population after the weighting
   assert.match(t, /weightOf: intervalLength/);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(g, /disabled=\{!surfaceElements\.length && !\(assays\.length && assayElements\.length\)\}/);

@@ -3,9 +3,9 @@ import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 import StepDialog from "./StepDialog.jsx";
 import MoreFold from "./MoreFold.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
-import { valueIn, resolvedSegments, histogramWantsLog, gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 // gradeUnitLabel: #1680 // resolvedSegments: #1099; histogramWantsLog: #1524
+import { valueIn, resolvedSegments, signedReadings, histogramWantsLog, gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 // gradeUnitLabel: #1680 // resolvedSegments: #1099; signedReadings: #5147; histogramWantsLog: #1524
 import { useStore } from "../lib/store.jsx";
-import { stampLines, withStamp, ASSAY_READING_RULES, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #1099
+import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #1099
 import { version as APP_VERSION } from "../../package.json";
 import { excludeQAQC, labAssays } from "../lib/qaqc.js";
 import { LAYER_META, UNIT_NAMES } from "../lib/layers.js";
@@ -26,7 +26,7 @@ import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size
 import { t as tr, fmtNum } from "../lib/i18n.js";
 import { axisFig, axisTicks } from "../lib/numberFormat.js"; // TASKS.csv #3293 — axis ends in plain digits // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
-import { gradeStatsRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
+import { gradeStatsRows, gradeStatsSourceLines } from "../lib/analysisExports.js"; // TASKS.csv #1083; source lines: #5155
 import { isCompositeSymbol } from "../lib/compositeSources.js"; // TASKS.csv #4229
 import { sourceAssays } from "../lib/numericSources.js"; // TASKS.csv #3564 — a numeric interval layer (the density first) read as an element
 import { weightedProbPoints, weightedPercentile, lengthQuantile, capEffect, thinToPixels } from "../lib/probPlot.js"; // TASKS.csv #1388; thinToPixels: #1512
@@ -131,7 +131,8 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const logChoices = useMemo(() => (source === "assays" ? numericSourceChoices({ layers: storeLayers, customLayers, models: false, logValidRange: storeProject?.logValidRange /* #3116 */, builtinFields: { labelOf: (k) => tr(LAYER_META[k]?.label || k) } /* #2915 */ }) : []), [source, storeLayers, customLayers, storeProject?.logValidRange]);
   // TASKS.csv #3564 — the density (and any numeric interval layer or field) in the Element list: its readings as assay-shaped intervals under one name
   const logSrc = source === "assays" ? logChoices.find((c) => c.key === symbol) || null : null;
-  const logAssays = useMemo(() => (logSrc ? sourceAssays(logSrc, { layers: storeLayers, customLayers }).assays.map((a) => ({ ...a, values: { [logSrc.key]: a.values[logSrc.symbol] } })) : null), [logSrc, storeLayers, customLayers]);
+  const logData = useMemo(() => (logSrc ? sourceAssays(logSrc, { layers: storeLayers, customLayers }) : null), [logSrc, storeLayers, customLayers]); // #5155 — with its range and despike, for the stamp
+  const logAssays = useMemo(() => (logData ? signedReadings(logData.assays.map((a) => ({ ...a, values: { [logSrc.key]: a.values[logSrc.symbol] } }))) : null), [logData]); // signedReadings: #5147 — a negative reading is a value
   const statsAssays = logAssays || labStats;
   const elementUnits = useMemo(() => (logSrc ? { ...elementUnitsBase, [logSrc.key]: logSrc.unit } : elementUnitsBase), [elementUnitsBase, logSrc]);
   const symLabel = logSrc ? logSrc.label : symbol; // what the reader sees for the element
@@ -320,15 +321,14 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
     const domainRows = gradeStatsRows(groups, { unit, label: (k) => (domainKey === "litho" ? domainLabel(k) : k), weighted: weightingActive }); // #1083 — rows in lib, tested
     const alsoUnits = Object.fromEntries(alsoShown.map((x) => [x, (source === "surface" ? surfaceElementUnits : elementUnits)[x] || "ppm"]));
     const rowsOut = gradeStatsCsvRows(domainRows, cutRows, { unit, alsoUnits, lengths: source === "assays", weighted: weightingActive }); // #3069 — and the Above cut-off table
+    // TASKS.csv #5155 — the source as it is: a numeric layer by its layer, field, range and despike; QA/QC and the lab rules for assays only
+    const src = gradeStatsSourceLines({ source, element: `${symLabel} (${unit})`, domains: domainKey ? domainName(domainKey) : "none (all samples)", includeQAQC, qaqcExcluded: qaqcExcludedCount,
+      log: logData ? { layer: logSrc.layerKey ? LAYER_META[logSrc.layerKey]?.label || logSrc.layerKey : customLayers.find((c) => c.id === logSrc.layerId)?.name || logSrc.symbol, field: logSrc.field || "value", validRange: logData.validRange, outOfRange: logData.outOfRange, despikeM: logData.despikeM, pointRows: logData.pointRows, pointSupport: logData.pointSupport } : null });
     const stamp = stampLines({ tool: "Grade statistics", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
       ...(dk !== 1 ? [`Display unit: every ${symbol} value in this file is in ${shownUnit} (stored in ${storedUnit}); the other elements' columns are in their stored units`] : []), // #3236
-      `Element: ${symLabel} (${unit}) | source: ${source === "surface" ? "surface samples (one sample = weight 1)" : "drillhole assays"} | domains: ${domainKey ? domainName(domainKey) : "none (all samples)"}`,
+      ...src.element,
       `Basis: ${weightingActive ? "length-weighted (interval length); the plain (unweighted) mean is in the column beside the mean" : "unweighted arithmetic"}; sample (n-1) variance`,
-      ...(source === "surface" ? [] : [
-        `QAQC inserts: ${includeQAQC ? "INCLUDED" : `excluded (${qaqcExcludedCount} rows)`}`,
-        "Samples: resolved assay segments as compositing uses them (overlapping or repeated intervals counted once, exact duplicates dropped, negative lab codes not assayed)",
-        ASSAY_READING_RULES,
-      ]),
+      ...src.samples,
       "No high-grade cap applied",
       ...(cutRows.length ? [`Above cut-off: ${cutTyped.length ? "cut-offs typed" : "the samples' median, Q3 and P90 (none typed)"}; samples at or above each cut-off, every domain together`] : []), // #3069
     ] });
