@@ -4,6 +4,9 @@
 // modelling". Found by type "stope" in the generated surfaces, not by what the pane remembers, so it works after a reopen.
 // A run made since this change carries params.runId; earlier ones group by what made them (model, cut-off, width, skin, density).
 
+// TASKS.csv #5035 — the block model a run was made from, by its id (names repeat and change); null when it is gone
+export const runModel = (models, res) => (res ? (models || []).find((m) => (m.id ?? m.name) === res.inputs?.modelId) || null : null);
+
 export const isStopeString = (s) => typeof s?.id === "string" && s.id.startsWith("string_stope_"); // the outline strings the pane sends
 export function stopeRunKey(s) {
   const p = s?.params || {};

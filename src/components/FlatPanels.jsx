@@ -17,6 +17,7 @@ export default function FlatPanels({ model, cutoff, density, unit, element, inpu
   const grid = useMemo(() => (model ? blockModelGrid(model.cells, cutoff) : null), [model, cutoff]);
   const res = useMemo(() => (grid && panelM > 0 && gtText !== "" && gtCut >= 0 ? gridPanels(grid, { panelM, gtCut, density }) : null), [grid, panelM, gtText, gtCut, density]);
   const u = `${gradeUnitText(unit, element)}${element ? ` ${element}` : ""}`.trim();
+  if (!model) return <div style={note}>{tr("Block model removed: run the outlines again.")}</div>; // TASKS.csv #5035 — never another model in its place
   return (
     <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--color-border)" }}>
       <div style={{ ...note, marginTop: 0 }}>{tr("Panels for a flat body: each column's thickness at or above the cut-off, and its grade × thickness; a panel counts when its mean grade × thickness reaches the cut-off below.")}</div>
@@ -25,7 +26,7 @@ export default function FlatPanels({ model, cutoff, density, unit, element, inpu
       {res && <div style={{ ...note, color: "var(--color-text-secondary)" }}>{res.totals.orePanels
         ? tr("{n} of {m} panels reach it: {a} ha, {t} t at {g} {u} over a mean {h} m.", { n: res.totals.orePanels, m: res.totals.panels, a: sig(res.totals.area / 10000), t: big(res.totals.tonnes), g: sig(res.totals.grade), u, h: sig(res.totals.thick) })
         : tr("None of the {m} panels reaches it.", { m: res.totals.panels })}</div>}
-      {res && <div style={note}>{tr("From the block model: squares on its plan, not a mine design. For panels from the drillholes' own grade × thickness: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.")}</div>}
+      {res && <div style={note}>{tr("Squares on the block model's plan, not a mine design. From drillholes instead: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.")}</div>}
     </div>
   );
 }

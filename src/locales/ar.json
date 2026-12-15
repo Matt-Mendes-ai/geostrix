@@ -14354,7 +14354,7 @@
   "Click a table to import all of it (a table over {n} rows asks first). Use the query box below for your own SQL.": "انقر على جدول لاستيراده كاملًا (الجدول الذي يزيد على {n} صف يسأل أولًا). استخدم مربع الاستعلام أدناه لاستعلام SQL الخاص بك.",
   "Use a coordinate system in metres. In latitude and longitude ({name}), with elevations in metres, terrain draws as spikes and distances and volumes come out wrong.": "استخدم نظام إحداثيات بالأمتار. بخطوط الطول والعرض ({name}) مع ارتفاعات بالأمتار، تظهر التضاريس كقمم حادة وتخطئ المسافات والأحجام.",
   "Each hole's best intercept as grade × length, by Best intercepts' rule (the cut-off, at most this internal dilution, at least this length). No cut-off typed: the element's 90th percentile. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "أفضل تقاطع لكل ثقب بصيغة المحتوى × الطول، وفق قاعدة أفضل التقاطعات (حد القطع، وتخفيف داخلي لا يتجاوز هذا، وطول لا يقل عن هذا). إن لم يُكتب حد قطع: المئين 90 للعنصر. تنقسم فئات المفتاح عند المئين 50 و75 و90 لثقوب الخريطة.",
-  "From the block model: squares on its plan, not a mine design. For panels from the drillholes' own grade × thickness: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.": "من نموذج الكتل: مربعات على مسقطه، وليست تصميمًا منجميًا. لألواح من المحتوى × السماكة للثقوب نفسها: النمذجة ثلاثية الأبعاد › تقدير المحتوى › المحتوى × السماكة في المسقط، ضلع اللوح فيه.",
+  "Squares on the block model's plan, not a mine design. From drillholes instead: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.": "مربعات على المسقط الأفقي لنموذج الكتل، وليست تصميم منجم. من الثقوب بدلاً من ذلك: النمذجة ثلاثية الأبعاد › تقدير المحتوى › المحتوى × السماكة في المسقط، ضلع اللوح فيه.",
   "One page per tool: what it does and is not, each field and how to set it, its warnings and a short walk-through. Works offline.": "صفحة لكل أداة: ما تفعله وما ليست هي، وكل حقل وكيفية ضبطه، وتحذيراتها، وجولة قصيرة. تعمل دون اتصال.",
   "A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.": "جدول من الرموز والأوصاف (CSV: العمودان الأولان، أو عمودان باسم code و description). تصبح تسمية كل رمز في المفاتيح ومفاتيح المقاطع وسجلات الثقوب هي وصفه؛ وتبقى الألوان.",
   "Colour each code like Macrostrat's lithology of the same name (by its code, label or logged description; data CC BY 4.0). Unmatched codes keep their colour.": "لوّن كل رمز مثل صخارة Macrostrat التي تحمل الاسم نفسه (من الرمز أو تسميته أو وصفه المسجل؛ البيانات CC BY 4.0). تحتفظ الرموز غير المطابقة بلونها.",
@@ -16690,5 +16690,6 @@
   "No layer depths: {n}.": "دون أعماق طبقات: {n}.",
   "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر.",
   "{m}: {n} gate widths needed.": "{m}: يلزم {n} من عروض النوافذ.",
-  "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}."
+  "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
+  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود."
 }
