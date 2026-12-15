@@ -138,6 +138,11 @@ export function compileExpression(src, allowed) {
 // With bands under 1 % reflectance blanked the stretch top fell from 29 to 2.7 and the gossan rose to the 93rd.
 export const DARK_FLOOR = 0.01; // reflectance
 export const VEG_NDVI_MAX = 0.4; // vegetated above this: iron / clay ratios mean nothing through a canopy
+// TASKS.csv #4999 — the dialog's typed limits: blank or text is the default (Number("") is 0: a cleared NDVI field masked everything above 0),
+// the endpoints are kept (-1 and 1 became 0.4), a value outside is clamped, and a cloud limit of 0 is a real choice (`|| 20` replaced it)
+const typed = (v) => { const s = String(v ?? "").trim(); return s === "" ? NaN : Number(s); };
+export const ndviLimitOf = (v) => { const n = typed(v); return Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : VEG_NDVI_MAX; };
+export const cloudLimitOf = (v, dflt = 20) => { const n = typed(v); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : dflt; };
 
 // The floor in the file's own units: reflectance 0-1, or scaled integers (Sentinel-2 / Landsat DN x 10000; ASTER AST_07XT
 // x 1000, #806 - pass dnScale) when the bands' median is well above 1.

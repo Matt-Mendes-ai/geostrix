@@ -12,7 +12,7 @@ import { Upload, Search } from "./icons.js";
 import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
-import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding } from "../lib/spectralIndices.js";
+import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */ } from "../lib/spectralIndices.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour } from "../lib/imageryFetch.js";
 import { NDSI_SNOW_MIN, ndsiMinOf } from "../lib/snowTest.js"; // TASKS.csv #4051 — the second snow test
@@ -55,7 +55,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [maskVeg, setMaskVeg] = useState(false); // #789: opt-in (blanks forest, adds the NIR band to the download)
   // TASKS.csv #2010 — the NDVI above which a pixel counts as vegetated, entered by the user (0.4 was fixed; it starts there, said in the label)
   const [vegMax, setVegMax] = useState(String(VEG_NDVI_MAX));
-  const vegMaxN = Number.isFinite(Number(vegMax)) && Number(vegMax) > -1 && Number(vegMax) < 1 ? Number(vegMax) : VEG_NDVI_MAX;
+  const vegMaxN = ndviLimitOf(vegMax);
   // TASKS.csv #4051 — a second snow test beside the scene classification (NDSI from green and SWIR 1): on for a Sentinel-2 fetch, the threshold the user's
   const [snowOn, setSnowOn] = useState(true);
   const [snowMin, setSnowMin] = useState(String(NDSI_SNOW_MIN));
@@ -111,10 +111,10 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     if (!area) return;
     setBusy(true); setError(null); setScenes(null); setSceneId(""); setAdvice(null);
     try {
-      const list = await searchScenes(source, area.bboxLonLat, { ...dates, maxCloud: Number(maxCloud) || 20 });
+      const list = await searchScenes(source, area.bboxLonLat, { ...dates, maxCloud: cloudLimitOf(maxCloud) });
       setScenes(list); setAdvice(source === "aster_tir" ? searchAdvice(list) : null); // #4052
       if (list.length) { setSceneId(list[0].id); setStep(1); }
-      else setError(tr("No {v} scene{v2} under {maxCloud}% cloud covers this area. Widen the dates or allow more cloud.", { v: IMAGERY_SOURCES[source].label.split(" (")[0], v2: source === "sentinel2" ? tr(" in those dates") : "", maxCloud }));
+      else setError(tr("No {v} scene{v2} under {maxCloud}% cloud covers this area. Widen the dates or allow more cloud.", { v: IMAGERY_SOURCES[source].label.split(" (")[0], v2: source === "sentinel2" ? tr(" in those dates") : "", maxCloud: cloudLimitOf(maxCloud) }));
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -144,7 +144,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     const encNote = encUsed ? " " + tr("Pixel values read as: {v}{d}.", { v: tr(DN_ENCODINGS[encUsed].label), d: encGuessed ? tr(encUsed === "byte" ? " (the file is 8-bit; choose it under \"Pixel values\" if that is wrong)" : " (guessed from the values; choose it under \"Pixel values\" if that is wrong)") : "" }) : ""; // #928
     const byteNote = encUsed === "byte" ? " " + tr("8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.") : ""; // #2124
     if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
-    onImport({ ...raster, spectralIndex: { expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
+    onImport({ ...raster, spectralIndex: { expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(vegOn ? { vegNdviMax: vegMaxN } : {}) /* #4999 */, ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
   };
 
   const run = async () => {

@@ -168,7 +168,7 @@ export async function sceneById(id, bbox, signal) {
 // (ISO dates; summer avoids snow); ASTER: its whole 2000-2006 archive.
 export async function searchScenes(source, bbox, { from, to, maxCloud = 20, limit = 12, newest = false, signal } = {}) { // newest: #816; signal: #3963
   if (source === "sentinel2") {
-    const d = await stacSearch(EARTH_SEARCH, { collections: ["sentinel-2-l2a"], bbox, datetime: `${from}T00:00:00Z/${to}T23:59:59Z`, query: { "eo:cloud_cover": { lt: maxCloud } }, limit: 50, sortby: [newest ? { field: "properties.datetime", direction: "desc" } : { field: "properties.eo:cloud_cover", direction: "asc" }] }, signal);
+    const d = await stacSearch(EARTH_SEARCH, { collections: ["sentinel-2-l2a"], bbox, datetime: `${from}T00:00:00Z/${to}T23:59:59Z`, query: { "eo:cloud_cover": { lte: maxCloud } } /* #4999: 0 % is a real limit */, limit: 50, sortby: [newest ? { field: "properties.datetime", direction: "desc" } : { field: "properties.eo:cloud_cover", direction: "asc" }] }, signal);
     return (d.features || []).map((f) => s2SceneOf(f, bbox)).sort((a, b) => b.coverage - a.coverage || a.cloud - b.cloud).slice(0, limit);
   }
   if (source === "aster_tir") {
