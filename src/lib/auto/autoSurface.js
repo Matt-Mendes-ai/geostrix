@@ -15,8 +15,10 @@ import { thin, fin, median, metres, siteSpacing, depthSites, extentOf, holesOf, 
 export const QUICK_RESOLUTION = 48;
 export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxResolution = RES_MAX, survey = null } = {}) { // survey: #4037, the spacing at depth
   const top = Math.max(RES_MIN, Math.min(RES_MAX, maxResolution));
-  const pts = thin(contacts.filter((c) => fin(c.x) && fin(c.y) && fin(c.z)));
-  const holes = holesOf(pts), problems = [], notes = [];
+  // TASKS.csv #5081 (audit 37) — the box and the hole count read every contact (one pass each); thinned first, a skipped extreme fell outside the box. The
+  // thinned set only sizes the cells below
+  const all = contacts.filter((c) => fin(c.x) && fin(c.y) && fin(c.z)), pts = thin(all);
+  const holes = holesOf(all), problems = [], notes = [];
   if (!pts.length) problems.push(hasLogs ? say("The logs give no contacts between units: every hole is logged as one unit, so there is no surface to model.")
     : say("The project has no logs: a surface is modelled from the contacts between logged units. Import a lithology log first."));
   else if (holes < 3) problems.push(holes === 1 ? say("Contacts in only one hole: a surface needs contacts in three or more holes.") : say("Contacts in only {n} holes: a surface needs contacts in three or more holes.", { n: holes }));
@@ -28,7 +30,7 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
   const reasons = [];
   // the box: the contacts and one drill spacing beyond them across (a surface runs on past the last hole), and a quarter of their
   // vertical spread above and below, at least a quarter of the spacing
-  const e = extentOf(pts), padZ = Math.max((e.maxZ - e.minZ) / 4, spacing / 4);
+  const e = extentOf(all), padZ = Math.max((e.maxZ - e.minZ) / 4, spacing / 4);
   const extent = [e.minX - spacing, e.maxX + spacing, e.minY - spacing, e.maxY + spacing, e.minZ - padZ, e.maxZ + padZ].map((v) => +v.toFixed(2));
   reasons.push(because("extent", "The model box holds the contacts, one drill spacing ({s} m) beyond them across and {z} m above and below them.", { s: metres(spacing), z: metres(padZ) }));
 
