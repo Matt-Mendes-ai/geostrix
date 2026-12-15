@@ -16718,5 +16718,6 @@
   "{cutoff}{unit} shell not closed": "الغلاف عند {cutoff}{unit} غير مغلق",
   "Reference × {k} to the cube's units.": "المرجع × {k} إلى وحدات المكعب.",
   " No NIR or red: {n} pixel left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعد {n} بكسل.",
-  " No NIR or red: {n} pixels left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعدت {n} بكسلات."
+  " No NIR or red: {n} pixels left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعدت {n} بكسلات.",
+  " Scene {id}, {date}: cloud unknown (tried: {tried}).": " المشهد {id}، {date}: الغيوم غير معروفة (المجرّبة: {tried})."
 }

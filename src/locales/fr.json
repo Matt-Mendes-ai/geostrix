@@ -16718,5 +16718,6 @@
   "{cutoff}{unit} shell not closed": "coque à {cutoff}{unit} non fermée",
   "Reference × {k} to the cube's units.": "Référence × {k} aux unités du cube.",
   " No NIR or red: {n} pixel left out.": " Sans NIR ni rouge : {n} pixel omis.",
-  " No NIR or red: {n} pixels left out.": " Sans NIR ni rouge : {n} pixels omis."
+  " No NIR or red: {n} pixels left out.": " Sans NIR ni rouge : {n} pixels omis.",
+  " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Scène {id}, {date} : nébulosité inconnue (essayées : {tried})."
 }

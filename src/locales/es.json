@@ -16718,5 +16718,6 @@
   "{cutoff}{unit} shell not closed": "cascarón a {cutoff}{unit} sin cerrar",
   "Reference × {k} to the cube's units.": "Referencia × {k} a las unidades del cubo.",
   " No NIR or red: {n} pixel left out.": " Sin NIR o rojo: {n} píxel omitido.",
-  " No NIR or red: {n} pixels left out.": " Sin NIR o rojo: {n} píxeles omitidos."
+  " No NIR or red: {n} pixels left out.": " Sin NIR o rojo: {n} píxeles omitidos.",
+  " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Escena {id}, {date}: nubosidad desconocida (probadas: {tried})."
 }
