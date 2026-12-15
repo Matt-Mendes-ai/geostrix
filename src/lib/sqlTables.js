@@ -122,9 +122,10 @@ const keysOf = (col) => col.keys || [col.key];
 // coordinates ...) as columns of the collars table, so 'grade by drill type' can be joined; a column is REAL when every value is a number
 const COLLAR_BASE = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length"]);
 const skipCollarAttr = (k, v) => COLLAR_BASE.has(String(k).toLowerCase()) || v == null || v === "" || typeof v === "object";
+// TASKS.csv #5195 (Codex audit 43, GS-530) — REAL only when every value reads back as written (sqlNumber): a pad code '007' beside '7' made the column
+// REAL and both read 7, so COUNT(DISTINCT) and joins on the code went wrong. Such a field stays TEXT.
 export function collarAttrColumns(collars) { // #5192 — spellings of one field are one column (fieldColumns)
-  const isNum = (v) => typeof v === "number" || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)));
-  return fieldColumns(collars, (c) => c?.attrs, skipCollarAttr, { reserved: [...COLLAR_BASE], numeric: (vals) => vals.every(isNum) });
+  return fieldColumns(collars, (c) => c?.attrs, skipCollarAttr, { reserved: [...COLLAR_BASE], numeric: (vals) => vals.every((v) => sqlNumber(v) != null) });
 }
 async function createCollarsTable(db, collars, onProgress) {
   if (!collars.length) return;
@@ -133,7 +134,7 @@ async function createCollarsTable(db, collars, onProgress) {
   db.run(`CREATE TABLE collars (hole_id TEXT, x REAL, y REAL, z REAL, azimuth REAL, dip REAL, length REAL${extra.map((e) => `, ${q(e.key)} ${e.numeric ? "REAL" : "TEXT"}`).join("")});`);
   // TASKS.csv #1034 — dip negative = down, as every user-facing file is (stored positive-down inside the app, #190); the
   // table's CSV export put 60 for a -60 hole, which the default re-import turned upward
-  await fillTable(db, "collars", `INSERT INTO collars VALUES (?,?,?,?,?,?,?${extra.map(() => ",?").join("")})`, collars, (c) => [c.hole_id, c.x, c.y, c.z, c.azimuth ?? null, Number.isFinite(c.dip) ? -c.dip : null, c.length ?? null, ...extra.map((e) => { const v = fieldValue(c.attrs, keysOf(e), skipCollarAttr); return v == null ? null : e.numeric ? Number(v) : String(v); })], onProgress); // #5192
+  await fillTable(db, "collars", `INSERT INTO collars VALUES (?,?,?,?,?,?,?${extra.map(() => ",?").join("")})`, collars, (c) => [c.hole_id, c.x, c.y, c.z, c.azimuth ?? null, Number.isFinite(c.dip) ? -c.dip : null, c.length ?? null, ...extra.map((e) => { const v = fieldValue(c.attrs, keysOf(e), skipCollarAttr); return v == null ? null : e.numeric ? sqlNumber(v) : String(v); })], onProgress); // #5192; sqlNumber: #5195
 }
 
 // #2521 — the survey rows' other fields (the station type: 'which holes have only assumed surveys'), as the collars' (#2504)
