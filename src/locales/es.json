@@ -16749,5 +16749,6 @@
   "Not added, unconverted: {list}.": "No agregados, sin convertir: {list}.",
   " (untyped rate)": " (tarifa sin tipo)",
   "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos.",
-  "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "El umbral guardado de {sym} está en otra unidad ({u}): se muestran clases por percentil."
+  "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "El umbral guardado de {sym} está en otra unidad ({u}): se muestran clases por percentil.",
+  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} muestra(s) sin estadístico Gi*: el radio abarca todas las muestras del medio, o los valores no varían."
 }

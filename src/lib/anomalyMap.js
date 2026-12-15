@@ -220,10 +220,12 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const byMedium = new Map();
     idx.forEach((i, k) => { const md = samples[i].medium || ""; (byMedium.get(md) || byMedium.set(md, []).get(md)).push(k); });
     const z = new Float32Array(samples.length).fill(NaN), few = [];
+    let undefinedZ = 0; // #5154
     byMedium.forEach((ks, md) => {
       const mm = ks.length;
       if (mm < HOTSPOT_MIN_SAMPLES) { few.push(md || "?"); return; }
       const mean = ks.reduce((a, k) => a + xs[k], 0) / mm, S = Math.sqrt(ks.reduce((a, k) => a + (xs[k] - mean) ** 2, 0) / mm);
+      const flat = !(S > 1e-12 * Math.max(1, Math.abs(mean))); // #5154 — equal values (a rounding residue is no variance)
       const cell = new Map(), key = (x, y) => `${Math.floor(x / R)},${Math.floor(y / R)}`;
       ks.forEach((k) => { const s = samples[idx[k]], kk = key(s.x, s.y); (cell.get(kk) || cell.set(kk, []).get(kk)).push(k); });
       ks.forEach((k) => {
@@ -231,12 +233,16 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
         let W = 0, sum = 0;
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of cell.get(`${cx + dx},${cy + dy}`) || []) { const t = samples[idx[j]]; if (Math.hypot(t.x - s.x, t.y - s.y) <= R) { W++; sum += xs[j]; } }
         const denom = S * Math.sqrt(Math.max(0, (mm * W - W * W) / (mm - 1)));
-        z[i] = denom > 0 ? (sum - mean * W) / denom : 0;
+        // TASKS.csv #5154 (Codex audit 40, GS-491) — no denominator (the neighbourhood takes in the whole medium, or the values do not vary): no
+        // statistic and no class, where z = 0 had read 'not significant'
+        if (flat || !(denom > 0)) { undefinedZ++; return; }
+        z[i] = (sum - mean * W) / denom;
         const g = z[i];
         classOf[i] = g <= -2.576 ? 0 : g <= -1.96 ? 1 : g < 1.96 ? 2 : g < 2.576 ? 3 : 4;
       });
     });
     if (few.length < byMedium.size) stat = z;
+    if (undefinedZ) notes.push({ text: "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.", params: { n: undefinedZ } }); // #5154
     if (few.length) notes.push({ text: "Fewer than {min} samples with {sym} in {media}: no hot-spot statistic there.", params: { min: HOTSPOT_MIN_SAMPLES, sym, media: few.join(", ") } });
     label = `${sym} (${gradeUnitLabel(sym, unit)}): Getis–Ord Gi* hot spots of log values, each medium against itself, neighbours within ${R} m (Getis & Ord 1992); two-sided 95 % / 99 %, no correction for multiple tests`;
     c.coherence = false; // already a spatial statistic
