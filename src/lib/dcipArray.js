@@ -115,8 +115,7 @@ export function selectArrayReadings(parsed, { honourDeleted = true, step = 1 } =
     if (!(parsed.rho[i] > 0)) { leftNonPositive++; return; }
     base.push(i);
   });
-  const pairs = [];
-  for (const i of base) { const k = pairKey(parsed.readings[i]); if (!pairs.includes(k)) pairs.push(k); }
+  const pairs = [...new Set(base.map((i) => pairKey(parsed.readings[i])))]; // #4983
   const keep = new Set(pairs.filter((_, j) => j % Math.max(1, step) === 0));
   const idx = base.filter((i) => keep.has(pairKey(parsed.readings[i])));
   return { idx, leftDeleted, leftNonPositive, currentPairs: pairs.length, keptPairs: keep.size };
@@ -212,6 +211,5 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
   const tA = top(0), tB = top(1);
   const varies = da > 0 && db > 0; // #4981 — a constant series has no rank correlation and no peak
   return { n: pairs.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: median(pairs.map((p) => p[2].value)), medianB: median(pairs.map((p) => p[3])), topA: tA, topB: tB, // medians #4982 — of the values, not of their logs
-   
     offsetM: varies ? { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } : null };
 }

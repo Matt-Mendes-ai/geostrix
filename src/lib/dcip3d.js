@@ -90,8 +90,7 @@ export function suggest3d(lines) {
 function thin(line, step) {
   if (!(step > 1)) return line;
   const key = (r) => `${r[0]},${r[1]},${r[2]},${r[3]},${r[4]},${r[5]}`;
-  const order = [];
-  for (const r of line.readings) { const k = key(r); if (!order.includes(k)) order.push(k); }
+  const order = [...new Set(line.readings.map(key))]; // #4983 — a Set: a list scanned per reading took a minute on 40,000
   const keep = new Set(order.filter((_, i) => i % step === 0));
   const idx = line.readings.map((r, i) => (keep.has(key(r)) ? i : -1)).filter((i) => i >= 0);
   return { ...line, readings: idx.map((i) => line.readings[i]), chain: idx.map((i) => line.chain[i]), rho: idx.map((i) => line.rho[i]), ip: line.ip ? idx.map((i) => line.ip[i]) : null, err: line.err ? idx.map((i) => line.err[i]) : null };
