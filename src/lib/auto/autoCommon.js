@@ -44,26 +44,39 @@ export function siteSpacing(collars) {
 }
 
 // TASKS.csv #4037 (the guide's walk-through, Silvertip: holes fanned from five pads read 3 m apart at the collars, so 19 m cells were 'too coarse') —
-// each hole at half its length, on a straight line from the collar along the survey station nearest that depth (else the collar's own azimuth and dip;
-// none: the collar). One pass over the survey, no desurvey: spacing measured here is the spacing where the contacts are, the same for parallel holes.
+// each hole at half its length, along its sorted survey (#5083, below): spacing measured here is the spacing where the contacts are, the same for parallel holes.
 // holes: [{ hole_id, x, y, length, azimuth?, dip? }] -> [{ hole_id, x, y }]
+// the horizontal part (east, north) of a unit step down a hole at this attitude; a vertical hole has none
+const across = (az, dip) => { const c = Math.cos((dip * Math.PI) / 180), a = (az * Math.PI) / 180; return [c * Math.sin(a), c * Math.cos(a)]; };
 export function depthSites(holes, survey) {
-  const want = new Map(), near = new Map();
-  for (const h of holes || []) if (fin(Number(h.length)) && Number(h.length) > 0) want.set(h.hole_id, Number(h.length) / 2);
+  // TASKS.csv #5083 (audit 37) — walked down the hole's own stations sorted by depth (balanced tangent: each interval half at each end's attitude; the last
+  // attitude carried on), not along the station NEAREST the midpoint: two stations equally near were picked by row order (+70.71 or -70.71 m), and null
+  // collar angles read as 0 sent a hole with no stations 100 m north. A station is read as the desurvey reads it (a dip, and an azimuth unless vertical:
+  // desurvey.js stationLeftOut; not imported, the guide's facts stay clear of the desurvey, #4031). Missing angles and no stations: the collar; 0 is an angle
+  const rowsOf = new Map();
   for (const r of survey || []) {
-    const t = want.get(r?.hole_id);
-    if (t === undefined) continue;
-    const dep = Number(r.depth), az = Number(r.azimuth), dip = Number(r.dip);
-    if (!fin(dep) || !fin(az) || !fin(dip)) continue;
-    const d = Math.abs(dep - t), b = near.get(r.hole_id);
-    if (!b || d < b.d) near.set(r.hole_id, { d, az, dip });
+    if (r?.hole_id == null) continue;
+    const depth = coord(r.depth), dip = coord(r.dip), az = coord(r.azimuth);
+    if (!fin(depth) || !fin(dip) || (!fin(az) && Math.abs(dip) !== 90)) continue;
+    let l = rowsOf.get(r.hole_id); if (!l) rowsOf.set(r.hole_id, (l = []));
+    l.push({ depth, d: across(fin(az) ? az : 0, dip) });
   }
   return (holes || []).map((h) => {
-    const n = near.get(h.hole_id) || (fin(Number(h.azimuth)) && fin(Number(h.dip)) ? { az: Number(h.azimuth), dip: Number(h.dip) } : null), half = want.get(h.hole_id);
-    const x = coord(h.x), y = coord(h.y); // #5082 — null + reach was a position
-    if (!n || half === undefined || !fin(x) || !fin(y)) return { hole_id: h.hole_id, x: h.x, y: h.y };
-    const reach = half * Math.cos((n.dip * Math.PI) / 180), a = (n.az * Math.PI) / 180;
-    return { hole_id: h.hole_id, x: x + reach * Math.sin(a), y: y + reach * Math.cos(a) };
+    const x = coord(h.x), y = coord(h.y), len = coord(h.length); // #5082 — null + reach was a position
+    const keep = { hole_id: h.hole_id, x: h.x, y: h.y };
+    if (!fin(x) || !fin(y) || !fin(len) || len <= 0) return keep;
+    let st = [...(rowsOf.get(h.hole_id) || [])].sort((a, b) => a.depth - b.depth);
+    if (!st.length) { const az = coord(h.azimuth), dip = coord(h.dip); if (!fin(az) || !fin(dip)) return { hole_id: h.hole_id, x, y }; st = [{ depth: 0, d: across(az, dip) }]; }
+    if (st[0].depth > 0) st = [{ depth: 0, d: st[0].d }, ...st];
+    const half = len / 2;
+    let e = x, n = y;
+    for (let i = 0; i < st.length && st[i].depth < half; i++) {
+      const a = st[i], b = st[i + 1], end = b ? b.depth : Infinity, span = end - a.depth;
+      if (!(span > 0)) continue;
+      const t = Math.min(half, end) - a.depth, de = b ? (a.d[0] + b.d[0]) / 2 : a.d[0], dn = b ? (a.d[1] + b.d[1]) / 2 : a.d[1];
+      e += t * de; n += t * dn;
+    }
+    return { hole_id: h.hole_id, x: e, y: n };
   });
 }
 
