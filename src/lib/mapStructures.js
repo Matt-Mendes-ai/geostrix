@@ -104,7 +104,8 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
   // else that isn't a plain number (e.g. quadrant "N45E") still counts as skipped, never guessed.
   const num = (v) => {
     if (v == null || v === "") return null;
-    const s = String(v).trim().replace(/[°º]|deg(?:rees?)?\.?/gi, "").replace(/^(?:dip\s*dir(?:ection)?|dip|az(?:imuth)?|strike|x|y|z)\s*[:=]?\s*/i, "").trim();
+    // TASKS.csv #5006 (audit 33) — a degree mark is read only at the END of the number: removing it anywhere joined 3°5 (3 degrees 5 minutes) into 35
+    const s = String(v).trim().replace(/^(?:dip\s*dir(?:ection)?|dip|az(?:imuth)?|strike|x|y|z)\s*[:=]?\s*/i, "").replace(/\s*(?:[°º]|deg(?:rees?)?\.?)$/i, "").trim();
     if (s === "") return null;
     const n = Number(s);
     return Number.isFinite(n) ? n : null;
