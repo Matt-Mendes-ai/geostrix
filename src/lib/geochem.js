@@ -707,14 +707,22 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
 // TASKS.csv #1579 (review #1497, Lawyers) — an exact duplicate row: the same hole, depths and values. The values' JSON is built only for a
 // row that shares its hole and depths with an earlier one: a key of every row's JSON took ~1 s on Lawyers' 83,670 assays (49 elements),
 // and the estimation dialog paid it five times on opening.
+// what two rows over one interval must share to be one row imported twice: the values AND their < / > (#5024: a measured 2 and a "<2"
+// were one row, so which of them came first decided the intercept)
+function resultKey(a) {
+  const v = JSON.stringify(a.values ?? null), q = a.qualifiers;
+  if (!q) return v;
+  const marked = Object.keys(q).filter((k) => q[k]).sort();
+  return marked.length ? `${v}|${marked.map((k) => k + q[k]).join(",")}` : v;
+}
 function duplicateCheck() {
   const seen = new Map(); // "hole|from|to" -> the first row, then the values' JSON of every distinct row there
   return (a) => {
     const k = `${a.hole_id}|${a.from}|${a.to}`;
     const prev = seen.get(k);
     if (prev === undefined) { seen.set(k, a); return false; }
-    const list = Array.isArray(prev) ? prev : [JSON.stringify(prev.values ?? null)];
-    const j = JSON.stringify(a.values ?? null);
+    const list = Array.isArray(prev) ? prev : [resultKey(prev)];
+    const j = resultKey(a);
     if (list.includes(j)) return true;
     list.push(j); seen.set(k, list);
     return false;
@@ -962,8 +970,8 @@ function intervalDuplicateTracker() {
     const iv = `${a.hole_id}|${a.from}|${a.to}`;
     let prev = seen.get(iv);
     if (prev === undefined) { seen.set(iv, a); return "new"; }
-    if (!(prev instanceof Set)) { prev = new Set([JSON.stringify(prev.values ?? null)]); seen.set(iv, prev); }
-    const v = JSON.stringify(a.values ?? null);
+    if (!(prev instanceof Set)) { prev = new Set([resultKey(prev)]); seen.set(iv, prev); }
+    const v = resultKey(a);
     if (prev.has(v)) return "duplicate";
     prev.add(v);
     return "conflict";
@@ -1189,7 +1197,7 @@ function holeGroups(list) {
   byHole = new Map();
   // duplicateCheck's rule (a row at the same hole, from and to with the same values as an earlier one is dropped), matched per hole on the
   // numeric depths instead of a 'hole|from|to' string per row; the values' JSON only where two rows share their depths
-  const seenByHole = new Map(), json = new Map(), jsonOf = (r) => { let j = json.get(r); if (j === undefined) json.set(r, (j = JSON.stringify(r.values ?? null))); return j; }; // never written on the row
+  const seenByHole = new Map(), json = new Map(), jsonOf = (r) => { let j = json.get(r); if (j === undefined) json.set(r, (j = resultKey(r))); return j; }; // never written on the row
   for (const a of list) {
     if (a.from == null || a.to == null || a.to <= a.from || a.hole_id == null) continue;
     let arr = byHole.get(a.hole_id), seen = seenByHole.get(a.hole_id);
@@ -1197,7 +1205,7 @@ function holeGroups(list) {
     const at = seen.get(a.from);
     if (at === undefined) { seen.set(a.from, [a]); arr.push(a); continue; }
     const same = at.filter((r) => r.to === a.to);
-    if (same.length) { const j = JSON.stringify(a.values ?? null); if (same.some((r) => jsonOf(r) === j)) continue; }
+    if (same.length) { const j = resultKey(a); if (same.some((r) => jsonOf(r) === j)) continue; }
     at.push(a); arr.push(a);
   }
   holeGroupCache.set(list, byHole);
