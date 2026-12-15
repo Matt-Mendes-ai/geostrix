@@ -117,6 +117,9 @@ function coverBases(ctx, code) {
   for (const b of bases) (at.get(b.hole_id) || at.set(b.hole_id, []).get(b.hole_id)).push(b.md);
   return ctx.intercepts().filter((c) => (at.get(c.hole_id) || []).some((md) => Math.abs(Number(c.from) - md) < 0.01));
 }
+// TASKS.csv #5112 — the cover codes that tie (suggestCover's tied, #5087), once per log (the list labels every code); the card marks them ' (tie)'
+const tiedCover = new WeakMap();
+const coverTies = (ctx) => { const rows = ctx?.rows; if (!rows) return []; if (!tiedCover.has(rows)) tiedCover.set(rows, suggestCover(rows, ctx.describe)?.tied || []); return tiedCover.get(rows); };
 export const COVER = {
   id: "cover",
   title: "Cover and weathering",
@@ -133,6 +136,7 @@ export const COVER = {
     return c ? { value: c.unit, reason: c.reason } : { value: "", reason: tr("No code starts most of the holes: choose the one logged as cover.") };
   },
   choices: unitsByHoles,
+  label: (code, ctx) => (coverTies(ctx).includes(code) ? tr("{code} (tie)", { code }) : code), // #5112 — why nothing is picked, in the list itself
   check: (ctx, value) => (!value ? tr("Choose a code first.")
     : ctx.isCover(value) ? null : tr("Read as a rock, {code}'s top would be drawn, not its base.", { code: value })),
   contacts: coverBases,

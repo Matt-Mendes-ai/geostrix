@@ -16706,5 +16706,6 @@
   "The core measurements disagree.": "Las mediciones del testigo no concuerdan.",
   " {n} not converted: {rows}.": " {n} sin convertir: {rows}.",
   "No hole cuts both {a} and {b}: their order is not known.": "Ningún sondaje corta a la vez {a} y {b}: su orden no se conoce.",
-  "{list} tie: choose the one logged as cover.": "{list} empatan: elija el que se registró como cobertura."
+  "{list} tie: choose the one logged as cover.": "{list} empatan: elija el que se registró como cobertura.",
+  "{code} (tie)": "{code} (empate)"
 }

@@ -161,7 +161,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
         ) : (
           <select value={picked} onChange={(e) => setPicked(e.target.value)} disabled={phase === "running" || phase === "waiting"} aria-label={tr(tool.question)} style={{ width: "100%", marginBottom: 10, padding: "4px 6px" }}>
             {!picked && <option value="">{tr("Choose…")}</option>}
-            {choices.map((u) => <option key={u} value={u}>{tool.label ? tool.label(u) : u}</option>)}
+            {choices.map((u) => <option key={u} value={u}>{tool.label ? tool.label(u, ctx) : u}</option>)}{/* ctx: TASKS.csv #5112 (the Cover card's tie) */}
           </select>
         )}
         {modes && (<>
