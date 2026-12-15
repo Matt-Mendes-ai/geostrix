@@ -91,7 +91,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
       tool: "3D DC resistivity / IP inversion of a 3D array from its electrode coordinates (SimPEG, octree mesh, reciprocity)", file: file.name,
       readingsInFile: parsed.n, readings: req.rho.length, electrodes: parsed.electrodes,
       remoteElectrodes: parsed.remotes.map((r) => `${r.x.toFixed(1)} E, ${r.y.toFixed(1)} N, ${r.z} m (${r.outsideM} m outside the receivers; a real electrode at its coordinates)`),
-      leftOut: { contractorDeleted: o.honour ? sel.leftDeleted : 0, nonPositiveResistivity: sel.leftNonPositive, currentPositions: Number(o.step) > 1 ? `every ${o.step} of ${sel.currentPairs} current-electrode positions` : "none" },
+      leftOut: { contractorDeleted: o.honour ? sel.leftDeleted : 0, nonPositiveResistivity: sel.leftNonPositive, noGeometricFactor: sel.leftNoFactor, currentPositions: Number(o.step) > 1 ? `every ${o.step} of ${sel.currentPairs} current-electrode positions` : "none" },
       geometricFactor: `per reading from the file (P / Ra) for ${parsed.gFromFile.toLocaleString()} readings; half-space from the electrode coordinates for the rest`,
       coordinates: parsed.coords === "utm" ? `easting / northing columns${parsed.crsText ? ` (${parsed.crsText})` : ""}` : "local X / Y columns",
       mesh: { coreM: req.mesh.core, verticalCoreM: req.mesh.core / 2, coreDepthM: req.mesh.depth },
@@ -156,6 +156,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             {parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() })}{" "}
             {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
             {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
+            {sel.leftNoFactor > 0 && tr("No geometric factor, left out: {n}.", { n: sel.leftNoFactor.toLocaleString() })}{" "}
             {o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() })}
           </div>
           <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>

@@ -16708,5 +16708,6 @@
   "Runs past the end of the hole: {n}.": "Passes au-delà du fond du sondage : {n}.",
   "Over 500 pages: choose a smaller scale.": "Plus de 500 pages : choisissez une échelle plus petite.",
   "No collar elevation, not hung: {list}.": "Sans altitude de collet, non suspendus : {list}.",
-  "no values above zero": "aucune valeur au-dessus de zéro"
+  "no values above zero": "aucune valeur au-dessus de zéro",
+  "No geometric factor, left out: {n}.": "Sans facteur géométrique, écartées : {n}."
 }
