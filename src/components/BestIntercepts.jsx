@@ -132,7 +132,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [suggested, setSuggested] = useKeptState(keptScope, "bi.suggested", () => p90Of(symbol)); // #1678 — the tooltip says the opening cutoff is a suggestion too
   const [cutoffNote, setCutoffNote] = useState(null); // TASKS.csv #2513 — what an element change did to the cut-off
   // TASKS.csv #3069 — a cut-off the user set (not the P90 suggestion) is offered in Grade stats for the same element, this session only
-  useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(project?.name, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, project?.name]);
+  useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(keptScope, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, keptScope]); // #5153 — by the project in the tab, not its name
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
     const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });

@@ -44,15 +44,15 @@ test("Best intercepts' cut-off is kept by project, element and unit, this sessio
   assert.equal(interceptCutoffFor("P2", "Au", "ppm"), null, "another project");
   assert.equal(interceptCutoffFor("P1", "Au", "ppb"), null, "another unit");
   assert.equal(interceptCutoffFor("P1", "Cu", "ppm"), null);
-  rememberInterceptCutoff("P1", "Au", "ppm", 0); // nothing to offer
-  assert.equal(interceptCutoffFor("P1", "Au", "ppm"), 0.5);
+  rememberInterceptCutoff("P1", "Au", "ppm", 0); // #5153 — a cut-off set to 0 clears the offer
+  assert.equal(interceptCutoffFor("P1", "Au", "ppm"), null);
 });
 
 test("wiring", () => {
   const B = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
-  assert.match(B, /if \(suggested == null \|\| cutoff !== suggested\) rememberInterceptCutoff\(project\?\.name, symbol, unit, cutoff\)/);
+  assert.match(B, /if \(suggested == null \|\| cutoff !== suggested\) rememberInterceptCutoff\(keptScope, symbol, unit, cutoff\)/);
   const G = readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8");
   assert.match(G, /gradeStatsCsvRows\(domainRows, cutRows, \{ unit, alsoUnits, lengths: source === "assays", weighted: weightingActive \}\)/);
-  assert.match(G, /interceptCutoffFor\(project\?\.name, symbol, unit\)/);
+  assert.match(G, /interceptCutoffFor\(scopeOf\(getProjectToken\?\.\(\)\), symbol, unit\)/);
   assert.match(G, /onClick=\{\(\) => addCutoff\(o\.value\)\}/);
 });
