@@ -73,7 +73,8 @@ test("a frame of vertical holes is flagged; one inclined hole clears it", () => 
   assert.equal(allHolesSteep(collars, ids), true);
   assert.equal(allHolesSteep([...collars, { hole_id: "X1", x: 0, y: 0, dip: -60, length: 100 }], new Set([...ids, "X1"])), false);
   assert.equal(allHolesSteep(collars, new Set()), false);
-  assert.equal(allHolesSteep([{ hole_id: "Z", dip: 0, length: 50 }], new Set(["Z"])), true); // no dip recorded: drawn vertical
+  assert.equal(allHolesSteep([{ hole_id: "Z", length: 50 }], new Set(["Z"])), true); // no dip recorded: drawn vertical
+  assert.equal(allHolesSteep([{ hole_id: "Z", dip: 0, length: 50 }], new Set(["Z"])), false); // TASKS.csv #5127 — a dip of 0 is a horizontal hole, a line on a top-down capture
 });
 
 test("hole labels keep out of the key's box", () => {
