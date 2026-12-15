@@ -100,8 +100,13 @@ export function shellBlocks(points, cutoff, { cell, search, padM = GRADE_SHELL_P
   return { blocks: boxesBlocks(g, cell), areas: g.length, drilledBlocks };
 }
 
+// hole, then depth, then grade: a stable order for thinning, whatever order the rows came in (#5073)
+const byHoleDepth = (a, b) => (String(a.hole_id) < String(b.hole_id) ? -1 : String(a.hole_id) > String(b.hole_id) ? 1 : (Number(a.from) - Number(b.from)) || (Number(a.to) - Number(b.to)) || (a.value - b.value));
+
 export function autoGradeShell({ collars = [], samples = [], unit = "", tight = true, budget = GRADE_SHELL_BLOCK_BUDGET, padM = GRADE_SHELL_PAD_DEFAULT } = {}) {
-  const pts = thin(samples.filter((s) => fin(s.value) && s.value > 0));
+  // TASKS.csv #5073 (audit 37) — the split and the support counts read EVERY eligible row (one histogram pass): thinning to every k-th row let the row order
+  // decide what was seen (low and high grades alternating: every second row was a low grade). The geometry below is thinned from rows in hole and depth order.
+  const pts = samples.filter((s) => fin(s.value) && s.value > 0);
   const holes = holesOf(pts), problems = [], notes = [];
   if (holes < 3) problems.push(holes === 1 ? say("Grades in only one hole: a grade shell needs grades in three or more holes.") : say("Grades in only {n} holes: a grade shell needs grades in three or more holes.", { n: holes }));
   if (pts.length < 20) problems.push(say("Only {n} samples with a grade above zero: too few to see where the grades split.", { n: pts.length }));
@@ -136,7 +141,7 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   // #3922 — the drill spacing of the holes that carry grades
   const graded = new Set(pts.map((s) => s.hole_id));
   const { spacing } = siteSpacing(collars.filter((c) => graded.has(c?.hole_id)));
-  const placed = pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z));
+  const placed = thin(pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z)).sort(byHoleDepth)); // #5073 — the same rows whatever the input order
   if (!(spacing > 0) || placed.length < 2) {
     reasons.push(because("cells", "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
     return autoResult({ cutoff, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);
