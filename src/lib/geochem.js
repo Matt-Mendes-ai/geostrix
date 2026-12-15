@@ -608,10 +608,11 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
     // parent interval, or a double-imported row, used to be counted once per row (0-4 m @ 2 plus a 1-2 m
     // re-assay @ 5 reported "0-2 m @ 6.5"; a duplicated 0-1 m @ 10 plus 1-2 m @ 1 reported "2 m @ 10.5"
     // when the true answer is 5.5). See resolveAssaySegments for how overlaps are resolved.
-    const segs = resolveAssaySegments(rows, symbol, unit, elementUnits, stats);
+    // #5029 — only the rows that carry this element: another element's rows are no boundary and no overlap
+    const segs = resolveAssaySegments(rows.filter((a) => a.values?.[symbol] != null), symbol, unit, elementUnits, stats);
     let current = null; // { from, to, subs: [{from,to,value,width,gt,conflict}], gradeLen, assayedLen }
     let pending = []; // below-cutoff segments seen since the last above-cutoff one, not yet committed
-    const startAt = (r, v, width) => ({ from: r.from, to: r.to, subs: [{ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict }], gradeLen: v * width, assayedLen: width });
+    const startAt = (r, v, width) => ({ from: r.from, to: r.to, subs: [{ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict, src: r.src }], gradeLen: v * width, assayedLen: width });
     const flush = () => {
       if (!current) return;
       const length = current.to - current.from;
@@ -624,17 +625,20 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         // samples), and the grade with the top cut applied. Measured over the assayed pieces; the share is only said from four samples up (two of three is
         // not a finding), and the cut grade only when a cut is set.
         const assayed = current.subs.filter((r) => !r.unsampled && r.value != null && r.width > 0);
+        // #5029 — by sample, not by piece: a re-assay inside its parent cuts the parent in three, and it is still one sample
+        const bySample = new Map();
+        for (const r of assayed) { const of = sampleKeys(r.src); for (const k of of) bySample.set(k, (bySample.get(k) || 0) + (Math.max(0, r.value) * r.width) / of.length); }
         let conc = null;
-        if (assayed.length >= 4) {
-          const ms = assayed.map((r) => Math.max(0, r.value) * r.width).sort((a, b) => b - a), tot = ms.reduce((t, x) => t + x, 0);
-          if (tot > 0) conc = { top1: ms[0] / tot, top2: (ms[0] + ms[1]) / tot, samples: assayed.length };
+        if (bySample.size >= 4) {
+          const ms = [...bySample.values()].sort((a, b) => b - a), tot = ms.reduce((t, x) => t + x, 0);
+          if (tot > 0) conc = { top1: ms[0] / tot, top2: (ms[0] + ms[1]) / tot, samples: bySample.size };
         }
         let cut = null;
         if (topCut != null) {
           const capped = assayed.map((r) => ({ v: Math.min(r.value, topCut), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
           const cw = densityAt ? weightedGrade(capped) : null;
           const cLen = assayed.reduce((t, r) => t + r.width, 0);
-          cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: assayed.filter((r) => r.value > topCut).length };
+          cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(assayed.filter((r) => r.value > topCut).flatMap((r) => sampleKeys(r.src))).size };
         }
         composites.push({
           hole_id, from: current.from, to: current.to, length,
@@ -642,7 +646,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
           ...(cut ? { cutGrade: cut.grade, cutN: cut.n } : {}),
           avgGrade: wg?.weighted ? wg.grade : lengthGrade, // #502 — over assayed metres
           ...(wg ? { weighting: wg.weighted ? "density" : "length", avgGradeByLength: lengthGrade, meanDensity: wg.meanRho, noDensityM: wg.noDensityM, noDensityN: wg.noDensityN } : {}),
-          intervals: current.subs.filter((r) => !r.unsampled && r.value != null && r.value >= cutoff && !r.lt).length,
+          intervals: new Set(current.subs.filter((r) => !r.unsampled && r.value != null && r.value >= cutoff && !r.lt).flatMap((r) => sampleKeys(r.src))).size, // #5029 — samples
           // TASKS.csv #332 — metres inside the intercept with no result for this element (unsampled core, or
           // not assayed / a negative no-data code); #502: excluded from the grade, reported here.
           unsampledM: unsampled,
@@ -676,7 +680,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
             const unsampled = gap - pendingWidth;
             if (unsampled > EPS) current.subs.push({ from: current.to + pendingWidth, to: r.from, value: 0, width: unsampled, unsampled: true });
             current.to = r.to;
-            current.subs.push({ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict });
+            current.subs.push({ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict, src: r.src });
             current.gradeLen += pendingGrade + v * width;
             current.assayedLen = newAssayed;
             pending = [];
@@ -688,7 +692,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
           current = startAt(r, v, width);
         }
       } else if (current) {
-        pending.push({ from: r.from, to: r.to, value: v == null ? 0 : v, width, lt: r.lt, gt: r.gt, conflict: r.conflict, unsampled: v == null }); // not assayed for this element: excluded from the grade, reported (#502)
+        pending.push({ from: r.from, to: r.to, value: v == null ? 0 : v, width, lt: r.lt, gt: r.gt, conflict: r.conflict, src: r.src, unsampled: v == null }); // not assayed for this element: excluded from the grade, reported (#502)
         if (r.to - current.to > maxInternalDilution + EPS) flush(); // already past the bridging allowance
       }
     }
@@ -751,6 +755,8 @@ function groupAssayRowsByHole(assays) {
 // "0-3 m @ -3332 g/t" was the result of averaging one in as a number. Import can convert them properly.
 // Segments carry `lt` (every contributing result was '<x') and `gt` (some result was '>x', read at its
 // ceiling) from the #261 qualifiers.
+// the samples a segment's value comes from, by their interval (two results on one interval are one sample)
+const sampleKeys = (src) => (Array.isArray(src) ? src : [src]).map((r) => `${r.from}|${r.to}`);
 function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
   const EPS = 1e-6;
   const sorted = rows.slice().sort((a, b) => a.from - b.from || a.to - b.to);
@@ -769,7 +775,7 @@ function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
       const r = sorted[k];
       if (r.to - r.from <= EPS) continue;
       const v = vals[k], q = v != null ? r.qualifiers?.[symbol] : undefined;
-      out.push({ from: r.from, to: r.to, value: v, lt: v != null && q === "<", gt: q === ">", conflict: false });
+      out.push({ from: r.from, to: r.to, value: v, lt: v != null && q === "<", gt: q === ">", conflict: false, src: r });
     }
     return out;
   }
@@ -793,6 +799,7 @@ function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
       lt: withValue.length > 0 && withValue.every((j) => qual(j) === "<"),
       gt: withValue.some((j) => qual(j) === ">"),
       conflict: withValue.length > 1,
+      src: withValue.map((j) => sorted[j]), // #5029
     });
   }
   if (stats) stats.overlappingRows += overlapping.size;
