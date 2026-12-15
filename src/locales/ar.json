@@ -7788,7 +7788,7 @@
   "{n} DC/IP line(s)": "{n} خط DC/IP",
   "{saved} pick(s) from the Core orientation calculator were kept in these holes.": "حُفظ {saved} قياس من حاسبة توجيه اللب في هذه الثقوب.",
   "assay rows": "صفوف التحاليل",
-  "On the points it trained on: {a}% of those in the unit come out inside it, {b}% of the others outside.": "في نقاط التدريب: {a}% مما في الوحدة داخلها و{b}% من غيرها خارجها.",
+  "On its training points: {a}% of unit points inside, {b}% of others outside.": "في نقاط التدريب: {a}% من نقاط الوحدة داخلها و{b}% من غيرها خارجها.",
   "Sample densely near the unit": "أخذ عينات كثيفة قرب الوحدة",
   "(on by default: its runs are thin, median {m} m)": "(مفعّل افتراضيًا: مقاطعها رقيقة، الوسيط {m} م)",
   "Trains again without every 4th hole and scores the model on those holes. About twice the time.": "يتدرب مجددًا دون كل ثقب رابع ويقيّم النموذج عليها. نحو ضعف الوقت.",
@@ -15834,10 +15834,10 @@
   "{n} kriged grade(s) below their samples were set to the lowest.": "ضُبط {n} محتوى مُكرَّج أدنى من عيّناته على أدناها.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "هذا ضعيف. جرّب جودة أعلى أو ثقوبًا أقل أو رمزًا مدمجًا.",
   "No progress for {t}: this step can be long. Cancel stops it safely.": "لا تقدّم منذ {t}: قد تطول هذه الخطوة. الإلغاء يوقفها بأمان.",
-  "On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.": "في {k} من {n} ثقبًا محتجزًا: {a}% من نقاط الوحدة داخلها و{b}% من غيرها خارجها.",
+  "On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.": "في {k} من {n} ثقبًا محتجزًا: {a}% من نقاط الوحدة داخلها و{b}% من غيرها خارجها.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "لا توجد درجة على الثقوب المحجوزة: يلزم 4 ثقوب فيها الوحدة وإضافة محدَّثة.",
   "It reaches {a} of {n} logged intercepts; misses listed below.": "يبلغ {a} من {n} تقاطعًا مسجّلًا؛ الفائتة مدرجة أدناه.",
-  "Unseen holes usually score lower: tick the held-back score to measure it.": "الثقوب غير المرئية تسجّل عادة أقل: فعّل درجة الثقوب المحجوزة لقياس ذلك.",
+  "Unseen holes usually score lower: tick the held-back score.": "الثقوب غير المرئية تسجّل عادة أقل: فعّل درجة الثقوب المحجوزة.",
   "{n} blocks over {range} m from any sample left out.": "استُبعدت {n} كتلة تبعد أكثر من {range} م عن أي عيّنة.",
   "Under half are inside: check the cut-off.": "أقل من النصف في الداخل: تحقق من حد القطع.",
   "{n} negative lab codes read as unassayed.": "قُرئ {n} رمزًا مخبريًا سالبًا على أنه غير محلَّل.",
@@ -16711,5 +16711,7 @@
   "No interval matches a collar: check the hole ids.": "لا يطابق أي فاصل فوهةً: تحقّق من معرّفات الثقوب.",
   "{n} intercept off its trace: untested.": "{n} تقاطع خارج مساره: لم يُختبر.",
   "{n} intercepts off their traces: untested.": "{n} تقاطعات خارج مساراتها: لم تُختبر.",
-  "Cut-offs not positive: {list}.": "حدود قطع غير موجبة: {list}."
+  "Cut-offs not positive: {list}.": "حدود قطع غير موجبة: {list}.",
+  "Held-back score failed: {message}.": "فشلت درجة الثقوب المحجوزة: {message}.",
+  "No held-back score: those holes lack the unit or other rock.": "لا درجة على الثقوب المحجوزة: تنقصها الوحدة أو صخر آخر."
 }

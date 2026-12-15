@@ -274,31 +274,36 @@ def _held_out_split(p):
 def _held_out_check(geoml, p, progress, lo, hi):
     """TASKS.csv #1312 — the model against holes it never saw. The fit on the training points flatters: Treaty Creek PS_POR read 66 % there
     and 24 % on unseen holes. Every 4th hole, taken separately among holes with and without the unit, is left out; the same settings train
-    again on the rest; the left-out holes are scored at 2.5 m. About doubles the run. None if there are too few holes, or if it fails: it
-    must never cost the result."""
+    again on the rest; the left-out holes are scored at 2.5 m. About doubles the run. It must never cost the result. TASKS.csv #5060 — with
+    no score it says why, {"unavailable": "few_holes" | "no_class" | "failed", ...}: one None read as "needs 4 holes" even when a training
+    failed."""
     try:
         target = set(map(str, p["target_values"]))
         with_unit, without, held = _held_out_split(p)  # #5059
         if len(with_unit) < 4 or not held:
-            return None
-        trained = _domain_train(geoml, _only_holes(p, lambda h: h not in held), _holes(geoml, _only_holes(p, lambda h: h not in held)),
-                                lambda f, text: progress(lo + (hi - lo) * 0.95 * f / 0.58, f"Testing on {len(held)} unseen holes. {text}"))
+            return {"unavailable": "few_holes", "holes_with_unit": len(with_unit)}
         test = _only_holes(p, lambda h: h in held)
-        holes = _holes(geoml, test)
         iv = pd.DataFrame(test["intervals"])
         iv["hole_id"] = iv["hole_id"].astype(str)
         iv["value"] = iv["value"].astype(str)
         iv = iv[~iv["value"].isin(set(map(str, p.get("exclude_values") or [])))].copy()
         iv["UNIT"] = np.where(iv["value"].isin(target), "Target", "Other")
+        if set(iv["UNIT"]) != {"Target", "Other"}:  # #5060 — nothing to score one of the two against: say so before training again
+            return {"unavailable": "no_class"}
+        trained = _domain_train(geoml, _only_holes(p, lambda h: h not in held), _holes(geoml, _only_holes(p, lambda h: h not in held)),
+                                lambda f, text: progress(lo + (hi - lo) * 0.95 * f / 0.58, f"Testing on {len(held)} unseen holes. {text}"))
+        holes = _holes(geoml, test)
         holes.add_intervals("lito", iv[["hole_id", "from", "to", "UNIT"]], hole="hole_id", fr="from", to="to", categorical=["UNIT"])
         holes.add_intervals("lito", holes.merge_domains(("lito", "UNIT")))
         d = holes.as_classification_input(("lito", "UNIT"), length=2.5)
         fit = _fit_check(geoml, trained["model"], d)
         # #5059 — picked and scored apart (a picked hole with no interval left reaches no score); holes: the eligible logged holes
         scored = set(iv["hole_id"]) & held
-        return {**fit, "holes_left_out": len(held), "holes_scored": len(scored), "holes": len(with_unit) + len(without)} if fit else None
-    except Exception:  # noqa: BLE001
-        return None
+        if not fit:
+            return {"unavailable": "failed", "message": "the score could not be computed"}
+        return {**fit, "holes_left_out": len(held), "holes_scored": len(scored), "holes": len(with_unit) + len(without)}
+    except Exception as e:  # noqa: BLE001 — the result is already built; say what failed
+        return {"unavailable": "failed", "message": str(e)[:200] or type(e).__name__}
 
 
 def run_domain(p, progress):

@@ -7788,7 +7788,7 @@
   "{n} DC/IP line(s)": "{n} linha(s) DC/IP",
   "{saved} pick(s) from the Core orientation calculator were kept in these holes.": "{saved} medida(s) da Calculadora de orientação de testemunho foram mantidas nestes furos.",
   "assay rows": "linhas de análises",
-  "On the points it trained on: {a}% of those in the unit come out inside it, {b}% of the others outside.": "Nos pontos de treinamento: {a}% dos que estão na unidade ficam dentro e {b}% dos demais fora.",
+  "On its training points: {a}% of unit points inside, {b}% of others outside.": "Nos pontos de treinamento: {a}% dos da unidade dentro, {b}% dos demais fora.",
   "Sample densely near the unit": "Amostrar densamente perto da unidade",
   "(on by default: its runs are thin, median {m} m)": "(ativo por padrão: seus trechos são finos, mediana {m} m)",
   "Trains again without every 4th hole and scores the model on those holes. About twice the time.": "Treina novamente sem um a cada 4 furos e avalia o modelo neles. Cerca do dobro do tempo.",
@@ -15834,10 +15834,10 @@
   "{n} kriged grade(s) below their samples were set to the lowest.": "{n} teor(es) krigado(s) abaixo das suas amostras foram fixados no mais baixo.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "Isso é fraco. Tente uma qualidade maior, menos furos ou um código mesclado.",
   "No progress for {t}: this step can be long. Cancel stops it safely.": "Sem progresso há {t}: esta etapa pode demorar. Cancelar a interrompe com segurança.",
-  "On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.": "Em {k} de {n} furos reservados: {a}% dos pontos da unidade ficam dentro e {b}% dos demais fora.",
+  "On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.": "Em {k} de {n} furos reservados: {a}% dos pontos da unidade dentro, {b}% dos demais fora.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "Sem pontuação nos furos reservados: precisa de 4 furos com a unidade e um complemento atualizado.",
   "It reaches {a} of {n} logged intercepts; misses listed below.": "Alcança {a} de {n} interseções descritas; as que faltam, abaixo.",
-  "Unseen holes usually score lower: tick the held-back score to measure it.": "Furos não vistos costumam pontuar menos: marque a pontuação nos reservados para medir.",
+  "Unseen holes usually score lower: tick the held-back score.": "Furos não vistos costumam pontuar menos: marque a pontuação nos reservados.",
   "{n} blocks over {range} m from any sample left out.": "{n} blocos a mais de {range} m de qualquer amostra excluídos.",
   "Under half are inside: check the cut-off.": "Menos da metade está dentro: verifique o teor de corte.",
   "{n} negative lab codes read as unassayed.": "{n} códigos negativos de laboratório lidos como não analisados.",
@@ -16711,5 +16711,7 @@
   "No interval matches a collar: check the hole ids.": "Nenhum intervalo corresponde a uma boca de furo: verifique os IDs dos furos.",
   "{n} intercept off its trace: untested.": "{n} interseção fora do seu traçado: não testada.",
   "{n} intercepts off their traces: untested.": "{n} interseções fora dos seus traçados: não testadas.",
-  "Cut-offs not positive: {list}.": "Teores de corte não positivos: {list}."
+  "Cut-offs not positive: {list}.": "Teores de corte não positivos: {list}.",
+  "Held-back score failed: {message}.": "A pontuação nos furos reservados falhou: {message}.",
+  "No held-back score: those holes lack the unit or other rock.": "Sem pontuação nos furos reservados: falta neles a unidade ou outra rocha."
 }

@@ -7788,7 +7788,7 @@
   "{n} DC/IP line(s)": "{n} ligne(s) DC/IP",
   "{saved} pick(s) from the Core orientation calculator were kept in these holes.": "{saved} mesure(s) du Calculateur d'orientation de carotte ont été conservées dans ces sondages.",
   "assay rows": "lignes d'analyses",
-  "On the points it trained on: {a}% of those in the unit come out inside it, {b}% of the others outside.": "Sur les points d'entraînement : {a} % de ceux dans l'unité restent dedans, {b} % des autres dehors.",
+  "On its training points: {a}% of unit points inside, {b}% of others outside.": "Sur les points d'entraînement : {a} % de ceux de l'unité dedans, {b} % des autres dehors.",
   "Sample densely near the unit": "Échantillonner densément près de l'unité",
   "(on by default: its runs are thin, median {m} m)": "(activé par défaut : ses passes sont minces, médiane {m} m)",
   "Trains again without every 4th hole and scores the model on those holes. About twice the time.": "S'entraîne à nouveau sans un sondage sur 4 et évalue le modèle sur ceux-ci. Environ deux fois plus long.",
@@ -15834,10 +15834,10 @@
   "{n} kriged grade(s) below their samples were set to the lowest.": "{n} teneur(s) krigée(s) sous leurs échantillons ramenée(s) à la plus basse.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "C'est faible. Essayez une qualité supérieure, moins de sondages ou un code fusionné.",
   "No progress for {t}: this step can be long. Cancel stops it safely.": "Aucune progression depuis {t} : cette étape peut être longue. Annuler l'arrête sans risque.",
-  "On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.": "Sur {k} de {n} sondages mis de côté : {a} % des points de l'unité restent dedans, {b} % des autres dehors.",
+  "On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.": "Sur {k} de {n} sondages mis de côté : {a} % des points de l'unité dedans, {b} % des autres dehors.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "Pas de score sur les sondages réservés : il faut 4 sondages avec l'unité et un module à jour.",
   "It reaches {a} of {n} logged intercepts; misses listed below.": "Il atteint {a} des {n} intersections décrites ; les manquées sont listées dessous.",
-  "Unseen holes usually score lower: tick the held-back score to measure it.": "Les sondages non vus obtiennent souvent moins : cochez le score sur réservés pour le mesurer.",
+  "Unseen holes usually score lower: tick the held-back score.": "Les sondages non vus obtiennent souvent moins : cochez le score sur réservés.",
   "{n} blocks over {range} m from any sample left out.": "{n} blocs à plus de {range} m de tout échantillon écartés.",
   "Under half are inside: check the cut-off.": "Moins de la moitié est dedans : vérifiez la teneur de coupure.",
   "{n} negative lab codes read as unassayed.": "{n} codes de laboratoire négatifs lus comme non analysés.",
@@ -16711,5 +16711,7 @@
   "No interval matches a collar: check the hole ids.": "Aucun intervalle ne correspond à un collet : vérifiez les identifiants des sondages.",
   "{n} intercept off its trace: untested.": "{n} intersection hors de sa trace : non testée.",
   "{n} intercepts off their traces: untested.": "{n} intersections hors de leurs traces : non testées.",
-  "Cut-offs not positive: {list}.": "Teneurs de coupure non positives : {list}."
+  "Cut-offs not positive: {list}.": "Teneurs de coupure non positives : {list}.",
+  "Held-back score failed: {message}.": "Le score sur les sondages réservés a échoué : {message}.",
+  "No held-back score: those holes lack the unit or other rock.": "Pas de score sur les sondages réservés : il leur manque l'unité ou une autre roche."
 }
