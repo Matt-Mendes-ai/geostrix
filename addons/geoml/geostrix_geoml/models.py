@@ -255,6 +255,22 @@ def _only_holes(p, keep):
     return q
 
 
+def _held_out_split(p):
+    """TASKS.csv #5059 — the holes the check may leave out: those with a collar and a log after the left-out codes, split by whether they cut
+    the unit. Every collar was counted before, so unlogged holes were picked, never scored, and still counted as held out."""
+    target = set(map(str, p["target_values"]))
+    exclude = set(map(str, p.get("exclude_values") or []))
+    collared = {str(c["hole_id"]) for c in p["collars"]}
+    logged = {}
+    for r in p["intervals"]:
+        h, v = str(r["hole_id"]), str(r["value"])
+        if h in collared and v not in exclude:
+            logged[h] = logged.get(h, False) or v in target
+    with_unit = sorted(h for h, cut in logged.items() if cut)
+    without = sorted(h for h, cut in logged.items() if not cut)
+    return with_unit, without, set(with_unit[3::4]) | set(without[3::4])
+
+
 def _held_out_check(geoml, p, progress, lo, hi):
     """TASKS.csv #1312 — the model against holes it never saw. The fit on the training points flatters: Treaty Creek PS_POR read 66 % there
     and 24 % on unseen holes. Every 4th hole, taken separately among holes with and without the unit, is left out; the same settings train
@@ -262,9 +278,7 @@ def _held_out_check(geoml, p, progress, lo, hi):
     must never cost the result."""
     try:
         target = set(map(str, p["target_values"]))
-        with_unit = sorted({str(r["hole_id"]) for r in p["intervals"] if str(r["value"]) in target})
-        without = sorted({str(c["hole_id"]) for c in p["collars"]} - set(with_unit))
-        held = set(with_unit[3::4]) | set(without[3::4])
+        with_unit, without, held = _held_out_split(p)  # #5059
         if len(with_unit) < 4 or not held:
             return None
         trained = _domain_train(geoml, _only_holes(p, lambda h: h not in held), _holes(geoml, _only_holes(p, lambda h: h not in held)),
@@ -280,7 +294,9 @@ def _held_out_check(geoml, p, progress, lo, hi):
         holes.add_intervals("lito", holes.merge_domains(("lito", "UNIT")))
         d = holes.as_classification_input(("lito", "UNIT"), length=2.5)
         fit = _fit_check(geoml, trained["model"], d)
-        return {**fit, "holes_left_out": len(held), "holes": len(held) + len(_only_holes(p, lambda h: h not in held)["collars"])} if fit else None
+        # #5059 — picked and scored apart (a picked hole with no interval left reaches no score); holes: the eligible logged holes
+        scored = set(iv["hole_id"]) & held
+        return {**fit, "holes_left_out": len(held), "holes_scored": len(scored), "holes": len(with_unit) + len(without)} if fit else None
     except Exception:  # noqa: BLE001
         return None
 

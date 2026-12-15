@@ -50,6 +50,10 @@ jobs:
       - name: Cancel race test
         working-directory: addons/geoml
         run: python tests/test_cancel_race.py
+      # TASKS.csv #5059 — the held-out check picks and counts only logged holes (stand-ins for geoML, a second)
+      - name: Held-out check test
+        working-directory: addons/geoml
+        run: python tests/test_held_out.py
       - name: PyInstaller with a bootloader compiled here (as the main engine, #456)
         env:
           PYINSTALLER_COMPILE_BOOTLOADER: "1"
