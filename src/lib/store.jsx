@@ -26,7 +26,7 @@ import { changeElementBasis, rebaseRows, rebaseThresholds } from "./oxideBasisCh
 import { withImportLeftOut } from "./importLeftOut.js"; // TASKS.csv #2493
 import { cappedNotice, capRemovedMapLayers, vertexCount, BIG_VERTICES } from "./undoMapLayerCap.js"; // TASKS.csv #2806; vertexCount / BIG_VERTICES: #2814
 import { capUndoTables, tableCapNotice } from "./undoTableCap.js"; // TASKS.csv #2894
-import { pageAfterUndo, creditIntoSteps, isQuietRefresh } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
+import { pageAfterUndo, creditIntoSteps, isQuietRefresh, carryStepMeta } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
 import { forgetEstimates, moveEstimates } from "./estimateMemory.js"; // TASKS.csv #4659
 const planKeptModule = () => import("./planKept.js"); // TASKS.csv #4670 — the Maps plan's set-up by project key; on demand, not in the startup bundle
 import { createProjectJobs, newProjectKey, syncTabKeys } from "./projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into its own project
@@ -1883,7 +1883,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #2806 — a big map layer dropped from the older undo steps is said once (the window's message line, as Undo's own)
   const sayUndoCap = (names) => { const message = cappedNotice(names); if (message) try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: true, message } })); } catch { /* no window */ } };
   // TASKS.csv #2894 — big removed custom layers and replaced assay tables, as #2806 does for map layers (lib/undoTableCap.js)
-  const capTables = (held) => { const r = capUndoTables(undoPast.current, held); if (r.steps !== undoPast.current) { undoPast.current = r.steps; const message = tableCapNotice(r); if (message) try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: true, message } })); } catch { /* no window */ } } };
+  const capTables = (held) => { const r = capUndoTables(undoPast.current, held); if (r.steps !== undoPast.current) { carryStepMeta(undoPast.current, r.steps, [undoPageOf.current, undoStepLabels.current]); /* #5184 */ undoPast.current = r.steps; const message = tableCapNotice(r); if (message) try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: true, message } })); } catch { /* no window */ } } };
   const undoFuture = useRef([]);
   const undoIntent = useRef(null); // TASKS.csv #3110 — { next, token }: the change setAssaysWithInverse is about to make
   const undoBeforeBurst = useRef(null); // snapshot from the moment the CURRENT quiet-period burst started
@@ -1943,7 +1943,7 @@ export function StoreProvider({ children }) {
     undoFuture.current = [];
     // TASKS.csv #2806 — at most KEEP_REMOVED big map layers no longer in the project stay in the history (lib/undoMapLayerCap.js)
     const capped = capRemovedMapLayers(undoPast.current, [undoPrevSnapshot.current?.mapLayers]);
-    if (capped.dropped) { undoPast.current = capped.steps; sayUndoCap(capped.names); }
+    if (capped.dropped) { carryStepMeta(undoPast.current, capped.steps, [undoPageOf.current, undoStepLabels.current]); /* #5184 */ undoPast.current = capped.steps; sayUndoCap(capped.names); }
     capTables([undoPrevSnapshot.current]); // #2894
     releaseRemovedLayers(); // #2824 — a big layer the cap dropped (or the oldest step took) and the project no longer has is let go
     setUndoCount(undoPast.current.length);
@@ -2015,7 +2015,7 @@ export function StoreProvider({ children }) {
     if (undoBeforeBurst.current) {
       undoPast.current.push(undoBeforeBurst.current); undoPastAt.current.push(undoBurstAt.current); undoBeforeBurst.current = null;
       const capped = capRemovedMapLayers(undoPast.current, [undoSnapshotRef.current()?.mapLayers, ...undoFuture.current.map((s) => s?.mapLayers)]); // #2806
-      if (capped.dropped) { undoPast.current = capped.steps; sayUndoCap(capped.names); }
+      if (capped.dropped) { carryStepMeta(undoPast.current, capped.steps, [undoPageOf.current, undoStepLabels.current]); /* #5184 */ undoPast.current = capped.steps; sayUndoCap(capped.names); }
       capTables([undoSnapshotRef.current(), ...undoFuture.current]); // #2894
       releaseRemovedLayers(); // #2824
     }
