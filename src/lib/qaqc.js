@@ -100,6 +100,10 @@ export const labAssays = (assays) => {
   if (!r) labCache.set(assays, (r = assays.filter((a) => !isPxrfRow(a))));
   return r;
 };
+// TASKS.csv #5109 — how many rows the plot's data source choice (lab / pXRF) leaves out. A row excluded in QAQC > Totals is not one of
+// them, and surface samples have no such split.
+export const sourceLeftOut = (assays, shown, plotSource, surface) =>
+  surface || plotSource === "both" ? 0 : assays.filter((a) => a.excluded !== "total").length - shown.length;
 export function excludeQAQC(assays, patterns = DEFAULT_QAQC_PATTERNS) {
   const cache = patterns === DEFAULT_QAQC_PATTERNS ? regularCache : null;
   const v = qcNameVersion(); // #4115 — a list cached before the name rule was switched is not the answer now
