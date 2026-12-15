@@ -117,7 +117,7 @@ export function* planBuild(ctx, rl, half, { holesOnly = false } = {}) {
   const voxelSlices = [];
   (ctx.voxelModels || []).forEach((model) => {
     if (!model.cells?.length || model.visible === false) return;
-    const rects = voxelPlanRects(model.cells.filter((c) => ctx.voxelCellShown(model, c)), rl).map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, color: ctx.colorForVoxelValue(model, r.value) }));
+    const rects = voxelPlanRects(model.cells, rl).filter((r) => ctx.voxelCellShown(model, r.cell)).map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, color: ctx.colorForVoxelValue(model, r.value) }));
     if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects });
   });
   yield 0.95;

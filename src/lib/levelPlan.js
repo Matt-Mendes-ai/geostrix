@@ -83,12 +83,30 @@ export function tracePolylines(trace, runs) {
 }
 
 // block-model cells cut by the RL: { x0, y0, x1, y1, value, cell }
+// TASKS.csv #5041 — on a face two levels share the upper block alone is cut (bottom in, top out); a top face with no block above it (the
+// model's top, a step) keeps its block. Pass every block and filter the result by what is shown.
 export function voxelPlanRects(cells, rl) {
-  const out = [];
+  const E = 1e-6, out = [], tops = [];
   for (const c of cells || []) {
     const dz = c.dz || 0;
-    if (rl < c.z - dz / 2 || rl > c.z + dz / 2) continue;
-    out.push({ x0: c.x - (c.dx || 0) / 2, y0: c.y - (c.dy || 0) / 2, x1: c.x + (c.dx || 0) / 2, y1: c.y + (c.dy || 0) / 2, value: c.value, cell: c });
+    if (rl < c.z - dz / 2 - E || rl > c.z + dz / 2 + E) continue;
+    (dz > 0 && rl > c.z + dz / 2 - E ? tops : out).push({ x0: c.x - (c.dx || 0) / 2, y0: c.y - (c.dy || 0) / 2, x1: c.x + (c.dx || 0) / 2, y1: c.y + (c.dy || 0) / 2, value: c.value, cell: c });
+  }
+  if (!out.length) return tops;
+  // the blocks through the RL, by buckets of the largest side: is a top-face block's footprint already filled from above?
+  let side = 1e-3;
+  for (const r of out) side = Math.max(side, r.x1 - r.x0, r.y1 - r.y0);
+  const buckets = new Map(), span = (lo, hi) => [Math.floor(lo / side), Math.floor((hi - E) / side)];
+  for (const r of out) {
+    const [i0, i1] = span(r.x0, r.x1), [j0, j1] = span(r.y0, r.y1);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = `${i},${j}`; (buckets.get(k) || buckets.set(k, []).get(k)).push(r); }
+  }
+  for (const t of tops) {
+    const [i0, i1] = span(t.x0, t.x1), [j0, j1] = span(t.y0, t.y1), near = new Set();
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const r of buckets.get(`${i},${j}`) || []) near.add(r);
+    let filled = 0;
+    for (const r of near) filled += Math.max(0, Math.min(r.x1, t.x1) - Math.max(r.x0, t.x0)) * Math.max(0, Math.min(r.y1, t.y1) - Math.max(r.y0, t.y0));
+    if (filled < (t.x1 - t.x0) * (t.y1 - t.y0) * (1 - E)) out.push(t);
   }
   return out;
 }
