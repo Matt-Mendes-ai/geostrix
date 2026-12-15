@@ -12,7 +12,7 @@ const s = readFileSync(new URL("../src/components/StereonetModal.jsx", import.me
 test("rose controls and drawing", () => {
   const i = s.indexOf('aria-label={tr("Measurement source")}'), j = s.indexOf('{view === "stereonet" && (\n              <label style={rowLabel}>{tr("Projection")}');
   assert.ok(i > 0 && j > i, "Source before, outside the stereonet-only Projection");
-  assert.ok(s.includes("roseMinDip > 0 ? filtered.filter((p) => Number(p.dip) >= roseMinDip) : filtered"));
+  assert.ok(s.includes("roseDiagramBins(cut ? cut.rows : filtered,") && s.includes("roseCut(filtered, roseMinDip, terzaghi)")); // the cut-off as one set: #5009
   assert.ok(s.includes("x={pt(15, R * f).x + 3} y={pt(15, R * f).y - 2}"), "ring labels on the 15° radial");
   assert.ok(s.includes('{view !== "rose" && (keyList.length > 1 || both) && ('));
 });

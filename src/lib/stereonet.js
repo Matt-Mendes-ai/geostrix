@@ -586,3 +586,12 @@ export function fabricShape(s1, s2, s3, n) {
   if (s1 < 0.45) return { shape: "weak", K, C };
   return { shape: "moderate", K, C };
 }
+
+// TASKS.csv #5009 (audit 33) — the rose's 'Dips of at least' cut-off as one set: its readings, how many plot, their statistics and fabric. The
+// saved rose's caption took the counts, mean and weighting of every reading while the petals drew only these. null with no cut-off.
+export function roseCut(picks, minDip, terzaghi) {
+  if (!(minDip > 0)) return null;
+  const rows = (picks || []).filter((p) => Number(p.dip) >= minDip);
+  const stats = fisherStats(rows, { terzaghi });
+  return { rows, plotted: rows.filter(hasAttitude).length, stats, fabric: stats ? fabricShape(stats.s1, stats.s2, stats.s3, stats.n) : null };
+}

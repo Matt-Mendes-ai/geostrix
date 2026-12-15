@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "./icons.js";
 import { findOriQualityLayer, oriQualityIndex, filterByQuality, qualityLevels, qualityNote } from "../lib/oriQuality.js"; // TASKS.csv #1545
-import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape, withNumericAttitude } from "../lib/stereonet.js"; // withNumericAttitude: #5014
+import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape, withNumericAttitude, roseCut } from "../lib/stereonet.js"; // withNumericAttitude: #5014; roseCut: #5009
 import { netZoom } from "../lib/stereonetZoom.js"; // TASKS.csv #2971
 import { colorForStructure, PALETTES } from "../lib/layers.js";
 import { typeKeyOf, typeEntries } from "../lib/stereonetTypes.js"; // TASKS.csv #1440
@@ -145,10 +145,12 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     [filtered, projection, showContours, view, terzaghi]
   );
 
-  // TASKS.csv #278 — rose bins, only computed while that view is showing.
+  // TASKS.csv #278 — rose bins, only computed while that view is showing. #5009 — a dip cut-off is one set (cut) for the petals and the saved
+  // figure's counts, mean and weighting
+  const cut = useMemo(() => (view === "rose" ? roseCut(filtered, roseMinDip, terzaghi) : null), [view, filtered, roseMinDip, terzaghi]);
   const rose = useMemo(
-    () => (view === "rose" ? roseDiagramBins(roseMinDip > 0 ? filtered.filter((p) => Number(p.dip) >= roseMinDip) : filtered, { binSizeDeg: roseBin, mode: roseMode, terzaghi }) : null),
-    [filtered, view, roseBin, roseMode, terzaghi, roseMinDip]
+    () => (view === "rose" ? roseDiagramBins(cut ? cut.rows : filtered, { binSizeDeg: roseBin, mode: roseMode, terzaghi }) : null),
+    [filtered, cut, view, roseBin, roseMode, terzaghi]
   );
   // TASKS.csv #4782 — horizontal planes are in neither rose (a 'Dips of at least' filter has its own count, #2270)
   const roseFlat = view === "rose" && !(roseMinDip > 0) ? filtered.filter((p) => p.dip === 0 && Number.isFinite(p.azimuth)).length : 0;
@@ -178,8 +180,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     const svgEl = svgRef.current;
     if (!svgEl) return;
     // TASKS.csv #1068 — the caption and keys the dialog shows beside the net, drawn under it in the file
-    const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted, filtered: filtered.length, total: picks.length, source, typeFilter,
-      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats, shape: fabric?.shape, showMean, roseN: rose?.n, roseFlat, 
+    const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted: cut ? cut.plotted : plotted, filtered: cut ? cut.rows.length : filtered.length, total: picks.length, source, typeFilter,
+      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats: cut ? cut.stats : stats, shape: (cut ? cut.fabric : fabric)?.shape, showMean, roseN: rose?.n, roseFlat, 
       contour: showContours && view === "stereonet" ? contour : null, contourLevels: CONTOUR_LEVELS, contourColors: CONTOUR_COLORS,
       types: (typeFilter === "all" ? types : [typeFilter]).map((t) => ({ label: labelOf.get(t) ?? t, color: colorForStructure(labelOf.get(t) ?? t) })), date: new Date().toISOString().slice(0, 10) });
     const content = exportSvgMarkup(svgEl, { furniture }).markup;
