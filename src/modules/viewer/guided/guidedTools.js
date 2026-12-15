@@ -14,7 +14,7 @@ import { codedRuns, collarCover } from "../../../lib/modellingCodes.js"; // TASK
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
-import { gradeRunRows } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068
+import { gradeRunScope } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
@@ -319,9 +319,9 @@ function traceOf(ctx, c) {
   if (!m.has(c.hole_id)) { let t = null; try { t = desurveyHole(c, m.by.get(c.hole_id) || []); } catch { t = null; } m.set(c.hole_id, t?.length ? t : null); }
   return m.get(c.hole_id);
 }
-function gradeSamples(ctx, sym, placed = false) {
-  const at = new Map(ctx.collars.map((c) => [c.hole_id, c])), out = [];
-  for (const a of gradeRunRows(ctx.assays, ctx.gradePrep)) { // #5068 — the rows the run reads (no pXRF, inserts or excluded totals)
+function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep)) {
+  const at = new Map(scope.collars.map((c) => [c.hole_id, c])), out = [];
+  for (const a of scope.assays) { // #5068 — the rows the run reads (no pXRF, inserts or excluded totals); #5069 — of the holes it reads
     const v = Number(a?.values?.[sym]), c = at.get(a?.hole_id);
     if (!Number.isFinite(v) || !c) continue;
     const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null, p = t ? pointOnTrace(t, mid) : null;
@@ -360,10 +360,11 @@ export const GRADE = {
   choices: (ctx) => ctx.assayElements.map((e) => e.symbol),
   check: (ctx, value) => (value ? null : tr("Choose a metal first.")),
   auto(ctx, sym) {
-    const samples = gradeSamples(ctx, sym, true), unit = elementUnit(ctx, sym);
-    const gs = autoGradeShell({ collars: ctx.collars, samples, unit, tight: tightShell() });
+    const scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep); // #5069 — the checked holes only, when the run reads only them
+    const samples = gradeSamples(ctx, sym, true, scope), unit = elementUnit(ctx, sym);
+    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell() });
     if (!gs.ok) return gs;
-    const bm = autoBlockModel({ collars: ctx.collars, samples, hasDensity: ctx.hasDensity });
+    const bm = autoBlockModel({ collars: scope.collars, samples, hasDensity: ctx.hasDensity });
     if (!bm.ok) return bm;
     // TASKS.csv #3922 (Matt: settings read from the data, done right) — the cells about half the drill spacing, the search about three spacings, the
     // grid only round the grades, counted under the block budget (lib/auto/autoGradeShell.js); GeoStrix's standard 50 m / 200 m (#3921) only when
@@ -382,7 +383,7 @@ export const GRADE = {
     const saved = getUnsampledChoice("gradeShell", sym);
     if (saved?.mode === "unknown") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).") });
     else if (saved?.mode === "barren" && saved.value != null && saved.value !== "") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).", { v: saved.value, unit }) });
-    else if (saved?.mode !== "log") { const d = barrenDefault(ctx.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
+    else if (saved?.mode !== "log") { const d = barrenDefault(scope.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
     // the grade shell's own settings, in the order api.numeric lists them: metal, cut-off, cell across, cell height, search radius, holes
     return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, "", gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
   },
