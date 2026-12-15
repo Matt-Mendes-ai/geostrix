@@ -2582,10 +2582,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         });
         // TASKS.csv #1575 (review #1497, Lawyers) — a well-defined core attitude more than 30° from the midpoint plane wins: the
         // walls are rebuilt on it and the notice says so (Vn1a: 81° / 228° from 109 measurements against a 1.7° / 255.5° midplane)
-        const { coreAttitudeWins } = await import("../../lib/veinOrientations.js");
+        const { coreAttitudeWins, coreOverrideSource } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
         const fitted0 = model.plane ? { dip: model.plane.dip, dipDir: model.plane.dipDir } : null;
         const coreWins = !typed && model.plane?.attitudeSource === "fitted to intercept midpoints" ? coreAttitudeWins(fitted0, logged) : null;
-        if (coreWins) model = buildVeinModel(used, { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0, dip: coreWins.dip, dipDir: coreWins.dipDir });
+        if (coreWins) model = buildVeinModel(used, { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0) });
 
         const toScene = (p) => apiToScene([p.x - o.x, p.y - o.y, p.z - o.z]);
         const makeMesh = (part, color, opacity) => {
@@ -2624,6 +2624,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           tool: "vein/dyke (midplane + thickness field)", target: veinValue,
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
+          ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied
           rmsOffReferencePlaneM: pl.rmsOffPlane, planarityRatio: pl.planarity,
           intercepts: model.intercepts.length,
           trueThicknessMinM: th.trueMin, trueThicknessMaxM: th.trueMax, trueThicknessMeanM: th.trueMean,
