@@ -23,7 +23,7 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
     : say("The project has no logs: a surface is modelled from the contacts between logged units. Import a lithology log first."));
   else if (holes < 3) problems.push(holes === 1 ? say("Contacts in only one hole: a surface needs contacts in three or more holes.") : say("Contacts in only {n} holes: a surface needs contacts in three or more holes.", { n: holes }));
   // the spacing of the drill sites that cut the contacts (the collars when given, else the contacts' own positions)
-  const { spacing } = siteSpacing(collars.length ? (survey?.length ? depthSites(collars, survey) : collars) : pts); // #4037: a fan from a pad is not 3 m between holes
+  const { spacing } = siteSpacing(collars.length ? depthSites(collars, survey || []) : pts); // #4037: a fan from a pad is not 3 m between holes; #5084: from the collar angles too, with no survey rows
   if (!problems.length && !spacing) problems.push(say("The holes are too few or too close together to measure their spacing, so the size of the model cannot be read from them."));
   if (problems.length) return autoResult(null, [], notes, problems);
 
@@ -60,7 +60,7 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
   else if (gap && cellsM[2] > gap / 3) notes.push(say("The units are thin for the engine's finest grid: some are under three cells thick. Model a smaller area for more detail."));
   if (!capped && best.across > target * 1.5) notes.push(say("The area is large for the engine's finest grid: the cells are {x} m across, coarser than the drilling. Model a smaller area for more detail.", { x: metres(best.across) }));
   if (holes < 6) notes.push(say("Contacts in only {n} holes: between them the surface is a broad guess. Check it on a section.", { n: holes }));
-  return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM, spacingM: spacing, atHalfDepth: !!(collars.length && survey?.length) /* #4206 */ }, reasons, notes, problems);
+  return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM, spacingM: spacing, atHalfDepth: collars.some((c) => Number(c?.length) > 0) /* #4206; #5084: a hole with a length is placed at half of it, survey rows or not */ }, reasons, notes, problems);
 }
 
 // TASKS.csv #4206 (Kendal review) — the guided card's 'What I chose and why' read the box and cells planned here (the contacts plus 186 m across, 86.2 m cells), but
