@@ -71,16 +71,28 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
 }
 
 // the closing side checked against the unit's own logged intercepts: the check points ([[x, y, z]], along them, from geomlIntercepts.interceptCheckPoints) that
-// fall inside the closed body, and the intercepts (spans: { start, count }) with a point inside. -> { points, inside, spans, reached } or null when there is no closed body
+// fall inside the closed body, and the intercepts (spans: { start, count }) with a point inside. -> { points (tested), inside, spans (tested), untested, reached } or null when there is no closed body
 export function interceptsInsideBodies(positions, indices, points, spans, { maxPoints = 3000 } = {}) {
   if (!positions?.length || !indices?.length || !points?.length || !spans?.length || !isMeshClosed(positions, indices).closed) return null;
+  // TASKS.csv #5050 — every intercept gets at least one tested point (its middle one) and the rest of the budget is shared by length: a stride over
+  // the points skipped whole intercepts, which then counted as outside (a body holding all 3,001 one-point intercepts reported 1,501 reached)
   const q = buildMeshQuery(positions, indices);
-  const step = Math.max(1, Math.ceil(points.length / maxPoints)), ins = new Uint8Array(points.length);
-  let n = 0, inside = 0;
-  for (let i = 0; i < points.length; i += step) { ins[i] = isPointInsideMesh(q, { x: points[i][0], y: points[i][1], z: points[i][2] }) ? 1 : 0; n++; inside += ins[i]; }
-  let reached = 0;
-  for (const s of spans) { let any = false; for (let i = s.start; i < s.start + s.count && !any; i++) if (ins[i]) any = true; if (any) reached++; }
-  return { points: n, inside, spans: spans.length, reached, pointShare: n ? inside / n : 0 };
+  const total = spans.reduce((a, s) => a + Math.max(0, s.count || 0), 0) || 1;
+  let n = 0, inside = 0, reached = 0, tested = 0;
+  for (const s of spans) {
+    const count = Math.max(0, s.count || 0);
+    const k = Math.min(count, Math.max(1, Math.floor((count * maxPoints) / total)));
+    let any = false, seen = 0;
+    for (let j = 0; j < k; j++) {
+      const p = points[s.start + Math.floor(((j + 0.5) * count) / k)];
+      if (!p) continue;
+      seen++; n++;
+      if (isPointInsideMesh(q, { x: p[0], y: p[1], z: p[2] })) { inside++; any = true; }
+    }
+    if (seen) tested++;
+    if (any) reached++;
+  }
+  return { points: n, inside, spans: tested, untested: spans.length - tested, reached, pointShare: n ? inside / n : 0 };
 }
 
 // 'bodies' | 'layers' for a unit, from how its logged intercepts sit and from nothing else (never the deposit type): a LAYER is a unit that most holes cut once, as
