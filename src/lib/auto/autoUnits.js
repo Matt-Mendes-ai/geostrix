@@ -89,13 +89,17 @@ export function suggestCover(rows, describe = () => "", holes = runsByHole(rows)
   if (!holes.size) return null;
   const starts = new Map();
   for (const runs of holes.values()) { const u = runs[0].unit; starts.set(u, (starts.get(u) || 0) + 1); }
-  let best = null;
+  let best = null, tied = [];
   for (const [unit, n] of starts) {
     const share = n / holes.size, words = COVER_WORDS.test(`${unit} ${describe(unit) || ""}`);
     const score = share + (words ? 0.5 : 0);
-    if ((share >= 0.5 || (words && share >= 0.2)) && (!best || score > best.score)) best = { unit, share, words, score };
+    if (!(share >= 0.5 || (words && share >= 0.2))) continue;
+    if (!best || score > best.score + 1e-9) { best = { unit, share, words, score }; tied = [unit]; } else if (Math.abs(score - best.score) <= 1e-9) tied.push(unit);
   }
   if (!best) return null;
+  // TASKS.csv #5087 (audit 37) — candidates with the same support: the first in row order won (reversed rows, another cover). None is picked; tied: the
+  // candidates, by name (the Cover card words it)
+  if (tied.length > 1) return { unit: null, tied: tied.sort(), reason: null };
   const p = fmtNum(100 * best.share, { maximumFractionDigits: 0 });
   return { unit: best.unit, reason: best.words
     ? tr("{unit} starts {p} % of the holes and its name or description reads like cover or weathering.", { unit: best.unit, p })

@@ -16693,5 +16693,6 @@
   "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
   "The core measurements disagree.": "قياسات اللب غير متوافقة.",
   " {n} not converted: {rows}.": " {n} لم تُحوَّل: {rows}.",
-  "No hole cuts both {a} and {b}: their order is not known.": "لا يقطع أي ثقب حفر {a} و{b} معًا: ترتيبهما غير معروف."
+  "No hole cuts both {a} and {b}: their order is not known.": "لا يقطع أي ثقب حفر {a} و{b} معًا: ترتيبهما غير معروف.",
+  "{list} tie: choose the one logged as cover.": "{list} متعادلة: اختر الرمز المسجل كغطاء."
 }

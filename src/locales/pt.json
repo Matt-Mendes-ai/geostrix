@@ -16693,5 +16693,6 @@
   "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}.",
   "The core measurements disagree.": "As medições do testemunho não concordam.",
   " {n} not converted: {rows}.": " {n} não convertidas: {rows}.",
-  "No hole cuts both {a} and {b}: their order is not known.": "Nenhum furo corta {a} e {b} ao mesmo tempo: a ordem entre eles não é conhecida."
+  "No hole cuts both {a} and {b}: their order is not known.": "Nenhum furo corta {a} e {b} ao mesmo tempo: a ordem entre eles não é conhecida.",
+  "{list} tie: choose the one logged as cover.": "{list} empatam: escolha o que foi descrito como cobertura."
 }

@@ -129,6 +129,7 @@ export const COVER = {
   feed: noLogs,
   suggest(ctx) {
     const c = suggestCover(ctx.rows, ctx.describe);
+    if (c?.tied) return { value: "", reason: tr("{list} tie: choose the one logged as cover.", { list: c.tied.join(", ") }) }; // #5087 — none picked
     return c ? { value: c.unit, reason: c.reason } : { value: "", reason: tr("No code starts most of the holes: choose the one logged as cover.") };
   },
   choices: unitsByHoles,

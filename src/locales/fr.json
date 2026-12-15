@@ -16693,5 +16693,6 @@
   "Repeated names numbered: {v}.": "Noms répétés numérotés : {v}.",
   "The core measurements disagree.": "Les mesures sur carotte ne concordent pas.",
   " {n} not converted: {rows}.": " {n} non converties : {rows}.",
-  "No hole cuts both {a} and {b}: their order is not known.": "Aucun sondage ne recoupe à la fois {a} et {b} : leur ordre n'est pas connu."
+  "No hole cuts both {a} and {b}: their order is not known.": "Aucun sondage ne recoupe à la fois {a} et {b} : leur ordre n'est pas connu.",
+  "{list} tie: choose the one logged as cover.": "{list} sont à égalité : choisissez celui décrit comme couverture."
 }
