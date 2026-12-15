@@ -78,7 +78,8 @@ function assayTrack(rows, x, sy, sym, unit, elementUnits, bottom, range = null) 
   if (!vals.length) return captionText(x + (TRACK_W - 6) / 2, bottom + 14, tr("no {sym} assays", { sym }), TRACK_W - 8);
   const own = assayTrackRange(rows, sym, unit, elementUnits);
   const ticks = rows.filter((r) => isBelowDetection(r, sym) && valueIn(r, sym, unit, elementUnits) != null).map((r) => `<rect x="${x + 2}" y="${sy(r.from)}" width="3" height="${Math.max(0.5, sy(r.to) - sy(r.from))}" fill="none" stroke="#8a95a3" stroke-width="0.6"><title>${r.from}-${r.to} m: ${esc(tr("below detection"))}</title></rect>`).join("");
-  if (!own && !range) return ticks + captionText(x + (TRACK_W - 6) / 2, bottom + 14, tr("all below detection"), TRACK_W - 8);
+  // TASKS.csv #5106 — a measured 0 is not a result below detection
+  if (!own && !range) return ticks + captionText(x + (TRACK_W - 6) / 2, bottom + 14, rows.every((r) => valueIn(r, sym, unit, elementUnits) == null || isBelowDetection(r, sym)) ? tr("all below detection") : tr("no values above zero"), TRACK_W - 8);
   const { lo, hi } = range || own;
   // TASKS.csv #3024 (review #2876, WA iron) — Fe in per cent (14-59) was drawn on a log axis with only 'log 14-58.9' under it: 55 % could not
   // be read off a bar. Values spanning under two decades take a linear axis from 0 with labelled ticks (0 / 20 / 40 / 60); wider, log as before

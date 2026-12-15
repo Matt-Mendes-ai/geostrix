@@ -16703,5 +16703,6 @@
   "Not placed, codes unchanged: {n}.": "Sin ubicar, códigos sin cambios: {n}.",
   "Runs past the end of the hole: {n}.": "Tramos que pasan el fondo del sondaje: {n}.",
   "Over 500 pages: choose a smaller scale.": "Más de 500 páginas: elija una escala menor.",
-  "No collar elevation, not hung: {list}.": "Sin cota de boca, sin colgar: {list}."
+  "No collar elevation, not hung: {list}.": "Sin cota de boca, sin colgar: {list}.",
+  "no values above zero": "sin valores sobre cero"
 }
