@@ -56,6 +56,9 @@ export function electrodeLines(headers, rows, { lineCol = null, base = "line", t
   const groups = new Map();
   for (const r of rows || []) { const k = lineCol ? String(r[lineCol] ?? "") : ""; (groups.get(k) || groups.set(k, []).get(k)).push(r); }
   const out = [];
+  // #4974 — "Tx1Rx2" is called line 1 only while no other group is: else two receiver lines shared a name and one replaced the other
+  const short = (k) => String(k).replace(/^Tx(\S+)Rx\S+$/i, "$1"), shared = new Map();
+  for (const k of groups.keys()) shared.set(short(k), (shared.get(short(k)) || 0) + 1);
   for (const [key, list] of groups) {
     const E = list.map((r) => ({ A: pt(r, "A"), B: pt(r, "B"), M: pt(r, "M"), N: pt(r, "N"), r })).filter((e) => e.A && e.M);
     if (!E.length) continue;
@@ -93,7 +96,7 @@ export function electrodeLines(headers, rows, { lineCol = null, base = "line", t
     // the centre line: c + s u, with s counted from the mean; the along-line coordinate of the first electrode is s0
     const p0 = [ax.c[0] + s0 * ax.u[0], ax.c[1] + s0 * ax.u[1]], p1 = [ax.c[0] + s1 * ax.u[0], ax.c[1] + s1 * ax.u[1]];
     const span = s1 - s0, azimuth = ((Math.atan2(ax.u[0], ax.u[1]) * 180) / Math.PI + 360) % 360;
-    const name = key ? `${base} ${String(key).replace(/^Tx(\S+)Rx\S+$/i, "$1")}` : base;
+    const name = key ? `${base} ${shared.get(short(key)) > 1 ? key : short(key)}` : base;
     out.push({
       name, headers: ["A", "B", "M", "N", rhoCol, ...(ipCol ? [ipCol] : [])], rows: outRows,
       pts: local ? null : { s1: 0, x1: p0[0], y1: p0[1], s2: span, x2: p1[0], y2: p1[1] },
