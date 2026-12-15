@@ -82,8 +82,8 @@ export function parseDcipWhitespaceText(text) {
   }
   // TASKS.csv #1326 — a Geosoft IP file can hold Vp and I but no apparent resistivity: nothing could be imported from it
   // #1660 — the current's unit: mA when the header block says so ("I (in mA)") or the currents look like milliamps
-  const made = addRhoFromVpI(headers, rows, /\bI\b[^·]{0,20}\bmA\b/.test(meta));
-  if (made) return { headers: [...headers, "RHO"], rows, note: `${tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? "" : "" })} ${tr("This file has no apparent resistivity: it was computed from Vp (mV), I (A) and the electrode positions.")}` };
+  const made = addRhoFromVpI(headers, rows, meta);
+  if (made) return { headers: [...headers, "RHO"], rows, note: `${tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? "" : "" })} ${tr("This file has no apparent resistivity: it was computed from Vp (mV), I ({u}) and the electrode positions.", { u: made })}` };
   return { headers, rows, note: tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? tr(", {skipped} line(s) with a different column count skipped", { skipped }) : "" }) };
 }
 // Apparent resistivity = K x V / I, K = 2 pi / (1/AM - 1/BM - 1/AN + 1/BN), an electrode at infinity leaving its terms out. Vp in mV and I in A, as these files state them:
@@ -95,18 +95,21 @@ export function apparentResistivity(a, b, m, n, vpMv, iA) {
   if (!Number.isFinite(g) || g === 0) return null;
   return ((2 * Math.PI) / Math.abs(g)) * ((vpMv / 1000) / iA);
 }
-function addRhoFromVpI(headers, rows, saysMa = false) {
+function addRhoFromVpI(headers, rows, meta = "") {
   const g = guessDcipColumns(headers);
   const vp = headers.find((h) => norm(h) === "vp"), cur = headers.find((h) => norm(h) === "i" || norm(h) === "current");
   if (g.rho || !vp || !cur || !g.a || !g.m) return false;
-  // #1660 — transmitter currents are a few amps: a median above 20 is milliamps
+  // #1660 — transmitter currents are a few amps: a median above 20 is milliamps. #4967 — only when the file declares neither unit
   const cs = rows.map((r) => num(r[cur])).filter((x) => x > 0).sort((p, q) => p - q);
-  const toA = saysMa || (cs.length && cs[cs.length >> 1] > 20) ? 1 / 1000 : 1;
+  const saysMa = /\bI\b[^·]{0,20}\bmA\b/.test(meta);
+  const saysA = /\b(?:I|[Cc]urrent)\b\s*(?:[(\[]\s*(?:in\s+)?(?:A|[Aa]mps?|[Aa]mperes?)\s*[)\]]|(?:is\s+)?in\s+(?:A(?![A-Za-z])|[Aa]mps?\b|[Aa]mperes?\b))/.test(meta);
+  const unit = saysMa || (!saysA && cs.length && cs[cs.length >> 1] > 20) ? "mA" : "A";
+  const toA = unit === "mA" ? 1 / 1000 : 1;
   for (const r of rows) {
     const v = apparentResistivity(num(r[g.a]), g.b ? num(r[g.b]) : null, num(r[g.m]), g.n ? num(r[g.n]) : null, num(r[vp]), num(r[cur]) * toA);
     r.RHO = v == null ? "" : String(v);
   }
-  return true;
+  return unit;
 }
 // Two passes: the full header (units included: "M (mV/V)" -> m_mv_v, a chargeability) first, then the header
 // without a bracketed unit ("Rho_a (ohm.m)" -> rho_a). A header is used for one field only.
@@ -130,6 +133,9 @@ export function guessDcipColumns(headers) {
 
 const num = (v) => { if (v == null || String(v).trim() === "" || /^(\*|na|nan|null|inf)$/i.test(String(v).trim())) return null; const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 
+// #4969 — a cell that is neither a number nor "no electrode" is damage, not a pole
+const unreadable = (v) => v != null && String(v).trim() !== "" && num(v) == null && !/^(\*|na|nan|null|-?inf(inity)?)$/i.test(String(v).trim());
+
 // rows: objects keyed by header. Returns { readings: [[a, b|null, m, n|null]], rho, ip|null, skipped, spacing, span, array }.
 // TASKS.csv #2704 — ip holds null where a reading has a resistivity but no chargeability ('*'); ipRequest() turns that into the
 // sidecar's chargeability + ipUse
@@ -144,6 +150,7 @@ export function parseDcipRows(rows, mapping) {
   const useIp = !!mapping.ip, useErr = !!mapping.err; // err: #683 — null where a reading has none
   for (const r of rows) {
     let a = num(r[mapping.a]), b = mapping.b ? num(r[mapping.b]) : null, m = num(r[mapping.m]), n = mapping.n ? num(r[mapping.n]) : null;
+    if ([mapping.a, mapping.b, mapping.m, mapping.n].some((k) => k && unreadable(r[k]))) { skipped++; continue; }
     // #600 — a pole written in the FIRST column ('*' in T1X, the electrode in T2X) is the same pole array
     if (a == null && b != null) { a = b; b = null; }
     if (m == null && n != null) { m = n; n = null; }
@@ -159,7 +166,9 @@ export function parseDcipRows(rows, mapping) {
   for (let i = 1; i < pos.length; i++) { const d = pos[i] - pos[i - 1]; if (d > 1e-6 && d < spacing) spacing = d; }
   const poleB = readings.some((r) => r[1] == null), poleN = readings.some((r) => r[3] == null);
   const array = poleB && poleN ? "pole-pole" : poleB ? "pole-dipole" : poleN ? "dipole-pole" : "dipole-dipole (or any 4-electrode array)";
-  return { readings, rho, ip: useIp ? ip : null, ipKind: useIp ? ipKindOfColumn(mapping.ip) : null /* #4059 */, err: useErr ? err : null, skipped, noIp, spacing: Number.isFinite(spacing) ? spacing : null, span: pos.length ? [pos[0], pos[pos.length - 1]] : null, array };
+  // #4980 — an IP column with nothing in it is no IP
+  const anyIp = ip.some((v) => v != null);
+  return { readings, rho, ip: anyIp ? ip : null, ipKind: anyIp ? ipKindOfColumn(mapping.ip) : null /* #4059 */, err: useErr ? err : null, skipped, noIp: anyIp ? noIp : 0, spacing: Number.isFinite(spacing) ? spacing : null, span: pos.length ? [pos[0], pos[pos.length - 1]] : null, array };
 }
 
 // TASKS.csv #602 — `scale` = ground metres per file metre (the chaining scale fitted from the stations, e.g.
@@ -186,7 +195,9 @@ export function lineFromTwoPoints({ s1, x1, y1, s2, x2, y2 }) {
   if (!(d > 0)) return null;
   const sign = b > a ? 1 : -1, u = [sign * (bx - ax) / d, sign * (by - ay) / d], k = d / Math.abs(b - a);
   const x0 = ax - u[0] * k * a, y0 = ay - u[1] * k * a;
-  return { x0, y0, x1: x0 + u[0] * k * b, y1: y0 + u[1] * k * b, scale: k };
+  // #4972 — the stored end must be at a positive chainage: at b <= 0 the line came out reversed, or collapsed on its start
+  const end = b > 0 ? b : Math.abs(b - a);
+  return { x0, y0, x1: x0 + u[0] * k * end, y1: y0 + u[1] * k * end, scale: k };
 }
 
 // Ground profile along the line from the terrain, from s0 to s1 (m along the line), for the mesh's air/ground
@@ -224,7 +235,8 @@ export function sectionCells(result, geom, field, thickness) {
   const out = [];
   for (let i = 0; i < vals.length; i++) {
     const [x, y] = geom.at(c.s[i]);
-    out.push({ x, y, z: c.z[i], dx: ax * c.ds[i] + ay * thickness, dy: ay * c.ds[i] + ax * thickness, dz: c.dz[i], value: vals[i], support: c.support[i] });
+    const along = c.ds[i] * geom.scale; // #4978 — the centres are scaled (at), so the widths along the line are too
+    out.push({ x, y, z: c.z[i], dx: ax * along + ay * thickness, dy: ay * along + ax * thickness, dz: c.dz[i], value: vals[i], support: c.support[i] });
   }
   return out;
 }

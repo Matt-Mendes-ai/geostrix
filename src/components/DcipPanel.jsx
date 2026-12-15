@@ -12,6 +12,7 @@ import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js
 import { dcipRevision, newDcipLineId } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
 import { guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
 import { parseRes2dinv } from "../lib/res2dinv.js"; // TASKS.csv #826
 import { isTqipdbPlot, isZongeGdd, flipPoleRows, flipPoleReadings } from "../lib/tqipdbPlot.js"; // TASKS.csv #4082 — which end the pole stood at, for a plot-point table; the raw Zonge dump
@@ -206,6 +207,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       // same rule now (kept unplaced, as the multi-file import keeps a line it cannot place); a line already in the project is left as it is
       const keptName = f.name.replace(/\.(csv|txt|dat|ipg|ipd|ip|avg|gdd)$/i, "");
       const newlyKept = !!(p?.readings.length && !(dcipLines || []).some((l) => l.name === keptName));
+      if (p) setLast((l) => (l?.name === keptName && !l.imported && !sameReadings(l.obs, p) ? null : l)); // #4973 — not the old result beside new readings
       const placedNow = placedPts ? placementOf(placedPts) : null; // #4065 — a line placed by its electrodes or its name is kept placed, and its message does not say to place it
       if (newlyKept) { const cell = p.spacing ? String(+(p.spacing / 2).toFixed(2)) : ""; saveDcipLine({ name: keptName, readings: p.readings, rho: p.rho, ip: p.ip, ipKind: p.ipKind, ...(p.err ? { err: p.err } : {}), line: placedNow || { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null }, opts: { ...opts, cell: opts.cell || cell, depth: opts.depth || (p.spacing ? String(suggestModelDepth(p.readings, p.span, p.spacing / 2)) : "") }, savedAt: new Date().toISOString(), ...(plotSide ? { poleSide: plotSide } : {}) }); }
       setMsg(p ? { ok: true, text: tr("{name}: {n} readings ({array}), electrodes {a}–{b} m, smallest spacing {s} m{ip}{skipped}.", { name: f.name, n: p.readings.length, array: p.array, a: p.span[0], b: p.span[1], s: p.spacing, ip: p.ip ? (p.ipKind === "phase" ? tr(", IP phase") : tr(", with chargeability")) : "", skipped: p.skipped ? tr("; {n} row(s) skipped (missing A/M, non-positive resistivity{v})", { n: p.skipped, v: "" /* #2704 — a missing chargeability no longer skips a row */ }) : "" }) + (p.noIp ? " " + (p.ipKind === "phase" ? tr("{n} reading(s) have no IP phase: left out of that model.", { n: p.noIp }) : tr("{n} reading(s) have a resistivity but no chargeability: the resistivity model uses them, the chargeability model leaves them out.", { n: p.noIp })) /* #2704 */ : "") + (p.ipKind === "phase" ? " " + tr("{col} is read as IP phase (mrad), not chargeability. The inversion treats it as an IP proxy.", { col: m.ip }) /* #4059 */ : "") /* #2076 */ + (t.note ? " " + t.note : "") + (newlyKept && !placedNow ? " " + tr("Kept in the project as \"{name}\" (place it on the map before inverting).", { name: keptName }) : "") } // #1974; kept: #2026
@@ -297,7 +299,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     setLast((l) => (l?.name === lineName ? null : l));
     setMsg({ ok: true, text: tr("Pole: {end}.", { name: lineName, end: side === "high" ? tr("higher-coordinate end") : tr("lower-coordinate end") }) });
   };
-  const keepLine = (extra = {}) => saveDcipLine({ name: lineName, readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, ...(parsed.err ? { err: parsed.err } : {}), line: { ...line }, opts: { ...opts }, savedAt: new Date().toISOString(), ...extra });
+  const keepLine = (extra = {}) => saveDcipLine({ name: lineName, readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, ...(parsed.err ? { err: parsed.err } : {}), line: { ...line }, opts: { ...opts }, savedAt: new Date().toISOString(), ...(file?.plot ? { poleSide: file.plot.poleSide } : {}), ...extra });
   const loadSaved = (id) => {
     const e = dcipLines.find((l) => l.id === id);
     if (!e) return;

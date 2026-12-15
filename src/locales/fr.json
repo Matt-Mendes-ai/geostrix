@@ -7975,7 +7975,7 @@
   "Strip log": "Log en colonne",
   "Under this click ({n})": "Sous ce clic ({n})",
   "this is a table of plot points with no electrode positions. Import the .IPG file of the same line instead.": "ceci est une table de points de tracé sans positions d'électrodes. Importez plutôt le fichier .IPG de la même ligne.",
-  "This file has no apparent resistivity: it was computed from Vp (mV), I (A) and the electrode positions.": "Ce fichier n'a pas de résistivité apparente : elle a été calculée à partir de Vp (mV), I (A) et des positions des électrodes.",
+  "This file has no apparent resistivity: it was computed from Vp (mV), I ({u}) and the electrode positions.": "Ce fichier n'a pas de résistivité apparente : elle a été calculée à partir de Vp (mV), I ({u}) et des positions des électrodes.",
   "these are base-station readings: times and field values with no positions, so there is nothing to place on the map.": "ce sont des lectures de station de base : heures et valeurs de champ sans positions, donc rien à placer sur la carte.",
   "{name} has no stations named by grid position, like \"9000N 4650E\".": "{name} n'a pas de stations nommées par position de grille, comme « 9000N 4650E ».",
   " Placed from {name}.": " Placé à partir de {name}.",
@@ -9121,7 +9121,6 @@
   "{name} is not a 3D array file GeoStrix can read: {reason}.": "{name} n'est pas un fichier de dispositif 3D que GeoStrix sait lire : {reason}.",
   "No reading is left to invert.": "Il ne reste aucune mesure à inverser.",
   "Enter the chargeability uncertainty (% and / or a floor, in {u}).": "Saisissez l'incertitude de chargeabilité (% et / ou un plancher, en {u}).",
-  "The file does not state its chargeability window, so ms cannot be converted to mV/V: keep ms.": "Le fichier n'indique pas sa fenêtre de chargeabilité : les ms ne peuvent pas être convertis en mV/V, gardez les ms.",
   "3D DC/IP inversion ({name})": "Inversion 3D DC/PP ({name})",
   ", chargeability {f}x": ", chargeabilité {f}x",
   "The fit did not reach the target: more iterations, a smaller cell or a larger uncertainty, or bad readings the flags missed.": "L'ajustement n'a pas atteint la cible : plus d'itérations, une cellule plus petite ou une incertitude plus grande, ou des mesures erronées que les indicateurs ont manquées.",
@@ -9141,7 +9140,6 @@
   "{n} readings go in.": "{n} mesures sont prises.",
   "{n} flagged deleted for resistivity are left out.": "{n} marquées supprimées pour la résistivité sont exclues.",
   "{n} with a zero or negative apparent resistivity are left out.": "{n} avec une résistivité apparente nulle ou négative sont exclues.",
-  "{n} more are used for resistivity only: their chargeability was flagged deleted.": "{n} de plus ne servent qu'à la résistivité : leur chargeabilité a été marquée supprimée.",
   "All ({n})": "Toutes ({n})",
   "Every 3rd": "Une sur 3",
   "Every 4th (quick look)": "Une sur 4 (aperçu rapide)",
@@ -16699,5 +16697,10 @@
   "x, y, elevation": "x, y, altitude",
   "Drift: {d}{v}.": "Dérive : {d}{v}.",
   " (not fitted)": " (non ajustée)",
-  ", held in {n} block(s) past the data": ", figée dans {n} bloc(s) au-delà des données"
+  ", held in {n} block(s) past the data": ", figée dans {n} bloc(s) au-delà des données",
+  "C2 and P2 need all three columns, or none": "C2 et P2 demandent les trois colonnes, ou aucune",
+  "No usable chargeability window in the file: keep ms.": "Pas de fenêtre de chargeabilité utilisable dans le fichier : gardez ms.",
+  "One model is constant: nothing to correlate.": "Un modèle est constant : rien à corréler.",
+  "Damaged rows skipped: {n}.": "Lignes abîmées ignorées : {n}.",
+  "Resistivity only (no usable chargeability): {n}.": "Résistivité seule (pas de chargeabilité utilisable) : {n}."
 }

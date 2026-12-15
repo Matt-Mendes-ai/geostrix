@@ -42,7 +42,9 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const sug = parsed ? suggestArrayMesh(parsed) : { core: 50, depth: 300 };
   const relErr = parsed && sel ? medianRelErrorPct(parsed, sel.idx) : null;
   const hasIp = !!parsed?.mx;
-  const ipDeleted = parsed?.mxDeleted && sel ? sel.idx.filter((i) => parsed.mxDeleted[i]).length : 0;
+  // #4970 — readings the IP fit leaves out: no Mx, or flagged deleted
+  const ipLeft = parsed?.mx && sel ? sel.idx.filter((i) => !Number.isFinite(parsed.mx[i]) || (o.honour && parsed.mxDeleted?.[i])).length : 0;
+  const ipCount = hasIp && sel ? sel.idx.length - ipLeft : 0; // #4979
   const ipUnitLabel = o.ipUnits === "mVV" ? "mV/V" : "ms";
 
   const read = async (f) => {
@@ -65,10 +67,10 @@ export default function Dcip3dArrayPanel({ numInput }) {
     const p = [];
     if (!sel?.idx.length) p.push(tr("No reading is left to invert."));
     if (!(num(o.pct) > 0) && !(num(o.floor) > 0)) p.push(tr("Enter the resistivity uncertainty (% and / or a floor): how far you trust each reading."));
-    if (o.useIp && hasIp && !(num(o.ipPct) > 0) && !(num(o.ipFloor) > 0)) p.push(tr("Enter the chargeability uncertainty (% and / or a floor, in {u}).", { u: ipUnitLabel }));
+    if (o.useIp && ipCount > 0 && !(num(o.ipPct) > 0) && !(num(o.ipFloor) > 0)) p.push(tr("Enter the chargeability uncertainty (% and / or a floor, in {u}).", { u: ipUnitLabel }));
     if (!(num(o.core !== "" ? o.core : sug.core) >= 5)) p.push(tr("The cell size must be at least 5 m."));
     if (!voxKinds(o).length) p.push(tr("Tick Observed and / or Extrapolated under 3D voxels: with neither, the run would add no block model.")); // #1978
-    if (o.ipUnits === "mVV" && !parsed?.mxWindowMs) p.push(tr("The file does not state its chargeability window, so ms cannot be converted to mV/V: keep ms."));
+    if (o.useIp && ipCount > 0 && o.ipUnits === "mVV" && !parsed?.mxWindowMs) p.push(tr("No usable chargeability window in the file: keep ms."));
     return p;
   };
   const estimate = async () => {
@@ -151,9 +153,10 @@ export default function Dcip3dArrayPanel({ numInput }) {
           <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} />{tr("Leave out the readings the contractor flagged as deleted")}</label>
           <div style={{ ...small, marginTop: 2 }}>
             {tr("{n} readings go in.", { n: sel.idx.length.toLocaleString() })}{" "}
+            {parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() })}{" "}
             {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
             {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
-            {o.useIp && hasIp && ipDeleted > 0 && o.honour && tr("{n} more are used for resistivity only: their chargeability was flagged deleted.", { n: ipDeleted.toLocaleString() })}
+            {o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() })}
           </div>
           <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>
             <select value={o.step} onChange={(e) => set("step", Number(e.target.value))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Current positions")}>
@@ -208,7 +211,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
                     </div>
                     {against[field] && (c ? (
                       <div style={{ ...small, marginTop: 3, color: "var(--color-text-secondary)" }}>
-                        {tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
+                        {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
                           n: c.n.toLocaleString(), r: c.rank.toFixed(2), log: field === "resistivity" ? tr(" (on the logs)") : "", a: fmt(c.medianA), b: fmt(c.medianB), d: Math.round(c.offsetM.plan), v: Math.round(Math.abs(c.offsetM.vertical)) })}
                         {field === "chargeability" && o.ipUnits === "mVV" ? " " + tr("This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.") : ""}
                       </div>

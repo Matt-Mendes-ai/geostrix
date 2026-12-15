@@ -8,9 +8,11 @@
 // about half of them negative. Without a P column it is computed from the coordinates (half-space, 3D distances).
 // Chargeability: SJ's Mx is in ms (the decay integrated over the window, 200-1800 ms at Kodiak). It is inverted as given by
 // default, so the model compares with the contractor's (which is in the same units), or converted to mV/V (x 1000 / window ms).
-import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { t as tr } from "./i18n.js";
+import { arrMin, arrMax, median } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
-const NUM = (s) => { const v = Number(s); return Number.isFinite(v) ? v : NaN; };
+// #4968 — a blank cell is missing, not Number("") = 0 (which made an electrode at 0, 0, 0)
+const NUM = (s) => { const v = s == null || String(s).trim() === "" ? NaN : Number(s); return Number.isFinite(v) ? v : NaN; };
 const ELECTRODES = ["C1", "C2", "P1", "P2"];
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 const keyOf = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
@@ -36,6 +38,8 @@ export function parseElectrodeArrayText(text) {
   const [cx, cy] = utm ? ["_E", "_N"] : ["_X", "_Y"];
   const pos = Object.fromEntries(ELECTRODES.map((e) => [e, [col(e + cx), col(e + cy), col(e + "_Z")]]));
   if (pos.C1.some((i) => i < 0) || pos.P1.some((i) => i < 0)) return { ok: false, reason: "C1 and P1 need easting, northing and elevation (_E, _N, _Z) columns" };
+  // #4969 — an electrode with only some of its three columns is a damaged header, not a pole array
+  if ([pos.C2, pos.P2].some((q) => q.some((i) => i < 0) && q.some((i) => i >= 0))) return { ok: false, reason: "C2 and P2 need all three columns, or none" };
   const iRa = [col("Ra"), col("Rho"), col("App_Res"), col("Rhoa")].find((i) => i >= 0) ?? -1;
   if (iRa < 0) return { ok: false, reason: "no apparent resistivity column (Ra)" };
   const iP = col("P"), iMx = col("Mx"), iRaErr = col("Ra_error"), iMxErr = [col("Mx_error_adjusted"), col("Mx_adjusted_error"), col("Mx_error")].find((i) => i >= 0) ?? -1;
@@ -45,18 +49,25 @@ export function parseElectrodeArrayText(text) {
   for (const l of lines.slice(0, hi)) { const m = /^\s*([^:#][^:]{0,80}?)\s*:\s*(.+?)\s*$/.exec(l); if (m) meta[m[1]] = m[2]; }
   const wKey = Object.keys(meta).find((k) => /mx start-end time/i.test(k));
   const w = wKey ? /([\d.]+)\s*-\s*([\d.]+)/.exec(meta[wKey]) : null;
-  const mxWindowMs = w ? [Number(w[1]), Number(w[2])] : null;
+  // #4971 — only an ordered window: "1800-200" was clamped to 1 ms, turning 5 ms into 5,000 mV/V
+  const mxWindowMs = w && NUM(w[2]) > NUM(w[1]) ? [NUM(w[1]), NUM(w[2])] : null;
   const crsText = meta.Units || meta["Datum/Projection"] || null;
 
   const readings = [], rho = [], g = [], mx = [], rhoErr = [], mxErr = [], rhoDel = [], mxDel = [];
-  let gFromFile = 0;
+  let gFromFile = 0, damaged = 0;
+  // #4969 — all three cells a number = an electrode; all three blank or "*" = none; anything else is damage
+  const none = (s) => /^(|\*|na|nan|null|-?inf(inity)?)$/i.test(String(s ?? "").trim());
+  const electrode = (r, ix) => {
+    if (ix.some((i) => i < 0) || ix.every((i) => none(r[i]))) return null;
+    const v = ix.map((i) => NUM(r[i]));
+    return v.every(Number.isFinite) ? v : undefined;
+  };
   for (const l of lines.slice(hi + 1)) {
     if (!l.trim()) continue;
     const r = split(l);
-    if (r.length < H.length - 2) continue;
-    const p = (e) => { const [ix, iy, iz] = pos[e]; if (ix < 0 || iy < 0) return null; const v = [NUM(r[ix]), NUM(r[iy]), iz >= 0 ? NUM(r[iz]) : NaN]; return v.every(Number.isFinite) ? v : null; };
-    const A = p("C1"), B = p("C2"), M = p("P1"), Nn = p("P2");
-    if (!A || !M) continue;
+    if (r.length < H.length - 2) { damaged++; continue; }
+    const [A, B, M, Nn] = ELECTRODES.map((e) => electrode(r, pos[e]));
+    if (!A || !M || B === undefined || Nn === undefined) { damaged++; continue; }
     const ra = NUM(r[iRa]);
     readings.push([...A, ...(B || [null, null, null]), ...M, ...(Nn || [null, null, null])]);
     rho.push(ra);
@@ -85,7 +96,7 @@ export function parseElectrodeArrayText(text) {
   }
   const has = (arr) => arr.some((v) => Number.isFinite(v));
   return {
-    ok: true, n: readings.length, readings, rho, g, gFromFile,
+    ok: true, n: readings.length, damaged, readings, rho, g, gFromFile,
     mx: has(mx) ? mx : null, rhoErr: has(rhoErr) ? rhoErr : null, mxErr: has(mxErr) ? mxErr : null,
     rhoDeleted: iRaDel >= 0 ? rhoDel : null, mxDeleted: iMxDel >= 0 ? mxDel : null,
     coords: utm ? "utm" : "local", crsText, mxWindowMs, electrodes: all.size, receiverBox: box, dipoleM: Math.round(dipole),
@@ -104,8 +115,7 @@ export function selectArrayReadings(parsed, { honourDeleted = true, step = 1 } =
     if (!(parsed.rho[i] > 0)) { leftNonPositive++; return; }
     base.push(i);
   });
-  const pairs = [];
-  for (const i of base) { const k = pairKey(parsed.readings[i]); if (!pairs.includes(k)) pairs.push(k); }
+  const pairs = [...new Set(base.map((i) => pairKey(parsed.readings[i])))]; // #4983
   const keep = new Set(pairs.filter((_, j) => j % Math.max(1, step) === 0));
   const idx = base.filter((i) => keep.has(pairKey(parsed.readings[i])));
   return { idx, leftDeleted, leftNonPositive, currentPairs: pairs.length, keptPairs: keep.size };
@@ -122,8 +132,12 @@ export function suggestArrayMesh(parsed) {
 export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct, floor, useFileErrors = true, useIp = true, honourIpDeleted = true, ipUnits = "ms", ipPct, ipFloor, terrain = null, terrainAt = null }) {
   const pick = (arr) => idx.map((i) => arr[i]);
   const readings = pick(parsed.readings), rho = pick(parsed.rho);
-  const withIp = useIp && parsed.mx && idx.every((i) => Number.isFinite(parsed.mx[i]));
-  const scale = ipUnits === "mVV" && parsed.mxWindowMs ? 1000 / Math.max(1, parsed.mxWindowMs[1] - parsed.mxWindowMs[0]) : 1;
+  // #4970 — a reading with no chargeability is masked (ipUse), as a flagged one is: not sent as 0, and it does not drop the others
+  const hasMx = (i) => Number.isFinite(parsed.mx?.[i]);
+  const ipUsable = (i) => hasMx(i) && !(honourIpDeleted && parsed.mxDeleted?.[i]);
+  const withIp = useIp && !!parsed.mx && idx.some(ipUsable); // #4979 — none usable: a resistivity run, not an IP fit of nothing
+  if (withIp && ipUnits === "mVV" && !parsed.mxWindowMs) throw new Error(tr("No usable chargeability window in the file: keep ms."));
+  const scale = ipUnits === "mVV" && withIp ? 1000 / (parsed.mxWindowMs[1] - parsed.mxWindowMs[0]) : 1;
   const topo = [];
   const seen = new Set();
   for (const r of readings) for (let k = 0; k < 4; k++) { if (r[3 * k] == null) continue; const kk = `${r[3 * k]},${r[3 * k + 1]}`; if (!seen.has(kk)) { seen.add(kk); topo.push([r[3 * k], r[3 * k + 1], r[3 * k + 2]]); } }
@@ -137,11 +151,11 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
     }
   }
   const errPct = useFileErrors && parsed.rhoErr ? idx.map((i) => (Number.isFinite(parsed.rhoErr[i]) && parsed.rho[i] ? +(Math.abs(parsed.rhoErr[i] / parsed.rho[i]) * 100).toFixed(4) : null)) : null;
-  const ipErr = withIp && useFileErrors && parsed.mxErr ? idx.map((i) => (Number.isFinite(parsed.mxErr[i]) ? +(Math.abs(parsed.mxErr[i]) * scale).toFixed(5) : null)) : null;
-  const ipUse = withIp && honourIpDeleted && parsed.mxDeleted ? idx.map((i) => !parsed.mxDeleted[i]) : null;
+  const ipErr = withIp && useFileErrors && parsed.mxErr ? idx.map((i) => (hasMx(i) && Number.isFinite(parsed.mxErr[i]) ? +(Math.abs(parsed.mxErr[i]) * scale).toFixed(5) : null)) : null;
+  const ipUse = withIp ? idx.map(ipUsable) : null;
   return {
     readings, chain: null, rho, geometricFactor: "perReading", geometricFactorPerReading: pick(parsed.g),
-    ...(withIp ? { chargeability: idx.map((i) => +(parsed.mx[i] * scale).toFixed(5)) } : {}),
+    ...(withIp ? { chargeability: idx.map((i) => (hasMx(i) ? +(parsed.mx[i] * scale).toFixed(5) : 0)) } : {}),
     ...(ipUse && ipUse.some((v) => !v) ? { ipUse } : {}),
     topo, ...(terrain ? { topoSkipped } : {}),
     mesh: { core: Number(core), depth: Number(depth) }, maxIter: Number(maxIter) || 12,
@@ -153,14 +167,14 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
 // The median of the file's own relative resistivity error (%), for the panel to quote
 export function medianRelErrorPct(parsed, idx) {
   if (!parsed.rhoErr) return null;
-  const v = idx.map((i) => Math.abs(parsed.rhoErr[i] / parsed.rho[i]) * 100).filter(Number.isFinite).sort((a, b) => a - b);
-  return v.length ? v[v.length >> 1] : null;
+  const v = median(idx.map((i) => Math.abs(parsed.rhoErr[i] / parsed.rho[i]) * 100)); // #4982
+  return Number.isFinite(v) ? v : null;
 }
 
 // TASKS.csv #1967 — compare a model with another loaded block model (the contractor's): at the first model's cell centres that fall
 // inside a cell of the second (air / no-data cells left out), the rank correlation of the values (of their logs when `log`), the
 // medians, and where each model's top 2 % sits. b's cells may be any rectilinear or octree set: found through a hash grid.
-// -> { n, rank, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} } | null (fewer than 30 shared cells)
+// -> { n, rank | null, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} | null } | null (fewer than 30 shared cells)
 export function compareBlockModels(aCells, bCells, { log = false, minSupport = null } = {}) {
   const A = (aCells || []).filter((c) => Number.isFinite(c.value) && (minSupport == null || !(c.support < minSupport)));
   const B = (bCells || []).filter((c) => Number.isFinite(c.value));
@@ -173,13 +187,18 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = k2(i, j); (grid.get(k) || grid.set(k, []).get(k)).push(c); }
   }
   const inside = (c, p) => Math.abs(p.x - c.x) <= c.dx / 2 && Math.abs(p.y - c.y) <= c.dy / 2 && Math.abs(p.z - c.z) <= c.dz / 2;
+  // #4976 — one owner whatever order the cells come in: a face belongs to the cell on its upper side (west / south / bottom face in),
+  // then the smallest cell, then position. An outer upper face has no other owner and still counts.
+  const owns = (c, p) => ["x", "y", "z"].every((k) => p[k] < c[k] + c["d" + k] / 2);
+  const before = (q, c, p) => owns(c, p) - owns(q, p) || q.dx * q.dy * q.dz - c.dx * c.dy * c.dz || q.x - c.x || q.y - c.y || q.z - c.z || q.value - c.value;
   const pairs = [];
   for (const p of A) {
     const list = grid.get(k2(Math.floor(p.x / bin), Math.floor(p.y / bin))) || [];
-    const c = list.find((q) => inside(q, p));
+    let c = null;
+    for (const q of list) if (inside(q, p) && (!c || before(q, c, p) < 0)) c = q;
     if (!c) continue;
     const va = log ? Math.log10(p.value) : p.value, vb = log ? Math.log10(c.value) : c.value;
-    if (Number.isFinite(va) && Number.isFinite(vb)) pairs.push([va, vb, p]);
+    if (Number.isFinite(va) && Number.isFinite(vb)) pairs.push([va, vb, p, c.value]);
   }
   if (pairs.length < 30) return null;
   const rank = (vals) => { const o = vals.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]); const r = new Array(vals.length); let i = 0; while (i < o.length) { let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++; for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2; i = j + 1; } return r; };
@@ -187,10 +206,10 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
   const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length, ma = mean(ra), mb = mean(rb);
   let num = 0, da = 0, db = 0;
   for (let i = 0; i < ra.length; i++) { num += (ra[i] - ma) * (rb[i] - mb); da += (ra[i] - ma) ** 2; db += (rb[i] - mb) ** 2; }
-  const med = (v) => { const s = [...v].sort((p, q) => p - q); return s[s.length >> 1]; };
-  const top = (which) => { const s = [...pairs].sort((p, q) => q[which] - p[which]).slice(0, Math.max(1, Math.floor(pairs.length * 0.02))); return { x: mean(s.map((p) => p[2].x)), y: mean(s.map((p) => p[2].y)), z: mean(s.map((p) => p[2].z)) }; };
+  // #4981 — every cell tied with the threshold, not whichever came first
+  const top = (which) => { const sorted = [...pairs].sort((p, q) => q[which] - p[which]), least = sorted[Math.max(1, Math.floor(pairs.length * 0.02)) - 1][which], s = sorted.filter((p) => p[which] >= least); return { x: mean(s.map((p) => p[2].x)), y: mean(s.map((p) => p[2].y)), z: mean(s.map((p) => p[2].z)) }; };
   const tA = top(0), tB = top(1);
-  const un = (v) => (log ? 10 ** v : v);
-  return { n: pairs.length, rank: da && db ? num / Math.sqrt(da * db) : 0, medianA: un(med(pairs.map((p) => p[0]))), medianB: un(med(pairs.map((p) => p[1]))), topA: tA, topB: tB,
-    offsetM: { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } };
+  const varies = da > 0 && db > 0; // #4981 — a constant series has no rank correlation and no peak
+  return { n: pairs.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: median(pairs.map((p) => p[2].value)), medianB: median(pairs.map((p) => p[3])), topA: tA, topB: tB, // medians #4982 — of the values, not of their logs
+    offsetM: varies ? { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } : null };
 }
