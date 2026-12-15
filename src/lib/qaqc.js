@@ -104,11 +104,13 @@ export const labAssays = (assays) => {
 // them, and surface samples have no such split.
 export const sourceLeftOut = (assays, shown, plotSource, surface) =>
   surface || plotSource === "both" ? 0 : assays.filter((a) => a.excluded !== "total").length - shown.length;
+// TASKS.csv #5115 — the one eligibility of a row for a grade: not a QA/QC insert, not excluded in QAQC > Totals (pXRF is a source choice, not asked here)
+export const qaqcEligible = (a, patterns = DEFAULT_QAQC_PATTERNS) => a.excluded !== "total" && classifyQAQCRow(a, patterns) === "regular";
 export function excludeQAQC(assays, patterns = DEFAULT_QAQC_PATTERNS) {
   const cache = patterns === DEFAULT_QAQC_PATTERNS ? regularCache : null;
   const v = qcNameVersion(); // #4115 — a list cached before the name rule was switched is not the answer now
   let hit = cache?.get(assays);
-  if (!hit || hit.v !== v) { hit = { v, r: assays.filter((a) => !isPxrfRow(a) && a.excluded !== "total" && classifyQAQCRow(a, patterns) === "regular") }; cache?.set(assays, hit); } // excluded: #2506 (QAQC > Totals)
+  if (!hit || hit.v !== v) { hit = { v, r: assays.filter((a) => !isPxrfRow(a) && qaqcEligible(a, patterns)) }; cache?.set(assays, hit); } // excluded: #2506 (QAQC > Totals)
   return hit.r;
 }
 

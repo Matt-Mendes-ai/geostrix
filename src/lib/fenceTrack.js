@@ -6,6 +6,7 @@ import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3573
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3586 — else g/t for Au / Ag / Pt / Pd stored in ppm, as in every tool
 import { isNumericLayer } from "./domainLayers.js";
 import { isPxrfRow } from "./qaqcCore.js"; // TASKS.csv #5045
+import { qaqcEligible } from "./qaqc.js"; // TASKS.csv #5115
 import { resultText } from "./detectionLimit.js";
 
 // -> [{ key, label, kind: "assay" | "layer", symbol?, rows? }]; label(text) translates a built-in layer's label
@@ -19,7 +20,7 @@ export function numericTrackSources({ layers = {}, customLayers = [], assays = [
       const shown = e?.unit ? displayUnitOf({ displayUnits }, symbol, e.unit) : undefined, chosen = !!shown && shown !== e.unit;
       const src = { key: `assay:${symbol}`, label: shown ? `${symbol} (${chosen ? shown : gradeUnitLabel(symbol, e.unit)})` : symbol, kind: "assay", symbol, ...(chosen ? { unit: e.unit, shown } : {}) };
       // TASKS.csv #5045 — the laboratory's results and the pXRF readings are two tracks, the second named
-      const read = (px) => assays.some((a) => isPxrfRow(a) === px && Number.isFinite(num(a.values?.[symbol])));
+      const read = (px) => assays.some((a) => isPxrfRow(a) === px && qaqcEligible(a) && Number.isFinite(num(a.values?.[symbol])));
       const lab = read(false), pxrf = read(true);
       if (lab || !pxrf) out.push(src);
       if (pxrf) out.push({ ...src, key: `${src.key}:pxrf`, label: `${src.label} pXRF`, pxrf: true });
@@ -46,7 +47,7 @@ export function numericTrackRows(src, holeIds, assays = [], opts = {}) {
   const add = (id, r) => { (byHole[id] = byHole[id] || []).push(r); vals.push(r.v); };
   if (src?.kind === "assay") {
     for (const a of assays || []) {
-      if (!want.has(a.hole_id) || isPxrfRow(a) !== !!src.pxrf) continue;
+      if (!want.has(a.hole_id) || isPxrfRow(a) !== !!src.pxrf || !qaqcEligible(a)) continue; // #5115
       const v0 = num(a.values?.[src.symbol]), v = src.shown ? toDisplay(v0, src.unit, src.shown) : v0, from = num(a.from), to = num(a.to);
       if (Number.isFinite(v) && Number.isFinite(from) && to > from) add(a.hole_id, { from, to, v, ...(a.qualifiers?.[src.symbol] ? { q: a.qualifiers[src.symbol] } : {}) });
     }
