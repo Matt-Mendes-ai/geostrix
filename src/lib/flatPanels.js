@@ -35,20 +35,36 @@ export function gridPanels(grid, { panelM, gtCut, density } = {}) {
 }
 
 // a block model's columns as such a grid: per column, the thickness of the blocks at or above the grade cut-off (by their coverage) and
-// their GT (grade x height); a column of the model with none is 0 (estimated, below the cut-off); outside the model, NaN. The grid's
-// cell is the blocks' plan size (a model of mixed plan sizes takes the smallest). -> grid | null
+// their GT (grade x height); a column of the model with none is 0 (estimated, below the cut-off); outside the model, NaN.
+// TASKS.csv #5033 — a block counts over its whole plan footprint. The columns are the largest square every footprint is made of, to the
+// millimetre (10 x 20 m blocks: 10 m; a sub-blocked model: its smallest sub-block); off any usable lattice, the smallest block side, each
+// block shared over the columns it overlaps. cover: the share of a column the model fills. -> grid | null
 export function blockModelGrid(cells, cutoff, { maxNodes = 4_000_000 } = {}) {
   const ok = (cells || []).filter((c) => [c.x, c.y, c.z, c.dx, c.dy, c.dz, c.value].every(Number.isFinite) && c.dx > 0 && c.dy > 0 && c.dz > 0);
   if (!ok.length || !Number.isFinite(cutoff)) return null;
-  let cell = Infinity, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const c of ok) { cell = Math.min(cell, c.dx, c.dy); x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
-  const nx = Math.round((x1 - x0) / cell) + 1, ny = Math.round((y1 - y0) / cell) + 1;
-  if (nx * ny > maxNodes) return null;
-  const gt = new Float64Array(nx * ny).fill(NaN), th = new Float64Array(nx * ny).fill(NaN);
+  let small = Infinity, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; // the model's edges
+  for (const c of ok) { small = Math.min(small, c.dx, c.dy); x0 = Math.min(x0, c.x - c.dx / 2); y0 = Math.min(y0, c.y - c.dy / 2); x1 = Math.max(x1, c.x + c.dx / 2); y1 = Math.max(y1, c.y + c.dy / 2); }
+  const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+  let mm = 0;
+  for (const c of ok) for (const v of [c.dx, c.dy, c.x - c.dx / 2 - x0, c.y - c.dy / 2 - y0]) mm = gcd(mm, Math.round(v * 1000));
+  const S = 1e-4; // of a column: a sliver this thin is rounding
+  const count = (s) => [Math.max(1, Math.ceil((x1 - x0) / s - S)), Math.max(1, Math.ceil((y1 - y0) / s - S))];
+  const fits = (s) => s > 0 && count(s)[0] * count(s)[1] <= maxNodes;
+  const cell = fits(mm / 1000) ? mm / 1000 : small;
+  if (!fits(cell)) return null;
+  const [nx, ny] = count(cell);
+  const gt = new Float64Array(nx * ny).fill(NaN), th = new Float64Array(nx * ny).fill(NaN), cover = new Float64Array(nx * ny), part = new Map();
   for (const c of ok) {
-    const k = Math.round((c.x - x0) / cell) + nx * Math.round((c.y - y0) / cell);
-    if (!Number.isFinite(gt[k])) { gt[k] = 0; th[k] = 0; }
-    if (c.value >= cutoff) { const h = c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1); th[k] += h; gt[k] += c.value * h; }
+    const lx = (c.x - c.dx / 2 - x0) / cell, ly = (c.y - c.dy / 2 - y0) / cell, hx = lx + c.dx / cell, hy = ly + c.dy / cell;
+    for (let j = Math.max(0, Math.floor(ly + S)); j < Math.min(ny, hy - S); j++) for (let i = Math.max(0, Math.floor(lx + S)); i < Math.min(nx, hx - S); i++) {
+      let f = (Math.min(hx, i + 1) - Math.max(lx, i)) * (Math.min(hy, j + 1) - Math.max(ly, j));
+      if (f > 1 - S) f = 1;
+      const k = i + nx * j;
+      if (!Number.isFinite(gt[k])) { gt[k] = 0; th[k] = 0; }
+      if (f === 1) cover[k] = 1;
+      else { const at = `${k}:${c.z}`, sum = (part.get(at) || 0) + f; part.set(at, sum); cover[k] = Math.max(cover[k], Math.min(1, sum)); } // blocks side by side add, stacked ones do not
+      if (c.value >= cutoff) { const h = c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * f; th[k] += h; gt[k] += c.value * h; }
+    }
   }
-  return { nx, ny, x0, y0, cell, gt, thickness: th };
+  return { nx, ny, x0: x0 + cell / 2, y0: y0 + cell / 2, cell, gt, thickness: th, cover };
 }
