@@ -22,6 +22,7 @@ import { fontSizes } from "../lib/theme.js";
 import { t as tr } from "../lib/i18n.js";
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { thresholdRows, drillThresholdRows } from "../lib/analysisExports.js"; // TASKS.csv #1083; drill: #2196
+import { drillThresholdEligible, DRILL_POPULATION } from "../lib/drillThresholdData.js"; // TASKS.csv #5141
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 
@@ -32,7 +33,7 @@ const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 100 ? Math.r
 export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements = [], mapLayers = [], geochemThresholds = [], setGeochemThresholds, onClose, assays = [], assayElements = [], projectLayers = {} /* #2196 */ }) {
   // TASKS.csv #2196 (Matt's decision 2026-11-09) — drill assays as a second source: length-weighted, populations by a logged domain at
   // each interval's middle (Lithology / Alteration / Weathering), saved apart from the surface threshold of the same element
-  const drillAssays = useMemo(() => assays.filter((a) => intervalLength(a) != null), [assays]);
+  const drillAssays = useMemo(() => drillThresholdEligible(assays), [assays]); // #5141 — no pXRF, QA/QC insert or excluded row, as Grade statistics
   const { collars = [], customLayers = [], project, setDisplayUnit } = useStore(); // #2504; customLayers: #3108; project / setDisplayUnit: #3236
   const [source, setSource] = useState(() => (surfaceElements.length ? "surface" : "drill"));
   const drill = source === "drill";
@@ -109,7 +110,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
       ...(pops.some((p) => p.zero) ? { reportedZero: Object.fromEntries(pops.map((p) => [p.key, p.zero])) } : {}), // #931
       decided: localDate(), // #2358 — the local calendar's date, not UTC
       ...(isLowRule(method) ? { direction: "below" } : {}), // #3173 — a depletion: the anomaly maps flag the low side, the cut-off offers skip it
-      ...(drill ? { source: "drill", weighting: "length" } : {}), // #2196 — kept apart from the surface rule; project text stays English
+      ...(drill ? { source: "drill", weighting: "length", population: DRILL_POPULATION /* #5141 */ } : {}), // #2196 — kept apart from the surface rule; project text stays English
     };
     setGeochemThresholds((prev) => [...(prev || []).filter((r) => !isMine(r)), rec]);
   };

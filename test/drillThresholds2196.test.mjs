@@ -58,7 +58,7 @@ test("a saved drill threshold is kept apart: the surface tools never read it", (
 test("the toolkit offers the drill source and saves it with its weighting", () => {
   const t = readFileSync(new URL("../src/components/ThresholdToolkit.jsx", import.meta.url), "utf8");
   assert.match(t, /aria-label=\{tr\("Threshold source"\)\}/);
-  assert.match(t, /\.\.\.\(drill \? \{ source: "drill", weighting: "length" \} : \{\}\)/);
+  assert.match(t, /\.\.\.\(drill \? \{ source: "drill", weighting: "length"[, }]/); // #5141 adds the population after the weighting
   assert.match(t, /weightOf: intervalLength/);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(g, /disabled=\{!surfaceElements\.length && !\(assays\.length && assayElements\.length\)\}/);

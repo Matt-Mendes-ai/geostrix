@@ -6,6 +6,7 @@
 import { THRESHOLD_METHODS, ARITH_RULES, LOG_RULES, isLowRule, thresholdScale, candidateThresholds, populations, groupKeyFn, groupOptions, hasMixedSources, DRILL_DOMAINS, drillDomainKeyFn, intervalLength, thresholdUnreachable, usableDefaultMethod } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
 import { fileCensoring } from "./qaqc.js";
+import { drillThresholdEligible, DRILL_POPULATION } from "./drillThresholdData.js"; // TASKS.csv #5141
 import { localDate } from "./localDate.js";
 import { rasterMethodOf, rasterUnitOf } from "./rasterMethod.js";
 import { SURVEY_METHODS, surveyKey } from "./geophysSurveys.js";
@@ -58,7 +59,7 @@ export function thresholdSetup(snap, a = {}) {
   if (!el) fail(`No element '${sym}' in the ${a.source === "drill" ? "drill assays" : a.source === "surface" ? "surface samples" : "surface samples or the drill assays"} of this project.`);
   const drill = source === "drill", symbol = el.symbol;
   const elements = drill ? drillEls : surfEls;
-  const data = drill ? (snap.assays || []).filter((x) => intervalLength(x) != null) : (snap.surfaceSamples || []);
+  const data = drill ? drillThresholdEligible(snap.assays) /* #5141 — the rows Grade statistics reads */ : (snap.surfaceSamples || []);
   if (!data.length) fail(drill ? "There are no drill assays with from / to depths to judge." : "There are no surface samples to judge.");
   const units = Object.fromEntries(elements.map((e) => [e.symbol, e.unit]));
   const unit = units[symbol] || "ppm";
@@ -114,7 +115,7 @@ export function setThreshold(a, s) {
     ...(t.pops.some((p) => p.zero) ? { reportedZero: Object.fromEntries(t.pops.map((p) => [p.key, p.zero])) } : {}),
     decided: localDate(),
     ...(isLowRule(m.id) ? { direction: "below" } : {}),
-    ...(t.drill ? { source: "drill", weighting: "length" } : {}),
+    ...(t.drill ? { source: "drill", weighting: "length", population: DRILL_POPULATION /* #5141 */ } : {}),
   };
   s.setGeochemThresholds((prev) => [...(prev || []), rec]);
   const symbol = t.symbol, drill = t.drill;
