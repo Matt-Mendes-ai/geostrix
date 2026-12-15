@@ -172,6 +172,16 @@ export const DN_ENCODINGS = {
 // A guess from the values, said as a guess in the notice: values of 0-2 are reflectance; a Sentinel-2 file whose 1st
 // percentile is 1,000 or more carries the offset (without it dark water and shadow sit at tens to hundreds of DN); a
 // Landsat file whose 1st percentile is over 7,000 is Collection 2 Level-2 (zero reflectance is DN 7,273).
+// TASKS.csv #5000 — how a FILE's pixel values become reflectance before an index: the "Pixel values" choice (dnEnc: "auto", a DN_ENCODINGS key,
+// or "raw" = as stored, offered for a custom expression) holds for a preset and a custom expression alike (b1 / b2 of 4000 and 2000 gave 2
+// where the Sentinel-2 offset makes 3); fetched scenes are reflectance already, a non-reflective sensor has nothing to convert.
+// -> "auto" | a DN_ENCODINGS key | null (no conversion)
+export function fileEncodingFor({ isCustom, fetchMode, sensorReflective, dnEnc }) {
+  if (fetchMode || !sensorReflective) return null;
+  if (dnEnc === "raw") return isCustom ? null : "auto";
+  return dnEnc || "auto";
+}
+
 export function detectEncoding(arrays, sensorKey, { bits = null } = {}) { // bits: the file's bits per sample (#2124)
   if (bits === 8) return "byte";
   const s = [];

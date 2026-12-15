@@ -12,7 +12,7 @@ import { Upload, Search } from "./icons.js";
 import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
-import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */ } from "../lib/spectralIndices.js";
+import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */, fileEncodingFor /* #5000 */ } from "../lib/spectralIndices.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour } from "../lib/imageryFetch.js";
 import { NDSI_SNOW_MIN, ndsiMinOf } from "../lib/snowTest.js"; // TASKS.csv #4051 — the second snow test
@@ -129,7 +129,8 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg, name: `${title} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
       bandFn: (bands, isNoData) => {
         // #928 — a reflective file is converted to reflectance first (fetched scenes already are)
-        if (!fetchMode && reflective) { encGuessed = dnEnc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits }) : dnEnc; }
+        const enc = fileEncodingFor({ isCustom, fetchMode, sensorReflective: !!sens.reflectance, dnEnc }); // #5000 — a custom expression too
+        if (enc) { encGuessed = enc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits }) : enc; }
         const r = evaluateIndex(bands, map, expr, { isNoData, floor: reflective ? "auto" : 0, veg: vegOn ? { nir: sens.nir, red: sens.red, max: vegMaxN } : null, dnScale: sens.dnScale || 10000, encoding: encUsed }); ({ blank, dark, vegetated, vegUnknown } = r); total = r.values.length;
         if (tirStats && tirStats.width * tirStats.height === r.values.length) trust = indexTrust(r.values, tirStats.width, tirStats.height, tirStats.angleDeg); // #4052 — is the index wider than this scene's noise and stripes
         return r.values;
@@ -247,10 +248,11 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     <button type="button" className="gs-btn" onClick={() => fileInput.current.click()} style={{ alignSelf: "flex-start" }}><Upload size={14} /> {file ? tr("Choose another file…") : tr("Choose a file…")}</button>
     <input ref={fileInput} type="file" accept=".tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.target.value = ""; }} />
     {file && <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("File"), value: file.file.name }, { label: tr("Bands"), value: String(file.bands) }, { label: tr("Size"), value: `${file.width.toLocaleString()} × ${file.height.toLocaleString()} px` }, file.bits === 8 && reflective && { label: tr("Pixel values"), value: tr("8-bit"), level: "some", title: tr("8-bit values: a picture or raw counts, not surface reflectance.") }]} /></div>}
-    {file && reflective && ( /* TASKS.csv #928 */
+    {file && sens.reflectance && ( /* TASKS.csv #928; #5000: for a custom expression too */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Pixel values")}
         <select value={dnEnc} onChange={(e) => setDnEnc(e.target.value)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} aria-label={tr("How the file's pixel values become reflectance")}>
           <option value="auto">{tr("Guess from the values")}</option>
+          {isCustom && <option value="raw">{tr("As stored")}</option>}
           {Object.entries(DN_ENCODINGS).map(([k, e]) => <option key={k} value={k}>{tr(e.label)}</option>)}
         </select>
       </label>

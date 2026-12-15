@@ -16721,5 +16721,6 @@
   " No NIR or red: {n} pixels left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعدت {n} بكسلات.",
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " المشهد {id}، {date}: الغيوم غير معروفة (المجرّبة: {tried}).",
   "No pixel could be scored: too few valid pixels, or spectra of zeros.": "تعذّر تقييم أي بكسل: بكسلات صالحة قليلة جدًا، أو أطياف كلها أصفار.",
-  "No scene could be read: {list}.": "تعذّرت قراءة أي مشهد: {list}."
+  "No scene could be read: {list}.": "تعذّرت قراءة أي مشهد: {list}.",
+  "As stored": "كما هي مخزّنة"
 }

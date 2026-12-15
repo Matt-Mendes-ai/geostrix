@@ -16721,5 +16721,6 @@
   " No NIR or red: {n} pixels left out.": " Sin NIR o rojo: {n} píxeles omitidos.",
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Escena {id}, {date}: nubosidad desconocida (probadas: {tried}).",
   "No pixel could be scored: too few valid pixels, or spectra of zeros.": "No se pudo puntuar ningún píxel: muy pocos píxeles válidos o espectros de ceros.",
-  "No scene could be read: {list}.": "No se pudo leer ninguna escena: {list}."
+  "No scene could be read: {list}.": "No se pudo leer ninguna escena: {list}.",
+  "As stored": "Tal como están"
 }
