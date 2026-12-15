@@ -9,7 +9,7 @@
 // Chargeability: SJ's Mx is in ms (the decay integrated over the window, 200-1800 ms at Kodiak). It is inverted as given by
 // default, so the model compares with the contractor's (which is in the same units), or converted to mV/V (x 1000 / window ms).
 import { t as tr } from "./i18n.js";
-import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { arrMin, arrMax, median } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // #4968 — a blank cell is missing, not Number("") = 0 (which made an electrode at 0, 0, 0)
 const NUM = (s) => { const v = s == null || String(s).trim() === "" ? NaN : Number(s); return Number.isFinite(v) ? v : NaN; };
@@ -168,8 +168,8 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
 // The median of the file's own relative resistivity error (%), for the panel to quote
 export function medianRelErrorPct(parsed, idx) {
   if (!parsed.rhoErr) return null;
-  const v = idx.map((i) => Math.abs(parsed.rhoErr[i] / parsed.rho[i]) * 100).filter(Number.isFinite).sort((a, b) => a - b);
-  return v.length ? v[v.length >> 1] : null;
+  const v = median(idx.map((i) => Math.abs(parsed.rhoErr[i] / parsed.rho[i]) * 100)); // #4982
+  return Number.isFinite(v) ? v : null;
 }
 
 // TASKS.csv #1967 — compare a model with another loaded block model (the contractor's): at the first model's cell centres that fall
@@ -199,7 +199,7 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
     for (const q of list) if (inside(q, p) && (!c || before(q, c, p) < 0)) c = q;
     if (!c) continue;
     const va = log ? Math.log10(p.value) : p.value, vb = log ? Math.log10(c.value) : c.value;
-    if (Number.isFinite(va) && Number.isFinite(vb)) pairs.push([va, vb, p]);
+    if (Number.isFinite(va) && Number.isFinite(vb)) pairs.push([va, vb, p, c.value]);
   }
   if (pairs.length < 30) return null;
   const rank = (vals) => { const o = vals.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]); const r = new Array(vals.length); let i = 0; while (i < o.length) { let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++; for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2; i = j + 1; } return r; };
@@ -207,12 +207,11 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
   const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length, ma = mean(ra), mb = mean(rb);
   let num = 0, da = 0, db = 0;
   for (let i = 0; i < ra.length; i++) { num += (ra[i] - ma) * (rb[i] - mb); da += (ra[i] - ma) ** 2; db += (rb[i] - mb) ** 2; }
-  const med = (v) => { const s = [...v].sort((p, q) => p - q); return s[s.length >> 1]; };
   // #4981 — every cell tied with the threshold, not whichever came first
   const top = (which) => { const sorted = [...pairs].sort((p, q) => q[which] - p[which]), least = sorted[Math.max(1, Math.floor(pairs.length * 0.02)) - 1][which], s = sorted.filter((p) => p[which] >= least); return { x: mean(s.map((p) => p[2].x)), y: mean(s.map((p) => p[2].y)), z: mean(s.map((p) => p[2].z)) }; };
   const tA = top(0), tB = top(1);
   const varies = da > 0 && db > 0; // #4981 — a constant series has no rank correlation and no peak
-  const un = (v) => (log ? 10 ** v : v);
-  return { n: pairs.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: un(med(pairs.map((p) => p[0]))), medianB: un(med(pairs.map((p) => p[1]))), topA: tA, topB: tB,
+  return { n: pairs.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: median(pairs.map((p) => p[2].value)), medianB: median(pairs.map((p) => p[3])), topA: tA, topB: tB, // medians #4982 — of the values, not of their logs
+   
     offsetM: varies ? { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } : null };
 }
