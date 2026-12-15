@@ -14,7 +14,7 @@ import { codedRuns, collarCover } from "../../../lib/modellingCodes.js"; // TASK
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
-import { gradeRunScope } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069
+import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
@@ -321,8 +321,9 @@ function traceOf(ctx, c) {
 }
 function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep)) {
   const at = new Map(scope.collars.map((c) => [c.hole_id, c])), out = [];
-  for (const a of scope.assays) { // #5068 — the rows the run reads (no pXRF, inserts or excluded totals); #5069 — of the holes it reads
-    const v = Number(a?.values?.[sym]), c = at.get(a?.hole_id);
+  // #5068 — the rows the run reads (no pXRF, inserts or excluded totals); #5069 — of the holes it reads; #5071 — overlaps resolved, the cap applied
+  for (const a of gradeRunIntervals(scope.assays, sym, ctx.assayElements, ctx.gradePrep)) {
+    const v = a.value, c = at.get(a.hole_id);
     if (!Number.isFinite(v) || !c) continue;
     const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null, p = t ? pointOnTrace(t, mid) : null;
     out.push({ hole_id: a.hole_id, from: Number(a.from), to: Number(a.to), value: v, ...(p || { x: Number(c.x), y: Number(c.y), z: Number(c.z) - (Number.isFinite(mid) ? mid : 0) }) });
