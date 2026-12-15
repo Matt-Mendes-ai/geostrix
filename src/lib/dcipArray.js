@@ -188,10 +188,15 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = k2(i, j); (grid.get(k) || grid.set(k, []).get(k)).push(c); }
   }
   const inside = (c, p) => Math.abs(p.x - c.x) <= c.dx / 2 && Math.abs(p.y - c.y) <= c.dy / 2 && Math.abs(p.z - c.z) <= c.dz / 2;
+  // #4976 — one owner whatever order the cells come in: a face belongs to the cell on its upper side (west / south / bottom face in),
+  // then the smallest cell, then position. An outer upper face has no other owner and still counts.
+  const owns = (c, p) => ["x", "y", "z"].every((k) => p[k] < c[k] + c["d" + k] / 2);
+  const before = (q, c, p) => owns(c, p) - owns(q, p) || q.dx * q.dy * q.dz - c.dx * c.dy * c.dz || q.x - c.x || q.y - c.y || q.z - c.z || q.value - c.value;
   const pairs = [];
   for (const p of A) {
     const list = grid.get(k2(Math.floor(p.x / bin), Math.floor(p.y / bin))) || [];
-    const c = list.find((q) => inside(q, p));
+    let c = null;
+    for (const q of list) if (inside(q, p) && (!c || before(q, c, p) < 0)) c = q;
     if (!c) continue;
     const va = log ? Math.log10(p.value) : p.value, vb = log ? Math.log10(c.value) : c.value;
     if (Number.isFinite(va) && Number.isFinite(vb)) pairs.push([va, vb, p]);
