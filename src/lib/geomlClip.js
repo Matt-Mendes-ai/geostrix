@@ -83,10 +83,14 @@ export function clipBlocks(blocks, { ground, near }) {
   let air = 0, far = 0;
   for (let i = 0; i < blocks.length; i++) {
     const c = blocks[i];
+    // TASKS.csv #5056 — the two masks are independent: an air block's range was never tested, so with the ground cut off the bodies and shells
+    // (which close against outOfRange) kept air blocks beyond the samples. Counts stay disjoint: air above the ground, far below it
     const g = ground ? ground(c.x, c.y) : NaN;
-    if (Number.isFinite(g) && c.z > g) { keep[i] = false; air++; continue; }
-    if (near && !near(c.x, c.y, c.z)) { keep[i] = false; outOfRange[i] = true; far++; continue; }
-    keep[i] = true;
+    const isAir = Number.isFinite(g) && c.z > g;
+    outOfRange[i] = !!(near && !near(c.x, c.y, c.z));
+    keep[i] = !isAir && !outOfRange[i];
+    if (isAir) air++;
+    else if (outOfRange[i]) far++;
   }
   return { keep, air, far, outOfRange };
 }
