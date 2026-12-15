@@ -151,7 +151,11 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
         if (why === "noDirection") skipNames.noDirection.push((cols.station && String(r[cols.station] ?? "").trim()) || `row ${ri + 2}`);
         skip(why); return;
       }
-      const q = cols.dipQuad ? String(r[cols.dipQuad] ?? "").trim().toLowerCase() : "";
+      // TASKS.csv #5005 (audit 33) — a direction written but not read (270W) fell back to the strike, which could reverse the plane: it is an unread
+      // bearing now. A compass quadrant written as the direction (SE) settles the side as a quadrant column does.
+      const dq = blank(rawDir) ? "" : String(rawDir).trim().toLowerCase();
+      if (dq && !(dq in QUAD)) { skip("bearingUnread"); return; }
+      const q = dq || (cols.dipQuad ? String(r[cols.dipQuad] ?? "").trim().toLowerCase() : "");
       // TASKS.csv #4789 — a quadrant within 5 deg of the strike line (N for strike 0 or 180) is about as far from one side as the other
       const a = (strike + 90) % 360, b = (strike + 270) % 360, known = !!q && q in QUAD;
       const tie = known && Math.abs(angDiff(a, QUAD[q]) - angDiff(b, QUAD[q])) <= 10;
