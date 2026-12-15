@@ -44,6 +44,15 @@ export function qualifierOf(r, symbol) {
   if (q === "<" || q === ">") return q;
   return r?.bdl?.includes?.(symbol) ? "<" : null;
 }
+// #5187 — the symbols with a '<' / '>' result on any row (qualifier or bdl list), in `symbols`' order: the SQL tables' _q columns
+export function flaggedSymbols(rows, symbols) {
+  const has = new Set();
+  for (const a of rows || []) {
+    for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
+    if (Array.isArray(a?.bdl)) for (const s of a.bdl) has.add(s);
+  }
+  return (symbols || []).filter((s) => has.has(s));
+}
 export function isBelowDetection(r, symbol) {
   return r?.qualifiers?.[symbol] === "<" || !!r?.bdl?.includes?.(symbol);
 }

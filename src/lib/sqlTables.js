@@ -5,10 +5,10 @@
 // took 3.9 s that way against 0.6 s in a transaction (Node, the same rows). The rows go in chunks with a turn of the event
 // loop between them, so the window paints and the modal can say how far it is ("assays: 40,000 of 83,670 rows"); a
 // transaction spanning those turns is fine on the one in-memory connection.
-import { surfaceSampleColumns } from "./sqlSurfaceTable.js"; // TASKS.csv #1799
+import { surfaceTableSpec } from "./sqlSurfaceTable.js"; // TASKS.csv #1799; the spec: #5187
 import { oxideAliases } from "./geochem.js"; // TASKS.csv #2914 — the oxide names as columns
 import { assayAttrNames, assayAttrValue } from "./assayExtraFields.js"; // TASKS.csv #3755
-import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5186
+import { qualifierOf, flaggedSymbols } from "./assayFlags.js"; // TASKS.csv #5186; flaggedSymbols: #5187
 
 export const CHUNK_ROWS = 4000;
 const yieldToUI = () => new Promise((r) => setTimeout(r, 0));
@@ -46,14 +46,7 @@ export function assaySampleColumns(assays) {
 }
 
 // #2521 — the elements with a '<' or '>' result on any row; #5186 — a bdl list counts as '<' (qualifierOf), as the rows are read
-export function qualifiedSymbols(assays, symbols) {
-  const has = new Set();
-  for (const a of assays || []) {
-    for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
-    if (Array.isArray(a?.bdl)) for (const s of a.bdl) has.add(s);
-  }
-  return (symbols || []).filter((s) => has.has(s));
-}
+export const qualifiedSymbols = (assays, symbols) => flaggedSymbols(assays, symbols); // #5187 — shared with the surface table
 // One row per assay interval, one column per loaded element symbol — the wide/spreadsheet shape a SQL
 // WHERE clause like "Au > 1" needs (assays are stored internally as {values: {symbol: value}}, which
 // SQL can't reach into directly).
@@ -182,16 +175,12 @@ async function createBoundariesTable(db, boundaries, onProgress) {
   }, onProgress);
 }
 
-// #1799's table, in chunks like the others
+// #1799's table, in chunks like the others; #5187 — the same columns as sqlSurfaceTable.js's builder (its _q columns too)
 async function createSurfaceTable(db, samples, surfaceElements, onProgress) {
   if (!samples.length) return;
-  const symbols = surfaceSampleColumns(surfaceElements);
-  db.run(`CREATE TABLE surface_samples (sample_id TEXT, x REAL, y REAL, z REAL, medium TEXT, attrs TEXT${symbols.map((s) => `, "${s.replace(/"/g, '""')}" REAL`).join("")});`);
-  const num = (v) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : null);
-  await fillTable(db, "surface_samples", `INSERT INTO surface_samples VALUES (${Array(6 + symbols.length).fill("?").join(",")})`, samples, (s) => {
-    const v = s.values || {};
-    return [s.sample_id ?? null, num(s.x), num(s.y), num(s.z), s.medium ?? null, s.attrs && Object.keys(s.attrs).length ? JSON.stringify(s.attrs) : null, ...symbols.map((k) => num(v[k]))];
-  }, onProgress);
+  const t = surfaceTableSpec(samples, surfaceElements);
+  db.run(t.createSql);
+  await fillTable(db, "surface_samples", t.insertSql, samples, t.toVals, onProgress);
 }
 
 // Fills a fresh database from whatever's loaded; onProgress({ table, done, total }) between chunks. Returns [{ name, columns }].
