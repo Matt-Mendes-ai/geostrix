@@ -260,5 +260,20 @@ export async function buildTables(db, { collars, survey, layers, assays, assayEl
   return tables;
 }
 
+// TASKS.csv #5200 (Codex audit 43, GS-535) — a fresh database with the tables, read-only (#3775 (6)), from an initialized sql.js. A build that fails part
+// way (a table SQLite refuses) closes its database before rethrowing: the dialog only receives it on success, so nothing else would free its
+// WebAssembly pages (#2916). -> { db, tables }
+export async function buildDatabase(SQL, data, onProgress) {
+  const db = new SQL.Database();
+  try {
+    const tables = await buildTables(db, data, onProgress);
+    db.run("PRAGMA query_only = ON"); // TASKS.csv #3775 (6) — a read-only copy: 'DELETE FROM assays' answered '0 rows' and emptied the snapshot's table until the dialog was reopened (the project itself was never touched)
+    return { db, tables };
+  } catch (e) {
+    try { db.close(); } catch { /* already closed */ }
+    throw e;
+  }
+}
+
 // TASKS.csv #2521 — a REAL printed with 16-17 digits ('74.17110132658513') reads as six significant figures in the result grid; the CSV keeps them all
 export const sqlCellText = (v) => (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v) ? String(Number(v.toPrecision(6))) : String(v));

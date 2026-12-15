@@ -15,7 +15,7 @@
 // The tables themselves are built in sqlTables.js (TASKS.csv #1516: in transactions, in chunks, with progress).
 import initSqlJs from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { buildTables } from "./sqlTables.js";
+import { buildDatabase } from "./sqlTables.js"; // #5200 — closes the database when the build fails
 
 let sqlPromise = null;
 function loadSQL() {
@@ -29,10 +29,7 @@ function loadSQL() {
 // onProgress({ table, done, total }) is called between chunks of a big table (#1516).
 export async function buildWorkspaceDatabase(data, onProgress) {
   const SQL = await loadSQL();
-  const db = new SQL.Database();
-  const tables = await buildTables(db, data, onProgress);
-  db.run("PRAGMA query_only = ON"); // TASKS.csv #3775 (6) — a read-only copy: 'DELETE FROM assays' answered '0 rows' and emptied the snapshot's table until the dialog was reopened (the project itself was never touched)
-  return { db, tables };
+  return buildDatabase(SQL, data, onProgress); // read-only: #3775 (6)
 }
 
 export { runQuery } from "./sqlRun.js"; // TASKS.csv #3579 — in its own file so a test can run it without the wasm import

@@ -40,7 +40,7 @@ test("#3775 (6) the SQL workspace is read-only: a DELETE is refused in words and
   db.run("PRAGMA query_only = ON");
   assert.throws(() => runQuery(db, "DELETE FROM assays"), /read-only copy of the project's tables/);
   assert.equal(runQuery(db, "SELECT * FROM assays").rows.length, 1);
-  assert.match(read("../src/lib/sqlWorkspace.js"), /db\.run\("PRAGMA query_only = ON"\)/);
+  assert.match(read("../src/lib/sqlTables.js"), /db\.run\("PRAGMA query_only = ON"\)/); // #5200 — set by buildDatabase, which sqlWorkspace.js calls (sqlBuildClose5200 runs it)
   hasKeys(["This workspace is a read-only copy of the project's tables: only queries that read run here, and the project is never changed."]);
 });
 
