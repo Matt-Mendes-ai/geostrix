@@ -5649,7 +5649,7 @@
   "Remove the {count} row(s) imported from \"{src}\"": "إزالة {count} صف مستورد من «{src}»",
   "Remove planned hole \"{v}\"": "إزالة الثقب المخطط «{v}»",
   "You can undo this with Ctrl+Z.": "يمكنك التراجع عن هذا بـ Ctrl+Z.",
-  " Of those, {dark} had a band under 1% reflectance (dark forest, shadow): a ratio there is noise and would take over the colour scale.": " منها {dark} فيها نطاق تحت 1% من الانعكاسية (غابة داكنة، ظل): النسبة هناك ضجيج وكانت ستستحوذ على مقياس الألوان.",
+  " Of those, {dark} had a band under 1% reflectance (dark forest, shadow), where a ratio is noise.": " من بينها، {dark} لها نطاق تحت 1% من الانعكاسية (غابة داكنة، ظل)، حيث النسبة ضوضاء.",
   " {vegetated} vegetated pixel (NDVI above {max}) was left out.": " استُبعد {vegetated} بكسل نباتي (NDVI فوق {max}).",
   " {vegetated} vegetated pixels (NDVI above {max}) were left out.": " استُبعد {vegetated} بكسلًا نباتيًا (NDVI فوق {max}).",
   " Vegetation was not masked: {v} not mapped to a file band.": " لم يُقنّع الغطاء النباتي: {v} غير مربوط بنطاق في الملف.",
@@ -10457,7 +10457,7 @@
   " (the file is 8-bit; choose it under \"Pixel values\" if that is wrong)": " (الملف بدقة 8 بت؛ اختر القيمة من \"قيم البكسل\" إن كان ذلك خاطئًا)",
   "8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.": "قيم 8 بت قيم صورة أو أعداد خام من المستشعر، وليست انعكاسية: النتيجة ترتب البكسلات داخل هذا الملف فقط، ولا تقارن بمؤشر منتج انعكاسية.",
   "8-bit values: a picture or raw counts, not surface reflectance.": "قيم 8 بت: صورة أو أعداد خام، وليست انعكاسية السطح.",
-  " Of those, {dark} had a band at 1 or 2 of 255 (near black): a ratio there is noise and would take over the colour scale.": " من بينها، {dark} كان فيها نطاق بقيمة 1 أو 2 من 255 (قريب من الأسود): النسبة هناك ضجيج وستطغى على مقياس الألوان.",
+  " Of those, {dark} had a band at 1 or 2 of 255 (near black), where a ratio is noise.": " من بينها، {dark} لها نطاق عند 1 أو 2 من 255 (شبه أسود)، حيث النسبة ضوضاء.",
   "+ {n} more row(s) do not fit on the sheet: move the legend up or left, or edit it": "+ {n} صف(وف) إضافية لا تتسع لها الورقة: حرّك وسيلة الإيضاح إلى الأعلى أو اليسار، أو عدّلها",
   " {a} of them has no survey or attitude and is drawn as an assumed vertical hole.": " {a} منها بلا مسح ولا اتجاه، ويُرسم ثقبًا رأسيًا مفترضًا.",
   " {a} of them have no survey or attitude and are drawn as assumed vertical holes.": " {a} منها بلا مسح ولا اتجاه، وتُرسم ثقوبًا رأسية مفترضة.",
@@ -15070,7 +15070,7 @@
   "NDSI above which a pixel is snow": "قيمة NDSI التي يُعدّ البكسل فوقها ثلجاً",
   "(0.4 is usual; thin or dirty snow reads lower. Dark water and shadow are not called snow.)": "(0.4 هي القيمة المعتادة؛ الثلج الرقيق أو المتسخ يعطي قيماً أقل. لا يُعدّ الماء الداكن والظل ثلجاً.)",
   "Show the scene in true colour": "عرض المشهد بالألوان الحقيقية",
-  "The red, green and blue bands of this scene over the area, as a layer named with its date: shows what the index saw (snow, cloud, shadow).": "النطاقات الحمراء والخضراء والزرقاء لهذا المشهد فوق المنطقة، كطبقة يحمل اسمها تاريخه: تُظهر ما رآه المؤشر (ثلج، غيوم، ظل).",
+  "This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).": "هذا المشهد بالألوان الحقيقية، كطبقة تحمل تاريخه في اسمها: ما رآه المؤشر (ثلج، سحب، ظل).",
   "Show the scene of \"{name}\" in true colour": "عرض مشهد «{name}» بالألوان الحقيقية",
   "Sentinel-2 scene of {date}": "مشهد Sentinel-2 بتاريخ {date}",
   "Scene of {date}": "مشهد بتاريخ {date}",
@@ -16716,5 +16716,7 @@
   "No held-back score: those holes lack unit or other rock.": "لا درجة على الثقوب المحجوزة: تنقصها الوحدة أو صخر آخر.",
   "{k} blocks reach {cutoff}{unit}, too few for a shell": "{k} كتل تبلغ {cutoff}{unit}، وهي أقل من أن تكوّن غلافًا",
   "{cutoff}{unit} shell not closed": "الغلاف عند {cutoff}{unit} غير مغلق",
-  "Reference × {k} to the cube's units.": "المرجع × {k} إلى وحدات المكعب."
+  "Reference × {k} to the cube's units.": "المرجع × {k} إلى وحدات المكعب.",
+  " No NIR or red: {n} pixel left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعد {n} بكسل.",
+  " No NIR or red: {n} pixels left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعدت {n} بكسلات."
 }

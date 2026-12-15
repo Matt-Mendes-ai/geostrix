@@ -5649,7 +5649,7 @@
   "Remove the {count} row(s) imported from \"{src}\"": "Remover a(s) {count} linha(s) importada(s) de \"{src}\"",
   "Remove planned hole \"{v}\"": "Remover o furo planejado \"{v}\"",
   "You can undo this with Ctrl+Z.": "Você pode desfazer isto com Ctrl+Z.",
-  " Of those, {dark} had a band under 1% reflectance (dark forest, shadow): a ratio there is noise and would take over the colour scale.": " Desses, {dark} tinham uma banda abaixo de 1% de refletância (floresta escura, sombra): ali uma razão é ruído e tomaria conta da escala de cores.",
+  " Of those, {dark} had a band under 1% reflectance (dark forest, shadow), where a ratio is noise.": " Desses, {dark} tinham uma banda abaixo de 1% de refletância (floresta escura, sombra), onde uma razão é ruído.",
   " {vegetated} vegetated pixel (NDVI above {max}) was left out.": " {vegetated} pixel com vegetação (NDVI acima de {max}) foi deixado de fora.",
   " {vegetated} vegetated pixels (NDVI above {max}) were left out.": " {vegetated} pixels com vegetação (NDVI acima de {max}) foram deixados de fora.",
   " Vegetation was not masked: {v} not mapped to a file band.": " A vegetação não foi mascarada: {v} sem banda do arquivo atribuída.",
@@ -10457,7 +10457,7 @@
   " (the file is 8-bit; choose it under \"Pixel values\" if that is wrong)": " (o arquivo é de 8 bits; escolha em \"Valores de pixel\" se estiver errado)",
   "8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.": "Valores de 8 bits são de uma imagem ou contagens brutas do sensor, não reflectância: o resultado ordena os pixels apenas neste arquivo e não é comparável ao índice de um produto de reflectância.",
   "8-bit values: a picture or raw counts, not surface reflectance.": "Valores de 8 bits: uma imagem ou contagens brutas, não reflectância de superfície.",
-  " Of those, {dark} had a band at 1 or 2 of 255 (near black): a ratio there is noise and would take over the colour scale.": " Desses, {dark} tinham uma banda em 1 ou 2 de 255 (quase preto): ali uma razão é ruído e dominaria a escala de cores.",
+  " Of those, {dark} had a band at 1 or 2 of 255 (near black), where a ratio is noise.": " Desses, {dark} tinham uma banda em 1 ou 2 de 255 (quase preto), onde uma razão é ruído.",
   "+ {n} more row(s) do not fit on the sheet: move the legend up or left, or edit it": "+ {n} linha(s) a mais não cabem na folha: mova a legenda para cima ou para a esquerda, ou edite-a",
   " {a} of them has no survey or attitude and is drawn as an assumed vertical hole.": " {a} deles não tem levantamento nem atitude e é desenhado como um furo vertical presumido.",
   " {a} of them have no survey or attitude and are drawn as assumed vertical holes.": " {a} deles não têm levantamento nem atitude e são desenhados como furos verticais presumidos.",
@@ -15070,7 +15070,7 @@
   "NDSI above which a pixel is snow": "NDSI acima do qual um pixel é neve",
   "(0.4 is usual; thin or dirty snow reads lower. Dark water and shadow are not called snow.)": "(0,4 é o usual; neve fina ou suja dá valores menores. Água escura e sombra não são tomadas por neve.)",
   "Show the scene in true colour": "Mostrar a cena em cor real",
-  "The red, green and blue bands of this scene over the area, as a layer named with its date: shows what the index saw (snow, cloud, shadow).": "As bandas vermelha, verde e azul desta cena sobre a área, como camada com a data no nome: mostra o que o índice viu (neve, nuvens, sombra).",
+  "This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).": "Esta cena em cor verdadeira, como camada com a data no nome: o que o índice viu (neve, nuvens, sombra).",
   "Show the scene of \"{name}\" in true colour": "Mostrar a cena de «{name}» em cor real",
   "Sentinel-2 scene of {date}": "Cena Sentinel-2 de {date}",
   "Scene of {date}": "Cena de {date}",
@@ -16716,5 +16716,7 @@
   "No held-back score: those holes lack unit or other rock.": "Sem pontuação nos furos reservados: falta neles a unidade ou outra rocha.",
   "{k} blocks reach {cutoff}{unit}, too few for a shell": "{k} blocos chegam a {cutoff}{unit}, poucos demais para uma casca",
   "{cutoff}{unit} shell not closed": "casca em {cutoff}{unit} não fechada",
-  "Reference × {k} to the cube's units.": "Referência × {k} para as unidades do cubo."
+  "Reference × {k} to the cube's units.": "Referência × {k} para as unidades do cubo.",
+  " No NIR or red: {n} pixel left out.": " Sem NIR ou vermelho: {n} pixel omitido.",
+  " No NIR or red: {n} pixels left out.": " Sem NIR ou vermelho: {n} pixels omitidos."
 }

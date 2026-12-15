@@ -185,7 +185,8 @@ export function detectEncoding(arrays, sensorKey, { bits = null } = {}) { // bit
 // `isNoData(v)` for the file's nodata. A pixel is blank (NaN) when any band it uses is nodata, not finite or <= 0
 // (reflectance and emissivity are positive; 0 is the usual fill), or when the result is not finite. #789: `floor`
 // ("auto" = darkFloor of the bands used, or a number) also blanks a pixel with a used band below it, and `veg`
-// ({ nir, red } roles in `mapping`, `max` NDVI) blanks vegetated pixels. Returns { values: Float32Array, blank, dark, vegetated }.
+// ({ nir, red } roles in `mapping`, `max` NDVI) blanks vegetated pixels, and (#4991) pixels whose NIR or red fails the same checks as a used
+// band (vegetation undecided). Returns { values: Float32Array, blank, dark, vegetated, vegUnknown }.
 export function evaluateIndex(bands, mapping, expr, { isNoData = () => false, floor = 0, veg = null, dnScale = 10000, encoding = null } = {}) { // dnScale: #806; encoding: #928 (a DN_ENCODINGS key: values converted to reflectance first)
   const { fn, uses } = compileExpression(expr, Object.keys(mapping));
   const col = (r) => {
@@ -197,8 +198,9 @@ export function evaluateIndex(bands, mapping, expr, { isNoData = () => false, fl
   const conv = encoding && DN_ENCODINGS[encoding] ? DN_ENCODINGS[encoding].f : null;
   const lo = floor === "auto" ? (conv ? DARK_FLOOR : darkFloor(cols.map(([, a]) => a), dnScale)) : Number(floor) || 0;
   const nir = veg ? col(veg.nir) : null, red = veg ? col(veg.red) : null, vmax = veg?.max ?? VEG_NDVI_MAX;
+  const usable = (raw) => { if (!(raw > 0) || !Number.isFinite(raw) || isNoData(raw)) return null; const v = conv ? conv(raw) : raw; return v > 0 ? v : null; }; // #4991
   const n = bands[0].length, values = new Float32Array(n), env = {};
-  let blank = 0, dark = 0, vegetated = 0;
+  let blank = 0, dark = 0, vegetated = 0, vegUnknown = 0;
   for (let i = 0; i < n; i++) {
     let ok = true, isDark = false;
     for (const [r, arr] of cols) {
@@ -209,9 +211,13 @@ export function evaluateIndex(bands, mapping, expr, { isNoData = () => false, fl
       if (v < lo) isDark = true; env[r] = v;
     }
     if (ok && isDark) { ok = false; dark++; }
-    if (ok && nir) { const a = conv ? conv(nir[i]) : nir[i], b = conv ? conv(red[i]) : red[i]; if (a + b > 0 && (a - b) / (a + b) > vmax) { ok = false; vegetated++; } }
+    // TASKS.csv #4991 — the NIR and red get a used band's checks: a NaN NIR, a red at NoData or a NIR of 0 let the pixel pass as bare ground
+    if (ok && nir) {
+      const a = usable(nir[i]), b = usable(red[i]);
+      if (a == null || b == null) { ok = false; vegUnknown++; } else if ((a - b) / (a + b) > vmax) { ok = false; vegetated++; }
+    }
     const out = ok ? fn(env) : NaN;
     if (Number.isFinite(out)) values[i] = out; else { values[i] = NaN; blank++; }
   }
-  return { values, blank, dark, vegetated };
+  return { values, blank, dark, vegetated, vegUnknown };
 }
