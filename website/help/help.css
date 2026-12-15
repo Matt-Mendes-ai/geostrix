@@ -289,6 +289,7 @@
 .manual .s150y0sd { fill:url(#hpcevidence-overlaycm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s154spdm { fill:none;stroke:var(--color-accent-dark);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round; }
 .manual .s15jigwu { fill:url(#hpgrade-tonnageam);stroke:var(--color-text-muted);stroke-width:1; }
+.manual .s15jow7x { font-size:var(--fig-label-size);fill:var(--fig-ink);font-weight:600; }
 .manual .s15jpelt { fill:var(--color-info);fill-opacity:0.36934696813406986;stroke:none;stroke-width:1; }
 .manual .s15q1lek { fill:var(--color-info);fill-opacity:0.4;stroke:none;stroke-width:1; }
 .manual .s15wc1d3 { fill:url(#hpevidence-overlaydm);stroke:var(--color-text-muted);stroke-width:1; }
@@ -369,6 +370,7 @@
 .manual .s1dnfpe5 { stroke:var(--color-text);stroke-width:2;stroke-opacity:0.35;stroke-linecap:round; }
 .manual .s1dp7821 { fill:url(#hpevidence-overlaybm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .s1dss0am { fill:var(--fig-include);stroke:var(--fig-surface);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
+.manual .s1dtovtm { border-collapse:collapse;font-size:var(--fig-label-size);color:var(--fig-ink); }
 .manual .s1dwjs9y { fill:none;stroke:var(--color-danger-solid);stroke-width:1.2;stroke-dasharray:3 3; }
 .manual .s1dy0n2y { fill:none;stroke:var(--fig-include);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;stroke-dasharray:2 2; }
 .manual .s1e30u9t { fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke:var(--color-accent); }
@@ -385,6 +387,7 @@
 .manual .s1g0w91m { stroke:var(--fig-include); }
 .manual .s1g2flx9 { fill:var(--color-info);fill-opacity:0.3121755343231559;stroke:none;stroke-width:1; }
 .manual .s1g569ta { border-collapse:collapse;width:100%;font-size:var(--font-size-sm);color:var(--color-text); }
+.manual .s1g6wfan { padding:3px 8px;text-align:start;font-weight:600;border-bottom:1px solid var(--fig-context); }
 .manual .s1g7pnmv { fill:none;stroke:var(--color-text-muted);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round; }
 .manual .s1gib27t { fill:var(--fig-active-fill);stroke:var(--fig-active-line);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;opacity:1.2884615384615383; }
 .manual .s1gikshp { fill:url(#hpgrade-shellh); }
@@ -411,7 +414,6 @@
 .manual .s1ihu150 { fill:var(--color-info);fill-opacity:0.55;stroke:var(--color-bg);stroke-width:0.6; }
 .manual .s1iid70q { font-size:var(--font-size-xs);fill:var(--color-danger-solid); }
 .manual .s1iirxe7 { stroke:var(--color-accent-dark);stroke-width:3;stroke-linecap:round; }
-.manual .s1iljt0f { fill:var(--color-accent);opacity:0.22;stroke:var(--color-accent); }
 .manual .s1illtmh { stroke:var(--color-text-muted);stroke-width:1.4;fill:none; }
 .manual .s1ioy2tj { fill:#d9b44a;stroke:var(--color-danger-solid);stroke-width:2; }
 .manual .s1iv36oy { stroke:var(--color-text-muted); }
@@ -574,7 +576,6 @@
 .manual .s38tep4 { fill:none;stroke:var(--color-accent-dark);stroke-width:2;stroke-dasharray:4 3;stroke-linecap:round; }
 .manual .s394yxf { fill:#c0504d;stroke:var(--fig-context);stroke-width:1; }
 .manual .s3bmsa4 { fill:url(#ddR1t); }
-.manual .s3i0dnz { border-collapse:collapse;font-size:var(--font-size-sm);color:var(--color-text); }
 .manual .s3n2rcf { stroke:var(--color-text);stroke-width:2;stroke-opacity:0.8;stroke-linecap:round; }
 .manual .s4aymwy { fill:var(--color-danger-solid);fill-opacity:0.5;stroke:none;stroke-width:1; }
 .manual .s4p4gbp { fill:none;stroke:var(--color-danger-solid);stroke-width:1.4; }
@@ -671,6 +672,7 @@
 .manual .sg794wq { fill:var(--color-info);fill-opacity:0.2;stroke:none;stroke-width:1; }
 .manual .sghs3be { fill:var(--color-danger-solid);fill-opacity:0.1; }
 .manual .sgkha1i { fill:url(#hpcoordinatesf0r); }
+.manual .sgksypj { padding:3px 8px;vertical-align:top;font-family:var(--font-mono, monospace);font-size:var(--fig-note-size);white-space:nowrap; }
 .manual .sgpqjot { fill:var(--color-text-muted);fill-opacity:0.25;stroke:var(--color-text-muted);stroke-width:1.2; }
 .manual .sgqi2c0 { fill:var(--color-text-muted);fill-opacity:0.16;stroke:none;stroke-width:1; }
 .manual .sgxm9al { border-collapse:collapse;width:100%;font-size:var(--fig-label-size);color:var(--fig-ink); }
@@ -701,7 +703,6 @@
 .manual .sjs1pkg { fill:url(#hpcevidence-overlaydm);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .sjv4gwc { stop-color:var(--color-text-muted);stop-opacity:0.38; }
 .manual .sk7j961 { fill:var(--color-info);fill-opacity:0.3087632042292263;stroke:none;stroke-width:1; }
-.manual .skel6oa { font-size:var(--font-size-sm);fill:var(--color-text);font-weight:600; }
 .manual .skhgqzi { fill:url(#hpoutcrop-structuresf0m);stroke:var(--color-text-muted);stroke-width:1; }
 .manual .skj5f25 { stroke:var(--fig-context);stroke-dasharray:2 3; }
 .manual .skklb8v { fill:none;stroke:var(--fig-context); }
@@ -740,7 +741,6 @@
 .manual .sp1cuf5 { fill:none;stroke:var(--fig-context);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
 .manual .sp31e1y { background:var(--color-accent-dark);height:3px;margin-top:4px; }
 .manual .sp8i4jr { fill:var(--color-info);fill-opacity:1;stroke:none;stroke-width:1; }
-.manual .spa0w3b { padding:3px 8px;text-align:start;font-weight:600;border-bottom:1px solid var(--color-border); }
 .manual .spm7itg { fill:none;stroke:var(--color-info);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }
 .manual .spzctwy { fill:var(--color-tier-basic);fill-opacity:1;stroke:none;stroke-width:1; }
 .manual .sq2byzl { fill:var(--color-info);fill-opacity:0.5625609837833464;stroke:none;stroke-width:1; }
@@ -756,7 +756,6 @@
 .manual .srm9w8o { fill:#7aa95c;stroke:var(--color-border); }
 .manual .srnctk8 { fill:var(--color-danger-solid);fill-opacity:0.6900403729697089; }
 .manual .srr0gcf { stroke:var(--color-danger-solid);stroke-width:2;fill:none;stroke-dasharray:5 3; }
-.manual .sry09hr { font-size:var(--font-size-sm);fill:var(--color-text-muted); }
 .manual .ss2rf0z { background:var(--color-accent); }
 .manual .ss48cpw { fill:var(--color-danger-solid);fill-opacity:0.3;stroke:none;stroke-width:1; }
 .manual .ss4ki3x { background:var(--color-accent);opacity:0.25;border:1.5px solid var(--color-accent-dark); }
@@ -777,7 +776,6 @@
 .manual .stz2qeu { fill:var(--color-text-muted);fill-opacity:0.43;stroke:none;stroke-width:1; }
 .manual .su020by { font-size:var(--fig-note-size);fill:var(--fig-ink);font-weight:400;font-family:var(--font-mono, monospace); }
 .manual .su681at { fill:var(--fig-include); }
-.manual .sueap7h { padding:3px 8px;vertical-align:top;font-family:var(--font-mono, monospace);font-size:var(--font-size-xs);white-space:nowrap; }
 .manual .suh1a02 { fill:var(--color-tier-basic);fill-opacity:0.95;stroke:var(--color-bg);stroke-width:1.2; }
 .manual .suhyloy { padding:3px 8px;vertical-align:top;font-weight:600; }
 .manual .suiy26r { fill:none;stroke:var(--color-danger-solid);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;stroke-dasharray:4 3; }
@@ -813,6 +811,7 @@
 .manual .sy16goj { fill:var(--color-info);fill-opacity:0.7;stroke:none;stroke-width:1; }
 .manual .sy376fh { fill:var(--color-accent);fill-opacity:0.7;stroke:none;stroke-width:1; }
 .manual .sy37cxf { stop-color:var(--color-text-muted);stop-opacity:0; }
+.manual .sy3zplv { fill:var(--fig-include);opacity:0.22;stroke:var(--fig-include); }
 .manual .sy8ey3u { fill:#d9b44a;stroke:var(--fig-surface); }
 .manual .sy9pyn6 { font-size:var(--font-size-lg);fill:var(--color-danger-solid); }
 .manual .sy9r6gu { fill:var(--color-danger-solid);fill-opacity:0.9;stroke:none;stroke-width:1; }
