@@ -1,148 +1,115 @@
-// TASKS.csv #4344 / #4346 / #4446 / #4450 (the manual review, 2026-12-11) — drawn figures for the section pages: one section line in plan with its four numbers, the
-// section window's controls, a 3D slice's slab and level, and parallel sections with their width. Like the other Help diagrams (index.jsx): colours are the
-// page's CSS variables, sizes its font tokens, labels are tr() keys of a few words, and the SVG sits in a dir="ltr" box so it never mirrors.
+// TASKS.csv #4344 / #4346 / #4446 / #4450 (the manual review, 2026-12-11) — drawn figures for the section pages: one section line in plan with its four numbers, the section window's controls, a 3D slice's slab
+// and level, and parallel sections with their width. TASKS.csv #5206 (the figure standard, docs/figure-standard.md): drawn from the shared figure tokens (figureStyle.js: roles with light and dark values,
+// 1 / 1.5 / 2.5 px lines, 14 px labels, tabular numerals); the chosen range (the buffer, the slab) is an amber band WITH its own boundary line; a hole that is in is a filled dot and one that is out an open
+// dot, each named in the key; the section line is the one heavy line. Labels are tr() keys of a few words, and the SVG sits in a dir="ltr" box so it never mirrors.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { FIG, line, band, panel, label, note, rad, WEIGHT } from "./figureStyle.js";
+import { FigFrame, Arrow, NorthArrow, Dot, Badge } from "./figureParts.jsx";
 
-const svgText = (size = "sm") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
-const muted = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
-const ltr = { direction: "ltr" };
-const box = { fill: "var(--color-bg-subtle)", stroke: "var(--color-border)" };
-const dotIn = { fill: "var(--color-accent)" };
-const dotOut = { fill: "var(--color-text-muted)", opacity: 0.55 };
-const rad = (deg) => (deg * Math.PI) / 180;
-
-function Arrow({ x1, y1, x2, y2, color = "var(--color-text-muted)", both = false }) {
-  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, s = 5;
-  const head = (x, y, sx, sy) => <path d={`M${x} ${y} L${x - sx * s - sy * 3} ${y - sy * s + sx * 3} L${x - sx * s + sy * 3} ${y - sy * s - sx * 3} Z`} style={{ fill: color }} />;
-  return (
-    <g>
-      <line x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: color }} strokeWidth={1.4} />
-      {head(x2, y2, ux, uy)}
-      {both && head(x1, y1, -ux, -uy)}
-    </g>
-  );
-}
-const NorthArrow = ({ x, y }) => (
-  <g>
-    <Arrow x1={x} y1={y + 26} x2={x} y2={y} color="var(--color-text)" />
-    <text x={x} y={y - 4} textAnchor="middle" style={{ ...svgText(), fontWeight: 700 }}>N</text>
-  </g>
-);
-
-// one section line in plan: its centre, its azimuth from north, its length, and the buffer either side; two holes lie outside the buffer
+// one section line in plan: its centre, its azimuth from north, its length, and the buffer either side; holes outside the buffer are open dots. Numbered badges on the drawing, the words in the key under it
 function SectionLine() {
-  const cx = 150, cy = 105, az = 40, half = 84, buf = 28;
+  const cx = 150, cy = 118, az = 40, half = 80, buf = 28;
   const u = [Math.sin(rad(az)), -Math.cos(rad(az))], v = [Math.cos(rad(az)), Math.sin(rad(az))];
   const at = (t, s) => [cx + t * u[0] + s * v[0], cy + t * u[1] + s * v[1]];
-  const holes = [[-70, -12], [-48, 10], [-30, -20], [-8, 16], [8, -8], [30, 20], [50, -16], [68, 8], [-20, 46], [34, -44]];
+  const holes = [[-64, -14], [-46, 12], [-36, -24], [-40, 44], [28, 20], [44, -12], [62, 8], [36, -50], [14, 56]];
   const [ax, ay] = at(-half, 0), [bx, by] = at(half, 0);
-  const r = 34, arc = `M${cx} ${cy - r} A${r} ${r} 0 0 1 ${cx + r * Math.sin(rad(az))} ${cy - r * Math.cos(rad(az))}`;
-  const [lx, ly] = at(half + 8, 0);
+  const r = 26, arc = `M${cx} ${cy - r} A${r} ${r} 0 0 1 ${cx + r * Math.sin(rad(az))} ${cy - r * Math.cos(rad(az))}`;
+  const [l1, l2] = [at(-half, -buf - 18), at(half, -buf - 18)], lm = at(0, -buf - 18), [b1, b2] = [at(-half - 18, -buf), at(-half - 18, buf)], [w1, w2] = [at(40, buf + 52), at(40, buf + 20)];
   return (
-    <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 330 210" width="100%" aria-hidden="true">
-        <g transform={`rotate(${az - 90} ${cx} ${cy})`}><rect x={cx - half} y={cy - buf} width={half * 2} height={buf * 2} style={{ fill: "var(--color-accent)", opacity: 0.12 }} /></g>
-        {holes.map(([t, s], i) => { const [x, y] = at(t, s); return <circle key={i} cx={x} cy={y} r={3.2} style={Math.abs(s) <= buf ? dotIn : dotOut} />; })}
-        <line x1={ax} y1={ay} x2={bx} y2={by} style={{ stroke: "var(--color-text)" }} strokeWidth={1.6} />
-        <line x1={cx} y1={cy} x2={cx} y2={cy - r - 10} style={{ stroke: "var(--color-text-muted)" }} strokeDasharray="3 3" />
-        <path d={arc} fill="none" style={{ stroke: "var(--color-text)" }} strokeWidth={1.4} />
-        <text x={cx + 8} y={cy - r - 8} style={svgText()}>{tr("Azimuth")}</text>
-        <g style={{ stroke: "var(--color-text)" }} strokeWidth={1.6}><line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} /><line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} /></g>
-        <text x={cx - 10} y={cy + 6} textAnchor="end" style={svgText()}>{tr("Centre")}</text>
-        <text x={lx} y={ly + 2} style={svgText()}>{tr("Length")}</text>
-        <Arrow x1={at(-50, -buf)[0]} y1={at(-50, -buf)[1]} x2={at(-50, buf)[0]} y2={at(-50, buf)[1]} both />
-        <text x={at(-50, buf + 4)[0] + 4} y={at(-50, buf + 4)[1] + 12} style={svgText()}>{tr("Buffer")}</text>
-        <Arrow x1={at(22, 76)[0]} y1={at(22, 76)[1]} x2={at(22, 40)[0]} y2={at(22, 40)[1]} color="var(--color-info)" />
-        <text x={at(22, 76)[0] + 6} y={at(22, 76)[1] + 12} style={svgText()}>{tr("You look this way")}</text>
-        <NorthArrow x={296} y={34} />
-        <circle cx={22} cy={192} r={3.2} style={dotIn} /><text x={30} y={196} style={muted()}>{tr("Inside the buffer")}</text>
-        <circle cx={22} cy={178} r={3.2} style={dotOut} /><text x={30} y={182} style={muted()}>{tr("Outside the buffer")}</text>
-      </svg>
-    </div>
+    <FigFrame viewBox="0 0 340 236" keyItems={[[1, tr("Section line")], [2, tr("Azimuth")], [3, tr("Centre")], [4, tr("Length")], [5, tr("Buffer")], [6, tr("You look this way")], ["in", tr("Inside the buffer")], ["out", tr("Outside the buffer")]]}>
+      <g transform={`rotate(${az - 90} ${cx} ${cy})`}><rect x={cx - half} y={cy - buf} width={half * 2} height={buf * 2} style={band} /></g>
+      {holes.map(([t, s], i) => { const [x, y] = at(t, s); return <Dot key={i} x={x} y={y} inside={Math.abs(s) <= buf} />; })}
+      <line x1={ax} y1={ay} x2={bx} y2={by} style={line.focus} />
+      <Badge x={bx + 12} y={by - 8} n={1} />
+      <line x1={cx} y1={cy} x2={cx} y2={cy - r - 10} style={line.axis} />
+      <path d={arc} fill="none" style={line.boundary} />
+      <Badge x={cx - 14} y={cy - r - 14} n={2} />
+      <g style={line.focus}><line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} /><line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} /></g>
+      <Badge x={cx - 6} y={cy + 20} n={3} />
+      <Arrow x1={l1[0]} y1={l1[1]} x2={l2[0]} y2={l2[1]} color={FIG.ink} both />
+      <Badge x={lm[0] - 12} y={lm[1] - 12} n={4} />
+      <Arrow x1={b1[0]} y1={b1[1]} x2={b2[0]} y2={b2[1]} color={FIG.ink} both />
+      <Badge x={b2[0] - 8} y={b2[1] + 16} n={5} />
+      <Arrow x1={w1[0]} y1={w1[1]} x2={w2[0]} y2={w2[1]} color={FIG.ink} />
+      <Badge x={w1[0] + 14} y={w1[1] + 2} n={6} />
+      <NorthArrow x={312} y={34} />
+    </FigFrame>
   );
 }
 
 // parallel sections: the azimuth they run along, the width between them, each one's buffer half the width so the bands meet
 function FenceLines() {
-  const az = 20, cx = 165, cy = 100, W = 48, n = 5;
+  const az = 20, cx = 150, cy = 132, W = 38, n = 5, H = 78;
   const u = [Math.sin(rad(az)), -Math.cos(rad(az))], v = [Math.cos(rad(az)), Math.sin(rad(az))];
   const at = (t, s) => [cx + t * u[0] + s * v[0], cy + t * u[1] + s * v[1]];
   const offs = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * W);
-  const holes = [[-60, -80], [-20, -70], [40, -52], [-70, -30], [-10, -22], [60, -6], [-45, 14], [20, 20], [76, 30], [-20, 56], [30, 62], [-70, 70], [96, 50]];
-  const [x1, y1] = at(-70, offs[1] + W / 2), [x2, y2] = at(-70, offs[2] + W / 2);
-  const r = 40, arc = `M${cx} ${cy - r} A${r} ${r} 0 0 1 ${cx + r * Math.sin(rad(az))} ${cy - r * Math.cos(rad(az))}`;
+  const holes = [[-52, -68], [-14, -54], [32, -38], [-56, -24], [-8, -12], [46, -4], [-36, 12], [16, 14], [58, 24], [-12, 42], [26, 48], [-54, 54], [68, 42]];
+  const P = at(H, 0), r = 26, arc = `M${P[0]} ${P[1] - r} A${r} ${r} 0 0 1 ${P[0] + r * Math.sin(rad(az))} ${P[1] - r * Math.cos(rad(az))}`;
+  const [x1, y1] = at(-H - 16, offs[1]), [x2, y2] = at(-H - 16, offs[2]);
   return (
-    <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 340 210" width="100%" aria-hidden="true">
-        <g transform={`rotate(${az} ${cx} ${cy})`}>
-          {offs.map((s, i) => <rect key={i} x={cx + s - W / 2 + 0} y={cy - 84} width={W} height={168} style={{ fill: "var(--color-accent)", opacity: i % 2 ? 0.1 : 0.2 }} />)}
-          {offs.map((s, i) => <line key={`l${i}`} x1={cx + s} y1={cy - 84} x2={cx + s} y2={cy + 84} style={{ stroke: "var(--color-text)" }} strokeWidth={1.4} />)}
-        </g>
-        {holes.map(([t, s], i) => { const [x, y] = at(t, s); return <circle key={i} cx={x} cy={y} r={3} style={dotIn} />; })}
-        <line x1={cx} y1={cy} x2={cx} y2={cy - r - 12} style={{ stroke: "var(--color-text-muted)" }} strokeDasharray="3 3" />
-        <path d={arc} fill="none" style={{ stroke: "var(--color-text)" }} strokeWidth={1.4} />
-        <text x={cx + 6} y={cy - r - 16} style={svgText()}>{tr("Azimuth")}</text>
-        <Arrow x1={x1} y1={y1} x2={x2} y2={y2} both />
-        <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 8} textAnchor="middle" style={svgText()}>{tr("Width")}</text>
-        <text x={12} y={204} style={muted()}>{tr("Each section's buffer is half the width: no gaps")}</text>
-        <NorthArrow x={310} y={34} />
-      </svg>
-    </div>
+    <FigFrame viewBox="0 0 340 250" keyItems={[[1, tr("Azimuth")], [2, tr("Width")], ["band", tr("Each section's buffer is half the width: no gaps")]]}>
+      <g transform={`rotate(${az} ${cx} ${cy})`}>
+        {offs.map((s, i) => <rect key={i} x={cx + s - W / 2} y={cy - H} width={W} height={H * 2} style={{ ...band, fillOpacity: i % 2 ? 0.55 : 1 }} />)}
+        {offs.map((s, i) => <line key={`l${i}`} x1={cx + s} y1={cy - H} x2={cx + s} y2={cy + H} style={line.focus} />)}
+      </g>
+      {holes.map(([t, s], i) => { const [x, y] = at(t, s); return <Dot key={i} x={x} y={y} />; })}
+      <line x1={P[0]} y1={P[1]} x2={P[0]} y2={P[1] - r - 10} style={line.axis} />
+      <path d={arc} fill="none" style={line.boundary} />
+      <Badge x={P[0] - 14} y={P[1] - r - 14} n={1} />
+      <Arrow x1={x1} y1={y1} x2={x2} y2={y2} color={FIG.ink} both />
+      <Badge x={(x1 + x2) / 2 - 4} y={(y1 + y2) / 2 + 20} n={2} />
+      <NorthArrow x={312} y={34} />
+    </FigFrame>
   );
 }
 
 // 3D slice: in plan a slab across the holes (its azimuth, its thickness, its place along the slider); and a level cut through the holes seen from the side
 function SlabPlan() {
-  const cx = 135, cy = 100, az = 45, T = 26;
+  const cx = 150, cy = 112, az = 45, T = 28;
   const u = [Math.sin(rad(az)), -Math.cos(rad(az))], v = [Math.cos(rad(az)), Math.sin(rad(az))];
   const at = (t, s) => [cx + t * u[0] + s * v[0], cy + t * u[1] + s * v[1]];
-  const holes = [[-60, -46], [-44, -6], [-52, 30], [-20, -36], [-12, 4], [0, -18], [14, 20], [28, -4], [30, 40], [44, -30], [58, 8], [-30, 52], [8, 58]];
-  const [bx, by] = at(0, 62), [px, py] = at(0, 0);
-  const r = 34, arc = `M${cx} ${cy - r} A${r} ${r} 0 0 1 ${cx + r * Math.sin(rad(az))} ${cy - r * Math.cos(rad(az))}`;
+  const holes = [[-58, -44], [-40, 4], [-52, 28], [-24, -38], [24, 20], [34, -6], [30, 44], [48, -32], [60, 12], [-30, 52], [8, 60]];
+  const [bx, by] = at(0, 66), [px, py] = at(0, 0);
+  const r = 28, arc = `M${cx} ${cy - r} A${r} ${r} 0 0 1 ${cx + r * Math.sin(rad(az))} ${cy - r * Math.cos(rad(az))}`;
+  const [t1, t2] = [at(-84, -T / 2 - 12), at(-84, T / 2 - 12)];
   return (
-    <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 400 200" width="100%" aria-hidden="true">
-        <g transform={`rotate(${az - 90} ${cx} ${cy})`}><rect x={cx - 80} y={cy - T / 2} width={160} height={T} style={{ fill: "var(--color-accent)", opacity: 0.18 }} /></g>
-        {holes.map(([t, s], i) => { const [x, y] = at(t, s); return <circle key={i} cx={x} cy={y} r={3.2} style={Math.abs(s) <= T / 2 ? dotIn : dotOut} />; })}
-        <line x1={cx} y1={cy} x2={cx} y2={cy - r - 12} style={{ stroke: "var(--color-text-muted)" }} strokeDasharray="3 3" />
-        <path d={arc} fill="none" style={{ stroke: "var(--color-text)" }} strokeWidth={1.4} />
-        <text x={cx + 6} y={cy - r - 16} style={svgText()}>{tr("Az")}</text>
-        <Arrow x1={at(-80, -T / 2)[0] - 8} y1={at(-80, -T / 2)[1] - 8} x2={at(-80, T / 2)[0] - 8} y2={at(-80, T / 2)[1] - 8} both />
-        <text x={at(-80, 0)[0] - 14} y={at(-80, 0)[1] - 6} textAnchor="end" style={svgText()}>{tr("Thickness")}</text>
-        <Arrow x1={px} y1={py} x2={bx} y2={by} color="var(--color-info)" />
-        <text x={bx + 6} y={by + 4} style={svgText()}>{tr("Position")}</text>
-        <text x={10} y={190} style={muted()}>{tr("Plan: the slab kept")}</text>
-        <rect x={236} y={22} width={150} height={150} rx={3} style={box} />
-        {[256, 286, 316, 346, 372].map((x, i) => <line key={x} x1={x} y1={30} x2={x + (i % 2 ? 4 : -3)} y2={164} style={{ stroke: "var(--color-accent)" }} strokeWidth={2} />)}
-        <rect x={236} y={86} width={150} height={20} style={{ fill: "var(--color-accent)", opacity: 0.2 }} />
-        <line x1={236} y1={96} x2={386} y2={96} style={{ stroke: "var(--color-text)" }} strokeWidth={1.4} strokeDasharray="5 3" />
-        <text x={242} y={84} style={svgText()}>{tr("Level plan")}</text>
-        <text x={236} y={190} style={muted()}>{tr("Side view: a level")}</text>
-      </svg>
-    </div>
+    <FigFrame viewBox="0 0 430 226" keyItems={[[1, tr("Az")], [2, tr("Thickness")], [3, tr("Position")], [4, tr("Level plan")], ["band", tr("Plan: the slab kept")], [line.inferred, tr("Side view: a level")]]}>
+      <g transform={`rotate(${az - 90} ${cx} ${cy})`}><rect x={cx - 80} y={cy - T / 2} width={160} height={T} style={band} /></g>
+      {holes.map(([t, s], i) => { const [x, y] = at(t, s); return <Dot key={i} x={x} y={y} inside={Math.abs(s) <= T / 2} />; })}
+      <line x1={cx} y1={cy} x2={cx} y2={cy - r - 12} style={line.axis} />
+      <path d={arc} fill="none" style={line.boundary} />
+      <Badge x={cx - 14} y={cy - r - 14} n={1} />
+      <Arrow x1={t1[0]} y1={t1[1]} x2={t2[0]} y2={t2[1]} color={FIG.ink} both />
+      <Badge x={t1[0] - 8} y={t1[1] - 10} n={2} />
+      <Arrow x1={px} y1={py} x2={bx} y2={by} color={FIG.ink} />
+      <Badge x={bx + 12} y={by + 6} n={3} />
+      <rect x={262} y={18} width={160} height={190} rx={3} style={panel} />
+      {[282, 312, 342, 372, 402].map((x, i) => <line key={x} x1={x} y1={26} x2={x + (i % 2 ? 4 : -3)} y2={200} style={line.include} />)}
+      <rect x={262} y={104} width={160} height={24} style={band} />
+      <line x1={262} y1={116} x2={422} y2={116} style={line.inferred} />
+      <Badge x={246} y={116} n={4} />
+    </FigFrame>
   );
 }
 
-// the section window: its three controls over a section; a hole outside the buffer is drawn dashed
+// the section window: its three controls over a section; a hole outside the buffer is drawn dashed (and the key says so)
 function SectionWindow() {
-  const chip = (x, w, label) => <g><rect x={x} y={10} width={w} height={22} rx={4} style={box} /><text x={x + w / 2} y={25} textAnchor="middle" style={svgText()}>{label}</text></g>;
+  const chip = (x, w, text) => <g><rect x={x} y={10} width={w} height={26} rx={4} style={panel} /><text x={x + w / 2} y={28} textAnchor="middle" style={label()}>{text}</text></g>;
   return (
-    <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 360 220" width="100%" aria-hidden="true">
-        <rect x={2} y={2} width={356} height={216} rx={5} style={{ fill: "none", stroke: "var(--color-border)" }} />
-        {chip(12, 70, tr("Buffer ±"))}{chip(90, 40, tr("VE"))}{chip(212, 136, tr("Snapshot to Layout"))}
-        <path d="M12 74 L40 70 L80 76 L130 68 L180 74 L230 66 L280 72 L348 68" fill="none" style={{ stroke: "var(--color-text-muted)" }} strokeWidth={1.4} />
-        <text x={14} y={64} style={muted()}>{tr("Ground")}</text>
-        {[[56, 12], [112, 6], [170, 0], [228, -6]].map(([x, d], i) => (
-          <g key={i}><line x1={x} y1={74} x2={x + d} y2={180} style={{ stroke: "var(--color-accent)" }} strokeWidth={2.4} />
-            <rect x={x + d * 0.4 - 3} y={104} width={6} height={22} style={{ fill: "var(--color-accent-dark)" }} /></g>
-        ))}
-        <line x1={296} y1={74} x2={300} y2={176} style={{ stroke: "var(--color-text-muted)" }} strokeWidth={2} strokeDasharray="5 4" opacity={0.7} />
-                <text x={348} y={200} textAnchor="end" style={muted()}>{tr("Outside the buffer: dashed")}</text>
-        <text x={14} y={212} style={muted()}>{tr("Section")}</text>
-      </svg>
-    </div>
+    <FigFrame viewBox="0 0 320 236">
+      <rect x={2} y={2} width={316} height={232} rx={5} style={{ ...panel, fill: "none" }} />
+      {chip(10, 76, tr("Buffer ±"))}{chip(92, 40, tr("VE"))}{chip(166, 144, tr("Snapshot to Layout"))}
+      <path d="M10 82 L36 78 L70 84 L112 76 L154 82 L196 74 L238 80 L310 76" fill="none" style={line.context} />
+      <text x={12} y={68} style={note()}>{tr("Ground")}</text>
+      {[[46, 10], [98, 5], [150, 0], [202, -5]].map(([x, d], i) => (
+        <g key={i}><line x1={x} y1={82} x2={x + d} y2={186} style={line.include} />
+          <rect x={x + d * 0.4 - 3} y={110} width={6} height={22} style={{ fill: FIG.ink }} /></g>
+      ))}
+      <line x1={268} y1={82} x2={272} y2={182} style={{ ...line.context, strokeWidth: WEIGHT.focus, strokeDasharray: "5 4" }} />
+      <text x={310} y={206} textAnchor="end" style={note()}>{tr("Outside the buffer: dashed")}</text>
+      <text x={12} y={226} style={note()}>{tr("Section")}</text>
+    </FigFrame>
   );
 }
 

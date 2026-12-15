@@ -153,6 +153,33 @@
   --font-weight-title: 700;
 }
 
+/* TASKS.csv #5206 (the figure standard, docs/figure-standard.md; Matt 2026-12-15) — the semantic colours, line weights and label sizes of a drawn figure (the Help diagrams, src/help/diagrams/figureStyle.js).
+   Roles, not hues: ink = primary lines and type, include = the examples that are in, context = what surrounds them, active = the range being chosen (fill + its boundary line). Every role has a light and a
+   dark value; the dark ones apply under data-theme="dark" (the app has no dark theme yet: nothing here follows the operating system's, so a figure never goes dark on a light page). Project geology colours,
+   approved ramps and warning colours are NOT roles: a figure keeps them as they are. Not mirrored in theme.js (figures draw in the page, never into an export). */
+:root {
+  --fig-ink: #163747;
+  --fig-include: #006965;
+  --fig-context: #637784;
+  --fig-active-fill: #ffe5ad;
+  --fig-active-line: #94600e;
+  --fig-surface: #ffffff;
+  --fig-w-context: 1px;  /* context; a boundary is 1.5 px and the focus 2.5 px, at display size (vector-effect: non-scaling-stroke) */
+  --fig-w-boundary: 1.5px;
+  --fig-w-focus: 2.5px;
+  --fig-label-size: var(--font-size-base); /* 14 px at the default text size: a label on a screen; a note is 12 px */
+  --fig-note-size: var(--font-size-xs);
+}
+:root[data-theme="dark"], [data-theme="dark"] {
+  --fig-ink: #dbe8ef;
+  --fig-include: #4fc3b9;
+  --fig-context: #9db0bc;
+  --fig-active-fill: #4a3912;
+  --fig-active-line: #f0b24a;
+  --fig-surface: #14212b;
+}
+@media print { :root { --fig-label-size: 10pt; --fig-note-size: 9pt; } } /* 9 pt is the least a figure prints at */
+
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; width: 100%; }
 /* TASKS.csv #3933 — the page never scrolls; every pane scrolls inside itself. overflow: hidden on the window stops the wheel but not a
