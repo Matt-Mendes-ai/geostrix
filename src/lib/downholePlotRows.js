@@ -33,3 +33,12 @@ export function downholePlotRows(picks, { hole, typeFilter = "all", qualityMax =
   rows.sort((a, b) => a.depth - b.depth);
   return { rows, quality };
 }
+
+// TASKS.csv #5013 (audit 33) — the hole's structure types (the select's options), and the type the plot shows: the chosen one when this hole has it,
+// else "all" (Vein chosen in one hole stayed the filter in a Dyke-only hole, an option the select no longer had, and the plot drew nothing)
+export function holeTypes(picks, hole) {
+  const set = new Set();
+  for (const p of picks || []) if (p.hole_id === hole) set.add(typeOf(p));
+  return Array.from(set).sort();
+}
+export const shownTypeOf = (typeFilter, types) => (typeFilter === "all" || (types || []).includes(typeFilter) ? typeFilter : "all");

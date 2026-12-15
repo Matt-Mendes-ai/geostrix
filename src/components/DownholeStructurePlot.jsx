@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X, Download } from "./icons.js";
 import { findOriQualityLayer, oriQualityIndex, qualityLevels, qualityNote } from "../lib/oriQuality.js"; // TASKS.csv #1545
-import { downholePlotRows } from "../lib/downholePlotRows.js"; // TASKS.csv #5003
+import { downholePlotRows, holeTypes, shownTypeOf } from "../lib/downholePlotRows.js"; // TASKS.csv #5003; types: #5013
 import { colorForStructure, colorForLithology, LAYER_META } from "../lib/layers.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2236 — the numeric logs
 import { isNumericLayer } from "../lib/domainLayers.js"; // #2236
@@ -93,16 +93,14 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
 
   const activeHole = holeId || holeIds[0] || "";
 
-  const types = useMemo(() => {
-    const set = new Set();
-    (picks || []).filter((p) => p.hole_id === activeHole).forEach((p) => set.add(String(p.value || "").trim() || "(unlabeled)"));
-    return Array.from(set).sort();
-  }, [picks, activeHole]);
+  const types = useMemo(() => holeTypes(picks, activeHole), [picks, activeHole]);
+  // TASKS.csv #5013 — a type this hole does not have is not the filter: All types, in the plot and the select (and the choice is reset)
+  const shownType = shownTypeOf(typeFilter, types);
+  useEffect(() => { if (shownType !== typeFilter) setTypeFilter(shownType); }, [shownType, typeFilter]);
 
   // Picks for this hole, with alpha resolved where the hole attitude is known (lib/downholePlotRows.js). A pick whose hole has no usable survey
   // gets alpha = null rather than a guessed value. TASKS.csv #5003 — keyed on the quality limit and its index too, and the note below counts the
   // same eligible rows (a quality-4 pick stayed plotted after "<= 1" until the type changed)
-  const shownType = typeFilter;
   const plotRows = useMemo(() => downholePlotRows(picks, { hole: activeHole, typeFilter: shownType, qualityMax, qIndex }), [picks, activeHole, shownType, qualityMax, qIndex]);
   const holePicks = plotRows.rows;
 
@@ -322,7 +320,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
             )}
             {oriLayer && qualityMax !== "" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -4, marginBottom: 6 }}>{qualityNote(plotRows.quality, qualityMax, tr)}</div>}
             {effectiveMode === "dip" && betaRefs.top + betaRefs.bottom > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: -4, marginBottom: 6, lineHeight: 1.4 }}>{[betaRefs.bottom && tr("{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.bottom.toLocaleString(), ref: tr("bottom") }), betaRefs.top && tr("{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.top.toLocaleString(), ref: tr("top") })].filter(Boolean).join(" ")}</div>}{/* #2792 */}
-            <label style={rowLabel}>{tr("Structure type")}<select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={sel}>
+            <label style={rowLabel}>{tr("Structure type")}<select value={shownType} onChange={(e) => setTypeFilter(e.target.value)} style={sel}>
                 <option value="all">{tr("All types")}</option>
                 {types.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
