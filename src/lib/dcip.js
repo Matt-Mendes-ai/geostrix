@@ -193,7 +193,9 @@ export function lineFromTwoPoints({ s1, x1, y1, s2, x2, y2 }) {
   if (!(d > 0)) return null;
   const sign = b > a ? 1 : -1, u = [sign * (bx - ax) / d, sign * (by - ay) / d], k = d / Math.abs(b - a);
   const x0 = ax - u[0] * k * a, y0 = ay - u[1] * k * a;
-  return { x0, y0, x1: x0 + u[0] * k * b, y1: y0 + u[1] * k * b, scale: k };
+  // #4972 — the stored end must be at a positive chainage: at b <= 0 the line came out reversed, or collapsed on its start
+  const end = b > 0 ? b : Math.abs(b - a);
+  return { x0, y0, x1: x0 + u[0] * k * end, y1: y0 + u[1] * k * end, scale: k };
 }
 
 // Ground profile along the line from the terrain, from s0 to s1 (m along the line), for the mesh's air/ground
