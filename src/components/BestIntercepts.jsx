@@ -299,11 +299,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   };
   // TASKS.csv #2511 — the grade column with one number of decimals for all its rows ('1.77', '0.8187', '2' read ragged): enough for the
   // largest grade to show 4 significant figures
-  const gradeDecimals = useMemo(() => { let hi = 0; for (const r of results) { const v = Math.abs(dg(r.avgGrade)); if (v > hi) hi = v; } return hi > 0 ? Math.max(0, Math.min(4, 3 - Math.floor(Math.log10(hi)))) : 2; }, [results, pct]);
+  const gradeDecimals = useMemo(() => { let hi = 0; for (const r of results) { const v = Math.abs(dg(r.avgGrade)); if (v > hi) hi = v; } return hi > 0 ? Math.max(0, Math.min(4, 3 - Math.floor(Math.log10(hi)))) : 2; }, [results, pct, dispUnit]); // #5138 — keyed on the unit shown: ppb -> % leaves pct true
   const gradeCol = (v) => (Number.isFinite(v) ? toFixedHalfUp(v, gradeDecimals) : ""); // #3754 (9) — 4.895 reads 4.90, not 4.89
   // TASKS.csv #3565 — grade × length and each 'Also show' column with one number of decimals (204.09, 11.306, 14.962 and 0.07751, 41.77, 3.085 read ragged)
-  const glFmt = useMemo(() => columnFormat(results.map((r) => dg(interceptGradeLength(r)))), [results, pct]);
-  const exFmt = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, spreadFormat(results.map((r) => (r.extras?.[s] == null ? null : s === symbol ? dg(r.extras[s]) : r.extras[s])))])), [results, shownExtras, symbol, pct]);
+  const glFmt = useMemo(() => columnFormat(results.map((r) => dg(interceptGradeLength(r)))), [results, pct, dispUnit]);
+  const exFmt = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, spreadFormat(results.map((r) => (r.extras?.[s] == null ? null : s === symbol ? dg(r.extras[s]) : r.extras[s])))])), [results, shownExtras, symbol, pct, dispUnit]);
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(showAll ? results.length : Math.min(results.length, SHOW_FIRST), RESULT_ROW_H, { containerHeight: 380 });
   // TASKS.csv #3160 (#2925 (9), review #2876) — 'Total per hole' took 2.3 s on its first click: every hole's row was drawn (and summed again
   // on each render). The totals are kept with the results and the rows windowed as the intercepts' are
@@ -311,11 +311,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     if (!(perHole && results.length)) return [];
     const ex = holeExtraMeans(results, shownExtras), cov = holeExtraCoverage(results, shownExtras); // #5032
     return holeTotalsDisplay(holeTotals(results), dg).map((h) => ({ ...h, extras: ex.get(h.hole_id) || {}, extraM: cov.get(h.hole_id) || {} }));
-  }, [perHole, results, pct, shownExtras]); // #3218 — in the shown unit (dg reads pct)
+  }, [perHole, results, pct, dispUnit, shownExtras]); // #3218 — in the shown unit (dg reads pct)
   const hv = useVirtualRows(showAll ? holeRows.length : Math.min(holeRows.length, SHOW_FIRST), RESULT_ROW_H, { containerHeight: 380 });
   // #3566 — the interval table's number format (decimals from the largest value of each column), not three decimals everywhere
   const hGT = useMemo(() => columnFormat(holeRows.map((h) => h.gt)), [holeRows]), hGrade = useMemo(() => columnFormat(holeRows.map((h) => h.meanGrade)), [holeRows]);
-  const hExtra = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, columnFormat(holeRows.map((h) => (h.extras?.[s] == null ? null : s === symbol ? dg(h.extras[s]) : h.extras[s])))])), [holeRows, shownExtras, symbol, pct]);
+  const hExtra = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, columnFormat(holeRows.map((h) => (h.extras?.[s] == null ? null : s === symbol ? dg(h.extras[s]) : h.extras[s])))])), [holeRows, shownExtras, symbol, pct, dispUnit]);
 
   // TASKS.csv #911 — the results as a table on the active Layout page (a copy: send again after changing the settings)
   const toLayout = () => {
