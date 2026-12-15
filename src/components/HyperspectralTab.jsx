@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Upload } from "./icons.js";
 import { label, sel } from "../lib/modalStyles.js";
 import { buildRasterImport } from "../lib/raster.js";
-import { FEATURES, parseWavelengths, wavelengthsFromGdalMetadata, featureBands, featureMap } from "../lib/hyperspectral.js";
+import { FEATURES, parseWavelengths, featureBands, featureMap, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
 import { parseSpectrum, resampleSpectrum, matchMap } from "../lib/spectralMatch.js"; // TASKS.csv #2003
 import { loadUsgsSubset, spectrumText, USGS_CREDIT } from "../lib/usgsSpectra.js"; // TASKS.csv #3514
 import { t as tr } from "../lib/i18n.js";
@@ -23,6 +23,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const [wl, setWl] = useState(null); // nm per band, or null
   const [wlSource, setWlSource] = useState("");
   const [wlText, setWlText] = useState("");
+  const [editWl, setEditWl] = useState(false); // TASKS.csv #4993 — a list found in the file can still be replaced by hand
   const [feature, setFeature] = useState("aloh2200");
   const [mode, setMode] = useState("feature"); // TASKS.csv #2003 - "feature" (continuum removal) | "match" (a reference spectrum, or anomalies)
   const [kind, setKind] = useState("sam"); // sam | mf | rx
@@ -34,26 +35,24 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const [busy, setBusy] = useState(false);
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 
-  const pickFile = async (f) => {
-    setError(null); setWl(null); setWlSource("");
-    try {
-      const { fromArrayBuffer } = await import("geotiff");
-      const tiff = await fromArrayBuffer(await f.arrayBuffer());
-      const image = await tiff.getImage();
-      const bands = image.getSamplesPerPixel() || 1;
+  // TASKS.csv #4987 — the file and its wavelengths are set together, from the read of the file picked last (an older read is dropped)
+  const pickerRef = useRef(null);
+  pickerRef.current ??= cubePicker({
+    read: readCubeInfo,
+    onDone: (f, { bands, width, height, wl: w }) => {
       if (bands < 10) { setError(tr("\"{name}\" has {bands} bands: a hyperspectral cube has dozens to hundreds. For multispectral files use the other tabs.", { name: f.name, bands })); setFile(null); return; }
-      setFile({ file: f, bands, width: image.getWidth(), height: image.getHeight() });
-      const meta = [];
-      for (let b = 0; b < bands; b++) { let m = null; try { m = await image.getGDALMetadata(b); } catch { /* none */ } meta.push(m); }
-      const w = wavelengthsFromGdalMetadata(meta);
+      setFile({ file: f, bands, width, height });
       if (w) { setWl(w); setWlSource(tr("from the file's band metadata")); }
-    } catch (e) { setError(tr("Not a readable GeoTIFF ({message}).", { message: e.message })); setFile(null); }
-  };
+    },
+    onError: (e) => { setError(tr("Not a readable GeoTIFF ({message}).", { message: e.message })); setFile(null); },
+  });
+  const picker = pickerRef.current;
+  const pickFile = (f) => { setError(null); setWl(null); setWlSource(""); setFile(null); setEditWl(false); return picker.pick(f); };
   const applyList = (text, source) => {
     const w = parseWavelengths(text);
     if (!file) return;
     if (w.length !== file.bands) { setError(tr("{n} wavelengths found, but the file has {bands} bands.", { n: w.length, bands: file.bands })); return; }
-    setError(null); setWl(w); setWlSource(source);
+    setError(null); setWl(w); setWlSource(source); setEditWl(false);
   };
 
   const f = FEATURES[feature];
@@ -74,7 +73,8 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
         epsg, tie, defaultElevation, sourceEpsg, samples: use, name: `${what} - ${file.file.name}`,
         bandFn: (bands, isNoData) => { const r = matchMap(bands, kind, refv, { isNoData }); stats = r; return r.map; },
       });
-      const note = " " + tr("{what}: {n} bands, {valid} valid pixels. {how}", { what: tr(what), n: use.length, valid: (stats?.valid ?? 0).toLocaleString(), how: kind === "sam" ? tr("A small angle means a spectrum shaped like the reference, whatever its brightness.") : kind === "mf" ? tr("0 is the scene's background and 1 the reference; a score is relative to this scene's own background.") : tr("High where a pixel's spectrum is unlike the scene's background: an anomaly, not a mineral.") });
+      if (!stats?.scored) throw new Error(tr("Nothing scored: too few valid pixels, or zero spectra.")); // #4996 — not an all-blank map
+      const note = " " + tr("{what}: {n} bands, {valid} valid pixels. {how}", { what: tr(what), n: use.length, valid: (stats?.scored ?? 0).toLocaleString(), how: kind === "sam" ? tr("A small angle: shaped like the reference, whatever its brightness.") : kind === "mf" ? tr("0 is the scene's background, 1 the reference.") : tr("High where a pixel is unlike the scene's background: an anomaly, not a mineral.") }) + (stats?.refScale && stats.refScale !== 1 ? " " + tr("Reference × {k} to the cube's units.", { k: stats.refScale.toLocaleString() }) : "") /* #4989 */;
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       onImport([{ ...raster, spectralIndex: { hyperspectral: true, match: kind, bands: use.length, ...(refName && kind !== "rx" ? { reference: refName } : {}) } }], msg + note + (refName && kind !== "rx" ? " " + tr("Reference: {name}. {credit}", { name: refName, credit: USGS_CREDIT }) : ""));
     } catch (e) { setError(e.message); } finally { setBusy(false); job.end(); } // job: TASKS.csv #3953
@@ -117,12 +117,13 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       {file && (
         <div>
           <div style={label}>{tr("2. Band wavelengths")}</div>
-          {wl ? <div style={small}>{tr("{n} wavelengths, {lo}-{hi} nm, {source}.", { n: wl.length, lo: Math.round(Math.min(...wl)), hi: Math.round(Math.max(...wl)), source: wlSource })}</div> : (
+          {wl && <div style={small}>{tr("{n} wavelengths, {lo}-{hi} nm, {source}.", { n: wl.length, lo: Math.round(Math.min(...wl)), hi: Math.round(Math.max(...wl)), source: wlSource })} {!editWl && <button className="gs-btn gs-btn--sm" onClick={() => setEditWl(true)}>{tr("Change")}</button>}</div>}
+          {wl && !editWl ? null : (
             <>
-              <div style={small}>{tr("The file does not say its band wavelengths. Load the ENVI header (.hdr) that came with the data, or paste the list (nm or µm).")}</div>
+              {!wl && <div style={small}>{tr("The file does not say its band wavelengths. Load its ENVI header (.hdr) or paste the list (nm or µm).")}</div>}
               <div style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "flex-start" }}>
                 <button className="gs-btn gs-btn--sm" onClick={() => hdrInput.current.click()}>{tr("Load .hdr…")}</button>
-                <input ref={hdrInput} type="file" accept=".hdr,.txt,.csv" style={{ display: "none" }} onChange={async (e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) applyList(await x.text(), tr("from {name}", { name: x.name })); }} />
+                <input ref={hdrInput} type="file" accept=".hdr,.txt,.csv" style={{ display: "none" }} onChange={async (e) => { const x = e.target.files?.[0]; e.target.value = ""; if (!x) return; const ok = picker.guard(); const text = await x.text(); if (ok()) applyList(text, tr("from {name}", { name: x.name })); /* #4987 — for the file still picked */ }} />
                 <textarea value={wlText} onChange={(e) => setWlText(e.target.value)} rows={2} style={{ ...sel, flex: 1, fontFamily: "monospace" }} aria-label={tr("Band wavelengths")} placeholder="381.0, 388.4, 395.8, …" />
                 <button className="gs-btn gs-btn--sm" onClick={() => applyList(wlText, tr("pasted"))} disabled={!wlText.trim()}>{tr("Use")}</button>
               </div>

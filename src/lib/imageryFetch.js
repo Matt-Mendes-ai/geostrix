@@ -168,7 +168,7 @@ export async function sceneById(id, bbox, signal) {
 // (ISO dates; summer avoids snow); ASTER: its whole 2000-2006 archive.
 export async function searchScenes(source, bbox, { from, to, maxCloud = 20, limit = 12, newest = false, signal } = {}) { // newest: #816; signal: #3963
   if (source === "sentinel2") {
-    const d = await stacSearch(EARTH_SEARCH, { collections: ["sentinel-2-l2a"], bbox, datetime: `${from}T00:00:00Z/${to}T23:59:59Z`, query: { "eo:cloud_cover": { lt: maxCloud } }, limit: 50, sortby: [newest ? { field: "properties.datetime", direction: "desc" } : { field: "properties.eo:cloud_cover", direction: "asc" }] }, signal);
+    const d = await stacSearch(EARTH_SEARCH, { collections: ["sentinel-2-l2a"], bbox, datetime: `${from}T00:00:00Z/${to}T23:59:59Z`, query: { "eo:cloud_cover": { lte: maxCloud } } /* #4999: 0 % is a real limit */, limit: 50, sortby: [newest ? { field: "properties.datetime", direction: "desc" } : { field: "properties.eo:cloud_cover", direction: "asc" }] }, signal);
     return (d.features || []).map((f) => s2SceneOf(f, bbox)).sort((a, b) => b.coverage - a.coverage || a.cloud - b.cloud).slice(0, limit);
   }
   if (source === "aster_tir") {
@@ -186,14 +186,55 @@ export async function searchScenes(source, bbox, { from, to, maxCloud = 20, limi
 }
 
 // The output grid: the area's box in the scene CRS at `cellM` metres or coarser, at most maxPx on its longest side
+// TASKS.csv #4997 — the box is taken from points along every edge (a parallel curves in UTM: the corners alone missed the middle of the south
+// edge), and width / height are rounded OUTWARD (rounding to the nearest cell cut up to half a cell off the east and south sides); the cap
+// still holds, through the coarser cell
 export function windowGrid(bbox, epsg, cellM, maxPx = 2000) {
-  const corners = [[bbox[0], bbox[1]], [bbox[2], bbox[1]], [bbox[2], bbox[3]], [bbox[0], bbox[3]]].map(([x, y]) => reprojectXY(x, y, 4326, epsg));
+  const edge = [];
+  for (let i = 0; i <= 8; i++) { const x = bbox[0] + ((bbox[2] - bbox[0]) * i) / 8, y = bbox[1] + ((bbox[3] - bbox[1]) * i) / 8; edge.push([x, bbox[1]], [x, bbox[3]], [bbox[0], y], [bbox[2], y]); }
+  const corners = edge.map(([x, y]) => reprojectXY(x, y, 4326, epsg));
   if (corners.some((c) => !c)) throw new Error(tr("EPSG:{epsg} is not a CRS GeoStrix can project to.", { epsg }));
   const xs = corners.map((c) => c.x), ys = corners.map((c) => c.y);
   const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const cell = Math.max(cellM, Math.max(box[2] - box[0], box[3] - box[1]) / maxPx);
-  const width = Math.max(1, Math.round((box[2] - box[0]) / cell)), height = Math.max(1, Math.round((box[3] - box[1]) / cell));
+  const fit = (span) => Math.max(1, Math.ceil(span / cell - 1e-6)); // 1e-6 of a cell: a whole number of cells is not padded by one
+  const width = fit(box[2] - box[0]), height = fit(box[3] - box[1]);
   return { box: [box[0], box[3] - height * cell, box[0] + width * cell, box[3]], width, height, cell };
+}
+
+// TASKS.csv #4992 — the cloud and shadow over the area from a Sentinel-2 scene classification (SCL 0 = no data, 8 / 9 / 10 cloud, 3 shadow):
+// { cloud, shadow, valid (the classified share) }; cloud and shadow are null (unknown) when under half the area is classified, never 0
+export const SCL_MIN_VALID = 0.5;
+export function sclCover(scl, n) {
+  let cloud = 0, shadow = 0, valid = 0;
+  for (let i = 0; i < n; i++) { const c = scl[i]; if (!c) continue; valid++; if (c === 8 || c === 9 || c === 10) cloud++; else if (c === 3) shadow++; }
+  const known = n > 0 && valid / n >= SCL_MIN_VALID;
+  return { cloud: known ? cloud / valid : null, shadow: known ? shadow / valid : null, valid: n ? valid / n : 0 };
+}
+// the share of the area under cloud or shadow, or null when it is not known (no classification read, or too little of it)
+export const coverBad = (cov) => (cov && Number.isFinite(cov.cloud) && Number.isFinite(cov.shadow) ? cov.cloud + cov.shadow : null);
+// TASKS.csv #4992 — the newest clear scene: candidates are read newest first (fetchOne(scene) -> { masked: { cover } }) until one is MEASURED
+// at or under maxAreaCloud; an unknown cover never counts as clear (it was taken as 0 %, and the next scene was never read). Keeps the lowest
+// measured cover, else the newest. -> { scene, r, bad (null = unknown), tried: [{ date, bad, error? }] }
+// TASKS.csv #4998 — a scene that cannot be read is noted and the next one read (one failed read ended the fetch); a cancel stops at once;
+// when none can be read, one error lists them
+export async function pickClearScene(candidates, fetchOne, { tries = 3, maxAreaCloud = 0.1, signal = null } = {}) {
+  let best = null;
+  const tried = [];
+  for (const scene of candidates.slice(0, tries)) {
+    let r;
+    try { r = await fetchOne(scene); } catch (e) {
+      if (isCancelledError(e) || signal?.aborted) throw e;
+      tried.push({ date: scene.date, bad: null, error: e?.message || String(e) });
+      continue;
+    }
+    const bad = coverBad(r?.masked?.cover);
+    tried.push({ date: scene.date, bad });
+    if (!best || (bad != null && (best.bad == null || bad < best.bad))) best = { scene, r, bad };
+    if (bad != null && bad <= maxAreaCloud) break;
+  }
+  if (!best) throw new Error(tr("No scene could be read: {list}.", { list: tried.map((t) => `${t.date} (${t.error})`).join("; ") }));
+  return { ...best, tried };
 }
 
 // Reads the scene over the area and returns { file (an in-memory multiband GeoTIFF), mapping (role -> band), note }.
@@ -234,9 +275,7 @@ export async function fetchSceneStack(scene, bboxLonLat, roles, { onProgress, ma
     }
     if (scene.scl && !mask) { // #816
       const [scl] = await read(scene.scl);
-      let cloud = 0, shadow = 0, valid = 0;
-      for (let i = 0; i < n; i++) { const c = scl[i]; if (c === 0) continue; valid++; if (c === 8 || c === 9 || c === 10) cloud++; else if (c === 3) shadow++; }
-      masked = { cover: { cloud: valid ? cloud / valid : 0, shadow: valid ? shadow / valid : 0, valid: valid / n } };
+      masked = { cover: sclCover(scl, n) }; // #4992
       onProgress?.(total, total);
     } else if (scene.scl) {
       const [scl] = await read(scene.scl);
@@ -350,11 +389,10 @@ export async function fetchSceneTrueColour(scene, bboxLonLat, { targetEpsg = nul
   const r = await fetchSceneStack(scene, bboxLonLat, ["B4", "B3", "B2"], { targetEpsg, maxPx, mask: false, bandsOnly: true, onProgress, signal });
   const { out } = r;
   const { dataUrl, bbox, pixelM } = renderTrueColour(out, r.mapping);
-  const cov = r.masked?.cover || { cloud: 0, shadow: 0 };
   return {
     name: `Sentinel-2 ${scene.date} true colour (${scene.id}, ≈ ${pixelM} m pixels)`,
-    bbox, dataUrl, gridW: out.width, gridH: out.height, epsg: out.epsg, scene, pixelM: Math.max(out.scaleX, out.scaleY), areaCloud: cov.cloud + cov.shadow,
-    note: tr(" Scene {id}, {date}: the red / green / blue surface reflectance of the scene the index was made from, stretched together; snow, cloud and water are shown as they are.", { id: scene.id, date: scene.date }),
+    bbox, dataUrl, gridW: out.width, gridH: out.height, epsg: out.epsg, scene, pixelM: Math.max(out.scaleX, out.scaleY), areaCloud: coverBad(r.masked?.cover), // null = unknown (#4992)
+    note: tr(" Scene {id}, {date}: the true colour of the scene the index was made from; snow, cloud and water shown as they are.", { id: scene.id, date: scene.date }),
   };
 }
 
@@ -373,23 +411,14 @@ export async function fetchLatestTrueColour(bboxLonLat, { targetEpsg = null, max
   const usable = found.filter((s) => s.coverage >= 0.98 && ["B2", "B3", "B4"].every((b) => s.bands[b]));
   const candidates = (usable.length ? usable : found.filter((s) => ["B2", "B3", "B4"].every((b) => s.bands[b]))).sort((a, b) => b.date.localeCompare(a.date) || a.cloud - b.cloud);
   if (!candidates.length) throw new Error(tr("No Sentinel-2 scene of the last {m} months covers this area with under {c}% cloud.", { m: monthsBack, c: maxTileCloud }));
-  let best = null;
-  const tried = [];
-  for (const scene of candidates.slice(0, tries)) {
-    const r = await fetchSceneStack(scene, bboxLonLat, ["B4", "B3", "B2"], { targetEpsg, maxPx, mask: false, bandsOnly: true, onProgress, signal });
-    const cov = r.masked?.cover || { cloud: 0, shadow: 0 };
-    const bad = cov.cloud + cov.shadow;
-    tried.push(`${scene.date} ${Math.round(100 * bad)}%`);
-    if (!best || bad < best.bad) best = { scene, r, bad };
-    if (bad <= maxAreaCloud) break;
-  }
-  const { scene, r, bad } = best;
+  const { scene, r, bad, tried: seen } = await pickClearScene(candidates, (s) => fetchSceneStack(s, bboxLonLat, ["B4", "B3", "B2"], { targetEpsg, maxPx, mask: false, bandsOnly: true, onProgress, signal }), { tries, maxAreaCloud, signal }); // #4992, #4998
+  const tried = seen.map((t) => `${t.date} ${t.error ? "×" : t.bad == null ? "?" : `${Math.round(100 * t.bad)}%`}`); // × = could not be read (#4998)
   const { out } = r;
   const { dataUrl, bbox, pixelM } = renderTrueColour(out, r.mapping);
   return {
     name: `Sentinel-2 ${scene.date} natural colour (≈ ${pixelM} m pixels)`,
     bbox, dataUrl, gridW: out.width, gridH: out.height, epsg: out.epsg, scene, pixelM: Math.max(out.scaleX, out.scaleY), // pixelM: #3251, said on the raster's card
     areaCloud: bad,
-    note: tr(" Scene {id}, {date}: {pct}% cloud or shadow over your area (scenes tried, newest first: {tried}). Natural colour (red / green / blue surface reflectance stretched together).", { id: scene.id, date: scene.date, pct: Math.round(100 * bad), tried: tried.join(", ") }),
+    note: bad == null ? tr(" Scene {id}, {date}: cloud unknown (tried: {tried}).", { id: scene.id, date: scene.date, tried: tried.join(", ") }) /* #4992 */ : tr(" Scene {id}, {date}: {pct}% cloud or shadow over your area (scenes tried, newest first: {tried}). Natural colour (red / green / blue surface reflectance stretched together).", { id: scene.id, date: scene.date, pct: Math.round(100 * bad), tried: tried.join(", ") }),
   };
 }

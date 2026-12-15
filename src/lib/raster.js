@@ -363,17 +363,24 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   const pre = srcW * srcH <= 16_000_000 ? 1 : Math.max(srcW, srcH) / 4096;
   const rw = Math.max(1, Math.round(srcW / pre)), rh = Math.max(1, Math.round(srcH / pre));
   const gridRead = streamOnce ? await readBands({ width: rw, height: rh, resampleMethod: "bilinear" }) : null;
-  const read0 = gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
-  const sourceBands = read0.length;
-  const rasters = bandFn ? [bandFn(read0, isNoData0)] : read0; // #783
+  // TASKS.csv #4985 / #4986 — a bandFn runs ONCE, on the value grid's read, and the picture is its result shrunk: run on the picture's
+  // sample and again on the grid's, each pass guessed its own reflectance encoding (a ratio of 3 on the picture, 2 in the grid) or fitted its
+  // own RX / matched-filter background (one pixel scored 0.9995 and 1.2797)
+  const fnRead = bandFn && !gridRead && (rw !== outW || rh !== outH) ? await readBands({ width: rw, height: rh, ...sel }) : null;
+  const derived = fnRead ? bandFn(fnRead, isNoData0) : null;
+  const read0 = fnRead ? null : gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
+  const sourceBands = fnRead ? fnRead.length : read0.length;
+  const rasters = derived ? [shrinkBand(derived, rw, rh, outW, outH)] : bandFn ? [bandFn(read0, isNoData0)] : read0; // #783
   const bandCount = rasters.length;
 
   const canvas = newCanvas(outW, outH); // #3188 — an OffscreenCanvas in the import worker
   const ctx = canvas.getContext("2d");
   const imgData = ctx.createImageData(outW, outH);
 
+  // TASKS.csv #4984 — the file's NoData value codes MISSING INPUT: bandFn got it (isNoData0) for the source values, and a band it derived is
+  // missing only where it is not a number (a perfect spectral match, angle 0, in a file whose NoData is 0 was blanked)
   let noData = null;
-  try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData = nd; } catch (_) { /* not all files have it */ }
+  if (!bandFn) try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData = nd; } catch (_) { /* not all files have it */ }
 
   let singleBandStretch = null; // #708
   if (bandCount >= 3) {
@@ -420,7 +427,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   if (bandCount === 1) {
     // Full resolution when it fits in ~64 MB of float32 (then BLOCK-AVERAGED by makeValueGrid); a larger
     // file is first read at 4096 on its longest side by geotiff's own resampling (nearest), then averaged.
-    const [band] = gridRead ? gridRead : rw === outW && rh === outH ? rasters : await (async () => { const r = await readBands({ width: rw, height: rh, ...sel }); return bandFn ? [bandFn(r, isNoData0)] : r; })(); // #561; bandFn: #783
+    const [band] = gridRead ? gridRead : derived ? [derived] /* #4985 */ : rw === outW && rh === outH ? rasters : await (async () => { const r = await readBands({ width: rw, height: rh, ...sel }); return bandFn ? [bandFn(r, isNoData0)] : r; })(); // #561; bandFn: #783
     const pw = (bbox[2] - bbox[0]) / rw, ph = (bbox[3] - bbox[1]) / rh; // pixel-area file: values sit at pixel centres
     grid = makeValueGrid(band, rw, rh, bbox[0] + pw / 2, bbox[3] - ph / 2, pw, ph, (v) => !Number.isFinite(v) || (noData !== null && v === noData));
     grid.sourceSize = [srcW, srcH];

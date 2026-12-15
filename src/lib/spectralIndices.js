@@ -138,6 +138,11 @@ export function compileExpression(src, allowed) {
 // With bands under 1 % reflectance blanked the stretch top fell from 29 to 2.7 and the gossan rose to the 93rd.
 export const DARK_FLOOR = 0.01; // reflectance
 export const VEG_NDVI_MAX = 0.4; // vegetated above this: iron / clay ratios mean nothing through a canopy
+// TASKS.csv #4999 — the dialog's typed limits: blank or text is the default (Number("") is 0: a cleared NDVI field masked everything above 0),
+// the endpoints are kept (-1 and 1 became 0.4), a value outside is clamped, and a cloud limit of 0 is a real choice (`|| 20` replaced it)
+const typed = (v) => { const s = String(v ?? "").trim(); return s === "" ? NaN : Number(s); };
+export const ndviLimitOf = (v) => { const n = typed(v); return Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : VEG_NDVI_MAX; };
+export const cloudLimitOf = (v, dflt = 20) => { const n = typed(v); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : dflt; };
 
 // The floor in the file's own units: reflectance 0-1, or scaled integers (Sentinel-2 / Landsat DN x 10000; ASTER AST_07XT
 // x 1000, #806 - pass dnScale) when the bands' median is well above 1.
@@ -167,6 +172,16 @@ export const DN_ENCODINGS = {
 // A guess from the values, said as a guess in the notice: values of 0-2 are reflectance; a Sentinel-2 file whose 1st
 // percentile is 1,000 or more carries the offset (without it dark water and shadow sit at tens to hundreds of DN); a
 // Landsat file whose 1st percentile is over 7,000 is Collection 2 Level-2 (zero reflectance is DN 7,273).
+// TASKS.csv #5000 — how a FILE's pixel values become reflectance before an index: the "Pixel values" choice (dnEnc: "auto", a DN_ENCODINGS key,
+// or "raw" = as stored, offered for a custom expression) holds for a preset and a custom expression alike (b1 / b2 of 4000 and 2000 gave 2
+// where the Sentinel-2 offset makes 3); fetched scenes are reflectance already, a non-reflective sensor has nothing to convert.
+// -> "auto" | a DN_ENCODINGS key | null (no conversion)
+export function fileEncodingFor({ isCustom, fetchMode, sensorReflective, dnEnc }) {
+  if (fetchMode || !sensorReflective) return null;
+  if (dnEnc === "raw") return isCustom ? null : "auto";
+  return dnEnc || "auto";
+}
+
 export function detectEncoding(arrays, sensorKey, { bits = null } = {}) { // bits: the file's bits per sample (#2124)
   if (bits === 8) return "byte";
   const s = [];
@@ -185,7 +200,8 @@ export function detectEncoding(arrays, sensorKey, { bits = null } = {}) { // bit
 // `isNoData(v)` for the file's nodata. A pixel is blank (NaN) when any band it uses is nodata, not finite or <= 0
 // (reflectance and emissivity are positive; 0 is the usual fill), or when the result is not finite. #789: `floor`
 // ("auto" = darkFloor of the bands used, or a number) also blanks a pixel with a used band below it, and `veg`
-// ({ nir, red } roles in `mapping`, `max` NDVI) blanks vegetated pixels. Returns { values: Float32Array, blank, dark, vegetated }.
+// ({ nir, red } roles in `mapping`, `max` NDVI) blanks vegetated pixels, and (#4991) pixels whose NIR or red fails the same checks as a used
+// band (vegetation undecided). Returns { values: Float32Array, blank, dark, vegetated, vegUnknown }.
 export function evaluateIndex(bands, mapping, expr, { isNoData = () => false, floor = 0, veg = null, dnScale = 10000, encoding = null } = {}) { // dnScale: #806; encoding: #928 (a DN_ENCODINGS key: values converted to reflectance first)
   const { fn, uses } = compileExpression(expr, Object.keys(mapping));
   const col = (r) => {
@@ -197,8 +213,9 @@ export function evaluateIndex(bands, mapping, expr, { isNoData = () => false, fl
   const conv = encoding && DN_ENCODINGS[encoding] ? DN_ENCODINGS[encoding].f : null;
   const lo = floor === "auto" ? (conv ? DARK_FLOOR : darkFloor(cols.map(([, a]) => a), dnScale)) : Number(floor) || 0;
   const nir = veg ? col(veg.nir) : null, red = veg ? col(veg.red) : null, vmax = veg?.max ?? VEG_NDVI_MAX;
+  const usable = (raw) => { if (!(raw > 0) || !Number.isFinite(raw) || isNoData(raw)) return null; const v = conv ? conv(raw) : raw; return v > 0 ? v : null; }; // #4991
   const n = bands[0].length, values = new Float32Array(n), env = {};
-  let blank = 0, dark = 0, vegetated = 0;
+  let blank = 0, dark = 0, vegetated = 0, vegUnknown = 0;
   for (let i = 0; i < n; i++) {
     let ok = true, isDark = false;
     for (const [r, arr] of cols) {
@@ -209,9 +226,13 @@ export function evaluateIndex(bands, mapping, expr, { isNoData = () => false, fl
       if (v < lo) isDark = true; env[r] = v;
     }
     if (ok && isDark) { ok = false; dark++; }
-    if (ok && nir) { const a = conv ? conv(nir[i]) : nir[i], b = conv ? conv(red[i]) : red[i]; if (a + b > 0 && (a - b) / (a + b) > vmax) { ok = false; vegetated++; } }
+    // TASKS.csv #4991 — the NIR and red get a used band's checks: a NaN NIR, a red at NoData or a NIR of 0 let the pixel pass as bare ground
+    if (ok && nir) {
+      const a = usable(nir[i]), b = usable(red[i]);
+      if (a == null || b == null) { ok = false; vegUnknown++; } else if ((a - b) / (a + b) > vmax) { ok = false; vegetated++; }
+    }
     const out = ok ? fn(env) : NaN;
     if (Number.isFinite(out)) values[i] = out; else { values[i] = NaN; blank++; }
   }
-  return { values, blank, dark, vegetated };
+  return { values, blank, dark, vegetated, vegUnknown };
 }

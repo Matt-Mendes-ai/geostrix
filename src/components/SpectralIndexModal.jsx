@@ -12,7 +12,7 @@ import { Upload, Search } from "./icons.js";
 import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
-import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding } from "../lib/spectralIndices.js";
+import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */, fileEncodingFor /* #5000 */ } from "../lib/spectralIndices.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour } from "../lib/imageryFetch.js";
 import { NDSI_SNOW_MIN, ndsiMinOf } from "../lib/snowTest.js"; // TASKS.csv #4051 — the second snow test
@@ -55,7 +55,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [maskVeg, setMaskVeg] = useState(false); // #789: opt-in (blanks forest, adds the NIR band to the download)
   // TASKS.csv #2010 — the NDVI above which a pixel counts as vegetated, entered by the user (0.4 was fixed; it starts there, said in the label)
   const [vegMax, setVegMax] = useState(String(VEG_NDVI_MAX));
-  const vegMaxN = Number.isFinite(Number(vegMax)) && Number(vegMax) > -1 && Number(vegMax) < 1 ? Number(vegMax) : VEG_NDVI_MAX;
+  const vegMaxN = ndviLimitOf(vegMax);
   // TASKS.csv #4051 — a second snow test beside the scene classification (NDSI from green and SWIR 1): on for a Sentinel-2 fetch, the threshold the user's
   const [snowOn, setSnowOn] = useState(true);
   const [snowMin, setSnowMin] = useState(String(NDSI_SNOW_MIN));
@@ -111,16 +111,16 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     if (!area) return;
     setBusy(true); setError(null); setScenes(null); setSceneId(""); setAdvice(null);
     try {
-      const list = await searchScenes(source, area.bboxLonLat, { ...dates, maxCloud: Number(maxCloud) || 20 });
+      const list = await searchScenes(source, area.bboxLonLat, { ...dates, maxCloud: cloudLimitOf(maxCloud) });
       setScenes(list); setAdvice(source === "aster_tir" ? searchAdvice(list) : null); // #4052
       if (list.length) { setSceneId(list[0].id); setStep(1); }
-      else setError(tr("No {v} scene{v2} under {maxCloud}% cloud covers this area. Widen the dates or allow more cloud.", { v: IMAGERY_SOURCES[source].label.split(" (")[0], v2: source === "sentinel2" ? tr(" in those dates") : "", maxCloud }));
+      else setError(tr("No {v} scene{v2} under {maxCloud}% cloud covers this area. Widen the dates or allow more cloud.", { v: IMAGERY_SOURCES[source].label.split(" (")[0], v2: source === "sentinel2" ? tr(" in those dates") : "", maxCloud: cloudLimitOf(maxCloud) }));
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
   // the index on a multiband File with `map` (role -> 1-based band), then into the project
   const makeIndex = async (theFile, map, sensorKey, sourceNote, vegOn, job = null, snowStats = null, tirStats = null) => { // job: TASKS.csv #3953; snowStats: #4051; tirStats: #4052
-    let blank = 0, total = 0, dark = 0, vegetated = 0, encUsed = null, encGuessed = false, trust = null;
+    let blank = 0, total = 0, dark = 0, vegetated = 0, vegUnknown = 0, encUsed = null, encGuessed = false, trust = null;
     const bits = fetchMode ? null : file?.bits ?? null;
     // #2124 — an 8-bit file is not the sensor's surface reflectance: the raster is named after the index and the file only
     const byteFile = !fetchMode && reflective && (dnEnc === "byte" || (dnEnc === "auto" && bits === 8));
@@ -129,21 +129,23 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg, name: `${title} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
       bandFn: (bands, isNoData) => {
         // #928 — a reflective file is converted to reflectance first (fetched scenes already are)
-        if (!fetchMode && reflective) { encGuessed = dnEnc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits }) : dnEnc; }
-        const r = evaluateIndex(bands, map, expr, { isNoData, floor: reflective ? "auto" : 0, veg: vegOn ? { nir: sens.nir, red: sens.red, max: vegMaxN } : null, dnScale: sens.dnScale || 10000, encoding: encUsed }); ({ blank, dark, vegetated } = r); total = r.values.length;
+        const enc = fileEncodingFor({ isCustom, fetchMode, sensorReflective: !!sens.reflectance, dnEnc }); // #5000 — a custom expression too
+        if (enc) { encGuessed = enc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits }) : enc; }
+        const r = evaluateIndex(bands, map, expr, { isNoData, floor: reflective ? "auto" : 0, veg: vegOn ? { nir: sens.nir, red: sens.red, max: vegMaxN } : null, dnScale: sens.dnScale || 10000, encoding: encUsed }); ({ blank, dark, vegetated, vegUnknown } = r); total = r.values.length;
         if (tirStats && tirStats.width * tirStats.height === r.values.length) trust = indexTrust(r.values, tirStats.width, tirStats.height, tirStats.angleDeg); // #4052 — is the index wider than this scene's noise and stripes
         return r.values;
       },
     });
-    const masks = (dark ? (encUsed === "byte" ? tr(" Of those, {dark} had a band at 1 or 2 of 255 (near black): a ratio there is noise and would take over the colour scale.", { dark: dark.toLocaleString() }) : tr(" Of those, {dark} had a band under 1% reflectance (dark forest, shadow): a ratio there is noise and would take over the colour scale.", { dark: dark.toLocaleString() })) : "") // #2124
+    const masks = (dark ? (encUsed === "byte" ? tr(" Of those, {dark} had a band at 1 or 2 of 255 (near black), where a ratio is noise.", { dark: dark.toLocaleString() }) : tr(" Of those, {dark} had a band under 1% reflectance (dark forest, shadow), where a ratio is noise.", { dark: dark.toLocaleString() })) : "") // #2124
       + (vegetated ? tr(vegetated === 1 ? " {vegetated} vegetated pixel (NDVI above {max}) was left out." : " {vegetated} vegetated pixels (NDVI above {max}) were left out.", { vegetated: vegetated.toLocaleString(), max: vegMaxN }) : "")
+      + (vegUnknown ? tr(vegUnknown === 1 ? " No NIR or red: {n} pixel left out." : " No NIR or red: {n} pixels left out.", { n: vegUnknown.toLocaleString() }) : "") // #4991
       + (reflective && maskVeg && !vegOn ? tr(" Vegetation was not masked: {v} not mapped to a file band.", { v: vegRoles.join(" / ") }) : "");
     const note = tr(" Index {expr}{v}.{v2}{v3}{v4} A ratio of surface signals, not a mineral map: vegetation, snow, water and shadow change it; only exposed rock or soil counts.", { expr, v: fetchMode ? "" : tr(" with {v}", { v: parsed.uses.map((r) => `${r} = band ${map[r]}`).join(", ") }), v2: sourceNote || "", v3: blank ? tr(blank === 1 ? " {blank} pixel is blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero)." : " {blank} pixels are blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero).", { blank: blank.toLocaleString(), v2: ((100 * blank) / Math.max(1, total)).toPrecision(2) }) + masks : masks, v4: isCustom ? "" : encUsed === "byte" ? " " + tr(preset.what) : tr(" {what} Pixel size of the source: {pixel}.", { what: tr(preset.what), pixel: SENSORS[sensorKey].pixel }) }); // #2124: not the sensor's pixel
-    const trustNote = trust && !trust.ok ? " " + tr("Can't trust this index: its spread ({spread}%) is within the noise and stripe level of this scene ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), which are corrected for temperature and the atmosphere.", { spread: (100 * trust.spread / (trust.level || 1)).toFixed(2), floor: (100 * Math.max(trust.noise, trust.stripes) / (trust.level || 1)).toFixed(2) }) : ""; // #4052
+    const trustNote = trust && !trust.ok ? " " + tr("Can't trust this index: its spread ({spread}%) is within this scene's noise and stripes ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), corrected for temperature and atmosphere.", { spread: (100 * trust.spread / (trust.level || 1)).toFixed(2), floor: (100 * Math.max(trust.noise, trust.stripes) / (trust.level || 1)).toFixed(2) }) : ""; // #4052
     const encNote = encUsed ? " " + tr("Pixel values read as: {v}{d}.", { v: tr(DN_ENCODINGS[encUsed].label), d: encGuessed ? tr(encUsed === "byte" ? " (the file is 8-bit; choose it under \"Pixel values\" if that is wrong)" : " (guessed from the values; choose it under \"Pixel values\" if that is wrong)") : "" }) : ""; // #928
     const byteNote = encUsed === "byte" ? " " + tr("8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.") : ""; // #2124
     if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
-    onImport({ ...raster, spectralIndex: { expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
+    onImport({ ...raster, spectralIndex: { expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(vegOn ? { vegNdviMax: vegMaxN } : {}) /* #4999 */, ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
   };
 
   const run = async () => {
@@ -236,7 +238,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         <span>{tr("Average the thermal bands 3 × 3 (about 270 m)")}</span>
       </label>
     )}
-    {fetchMode && source === "sentinel2" && onDrape && <button type="button" className="gs-btn" onClick={showColour} disabled={!scene || busy} style={{ alignSelf: "flex-start" }} title={tr("The red, green and blue bands of this scene over the area, as a layer named with its date: shows what the index saw (snow, cloud, shadow).")}>{tr("Show the scene in true colour")}</button>}
+    {fetchMode && source === "sentinel2" && onDrape && <button type="button" className="gs-btn" onClick={showColour} disabled={!scene || busy} style={{ alignSelf: "flex-start" }} title={tr("This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).")}>{tr("Show the scene in true colour")}</button>}
     {colourNote && <div role="status" style={small}>{colourNote}</div>}
   </>);
   // file: 1 File -> 2 Index (with the band mapping) -> Make the index raster
@@ -246,10 +248,11 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     <button type="button" className="gs-btn" onClick={() => fileInput.current.click()} style={{ alignSelf: "flex-start" }}><Upload size={14} /> {file ? tr("Choose another file…") : tr("Choose a file…")}</button>
     <input ref={fileInput} type="file" accept=".tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.target.value = ""; }} />
     {file && <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("File"), value: file.file.name }, { label: tr("Bands"), value: String(file.bands) }, { label: tr("Size"), value: `${file.width.toLocaleString()} × ${file.height.toLocaleString()} px` }, file.bits === 8 && reflective && { label: tr("Pixel values"), value: tr("8-bit"), level: "some", title: tr("8-bit values: a picture or raw counts, not surface reflectance.") }]} /></div>}
-    {file && reflective && ( /* TASKS.csv #928 */
+    {file && sens.reflectance && ( /* TASKS.csv #928; #5000: for a custom expression too */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Pixel values")}
         <select value={dnEnc} onChange={(e) => setDnEnc(e.target.value)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} aria-label={tr("How the file's pixel values become reflectance")}>
           <option value="auto">{tr("Guess from the values")}</option>
+          {isCustom && <option value="raw">{tr("As stored")}</option>}
           {Object.entries(DN_ENCODINGS).map(([k, e]) => <option key={k} value={k}>{tr(e.label)}</option>)}
         </select>
       </label>

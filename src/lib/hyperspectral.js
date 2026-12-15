@@ -30,14 +30,24 @@ export function parseWavelengths(text) {
 
 // Per-band wavelengths from the GeoTIFF's GDAL metadata (what GDAL / rioxarray write): an item whose name contains
 // "wavelength", else a number in the band description ("2201.6 nm", "Band 120 (2201.6)"). meta = [per band object].
+// TASKS.csv #4993 — a description's number is a wavelength only with a unit, in parentheses after a label, or alone: "Band 1" ... "Band 10"
+// were read as micrometres (1,000 to 10,000 nm); and a list of band numbers (1..N or 0..N-1) is not wavelengths
+const descWavelength = (v) => {
+  const s = String(v).trim();
+  const unit = s.match(/(\d+(?:\.\d+)?)\s*(nm|um|µm)\b/i);
+  if (unit) return parseFloat(unit[1]) * (/u|µ/i.test(unit[2]) ? 1000 : 1);
+  const n = s.match(/\((\d+(?:\.\d+)?)\)\s*$/) || s.match(/^(\d+(?:\.\d+)?)$/);
+  return n ? parseFloat(n[1]) : NaN;
+};
 export function wavelengthsFromGdalMetadata(meta) {
   const out = meta.map((m) => {
     if (!m) return NaN;
     for (const [k, v] of Object.entries(m)) if (/wavelength/i.test(k) && Number.isFinite(parseFloat(v))) return parseFloat(v);
-    for (const [k, v] of Object.entries(m)) if (/desc/i.test(k)) { const n = String(v).match(/(\d+(?:\.\d+)?)\s*(nm|um|µm)?\)?\s*$/i); if (n) return parseFloat(n[1]) * (/u|µ/i.test(n[2] || "") ? 1000 : 1); }
+    for (const [k, v] of Object.entries(m)) if (/desc/i.test(k)) { const w = descWavelength(v); if (Number.isFinite(w)) return w; }
     return NaN;
   });
   if (!out.every(Number.isFinite)) return null;
+  if (out.length > 1 && out.every((v, i) => v === i + out[0]) && (out[0] === 0 || out[0] === 1)) return null; // band numbers (#4993)
   return out.every((v) => v < 20) ? out.map((v) => v * 1000) : out;
 }
 
@@ -66,21 +76,31 @@ function hullAt(x, y) {
   return out;
 }
 
-// bands: the window's bands (arrays, same order as wl, wavelength ascending); returns { depth, wavelength, valid, noFeature }
-export function featureMap(bands, wl, { isNoData = () => false, minDepth = 0.02 } = {}) {
-  if (bands.length < 5) throw new Error(tr("Only {n} band(s) fall inside this feature's window: a hyperspectral file needs several (EMIT has ≈ 18 around 2200 nm).", { n: bands.length }));
-  const n = bands[0].length, m = bands.length;
+// bands: the window's bands (arrays, same order as wl); returns { depth, wavelength, valid, noFeature }
+// TASKS.csv #4994 — bands at the same wavelength are averaged into one, in wavelength order (five bands all at 2,200 nm made the hull divide by a
+// zero span: depth -Infinity, counted valid); the window needs five DISTINCT wavelengths, and only a finite depth counts as valid
+export function featureMap(bands, wlIn, { isNoData = () => false, minDepth = 0.02 } = {}) {
+  const order = Array.from(wlIn, (w, i) => [w, i]).filter(([w]) => Number.isFinite(w)).sort((a, b) => a[0] - b[0]);
+  const wl = [], groups = [];
+  for (const [w, i] of order) { if (wl.length && w === wl[wl.length - 1]) groups[groups.length - 1].push(i); else { wl.push(w); groups.push([i]); } }
+  if (wl.length < 5) throw new Error(tr("Only {n} band(s) fall inside this feature's window: a hyperspectral file needs several (EMIT has ≈ 18 around 2200 nm).", { n: wl.length }));
+  const n = bands[0].length, m = wl.length;
   const depth = new Float32Array(n), wavelength = new Float32Array(n);
   const y = new Float64Array(m);
   let valid = 0, noFeature = 0;
   for (let p = 0; p < n; p++) {
     let ok = true;
-    for (let b = 0; b < m; b++) { const v = bands[b][p]; if (!(v > 0) || !Number.isFinite(v) || isNoData(v)) { ok = false; break; } y[b] = v; }
+    for (let b = 0; b < m && ok; b++) {
+      let s = 0;
+      for (const k of groups[b]) { const v = bands[k][p]; if (!(v > 0) || !Number.isFinite(v) || isNoData(v)) { ok = false; break; } s += v; }
+      y[b] = s / groups[b].length;
+    }
     if (!ok) { depth[p] = NaN; wavelength[p] = NaN; continue; }
     const hull = hullAt(wl, y);
     let iMin = 0, cMin = Infinity;
     for (let b = 0; b < m; b++) { const c = y[b] / hull[b]; if (c < cMin) { cMin = c; iMin = b; } }
     const d = 1 - cMin;
+    if (!Number.isFinite(d)) { depth[p] = NaN; wavelength[p] = NaN; continue; } // #4994
     depth[p] = d; valid++;
     if (d < minDepth || iMin === 0 || iMin === m - 1) { wavelength[p] = NaN; noFeature++; continue; }
     // parabola through the minimum and its neighbours (continuum-removed)
@@ -93,4 +113,23 @@ export function featureMap(bands, wl, { isNoData = () => false, minDepth = 0.02 
     wavelength[p] = xv >= x0 && xv <= x2 ? xv : x1;
   }
   return { depth, wavelength, valid, noFeature };
+}
+
+// TASKS.csv #4987 — a chosen cube's band count and wavelengths, read from the file: { bands, width, height, wl (nm per band, or null) }
+export async function readCubeInfo(f) {
+  const { fromArrayBuffer } = await import("geotiff");
+  const image = await (await fromArrayBuffer(await f.arrayBuffer())).getImage();
+  const bands = image.getSamplesPerPixel() || 1, meta = [];
+  if (bands >= 10) for (let b = 0; b < bands; b++) { let m = null; try { m = await image.getGDALMetadata(b); } catch { /* none */ } meta.push(m); }
+  return { bands, width: image.getWidth(), height: image.getHeight(), wl: bands >= 10 ? wavelengthsFromGdalMetadata(meta) : null };
+}
+// TASKS.csv #4987 — each read belongs to the pick that started it: choosing cube A, then B before A's read ended, left B selected with A's
+// wavelengths. pick(f) reads it and calls onDone(f, info) / onError(e, f) only if no other file was picked meanwhile; guard() -> () => boolean,
+// true while the file picked when it was called is still the one (a header file read for it)
+export function cubePicker({ read, onDone, onError }) {
+  let n = 0;
+  return {
+    pick: async (f) => { const mine = ++n; try { const info = await read(f); if (mine === n) onDone(f, info); } catch (e) { if (mine === n) onError(e, f); } },
+    guard: () => { const mine = n; return () => mine === n; },
+  };
 }

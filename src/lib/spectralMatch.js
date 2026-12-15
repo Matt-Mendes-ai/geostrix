@@ -19,11 +19,16 @@ export function sam(pixels, ref) {
   return out;
 }
 
-// mean and covariance of the finite pixels (every `step`-th, at most `max` of them), and the covariance's inverse (ridge = ridgeFrac x the mean variance)
+// mean and covariance of the finite pixels (at most `max` of them, evenly spread), and the covariance's inverse (ridge = ridgeFrac x the mean variance)
+// TASKS.csv #4995 — sampled among the VALID pixels: every step-th pixel by position landed only on missing ones under an alternating mask (no
+// background), and a step of 1 took 39,999 under a cap of 20,000
 export function background(pixels, { max = 20000, ridgeFrac = 1e-6 } = {}) {
-  const used = [];
-  const step = Math.max(1, Math.floor(pixels.length / max));
-  for (let i = 0; i < pixels.length; i += step) if (pixels[i] && finite(pixels[i])) used.push(pixels[i]);
+  const ok = new Int32Array(pixels.length);
+  let m = 0;
+  for (let i = 0; i < pixels.length; i++) if (pixels[i] && finite(pixels[i])) ok[m++] = i;
+  const take = Math.min(m, Math.max(1, Math.floor(max)));
+  const used = new Array(take);
+  for (let j = 0; j < take; j++) used[j] = pixels[ok[Math.floor(((j + 0.5) * m) / take)]];
   const n = used.length, B = used[0]?.length || 0;
   if (n < 2 || !B) return null;
   const mean = new Float64Array(B);
@@ -87,18 +92,27 @@ export function matchedFilter(pixels, target, bg = background(pixels)) {
 // ---- TASKS.csv #2003 (UI step) — a reference spectrum from pasted text, and the three maps on a cube read as one array per band ----
 // parseSpectrum: lines of 'wavelength reflectance' (comma, tab, semicolon or space; a header line is skipped); wavelengths in micrometres
 // (largest under 10) become nanometres. -> { wl: number[] (ascending, nm), value: number[] }, or null when fewer than 3 pairs
+// TASKS.csv #4988 — each field is checked BEFORE it becomes a number (Number("") is 0: a blank reflectance read as 0 made a false absorption
+// feature): a row with a wavelength and a blank or unreadable reflectance is a gap (NaN), kept so no band is interpolated across it; fewer
+// than three measured pairs is still no spectrum
+const numberOf = (tok) => (tok != null && tok !== "" && /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(tok) ? Number(tok) : NaN);
 export function parseSpectrum(text) {
   const wl = [], value = [];
+  let measured = 0;
   for (const line of String(text || "").split(/\r?\n/)) {
-    const p = line.trim().split(/[\s,;]+/).map(Number);
-    if (p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])) { wl.push(p[0]); value.push(p[1]); }
+    const p = line.trim().split(/[\s,;]+/), w = numberOf(p[0]);
+    if (!Number.isFinite(w)) continue; // a header or an empty line
+    const v = numberOf(p[1]);
+    wl.push(w); value.push(v);
+    if (Number.isFinite(v)) measured++;
   }
-  if (wl.length < 3) return null;
+  if (measured < 3) return null;
   let top = -Infinity; for (const w of wl) if (w > top) top = w; /* no Math.max(...spread): #371 */
   const um = top < 10, idx = wl.map((_, i) => i).sort((a, b) => wl[a] - wl[b]);
   return { wl: idx.map((i) => wl[i] * (um ? 1000 : 1)), value: idx.map((i) => value[i]) };
 }
-// the spectrum at the cube's band wavelengths by linear interpolation: NaN outside its own range. -> { value: Float64Array, covered: share of bands inside }
+// the spectrum at the cube's band wavelengths by linear interpolation: NaN outside its own range and across a gap (#4988). -> { value: Float64Array,
+// covered: share of bands with a value }
 export function resampleSpectrum(ref, wl) {
   const out = new Float64Array(wl.length).fill(NaN);
   let inside = 0;
@@ -107,8 +121,10 @@ export function resampleSpectrum(ref, wl) {
     if (w < ref.wl[0] || w > ref.wl[ref.wl.length - 1]) continue;
     let j = 0;
     while (j < ref.wl.length - 2 && ref.wl[j + 1] < w) j++;
-    const t = (w - ref.wl[j]) / (ref.wl[j + 1] - ref.wl[j] || 1);
-    out[k] = ref.value[j] + t * (ref.value[j + 1] - ref.value[j]);
+    const a = ref.value[j], b = ref.value[j + 1];
+    const v = w === ref.wl[j + 1] ? b : w === ref.wl[j] ? a : a + ((w - ref.wl[j]) / (ref.wl[j + 1] - ref.wl[j] || 1)) * (b - a); // NaN across a gap (#4988)
+    if (!Number.isFinite(v)) continue;
+    out[k] = v;
     inside++;
   }
   return { value: out, covered: wl.length ? inside / wl.length : 0 };
@@ -116,6 +132,20 @@ export function resampleSpectrum(ref, wl) {
 // bands: one array per band (same length = the pixels), kind 'sam' (the angle in DEGREES, low = like the reference) | 'mf' (matched filter, 0 background to 1
 // target) | 'rx' (anomaly, high = unlike the background); ref: the reference at the bands (sam / mf). A pixel with a non-positive or masked value in any
 // band is masked (NaN). -> { map: Float32Array, valid }
+// TASKS.csv #4989 — the factor that puts a reference spectrum on the cube's scale: a cube stored as reflectance x 10,000 (or x 100) matched
+// against a 0-1 reference made the matched filter meaningless (the target scored -0.556, not 1), and a reference in percent against a 0-1
+// cube the same. When the medians of the cube's valid values and of the reference are more than 10^1.5 (~30) times apart, which a mineral
+// and a scene in the same units never are, the factor is the nearest power of ten; else 1
+export function referenceScale(bands, ref, isNoData = () => false) {
+  const r = (ref ? Array.from(ref) : []).filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  const s = [];
+  for (const a of bands || []) { const step = Math.max(1, Math.floor((a?.length || 0) / 2000)); for (let i = 0; i < (a?.length || 0); i += step) { const v = a[i]; if (Number.isFinite(v) && v > 0 && !isNoData(v)) s.push(v); } }
+  if (!r.length || !s.length) return 1;
+  s.sort((a, b) => a - b);
+  const e = Math.log10(s[s.length >> 1] / r[r.length >> 1]);
+  return Math.abs(e) >= 1.5 ? 10 ** Math.round(e) : 1;
+}
+
 export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {}) {
   const m = bands.length, n = bands[0]?.length || 0;
   const pixels = new Array(n);
@@ -126,9 +156,13 @@ export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {
     for (let b = 0; b < m; b++) { const v = bands[b][p]; if (!Number.isFinite(v) || isNoData(v)) { ok = false; break; } s[b] = v; }
     if (ok) { pixels[p] = s; valid++; } else pixels[p] = null;
   }
+  const refScale = kind === "rx" ? 1 : referenceScale(bands, ref, isNoData); // #4989
+  const target = refScale === 1 ? ref : Array.from(ref, (v) => v * refScale);
   let map;
-  if (kind === "sam") map = sam(pixels, ref).map((a) => a * (180 / Math.PI));
-  else if (kind === "mf") map = matchedFilter(pixels, ref);
+  if (kind === "sam") map = sam(pixels, target).map((a) => a * (180 / Math.PI));
+  else if (kind === "mf") map = matchedFilter(pixels, target);
   else map = rx(pixels);
-  return { map: map instanceof Float32Array ? map : Float32Array.from(map), valid };
+  const out = map instanceof Float32Array ? map : Float32Array.from(map);
+  let scored = 0; for (let i = 0; i < out.length; i++) if (Number.isFinite(out[i])) scored++; // #4996 — valid = accepted inputs, scored = finite results
+  return { map: out, valid, scored, refScale };
 }
