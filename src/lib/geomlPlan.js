@@ -112,3 +112,10 @@ export function roughTime(seconds) {
   if (s < 3600) return tr("about {n} min", { n: Math.round(s / 60) });
   return tr("about {n} h", { n: +(s / 3600).toFixed(s < 36000 ? 1 : 0) });
 }
+
+// TASKS.csv #5065 — a grade run's counts for its saved parameters: what was asked (the quality's) and what the add-on reports it used. The preset
+// was saved as both: 60 composites at Fast use 20 inducing points (a third of the composites, at least 20), not 200, and an early stop is not the cap
+export const gradeRunCounts = (res, asked) => ({
+  inducingPointsRequested: asked.inducing, inducingPoints: Number.isFinite(res?.inducing_points) ? res.inducing_points : null,
+  iterationsCap: asked.iterations, iterationsRun: Number.isFinite(res?.iterations?.run) ? res.iterations.run : null,
+});
