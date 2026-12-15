@@ -28,3 +28,10 @@ test("the points the viewer sends carry both", () => {
   const { points } = sectionAssayPoints([{ hole_id: "H", from: 0, to: 1, source: "pXRF", values: { Au: 9 }, qualifiers: { Au: ">" } }], { sym: "Au", idx: 0, u: "ppm", style: undefined, color: () => "#000", label: (a) => `Au: ${resultText(a, "Au")}` });
   assert.equal(points[0].label, "Au: >9"); assert.equal(points[0].assay.q, ">"); assert.equal(points[0].assay.pxrf, true);
 });
+
+// TASKS.csv #5021 (the rest of it) — the section's per-sample grade labels are the result as written too
+test("the section window's floating grade labels keep '<' and '>'", async () => {
+  const s = (await import("node:fs")).readFileSync("src/components/SectionWindow.jsx", "utf8");
+  assert.doesNotMatch(s, /gradeText\(a\.value\)/);
+  assert.match(s, /const shown = resultText\(\{ values: \{ \[a\.sym\]: a\.value \}, qualifiers: \{ \[a\.sym\]: a\.q \} \}, a\.sym, gradeText\);/);
+});
