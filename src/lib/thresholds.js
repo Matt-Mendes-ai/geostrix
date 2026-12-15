@@ -371,6 +371,9 @@ export function thresholdUnreachable(value, summary, unit, low = false) {
   if (low) return Number.isFinite(summary?.min) && value < summary.min; // #3173 — a depletion below every sample finds none
   return (Number.isFinite(summary?.max) && value > summary.max) || (String(unit).trim().startsWith("%") && value > 100);
 }
+// TASKS.csv #5149 (Codex audit 40, GS-486) — the populations a rule gives no value for (Mean + 2 SD under MIN_N_ROBUST samples): a rule picked by
+// hand passed the Save check (thresholdUnreachable is false for a missing value) and saved an empty threshold. Save needs none.
+export const missingThresholdIn = (pops, id) => (pops || []).filter((p) => !Number.isFinite(p.cand?.values?.[id]));
 // the rule to open on: the preferred one when every population can reach it, else none (null) — the review's advice: select nothing rather
 // than silently swap in another rule (a percentile always "works" but flags its share whether or not anything is anomalous)
 export function usableDefaultMethod(pops, preferred, unit) {

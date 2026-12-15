@@ -9,6 +9,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — Au o
 import { Download } from "./icons.js";
 import { valueIn } from "../lib/geochem.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #2902 — no Math.min / max(...spread) over a population (#371)
+import { missingThresholdIn } from "../lib/thresholds.js"; // TASKS.csv #5149
 import { THRESHOLD_METHODS, MIN_N_BREAKS, MIN_N_ROBUST, candidateThresholds, groupOptions, groupKeyFn, populations, normalQuantile, hasMixedSources, intervalLength, DRILL_DOMAINS, drillDomainKeyFn } from "../lib/thresholds.js"; import { thresholdUnreachable, usableDefaultMethod, LOG_RULES, thresholdScale, ARITH_RULES, isLowRule } from "../lib/thresholds.js"; import { linTicks } from "./GeochemPlot.jsx"; // ARITH_RULES / isLowRule: #3173; // LOG_RULES, thresholdScale, linTicks: #3070 // drill: TASKS.csv #2196
 import { DISPLAY_UNITS, isPlainUnit, displayUnitOf, displayFactor, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3236 / #3290
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in every label here
@@ -96,7 +97,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   useEffect(() => { if (!saved && pops.length) setMethod((m) => usableDefaultMethod(pops, m || (logOn ? "median2mad" : null), unit)); }, [pops, symbol]); // saved / unit / logOn follow symbol and pops
   useEffect(() => { if ((!logOn && LOG_RULES.has(method)) || (logOn && ARITH_RULES.has(method))) setMethod(null); }, [logOn, method]); // #3070 / #3173 — no hidden rule stays chosen
   const unreachableIn = (id) => pops.filter((p) => thresholdUnreachable(p.cand.values[id], p.summary, unit, isLowRule(id))); // low: #3173
-  const chosenUnusable = method ? unreachableIn(method).length > 0 : true;
+  const chosenUnusable = method ? unreachableIn(method).length > 0 || missingThresholdIn(pops, method).length > 0 : true; // missing: #5149
   const unusableRules = shownMethods.filter((m) => unreachableIn(m.id).length > 0);
   const groupLabel = (k) => (k === "All" ? (drill ? tr("All assays") : tr("All samples")) : k);
   const gLabel = gOpts.find((o) => o.value === groupBy)?.label || groupBy;

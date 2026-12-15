@@ -3,7 +3,7 @@
 // (suggest_thresholds, read-only) and the one change that saves a candidate as the anomaly threshold (set_threshold). Pure functions over the same snapshot / store the other
 // tools read (src/lib/mcpTools.js, mcpActions.js); nothing here reaches IPC, a file or the network. The threshold maths is the pane's own (lib/thresholds.js: populations,
 // candidateThresholds, the scale and the default rule), run with the pane's defaults for the populations.
-import { THRESHOLD_METHODS, ARITH_RULES, LOG_RULES, isLowRule, thresholdScale, candidateThresholds, populations, groupKeyFn, groupOptions, hasMixedSources, DRILL_DOMAINS, drillDomainKeyFn, intervalLength, thresholdUnreachable, usableDefaultMethod } from "./thresholds.js";
+import { THRESHOLD_METHODS, ARITH_RULES, LOG_RULES, isLowRule, thresholdScale, candidateThresholds, populations, groupKeyFn, groupOptions, hasMixedSources, DRILL_DOMAINS, drillDomainKeyFn, intervalLength, thresholdUnreachable, usableDefaultMethod, missingThresholdIn } from "./thresholds.js";
 import { valueIn } from "./geochem.js";
 import { fileCensoring } from "./qaqc.js";
 import { drillThresholdEligible, drillThresholdSegments, DRILL_POPULATION } from "./drillThresholdData.js"; // TASKS.csv #5141; segments: #5142
@@ -106,7 +106,7 @@ export function setThreshold(a, s) {
   if (!m) return { ok: false, error: `Unknown rule '${str(a.rule, 24)}'. suggest_thresholds lists the rule ids (${t.shown.map((x) => x.id).join(", ")}).` };
   if (!t.shown.some((x) => x.id === m.id)) return { ok: false, error: `${m.label} does not apply to ${t.symbol} here: it reads on ${t.logOn ? "log" : "arithmetic"} axes, so use one of ${t.shown.map((x) => x.id).join(", ")}.` };
   if (t.saved) return { ok: false, error: `A ${t.drill ? "drill" : "surface"} threshold for ${t.symbol} is already saved (${str(t.saved.methodLabel, 60)}, decided ${str(t.saved.decided, 12)}). GeoStrix does not replace it: change or clear it in Thresholds.` };
-  const bad = t.unreachable(m.id);
+  const bad = [...t.unreachable(m.id), ...missingThresholdIn(t.pops, m.id)]; // missing: #5149 — no empty threshold is saved
   if (bad.length) return { ok: false, error: `${m.label} gives no usable value for ${bad.slice(0, 3).map((p) => `'${str(p.key, 60)}'`).join(", ")} (${isLowRule(m.id) ? "below" : "above"} every sample, or missing): choose another rule.` };
   const rec = {
     symbol: t.symbol, unit: t.unit, groupBy: t.groupBy, groupLabel: t.groupLabel, method: m.id, methodLabel: m.label, ref: m.ref,
