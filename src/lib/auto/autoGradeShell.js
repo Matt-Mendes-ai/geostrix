@@ -24,7 +24,7 @@
 //          for the cut-off, not for the blocks), unit: "g/t" | "%" | "ppm" ... (shown with the cut-off), tight (a Tight shell: default true),
 //          budget (the block budget: GRADE_SHELL_BLOCK_BUDGET), padM (GRADE_SHELL_PAD_DEFAULT) }
 // -> values: { cutoff, cellSize, searchRadius, fromData, spacing, blocks, areas, refit, shareAbove (length-weighted, 0-1), holesAbove }
-import { thin, fin, twoFigures, metres, siteSpacing, holesOf, autoResult, because, say } from "./autoCommon.js";
+import { thin, fin, metres, siteSpacing, holesOf, autoResult, because, say } from "./autoCommon.js";
 import { fmtNum } from "../i18n.js";
 import { censoringFloor } from "../qaqc.js"; // TASKS.csv #4230
 import { drilledBoxes, gradeBoxes, boxesBlocks } from "../viewer/shellBoxes.js";
@@ -100,6 +100,16 @@ export function shellBlocks(points, cutoff, { cell, search, padM = GRADE_SHELL_P
   return { blocks: boxesBlocks(g, cell), areas: g.length, drilledBlocks };
 }
 
+// TASKS.csv #5074 (audit 37) — the cut-off rounded to the fewest figures (two or more) that leave every measured grade on the side of the split it was on:
+// two figures always made 1.0 of a split among 1.001-1.0014 (all above) and 1.1 of one among 1.07-1.0704 (none above). -> { cutoff, digits }
+export function splitCutoff(rawCut, values) {
+  for (let p = 2; p <= 12; p++) {
+    const r = +rawCut.toPrecision(p);
+    if (values.every((v) => (v >= r) === (v >= rawCut))) return { cutoff: r, digits: p };
+  }
+  return { cutoff: rawCut, digits: 15 };
+}
+
 // hole, then depth, then grade: a stable order for thinning, whatever order the rows came in (#5073)
 const byHoleDepth = (a, b) => (String(a.hole_id) < String(b.hole_id) ? -1 : String(a.hole_id) > String(b.hole_id) ? 1 : (Number(a.from) - Number(b.from)) || (Number(a.to) - Number(b.to)) || (a.value - b.value));
 
@@ -124,17 +134,17 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (measured.length < 20) return autoResult(null, [], notes, [say("Only {n} samples above the detection floor: too few to see where the grades split.", { n: measured.length })]);
   const split = bestSplit(measured.map((s) => Math.log10(s.value)), measured.map(len));
   if (!split) return autoResult(null, [], notes, [say("All the grades are the same: there is nothing to separate into a shell.")]);
-  const cutoff = twoFigures(10 ** split.cut);
+  const { cutoff, digits } = splitCutoff(10 ** split.cut, measured.map((s) => s.value)), cText = fmtNum(cutoff, { maximumSignificantDigits: digits }); // #5074
   let wAll = 0, wAbove = 0;
   const above = new Set();
   for (const s of pts) { const k = len(s); wAll += k; if (!s.lt && s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } } // !lt: #5072
   const shareAbove = wAbove / wAll, holesAbove = above.size;
-  if (holesAbove < 2) problems.push(say("Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.", { c: `${fmtNum(cutoff)} ${unit}`.trim() }));
+  if (holesAbove < 2) problems.push(say("Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.", { c: `${cText} ${unit}`.trim() }));
   if (problems.length) return autoResult(null, [], notes, problems);
 
   const reasons = [];
   reasons.push(because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).",
-    { c: `${fmtNum(cutoff)} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
+    { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
   if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
   if (!split.clear) notes.push(say("The grades do not split clearly into two groups: this cut-off is the best split, not a natural one. Check it against your geology, or choose one yourself."));
 
