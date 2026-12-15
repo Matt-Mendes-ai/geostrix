@@ -32,6 +32,37 @@ function intervalLookup(items, ok = () => true) {
     return k >= 0 && m < to[k] ? list[k] : null;
   };
 }
+// TASKS.csv #5094 — every interval sharing some of [a, b], by depth: (hole, a, b, out) -> out as [item, length, item, length, ...]. A point
+// (b <= a) gives the intervals holding it, with length 0. maxTo (the deepest end so far) stops the walk back without missing a long one.
+export function intervalSpans(items, ok = () => true) {
+  const byHole = new Map();
+  for (const it of items || []) { if (!ok(it) || !(Number(it.to) > Number(it.from))) continue; (byHole.get(it.hole_id) || byHole.set(it.hole_id, []).get(it.hole_id)).push(it); }
+  const holes = new Map();
+  byHole.forEach((list, h) => {
+    list.sort((p, q) => p.from - q.from);
+    const from = Float64Array.from(list, (x) => Number(x.from)), to = Float64Array.from(list, (x) => Number(x.to)), maxTo = Float64Array.from(to);
+    for (let i = 1; i < maxTo.length; i++) maxTo[i] = Math.max(maxTo[i - 1], to[i]);
+    holes.set(h, { list, from, to, maxTo });
+  });
+  return (hole, a, b, out = []) => {
+    out.length = 0;
+    const e = holes.get(hole);
+    if (!e) return out;
+    const point = !(b > a), end = point ? a : b - 1e-9;
+    let lo = 0, hi = e.list.length - 1, k = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (e.from[mid] <= end) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+    let first = k;
+    while (first >= 0 && e.maxTo[first] > a + (point ? 0 : 1e-9)) first--;
+    for (let i = first + 1; i <= k; i++) {
+      const len = point ? 0 : Math.min(e.to[i], b) - Math.max(e.from[i], a);
+      if (point ? e.to[i] > a : len > 1e-9) out.push(e.list[i], len);
+    }
+    return out;
+  };
+}
+// the samples an assay table offers a log
+const isSample = (a) => a.source !== "pXRF" && Number.isFinite(a.from) && Number.isFinite(a.to);
+
 // the number of values above thr in an ascending array
 function countAbove(s, thr) { let lo = 0, hi = s.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (s[mid] <= thr) lo = mid + 1; else hi = mid; } return s.length - lo; }
 
@@ -114,7 +145,7 @@ export function codeTable(grouped) {
 // values through it. logVsAssay() is the two together (the same pairs, in the same order).
 // -> { hits: Array(rows.length) of the assay row holding the reading's midpoint (null: none, or no reading), count }
 export function assayIndex(rows, symbol, assays) {
-  const assayAt = intervalLookup(assays, (a) => a.source !== "pXRF" && Number.isFinite(a.from) && Number.isFinite(a.to)); // #2948 — a binary search, not find
+  const assayAt = intervalLookup(assays, isSample); // #2948 — a binary search, not find
   const hits = new Array((rows || []).length).fill(null);
   let count = 0;
   (rows || []).forEach((r, i) => {
@@ -122,7 +153,7 @@ export function assayIndex(rows, symbol, assays) {
     const hit = assayAt(r.hole_id, (r.from + r.to) / 2);
     if (hit) { hits[i] = hit; count++; }
   });
-  return { hits, count, rows, symbol };
+  return { hits, count, rows, symbol, assays };
 }
 export function logVsAssay(rows, symbol, assays, element, elementUnits = {}, opts = {}) {
   return logVsAssayIndexed(assayIndex(rows, symbol, assays), element, elementUnits, opts);
@@ -134,18 +165,39 @@ export function logVsAssayIndexed(index, element, elementUnits = {}, { perSample
   const unit = elementUnits[element] || "ppm";
   let xs = new Float64Array(index.count), ys = new Float64Array(index.count), lens = new Float64Array(index.count);
   let n = 0;
+  // #5094 — a pair per sample: every reading goes into each sample it shares some length with, by that length
   const bySample = perSample ? new Map() : null;
-  for (let i = 0; i < rows.length; i++) {
+  if (bySample) {
+    const spansOf = (index.spans ||= intervalSpans(index.assays, isSample)), found = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i], v = r.values?.[symbol];
+      if (!Number.isFinite(v)) continue;
+      const len = Number.isFinite(r.to - r.from) && r.to > r.from ? r.to - r.from : 0;
+      spansOf(r.hole_id, len ? r.from : (r.from + r.to) / 2, len ? r.to : NaN, found);
+      let taken = null; // one sample per interval, however many rows the table has for it
+      for (let j = 0; j < found.length; j += 2) {
+        const a = found[j], w = len ? found[j + 1] : 1;
+        const g = valueIn(a, element, unit, elementUnits);
+        if (g == null || !Number.isFinite(g)) continue;
+        const key = `${a.from}|${a.to}`;
+        if ((taken ||= new Set()).has(key)) continue;
+        taken.add(key);
+        const id = `${a.hole_id}|${key}`, e = bySample.get(id);
+        if (e) { e.sv += v * w; e.sl += w; } else bySample.set(id, { sv: v * w, sl: w, g, L: Number(a.to) - Number(a.from) });
+      }
+    }
+    if (bySample.size > xs.length) { xs = new Float64Array(bySample.size); ys = new Float64Array(bySample.size); lens = new Float64Array(bySample.size); }
+  }
+  for (let i = 0; !bySample && i < rows.length; i++) {
     const hit = hits[i];
     if (!hit) continue;
     const r = rows[i], v = r.values[symbol];
     const g = valueIn(hit, element, unit, elementUnits);
     if (g == null || !Number.isFinite(g)) continue;
     const len = Number.isFinite(r.to - r.from) && r.to > r.from ? r.to - r.from : 1;
-    if (bySample) { const e = bySample.get(hit); if (e) { e.sv += v * len; e.sl += len; } else bySample.set(hit, { sv: v * len, sl: len, g }); continue; }
     xs[n] = v; ys[n] = g; lens[n] = len; n++;
   }
-  if (bySample) for (const [a, e] of bySample) { xs[n] = e.sv / e.sl; ys[n] = e.g; lens[n] = Number(a.to) - Number(a.from) > 0 ? Number(a.to) - Number(a.from) : e.sl; n++; }
+  if (bySample) for (const e of bySample.values()) { xs[n] = e.sv / e.sl; ys[n] = e.g; lens[n] = e.L > 0 ? e.L : e.sl; n++; }
   xs = xs.subarray(0, n); ys = ys.subarray(0, n); lens = lens.subarray(0, n);
   const ratios = new Float64Array(n);
   let k = 0, sl = 0, sa = 0;
