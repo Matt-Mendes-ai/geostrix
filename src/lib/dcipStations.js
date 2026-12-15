@@ -135,8 +135,8 @@ export function fitStationLine(stations) {
   if (!(scale > 0)) return null;
   const u = [bx / scale, by / scale];
   const start = [mx - bx * ms, my - by * ms];
-  const sMax = st[st.length - 1].s;
-  const end = [start[0] + bx * sMax, start[1] + by * sMax];
+  const sMax = st[st.length - 1].s, sEnd = sMax > 0 ? sMax : sMax - st[0].s; // #4972 — a positive chainage, so the line keeps its direction
+  const end = [start[0] + bx * sEnd, start[1] + by * sEnd];
   const res = st.map((p) => Math.hypot(p.x - (start[0] + bx * p.s), p.y - (start[1] + by * p.s)));
   // off-line scatter alone (as if the chainage were exact): the perpendicular distance to the fitted line
   const across = st.map((p) => Math.abs((p.x - mx) * -u[1] + (p.y - my) * u[0]));

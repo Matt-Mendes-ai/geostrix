@@ -58,7 +58,7 @@ test("the weighted summary behind the probability-plot break keeps its values (s
 
 test("Grade stats' computeStats reads the shared sort", () => {
   const g = readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8");
-  assert.match(g, /const sw = sortedWeighted\(values, w, \{ keepZero: true \}\), scale = n \/ V1, sorted = sw\.v;/);
+  assert.match(g, /const sorted = sortedWeighted\(values, w, \{ keepZero: true \}\)\.v;/);
   assert.doesNotMatch(g, /values\.map\(\(v, i\) => \(\{ v, w: \(w\[i\] \* n\) \/ V1 \}\)\)\.sort/);
 });
 

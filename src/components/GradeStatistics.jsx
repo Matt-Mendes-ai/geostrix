@@ -21,7 +21,7 @@ import { saveFile } from "../lib/desktop.js";
 const DOMAIN_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech"]; // weath: #2162
 import MetalAtRiskTable from "./MetalAtRiskTable.jsx"; // TASKS.csv #3746
 import { metalShareAbove } from "../lib/metalAtRisk.js"; // TASKS.csv #3746
-import { arrMin, arrMax, sortedWeighted } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); sortedWeighted: #2910
+import { arrMin, arrMax, sortedWeighted, quantileSorted } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); sortedWeighted: #2910
 import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size attributes on the type scale
 import { t as tr, fmtNum } from "../lib/i18n.js";
 import { axisFig, axisTicks } from "../lib/numberFormat.js"; // TASKS.csv #3293 — axis ends in plain digits // TASKS.csv #786
@@ -29,7 +29,7 @@ import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every ex
 import { gradeStatsRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
 import { isCompositeSymbol } from "../lib/compositeSources.js"; // TASKS.csv #4229
 import { sourceAssays } from "../lib/numericSources.js"; // TASKS.csv #3564 — a numeric interval layer (the density first) read as an element
-import { weightedProbPoints, weightedPercentile, capEffect, thinToPixels } from "../lib/probPlot.js"; // TASKS.csv #1388; thinToPixels: #1512
+import { weightedProbPoints, weightedPercentile, lengthQuantile, capEffect, thinToPixels } from "../lib/probPlot.js"; // TASKS.csv #1388; thinToPixels: #1512
 import { normalQuantile, probabilityBreak, detectionStep } from "../lib/thresholds.js"; // probabilityBreak: #2675; detectionStep: #3876 (#3758)
 import { capAboveZone, capWarningText } from "../lib/capWarning.js"; // TASKS.csv #1676
 import { preferredElement, rememberElement } from "../lib/preferredElement.js"; // TASKS.csv #1678
@@ -80,33 +80,11 @@ function computeStats(values, weights = null) {
   const sd0 = Math.sqrt(variance), stdev = sd0 <= Math.abs(mean) * 1e-12 ? 0 : sd0;
   const cv = mean !== 0 ? (stdev / mean) * 100 : null;
 
-  // Weighted quantiles. Weights are normalised to average 1 (scale-invariant: metres vs centimetres
-  // give the same answer, and a total sampled length under 1 m is still well defined), then each value
-  // occupies a span of that many "slots" on the cumulative axis and the classic idx = p * (n - 1)
-  // linear-interpolation rule is applied over those slots. Two properties verified in Node: equal
-  // weights reproduce the old formula exactly, and an integer-weighted sample gives exactly the same
-  // quantiles as the expanded sample it stands for (a 9 m interval at 1 g/t behaves like nine 1 m
-  // intervals at 1 g/t) — which is the whole point of length-weighting.
-  // TASKS.csv #2910 — the values and their weights in value order from one native sort (the same stable order as the object sort it
-  // replaces: 0.43 s per group of 147,000 samples); the weights are normalised as they are read
-  const sw = sortedWeighted(values, w, { keepZero: true }), scale = n / V1, sorted = sw.v;
-  // the cumulative normalised weight after each value, summed in the same order as the walk it replaces; a slot is then a binary search
-  const cumAt = new Float64Array(sw.n);
-  { let c = 0; for (let i = 0; i < sw.n; i++) { c += sw.w[i] * scale; cumAt[i] = c; } }
-  const valueAtSlot = (k) => {
-    const t = k + 0.5;
-    let lo = 0, hi = sw.n - 1;
-    if (!(t < cumAt[hi])) return sorted[sw.n - 1];
-    while (lo < hi) { const mid = (lo + hi) >>> 1; if (t < cumAt[mid]) hi = mid; else lo = mid + 1; }
-    return sorted[lo];
-  };
-  const quantile = (p) => {
-    if (n === 1) return sorted[0];
-    const idx = p * (n - 1);
-    const lo = Math.floor(idx), hi = Math.ceil(idx);
-    const a = valueAtSlot(lo), b = valueAtSlot(hi);
-    return a + (b - a) * (idx - lo);
-  };
+  // TASKS.csv #4917 — length-weighted: the quantiles of the length distribution (lib/probPlot.js lengthQuantile), so half the sampled
+  // METRES sit at or below the median however the intervals are cut. Unweighted: linear interpolation between the order statistics, as
+  // before. TASKS.csv #2910 — both read the one shared sort of the values
+  const sorted = sortedWeighted(values, w, { keepZero: true }).v;
+  const quantile = weights ? (p) => lengthQuantile(values, w, p) : (p) => quantileSorted(sorted, p);
   const median = quantile(0.5);
   return { n, mean, median, stdev, variance, cv, min: sorted[0], max: sorted[sorted.length - 1], q1: quantile(0.25), q3: quantile(0.75), sorted, totalLength: weights ? V1 : null };
 }
@@ -219,7 +197,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const markOverLimit = () => {
     if (!ceil) return;
     const surface = source === "surface";
-    const r = markCeiling(surface ? store.surfaceSamples : store.assays, symbol, ceil.ceiling, ceilUnit, surface ? surfaceElementUnits : elementUnits);
+    const r = markCeiling(surface ? store.surfaceSamples : store.assays, symbol, ceil.ceiling, ceilUnit, surface ? surfaceElementUnits : elementUnits, surface ? surfaceSamples : statsAssays); // #4915: the counted rows
     if (!r.n) return;
     if (surface) store.setSurfaceSamples(r.rows); else store.setAssays(r.rows);
     setCeilDone({ symbol: symLabel, n: r.n, max: toShown(ceil.ceiling) });
@@ -524,7 +502,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                       {activeElements.filter((e) => e.symbol !== symbol && !alsoShown.includes(e.symbol)).map((e) => <option key={e.symbol} value={e.symbol}>{elementOptionLabel(e.symbol, e.unit)}</option>)}
                     </select></label>
                   {cutOffers.length > 0 && <span style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Add:")}{cutOffers.map((o) => <button key={o.key} type="button" onClick={() => addCutoff(o.value)} disabled={cutoffs.includes(o.value)} title={o.title} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "1px 6px" }}>{o.label}</button>)}</span>}{/* #3069 */}
-                  {alsoShown.map((x) => <button key={x} type="button" onClick={() => setAlsoSyms((a) => a.filter((y) => y !== x))} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "2px 8px" }} title={tr("Remove {symbol} from the table", { symbol: x })}>{x} ×</button>)}
+                  {alsoShown.map((x) => <button key={x} type="button" onClick={() => setAlsoSyms((a) => a.filter((y) => y !== x))} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "2px 8px" }} title={tr("Remove {symbol}", { symbol: x })}>{x} ×</button>)}
                 </div>
                 {cutRows.length > 0 && (
                   <div style={{ overflowX: "auto" }}>
@@ -543,7 +521,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                             {source === "assays" && <><td style={td}>{r.length == null ? "—" : r.length.toFixed(1)}</td><td style={td}>{r.pctLength == null ? "—" : r.pctLength.toFixed(1)}</td></>}
                             <td style={td}>{r.mean == null ? "—" : gradeText(r.mean)}</td>
                             <td style={td}>{r.pctMetal == null ? "—" : r.pctMetal.toFixed(1)}</td>{/* #3746 */}
-                            {alsoShown.map((x) => <td key={x} style={td}>{r.also[x] == null ? "—" : gradeText(r.also[x])}</td>)}
+                            {alsoShown.map((x) => { const m = r.alsoLength?.[x], part = r.also[x] != null && m != null && r.length - m > 0.005; /* #4916 */ return <td key={x} style={td} title={part ? tr("{n} m assayed", { n: +m.toFixed(2) }) : undefined}>{r.also[x] == null ? "—" : gradeText(r.also[x])}{part && <span style={{ color: "var(--color-text-muted)" }}> ({m.toFixed(1)} m)</span>}</td>; })}
                           </tr>
                         ))}
                       </tbody>
