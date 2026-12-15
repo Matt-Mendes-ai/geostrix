@@ -30,7 +30,7 @@ test("the core wins only with a well-defined mean and a real disagreement", () =
 test("the vein run rebuilds on the core attitude and says so; the pane no longer promises three surfaces", () => {
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /const coreWins = !typed && model\.plane\?\.attitudeSource === "fitted to intercept midpoints" \? coreAttitudeWins\(fitted0, logged\) : null;/);
-  assert.match(r, /if \(coreWins\) model = buildVeinModel\(used, \{ cellSize: [^}]*dip: coreWins\.dip, dipDir: coreWins\.dipDir \}\);/);
+  assert.match(r, /if \(coreWins\) model = buildVeinModel\(used, \{ cellSize: [^}]*dip: coreWins\.dip, dipDir: coreWins\.dipDir(, attitudeSource: coreOverrideSource\(coreWins, fitted0\))? \}\);/); // attitudeSource: #5008
   assert.match(r, /built on the oriented-core attitude \{dip\}° \/ \{dipDir\}°/);
   assert.match(r, /restrict the tool under Model settings › Domain\./);
   assert.match(r, /if \(logged\?\.n && !coreWins\) \{/);

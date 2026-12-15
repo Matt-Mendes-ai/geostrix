@@ -14,7 +14,7 @@ test("#1446 the trend: no tab switch, named with its weighting", () => {
   const body = v.slice(i, j);
   assert.ok(body.includes('name || `Stereonet mean${terzaghi ? " (Terzaghi-weighted)" : ""} (${dip.toFixed(0)}° → ${azimuth.toFixed(0)}°)`'));
   assert.ok(!body.includes('goToModule("modelling")'));
-  assert.ok(read("src/components/StereonetModal.jsx").includes("onUseAsTrend({ azimuth: stats.meanDipDir, dip: stats.meanDip, terzaghi: !!terzaghiOn, name: stereonetTrendName("));
+  assert.ok(read("src/components/StereonetModal.jsx").includes("onUseAsTrend({ azimuth: stats.meanDipDir, dip: stats.meanDip, terzaghi: trendWeighted(stats), name: stereonetTrendName(")); // the weighting done: #5010
 });
 
 test("#1447 Model it disabled without a polygon map; the message names only what is missing", () => {

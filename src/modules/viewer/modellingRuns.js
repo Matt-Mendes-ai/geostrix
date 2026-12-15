@@ -2528,7 +2528,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
     const job = beginJob(label); // TASKS.csv #3953
     const jobNotices = noticesOf(job); // TASKS.csv #3963 — its notices before it lands go to its own project
     setTimeout(async () => {
-      let logged = null; // #1415 — read by the catch below
+      let logged = null, loggedUsable = false; // #1415 — read by the catch below; loggedUsable: #5002
       try {
         const { buildVeinModel } = await import("../../lib/vein.js"); // #144; loaded on first use (#476)
         const traceOf = new Map(traces.map((t) => [t.hole_id, t]));
@@ -2570,9 +2570,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const typed = Number.isFinite(dip) && Number.isFinite(dipDir);
         // TASKS.csv #1415 — the oriented-core vein measurements at the intercepts: the attitude when the midpoints cannot fix
         // one, a check beside the fitted plane when they can
-        const { loggedVeinAttitude } = await import("../../lib/veinOrientations.js");
+        const { loggedVeinAttitude, loggedMeanUsable } = await import("../../lib/veinOrientations.js");
         logged = typed ? null : loggedVeinAttitude(used, layers.structure, { veinValue });
-        const fromLogs = logged?.n ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null;
+        loggedUsable = loggedMeanUsable(logged); // #5002 — not a mean with no preferred orientation
+        const fromLogs = loggedUsable ? `mean of ${logged.n} oriented-core vein measurement(s) at the intercepts` : null;
         let model = buildVeinModel(used, {
           cellSize: veinCellSize > 0 ? veinCellSize : 0,
           searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0,
@@ -2581,10 +2582,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         });
         // TASKS.csv #1575 (review #1497, Lawyers) — a well-defined core attitude more than 30° from the midpoint plane wins: the
         // walls are rebuilt on it and the notice says so (Vn1a: 81° / 228° from 109 measurements against a 1.7° / 255.5° midplane)
-        const { coreAttitudeWins } = await import("../../lib/veinOrientations.js");
+        const { coreAttitudeWins, coreOverrideSource } = await import("../../lib/veinOrientations.js"); // coreOverrideSource: #5008
         const fitted0 = model.plane ? { dip: model.plane.dip, dipDir: model.plane.dipDir } : null;
         const coreWins = !typed && model.plane?.attitudeSource === "fitted to intercept midpoints" ? coreAttitudeWins(fitted0, logged) : null;
-        if (coreWins) model = buildVeinModel(used, { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0, dip: coreWins.dip, dipDir: coreWins.dipDir });
+        if (coreWins) model = buildVeinModel(used, { cellSize: veinCellSize > 0 ? veinCellSize : 0, searchRadius: veinSearchRadius > 0 ? veinSearchRadius : 0, dip: coreWins.dip, dipDir: coreWins.dipDir, attitudeSource: coreOverrideSource(coreWins, fitted0) });
 
         const toScene = (p) => apiToScene([p.x - o.x, p.y - o.y, p.z - o.z]);
         const makeMesh = (part, color, opacity) => {
@@ -2623,6 +2624,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           tool: "vein/dyke (midplane + thickness field)", target: veinValue,
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
+          ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied
           rmsOffReferencePlaneM: pl.rmsOffPlane, planarityRatio: pl.planarity,
           intercepts: model.intercepts.length,
           trueThicknessMinM: th.trueMin, trueThicknessMaxM: th.trueMax, trueThicknessMeanM: th.trueMean,
@@ -2715,7 +2717,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         if (meshes.length) fitBox(new THREE.Box3().setFromObject(meshes[meshes.length - 1]));
       } catch (e) {
         // #1415 — when the attitude was the problem, say whether the core had any vein measurements to offer
-        const none = e?.attitude && logged && !logged.n ? ` ${tr("No oriented-core vein measurements lie within {tol} m of these intercepts.", { tol: logged.tolM })}` : "";
+        const none = e?.attitude && logged && !logged.n ? ` ${tr("No oriented-core vein measurements within {tol} m.", { tol: logged.tolM })}`
+          : e?.attitude && logged?.n && !loggedUsable ? ` ${tr("The core measurements disagree.")}` : ""; // #5002
         setNotices((p) => [...p, errorNotice(tr("Vein model failed: {v}", { v: e.message || e }) + none)]);
       } finally { // #2050 — also after the early stop below
         ownTask(label).clear(); // #2379 — only this tool's entry

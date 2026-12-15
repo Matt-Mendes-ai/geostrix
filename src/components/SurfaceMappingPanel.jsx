@@ -21,7 +21,7 @@ import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #359
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
 import { askAdoptCrs, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ } from "../lib/mapLayers.js";
-import { guessStructureColumns, parseStructureRows, bestStationColumn /* #1826 */, STRUCTURE_CLASSES, structureClass, structureCodeKey } from "../lib/mapStructures.js"; // TASKS.csv #3590
+import { guessStructureColumns, parseStructureRows, bestStationColumn /* #1826 */, STRUCTURE_CLASSES, structureClass, structureCodeKey, convertEach /* #5004 */ } from "../lib/mapStructures.js"; // TASKS.csv #3590
 import { downholeTableColumns, structureCodeColumn } from "../lib/downholeTableGuess.js"; // TASKS.csv #1722
 import { binaryKind, readStructureWorkbook, structureRowsFromSamples } from "../lib/structureTable.js"; // TASKS.csv #3842
 import { uniqueLayerName } from "../lib/interpretation.js"; // TASKS.csv #2573
@@ -535,7 +535,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const picked = Object.fromEntries(Object.entries(p.codeClasses || {}).filter(([, v]) => v && v !== "other"));
     const codeClasses = { ...(project?.structureCodeClasses || {}), ...picked };
     const out = parseStructureRows(p.rows, p.cols, codeClasses);
-    if (!out.rows.length) { setStructMsg({ ok: false, text: tr("No rows had usable coordinates and dip.") }); return; }
+    const noRows = { ok: false, text: tr("No rows had usable coordinates and dip.") };
+    if (!out.rows.length) { setStructMsg(noRows); return; }
     if (Object.keys(picked).length) {
       setStructureCodeClasses(picked);
       // the sets already loaded with those codes take the class too, so one code is not two classes in the project
@@ -548,28 +549,35 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     let dst = Number(projectTargetEpsg(project)) || 0, adoptedNote = ""; // #4160 — not the placeholder
     if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
     let crsNote = "", mineTurned = false; // mineTurned: #2684 — the grid bearings were said as the mine grid's
+    const unconverted = []; // TASKS.csv #5004 — rows whose conversion failed: left out and named (they kept their file coordinates in the set)
     const gridTie = tieOf(project); // TASKS.csv #2320 — a local-grid project: a file with a CRS comes into the grid through its tie
     if (isMineSource(p.sourceEpsg)) { // TASKS.csv #2684 — 'Local mine grid (no CRS)': read on the grid, a grid bearing turned by the grid's rotation
       const ms = mineSourceOf(project), T = ms?.kind === "tie" ? mineChoiceToProject(ms, dst) : null;
       // #4691 — the tie's rotation, and the convergence between the tie's CRS and the project's at each point when they differ (rounded to 0.01° as before)
       let firstTurn = null;
       const turnAt = (x0, y0, d) => Math.round(mineBearingToProject(ms.mg, dst, x0, y0, d) * 100) / 100;
-      if (T) out.rows.forEach((r) => {
+      if (T) {
+        const cv = convertEach(out.rows, (r) => {
         const x0 = r.x, y0 = r.y, [x, y] = T(x0, y0);
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
         r.x = x; r.y = y;
         if (north.ref === "grid" && Number.isFinite(r.dipDir)) { const d = r.dipDir; r.dipDir = turnAt(x0, y0, d); if (firstTurn == null) firstTurn = bearingTurn(d, mineBearingToProject(ms.mg, dst, x0, y0, d)); if (Number.isFinite(r.strike)) r.strike = turnAt(x0, y0, r.strike); }
-      });
+        return true;
+        });
+        out.rows = cv.rows; unconverted.push(...cv.failed);
+      }
       mineTurned = !!(T && north.ref === "grid");
       crsNote = mineSourceSentence(ms, dst) + (T && north.ref === "grid" && firstTurn ? " " + tr("Dip directions were turned from the mine grid's north to the project grid's ({deg}°).", { deg: firstTurn.toFixed(2) }) : "");
     } else if (gridTie && src && src !== dst) {
       let n = 0;
-      out.rows.forEach((r) => {
+      const cv = convertEach(out.rows, (r) => {
         const x0 = r.x, y0 = r.y, t = fileToLocal(gridTie, x0, y0, src);
-        if (!t) return;
+        if (!t) return false;
         r.x = t.x; r.y = t.y; n++;
         if (north.ref === "grid" && Number.isFinite(r.dipDir)) { r.dipDir = fileBearingToLocal(gridTie, x0, y0, src, r.dipDir); if (Number.isFinite(r.strike)) r.strike = fileBearingToLocal(gridTie, x0, y0, src, r.strike); } // #4691: and the convergence to the tie's CRS
+        return true;
       });
+      out.rows = cv.rows; unconverted.push(...cv.failed);
       crsNote = " " + tr("{n} brought into the local grid through its tie to EPSG:{tie}.", { n, tie: gridTie.epsg });
     } else if (project?.crsSet === false && project?.localGrid) {
       // a local grid with no tie: the numbers are kept (never 'reprojected' into the placeholder CRS)
@@ -581,9 +589,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       // same angle) with the convergence difference, as a project CRS change does.
       const T = pointTransform(src, dst);
       let maxTurn = 0;
-      out.rows.forEach((r) => {
+      const cv = convertEach(out.rows, (r) => {
         const t = reprojectXY(r.x, r.y, src, dst);
-        if (!t) return;
+        if (!t) return false;
         if (gridNorth && Number.isFinite(r.dipDir)) {
           const d = turnGridBearing(T, r.x, r.y, r.dipDir), turn = bearingTurn(r.dipDir, d);
           maxTurn = Math.max(maxTurn, Math.abs(turn));
@@ -591,9 +599,12 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           r.dipDir = d;
         }
         r.x = t.x; r.y = t.y;
+        return true;
       });
+      out.rows = cv.rows; unconverted.push(...cv.failed);
       crsNote = tr(" Reprojected EPSG:{src} → EPSG:{dst}{v}.", { src, dst, v: gridNorth ? tr("; dip directions turned to the project grid (up to {maxTurn}°)", { maxTurn: maxTurn.toFixed(2) }) : "" });
     }
+    if (!out.rows.length) { setStructMsg(noRows); return; } // #5004 — every conversion failed
     // TASKS.csv #547 — dip directions / strikes measured from true or magnetic north -> project grid north, per location
     // TASKS.csv #2091 (review #2013) — grid north is the picker's default: said in the notice, so a compass notebook is not imported rotated unseen
     let northNote = north.ref === "grid" && !mineTurned ? tr(" Dip directions were taken as grid north (the project grid); for compass or true-north readings, set North on the import card and import again.") : "", rows = out.rows;
@@ -614,8 +625,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     // TASKS.csv #2082 — the type codes no class knows: said, so 'Other' on the stereonet is not taken for nothing
     const otherTypes = [...new Set(out.rows.filter((r) => r.cls === "other" && String(r.type || "").trim()).map((r) => String(r.type).trim()))];
     setStructMsg({
-      ok: !out.skipped,
+      ok: !out.skipped && !unconverted.length,
       text: tr("Imported {rows} measurement(s) from {name}.", { rows: out.rows.length, name: p.name })
+        + (unconverted.length ? tr(" {n} not converted: {rows}.", { n: unconverted.length, rows: unconverted.slice(0, 8).join("; ") + (unconverted.length > 8 ? "…" : "") }) : "") // #5004
         + (out.skipped ? tr(" Skipped {skipped} row(s): {why}.", { skipped: out.skipped, why: skipReasons(out.skipWhy, out.skipNames) }) : "") // #2093 — each reason apart
         + (out.horizontal ? tr(" {n} horizontal reading(s) (dip 0, no dip direction) kept as flat planes: a cross on the map, a pole at the centre of the stereonet.", { n: out.horizontal }) : "") // #2958
         + (out.derivedFromStrike ? (out.strikeRule === "lhr" ? tr(" {derivedFromStrike} dip direction(s) derived from strike by the left-hand rule (strike − 90°).", { derivedFromStrike: out.derivedFromStrike }) : tr(" {derivedFromStrike} dip direction(s) derived from strike by the right-hand rule.", { derivedFromStrike: out.derivedFromStrike })) : "")

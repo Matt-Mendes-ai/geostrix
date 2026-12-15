@@ -59,6 +59,14 @@ export function meanPole(picks) {
   return f && f.s1 >= FABRIC_S1 && f.s2 <= FABRIC_S2 ? f.axis : null;
 }
 
+// TASKS.csv #5007 (audit 33) — the prior for an alpha-only pick on a section: the mean pole of the oriented readings of the SAME type that the
+// section draws (eligible(row): its holes, visible). It took every row, hidden ones and holes off the section included, and every type when its own
+// had none, so an unrelated reading could reverse the suggested dip. -> (type) => mean pole or null (null: the middle of the fan, as labelled)
+export function sectionPriorFor(rows, eligible = () => true) {
+  const oriented = (rows || []).filter((s) => Number.isFinite(s.dip) && Number.isFinite(s.azimuth) && eligible(s)), byType = new Map();
+  return (v) => { if (!byType.has(v)) byType.set(v, meanPole(oriented.filter((s) => s.value === v))); return byType.get(v); };
+}
+
 // alphaDeg, hole direction at the pick (azimuth, dip below horizontal, deg), section azimuth, prior mean pole (or null)
 // -> { fan: [apparent dips, one per 10° of beta that has a trace], likely, likelyFrom: "prior" | "fan" | "parallel" (likely null) } or null
 export function alphaOnlyFan(alphaDeg, holeAzDeg, holeDipDeg, secAz, prior = null, stepDeg = 10) {

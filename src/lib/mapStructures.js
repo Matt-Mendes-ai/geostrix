@@ -22,7 +22,10 @@ export function guessStructureColumns(headers) {
   // starts-with fallbacks: a column that describes a measurement is never the measurement
   const about = (n) => /conf|qual|err|accur|certain|method|flag|source/.test(n);
   const dipDir = take([(n) => n === "dipdirection" || n === "dipdir" || n === "ddir" || n === "dd" || n === "dipazimuth" || n === "dipaz", (n) => n.startsWith("dipdir") && !about(n), (n) => n === "azimuth" || n === "az"]); // "dd": TASKS.csv #426
-  const dip = take([(n) => n === "dip", (n) => n.startsWith("dip") && !n.startsWith("dipdir") && !n.startsWith("dipaz") && !about(n)], [dipDir]);
+  // TASKS.csv #5011 (audit 33) — "Dip Quadrant" before "Dip Angle" was taken as the dip AND the quadrant: a dip-angle name first, and a quadrant /
+  // side / sense column is never the dip
+  const sideOf = (n) => /quad|side|sense|^dipq$/.test(n);
+  const dip = take([(n) => n === "dip", (n) => n === "dipangle" || n === "dipdeg" || n === "dipdegrees", (n) => n.startsWith("dip") && !n.startsWith("dipdir") && !n.startsWith("dipaz") && !about(n) && !sideOf(n)], [dipDir]);
   let x = take([(n) => n === "x" || n === "easting" || n === "east", (n) => n.startsWith("easting") || n.startsWith("east"), (n) => n.includes("easting"), (n) => n === "eutm" || n === "utme" || n === "utmeast"]); // e_utm: #1605 (40958Z)
   let y = take([(n) => n === "y" || n === "northing" || n === "north", (n) => n.startsWith("northing") || n.startsWith("north"), (n) => n.includes("northing"), (n) => n === "nutm" || n === "utmn" || n === "utmnorth"]);
   let z = take([(n) => n === "z" || n === "elev" || n === "elevation" || n === "rl" || n === "alt" || n === "altitude", (n) => n.startsWith("elev")]);
@@ -35,7 +38,7 @@ export function guessStructureColumns(headers) {
   // TASKS.csv #1442 (review #1352) — the field station: it was dropped, so a symbol on the map or a row of the CSV / KML / GeoPackage
   // could not be traced back to the notebook
   const station = take([(n) => n === "station" || n === "stn" || n === "stationid" || n === "site" || n === "siteid" || n === "waypoint" || n === "wpt" || n === "pointid" || n === "id", (n) => n.startsWith("station")]);
-  const dipQuad = take([(n) => n === "dipquadrant" || n === "dipquad" || n === "quadrant" || n === "dipq" || n === "dipsense" || n === "dipside"]); // #2083
+  const dipQuad = take([(n) => n === "dipquadrant" || n === "dipquad" || n === "quadrant" || n === "dipq" || n === "dipsense" || n === "dipside"], [dip, dipDir]); // #2083; never a column already taken: #5011
   // TASKS.csv #3843 - the area / zone a reading belongs to: kept on the reading so the Stereonet can be cut to one prospect
   const group = take([(n) => /^(zone|area|prospect|target|domain|block|group|property|project|trend)$/.test(n), (n) => /^(zone|area|prospect|target|domain)/.test(n) && !about(n)]);
   return { x, y, z, strike, dip, dipDir, type, comment, station, dipQuad, group };
@@ -104,7 +107,8 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
   // else that isn't a plain number (e.g. quadrant "N45E") still counts as skipped, never guessed.
   const num = (v) => {
     if (v == null || v === "") return null;
-    const s = String(v).trim().replace(/[°º]|deg(?:rees?)?\.?/gi, "").replace(/^(?:dip\s*dir(?:ection)?|dip|az(?:imuth)?|strike|x|y|z)\s*[:=]?\s*/i, "").trim();
+    // TASKS.csv #5006 (audit 33) — a degree mark is read only at the END of the number: removing it anywhere joined 3°5 (3 degrees 5 minutes) into 35
+    const s = String(v).trim().replace(/^(?:dip\s*dir(?:ection)?|dip|az(?:imuth)?|strike|x|y|z)\s*[:=]?\s*/i, "").replace(/\s*(?:[°º]|deg(?:rees?)?\.?)$/i, "").trim();
     if (s === "") return null;
     const n = Number(s);
     return Number.isFinite(n) ? n : null;
@@ -150,7 +154,11 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
         if (why === "noDirection") skipNames.noDirection.push((cols.station && String(r[cols.station] ?? "").trim()) || `row ${ri + 2}`);
         skip(why); return;
       }
-      const q = cols.dipQuad ? String(r[cols.dipQuad] ?? "").trim().toLowerCase() : "";
+      // TASKS.csv #5005 (audit 33) — a direction written but not read (270W) fell back to the strike, which could reverse the plane: it is an unread
+      // bearing now. A compass quadrant written as the direction (SE) settles the side as a quadrant column does.
+      const dq = blank(rawDir) ? "" : String(rawDir).trim().toLowerCase();
+      if (dq && !(dq in QUAD)) { skip("bearingUnread"); return; }
+      const q = dq || (cols.dipQuad ? String(r[cols.dipQuad] ?? "").trim().toLowerCase() : "");
       // TASKS.csv #4789 — a quadrant within 5 deg of the strike line (N for strike 0 or 180) is about as far from one side as the other
       const a = (strike + 90) % 360, b = (strike + 270) % 360, known = !!q && q in QUAD;
       const tie = known && Math.abs(angDiff(a, QUAD[q]) - angDiff(b, QUAD[q])) <= 10;
@@ -170,3 +178,15 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
   return { rows, skipped, skipWhy, skipNames, horizontal, derivedFromStrike, rhrMismatches, fromQuadrant, quadrantUnread, quadrantTie: tieNames.length, tieNames, strikeRule: rule };
 }
 
+
+// TASKS.csv #5004 (audit 33) — a coordinate conversion applied to every parsed row: convert(row) changes the row in place and returns false when it
+// cannot (no transform at that point). A row that fails is LEFT OUT and named (its station, else its file coordinates): it stayed in the set with
+// its file coordinates beside converted rows, saved as project coordinates. -> { rows: the converted ones, failed: [names] }
+export function convertEach(rows, convert) {
+  const kept = [], failed = [];
+  for (const r of rows || []) {
+    const name = String(r.station ?? "").trim() || `${r.x}, ${r.y}`;
+    if (convert(r) === false) failed.push(name); else kept.push(r);
+  }
+  return { rows: kept, failed };
+}
