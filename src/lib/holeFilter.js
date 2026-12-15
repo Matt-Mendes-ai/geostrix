@@ -21,7 +21,8 @@ export const tickedHoles = (rows, visible, key = "hole_id") => rows.filter((r) =
 // TASKS.csv #1504 (review #1497, Lawyers) — the collar file's other columns are kept on each hole (attrs: year, drill_type, zone,
 // status...), but nothing could pick holes by them. A filter term 'field=value' matches a collar attribute (field name and value
 // case-insensitive, the value as a whole word or the whole value); id terms match any one of them, attribute terms must all match.
-const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/_/g, " "); // "_" stands for a space in a typed term
+// TASKS.csv #5199 — a comma inside a value is read as a full-width comma on both sides (the menu writes it so: pickTerm), as the filter splits on commas
+const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/_/g, " ").replace(/,/g, "，"); // "_" stands for a space in a typed term
 export function collarsMatching(collars, filter) {
   const terms = String(filter || "").split(/[,\s]+/).filter(Boolean);
   const attrTerms = terms.filter((t) => t.includes("=")).map((t) => { const i = t.indexOf("="); return [norm(t.slice(0, i)), norm(t.slice(i + 1))]; }).filter(([k]) => k);
@@ -47,7 +48,7 @@ export function collarsWithPick(collars, pick) {
   return (collars || []).filter((c) => { const a = c?.attrs || {}; return Object.keys(a).some((x) => norm(x) === k && norm(a[x]) === v); });
 }
 // The same pick written as a typed filter term (spaces as '_', as the 3D View's hole list writes it, #2488), for a box that takes typed text
-export const pickTerm = (key, value) => `${String(key).trim().replace(/\s+/g, "_")}=${String(value).trim().replace(/\s+/g, "_")}`;
+export const pickTerm = (key, value) => `${String(key).trim().replace(/\s+/g, "_").replace(/,/g, "，")}=${String(value).trim().replace(/\s+/g, "_").replace(/,/g, "，")}`; // #5199 — no comma left to split on
 
 // TASKS.csv #1703 (review #1645, Copley) — 'East Dome' typed in the 3D View's Holes filter found nothing although every collar carries
 // PROSPECT. When plain text (no 'field=value' term) matches no hole id, the holes whose collar fields contain that text (case-insensitive,
@@ -98,12 +99,20 @@ const OWN = { length: "length", depth: "length", z: "z", elevation: "z", rl: "z"
 export function collarNumber(c, key) {
   const vals = [];
   const a = c?.attrs || {};
-  for (const k of Object.keys(a)) if (norm(k) === key) vals.push(a[k]);
-  if (!vals.length && OWN[key] && c?.[OWN[key]] != null) vals.push(c[OWN[key]]);
+  const only = key.startsWith("attr."); // TASKS.csv #5197 — 'attr.length': the file's own attribute of a built-in name
+  if (only) key = key.slice(5);
+  const attrVals = () => { for (const k of Object.keys(a)) if (norm(k) === key) vals.push(a[k]); };
+  // TASKS.csv #5197 — a built-in field (length, depth, z, x, y, dip, azimuth) reads the canonical value first and its attribute only when there is none:
+  // an empty Length column, or a raw positive-down DIP, no longer takes over from the collar's own values
+  if (only) attrVals();
+  else {
+    if (OWN[key] && c?.[OWN[key]] != null && String(c[OWN[key]]).trim() !== "" && Number.isFinite(+c[OWN[key]])) vals.push(c[OWN[key]]);
+    if (!vals.length && (key === "dip" || key === "inclination") && Number.isFinite(c?.dip)) vals.push(-c.dip);
+    if (!vals.length && (key === "azimuth" || key === "az" || key === "bearing") && Number.isFinite(c?.azimuth)) vals.push(c.azimuth);
+    if (!vals.length) attrVals();
+  }
   // TASKS.csv #3775 (3) — on fan drilling a filter by direction is the natural one: 'dip<-60' (steeper than 60° down, as the collar table prints it: negative down) and 'azimuth>180' read the collar's own
   // dip and azimuth (from its first survey station when the file gave none, as the collar table does: collarsWithSurveyOrient)
-  if (!vals.length && (key === "dip" || key === "inclination") && Number.isFinite(c?.dip)) vals.push(-c.dip);
-  if (!vals.length && (key === "azimuth" || key === "az" || key === "bearing") && Number.isFinite(c?.azimuth)) vals.push(c.azimuth);
   for (const v of vals) { const t = String(v ?? "").trim(); if (t !== "" && Number.isFinite(+t)) return +t; }
   return NaN;
 }
@@ -117,7 +126,8 @@ export function holeSetsOf(assays, layers) {
   if (byLayers?.has(lm)) return byLayers.get(lm);
   const ids = (rows) => { const out = new Set(); for (const r of rowsOf(rows) || []) if (r?.hole_id != null) out.add(String(r.hole_id)); return out; };
   const out = { assays: ids(assays) };
-  for (const k of Object.keys(lm)) { const rows = lm[k]; if (lengthOf(rows) > 0) out[norm(k)] = ids(rows); }
+  // TASKS.csv #5198 — a known hole-based layer is a set even when it has no rows yet (no:litho lists every hole; it was 'unknown')
+  for (const k of Object.keys(lm)) { const rows = lm[k]; if (lengthOf(rows) > 0 || (k in LAYER_META && k !== "geophys_pts")) out[norm(k)] = ids(rows); }
   if (!byLayers) SETS_SEEN.set(key, (byLayers = new Map()));
   byLayers.set(lm, out);
   return out;
