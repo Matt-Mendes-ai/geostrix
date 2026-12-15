@@ -1,9 +1,9 @@
 // TASKS.csv #3962 (P1) — the drill planner's grade model off the interface thread (drillPlannerClient.js runPlanner).
 //   { kind: "fit", points, modelType, searchTrend }            -> the normal-score model (fitGradeModel)
-//   { kind: "predict", model, holes: [{ id, trace }], rules, opts } -> { [id]: prediction }, with progress per hole
+//   { kind: "predict", model, holes: [{ id, trace, inside? }], rules, opts } -> { [id]: prediction }, with progress per hole (inside: the hole's target intervals, #5117)
 //   { kind: "program", model, candidates, rules, opts }        -> selectProgram's suggested program (#3962 P2)
 //   { kind: "score", model, candidates, rules, opts }          -> scoreCandidates: the first pass for a share of the candidates (speed)
-import { fitGradeModel, predictHole } from "./holePrediction.js";
+import { fitGradeModel, predictForHole } from "./holePrediction.js";
 import { selectProgram, scoreCandidates } from "./program.js"; // #3962 P2
 
 self.onmessage = (e) => {
@@ -12,7 +12,7 @@ self.onmessage = (e) => {
     if (d.kind === "fit") { self.postMessage({ type: "done", result: fitGradeModel(d.points, { model: d.modelType, searchTrend: d.searchTrend }) }); return; }
     if (d.kind === "predict") {
       const out = {}, holes = d.holes || [];
-      holes.forEach((h, i) => { out[h.id] = predictHole(d.model, h.trace, d.rules, d.opts); self.postMessage({ type: "progress", fraction: (i + 1) / holes.length }); });
+      holes.forEach((h, i) => { out[h.id] = predictForHole(d.model, h, d.rules, d.opts); self.postMessage({ type: "progress", fraction: (i + 1) / holes.length }); });
       self.postMessage({ type: "done", result: out });
       return;
     }

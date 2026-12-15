@@ -131,10 +131,11 @@ export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius
   const tops = holeSteps(trace, step);
   const P = tops.map((a) => { const p = pointOnTrace(trace, a + step / 2); return f(p.x, p.y, p.z); });
   const inReach = new Uint8Array(P.length);
+  const outside = new Uint8Array(P.length); // 1: this composite's metres are outside the target (#5118, GS-455): a hard boundary for the intercepts
   const nearest = new Map(); // data index -> its closest squared distance to the hole
   const found = []; // by composite: its neighbours, nearest first
   P.forEach(([x, y, z], i) => {
-    if (inside && !inside.some(([a, b]) => tops[i] + step / 2 >= a && tops[i] + step / 2 <= b)) return;
+    if (inside && !inside.some(([a, b]) => tops[i] + step / 2 >= a && tops[i] + step / 2 <= b)) { outside[i] = 1; return; }
     const near = idx.nearestK(x, y, z, R, perPoint);
     if (near.length) { inReach[i] = 1; found[i] = near; }
     for (const [q, d2] of near) if (!(nearest.get(q) <= d2)) nearest.set(q, d2);
@@ -149,9 +150,9 @@ export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius
     found.forEach((near, i) => { if (!near.some(([q]) => kept.has(q))) inReach[i] = 0; });
   }
   const pts = P.filter((_, i) => inReach[i]), m = pts.length, n = used.length;
-  const outsideM = inside ? tops.filter((a) => !inside.some(([lo, hi]) => a + step / 2 >= lo && a + step / 2 <= hi)).length * step : 0;
+  const outsideM = outside.reduce((t, v) => t + v, 0) * step;
   const beyondM = (P.length - m) * step - outsideM;
-  if (!m || !n) return { tops, inReach, mean: new Float64Array(0), L: null, m: 0, nData: 0, beyondM };
+  if (!m || !n) return { tops, inReach, outside, mean: new Float64Array(0), L: null, m: 0, nData: 0, beyondM };
   const vg = model.vg;
   const K = new Float64Array(n * n);
   for (let i = 0; i < n; i++) for (let j = i; j < n; j++) {
@@ -160,7 +161,7 @@ export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius
     K[i * n + j] = c; K[j * n + i] = c;
   }
   const ck = cholesky(K, n);
-  if (!ck) return { tops, inReach, mean: new Float64Array(0), L: null, m: 0, nData: n, beyondM, singular: true };
+  if (!ck) return { tops, inReach, outside, mean: new Float64Array(0), L: null, m: 0, nData: n, beyondM, singular: true };
   // V = L^-1 k (n x m) and alpha = L^-1 z: mean = V' alpha, posterior covariance = C_hh - V'V
   const z = Float64Array.from(used, (q) => d.ns[q]), alpha = forwardSolve(ck.L, n, z);
   // #3962 (speed): V is kept by hole point (row j = L^-1 k_j, contiguous), solved in place, so the mean and V'V are contiguous dot products
@@ -188,7 +189,7 @@ export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius
     }
   }
   const cs = cholesky(S, m, 1e-9);
-  return { tops, inReach, mean, L: cs?.L || null, m, nData: n, beyondM, outsideM, pts, used, variance: Float64Array.from({ length: m }, (_, j) => S[j * m + j]) };
+  return { tops, inReach, outside, mean, L: cs?.L || null, m, nData: n, beyondM, outsideM, pts, used, variance: Float64Array.from({ length: m }, (_, j) => S[j * m + j]) };
 }
 export { backSolve }; // for the tests (a kriging-weights check)
 
@@ -201,7 +202,8 @@ export function predictHole(model, trace, rules, opts = {}) {
   const step = opts.step || DEFAULTS.step, R = opts.realizations || DEFAULTS.realizations;
   const post = holePosterior(model, trace, { ...opts, step });
   const tops = Float64Array.from(post.tops);
-  if (!post.m || !post.L) return { beyond: true, nData: post.nData, beyondM: post.beyondM, lengthM: tops.length * step, step };
+  const inside = opts.inside || null; // kept on the prediction: what it was restricted to (#5117), so a later comparison is like for like (#5126)
+  if (!post.m || !post.L) return { beyond: true, nData: post.nData, beyondM: post.beyondM, lengthM: tops.length * step, step, inside };
   const back = model._back || (model._back = backFromTable(model.table));
   const draw = normalStream((opts.seed ?? DEFAULTS.seed) ^ hashTrace(trace));
   const m = post.m, reachIdx = []; post.inReach.forEach((v, i) => { if (v) reachIdx.push(i); });
@@ -213,7 +215,7 @@ export function predictHole(model, trace, rules, opts = {}) {
     for (let a = 0; a < m; a++) { let s = post.mean[a]; for (let b = 0; b <= a; b++) s += post.L[a * m + b] * e[b]; g[a] = back(s); }
     vals.fill(NaN);
     for (let j = 0; j < m; j++) { vals[reachIdx[j]] = g[j]; perPoint[j][r] = g[j]; }
-    const it = seriesIntercepts(tops, step, vals, rules);
+    const it = seriesIntercepts(tops, step, vals, rules, post.outside);
     total.push(it.totalM);
     if (it.best) { hits.push(1); len.push(it.best.length); hitLen.push(it.best.length); grade.push(it.best.grade); gt.push(it.best.gt); from.push(it.best.from); }
     else { len.push(0); gt.push(0); }
@@ -221,7 +223,7 @@ export function predictHole(model, trace, rules, opts = {}) {
   const band = { md: [], p10: [], p50: [], p90: [] };
   for (let j = 0; j < m; j++) { const s = perPoint[j].sort(); band.md.push(tops[reachIdx[j]] + step / 2); band.p10.push(pct(s, 0.1)); band.p50.push(pct(s, 0.5)); band.p90.push(pct(s, 0.9)); }
   return {
-    beyond: false, step, realizations: R, nData: post.nData, beyondM: post.beyondM, lengthM: tops.length * step,
+    beyond: false, step, realizations: R, nData: post.nData, beyondM: post.beyondM, lengthM: tops.length * step, inside,
     pHit: hits.length / R,
     // over every realization (a miss counts as 0 m and 0 grade x length): what the hole is likely to give
     length: p3(len), gt: p3(gt), totalM: p3(total), gtMean: gt.reduce((t, v) => t + v, 0) / R, // the mean: what a rule adds up (#3962 P2)
@@ -231,6 +233,10 @@ export function predictHole(model, trace, rules, opts = {}) {
     band,
   };
 }
+
+// One chosen hole's prediction with ITS OWN target intervals (TASKS.csv #5117, GS-454): the screening passed each candidate's `inside`, and the
+// final 200 runs got only the trace, so a forecast could count grade outside the target the program was chosen for. holes: [{ id, trace, inside? }]
+export const predictForHole = (model, h, rules, opts = {}) => predictHole(model, h.trace, rules, h.inside ? { ...opts, inside: h.inside } : opts);
 
 // a stable 32-bit number from a trace's geometry, so each hole has its own draws and the same hole gets the same draws
 function hashTrace(trace) {

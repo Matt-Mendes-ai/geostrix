@@ -63,6 +63,7 @@ export function predictionRecord(pred, { source, model, rules, hole, stamp, date
     step: pred.step, geometry: holeGeometryKey(hole), stamp,
     model: { vg: { model: model.vg.model, range: sig(model.vg.range), nugget: sig(model.vg.nugget, 3) }, n: model.n, holes: model.holes, rSquared: sig(model.fit.rSquared, 3), weak: !!model.fit.weak, trend: source.searchTrend?.name || null },
     nData: pred.nData, beyondM: pred.beyondM, lengthM: pred.lengthM,
+    ...(pred.inside?.length ? { inside: pred.inside.map(([a, b]) => [Math.round(a * 100) / 100, Math.round(b * 100) / 100]) } : {}), // the target intervals it was restricted to (#5117)
   };
   if (pred.beyond) return { ...base, beyond: true };
   return {

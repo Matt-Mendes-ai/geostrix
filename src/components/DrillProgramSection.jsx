@@ -126,7 +126,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const r = await runProgram({ kind: "program", model, candidates, rules, opts: { rule: inp.rule, kappa: inp.kappa, step, searchRadius, minSpacing: inp.minSpacing, rates, type: inp.type, pads: Object.fromEntries(runPads.map((p) => [p.id, { isNew: !!p.isNew }])), drilled: drilledPts, limits: inp.limits } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 * f) });
       // the holes' predictions from the drilling alone (200 runs), the ones the table shows and each hole keeps
       const byId = new Map(candidates.map((c) => [c.id, c]));
-      const holes = r.chosen.map((h) => ({ id: h.id, trace: byId.get(h.id).trace }));
+      const holes = r.chosen.map((h) => ({ id: h.id, trace: byId.get(h.id).trace, inside: byId.get(h.id).inside })); // #5117: each hole's own target intervals
       const preds = holes.length ? await runPlanner({ kind: "predict", model, holes, rules, opts: { step, searchRadius } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 + 0.2 * f) }) : {};
       const changed = rerunOf ? whatChanged(rerunOf.left, r.chosen) : null;
       setResult({ ...r, preds, rules, model, values, inputs: inp, rerunOf, changed, candidates: candidates.length, outside, capped, total, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
