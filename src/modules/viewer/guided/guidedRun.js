@@ -47,7 +47,8 @@ export async function runGuided({ tool, value, mode, ctx, getApi, getNotices = (
   const api = getApi();
   let sawBusy = false, returned = false, quiet = 0;
   let started; try { started = Promise.resolve(tool.run(api, value, ctx, auto.values)); } catch { return fail("The model could not be started."); }
-  const run = started.then(() => { returned = true; }, () => { returned = true; });
+  let rejected = null; // TASKS.csv #5078 — the run's own failure, kept (a run that threw after making a surface came back ok, its message lost)
+  const run = started.then(() => { returned = true; }, (e) => { returned = true; rejected = e || new Error("failed"); });
   // a run is finished when the busy flag it raised falls; one that never raised it (it stopped with a message) a moment after it returned (GuidedTool's rule)
   for (let waited = 0; ; waited += 50) {
     const busy = !!getApi()?.busy;
@@ -57,6 +58,11 @@ export async function runGuided({ tool, value, mode, ctx, getApi, getNotices = (
   }
   await run;
   const made = (getApi()?.surfaces || []).filter((s) => !before.has(s.id));
+  if (rejected) { // #5078 — a failure is a failure: its message, and what it left listed apart (not as built)
+    const msg = String(rejected?.message ?? rejected).replace(/\s+/g, " ").trim().slice(0, 900);
+    const left = made.length ? ` It left ${made.map((x) => x.name).join(", ").slice(0, 300)} in the scene, not complete.` : ""; // the AI app's door passes on the error text only
+    return { ok: false, error: `The model run failed: ${msg}${left}`, ...(made.length ? { partial: made.map((s) => s.name), partialIds: made.map((s) => s.id) } : {}) };
+  }
   if (!made.length) { // TASKS.csv #3932 batch 3 — the run's own message, word for word (live: a vein code that is a set said only "Nothing was built")
     const why = (getNotices() || []).filter((n) => !noticesBefore.has(n)).map(noticeText).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(-2);
     return fail(why.length ? `Nothing was built: ${why.join(" ").slice(0, 900)}` : "Nothing was built: it was cancelled, or the run stopped with a message (the messages under the sidebar say why).");
