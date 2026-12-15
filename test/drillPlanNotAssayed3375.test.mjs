@@ -37,7 +37,7 @@ test("only one kind present: only its row; without the assayed set: as before", 
 test("the cross sits inside the ring", () => {
   assert.equal(crossPath(10, 10, 4), "M7.2,7.2L12.8,12.8M7.2,12.8L12.8,7.2");
   const d = readFileSync(new URL("../src/components/DrillPlanElement.jsx", import.meta.url), "utf8");
-  assert.match(d, /assayed: assayedHoles\(resolvedSegments\(assays, key, unit, units\)\) \/\* #3375 \*\//);
+  assert.match(d, /assayed: assayedHoles\(resolvedSegments\(eligible, key, unit, units\)\) \/\* #3375; #5131 — eligible rows only \*\//);
   assert.match(d, /: s\.cross \/\* #3375 — not assayed: a crossed ring \*\//);
   assert.match(d, /k\.cross \? <g><circle/);
   assert.match(d, /\{s\.cross && <path d=\{crossPath\(hh\.ax, hh\.ay, r\)\}/);

@@ -23,7 +23,8 @@ const MM = 96 / 25.4, MM_PX = MM;
 const biCache = new WeakMap();
 export function drillPlanBiRule(el, assays, key) {
   const typed = Number(el?.biCutoff);
-  const cutoff = el?.biCutoff !== "" && el?.biCutoff != null && Number.isFinite(typed) ? typed : p90Cutoff((assays || []).map((a) => a.values?.[key]));
+  // TASKS.csv #5131 (Codex audit 39, GS-468) — the default cut-off is the P90 of the rows the intercepts use (QC inserts, pXRF and rows excluded in QAQC > Totals are out)
+  const cutoff = el?.biCutoff !== "" && el?.biCutoff != null && Number.isFinite(typed) ? typed : p90Cutoff((assays?.length ? excludeQAQC(assays) : []).map((a) => a.values?.[key]));
   const dilution = Number.isFinite(Number(el?.biDilution)) && el?.biDilution !== "" && el?.biDilution != null ? Number(el.biDilution) : 2; // computeBestIntercepts' own default
   const minLength = Number.isFinite(Number(el?.biMinLength)) && el?.biMinLength !== "" && el?.biMinLength != null ? Number(el.biMinLength) : 0;
   return { cutoff, dilution, minLength, defaulted: !(el?.biCutoff !== "" && el?.biCutoff != null && Number.isFinite(typed)) };
@@ -34,9 +35,10 @@ function bestInterceptInput(el, assays, key, unit, units) {
   const ck = `${key}|${unit}|${r.cutoff}|${r.dilution}|${r.minLength}`;
   let m = biCache.get(assays);
   if (!m) biCache.set(assays, (m = new Map()));
-  if (!m.has(ck)) { const comps = computeBestIntercepts(excludeQAQC(assays), key, unit, units, { cutoff: r.cutoff, maxInternalDilution: r.dilution, minLength: r.minLength }); m.set(ck, { gt: bestInterceptGT(comps), rows: bestInterceptRows(comps) /* #3858 */ }); }
+  const eligible = excludeQAQC(assays); // #5131 — one eligible set for the cut-off, the intercepts and the assayed status
+  if (!m.has(ck)) { const comps = computeBestIntercepts(eligible, key, unit, units, { cutoff: r.cutoff, maxInternalDilution: r.dilution, minLength: r.minLength }); m.set(ck, { gt: bestInterceptGT(comps), rows: bestInterceptRows(comps) /* #3858 */ }); }
   const u = gradeUnitLabel(key, unit);
-  return { perHole: m.get(ck).gt, biRows: m.get(ck).rows, biRule: `cut-off ${r.cutoff} ${u}${r.defaulted ? " (the P90)" : ""}, at most ${r.dilution} m internal dilution${r.minLength ? `, at least ${r.minLength} m` : ""}`, assayed: assayedHoles(resolvedSegments(assays, key, unit, units)) /* #3375 */ };
+  return { perHole: m.get(ck).gt, biRows: m.get(ck).rows, biRule: `cut-off ${r.cutoff} ${u}${r.defaulted ? " (the P90)" : ""}, at most ${r.dilution} m internal dilution${r.minLength ? `, at least ${r.minLength} m` : ""}`, assayed: assayedHoles(resolvedSegments(eligible, key, unit, units)) /* #3375; #5131 — eligible rows only */ };
 }
 // TASKS.csv #3375 — the holes with a result for the element (kept per segment list): the others were never assayed for it
 const assayedCache = new WeakMap();
@@ -211,7 +213,9 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
           ? <circle key={`c${hh.id}`} cx={hh.ax} cy={hh.ay} r={r} fill={hollowFill} stroke={s.colour} strokeWidth={0.9} />
           : <circle key={`c${hh.id}`} cx={hh.ax} cy={hh.ay} r={r} fill={s.colour} stroke={dense.halo ? "#ffffff" : "none"} strokeWidth={0.6} />; })}
         {/* TASKS.csv #2259 — planned holes: a dashed trace and a hollow ring in the planned colour, over the drilled ones */}
-        {d.planned.map((hh) => <line key={`pt${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={colors.planned} strokeWidth={line} strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />)}
+        {d.planned.map((hh) => hh.path /* TASKS.csv #5128 — a planned hole with lift / drift along its planned trace, as the caption says */
+          ? <polyline key={`pt${hh.id}`} points={hh.path.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={colors.planned} strokeWidth={line} strokeLinejoin="round" strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />
+          : <line key={`pt${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={colors.planned} strokeWidth={line} strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />)}
         {d.planned.filter((hh) => hh.inside).map((hh) => <circle key={`pc${hh.id}`} cx={hh.ax} cy={hh.ay} r={(el.collarMm || 0.8) * MM} fill="#ffffff" stroke={colors.planned} strokeWidth={0.9} />)}
         {d.labels.placed.filter((l) => l.leader).map((l) => <line key={`ld${l.id}`} x1={l.leader.x1} y1={l.leader.y1} x2={l.leader.x2} y2={l.leader.y2} stroke="#55606e" strokeWidth={0.6} />) /* #3858 — leaders */}
         {d.labels.placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return <g key={`l${l.id}`}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={l.x} y={l.y} textAnchor={l.anchor} fontSize={d.fontPx} fill={INK} fontFamily={FONT}>{l.id}</text></g>; })}{/* #2738 — boxed, not haloed */}

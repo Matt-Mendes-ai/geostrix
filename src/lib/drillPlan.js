@@ -9,13 +9,16 @@ import { collarsMatchingList } from "./holeFilter.js"; // TASKS.csv #2141; #3357
 import { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js";
 import { desurveyHole, normalizeDesurveyMethod, DESURVEY_METHODS, stationsBend } from "./desurvey.js"; // TASKS.csv #3367 (desurvey.js imports nothing)
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
+import { interceptGradeLength } from "./geochem.js"; // TASKS.csv #5130 — an intercept's grade × length over its sampled metres, as Best intercepts ranks it
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 export { PAGE_PX_PER_PAPER_M, pxPerMetre } from "./pagePxScale.js"; // TASKS.csv #3159 — moved there for the startup code
 
 // The hole in plan, straight from the collar's azimuth, dip and length (a survey bends it little at plan scale). Dip may be
-// stored positive or negative downwards; 90 (or none) is vertical, a point.
+// stored positive or negative downwards; 90 (or none) is vertical, a point; 0 is horizontal, a line as long as the hole.
+// TASKS.csv #5127 (Codex audit 39, GS-464) — `Math.abs(dip) || 90` read a valid 0 as 90 and drew a horizontal hole as a point
+export const collarDipDeg = (c) => { const v = c?.dip; if (v == null || v === "") return null; const d = Number(v); return Number.isFinite(d) ? Math.abs(d) : null; };
 export function holePlan(c) {
-  const az = ((Number(c.azimuth) || 0) * Math.PI) / 180, dip = ((Math.abs(Number(c.dip)) || 90) * Math.PI) / 180;
+  const az = ((Number(c.azimuth) || 0) * Math.PI) / 180, dip = ((collarDipDeg(c) ?? 90) * Math.PI) / 180;
   const horiz = (Number(c.length) || 0) * Math.cos(dip);
   return { x0: c.x, y0: c.y, x1: c.x + Math.sin(az) * horiz, y1: c.y + Math.cos(az) * horiz };
 }
@@ -95,7 +98,7 @@ export function fitDrillPlan(collars, w, h, presets = [500, 1000, 2000, 2500, 50
   if (!cs.length) return null;
   let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
   for (const c of cs) {
-    const t = traces?.get(String(c.hole_id)), p = t ? null : holePlan(c);
+    const t = c.isPlanned ? c.planPath : traces?.get(String(c.hole_id)), p = t ? null : holePlan(c); // TASKS.csv #5129 — a planned hole is framed along its planned path (plannedAsCollars), never by a drilled hole's trace of the same id
     for (const [x, y] of t || [[p.x0, p.y0], [p.x1, p.y1]]) { if (x < xmin) xmin = x; if (x > xmax) xmax = x; if (y < ymin) ymin = y; if (y > ymax) ymax = y; }
   }
   const spanX = Math.max(1, xmax - xmin), spanY = Math.max(1, ymax - ymin);
@@ -323,14 +326,21 @@ export function drillPlanGeometry(el, collars, traces = null) {
 // TASKS.csv #2259 (review #2174, WA gold) — a drill plan is what a program is approved and staked from, and it showed the drilled collars only:
 // the planned holes (drawn in the planned colour in the 3D view and on sections) are on it too, unless the element's 'Show the planned holes'
 // is off. planned: the project's plannedHoles ({ name, x, y, azimuth, dip, length }); the hole filter reads a planned hole's name as its id.
-export const plannedAsCollars = (planned) => (planned || []).map((p) => ({ ...p, hole_id: p.name || p.id, isPlanned: true })); // isPlanned: #3601
+// TASKS.csv #5129 (Codex audit 39, GS-466) — the one path of a planned hole with lift or drift (the 3D view's trace, #3602), [[x, y], ...] or null: the drawing
+// and 'Fit the holes' both read it, so the frame holds what is printed. plannedAsCollars carries it as `planPath`.
+export function plannedPlanPath(p) {
+  if (!hasDeviation(p) || !Number.isFinite(p?.x) || !Number.isFinite(p?.y)) return null;
+  const t = plannedTrace(p);
+  return t.length > 1 ? t.map((q) => [q.x, q.y]) : null;
+}
+export const plannedAsCollars = (planned) => (planned || []).map((p) => { const planPath = plannedPlanPath(p); return { ...p, hole_id: p.name || p.id, isPlanned: true, ...(planPath ? { planPath } : {}) }; }); // isPlanned: #3601
 export const showsPlanned = (el) => el?.showPlanned !== false;
 // -> frame-px holes as drillPlanGeometry's, each with planned: true ([] when off or none)
 export function drillPlanPlanned(el, planned) {
   if (!showsPlanned(el) || !planned?.length) return [];
-  const tr = new Map(); // TASKS.csv #3602 — a hole with lift or drift is drawn along its planned trace
-  for (const p of planned) if (hasDeviation(p) && Number.isFinite(p.x) && Number.isFinite(p.y)) { const t = plannedTrace(p); if (t.length > 1) tr.set(String(p.name || p.id), t.map((q) => [q.x, q.y])); }
-  return drillPlanGeometry(el, plannedAsCollars(planned), tr.size ? tr : null).holes.map((h) => ({ ...h, planned: true, deviated: !!h.surveyed }));
+  const tr = new Map(), cs = plannedAsCollars(planned); // TASKS.csv #3602 — a hole with lift or drift is drawn along its planned trace
+  for (const c of cs) if (c.planPath) tr.set(String(c.hole_id), c.planPath);
+  return drillPlanGeometry(el, cs, tr.size ? tr : null).holes.map((h) => ({ ...h, planned: true, deviated: !!h.surveyed }));
 }
 // the holes a 'Fit the holes' frames: the collars, and the planned holes when the plan shows them
 export const holesToFit = (el, collars, planned) => /* the fit's traces: #3367, passed beside */ filterHoles([...(collars || []), ...(showsPlanned(el) ? plannedAsCollars(planned) : [])], el?.holeFilter, el?.onlyChecked ? holeVisibilityNow() : null);
@@ -380,7 +390,7 @@ export function holeGradeValues(segs, kind) {
 export function bestInterceptGT(composites) {
   const out = new Map();
   for (const c of composites || []) {
-    const v = Number(c.length) * Number(c.avgGrade), id = String(c.hole_id ?? "");
+    const v = interceptGradeLength(c), id = String(c.hole_id ?? ""); // #5130 — over the sampled metres: 4 m @ 3 with 2 m unsampled is 6, not 12
     if (!Number.isFinite(v)) continue;
     if (!out.has(id) || v > out.get(id)) out.set(id, v);
   }
@@ -391,7 +401,7 @@ export function bestInterceptGT(composites) {
 export function bestInterceptRows(composites) {
   const out = new Map(), best = new Map();
   for (const c of composites || []) {
-    const v = Number(c.length) * Number(c.avgGrade), id = String(c.hole_id ?? "");
+    const v = interceptGradeLength(c), id = String(c.hole_id ?? ""); // #5130 — the colour and the label's winning row rank the same way
     if (!Number.isFinite(v)) continue;
     if (!best.has(id) || v > best.get(id)) { best.set(id, v); out.set(id, { from: Number(c.from), to: Number(c.to), length: Number(c.length), grade: Number(c.avgGrade) }); }
   }
@@ -515,8 +525,8 @@ export function allHolesSteep(collars, ids, minDip = STEEP_DIP) {
   for (const c of collars || []) {
     if (!ids.has(c.hole_id)) continue;
     n++;
-    const d = Math.abs(Number(c.dip));
-    if (Number.isFinite(d) && d > 0 && d < minDip && Number(c.length) > 0) return false;
+    const d = collarDipDeg(c); // #5127 — a dip of 0 is a horizontal hole, a line on a top-down capture; a missing dip is drawn vertical
+    if (d != null && d < minDip && Number(c.length) > 0) return false;
   }
   return n > 0;
 }
