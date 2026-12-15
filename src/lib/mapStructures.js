@@ -178,3 +178,15 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
   return { rows, skipped, skipWhy, skipNames, horizontal, derivedFromStrike, rhrMismatches, fromQuadrant, quadrantUnread, quadrantTie: tieNames.length, tieNames, strikeRule: rule };
 }
 
+
+// TASKS.csv #5004 (audit 33) — a coordinate conversion applied to every parsed row: convert(row) changes the row in place and returns false when it
+// cannot (no transform at that point). A row that fails is LEFT OUT and named (its station, else its file coordinates): it stayed in the set with
+// its file coordinates beside converted rows, saved as project coordinates. -> { rows: the converted ones, failed: [names] }
+export function convertEach(rows, convert) {
+  const kept = [], failed = [];
+  for (const r of rows || []) {
+    const name = String(r.station ?? "").trim() || `${r.x}, ${r.y}`;
+    if (convert(r) === false) failed.push(name); else kept.push(r);
+  }
+  return { rows: kept, failed };
+}

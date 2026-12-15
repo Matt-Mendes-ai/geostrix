@@ -16691,5 +16691,6 @@
   "Unit {u}: read as metres.": "Unidade {u}: lida como metros.",
   "{m}: {n} gate widths needed.": "{m}: são necessárias {n} larguras de janela.",
   "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}.",
-  "The core measurements disagree.": "As medições do testemunho não concordam."
+  "The core measurements disagree.": "As medições do testemunho não concordam.",
+  " {n} not converted: {rows}.": " {n} não convertidas: {rows}."
 }
