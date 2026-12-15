@@ -16748,5 +16748,10 @@
   "mass yield": "المردود الكتلي",
   "Not added, unconverted: {list}.": "لم تُضف، لم تُحوَّل: {list}.",
   " (untyped rate)": " (سعر بلا نوع)",
-  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود."
+  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود.",
+  "Desurvey method changed.": "تغيّرت طريقة حساب المسار.",
+  "#{n} {pad} {a}° / {d}° / {L} m to {e} E, {nn} N, {z} Elev": "#{n} {pad} {a}° / {d}° / {L} م حتى {e} شرق، {nn} شمال، ارتفاع {z}",
+  "Not valid: {list}. A dip is negative, to -90.": "غير صالح: {list}. الميل سالب، حتى -90.",
+  "Several surfaces are named \"{name}\": pick one.": "عدة أسطح تحمل الاسم \"{name}\": اختر واحداً.",
+  "Made with other settings. Re-run with today's?": "أُعدّ بإعدادات أخرى. هل تعيد التشغيل بإعدادات اليوم؟"
 }

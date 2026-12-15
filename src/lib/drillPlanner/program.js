@@ -47,11 +47,16 @@ export function insideRuns(rows) {
 // pads x azimuths x dips -> candidates { id, pad, x, y, z, azimuth, dip, length, trace, inside }. insideOf(trace) -> [[from, to]] (a
 // target volume) or null for none. -> { candidates, outside: how many never reach the target for the minimum length, capped }
 export function candidateHoles(pads, { azimuths, dips, maxLength = PROGRAM_DEFAULTS.maxLength, minLength = 0, insideOf = null, pastTargetM = PROGRAM_DEFAULTS.pastTargetM, maxCandidates = PROGRAM_DEFAULTS.maxCandidates } = {}) {
-  const candidates = [];
+  const candidates = [], seen = new Set();
   let outside = 0;
   for (const p of pads) for (const azimuth of azimuths) for (const dip of dips) {
     const hole = { x: p.x, y: p.y, z: p.z, azimuth, dip, length: maxLength };
     let trace = plannedTrace(hole), inside = null, length = maxLength;
+    // TASKS.csv #5121 (GS-458) — the same path from the same pad is one candidate: a vertical hole has one trace whatever its azimuth (four azimuths at
+    // -90 made four candidate ids with the same 10 m trace, and the greedy pick filled three program slots with it). The toe, to 0.1 m, tells them apart
+    const toe = trace[trace.length - 1], dup = `${p.id}|${Math.round(toe.x * 10) + 0}|${Math.round(toe.y * 10) + 0}|${Math.round(toe.z * 10) + 0}`;
+    if (seen.has(dup)) continue;
+    seen.add(dup);
     if (insideOf) {
       inside = insideOf(trace);
       const metres = inside.reduce((t, [a, b]) => t + (b - a), 0);

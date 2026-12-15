@@ -13,7 +13,8 @@ test("a pad's collars are close in plan and in elevation", () => {
 
 test("a saved program's pads are found again by level", () => {
   const ui = fs.readFileSync("src/components/DrillProgramSection.jsx", "utf8"), service = fs.readFileSync("src/lib/drillPlanner/service.js", "utf8");
-  assert.match(ui, /pads\.filter\(\(p\) => !unticked\.has\(p\.id\)\)\.map\(\(p\) => \(\{ x: p\.x, y: p\.y, z: p\.z \}\)\)/);
-  assert.match(ui, /const at = \(t, p, m\) => Math\.hypot\(t\.x - p\.x, t\.y - p\.y\) <= m && !\(Math\.abs\(t\.z - p\.z\) > m\);/);
+  // the pads ticked are saved by position, level and kind (#5120); read back by programInputs.js, by level (#4908)
+  assert.match(ui, /pads\.filter\(\(p\) => !unticked\.has\(p\.id\)\)\.map\(\(p\) => \(\{ x: p\.x, y: p\.y, z: p\.z, isNew: !!p\.isNew \}\)\)/);
+  assert.match(fs.readFileSync("src/lib/drillPlanner/programInputs.js", "utf8"), /const near = \(t, p, m\) => Math\.hypot\(t\.x - p\.x, t\.y - p\.y\) <= m && !\(Math\.abs\(t\.z - p\.z\) > m\);/);
   assert.match(service, /pads: pads\.map\(\(p\) => \(\{ x: p\.x, y: p\.y, z: p\.z \}\)\)/);
 });

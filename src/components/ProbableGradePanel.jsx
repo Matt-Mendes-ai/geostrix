@@ -15,6 +15,7 @@ import { preferredElement } from "../lib/preferredElement.js";
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the project's lead commodity opens the list
 import { estimateSources, freshSource, suggestedCutoff, modelStamp, predictionRecord, predictionState, fmt } from "../lib/drillPlanner/predictionInputs.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
+import { prepareKey, prepareWithCache } from "../lib/drillPlanner/prepareCache.js"; // TASKS.csv #5134 / #5135
 import { askConfirm } from "../lib/confirmDialog.js";
 import { asDrilledOffers, compareToActual, calibration } from "../lib/drillPlanner/adaptive.js"; // TASKS.csv #3962 (P3)
 import { drilledCollars } from "../lib/collarStatus.js";
@@ -70,8 +71,8 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
         const comps = prep.points.filter((p) => String(p.hole_id) === String(h.asDrilledHoleId)).map((p) => ({ from: p.from, to: p.to, value: p.value }));
         const r = compareToActual(h.prediction, comps);
         if (!r) continue;
-        n++;
-        updatePlannedHole(h.id, { actual: { date, element: source.element, hole: h.asDrilledHoleId, gt: Number(r.gt.toPrecision(4)), where: r.where, values: r.values.map(([m, v]) => [Math.round(m * 100) / 100, Number(v.toPrecision(4))]) } });
+        if (r.where !== "none") n++; // #5126: a result with no like-for-like depths is kept (where "none") but not counted as compared
+        updatePlannedHole(h.id, { actual: { date, element: source.element, hole: h.asDrilledHoleId, gt: Number(r.gt.toPrecision(4)), where: r.where, extension: Math.round(r.extension * 100) / 100, short: Math.round(r.short * 100) / 100, values: r.values.map(([m, v]) => [Math.round(m * 100) / 100, Number(v.toPrecision(4))]) } });
       }
       try { undoCheckpoint?.(tr("Compare drilled holes")); } catch { /* no history */ }
       setNote({ compared: n, other });
@@ -82,21 +83,23 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
 
   // the composites and the fitted model, kept for the session while the data and the source are the same (the program below reuses them).
   // -> { model, values, points } | null (said in `error`, or the weak fit declined)
+  // #5134 / #5135: the work is cached by everything it depends on (source settings, unit, step, desurvey method); the weak-fit question is asked on its own
   const prepared = useRef(null);
-  const prepare = async (signal, onError, ask = true) => {
-    const key = [source.id, unit, step];
-    const hit = prepared.current;
-    if (hit && hit.assays === assays && hit.collars === collars && hit.survey === survey && hit.key.join("|") === key.join("|")) return hit.value;
-    const rows = excludeQAQC(rowsOf(assays));
-    const intervals = await compositeDownholeSliced(rows, source.element, unit, elementUnits, { length: step, minCoverage: source.minCoverage, capValue: source.capValue }, { signal });
-    const { points } = await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal });
-    const values = points.map((p) => p.value).filter(Number.isFinite);
-    const model = await runPlanner({ kind: "fit", points: points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, hole_id: p.hole_id })), modelType: source.vgModel, searchTrend: source.searchTrend }, { signal });
-    if (model.error) { onError(model.error === "few" ? tr("Too few {element} composites for a grade model ({n}).", { n: model.n, element: source.element }) : tr("No variogram range for the {element} normal scores.", { element: source.element })); return null; }
-    if (ask && model.fit.weak && !(await askConfirm(tr("The variogram of the {element} normal scores fits weakly (r² {r2}): the ranges will be less reliable. Predict anyway?", { element: source.element, r2: fmt(model.fit.rSquared) })))) return null;
-    const value = { model, values, points };
-    prepared.current = { key, assays, collars, survey, value };
-    return value;
+  const prepare = (signal, onError, ask = true, src = source) => {
+    const u = src.unit || elementUnits[src.element] || "", st = src.compositeLengthM || 2;
+    return prepareWithCache(prepared, {
+      key: prepareKey(src, u, st, desurveyMethod), refs: [assays, collars, survey], ask,
+      build: async () => {
+        const rows = excludeQAQC(rowsOf(assays));
+        const intervals = await compositeDownholeSliced(rows, src.element, u, elementUnits, { length: st, minCoverage: src.minCoverage, capValue: src.capValue }, { signal });
+        const { points } = await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal });
+        const values = points.map((p) => p.value).filter(Number.isFinite);
+        const model = await runPlanner({ kind: "fit", points: points.map((p) => ({ x: p.x, y: p.y, z: p.z, value: p.value, hole_id: p.hole_id })), modelType: src.vgModel, searchTrend: src.searchTrend }, { signal });
+        if (model.error) { onError(model.error === "few" ? tr("Too few {element} composites for a grade model ({n}).", { n: model.n, element: src.element }) : tr("No variogram range for the {element} normal scores.", { element: src.element })); return null; }
+        return { model, values, points };
+      },
+      confirmWeak: (model) => askConfirm(tr("The variogram of the {element} normal scores fits weakly (r² {r2}): the ranges will be less reliable. Predict anyway?", { element: src.element, r2: fmt(model.fit.rSquared) })),
+    });
   };
   const rulesOf = (values) => ({ cutoff: cutoff ?? suggestedCutoff(values), minLength: minL, maxInternalDilution: dil });
 
@@ -174,7 +177,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
         <MoreFold style={{ marginTop: 2, marginBottom: 0 }}>{tr("From {d} composites in {h} holes. Normal-score variogram: {model}, range {r} m, nugget {nug} % of the sill (r² {r2}).", { d: note.model.n, h: note.model.holes, model: note.model.vg.model, r: fmt(note.model.vg.range), nug: Math.round(note.model.vg.nugget * 100), r2: fmt(note.model.fit.rSquared) })}</MoreFold>
       </div>}
       {source && <DrillProgramSection source={source} unit={unit} step={step} prepare={prepare} rulesOf={rulesOf} onCutoff={(c) => { if (cutoff == null) setCutoff(c); }}
-        collars={collars} survey={survey} plannedHoles={plannedHoles} surfaces={surfaces} busyElsewhere={busy} />}{/* TASKS.csv #3962 (P2) */}
+        collars={collars} survey={survey} plannedHoles={plannedHoles} surfaces={surfaces} busyElsewhere={busy} sources={options} unitFor={(o) => o.unit || elementUnits[o.element] || ""} stepFor={(o) => o.compositeLengthM || 2} method={desurveyMethod} />}{/* TASKS.csv #3962 (P2) */}
     </div>
   );
 }

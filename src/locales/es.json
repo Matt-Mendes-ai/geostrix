@@ -16748,5 +16748,10 @@
   "mass yield": "rendimiento en masa",
   "Not added, unconverted: {list}.": "No agregados, sin convertir: {list}.",
   " (untyped rate)": " (tarifa sin tipo)",
-  "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos."
+  "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos.",
+  "Desurvey method changed.": "Cambió el método de desviación.",
+  "#{n} {pad} {a}° / {d}° / {L} m to {e} E, {nn} N, {z} Elev": "#{n} {pad} {a}° / {d}° / {L} m hasta {e} E, {nn} N, cota {z}",
+  "Not valid: {list}. A dip is negative, to -90.": "No válido: {list}. Una inclinación es negativa, hasta -90.",
+  "Several surfaces are named \"{name}\": pick one.": "Varias superficies se llaman «{name}»: elija una.",
+  "Made with other settings. Re-run with today's?": "Se hizo con otros ajustes. ¿Volver a ejecutar con los de hoy?"
 }

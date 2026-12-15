@@ -16748,5 +16748,10 @@
   "mass yield": "rendement massique",
   "Not added, unconverted: {list}.": "Non ajoutés, non convertis : {list}.",
   " (untyped rate)": " (tarif sans type)",
-  "Block model removed: run the outlines again.": "Modèle de blocs supprimé : relancez les contours."
+  "Block model removed: run the outlines again.": "Modèle de blocs supprimé : relancez les contours.",
+  "Desurvey method changed.": "La méthode de désurvey a changé.",
+  "#{n} {pad} {a}° / {d}° / {L} m to {e} E, {nn} N, {z} Elev": "#{n} {pad} {a}° / {d}° / {L} m jusqu'à {e} E, {nn} N, altitude {z}",
+  "Not valid: {list}. A dip is negative, to -90.": "Non valide : {list}. Un pendage est négatif, jusqu'à -90.",
+  "Several surfaces are named \"{name}\": pick one.": "Plusieurs surfaces s'appellent « {name} » : choisissez-en une.",
+  "Made with other settings. Re-run with today's?": "Fait avec d'autres réglages. Relancer avec ceux d'aujourd'hui ?"
 }
