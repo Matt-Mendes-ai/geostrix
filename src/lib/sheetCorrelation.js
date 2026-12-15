@@ -107,6 +107,8 @@ export function sheetAssign(sheets, base, rowKey, assign = {}) {
   return out;
 }
 
+const median = (v) => { const s = [...v].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
 // TASKS.csv #5088 — every code of `bases` matched into sheets. Only a matched run's rows get a new code: a code that cannot be matched, and a
 // run that cannot be placed, keep what they had. -> { assign, matched: Set of row keys, preview, results: [{ code, kind, ... }] }
 export function matchSheets({ runs, bases, positionAt, sheetAtt, assign = {}, rowKey }) {
@@ -117,7 +119,8 @@ export function matchSheets({ runs, bases, positionAt, sheetAtt, assign = {}, ro
     const unplaced = mine.length - placed.length;
     if (placed.length < 2) { results.push({ code: base, kind: "few", unplaced }); continue; }
     const lens = placed.map((q) => q.run.to - q.run.from);
-    const sorted = [...lens].sort((a, b) => a - b), gap = Number(sheetAtt.gap) > 0 ? Number(sheetAtt.gap) : sorted[sorted.length >> 1];
+    const typed = sheetAtt.gap !== "" && sheetAtt.gap != null && Number(sheetAtt.gap) >= 0; // #5091 — 0 is a gap, blank is the median run
+    const gap = typed ? Number(sheetAtt.gap) : median(lens);
     const fit0 = sheetAtt.mode === "fitted" ? fitSheetAttitude(placed) : null;
     if (sheetAtt.mode === "fitted" && !fit0) { results.push({ code: base, kind: "noPlane", unplaced }); continue; }
     const fit = fit0 ? refineSheetAttitude(placed, fit0, gap) : null; // the swarm's own plane, not one plane through every sheet
