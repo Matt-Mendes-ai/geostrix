@@ -22,7 +22,10 @@ export function guessStructureColumns(headers) {
   // starts-with fallbacks: a column that describes a measurement is never the measurement
   const about = (n) => /conf|qual|err|accur|certain|method|flag|source/.test(n);
   const dipDir = take([(n) => n === "dipdirection" || n === "dipdir" || n === "ddir" || n === "dd" || n === "dipazimuth" || n === "dipaz", (n) => n.startsWith("dipdir") && !about(n), (n) => n === "azimuth" || n === "az"]); // "dd": TASKS.csv #426
-  const dip = take([(n) => n === "dip", (n) => n.startsWith("dip") && !n.startsWith("dipdir") && !n.startsWith("dipaz") && !about(n)], [dipDir]);
+  // TASKS.csv #5011 (audit 33) — "Dip Quadrant" before "Dip Angle" was taken as the dip AND the quadrant: a dip-angle name first, and a quadrant /
+  // side / sense column is never the dip
+  const sideOf = (n) => /quad|side|sense|^dipq$/.test(n);
+  const dip = take([(n) => n === "dip", (n) => n === "dipangle" || n === "dipdeg" || n === "dipdegrees", (n) => n.startsWith("dip") && !n.startsWith("dipdir") && !n.startsWith("dipaz") && !about(n) && !sideOf(n)], [dipDir]);
   let x = take([(n) => n === "x" || n === "easting" || n === "east", (n) => n.startsWith("easting") || n.startsWith("east"), (n) => n.includes("easting"), (n) => n === "eutm" || n === "utme" || n === "utmeast"]); // e_utm: #1605 (40958Z)
   let y = take([(n) => n === "y" || n === "northing" || n === "north", (n) => n.startsWith("northing") || n.startsWith("north"), (n) => n.includes("northing"), (n) => n === "nutm" || n === "utmn" || n === "utmnorth"]);
   let z = take([(n) => n === "z" || n === "elev" || n === "elevation" || n === "rl" || n === "alt" || n === "altitude", (n) => n.startsWith("elev")]);
@@ -35,7 +38,7 @@ export function guessStructureColumns(headers) {
   // TASKS.csv #1442 (review #1352) — the field station: it was dropped, so a symbol on the map or a row of the CSV / KML / GeoPackage
   // could not be traced back to the notebook
   const station = take([(n) => n === "station" || n === "stn" || n === "stationid" || n === "site" || n === "siteid" || n === "waypoint" || n === "wpt" || n === "pointid" || n === "id", (n) => n.startsWith("station")]);
-  const dipQuad = take([(n) => n === "dipquadrant" || n === "dipquad" || n === "quadrant" || n === "dipq" || n === "dipsense" || n === "dipside"]); // #2083
+  const dipQuad = take([(n) => n === "dipquadrant" || n === "dipquad" || n === "quadrant" || n === "dipq" || n === "dipsense" || n === "dipside"], [dip, dipDir]); // #2083; never a column already taken: #5011
   // TASKS.csv #3843 - the area / zone a reading belongs to: kept on the reading so the Stereonet can be cut to one prospect
   const group = take([(n) => /^(zone|area|prospect|target|domain|block|group|property|project|trend)$/.test(n), (n) => /^(zone|area|prospect|target|domain)/.test(n) && !about(n)]);
   return { x, y, z, strike, dip, dipDir, type, comment, station, dipQuad, group };
