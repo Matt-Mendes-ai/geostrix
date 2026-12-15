@@ -61,13 +61,23 @@ export function projectPierces(pierces, frame, asked = "true") {
   const out = [];
   for (const p of pierces || []) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
-    const th = thicknesses(p.thicknessM, p.dir, frame);
-    let t = kind === "downhole" ? th.downhole : th[kind];
-    if (t == null) { t = th.downhole; if (p.thicknessM > 0) noDir++; }
-    const grade = p.thicknessM > 0 && Number.isFinite(p.meanGrade) ? p.meanGrade : 0;
-    const full = p.thicknessM > 0 ? p.thicknessM : 0, sampledM = Math.min(full, Number.isFinite(p.sampledM) ? p.sampledM : full), scale = full ? t / full : 0;
-    const gt = (full && Number.isFinite(p.gt) ? p.gt : grade * sampledM) * scale; // #5037
-    out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick: t, sampled: sampledM * scale, grade, gt, ...th });
+    const full = p.thicknessM > 0 ? p.thicknessM : 0, sampledM = Math.min(full, Number.isFinite(p.sampledM) ? p.sampledM : full);
+    const grade = full && Number.isFinite(p.meanGrade) ? p.meanGrade : 0;
+    // TASKS.csv #5038 — each intercept by its own direction, then summed; a pierce without parts is one piece
+    let thick = 0, sampled = 0, share = 0, missing = false;
+    const th = { downhole: 0, true: 0, horizontal: 0 };
+    for (const part of !full ? [] : p.parts?.length ? p.parts : [{ thicknessM: full, sampledM, share: 1, dir: p.dir }]) {
+      if (!(part.thicknessM > 0)) continue;
+      const w = thicknesses(part.thicknessM, part.dir, frame);
+      for (const k of ["downhole", "true", "horizontal"]) th[k] = th[k] == null || w[k] == null ? null : th[k] + w[k];
+      let used = w[kind];
+      if (used == null) { used = w.downhole; missing = true; }
+      const scale = used / part.thicknessM;
+      thick += used; sampled += Math.min(part.sampledM, part.thicknessM) * scale; share += part.share * scale;
+    }
+    if (missing) noDir++;
+    const gt = (full && Number.isFinite(p.gt) ? p.gt : grade * sampledM) * share; // #5037
+    out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick, sampled, grade, gt, ...th });
   }
   // start the along-strike axis at the first pierce point
   const a0 = out.length ? arrMin(out.map((q) => q.along)) : 0;
