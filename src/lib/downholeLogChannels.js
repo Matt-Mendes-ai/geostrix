@@ -243,7 +243,9 @@ export function assayIntervals(assays) {
     (by.get(h) || by.set(h, new Map()).get(h)).set(`${f}|${t}`, [f, t]);
   }
   const out = new Map();
-  for (const [h, m] of by) { const l = [...m.values()].sort((p, q) => p[0] - q[0] || p[1] - q[1]); out.set(h, { from: Float64Array.from(l, (x) => x[0]), to: Float64Array.from(l, (x) => x[1]) }); }
+  for (const [h, m] of by) { const l = [...m.values()].sort((p, q) => p[0] - q[0] || p[1] - q[1]); const to = Float64Array.from(l, (x) => x[1]), maxTo = Float64Array.from(to);
+    for (let i = 1; i < maxTo.length; i++) maxTo[i] = Math.max(maxTo[i - 1], to[i]); // #5099
+    out.set(h, { from: Float64Array.from(l, (x) => x[0]), to, maxTo }); }
   ivCache.set(assays, out);
   return out;
 }
@@ -252,8 +254,8 @@ export function intervalOf(iv, d) {
   if (!iv) return -1;
   let lo = 0, hi = iv.from.length - 1, k = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (iv.from[m] <= d) { k = m; lo = m + 1; } else hi = m - 1; }
-  // the last sample starting at or above d; if it ends above d, an earlier one may overlap and reach it (a few looked at)
-  for (let j = k; j >= 0 && j > k - 8; j--) if (d <= iv.to[j]) return j;
+  // the last sample starting at or above d; if it ends above d, an earlier one may still reach it (#5099: as far back as any does)
+  for (let j = k; j >= 0 && iv.maxTo[j] >= d; j--) if (d <= iv.to[j]) return j;
   return -1;
 }
 // the holes of a log (rows or a log table)
