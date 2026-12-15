@@ -243,11 +243,12 @@
 }
 /* the diagrams' own styles, one class each */
 .manual .s105m0k9 { fill:none;stroke:var(--color-accent-dark);stroke-width:1.8;stroke-dasharray:3 2;stroke-linecap:round; }
+.manual .s108fhr6 { fill:var(--fig-surface);stroke:var(--fig-ink); }
 .manual .s10gtrxu { fill:var(--color-danger-solid);fill-opacity:0.6877777777777778; }
 .manual .s10i2k62 { fill:var(--color-accent);fill-opacity:0.7880013074099033;stroke:none;stroke-width:1; }
 .manual .s10m5mtk { fill:var(--color-danger-solid);fill-opacity:0.85;stroke:none;stroke-width:1; }
-.manual .s10sd6hx { font-size:var(--font-size-xs);fill:var(--color-text);font-weight:400; }
 .manual .s10unqqd { background:var(--color-info); }
+.manual .s10ymx4t { font-size:var(--fig-note-size);fill:var(--fig-context); }
 .manual .s11518td { font-size:var(--fig-label-size);fill:var(--fig-ink);font-variant-numeric:tabular-nums;font-family:monospace; }
 .manual .s1197l81 { fill:var(--color-info);fill-opacity:0.42888971783508933;stroke:none;stroke-width:1; }
 .manual .s11hxdn1 { fill:var(--color-danger-solid);fill-opacity:0.4354997580712; }
@@ -329,6 +330,7 @@
 .manual .s18jtstv { stroke:var(--color-accent-dark);stroke-width:1.6;fill:none; }
 .manual .s18md0zj { fill:none;stroke:var(--fig-include);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }
 .manual .s18mlct6 { fill:var(--color-danger-solid);fill-opacity:0.8729411764705882; }
+.manual .s18pquf8 { font-size:var(--fig-note-size);fill:var(--fig-ink);font-weight:700; }
 .manual .s18w8zus { fill:none;stroke:var(--color-text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
 .manual .s196bezm { stroke:var(--color-accent-dark);stroke-width:2;fill:none; }
 .manual .s197n9rs { stroke:var(--color-text);stroke-width:2;fill:none; }
@@ -382,7 +384,6 @@
 .manual .s1erhfa9 { fill:var(--color-accent-dark); }
 .manual .s1evm6sx { fill:none;stroke:var(--color-bg);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
 .manual .s1evwj01 { fill:var(--color-danger-solid);fill-opacity:0.7352941176470589; }
-.manual .s1fig8b2 { font-size:var(--font-size-xs);fill:var(--color-text);font-weight:400;font-family:var(--font-mono, monospace); }
 .manual .s1ft4k32 { fill:#8fa7c9;stroke:var(--fig-context); }
 .manual .s1fzxerg { fill:var(--color-danger-solid);fill-opacity:0.5366666666666667; }
 .manual .s1g076tf { fill:var(--color-accent);fill-opacity:0.9;stroke:none;stroke-width:1; }
@@ -474,6 +475,7 @@
 .manual .s1p3nmvb { fill:none;stroke:var(--color-info);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
 .manual .s1p3sqmn { stroke:var(--color-text-muted);stroke-width:0.9;stroke-opacity:0.7; }
 .manual .s1p5d86q { fill:var(--color-bg);fill-opacity:1;stroke:var(--color-info);stroke-width:3; }
+.manual .s1pasqit { font-size:var(--fig-note-size);fill:var(--fig-ink);font-weight:400; }
 .manual .s1po5b44 { fill:url(#hpgeology-mapr); }
 .manual .s1pp5ec4 { fill:var(--color-danger-solid);fill-opacity:0.6800461405368101; }
 .manual .s1ppqg0q { fill:var(--color-accent);fill-opacity:0.35;stroke:var(--color-text); }
@@ -494,7 +496,6 @@
 .manual .s1qvgzsn { background:none;border-top:2px dashed var(--color-text);height:0;margin-top:6px; }
 .manual .s1qyh8cz { fill:none;stroke:var(--color-info);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke;stroke-dasharray:4 3; }
 .manual .s1qzbipu { fill:none;stroke:var(--color-text-muted); }
-.manual .s1r5zya7 { fill:var(--color-bg);stroke:var(--color-text); }
 .manual .s1r7l66v { fill:var(--color-tier-basic);fill-opacity:0.55; }
 .manual .s1rfd929 { stroke:var(--fig-context);stroke-width:var(--fig-w-context);vector-effect:non-scaling-stroke; }
 .manual .s1rh42rb { fill:none;stroke:var(--fig-ink);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }
@@ -535,7 +536,6 @@
 .manual .s1vvaryp { fill:url(#ddR2h); }
 .manual .s1vz8bev { fill:var(--fig-ink);stroke:var(--fig-surface);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke; }
 .manual .s1w3alcq { fill:#4f7d4a;stroke:var(--fig-context); }
-.manual .s1w7edzb { fill:var(--color-selected-bg);stroke:var(--color-accent);stroke-width:1.6; }
 .manual .s1wb9rv5 { fill:url(#hpcgeology-maph); }
 .manual .s1wl1fly { fill:url(#hpcgrade-shelll); }
 .manual .s1wlsv7i { fill:url(#hpcgrade-shellt); }
@@ -668,7 +668,6 @@
 .manual .sg3qcie { stop-color:var(--color-text-muted);stop-opacity:0.5; }
 .manual .sg794wq { fill:var(--color-info);fill-opacity:0.2;stroke:none;stroke-width:1; }
 .manual .sghs3be { fill:var(--color-danger-solid);fill-opacity:0.1; }
-.manual .sgj77op { fill:var(--color-bg);stroke:var(--color-text-muted); }
 .manual .sgkha1i { fill:url(#hpcoordinatesf0r); }
 .manual .sgpqjot { fill:var(--color-text-muted);fill-opacity:0.25;stroke:var(--color-text-muted);stroke-width:1.2; }
 .manual .sgqi2c0 { fill:var(--color-text-muted);fill-opacity:0.16;stroke:none;stroke-width:1; }
@@ -773,6 +772,7 @@
 .manual .stx0qve { font-size:var(--font-size-xs);margin-top:4px; }
 .manual .stynpdw { fill:var(--color-danger-solid);fill-opacity:0.5322222222222223; }
 .manual .stz2qeu { fill:var(--color-text-muted);fill-opacity:0.43;stroke:none;stroke-width:1; }
+.manual .su020by { font-size:var(--fig-note-size);fill:var(--fig-ink);font-weight:400;font-family:var(--font-mono, monospace); }
 .manual .su681at { fill:var(--fig-include); }
 .manual .suc3x8w { font-weight:700;color:var(--color-accent-dark);margin-inline-end:4px; }
 .manual .sueap7h { padding:3px 8px;vertical-align:top;font-family:var(--font-mono, monospace);font-size:var(--font-size-xs);white-space:nowrap; }
@@ -783,7 +783,6 @@
 .manual .sum8raz { fill:var(--color-danger-solid);fill-opacity:0.40246281285198815; }
 .manual .suofiyq { fill:url(#hpcgeotiff-gxfl); }
 .manual .suqo6bp { fill:var(--color-accent);opacity:1; }
-.manual .suwpjg { fill:var(--color-bg);stroke:var(--color-border); }
 .manual .sv2hip4 { fill:url(#hppoint-surveyf0l); }
 .manual .svfnd70 { fill:var(--color-danger-solid);fill-opacity:0.605;stroke:none;stroke-width:1; }
 .manual .svk5lsi { fill:var(--color-danger-solid);fill-opacity:0.5784014839332554; }
