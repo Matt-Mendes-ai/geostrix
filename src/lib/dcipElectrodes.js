@@ -87,7 +87,8 @@ export function electrodeLines(headers, rows, { lineCol = null, base = "line", t
       const rho = num(e.r[rhoCol]), ip = ipCol ? num(e.r[ipCol]) : null;
       const k = [e.A, e.B, e.M, e.N].map((p) => (p ? dist(p) : "*")).join("|");
       const a = stack.get(k) || stack.set(k, { A: dist(e.A), B: dist(e.B), M: dist(e.M), N: dist(e.N), rho: [], ip: [] }).get(k);
-      if (rho != null && rho > 0) a.rho.push(rho);
+      if (rho == null || !(rho > 0)) continue; // #4977 — the line reader refuses such a row whole, so its chargeability is not stacked
+      a.rho.push(rho);
       if (ip != null) a.ip.push(ip);
     }
     const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
