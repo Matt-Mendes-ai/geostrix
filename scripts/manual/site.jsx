@@ -373,9 +373,9 @@ ${englishNotice(L)}
 }
 
 // TASKS.csv #4331 — what things are called here. The middle column holds general industry words only; no other program's menu names are claimed
-// (a user of each program should check them before any are added). Columns 1 and 2 are the manual's words (scripts/manual/locales); column 3 is a link.
+// (a user of each program should check them before any are added); TASKS.csv #5116 adds Minex's own words (boreholes, seams, horizons) and one paragraph on what GeoStrix reads. Columns 1 and 2 are the manual's words (scripts/manual/locales); column 3 is a link.
 const TERMS = [
-  ["Load a drillhole database", "Collars, survey, assays: a drillhole database", "import-drillholes"],
+  ["Load a drillhole database", "Collars, survey, assays: a drillhole database (boreholes in Minex)", "import-drillholes"],
   ["Add rock or alteration logs", "Interval table, lithology log", "import-drillholes"],
   ["See the project in 3D", "3D scene, 3D view", "view-basics"],
   ["Cut a vertical slice", "Cross-section, slice", "section-window"],
@@ -386,6 +386,7 @@ const TERMS = [
   ["Draw a shape around grade above a cut-off", "Isosurface, grade shell, wireframe", "grade-shell"],
   ["Fill blocks with grades", "Grade estimate, block model", "grade-estimation"],
   ["Model rock units", "Geological model, implicit model", "guided-model"],
+  ["Model layered units, such as seams", "Stratigraphic model; seams and horizons in Minex", "stratigraphic-stack"],
   ["Add terrain and map layers", "Basemap, imagery, GIS layers", "terrain"],
   ["Print a page", "Plot layout, plot sheet", "layout"],
   ["Hand the model to another program", "Export: OMF, CSV, DXF", "export-formats"],
@@ -396,6 +397,7 @@ function termsBody(L) {
 <p class="lead">${esc(mt("The same job has different names in different programs. Here is what the jobs are called, and where each one is in GeoStrix."))}</p>
 <div class="tablewrap"><table class="terms"><thead><tr><th scope="col">${esc(mt("You want to…"))}</th><th scope="col">${esc(mt("Often called"))}</th><th scope="col">${esc(mt("In GeoStrix"))}</th></tr></thead>
 <tbody>${TERMS.map(([want, called, id]) => `<tr><th scope="row">${esc(mt(want))}</th><td>${esc(mt(called))}</td><td><a href="${pageUrl(L, id)}">${esc(tr(areaOfPage.get(id)))} › ${esc(tr(PAGES.find((p) => p.id === id).title))}</a></td></tr>`).join("")}</tbody></table></div>
+<p>${esc(mt("From Minex: GeoStrix does not read Minex project files. Bring boreholes across as CSV tables (collars, survey and logs with Add data; assays with Import assays) and surfaces or wireframes as DXF or OBJ (Import solid). Coordinates are used as they are."))}</p>
 <p class="note">${esc(mt("The middle column uses general words. Other programs may use their own names for the same job."))}</p>`;
 }
 const render = (el) => classify(renderToStaticMarkup(el));
@@ -433,7 +435,9 @@ ${render(<ToolPage p={pages[i]} L={L} headingTag="h1" />)}
 function searchIndex(L) {
   const body = (p) => [p.summary, p.picture?.alt, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []),
     ...(p.fields || []).flatMap((f) => [f.name, f.gist, f.what]), ...(p.warnings || []).map((w) => w.says), ...(p.howto?.steps || [])].filter(Boolean).join(" ");
-  return JSON.stringify(PAGES.map((p) => ({ u: pageUrl(L, p.id), t: tr(p.title), a: tr(p.area), l: p.line || p.summary || "", b: body(p).toLowerCase().replace(/\s+/g, " ") })));
+  // TASKS.csv #5116 — the words of the Coming-from-other-software table (Minex's boreholes and seams among them) find the tool they point to
+  const called = (id) => TERMS.filter((r) => r[2] === id).map((r) => r[1]).join(" ");
+  return JSON.stringify(PAGES.map((p) => ({ u: pageUrl(L, p.id), t: tr(p.title), a: tr(p.area), l: p.line || p.summary || "", b: `${body(p)} ${called(p.id)}`.toLowerCase().replace(/\s+/g, " ") })));
 }
 
 // every file of the site: { "website/help/index.html": "..." }; read(path) gives the text of a file of the repository
