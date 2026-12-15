@@ -39,6 +39,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
   // TASKS.csv #3123 — the mask (the pierce points' outline, or a distance from a pierce point) and the hole-id labels
   const [maskKind, setMaskKind] = useState("outline"), [maskText, setMaskText] = useState(""), [labels, setLabels] = useState(false);
   const maskM = maskKind === "distance" ? (Number(maskText) > 0 ? Number(maskText) : radiusM || 0) : 0;
+  const fallbackNote = points.noDir > 0 && used !== "downhole" ? `; ${points.noDir} hole(s) without a direction: downhole thickness` : ""; // #5049
   const draw = async () => {
     let grid;
     if (method === "ok") {
@@ -64,7 +65,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     const c = document.createElement("canvas"); c.width = L.width; c.height = L.height;
     drawLongSection(c.getContext("2d"), L, grid, panels, { points, azimuth: frame.strikeAz, labels,
       method: `${symbol}: intercepts at ${cut} ${shownGrade}; ${points.length} pierce points, ${gridMethodText(grid)} (${+grid.cell.toFixed(1)} m cells, ${grid.radius} m search).`,
-      note: `Long section along ${Math.round(frame.strikeAz)}°${mode === "fit" ? ` (strike of the intercepts' best-fit plane, dip ${Math.round(frame.dip)}°)` : ""}; contours stop ${grid.maskM > 0 ? `${Math.round(grid.maskM)} m from a pierce point` : "at the pierce points' outline (dashed)"}. Not a resource estimate.` });
+      note: `Long section along ${Math.round(frame.strikeAz)}°${mode === "fit" ? ` (strike of the intercepts' best-fit plane, dip ${Math.round(frame.dip)}°)` : ""}; contours stop ${grid.maskM > 0 ? `${Math.round(grid.maskM)} m from a pierce point` : "at the pierce points' outline (dashed)"}${fallbackNote}. Not a resource estimate.` });
     setFig({ png: c.toDataURL("image/png"), jpeg: c.toDataURL("image/jpeg", 0.92), w: c.width, h: c.height, grid, levels, ok });
     setMsg(grid.vgGT ? [fitMsg("GT", grid.vgGT), fitMsg(tr("Thickness"), grid.vgTh)].join(" ") : null);
   };
@@ -74,7 +75,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
   const toLayout = () => { if (!fig) return; addLayoutImage({ label: `GT long section, ${symbol} (${Math.round(frame.strikeAz)}°)`, src: fig.png, naturalW: fig.w, naturalH: fig.h }); goToModule("layout"); };
   const saveCsv = () => {
     if (!points.length) return;
-    const header = `# Grade x thickness long-section pierce points (GeoStrix): ${symbol}, intercepts at ${cut} ${shownGrade}; section along ${Math.round(frame.strikeAz)} deg${mode === "fit" ? `, the intercepts' best-fit plane dipping ${Math.round(frame.dip)} deg` : ""}; thickness used: ${KIND_WORD[used]}; GT = the intercepts' grade x length over their sampled metres, scaled as the thickness is; a hole assayed with no intercept is a 0`;
+    const header = `# Grade x thickness long-section pierce points (GeoStrix): ${symbol}, intercepts at ${cut} ${shownGrade}; section along ${Math.round(frame.strikeAz)} deg${mode === "fit" ? `, the intercepts' best-fit plane dipping ${Math.round(frame.dip)} deg` : ""}; thickness used: ${KIND_WORD[used]}${fallbackNote}; GT = the intercepts' grade x length over their sampled metres, scaled as the thickness is; a hole assayed with no intercept is a 0`;
     saveFile({ suggestedName: `${base}_pierce_points.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [header, toCsv(pierceRows(points, { gradeLabel: shownGrade, gtLabel, kind: used }), { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
   };
 
