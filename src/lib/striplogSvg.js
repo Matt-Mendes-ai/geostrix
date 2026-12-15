@@ -173,12 +173,6 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   const mnlgy = (layers.mnlgy || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #684
   const syms = (assaySymbols || []).filter(Boolean).slice(0, 5); // #1480; five: #3024 (Fe, SiO2, Al2O3, P, LOI fit an A4 page)
   const holeAssays = syms.length ? (assays || []).filter((a) => a.hole_id === holeId && a.source !== "pXRF" && Number.isFinite(a.from) && Number.isFinite(a.to)).sort((a, b) => a.from - b.from) : [];
-  const maxDepth = Math.max(collar?.length || 0, arrMax(litho.map((r) => r.to)), arrMax(alt.map((r) => r.to)), arrMax(vein.map((r) => r.to)), arrMax(breccia.map((r) => r.to)), arrMax(structzone.map((r) => r.to)), arrMax(weath.map((r) => r.to)), arrMax(geotech.map((r) => r.to)), arrMax(mnlgy.map((r) => r.to)), 0, arrMax(holeAssays.map((a) => a.to))); // holeAssays: #1480
-  if (maxDepth <= 0) return null;
-
-  const pxPerMeter = forcedPx > 0 ? forcedPx : Math.max(1, Math.min(8, 900 / maxDepth));
-  const sy = (d) => PAD_TOP + d * pxPerMeter;
-  const H = sy(maxDepth) + PAD_BOTTOM;
   const tracks = [
     { label: "Litho", rows: litho, kind: "fill", colorFn: colorOf("litho", LAYER_META.litho.colorFn), nameFn: nameOf("litho", (v) => UNIT_NAMES[v] || v) },
     { label: "Alt.", rows: alt, kind: "fill", colorFn: colorOf("alt", colorForAlteration), nameFn: nameOf("alt") },
@@ -207,6 +201,12 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
     if (rows.length) tracks.push({ label, rows, kind: "bar", max: rows.reduce((m, r) => Math.max(m, r.value), 0) || 1 });
   }
   if (!tracks.length) return null;
+  // TASKS.csv #5104 — the depth of the log is that of every track drawn (recovery, custom, density), not only the logged geology
+  const maxDepth = Math.max(collar?.length || 0, 0, ...tracks.map((t) => arrMax(t.rows.map((r) => Number(r.to)).filter(Number.isFinite)))); // holeAssays: #1480
+  if (!(maxDepth > 0)) return null;
+  const pxPerMeter = forcedPx > 0 ? forcedPx : Math.max(1, Math.min(8, 900 / maxDepth));
+  const sy = (d) => PAD_TOP + d * pxPerMeter;
+  const H = sy(maxDepth) + PAD_BOTTOM;
   const W = DEPTH_COL_W + tracks.length * TRACK_W + 10;
 
   let body = "";
