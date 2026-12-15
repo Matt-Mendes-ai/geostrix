@@ -13,33 +13,34 @@ export function compositeLogToAssays(data, assays, { minCover = 0.5 } = {}) {
   const rows = data?.assays || [], symbol = data?.symbol;
   const spansOf = intervalSpans(logSamples(assays), (s) => Number.isFinite(s.from) && Number.isFinite(s.to)); // #5096
   const by = new Map(), found = []; // "hole|from|to" -> { a, sv, sw, spans, n, min, max }
-  let unsampled = 0, readings = 0;
+  let unsampled = 0;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i], v = r.values?.[symbol];
     if (!Number.isFinite(v)) continue;
     const len = r.to > r.from ? r.to - r.from : 0;
     spansOf(r.hole_id, len ? r.from : (r.from + r.to) / 2, len ? r.to : NaN, found); // #5094
     if (!found.length) { unsampled++; continue; }
-    readings++;
     let taken = null;
     for (let j = 0; j < found.length; j += 2) {
       const s = found[j], id = `${s.hole_id}|${s.from}|${s.to}`, w = len ? found[j + 1] : 1;
       if ((taken ||= new Set()).has(id)) continue; // one sample per interval
       taken.add(id);
       let e = by.get(id);
-      if (!e) by.set(id, (e = { a: s, sv: 0, sw: 0, spans: [], n: 0, min: v, max: v }));
-      e.sv += v * w; e.sw += w; e.spans.push([r.from, r.from + len]); e.n++; if (v < e.min) e.min = v; if (v > e.max) e.max = v;
+      if (!e) by.set(id, (e = { a: s, sv: 0, sw: 0, spans: [], of: [], n: 0, min: v, max: v }));
+      e.sv += v * w; e.sw += w; e.spans.push([r.from, r.from + len]); e.of.push(i); e.n++; if (v < e.min) e.min = v; if (v > e.max) e.max = v;
     }
   }
   const out = [];
   let thin = 0;
+  const kept = new Set(); // #5101 — the readings in the samples that made it, one that straddles two counted once
   for (const e of by.values()) {
     const a = e.a, from = Number(a.from), to = Number(a.to), L = to - from;
     if (L > 0 && covered(e.spans, from, to) / L < minCover - 1e-9) { thin++; continue; }
     out.push({ hole_id: String(a.hole_id), from, to, value: e.sv / e.sw, min: e.min, max: e.max, n: e.n });
+    for (const i of e.of) kept.add(i);
   }
   out.sort((p, q) => (p.hole_id < q.hole_id ? -1 : p.hole_id > q.hole_id ? 1 : p.from - q.from || p.to - q.to));
-  return { rows: out, samples: out.length, readings, thin, unsampled };
+  return { rows: out, samples: out.length, readings: kept.size, thin, unsampled };
 }
 
 // TASKS.csv #5093 — the length of [from, to] the spans cover, what two of them share counted once
