@@ -261,7 +261,7 @@ export function withEvaluatedLogs(logs, evaluated, scaleOf = () => null) {
 // the MVI amplitude against the 23,575 mag-susc readings (Spearman 0.04 over 1,486 pairs). Spearman is unaffected by the units (a log in
 // x10^-3 SI against a model in SI); the medians are each in their own unit. -> { pairs, n, r, rLog, medianLog, medianModel }
 export function logVsModel(rows, symbol, modelRows) {
-  const cellAt = intervalLookup(modelRows, (m) => Number.isFinite(m.from) && Number.isFinite(m.to) && Number.isFinite(Number(m.value))); // #2948
+  const cellAt = intervalLookup(modelRows, (m) => Number.isFinite(m.from) && Number.isFinite(m.to) && m.value != null && String(m.value).trim() !== "" && Number.isFinite(Number(m.value))); // #2948; #5098 — Number(null) is 0
   const pairs = [];
   for (const r of rows || []) {
     const v = r.values?.[symbol];
