@@ -24,14 +24,15 @@ const roleOf = (c) => (c === "CAS" ? "overburden" : c === "DYK" ? "dyke" : "stra
 
 test("#3999 the panel: three choices with their counts, what stays out in one line each, the order the holes give, Add and Cancel", async () => {
   const { default: AddAllUnits } = await import(pathToFileURL(out).href);
-  const rows = logs(many(6, [["CAS", 3], ["E", 10], ["C", 10], ["A", 30], ["DYK", 2], ["R", 0.2]]));
+  const rows = logs([...many(2, [["CAS", 3], ["E", 10], ["C", 10], ["A", 30], ["DYK", 2], ["R", 0.2]]), ...many(4, [["CAS", 3], ["E", 10], ["C", 10], ["A", 30], ["DYK", 2]])]); // R in 2 holes: #5203 keeps a code in 3+
   const candidates = addAllCandidates({ rows, litho_units: ["CAS", "E", "C", "A", "DYK", "R"], roleOf, modellingCodeList: [] });
   const html = renderToStaticMarkup(React.createElement(AddAllUnits, { open: true, setOpen() {}, stackUnits: [], setStackUnits() {}, rows, candidates, codesOf: (u) => [u], label: (u) => u, pBtn: {} }));
   assert.match(html, /data-add-all=""/); assert.match(html, /role="group"/);
   assert.match(html, /All modelling codes \(0\)/); assert.match(html, /All logged codes \(4\)/); assert.match(html, /Logged codes with at least/);
   assert.match(html, /disabled=""[^>]*name="add-all-mode"|name="add-all-mode"[^>]*disabled=""/, "no modelling codes: that choice is off");
   assert.match(html, /Not added \(cover \/ casing\): CAS\./); assert.match(html, /Not added \(cross-cutting\): DYK\./);
-  assert.match(html, /Under 1 % of the logged metres, left out: R\./, "the default share leaves out the rare code and says so");
+  assert.match(html, /Thin units left out: R\./, "the default share leaves out the rare code and says so"); // #5203 — named, with Add them (under the share and in under 3 holes)
+  assert.match(html, />Add them</);
   assert.match(html, /Order, youngest first: E, C, A\./); assert.match(html, />Add 3 units</); assert.match(html, />Cancel</);
   assert.doesNotMatch(html, /GemPy takes at most/);
   // closed: nothing but the (empty) wrapper

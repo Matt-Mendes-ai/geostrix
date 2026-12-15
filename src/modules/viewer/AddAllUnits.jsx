@@ -37,7 +37,9 @@ export default function AddAllUnits({ open, setOpen, stackUnits, setStackUnits, 
           <label style={opt}><input type="radio" name="add-all-mode" checked={m === "logged"} disabled={!counts.logged} onChange={() => setMode("logged")} />{tr("All logged codes ({n})", { n: counts.logged })}</label>
           <label style={opt}><input type="radio" name="add-all-mode" checked={m === "share"} onChange={() => setMode("share")} />{tr("Logged codes with at least")}
             <NumberInput min={0} max={100} step={0.5} value={minPct} aria-label={tr("Share of the logged metres (%)")} onChange={(v) => { setMode("share"); setMinPct(v ?? 0); }} style={{ width: 52 }} />{tr("% of the logged metres ({n})", { n: counts.share })}</label>
-          {m === "share" && choice.rare.length > 0 && <div style={note}>{tr("Under {pct} % of the logged metres, left out: {names}.", { pct: minPct, names: choice.rare.slice(0, 8).map((x) => x.label).join(", ") + (choice.rare.length > 8 ? ` (+${choice.rare.length - 8})` : "") })}</div>}
+          {/* TASKS.csv #5203 — under the share and in fewer than 3 holes (stackAddAll shareKeeps): named, with a one-click add (0 %) */}
+          {m === "share" && choice.rare.length > 0 && <div style={note}>{tr("Thin units left out: {names}.", { names: choice.rare.slice(0, 8).map((x) => x.label).join(", ") + (choice.rare.length > 8 ? ` (+${choice.rare.length - 8})` : "") })}{" "}
+            <button type="button" className="gs-btn gs-btn--sm" title={tr("Under {pct} % and in under 3 holes.", { pct: minPct })} onClick={() => { setMode("share"); setMinPct(0); }}>{tr("Add them")}</button></div>}
           {leftOutLine(candidates.leftOut).map((l) => <div key={l.why} style={note}>{tr("Not added ({why}): {names}.", { why: tr(WHY[l.why] || l.why), names: l.names.join(", ") + (l.more ? ` (+${l.more})` : "") })}</div>)}
           {!choice.add.length
             ? <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("No code to add with this choice.")}</div>
