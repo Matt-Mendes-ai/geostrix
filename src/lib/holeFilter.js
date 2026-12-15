@@ -125,7 +125,8 @@ export function holeSetsOf(assays, layers) {
   if (byLayers?.has(lm)) return byLayers.get(lm);
   const ids = (rows) => { const out = new Set(); for (const r of rowsOf(rows) || []) if (r?.hole_id != null) out.add(String(r.hole_id)); return out; };
   const out = { assays: ids(assays) };
-  for (const k of Object.keys(lm)) { const rows = lm[k]; if (lengthOf(rows) > 0) out[norm(k)] = ids(rows); }
+  // TASKS.csv #5198 — a known hole-based layer is a set even when it has no rows yet (no:litho lists every hole; it was 'unknown')
+  for (const k of Object.keys(lm)) { const rows = lm[k]; if (lengthOf(rows) > 0 || (k in LAYER_META && k !== "geophys_pts")) out[norm(k)] = ids(rows); }
   if (!byLayers) SETS_SEEN.set(key, (byLayers = new Map()));
   byLayers.set(lm, out);
   return out;
