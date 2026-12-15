@@ -54,3 +54,11 @@ export const FIG_VALUES = {
 };
 export const figureColours = (theme = "light") => FIG_VALUES[theme === "dark" ? "dark" : "light"];
 export const FIG_PX = { context: 1, boundary: 1.5, focus: 2.5, label: 14, note: 12, printLabelPt: 10, printNotePt: 9 }; // line weights and text sizes at display size, for a canvas
+
+// TASKS.csv #5207 — the same three weights as plain numbers, for an SVG ATTRIBUTE (strokeWidth={SW.boundary}: a presentation attribute cannot read a CSS variable); WEIGHT is for a style object.
+// Both go with vectorEffect="non-scaling-stroke", so a weight is the weight at display size.
+export const SW = { context: 1, boundary: 1.5, focus: 2.5 };
+// a typed weight, put on the nearest of the three
+export const weightOf = (n) => (n <= 1.2 ? "context" : n <= 2 ? "boundary" : "focus");
+// the label / note text sizes for a helper that takes the old token step ("xs" | "sm" | ...)
+export const sizeVar = (step) => (step === "sm" ? "var(--fig-label-size)" : step === "xs" ? "var(--fig-note-size)" : `var(--font-size-${step})`);
