@@ -309,7 +309,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     {parsed.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{parsed.error}</div>}
     {product?.pca && ( /* TASKS.csv #4828 */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Components")}
-        <NumberInput min={2} max={8} step="1" allowEmpty value={pcCount === "" ? null : pcCount} onChange={(n) => setPcCount(n == null ? "" : String(n))} aria-label={tr("Components")} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />
+        <NumberInput min={2} max={8} step="1" allowEmpty value={pcCount === "" ? null : pcCount} onChange={(n) => setPcCount(n == null ? "" : String(n))} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />
       </label>
     )}
     {product?.femin && ( /* TASKS.csv #4826 — NDVI 0-0.3 and NDWI <= 0 are kept */
@@ -341,7 +341,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22, flexWrap: "wrap" }}>
         {tr("Snow above NDSI")}
         <NumberInput step="0.05" min="-1" max="1" allowEmpty value={snowMin === "" || snowMin == null ? null : snowMin} onChange={(n) => setSnowMin(n == null ? "" : String(n))} aria-label={tr("NDSI above which a pixel is snow")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        <span>{tr("(0.4 is usual; thin snow reads lower)")}</span>
+        <span>{tr("(usually 0.4; thin snow reads lower)")}</span>
       </label>
     )}
     {!fetchMode && !isCustom && file && (

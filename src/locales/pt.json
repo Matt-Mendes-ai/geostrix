@@ -15068,7 +15068,7 @@
   "Also leave out snow the scene classification missed (NDSI). Downloads up to two bands.": "Excluir também a neve que a classificação da cena não viu (NDSI). Baixa até duas bandas.",
   "Snow above NDSI": "Neve acima de NDSI",
   "NDSI above which a pixel is snow": "NDSI acima do qual um pixel é neve",
-  "(0.4 is usual; thin snow reads lower)": "(o usual é 0,4; neve fina dá menos)",
+  "(usually 0.4; thin snow reads lower)": "(normalmente 0,4; neve fina dá menos)",
   "Show the scene in true colour": "Mostrar a cena em cor real",
   "This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).": "Esta cena em cor verdadeira, como camada com a data no nome: o que o índice viu (neve, nuvens, sombra).",
   "Show the scene of \"{name}\" in true colour": "Mostrar a cena de «{name}» em cor real",

@@ -15068,7 +15068,7 @@
   "Also leave out snow the scene classification missed (NDSI). Downloads up to two bands.": "استبعاد الثلج الذي فات تصنيف المشهد أيضًا (NDSI). يُنزّل ما يصل إلى نطاقين.",
   "Snow above NDSI": "ثلج فوق NDSI",
   "NDSI above which a pixel is snow": "قيمة NDSI التي يُعدّ البكسل فوقها ثلجاً",
-  "(0.4 is usual; thin snow reads lower)": "(المعتاد 0.4؛ الثلج الرقيق أقل)",
+  "(usually 0.4; thin snow reads lower)": "(عادةً 0.4؛ الثلج الرقيق أقل)",
   "Show the scene in true colour": "عرض المشهد بالألوان الحقيقية",
   "This scene in true colour, as a layer named with its date: what the index saw (snow, cloud, shadow).": "هذا المشهد بالألوان الحقيقية، كطبقة تحمل تاريخه في اسمها: ما رآه المؤشر (ثلج، سحب، ظل).",
   "Show the scene of \"{name}\" in true colour": "عرض مشهد «{name}» بالألوان الحقيقية",
