@@ -1,12 +1,20 @@
 // TASKS.csv #3796 (Scottie Gold review: a narrow vein, 2 m intercepts, a stope outline as wide as the block model's 5 m cell: nothing diluted an intercept to a
 // mining width) — the narrow-vein route beside the stope outlines: each composite (Best intercepts' rules) at the cut-off, its TRUE width from the typed dip of
 // the body (lib/trueWidth.js: downhole length x |hole . pole|), and its grade diluted with zero-grade rock to the minimum mining width when it is narrower:
-// diluted grade = grade x true width / max(true width, minimum width). A hole whose geometry cannot be resolved (no survey, no dip typed) is kept with its
+// diluted grade = grade x true width x sampled share / max(true width, minimum width) (#5018: unsampled metres carry no metal). A hole whose geometry cannot be resolved (no survey, no dip typed) is kept with its
 // downhole length as the width and says so (trueWidthM null): never a silent downhole number under a 'true width' heading. Pure.
 import { holeDirectionOverInterval, trueWidthFactor } from "./trueWidth.js";
+import { computeBestIntercepts, interceptSampledM } from "./geochem.js";
+import { excludeQAQC } from "./qaqc.js";
+
+// the panel's table from the project's assays: #5017 — lab grades only, no QC samples or excluded records, as Best intercepts
+export function miningWidthRows(assays, traces, { element, unit, units, cutoff, dipDeg, dipDirDeg, minWidth }) {
+  const comps = computeBestIntercepts(excludeQAQC(assays || []), element, unit, units, { cutoff, maxInternalDilution: 2, minLength: 0 });
+  return diluteIntercepts(comps, traces, { dipDeg, dipDirDeg, minWidth });
+}
 
 // composites: computeBestIntercepts' rows ({ hole_id, from, to, length, avgGrade }); traces: Map hole_id -> desurveyHole's trace; opts: { dipDeg, dipDirDeg, minWidth }
-// -> [{ hole_id, from, to, downholeM, trueWidthM (null: not resolved), grade, widthM (the width the grade is spread over), dilutedGrade, diluted, gramMetres }] best metal first
+// -> [{ hole_id, from, to, downholeM, sampledM, trueWidthM (null: not resolved), grade, widthM (the width the grade is spread over), dilutedGrade, diluted, gramMetres }] best metal first
 export function diluteIntercepts(composites, traces, { dipDeg = null, dipDirDeg = null, minWidth = 0 } = {}) {
   const out = [];
   for (const c of composites || []) {
@@ -16,7 +24,8 @@ export function diluteIntercepts(composites, traces, { dipDeg = null, dipDirDeg 
     const f = Number.isFinite(dipDeg) && Number.isFinite(dipDirDeg) && tr ? trueWidthFactor(holeDirectionOverInterval(tr, c.from, c.to), dipDirDeg, dipDeg) : null;
     const trueW = f == null ? null : len * f, w = trueW ?? len;
     const width = Math.max(w, Number(minWidth) || 0);
-    out.push({ hole_id: c.hole_id, from: c.from, to: c.to, downholeM: len, trueWidthM: trueW, grade, widthM: width, dilutedGrade: (grade * w) / width, diluted: width > w + 1e-9, gramMetres: grade * w });
+    const sampledM = interceptSampledM({ length: len, unsampledM: c.unsampledM }), gramMetres = grade * w * (sampledM / len); // #5018
+    out.push({ hole_id: c.hole_id, from: c.from, to: c.to, downholeM: len, sampledM, trueWidthM: trueW, grade, widthM: width, dilutedGrade: gramMetres / width, diluted: width > w + 1e-9, gramMetres });
   }
   return out.sort((a, b) => b.gramMetres - a.gramMetres);
 }

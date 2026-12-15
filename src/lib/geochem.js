@@ -602,15 +602,17 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
   const { byHole, stats } = groupAssayRowsByHole(assays);
 
   const composites = [];
-  byHole.forEach((rows, hole_id) => {
+  byHole.forEach((rows) => {
+    const hole_id = rows[0].hole_id;
     // TASKS.csv #331 — walk non-overlapping depth SEGMENTS, not raw rows: a re-assay overlapping its
     // parent interval, or a double-imported row, used to be counted once per row (0-4 m @ 2 plus a 1-2 m
     // re-assay @ 5 reported "0-2 m @ 6.5"; a duplicated 0-1 m @ 10 plus 1-2 m @ 1 reported "2 m @ 10.5"
     // when the true answer is 5.5). See resolveAssaySegments for how overlaps are resolved.
-    const segs = resolveAssaySegments(rows, symbol, unit, elementUnits, stats);
+    // #5029 — only the rows that carry this element: another element's rows are no boundary and no overlap
+    const segs = resolveAssaySegments(rows.filter((a) => a.values?.[symbol] != null), symbol, unit, elementUnits, stats);
     let current = null; // { from, to, subs: [{from,to,value,width,gt,conflict}], gradeLen, assayedLen }
     let pending = []; // below-cutoff segments seen since the last above-cutoff one, not yet committed
-    const startAt = (r, v, width) => ({ from: r.from, to: r.to, subs: [{ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict }], gradeLen: v * width, assayedLen: width });
+    const startAt = (r, v, width) => ({ from: r.from, to: r.to, subs: [{ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict, src: r.src }], gradeLen: v * width, assayedLen: width });
     const flush = () => {
       if (!current) return;
       const length = current.to - current.from;
@@ -623,17 +625,23 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         // samples), and the grade with the top cut applied. Measured over the assayed pieces; the share is only said from four samples up (two of three is
         // not a finding), and the cut grade only when a cut is set.
         const assayed = current.subs.filter((r) => !r.unsampled && r.value != null && r.width > 0);
+        // #5029 — by sample, not by piece: a re-assay inside its parent cuts the parent in three, and it is still one sample
+        const bySample = new Map();
+        for (const r of assayed) { const of = sampleKeys(r.src); for (const k of of) bySample.set(k, (bySample.get(k) || 0) + (Math.max(0, r.value) * r.width) / of.length); }
         let conc = null;
-        if (assayed.length >= 4) {
-          const ms = assayed.map((r) => Math.max(0, r.value) * r.width).sort((a, b) => b - a), tot = ms.reduce((t, x) => t + x, 0);
-          if (tot > 0) conc = { top1: ms[0] / tot, top2: (ms[0] + ms[1]) / tot, samples: assayed.length };
+        if (bySample.size >= 4) {
+          const ms = [...bySample.values()].sort((a, b) => b - a), tot = ms.reduce((t, x) => t + x, 0);
+          if (tot > 0) conc = { top1: ms[0] / tot, top2: (ms[0] + ms[1]) / tot, samples: bySample.size };
         }
         let cut = null;
         if (topCut != null) {
-          const capped = assayed.map((r) => ({ v: Math.min(r.value, topCut), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
+          // #5030 — each result is cut before overlapping results are averaged (20 and 2 at a cut of 10 are 6, not 10)
+          const rawOf = (s) => valueIn(s, symbol, unit, elementUnits);
+          const cutValue = (r) => { const of = [r.src].flat(); return of.reduce((t, s) => t + Math.min(rawOf(s), topCut), 0) / of.length; };
+          const capped = assayed.map((r) => ({ v: cutValue(r), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
           const cw = densityAt ? weightedGrade(capped) : null;
           const cLen = assayed.reduce((t, r) => t + r.width, 0);
-          cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: assayed.filter((r) => r.value > topCut).length };
+          cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(sampleKeys(assayed.flatMap((r) => [r.src].flat().filter((s) => rawOf(s) > topCut)))).size };
         }
         composites.push({
           hole_id, from: current.from, to: current.to, length,
@@ -641,7 +649,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
           ...(cut ? { cutGrade: cut.grade, cutN: cut.n } : {}),
           avgGrade: wg?.weighted ? wg.grade : lengthGrade, // #502 — over assayed metres
           ...(wg ? { weighting: wg.weighted ? "density" : "length", avgGradeByLength: lengthGrade, meanDensity: wg.meanRho, noDensityM: wg.noDensityM, noDensityN: wg.noDensityN } : {}),
-          intervals: current.subs.filter((r) => !r.unsampled && r.value != null && r.value >= cutoff && !r.lt).length,
+          intervals: new Set(current.subs.filter((r) => !r.unsampled && r.value != null && r.value >= cutoff && !r.lt).flatMap((r) => sampleKeys(r.src))).size, // #5029 — samples
           // TASKS.csv #332 — metres inside the intercept with no result for this element (unsampled core, or
           // not assayed / a negative no-data code); #502: excluded from the grade, reported here.
           unsampledM: unsampled,
@@ -675,7 +683,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
             const unsampled = gap - pendingWidth;
             if (unsampled > EPS) current.subs.push({ from: current.to + pendingWidth, to: r.from, value: 0, width: unsampled, unsampled: true });
             current.to = r.to;
-            current.subs.push({ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict });
+            current.subs.push({ from: r.from, to: r.to, value: v, width, gt: r.gt, conflict: r.conflict, src: r.src });
             current.gradeLen += pendingGrade + v * width;
             current.assayedLen = newAssayed;
             pending = [];
@@ -687,7 +695,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
           current = startAt(r, v, width);
         }
       } else if (current) {
-        pending.push({ from: r.from, to: r.to, value: v == null ? 0 : v, width, lt: r.lt, gt: r.gt, conflict: r.conflict, unsampled: v == null }); // not assayed for this element: excluded from the grade, reported (#502)
+        pending.push({ from: r.from, to: r.to, value: v == null ? 0 : v, width, lt: r.lt, gt: r.gt, conflict: r.conflict, src: r.src, unsampled: v == null }); // not assayed for this element: excluded from the grade, reported (#502)
         if (r.to - current.to > maxInternalDilution + EPS) flush(); // already past the bridging allowance
       }
     }
@@ -706,14 +714,22 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
 // TASKS.csv #1579 (review #1497, Lawyers) — an exact duplicate row: the same hole, depths and values. The values' JSON is built only for a
 // row that shares its hole and depths with an earlier one: a key of every row's JSON took ~1 s on Lawyers' 83,670 assays (49 elements),
 // and the estimation dialog paid it five times on opening.
+// what two rows over one interval must share to be one row imported twice: the values AND their < / > (#5024: a measured 2 and a "<2"
+// were one row, so which of them came first decided the intercept)
+function resultKey(a) {
+  const v = JSON.stringify(a.values ?? null), q = a.qualifiers;
+  if (!q) return v;
+  const marked = Object.keys(q).filter((k) => q[k]).sort();
+  return marked.length ? `${v}|${marked.map((k) => k + q[k]).join(",")}` : v;
+}
 function duplicateCheck() {
   const seen = new Map(); // "hole|from|to" -> the first row, then the values' JSON of every distinct row there
   return (a) => {
     const k = `${a.hole_id}|${a.from}|${a.to}`;
     const prev = seen.get(k);
     if (prev === undefined) { seen.set(k, a); return false; }
-    const list = Array.isArray(prev) ? prev : [JSON.stringify(prev.values ?? null)];
-    const j = JSON.stringify(a.values ?? null);
+    const list = Array.isArray(prev) ? prev : [resultKey(prev)];
+    const j = resultKey(a);
     if (list.includes(j)) return true;
     list.push(j); seen.set(k, list);
     return false;
@@ -726,8 +742,9 @@ function groupAssayRowsByHole(assays) {
   assays.forEach((a) => {
     if (a.from == null || a.to == null || !(a.to > a.from) || a.hole_id == null) return;
     if (isDuplicate(a)) { stats.duplicatesSkipped++; return; }
-    if (!byHole.has(a.hole_id)) byHole.set(a.hole_id, []);
-    byHole.get(a.hole_id).push(a);
+    const k = a.runKey ?? a.hole_id; // runKey: a separate stretch of a hole, composited apart (#5022, #5026)
+    if (!byHole.has(k)) byHole.set(k, []);
+    byHole.get(k).push(a);
   });
   return { byHole, stats };
 }
@@ -741,6 +758,8 @@ function groupAssayRowsByHole(assays) {
 // "0-3 m @ -3332 g/t" was the result of averaging one in as a number. Import can convert them properly.
 // Segments carry `lt` (every contributing result was '<x') and `gt` (some result was '>x', read at its
 // ceiling) from the #261 qualifiers.
+// the samples a segment's value comes from, by their interval (two results on one interval are one sample)
+const sampleKeys = (src) => (Array.isArray(src) ? src : [src]).map((r) => `${r.from}|${r.to}`);
 function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
   const EPS = 1e-6;
   const sorted = rows.slice().sort((a, b) => a.from - b.from || a.to - b.to);
@@ -759,7 +778,7 @@ function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
       const r = sorted[k];
       if (r.to - r.from <= EPS) continue;
       const v = vals[k], q = v != null ? r.qualifiers?.[symbol] : undefined;
-      out.push({ from: r.from, to: r.to, value: v, lt: v != null && q === "<", gt: q === ">", conflict: false });
+      out.push({ from: r.from, to: r.to, value: v, lt: v != null && q === "<", gt: q === ">", conflict: false, src: r });
     }
     return out;
   }
@@ -783,6 +802,7 @@ function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
       lt: withValue.length > 0 && withValue.every((j) => qual(j) === "<"),
       gt: withValue.some((j) => qual(j) === ">"),
       conflict: withValue.length > 1,
+      src: withValue.map((j) => sorted[j]), // #5029
     });
   }
   if (stats) stats.overlappingRows += overlapping.size;
@@ -901,7 +921,7 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
   const EPS = 1e-6;
   const { byHole } = groupAssayRowsByHole(assays);
   const cache = new Map(); // `${hole}|${symbol}|${unit}` -> segments sorted by depth
-  return (hole_id, from, to, symbol, unit) => {
+  const detail = (hole_id, from, to, symbol, unit) => { // -> { value, covered: the metres of the window with a result } | null
     const rows = byHole.get(hole_id);
     if (!rows) return null;
     const k = `${hole_id}|${symbol}|${unit}`;
@@ -921,9 +941,12 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
       if (parts) parts.push({ v: sg.value, w: overlap, rho: densityAt(hole_id, a0, b0) });
     }
     if (coveredWidth <= EPS) return null;
-    if (parts) { const wg = weightedGrade(parts); if (wg.weighted) return wg.grade; }
-    return weighted / coveredWidth;
+    const wg = parts ? weightedGrade(parts) : null;
+    return { value: wg?.weighted ? wg.grade : weighted / coveredWidth, covered: coveredWidth };
   };
+  const average = (...window) => detail(...window)?.value ?? null;
+  average.detail = detail; // #5032
+  return average;
 }
 
 // ---------- fixed-length downhole compositing ----------
@@ -960,8 +983,8 @@ function intervalDuplicateTracker() {
     const iv = `${a.hole_id}|${a.from}|${a.to}`;
     let prev = seen.get(iv);
     if (prev === undefined) { seen.set(iv, a); return "new"; }
-    if (!(prev instanceof Set)) { prev = new Set([JSON.stringify(prev.values ?? null)]); seen.set(iv, prev); }
-    const v = JSON.stringify(a.values ?? null);
+    if (!(prev instanceof Set)) { prev = new Set([resultKey(prev)]); seen.set(iv, prev); }
+    const v = resultKey(a);
     if (prev.has(v)) return "duplicate";
     prev.add(v);
     return "conflict";
@@ -1187,7 +1210,7 @@ function holeGroups(list) {
   byHole = new Map();
   // duplicateCheck's rule (a row at the same hole, from and to with the same values as an earlier one is dropped), matched per hole on the
   // numeric depths instead of a 'hole|from|to' string per row; the values' JSON only where two rows share their depths
-  const seenByHole = new Map(), json = new Map(), jsonOf = (r) => { let j = json.get(r); if (j === undefined) json.set(r, (j = JSON.stringify(r.values ?? null))); return j; }; // never written on the row
+  const seenByHole = new Map(), json = new Map(), jsonOf = (r) => { let j = json.get(r); if (j === undefined) json.set(r, (j = resultKey(r))); return j; }; // never written on the row
   for (const a of list) {
     if (a.from == null || a.to == null || a.to <= a.from || a.hole_id == null) continue;
     let arr = byHole.get(a.hole_id), seen = seenByHole.get(a.hole_id);
@@ -1195,7 +1218,7 @@ function holeGroups(list) {
     const at = seen.get(a.from);
     if (at === undefined) { seen.set(a.from, [a]); arr.push(a); continue; }
     const same = at.filter((r) => r.to === a.to);
-    if (same.length) { const j = JSON.stringify(a.values ?? null); if (same.some((r) => jsonOf(r) === j)) continue; }
+    if (same.length) { const j = resultKey(a); if (same.some((r) => jsonOf(r) === j)) continue; }
     at.push(a); arr.push(a);
   }
   holeGroupCache.set(list, byHole);

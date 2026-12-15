@@ -84,8 +84,9 @@ export function holeTotalRows(holes, { symbol, dispUnit, weighted = false, extra
     hole_id: h.hole_id, intercepts: h.intercepts, total_length_m_downhole: sig6(h.thicknessM),
     [`grade_x_length_${dispUnit}_m`]: sig6(h.gt),
     [`avg_${symbol}_${dispUnit}`]: h.meanGrade == null ? "" : sig6(h.meanGrade),
-    ...(weighted ? { grade_weighting: "length x density" } : {}),
-    ...Object.fromEntries((extraSymbols || []).map((s) => [`avg_${s}_${extraUnitOf(s)}`, h.extras?.[s] == null ? "" : sig6(extraValueOf(s, h.extras[s]))])),
+    ...(weighted ? { grade_weighting: h.weighting === "density" ? "length x density" : "length (no density here)" } : {}), // #5025 — per hole
+    ...Object.fromEntries((extraSymbols || []).flatMap((s) => [[`avg_${s}_${extraUnitOf(s)}`, h.extras?.[s] == null ? "" : sig6(extraValueOf(s, h.extras[s]))],
+      ...(h.extraM ? [[`${s}_assayed_m`, sig6(h.extraM[s] || 0)]] : [])])), // #5032 — the metres the mean rests on
   }));
 }
 

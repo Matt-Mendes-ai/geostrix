@@ -44,7 +44,7 @@ test("(b) the intercept labels' cut-off is in the key, one line per element", ()
   assert.deepEqual(rows, [["Intercepts", null, { heading: true }], ["Cu ≥ 800 ppm, ≤ 2 m dilution", null, { note: true }]]);
   assert.deepEqual(interceptKeyRows([]), []);
   const sw = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
-  assert.match(sw, /gradeLabelMode === "intercepts" && data\?\.points \? interceptKeyRows\(sectionIntercepts\(data\.points, \{ cutoffs: interceptCutoffs \}\)\) : \[\]/);
+  assert.match(sw, /gradeLabelMode === "intercepts" && data\?\.points \? interceptKeyRows\(sectionIntercepts\(\[\.\.\.data\.points, \.\.\.\(data\.assayBelow \|\| \[\]\)\], \{ cutoffs: interceptCutoffs \}\)\) : \[\]/);
   assert.match(sw, /ribbonOrder\(data\.intervals\)\), \.\.\.cutoffRows\] : \[\]\);/);
 });
 

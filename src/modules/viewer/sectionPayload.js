@@ -7,7 +7,7 @@ import { alphaOnlyFan, sectionPriorFor, apparentDipOn } from "../../lib/sectionS
 import { assayLegendGroups, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
 import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
-import { corridorRuns, mdInRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
+import { corridorRuns, mdInRuns, clipAssayToRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
 import { corridorScatter } from "../../lib/sectionScatter.js"; // TASKS.csv #1807
 import { plannedWidthOf } from "../../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { sectionCustomLegendItems } from "../../lib/customColour.js"; // TASKS.csv #2669
@@ -109,7 +109,7 @@ export function makeSectionPayload(c) {
       if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, legend: voxelLegendGroups([{ ...model, visible: true }])[0] || null }); // #1373 key
     });
 
-    const { intervals, points } = layerPrimitivesFor(holeIds, scope); // #525 — shared with the level plan
+    const { intervals, points, below = [] } = layerPrimitivesFor(holeIds, scope); // #525 — shared with the level plan
 
     const planes = [];
     if (scope.layerKeys != null ? scope.layerKeys.includes("structure") : layerVisible.structure) {
@@ -142,10 +142,12 @@ export function makeSectionPayload(c) {
       const kept = intervals.flatMap((iv) => clip(iv.hole_id, iv.from, iv.to).map(([f, t]) => ({ ...iv, from: f, to: t })));
       intervals.length = 0; intervals.push(...kept);
       const keptPts = points.flatMap((pt) => {
-        if (pt.assay) { const c = clip(pt.hole_id, pt.assay.from, pt.assay.to); return c.length ? [{ ...pt, md: (c[0][0] + c[c.length - 1][1]) / 2, assay: { ...pt.assay, from: c[0][0], to: c[c.length - 1][1] } }] : []; }
+        if (pt.assay) return clipAssayToRuns(pt, runsOf.get(pt.hole_id));
         return mdInRuns(pt.md, runsOf.get(pt.hole_id)) ? [pt] : [];
       });
       points.length = 0; points.push(...keptPts);
+      const keptBelow = below.flatMap((pt) => clipAssayToRuns(pt, runsOf.get(pt.hole_id)));
+      below.length = 0; below.push(...keptBelow);
       const keptPlanes = planes.filter((pl) => mdInRuns(pl.depth, runsOf.get(pl.hole_id)));
       planes.length = 0; planes.push(...keptPlanes);
     }
@@ -274,7 +276,7 @@ export function makeSectionPayload(c) {
     if (modelBackdrop) modelBackdrop.legend.forEach((it) => legendItems.push(it));
     const assayLegend = barSets.assayLanes ? [] /* #4002 — bars in the elements' hues: their scale is keyed instead */ : assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits }); // #3236 // #1475 — the section window keys the grades it draws
     const scatter = corridorScatter({ geophysPts: layerVisible.geophys_pts ? layers.geophys_pts : null, geophysStyle: { stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, surveys: geophysSurveys /* #1587 */ }, samples: layerVisible.surface_samples ? placedSurfaceSamples : null }, a, b, corridor); // #1807
-    return { azimuth, holes, intervals, points, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    return { azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }

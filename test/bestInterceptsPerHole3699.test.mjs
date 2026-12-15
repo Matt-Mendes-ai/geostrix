@@ -19,7 +19,7 @@ test("#3699 the per-hole table as rows: the screen's columns, in the unit shown,
   assert.deepEqual(Object.keys(rows[0]), ["hole_id", "intercepts", "total_length_m_downhole", "grade_x_length_pct_m", "avg_Zn_pct", "avg_Ag_ppm"]);
   assert.deepEqual(rows[0], { hole_id: "NB-1", intercepts: 2, total_length_m_downhole: 10, grade_x_length_pct_m: 32, avg_Zn_pct: 3.2, avg_Ag_ppm: 28 }); // 2x4 + 4x6 = 32 % m over 10 m; Ag 10 x 4 + 40 x 6 over 10
   assert.equal(rows[1].avg_Ag_ppm, ""); // no value for the element: blank, not 0
-  const w = holeTotalRows(holes, { symbol: "Zn", dispUnit: "pct", weighted: true });
+  const w = holeTotalRows(holeTotals(results.map((r) => ({ ...r, weighting: "density", meanDensity: 3 }))), { symbol: "Zn", dispUnit: "pct", weighted: true }); // #5025 — named per hole, from its intercepts
   assert.equal(w[0].grade_weighting, "length x density");
   assert.ok(!("avg_Ag_ppm" in w[0]));
   assert.deepEqual(holeTotalRows(null, { symbol: "Zn", dispUnit: "pct" }), []);

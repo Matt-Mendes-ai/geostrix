@@ -263,7 +263,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const surveyKeys = (data?.scatterCounts?.legends || []).map((g) => ({ id: g.key, name: g.label, legend: g }));
   const mapIds = useMemo(() => chosenMapIds(labels, data?.maps), [labels, data?.maps]); // TASKS.csv #4041 — the map layers this section shows
   const ovModel = useMemo(() => overviewWithMaps(data?.overview, data?.maps, mapIds), [data?.overview, data?.maps, mapIds]);
-  const cutoffRows = useMemo(() => (gradeLabelMode === "intercepts" && data?.points ? interceptKeyRows(sectionIntercepts(data.points, { cutoffs: interceptCutoffs })) : []), [gradeLabelMode, interceptCutoffs, data?.points]); // TASKS.csv #4303 — the labels' cut-off in the key
+  const cutoffRows = useMemo(() => (gradeLabelMode === "intercepts" && data?.points ? interceptKeyRows(sectionIntercepts([...data.points, ...(data.assayBelow || [])], { cutoffs: interceptCutoffs })) : []), [gradeLabelMode, interceptCutoffs, data?.points, data?.assayBelow]); // TASKS.csv #4303 — the labels' cut-off in the key
   const keyRows = (withModels) => (data ? [...groupSectionLegend([...sectionAssayLegend(data.points, data.assayLegend), ...shownLegendItems, ...(data.barKeyRows || []) /* #4002 — the bars' scale */, ...mapKeyRows(data.maps, chosenMapIds(labels, data.maps)) /* #4041 */, ...sectionMineralLegend(data.intervals, data.points, LAYER_META.mnlgy.label), ...sectionModelLegend(data.surfaceTraces, withModels ? [...(data.voxelSlices || []), ...surveyKeys] : [], tr("Model surfaces"))], ribbonOrder(data.intervals)), ...cutoffRows] : []);
   const [showKey, setShowKey] = useState(() => { try { return localStorage.getItem("geostrix.sectionKey") !== "0"; } catch { return true; } });
   const toggleKey = () => setShowKey((v) => { try { localStorage.setItem("geostrix.sectionKey", v ? "0" : "1"); } catch { /* private mode */ } return !v; });
@@ -699,7 +699,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
               <option value="samples">{tr("Highest samples")}</option>
               <option value="intercepts">{tr("Best intercepts (m @ grade)")}</option>
             </select>
-            {gradeLabelMode === "intercepts" && [...new Set((data?.points || []).filter((r) => r.assay && !r.assay.pxrf).map((r) => r.assay.sym))].map((sym) => <NumberInput key={sym} allowEmpty min={0} value={interceptCutoffs[sym] === "" ? null : interceptCutoffs[sym] ?? null} placeholder={tr("{sym} cut-off (P90)", { sym })} onChange={(v) => setInterceptCutoffs((c) => ({ ...c, [sym]: v == null ? "" : String(v) }))} style={{ width: 92, fontSize: "var(--font-size-sm)" }} aria-label={tr("{sym} cut-off", { sym })} />)}
+            {gradeLabelMode === "intercepts" && [...new Set([...(data?.points || []), ...(data?.assayBelow || [])].filter((r) => r.assay && !r.assay.pxrf).map((r) => r.assay.sym))].map((sym) => <NumberInput key={sym} allowEmpty min={0} value={interceptCutoffs[sym] === "" ? null : interceptCutoffs[sym] ?? null} placeholder={tr("{sym} cut-off (P90)", { sym })} onChange={(v) => setInterceptCutoffs((c) => ({ ...c, [sym]: v == null ? "" : String(v) }))} style={{ width: 92, fontSize: "var(--font-size-sm)" }} aria-label={tr("{sym} cut-off", { sym })} />)}
           </label>}{/* TASKS.csv #3860 */}
           <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Width of the drillhole interval ribbons on the section, in pixels")}>
             {tr("Hole width")}
@@ -862,7 +862,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   useEffect(() => { onWindow?.(winRef.current); });
   const autoVERef = useRef(null); // #2363 — this section's opening VE, told to the toolbar once (it keeps it from then on)
   useEffect(() => { if (autoVERef.current != null && vExagIn == null) onAutoVE?.(autoVERef.current); });
-  const { holes = [], section, intervals = [], points = [], planes = [], elevationProfile = null, voxelSlices = [], surfaceTraces = [], plannedHoles = [], title = "", sectionImages = [], scatter = [], rlOffset = 0, mineralBars = null } = data; // scatter: #1807; rlOffset: #2809; mineralBars: #4002
+  const { holes = [], section, intervals = [], points = [], planes = [], elevationProfile = null, voxelSlices = [], surfaceTraces = [], plannedHoles = [], title = "", sectionImages = [], scatter = [], rlOffset = 0, assayBelow = [], mineralBars = null } = data; // scatter: #1807; rlOffset: #2809; mineralBars: #4002
   const groundLabel = data.groundSource ? tr("Ground surface ({source})", { source: data.groundSource }) : tr("Ground surface"); // TASKS.csv #3949 — the terrain's own source, not always SRTM
   const show = labelShow(labels, (data.holes || []).length); // TASKS.csv #3968 — the kinds of label this section draws (its Labels menu)
   const rlOff = Number.isFinite(rlOffset) ? rlOffset : 0; // TASKS.csv #2809 — the mine grid's RL datum: grid RL = elevation + this; 0: the axis is elevation
@@ -982,7 +982,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   const assayMax = {};
   points.forEach((r) => { if (r.assay && Number.isFinite(r.assay.value)) assayMax[r.assay.sym] = Math.max(assayMax[r.assay.sym] || 0, r.assay.value); });
   // label the 8 highest values per element in this section, not every sample (unreadable at section scale); #3860 — or its 8 best intercepts
-  const intercepts = gradeLabels?.mode === "intercepts" ? sectionIntercepts(points, { cutoffs: gradeLabels.cutoffs || {} }) : [];
+  const intercepts = gradeLabels?.mode === "intercepts" ? sectionIntercepts([...points, ...assayBelow], { cutoffs: gradeLabels.cutoffs || {} }) : [];
   const labelledAssays = new Set();
   if (gradeLabels?.mode !== "intercepts") Object.keys(assayMax).forEach((sym) => points.filter((r) => r.assay?.sym === sym).sort((x, y) => y.assay.value - x.assay.value).slice(0, 8).forEach((r) => labelledAssays.add(r)));
 

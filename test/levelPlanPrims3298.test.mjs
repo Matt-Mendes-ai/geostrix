@@ -15,7 +15,7 @@ test("the cache: every input the primitives read, the holes as a set, the scope;
   const body = v.slice(v.indexOf("const buildLayerPrimitives = (holeIds, scope) => {"), v.indexOf("// TASKS.csv #759 — the last model's units on this section"));
   for (const k of ["layers", "layerVisible", "isRowVisible", "numericLayerColor", "effectiveColor", "effectiveLabel", "assayVisible", "assayDisplayElements", "assayStyle", "assays", "assayElements", "assayRowShown", "customLayers", "customVisible", "layerStyles"]) assert.ok(new RegExp(`\\b${k}\\b`).test(body), `${k} is read`);
   assert.match(v, /c\.holes\.size === holeIds\.size && c\.deps\.every\(\(d, i\) => d === deps\[i\]\) && \[\.\.\.holeIds\]\.every\(\(h\) => c\.holes\.has\(h\)\)/);
-  assert.match(v, /return \{ intervals: \[\.\.\.hit\.out\.intervals\], points: \[\.\.\.hit\.out\.points\] \};/, "a section empties and refills its arrays: never the cached ones");
+  assert.match(v, /return \{ intervals: \[\.\.\.hit\.out\.intervals\], points: \[\.\.\.hit\.out\.points\], below: \[\.\.\.hit\.out\.below\] \};/, "a section empties and refills its arrays: never the cached ones");
   assert.match(v, /\.slice\(0, 4\);/);
 });
 

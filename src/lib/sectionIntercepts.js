@@ -1,7 +1,7 @@
 // TASKS.csv #3860 (Scottie Gold review) — a section of vein gold on a sheet: its grade bars were a hair wide (each bar's length was its share of the
 // section's highest value, so with one 150 g/t sample every other bar was a pixel long), and it labelled single samples ('150 g/t Au') where Best
 // intercepts gives '3.70 m @ 12.34 g/t Au' for the same place. Pure functions; the drawing is components/SectionWindow.jsx.
-import { computeBestIntercepts } from "./geochem.js";
+import { computeBestIntercepts, interceptGradeLength, interceptSampledM } from "./geochem.js";
 import { p90Cutoff } from "./drillPlan.js";
 import { gradeUnitLabel } from "./geochemColumns.js";
 import { fmtSig3 } from "./numberFormat.js";
@@ -32,7 +32,7 @@ export function sectionIntercepts(points, { cutoffs = {}, dilution = 2, minLengt
     const a = r?.assay;
     if (!a || a.pxrf || !Number.isFinite(a.value) || !(a.to > a.from)) continue;
     if (!bySym.has(a.sym)) bySym.set(a.sym, { u: a.u || "ppm", rows: [] });
-    bySym.get(a.sym).rows.push({ hole_id: r.hole_id, from: a.from, to: a.to, values: { [a.sym]: a.value } });
+    bySym.get(a.sym).rows.push({ hole_id: r.hole_id, from: a.from, to: a.to, values: { [a.sym]: a.value }, ...(a.run != null ? { runKey: `${r.hole_id}\u0000${a.run}` } : {}) /* #5022 */, ...(a.q ? { qualifiers: { [a.sym]: a.q } } : {}) }); // #5021
   }
   const out = [];
   for (const [sym, { u, rows }] of bySym) {
@@ -41,9 +41,9 @@ export function sectionIntercepts(points, { cutoffs = {}, dilution = 2, minLengt
     if (cutoff == null) continue;
     const comps = computeBestIntercepts(rows, sym, u, { [sym]: u }, { cutoff, maxInternalDilution: dilution, minLength });
     const unit = gradeUnitLabel(sym, u);
-    comps.map((c) => ({ hole_id: c.hole_id, sym, from: Number(c.from), to: Number(c.to), length: Number(c.length), grade: Number(c.avgGrade), cutoff, unit, dilution /* unit, dilution: #4303, for the key */ }))
+    comps.map((c) => ({ hole_id: c.hole_id, sym, from: Number(c.from), to: Number(c.to), length: Number(c.length), sampledM: interceptSampledM(c), grade: Number(c.avgGrade), gt: interceptGradeLength(c) /* #5019 — over the sampled metres */, overRange: c.overRange, cutoff, unit, dilution /* unit, dilution: #4303, for the key */ }))
       .filter((c) => Number.isFinite(c.length) && Number.isFinite(c.grade))
-      .map((c) => ({ ...c, gt: c.length * c.grade, text: `${c.length.toFixed(2)} m @ ${fmtSig3(c.grade)} ${unit} ${sym}` }))
+      .map((c) => ({ ...c, text: `${c.sampledM < c.length - 0.05 ? tr("{len} ({s} sampled)", { len: `${c.length.toFixed(2)} m`, s: c.sampledM.toFixed(2) }) : `${c.length.toFixed(2)} m`} @ ${c.overRange ? "≥" : ""}${fmtSig3(c.grade)} ${unit} ${sym}` }))
       .sort((p, q) => q.gt - p.gt).slice(0, top).forEach((c) => out.push(c));
   }
   return out;

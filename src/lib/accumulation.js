@@ -3,7 +3,7 @@
 // rules (lib/geochem.js computeBestIntercepts: cut-off, minimum length, internal dilution), its top and base RL; then a 2D estimate of GT
 // and thickness on a plan grid (inverse distance), a contour at a GT cut-off the user types, and area x GT x density = metal. Lighter than
 // a block model, so it suits modest hardware. Pure: no DOM.
-import { interceptSampledM, interceptGradeLength, unitBasis } from "./geochem.js";
+import { interceptSampledM, interceptGradeLength, unitBasis, LOI } from "./geochem.js";
 import { CALC_PRESETS } from "./calcElement.js";
 import { metalOf } from "./gradeTonnage.js";
 
@@ -11,12 +11,26 @@ import { metalOf } from "./gradeTonnage.js";
 // -> [{ hole_id, thicknessM, sampledM, gt, meanGrade, intercepts, from, to, x, y, z, dir, topRL, baseRL }], best GT first. z: the intercepts'
 // mid-point elevation (length-weighted, with x and y: the pierce point of a long section, #3089); dir: the hole's unit direction from the
 // first intercept's top to the last one's base (null when they share a place), for a true thickness across a plane
-export function holeTotals(intercepts, positionAt = null) {
-  const by = new Map();
+// TASKS.csv #5025 — each intercept's density in a hole mean of density-weighted grades: its own, or the hole's mean where it has none; 1 (by
+// length) on a hole with no density at all. -> (row) => { rho, known }
+function interceptDensities(intercepts) {
+  const by = new Map(), own = (r) => (r.weighting === "density" && r.meanDensity > 0 ? r.meanDensity : null);
   for (const r of intercepts || []) {
-    const h = by.get(r.hole_id) || { hole_id: r.hole_id, thicknessM: 0, sampledM: 0, gt: 0, intercepts: 0, from: Infinity, to: -Infinity, sx: 0, sy: 0, sz: 0, sw: 0 };
+    const rho = own(r), s = interceptSampledM(r);
+    if (rho == null || !(s > 0)) continue;
+    const h = by.get(r.hole_id) || by.set(r.hole_id, { m: 0, mass: 0 }).get(r.hole_id);
+    h.m += s; h.mass += s * rho;
+  }
+  return (r) => { const h = by.get(r.hole_id); return { rho: own(r) ?? (h ? h.mass / h.m : 1), known: !!h }; };
+}
+
+export function holeTotals(intercepts, positionAt = null) {
+  const by = new Map(), densityOf = interceptDensities(intercepts);
+  for (const r of intercepts || []) {
+    const h = by.get(r.hole_id) || { hole_id: r.hole_id, thicknessM: 0, sampledM: 0, gt: 0, intercepts: 0, from: Infinity, to: -Infinity, sx: 0, sy: 0, sz: 0, sw: 0, gm: 0, mass: 0, byDensity: false };
     const len = Number(r.length) || 0, s = interceptSampledM(r);
     h.thicknessM += len; h.sampledM += s; h.gt += interceptGradeLength(r); h.intercepts++;
+    const d = densityOf(r); h.gm += interceptGradeLength(r) * d.rho; h.mass += s * d.rho; if (d.known) h.byDensity = true; // #5025
     h.from = Math.min(h.from, r.from); h.to = Math.max(h.to, r.to);
     const p = positionAt ? positionAt(r.hole_id, (r.from + r.to) / 2) : null;
     if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { h.sx += p.x * len; h.sy += p.y * len; h.sz += (Number.isFinite(p.z) ? p.z : 0) * len; h.sw += len; }
@@ -26,7 +40,7 @@ export function holeTotals(intercepts, positionAt = null) {
   for (const h of by.values()) {
     const top = positionAt ? positionAt(h.hole_id, h.from) : null, base = positionAt ? positionAt(h.hole_id, h.to) : null;
     const d = top && base ? [base.x - top.x, base.y - top.y, base.z - top.z] : null, dl = d ? Math.hypot(...d) : 0;
-    out.push({ hole_id: h.hole_id, thicknessM: h.thicknessM, sampledM: h.sampledM, gt: h.gt, meanGrade: h.sampledM > 0 ? h.gt / h.sampledM : null, intercepts: h.intercepts,
+    out.push({ hole_id: h.hole_id, thicknessM: h.thicknessM, sampledM: h.sampledM, gt: h.gt, meanGrade: h.mass > 0 ? h.gm / h.mass : null, weighting: h.byDensity ? "density" : "length", intercepts: h.intercepts,
       from: h.from, to: h.to, x: h.sw > 0 ? h.sx / h.sw : null, y: h.sw > 0 ? h.sy / h.sw : null, z: h.sw > 0 ? h.sz / h.sw : null, dir: dl > 1e-9 ? { x: d[0] / dl, y: d[1] / dl, z: d[2] / dl } : null, // #3089
       topRL: top ? top.z : null, baseRL: base ? base.z : null });
   }
@@ -40,7 +54,9 @@ export function holeTotalsDisplay(totals, toDisplay = (v) => v) {
   return (totals || []).map((h) => ({ ...h, gt: toDisplay(h.gt), meanGrade: h.meanGrade == null ? null : toDisplay(h.meanGrade) }));
 }
 
-// assays restricted to the metres inside one logged unit: rows clipped to the unit's intervals of their hole (the grade is the row's)
+// assays restricted to the metres inside one logged unit: rows clipped to the unit's intervals of their hole (the grade is the row's). Touching
+// records of the unit are one stretch; on a hole with more than one, each row carries its stretch (runKey), so the rock between them is neither
+// internal dilution nor length (TASKS.csv #5026)
 // unitRows: [{ hole_id, from, to, value }] of a layer; code: the unit
 export function clipAssaysToUnit(assays, unitRows, code) {
   const by = new Map();
@@ -49,12 +65,17 @@ export function clipAssaysToUnit(assays, unitRows, code) {
     const f = Number(r.from), t = Number(r.to);
     if (t > f) (by.get(r.hole_id) || by.set(r.hole_id, []).get(r.hole_id)).push([f, t]);
   }
+  for (const [hole, iv] of by) {
+    const runs = [];
+    for (const [f, t] of iv.sort((x, y) => x[0] - y[0])) { const last = runs[runs.length - 1]; if (last && f <= last[1] + 1e-6) last[1] = Math.max(last[1], t); else runs.push([f, t]); }
+    by.set(hole, runs);
+  }
   const out = [];
   for (const a of assays || []) {
-    const iv = by.get(a.hole_id);
-    if (!iv) continue;
+    const runs = by.get(a.hole_id);
+    if (!runs) continue;
     const f = Number(a.from), t = Number(a.to);
-    for (const [u0, u1] of iv) { const x0 = Math.max(f, u0), x1 = Math.min(t, u1); if (x1 > x0 + 1e-9) out.push({ ...a, from: x0, to: x1 }); }
+    runs.forEach(([u0, u1], k) => { const x0 = Math.max(f, u0), x1 = Math.min(t, u1); if (x1 > x0 + 1e-9) out.push({ ...a, from: x0, to: x1, ...(runs.length > 1 ? { runKey: `${a.hole_id}\u0000${k}` } : {}) }); });
   }
   return out;
 }
@@ -93,17 +114,17 @@ export function planGrid(points, { cell, radius, pad = 0, power = 2, maxNodes = 
   let n = 0;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * c, y = y0 + j * c, bi = Math.floor((x - x0) / b), bj = Math.floor((y - y0) / b);
-    let sw = 0, sg = 0, st = 0, exact = null;
+    let sw = 0, sg = 0, st = 0, exactN = 0, exactG = 0, exactT = 0; // #5028 — holes at the node: their mean, not the last one read
     for (let a = -1; a <= 1; a++) for (let d = -1; d <= 1; d++) {
       const l = buckets.get(key(bi + a, bj + d)); if (!l) continue;
       for (const p of l) {
         const r = Math.hypot(p.x - x, p.y - y);
         if (r > radius) continue;
-        if (r < 1e-6) { exact = p; continue; }
+        if (r < 1e-6) { exactN++; exactG += p.gt; exactT += p.thicknessM || 0; continue; }
         const w = 1 / r ** power; sw += w; sg += w * p.gt; st += w * (p.thicknessM || 0);
       }
     }
-    if (exact) { gt[i + nx * j] = exact.gt; th[i + nx * j] = exact.thicknessM || 0; n++; }
+    if (exactN) { gt[i + nx * j] = exactG / exactN; th[i + nx * j] = exactT / exactN; n++; }
     else if (sw > 0) { gt[i + nx * j] = sg / sw; th[i + nx * j] = st / sw; n++; }
   }
   return { nx, ny, x0, y0, cell: c, cellAsked: cell, gt, thickness: th, estimated: n, radius };
@@ -162,17 +183,35 @@ export function gtUnitLabel(gradeLabel, oxide = null) {
 }
 
 // TASKS.csv #3566 (Fireweed / Macpass rehearsal) — 'Total per hole' left out the 'Also show' elements that were ticked. Each element's mean over a hole's intercepts,
-// weighted by the intercepts' downhole lengths (an intercept's value is already its own length-weighted mean over its window); an intercept with no value for the element
-// is left out of that element's mean. -> Map(hole_id -> { symbol: mean | null })
-export function holeExtraMeans(intercepts, symbols) {
+// weighted by the metres of each intercept assayed for it (extraM; its length where none is given), times its density (#5025); an intercept with no value for the
+// element is left out. TASKS.csv #5032: weighted by the whole length, one assayed metre of a 10 m intercept counted ten times. -> Map(hole_id -> { symbol: mean | null })
+const assayedMetres = (r, s) => { const v = r.extras?.[s]; return v != null && Number.isFinite(Number(v)) ? Math.max(0, Number(r.extraM?.[s] ?? r.length) || 0) : 0; };
+const perHoleElement = (intercepts, symbols, add, result) => {
   const acc = new Map();
   for (const r of intercepts || []) {
     let h = acc.get(r.hole_id);
-    if (!h) acc.set(r.hole_id, (h = Object.fromEntries((symbols || []).map((s) => [s, { n: 0, w: 0 }]))));
-    const w = Number(r.length) || 0;
-    for (const s of symbols || []) { const v = r.extras?.[s]; if (v != null && Number.isFinite(Number(v)) && w > 0) { h[s].n += Number(v) * w; h[s].w += w; } }
+    if (!h) acc.set(r.hole_id, (h = Object.fromEntries((symbols || []).map((s) => [s, { n: 0, w: 0, m: 0 }]))));
+    for (const s of symbols || []) { const m = assayedMetres(r, s); if (m > 0) add(h[s], r, s, m); }
   }
+  return new Map([...acc].map(([id, h]) => [id, Object.fromEntries(Object.entries(h).map(([s, a]) => [s, result(a)]))]));
+};
+export function holeExtraMeans(intercepts, symbols) {
+  const densityOf = interceptDensities(intercepts);
+  return perHoleElement(intercepts, symbols, (a, r, s, m) => { const w = m * densityOf(r).rho; a.n += Number(r.extras[s]) * w; a.w += w; }, (a) => (a.w > 0 ? a.n / a.w : null));
+}
+// the metres each of those means rests on -> Map(hole_id -> { symbol: metres })
+export const holeExtraCoverage = (intercepts, symbols) => perHoleElement(intercepts, symbols, (a, r, s, m) => { a.m += m; }, (a) => a.m);
+
+// the holes drilled and assayed for the element with no intercept (hit: the holes with one), each with the middle of its first and last assayed
+// sample -> Map(hole_id -> [mdFirst, mdLast]); they are the plan estimate's zeros. #5027 — a negative number is a lab code (as in the intercepts,
+// except LOI), not a result: a hole with only -999 is unknown, not barren
+export function zeroControlHoles(assays, symbol, hit) {
   const out = new Map();
-  acc.forEach((h, id) => out.set(id, Object.fromEntries(Object.entries(h).map(([s, a]) => [s, a.w > 0 ? a.n / a.w : null]))));
+  for (const a of assays || []) {
+    const v = a.values?.[symbol];
+    if (hit.has(a.hole_id) || !Number.isFinite(v) || (v < 0 && symbol !== LOI)) continue;
+    const m = (Number(a.from) + Number(a.to)) / 2, cur = out.get(a.hole_id);
+    if (!cur) out.set(a.hole_id, [m, m]); else { cur[0] = Math.min(cur[0], m); cur[1] = Math.max(cur[1], m); }
+  }
   return out;
 }
