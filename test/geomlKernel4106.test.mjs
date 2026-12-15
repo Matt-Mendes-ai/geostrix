@@ -22,7 +22,9 @@ test("#4106 the grade model is built with the exponential covariance unless a re
 });
 
 test("#4106 the add-on says it has the change, and the app records the kernel with the model", () => {
-  assert.match(server, /ADDON_VERSION = "0\.1\.7"/);
+  // the kernel arrived in 0.1.7; any later add-on keeps it
+  const [, ma, mi, pa] = server.match(/ADDON_VERSION = "(\d+)\.(\d+)\.(\d+)"/).map(Number);
+  assert.ok(ma > 0 || mi > 1 || (mi === 1 && pa >= 7), "add-on version at least 0.1.7");
   assert.match(server, /"grade_kernel"/);
   const panel = read("../src/components/PredictivePanel.jsx");
   assert.match(panel, /kernel: res\.kernel \|\| "gaussian"/);
