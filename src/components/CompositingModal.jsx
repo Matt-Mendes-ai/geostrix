@@ -9,7 +9,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the 
 import { customDomainOptions, isCategoricalLayer, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #1678; #1515; attributes: #2504
 import { displayUnitOf, toDisplay, fromDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3475
 import { countDuplicateAssayIntervals, capAudit, capAuditText, gradeUnitLabel } from "../lib/geochem.js"; // gradeUnitLabel: #1680
-import { compositeSet, compositeLayerRows, compositeSetCsvRows } from "../lib/compositeSet.js"; // TASKS.csv #3567 — every element in one run
+import { compositeSet, compositeLayerRows, compositeSetCsvRows, weightingStampLine } from "../lib/compositeSet.js"; // TASKS.csv #3567 — every element in one run
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
 import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { spreadFormat } from "../lib/interceptTable.js"; // TASKS.csv #3579 — one number of decimals per column
@@ -138,7 +138,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     const rows = compositeLayerRows(results, syms);
     if (!rows.length) { setKept(tr("No composite has a {symbol} grade: no layer was made.", { symbol })); return; }
     const name = `Composites ${length} m: ${syms.join(" ")}`;
-    const notes = `Composites of ${syms.join(", ")} at ${length} m, min coverage ${Math.round(minCoverage * 100)} %, grades ${weightedOn ? "weighted by length x density" : "length-weighted"}${capStored == null ? "" : `, ${symbol} capped at ${capStored} ${unit}`}${domainKey ? `, breaking at ${domainMeta.label}` : ""}; short end piece: ${shortEnd === "merge" ? `added above when under ${minEnd} m` : shortEnd === "drop" ? `dropped when under ${minEnd} m` : "kept"}. Value is ${symbol} (${unit}); each element is a field in its own stored unit, with coverage_<element> in %.`;
+    const notes = `Composites of ${syms.join(", ")} at ${length} m, min coverage ${Math.round(minCoverage * 100)} %, grades ${weightedOn ? "weighted by length x density" : "length-weighted"}${capStored == null ? "" : `, ${symbol} capped at ${capStored} ${unit}`}${domainKey ? `, breaking at ${domainMeta.label}` : ""}; short end piece: ${shortEnd === "merge" ? `added above when under ${minEnd} m` : shortEnd === "drop" ? `dropped when under ${minEnd} m` : "kept"}. Value is ${symbol} (${unit}); each element is a field in its own stored unit, with coverage_<element> in %.${syms.length > 1 && weightingStampLine(results, syms) ? ` Weighting by element: ${weightingStampLine(results, syms)}.` : ""}`; // #5151
     // TASKS.csv #3700 (5) — each field's unit and which field the value repeats: Grade statistics and X-Y list one entry a field, with its unit (they listed the value
     // and, beside it, the same element as a field 'as logged', its statistics headed 'ZN (AS LOGGED)')
     const fieldUnits = { ...Object.fromEntries(syms.map((s) => [s, elementUnits[s] || "ppm"])), ...Object.fromEntries(syms.map((s) => [`coverage_${s}`, "%"])), density: "t/m³" };
@@ -159,6 +159,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
       ...(shownUnit !== unit ? [`Display unit: ${symbol} is shown in ${shownUnit} on screen; every value in this file is in ${unit} (as stored)`] : []), // #3475
       ...(capStored == null ? [] : [`Capping audit: ${capAuditText(capAudit(compAssays, symbol, unit, elementUnits, capStored), unit)}`]), // #533
       `Grades: ${weightedOn ? "weighted by length x density (the project's Specific gravity layer; a sample with no density takes the mean of the others in the composite)" : "length-weighted over the assayed metres"}${syms.length > 1 ? ` | elements composited together on the same windows: ${syms.join(", ")} (a window an element did not keep, for coverage, is blank in its columns)` : ""}`, // #3562; #3567
+      ...(syms.length > 1 && weightingStampLine(results, syms) ? [`Weighting by element: ${weightingStampLine(results, syms)}`] : []), // #5151 — each element's own, the primary's is the row's grade_weighting
       `Short piece at a hole's or domain's end: ${shortEnd === "merge" ? `added to the composite above when under ${minEnd} m` : shortEnd === "drop" ? `dropped when under ${minEnd} m` : "kept at any length"}`, // #3575
       `Windows that held some sample, left out for being under ${Math.round(minCoverage * 100)} % covered (${symbol}): ${cs.perElement?.[symbol]?.underCovered ?? 0}`, // #3575
       `Domain boundaries honoured: ${domainKey ? domainMeta.label : "no"}`,

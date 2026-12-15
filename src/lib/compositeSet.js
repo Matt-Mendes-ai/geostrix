@@ -51,13 +51,30 @@ export function compositeLayerRows(set, symbols) {
   return out;
 }
 
+// TASKS.csv #5151 — with density weighting asked for, how each element's composites were weighted ('Au: length (no density where it was sampled); Cu: length x density'): the grades of
+// elements sampled apart can be weighted differently in one window. null when no density was asked for (every window then reads by length).
+export function weightingStampLine(set, symbols) {
+  const parts = [];
+  let asked = false;
+  for (const s of symbols) {
+    let dens = 0, len = 0;
+    for (const r of set) { const w = r.values[s]?.weighting; if (w === "density") { dens++; asked = true; } else if (w === "length") { len++; asked = true; } }
+    parts.push(!dens && !len ? null : !len ? `${s}: length x density` : !dens ? `${s}: length (no density where it was sampled)` : `${s}: length x density in ${dens} of ${dens + len} composites, length in the rest (no density there)`);
+  }
+  return asked ? parts.filter(Boolean).join("; ") : null;
+}
+
 // the CSV rows of the set: the primary's columns as the single-element export has them, then each other element and its coverage, the density and the weighting
 export function compositeSetCsvRows(set, symbols, elementUnits, { base, sig6 }) {
   return set.map((r, i) => {
     const row = { ...base[i] };
     symbols.forEach((s, k) => {
       const v = r.values[s];
-      if (k > 0) { row[`avg_${s}_${elementUnits[s] || "ppm"}`] = v ? sig6(v.grade) : ""; row[`coverage_${s}_pct`] = v ? (v.coverage * 100).toFixed(0) : ""; }
+      if (k > 0) {
+        row[`avg_${s}_${elementUnits[s] || "ppm"}`] = v ? sig6(v.grade) : ""; row[`coverage_${s}_pct`] = v ? (v.coverage * 100).toFixed(0) : "";
+        // TASKS.csv #5151 — each other element's own weighting: grade_weighting is the primary's, and a window with no density under an element's samples falls back to length for that element alone
+        row[`weighting_${s}`] = !v ? "" : v.weighting === "density" ? "length x density" : v.weighting === "length" ? "length (no density here)" : "length";
+      }
     });
     row.density_t_m3 = r.density == null ? "" : sig6(r.density);
     row.grade_weighting = r.weighting === "density" ? "length x density" : "length";
