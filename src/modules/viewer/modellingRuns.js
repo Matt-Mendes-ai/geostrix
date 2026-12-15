@@ -629,7 +629,7 @@ export function createModellingRuns(ctx, mcRef) {
       return notice("Layer-cake: each package's first top gridded through its picks ({nx} x {ny} nodes of {cell} m), each lower top the one above minus the unit's thickness. Median thickness: {th}.{cut}", { nx: g.nx, ny: g.ny, cell: Math.round(g.cell * 10) / 10, th: th || "—", cut: (cut ? tr(" Held under the top above (an unconformity cutting the units under it, or picks above it): {list}.", { list: cut }) : "") + blocks + leftOut });
     };
     const byName = Object.fromEntries((res.surfaces || []).map((s) => [s.name, s]));
-    const newMeshes = [];
+    const newMeshes = [], addedLabels = []; // addedLabels: #5157 — the notice names what it counts
     const missing = [];
     const unwarpScl = anisotropy.enabled ? invScales(anisoScl) : null;
     const unwarpVerts = (verts) => (anisotropy.enabled
@@ -738,7 +738,7 @@ export function createModellingRuns(ctx, mcRef) {
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${Date.now()}_${spec.meshName}`;
       implicitMeshesRef.current[id] = mesh;
-      newMeshes.push(mesh);
+      newMeshes.push(mesh); addedLabels.push(spec.label);
       // TASKS.csv #3119 — the mesh's positions and its query (lib/meshQuery.js), built once for the fold check and the order check below
       // (each built its own: 12 builds after a six-unit stack)
       let meshQ = null;
@@ -1017,7 +1017,7 @@ export function createModellingRuns(ctx, mcRef) {
       // TASKS.csv #1337 — which holes a code's contacts come from, so a hole nobody meant to include is seen. Here, not where the
       // points are gathered: only the last few notices are on screen once a run ends.
       specs.filter((s) => s.contactHoles?.length).forEach((s) => setNotices((p) => [...p, notice("{unitName}: contacts come from these holes: {list}.", { unitName: s.meshName, list: [...s.contactHoles.slice(0, 30).map(([h, n]) => `${h} (${n})`), ...(s.contactHoles.length > 30 ? [tr("+{n} more", { n: s.contactHoles.length - 30 })] : [])].join(", ") })]));
-      setNotices((p) => [...p, notice(newMeshes.length > 1 ? "Added {newMeshes} surfaces: {v2}.{rangeNote}" : "Added {newMeshes} surface: {v2}.{rangeNote}", { newMeshes: newMeshes.length, v2: specs.filter((s) => byName[s.meshName]?.vertices?.length).map((s) => `"${s.label}"`).join(", "), rangeNote })]);
+      setNotices((p) => [...p, notice(newMeshes.length > 1 ? "Added {newMeshes} surfaces: {v2}.{rangeNote}" : "Added {newMeshes} surface: {v2}.{rangeNote}", { newMeshes: newMeshes.length, v2: addedLabels.map((l) => `"${l}"`).join(", "), rangeNote })]);
       // Fit the camera to all newly-created meshes together (not just one) — without this, a
       // successful run can be visually indistinguishable from a silent failure: the mesh is added to
       // the scene but the camera doesn't move, so unless it happens to land inside the current view
