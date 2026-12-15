@@ -48,6 +48,7 @@ const customLayersLoad = (list) => (TABLE_FIELDS.has("customLayers") && tableOps
 import { DEFAULT_DESURVEY_METHOD, normalizeDesurveyMethod } from "./desurvey.js";
 import { surveysFromFile } from "./geophysSurveys.js"; // TASKS.csv #4134
 import { poolLayoutImages, expandLayoutImages } from "./layoutImagePool.js"; // TASKS.csv #1631
+import { migrateInterceptIds, migrateInterceptSets } from "./interceptKey.js"; // TASKS.csv #5177
 import { emptyStack, stackFromFile, stackIsEmpty } from "./stratStack.js";
 import { emptyGuide, guideFromFile, guideIsEmpty } from "./modelGuide.js"; // TASKS.csv #4032 // TASKS.csv #4025
 
@@ -348,6 +349,7 @@ export function fieldShapeOk(value, empty) {
   if (empty == null) return true; // an optional field (terrain, a number range...): its own load() guards it
   return typeof empty === typeof value;
 }
+const holeIdsOf = (data) => (Array.isArray(data?.collars) ? data.collars.map((c) => c?.hole_id).filter((h) => h != null) : []);
 export function fieldsFromPayload(data, name, dropped = []) {
   const out = {};
   for (const f of FIELDS) {
@@ -357,6 +359,8 @@ export function fieldsFromPayload(data, name, dropped = []) {
   }
   out.activeLayoutPageId = resolveActivePage(out.layoutPages, data.activeLayoutPageId);
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
+  // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
+  { const known = holeIdsOf(data); out.excludedIntercepts = migrateInterceptIds(out.excludedIntercepts, known); out.softIntercepts = migrateInterceptIds(out.softIntercepts, known); out.interceptSets = migrateInterceptSets(out.interceptSets, known); }
   return out;
 }
 

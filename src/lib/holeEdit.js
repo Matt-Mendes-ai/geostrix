@@ -3,6 +3,7 @@
 // and the intercept ids that carry it — as one step (the store applies these in one handler, so one Undo restores all). Pure: rows in, rows out; a table
 // with no row for the hole comes back as the same object (no copy, no change).
 import { rowsOf } from "./rowTable.js";
+import { parseInterceptKey, escapeHoleId } from "./interceptKey.js"; // TASKS.csv #5177
 
 const rowsArray = (x) => (Array.isArray(x) ? x : rowsOf(x));
 
@@ -35,11 +36,11 @@ export function mapCustomLayers(list, fn) {
   const out = (list || []).map((l) => { const rows = fn(l.rows); if (rows === l.rows) return l; changed = true; return { ...l, rows }; });
   return changed ? out : list;
 }
-// an intercept id is `${layerKey}:${hole_id}:${from}:${value}` (viewer/modelHelpers.js interceptId): the second part is the hole
-const idHole = (id) => (typeof id === "string" ? id.split(":")[1] : undefined);
+// an intercept id is `${layerKey}:${hole_id}:${from}:${value}` (viewer/modelHelpers.js interceptId), the hole part escaped (#5177: interceptKey.js reads it back whole)
+const idHole = (id) => parseInterceptKey(id)?.hole;
 export function renameInInterceptIds(ids, from, to) {
   if (!Array.isArray(ids) || !ids.some((id) => idHole(id) === from)) return ids;
-  return ids.map((id) => { if (idHole(id) !== from) return id; const p = id.split(":"); p[1] = to; return p.join(":"); });
+  return ids.map((id) => { const p = parseInterceptKey(id); return p && p.hole === from ? id.slice(0, p.start) + escapeHoleId(to) + id.slice(p.end) : id; });
 }
 export function deleteInInterceptIds(ids, id) {
   if (!Array.isArray(ids) || !ids.some((x) => idHole(x) === id)) return ids;
