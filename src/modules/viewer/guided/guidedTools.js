@@ -15,6 +15,7 @@ import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
+import { mergeTouchingIntervals } from "../../../lib/viewer/intervals.js"; // TASKS.csv #5075
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
@@ -139,12 +140,15 @@ const holesWith = (rows, test) => new Set(rows.filter(test).map((r) => r.hole_id
 // per choice: the holes that cut it and its intervals per hole. Many per hole is a vein SET or stockwork, not one sheet (the Vein run refuses it,
 // found live on WA lode gold: QTZ, about 17 per hole), so those are offered last and stopped with a plain verdict
 export const SET_PER_HOLE = 3;
+// TASKS.csv #5075 (audit 37) — counted as the Vein run counts them: back-to-back rows of one code in a hole are one intercept (mergeTouchingIntervals;
+// four touching one-metre rows per hole read as a vein set and were refused), rows apart stay separate
+const validRow = (r) => r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from);
 function veinChoices(ctx) {
   const out = new Map();
-  const add = (k, h) => { const e = out.get(k) || { holes: new Set(), rows: 0 }; e.holes.add(h); e.rows++; out.set(k, e); };
-  for (const r of ctx.veins) if (r.value != null && r.value !== "") add(String(r.value), r.hole_id);
-  for (const r of ctx.rows) { const v = String(r.value); if (BODY_ROLES.has(ctx.roleOf(v)) && ctx.roleOf(v) !== "breccia") add(`litho:${v}`, r.hole_id); }
-  return [...out].map(([k, e]) => ({ key: k, holes: e.holes.size, perHole: e.rows / e.holes.size }))
+  const add = (k, r) => { const e = out.get(k) || { holes: new Set(), rows: [] }; e.holes.add(r.hole_id); if (validRow(r)) e.rows.push(r); out.set(k, e); };
+  for (const r of ctx.veins) if (r.value != null && r.value !== "") add(String(r.value), r);
+  for (const r of ctx.rows) { const v = String(r.value); if (BODY_ROLES.has(ctx.roleOf(v)) && ctx.roleOf(v) !== "breccia") add(`litho:${v}`, r); }
+  return [...out].map(([k, e]) => ({ key: k, holes: e.holes.size, perHole: mergeTouchingIntervals(e.rows).length / e.holes.size }))
     .sort((a, b) => (a.perHole > SET_PER_HOLE) - (b.perHole > SET_PER_HOLE) || b.holes - a.holes);
 }
 const veinLabel = (k) => (k.startsWith("litho:") ? k.slice(6) : k);
