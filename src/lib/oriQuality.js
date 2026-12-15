@@ -6,6 +6,8 @@
 export const ORI_LAYER_RE = /ori.?core|ori.?line|orient\w*.?(line|qual)|line.?qual/i;
 export const PICK_QUALITY_FIELDS = ["ori_quality", "oriQuality", "orientation_quality", "line_quality", "lineQuality", "ori_line_quality", "quality"];
 
+// TASKS.csv #5012 (audit 33) — a blank depth is unknown, not 0 (Number(null) and Number(" ") are 0: an interval with no start ran from the collar)
+const depthOf = (v) => (v == null || String(v).trim() === "" ? NaN : Number(v));
 const qualityOf = (v) => { if (v == null || String(v).trim() === "") return null; const q = Number(v); return Number.isFinite(q) && q >= 0 && q <= 5 && q === Math.round(q) ? q : null; }; // a blank is no quality, not 0
 
 // The custom layer that carries the orientation-line quality: named for it, interval rows, and most values a small whole number
@@ -25,7 +27,7 @@ export function findOriQualityLayer(customLayers) {
 export function oriQualityIndex(layer) {
   const idx = new Map();
   for (const r of layer?.rows || []) {
-    const q = qualityOf(r.value), from = Number(r.from), to = Number(r.to);
+    const q = qualityOf(r.value), from = depthOf(r.from), to = depthOf(r.to); // #5012
     if (q == null || !Number.isFinite(from) || !Number.isFinite(to) || r.hole_id == null) continue;
     const k = String(r.hole_id).trim();
     if (!idx.has(k)) idx.set(k, []);
@@ -46,7 +48,7 @@ export function qualityAt(index, holeId, depth) {
 // a pick's quality: its own field first, else the custom layer's interval; null = unknown
 export function pickQuality(pick, index = null) {
   for (const f of PICK_QUALITY_FIELDS) { if (pick?.[f] != null && pick[f] !== "") { const q = qualityOf(pick[f]); if (q != null) return q; } }
-  return index ? qualityAt(index, pick?.hole_id, Number(pick?.depth)) : null;
+  return index ? qualityAt(index, pick?.hole_id, depthOf(pick?.depth)) : null; // #5012
 }
 
 export function qualityLevels(index) {
