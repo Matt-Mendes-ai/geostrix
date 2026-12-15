@@ -215,5 +215,5 @@ export function marchingCubes(values, nx, ny, nz, isoLevel, opts = {}) {
     const A = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), w = wall[a] + wall[b] + wall[c];
     area += A; if (w) wallArea += (A * w) / 3;
   }
-  return { vertices, faces, skippedCubes, closingVertices, area, wallArea };
+  return { vertices, faces, skippedCubes, closingVertices, area, wallArea, wall }; // wall: TASKS.csv #5063, for a caller that drops part of the mesh
 }

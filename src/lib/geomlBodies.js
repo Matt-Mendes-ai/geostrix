@@ -57,6 +57,9 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
   const take = (v) => { let i = map.get(v); if (i === undefined) { i = map.size; map.set(v, i); const p = mc.vertices[v]; pos.push(p[0], p[1], p[2]); } return i; };
   for (const f of faces) idx.push(take(f[0]), take(f[1]), take(f[2]));
   const positions = Float64Array.from(pos), indices = Uint32Array.from(idx);
+  // TASKS.csv #5063 — the closing wall's share of the vertices KEPT: taken on the whole mesh, a dropped edge speck labelled an interior body artificial
+  let keptWall = 0;
+  if (mc.closingVertices) for (const v of map.keys()) if (mc.wall?.[v]) keptWall++;
   // a connected surface that encloses a void (a pocket of other rock inside the unit) is wound inward: it is a hole in a body, not a body of its own
   let bodies = 0, voids = 0;
   if (faces.length) {
@@ -66,7 +69,7 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
   }
   return {
     positions, indices, volumeM3: positions.length ? meshVolume(positions, indices) : 0, closed: positions.length ? isMeshClosed(positions, indices).closed : false, bodies, voids, droppedSpecks,
-    closingShare: mc.vertices.length ? mc.closingVertices / mc.vertices.length : 0, level, cell: b.cell,
+    closingShare: map.size ? keptWall / map.size : 0, level, cell: b.cell,
   };
 }
 
