@@ -85,3 +85,12 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   const c = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8");
   assert.match(c, /runEstimation\("crossval", run\.points, run\.opts/);
 });
+
+test("the line never reads -0, and the CSV header's unit goes through gradeUnitLabel", () => {
+  const c = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8");
+  const sigSrc = c.match(/const sig = (\(v\) => .*?);/)[1];
+  const sig = (0, eval)(sigSrc);
+  assert.equal(sig(-1e-9), "0");
+  assert.equal(sig(-0.0123), (-0.0123).toLocaleString());
+  assert.match(c, /Element: \$\{symbol\} \(\$\{gradeUnitLabel\(symbol, unit\)\}\)/);
+});

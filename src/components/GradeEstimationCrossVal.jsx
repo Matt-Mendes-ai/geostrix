@@ -9,9 +9,10 @@ import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
 import { crossValRows, crossValStats } from "../lib/crossValRows.js";
+import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { version as APP_VERSION } from "../../package.json";
 
-const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(3)).toLocaleString());
+const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
 
 export default function GradeEstimationCrossVal({ run, symbol, unit, method, epsg = null }) {
   const [state, setState] = useState(null); // null | { progress } | { result } | { error }
@@ -34,7 +35,7 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
   const line = r ? tr("{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}", { n: r.n.toLocaleString(), total: r.totalPoints.toLocaleString(), h: r.holes, me: sig(r.meanError), rmse: sig(r.rmse), r: sig(r.correlation) }) : "";
   const exportCsv = () => {
     const stamp = stampLines({ tool: "Grade estimation hole-out check", version: APP_VERSION, epsg, params: [
-      `Element: ${symbol} (${unit}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
+      `Element: ${symbol} (${gradeUnitLabel(symbol, unit)}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
       `${r.n} of ${r.totalPoints} composites, ${r.holes} of ${r.totalHoles} holes${r.capped ? " (a stable sample)" : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} | correlation ${sig(r.correlation)}`,
     ] });
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
