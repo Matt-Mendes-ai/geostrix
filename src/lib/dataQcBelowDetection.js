@@ -32,6 +32,6 @@ export function belowDetectionInfos(assays, assayElements) {
   if (!mostly.length) return [];
   const all = shares.reduce((t, s) => t + s.n, 0), below = shares.reduce((t, s) => t + s.below, 0);
   const pct = (x) => Math.floor(100 * x); // floor: 99.6 % is not 'all'
-  const list = mostly.slice(0, 8).map((s) => `${s.symbol} ${pct(s.share)}%`).join(", ") + (mostly.length > 8 ? ", …" : "");
+  const list = mostly.map((s) => `${s.symbol} ${pct(s.share)}%`).join(", "); // every element (#5205)
   return [{ category: "Assays", holeId: null, message: tr("{p}% of the assay results are below detection; over 90% for {list}.", { p: Math.round((100 * below) / all), list }) }];
 }

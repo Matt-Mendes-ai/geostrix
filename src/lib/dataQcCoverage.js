@@ -14,7 +14,7 @@ export const SHORT_M = 1;
 const LOG_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "mnlgy", "structure", "geotech", "recovery", "litho_gc", "alt_gc", "magsusc"]; // any of these is a log (#3530); density is not: it is a measurement
 const METHOD_FIELD = /^(sg_?)?method$/i, GAP_M = 0.05; // GAP_M: 5 cm: a gap smaller than a sample's rounding is not unsampled core
 const SHORT_LAYERS = ["litho"]; // lithology logs run the whole hole; alteration is often logged only where present, so "short" there is noise
-const list = (ids, k = 6) => ids.slice(0, k).join(", ") + (ids.length > k ? ", …" : "");
+const list = (ids) => ids.join(", "); // TASKS.csv #5205 — every hole: the CSV writes this message as it is, so a list cut to six and ", …" could never be read in full
 const label = (key) => LAYER_META[key]?.label || key; // the category: English, like validateIntervalLayer's ("Lithology"), so the groups match
 const named = (key) => tr(label(key)); // in a message: the interface language
 
@@ -40,7 +40,7 @@ export function coverageInfos({ collars = [], layers = {}, assays: allAssays = [
     if (SHORT_LAYERS.includes(key)) {
       const short = [];
       for (const id of have) { const L = lengths.get(id)?.length, end = byHole.get(id); if (Number.isFinite(L) && Number.isFinite(end) && end < L - SHORT_M) short.push(tr("{id} ({end} of {length} m)", { id, end, length: L })); }
-      if (short.length) out.push({ category: label(key), holeId: null, message: tr("{n} hole(s) have their {layer} log ending more than {d} m short of the hole's length: {list}.", { n: short.length.toLocaleString(), layer: named(key), d: SHORT_M, list: list(short, 4) }) });
+      if (short.length) out.push({ category: label(key), holeId: null, message: tr("{n} hole(s) have their {layer} log ending more than {d} m short of the hole's length: {list}.", { n: short.length.toLocaleString(), layer: named(key), d: SHORT_M, list: list(short) }) });
     }
   }
   // TASKS.csv #2897 (review #2876, WA iron) — (1) for the assays too: 341 holes with no sample (243 exploration holes and 98 bores) went unsaid
@@ -75,7 +75,7 @@ export function coverageInfos({ collars = [], layers = {}, assays: allAssays = [
     }
     // holes with no density at all are the 'no Specific gravity rows' line above; this counts the intervals of holes that do have densities
     const part = [...bare].filter(([id]) => sgBy.has(id)).sort((x, y) => y[1] - x[1]), n = part.reduce((t, [, c]) => t + c, 0);
-    if (n) out.push({ category: label("sg"), holeId: null, message: tr("{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.", { n: n.toLocaleString(), h: part.length.toLocaleString(), layer: named("sg"), list: list(part.map(([id, c]) => `${id} ${c}`), 4) }) });
+    if (n) out.push({ category: label("sg"), holeId: null, message: tr("{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.", { n: n.toLocaleString(), h: part.length.toLocaleString(), layer: named("sg"), list: list(part.map(([id, c]) => `${id} ${c}`)) }) });
   }
   // (6) the values of a 'method' field kept with a layer: how many rows are of each kind (a regressed or calculated value is not a measurement)
   for (const [key, rows] of Object.entries(layers || {})) {

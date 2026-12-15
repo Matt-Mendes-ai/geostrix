@@ -15,7 +15,7 @@ export const idList = (ids, max = 5) => ids.slice(0, max).join(", ") + (ids.leng
 // TASKS.csv #4149 (the #4143 Kendal review) — a downhole table (a SWIR log, a custom layer) whose hole ids are 1 to 5 beside collars RCKD-24-001 to 005 was stored on holes that do not
 // exist, with no word. The sentence for any such layer (the survey table has its own, #3202), and the id map to offer: each unmatched id is the trailing number of exactly one collar
 // (1 -> RCKD-24-001), every one of them, and no two on the same collar. -> { map: { id: collarId }, list: '1 -> RCKD-24-001, ...' } or null
-export const noCollarText = (nc) => tr("{n} hole id(s) have no collar: {ids}.", { n: nc.ids.length, ids: idList(nc.ids) });
+export const noCollarText = (nc, max = 5) => tr("{n} hole id(s) have no collar: {ids}.", { n: nc.ids.length, ids: idList(nc.ids, max) }); // max: Data QC names them all (#5205)
 export function collarIdMap(ids, collars) {
   if (!ids?.length || !(collars || []).length) return null;
   const map = {}, used = new Set();
