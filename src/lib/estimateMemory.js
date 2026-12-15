@@ -8,10 +8,10 @@ export const estimateSettingsKey = (projectKey) => String(projectKey ?? "");
 
 // the next Estimation dialog of the project opens on ordinary kriging for `symbol` with this model. A cap (and per-domain caps) kept for
 // another element is dropped, as the dialog itself does when the element changes (#1736). `from` says where the model came from.
-export function sendVariogramToEstimation(projectKey, { symbol, model, nugget, sill, range, from = "" }) {
+export function sendVariogramToEstimation(projectKey, { symbol, model, nugget, sill, range, from = "", drift = "none" }) {
   const key = estimateSettingsKey(projectKey);
   const next = withHandoff(lastEstimateSettings.get(key) || {}, { symbol, vgModel: model || "spherical",
-    vgNugget: String(+Number(nugget).toPrecision(4)), vgSill: String(+Number(sill).toPrecision(4)), vgRange: String(+Number(range).toPrecision(4)), vgFrom: from, handoffSeq: ++handoffSeq });
+    vgNugget: String(+Number(nugget).toPrecision(4)), vgSill: String(+Number(sill).toPrecision(4)), vgRange: String(+Number(range).toPrecision(4)), vgFrom: from, vgDrift: drift /* #4964 */, handoffSeq: ++handoffSeq });
   lastEstimateSettings.set(key, next);
   for (const fn of handoffListeners) fn(key, next); // #4120: an Estimation dialog open at the time takes it now
   return next;
@@ -22,10 +22,11 @@ export function sendVariogramToEstimation(projectKey, { symbol, model, nugget, s
 // on another element keeps the hand-off when it closes (storeEstimateSettings), so the next dialog still opens on it.
 let handoffSeq = 0;
 const handoffListeners = new Set();
-const HANDOFF_KEYS = ["symbol", "vgModel", "vgNugget", "vgSill", "vgRange", "vgFrom", "handoffSeq"];
+const HANDOFF_KEYS = ["symbol", "vgModel", "vgNugget", "vgSill", "vgRange", "vgFrom", "vgDrift", "handoffSeq"];
 function withHandoff(prev, h) {
   const next = { ...prev, sourceKey: "assay", method: "ok" };
   for (const k of HANDOFF_KEYS) next[k] = h[k];
+  next.drift = h.vgDrift || "none"; // #4964 — the dialog opens on the drift the variogram was fitted without
   if (prev.symbol !== h.symbol) { delete next.capValue; delete next.capByDomain; }
   return next;
 }

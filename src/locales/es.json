@@ -3103,7 +3103,7 @@
   "Sill (total)": "Meseta (total)",
   "Range (m)": "Alcance (m)",
   "Variogram {l}": "Variograma {l}",
-  "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "Vacío = ajustado a estos compósitos al correr. Valores en la unidad estimada ({unit}), al cuadrado para pepita y meseta.",
+  "Blank = fitted when you run. Values in {unit}, squared for nugget and sill.": "Vacío = ajustado al correr. Valores en {unit}, al cuadrado para pepita y meseta.",
   "Search radius (m, 0 = no limit)": "Radio de búsqueda (m, 0 = sin límite)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "A lo largo de la tendencia \"{name}\": un elipsoide de {searchRadius} × {v} × {v2} m ({v3})",
   "Min samples/block": "Mín. muestras/bloque",
@@ -16689,5 +16689,10 @@
   "Hole attitudes not all measured: no flat search.": "Orientación de los sondajes no medida en todos: sin búsqueda plana.",
   "Hole-out check": "Prueba sin el sondaje",
   "Estimates each hole's composites from the other holes with this run's settings, to compare variograms or methods by the error": "Estima los compósitos de cada sondaje a partir de los demás sondajes con los parámetros de esta corrida, para comparar variogramas o métodos por el error",
-  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} de {total} compósitos, {h} sondajes: error medio {me}, RMSE {rmse}, r {r}"
+  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} de {total} compósitos, {h} sondajes: error medio {me}, RMSE {rmse}, r {r}",
+  "Drift": "Deriva",
+  "x, y, elevation": "x, y, cota",
+  "Drift: {d}{v}.": "Deriva: {d}{v}.",
+  " (not fitted)": " (no ajustada)",
+  ", held in {n} block(s) past the data": ", fija en {n} bloque(s) fuera de los datos"
 }

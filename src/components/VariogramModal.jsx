@@ -1,6 +1,8 @@
 import { LAYER_META } from "../lib/layers.js"; // TASKS.csv #1215
 import CompositeLengthNote from "./CompositeLengthNote.jsx"; // TASKS.csv #2549
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DriftSelect } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
+import { detrendPoints, driftTermsOf } from "../lib/drift.js";
 import { makeVariogramClient } from "../lib/variogramClient.js"; // TASKS.csv #3009 — the pair loop in a worker
 import { Play } from "./icons.js";
 import { gradeUnitLabel } from "../lib/geochem.js";
@@ -89,12 +91,14 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const domainChoice = domainChoice0 && domainFold ? { ...domainChoice0, rows: domainFold.rows } : domainChoice0;
 
   const [transform, setTransform] = useState("none");
+  const [drift, setDrift] = useState("none"); // TASKS.csv #4964 — a drift removed before pairing: the residuals' variogram, for kriging with that drift
   const [estimator, setEstimator] = useState("matheron"); // TASKS.csv #1996
   const lastRun = React.useRef(null); // #1996 — the last run's points and settings, for the direction table
   // TASKS.csv #3061 — the composites (and the points the variogram pairs) kept between Compute presses while what makes them is the same:
   // the same points array also goes to the worker only once (lib/variogramClient.js names it by identity)
   const compCache = React.useRef(null), pointCache = React.useRef(null), flatCache = React.useRef(null);
-  if (!compCache.current) { compCache.current = makeRunCache(); pointCache.current = makeRunCache(); flatCache.current = makeRunCache(); }
+  const driftCache = React.useRef(null); // #4964
+  if (!compCache.current) { compCache.current = makeRunCache(); pointCache.current = makeRunCache(); flatCache.current = makeRunCache(); driftCache.current = makeRunCache(); }
   const [dirTable, setDirTable] = useState(null); // { rows, done } while it fills
   const [capPercentile, setCapPercentile] = useState(98);
 
@@ -201,7 +205,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           }
         }
 
-        const { points: tPoints, capValue, p95: tP95 = null, floor: tFloor = null } = pick.tf; // p95 / floor: #1746; kept: #3061
+        const { points: tPoints0, capValue, p95: tP95 = null, floor: tFloor = null } = pick.tf; // p95 / floor: #1746; kept: #3061
+        // TASKS.csv #4964 — the least-squares drift through the (transformed) values comes off them: pairs of residuals. Kept per points and drift
+        const tPoints = drift === "none" ? tPoints0 : driftCache.current.get([tPoints0, drift], () => detrendPoints(tPoints0, driftTermsOf(drift)).points).value;
         // TASKS.csv #1027 — downhole pairs: the downhole spacing; all / between-hole pairs: the spacing between holes
         // TASKS.csv #3403 — the two lag suggestions are grid searches over every point (128 + 117 ms on 147,601 composites): in the worker, which holds the points
         const sug = await vgClient.current.suggest(tPoints, { between: holeMode !== "downhole", lag: true });
@@ -245,7 +251,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         setResult({
           projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, planeLagFrom, // #2221; planeLagFrom: #3015
           nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
-          nComposites: points.length, dropped, transform, model, tP95, tFloor, // #1746
+          nComposites: points.length, dropped, transform, model, tP95, tFloor, drift, // #1746; drift: #4964
           byDepthHoles: byDepth.holes, // #1843
           nIntervals: intervals.length, unsampled: uns.params(filled), // #2417
         });
@@ -358,6 +364,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 {Object.entries(VALUE_TRANSFORMS).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
               </select>
             </label>
+            <DriftSelect value={drift} onChange={setDrift} labelStyle={fieldLabel} inputStyle={inp} />
             <label style={fieldLabel} title={tr("How each lag's semivariance comes from its pairs. Matheron, the mean of half the squared differences, can be dictated by a few extreme pairs (a massive-sulphide composite); Cressie-Hawkins and Dowd follow the bulk of the pairs.")}>{tr("Estimator")}<select value={estimator} onChange={(e) => setEstimator(e.target.value)} style={inp} aria-label={tr("Variogram estimator")}>
                 <option value="matheron">{tr("Matheron (classical)")}</option>
                 <option value="cressie">{tr("Cressie-Hawkins (robust)")}</option>
@@ -569,7 +576,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <button className="gs-btn gs-btn--sm" type="button" onClick={() => {
                     const how = tr("{mode}, lag {lag} m, r² {r}", { mode: result.holeMode === "downhole" ? tr("Downhole only (resolves nugget)") : result.holeMode === "between" ? tr("Between holes only") : tr("All pairs"), lag: +Number(result.lag).toPrecision(3), r: result.fit.rSquared != null ? result.fit.rSquared.toFixed(2) : "—" });
-                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how });
+                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how, drift: result.drift || "none" /* #4964 */ });
                     setSentToEst({ symbol, how, downhole: result.holeMode === "downhole", range: result.fit.range }); // downhole: the range is along the holes
                   }} title={tr("The next Estimation dialog for {el} opens on ordinary kriging with this model, nugget, sill and range", { el: symbol })}>{tr("Use this model in Estimation")}</button>
                   {sentToEst && sentToEst.symbol === symbol && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Sent: the next Estimation dialog for {el} opens on ordinary kriging with it ({how}). With a structural trend, its range runs along the trend's major axis.", { el: symbol, how: sentToEst.how })}{sentToEst.downhole ? ` ${tr("Its range ({r} m) is measured down the holes; between holes it may differ. Compare All pairs or Between holes only before kriging with it.", { r: +Number(sentToEst.range).toPrecision(3) })}` : ""}</span>}

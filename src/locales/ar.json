@@ -3103,7 +3103,7 @@
   "Sill (total)": "العتبة (الكلية)",
   "Range (m)": "المدى (م)",
   "Variogram {l}": "الفاريوغرام {l}",
-  "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "فارغ = يُطابق لهذه العينات المركّبة عند التشغيل. القيم بالوحدة المقدرة ({unit})، مربعة للأثر الكتلي والعتبة.",
+  "Blank = fitted when you run. Values in {unit}, squared for nugget and sill.": "فارغ = يُطابق عند التشغيل. القيم بـ {unit}، مربعة للأثر الكتلي والعتبة.",
   "Search radius (m, 0 = no limit)": "نصف قطر البحث (م، 0 = بلا حد)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "على طول الاتجاه «{name}»: إهليلجي بأبعاد {searchRadius} × {v} × {v2} م ({v3})",
   "Min samples/block": "أدنى عينات/كتلة",
@@ -16689,5 +16689,10 @@
   "Hole attitudes not all measured: no flat search.": "اتجاهات الثقوب غير مقيسة كلها: لا بحث مسطح.",
   "Hole-out check": "فحص بإخراج الثقب",
   "Estimates each hole's composites from the other holes with this run's settings, to compare variograms or methods by the error": "يقدّر مركّبات كل ثقب من الثقوب الأخرى بإعدادات هذا التشغيل، لمقارنة المخططات التباينية أو الطرق بالخطأ",
-  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} من {total} مركّبًا، {h} ثقوب: متوسط الخطأ {me}، RMSE {rmse}، r {r}"
+  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} من {total} مركّبًا، {h} ثقوب: متوسط الخطأ {me}، RMSE {rmse}، r {r}",
+  "Drift": "الانجراف",
+  "x, y, elevation": "x، y، الارتفاع",
+  "Drift: {d}{v}.": "الانجراف: {d}{v}.",
+  " (not fitted)": " (غير مطابق)",
+  ", held in {n} block(s) past the data": "، ثابت في {n} كتلة خارج البيانات"
 }
