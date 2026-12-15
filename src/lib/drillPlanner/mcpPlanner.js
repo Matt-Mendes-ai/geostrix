@@ -7,7 +7,7 @@
 //  Never offered: deleting holes or programs, linking a drilled hole, changing assays.
 // The AI suggests; the geologist decides. Every answer carries the cautions (service.js CAUTIONS) verbatim.
 import { calibration, dataStamp } from "./adaptive.js";
-import { holeGeometryKey, modelStamp, predictionRecord, predictionState } from "./predictionInputs.js";
+import { activeActual, holeGeometryKey, modelStamp, predictionRecord, predictionState } from "./predictionInputs.js";
 import { assayStamp } from "../assayStamp.js";
 import { rowsOf } from "../rowTable.js";
 import { nextHoleId } from "../holeSeries.js";
@@ -62,9 +62,9 @@ export function get_drill_program(snap, a) {
     const planned = h.plannedId ? mine.find((x) => x.id === h.plannedId) : null;
     return { order: h.order, above_the_line: v.line == null ? true : h.order <= v.line, pad: h.pad || null, easting: r3(h.x, 2), northing: r3(h.y, 2), azimuth: r3(h.azimuth, 1), dip: r3(h.dip, 1), length_m: r3(h.length, 1), cost: h.cost != null ? Math.round(h.cost) : null, score: sig(h.score),
       why: h.why || (planned?.notes ? String(planned.notes).replace(/^Suggested by the drill program \([^)]*\):\s*/, "") : null),
-      prediction: predictionOut(planned?.prediction || h.prediction), planned_hole: planned ? holeOut(planned) : null, drilled_result: planned?.actual ? { grade_x_metres: planned.actual.gt, against_the_range: planned.actual.where } : null };
+      prediction: predictionOut(planned?.prediction || h.prediction), planned_hole: planned ? holeOut(planned) : null, drilled_result: ((a) => a ? { grade_x_metres: a.gt, against_the_range: a.where, metres_past_the_forecast: a.extension || 0, metres_short_of_the_forecast: a.short || 0 } : null)(planned && activeActual(planned)) };
   });
-  const cal = calibration(mine.map((h) => h.actual));
+  const cal = calibration(mine.map((h) => activeActual(h, { element: p.element }))); // the program's grade model only, one result per drilled hole (#5179, #5180)
   return { program_id: p.id, made: String(p.date).slice(0, 10), element: p.element, unit: p.unit, rule: p.rule, kappa: p.kappa, version: v.n, versions: p.versions.length, added: mine.length > 0,
     changes: v.changes || null, holes, calibration: cal.n ? { drilled_holes_compared: cal.n, inside_their_range: cal.inside, below: cal.below, above: cal.above, overconfident: cal.overconfident } : null,
     new_data_since: v.stamp !== stampOf(snap), cautions: PLANNER_CAUTIONS };
@@ -80,7 +80,7 @@ export function explain_hole(snap, a) {
     hole: holeOut(h), program_id: prog?.id || null, reason: h.notes ? String(h.notes).slice(0, 400) : null,
     nearest_drilled_collar: near ? { hole_id: near.id, distance_m: Math.round(near.d) } : null,
     prediction: predictionOut(h.prediction), prediction_state: predictionState(h) === "moved" ? "the hole has moved since the prediction was made" : predictionState(h) === "kept" ? "drilled: the prediction is kept as it was made" : predictionState(h) === "none" ? "not predicted yet (Probable grade in GeoStrix, or predict_hole)" : "current",
-    drilled_result: h.actual ? { as_drilled_hole: h.actual.hole, grade_x_metres: h.actual.gt, against_the_range: h.actual.where } : null,
+    drilled_result: ((a) => a ? { as_drilled_hole: a.hole, grade_x_metres: a.gt, against_the_range: a.where, metres_past_the_forecast: a.extension || 0, metres_short_of_the_forecast: a.short || 0 } : null)(activeActual(h)),
     cautions: PLANNER_CAUTIONS,
   };
 }

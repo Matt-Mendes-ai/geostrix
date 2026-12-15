@@ -7,8 +7,11 @@
 const EPS = 1e-6;
 
 // from: Float64Array of composite tops (md), step: composite length, values: Float64Array (NaN = no prediction there)
+// breaks (optional Uint8Array): 1 where the metres are OUTSIDE a target (TASKS.csv #5118, GS-455): a hard boundary, never an unsampled gap the
+//   internal dilution could bridge (two windows at 4-6 and 8-10 m were one 6 m intercept)
+// lens (optional Float64Array): each sample's own length, where the samples are real intervals and not a regular grid (#5125, GS-462)
 // -> { best: { from, to, length, grade, gt } | null, totalM, count }
-export function seriesIntercepts(from, step, values, { cutoff = 0, maxInternalDilution = 2, minLength = 0 } = {}) {
+export function seriesIntercepts(from, step, values, { cutoff = 0, maxInternalDilution = 2, minLength = 0 } = {}, breaks = null, lens = null) {
   const n = values.length;
   let best = null, totalM = 0, count = 0;
   let cur = null; // { from, to, gradeLen, assayedLen }
@@ -25,19 +28,20 @@ export function seriesIntercepts(from, step, values, { cutoff = 0, maxInternalDi
     cur = null; pendGrade = 0; pendAssayed = 0;
   };
   for (let i = 0; i < n; i++) {
-    const a = from[i], b = a + step, v = values[i], sampled = Number.isFinite(v);
+    if (breaks && breaks[i]) { flush(); continue; }
+    const len = lens ? lens[i] : step, a = from[i], b = a + len, v = values[i], sampled = Number.isFinite(v);
     if (sampled && v >= cutoff) {
       if (cur) {
         const gap = a - cur.to;
-        const newAssayed = cur.assayedLen + pendAssayed + step;
-        const bridged = newAssayed > 0 ? (cur.gradeLen + pendGrade + v * step) / newAssayed : 0;
+        const newAssayed = cur.assayedLen + pendAssayed + len;
+        const bridged = newAssayed > 0 ? (cur.gradeLen + pendGrade + v * len) / newAssayed : 0;
         if (gap <= maxInternalDilution + EPS && bridged >= cutoff - EPS) {
-          cur.to = b; cur.gradeLen += pendGrade + v * step; cur.assayedLen = newAssayed;
+          cur.to = b; cur.gradeLen += pendGrade + v * len; cur.assayedLen = newAssayed;
           pendGrade = 0; pendAssayed = 0;
-        } else { flush(); cur = { from: a, to: b, gradeLen: v * step, assayedLen: step }; }
-      } else cur = { from: a, to: b, gradeLen: v * step, assayedLen: step };
+        } else { flush(); cur = { from: a, to: b, gradeLen: v * len, assayedLen: len }; }
+      } else cur = { from: a, to: b, gradeLen: v * len, assayedLen: len };
     } else if (cur) {
-      if (sampled) { pendGrade += v * step; pendAssayed += step; }
+      if (sampled) { pendGrade += v * len; pendAssayed += len; }
       if (b - cur.to > maxInternalDilution + EPS) flush();
     }
   }

@@ -54,7 +54,7 @@ test("#4269 Max. length starts from the drilled median, and an empty result says
   assert.match(d, /\[maxLength, setMaxLength\] = useState\(null\)/);
   assert.match(d, /Math\.max\(100, Math\.round\(L\[L\.length >> 1\] \/ 50\) \* 50\)/);
   assert.match(d, /: noFitText\(result\)\}/);
-  assert.match(d, /No hole fits: \{t\} of \{n\} are twins, \{b\} beyond the drilling\. Raise Max\. length or add a pad\./);
+  assert.match(d, /No hole fits: \{t\} of \{n\} are twins, \{b\} beyond the drilling\. Raise Max\. length\./);
   const med = (L) => { const s = [...L].sort((a, b) => a - b); return Math.max(100, Math.round(s[s.length >> 1] / 50) * 50); };
   assert.equal(med([395, 508, 605, 450, 530]), 500, "holes of 395 to 605 m: 500, not the fixed 250");
 });

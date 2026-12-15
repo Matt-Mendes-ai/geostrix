@@ -12,7 +12,7 @@ export function runPlanner(job, { onProgress, signal } = {}) {
       if (job.kind === "score") return pg.scoreCandidates(job.model, job.candidates, job.rules, { ...job.opts, onProgress });
       if (job.kind === "fit") return m.fitGradeModel(job.points, { model: job.modelType, searchTrend: job.searchTrend });
       const out = {};
-      job.holes.forEach((h, i) => { if (signal?.aborted) throw cancelled(); out[h.id] = m.predictHole(job.model, h.trace, job.rules, job.opts); onProgress?.((i + 1) / job.holes.length); });
+      job.holes.forEach((h, i) => { if (signal?.aborted) throw cancelled(); out[h.id] = m.predictForHole(job.model, h, job.rules, job.opts); onProgress?.((i + 1) / job.holes.length); });
       return out;
     }).then(resolve, reject);
     let worker;

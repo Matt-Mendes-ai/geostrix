@@ -63,6 +63,7 @@ export function predictionRecord(pred, { source, model, rules, hole, stamp, date
     step: pred.step, geometry: holeGeometryKey(hole), stamp,
     model: { vg: { model: model.vg.model, range: sig(model.vg.range), nugget: sig(model.vg.nugget, 3) }, n: model.n, holes: model.holes, rSquared: sig(model.fit.rSquared, 3), weak: !!model.fit.weak, trend: source.searchTrend?.name || null },
     nData: pred.nData, beyondM: pred.beyondM, lengthM: pred.lengthM,
+    ...(pred.inside?.length ? { inside: pred.inside.map(([a, b]) => [Math.round(a * 100) / 100, Math.round(b * 100) / 100]) } : {}), // the target intervals it was restricted to (#5117)
   };
   if (pred.beyond) return { ...base, beyond: true };
   return {
@@ -70,6 +71,20 @@ export function predictionRecord(pred, { source, model, rules, hole, stamp, date
     pHit: sig(pred.pHit, 3), gtMean: sig(pred.gtMean), length: sig3(pred.length), gt: sig3(pred.gt), totalM: sig3(pred.totalM), hitLength: sig3(pred.hitLength), hitGrade: sig3(pred.hitGrade), hitFrom: sig3(pred.hitFrom),
     band: { md: pred.band.md.map((x) => sig(x, 6)), p10: pred.band.p10.map((x) => sig(x)), p50: pred.band.p50.map((x) => sig(x)), p90: pred.band.p90.map((x) => sig(x)) },
   };
+}
+
+// TASKS.csv #5178-#5180 (Codex audit 42, GS-513 to GS-515) — a drilled result (`actual`) belongs to ONE link and ONE forecast. Its identity is the forecast's
+// date, stamp, element and step; a result is shown and counted only while the hole is still linked to the collar it was read from and the forecast is
+// the one it was compared with (an unlink, a relink, Predict again or a failed comparison leaves the old result behind, unused). scope: { element, step } to
+// count only the results made against that grade model and composite length. A result saved before it kept `pred` is read by its collar and element.
+export const predictionId = (p) => (p ? `${p.date || ""}|${p.stamp || ""}|${p.element || ""}|${p.step ?? ""}` : "");
+export function activeActual(hole, scope = null) {
+  const a = hole?.actual, link = hole?.asDrilledHoleId, p = hole?.prediction;
+  if (!a || link == null || link === "" || !p || p.beyond) return null;
+  if (String(a.hole) !== String(link) || a.element !== p.element) return null;
+  if (a.pred != null && a.pred !== predictionId(p)) return null;
+  if (scope && ((scope.element != null && p.element !== scope.element) || (scope.step != null && p.step !== scope.step))) return null;
+  return a;
 }
 
 // the state of a hole's prediction: none, current, moved (the hole changed since), or kept (the hole is drilled: never redone)
