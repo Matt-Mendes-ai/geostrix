@@ -72,17 +72,49 @@ async function createAssaysTable(db, assays, assayElements, onProgress) {
     (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((k) => assayAttrValue(a, k)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => qualifierOf(a, s))], onProgress); // #5186
 }
 
+// TASKS.csv #5192 / #5193 (Codex audit 43, GS-527 / GS-528) — a table's other fields as SQL columns. SQLite names are case-insensitive: Area on one
+// row and AREA on another became one column read by the first spelling (the second row's value lost), or two columns SQLite refused. Spellings of
+// a field are one column now, each row read by whichever it has; a row holding two with different values keeps them apart, the second under the
+// next free name (AREA_2), as does a name in `reserved`. recordOf(row): the object holding the fields; skip(key, value): not a field here;
+// numeric(values): whether the column is REAL. -> [{ key: the column's name, numeric, keys?: the spellings it reads, when more than one }]
+export function fieldColumns(rows, recordOf, skip, { reserved = [], numeric = () => false } = {}) {
+  const groups = new Map();
+  for (const r of rows || []) {
+    const here = new Map();
+    for (const [k, v] of Object.entries(recordOf(r) || {})) {
+      if (skip(k, v)) continue;
+      const l = k.toLowerCase();
+      let g = groups.get(l);
+      if (!g) groups.set(l, (g = { spellings: [], split: false }));
+      if (!g.spellings.includes(k)) g.spellings.push(k);
+      (here.get(l) || here.set(l, new Set()).get(l)).add(String(v));
+    }
+    for (const [l, vals] of here) if (vals.size > 1) groups.get(l).split = true;
+  }
+  const taken = new Set(reserved.map((x) => String(x).toLowerCase())), out = [];
+  const free = (name) => { let n = name; for (let i = 2; taken.has(n.toLowerCase()); i++) n = `${name}_${i}`; taken.add(n.toLowerCase()); return n; };
+  for (const g of groups.values()) for (const keys of g.split ? g.spellings.map((s) => [s]) : [g.spellings]) {
+    const vals = [];
+    for (const r of rows || []) { const v = fieldValue(recordOf(r), keys, skip); if (v != null) vals.push(v); }
+    const key = free(keys[0]);
+    out.push({ key, numeric: !!numeric(vals), ...(keys.length > 1 || key !== keys[0] ? { keys } : {}) });
+  }
+  return out;
+}
+// a row's value for a column of fieldColumns: the first of its spellings the row has
+export function fieldValue(rec, keys, skip) {
+  for (const k of keys) { const v = rec?.[k]; if (!skip(k, v)) return v; }
+  return null;
+}
+const keysOf = (col) => col.keys || [col.key];
+
 // TASKS.csv #2504 (review #2486) — the collar file's other columns (attrs: Drill_Code, Tenement, the app's 'hole type', mine-grid
 // coordinates ...) as columns of the collars table, so 'grade by drill type' can be joined; a column is REAL when every value is a number
-export function collarAttrColumns(collars) {
-  const base = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length"]), kind = new Map();
-  for (const c of collars || []) for (const [k, v] of Object.entries(c?.attrs || {})) {
-    if (base.has(String(k).toLowerCase()) || v == null || v === "" || typeof v === "object") continue;
-    const num = typeof v === "number" || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)));
-    kind.set(k, kind.get(k) === false || !num ? false : true);
-  }
-  const seen = new Set();
-  return [...kind.entries()].filter(([k]) => { const l = k.toLowerCase(); if (seen.has(l)) return false; seen.add(l); return true; }).map(([k, numeric]) => ({ key: k, numeric }));
+const COLLAR_BASE = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length"]);
+const skipCollarAttr = (k, v) => COLLAR_BASE.has(String(k).toLowerCase()) || v == null || v === "" || typeof v === "object";
+export function collarAttrColumns(collars) { // #5192 — spellings of one field are one column (fieldColumns)
+  const isNum = (v) => typeof v === "number" || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)));
+  return fieldColumns(collars, (c) => c?.attrs, skipCollarAttr, { reserved: [...COLLAR_BASE], numeric: (vals) => vals.every(isNum) });
 }
 async function createCollarsTable(db, collars, onProgress) {
   if (!collars.length) return;
@@ -91,7 +123,7 @@ async function createCollarsTable(db, collars, onProgress) {
   db.run(`CREATE TABLE collars (hole_id TEXT, x REAL, y REAL, z REAL, azimuth REAL, dip REAL, length REAL${extra.map((e) => `, ${q(e.key)} ${e.numeric ? "REAL" : "TEXT"}`).join("")});`);
   // TASKS.csv #1034 — dip negative = down, as every user-facing file is (stored positive-down inside the app, #190); the
   // table's CSV export put 60 for a -60 hole, which the default re-import turned upward
-  await fillTable(db, "collars", `INSERT INTO collars VALUES (?,?,?,?,?,?,?${extra.map(() => ",?").join("")})`, collars, (c) => [c.hole_id, c.x, c.y, c.z, c.azimuth ?? null, Number.isFinite(c.dip) ? -c.dip : null, c.length ?? null, ...extra.map((e) => { const v = c.attrs?.[e.key]; return v == null || v === "" || typeof v === "object" ? null : e.numeric ? Number(v) : String(v); })], onProgress);
+  await fillTable(db, "collars", `INSERT INTO collars VALUES (?,?,?,?,?,?,?${extra.map(() => ",?").join("")})`, collars, (c) => [c.hole_id, c.x, c.y, c.z, c.azimuth ?? null, Number.isFinite(c.dip) ? -c.dip : null, c.length ?? null, ...extra.map((e) => { const v = fieldValue(c.attrs, keysOf(e), skipCollarAttr); return v == null ? null : e.numeric ? Number(v) : String(v); })], onProgress); // #5192
 }
 
 // #2521 — the survey rows' other fields (the station type: 'which holes have only assumed surveys'), as the collars' (#2504)
