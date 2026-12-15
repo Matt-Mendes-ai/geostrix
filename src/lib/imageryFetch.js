@@ -186,13 +186,19 @@ export async function searchScenes(source, bbox, { from, to, maxCloud = 20, limi
 }
 
 // The output grid: the area's box in the scene CRS at `cellM` metres or coarser, at most maxPx on its longest side
+// TASKS.csv #4997 — the box is taken from points along every edge (a parallel curves in UTM: the corners alone missed the middle of the south
+// edge), and width / height are rounded OUTWARD (rounding to the nearest cell cut up to half a cell off the east and south sides); the cap
+// still holds, through the coarser cell
 export function windowGrid(bbox, epsg, cellM, maxPx = 2000) {
-  const corners = [[bbox[0], bbox[1]], [bbox[2], bbox[1]], [bbox[2], bbox[3]], [bbox[0], bbox[3]]].map(([x, y]) => reprojectXY(x, y, 4326, epsg));
+  const edge = [];
+  for (let i = 0; i <= 8; i++) { const x = bbox[0] + ((bbox[2] - bbox[0]) * i) / 8, y = bbox[1] + ((bbox[3] - bbox[1]) * i) / 8; edge.push([x, bbox[1]], [x, bbox[3]], [bbox[0], y], [bbox[2], y]); }
+  const corners = edge.map(([x, y]) => reprojectXY(x, y, 4326, epsg));
   if (corners.some((c) => !c)) throw new Error(tr("EPSG:{epsg} is not a CRS GeoStrix can project to.", { epsg }));
   const xs = corners.map((c) => c.x), ys = corners.map((c) => c.y);
   const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const cell = Math.max(cellM, Math.max(box[2] - box[0], box[3] - box[1]) / maxPx);
-  const width = Math.max(1, Math.round((box[2] - box[0]) / cell)), height = Math.max(1, Math.round((box[3] - box[1]) / cell));
+  const fit = (span) => Math.max(1, Math.ceil(span / cell - 1e-6)); // 1e-6 of a cell: a whole number of cells is not padded by one
+  const width = fit(box[2] - box[0]), height = fit(box[3] - box[1]);
   return { box: [box[0], box[3] - height * cell, box[0] + width * cell, box[3]], width, height, cell };
 }
 
