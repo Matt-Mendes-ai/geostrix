@@ -16702,5 +16702,6 @@
   ", held in {n} block(s) past the data": "، ثابت في {n} كتلة خارج البيانات",
   "Not placed, codes unchanged: {n}.": "لم توضع، والرموز كما هي: {n}.",
   "Runs past the end of the hole: {n}.": "مقاطع تتجاوز نهاية الثقب: {n}.",
-  "Over 500 pages: choose a smaller scale.": "أكثر من 500 صفحة: اختر مقياسًا أصغر."
+  "Over 500 pages: choose a smaller scale.": "أكثر من 500 صفحة: اختر مقياسًا أصغر.",
+  "No collar elevation, not hung: {list}.": "بلا منسوب فوهة، غير معلقة: {list}."
 }

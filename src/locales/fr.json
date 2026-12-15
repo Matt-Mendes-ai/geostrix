@@ -16702,5 +16702,6 @@
   ", held in {n} block(s) past the data": ", figée dans {n} bloc(s) au-delà des données",
   "Not placed, codes unchanged: {n}.": "Non placées, codes inchangés : {n}.",
   "Runs past the end of the hole: {n}.": "Passes au-delà du fond du sondage : {n}.",
-  "Over 500 pages: choose a smaller scale.": "Plus de 500 pages : choisissez une échelle plus petite."
+  "Over 500 pages: choose a smaller scale.": "Plus de 500 pages : choisissez une échelle plus petite.",
+  "No collar elevation, not hung: {list}.": "Sans altitude de collet, non suspendus : {list}."
 }
