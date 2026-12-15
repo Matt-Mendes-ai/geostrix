@@ -16761,5 +16761,6 @@
   "Suggests holes from the pads, the best value per $ first, each chosen as if the ones before it were drilled. A suggestion: you decide.": "Sugere furos a partir das praças, primeiro o melhor valor por $, cada um escolhido como se os anteriores estivessem perfurados. Uma sugestão: você decide.",
   "{next} has {total} rows but no collar. Merge {hole} into it?": "{next} tem {total} linhas mas nenhum colar. Mesclar {hole} nele?",
   "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "O limiar salvo de {sym} está em outra unidade ({u}): são mostradas classes por percentil.",
-  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} amostra(s) sem estatística Gi*: o raio abrange todas as amostras do meio, ou os valores não variam."
+  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} amostra(s) sem estatística Gi*: o raio abrange todas as amostras do meio, ou os valores não variam.",
+  "Schematic": "Esquemático"
 }

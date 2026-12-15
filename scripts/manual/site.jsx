@@ -97,7 +97,7 @@ function classify(html) {
 }
 const rootVars = () => { // the app's design tokens, as help.css needs them (colours, shadows, text sizes)
   const out = [];
-  for (const m of appCss.matchAll(/:root\s*\{([^}]*)\}/g)) for (const d of m[1].matchAll(/(--(?:color|shadow|font-size|tier)[\w-]*)\s*:\s*([^;]+);/g)) out.push(`  ${d[1]}: ${d[2].trim()};`);
+  for (const m of appCss.matchAll(/:root\s*\{([^}]*)\}/g)) for (const d of m[1].matchAll(/(--(?:color|shadow|font-size|tier|fig)[\w-]*)\s*:\s*([^;]+);/g)) out.push(`  ${d[1]}: ${d[2].trim()};`);
   return out;
 };
 const helpCss = () => {
