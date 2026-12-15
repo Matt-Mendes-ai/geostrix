@@ -15833,10 +15833,10 @@
   "{n} blocks above the ground left out.": "استُبعدت {n} كتلة فوق سطح الأرض.",
   "{n} kriged grade(s) below their samples were set to the lowest.": "ضُبط {n} محتوى مُكرَّج أدنى من عيّناته على أدناها.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "هذا ضعيف. جرّب جودة أعلى أو ثقوبًا أقل أو رمزًا مدمجًا.",
-  "No progress for {t}: this step can be long on a large project. Cancel stops it safely.": "لا تقدّم منذ {t}: قد تطول هذه الخطوة في مشروع كبير. الإلغاء يوقفها بأمان.",
+  "No progress for {t}: this step can be long. Cancel stops it safely.": "لا تقدّم منذ {t}: قد تطول هذه الخطوة. الإلغاء يوقفها بأمان.",
   "On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.": "في {k} من {n} ثقبًا محتجزًا: {a}% من نقاط الوحدة داخلها و{b}% من غيرها خارجها.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "لا توجد درجة على الثقوب المحجوزة: يلزم 4 ثقوب فيها الوحدة وإضافة محدَّثة.",
-  "It reaches {a} of the {n} logged intercepts; the panel lists the misses.": "يبلغ {a} من {n} تقاطعًا مسجّلًا؛ تسرد اللوحة الفائتة.",
+  "It reaches {a} of {n} logged intercepts; misses listed below.": "يبلغ {a} من {n} تقاطعًا مسجّلًا؛ الفائتة مدرجة أدناه.",
   "Unseen holes usually score lower: tick the held-back score to measure it.": "الثقوب غير المرئية تسجّل عادة أقل: فعّل درجة الثقوب المحجوزة لقياس ذلك.",
   "{n} blocks over {range} m from any sample left out.": "استُبعدت {n} كتلة تبعد أكثر من {range} م عن أي عيّنة.",
   "Under half are inside: check the cut-off.": "أقل من النصف في الداخل: تحقق من حد القطع.",
@@ -16708,5 +16708,7 @@
   "No hole cuts both {a} and {b}: their order is not known.": "لا يقطع أي ثقب حفر {a} و{b} معًا: ترتيبهما غير معروف.",
   "{list} tie: choose the one logged as cover.": "{list} متعادلة: اختر الرمز المسجل كغطاء.",
   "{code} (tie)": "{code} (تعادل)",
-  "No interval matches a collar: check the hole ids.": "لا يطابق أي فاصل فوهةً: تحقّق من معرّفات الثقوب."
+  "No interval matches a collar: check the hole ids.": "لا يطابق أي فاصل فوهةً: تحقّق من معرّفات الثقوب.",
+  "{n} intercept off its trace: untested.": "{n} تقاطع خارج مساره: لم يُختبر.",
+  "{n} intercepts off their traces: untested.": "{n} تقاطعات خارج مساراتها: لم تُختبر."
 }

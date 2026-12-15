@@ -237,7 +237,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     const runLabel = `${name} (${deep ? "fold-following" : "stationary"}, ${QUALITY[quality].label.toLowerCase()})`;
     run(runLabel, "domain", params, async (res, pj) => { // pj: TASKS.csv #3953
       const parts = [], R = newResult(runLabel, "domain"); // TASKS.csv #4028 - what the run built waits in R; the Result block adds it
-      const intercepts = res.intercepts = scoreIntercepts(check.spans, res.check_probability); // #1318
+      const intercepts = res.intercepts = scoreIntercepts(check.spans, res.check_probability, check.untestable); // #1318; untestable: #5055
       // #4019 — the reasons: each missed intercept against the run's block, the fit's causes and the fixes (kept with the run in This session)
       if (intercepts) intercepts.blockM = res.blocks?.cell;
       res.advice = runAdvice({ fit: res.fit, intercepts, blockM: res.blocks?.cell, secs: res.seconds, quality, heldOut, mix: runMix }); res.mix = runMix;
@@ -281,7 +281,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       // #1312 — that is on the points it trained on, which flatters it (PS_POR 66% there, 24% on unseen holes): said, and tested if asked
       const unseen = res.held_out ? ` ${tr("On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.", { k: res.held_out.holes_left_out, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score to measure it.")}`;
       const fit = res.fit ? ` ${tr("On the points it trained on: {a}% of those in the unit come out inside it, {b}% of the others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
-      const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of the {n} logged intercepts; the panel lists the misses.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}` : "";
+      const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of {n} logged intercepts; misses listed below.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}${intercepts.untestable ? ` ${intercepts.untestable === 1 ? tr("{n} intercept off its trace: untested.", { n: 1 }) : tr("{n} intercepts off their traces: untested.", { n: intercepts.untestable })}` : ""}` : ""; // #5055
       parts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
       return `${parts.join("; ")}. ${tr("Trained on {p} points, {c} contacts.", { p: res.training_points.toLocaleString(), c: Number(res.contacts ?? 0).toLocaleString() })}${clipped}${reach}${fit}${unseen}`; // #4137
     });
@@ -441,7 +441,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
               </div>
               <div>{job.message}{job.elapsed ? ` · ${formatElapsed(job.elapsed)}` : ""}</div>
               {/* #1142 — the add-on's block prediction says nothing until it ends: a still bar is not a frozen app */}
-              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: this step can be long on a large project. Cancel stops it safely.", { t: formatElapsed(quietFor(job)) })}</div>}
+              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: this step can be long. Cancel stops it safely.", { t: formatElapsed(quietFor(job)) })}</div>}
               <button type="button" disabled={!!job.cancelling} className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => cancelRun(tr("Cancelling…"))}>{tr("Cancel")}</button>
             </div>
           )}

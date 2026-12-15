@@ -15833,10 +15833,10 @@
   "{n} blocks above the ground left out.": "{n} blocs au-dessus du sol écartés.",
   "{n} kriged grade(s) below their samples were set to the lowest.": "{n} teneur(s) krigée(s) sous leurs échantillons ramenée(s) à la plus basse.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "C'est faible. Essayez une qualité supérieure, moins de sondages ou un code fusionné.",
-  "No progress for {t}: this step can be long on a large project. Cancel stops it safely.": "Aucune progression depuis {t} : cette étape peut être longue sur un gros projet. Annuler l'arrête sans risque.",
+  "No progress for {t}: this step can be long. Cancel stops it safely.": "Aucune progression depuis {t} : cette étape peut être longue. Annuler l'arrête sans risque.",
   "On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.": "Sur {k} de {n} sondages mis de côté : {a} % des points de l'unité restent dedans, {b} % des autres dehors.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "Pas de score sur les sondages réservés : il faut 4 sondages avec l'unité et un module à jour.",
-  "It reaches {a} of the {n} logged intercepts; the panel lists the misses.": "Il atteint {a} des {n} intersections décrites ; le panneau liste les manquées.",
+  "It reaches {a} of {n} logged intercepts; misses listed below.": "Il atteint {a} des {n} intersections décrites ; les manquées sont listées dessous.",
   "Unseen holes usually score lower: tick the held-back score to measure it.": "Les sondages non vus obtiennent souvent moins : cochez le score sur réservés pour le mesurer.",
   "{n} blocks over {range} m from any sample left out.": "{n} blocs à plus de {range} m de tout échantillon écartés.",
   "Under half are inside: check the cut-off.": "Moins de la moitié est dedans : vérifiez la teneur de coupure.",
@@ -16708,5 +16708,7 @@
   "No hole cuts both {a} and {b}: their order is not known.": "Aucun sondage ne recoupe à la fois {a} et {b} : leur ordre n'est pas connu.",
   "{list} tie: choose the one logged as cover.": "{list} sont à égalité : choisissez celui décrit comme couverture.",
   "{code} (tie)": "{code} (égalité)",
-  "No interval matches a collar: check the hole ids.": "Aucun intervalle ne correspond à un collet : vérifiez les identifiants des sondages."
+  "No interval matches a collar: check the hole ids.": "Aucun intervalle ne correspond à un collet : vérifiez les identifiants des sondages.",
+  "{n} intercept off its trace: untested.": "{n} intersection hors de sa trace : non testée.",
+  "{n} intercepts off their traces: untested.": "{n} intersections hors de leurs traces : non testées."
 }

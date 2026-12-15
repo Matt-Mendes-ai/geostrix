@@ -15833,10 +15833,10 @@
   "{n} blocks above the ground left out.": "{n} blocos acima do terreno excluídos.",
   "{n} kriged grade(s) below their samples were set to the lowest.": "{n} teor(es) krigado(s) abaixo das suas amostras foram fixados no mais baixo.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "Isso é fraco. Tente uma qualidade maior, menos furos ou um código mesclado.",
-  "No progress for {t}: this step can be long on a large project. Cancel stops it safely.": "Sem progresso há {t}: esta etapa pode demorar num projeto grande. Cancelar a interrompe com segurança.",
+  "No progress for {t}: this step can be long. Cancel stops it safely.": "Sem progresso há {t}: esta etapa pode demorar. Cancelar a interrompe com segurança.",
   "On {k} of {n} held-back holes: {a}% of the unit's points come out inside it, {b}% of the others outside.": "Em {k} de {n} furos reservados: {a}% dos pontos da unidade ficam dentro e {b}% dos demais fora.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "Sem pontuação nos furos reservados: precisa de 4 furos com a unidade e um complemento atualizado.",
-  "It reaches {a} of the {n} logged intercepts; the panel lists the misses.": "Alcança {a} das {n} interseções descritas; o painel lista as que faltam.",
+  "It reaches {a} of {n} logged intercepts; misses listed below.": "Alcança {a} de {n} interseções descritas; as que faltam, abaixo.",
   "Unseen holes usually score lower: tick the held-back score to measure it.": "Furos não vistos costumam pontuar menos: marque a pontuação nos reservados para medir.",
   "{n} blocks over {range} m from any sample left out.": "{n} blocos a mais de {range} m de qualquer amostra excluídos.",
   "Under half are inside: check the cut-off.": "Menos da metade está dentro: verifique o teor de corte.",
@@ -16708,5 +16708,7 @@
   "No hole cuts both {a} and {b}: their order is not known.": "Nenhum furo corta {a} e {b} ao mesmo tempo: a ordem entre eles não é conhecida.",
   "{list} tie: choose the one logged as cover.": "{list} empatam: escolha o que foi descrito como cobertura.",
   "{code} (tie)": "{code} (empate)",
-  "No interval matches a collar: check the hole ids.": "Nenhum intervalo corresponde a uma boca de furo: verifique os IDs dos furos."
+  "No interval matches a collar: check the hole ids.": "Nenhum intervalo corresponde a uma boca de furo: verifique os IDs dos furos.",
+  "{n} intercept off its trace: untested.": "{n} interseção fora do seu traçado: não testada.",
+  "{n} intercepts off their traces: untested.": "{n} interseções fora dos seus traçados: não testadas."
 }
