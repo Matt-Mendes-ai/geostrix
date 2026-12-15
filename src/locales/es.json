@@ -1628,9 +1628,9 @@
   "cap {capValue}{v}: {nCapped} of {nSamples} samples capped ({pctCapped}%), {pctMetalRemoved}% of the metal (grade x length) removed": "recorte {capValue}{v}: {nCapped} de {nSamples} muestras recortadas ({pctCapped} %), {pctMetalRemoved} % del metal (ley x largo) eliminado",
   "The predictive-modelling add-on could not start.": "No se pudo iniciar el complemento de modelado predictivo.",
   "The add-on answered HTTP {status}.": "El complemento respondió HTTP {status}.",
-  "Another program answered on port {port} instead of GeoStrix's predictive-modelling add-on, so no data was sent. Close other copies of GeoStrix and try again.": "Otro programa respondió en el puerto {port} en lugar del complemento de modelado predictivo de GeoStrix, así que no se envió ningún dato. Cierre otras copias de GeoStrix y vuelva a intentar.",
-  "The predictive-modelling add-on didn't start within two minutes. Its log is in GeoStrix's settings folder (addons/geoml/addon.log).": "El complemento de modelado predictivo no se inició en dos minutos. Su registro está en la carpeta de configuración de GeoStrix (addons/geoml/addon.log).",
-  "The add-on stopped during the run, so the model is lost. Its log: GeoStrix's settings folder, addons/geoml/addon.log.": "El complemento se detuvo durante la ejecución, así que el modelo se perdió. Su registro: carpeta de configuración de GeoStrix, addons/geoml/addon.log.",
+  "Another program answered on port {port}, not GeoStrix's predictive-modelling add-on; no data was sent. Close other copies of GeoStrix and retry.": "Otro programa respondió en el puerto {port}, no el complemento de modelado predictivo de GeoStrix; no se envió ningún dato. Cierre otras copias de GeoStrix y reintente.",
+  "The predictive-modelling add-on didn't start within two minutes. Log: GeoStrix's settings folder, addons/geoml/addon.log.": "El complemento de modelado predictivo no se inició en dos minutos. Registro: carpeta de configuración de GeoStrix, addons/geoml/addon.log.",
+  "The add-on stopped during the run; the model is lost. Log: GeoStrix's settings folder, addons/geoml/addon.log.": "El complemento se detuvo durante la ejecución; el modelo se perdió. Registro: carpeta de configuración de GeoStrix, addons/geoml/addon.log.",
   "The model failed.": "El modelo falló.",
   "the add-on returned blocks this GeoStrix cannot read (needs cell, x, y, z, {fields} of equal length) — update GeoStrix or the add-on.": "el complemento devolvió bloques que este GeoStrix no puede leer (necesita cell, x, y, z, {fields} del mismo largo) — actualice GeoStrix o el complemento.",
   "Control points are degenerate (collinear, or duplicated pixel locations) — a transform can't be solved. Use at least 3 points that aren't all on one line.": "Los puntos de control son degenerados (colineales, o ubicaciones de píxel duplicadas) — no se puede resolver una transformación. Use al menos 3 puntos que no estén todos en una línea.",
@@ -16707,5 +16707,6 @@
   " {n} not converted: {rows}.": " {n} sin convertir: {rows}.",
   "No hole cuts both {a} and {b}: their order is not known.": "Ningún sondaje corta a la vez {a} y {b}: su orden no se conoce.",
   "{list} tie: choose the one logged as cover.": "{list} empatan: elija el que se registró como cobertura.",
-  "{code} (tie)": "{code} (empate)"
+  "{code} (tie)": "{code} (empate)",
+  "No interval matches a collar: check the hole ids.": "Ningún intervalo coincide con un collar: revise los ID de sondaje."
 }

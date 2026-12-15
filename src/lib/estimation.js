@@ -56,9 +56,10 @@ function reachOfComposites(points, bounds, cell, searchRadius, trend) {
 }
 
 export function samplePointsFromIntervals(intervals, collars, survey, desurveyHole, method) {
-  const collarById = new Map(collars.map((c) => [c.hole_id, c]));
+  // TASKS.csv #5054 — ids compared as text: geoML sends "7" while a collar read as a number kept 7, the lookup missed, and the clip lost its support
+  const collarById = new Map(collars.map((c) => [String(c.hole_id), c]));
   const surveyByHole = new Map();
-  survey.forEach((s) => { if (!surveyByHole.has(s.hole_id)) surveyByHole.set(s.hole_id, []); surveyByHole.get(s.hole_id).push(s); });
+  survey.forEach((s) => { const k = String(s.hole_id); if (!surveyByHole.has(k)) surveyByHole.set(k, []); surveyByHole.get(k).push(s); });
   const traceCache = new Map();
 
   const points = [];
@@ -67,11 +68,12 @@ export function samplePointsFromIntervals(intervals, collars, survey, desurveyHo
   let beyondTrace = 0; // TASKS.csv #571
   intervals.forEach((iv) => {
     if (iv.from == null || iv.to == null || iv.avgGrade == null) { dropped++; return; }
-    if (!traceCache.has(iv.hole_id)) {
-      const collar = collarById.get(iv.hole_id);
-      traceCache.set(iv.hole_id, collar ? desurveyHole(collar, surveyByHole.get(iv.hole_id) || [], method) : null);
+    const hk = String(iv.hole_id);
+    if (!traceCache.has(hk)) {
+      const collar = collarById.get(hk);
+      traceCache.set(hk, collar ? desurveyHole(collar, surveyByHole.get(hk) || [], method) : null);
     }
-    const trace = traceCache.get(iv.hole_id);
+    const trace = traceCache.get(hk);
     if (!trace || !trace.length) { dropped++; return; }
     const mid = (iv.from + iv.to) / 2;
     if (mid > trace[trace.length - 1].md + 0.01 || mid < trace[0].md - 0.01) { dropped++; beyondTrace++; return; } // #571

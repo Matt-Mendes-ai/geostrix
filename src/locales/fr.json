@@ -1628,9 +1628,9 @@
   "cap {capValue}{v}: {nCapped} of {nSamples} samples capped ({pctCapped}%), {pctMetalRemoved}% of the metal (grade x length) removed": "plafond {capValue}{v} : {nCapped} des {nSamples} échantillons plafonnés ({pctCapped} %), {pctMetalRemoved} % du métal (teneur x longueur) retiré",
   "The predictive-modelling add-on could not start.": "Le module complémentaire de modélisation prédictive n'a pas pu démarrer.",
   "The add-on answered HTTP {status}.": "Le module complémentaire a répondu HTTP {status}.",
-  "Another program answered on port {port} instead of GeoStrix's predictive-modelling add-on, so no data was sent. Close other copies of GeoStrix and try again.": "Un autre programme a répondu sur le port {port} au lieu du module de modélisation prédictive de GeoStrix, donc aucune donnée n'a été envoyée. Fermez les autres copies de GeoStrix et réessayez.",
-  "The predictive-modelling add-on didn't start within two minutes. Its log is in GeoStrix's settings folder (addons/geoml/addon.log).": "Le module de modélisation prédictive n'a pas démarré en deux minutes. Son journal est dans le dossier des paramètres de GeoStrix (addons/geoml/addon.log).",
-  "The add-on stopped during the run, so the model is lost. Its log: GeoStrix's settings folder, addons/geoml/addon.log.": "L'extension s'est arrêtée pendant l'exécution, le modèle est donc perdu. Son journal : dossier des paramètres de GeoStrix, addons/geoml/addon.log.",
+  "Another program answered on port {port}, not GeoStrix's predictive-modelling add-on; no data was sent. Close other copies of GeoStrix and retry.": "Un autre programme a répondu sur le port {port}, pas le module de modélisation prédictive de GeoStrix ; aucune donnée n'a été envoyée. Fermez les autres copies de GeoStrix et réessayez.",
+  "The predictive-modelling add-on didn't start within two minutes. Log: GeoStrix's settings folder, addons/geoml/addon.log.": "Le module de modélisation prédictive n'a pas démarré en deux minutes. Journal : dossier des paramètres de GeoStrix, addons/geoml/addon.log.",
+  "The add-on stopped during the run; the model is lost. Log: GeoStrix's settings folder, addons/geoml/addon.log.": "Le module s'est arrêté pendant le calcul ; le modèle est perdu. Journal : dossier des paramètres de GeoStrix, addons/geoml/addon.log.",
   "The model failed.": "Le modèle a échoué.",
   "the add-on returned blocks this GeoStrix cannot read (needs cell, x, y, z, {fields} of equal length) — update GeoStrix or the add-on.": "le module a renvoyé des blocs que ce GeoStrix ne peut pas lire (il faut cell, x, y, z, {fields} de même longueur) — mettez à jour GeoStrix ou le module.",
   "Control points are degenerate (collinear, or duplicated pixel locations) — a transform can't be solved. Use at least 3 points that aren't all on one line.": "Les points de contrôle sont dégénérés (colinéaires, ou positions de pixels en double) — une transformation ne peut pas être résolue. Utilisez au moins 3 points qui ne sont pas tous sur une ligne.",
@@ -16707,5 +16707,6 @@
   " {n} not converted: {rows}.": " {n} non converties : {rows}.",
   "No hole cuts both {a} and {b}: their order is not known.": "Aucun sondage ne recoupe à la fois {a} et {b} : leur ordre n'est pas connu.",
   "{list} tie: choose the one logged as cover.": "{list} sont à égalité : choisissez celui décrit comme couverture.",
-  "{code} (tie)": "{code} (égalité)"
+  "{code} (tie)": "{code} (égalité)",
+  "No interval matches a collar: check the hole ids.": "Aucun intervalle ne correspond à un collet : vérifiez les identifiants des sondages."
 }

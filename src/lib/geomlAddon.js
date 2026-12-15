@@ -68,7 +68,7 @@ export async function addonReady(onWait, maxMs = 120000) {
       if (r.ok) health = await r.json();
     } catch { /* not up yet */ }
     if (health) {
-      const stranger = () => new Error(tr("Another program answered on port {port} instead of GeoStrix's predictive-modelling add-on, so no data was sent. Close other copies of GeoStrix and try again.", { port: c.port }));
+      const stranger = () => new Error(tr("Another program answered on port {port}, not GeoStrix's predictive-modelling add-on; no data was sent. Close other copies of GeoStrix and retry.", { port: c.port }));
       if (c.token && (health.proof || expectProof)) {
         if (health.proof !== (await sidecarProof(c.token, nonce))) throw stranger();
       } else if (c.token) {
@@ -78,7 +78,7 @@ export async function addonReady(onWait, maxMs = 120000) {
       }
       return health;
     }
-    if (Date.now() - t0 > maxMs) throw new Error(tr("The predictive-modelling add-on didn't start within two minutes. Its log is in GeoStrix's settings folder (addons/geoml/addon.log)."));
+    if (Date.now() - t0 > maxMs) throw new Error(tr("The predictive-modelling add-on didn't start within two minutes. Log: GeoStrix's settings folder, addons/geoml/addon.log."));
     onWait?.(Math.round((Date.now() - t0) / 1000));
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -161,7 +161,7 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
     let s;
     try { s = await jobStatus(job.id); misses = 0; }
     catch (e) {
-      if (e.status === 404) return giveUp(new Error(tr("The add-on stopped during the run, so the model is lost. Its log: GeoStrix's settings folder, addons/geoml/addon.log.")));
+      if (e.status === 404) return giveUp(new Error(tr("The add-on stopped during the run; the model is lost. Log: GeoStrix's settings folder, addons/geoml/addon.log.")));
       misses++; lastErr = e;
       if (misses >= MAX_MISSES) {
         const stopped = await stop(), v = { message: lastErr.message };
