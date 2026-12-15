@@ -111,6 +111,17 @@ async function createSurveyTable(db, survey, onProgress) {
   await fillTable(db, "survey", `INSERT INTO survey VALUES (?,?,?,?${extra.map(() => ",?").join("")})`, survey, (s) => [s.hole_id, s.depth, s.azimuth, Number.isFinite(s.dip) ? -s.dip : null, ...extra.map((e) => { const v = s[e.key]; return v == null || v === "" || typeof v === "object" ? null : e.numeric ? v : String(v); })], onProgress); // #1034 — negative = down
 }
 
+// TASKS.csv #5188 / #5195 (Codex audit 43) — a value SQL may store as a number: a finite number, or a numeric string whose text the number keeps
+// ('120.5', ' 3 ', '-0.5'). A code such as '007' (a leading zero) or a 16+ digit id would read back changed (7, 1.2345678901234568e19): null.
+const NUM_TEXT = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+export function sqlNumber(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!NUM_TEXT.test(s) || /^[-+]?0\d/.test(s) || s.replace(/[eE].*$/, "").replace(/\D/g, "").replace(/^0+/, "").length > 15) return null;
+  return Number(s);
+}
+
 // One table per loaded layer key (litho/alt/vein/geotech/recovery/sg/mnlgy/magsusc/structure/etc.) —
 // iterates whatever keys actually have rows in `layers` rather than a hardcoded list of known keys, so
 // this doesn't need updating every time a new layer type is added elsewhere in the app (see #137's own
@@ -128,7 +139,11 @@ async function createLayerTables(db, layers, onProgress, taken = new Set()) {
     const cols = ["hole_id TEXT"];
     if (hasFromTo) cols.push('"from" REAL', '"to" REAL');
     if (hasDepth) cols.push("depth REAL");
-    cols.push("value TEXT", "extra REAL", "description TEXT");
+    // TASKS.csv #5188 (Codex audit 43, GS-523) — a layer whose values are all numbers (specific gravity, a gamma log) has a REAL value, so ORDER BY
+    // and value > 9 compare numbers (as TEXT, 10 sorted before 2); one text value (a code, '007') keeps the column TEXT, as before
+    const filled = rows.filter((r) => r.value != null && r.value !== "");
+    const numValue = filled.length > 0 && filled.every((r) => sqlNumber(r.value) != null);
+    cols.push(`value ${numValue ? "REAL" : "TEXT"}`, "extra REAL", "description TEXT");
     // TASKS.csv #1270 — every other stored field as its own column, so "faults dipping over 60" can be asked. A column is numeric when all its values are.
     const base = new Set(["hole_id", "from", "to", "depth", "value", "extra", "description"]), more = new Map();
     for (const r of rows) for (const [k, v] of Object.entries(r)) {
@@ -142,7 +157,7 @@ async function createLayerTables(db, layers, onProgress, taken = new Set()) {
       const vals = [r.hole_id];
       if (hasFromTo) vals.push(r.from, r.to);
       if (hasDepth) vals.push(r.depth);
-      vals.push(r.value != null ? String(r.value) : null, r.extra ?? null, r.description ?? null);
+      vals.push(r.value == null || r.value === "" ? null : numValue ? sqlNumber(r.value) : String(r.value), r.extra ?? null, r.description ?? null); // #5188
       extraCols.forEach((k) => { const v = r[k]; vals.push(v == null || typeof v === "object" ? null : more.get(k) ? v : String(v)); });
       return vals;
     }, onProgress);
