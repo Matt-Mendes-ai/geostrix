@@ -83,7 +83,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     else {
       const j = judgedCollarZ(terrain ? ground : null, terrain ? null : ground, siteSpacing, padE, padN);
       if (j?.far) { setError(tr("No Elev: the nearest collar is {d} away, over {lim}. Type it.", { d: distanceText(j.f.nearestM), lim: distanceText(j.f.farLimM) })); return; }
-      if (!j || !Number.isFinite(j.z)) { setError(tr("No elevation there: load a terrain, or add the pad nearer the collars.")); return; }
+      if (!j || !Number.isFinite(j.z)) { setError(tr("No elevation there: load a terrain, or move the pad nearer.")); return; }
       z = j.z; zSource = j.source;
     }
     setNewPads((l) => [...l, { id: `new:${l.length + 1}`, n: l.length + 1, x: padE, y: padN, z, zSource, holes: [], isNew: true }]);
@@ -98,13 +98,13 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   });
   // TASKS.csv #4269 — when nothing fits, the line says why and what to change (it was in the folded More: 'From 72 candidates (72 twins …)')
   const noFitText = (r) => {
-    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length or add a pad.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
+    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
   };
   const suggest = () => {
     if (dipsBad) { setError(badDipsText()); return; }
     runWith(currentInputs(), null, pads.filter((p) => !unticked.has(p.id))); // #5120: the pads ticked now, by their ids
   };
-  const badDipsText = () => tr("Not valid: {list}. A dip is negative, to -90.", { list: dipList.bad.join(", ") });
+  const badDipsText = () => tr("Not valid: {list}.", { list: dipList.bad.join(", ") });
   // TASKS.csv #3962 (P3) — a saved program re-run on today's data, as many holes as it still has to drill: What changed against them
   // #5123 (GS-460): with the grade model and rules it was made with; when they are gone or the data's desurvey method changed, the geologist says so and the version records it
   const rerun = async (prog) => {
@@ -115,7 +115,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     const rules = found && was.rules?.cutoff != null ? { ...was.rules } : null;
     const changes = scenarioChanges(was, scenarioOf(src, u, st, rules || {}, method)).filter((k) => !(rules && ["cutoff", "minLength", "maxInternalDilution"].includes(k)));
     if (changes.length) {
-      if (!(await askConfirm(tr("Made with other settings. Re-run with today's?")))) return; // the version records which ones (scenario.changed)
+      if (!(await askConfirm(tr("Re-run with today's settings?")))) return; // the version records which ones (scenario.changed)
     }
     runWith({ ...prog.inputs, limits: { ...prog.inputs.limits, maxHoles: Math.max(1, left.length) } }, { prog, version: v.n, left }, null, { source: src, unit: u, step: st, rules, changes });
   };
@@ -126,8 +126,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     const sc = scn || { source, unit, step, rules: null, changes: [] }; // #5122 / #5123: the grade model and rules this run uses, kept with its result
     try {
       const found = resolveTarget(closed, inp); // #5119: by id; a gone surface or an ambiguous old name is never an unrestricted search
-      if (found.error === "missing") { setError(tr("\"{name}\" is not shown in the 3D view: show it to re-run this program.", { name: found.name })); return; }
-      if (found.error) { setError(tr("Several surfaces are named \"{name}\": pick one.", { name: found.name })); return; }
+      if (found.error === "missing") { setError(tr("\"{name}\" is not shown in 3D: show it.", { name: found.name })); return; }
+      if (found.error) { setError(tr("Surfaces share \"{name}\": pick one.", { name: found.name })); return; }
       const target = found.surface;
       const prep = await prepare(ac.signal, setError, true, sc.source);
       if (!prep) return;
@@ -304,7 +304,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           <div style={{ fontWeight: 600 }}>{tr("What changed (version {n})", { n: result.rerunOf.prog.versions.length + 1 })}</div>
           {result.changed.keep.length > 0 && <div>{tr("Still suggested: {list}.", { list: result.changed.keep.map((k) => `${k.hole.name} (#${k.order})`).join(", ") })}</div>}
           {result.changed.drop.length > 0 && <div style={{ color: "var(--color-warn-text)" }}>{tr("Consider dropping: {list}.", { list: result.changed.drop.map((h) => h.name).join(", ") })}</div>}
-          {result.changed.add.length > 0 && <div>{tr("Consider adding: {list}.", { list: result.changed.add.map((c) => { const e = result.toes?.[c.id]; return e ? tr("#{n} {pad} {a}° / {d}° / {L} m to {e} E, {nn} N, {z} Elev", { n: c.order, pad: result.padNames[c.pad] || "", a: c.azimuth, d: c.dip, L: c.length, e: Math.round(e.x), nn: Math.round(e.y), z: Math.round(e.z) }) : `#${c.order} ${result.padNames[c.pad] || ""} ${c.azimuth}° / ${c.dip}°`; }).join(", ") })}</div>}
+          {result.changed.add.length > 0 && <div>{tr("Consider adding: {list}.", { list: result.changed.add.map((c) => { const e = result.toes?.[c.id]; return e ? tr("#{n} {pad} {a}° / {d}° / {L} m, {e} E, {nn} N, {z} Elev", { n: c.order, pad: result.padNames[c.pad] || "", a: c.azimuth, d: c.dip, L: c.length, e: Math.round(e.x), nn: Math.round(e.y), z: Math.round(e.z) }) : `#${c.order} ${result.padNames[c.pad] || ""} ${c.azimuth}° / ${c.dip}°`; }).join(", ") })}</div>}
           {result.changed.add.length > 0 && <button type="button" onClick={() => addHoles(1, new Set(result.changed.add.map((c) => c.id)))} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4 }}>{tr(result.changed.add.length === 1 ? "Add the new one" : "Add the {n} new ones", { n: result.changed.add.length })}</button>}
         </div>
       )}
@@ -321,7 +321,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {rows.map(({ h, i, pred }) => (
               <React.Fragment key={h.id}>
-                {i === above && i < rows.length && <li data-program-line="" style={{ borderTop: "2px dashed var(--color-warn-border)", margin: "4px 0", paddingTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Below the line: each hole worth under a quarter of the first.")}</li>}
+                {i === above && i < rows.length && <li data-program-line="" style={{ borderTop: "2px dashed var(--color-warn-border)", margin: "4px 0", paddingTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Below the line: worth under a quarter of the first.")}</li>}
                 <li data-program-hole="" style={{ marginBottom: 6, padding: "5px 7px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.4, opacity: i < above ? 1 : 0.65 }}>
                   <div style={{ fontWeight: 600 }}>{result.money ? tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) }) : tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cum: money(h.cumCost) })}</div>
                   {pred && !pred.beyond ? <div>{tr("A {p} % chance of an intercept; grade × metres, low / middle / high: {a} / {b} / {c}", { p: Math.round(pred.pHit * 100), a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) })}</div> : <div>{tr("Beyond the drilling: no prediction.")}</div>}
