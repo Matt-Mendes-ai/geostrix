@@ -50,6 +50,8 @@ export function thicknesses(downholeM, dir, frame) {
 // pierces: [{ hole_id, x, y, z, thicknessM (downhole), meanGrade, dir }] (a hole assayed with no intercept: thicknessM 0); kind: "true" |
 // "horizontal" | "downhole". -> [{ hole_id, along, elev, x, y, z, thick, grade, gt, downhole, true, horizontal }]: along strike from the
 // westmost / southmost pierce point's projection (metres, left to right), elevation as it is; GT = grade x the chosen thickness. A hole
+// TASKS.csv #5037 — GT is the intercepts' sampled grade x length (holeTotals' gt) scaled as the thickness is; unsampled metres carry none, and
+// `sampled` is the part of the thickness that was sampled. A hole
 // with no direction keeps its downhole thickness (counted in `noDir`). `kind` on the result: the thickness used ("true" where "horizontal"
 // was asked of a level plane).
 export function projectPierces(pierces, frame, asked = "true") {
@@ -63,7 +65,9 @@ export function projectPierces(pierces, frame, asked = "true") {
     let t = kind === "downhole" ? th.downhole : th[kind];
     if (t == null) { t = th.downhole; if (p.thicknessM > 0) noDir++; }
     const grade = p.thicknessM > 0 && Number.isFinite(p.meanGrade) ? p.meanGrade : 0;
-    out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick: t, grade, gt: grade * t, ...th });
+    const full = p.thicknessM > 0 ? p.thicknessM : 0, sampledM = Math.min(full, Number.isFinite(p.sampledM) ? p.sampledM : full), scale = full ? t / full : 0;
+    const gt = (full && Number.isFinite(p.gt) ? p.gt : grade * sampledM) * scale; // #5037
+    out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick: t, sampled: sampledM * scale, grade, gt, ...th });
   }
   // start the along-strike axis at the first pierce point
   const a0 = out.length ? arrMin(out.map((q) => q.along)) : 0;
@@ -167,5 +171,5 @@ export function pierceRows(points, { gradeLabel, gtLabel, kind }) {
   const g = String(gradeLabel).replace(/[^\w%]+/g, "_"), t = String(gtLabel).replace(/[^\w%]+/g, "_");
   return points.map((q) => ({ hole_id: q.hole_id, along_strike_m: +q.along.toFixed(1), elevation_m: +q.elev.toFixed(1), x: +q.x.toFixed(1), y: +q.y.toFixed(1), z: +q.z.toFixed(1),
     downhole_m: +q.downhole.toFixed(2), true_m: q.true == null ? "" : +q.true.toFixed(2), horizontal_m: q.horizontal == null ? "" : +q.horizontal.toFixed(2),
-    [`thickness_used_${kind}_m`]: +q.thick.toFixed(2), [`grade_${g}`]: +q.grade.toPrecision(5), [`gt_${t}`]: +q.gt.toPrecision(5) }));
+    [`thickness_used_${kind}_m`]: +q.thick.toFixed(2), [`sampled_used_${kind}_m`]: +q.sampled.toFixed(2), [`grade_${g}`]: +q.grade.toPrecision(5), [`gt_${t}`]: +q.gt.toPrecision(5) }));
 }

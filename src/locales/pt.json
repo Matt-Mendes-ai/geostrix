@@ -895,7 +895,7 @@
   "round": "redondo",
   "Draw the long section": "Desenhar a seção longitudinal",
   "Type the azimuth along strike: none is chosen for you.": "Digite o azimute ao longo da direção: nenhum é escolhido por você.",
-  "Thickness: {k}; GT is the grade times that thickness.": "Espessura: {k}; GT é o teor vezes essa espessura.",
+  "Thickness: {k}; GT counts the sampled metres only.": "Espessura: {k}; o GT conta só os metros amostrados.",
   "{n} hole(s) have no direction across their intercept (no survey): their downhole thickness is used.": "{n} furo(s) sem direção através da sua interseção (sem levantamento): usa-se a sua espessura no furo.",
   "Pierce points typically {s} m apart on the section: blank cell = a quarter of that, blank search = 2.5 times it.": "Pontos de interseção tipicamente a {s} m na seção: célula em branco = um quarto disso, busca em branco = 2,5 vezes.",
   "{n} of {t} nodes estimated, inside the pierce points' outline. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.": "{n} de {t} nós estimados, dentro do contorno dos pontos de interseção. Intervalos: espessura {a} m, teor {b} {gu}, GT {c} {tu}.",
