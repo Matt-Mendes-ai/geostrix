@@ -65,6 +65,12 @@ export function renameProblem(collars, from, to) {
   if ((collars || []).some((c) => c.hole_id === next)) return "exists";
   return "";
 }
+// TASKS.csv #5176 (Codex audit 42, GS-511) — the rows an id ALREADY has in the survey, the interval layers, the assays and the custom layers (rows kept without a collar count): a rename to
+// that id would merge them into one hole. -> holeRowCounts' shape and the total of the other tables
+export function renameConflicts(f, to) {
+  const c = holeRowCounts({ collars: [], survey: f?.survey, layers: f?.layers, assays: f?.assays, customLayers: f?.customLayers }, String(to ?? "").trim());
+  return { ...c, total: c.survey + c.intervals + c.assays + c.custom };
+}
 // how many rows a hole has in each table (for the delete question): { collars, survey, intervals, assays, custom }
 export function holeRowCounts(f, id) {
   const n = (rows) => { const list = rowsArray(rows); return Array.isArray(list) ? list.reduce((a, r) => a + (r && r.hole_id === id ? 1 : 0), 0) : 0; };

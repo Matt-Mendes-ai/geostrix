@@ -13770,7 +13770,7 @@
   "A copy of this surface moved along its normal (a true thickness, positive = its upper side) or vertically, e.g. a hangingwall from a footwall plus the vein's width.": "نسخة من هذا السطح مزاحة على امتداد ناظمه (سماكة حقيقية، الموجب = جانبه العلوي) أو رأسياً، مثل السقف من الأرضية مع عرض العرق.",
   "A copy of this surface cut to the inside of a project boundary in plan, exactly at the boundary. The original is unchanged.": "نسخة من هذا السطح مقصوصة داخل حدّ للمشروع في المسقط، عند الحد تماماً. الأصل لا يتغير.",
   "Mark this run as the version you work from. The other versions are hidden, not deleted; it is not a check that this run is correct.": "علّم هذا التشغيل كالنسخة التي تعمل منها. تُخفى النسخ الأخرى ولا تُحذف؛ وليس هذا تحققاً من صحة التشغيل.",
-  "Each version keeps its own mesh and parameters, so nothing is overwritten, and each costs space in the project file. Delete one with the × on its row; GeoStrix will not do it for you.": "تحتفظ كل نسخة بشبكتها ومعاملاتها، فلا يُكتب شيء فوق شيء، وتشغل كل منها مساحة في ملف المشروع. احذف نسخة بعلامة × في صفها؛ لن يفعل GeoStrix ذلك عنك.",
+  "Each version keeps its own mesh and parameters and costs space in the project file. Delete one with the × on its row.": "تحتفظ كل نسخة بشبكتها ومعاملاتها وتشغل مساحة في ملف المشروع. احذف نسخة بعلامة × في صفها.",
   "This GemPy run's interface points and orientations, as GemPy's surface_points.csv and orientations.csv (world coordinates, with nuggets), to check or rebuild the model in GemPy or Leapfrog": "نقاط الواجهة والاتجاهات لتشغيل GemPy هذا، كملفي surface_points.csv وorientations.csv الخاصين بـGemPy (إحداثيات حقيقية، مع nuggets)، للتحقق من النموذج أو إعادة بنائه في GemPy أو Leapfrog",
   "A domain is one or more faults plus a side of each (AND), so it can lie between two faults. Pick fault surfaces below; with none, or a deleted one, it matches everything. Saved with the project.": "النطاق صدع أو أكثر مع جانب من كل منها (و)، فيمكن أن يقع بين صدعين. اختر أسطح صدوع أدناه؛ وبدونها، أو مع صدع محذوف، يشمل كل شيء. يُحفظ مع المشروع.",
   "No planned holes yet: add a collar position and design orientation above. A planned hole is a dashed orange line, in 3D, on sections, plans and the rig KML.": "لا ثقوب مخططة بعد: أضف موضع فوهة واتجاه تصميم أعلاه. الثقب المخطط خط برتقالي متقطع، في العرض ثلاثي الأبعاد والمقاطع والمساقط وملف KML للحفّارة.",
@@ -16748,5 +16748,6 @@
   "mass yield": "المردود الكتلي",
   "Not added, unconverted: {list}.": "لم تُضف، لم تُحوَّل: {list}.",
   " (untyped rate)": " (سعر بلا نوع)",
-  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود."
+  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود.",
+  "{next} has {total} rows but no collar. Merge {hole} into it?": "يحتوي {next} على {total} صفوف دون فوهة. هل تدمج {hole} فيه؟"
 }

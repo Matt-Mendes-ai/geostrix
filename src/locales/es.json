@@ -13770,7 +13770,7 @@
   "A copy of this surface moved along its normal (a true thickness, positive = its upper side) or vertically, e.g. a hangingwall from a footwall plus the vein's width.": "Una copia de esta superficie desplazada según su normal (un espesor real, positivo = su lado superior) o en vertical, p. ej. un techo desde un piso más el ancho de la veta.",
   "A copy of this surface cut to the inside of a project boundary in plan, exactly at the boundary. The original is unchanged.": "Una copia de esta superficie recortada al interior de un límite del proyecto en planta, justo en el límite. La original no cambia.",
   "Mark this run as the version you work from. The other versions are hidden, not deleted; it is not a check that this run is correct.": "Marcar esta ejecución como la versión con la que trabaja. Las otras versiones se ocultan, no se borran; no es una comprobación de que esta ejecución sea correcta.",
-  "Each version keeps its own mesh and parameters, so nothing is overwritten, and each costs space in the project file. Delete one with the × on its row; GeoStrix will not do it for you.": "Cada versión conserva su propia malla y parámetros, así que nada se sobrescribe, y cada una ocupa espacio en el archivo del proyecto. Borre una con la × de su fila; GeoStrix no lo hará por usted.",
+  "Each version keeps its own mesh and parameters and costs space in the project file. Delete one with the × on its row.": "Cada versión conserva su propia malla y parámetros y ocupa espacio en el archivo del proyecto. Borre una con la × de su fila.",
   "This GemPy run's interface points and orientations, as GemPy's surface_points.csv and orientations.csv (world coordinates, with nuggets), to check or rebuild the model in GemPy or Leapfrog": "Los puntos de interfaz y orientaciones de esta ejecución de GemPy, como surface_points.csv y orientations.csv de GemPy (coordenadas reales, con nuggets), para revisar o reconstruir el modelo en GemPy o Leapfrog",
   "A domain is one or more faults plus a side of each (AND), so it can lie between two faults. Pick fault surfaces below; with none, or a deleted one, it matches everything. Saved with the project.": "Un dominio es una o más fallas más un lado de cada una (Y), así que puede quedar entre dos fallas. Elija superficies de falla abajo; sin ninguna, o con una borrada, abarca todo. Se guarda con el proyecto.",
   "No planned holes yet: add a collar position and design orientation above. A planned hole is a dashed orange line, in 3D, on sections, plans and the rig KML.": "Aún no hay sondajes planificados: agregue arriba una posición de collar y una orientación de diseño. Un sondaje planificado es una línea naranja discontinua, en 3D, en secciones, plantas y el KML de la máquina.",
@@ -16748,5 +16748,6 @@
   "mass yield": "rendimiento en masa",
   "Not added, unconverted: {list}.": "No agregados, sin convertir: {list}.",
   " (untyped rate)": " (tarifa sin tipo)",
-  "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos."
+  "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos.",
+  "{next} has {total} rows but no collar. Merge {hole} into it?": "{next} tiene {total} filas pero ningún collar. ¿Combinar {hole} en él?"
 }

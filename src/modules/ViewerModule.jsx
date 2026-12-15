@@ -54,7 +54,7 @@ import { surveyAzimuthDipAt, desurveyMatters } from "../lib/desurvey.js"; // des
 import { unitSupport } from "../lib/unitSupport.js"; // #2096
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
 import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.csv #4007 — Delete all, picked rows, an import's layers
-import { renameProblem, holeRowCounts, mapCustomLayers, renameInRows, deleteInRows } from "../lib/holeEdit.js"; // TASKS.csv #3681
+import { renameProblem, renameConflicts, holeRowCounts, mapCustomLayers, renameInRows, deleteInRows } from "../lib/holeEdit.js"; // TASKS.csv #3681
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
 import { ABOVE_TOPS } from "../lib/aboveTops.js"; // TASKS.csv #356; blockToCells and modelledIntervals load on use (#4264), from lib/modelCheck.js
 import { openSectionWindow, saveFile, copyText } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
@@ -5611,10 +5611,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     { label: hl.lit.has(String(holeId)) ? tr("Unhighlight") : tr("Highlight"), onClick: () => hl.highlight(holeId) }, // #4319
     { label: tr("Highlight ids…"), onClick: pasteHighlight },
     "-",
-    { label: tr("Rename hole…"), onClick: () => askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, (name) => {
+    { label: tr("Rename hole…"), onClick: () => askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, async (name) => {
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
       if (bad === "same" || (!next && name == null)) return;
       if (bad) { setNotices((p) => [...p, errorNotice(tr(bad === "exists" ? "Can't rename {hole}: a hole called {next} already exists." : "Can't rename {hole}: the new id is empty.", { hole: holeId, next }))]); return; }
+      const hit = renameConflicts({ collars, survey, layers, assays, customLayers }, next); // TASKS.csv #5176 — rows kept without a collar would merge into this hole
+      if (hit.total && !await confirmDestructive(tr("{next} has {total} rows but no collar. Merge {hole} into it?", { next, total: hit.total, hole: holeId }), { undoable: true })) return;
       renameHole(holeId, next); setCustomLayers((p) => mapCustomLayers(p, (rows) => renameInRows(rows, holeId, next))); // the viewer's own copy of the custom layers too (it mirrors them to the store)
       setVisibleHoles((p) => { if (!(holeId in p)) return p; const { [holeId]: v, ...rest } = p; return { ...rest, [next]: v }; });
       setNotices((p) => [...p, notice("Renamed {hole} to {next} in the collars, survey, layers and assays.", { hole: holeId, next })]);
@@ -6700,7 +6702,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                           ><Check size={12} /> {s.accepted ? tr("Accepted") : tr("Accept this version")}</button>
                         </div>
                         {chain.length > 1 && (
-                          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.45 }}>{tr("Each version keeps its own mesh and parameters, so nothing is overwritten, and each costs space in the project file. Delete one with the × on its row; GeoStrix will not do it for you.")}</div>
+                          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.45 }}>{tr("Each version keeps its own mesh and parameters and costs space in the project file. Delete one with the × on its row.")}</div>
                         )}
                       </>
                     );
