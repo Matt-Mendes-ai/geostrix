@@ -70,8 +70,8 @@ export async function suggestProgram(s, prep, a = {}) {
     minSpacing: minSpacingFrom(drilledSiteSpacing(s.collars)) || 0, rule: RULES.includes(a.rule) ? a.rule : "balanced", kappa: Number.isFinite(Number(a.kappa)) && a.kappa != null ? Math.max(0, Math.min(2, Number(a.kappa))) : PROGRAM_DEFAULTS.kappa,
   };
   const azimuths = []; for (let x = 0; x < 360 - 1e-9; x += azStep) azimuths.push(Math.round(x * 10) / 10);
-  const { candidates, capped, total } = candidateHoles(pads, { azimuths, dips: inputs.dips, maxLength: inputs.maxLength, minLength: rules.minLength });
-  if (capped) return { error: `${total} candidates, over ${PROGRAM_DEFAULTS.maxCandidates}: use a coarser azimuth_step or fewer dips.` };
+  const { candidates, capped } = candidateHoles(pads, { azimuths, dips: inputs.dips, maxLength: inputs.maxLength, minLength: rules.minLength });
+  if (capped) return { error: `More than ${PROGRAM_DEFAULTS.maxCandidates} candidates: use a coarser azimuth_step or fewer dips.` };
   const pts = prep.points;
   const drilledPts = { x: Float64Array.from(pts, (p) => p.x), y: Float64Array.from(pts, (p) => p.y), z: Float64Array.from(pts, (p) => p.z), ids: pts.map((p) => String(p.hole_id)) };
   const searchRadius = prep.source.searchRadiusM || prep.model.vg.range;

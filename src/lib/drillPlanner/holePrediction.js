@@ -124,7 +124,16 @@ export function holeSteps(trace, step) {
 // The joint posterior of a hole's composites. -> { tops, inReach: Uint8Array, mean: Float64Array, L (Cholesky of the posterior
 // covariance of the points in reach), m (how many in reach), nData, beyondM }
 // inside: optional [[fromMd, toMd], ...] (#3962 P2, a target volume): a composite whose centre is outside them is not predicted
-export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius, perPoint = DEFAULTS.perPoint, maxData = DEFAULTS.maxData, inside = null } = {}) {
+// TASKS.csv #5162 (GS-497) — the joint prediction holds a covariance matrix and its Cholesky factor of m x m numbers (16 m^2 bytes) for the m composites in reach,
+// and the factor takes about m^3 / 3 operations: 20,000 bins (2,000 m at 0.1 m) would be 6.4 GB and hours. maxData bounds the data, not m. A hole with more
+// composites in reach than maxReachBins is refused before anything is allocated, with the composite length that would fit; workers share one memory budget.
+export const MEMORY_BUDGET_BYTES = 512 * 2 ** 20, MAX_BINS = 3000;
+export const maxReachBins = (workers = 1) => Math.max(200, Math.min(MAX_BINS, Math.floor(Math.sqrt(MEMORY_BUDGET_BYTES / Math.max(1, workers) / 16))));
+export function tooLongError(m, max, step) {
+  const details = { m, max, s: Math.ceil((step * m / max) * 10) / 10 };
+  return Object.assign(new Error(`This hole has ${m} composites; at most ${max} fit. Use a composite length of ${details.s} m or more.`), { code: "tooLong", details });
+}
+export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius, perPoint = DEFAULTS.perPoint, maxData = DEFAULTS.maxData, inside = null, workers = 1, maxBins = null } = {}) {
   const R = searchRadius > 0 ? searchRadius : model.vg.range;
   const f = framer(model.frame, model.centre), d = model.data;
   const idx = model._idx?.R === R ? model._idx : (model._idx = Object.assign(dataIndex(d, indexCell(d, R)), { R }));
@@ -153,6 +162,8 @@ export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius
   const outsideM = outside.reduce((t, v) => t + v, 0) * step;
   const beyondM = (P.length - m) * step - outsideM;
   if (!m || !n) return { tops, inReach, outside, mean: new Float64Array(0), L: null, m: 0, nData: 0, beyondM };
+  const cap = maxBins || maxReachBins(workers);
+  if (m > cap) throw tooLongError(m, cap, step);
   const vg = model.vg;
   const K = new Float64Array(n * n);
   for (let i = 0; i < n; i++) for (let j = i; j < n; j++) {

@@ -48,7 +48,7 @@ test("#5121: four azimuths of a vertical hole are one candidate; an inclined fan
   assert.equal(fan.candidates.length, 4);
   const mixed = candidateHoles(pads, { azimuths: [0, 90, 180, 270], dips: [-60, -90], maxLength: 10 });
   assert.equal(mixed.candidates.length, 5);
-  assert.equal(mixed.total, 5);
+  assert.equal(mixed.capped, false);
 });
 
 test("#5136: a typed dip list is used as typed or refused, never swapped for the default fan", () => {

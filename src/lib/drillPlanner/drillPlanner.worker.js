@@ -20,6 +20,6 @@ self.onmessage = (e) => {
     if (d.kind === "program") { self.postMessage({ type: "done", result: selectProgram(d.model, d.candidates, d.rules, { ...d.opts, onProgress: (f) => self.postMessage({ type: "progress", fraction: f }) }) }); return; }
     self.postMessage({ type: "error", message: `unknown job ${d.kind}` });
   } catch (err) {
-    self.postMessage({ type: "error", message: err?.message || String(err) });
+    self.postMessage({ type: "error", message: err?.message || String(err), code: err?.code, details: err?.details }); // #5162: a refusal keeps its code, worded on the interface side
   }
 };

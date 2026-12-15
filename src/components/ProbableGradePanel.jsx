@@ -13,6 +13,7 @@ import { plannedTrace } from "../lib/plannedTrace.js";
 import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSliced.js";
 import { preferredElement } from "../lib/preferredElement.js";
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the project's lead commodity opens the list
+import { compositesByHole } from "../lib/drillPlanner/plannedPatches.js";
 import { estimateSources, freshSource, suggestedCutoff, modelStamp, predictionRecord, predictionState, predictionId, activeActual, fmt } from "../lib/drillPlanner/predictionInputs.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
 import { prepareKey, prepareWithCache } from "../lib/drillPlanner/prepareCache.js"; // TASKS.csv #5134 / #5135
@@ -34,7 +35,7 @@ const box = { marginTop: 10, padding: "9px 10px", background: "var(--color-bg)",
 const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
 
 export default function ProbableGradePanel({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [] }) {
-  const { assays, assayElements, updatePlannedHole, undoCheckpoint } = useStore();
+  const { assays, assayElements, updatePlannedHole, updatePlannedHoles, undoCheckpoint } = useStore();
   const elementUnits = useMemo(() => Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), [assayElements]);
   const estimates = useMemo(() => estimateSources(voxelModels), [voxelModels]);
   const symbols = useMemo(() => (assayElements || []).map((e) => e.symbol), [assayElements]);
@@ -67,14 +68,15 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       const date = new Date().toISOString();
       let n = 0, other = 0;
       try { undoCheckpoint?.(); } catch { /* no history */ }
+      const byHole = compositesByHole(prep.points), patches = []; // #5169: the composites grouped once, not scanned for every hole; #5170: the results applied in one update
       for (const h of toCompare) {
         if (h.prediction.element !== source.element || h.prediction.step !== step) { other++; continue; }
-        const comps = prep.points.filter((p) => String(p.hole_id) === String(h.asDrilledHoleId)).map((p) => ({ from: p.from, to: p.to, value: p.value }));
-        const r = compareToActual(h.prediction, comps);
+        const r = compareToActual(h.prediction, byHole.get(String(h.asDrilledHoleId)) || []);
         if (!r) continue;
         if (r.where !== "none") n++; // #5126: a result with no like-for-like depths is kept (where "none") but not counted as compared
-        updatePlannedHole(h.id, { actual: { date, pred: predictionId(h.prediction), element: source.element, hole: h.asDrilledHoleId, gt: Number(r.gt.toPrecision(4)), where: r.where, extension: Math.round(r.extension * 100) / 100, short: Math.round(r.short * 100) / 100, values: r.values.map(([m, v]) => [Math.round(m * 100) / 100, Number(v.toPrecision(4))]) } });
+        patches.push([h.id, { actual: { date, pred: predictionId(h.prediction), element: source.element, hole: h.asDrilledHoleId, gt: Number(r.gt.toPrecision(4)), where: r.where, extension: Math.round(r.extension * 100) / 100, short: Math.round(r.short * 100) / 100, values: r.values.map(([m, v]) => [Math.round(m * 100) / 100, Number(v.toPrecision(4))]) } }]);
       }
+      updatePlannedHoles(patches);
       try { undoCheckpoint?.(tr("Compare drilled holes")); } catch { /* no history */ }
       setNote({ compared: n, other });
     } catch (e) {
@@ -118,7 +120,9 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       const preds = await runPlanner({ kind: "predict", model, holes, rules, opts: { step, searchRadius: source.searchRadiusM || model.vg.range } }, { signal: ac.signal, onProgress: setProgress });
       const stamp = modelStamp(source, model, values), date = new Date().toISOString();
       let beyond = 0;
-      for (const h of todo) { const p = preds[h.id]; if (!p) continue; if (p.beyond) beyond++; updatePlannedHole(h.id, { prediction: predictionRecord(p, { source, model, rules, hole: h, stamp, date }) }); }
+      const patches = []; // #5170: one update for every hole's forecast
+      for (const h of todo) { const p = preds[h.id]; if (!p) continue; if (p.beyond) beyond++; patches.push([h.id, { prediction: predictionRecord(p, { source, model, rules, hole: h, stamp, date }) }]); }
+      updatePlannedHoles(patches);
       if (cutoff == null) setCutoff(cut);
       setNote({ n: todo.length, beyond, model, cut });
     } catch (e) {
@@ -140,7 +144,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
         </select>
       </label>
       {source && <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>
-        {tr("{m} m composites of {element}; the variogram of their normal scores is fitted when you press Predict.", { m: fmt(step), element: source.element })}
+        {tr("{m} m composites of {element}; the variogram is fitted when you press Predict.", { m: fmt(step), element: source.element })}
         {source.capValue ? " " + tr("Capped at {v} {unit}, as in Grade estimation.", { v: source.capValue, unit }) : ""}
         {source.searchTrend ? " " + tr("In the trend \"{name}\".", { name: source.searchTrend.name }) : ""}
       </MoreFold>}
@@ -168,7 +172,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       {toCompare.length > 0 && !busy && <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} type="button" onClick={compare}>{tr("Compare drilled holes ({n})", { n: toCompare.length })}</button>}
       {cal.n > 0 && <div data-calibration="" role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: cal.overconfident ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4 }}>
         {tr("Calibration: {k} of {n} drilled holes inside their range.", { k: cal.inside, n: cal.n })}
-        {cal.overconfident && " " + tr("Too few: the model is overconfident (check the variogram range and the domain).")}
+        {cal.overconfident && " " + tr("Too few: the model is overconfident (check the variogram range).")}
       </div>}
       {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)", lineHeight: 1.4 }}>{error}</div>}
       {note?.compared != null && <div role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{note.other > 0 ? tr("Compared {n}; {o} are for another element or length.", { n: note.compared, o: note.other }) : tr("Compared {n}.", { n: note.compared })}</div>}

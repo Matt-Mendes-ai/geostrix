@@ -25,14 +25,30 @@ export const PROGRAM_DEFAULTS = { azStep: 45, dips: [-50, -65, -80], maxLength: 
 
 // drilled collars [{ hole_id, x, y, z }] -> pads [{ id, x, y, z, holes, isNew: false }]: a collar within padM of a pad's centre, in plan and in
 // elevation, joins it (#4908, GS-260: collars stacked on two underground levels made one pad half way between, where nothing has been drilled from)
+// TASKS.csv #5167 (GS-502): the pads are kept in a grid of padM cells by their CURRENT centre (a centre moves as holes join, and is moved in the grid), so a collar
+// looks at the pads of its own and the eight neighbouring cells, not at all of them (1,000 collars 50 m apart were 499,500 distance checks); of those within
+// reach it joins the earliest pad, as the search of every pad in order did.
 export function padsFromCollars(collars, padM = PROGRAM_DEFAULTS.padM) {
-  const pads = [];
+  const pads = [], cell = padM > 0 ? padM : 1, grid = new Map(), at = (v) => Math.floor(v / cell), key = (i, j) => `${i},${j}`;
+  const put = (k, i, j) => { const kk = key(i, j); (grid.get(kk) || grid.set(kk, []).get(kk)).push(k); };
   for (const c of collars || []) {
     const x = Number(c.x), y = Number(c.y), z = Number(c.z);
     if (![x, y, z].every(Number.isFinite)) continue;
-    const p = pads.find((q) => Math.hypot(q.x - x, q.y - y) <= padM && Math.abs(q.z - z) <= padM);
-    if (p) { p.holes.push(String(c.hole_id)); const n = p.holes.length; p.x += (x - p.x) / n; p.y += (y - p.y) / n; p.z += (z - p.z) / n; }
-    else pads.push({ id: `pad:${pads.length + 1}`, x, y, z, holes: [String(c.hole_id)], isNew: false });
+    const ci = at(x), cj = at(y);
+    let at0 = -1;
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      for (const k of grid.get(key(i, j)) || []) {
+        if (at0 >= 0 && k > at0) continue;
+        const q = pads[k];
+        if (Math.hypot(q.x - x, q.y - y) <= padM && Math.abs(q.z - z) <= padM) at0 = k;
+      }
+    }
+    if (at0 >= 0) {
+      const p = pads[at0], oi = at(p.x), oj = at(p.y);
+      p.holes.push(String(c.hole_id)); const n = p.holes.length; p.x += (x - p.x) / n; p.y += (y - p.y) / n; p.z += (z - p.z) / n;
+      const ni = at(p.x), nj = at(p.y);
+      if (ni !== oi || nj !== oj) { const old = grid.get(key(oi, oj)); old.splice(old.indexOf(at0), 1); put(at0, ni, nj); }
+    } else { pads.push({ id: `pad:${pads.length + 1}`, x, y, z, holes: [String(c.hole_id)], isNew: false }); put(pads.length - 1, ci, cj); }
   }
   return pads;
 }
@@ -45,11 +61,13 @@ export function insideRuns(rows) {
 }
 
 // pads x azimuths x dips -> candidates { id, pad, x, y, z, azimuth, dip, length, trace, inside }. insideOf(trace) -> [[from, to]] (a
-// target volume) or null for none. -> { candidates, outside: how many never reach the target for the minimum length, capped }
+// target volume) or null for none. -> { candidates, outside: how many never reach the target for the minimum length, capped: more than maxCandidates
+// would fit }. TASKS.csv #5163 (GS-498): it stops at the first one over the limit, so the target is asked, and the traces kept, for at most maxCandidates + 1 holes
+// (100 pads x 8 bearings x 3 dips all accepted built 2,400 meshes' worth of work and kept every one before the run was refused); there is no exact count.
 export function candidateHoles(pads, { azimuths, dips, maxLength = PROGRAM_DEFAULTS.maxLength, minLength = 0, insideOf = null, pastTargetM = PROGRAM_DEFAULTS.pastTargetM, maxCandidates = PROGRAM_DEFAULTS.maxCandidates } = {}) {
   const candidates = [], seen = new Set();
-  let outside = 0;
-  for (const p of pads) for (const azimuth of azimuths) for (const dip of dips) {
+  let outside = 0, capped = false;
+  scan: for (const p of pads) for (const azimuth of azimuths) for (const dip of dips) {
     const hole = { x: p.x, y: p.y, z: p.z, azimuth, dip, length: maxLength };
     let trace = plannedTrace(hole), inside = null, length = maxLength;
     // TASKS.csv #5121 (GS-458) — the same path from the same pad is one candidate: a vertical hole has one trace whatever its azimuth (four azimuths at
@@ -65,9 +83,10 @@ export function candidateHoles(pads, { azimuths, dips, maxLength = PROGRAM_DEFAU
       trace = plannedTrace({ ...hole, length });
       inside = inside.map(([a, b]) => [a, Math.min(b, length)]).filter(([a, b]) => b > a);
     }
+    if (candidates.length >= maxCandidates) { capped = true; break scan; }
     candidates.push({ id: `${p.id}|${azimuth}|${dip}`, pad: p.id, x: p.x, y: p.y, z: p.z, azimuth, dip, length, trace: trace.map((q) => ({ md: q.md, x: q.x, y: q.y, z: q.z })), inside });
   }
-  return { candidates: candidates.slice(0, maxCandidates), outside, capped: candidates.length > maxCandidates, total: candidates.length };
+  return { candidates, outside, capped };
 }
 
 // a hole's cost: metres x the type's rate (else the default rate), the per-hole cost, and the per-pad cost the first time a NEW pad is used.
@@ -114,12 +133,15 @@ export function twinShare(c, step, near, minSpacing) {
   let k = 0; for (const p of pts) if (near.nearest(p.x, p.y, p.z, minSpacing)) k++;
   return k / pts.length;
 }
-function centres(c, step) {
+// TASKS.csv #5168 (GS-503): the depths only increase, so the segment is found by a cursor that moves on from the last one (a trace of 1,000 one-metre segments
+// read 505,500 depths); the same segment as a search from the start gives, repeated depths included
+export function centres(c, step) {
   const out = [], L = c.trace[c.trace.length - 1].md;
+  let i = 0;
   for (let a = 0; a + step <= L + 1e-6; a += step) {
     const md = a + step / 2;
     if (c.inside && !c.inside.some(([lo, hi]) => md >= lo && md <= hi)) continue;
-    let i = 0; while (i < c.trace.length - 2 && c.trace[i + 1].md < md) i++;
+    while (i < c.trace.length - 2 && c.trace[i + 1].md < md) i++;
     const p = c.trace[i], q = c.trace[i + 1], t = q.md > p.md ? (md - p.md) / (q.md - p.md) : 0;
     out.push({ md, x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, z: p.z + (q.z - p.z) * t });
   }
@@ -221,6 +243,13 @@ export function selectProgram(model0, candidates, rules, opts = {}) {
   return { chosen, line, counts, rule, kappa };
 }
 
+// TASKS.csv #5171 (GS-506) — what the selection reads of a screening prediction: its numbers and how many composites were in reach, not the four
+// arrays of the band (2,000 candidates x 500 bins was four million numbers across the worker twice, for a count). Same decisions, facts and order.
+export function compactScore(pred) {
+  const { band, ...rest } = pred;
+  return { ...rest, reach: band?.md?.length || 0 };
+}
+
 // #3962 (speed) — the first pass alone, for a share of the candidates in one worker: { [id]: { pred } | { skip } }. Exactly selectProgram's
 // score() before any pick (the model unchanged, the twin test against the drilled composites only).
 export function scoreCandidates(model, candidates, rules, opts = {}) {
@@ -231,8 +260,8 @@ export function scoreCandidates(model, candidates, rules, opts = {}) {
   const out = {};
   candidates.forEach((c, i) => {
     if (minSpacing && twinShare(c, step, near, minSpacing) > 0.5) { out[c.id] = { skip: "twin" }; return; } // #4269
-    const pred = predictHole(model, c.trace, rules, { step, searchRadius, realizations: runs, inside: c.inside, maxData: PROGRAM_DEFAULTS.screenData });
-    out[c.id] = pred.beyond ? { skip: "beyond" } : { pred };
+    const pred = predictHole(model, c.trace, rules, { step, searchRadius, realizations: runs, inside: c.inside, maxData: PROGRAM_DEFAULTS.screenData, workers: opts.workers });
+    out[c.id] = pred.beyond ? { skip: "beyond" } : { pred: compactScore(pred) };
     if (i % 20 === 0) opts.onProgress?.((i + 1) / candidates.length);
   });
   return out;
@@ -247,7 +276,7 @@ function facts(c, pred, near, step, nugget = 0) {
   const mid = pts[Math.floor(pts.length / 2)] || c.trace[c.trace.length - 1];
   let n = null;
   for (const R of [50, 150, 500, 2000]) { n = near.nearest(mid.x, mid.y, mid.z, R); if (n) break; }
-  const inReach = pred.band?.md?.length || 0;
+  const inReach = pred.reach ?? (pred.band?.md?.length || 0);
   const meanVar = inReach ? pred.varM / (inReach * step) : null;
   return { nearestHole: n ? n.id : null, nearestM: n ? Math.round(n.d) : null, meanVar, unknown: meanVar == null ? null : Math.max(0, Math.min(1, (meanVar - nugget) / Math.max(1e-9, 1 - nugget))), pHit: pred.pHit, midMd: mid.md };
 }
