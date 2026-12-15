@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "./icons.js";
 import { findOriQualityLayer, oriQualityIndex, filterByQuality, qualityLevels, qualityNote } from "../lib/oriQuality.js"; // TASKS.csv #1545
-import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape } from "../lib/stereonet.js";
+import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape, withNumericAttitude } from "../lib/stereonet.js"; // withNumericAttitude: #5014
 import { netZoom } from "../lib/stereonetZoom.js"; // TASKS.csv #2971
 import { colorForStructure, PALETTES } from "../lib/layers.js";
 import { typeKeyOf, typeEntries } from "../lib/stereonetTypes.js"; // TASKS.csv #1440
@@ -63,7 +63,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
   // TASKS.csv #428 — outcrop measurements (Geophysics > Surface structures) on the same net. #1440 — they carry the file's own
   // type text, so core "Bedding" and outcrop "Bedding" are one type (counted by source); with Both, outcrop poles are open.
   const [source, setSource] = useState(downholePicks.length ? "downhole" : "surface");
-  const picks = useMemo(() => (source === "downhole" ? downholePicks : source === "surface" ? surfacePicks : [...downholePicks, ...surfacePicks]), [source, downholePicks, surfacePicks]);
+  // TASKS.csv #5014 — each reading's dip and direction as numbers once (a text "45" plotted its pole at 45180 while the mean read 45)
+  const picks = useMemo(() => [...(source === "downhole" ? downholePicks : source === "surface" ? surfacePicks : [...downholePicks, ...surfacePicks])].map(withNumericAttitude), [source, downholePicks, surfacePicks]);
   // TASKS.csv #2389 (review #2325, WA uranium) — nothing from either source: say where structure data comes from, as the Structures
   // pane and the Downhole plot do, instead of an empty net beside 'Mean orientation needs at least 2 picks'
   const noData = !downholePicks.length && !surfacePicks.length;
