@@ -137,7 +137,9 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   const { cutoff, digits } = splitCutoff(10 ** split.cut, measured.map((s) => s.value)), cText = fmtNum(cutoff, { maximumSignificantDigits: digits }); // #5074
   let wAll = 0, wAbove = 0;
   const above = new Set();
-  for (const s of pts) { const k = len(s); wAll += k; if (!s.lt && s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } } // !lt: #5072
+  // TASKS.csv #5079 (audit 37) — a measured zero is sampled length below the cut-off: left out of the log-scale split, but counted here (80 zeros beside
+  // 40 samples left the share at 35 %, not 12 %). A missing assay is no sample and is not counted
+  for (const s of samples) { if (!fin(s.value) || (s.value < 0 && !s.lt)) continue; const k = len(s); wAll += k; if (!s.lt && s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } } // !lt: #5072
   const shareAbove = wAbove / wAll, holesAbove = above.size;
   if (holesAbove < 2) problems.push(say("Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.", { c: `${cText} ${unit}`.trim() }));
   if (problems.length) return autoResult(null, [], notes, problems);
