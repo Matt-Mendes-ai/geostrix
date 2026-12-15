@@ -16722,5 +16722,11 @@
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Escena {id}, {date}: nubosidad desconocida (probadas: {tried}).",
   "Nothing scored: too few valid pixels, or zero spectra.": "Nada puntuado: muy pocos píxeles válidos o espectros nulos.",
   "No scene could be read: {list}.": "No se pudo leer ninguna escena: {list}.",
-  "As stored": "Tal como están"
+  "As stored": "Tal como están",
+  "Unchanged: {n}.": "Sin cambios: {n}.",
+  "Past end: {n}.": "Pasan el fondo: {n}.",
+  "Over 500 pages.": "Más de 500 páginas.",
+  "Unhung: {list}.": "Sin colgar: {list}.",
+  "all zero": "todo cero",
+  "No geometric factor: {n}.": "Sin factor geométrico: {n}."
 }

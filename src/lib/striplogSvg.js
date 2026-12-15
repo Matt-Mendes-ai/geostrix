@@ -78,7 +78,8 @@ function assayTrack(rows, x, sy, sym, unit, elementUnits, bottom, range = null) 
   if (!vals.length) return captionText(x + (TRACK_W - 6) / 2, bottom + 14, tr("no {sym} assays", { sym }), TRACK_W - 8);
   const own = assayTrackRange(rows, sym, unit, elementUnits);
   const ticks = rows.filter((r) => isBelowDetection(r, sym) && valueIn(r, sym, unit, elementUnits) != null).map((r) => `<rect x="${x + 2}" y="${sy(r.from)}" width="3" height="${Math.max(0.5, sy(r.to) - sy(r.from))}" fill="none" stroke="#8a95a3" stroke-width="0.6"><title>${r.from}-${r.to} m: ${esc(tr("below detection"))}</title></rect>`).join("");
-  if (!own && !range) return ticks + captionText(x + (TRACK_W - 6) / 2, bottom + 14, tr("all below detection"), TRACK_W - 8);
+  // TASKS.csv #5106 — a measured 0 is not a result below detection
+  if (!own && !range) return ticks + captionText(x + (TRACK_W - 6) / 2, bottom + 14, rows.every((r) => valueIn(r, sym, unit, elementUnits) == null || isBelowDetection(r, sym)) ? tr("all below detection") : tr("all zero"), TRACK_W - 8);
   const { lo, hi } = range || own;
   // TASKS.csv #3024 (review #2876, WA iron) — Fe in per cent (14-59) was drawn on a log axis with only 'log 14-58.9' under it: 55 % could not
   // be read off a bar. Values spanning under two decades take a linear axis from 0 with labelled ticks (0 / 20 / 40 / 60); wider, log as before
@@ -145,7 +146,7 @@ function barTrack(rows, x, sy, max) {
     const h = Math.max(1, y1 - y0);
     const v = Number(r.value);
     const w = Number.isFinite(v) ? Math.max(0, Math.min(1, v / max)) * (TRACK_W - 10) : 0;
-    return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${rqdColor(v)}"><title>${Number.isFinite(v) ? v.toFixed(0) : "?"} (${r.from}-${r.to} m)</title></rect>`;
+    return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${rqdColor(v)}"><title>${Number.isFinite(v) ? sigText(v, 4) /* #5107 — 2.63 t/m³ read 3 */ : "?"} (${r.from}-${r.to} m)</title></rect>`;
   }).join("");
 }
 
@@ -173,12 +174,6 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   const mnlgy = (layers.mnlgy || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #684
   const syms = (assaySymbols || []).filter(Boolean).slice(0, 5); // #1480; five: #3024 (Fe, SiO2, Al2O3, P, LOI fit an A4 page)
   const holeAssays = syms.length ? (assays || []).filter((a) => a.hole_id === holeId && a.source !== "pXRF" && Number.isFinite(a.from) && Number.isFinite(a.to)).sort((a, b) => a.from - b.from) : [];
-  const maxDepth = Math.max(collar?.length || 0, arrMax(litho.map((r) => r.to)), arrMax(alt.map((r) => r.to)), arrMax(vein.map((r) => r.to)), arrMax(breccia.map((r) => r.to)), arrMax(structzone.map((r) => r.to)), arrMax(weath.map((r) => r.to)), arrMax(geotech.map((r) => r.to)), arrMax(mnlgy.map((r) => r.to)), 0, arrMax(holeAssays.map((a) => a.to))); // holeAssays: #1480
-  if (maxDepth <= 0) return null;
-
-  const pxPerMeter = forcedPx > 0 ? forcedPx : Math.max(1, Math.min(8, 900 / maxDepth));
-  const sy = (d) => PAD_TOP + d * pxPerMeter;
-  const H = sy(maxDepth) + PAD_BOTTOM;
   const tracks = [
     { label: "Litho", rows: litho, kind: "fill", colorFn: colorOf("litho", LAYER_META.litho.colorFn), nameFn: nameOf("litho", (v) => UNIT_NAMES[v] || v) },
     { label: "Alt.", rows: alt, kind: "fill", colorFn: colorOf("alt", colorForAlteration), nameFn: nameOf("alt") },
@@ -207,6 +202,12 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
     if (rows.length) tracks.push({ label, rows, kind: "bar", max: rows.reduce((m, r) => Math.max(m, r.value), 0) || 1 });
   }
   if (!tracks.length) return null;
+  // TASKS.csv #5104 — the depth of the log is that of every track drawn (recovery, custom, density), not only the logged geology
+  const maxDepth = tracks.reduce((d, t) => Math.max(d, arrMax(t.rows.map((r) => Number(r.to)).filter(Number.isFinite))), Math.max(collar?.length || 0, 0)); // holeAssays: #1480
+  if (!(maxDepth > 0)) return null;
+  const pxPerMeter = forcedPx > 0 ? forcedPx : Math.max(1, Math.min(8, 900 / maxDepth));
+  const sy = (d) => PAD_TOP + d * pxPerMeter;
+  const H = sy(maxDepth) + PAD_BOTTOM;
   const W = DEPTH_COL_W + tracks.length * TRACK_W + 10;
 
   let body = "";

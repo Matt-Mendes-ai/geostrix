@@ -86,7 +86,7 @@ test("the log against its assays and against a model: the same pairs and statist
   const xs = want.map((p) => p[0]), ys = want.map((p) => p[1]);
   assert.equal(vs.r, pearson(oldRanks(xs), oldRanks(ys)));
   const ratios = want.filter(([, a]) => a > 0).map(([l, a]) => l / a).sort((a, b) => a - b);
-  assert.equal(vs.medianRatio, ratios[ratios.length >> 1]);
+  assert.equal(vs.medianRatio, (ratios[(ratios.length - 1) >> 1] + ratios[ratios.length >> 1]) / 2); // #5097
   const vm = logVsModel(rows, "SG", model);
   const mb = new Map();
   for (const m of model) (mb.get(m.hole_id) || mb.set(m.hole_id, []).get(m.hole_id)).push(m);

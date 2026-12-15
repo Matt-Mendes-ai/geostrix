@@ -2562,6 +2562,7 @@ function DepthScaleControls({ sel, pageH, updateSelected, split = null, onSplit 
         <button type="button" onClick={onSplit} title={tr("Lay the log out over new pages at this depth scale, each repeating the track headers and axis captions; the key stays on this page.")} className="gs-btn gs-btn--primary gs-btn--block" style={{ marginTop: 6 }}>
           {tr("Split over {n} pages at 1 : {d}", { n: split.pages.length, d: Math.round(split.denom).toLocaleString() })}</button>
       )}
+      {split?.error === "too-many-pages" && <div style={warn}>{tr("Over 500 pages.")}</div>}
       {split?.error === "too-wide" && !split.wanted && <div style={warn}>{tr("At 1 : {d} the log is {mm} mm wide, wider than the page.", { d: Math.round(split.denom).toLocaleString(), mm: Math.round((split.w * 25.4) / 96) })}</div>}
     </div>
   );

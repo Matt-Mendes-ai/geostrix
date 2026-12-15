@@ -10,9 +10,9 @@ const src = readFileSync(new URL("../src/components/ModellingCodesPane.jsx", imp
 test("one computation for the preview and the write", () => {
   assert.match(src, /const computeSheets = \(\) => \{/);
   assert.equal((src.match(/computeSheets\(\)/g) || []).length, 2, "the write and the preview");
-  assert.match(src, /const \{ rows, assign, msgs \} = computeSheets\(\);/);
-  assert.match(src, /for \(const sh of res\.sheets\) for \(const run of sh\.runs\) preview\.push\(\{ hole_id: run\.hole_id, from: run\.from, to: run\.to, sheet: sh\.n, code: base \}\);/);
-  assert.match(src, /return \{ rows, assign, msgs, preview \};/);
+  assert.match(src, /const \{ rows, assign, matched, msgs \} = computeSheets\(\);/);
+  assert.match(readFileSync(new URL("../src/lib/sheetCorrelation.js", import.meta.url), "utf8"), /preview\.push\(\{ hole_id: run\.hole_id, from: run\.from, to: run\.to, sheet: sh\.n, code: base \}\);/); // #5088: the matching is in the lib
+  assert.match(src, /return \{ rows, assign, matched, msgs, preview \};/);
 });
 
 test("the preview writes nothing, is drawn coloured by sheet, and is dropped when the codes or the attitude change or the codes are written", () => {

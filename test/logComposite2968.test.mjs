@@ -23,7 +23,7 @@ test("each sample: the length-weighted mean of the readings whose middle it hold
   assert.ok(near(res.rows[0].value, 2.15) && near(res.rows[0].min, 2) && near(res.rows[0].max, 2.3));
   assert.equal(res.thin, 1, "6-8 holds one 0.5 m bin: a quarter covered");
   assert.equal(res.unsampled, 1, "the 9 m bin is in no sample");
-  assert.equal(res.readings, 13);
+  assert.equal(res.readings, 12); // #5101: not the reading of the dropped sample
   // half covered is enough
   const half = compositeLogToAssays({ symbol: "x", assays: [{ hole_id: "A", from: 4, to: 5, values: { x: 3 } }] }, assays);
   assert.deepEqual(half.rows.map((r) => [r.from, r.value]), [[4, 3]]);

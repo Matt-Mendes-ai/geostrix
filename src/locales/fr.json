@@ -16722,5 +16722,11 @@
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Scène {id}, {date} : nébulosité inconnue (essayées : {tried}).",
   "Nothing scored: too few valid pixels, or zero spectra.": "Rien de noté : trop peu de pixels valides, ou spectres nuls.",
   "No scene could be read: {list}.": "Aucune scène n'a pu être lue : {list}.",
-  "As stored": "Tels quels"
+  "As stored": "Tels quels",
+  "Unchanged: {n}.": "Inchangés : {n}.",
+  "Past end: {n}.": "Au-delà du fond : {n}.",
+  "Over 500 pages.": "Plus de 500 pages.",
+  "Unhung: {list}.": "Non calés : {list}.",
+  "all zero": "tout à zéro",
+  "No geometric factor: {n}.": "Sans facteur géométrique : {n}."
 }

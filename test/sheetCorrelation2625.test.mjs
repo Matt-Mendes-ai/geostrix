@@ -49,7 +49,7 @@ test("#2625: the attitude can be fitted to the runs' midpoints; a gap too large 
   const fit = refineSheetAttitude(placed, fit0, 4);
   assert.ok(Math.abs(fit.dip - 34) < 0.1 && Math.abs(fit.dipDirection - 256) < 0.1, JSON.stringify({ dip: fit.dip, dd: fit.dipDirection }));
   assert.equal(correlateSheets(placed, fit.normal, 4).sheets.length, 3);
-  const merged = correlateSheets(placed, n, 20);
+  const merged = correlateSheets(placed, n, 31); // #5090: the whole sheet's span
   assert.equal(merged.sheets.length, 1);
   assert.ok(merged.twice > 0, "holes cut the merged 'sheet' more than once");
   // runs on one line of holes do not define a plane
@@ -66,7 +66,7 @@ test("#2625: the Modelling codes pane offers it next to Auto-number, from the 3D
   const pane = fs.readFileSync(path.join(root, "src", "components", "ModellingCodesPane.jsx"), "utf8");
   const panes = modellingPanesSource();
   assert.ok(pane.includes('tr("Correlate {v} into sheets"'));
-  assert.match(pane, /const gap = Number\(sheetAtt\.gap\) > 0 \? Number\(sheetAtt\.gap\) : med;/, "blank gap = the median run");
+  assert.match(pane, /matchSheets\(/); // #5088: the matching, the gap rule included, is in the lib
   assert.match(panes, /positionAt=\{sheetPositionAt\}/);
   assert.match(panes, /positionFromTraces\(tracesRef\?\.current \|\| \[\]\), \[tracesSeq\]/);
 });

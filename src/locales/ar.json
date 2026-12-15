@@ -16722,5 +16722,11 @@
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " المشهد {id}، {date}: الغيوم غير معروفة (المجرّبة: {tried}).",
   "Nothing scored: too few valid pixels, or zero spectra.": "لم يُقيَّم شيء: بكسلات صالحة قليلة جدًا، أو أطياف صفرية.",
   "No scene could be read: {list}.": "تعذّرت قراءة أي مشهد: {list}.",
-  "As stored": "كما هي مخزّنة"
+  "As stored": "كما هي مخزّنة",
+  "Unchanged: {n}.": "دون تغيير: {n}.",
+  "Past end: {n}.": "تتجاوز النهاية: {n}.",
+  "Over 500 pages.": "أكثر من 500 صفحة.",
+  "Unhung: {list}.": "غير معلّقة: {list}.",
+  "all zero": "كلها صفر",
+  "No geometric factor: {n}.": "دون عامل هندسي: {n}."
 }

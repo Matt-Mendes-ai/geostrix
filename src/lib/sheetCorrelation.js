@@ -5,6 +5,7 @@
 // than the gap. The sheets are numbered from the top (the upper side of the normal) and written as base + n, like Auto-number, so the Vein
 // tool can take them one by one. Parallel sheets only: a swarm that splits, or sheets that cross, need connecting by hand.
 import { fitPlane, normalToDipDipDir } from "./vein.js";
+import { median } from "./arrayStats.js"; // #1114
 
 const RAD = Math.PI / 180;
 // a plane's upward unit normal from its dip and dip direction (east x, north y, up z)
@@ -43,17 +44,29 @@ export function fitSheetAttitude(placed) {
   return a ? { dip: a.dip, dipDirection: a.dipDir, normal: f.normal, planarity: f.planarity } : null;
 }
 
-// placed: placeRuns(...); normal: the attitude's upward normal; gapM: the largest gap along the normal inside one sheet
+// TASKS.csv #5090 — a sheet's runs, top first, cut until none spans more than the gap: at the widest break (ties: the one nearest the middle)
+// TASKS.csv #5092 — the gap is inclusive whatever interpolation leaves in the last digits
+function cutToGap(items, gapM) {
+  const tol = 1e-6 * Math.max(1, gapM), out = [], todo = [items];
+  while (todo.length) {
+    const g = todo.pop();
+    if (!g.length) continue;
+    if (g.length < 2 || g[0].d - g[g.length - 1].d <= gapM + tol) { out.push(g); continue; }
+    let big = 0, at = 1;
+    for (let i = 1; i < g.length; i++) big = Math.max(big, g[i - 1].d - g[i].d);
+    let off = Infinity;
+    for (let i = 1; i < g.length; i++) if (g[i - 1].d - g[i].d >= big - tol && Math.abs(i - g.length / 2) < off) { off = Math.abs(i - g.length / 2); at = i; }
+    todo.push(g.slice(at), g.slice(0, at)); // the upper part is taken first
+  }
+  return out;
+}
+
+// placed: placeRuns(...); normal: the attitude's upward normal; gapM: the largest distance along the normal between two runs of one sheet
 // -> { sheets: [{ n, d, runs }], twice: holes with two runs in one sheet, spread: the largest within-sheet spread along the normal }
 export function correlateSheets(placed, normal, gapM) {
   const l = Math.hypot(normal.x, normal.y, normal.z) || 1, nx = normal.x / l, ny = normal.y / l, nz = normal.z / l;
   const items = (placed || []).map((q) => ({ ...q, d: q.p.x * nx + q.p.y * ny + q.p.z * nz })).sort((a, b) => b.d - a.d); // top first
-  const sheets = [];
-  for (const it of items) {
-    const cur = sheets[sheets.length - 1];
-    if (cur && cur.last - it.d <= gapM) { cur.runs.push(it.run); cur.last = it.d; cur.dSum += it.d; }
-    else sheets.push({ runs: [it.run], first: it.d, last: it.d, dSum: it.d });
-  }
+  const sheets = cutToGap(items, gapM).map((g) => ({ runs: g.map((q) => q.run), first: g[0].d, last: g[g.length - 1].d, dSum: g.reduce((a, q) => a + q.d, 0) }));
   let twice = 0, spread = 0;
   const out = sheets.map((s, i) => {
     const holes = new Set();
@@ -95,13 +108,43 @@ export function sheetAssign(sheets, base, rowKey, assign = {}) {
   return out;
 }
 
+
+
+// TASKS.csv #5088 — every code of `bases` matched into sheets. Only a matched run's rows get a new code: a code that cannot be matched, and a
+// run that cannot be placed, keep what they had. -> { assign, matched: Set of row keys, preview, results: [{ code, kind, ... }] }
+export function matchSheets({ runs, bases, positionAt, sheetAtt, assign = {}, rowKey }) {
+  let out = { ...assign };
+  const matched = new Set(), preview = [], results = [];
+  for (const base of bases) {
+    const mine = (runs || []).filter((run) => run.code === base), placed = placeRuns(mine, positionAt);
+    const unplaced = mine.length - placed.length;
+    if (placed.length < 2) { results.push({ code: base, kind: "few", unplaced }); continue; }
+    const lens = placed.map((q) => q.run.to - q.run.from);
+    const typed = sheetAtt.gap !== "" && sheetAtt.gap != null && Number(sheetAtt.gap) >= 0; // #5091 — 0 is a gap, blank is the median run
+    const gap = typed ? Number(sheetAtt.gap) : median(lens);
+    const fit0 = sheetAtt.mode === "fitted" ? fitSheetAttitude(placed) : null;
+    if (sheetAtt.mode === "fitted" && !fit0) { results.push({ code: base, kind: "noPlane", unplaced }); continue; }
+    const fit = fit0 ? refineSheetAttitude(placed, fit0, gap) : null; // the swarm's own plane, not one plane through every sheet
+    const att = fit || { dip: Number(sheetAtt.dip), dipDirection: Number(sheetAtt.dipDir) };
+    const res = correlateSheets(placed, fit ? fit.normal : attitudeNormal(att.dip, att.dipDirection), gap);
+    for (const sh of res.sheets) for (const run of sh.runs) {
+      preview.push({ hole_id: run.hole_id, from: run.from, to: run.to, sheet: sh.n, code: base }); // #2722
+      for (const r of run.rows || []) matched.add(rowKey(r));
+    }
+    out = sheetAssign(res.sheets, base, rowKey, out);
+    const past = placed.filter((q) => !positionAt(q.run.hole_id, q.run.from) || !positionAt(q.run.hole_id, q.run.to)).length; // #5089
+    results.push({ code: base, kind: "ok", unplaced, past, gap, att, fitted: !!fit, runs: placed.length, holes: new Set(placed.map((q) => q.run.hole_id)).size, sheets: res.sheets.length, twice: res.twice });
+  }
+  return { assign: out, matched, preview, results };
+}
+
 // the 3D view's desurveyed traces ([{ hole_id, pts: [{ md, x, y, z }] }], scene frame: y up, z = -north) -> positionAt(hole_id, md) in
 // (east, north, up) relative to the scene origin: projections along a normal need no world offset
 export function positionFromTraces(traces) {
   const by = new Map((traces || []).filter((t) => t?.pts?.length).map((t) => [t.hole_id, t.pts]));
   return (holeId, md) => {
     const pts = by.get(holeId);
-    if (!pts || !Number.isFinite(md)) return null;
+    if (!pts || !Number.isFinite(md) || md < pts[0].md - 1e-6 || md > pts[pts.length - 1].md + 1e-6) return null; // #5089 — not the toe for a deeper run
     let i = 1;
     while (i < pts.length - 1 && pts[i].md < md) i++;
     const a = pts[i - 1] || pts[0], b = pts[i] || a;

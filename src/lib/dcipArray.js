@@ -108,17 +108,18 @@ export function parseElectrodeArrayText(text) {
 // current-electrode pair. -> { idx, leftDeleted, leftNonPositive, currentPairs, keptPairs }
 export function selectArrayReadings(parsed, { honourDeleted = true, step = 1 } = {}) {
   const pairKey = (r) => `${r[0]},${r[1]},${r[3]},${r[4]}`;
-  let leftDeleted = 0, leftNonPositive = 0;
+  let leftDeleted = 0, leftNonPositive = 0, leftNoFactor = 0;
   const base = [];
   parsed.readings.forEach((r, i) => {
     if (honourDeleted && parsed.rhoDeleted?.[i]) { leftDeleted++; return; } // the contractor's own removals first (Kodiak: 971 of its 1,710 are negative)
     if (!(parsed.rho[i] > 0)) { leftNonPositive++; return; }
+    if (parsed.g && !(Number.isFinite(parsed.g[i]) && Math.abs(parsed.g[i]) > 1e-12)) { leftNoFactor++; return; } // #5108 — one refused the whole run
     base.push(i);
   });
   const pairs = [...new Set(base.map((i) => pairKey(parsed.readings[i])))]; // #4983
   const keep = new Set(pairs.filter((_, j) => j % Math.max(1, step) === 0));
   const idx = base.filter((i) => keep.has(pairKey(parsed.readings[i])));
-  return { idx, leftDeleted, leftNonPositive, currentPairs: pairs.length, keptPairs: keep.size };
+  return { idx, leftDeleted, leftNonPositive, leftNoFactor, currentPairs: pairs.length, keptPairs: keep.size };
 }
 
 // A starting cell size and depth: the cell about half the receiver dipole (rounded to 5 m), the depth about two dipole lengths

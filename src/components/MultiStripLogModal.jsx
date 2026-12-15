@@ -27,7 +27,7 @@ export default function MultiStripLogModal({ holeId, collars, layers, assays, as
   const toggleSym = (s) => setSyms((p) => (p.includes(s) ? p.filter((x) => x !== s) : p.length >= 3 ? p : [...p, s]));
   const QUICK = 12, quick = (assayElements || []).slice(0, QUICK), ticked = (assayElements || []).filter((e) => syms.includes(e.symbol) && !quick.includes(e));
   const chips = [...quick, ...ticked], rest = (assayElements || []).filter((e) => !chips.includes(e)); // #3764
-  const composed = useMemo(() => (picked.length ? composeStripLogs(picked, { collars, layers, legendOverride, assays, assaySymbols: syms, elementUnits }, { align }) : null), [picked, collars, layers, legendOverride, assays, syms, elementUnits, align]);
+  const composed = useMemo(() => (picked.length ? composeStripLogs(picked, { collars, layers, legendOverride, assays, assaySymbols: syms, elementUnits, logTracks: true /* #5105 — density and susceptibility, which the list offers */ }, { align }) : null), [picked, collars, layers, legendOverride, assays, syms, elementUnits, align]);
   const exportSvg = () => composed && embedFigureFont(composed.svg).catch(() => composed.svg).then((content) => saveFile({ suggestedName: `strip_logs_${picked.length}_holes.svg`, filters: [{ name: "SVG", extensions: ["svg"] }], content }));
   const toLayout = () => {
     if (!composed || !onAddToLayout) return;
