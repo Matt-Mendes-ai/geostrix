@@ -60,16 +60,26 @@ async function createAssaysTable(db, assays, assayElements, onProgress) {
   const qualSyms = qualifiedSymbols(assays, symbols);
   // TASKS.csv #3755 — the sample fields kept at import (Zone, Target ...) as TEXT columns: WHERE Zone = 'Steep'. A name another column has (an element, a fixed column) is skipped.
   const takenLower = new Set(["hole_id", "from", "to", "source", ...sampleCols, ...symbols].map((x) => String(x).toLowerCase()));
-  const attrCols = assayAttrNames(assays).filter((k) => !takenLower.has(k.toLowerCase()));
-  const cols = ["hole_id TEXT", "\"from\" REAL", "\"to\" REAL", "source TEXT", ...sampleCols.map((c) => `${c} TEXT`), ...attrCols.map((k) => `"${String(k).replace(/"/g, '""')}" TEXT`), ...symbols.map((s) => `"${String(s).replace(/"/g, '""')}" REAL`), ...qualSyms.map((s) => `"${String(s).replace(/"/g, '""')}_q" TEXT`)];
+  const attrNames = assayAttrNames(assays).filter((k) => !takenLower.has(k.toLowerCase()));
+  // TASKS.csv #5194 (Codex audit 43, GS-529) — the generated qualifier names (Zn_q) are reserved first: an imported field or an element of that name
+  // made SQLite refuse the table ('duplicate column name'). It keeps its data under the next free name (Zn_q_2); the qualifier keeps Zn_q.
+  const quote = (s) => `"${String(s).replace(/"/g, '""')}"`, lower = (s) => String(s).toLowerCase();
+  const qualNames = new Set(qualSyms.map((s) => lower(`${s}_q`)));
+  const taken = new Set([...["hole_id", "from", "to", "source", ...sampleCols].map(lower), ...qualNames]);
+  const free = (name) => { let n = name; for (let i = 2; taken.has(lower(n)); i++) n = `${name}_${i}`; taken.add(lower(n)); return n; };
+  const symCol = new Map();
+  for (const s of symbols) if (!qualNames.has(lower(s))) { symCol.set(s, s); taken.add(lower(s)); }
+  for (const s of symbols) if (!symCol.has(s)) symCol.set(s, free(s));
+  const attrCols = attrNames.map((k) => ({ key: k, name: free(k) }));
+  const cols = ["hole_id TEXT", "\"from\" REAL", "\"to\" REAL", "source TEXT", ...sampleCols.map((c) => `${c} TEXT`), ...attrCols.map((c) => `${quote(c.name)} TEXT`), ...symbols.map((s) => `${quote(symCol.get(s))} REAL`), ...qualSyms.map((s) => `${quote(`${s}_q`)} TEXT`)];
   // TASKS.csv #2914 (review #2876) — the oxide names as columns ('no such column: SiO2'): VIRTUAL generated columns, computed when read, so
   // they cost no memory and the INSERT below fills the stored columns only. A name another column already has is skipped.
   const used = new Set(cols.map((c) => c.replace(/^"?([^" ]+)"?.*$/, "$1").replace(/""/g, '"').toLowerCase()));
   const gen = oxideAliases(assayElements).filter((a) => symbols.includes(a.symbol) && !used.has(a.name.toLowerCase()))
-    .map((a) => `"${a.name}" REAL GENERATED ALWAYS AS ("${String(a.symbol).replace(/"/g, '""')}" * ${a.factor}) VIRTUAL`);
+    .map((a) => `"${a.name}" REAL GENERATED ALWAYS AS (${quote(symCol.get(a.symbol))} * ${a.factor}) VIRTUAL`); // symCol: #5194
   db.run(`CREATE TABLE assays (${[...cols, ...gen].join(", ")});`);
   await fillTable(db, "assays", `INSERT INTO assays VALUES (${cols.map(() => "?").join(",")})`, assays,
-    (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((k) => assayAttrValue(a, k)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => qualifierOf(a, s))], onProgress); // #5186
+    (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((c) => assayAttrValue(a, c.key)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => qualifierOf(a, s))], onProgress); // #5186
 }
 
 // TASKS.csv #5192 / #5193 (Codex audit 43, GS-527 / GS-528) — a table's other fields as SQL columns. SQLite names are case-insensitive: Area on one
