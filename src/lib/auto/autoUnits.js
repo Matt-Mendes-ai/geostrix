@@ -12,6 +12,8 @@ export const AGREE_MIN = 0.8, INSIDE_MAX = 0.3;
 // words a logger uses for cover or weathering; a hint only, beside the code sitting at the top of the holes
 const COVER_WORDS = /\b(ov(?:e)?b|ob|overburden|till|cover|cas(?:ing)?|sapro\w*|later\w*|oxid\w*|regol\w*|alluv\w*|colluv\w*|soil|sand|gravel|clay|weather\w*|glacia\w*|duricrust|ferricrete|tertiary|quaternary|qal|qt)\b/i;
 
+// two runs touch where one ends within 1 mm of where the next starts (as the runs read contacts: modellingCodes.js codedRuns); a gap is no contact
+const touches = (a, b) => Math.abs(b.from - a.to) < 1e-3;
 // per hole: its runs of one unit, top down (exported, TASKS.csv #4031: the guide builds them in its one pass and hands them to the three below)
 export function runsByHole(rows) {
   const by = new Map();
@@ -25,7 +27,8 @@ export function runsByHole(rows) {
   for (const [h, list] of by) {
     list.sort((a, b) => a.from - b.from);
     const runs = [];
-    for (const r of list) { const last = runs[runs.length - 1]; if (last && last.unit === r.unit) last.to = Math.max(last.to, r.to); else runs.push({ ...r }); }
+    // TASKS.csv #5085 (audit 37) — rows of one unit merge only where they touch: A at 0-1 and 99-100 m was one 0-100 m run across 98 m unlogged
+    for (const r of list) { const last = runs[runs.length - 1]; if (last && last.unit === r.unit && touches(last, r)) last.to = Math.max(last.to, r.to); else runs.push({ ...r }); }
     out.set(h, runs);
   }
   return out;
@@ -38,7 +41,7 @@ export function stackOrder(rows, holes = runsByHole(rows)) {
   const key = (a, b) => `${a}\u0001${b}`;
   for (const runs of holes.values()) {
     const first = new Map(), inside = new Set();
-    runs.forEach((r, i) => { if (!first.has(r.unit)) first.set(r.unit, r.from); if (i > 0 && i < runs.length - 1 && runs[i - 1].unit === runs[i + 1].unit) inside.add(r.unit); });
+    runs.forEach((r, i) => { if (!first.has(r.unit)) first.set(r.unit, r.from); if (i > 0 && i < runs.length - 1 && runs[i - 1].unit === runs[i + 1].unit && touches(runs[i - 1], r) && touches(r, runs[i + 1])) inside.add(r.unit); /* #5085 — touching both */ });
     for (const u of first.keys()) { const s = units.get(u) || { unit: u, holes: 0, inside: 0 }; s.holes++; if (inside.has(u)) s.inside++; units.set(u, s); }
     const us = [...first.keys()];
     for (const a of us) for (const b of us) if (a !== b && first.get(a) < first.get(b)) above.set(key(a, b), (above.get(key(a, b)) || 0) + 1);
