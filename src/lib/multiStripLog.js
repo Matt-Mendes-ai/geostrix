@@ -24,7 +24,7 @@ export function composeStripLogs(holeIds, opts, { align = "depth", pxPerMeter = 
   const built = [], skipped = [];
   for (const id of ids) { const b = buildStripLogSvgMarkup({ ...opts, holeId: id, pxPerMeter: px, depthStep: tickStep }); if (b) built.push({ id, b }); else skipped.push(id); }
   if (!built.length) return null;
-  const zOf = (id) => { const c = (opts.collars || []).find((q) => q.hole_id === id); return Number.isFinite(c?.z) ? c.z : null; };
+  const zOf = (id) => { const c = (opts.collars || []).find((q) => q.hole_id === id); return Number.isFinite(c?.z) && (!c.zAssumed || c.zAssumed === "terrain") ? c.z : null; }; // #5103 — an elevation the import assumed (median, 0 m) is no elevation
   const zTop = align === "rl" ? arrMax(built.map(({ id }) => zOf(id) ?? -Infinity)) : null;
   // TASKS.csv #5103 — with no collar elevation a hole cannot be hung: after the hung ones, past a dashed rule, and named in the note
   const unhung = align === "rl" ? built.filter(({ id }) => zOf(id) == null).map(({ id }) => id) : [];
