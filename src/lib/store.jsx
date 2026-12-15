@@ -1240,15 +1240,16 @@ export function StoreProvider({ children }) {
   const replaceLayer = useCallback((key, rows) => setLayers((p) => ({ ...p, [key]: rows })), []);
   // TASKS.csv #3681 — one hole renamed or deleted in every table that keys rows by it (lib/holeEdit.js), as one step: all the setters run in this one
   // handler, so React batches them into one commit and one Undo restores them together. A rename to an id a collar already has is refused by the caller.
+  const collarsLive = useRef(collars); collarsLive.current = collars; // TASKS.csv #5182 — the ids the text of a rename must not cut ('BH-1-S' stays when BH-1 is renamed)
   const renameHole = useCallback((from, to) => {
-    const H = holeEditLib;
+    const H = holeEditLib, text = { known: new Set((collarsLive.current || []).map((c) => String(c?.hole_id)).filter((x) => x !== String(from))) };
     setCollars((p) => H.renameInRows(p, from, to)); setSurvey((p) => H.renameInRows(p, from, to));
     setLayers((p) => H.mapLayers(p, (v) => H.renameInRows(v, from, to)));
     setAssays((p) => H.renameInRows(p, from, to));
     setCustomLayers((p) => internalLayers(H.mapCustomLayers(publishedLayers(p), (rows) => H.renameInRows(rows, from, to))));
     setExcludedIntercepts((p) => H.renameInInterceptIds(p, from, to)); setSoftIntercepts((p) => H.renameInInterceptIds(p, from, to));
     setInterceptSets((p) => H.renameInInterceptSets(p, from, to));
-    setSections((p) => H.renameInSections(p, from, to)); setPlannedHoles((p) => H.renameInPlanned(p, from, to)); setLayoutPages((p) => H.renameInLayoutPages(p, from, to)); // #3705
+    setSections((p) => H.renameInSections(p, from, to, text)); setPlannedHoles((p) => H.renameInPlanned(p, from, to, text)); setLayoutPages((p) => H.renameInLayoutPages(p, from, to, text)); // #3705; text: #5182
   }, []);
   const deleteHole = useCallback((id) => {
     const H = holeEditLib;

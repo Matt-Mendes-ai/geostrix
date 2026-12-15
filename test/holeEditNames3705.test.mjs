@@ -41,6 +41,6 @@ test("planned holes and Layout pages: names, text, titles and hole filters", () 
 
 test("wiring: the store renames and deletes in them in the same step", () => {
   const st = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.match(st, /setSections\(\(p\) => H\.renameInSections\(p, from, to\)\); setPlannedHoles\(\(p\) => H\.renameInPlanned\(p, from, to\)\); setLayoutPages\(\(p\) => H\.renameInLayoutPages\(p, from, to\)\)/);
+  assert.match(st, /setSections\(\(p\) => H\.renameInSections\(p, from, to, text\)\); setPlannedHoles\(\(p\) => H\.renameInPlanned\(p, from, to, text\)\); setLayoutPages\(\(p\) => H\.renameInLayoutPages\(p, from, to, text\)\)/);
   assert.match(st, /setSections\(\(p\) => H\.deleteInSections\(p, id\)\)/);
 });

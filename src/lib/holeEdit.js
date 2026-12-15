@@ -77,19 +77,41 @@ export function holeRowCounts(f, id) {
 // ('TU009-target'), and the Layout pages' text, titles, captions and hole filters. The id is replaced as a whole word: not inside a longer id ('TU0091'), and not a longer one that
 // continues with a dash and a digit ('JS77-023-1'). Deleting a hole leaves the text as it is (it can't know what the words meant); a section drops the hole it was asked for.
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export function renameInText(text, from, to) {
+// TASKS.csv #5182 / #5183 (Codex audit 42, GS-517, GS-518) — the id is not rewritten inside a longer id on EITHER side ('BH-1-S', 'N-BH-1' stay when BH-1 is renamed;
+// known: the project's other hole ids, so a longer id the text names stays whole), and an id that is only digits ('1') is rewritten only after a word that says it is a hole
+// ('Hole 1', 'Section through 1'), never in a scale, a depth or a page number ('Section 1:1000, Page 1').
+const HOLE_WORD = /(?:\b(?:holes?|drillholes?|boreholes?|ddh|dh|through))\s+#?$/i;
+export function renameInText(text, from, to, { known = null } = {}) {
   if (typeof text !== "string" || !text.includes(from)) return text;
-  return text.replace(new RegExp(`(^|[^A-Za-z0-9_])${escapeRe(from)}(?![A-Za-z0-9_]|-\\d)`, "g"), (m, pre) => pre + to);
+  const numeric = /^\d+$/.test(from);
+  return text.replace(new RegExp(`(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)${escapeRe(from)}(?![A-Za-z0-9_]|-\\d)`, "g"), (m, offset) => {
+    if (numeric && !HOLE_WORD.test(text.slice(Math.max(0, offset - 16), offset))) return m;
+    if (known?.size) {
+      let l = offset, r = offset + m.length;
+      while (l > 0 && /[A-Za-z0-9_.-]/.test(text[l - 1])) l--;
+      while (r < text.length && /[A-Za-z0-9_.-]/.test(text[r])) r++;
+      const token = text.slice(l, r).replace(/[.-]+$/, "");
+      if (token !== from && known.has(token)) return m;
+    }
+    return to;
+  });
 }
-const mapObjStrings = (o, keys, from, to) => {
+// a hole filter ('H, BH-1 prospect=North'): terms split on commas and spaces; a term that IS the id is renamed, nothing else: 'H-S' (a filter on the longer id, or a part of ids) and a
+// field term ('prospect=H') are not the hole
+export function renameInFilter(filter, from, to) {
+  if (typeof filter !== "string" || !filter.includes(from)) return filter;
+  const out = filter.split(/([,\s]+)/).map((t, i) => (i % 2 === 0 && t === from ? to : t)).join("");
+  return out === filter ? filter : out;
+}
+const mapObjStrings = (o, keys, from, to, opts) => {
   let out = o;
-  for (const k of keys) { if (typeof o?.[k] !== "string") continue; const v = renameInText(o[k], from, to); if (v !== o[k]) out = out === o ? { ...o, [k]: v } : { ...out, [k]: v }; }
+  for (const k of keys) { if (typeof o?.[k] !== "string") continue; const v = renameInText(o[k], from, to, opts); if (v !== o[k]) out = out === o ? { ...o, [k]: v } : { ...out, [k]: v }; }
   return out;
 };
-export function renameInSections(sections, from, to) {
+export function renameInSections(sections, from, to, opts) {
   let changed = false;
   const out = (sections || []).map((s) => {
-    let n = mapObjStrings(s, ["name"], from, to);
+    let n = mapObjStrings(s, ["name"], from, to, opts);
     if (n.holeAsked === from) n = { ...n, holeAsked: to };
     if (n !== s) changed = true;
     return n;
@@ -100,17 +122,23 @@ export function deleteInSections(sections, id) {
   if (!(sections || []).some((s) => s?.holeAsked === id)) return sections;
   return sections.map((s) => { if (s?.holeAsked !== id) return s; const { holeAsked: _h, ...rest } = s; return rest; });
 }
-export function renameInPlanned(planned, from, to) {
+export function renameInPlanned(planned, from, to, opts) {
   let changed = false;
-  const out = (planned || []).map((p) => { const n = mapObjStrings(p, ["name"], from, to); if (n !== p) changed = true; return n; });
+  const out = (planned || []).map((p) => { const n = mapObjStrings(p, ["name"], from, to, opts); if (n !== p) changed = true; return n; });
   return changed ? out : planned;
 }
-const LAYOUT_TEXT_KEYS = ["text", "title", "caption", "holeFilter", "label", "name"];
-export function renameInLayoutPages(pages, from, to) {
+const LAYOUT_TEXT_KEYS = ["text", "title", "caption", "label", "name"];
+export function renameInLayoutPages(pages, from, to, opts) {
   let changed = false;
   const out = (pages || []).map((pg) => {
     let pe = false;
-    const elements = (pg?.elements || []).map((el) => { const n = mapObjStrings(el, LAYOUT_TEXT_KEYS, from, to); if (n !== el) pe = true; return n; });
+    const elements = (pg?.elements || []).map((el) => {
+      let n = mapObjStrings(el, LAYOUT_TEXT_KEYS, from, to, opts);
+      const f = renameInFilter(el?.holeFilter, from, to); // #5182 — a filter is read term by term
+      if (f !== el?.holeFilter) n = n === el ? { ...el, holeFilter: f } : { ...n, holeFilter: f };
+      if (n !== el) pe = true;
+      return n;
+    });
     if (!pe) return pg;
     changed = true;
     return { ...pg, elements };
