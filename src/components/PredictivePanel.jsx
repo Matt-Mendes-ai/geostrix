@@ -252,7 +252,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
         // #646 — triangles above the ground or beyond the range are left out (vertices kept; unused ones are harmless)
         const v = res.surface.vertices;
         const tri = res.surface.triangles.filter((t) => { const c = [0, 1, 2].map((k) => (v[t[0]][k] + v[t[1]][k] + v[t[2]][k]) / 3); return clip([{ x: c[0], y: c[1], z: c[2] }]).keep[0]; });
-        const pos = new Float32Array(v.flat()), idx = new Uint32Array(tri.flat());
+        const pos = new Float64Array(v.flat()), idx = new Uint32Array(tri.flat()); // #5064 — world coordinates stay double until the viewer takes the origin off
         R.surface("contact", { name: `geoML — ${name} contact`, positions: pos, indices: idx, values: res.surface.uncertainty, params: { unit: [...unit], model: res.model, quality, seconds: res.seconds, contacts: res.contacts, area_m2: Math.round(res.surface.area) } });
         parts.push(tr("contact surface {tri} triangles (darker = less certain)", { tri: tri.length.toLocaleString() }));
       }
