@@ -502,7 +502,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                       {activeElements.filter((e) => e.symbol !== symbol && !alsoShown.includes(e.symbol)).map((e) => <option key={e.symbol} value={e.symbol}>{elementOptionLabel(e.symbol, e.unit)}</option>)}
                     </select></label>
                   {cutOffers.length > 0 && <span style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Add:")}{cutOffers.map((o) => <button key={o.key} type="button" onClick={() => addCutoff(o.value)} disabled={cutoffs.includes(o.value)} title={o.title} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "1px 6px" }}>{o.label}</button>)}</span>}{/* #3069 */}
-                  {alsoShown.map((x) => <button key={x} type="button" onClick={() => setAlsoSyms((a) => a.filter((y) => y !== x))} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "2px 8px" }} title={tr("Remove {symbol} from the table", { symbol: x })}>{x} ×</button>)}
+                  {alsoShown.map((x) => <button key={x} type="button" onClick={() => setAlsoSyms((a) => a.filter((y) => y !== x))} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "2px 8px" }} title={tr("Remove {symbol}", { symbol: x })}>{x} ×</button>)}
                 </div>
                 {cutRows.length > 0 && (
                   <div style={{ overflowX: "auto" }}>

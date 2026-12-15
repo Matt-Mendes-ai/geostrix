@@ -438,7 +438,7 @@
   "Cut-offs": "Teneurs de coupure",
   "Also show": "Afficher aussi",
   "add an element…": "ajouter un élément…",
-  "Remove {symbol} from the table": "Retirer {symbol} du tableau",
+  "Remove {symbol}": "Retirer {symbol}",
   "% of samples": "% des échantillons",
   "% of metres": "% des mètres",
   "Mean {symbol}": "Moyenne {symbol}",
