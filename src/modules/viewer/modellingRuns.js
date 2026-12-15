@@ -190,6 +190,7 @@ export function createModellingRuns(ctx, mcRef) {
     surfaceDetail, // TASKS.csv #766
     addVoxelModel, // TASKS.csv #757
     addRaster, mapLayers, rasters, removeRaster, // TASKS.csv #758
+    addMapLayer, removeMapLayer, // TASKS.csv #5202 — the incrop lines
     updateRaster, // TASKS.csv #3989 — the 'where it differs' overlay shown or hidden from the fit card
     resolveLithoTarget,
     sceneToApi,
@@ -639,6 +640,7 @@ export function createModellingRuns(ctx, mcRef) {
     const nonFinite = []; // TASKS.csv #314
     const badFaces = []; // TASKS.csv #4636 — triangles whose vertex numbers are not in the surface's vertex list
     const reachNotes = []; // TASKS.csv #1335
+    const incropSrc = []; // TASKS.csv #5202 — each top's mesh before the near-contacts trim and the ground cut, for its incrop line
     const folds = []; // TASKS.csv #2058 — contact surfaces of this run that fold back over themselves
     const orderSurfs = []; // TASKS.csv #2376 — the stack's surfaces as drawn, youngest first, for the order check below
     const groundMemo = new Map(); // #2905 — the ground at a vertex's E / N, once per run
@@ -686,6 +688,9 @@ export function createModellingRuns(ctx, mcRef) {
       // triangle whose centroid was above it dropped, leaving a saw-tooth that stopped short of the surface).
       let topoClipped = 0;
       const preGround = { verts: sceneVerts, faces }; // #3152
+      // #5202 — the top as modelled (after a domain clip, before the near-contacts trim): an incrop lies up-dip of the drilling, where the trimmed
+      // surface is gone (synthetic coal: only 1 of 6 tops kept a line); the same field as the predicted geological map
+      if (clipGround && !spec.fault) incropSrc.push({ unit: spec.label, color: spec.color || colorForLithology(spec.meshName), ...preReach });
       if (clipGround) {
         const o = originRef.current;
         const [txmin, tymin, txmax, tymax] = clipGround.bbox;
@@ -804,6 +809,18 @@ export function createModellingRuns(ctx, mcRef) {
         if (inv.sampled && inv.fraction > 0.05) folds.push(tr("\"{name}\" folds back over itself at {folded} of {sampled} sampled locations.", { name: spec.label, folded: inv.folded, sampled: inv.sampled }));
       }
     });
+    // TASKS.csv #5202 — incrop lines: where each top meets the ground (lib/incropLines.js, loaded only here), one Maps line layer; a rerun replaces its own
+    if (incropSrc.length && addMapLayer) {
+      const ic = await import("../../lib/incropLines.js"), o = originRef.current, [gx0, gy0, gx1, gy1] = clipGround.bbox;
+      const groundAt = (x, y) => { // the clip's own memo: the same E / N keys
+        if (x < gx0 || x > gx1 || y < gy0 || y > gy1) return NaN;
+        const gk = `${x}|${y}`; let g = groundMemo.get(gk); if (g === undefined) groundMemo.set(gk, (g = clipGround.at(x, y))); return g;
+      };
+      const name = `Incrop lines (${incropSrc.map((s) => s.unit).join(", ")})`;
+      const layer = ic.incropLayer(incropSrc.map((s) => ({ unit: s.unit, color: s.color, lines: ic.incropLines(s.verts.map((v) => [v.x + o.x, -v.z + o.y, v.y + o.z]), s.faces, groundAt) })), { name });
+      (mapLayers || []).filter((l) => l.provenance?.tool === ic.INCROP_TOOL && l.name === name).forEach((l) => removeMapLayer?.(l.id));
+      if (layer) { addMapLayer(layer); setNotices((p) => [...p, notice("Incrop lines added to Maps: {list}.", { list: layer.categories.map((c) => c.label).join(", ") })]); }
+    }
     if (folds.length) setNotices((p) => [...p, notice("{list} {why} Check relationships lists it again with the other checks.", { list: folds.join(" "), why: tr(FOLD_EXPLAIN) })]); // #2058; #3777 — the reading once, after the list
     // TASKS.csv #512 — onlap stacks share one scalar field, so the sidecar sends each repeated pick once
     // TASKS.csv #1054 — what each fault offset, as GemPy applied it, and the limit no choice here can lift

@@ -14730,6 +14730,7 @@
   "{n} unit stays where it is: the holes do not place it.": "تبقى {n} وحدة في مكانها: الثقوب لا تحدد موضعها.",
   "{n} units stay where they are: the holes do not place them.": "تبقى {n} وحدات في مكانها: الثقوب لا تحدد موضعها.",
   "Placed from 1-2 holes only: {list}.": "وُضع بناءً على ثقب أو ثقبين فقط: {list}.",
+  "Incrop lines added to Maps: {list}.": "أُضيفت خطوط التكشف إلى الخرائط: {list}.",
   "{units}: each pair is clear in the holes, but together they go round in a circle": "{units}: كل زوج واضح في الثقوب، لكنها معًا تدور في حلقة",
   "{unit} down {n}": "{unit} تنزل {n}",
   "{unit} up {n}": "{unit} تصعد {n}",
