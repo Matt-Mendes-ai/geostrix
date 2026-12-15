@@ -40,7 +40,7 @@ test("log asked with fewer than two distinct positive values: the linear scale",
 test("the Fence modal: a Log scale tick box, passed to the rows and to every fraction, and the key says so", () => {
   const m = readFileSync(new URL("../src/components/FenceDiagramModal.jsx", import.meta.url), "utf8");
   assert.match(m, /numericTrackRows\(trackSrc, panel\.holes\.map\(\(h\) => h\.hole_id\), assays, \{ log: trackLog \}\)/);
-  assert.equal((m.match(/trackFraction\(r\.v, track\.lo, track\.hi, track\.log\)/g) || []).length, 2, "bars and the point line");
+  assert.match(m, /fraction: \(v\) => trackFraction\(v, track\.lo, track\.hi, track\.log\)/, "bars and the point line"); // one fraction for both: #5044
   assert.ok(m.includes('track && track.positive >= 2 && <label') && m.includes('{tr("Log scale")}'));
   assert.ok(m.includes('"Track: {name}, log scale from {lo} to {hi}"'));
   for (const l of ["es", "pt", "fr", "ar"]) {

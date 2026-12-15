@@ -11,7 +11,7 @@ import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — fo
 import { fenceFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, sectionTilePx, patternKey } from "../lib/lithoPatterns.js"; // TASKS.csv #1995; patternKey: #4320
 import { buildBentPanel } from "../lib/fenceBent.js"; // TASKS.csv #3560 B3
-import { numericTrackSources, numericTrackRows, trackFraction } from "../lib/fenceTrack.js"; // TASKS.csv #2786
+import { numericTrackSources, numericTrackRows, trackFraction, trackMarks, trackValueText } from "../lib/fenceTrack.js"; // TASKS.csv #2786
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // TASKS.csv #139 — FENCE / PANEL DIAGRAM (hole-to-hole lithology correlation along a drill line).
@@ -362,29 +362,20 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                 ><title>{tr("{code} correlated between adjacent holes (shallowest occurrence in each) — an interpretation, not a measurement", { code: b.code })}</title></path>
               ))}
 
-              {view && panel && track && panel.holes.map((h) => <g key={`tk_${h.hole_id}`}>{(track.byHole[h.hole_id] || []).length > 0 && (() => { // #2786 — the numeric track, on the +normal side of each column; drawn before the columns so a close neighbour's bars never cover them
-                      const at = (d) => panelPointAtDepth(h, d);
-                      const side = (a, b) => { const dx = view.xFor(b.s) - view.xFor(a.s), dy = view.yFor(b.z) - view.yFor(a.z), L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; };
-                      const tRows = track.byHole[h.hole_id], base = colWidth + 1.5;
-                      if (track.points) {
-                        const pts = [];
-                        for (const r of tRows) {
-                          const p = at(r.at), next = at(r.at + 1), prev = next ? null : at(r.at - 1);
-                          if (!p || (!next && !prev)) continue;
-                          const [nx, ny] = next ? side(p, next) : side(prev, p), off = base + TRACK_PX * trackFraction(r.v, track.lo, track.hi, track.log); // the downhole direction either way
-                          pts.push(`${(view.xFor(p.s) + nx * off).toFixed(1)},${(view.yFor(p.z) + ny * off).toFixed(1)}`);
-                        }
-                        return pts.length > 1 ? <polyline points={pts.join(" ")} fill="none" stroke="#7d3c98" strokeWidth={1} style={{ pointerEvents: "none" }} /> : null;
-                      }
-                      return tRows.map((r, i) => {
-                        const a = at(r.from), b = at(r.to);
-                        if (!a || !b) return null;
-                        const [nx, ny] = side(a, b), len = TRACK_PX * trackFraction(r.v, track.lo, track.hi, track.log);
-                        const x1 = view.xFor(a.s), y1 = view.yFor(a.z), x2 = view.xFor(b.s), y2 = view.yFor(b.z);
-                        const quad = `M ${x1 + nx * base} ${y1 + ny * base} L ${x2 + nx * base} ${y2 + ny * base} L ${x2 + nx * (base + len)} ${y2 + ny * (base + len)} L ${x1 + nx * (base + len)} ${y1 + ny * (base + len)} Z`;
-                        return <path key={`t_${i}`} d={quad} fill="#7d3c98" opacity={0.75}><title>{`${h.hole_id} — ${trackSrc.label} ${r.v}  ${r.from}–${r.to} m`}</title></path>;
-                      });
-                    })()}</g>)}
+              {view && panel && track && panel.holes.map((h) => { // #2786 — the numeric track, on the +normal side of each column; drawn before the columns so a close neighbour's bars never cover them
+                const tRows = track.byHole[h.hole_id];
+                if (!tRows?.length) return null;
+                const at = (d) => { const p = panelPointAtDepth(h, d); return p && { x: view.xFor(p.s), y: view.yFor(p.z) }; };
+                const m = trackMarks(tRows, at, { base: colWidth + 1.5, width: TRACK_PX, fraction: (v) => trackFraction(v, track.lo, track.hi, track.log) }); // #5044 / #5046
+                const tip = (r) => `${h.hole_id} — ${trackSrc.label} ${trackValueText(r)}  ${r.at == null ? `${r.from}–${r.to}` : r.at} m`;
+                return (
+                  <g key={`tk_${h.hole_id}`}>
+                    {m.bars.map(({ row, quad }, i) => <path key={`t_${i}`} d={`M ${quad.map((q) => q.join(" ")).join(" L ")} Z`} fill="#7d3c98" opacity={0.75}><title>{tip(row)}</title></path>)}
+                    {m.line.length > 1 && <polyline points={m.line.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="none" stroke="#7d3c98" strokeWidth={1} style={{ pointerEvents: "none" }} />}
+                    {m.dots.map(({ row, x, y }) => <circle key={`d_${row.at}`} cx={x} cy={y} r={2.5} fill="#7d3c98"><title>{tip(row)}</title></circle>)}
+                  </g>
+                );
+              })}
               {/* ---- each hole: its projected trace, then its lithology intervals as a column ---- */}
               {view && panel && (() => { const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: view.xFor(h.pts[0].s), y: view.yFor(h.pts[0].z) })), { dx: 52 }); /* #3900 */ return panel.holes.map((h) => {
                 const lift = 23 * (slots[h.hole_id] || 0); /* #3900: a 10 px id and sub-label are 21 px tall (was 19) */ // #1375 — fan holes from one collar: their labels stacked, not printed over each other

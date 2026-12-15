@@ -90,3 +90,26 @@ export const trackFraction = (v, lo, hi, log = false) => {
 
 // a row's value as written ('<', '>'), for the hover
 export const trackValueText = (r) => resultText({ values: { v: r.v }, qualifiers: { v: r.q } }, "v");
+
+// TASKS.csv #5044 / #5046 — what one hole's track draws, by its own rows: a bar per interval, a line through its point readings, a marker for
+// a single one. at(depth) -> { x, y } on the panel (held within the hole) | null; fraction(v) 0..1 of the track's width beyond `base`.
+// -> { bars: [{ row, quad: [[x, y] x4] }], line: [[x, y]], dots: [{ row, x, y }] }
+export function trackMarks(rows, at, { base, width, fraction }) {
+  const bars = [], line = [], read = [];
+  const normal = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; };
+  for (const r of rows || []) {
+    const len = width * fraction(r.v);
+    if (r.at == null) {
+      const a = at(r.from), b = at(r.to);
+      if (!a || !b) continue;
+      const [nx, ny] = normal(a, b), off = (p, d) => [p.x + nx * d, p.y + ny * d];
+      bars.push({ row: r, quad: [off(a, base), off(b, base), off(b, base + len), off(a, base + len)] });
+      continue;
+    }
+    const p = at(r.at), up = at(r.at - 1), down = at(r.at + 1);
+    if (!p || !up || !down) continue;
+    const [nx, ny] = normal(up, down); // the downhole direction, at the hole's ends too
+    line.push([p.x + nx * (base + len), p.y + ny * (base + len)]); read.push(r);
+  }
+  return { bars, line, dots: line.length === 1 ? [{ row: read[0], x: line[0][0], y: line[0][1] }] : [] };
+}
