@@ -15076,7 +15076,7 @@
   "Scene of {date}": "Escena del {date}",
   " Thermal bands: scan-line stripes at {angle}° taken out (their level {before}% to {after}% of the signal){smooth}; {cold} of {valid} pixels colder than 0 °C at 10.7 µm left out as probably snow, ice, cloud or cold water. The thermal bands have no snow mask: thin or warm snow is not caught.": " Bandas térmicas: se quitaron las rayas de las líneas de barrido a {angle}° (su nivel pasó de {before}% a {after}% de la señal){smooth}; {cold} de {valid} píxeles más fríos que 0 °C a 10,7 µm se dejaron fuera por ser probablemente nieve, hielo, nubes o agua fría. Las bandas térmicas no tienen máscara de nieve: la nieve fina o cálida no se detecta.",
   ", then a 3 × 3 mean (about {m} m)": ", y luego un promedio 3 × 3 (unos {m} m)",
-  "Can't trust this index: its spread ({spread}%) is within the noise and stripe level of this scene ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), which are corrected for temperature and the atmosphere.": "No confíe en este índice: su dispersión ({spread}%) está dentro del nivel de ruido y rayas de esta escena ({floor}%). Pruebe una escena diurna de los meses despejados, o los archivos de emisividad ASTER AST_05 (con una cuenta de Earthdata), corregidos por temperatura y atmósfera.",
+  "Can't trust this index: its spread ({spread}%) is within this scene's noise and stripes ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), corrected for temperature and atmosphere.": "No confíe en este índice: su dispersión ({spread}%) está dentro del ruido y las rayas de esta escena ({floor}%). Pruebe una escena diurna de los meses despejados, o la emisividad ASTER AST_05 (con una cuenta de Earthdata), corregida por temperatura y atmósfera.",
   "night": "noche",
   "day": "día",
   "outside the clear months": "fuera de los meses despejados",
@@ -16720,7 +16720,7 @@
   " No NIR or red: {n} pixel left out.": " Sin NIR o rojo: {n} píxel omitido.",
   " No NIR or red: {n} pixels left out.": " Sin NIR o rojo: {n} píxeles omitidos.",
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Escena {id}, {date}: nubosidad desconocida (probadas: {tried}).",
-  "No pixel could be scored: too few valid pixels, or spectra of zeros.": "No se pudo puntuar ningún píxel: muy pocos píxeles válidos o espectros de ceros.",
+  "Nothing scored: too few valid pixels, or zero spectra.": "Nada puntuado: muy pocos píxeles válidos o espectros nulos.",
   "No scene could be read: {list}.": "No se pudo leer ninguna escena: {list}.",
   "As stored": "Tal como están"
 }

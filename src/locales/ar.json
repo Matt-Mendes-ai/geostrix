@@ -15076,7 +15076,7 @@
   "Scene of {date}": "مشهد بتاريخ {date}",
   " Thermal bands: scan-line stripes at {angle}° taken out (their level {before}% to {after}% of the signal){smooth}; {cold} of {valid} pixels colder than 0 °C at 10.7 µm left out as probably snow, ice, cloud or cold water. The thermal bands have no snow mask: thin or warm snow is not caught.": " النطاقات الحرارية: أُزيلت خطوط المسح عند {angle}° (انخفض مستواها من {before}% إلى {after}% من الإشارة){smooth}؛ واستُبعد {cold} من {valid} بكسل أبرد من 0 °م عند 10.7 µm لأنها غالباً ثلج أو جليد أو غيوم أو ماء بارد. ليس للنطاقات الحرارية قناع للثلج: لا يُكتشف الثلج الرقيق أو الدافئ.",
   ", then a 3 × 3 mean (about {m} m)": "، ثم متوسط 3 × 3 (نحو {m} م)",
-  "Can't trust this index: its spread ({spread}%) is within the noise and stripe level of this scene ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), which are corrected for temperature and the atmosphere.": "لا تثق بهذا المؤشر: تباينه ({spread}%) ضمن مستوى الضوضاء والخطوط في هذا المشهد ({floor}%). جرّب مشهداً نهارياً من الأشهر الصافية، أو ملفات انبعاثية ASTER AST_05 (بحساب Earthdata)، وهي مصححة للحرارة والغلاف الجوي.",
+  "Can't trust this index: its spread ({spread}%) is within this scene's noise and stripes ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), corrected for temperature and atmosphere.": "لا تثق بهذا المؤشر: تباينه ({spread}%) ضمن ضوضاء هذا المشهد وخطوطه ({floor}%). جرّب مشهداً نهارياً من الأشهر الصافية، أو انبعاثية ASTER AST_05 (بحساب Earthdata)، المصححة للحرارة والغلاف الجوي.",
   "night": "ليل",
   "day": "نهار",
   "outside the clear months": "خارج الأشهر الصافية",
@@ -16720,7 +16720,7 @@
   " No NIR or red: {n} pixel left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعد {n} بكسل.",
   " No NIR or red: {n} pixels left out.": " بلا أشعة تحت حمراء قريبة أو أحمر: استُبعدت {n} بكسلات.",
   " Scene {id}, {date}: cloud unknown (tried: {tried}).": " المشهد {id}، {date}: الغيوم غير معروفة (المجرّبة: {tried}).",
-  "No pixel could be scored: too few valid pixels, or spectra of zeros.": "تعذّر تقييم أي بكسل: بكسلات صالحة قليلة جدًا، أو أطياف كلها أصفار.",
+  "Nothing scored: too few valid pixels, or zero spectra.": "لم يُقيَّم شيء: بكسلات صالحة قليلة جدًا، أو أطياف صفرية.",
   "No scene could be read: {list}.": "تعذّرت قراءة أي مشهد: {list}.",
   "As stored": "كما هي مخزّنة"
 }
