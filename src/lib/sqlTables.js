@@ -134,8 +134,10 @@ async function createLayerTables(db, layers, onProgress, taken = new Set()) {
     let tableName = safeIdent(key, "layer").replace(/[^a-zA-Z0-9_]/g, "_");
     for (let n = 2; taken.has(tableName.toLowerCase()); n++) tableName = `${safeIdent(key, "layer").replace(/[^a-zA-Z0-9_]/g, "_")}_${n}`; // two custom layers of one name
     taken.add(tableName.toLowerCase());
-    const hasFromTo = rows[0].from !== undefined;
-    const hasDepth = rows[0].depth !== undefined;
+    // TASKS.csv #5190 (Codex audit 43, GS-525) — read over every row, not the first: a value-only first row hid every interval's from / to, and a
+    // depth row before an interval row failed to bind. A row without a field gets NULL.
+    const hasFromTo = rows.some((r) => r.from !== undefined || r.to !== undefined);
+    const hasDepth = rows.some((r) => r.depth !== undefined);
     const cols = ["hole_id TEXT"];
     if (hasFromTo) cols.push('"from" REAL', '"to" REAL');
     if (hasDepth) cols.push("depth REAL");
@@ -155,8 +157,8 @@ async function createLayerTables(db, layers, onProgress, taken = new Set()) {
     db.run(`CREATE TABLE "${tableName}" (${cols.join(", ")});`);
     await fillTable(db, tableName, `INSERT INTO "${tableName}" VALUES (${cols.map(() => "?").join(",")})`, rows, (r) => {
       const vals = [r.hole_id];
-      if (hasFromTo) vals.push(r.from, r.to);
-      if (hasDepth) vals.push(r.depth);
+      if (hasFromTo) vals.push(r.from ?? null, r.to ?? null); // #5190
+      if (hasDepth) vals.push(r.depth ?? null);
       vals.push(r.value == null || r.value === "" ? null : numValue ? sqlNumber(r.value) : String(r.value), r.extra ?? null, r.description ?? null); // #5188
       extraCols.forEach((k) => { const v = r[k]; vals.push(v == null || typeof v === "object" ? null : more.get(k) ? v : String(v)); });
       return vals;
