@@ -113,8 +113,9 @@ const sectionPoints = (points) => (points || []).map((q) => ({ x: q.along, y: q.
 // the grid masked to the outline of the pierce points, with the grade as GT over thickness (standard deviations, when the grid has them, masked too)
 // TASKS.csv #3123 (split from #3089) — the mask: the pierce points' convex outline (the default), or only the nodes within `maskM` of a pierce point
 // (a lode drilled in two separate patches: the outline spans the barren gap between them). maskM <= 0 / not a number: the outline.
+// TASKS.csv #5047 — pierce points in one line (or two of them) outline no area: masked by the search radius instead.
 function finishSection(g, P, { maskM = 0 } = {}) {
-  const near = maskM > 0, hull = hull2d(P.map((p) => [p.x, p.y])), m2 = maskM * maskM;
+  const hull = hull2d(P.map((p) => [p.x, p.y])), reach = maskM > 0 ? maskM : hull.length < 3 ? g.radius : 0, near = reach > 0, m2 = reach * reach;
   const grade = new Float64Array(g.nx * g.ny).fill(NaN);
   let n = 0;
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
@@ -127,7 +128,7 @@ function finishSection(g, P, { maskM = 0 } = {}) {
     n++;
     if (g.thickness[k] > 1e-9) grade[k] = g.gt[k] / g.thickness[k];
   }
-  return { ...g, grade, hull: near ? [] : hull, estimated: n, maskM: near ? maskM : 0 }; // no outline to draw in the distance mask
+  return { ...g, grade, hull: near ? [] : hull, estimated: n, maskM: near ? reach : 0 }; // no outline to draw in the distance mask
 }
 export function sectionGrids(points, { cell, radius, maxNodes = 120000, maskM = 0 } = {}) {
   const P = sectionPoints(points);

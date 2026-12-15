@@ -47,6 +47,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     } else grid = sectionGrids(points, { cell: cellM, radius: radiusM, maskM });
     if (!grid) { setFig(null); setMsg(tr("Nothing to grid: at least two pierce points and a cell and search are needed.")); return; }
     const ok = grid.method === "ok";
+    if (grid.maskM > 0 && maskKind !== "distance") setMaskKind("distance"); // #5047 — no outline to mask by
     const vals = [grid.thickness, grid.grade, grid.gt];
     const levels = vals.map((v, k) => contourLevels(v, { step: steps[k] }));
     const kw = KIND_WORD[used];
@@ -63,7 +64,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     const c = document.createElement("canvas"); c.width = L.width; c.height = L.height;
     drawLongSection(c.getContext("2d"), L, grid, panels, { points, azimuth: frame.strikeAz, labels,
       method: `${symbol}: intercepts at ${cut} ${shownGrade}; ${points.length} pierce points, ${gridMethodText(grid)} (${+grid.cell.toFixed(1)} m cells, ${grid.radius} m search).`,
-      note: `Long section along ${Math.round(frame.strikeAz)}°${mode === "fit" ? ` (strike of the intercepts' best-fit plane, dip ${Math.round(frame.dip)}°)` : ""}; contours stop ${maskM > 0 ? `${Math.round(maskM)} m from a pierce point` : "at the pierce points' outline (dashed)"}. Not a resource estimate.` });
+      note: `Long section along ${Math.round(frame.strikeAz)}°${mode === "fit" ? ` (strike of the intercepts' best-fit plane, dip ${Math.round(frame.dip)}°)` : ""}; contours stop ${grid.maskM > 0 ? `${Math.round(grid.maskM)} m from a pierce point` : "at the pierce points' outline (dashed)"}. Not a resource estimate.` });
     setFig({ png: c.toDataURL("image/png"), jpeg: c.toDataURL("image/jpeg", 0.92), w: c.width, h: c.height, grid, levels, ok });
     setMsg(grid.vgGT ? [fitMsg("GT", grid.vgGT), fitMsg(tr("Thickness"), grid.vgTh)].join(" ") : null);
   };
@@ -124,12 +125,14 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
         <>
           <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{fig.grid.maskM > 0 ? tr("{n} of {t} nodes estimated, within {m} m of a pierce point. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.", { n: fig.grid.estimated.toLocaleString(), t: (fig.grid.nx * fig.grid.ny).toLocaleString(), m: Math.round(fig.grid.maskM), a: fig.levels[0][0] ?? "—", b: fig.levels[1][0] ?? "—", gu: shownGrade, c: fig.levels[2][0] ?? "—", tu: gtLabel }) : tr("{n} of {t} nodes estimated, inside the pierce points' outline. Intervals: thickness {a} m, grade {b} {gu}, GT {c} {tu}.", { n: fig.grid.estimated.toLocaleString(), t: (fig.grid.nx * fig.grid.ny).toLocaleString(), a: fig.levels[0][0] ?? "—", b: fig.levels[1][0] ?? "—", gu: shownGrade, c: fig.levels[2][0] ?? "—", tu: gtLabel })}{/* #3123 — the distance mask says its distance */}</div>
           <img src={fig.png} alt={tr("Grade × thickness long section: thickness, grade and GT")} style={{ width: "100%", border: "1px solid var(--color-border)", borderRadius: 6, background: "#fff" }} />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" onClick={savePng} className="gs-btn gs-btn--sm">{tr("Export PNG")}</button>
-            <button type="button" onClick={savePdf} className="gs-btn gs-btn--sm">{tr("Export PDF")}</button>
-            <button type="button" onClick={toLayout} className="gs-btn gs-btn--sm">{tr("Add to Layout")}</button>
-            <button type="button" onClick={saveCsv} className="gs-btn gs-btn--sm">{tr("Export the pierce points (CSV)")}</button>
-          </div>
+          {fig.grid.estimated > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" onClick={savePng} className="gs-btn gs-btn--sm">{tr("Export PNG")}</button>
+              <button type="button" onClick={savePdf} className="gs-btn gs-btn--sm">{tr("Export PDF")}</button>
+              <button type="button" onClick={toLayout} className="gs-btn gs-btn--sm">{tr("Add to Layout")}</button>
+              <button type="button" onClick={saveCsv} className="gs-btn gs-btn--sm">{tr("Export the pierce points (CSV)")}</button>
+            </div>
+          )}
           <div style={note}><b>{tr("Not a resource estimate.")}</b>{/* #4090: the caveat in view, the method behind More */}<MoreFold>{fig.ok ? tr("Ordinary kriging of the pierce points' thickness and GT on the section, grade as GT over thickness; no declustering or classification. Between pierce points the numbers are the method's; the panels stop where the drilling does, and an assayed hole with no intercept counts as 0.") : tr("Inverse-distance interpolation of the pierce points' thickness and GT on the section, grade as GT over thickness; no declustering, variogram or classification. Between pierce points the numbers are the method's; the panels stop where the drilling does, and an assayed hole with no intercept counts as 0.")}</MoreFold>{/* #3122 */}</div>
         </>
       )}
