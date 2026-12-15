@@ -13,7 +13,8 @@ import { stackOrderFromHoles } from "./stackOrderFromHoles.js";
 
 // rows: Lithology { hole_id, from, value }; units: the stack, youngest first. -> {
 //   order: the units in the new order, moves: [{ unit, from, to, by }] (by > 0: up that many places; most moved first), contradictions: [{ kind: 'split' | 'loop', units, ... }],
-//   kept: [units no pair of three or more holes places], placed: how many units a pair places, same: true when the order does not change, minHoles }
+//   kept: [units no pair of three or more holes places], placed: how many units a pair places, same: true when the order does not change, minHoles,
+//   fewHoles: [units placed by the pairs of only 1-2 holes whose order against another unit changed (#5204)] }
 export function holesOrderPlan(rows, units, codesOf = (u) => [u], { minHoles = 3, share = 2 / 3 } = {}) {
   const list = [...(units || [])], n = list.length;
   const kOf = new Map();
@@ -26,6 +27,30 @@ export function holesOrderPlan(rows, units, codesOf = (u) => [u], { minHoles = 3
     if (above[a][b] >= share * of) { pred[b].push(a); touched.add(a).add(b); } // a is above (younger than) b in most of the holes that log both
     else if (above[b][a] >= share * of) { pred[a].push(b); touched.add(a).add(b); }
     else contradictions.push({ kind: "split", units: [list[a], list[b]], aAbove: above[a][b], bAbove: above[b][a], of });
+  }
+  // TASKS.csv #5204 (user-sourced, from #5157) — a unit no pair of minHoles holes places (a seam logged in 1-2 holes stayed where it was): placed by
+  // the pairs its few holes show, when they all agree, it has no split pair, and no clearer order says otherwise (an edge would close a loop)
+  const few = [];
+  const isAbove = (x, y) => { // x is above y through the edges so far
+    const seen = new Set([y]), st = [y];
+    while (st.length) { const k = st.pop(); for (const p of pred[k]) { if (p === x) return true; if (!seen.has(p)) { seen.add(p); st.push(p); } } }
+    return false;
+  };
+  for (let u = 0; u < n; u++) {
+    if (touched.has(u)) continue;
+    const edges = [];
+    let split = false;
+    for (let v = 0; v < n && !split; v++) {
+      const of = v === u ? 0 : above[u][v] + above[v][u];
+      if (!of) continue;
+      if (of >= minHoles) split = true; // a pair of enough holes that did not place it: split
+      else if (above[u][v] === of) edges.push([u, v]);
+      else if (above[v][u] === of) edges.push([v, u]);
+      else split = true;
+    }
+    if (split || !edges.length || edges.some(([a, b]) => isAbove(b, a))) continue;
+    for (const [a, b] of edges) pred[b].push(a);
+    touched.add(u); few.push(list[u]);
   }
   pred.forEach((p) => p.sort((x, y) => x - y));
   const order = [], state = new Array(n).fill(0); // 0 new, 1 on the way down, 2 placed
@@ -43,7 +68,9 @@ export function holesOrderPlan(rows, units, codesOf = (u) => [u], { minHoles = 3
   for (const lp of loops) { const key = [...lp].sort().join("\u0001"); if (!seenLoop.has(key)) { seenLoop.add(key); contradictions.push({ kind: "loop", units: lp }); } }
   const newOrder = order.map((k) => list[k]);
   const moves = newOrder.map((u, to) => ({ unit: u, from: list.indexOf(u), to, by: list.indexOf(u) - to })).filter((m) => m.by !== 0).sort((x, y) => Math.abs(y.by) - Math.abs(x.by) || x.from - y.from);
-  return { order: newOrder, moves, contradictions, kept: list.filter((_, k) => !touched.has(k)), placed: touched.size, same: !moves.length, minHoles };
+  const was = new Map(list.map((u, i) => [u, i])), now = new Map(newOrder.map((u, i) => [u, i]));
+  const reordered = (u) => list.some((v) => v !== u && (was.get(u) < was.get(v)) !== (now.get(u) < now.get(v)));
+  return { order: newOrder, moves, contradictions, kept: list.filter((_, k) => !touched.has(k)), placed: touched.size, same: !moves.length, minHoles, fewHoles: few.filter(reordered) }; // fewHoles: #5204
 }
 
 // the plan said in a line each, for the preview ('LMST2 up 3'): unit labels through label(unit); at most `max` moves, the rest counted

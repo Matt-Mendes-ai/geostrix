@@ -10,7 +10,7 @@ import { QUICK_RESOLUTION } from "../auto/autoSurface.js";
 import { axisResolution, blockCellsM } from "../modelResolution.js";
 import { holeClusters } from "../holeClusters.js";
 import { holesOrderPlan } from "../holesOrder.js";
-import { DEFAULT_MIN_PCT, leftOutWhy } from "../stackAddAll.js";
+import { DEFAULT_MIN_PCT, leftOutWhy, shareKeeps } from "../stackAddAll.js"; // shareKeeps: #5203 — Add all's rule, 3+ holes kept
 import { GEMPY_MAX_SURFACES } from "../gempyLimits.js";
 import { leftOutNames } from "../modellingCodes.js";
 import { roleForLithology, faultLikeName } from "../layers.js";
@@ -126,12 +126,12 @@ function readFacts(s) {
   const out = leftOutNames(mc);
   // what Add all ('at least 1 %' of the logged metres, #3999) would add to the stack: the codes it takes, by the same rules
   const inStack = new Set(stackUnits);
-  const addable = [...metres].filter(([code, e]) => metresAll > 0 && e.metres >= (DEFAULT_MIN_PCT / 100) * metresAll && !inStack.has(code) && !out.has(code) && !leftOutWhy(roleOf(code))).length;
+  const addable = [...metres].filter(([code, e]) => metresAll > 0 && shareKeeps(e.metres, e.holes.size, (DEFAULT_MIN_PCT / 100) * metresAll) && !inStack.has(code) && !out.has(code) && !leftOutWhy(roleOf(code))).length;
   // TASKS.csv #4037 (walk-through, WA lode gold: 15 steady in step 4, Add all 10, Rock layers 7) — ONE count, the rocks the stack takes: its units, or what Add all would add
   const takes = stackUnits.length >= 2 ? stackUnits.length : addable;
   // and the rocks that return (the run's own check, #2532, said before the run): in a hole a rock comes back after another. Over the run's bar (three
   // holes, half of those with two of the rocks) it asks twice before it solves, so the guide says so first
-  const takeSet = new Set(stackUnits.length >= 2 ? stackUnits.filter((u) => !/^(group|mcode):/.test(u)) : [...metres].filter(([code, e]) => metresAll > 0 && e.metres >= (DEFAULT_MIN_PCT / 100) * metresAll && !out.has(code) && !leftOutWhy(roleOf(code))).map(([code]) => code));
+  const takeSet = new Set(stackUnits.length >= 2 ? stackUnits.filter((u) => !/^(group|mcode):/.test(u)) : [...metres].filter(([code, e]) => metresAll > 0 && shareKeeps(e.metres, e.holes.size, (DEFAULT_MIN_PCT / 100) * metresAll) && !out.has(code) && !leftOutWhy(roleOf(code))).map(([code]) => code));
   let retHoles = 0, retRepeating = 0;
   const retBy = new Map();
   if (takeSet.size >= 2) {
@@ -146,7 +146,7 @@ function readFacts(s) {
     }
   }
   const returns = { holes: retHoles, repeating: retRepeating, over: retHoles >= MIN_HOLES && retRepeating >= retHoles / 2, units: [...retBy].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([unit, n]) => ({ unit, n })) };
-  const thinCodes = [...metres].filter(([code, e]) => metresAll > 0 && e.metres < (DEFAULT_MIN_PCT / 100) * metresAll && !out.has(code) && !leftOutWhy(roleOf(code))).map(([code]) => code);
+  const thinCodes = [...metres].filter(([code, e]) => metresAll > 0 && !shareKeeps(e.metres, e.holes.size, (DEFAULT_MIN_PCT / 100) * metresAll) && !out.has(code) && !leftOutWhy(roleOf(code))).map(([code]) => code);
 
   // ---- the stack against the holes (#3994's plan, from the first depths gathered in the pass)
   let stackPlan = null;

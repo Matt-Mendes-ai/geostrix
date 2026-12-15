@@ -1,9 +1,10 @@
 // TASKS.csv #2905 (WA iron review; Matt's decision 2026-11-12) — the LAYER-CAKE stack: a flat-lying, conformable pile modelled as
 // elevation grids, not as one GemPy field. On six 5-6.5 m iron-formation strands under 18 m cells, GemPy took 9.5 minutes and put the tops
 // out of order and folded (17 % of the logged metres where they were logged); a pile like that is the easiest model there is.
-//   * the first top of a package: an elevation grid through its picks (each hole's highest top of the unit);
+//   * a package's anchor: an elevation grid through its picks (each hole's highest top of the unit). Its best-sampled top since #5201
+//     (cakeAnchor; the first top when all have the same picks, as every top had before);
 //   * each lower top: the one above minus an interpolated thickness (the drop from the top above to this one in each hole, 0 where the
-//     unit is absent, never negative), so tops never cross or fold back;
+//     unit is absent, never negative), so tops never cross or fold back; each top above the anchor: the one below plus its thickness;
 //   * an unconformity (a new package, #1309) starts a new layer-cake: the top under it IS the unconformity (its own grid), the units
 //     under it are a cake of their own from the next top down, truncated by the unconformity; every top is then held at or under the
 //     one above it;
@@ -282,6 +283,26 @@ function faultMesh(plane, extent, name, steps = 48) {
 // cell and an evaluated point are in the block of their own place. The faults come back
 // as their planes, cut to the box. With no fault: one block, as before.
 export const MIN_BLOCK_PICKS = 3;
+// TASKS.csv #5201 — the top a cake hangs from, among tops s .. e (pointsByTop: each top's picks): of the tops whose picks (one per hole) can carry
+// a surface (three or more, not in a line), the one with the most picks, then the widest spread (the picks' plan covariance), then the
+// youngest; none can: the youngest (s), as before. A pile whose every top has the same picks (pinch-outs included, #1030) keeps its first top.
+export function cakeAnchor(pointsByTop, s, e) {
+  let best = s, bestN = -1, bestSpread = -1;
+  for (let k = s; k <= e; k++) {
+    const P = topsByHole(pointsByTop[k]).all;
+    if (P.length < 3) continue;
+    let mx = 0, my = 0;
+    for (const p of P) { mx += p.x; my += p.y; }
+    mx /= P.length; my /= P.length;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const p of P) { sxx += (p.x - mx) ** 2; syy += (p.y - my) ** 2; sxy += (p.x - mx) * (p.y - my); }
+    const det = (sxx * syy - sxy * sxy) / (P.length * P.length);
+    if (!(det > 1e-9 * ((sxx + syy) / P.length) ** 2)) continue; // in a line
+    const spread = Math.sqrt(det);
+    if (P.length > bestN || (P.length === bestN && spread > bestSpread * (1 + 1e-9))) { best = k; bestN = P.length; bestSpread = spread; }
+  }
+  return best;
+}
 export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts = null, onProgress = null, faults = [] } = {}) {
   const n = specs.length;
   if (!n) return { error: "no units" };
@@ -313,18 +334,54 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const fields = new Map(blockKeys.map((b) => [b, new Array(n)]));
   const blockOr0 = (b) => (fields.has(b) ? b : blockKeys[0]); // a place in a block with no picks at all: the first block's cake
   const fromAll = []; // #3086 — [{ unit, block, picks }] where a block had too few picks of a top
+  // TASKS.csv #5201 (user-sourced, from #5157) — the cakes: package 0's tops; under an unconformity (#1309) the unconformity alone, then the
+  // package's other tops. Each cake hangs from its anchor (cakeAnchor: the best-sampled top), gridded through its picks: the tops above it are
+  // it plus thicknesses (`up`), those below it minus thicknesses (`thick`). Hung from the first top, a coal pile whose young seams the ground
+  // erodes was hung from three picks on a line, and the lower tops missed their own picks (#5157: Top of SB by 11.3 m).
+  const cakes = [];
+  for (let k = 0; k < n; k++) {
+    if (k > 0 && pkgOf[k] === pkgOf[k - 1]) continue;
+    let e = k;
+    while (e + 1 < n && pkgOf[e + 1] === pkgOf[k]) e++;
+    if (k === 0) cakes.push({ s: 0, e });
+    else { cakes.push({ s: k, e: k }); if (e > k) cakes.push({ s: k + 1, e }); }
+  }
+  for (const c of cakes) c.a = cakeAnchor(tops.map((t) => t.all), c.s, c.e);
   // every top at places (xs, ys) in block b, in order, each held at or under the one above (an unconformity truncates the cake under it;
-  // nothing crosses). upTo: the tops 0 .. upTo only; clamped (optional): per top, a mask of the places held under the one above (#4839).
+  // nothing crosses). upTo: the tops 0 .. upTo only (with their cake's anchor and the tops above it); clamped (optional): per top, a mask of
+  // the places held under the one above (#4839). Only the tops built so far. out.raw: the tops before that hold (#5201: a top above the anchor
+  // is the one under it plus its thickness).
   const topsAt = (xs, ys, upTo = n - 1, clamped = null, b = blockKeys[0]) => {
-    const out = [], F = fields.get(blockOr0(b));
-    for (let k = 0; k <= upTo; k++) {
-      const f = F[k], z = new Float64Array(xs.length);
-      for (let i = 0; i < xs.length; i++) {
-        z[i] = f.top ? f.top(xs[i], ys[i]) : out[k - 1][i] - Math.max(0, f.thick(xs[i], ys[i]));
-        if (k > 0 && z[i] > out[k - 1][i] + 1e-9) { z[i] = out[k - 1][i]; if (clamped) clamped[k][i] = 1; } else if (k > 0 && z[i] > out[k - 1][i]) z[i] = out[k - 1][i];
+    const out = new Array(n), raw = new Array(n), F = fields.get(blockOr0(b)), m = xs.length;
+    let prev = null; // the top placed last, above
+    const place = (k) => {
+      const z = new Float64Array(m), r = raw[k];
+      for (let i = 0; i < m; i++) {
+        let v = r[i];
+        if (prev && v > prev[i]) { if (v > prev[i] + 1e-9 && clamped) clamped[k][i] = 1; v = prev[i]; }
+        z[i] = v;
       }
-      out.push(z);
+      out[k] = z; prev = z;
+    };
+    for (const c of cakes) {
+      if (c.s > upTo || !F[c.a]) break;
+      const fa = F[c.a].top, za = new Float64Array(m);
+      for (let i = 0; i < m; i++) za[i] = fa(xs[i], ys[i]);
+      raw[c.a] = za;
+      for (let k = c.a - 1; k >= c.s && F[k]; k--) {
+        const f = F[k].up, z = new Float64Array(m), below = raw[k + 1];
+        for (let i = 0; i < m; i++) z[i] = below[i] + Math.max(0, f(xs[i], ys[i]));
+        raw[k] = z;
+      }
+      for (let k = c.s; k <= c.a; k++) if (raw[k]) place(k);
+      for (let k = c.a + 1; k <= c.e && k <= upTo && F[k]; k++) {
+        const f = F[k].thick, z = new Float64Array(m), above = out[k - 1];
+        for (let i = 0; i < m; i++) z[i] = above[i] - Math.max(0, f(xs[i], ys[i]));
+        raw[k] = z;
+        place(k);
+      }
     }
+    out.raw = raw;
     return out;
   };
   // the observations of top k in block b (on b's side of each fault that offsets unit k, #4830), or all of them when the block has too few
@@ -337,39 +394,49 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     fromAll.push({ unit: specs[k].meshName, block: b, picks: own.length });
     return list;
   };
-  let first = 0; // the index of the current package's first top
-  for (let k = 0; k < n; k++) {
-    if (k > 0 && pkgOf[k] !== pkgOf[k - 1]) first = k;
-    // a package's first top starts a cake; under an unconformity that top IS the unconformity, so the next top starts the cake too
-    const startsCake = k === first || (first > 0 && k === first + 1);
-    if (startsCake) {
-      const obs = tops[k].all.map((p) => ({ x: p.x, y: p.y, v: p.z }));
-      for (const b of blockKeys) fields.get(b)[k] = { top: fieldThrough(inBlock(k, b, obs)) };
-      report.units.push({ unit: specs[k].meshName, thickness: null, packageTop: true });
-      onProgress?.(k + 1, n + 1);
-      continue;
+  // top j modelled at top k's picks P, each in its own fault block; raw: before the hold under the top above (#5201)
+  const modelledAt = (P, k, j, raw = false) => {
+    const pick = (T) => (raw ? T.raw : T)[j];
+    if (!multi) return pick(topsAt(P.map((p) => p.x), P.map((p) => p.y), j));
+    const v = new Float64Array(P.length);
+    for (const b of blockKeys) {
+      const idx = [];
+      P.forEach((_, i) => { if (pickKey[k][i] === b) idx.push(i); });
+      if (!idx.length) continue;
+      const a = pick(topsAt(idx.map((i) => P[i].x), idx.map((i) => P[i].y), j, null, b));
+      idx.forEach((i, m) => { v[i] = a[m]; });
     }
-    // the thickness of the unit between top k - 1 and top k at each pick of top k: the drop from the MODELLED top above there (in the pick's
-    // own fault block), so top k passes through its picks; 0 where the two coincide (a unit absent, #1030's pinch-out points); never negative
-    const P = tops[k].all;
-    let above;
-    if (!multi) above = topsAt(P.map((p) => p.x), P.map((p) => p.y), k - 1)[k - 1];
-    else {
-      above = new Float64Array(P.length);
-      for (const b of blockKeys) {
-        const idx = [];
-        P.forEach((_, i) => { if (pickKey[k][i] === b) idx.push(i); });
-        if (!idx.length) continue;
-        const a = topsAt(idx.map((i) => P[i].x), idx.map((i) => P[i].y), k - 1, null, b)[k - 1];
-        idx.forEach((i, m) => { above[i] = a[m]; });
-      }
+    return v;
+  };
+  const rows = []; // [sort key, report row]: report.units in stack order
+  let built = 0;
+  const thicknessRow = (obs) => ({ holes: obs.length, median: median(obs.filter((o) => o.v >= 1e-6).map((o) => o.v)) || 0, zeroHoles: obs.filter((o) => o.v < 1e-6).length }); // the median where present
+  for (const c of cakes) {
+    // the anchor: a field through its picks (a cake under an unconformity: the unconformity itself, then the package's best-sampled top)
+    const a = c.a, obsA = tops[a].all.map((p) => ({ x: p.x, y: p.y, v: p.z }));
+    for (const b of blockKeys) fields.get(b)[a] = { top: fieldThrough(inBlock(a, b, obsA)) };
+    rows.push([a - 0.5, { unit: specs[a].meshName, thickness: null, packageTop: true }]);
+    onProgress?.(++built, n + 1);
+    // #5201 — each top above the anchor: the unit under it as a thickness over the MODELLED top below, at the top's own picks
+    for (let k = a - 1; k >= c.s; k--) {
+      const P = tops[k].all, below = modelledAt(P, k, k + 1, true);
+      const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, p.z - below[i]) }));
+      for (const b of blockKeys) fields.get(b)[k] = { up: fieldThrough(inBlock(k, b, obs)) };
+      rows.push([k, { unit: specs[k].meshName, below: specs[k + 1].meshName, thickness: thicknessRow(obs) }]);
+      onProgress?.(++built, n + 1);
     }
-    const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, above[i] - p.z) }));
-    const zero = obs.filter((o) => o.v < 1e-6).length;
-    for (const b of blockKeys) fields.get(b)[k] = { thick: fieldThrough(inBlock(k, b, obs)) };
-    onProgress?.(k + 1, n + 1); // #3085
-    report.units.push({ unit: specs[k - 1].meshName, below: specs[k].meshName, thickness: { holes: obs.length, median: median(obs.filter((o) => o.v >= 1e-6).map((o) => o.v)) || 0, zeroHoles: zero } }); // the median where present
+    // each top below it: the thickness of the unit between top k - 1 and top k at each pick of top k: the drop from the MODELLED top above
+    // there (in the pick's own fault block), so top k passes through its picks; 0 where the two coincide (a unit absent, #1030's pinch-out
+    // points); never negative
+    for (let k = a + 1; k <= c.e; k++) {
+      const P = tops[k].all, above = modelledAt(P, k, k - 1);
+      const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, above[i] - p.z) }));
+      for (const b of blockKeys) fields.get(b)[k] = { thick: fieldThrough(inBlock(k, b, obs)) };
+      rows.push([k - 1, { unit: specs[k - 1].meshName, below: specs[k].meshName, thickness: thicknessRow(obs) }]);
+      onProgress?.(++built, n + 1); // #3085
+    }
   }
+  report.units = rows.sort((p, q) => p[0] - q[0]).map((r) => r[1]);
   // the grid: the meshes and the block (the clamp counted per top, as nodes held under the one above)
   const gx = new Float64Array(N), gy = new Float64Array(N);
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cellX; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cellY; } // #4841

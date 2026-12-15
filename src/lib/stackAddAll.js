@@ -7,6 +7,10 @@ import { holesOrderPlan } from "./holesOrder.js";
 import { GEMPY_MAX_SURFACES } from "./gempyLimits.js";
 
 export const DEFAULT_MIN_PCT = 1; // codes under about 1 % of the logged metres are left out of 'at least a share', and it is said
+// TASKS.csv #5203 (user-sourced, from #5157) — a code logged in this many holes stays in 'at least a share' whatever its metres: a coal pile's thin
+// seams (1-2 m in 60 m of interburden) are each under 1 % of the metres, and they are the units its model is for
+export const MIN_HOLES_KEPT = 3;
+export const shareKeeps = (metres, holes, need) => metres > 0 && (metres >= need || holes >= MIN_HOLES_KEPT);
 
 // the metres each logged code covers and the holes that log it: Map(code -> { metres, holes })
 export function loggedMetres(rows) {
@@ -58,7 +62,7 @@ export function chooseUnits(c, mode, minPct = DEFAULT_MIN_PCT) {
   const pool = mode === "share" ? [...c.logged, ...c.modelling] : c.logged;
   if (mode !== "share") return { add: pool, rare: [] };
   const need = (Math.max(0, Number(minPct) || 0) / 100) * c.total;
-  return { add: pool.filter((x) => x.metres >= need && x.metres > 0), rare: pool.filter((x) => !(x.metres >= need && x.metres > 0)) };
+  return { add: pool.filter((x) => shareKeeps(x.metres, x.holes, need)), rare: pool.filter((x) => !shareKeeps(x.metres, x.holes, need)) }; // #5203
 }
 
 // the stack after adding `add` to `stackUnits`, in the order the holes give, and what changed

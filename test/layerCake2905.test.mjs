@@ -80,7 +80,8 @@ test("an unconformity starts a new cake that it truncates; a lone pick makes a f
   for (const x of [900, 1000]) assert.ok(gridAt(Z[3], g, x, 500) <= 440 + 1e-4 && gridAt(Z[3], g, x, 500) > 437, `L2 at or just under the unconformity at ${x} E, where it is eroded (no picks)`);
   assert.ok(Math.abs(gridAt(Z[3], g, 100, 500) - 400) < 1.5, "L2 keeps its own dip in the west (not parallel to the unconformity)");
   assert.ok(Math.abs(gridAt(Z[4], g, 100, 500) - 390) < 1.5, "L3 10 m under L2");
-  assert.ok(r.report.units.filter((u) => u.packageTop).map((u) => u.unit).join() === "U1,L1,L2", "cakes start at U1, the unconformity, and L2");
+  // #5201 — the cake under the unconformity hangs from its best-sampled top: L3 (every hole), not L2 (eroded in the east)
+  assert.ok(r.report.units.filter((u) => u.packageTop).map((u) => u.unit).join() === "U1,L1,L3", "cakes hang from U1, the unconformity, and L3");
   // an older top picked above the unconformity (here a mis-pick 5 m above it in the east) is cut at it, and said
   const hi = holes.map((h) => ({ x: h.x, y: h.y, hole_id: h.id, z: h.x > 800 ? 445 : 430 }));
   const r2 = layerCake([{ meshName: "U", points: up, package: 0 }, { meshName: "L1", points: unc, package: 1 }, { meshName: "L2", points: hi, package: 1 }], [0, 1060, 0, 1060, 380, 470], [10, 10, 9]);

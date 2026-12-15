@@ -32,8 +32,9 @@ export default function SortByHoles({ stackUnits, plan, label, setStackUnits, pB
             ? <div>{tr("The holes give no reason to move a unit: the order already follows them where they speak.")}</div>
             : <div>{tr("Moves: {moves}.", { moves: movesText(plan, label, { up: (u, n) => tr("{unit} up {n}", { unit: u, n }), down: (u, n) => tr("{unit} down {n}", { unit: u, n }), more: (n) => tr("and {n} more", { n }) }).join(", ") })}</div>}
           {plan.kept.length > 0 && <div style={note}>{plan.kept.length === 1
-            ? tr("{n} unit stays where it is: the holes do not show it with another unit in three or more holes.", { n: plan.kept.length })
-            : tr("{n} units stay where they are: the holes do not show them with another unit in three or more holes.", { n: plan.kept.length })}</div>}
+            ? tr("{n} unit stays where it is: the holes do not place it.", { n: plan.kept.length })
+            : tr("{n} units stay where they are: the holes do not place them.", { n: plan.kept.length })}</div>}
+          {plan.fewHoles?.length > 0 && <div style={note}>{tr("Placed from 1-2 holes only: {list}.", { list: plan.fewHoles.map(label).join(", ") })}</div> /* TASKS.csv #5204 */}
           {plan.contradictions.length > 0 && <div role="note" style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Not settled by the holes (kept as you set them): {list}.", { list: plan.contradictions.slice(0, 4).map((c) => contradictionText(c, label)).join("; ") })}</div>}
           {!plan.same && <div style={note}>{tr("A marked unconformity goes with its unit.")}</div>}
           <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
