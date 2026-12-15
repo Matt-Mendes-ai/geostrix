@@ -438,7 +438,7 @@
   "Cut-offs": "Teores de corte",
   "Also show": "Mostrar também",
   "add an element…": "adicionar um elemento…",
-  "Remove {symbol} from the table": "Remover {symbol} da tabela",
+  "Remove {symbol}": "Remover {symbol}",
   "% of samples": "% das amostras",
   "% of metres": "% dos metros",
   "Mean {symbol}": "Média de {symbol}",
@@ -16702,5 +16702,6 @@
   "No usable chargeability window in the file: keep ms.": "O arquivo não tem uma janela de cargabilidade utilizável: mantenha ms.",
   "One model is constant: nothing to correlate.": "Um modelo é constante: não há o que correlacionar.",
   "Damaged rows skipped: {n}.": "Linhas danificadas ignoradas: {n}.",
-  "Resistivity only (no usable chargeability): {n}.": "Só resistividade (sem cargabilidade utilizável): {n}."
+  "Resistivity only (no usable chargeability): {n}.": "Só resistividade (sem cargabilidade utilizável): {n}.",
+  "{n} m assayed": "{n} m analisados"
 }

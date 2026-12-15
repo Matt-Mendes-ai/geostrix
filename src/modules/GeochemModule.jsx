@@ -378,7 +378,7 @@ export default function GeochemModule() {
   // TASKS.csv #2353 — n, Spearman, the median Y / X and the length-weighted ratio, over X >= the typed value
   // TASKS.csv #2909 (WA iron review) — the statistics line of the samples the plot draws: it read every sample ('n 147,659 · Spearman -0.96') under a
   // lithology filter showing 26,253 (three ore strands), the question the filter is for
-  const xyStat = useMemo(() => (xyAxes && xyAxes[0] && xyAxes[1] ? keptMemo([plotted, dEls, store.layers, store.customLayers, store.project?.displayUnits], `stat|${xyKeyX}|${xyKeyY}|${xyMin}`, () => xyStats(xyAxes[0], xyAxes[1], plotted, elementUnits, { xMin: xyMin !== "" && Number.isFinite(Number(xyMin)) ? Number(xyMin) : null })) : null), [xyAxes, plotted, elementUnits, xyMin]); // kept: #3120
+  const xyStat = useMemo(() => (xyAxes && xyAxes[0] && xyAxes[1] ? keptMemo([plotted, dEls, store.layers, store.customLayers, store.project?.displayUnits], `stat|${xyKeyX}|${xyKeyY}|${xyMin}|${!!xyDiag?.logX}|${!!xyDiag?.logY}`, () => xyStats(xyAxes[0], xyAxes[1], plotted, elementUnits, { xMin: xyMin !== "" && Number.isFinite(Number(xyMin)) ? Number(xyMin) : null, logX: xyDiag?.logX, logY: xyDiag?.logY })) : null), [xyAxes, plotted, elementUnits, xyMin, xyDiag]); // kept: #3120
   // TASKS.csv #1519 — the holes plotted, for the on-screen key of 'by hole' (only worked out in that mode: 83,670 samples on Lawyers)
   const plottedHoles = useMemo(() => (colorMode === "hole" ? [...new Set(plotted.map((a) => a.hole_id))] : []), [colorMode, plotted]);
   const describeSample = (sm) => {

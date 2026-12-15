@@ -438,7 +438,7 @@
   "Cut-offs": "Teneurs de coupure",
   "Also show": "Afficher aussi",
   "add an element…": "ajouter un élément…",
-  "Remove {symbol} from the table": "Retirer {symbol} du tableau",
+  "Remove {symbol}": "Retirer {symbol}",
   "% of samples": "% des échantillons",
   "% of metres": "% des mètres",
   "Mean {symbol}": "Moyenne {symbol}",
@@ -16702,5 +16702,6 @@
   "No usable chargeability window in the file: keep ms.": "Pas de fenêtre de chargeabilité utilisable dans le fichier : gardez ms.",
   "One model is constant: nothing to correlate.": "Un modèle est constant : rien à corréler.",
   "Damaged rows skipped: {n}.": "Lignes abîmées ignorées : {n}.",
-  "Resistivity only (no usable chargeability): {n}.": "Résistivité seule (pas de chargeabilité utilisable) : {n}."
+  "Resistivity only (no usable chargeability): {n}.": "Résistivité seule (pas de chargeabilité utilisable) : {n}.",
+  "{n} m assayed": "{n} m analysés"
 }

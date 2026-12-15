@@ -453,21 +453,29 @@ export function censoringCeiling(values, { lowerLimit = null } = {}) { // lowerL
   if (Number.isFinite(below)) for (const v of values) if (typeof v === "number" && Math.abs(v - below) <= Math.abs(below) * 1e-9) next++;
   return n > 2 * next ? { ceiling: max, n, next } : null;
 }
+// TASKS.csv #4915 — the one test for a result a ceiling counts and marks: a finite value, no '<' or '>', not below detection
+const unflaggedValue = (s, symbol, unit, units) => {
+  const q = s?.qualifiers?.[symbol];
+  if (q === "<" || q === ">" || s?.bdl?.includes?.(symbol)) return null;
+  const v = valueIn(s, symbol, unit, units);
+  return Number.isFinite(v) ? v : null;
+};
 // the ceiling of the file's results for one element: the results the lab flagged '<' or '>' left out (a '>' already says it). rows: assays or
 // surface samples -> censoringCeiling(...) in `unit`, or null
 export function fileCeiling(rows, symbol, unit, units) {
   const vals = [];
-  for (const s of rows || []) { const q = s?.qualifiers?.[symbol]; if (q === "<" || q === ">" || s?.bdl?.includes?.(symbol)) continue; const v = valueIn(s, symbol, unit, units); if (v != null) vals.push(v); }
+  for (const s of rows || []) { const v = unflaggedValue(s, symbol, unit, units); if (v != null) vals.push(v); }
   return censoringCeiling(vals, { lowerLimit: highestFlaggedLimit(rows, symbol, (s) => valueIn(s, symbol, unit, units)) }); // #4180
 }
 // the rows a ceiling marks: an unflagged result of `symbol` equal to the ceiling (in `unit`) -> the same rows, those marked '>' (a new object
-// each, the value unchanged: a '>' result is stored at its limit, #1648)
-export function markCeiling(rows, symbol, ceiling, unit, units) {
+// each, the value unchanged: a '>' result is stored at its limit, #1648). only: the rows the count was taken from — `rows` also holds the
+// pXRF, QC and totals-excluded ones, which stay as they are (#4915)
+export function markCeiling(rows, symbol, ceiling, unit, units, only = null) {
   let n = 0;
+  const counted = only && new Set(only);
   const out = (rows || []).map((s) => {
-    const q = s?.qualifiers?.[symbol];
-    if (q === "<" || q === ">") return s;
-    const v = valueIn(s, symbol, unit, units);
+    if (counted && !counted.has(s)) return s;
+    const v = unflaggedValue(s, symbol, unit, units);
     if (v == null || Math.abs(v - ceiling) > Math.abs(ceiling) * 1e-9) return s;
     n++;
     return { ...s, qualifiers: { ...(s.qualifiers || {}), [symbol]: ">" } };

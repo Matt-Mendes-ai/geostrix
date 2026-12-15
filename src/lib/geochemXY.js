@@ -9,11 +9,16 @@ import { correlate } from "./correlation.js"; // TASKS.csv #2353
 import { median } from "./arrayStats.js"; // TASKS.csv #3577 — the shared median
 import { ternaryXY } from "./geochemDiagrams.js"; // TASKS.csv #3051
 
+// TASKS.csv #4920 — the deepest end among a hole's rows up to each one (rows sorted by from). It never decreases, so a long interval above
+// short ones stays findable: nothing at or above a row can reach a depth that row's entry does not
+const reachOf = (list) => { const out = new Float64Array(list.length); let max = -Infinity; for (let i = 0; i < list.length; i++) { if (list[i].to > max) max = list[i].to; out[i] = max; } return out; };
+
 // intervals [{ hole_id, from, to, values: { [symbol]: v } }] -> (sample) => the value at the sample's mid-depth, or null
 export function depthLookup(intervals, symbol) {
   const byHole = new Map();
   for (const r of intervals || []) (byHole.get(r.hole_id) || byHole.set(r.hole_id, []).get(r.hole_id)).push(r);
-  for (const list of byHole.values()) list.sort((a, b) => a.from - b.from);
+  const reach = new Map();
+  for (const [hole, list] of byHole) reach.set(hole, reachOf(list.sort((a, b) => a.from - b.from)));
   return (s) => {
     const list = byHole.get(s?.hole_id);
     const from = Number(s?.from), to = Number(s?.to);
@@ -21,7 +26,8 @@ export function depthLookup(intervals, symbol) {
     const mid = Number.isFinite(to) && to > from ? (from + to) / 2 : from;
     let lo = 0, hi = list.length - 1, at = -1;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (list[m].from <= mid) { at = m; lo = m + 1; } else hi = m - 1; } // the last interval starting at or above mid
-    for (let i = at; i >= 0 && i >= at - 3; i--) { const r = list[i]; if (r.from <= mid && mid <= r.to) { const v = r.values?.[symbol]; return Number.isFinite(v) ? v : null; } }
+    const max = reach.get(s.hole_id);
+    for (let i = at; i >= 0 && max[i] >= mid; i--) { const r = list[i]; if (r.from <= mid && mid <= r.to) { const v = r.values?.[symbol]; return Number.isFinite(v) ? v : null; } }
     return null;
   };
 }
@@ -32,7 +38,8 @@ export function depthLookup(intervals, symbol) {
 export function intervalLookup(intervals, symbol) {
   const byHole = new Map();
   for (const r of intervals || []) if (Number.isFinite(r.values?.[symbol])) (byHole.get(r.hole_id) || byHole.set(r.hole_id, []).get(r.hole_id)).push(r);
-  for (const list of byHole.values()) list.sort((a, b) => a.from - b.from);
+  const reach = new Map();
+  for (const [hole, list] of byHole) reach.set(hole, reachOf(list.sort((a, b) => a.from - b.from)));
   const atDepth = depthLookup(intervals, symbol);
   return (s) => {
     const from = Number(s?.from), to = Number(s?.to);
@@ -40,9 +47,10 @@ export function intervalLookup(intervals, symbol) {
     const list = byHole.get(s?.hole_id);
     if (!list) return null;
     let lo = 0, hi = list.length - 1, start = list.length;
-    while (lo <= hi) { const m = (lo + hi) >> 1; if (list[m].to > from) { start = m; hi = m - 1; } else lo = m + 1; } // the first row ending below the top
+    const max = reach.get(s.hole_id);
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (max[m] > from) { start = m; hi = m - 1; } else lo = m + 1; } // the first row a row ending below the top can be (#4920)
     let sw = 0, sv = 0;
-    for (let i = Math.max(0, start - 4); i < list.length && list[i].from < to; i++) {
+    for (let i = start; i < list.length && list[i].from < to; i++) {
       const r = list[i], ov = Math.min(r.to, to) - Math.max(r.from, from);
       if (ov > 0) { sw += ov; sv += ov * r.values[symbol]; }
     }
@@ -145,13 +153,14 @@ export function fitLine(xs, ys) {
   const slope = sxy / sxx;
   return { slope, intercept: my - slope * mx, r2: syy > 0 ? (sxy * sxy) / (sxx * syy) : 1, n };
 }
-export function xyStats(xAxis, yAxis, samples, units, { xMin = null } = {}) {
+// logX / logY (TASKS.csv #4918): the plot's own scales — a sample a log axis cannot draw is not in the line either
+export function xyStats(xAxis, yAxis, samples, units, { xMin = null, logX = false, logY = false } = {}) {
   const xs = [], ys = [], ratios = [];
   let sx = 0, sy = 0;
   const k = ratioFactor(xAxis, yAxis); // #3219
   for (const s of samples || []) {
     const x = xAxis?.value(s, units), y = yAxis?.value(s, units);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || (xMin != null && !(x >= xMin))) continue;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || (xMin != null && !(x >= xMin)) || (logX && !(x > 0)) || (logY && !(y > 0))) continue; // log: #4918
     xs.push(x); ys.push(y);
     if (x > 0) {
       ratios.push((y / x) * k);
@@ -159,9 +168,8 @@ export function xyStats(xAxis, yAxis, samples, units, { xMin = null } = {}) {
       sx += x * w; sy += y * w;
     }
   }
-  ratios.sort((a, b) => a - b);
   const ratioOk = ratioMeaningful(xAxis, yAxis);
-  return { n: xs.length, ratioOk, medianY: median(ys), meanY: xs.length ? ys.reduce((t, v) => t + v, 0) / xs.length : NaN, fit: fitLine(xs, ys), r: xs.length >= 3 ? correlate(xs, ys, "spearman").r : NaN, medianRatio: ratios.length ? ratios[ratios.length >> 1] : NaN, weightedRatio: sx > 0 ? (sy / sx) * k : NaN, inPpm: k !== 1 };
+  return { n: xs.length, ratioOk, medianY: median(ys), meanY: xs.length ? ys.reduce((t, v) => t + v, 0) / xs.length : NaN, fit: fitLine(xs, ys), r: xs.length >= 3 ? correlate(xs, ys, "spearman").r : NaN, medianRatio: median(ratios), /* #4919 */ weightedRatio: sx > 0 ? (sy / sx) * k : NaN, inPpm: k !== 1 };
 }
 
 // TASKS.csv #2719 — the elements with no numeric value in these samples (a pXRF-only element when the lab results are shown, or the

@@ -438,7 +438,7 @@
   "Cut-offs": "محتويات القطع",
   "Also show": "اعرض أيضًا",
   "add an element…": "أضف عنصرًا…",
-  "Remove {symbol} from the table": "أزل {symbol} من الجدول",
+  "Remove {symbol}": "أزل {symbol}",
   "% of samples": "% من العينات",
   "% of metres": "% من الأمتار",
   "Mean {symbol}": "متوسط {symbol}",
@@ -16702,5 +16702,6 @@
   "No usable chargeability window in the file: keep ms.": "لا توجد نافذة شحنية صالحة في الملف: أبقِ ms.",
   "One model is constant: nothing to correlate.": "أحد النموذجين ثابت: لا شيء لربطه.",
   "Damaged rows skipped: {n}.": "صفوف تالفة تم تخطيها: {n}.",
-  "Resistivity only (no usable chargeability): {n}.": "مقاومة فقط (لا شحنية صالحة): {n}."
+  "Resistivity only (no usable chargeability): {n}.": "مقاومة فقط (لا شحنية صالحة): {n}.",
+  "{n} m assayed": "{n} م محلَّلة"
 }
