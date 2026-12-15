@@ -125,6 +125,7 @@ export function splitStripLog(el, { pageW, pageH, denom, x = 40, y = 40, top = 4
     pages.push({ parts, h: hPx * k, from: fromD, to: toD });
     at = to; fromD = toD;
   }
+  if (at < g.bodyPx) return { error: "too-many-pages" }; // TASKS.csv #5102 — the whole log or nothing
   return { k, w, pages };
 }
 

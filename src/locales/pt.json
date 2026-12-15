@@ -16701,5 +16701,6 @@
   " (not fitted)": " (não ajustada)",
   ", held in {n} block(s) past the data": ", fixa em {n} bloco(s) além dos dados",
   "Not placed, codes unchanged: {n}.": "Sem posição, códigos inalterados: {n}.",
-  "Runs past the end of the hole: {n}.": "Trechos que passam do fundo do furo: {n}."
+  "Runs past the end of the hole: {n}.": "Trechos que passam do fundo do furo: {n}.",
+  "Over 500 pages: choose a smaller scale.": "Mais de 500 páginas: escolha uma escala menor."
 }
