@@ -635,10 +635,13 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         }
         let cut = null;
         if (topCut != null) {
-          const capped = assayed.map((r) => ({ v: Math.min(r.value, topCut), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
+          // #5030 — each result is cut before overlapping results are averaged (20 and 2 at a cut of 10 are 6, not 10)
+          const rawOf = (s) => valueIn(s, symbol, unit, elementUnits);
+          const cutValue = (r) => { const of = [r.src].flat(); return of.reduce((t, s) => t + Math.min(rawOf(s), topCut), 0) / of.length; };
+          const capped = assayed.map((r) => ({ v: cutValue(r), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
           const cw = densityAt ? weightedGrade(capped) : null;
           const cLen = assayed.reduce((t, r) => t + r.width, 0);
-          cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(assayed.filter((r) => r.value > topCut).flatMap((r) => sampleKeys(r.src))).size };
+          cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(sampleKeys(assayed.flatMap((r) => [r.src].flat().filter((s) => rawOf(s) > topCut)))).size };
         }
         composites.push({
           hole_id, from: current.from, to: current.to, length,
