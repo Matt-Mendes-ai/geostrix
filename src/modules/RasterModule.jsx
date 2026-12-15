@@ -4,11 +4,11 @@ import { ensureProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #61
 import { exportCrs, gridBandsToWorld, imageToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #1021; a tied local grid: #2322
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #565
 import { projectEpsgChooser } from "../lib/adoptCrs.js"; // TASKS.csv #607
-import { isCancelledError } from "../lib/desktop.js"; // TASKS.csv #1985; isCancelledError: #3976
+import { isCancelledError, saveFile } from "../lib/desktop.js"; // TASKS.csv #1985; isCancelledError: #3976
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { terrainElevationAt } from "../lib/inversion.js"; // TASKS.csv #1985 — Euler solutions under the terrain
 import React, { useEffect, useMemo, useRef, useState } from "react"; // useEffect: #2865
-import { Image, Eye, EyeOff, Trash2, Loader2, Satellite, MapPinned, ScatterChart, SlidersHorizontal, Rainbow, Download, Crosshair, ChevronUp, ChevronDown } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
+import { Image, Eye, EyeOff, Trash2, Loader2, Satellite, MapPinned, ScatterChart, SlidersHorizontal, Rainbow, Download, Crosshair, ChevronUp, ChevronDown, Sigma } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
 import { requestPlanZoom } from "../lib/planZoom.js"; // TASKS.csv #2657
 import SpectralIndexModal from "../components/SpectralIndexModal.jsx"; // TASKS.csv #783
 import RasterScene from "../components/RasterScene.jsx"; import { sceneOfRaster } from "../lib/sceneInfo.js"; // TASKS.csv #4051 — the scene an index was made from
@@ -495,6 +495,10 @@ export default function RasterModule({ embedded = false } = {}) {
 
   // TASKS.csv #4051 — the true-colour picture of an index's scene (the SAME scene and window, B4 / B3 / B2), placed as a drape named with the scene's date, through the tie when the
   // project has one. -> the message
+  const savePcaTable = async (r) => { // TASKS.csv #4828 — eigenvalues, variance and loadings
+    const { pcaCsvRows } = await import("../lib/s2Products.js");
+    await saveFile({ suggestedName: "sentinel2_pca.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: pcaCsvRows(r.spectralIndex.pca).map((row) => row.join(",")).join("\n"), encoding: "text" }); // saveFile says a failure itself
+  };
   const placeSceneColour = async (r) => {
     const tie = tieOf(project);
     let p = r;
@@ -706,6 +710,7 @@ export default function RasterModule({ embedded = false } = {}) {
                     {r.grid && !r.geochem /* #1622 — no magnetic filters for a geochemistry grid */ && !r.terrainDerivative /* #1626 — nor for a slope / aspect / curvature */ && <SlidersHorizontal role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: fr?.id === r.id ? "var(--color-info)" : "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Filter the values of \"{name}\"", { name: r.name })} title={tr("Grid filters: RTP, first vertical derivative, upward continuation, tilt derivative, analytic signal")} onClick={() => { setFilterFor(r.id); requestStep("rasters", "filter"); }} />}
                     {r.grid && <Download role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Export the values of \"{name}\" as a GeoTIFF", { name: r.name })} title={tr("Export the values of \"{name}\" as a GeoTIFF", { name: r.name })} onClick={async () => { const ex = await exportCrs(project); if (!ex) return; /* #1021; #2322 — a tied local grid: through its tie */ const g = r.grid; const res = await saveGeoTIFF(`${safeFileName(r.name)}.tif`, gridToGeoTIFF({ ...gridBandsToWorld({ nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, bands: [{ values: g.values }] }, ex.tie), epsg: ex.epsg })); if (res?.ok) setError({ info: true, text: rasterExportNote(r) + tiedExportNote(ex.tie) }); /* #1095 — what the file holds */ }} />}{/* TASKS.csv #854 */}
                     {!r.grid && r.dataUrl && <Download role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Export the picture \"{name}\" as a GeoTIFF", { name: r.name })} title={tr("Export the picture \"{name}\" as a GeoTIFF", { name: r.name })} onClick={() => exportPicture(r)} />}{/* TASKS.csv #1860 — an RGB plan map, a scan, imagery */}
+                    {r.spectralIndex?.pca && <Sigma role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} title={tr("CSV")} onClick={() => savePcaTable(r)} />}{/* TASKS.csv #4828 */}
                     {r.grid && <ScatterChart role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Use the values of \"{name}\" as survey points", { name: r.name })} title={tr("Use as survey points ({nx}×{ny} grid values, {v}) — for the Geophysics inversion", { nx: r.grid.nx, ny: r.grid.ny, v: gridCellText(r.grid) })} onClick={() => gridAsSurvey(r)} />}
                     {r.bbox && <Crosshair role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} aria-label={tr("Zoom the plan to \"{name}\"", { name: r.name })} title={tr("Zoom the plan to \"{name}\"", { name: r.name })} onClick={() => requestPlanZoom(r.bbox)} />}{/* TASKS.csv #2657 */}
                     {sceneOfRaster(r)?.sentinel && sceneOfRaster(r).areaLonLat && !sceneOfRaster(r).trueColour && <Image role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: sceneColourBusy ? "default" : "pointer", color: "var(--color-text-secondary)", flexShrink: 0, opacity: sceneColourBusy ? 0.4 : 1 }} aria-label={tr("Show the scene of \"{name}\" in true colour", { name: r.name })} title={tr("Show the scene in true colour")} onClick={() => showSceneColour(r)} />}{/* TASKS.csv #4051 */}

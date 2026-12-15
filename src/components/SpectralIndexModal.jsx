@@ -61,6 +61,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [snowMin, setSnowMin] = useState(String(NDSI_SNOW_MIN));
   const snowMinN = ndsiMinOf(snowMin);
   const [maskFe, setMaskFe] = useState(true); // TASKS.csv #4826 — the iron minerals' vegetation and water mask
+  const [pcCount, setPcCount] = useState("4"); // TASKS.csv #4828
   const [colourNote, setColourNote] = useState(null);
   const [smoothTir, setSmoothTir] = useState(true); // TASKS.csv #4052 — a 3 x 3 mean of the thermal bands (their speckle is as wide as an index of a few per cent)
   const [advice, setAdvice] = useState(null);
@@ -158,7 +159,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     const { productOutputs, reflectanceBands } = await import("../lib/s2Products.js");
     let encUsed = null, encGuessed = false, first = null;
     const rasters = [];
-    for (const out of productOutputs(product, { mask: maskFe })) {
+    for (const out of productOutputs(product, { mask: maskFe, components: pcCount })) {
       const { raster, msg } = await buildRasterImport(theFile, {
         epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg,
         name: `${[product.label, out.suffix].filter(Boolean).join(", ")} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
@@ -169,7 +170,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         },
       });
       first ||= msg;
-      rasters.push({ ...raster, ...(out.legend ? { legend: out.legend } : {}), spectralIndex: { expr: product.formula, bands: map, sensor: sensorKey, preset: product.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat } : {}) } });
+      rasters.push({ ...raster, ...(out.legend ? { legend: out.legend } : {}), spectralIndex: { ...out.meta?.(), expr: product.formula, bands: map, sensor: sensorKey, preset: product.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat } : {}) } });
     }
     const encNote = pixelNote(encUsed, encGuessed);
     if (!(await landed(job))) return;
@@ -225,7 +226,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={small}><b>Sentinel-2</b> {tr("Copernicus reflectance (Element 84 Earth Search), free. Cloud, shadow, snow and water are masked.")}</div>
-      <div style={small}><b>ASTER</b> {tr("ASTER L1T from Microsoft's Planetary Computer, free: 2000-2006, thermal bands 10-14 at 90 m as at-sensor radiance; compare values within one scene.")}</div>
+      <div style={small}><b>ASTER</b> {tr("ASTER L1T from Microsoft's Planetary Computer, free: 2000-2006, thermal bands 10-14 at 90 m as at-sensor radiance; compare within one scene.")}</div>
       <div style={small}><b>{tr("Use a GeoTIFF file")}</b> {tr("ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.")}</div>
       <div style={small}><b>{tr("Thermal bands")}</b> {tr("Scan-line stripes and pixels colder than 0 °C are always taken out.")}</div>
     </details>
@@ -306,6 +307,11 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       : <div style={small}><code>{expr}</code>{preset?.what && <> — {tr(preset.what)}</>}</div>}
     {isCustom && <div style={small}>{tr("{v}; + − × / ^ and brackets.", { v: fetchMode ? tr("Bands: {roles}", { roles: roles.join(", ") }) : tr("Bands are b1 … b{v}", { v: file?.bands || "n" }) })}</div>}
     {parsed.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{parsed.error}</div>}
+    {product?.pca && ( /* TASKS.csv #4828 */
+      <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Components")}
+        <NumberInput min={2} max={8} step="1" allowEmpty value={pcCount === "" ? null : pcCount} onChange={(n) => setPcCount(n == null ? "" : String(n))} aria-label={tr("Components")} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />
+      </label>
+    )}
     {product?.femin && ( /* TASKS.csv #4826 — NDVI 0-0.3 and NDWI <= 0 are kept */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>
         <input type="checkbox" checked={maskFe} onChange={(e) => setMaskFe(e.target.checked)} />
@@ -328,14 +334,14 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     {fetchMode && source === "sentinel2" && ( /* TASKS.csv #4051 — the second snow test, on by default */
       <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
         <input type="checkbox" checked={snowOn} onChange={(e) => setSnowOn(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>{tr("Also leave out snow the scene classification missed (NDSI). Downloads up to two more bands.")}</span>
+        <span>{tr("Also leave out snow the scene classification missed (NDSI). Downloads up to two bands.")}</span>
       </label>
     )}
     {fetchMode && source === "sentinel2" && snowOn && (
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22, flexWrap: "wrap" }}>
         {tr("Snow above NDSI")}
         <NumberInput step="0.05" min="-1" max="1" allowEmpty value={snowMin === "" || snowMin == null ? null : snowMin} onChange={(n) => setSnowMin(n == null ? "" : String(n))} aria-label={tr("NDSI above which a pixel is snow")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        <span>{tr("(0.4 is usual; thin or dirty snow reads lower)")}</span>
+        <span>{tr("(0.4 is usual; thin snow reads lower)")}</span>
       </label>
     )}
     {!fetchMode && !isCustom && file && (

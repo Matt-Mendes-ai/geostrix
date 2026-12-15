@@ -78,6 +78,8 @@ export const INDEX_PRESETS = [
   { id: "s2_vs_nd8", sensor: "sentinel2", label: "VS_ND8", expr: "(B7-B4)/(B7+B4)", veg: true },
   { id: "s2_vs_sr9", sensor: "sentinel2", label: "VS_SR9", expr: "B5/B1", veg: true },
   { id: "s2_vs_nd3", sensor: "sentinel2", label: "VS_ND3", expr: "(B1-B2)/(B1+B2)", veg: true },
+  // TASKS.csv #4828 — the plugin's eight core bands
+  { id: "s2_pca", sensor: "sentinel2", label: "PCA", pca: true, uses: ["B2", "B3", "B4", "B6", "B8", "B8A", "B11", "B12"], formula: "B2, B3, B4, B6, B8, B8A, B11, B12" },
   { id: "ls_ferric", sensor: "landsat", label: "Ferric iron (red / blue)", expr: "B4/B2", what: "Iron oxides reflect red and absorb blue: high values = ferric iron (gossans, oxidised zones)." },
   { id: "ls_ferrous", sensor: "landsat", label: "Ferrous iron (SWIR 1 / NIR)", expr: "B6/B5", what: "Ferrous iron absorbs in the near infrared: high values = ferrous iron." },
   { id: "ls_clay", sensor: "landsat", label: "Clay / hydroxyl (SWIR 1 / SWIR 2)", expr: "B6/B7", what: "Hydroxyl-bearing minerals absorb in SWIR 2 (band 7): high values = clay / sericite / chlorite alteration." },

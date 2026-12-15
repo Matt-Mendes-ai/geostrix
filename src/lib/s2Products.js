@@ -4,6 +4,7 @@
 // Pure (no DOM) and loaded on demand. Bands are reflectance, NaN = no value.
 import { t as tr } from "./i18n.js";
 import { compileExpression } from "./spectralIndices.js";
+import { symmetricEigen } from "./geochemDomains.js";
 
 export const FE_CLASSES = [
   { code: 0, name: "Unclassified", color: [200, 200, 200] },
@@ -96,8 +97,62 @@ export function rgbComposite(channels, lo = 0.05, hi = 99.5) {
   return [...out, alpha];
 }
 
+// TASKS.csv #4828 — covariance PCA of the bands (the plugin's: statistics from at most ~2048 x 2048 pixels, those with every band).
+export const PCA_BANDS = ["B2", "B3", "B4", "B6", "B8", "B8A", "B11", "B12"];
+
+export function pcaFit(bands, { maxSample = 2048 * 2048 } = {}) {
+  const d = bands.length, n = bands[0].length, step = Math.max(1, Math.floor(n / maxSample));
+  const mean = new Array(d).fill(0), C = Array.from({ length: d }, () => new Array(d).fill(0)), x = new Array(d);
+  let used = 0;
+  const read = (i) => { for (let k = 0; k < d; k++) { x[k] = bands[k][i]; if (!Number.isFinite(x[k])) return false; } return true; };
+  for (let i = 0; i < n; i += step) if (read(i)) { used++; for (let k = 0; k < d; k++) mean[k] += x[k]; }
+  if (used < d * 10) throw new Error(tr("Too few pixels with every band ({n}).", { n: used }));
+  for (let k = 0; k < d; k++) mean[k] /= used;
+  for (let i = 0; i < n; i += step) if (read(i)) for (let p = 0; p < d; p++) for (let q = p; q < d; q++) C[p][q] += (x[p] - mean[p]) * (x[q] - mean[q]);
+  for (let p = 0; p < d; p++) for (let q = p; q < d; q++) { C[p][q] /= used - 1; C[q][p] = C[p][q]; }
+  const { values, vectors } = symmetricEigen(C);
+  const eigenvalues = values.map((v) => Math.max(0, v)), total = eigenvalues.reduce((s, v) => s + v, 0);
+  const percent = eigenvalues.map((v) => (total > 0 ? (100 * v) / total : 0));
+  let sum = 0;
+  const cumulative = percent.map((v) => (sum += v));
+  // a component's sign is arbitrary: its largest loading is made positive
+  const loadings = vectors.map((v) => { const top = v.reduce((b, c) => (Math.abs(c) > Math.abs(b) + 1e-9 ? c : b), 0); return top < 0 ? v.map((c) => -c) : v.slice(); });
+  return { mean, loadings, eigenvalues, percent, cumulative, used };
+}
+
+// -> [PC1 values, ... PCk values]; NaN where a band has no value
+export function pcaScores(bands, fit, k) {
+  const d = bands.length, n = bands[0].length;
+  return Array.from({ length: k }, (_, c) => {
+    const out = new Float32Array(n), v = fit.loadings[c];
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let b = 0; b < d; b++) s += (bands[b][i] - fit.mean[b]) * v[b];
+      out[i] = s; // a missing band makes the sum NaN
+    }
+    return out;
+  });
+}
+
+// the table's rows (export text stays English)
+export function pcaCsvRows(pca) {
+  const names = pca.bands || PCA_BANDS;
+  return [["component", "eigenvalue", "variance %", "cumulative %", ...names],
+    ...pca.eigenvalues.map((e, i) => [`PC${i + 1}`, +e.toPrecision(6), +pca.percent[i].toFixed(3), +pca.cumulative[i].toFixed(3), ...pca.loadings[i].map((l) => +l.toFixed(5))])];
+}
+
 // the rasters a product preset makes: { suffix (of the raster's name), make(bands) -> values or { rgba }, legend }
-export function productOutputs(preset, { mask = true } = {}) {
+export function productOutputs(preset, { mask = true, components = 4 } = {}) {
+  if (preset.pca) { // TASKS.csv #4828 — one fit, on the first read; each component is its own raster
+    const k = Math.min(PCA_BANDS.length, Math.max(2, Math.round(Number(components) || 4)));
+    let fit = null;
+    const cols = (b) => PCA_BANDS.map((r) => b[r]);
+    return Array.from({ length: k }, (_, i) => ({
+      suffix: `PC${i + 1}`,
+      make: (b) => { fit ||= pcaFit(cols(b)); return pcaScores(cols(b), fit, i + 1)[i]; },
+      meta: () => ({ pca: { bands: PCA_BANDS, mean: fit.mean, loadings: fit.loadings, eigenvalues: fit.eigenvalues, percent: fit.percent, cumulative: fit.cumulative } }),
+    }));
+  }
   if (preset.rgb) { // TASKS.csv #4827 — three ratios or bands as red, green, blue
     const fns = preset.rgb.map((x) => compileExpression(x, preset.uses).fn);
     return [{ suffix: "", make: (b) => {
