@@ -195,8 +195,8 @@ test("#3909 Grade model: the cut-off from the grades, cells and search from the 
 test("#3909 live fixes: a vein set is stopped plainly and offered last; the shell's volume from its mesh; a cancelled run is not a data verdict", async () => {
   const { VEINS, GRADE } = await import("../src/modules/viewer/guided/guidedTools.js");
   const veins = [];
-  for (let h = 0; h < 6; h++) for (let k = 0; k < 8; k++) veins.push({ hole_id: `L${h}`, value: "QTZ" }); // 8 per hole: a set
-  for (let h = 0; h < 4; h++) veins.push({ hole_id: `L${h}`, value: "MAIN" });
+  for (let h = 0; h < 6; h++) for (let k = 0; k < 8; k++) veins.push({ hole_id: `L${h}`, value: "QTZ", from: 10 * k, to: 10 * k + 1 }); // 8 per hole, apart: a set (depths: #5075 counts intercepts as the run does)
+  for (let h = 0; h < 4; h++) veins.push({ hole_id: `L${h}`, value: "MAIN", from: 5, to: 6 });
   const ctx = { rows: [], veins, roleOf: () => "stratigraphic" };
   assert.deepEqual(VEINS.choices(ctx), ["MAIN", "QTZ"]);
   assert.equal(VEINS.auto(ctx, "QTZ").verdict[0], "QTZ is a vein set (about 8 per hole): split it in Modelling codes." /* shortened (Modelling A words, 2026-11-30) */);

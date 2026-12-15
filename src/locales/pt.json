@@ -16704,5 +16704,7 @@
   "Resistivity only (no usable chargeability): {n}.": "Só resistividade (sem cargabilidade utilizável): {n}.",
   "{n} m assayed": "{n} m analisados",
   "The core measurements disagree.": "As medições do testemunho não concordam.",
-  " {n} not converted: {rows}.": " {n} não convertidas: {rows}."
+  " {n} not converted: {rows}.": " {n} não convertidas: {rows}.",
+  "No hole cuts both {a} and {b}: their order is not known.": "Nenhum furo corta {a} e {b} ao mesmo tempo: a ordem entre eles não é conhecida.",
+  "{list} tie: choose the one logged as cover.": "{list} empatam: escolha o que foi descrito como cobertura."
 }

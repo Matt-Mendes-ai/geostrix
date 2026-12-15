@@ -24,7 +24,7 @@
 //          for the cut-off, not for the blocks), unit: "g/t" | "%" | "ppm" ... (shown with the cut-off), tight (a Tight shell: default true),
 //          budget (the block budget: GRADE_SHELL_BLOCK_BUDGET), padM (GRADE_SHELL_PAD_DEFAULT) }
 // -> values: { cutoff, cellSize, searchRadius, fromData, spacing, blocks, areas, refit, shareAbove (length-weighted, 0-1), holesAbove }
-import { thin, fin, twoFigures, metres, siteSpacing, holesOf, autoResult, because, say } from "./autoCommon.js";
+import { thin, fin, metres, siteSpacing, holesOf, autoResult, because, say } from "./autoCommon.js";
 import { fmtNum } from "../i18n.js";
 import { censoringFloor } from "../qaqc.js"; // TASKS.csv #4230
 import { drilledBoxes, gradeBoxes, boxesBlocks } from "../viewer/shellBoxes.js";
@@ -100,8 +100,23 @@ export function shellBlocks(points, cutoff, { cell, search, padM = GRADE_SHELL_P
   return { blocks: boxesBlocks(g, cell), areas: g.length, drilledBlocks };
 }
 
+// TASKS.csv #5074 (audit 37) — the cut-off rounded to the fewest figures (two or more) that leave every measured grade on the side of the split it was on:
+// two figures always made 1.0 of a split among 1.001-1.0014 (all above) and 1.1 of one among 1.07-1.0704 (none above). -> { cutoff, digits }
+export function splitCutoff(rawCut, values) {
+  for (let p = 2; p <= 12; p++) {
+    const r = +rawCut.toPrecision(p);
+    if (values.every((v) => (v >= r) === (v >= rawCut))) return { cutoff: r, digits: p };
+  }
+  return { cutoff: rawCut, digits: 15 };
+}
+
+// hole, then depth, then grade: a stable order for thinning, whatever order the rows came in (#5073)
+const byHoleDepth = (a, b) => (String(a.hole_id) < String(b.hole_id) ? -1 : String(a.hole_id) > String(b.hole_id) ? 1 : (Number(a.from) - Number(b.from)) || (Number(a.to) - Number(b.to)) || (a.value - b.value));
+
 export function autoGradeShell({ collars = [], samples = [], unit = "", tight = true, budget = GRADE_SHELL_BLOCK_BUDGET, padM = GRADE_SHELL_PAD_DEFAULT } = {}) {
-  const pts = thin(samples.filter((s) => fin(s.value) && s.value > 0));
+  // TASKS.csv #5073 (audit 37) — the split and the support counts read EVERY eligible row (one histogram pass): thinning to every k-th row let the row order
+  // decide what was seen (low and high grades alternating: every second row was a low grade). The geometry below is thinned from rows in hole and depth order.
+  const pts = samples.filter((s) => fin(s.value) && s.value > 0);
   const holes = holesOf(pts), problems = [], notes = [];
   if (holes < 3) problems.push(holes === 1 ? say("Grades in only one hole: a grade shell needs grades in three or more holes.") : say("Grades in only {n} holes: a grade shell needs grades in three or more holes.", { n: holes }));
   if (pts.length < 20) problems.push(say("Only {n} samples with a grade above zero: too few to see where the grades split.", { n: pts.length }));
@@ -111,29 +126,34 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   // TASKS.csv #4230 (Kendal review) — results below detection stored at the half-limit (or the limit) sit on one repeated minimum; with many of
   // the results there, the split fell between that spike and everything else, just above the floor. The split is read from the results above the file's
   // censoring floor (qaqc.js censoringFloor, the Geochem tools' rule); the floor samples still count as low grades below it.
-  const found = censoringFloor(pts.map((s) => s.value)), over = found ? pts.filter((s) => s.value > found.floor * (1 + 1e-9)) : pts;
-  const floor = found && over.length ? found : null, measured = floor ? over : pts; // every grade one value: no floor, 'all the same' below
+  // TASKS.csv #5072 (audit 37) — a result reported '<' (lt) is a low grade of unknown value: it counts in the sampled length, below any cut-off, but
+  // never places the split (forty '<' results at varying limits gave a cut-off of 1.2; a repeated minimum cannot see limits that vary)
+  const uncensored = pts.filter((s) => !s.lt);
+  const found = censoringFloor(uncensored.map((s) => s.value)), over = found ? uncensored.filter((s) => s.value > found.floor * (1 + 1e-9)) : uncensored;
+  const floor = found && over.length ? found : null, measured = floor ? over : uncensored; // every grade one value: no floor, 'all the same' below
   if (measured.length < 20) return autoResult(null, [], notes, [say("Only {n} samples above the detection floor: too few to see where the grades split.", { n: measured.length })]);
   const split = bestSplit(measured.map((s) => Math.log10(s.value)), measured.map(len));
   if (!split) return autoResult(null, [], notes, [say("All the grades are the same: there is nothing to separate into a shell.")]);
-  const cutoff = twoFigures(10 ** split.cut);
+  const { cutoff, digits } = splitCutoff(10 ** split.cut, measured.map((s) => s.value)), cText = fmtNum(cutoff, { maximumSignificantDigits: digits }); // #5074
   let wAll = 0, wAbove = 0;
   const above = new Set();
-  for (const s of pts) { const k = len(s); wAll += k; if (s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } }
+  // TASKS.csv #5079 (audit 37) — a measured zero is sampled length below the cut-off: left out of the log-scale split, but counted here (80 zeros beside
+  // 40 samples left the share at 35 %, not 12 %). A missing assay is no sample and is not counted
+  for (const s of samples) { if (!fin(s.value) || (s.value < 0 && !s.lt)) continue; const k = len(s); wAll += k; if (!s.lt && s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } } // !lt: #5072
   const shareAbove = wAbove / wAll, holesAbove = above.size;
-  if (holesAbove < 2) problems.push(say("Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.", { c: `${fmtNum(cutoff)} ${unit}`.trim() }));
+  if (holesAbove < 2) problems.push(say("Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.", { c: `${cText} ${unit}`.trim() }));
   if (problems.length) return autoResult(null, [], notes, problems);
 
   const reasons = [];
   reasons.push(because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).",
-    { c: `${fmtNum(cutoff)} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
+    { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
   if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
   if (!split.clear) notes.push(say("The grades do not split clearly into two groups: this cut-off is the best split, not a natural one. Check it against your geology, or choose one yourself."));
 
   // #3922 — the drill spacing of the holes that carry grades
   const graded = new Set(pts.map((s) => s.hole_id));
   const { spacing } = siteSpacing(collars.filter((c) => graded.has(c?.hole_id)));
-  const placed = pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z));
+  const placed = thin(pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z)).sort(byHoleDepth)); // #5073 — the same rows whatever the input order
   if (!(spacing > 0) || placed.length < 2) {
     reasons.push(because("cells", "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
     return autoResult({ cutoff, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);

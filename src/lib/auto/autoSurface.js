@@ -15,20 +15,22 @@ import { thin, fin, median, metres, siteSpacing, depthSites, extentOf, holesOf, 
 export const QUICK_RESOLUTION = 48;
 export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxResolution = RES_MAX, survey = null } = {}) { // survey: #4037, the spacing at depth
   const top = Math.max(RES_MIN, Math.min(RES_MAX, maxResolution));
-  const pts = thin(contacts.filter((c) => fin(c.x) && fin(c.y) && fin(c.z)));
-  const holes = holesOf(pts), problems = [], notes = [];
+  // TASKS.csv #5081 (audit 37) — the box and the hole count read every contact (one pass each); thinned first, a skipped extreme fell outside the box. The
+  // thinned set only sizes the cells below
+  const all = contacts.filter((c) => fin(c.x) && fin(c.y) && fin(c.z)), pts = thin(all);
+  const holes = holesOf(all), problems = [], notes = [];
   if (!pts.length) problems.push(hasLogs ? say("The logs give no contacts between units: every hole is logged as one unit, so there is no surface to model.")
     : say("The project has no logs: a surface is modelled from the contacts between logged units. Import a lithology log first."));
   else if (holes < 3) problems.push(holes === 1 ? say("Contacts in only one hole: a surface needs contacts in three or more holes.") : say("Contacts in only {n} holes: a surface needs contacts in three or more holes.", { n: holes }));
   // the spacing of the drill sites that cut the contacts (the collars when given, else the contacts' own positions)
-  const { spacing } = siteSpacing(collars.length ? (survey?.length ? depthSites(collars, survey) : collars) : pts); // #4037: a fan from a pad is not 3 m between holes
+  const { spacing } = siteSpacing(collars.length ? depthSites(collars, survey || []) : pts); // #4037: a fan from a pad is not 3 m between holes; #5084: from the collar angles too, with no survey rows
   if (!problems.length && !spacing) problems.push(say("The holes are too few or too close together to measure their spacing, so the size of the model cannot be read from them."));
   if (problems.length) return autoResult(null, [], notes, problems);
 
   const reasons = [];
   // the box: the contacts and one drill spacing beyond them across (a surface runs on past the last hole), and a quarter of their
   // vertical spread above and below, at least a quarter of the spacing
-  const e = extentOf(pts), padZ = Math.max((e.maxZ - e.minZ) / 4, spacing / 4);
+  const e = extentOf(all), padZ = Math.max((e.maxZ - e.minZ) / 4, spacing / 4);
   const extent = [e.minX - spacing, e.maxX + spacing, e.minY - spacing, e.maxY + spacing, e.minZ - padZ, e.maxZ + padZ].map((v) => +v.toFixed(2));
   reasons.push(because("extent", "The model box holds the contacts, one drill spacing ({s} m) beyond them across and {z} m above and below them.", { s: metres(spacing), z: metres(padZ) }));
 
@@ -58,7 +60,7 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
   else if (gap && cellsM[2] > gap / 3) notes.push(say("The units are thin for the engine's finest grid: some are under three cells thick. Model a smaller area for more detail."));
   if (!capped && best.across > target * 1.5) notes.push(say("The area is large for the engine's finest grid: the cells are {x} m across, coarser than the drilling. Model a smaller area for more detail.", { x: metres(best.across) }));
   if (holes < 6) notes.push(say("Contacts in only {n} holes: between them the surface is a broad guess. Check it on a section.", { n: holes }));
-  return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM, spacingM: spacing, atHalfDepth: !!(collars.length && survey?.length) /* #4206 */ }, reasons, notes, problems);
+  return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM, spacingM: spacing, atHalfDepth: collars.some((c) => Number(c?.length) > 0) /* #4206; #5084: a hole with a length is placed at half of it, survey rows or not */ }, reasons, notes, problems);
 }
 
 // TASKS.csv #4206 (Kendal review) — the guided card's 'What I chose and why' read the box and cells planned here (the contacts plus 186 m across, 86.2 m cells), but

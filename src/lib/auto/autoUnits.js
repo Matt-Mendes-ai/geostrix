@@ -12,6 +12,8 @@ export const AGREE_MIN = 0.8, INSIDE_MAX = 0.3;
 // words a logger uses for cover or weathering; a hint only, beside the code sitting at the top of the holes
 const COVER_WORDS = /\b(ov(?:e)?b|ob|overburden|till|cover|cas(?:ing)?|sapro\w*|later\w*|oxid\w*|regol\w*|alluv\w*|colluv\w*|soil|sand|gravel|clay|weather\w*|glacia\w*|duricrust|ferricrete|tertiary|quaternary|qal|qt)\b/i;
 
+// two runs touch where one ends within 1 mm of where the next starts (as the runs read contacts: modellingCodes.js codedRuns); a gap is no contact
+const touches = (a, b) => Math.abs(b.from - a.to) < 1e-3;
 // per hole: its runs of one unit, top down (exported, TASKS.csv #4031: the guide builds them in its one pass and hands them to the three below)
 export function runsByHole(rows) {
   const by = new Map();
@@ -22,22 +24,26 @@ export function runsByHole(rows) {
     by.get(r.hole_id).push({ unit: String(r.value), from, to: Number.isFinite(to) ? to : from });
   }
   const out = new Map();
-  for (const [h, list] of by) {
-    list.sort((a, b) => a.from - b.from);
-    const runs = [];
-    for (const r of list) { const last = runs[runs.length - 1]; if (last && last.unit === r.unit) last.to = Math.max(last.to, r.to); else runs.push({ ...r }); }
-    out.set(h, runs);
-  }
+  for (const [h, list] of by) out.set(h, holeRuns(list));
   return out;
 }
+// one hole's rows ({ unit, from, to }) -> its runs top down (sorts the list in place). TASKS.csv #5085 (audit 37) — rows of one unit merge only where
+// they touch: A at 0-1 and 99-100 m was one 0-100 m run across 98 m unlogged. TASKS.csv #5110 — the one builder: guideFacts calls it too
+export function holeRuns(list) {
+  list.sort((a, b) => a.from - b.from);
+  const runs = [];
+  for (const r of list) { const last = runs[runs.length - 1]; if (last && last.unit === r.unit && touches(last, r)) last.to = Math.max(last.to, r.to); else runs.push({ ...r }); }
+  return runs;
+}
 
-// -> { units: [{ unit, holes, inside }] (most holes first), order: [unit] (layered, top first), bodies: [unit], agree: Map unit -> share }
+// -> { units: [{ unit, holes, inside }] (most holes first), order: [unit] (layered, top first), bodies: [unit], agree: Map unit -> share,
+//      groups: [[unit]] (the layered units linked by holes that cut both, each top first; the largest first) }
 export function stackOrder(rows, holes = runsByHole(rows)) {
   const units = new Map(), above = new Map();
   const key = (a, b) => `${a}\u0001${b}`;
   for (const runs of holes.values()) {
     const first = new Map(), inside = new Set();
-    runs.forEach((r, i) => { if (!first.has(r.unit)) first.set(r.unit, r.from); if (i > 0 && i < runs.length - 1 && runs[i - 1].unit === runs[i + 1].unit) inside.add(r.unit); });
+    runs.forEach((r, i) => { if (!first.has(r.unit)) first.set(r.unit, r.from); if (i > 0 && i < runs.length - 1 && runs[i - 1].unit === runs[i + 1].unit && touches(runs[i - 1], r) && touches(r, runs[i + 1])) inside.add(r.unit); /* #5085 — touching both */ });
     for (const u of first.keys()) { const s = units.get(u) || { unit: u, holes: 0, inside: 0 }; s.holes++; if (inside.has(u)) s.inside++; units.set(u, s); }
     const us = [...first.keys()];
     for (const a of us) for (const b of us) if (a !== b && first.get(a) < first.get(b)) above.set(key(a, b), (above.get(key(a, b)) || 0) + 1);
@@ -60,7 +66,17 @@ export function stackOrder(rows, holes = runsByHole(rows)) {
     agree.set(a, all ? ok / all : 0);
   }
   const layered = (u) => agree.get(u) >= AGREE_MIN && units.get(u).inside / units.get(u).holes < INSIDE_MAX;
-  return { units: list, order: ranked.filter(layered), bodies: ranked.filter((u) => !layered(u)), agree, holeCount: holes.size };
+  const order = ranked.filter(layered);
+  // TASKS.csv #5077 (audit 37) — the order holds only between units some hole links: A over B in four holes and C over D in four others ranked A, C, B, D
+  // with no hole comparing the pairs. groups: the connected sets of the order (an edge where a hole cuts both), each in the order's sequence
+  const group = new Map();
+  for (const u of order) group.set(u, u);
+  const root = (u) => { while (group.get(u) !== u) u = group.get(u); return u; };
+  for (const a of order) for (const b of order) if (a < b && ab(a, b) + ab(b, a) > 0) group.set(root(a), root(b));
+  const byRoot = new Map();
+  for (const u of order) { const r = root(u); if (!byRoot.has(r)) byRoot.set(r, []); byRoot.get(r).push(u); }
+  const groups = [...byRoot.values()].sort((g, h) => h.length - g.length || order.indexOf(g[0]) - order.indexOf(h[0]));
+  return { units: list, order, bodies: ranked.filter((u) => !layered(u)), agree, holeCount: holes.size, groups };
 }
 
 // TASKS.csv #3997 — why a cover code cannot be modelled by its top, and the route that works: c is collarCover() (lib/modellingCodes.js).
@@ -75,13 +91,17 @@ export function suggestCover(rows, describe = () => "", holes = runsByHole(rows)
   if (!holes.size) return null;
   const starts = new Map();
   for (const runs of holes.values()) { const u = runs[0].unit; starts.set(u, (starts.get(u) || 0) + 1); }
-  let best = null;
+  let best = null, tied = [];
   for (const [unit, n] of starts) {
     const share = n / holes.size, words = COVER_WORDS.test(`${unit} ${describe(unit) || ""}`);
     const score = share + (words ? 0.5 : 0);
-    if ((share >= 0.5 || (words && share >= 0.2)) && (!best || score > best.score)) best = { unit, share, words, score };
+    if (!(share >= 0.5 || (words && share >= 0.2))) continue;
+    if (!best || score > best.score + 1e-9) { best = { unit, share, words, score }; tied = [unit]; } else if (Math.abs(score - best.score) <= 1e-9) tied.push(unit);
   }
   if (!best) return null;
+  // TASKS.csv #5087 (audit 37) — candidates with the same support: the first in row order won (reversed rows, another cover). None is picked; tied: the
+  // candidates, by name (the Cover card words it)
+  if (tied.length > 1) return { unit: null, tied: tied.sort(), reason: null };
   const p = fmtNum(100 * best.share, { maximumFractionDigits: 0 });
   return { unit: best.unit, reason: best.words
     ? tr("{unit} starts {p} % of the holes and its name or description reads like cover or weathering.", { unit: best.unit, p })

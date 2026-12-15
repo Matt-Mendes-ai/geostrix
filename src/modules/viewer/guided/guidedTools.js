@@ -10,10 +10,12 @@
 //         notes(ctx, value) -> [sentence], run(api, value), prefill(api, value) }
 import { stackOrder, suggestBody, suggestCover, coverAdvice } from "../../../lib/auto/autoUnits.js";
 import { coverExplicitDef } from "../../../lib/coverExplicit.js"; // TASKS.csv #4307
-import { codedRuns, collarCover } from "../../../lib/modellingCodes.js"; // TASKS.csv #3997
+import { codedRuns, collarCover, overburdenBases } from "../../../lib/modellingCodes.js"; // TASKS.csv #3997; overburdenBases: #5076
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
+import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
+import { mergeTouchingIntervals } from "../../../lib/viewer/intervals.js"; // TASKS.csv #5075
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
@@ -36,6 +38,12 @@ const unitsByHoles = (ctx) => stackOrder(ctx.rows).units.map((u) => u.unit);
 // TASKS.csv #3997 — a rock that starts most holes at the collar is the cover (Century's limestone): not a layer's top, not a body
 const coverOf = (ctx, code) => (ctx.isCover?.(code) ? null : collarCover(codedRuns(ctx.rows, null, null), code));
 
+// TASKS.csv #5077 — the linked groups a choice of rocks spans (more than one: no hole fixes the order between them), else null
+const unlinked = (groups) => tr("No hole cuts both {a} and {b}: their order is not known.", { a: groups[0].join(", "), b: groups.slice(1).map((g) => g.join(", ")).join("; ") });
+function spansGroups(ctx, value) {
+  const hit = stackOrder(ctx.rows).groups.map((g) => g.filter((u) => value.includes(u))).filter((g) => g.length);
+  return hit.length > 1 ? hit : null;
+}
 export const ROCK_LAYERS = {
   id: "layers",
   title: "Rock layers",
@@ -50,15 +58,19 @@ export const ROCK_LAYERS = {
   // the cover is not a layer of the pile, so two rocks under it are needed
   suggest(ctx) {
     const s = stackOrder(ctx.rows);
-    if (s.order.filter((u) => !ctx.isCover?.(u)).length < 2) return { value: s.order.filter((u) => !ctx.isCover?.(u)), reason: tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers.") };
+    // TASKS.csv #5077 — rocks no hole links are not one stack: the largest linked group is proposed, and the order between groups is said to be unknown
+    if (s.groups.length > 1) return { value: s.groups[0], reason: unlinked(s.groups) };
+    const few = tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers."); // one sentence, said in two cases (#5077: words)
+    if (s.order.filter((u) => !ctx.isCover?.(u)).length < 2) return { value: s.order.filter((u) => !ctx.isCover?.(u)), reason: few };
     return s.order.length >= 2
       ? { value: s.order, reason: tr("These {n} rocks lie in the same order, top to bottom, in most of the holes that cut them.", { n: s.order.length }) }
-      : { value: s.order, reason: tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers.") };
+      : { value: s.order, reason: few };
   },
   // the layered ones first, in their order, then the rest by how many holes cut them
   choices(ctx) { const s = stackOrder(ctx.rows); return [...s.order, ...s.units.map((u) => u.unit).filter((u) => !s.order.includes(u))]; },
   ordered(ctx, picked) { const s = stackOrder(ctx.rows), rank = [...s.order, ...s.bodies, ...s.units.map((u) => u.unit)]; return [...picked].sort((a, b) => rank.indexOf(a) - rank.indexOf(b)); },
   check: (ctx, value) => (value.length < 2 ? tr("Tick at least two rocks: a layer is drawn between two of them.")
+    : spansGroups(ctx, value) ? unlinked(spansGroups(ctx, value)) /* #5077 — set that order in the Stratigraphic stack pane */
     : value.filter((u) => !ctx.isCover?.(u)).length < 2 ? tr("Only one rock under {cover}.", { cover: value.filter((u) => ctx.isCover?.(u)).join(", ") }) : null), // #4218
   contacts: (ctx, value) => ctx.intercepts().filter((c) => value.includes(String(c.unit))),
   notes: (ctx, value) => { const c = value[0] ? coverOf(ctx, value[0]) : null; return c?.cover && c.onto.length > 1 ? [coverAdvice(value[0], c, { stack: true })] : []; }, // #3997
@@ -96,11 +108,14 @@ export const BODIES = {
 
 // TASKS.csv #3908 step 4 — the base of the cover or weathered zone: the implicit run on a code whose role is overburden draws its BASE
 // (#1684). A code read as rock would give its top, the wrong surface, so the tool stops and says where to mark it as cover.
-// The contacts: where the cover ends, down each hole (the top of whatever lies under its last interval).
+// The contacts: where the cover ends on a logged unit, down each hole. TASKS.csv #5076 (audit 37) — read as the run reads them (lib/modellingCodes.js
+// overburdenBases): the deepest end of the code was taken, so cover logged again at the toe hid the valid base above it (OB 0-1, rock 1-2, OB 2-3: none)
 function coverBases(ctx, code) {
-  const ends = new Map();
-  for (const r of ctx.rows) if (String(r.value) === code) ends.set(r.hole_id, Math.max(ends.get(r.hole_id) ?? -Infinity, Number(r.to)));
-  return ctx.intercepts().filter((c) => ends.has(c.hole_id) && Math.abs(Number(c.from) - ends.get(c.hole_id)) < 0.01);
+  const role = (name) => (ctx.isCover?.(name) ? "overburden" : ctx.roleOf?.(name) || "stratigraphic");
+  const { bases } = overburdenBases(codedRuns(ctx.rows, null, null), null, role, (run) => String(run.code) === code);
+  const at = new Map();
+  for (const b of bases) (at.get(b.hole_id) || at.set(b.hole_id, []).get(b.hole_id)).push(b.md);
+  return ctx.intercepts().filter((c) => (at.get(c.hole_id) || []).some((md) => Math.abs(Number(c.from) - md) < 0.01));
 }
 export const COVER = {
   id: "cover",
@@ -114,6 +129,7 @@ export const COVER = {
   feed: noLogs,
   suggest(ctx) {
     const c = suggestCover(ctx.rows, ctx.describe);
+    if (c?.tied) return { value: "", reason: tr("{list} tie: choose the one logged as cover.", { list: c.tied.join(", ") }) }; // #5087 — none picked
     return c ? { value: c.unit, reason: c.reason } : { value: "", reason: tr("No code starts most of the holes: choose the one logged as cover.") };
   },
   choices: unitsByHoles,
@@ -138,12 +154,15 @@ const holesWith = (rows, test) => new Set(rows.filter(test).map((r) => r.hole_id
 // per choice: the holes that cut it and its intervals per hole. Many per hole is a vein SET or stockwork, not one sheet (the Vein run refuses it,
 // found live on WA lode gold: QTZ, about 17 per hole), so those are offered last and stopped with a plain verdict
 export const SET_PER_HOLE = 3;
+// TASKS.csv #5075 (audit 37) — counted as the Vein run counts them: back-to-back rows of one code in a hole are one intercept (mergeTouchingIntervals;
+// four touching one-metre rows per hole read as a vein set and were refused), rows apart stay separate
+const validRow = (r) => r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from);
 function veinChoices(ctx) {
   const out = new Map();
-  const add = (k, h) => { const e = out.get(k) || { holes: new Set(), rows: 0 }; e.holes.add(h); e.rows++; out.set(k, e); };
-  for (const r of ctx.veins) if (r.value != null && r.value !== "") add(String(r.value), r.hole_id);
-  for (const r of ctx.rows) { const v = String(r.value); if (BODY_ROLES.has(ctx.roleOf(v)) && ctx.roleOf(v) !== "breccia") add(`litho:${v}`, r.hole_id); }
-  return [...out].map(([k, e]) => ({ key: k, holes: e.holes.size, perHole: e.rows / e.holes.size }))
+  const add = (k, r) => { const e = out.get(k) || { holes: new Set(), rows: [] }; e.holes.add(r.hole_id); if (validRow(r)) e.rows.push(r); out.set(k, e); };
+  for (const r of ctx.veins) if (r.value != null && r.value !== "") add(String(r.value), r);
+  for (const r of ctx.rows) { const v = String(r.value); if (BODY_ROLES.has(ctx.roleOf(v)) && ctx.roleOf(v) !== "breccia") add(`litho:${v}`, r); }
+  return [...out].map(([k, e]) => ({ key: k, holes: e.holes.size, perHole: mergeTouchingIntervals(e.rows).length / e.holes.size }))
     .sort((a, b) => (a.perHole > SET_PER_HOLE) - (b.perHole > SET_PER_HOLE) || b.holes - a.holes);
 }
 const veinLabel = (k) => (k.startsWith("litho:") ? k.slice(6) : k);
@@ -244,9 +263,12 @@ function faultChoices(ctx) {
   for (const s of ctx.structures) {
     const has = (v) => v != null && v !== "" && Number.isFinite(Number(v)); // Number(null) is 0: a pick with no dip is not a measurement
     if (s.value == null || s.value === "" || !has(s.dip) || !has(s.azimuth)) continue;
-    const k = String(s.value), e = by.get(k) || { key: k, picks: 0, holes: new Set() };
-    e.picks++; e.holes.add(s.hole_id); by.set(k, e);
+    // TASKS.csv #5086 (audit 37) — one type per the run's key (runStructuralModel and the plan match in upper case): 'Fault' and 'fault' were two choices
+    // of two picks each, both refused. key: the spelling logged most (a tie: the first by code order, whatever the row order)
+    const u = String(s.value).toUpperCase(), e = by.get(u) || { key: "", picks: 0, holes: new Set(), spell: new Map() };
+    e.picks++; e.holes.add(s.hole_id); e.spell.set(String(s.value), (e.spell.get(String(s.value)) || 0) + 1); by.set(u, e);
   }
+  for (const e of by.values()) e.key = [...e.spell].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
   return [...by.values()].sort((a, b) => FAULT_WORDS.test(b.key) - FAULT_WORDS.test(a.key) || b.picks - a.picks);
 }
 export const FAULTS = {
@@ -284,7 +306,7 @@ export const FAULTS = {
     ];
   },
   auto(ctx, value, mode) {
-    const c = faultChoices(ctx).find((x) => x.key === value);
+    const c = faultChoices(ctx).find((x) => x.key.toUpperCase() === String(value).toUpperCase()); // #5086 — any spelling of the type
     if (!c || c.picks < 3) return { ok: false, values: null, reasons: [], notes: [], verdict: [tr("Only {n} {v} picks with a dip and a direction: a fault surface needs three or more.", { n: c?.picks || 0, v: value })] };
     const p = this.plan(ctx, value);
     if (!p.ok) return { ok: false, values: null, reasons: [], notes: [], verdict: p.verdict };
@@ -315,16 +337,21 @@ function traceOf(ctx, c) {
     for (const s of ctx.survey || []) (by.get(s.hole_id) || by.set(s.hole_id, []).get(s.hole_id)).push(s);
     m.by = by;
   }
-  if (!m.has(c.hole_id)) { let t = null; try { t = desurveyHole(c, m.by.get(c.hole_id) || []); } catch { t = null; } m.set(c.hole_id, t?.length ? t : null); }
+  if (!m.has(c.hole_id)) { let t = null; try { t = desurveyHole(c, m.by.get(c.hole_id) || [], ctx.gradePrep?.desurveyMethod); } catch { t = null; } m.set(c.hole_id, t?.length ? t : null); } // desurveyMethod: #5070, the run's
   return m.get(c.hole_id);
 }
-function gradeSamples(ctx, sym, placed = false) {
-  const at = new Map(ctx.collars.map((c) => [c.hole_id, c])), out = [];
-  for (const a of ctx.assays || []) {
-    const v = Number(a?.values?.[sym]), c = at.get(a?.hole_id);
+function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep)) {
+  const at = new Map(scope.collars.map((c) => [c.hole_id, c])), out = [];
+  // #5068 — the rows the run reads (no pXRF, inserts or excluded totals); #5069 — of the holes it reads; #5071 — overlaps resolved, the cap applied
+  for (const a of gradeRunIntervals(scope.assays, sym, ctx.assayElements, ctx.gradePrep)) {
+    const v = a.value, c = at.get(a.hole_id);
     if (!Number.isFinite(v) || !c) continue;
-    const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null, p = t ? pointOnTrace(t, mid) : null;
-    out.push({ hole_id: a.hole_id, from: Number(a.from), to: Number(a.to), value: v, ...(p || { x: Number(c.x), y: Number(c.y), z: Number(c.z) - (Number.isFinite(mid) ? mid : 0) }) });
+    const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null;
+    // TASKS.csv #5070 — placed as the run places them (estimation.js samplePointsFromIntervals): no trace, or a midpoint off its ends, is no sample (a row
+    // past the toe was clamped onto the trace, or set below the collar, and moved the cut-off and search)
+    if (placed && (!t || mid > t[t.length - 1].md + 0.01 || mid < t[0].md - 0.01)) continue;
+    const p = t ? pointOnTrace(t, mid) : null;
+    out.push({ hole_id: a.hole_id, from: Number(a.from), to: Number(a.to), value: v, ...(a.lt ? { lt: true } : {}) /* #5072 */, ...(p || { x: Number(c.x), y: Number(c.y), z: Number(c.z) - (Number.isFinite(mid) ? mid : 0) }) });
   }
   return out;
 }
@@ -359,10 +386,11 @@ export const GRADE = {
   choices: (ctx) => ctx.assayElements.map((e) => e.symbol),
   check: (ctx, value) => (value ? null : tr("Choose a metal first.")),
   auto(ctx, sym) {
-    const samples = gradeSamples(ctx, sym, true), unit = elementUnit(ctx, sym);
-    const gs = autoGradeShell({ collars: ctx.collars, samples, unit, tight: tightShell() });
+    const scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep); // #5069 — the checked holes only, when the run reads only them
+    const samples = gradeSamples(ctx, sym, true, scope), unit = elementUnit(ctx, sym);
+    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell() });
     if (!gs.ok) return gs;
-    const bm = autoBlockModel({ collars: ctx.collars, samples, hasDensity: ctx.hasDensity });
+    const bm = autoBlockModel({ collars: scope.collars, samples, hasDensity: ctx.hasDensity });
     if (!bm.ok) return bm;
     // TASKS.csv #3922 (Matt: settings read from the data, done right) — the cells about half the drill spacing, the search about three spacings, the
     // grid only round the grades, counted under the block budget (lib/auto/autoGradeShell.js); GeoStrix's standard 50 m / 200 m (#3921) only when
@@ -381,7 +409,7 @@ export const GRADE = {
     const saved = getUnsampledChoice("gradeShell", sym);
     if (saved?.mode === "unknown") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).") });
     else if (saved?.mode === "barren" && saved.value != null && saved.value !== "") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).", { v: saved.value, unit }) });
-    else if (saved?.mode !== "log") { const d = barrenDefault(ctx.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
+    else if (saved?.mode !== "log") { const d = barrenDefault(scope.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
     // the grade shell's own settings, in the order api.numeric lists them: metal, cut-off, cell across, cell height, search radius, holes
     return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, "", gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
   },

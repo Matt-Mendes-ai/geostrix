@@ -31,7 +31,7 @@ export async function modelAction(c, p, load = () => import("./guided/guidedRun.
   if (p.op === "fault") return (await import("./mcpFaultRun.js")).faultAction(c(), p); // TASKS.csv #4053 — the Faults pane's own build, no guided card
   const G = await load();
   const now = () => c();
-  const ctx = p.op === "block_model" || p.op === "shell_blocks" ? null : G.guidedCtx(now().store, () => now().api?.computeIntercepts?.()); // the blocks are the last model's: no tool's ctx
+  const ctx = p.op === "block_model" || p.op === "shell_blocks" ? null : G.guidedCtx(now().store, () => now().api?.computeIntercepts?.(), now().api?.gradePrep); // gradePrep: #5068 // the blocks are the last model's: no tool's ctx
   const getApi = () => now().api;
   let tool, value, changed, said, rockName;
   if (p.op === "surface") {

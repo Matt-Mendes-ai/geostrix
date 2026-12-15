@@ -9,8 +9,11 @@ import { fmtNum } from "../i18n.js";
 import { thin, fin, niceNumber, metres, siteSpacing, sampleLength, extentOf, holesOf, autoResult, because, say } from "./autoCommon.js";
 
 export function autoBlockModel({ collars = [], samples = [], hasDensity = false } = {}) {
-  const pts = thin(samples.filter((s) => fin(s.x) && fin(s.y) && fin(s.z)));
-  const holes = holesOf(pts), { sites, spacing } = siteSpacing(collars);
+  const placed = samples.filter((s) => fin(s.x) && fin(s.y) && fin(s.z)), pts = thin(placed);
+  // TASKS.csv #5080 (audit 37) — the drill sites are the holes with samples to estimate from: collars with none (three sampled holes from one pad and two
+  // empty collars far off read as three sites) passed the check and sized the blocks
+  const sampled = new Set(placed.map((s) => s.hole_id));
+  const holes = holesOf(pts), { sites, spacing } = siteSpacing(collars.filter((c) => sampled.has(c?.hole_id)));
   const problems = [], notes = [];
   if (sites < 3 || !spacing) problems.push(say("Too few drill sites ({n}): a block model needs holes at three or more places to estimate between them.", { n: sites }));
   if (holes < 3) problems.push(holes === 1 ? say("Samples in only one hole: a block model needs samples in three or more holes.") : say("Samples in only {n} holes: a block model needs samples in three or more holes.", { n: holes }));

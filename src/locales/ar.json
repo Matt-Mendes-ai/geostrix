@@ -16704,5 +16704,7 @@
   "Resistivity only (no usable chargeability): {n}.": "مقاومة فقط (لا شحنية صالحة): {n}.",
   "{n} m assayed": "{n} م محلَّلة",
   "The core measurements disagree.": "قياسات اللب غير متوافقة.",
-  " {n} not converted: {rows}.": " {n} لم تُحوَّل: {rows}."
+  " {n} not converted: {rows}.": " {n} لم تُحوَّل: {rows}.",
+  "No hole cuts both {a} and {b}: their order is not known.": "لا يقطع أي ثقب حفر {a} و{b} معًا: ترتيبهما غير معروف.",
+  "{list} tie: choose the one logged as cover.": "{list} متعادلة: اختر الرمز المسجل كغطاء."
 }
