@@ -28,7 +28,7 @@ export const SENSORS = {
   },
   sentinel2: {
     label: "Sentinel-2 surface reflectance",
-    roles: ["B2", "B3", "B4", "B8", "B11", "B12"],
+    roles: ["B2", "B3", "B4", "B8", "B11", "B12", "B6", "B8A", "B1", "B5", "B7"], // B6, B8A: #4826; B1, B5, B7: #4827
     defaultBands: {}, // exports differ in band order: the user maps them
     reflectance: true, nir: "B8", red: "B4", // #789: the dark floor and the vegetation mask
     pixel: "10-20 m",
@@ -62,6 +62,24 @@ export const INDEX_PRESETS = [
   { id: "s2_ferric", sensor: "sentinel2", label: "Ferric iron (red / blue)", expr: "B4/B2", what: "Iron oxides (hematite, goethite, jarosite: gossans, oxidised zones) reflect red and absorb blue: high values = ferric iron." },
   { id: "s2_ferrous", sensor: "sentinel2", label: "Ferrous iron", expr: "B12/B8 + B3/B4", what: "Ferrous iron in silicates (chlorite, mafic rock) absorbs near 1 micron: high values = ferrous iron." },
   { id: "s2_clay", sensor: "sentinel2", label: "Clay / hydroxyl (SWIR 1 / SWIR 2)", expr: "B11/B12", what: "Al-OH and Mg-OH minerals (clays, sericite, chlorite) absorb near 2.2 microns (band 12): high values = hydroxyl-bearing alteration. Broad bands: it cannot tell kaolinite from sericite." },
+  // TASKS.csv #4826 — Grant Boxer's Sent2_Processing_Plugin v1.23.0 (lib/s2Products.js): `uses` = the bands a product reads, no expression
+  { id: "s2_femin_ratio", sensor: "sentinel2", label: "Iron minerals: ratio", femin: "ratio", uses: ["B3", "B4"], maskUses: ["B3", "B4", "B8"], formula: "B4 / B3" },
+  { id: "s2_femin_peak", sensor: "sentinel2", label: "Iron minerals: peak", femin: "peak", uses: ["B3", "B6", "B8A"], maskUses: ["B3", "B4", "B8"], formula: "B3, B6, B8A" },
+  // TASKS.csv #4827 — the plugin's other ratios; `veg`: a vegetation-stress ratio (no mineral caveat, no vegetation mask)
+  { id: "s2_fe_oxides", sensor: "sentinel2", label: "Ferric oxides", expr: "B11/B8" },
+  { id: "s2_fe_silicates", sensor: "sentinel2", label: "Ferrous silicates", expr: "B12/B11" },
+  { id: "s2_gossan", sensor: "sentinel2", label: "Gossan", expr: "B11/B4" },
+  { id: "s2_rgb_geology", sensor: "sentinel2", label: "Geology composite", rgb: ["B12", "B4", "B2"], uses: ["B12", "B4", "B2"], formula: "B12, B4, B2" },
+  { id: "s2_rgb_regolith", sensor: "sentinel2", label: "Regolith composite", rgb: ["B11/B12", "B8A/B12", "B8A/B3"], uses: ["B11", "B12", "B8A", "B3"], formula: "B11/B12, B8A/B12, B8A/B3" },
+  { id: "s2_vs_sr1", sensor: "sentinel2", label: "VS_SR1", expr: "B5/B6", veg: true },
+  { id: "s2_vs_sr4", sensor: "sentinel2", label: "VS_SR4", expr: "B3/B6", veg: true },
+  { id: "s2_vs_sr6", sensor: "sentinel2", label: "VS_SR6", expr: "B5/B4", veg: true },
+  { id: "s2_vs_ari", sensor: "sentinel2", label: "VS_ARI", expr: "1/B3 - 1/B5", veg: true },
+  { id: "s2_vs_nd8", sensor: "sentinel2", label: "VS_ND8", expr: "(B7-B4)/(B7+B4)", veg: true },
+  { id: "s2_vs_sr9", sensor: "sentinel2", label: "VS_SR9", expr: "B5/B1", veg: true },
+  { id: "s2_vs_nd3", sensor: "sentinel2", label: "VS_ND3", expr: "(B1-B2)/(B1+B2)", veg: true },
+  // TASKS.csv #4828 — the plugin's eight core bands
+  { id: "s2_pca", sensor: "sentinel2", label: "PCA", pca: true, uses: ["B2", "B3", "B4", "B6", "B8", "B8A", "B11", "B12"], formula: "B2, B3, B4, B6, B8, B8A, B11, B12" },
   { id: "ls_ferric", sensor: "landsat", label: "Ferric iron (red / blue)", expr: "B4/B2", what: "Iron oxides reflect red and absorb blue: high values = ferric iron (gossans, oxidised zones)." },
   { id: "ls_ferrous", sensor: "landsat", label: "Ferrous iron (SWIR 1 / NIR)", expr: "B6/B5", what: "Ferrous iron absorbs in the near infrared: high values = ferrous iron." },
   { id: "ls_clay", sensor: "landsat", label: "Clay / hydroxyl (SWIR 1 / SWIR 2)", expr: "B6/B7", what: "Hydroxyl-bearing minerals absorb in SWIR 2 (band 7): high values = clay / sericite / chlorite alteration." },

@@ -60,6 +60,8 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [snowOn, setSnowOn] = useState(true);
   const [snowMin, setSnowMin] = useState(String(NDSI_SNOW_MIN));
   const snowMinN = ndsiMinOf(snowMin);
+  const [maskFe, setMaskFe] = useState(true); // TASKS.csv #4826 — the iron minerals' vegetation and water mask
+  const [pcCount, setPcCount] = useState("4"); // TASKS.csv #4828
   const [colourNote, setColourNote] = useState(null);
   const [smoothTir, setSmoothTir] = useState(true); // TASKS.csv #4052 — a 3 x 3 mean of the thermal bands (their speckle is as wide as an index of a few per cent)
   const [advice, setAdvice] = useState(null);
@@ -73,18 +75,20 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const isCustom = presetId === CUSTOM;
   // custom: b1..bN on a file; the sensor's band names (B4, B11 ...) on fetched imagery
   const roles = isCustom && !fetchMode ? Array.from({ length: file?.bands || 0 }, (_, k) => `b${k + 1}`) : SENSORS[activeSensor].roles;
+  const product = !isCustom && preset?.uses ? preset : null; // TASKS.csv #4826 — a product reads its own bands: no expression
   const expr = isCustom ? custom : preset?.expr || "";
-  const parsed = useMemo(() => { try { return { ...compileExpression(expr, roles), error: null }; } catch (e) { return { uses: [], error: e.message }; } }, [expr, roles.join(",")]); // roles is rebuilt each render: keyed by its content
+  const parsed = useMemo(() => { if (product) return { uses: product.uses, error: null }; try { return { ...compileExpression(expr, roles), error: null }; } catch (e) { return { uses: [], error: e.message }; } }, [product, expr, roles.join(",")]); // roles is rebuilt each render: keyed by its content
   const bandOf = (r) => (isCustom ? Number(r.slice(1)) : Number(mapping[r] ?? SENSORS[sensor].defaultBands[r] ?? NaN));
-  const unmapped = fetchMode ? [] : parsed.uses.filter((r) => !(bandOf(r) >= 1 && bandOf(r) <= (file?.bands || 0)));
+  const feRoles = product?.femin && maskFe ? product.maskUses : []; // #4826
+  const unmapped = fetchMode ? [] : [...new Set([...parsed.uses, ...feRoles])].filter((r) => !(bandOf(r) >= 1 && bandOf(r) <= (file?.bands || 0)));
   const area = drawn && areaId === "drawn" ? { id: "drawn", label: "the area drawn on the map", bboxLonLat: drawn } : areaOptions.find((o) => o.id === areaId);
   const scene = scenes?.find((s) => s.id === sceneId) || null;
   // TASKS.csv #789 — reflectance ratios: blank near-zero (dark) pixels, and optionally vegetation (NDVI from the sensor's
   // NIR and red). A custom b1..bN expression on a file has unknown units, so neither applies there.
   const sens = SENSORS[activeSensor];
   const reflective = !!sens.reflectance && !(isCustom && !fetchMode);
-  const vegRoles = reflective && maskVeg && sens.nir ? [sens.nir, sens.red] : [];
-  const mapRoles = [...new Set([...parsed.uses, ...vegRoles])];
+  const vegRoles = reflective && !product && !(preset?.veg && !isCustom) && maskVeg && sens.nir ? [sens.nir, sens.red] : [];
+  const mapRoles = [...new Set([...parsed.uses, ...feRoles, ...vegRoles])];
   const vegUnmapped = fetchMode ? [] : vegRoles.filter((r) => !(bandOf(r) >= 1 && bandOf(r) <= (file?.bands || 0)));
 
   const pickSensor = (s) => { setSensor(s); setPresetId(INDEX_PRESETS.find((p) => p.sensor === s)?.id || CUSTOM); setMapping({}); };
@@ -118,6 +122,8 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
+  const pixelNote = (encUsed, encGuessed) => (encUsed ? " " + tr("Pixel values read as: {v}{d}.", { v: tr(DN_ENCODINGS[encUsed].label), d: encGuessed ? tr(encUsed === "byte" ? " (the file is 8-bit; choose it under \"Pixel values\" if that is wrong)" : " (guessed from the values; choose it under \"Pixel values\" if that is wrong)") : "" }) : ""); // #928
+
   // the index on a multiband File with `map` (role -> 1-based band), then into the project
   const makeIndex = async (theFile, map, sensorKey, sourceNote, vegOn, job = null, snowStats = null, tirStats = null) => { // job: TASKS.csv #3953; snowStats: #4051; tirStats: #4052
     let blank = 0, total = 0, dark = 0, vegetated = 0, vegUnknown = 0, encUsed = null, encGuessed = false, trust = null;
@@ -140,12 +146,35 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       + (vegetated ? tr(vegetated === 1 ? " {vegetated} vegetated pixel (NDVI above {max}) was left out." : " {vegetated} vegetated pixels (NDVI above {max}) were left out.", { vegetated: vegetated.toLocaleString(), max: vegMaxN }) : "")
       + (vegUnknown ? tr(vegUnknown === 1 ? " No NIR or red: {n} pixel left out." : " No NIR or red: {n} pixels left out.", { n: vegUnknown.toLocaleString() }) : "") // #4991
       + (reflective && maskVeg && !vegOn ? tr(" Vegetation was not masked: {v} not mapped to a file band.", { v: vegRoles.join(" / ") }) : "");
-    const note = tr(" Index {expr}{v}.{v2}{v3}{v4} A ratio of surface signals, not a mineral map: vegetation, snow, water and shadow change it; only exposed rock or soil counts.", { expr, v: fetchMode ? "" : tr(" with {v}", { v: parsed.uses.map((r) => `${r} = band ${map[r]}`).join(", ") }), v2: sourceNote || "", v3: blank ? tr(blank === 1 ? " {blank} pixel is blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero)." : " {blank} pixels are blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero).", { blank: blank.toLocaleString(), v2: ((100 * blank) / Math.max(1, total)).toPrecision(2) }) + masks : masks, v4: isCustom ? "" : encUsed === "byte" ? " " + tr(preset.what) : tr(" {what} Pixel size of the source: {pixel}.", { what: tr(preset.what), pixel: SENSORS[sensorKey].pixel }) }); // #2124: not the sensor's pixel
+    const note = preset?.veg && !isCustom ? (sourceNote || "") + masks : tr(" Index {expr}{v}.{v2}{v3}{v4} A ratio of surface signals, not a mineral map: vegetation, snow, water and shadow change it; only exposed rock or soil counts.", { expr, v: fetchMode ? "" : tr(" with {v}", { v: parsed.uses.map((r) => `${r} = band ${map[r]}`).join(", ") }), v2: sourceNote || "", v3: blank ? tr(blank === 1 ? " {blank} pixel is blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero)." : " {blank} pixels are blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero).", { blank: blank.toLocaleString(), v2: ((100 * blank) / Math.max(1, total)).toPrecision(2) }) + masks : masks, v4: isCustom || !preset.what /* #4827 */ ? "" : encUsed === "byte" ? " " + tr(preset.what) : tr(" {what} Pixel size of the source: {pixel}.", { what: tr(preset.what), pixel: SENSORS[sensorKey].pixel }) }); // #2124: not the sensor's pixel
     const trustNote = trust && !trust.ok ? " " + tr("Can't trust this index: its spread ({spread}%) is within this scene's noise and stripes ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), corrected for temperature and atmosphere.", { spread: (100 * trust.spread / (trust.level || 1)).toFixed(2), floor: (100 * Math.max(trust.noise, trust.stripes) / (trust.level || 1)).toFixed(2) }) : ""; // #4052
-    const encNote = encUsed ? " " + tr("Pixel values read as: {v}{d}.", { v: tr(DN_ENCODINGS[encUsed].label), d: encGuessed ? tr(encUsed === "byte" ? " (the file is 8-bit; choose it under \"Pixel values\" if that is wrong)" : " (guessed from the values; choose it under \"Pixel values\" if that is wrong)") : "" }) : ""; // #928
+    const encNote = pixelNote(encUsed, encGuessed); // #928
     const byteNote = encUsed === "byte" ? " " + tr("8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.") : ""; // #2124
     if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
     onImport({ ...raster, spectralIndex: { expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(vegOn ? { vegNdviMax: vegMaxN } : {}) /* #4999 */, ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
+  };
+
+  // TASKS.csv #4826 — a product's rasters (values, then the class map above them), each through the same importer as an index
+  const makeProducts = async (theFile, map, sensorKey, sourceNote, job) => {
+    const { productOutputs, reflectanceBands } = await import("../lib/s2Products.js");
+    let encUsed = null, encGuessed = false, first = null;
+    const rasters = [];
+    for (const out of productOutputs(product, { mask: maskFe, components: pcCount })) {
+      const { raster, msg } = await buildRasterImport(theFile, {
+        epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg,
+        name: `${[product.label, out.suffix].filter(Boolean).join(", ")} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
+        bandFn: (bands, isNoData) => {
+          const enc = fileEncodingFor({ isCustom: false, fetchMode, sensorReflective: true, dnEnc });
+          if (enc && !encUsed) { encGuessed = enc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits: file?.bits ?? null }) : enc; }
+          return out.make(reflectanceBands(bands, map, Object.keys(map), { isNoData, conv: encUsed ? DN_ENCODINGS[encUsed].f : null }));
+        },
+      });
+      first ||= msg;
+      rasters.push({ ...raster, ...(out.legend ? { legend: out.legend } : {}), spectralIndex: { ...out.meta?.(), expr: product.formula, bands: map, sensor: sensorKey, preset: product.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat } : {}) } });
+    }
+    const encNote = pixelNote(encUsed, encGuessed);
+    if (!(await landed(job))) return;
+    onImport(rasters, first + (sourceNote || "") + encNote + " " + tr("Not a mineral map."));
   };
 
   const run = async () => {
@@ -159,11 +188,13 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       if (fetchMode) {
         if (!scene) return;
         const stack = await fetchSceneStack(scene, area.bboxLonLat, mapRoles, { onProgress: (d, n) => { setProgress({ d, n }); bar?.step("read", d, n, tr("Reading the scene's bands {d} of {n}", { d, n })); }, targetEpsg: tie ? Number(tie.epsg) : epsg, snow: snowOn && source === "sentinel2" ? { min: snowMinN } : false /* #4051 */, tir: smoothTir ? {} : { smooth: false } /* #4052 */, signal: job.signal }); // tie: #2648; signal: #3963 — closing its project stops the download
-        await makeIndex(stack.file, Object.fromEntries(mapRoles.map((r) => [r, stack.mapping[r]])), activeSensor, stack.note, vegRoles.length > 0, job, stack.snow, stack.tir);
+        const map = Object.fromEntries(mapRoles.map((r) => [r, stack.mapping[r]]));
+        if (product) await makeProducts(stack.file, map, activeSensor, stack.note, job); else await makeIndex(stack.file, map, activeSensor, stack.note, vegRoles.length > 0, job, stack.snow, stack.tir);
       } else {
         if (!file || unmapped.length) return;
         const vegOn = vegRoles.length > 0 && !vegUnmapped.length;
-        await makeIndex(file.file, Object.fromEntries((vegOn ? mapRoles : parsed.uses).map((r) => [r, bandOf(r)])), sensor, "", vegOn, job);
+        const map = Object.fromEntries((vegOn || product ? mapRoles : parsed.uses).map((r) => [r, bandOf(r)]));
+        if (product) await makeProducts(file.file, map, sensor, "", job); else await makeIndex(file.file, map, sensor, "", vegOn, job);
       }
     } catch (e) {
       if (!job.gone) setError(isCancelledError(e) ? tr("Spectral index cancelled.") /* #3976 */ : e.message); // #3963 — a project closed mid-download: the banner says it
@@ -194,10 +225,10 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
-      <div style={small}><b>Sentinel-2</b> {tr("Copernicus Sentinel-2 reflectance (Element 84 Earth Search), free, no account. Choose dates with the least cloud and snow; cloud, shadow, snow and water are masked.")}</div>
-      <div style={small}><b>ASTER</b> {tr("ASTER L1T from Microsoft's Planetary Computer, free, no account: 2000-2006, thermal bands 10-14 at 90 m as at-sensor radiance; compare values within one scene.")}</div>
+      <div style={small}><b>Sentinel-2</b> {tr("Copernicus reflectance (Element 84 Earth Search), free. Cloud, shadow, snow and water are masked.")}</div>
+      <div style={small}><b>ASTER</b> {tr("ASTER L1T from Microsoft's Planetary Computer, free: 2000-2006, thermal bands 10-14 at 90 m as at-sensor radiance; compare within one scene.")}</div>
       <div style={small}><b>{tr("Use a GeoTIFF file")}</b> {tr("ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.")}</div>
-      <div style={small}><b>{tr("Thermal bands")}</b> {tr("Their speckle is as wide as an index of a few per cent. Scan-line stripes and pixels colder than 0 °C are always taken out.")}</div>
+      <div style={small}><b>{tr("Thermal bands")}</b> {tr("Scan-line stripes and pixels colder than 0 °C are always taken out.")}</div>
     </details>
   );
   // fetch: 1 Imagery (source, area, dates) -> Find scenes; 2 Scene; 3 Index -> Fetch and make the index
@@ -272,33 +303,45 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     </div>
     {isCustom
       ? <input value={custom} onChange={(e) => setCustom(e.target.value)} style={{ ...sel, width: "100%", boxSizing: "border-box", fontFamily: "monospace" }} aria-label={tr("Expression")} placeholder={fetchMode ? "e.g. (B8 - B4) / (B8 + B4)" : "e.g. (b4 - b3) / (b4 + b3)"} />
-      : <div style={small}><code>{expr}</code> — {tr(preset?.what)}</div>}
+      : product ? <div style={small}><code>{product.formula}</code></div>
+      : <div style={small}><code>{expr}</code>{preset?.what && <> — {tr(preset.what)}</>}</div>}
     {isCustom && <div style={small}>{tr("{v}; + − × / ^ and brackets.", { v: fetchMode ? tr("Bands: {roles}", { roles: roles.join(", ") }) : tr("Bands are b1 … b{v}", { v: file?.bands || "n" }) })}</div>}
     {parsed.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{parsed.error}</div>}
-    {reflective && sens.nir && (
-      <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
-        <input type="checkbox" checked={maskVeg} onChange={(e) => setMaskVeg(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>{tr("Leave out vegetation (NDVI above {max}, from {nir} and {red}): iron and clay ratios mean something only on exposed rock and soil.{v}", { max: vegMaxN, nir: sens.nir, red: sens.red, v: fetchMode ? tr(" Downloads one more band.") : "" })}{/* #1472 — nothing is downloaded from a file */}</span>
+    {product?.pca && ( /* TASKS.csv #4828 */
+      <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Components")}
+        <NumberInput min={2} max={8} step="1" allowEmpty value={pcCount === "" ? null : pcCount} onChange={(n) => setPcCount(n == null ? "" : String(n))} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />
       </label>
     )}
-    {reflective && sens.nir && maskVeg && ( /* TASKS.csv #2010 — the threshold is the user's */
+    {product?.femin && ( /* TASKS.csv #4826 — NDVI 0-0.3 and NDWI <= 0 are kept */
+      <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>
+        <input type="checkbox" checked={maskFe} onChange={(e) => setMaskFe(e.target.checked)} />
+        <span>{tr("Bare ground")}</span>
+      </label>
+    )}
+    {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && (
+      <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
+        <input type="checkbox" checked={maskVeg} onChange={(e) => setMaskVeg(e.target.checked)} style={{ marginTop: 2 }} />
+        <span>{tr("Leave out vegetation (NDVI above {max}, from {nir} and {red}).{v}", { max: vegMaxN, nir: sens.nir, red: sens.red, v: fetchMode ? tr(" Downloads one more band.") : "" })}{/* #1472 — nothing is downloaded from a file */}</span>
+      </label>
+    )}
+    {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && maskVeg && ( /* TASKS.csv #2010 — the threshold is the user's */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22 }}>
         {tr("Vegetated above NDVI")}
         <NumberInput step="0.05" min="-1" max="1" allowEmpty value={vegMax === "" || vegMax == null ? null : vegMax} onChange={(n) => setVegMax(n == null ? "" : String(n))} aria-label={tr("NDVI above which a pixel is vegetated")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        <span>{tr("(a common starting value is 0.4; dry or sparse cover reads lower)")}</span>
+        <span>{tr("(0.4 is usual; sparse cover reads lower)")}</span>
       </label>
     )}
     {fetchMode && source === "sentinel2" && ( /* TASKS.csv #4051 — the second snow test, on by default */
       <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
         <input type="checkbox" checked={snowOn} onChange={(e) => setSnowOn(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>{tr("Also leave out snow the scene classification missed (NDSI, from green and SWIR 1). Downloads up to two more bands.")}</span>
+        <span>{tr("Also leave out snow the scene classification missed (NDSI). Downloads up to two bands.")}</span>
       </label>
     )}
     {fetchMode && source === "sentinel2" && snowOn && (
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22, flexWrap: "wrap" }}>
         {tr("Snow above NDSI")}
         <NumberInput step="0.05" min="-1" max="1" allowEmpty value={snowMin === "" || snowMin == null ? null : snowMin} onChange={(n) => setSnowMin(n == null ? "" : String(n))} aria-label={tr("NDSI above which a pixel is snow")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
-        <span>{tr("(0.4 is usual; thin or dirty snow reads lower. Dark water and shadow are not called snow.)")}</span>
+        <span>{tr("(usually 0.4; thin snow reads lower)")}</span>
       </label>
     )}
     {!fetchMode && !isCustom && file && (

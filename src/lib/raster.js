@@ -256,6 +256,16 @@ export function shrinkBand(band, bw, bh, w, h, isNoData = (v) => !Number.isFinit
   return out;
 }
 
+// a band thinned to w x h: the pixel at each cell's centre (#4826)
+function nearestBand(band, bw, bh, w, h) {
+  const out = new band.constructor(w * h);
+  for (let y = 0; y < h; y++) {
+    const sy = Math.min(bh - 1, Math.floor(((y + 0.5) * bh) / h));
+    for (let x = 0; x < w; x++) out[y * w + x] = band[sy * bw + Math.min(bw - 1, Math.floor(((x + 0.5) * bw) / w))];
+  }
+  return out;
+}
+
 // TASKS.csv #783 — `bandFn(bands, isNoData)` turns a multiband file into ONE band (a spectral index) before the
 // single-band path below: the same stretch, ramp, kept values and reprojection as any value grid.
 // TASKS.csv #807 — `samples` (0-based band indices): decode only those bands (a 285-band hyperspectral cube needs ~18)
@@ -367,10 +377,14 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   // sample and again on the grid's, each pass guessed its own reflectance encoding (a ratio of 3 on the picture, 2 in the grid) or fitted its
   // own RX / matched-filter background (one pixel scored 0.9995 and 1.2797)
   const fnRead = bandFn && !gridRead && (rw !== outW || rh !== outH) ? await readBands({ width: rw, height: rh, ...sel }) : null;
-  const derived = fnRead ? bandFn(fnRead, isNoData0) : null;
   const read0 = fnRead ? null : gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
   const sourceBands = fnRead ? fnRead.length : read0.length;
-  const rasters = derived ? [shrinkBand(derived, rw, rh, outW, outH)] : bandFn ? [bandFn(read0, isNoData0)] : read0; // #783
+  const made = bandFn ? bandFn(fnRead || read0, isNoData0) : null;
+  // TASKS.csv #4826 — a band function may make a picture, { rgba: [r, g, b, alpha] } (a class map, a composite): thinned to the texture by the
+  // nearest pixel (class colours are never averaged), its alpha kept, and no value grid
+  const picture = made?.rgba || null;
+  const derived = fnRead && !picture ? made : null;
+  const rasters = picture ? picture.map((c) => (fnRead ? nearestBand(c, rw, rh, outW, outH) : c)) : derived ? [shrinkBand(derived, rw, rh, outW, outH)] : bandFn ? [made] : read0; // #783
   const bandCount = rasters.length;
 
   const canvas = newCanvas(outW, outH); // #3188 — an OffscreenCanvas in the import worker
@@ -388,7 +402,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
     const [r, g, b] = rasters;
     for (let i = 0; i < outW * outH; i++) {
       imgData.data[i * 4] = r[i]; imgData.data[i * 4 + 1] = g[i]; imgData.data[i * 4 + 2] = b[i];
-      imgData.data[i * 4 + 3] = 255;
+      imgData.data[i * 4 + 3] = picture ? rasters[3][i] : 255;
     }
   } else {
     // Single band — a value grid (mag, IP, radiometrics, elevation...). Colour-map it with a shared
