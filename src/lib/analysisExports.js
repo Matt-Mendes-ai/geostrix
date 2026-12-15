@@ -3,7 +3,9 @@
 // isocon mass balance and the project report. Pure: results in, CSV rows out (toExportCsv in tabular.js writes them).
 // The provenance stamps stay with the dialogs, which know the settings.
 import { valueIn } from "./geochem.js";
-import { robustZ } from "./thresholds.js";
+import { robustZ, isLowRule } from "./thresholds.js"; // isLowRule: TASKS.csv #5137
+// #5137 (GS-474) — a depletion rule (#3173) flags the low side, as the table and the anomaly map do: at or below its threshold
+const verdict = (v, t, method) => (t == null ? "" : (isLowRule(method) ? v <= t : v >= t) ? "yes" : "no");
 import { collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3623
 import { csvNumber } from "./cutoffTable.js"; // TASKS.csv #4928
 
@@ -42,7 +44,7 @@ export function thresholdRows(samples, { symbol, unit, units, pops, keyOf, metho
     const p = byKey.get(keyOf(s));
     const t = p?.cand.values[method] ?? null, z = p ? robustZ(v, p.summary) : null;
     return { sample_id: s.sample_id, x: s.x, y: s.y, medium: s.medium, population: p ? p.key : "", [`${symbol}_${unit}`]: v, below_detection: s.bdl?.includes(symbol) ? "yes" : "",
-      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, anomalous: t == null ? "" : v >= t ? "yes" : "no" };
+      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, anomalous: verdict(v, t, method) };
   }).filter(Boolean);
 }
 
@@ -55,7 +57,7 @@ export function drillThresholdRows(assays, { symbol, unit, units, pops, keyOf, m
     const p = byKey.get(keyOf(a));
     const t = p?.cand.values[method] ?? null, z = p ? robustZ(v, p.summary) : null, len = Number(a.to) - Number(a.from);
     return { hole_id: a.hole_id, from: a.from, to: a.to, length_m: Number.isFinite(len) ? Math.round(len * 1000) / 1000 : "", population: p ? p.key : "", [`${symbol}_${unit}`]: v, below_detection: a.bdl?.includes(symbol) ? "yes" : "",
-      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, weighting: "length", anomalous: t == null ? "" : v >= t ? "yes" : "no" };
+      robust_z: z == null ? "" : z.toFixed(2), threshold: t == null ? "" : t, rule: methodLabel, weighting: "length", anomalous: verdict(v, t, method) };
   }).filter(Boolean);
 }
 
