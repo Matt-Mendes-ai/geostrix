@@ -23,7 +23,7 @@ import { logStops, sequentialStops, divergingStops, fitVerdict, ipFitOf, ipFitSt
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { pythonHealth, ensureSidecarUp, saveFile, safeFileName } from "../lib/desktop.js"; // safeFileName: #1114
 import { colorForVoxelValue } from "../lib/layers.js";
-import { askAdoptCrs } from "../lib/adoptCrs.js"; // TASKS.csv #1328
+import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #1328; adoptImportCrs: #4966 — the project's CRS only when it is set
 import { arrMin, arrMax } from "../lib/arrayStats.js";
 import { HATCH } from "../lib/supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "../lib/supportEnvelope.js"; // TASKS.csv #641
@@ -258,9 +258,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       try { files.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
     }
     const stated = files.find((x) => x.epsg)?.epsg;
-    const adopted = stated ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: stated, fileName: files.find((x) => x.epsg).name }) : null;
+    const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: files.find((x) => x.epsg)?.name || "" }); // #4966
     if (adopted) setEpsg(adopted);
-    const dst = Number(adopted || projectTargetEpsg(project)); // #2242
+    const dst = Number(target); // #2242 — no reprojection INTO the placeholder while the CRS is not set
     const to = (x, y, from) => { if (!from || !dst || from === dst) return [x, y]; const q = reprojectXY(x, y, from, dst); return q ? [q.x, q.y] : [x, y]; };
     let kept = 0, readings = 0; const unplaced = [];
     for (let i = 0; i < lineFiles.length; i++) {

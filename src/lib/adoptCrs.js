@@ -14,6 +14,7 @@ import { crsName, isGeographicCrs } from "./reproject.js";
 import { crsCandidatesAt, utmZoneOf } from "./projectCrs.js";
 import { t as tr } from "./i18n.js";
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
+import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #4966
 
 // TASKS.csv #4096 (Main's guard rails) — a project whose CRS was never set takes a file's declared CRS without a question (#615); a map
 // layer in latitude / longitude (a report-area outline in GDA2020 degrees, found live in #4056) made the whole project geographic, and the
@@ -68,6 +69,18 @@ export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName
     `OK — use EPSG:${d} as the project CRS (the data keeps its own coordinates).\n` +
     `Cancel — keep EPSG:${cur} and reproject the data into it.`);
   return ok ? d : null;
+}
+
+// TASKS.csv #4966 — one source for an importer's CRS: on a new project the status bar said "CRS: not set" while the FDEM import asked
+// "This project is empty and its CRS is NAD83(CSRS) / UTM zone 9N (EPSG:3156)" (the placeholder) and, on Cancel, reprojected into it. The
+// project's CRS is quoted and used only when it is set (projectTargetEpsg); an unset one takes the #4160 rules (the declared CRS, or the
+// metric CRS of the data's place, without a question), else there is no target and the file keeps its own coordinates.
+// -> { adopted (the EPSG code to set as the project's, or null), target (the CRS to reproject into, or null) }
+export async function adoptImportCrs({ project, projectIsEmpty, declaredEpsg, fileName, at = null }, confirm = undefined) {
+  const base = projectTargetEpsg(project), current = base == null ? null : Number(base);
+  if (!declaredEpsg) return { adopted: null, target: current };
+  const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: current, declaredEpsg, fileName, at, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false && !project?.localGrid }, confirm);
+  return { adopted: adopted ?? null, target: adopted ?? current };
 }
 
 // For importers that settle the source CRS deep inside (raster.js buildRasterImport / parseDEMFiles): returns a
