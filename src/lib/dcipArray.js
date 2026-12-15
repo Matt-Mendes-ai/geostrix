@@ -136,7 +136,7 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
   // #4970 — a reading with no chargeability is masked (ipUse), as a flagged one is: not sent as 0, and it does not drop the others
   const hasMx = (i) => Number.isFinite(parsed.mx?.[i]);
   const ipUsable = (i) => hasMx(i) && !(honourIpDeleted && parsed.mxDeleted?.[i]);
-  const withIp = useIp && !!parsed.mx && idx.some(hasMx);
+  const withIp = useIp && !!parsed.mx && idx.some(ipUsable); // #4979 — none usable: a resistivity run, not an IP fit of nothing
   if (withIp && ipUnits === "mVV" && !parsed.mxWindowMs) throw new Error(tr("No usable chargeability window in the file: keep ms."));
   const scale = ipUnits === "mVV" && withIp ? 1000 / (parsed.mxWindowMs[1] - parsed.mxWindowMs[0]) : 1;
   const topo = [];
