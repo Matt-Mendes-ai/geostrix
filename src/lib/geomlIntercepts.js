@@ -4,8 +4,11 @@
 import { median } from "./arrayStats.js"; // TASKS.csv #4019 — the shared median (#1114)
 export const CHECK_STEP_M = 2.5, CHECK_MAX_PER_INTERCEPT = 40;
 
-// intervals: [{ hole_id, from, to, value }]; targets: a Set of codes -> [{ hole_id, from, to }], touching intervals of the unit as one
-export function unitIntercepts(intervals, targets) {
+// TASKS.csv #5062 — the one run builder (the planner's holeRuns / unitRuns and the intercepts below): per hole, by depth, rows of one class
+// (unit or not) that touch or overlap are one run, and a gap ends a run. -> [{ hole_id, target, from, to, contact }]; contact: the run starts where
+// one of the other class ends. The planner had no gaps: A at 0-3 and 97-100 m was one 100 m run there, one 6 m run of the unit, two intercepts here
+export const RUN_GAP_M = 0.01;
+export function logRuns(intervals, targets) {
   const by = new Map();
   for (const r of intervals) { const k = String(r.hole_id); (by.get(k) || by.set(k, []).get(k)).push(r); }
   const out = [];
@@ -13,13 +16,16 @@ export function unitIntercepts(intervals, targets) {
     list.sort((a, b) => a.from - b.from);
     let cur = null;
     for (const r of list) {
-      if (!targets.has(String(r.value))) { cur = null; continue; }
-      if (cur && r.from <= cur.to + 0.01) cur.to = Math.max(cur.to, r.to);
-      else out.push(cur = { hole_id, from: r.from, to: r.to });
+      const target = targets.has(String(r.value)), touches = !!cur && r.from <= cur.to + RUN_GAP_M;
+      if (touches && cur.target === target) cur.to = Math.max(cur.to, r.to);
+      else out.push(cur = { hole_id, target, from: r.from, to: r.to, contact: touches });
     }
   }
   return out;
 }
+
+// intervals: [{ hole_id, from, to, value }]; targets: a Set of codes -> [{ hole_id, from, to }], touching intervals of the unit as one
+export const unitIntercepts = (intervals, targets) => logRuns(intervals, targets).filter((r) => r.target).map(({ hole_id, from, to }) => ({ hole_id, from, to }));
 
 // -> { points: [[x, y, z]], spans: [{ hole_id, from, to, start, count }], untestable: [{ hole_id, from, to }] }; a hole with no collar or trace has no span.
 // TASKS.csv #5055 — both limits are checked against the trace: pointOnTrace holds a depth past the toe AT the toe, so a 105-110 m interval on a
