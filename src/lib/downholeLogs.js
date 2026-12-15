@@ -188,11 +188,16 @@ export function logVsAssayIndexed(index, element, elementUnits = {}, { perSample
     }
     if (bySample.size > xs.length) { xs = new Float64Array(bySample.size); ys = new Float64Array(bySample.size); lens = new Float64Array(bySample.size); }
   }
+  const other = [];
   for (let i = 0; !bySample && i < rows.length; i++) {
     const hit = hits[i];
     if (!hit) continue;
     const r = rows[i], v = r.values[symbol];
-    const g = valueIn(hit, element, unit, elementUnits);
+    let g = valueIn(hit, element, unit, elementUnits);
+    if (g == null || !Number.isFinite(g)) { // #5095 — another row holding this depth may have it (another suite); the first by depth that does
+      (index.spans ||= intervalSpans(index.assays, isSample))(r.hole_id, (r.from + r.to) / 2, NaN, other);
+      for (let j = 0; j < other.length && !Number.isFinite(g); j += 2) g = valueIn(other[j], element, unit, elementUnits);
+    }
     if (g == null || !Number.isFinite(g)) continue;
     const len = Number.isFinite(r.to - r.from) && r.to > r.from ? r.to - r.from : 1;
     xs[n] = v; ys[n] = g; lens[n] = len; n++;
