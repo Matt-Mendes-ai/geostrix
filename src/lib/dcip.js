@@ -233,7 +233,8 @@ export function sectionCells(result, geom, field, thickness) {
   const out = [];
   for (let i = 0; i < vals.length; i++) {
     const [x, y] = geom.at(c.s[i]);
-    out.push({ x, y, z: c.z[i], dx: ax * c.ds[i] + ay * thickness, dy: ay * c.ds[i] + ax * thickness, dz: c.dz[i], value: vals[i], support: c.support[i] });
+    const along = c.ds[i] * geom.scale; // #4978 — the centres are scaled (at), so the widths along the line are too
+    out.push({ x, y, z: c.z[i], dx: ax * along + ay * thickness, dy: ay * along + ax * thickness, dz: c.dz[i], value: vals[i], support: c.support[i] });
   }
   return out;
 }
