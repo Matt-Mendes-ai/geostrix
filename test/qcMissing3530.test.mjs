@@ -32,7 +32,7 @@ test("a lithology (or any) log, or a custom layer with rows, silences it; no col
 test("assayed intervals no density overlaps: counted for holes that have densities, the worst holes named (Macpass: TS041 9, TS033 8, TS036 8, TS031 7)", () => {
   const m = find(infos({ layers: { sg }, assays }), /assayed interval\(s\) in/);
   assert.equal(m.category, "Specific gravity");
-  assert.match(m.message, /^47 assayed interval\(s\) in 14 hole\(s\) that have densities have no Specific gravity interval overlapping them \(TS041 9, TS033 8, TS036 8, TS031 7, …\)/);
+  assert.match(m.message, /^47 assayed interval\(s\) in 14 hole\(s\) that have densities have no Specific gravity interval overlapping them \(TS041 9, TS033 8, TS036 8, TS031 7, [^…)]+\)/); // every hole since #5205
   const none = infos({ layers: { sg: [{ hole_id: "A", from: 0, to: 2, value: 2.7 }] }, collars: [{ hole_id: "A" }], assays: [{ hole_id: "A", from: 1, to: 3 }, { hole_id: "A", from: 2, to: 4 }, { hole_id: "A", from: 0, to: 1 }] });
   assert.match(find(none, /assayed interval\(s\) in/).message, /^1 assayed interval\(s\) in 1 hole\(s\)/, "overlap, not touching: 2-4 has none; 1-3 and 0-1 overlap the 0-2 density");
   assert.ok(!find(infos({ layers: { sg }, assays: [] }), /assayed interval/), "no assays, nothing to say");

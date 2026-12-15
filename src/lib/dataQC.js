@@ -189,7 +189,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   // TASKS.csv #3202 — many ids with no collar (a file's 91 test pits) are one line naming them, not 91 errors; a few keep their own lines (and their 'did you mean')
   if (orphanStations.size > 3) {
     const ids = [...orphanStations.keys()], total = [...orphanStations.values()].reduce((a, b) => a + b, 0);
-    pushIssue(issues, "error", "Survey", ids[0], tr("{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.", { n: ids.length, ids: ids.slice(0, 8).join(", ") + (ids.length > 8 ? ", …" : ""), stations: total }));
+    pushIssue(issues, "error", "Survey", ids[0], tr("{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.", { n: ids.length, ids: ids.join(", ") /* every id: #5205 */, stations: total }));
   } else orphanStations.forEach((n, id) => pushIssue(issues, "error", "Survey", id, tr("{n} survey stations for hole \"{hole_id}\" with no matching collar: not drawn.{v}", { n, hole_id: id, v: didYouMean(collarIds, id) })));
   const lengthOf = new Map(collars.map((c) => [c.hole_id, Number(c.length)]));
   const collarOnly = []; // TASKS.csv #2335 — holes surveyed at the collar only (see below)
@@ -274,7 +274,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   }
   { // TASKS.csv #2494 (review #2486) — holes whose survey method column says every station is assumed (planned, nominal, collar set-up)
     const sm = surveyMethodByHole(survey);
-    if (sm?.assumed.length) pushIssue(issues, "info", "Survey", null, tr("{n} of {m} hole(s) have only assumed survey stations ({col}): their path is not measured ({ids}).", { n: sm.assumed.length, m: sm.counted, col: sm.key, ids: sm.assumed.slice(0, 6).join(", ") + (sm.assumed.length > 6 ? ", …" : "") }));
+    if (sm?.assumed.length) pushIssue(issues, "info", "Survey", null, tr("{n} of {m} hole(s) have only assumed survey stations ({col}): their path is not measured ({ids}).", { n: sm.assumed.length, m: sm.counted, col: sm.key, ids: sm.assumed.join(", ") /* every hole: #5205 */ }));
   }
   const noSurvey = collars.filter((c) => !byHole.has(c.hole_id));
   // TASKS.csv #339 — the straight-hole fallback has two silent failure modes (desurvey.js
@@ -717,7 +717,7 @@ function validateCollarsVsTerrain(collars, terrain, threshold) {
   const grid = nodeM ? ` The terrain's nodes are ≈ ${Math.round(nodeM)} m apart, so on steep ground a correct collar can differ from it by tens of metres.` : ""; // #726
   pushIssue(issues, "info", "Collar vs terrain", null, tr("{offs} collar(s) compared with the terrain \"{v}\": median difference {med} m, {off} over {threshold} m.{grid}{v2}", { offs: offs.length, v: terrain.name || "DEM", med: med.toFixed(1), off: off.length, threshold, grid, v2: off.length && off.every((o) => Math.sign(o.dz) === Math.sign(off[0].dz)) && off.length >= 3 ? tr(" All {off} are {v} the ground — a datum or unit problem (ellipsoidal vs orthometric height, feet vs metres) rather than GPS scatter?", { off: off.length, v: off[0].dz > 0 ? "above" : "below" }) : "" }) + (() => { const sd = collarTerrainSide(offs); return sd?.side ? " " + tr(sd.side === "below" ? "{k} of the {n} collars are {lo} to {hi} m below this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter." : "{k} of the {n} collars are {lo} to {hi} m above this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.", { k: sd.side === "below" ? sd.below : sd.above, n: sd.n, lo: sd.lo.toFixed(1), hi: sd.hi.toFixed(1), m: sd.med.toFixed(1) }) : ""; })()); // #3807 — which way
   // TASKS.csv #4177 (Kendal review) — which collars are above and which below the ground (over 1 m), named: the median difference did not say which collars sat inside it
-  { const side = (s) => offs.filter((o) => (s < 0 ? o.dz < -1 : o.dz > 1)).sort((p, q) => Math.abs(q.dz) - Math.abs(p.dz)), list = (os) => os.slice(0, 6).map((o) => `${o.hole_id} (${Math.abs(o.dz).toFixed(1)} m)`).join(", ") + (os.length > 6 ? ", …" : "");
+  { const side = (s) => offs.filter((o) => (s < 0 ? o.dz < -1 : o.dz > 1)).sort((p, q) => Math.abs(q.dz) - Math.abs(p.dz)), list = (os) => os.map((o) => `${o.hole_id} (${Math.abs(o.dz).toFixed(1)} m)`).join(", "); // every collar (#5205)
     const below = side(-1), above = side(1), last = issues[issues.length - 1];
     if (last && (below.length || above.length)) last.message += (below.length ? " " + tr("Below: {list}.", { list: list(below) }) : "") + (above.length ? " " + tr("Above: {list}.", { list: list(above) }) : ""); }
   // TASKS.csv #3882 follow-up — a compact cluster of collars far above the ground (mined since they were drilled), named even when the median is moderate
@@ -782,7 +782,7 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
     for (const l of customLayers || []) {
       if (shown.has(l) || !Array.isArray(l?.rows) || !l.rows.length || l.rows[0]?.modelled || !collarIds.size) continue;
       const nc = surveyIdsWithoutCollar(holeRows(l.rows, "hole_id"), collars, "hole_id");
-      if (nc) parts.push([{ severity: "warning", category: tr("Custom layer: {name}", { name: l.name }), holeId: null, message: noCollarText(nc) }]);
+      if (nc) parts.push([{ severity: "warning", category: tr("Custom layer: {name}", { name: l.name }), holeId: null, message: noCollarText(nc, Infinity) /* every id: #5205 */ }]);
     } }
   yield step(3);
   parts.push(yield* validateAssaysSteps(assays || [], collarIds, holeLengths)); yield step(4);

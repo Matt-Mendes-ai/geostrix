@@ -25,7 +25,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 // no cap/paging before this fix. Fixed-height row windowing (see useVirtualRows.js) — 52px comfortably
 // fits the category/holeId line plus a 2-line message; the message itself is clamped to 2 lines
 // (-webkit-line-clamp) so an unusually long one truncates with an ellipsis instead of overflowing its
-// fixed-height row and overlapping its neighbor.
+// fixed-height row and overlapping its neighbor. TASKS.csv #5205 — a click on the message shows it whole under the list (the rows keep their height).
 const ISSUE_ROW_H = 64; // TASKS.csv #4070 part 5 — a two-line message and its category line fit (at 52 the category ran over the second line)
 
 // TASKS.csv #82 — drillhole data QA/QC (layer 1 of the geological-modelling architecture the user
@@ -209,7 +209,9 @@ function QcCheck({ g, checked, toggleChecked, onZoomHole }) {
 }
 function QcRows({ issues, checked, toggleChecked, onZoomHole }) {
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(issues.length, ISSUE_ROW_H, { containerHeight: Math.min(300, issues.length * ISSUE_ROW_H) });
-  return (
+  const [full, setFull] = useState(null); // TASKS.csv #5205 — the issue whose whole message shows under the list
+  useEffect(() => setFull(null), [issues]);
+  return (<>
     <div ref={scrollRef} onScroll={onScroll} style={{ height: Math.min(300, issues.length * ISSUE_ROW_H), overflowY: "auto" }}>
       <div style={{ height: topPad }} />
       {issues.slice(startIndex, endIndex).map((issue, i) => {
@@ -218,7 +220,7 @@ function QcRows({ issues, checked, toggleChecked, onZoomHole }) {
           <div key={startIndex + i} style={{ display: "flex", gap: 8, padding: "7px 8px", borderTop: "1px solid var(--color-border-subtle)", height: ISSUE_ROW_H, boxSizing: "border-box", opacity: checked.has(qcKey(issue)) ? 0.5 : 1 }}>
             <Icon size={14} color={meta.color} style={{ flexShrink: 0, marginTop: 2 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{issue.message}</div>
+              <div role="button" tabIndex={0} aria-expanded={full === issue} onKeyDown={activateOnKey} onClick={() => setFull(full === issue ? null : issue)} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", cursor: "pointer", textDecoration: full === issue ? "underline dotted" : "none" }}>{issue.message}</div>
               <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 1 }}>{issue.holeId || ""}{checked.has(qcKey(issue)) ? `${issue.holeId ? " · " : ""}${tr("checked")}` : ""}</div>
             </div>
             {/* TASKS.csv #3569 — a row can be acted on: its interval in the table, its hole in 3D, marked as checked (undone by the same button) */}
@@ -232,7 +234,8 @@ function QcRows({ issues, checked, toggleChecked, onZoomHole }) {
       })}
       <div style={{ height: bottomPad }} />
     </div>
-  );
+    {full && <div role="note" style={{ padding: "8px 10px", borderTop: "1px solid var(--color-border-subtle)", fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 160, overflowY: "auto", userSelect: "text" }}>{full.message}</div>}
+  </>);
 }
 
 const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
