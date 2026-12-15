@@ -98,12 +98,20 @@ const OWN = { length: "length", depth: "length", z: "z", elevation: "z", rl: "z"
 export function collarNumber(c, key) {
   const vals = [];
   const a = c?.attrs || {};
-  for (const k of Object.keys(a)) if (norm(k) === key) vals.push(a[k]);
-  if (!vals.length && OWN[key] && c?.[OWN[key]] != null) vals.push(c[OWN[key]]);
+  const only = key.startsWith("attr."); // TASKS.csv #5197 — 'attr.length': the file's own attribute of a built-in name
+  if (only) key = key.slice(5);
+  const attrVals = () => { for (const k of Object.keys(a)) if (norm(k) === key) vals.push(a[k]); };
+  // TASKS.csv #5197 — a built-in field (length, depth, z, x, y, dip, azimuth) reads the canonical value first and its attribute only when there is none:
+  // an empty Length column, or a raw positive-down DIP, no longer takes over from the collar's own values
+  if (only) attrVals();
+  else {
+    if (OWN[key] && c?.[OWN[key]] != null && String(c[OWN[key]]).trim() !== "" && Number.isFinite(+c[OWN[key]])) vals.push(c[OWN[key]]);
+    if (!vals.length && (key === "dip" || key === "inclination") && Number.isFinite(c?.dip)) vals.push(-c.dip);
+    if (!vals.length && (key === "azimuth" || key === "az" || key === "bearing") && Number.isFinite(c?.azimuth)) vals.push(c.azimuth);
+    if (!vals.length) attrVals();
+  }
   // TASKS.csv #3775 (3) — on fan drilling a filter by direction is the natural one: 'dip<-60' (steeper than 60° down, as the collar table prints it: negative down) and 'azimuth>180' read the collar's own
   // dip and azimuth (from its first survey station when the file gave none, as the collar table does: collarsWithSurveyOrient)
-  if (!vals.length && (key === "dip" || key === "inclination") && Number.isFinite(c?.dip)) vals.push(-c.dip);
-  if (!vals.length && (key === "azimuth" || key === "az" || key === "bearing") && Number.isFinite(c?.azimuth)) vals.push(c.azimuth);
   for (const v of vals) { const t = String(v ?? "").trim(); if (t !== "" && Number.isFinite(+t)) return +t; }
   return NaN;
 }
