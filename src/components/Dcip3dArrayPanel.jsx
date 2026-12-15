@@ -156,7 +156,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             {parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() })}{" "}
             {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
             {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
-            {sel.leftNoFactor > 0 && tr("No geometric factor, left out: {n}.", { n: sel.leftNoFactor.toLocaleString() })}{" "}
+            {sel.leftNoFactor > 0 && tr("No geometric factor: {n}.", { n: sel.leftNoFactor.toLocaleString() })}{" "}
             {o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() })}
           </div>
           <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>

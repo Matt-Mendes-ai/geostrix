@@ -39,10 +39,10 @@ export function composeStripLogs(holeIds, opts, { align = "depth", pxPerMeter = 
   });
   // TASKS.csv #3764 — hung by collar elevation the scale is still the DOWNHOLE depth: the same line across the page is the same level only in vertical holes
   const note = align === "rl" && holes.length > 1 ? tr("Hung by collar elevation: the scale is downhole depth, so the same line across is the same level only in vertical holes.") : "";
-  const apart = unhung.length ? tr("No collar elevation, not hung: {list}.", { list: unhung.join(", ") }) : "";
+  const apart = unhung.length ? tr("Unhung: {list}.", { list: unhung.join(", ") }) : "";
   const lines = [note, apart].filter(Boolean);
   height += 18 * lines.length; // #3900: the note at 10 px (was 9)
-  const width = Math.max(1, x - GAP, ...lines.map((l) => Math.min(900, l.length * 5.8)));
+  const width = lines.reduce((w, l) => Math.max(w, Math.min(900, l.length * 5.8)), Math.max(1, x - GAP));
   const inner = holes.map((h) => h.markup.replace("<svg ", `<svg x="${h.x}" y="${h.y}" `)).join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>${inner}${rule != null ? `<line x1="${rule}" y1="0" x2="${rule}" y2="${height - 18 * lines.length}" stroke="#5a6472" stroke-dasharray="6 4"/>` : ""}${lines.map((l, i) => `<text x="4" y="${height - 5 - 18 * (lines.length - 1 - i)}" font-size="10" fill="#5a6472">${l.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text>`).join("")}</svg>`;
   return { svg, width, height, pxPerMeter: px, note: lines.join(" "), unhung, holes: holes.map(({ markup: _m, ...r }) => r), skipped };

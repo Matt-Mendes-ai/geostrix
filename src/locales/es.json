@@ -16704,10 +16704,10 @@
   "Damaged rows skipped: {n}.": "Filas dañadas omitidas: {n}.",
   "Resistivity only (no usable chargeability): {n}.": "Solo resistividad (sin cargabilidad utilizable): {n}.",
   "{n} m assayed": "{n} m ensayados",
-  "Not placed, codes unchanged: {n}.": "Sin ubicar, códigos sin cambios: {n}.",
-  "Runs past the end of the hole: {n}.": "Tramos que pasan el fondo del sondaje: {n}.",
-  "Over 500 pages: choose a smaller scale.": "Más de 500 páginas: elija una escala menor.",
-  "No collar elevation, not hung: {list}.": "Sin cota de boca, sin colgar: {list}.",
-  "no values above zero": "sin valores sobre cero",
-  "No geometric factor, left out: {n}.": "Sin factor geométrico, omitidas: {n}."
+  "Unchanged: {n}.": "Sin cambios: {n}.",
+  "Past end: {n}.": "Pasan el fondo: {n}.",
+  "Over 500 pages.": "Más de 500 páginas.",
+  "Unhung: {list}.": "Sin colgar: {list}.",
+  "all zero": "todo cero",
+  "No geometric factor: {n}.": "Sin factor geométrico: {n}."
 }

@@ -5,6 +5,7 @@
 // than the gap. The sheets are numbered from the top (the upper side of the normal) and written as base + n, like Auto-number, so the Vein
 // tool can take them one by one. Parallel sheets only: a swarm that splits, or sheets that cross, need connecting by hand.
 import { fitPlane, normalToDipDipDir } from "./vein.js";
+import { median } from "./arrayStats.js"; // #1114
 
 const RAD = Math.PI / 180;
 // a plane's upward unit normal from its dip and dip direction (east x, north y, up z)
@@ -107,7 +108,7 @@ export function sheetAssign(sheets, base, rowKey, assign = {}) {
   return out;
 }
 
-const median = (v) => { const s = [...v].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
 
 // TASKS.csv #5088 — every code of `bases` matched into sheets. Only a matched run's rows get a new code: a code that cannot be matched, and a
 // run that cannot be placed, keep what they had. -> { assign, matched: Set of row keys, preview, results: [{ code, kind, ... }] }

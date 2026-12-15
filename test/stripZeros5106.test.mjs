@@ -8,7 +8,7 @@ const zero = { values: { U: 0 } }, bdl = { values: { U: 0.5 }, qualifiers: { U: 
 
 test("#5106 zeros, censored and mixed", () => {
   assert.doesNotMatch(svg(zero), /below detection/);
-  assert.match(svg(zero), /above zero/);
+  assert.match(svg(zero), /all zero/);
   assert.match(svg(bdl), /all below/);
   assert.doesNotMatch(svg(zero, bdl), /all below/);
 });
