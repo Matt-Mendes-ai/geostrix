@@ -33,5 +33,5 @@ test("the layer's valid range still leaves readings out", () => {
 });
 
 test("Grade statistics marks a numeric layer's readings as signed", () => {
-  assert.match(readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8"), /const logAssays = useMemo\(\(\) => \(logSrc \? signedReadings\(sourceAssays\(logSrc/);
+  assert.match(readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8"), /const logAssays = useMemo\(\(\) => \(logData \? signedReadings\(logData\.assays\.map/);
 });

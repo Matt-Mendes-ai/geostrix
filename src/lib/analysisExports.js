@@ -12,6 +12,7 @@ const verdict = (v, t, method) => (t == null ? "" : (isLowRule(method) ? v <= t 
 import { collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3623
 import { csvNumber } from "./cutoffTable.js"; // TASKS.csv #4928
 import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5148
+import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
 
 // QAQC — a standard's series, the blanks, the duplicate pairs
 export function qaqcStandardRows(points, standardId, symbol) {
@@ -36,6 +37,32 @@ export function gradeStatsRows(groups, { unit, label = (k) => k, weighted }) {
     [`min_${u}`]: csvNumber(g.stats.min), [`max_${u}`]: csvNumber(g.stats.max), [`q1_${u}`]: csvNumber(g.stats.q1), [`q3_${u}`]: csvNumber(g.stats.q3),
     basis: weighted ? "length-weighted (assay interval length)" : "unweighted arithmetic",
   }));
+}
+
+// TASKS.csv #5155 (Codex audit 40, GS-492) — the source lines of Grade statistics' CSV stamp. A numeric layer (density, a log) is stamped as
+// itself, its field, unit, valid range and despike; the assay QA/QC count and the lab reading rules belong to the assay path only (a density
+// analysis had been stamped 'drillhole assays' with both). log: { layer, field, validRange, outOfRange, despikeM, pointRows, pointSupport } or
+// null; element: the element and its unit as the dialog labels it. -> { element: [the line before the basis], samples: [the lines after it] }
+export function gradeStatsSourceLines({ source, element, domains, log = null, includeQAQC = false, qaqcExcluded = 0 }) {
+  if (log) {
+    const end = (v) => (Number.isFinite(v) ? String(v) : "…");
+    const range = log.validRange ? `valid range ${end(log.validRange[0])} to ${end(log.validRange[1])}${log.outOfRange ? `, ${log.outOfRange} readings outside it left out` : ""}` : "no valid range set";
+    return {
+      element: [`Element: ${element} | source: numeric layer '${log.layer}', field ${log.field} | domains: ${domains}`],
+      samples: [
+        `Readings: ${range}; ${log.despikeM > 0 ? `despiked over ${log.despikeM} m` : "not despiked"}${log.pointRows ? `; ${log.pointRows} depth-only readings given ${log.pointSupport} m of core each` : ""}`,
+        "Samples: the layer's readings as intervals, overlapping or repeated intervals counted once; negative readings kept as values",
+      ],
+    };
+  }
+  return {
+    element: [`Element: ${element} | source: ${source === "surface" ? "surface samples (one sample = weight 1)" : "drillhole assays"} | domains: ${domains}`],
+    samples: source === "surface" ? [] : [
+      `QAQC inserts: ${includeQAQC ? "INCLUDED" : `excluded (${qaqcExcluded} rows)`}`,
+      "Samples: resolved assay segments as compositing uses them (overlapping or repeated intervals counted once, exact duplicates dropped, negative lab codes not assayed)",
+      ASSAY_READING_RULES,
+    ],
+  };
 }
 
 // Surface-sample thresholds: every sample with a positive value, its population, robust z, threshold and verdict.
