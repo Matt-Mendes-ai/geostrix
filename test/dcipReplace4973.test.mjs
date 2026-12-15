@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { savedLineToFile, parseDcipRows } from "../src/lib/dcip.js";
-import { mergeSavedLine } from "../src/lib/dcipBind.js";
+import { mergeSavedLine, sameReadings } from "../src/lib/dcipBind.js";
 
 const old = { id: "a", name: "L1", readings: [[0, 10, 20, 30], [10, 20, 30, 40]], rho: [10, 11], ip: [1, 2], ipKind: "chargeability", err: [50, 50], poleSide: "low",
   line: { x0: "1" }, section: { result: { predicted: [10, 11] } } };
@@ -32,4 +32,11 @@ test("#4973 a reloaded line saved again reads as the same data", () => {
 });
 test("#4973 the store saves lines through mergeSavedLine", () => {
   assert.match(readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8"), /mergeSavedLine\(p\[i\], entry\)/);
+});
+test("#4973 the panel drops the result on screen when the file read holds other readings", () => {
+  const obs = { readings: old.readings, rho: old.rho, ip: old.ip };
+  assert.equal(sameReadings(obs, full({})), true);
+  assert.equal(sameReadings(obs, full({ rho: [100, 110] })), false);
+  assert.equal(sameReadings({ ...obs, ip: null }, full({ ip: [null, null] })), true);
+  assert.match(readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8"), /l\?\.name === keptName && !l\.imported && !sameReadings\(l\.obs, p\) \? null : l/);
 });

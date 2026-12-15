@@ -153,10 +153,10 @@ export default function Dcip3dArrayPanel({ numInput }) {
           <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} />{tr("Leave out the readings the contractor flagged as deleted")}</label>
           <div style={{ ...small, marginTop: 2 }}>
             {tr("{n} readings go in.", { n: sel.idx.length.toLocaleString() })}{" "}
-            {parsed.damaged > 0 && tr("{n} damaged rows skipped.", { n: parsed.damaged.toLocaleString() })}{" "}
+            {parsed.damaged > 0 && tr("Damaged rows skipped: {n}.", { n: parsed.damaged.toLocaleString() })}{" "}
             {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
             {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
-            {o.useIp && hasIp && ipLeft > 0 && tr("{n} are resistivity only: no usable chargeability.", { n: ipLeft.toLocaleString() })}
+            {o.useIp && hasIp && ipLeft > 0 && tr("Resistivity only (no usable chargeability): {n}.", { n: ipLeft.toLocaleString() })}
           </div>
           <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>
             <select value={o.step} onChange={(e) => set("step", Number(e.target.value))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Current positions")}>

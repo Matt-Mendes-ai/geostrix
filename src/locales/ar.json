@@ -16689,9 +16689,9 @@
   "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر.",
   "{m}: {n} gate widths needed.": "{m}: يلزم {n} من عروض النوافذ.",
   "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
-  "{n} damaged rows skipped.": "تُخطي {n} من الصفوف التالفة.",
   "C2 and P2 need all three columns, or none": "يحتاج C2 وP2 إلى الأعمدة الثلاثة أو لا شيء",
-  "{n} are resistivity only: no usable chargeability.": "{n} للمقاومة فقط: لا شحنية صالحة.",
   "No usable chargeability window in the file: keep ms.": "لا توجد نافذة شحنية صالحة في الملف: أبقِ ms.",
-  "One model is constant: nothing to correlate.": "أحد النموذجين ثابت: لا شيء لربطه."
+  "One model is constant: nothing to correlate.": "أحد النموذجين ثابت: لا شيء لربطه.",
+  "Damaged rows skipped: {n}.": "صفوف تالفة تم تخطيها: {n}.",
+  "Resistivity only (no usable chargeability): {n}.": "مقاومة فقط (لا شحنية صالحة): {n}."
 }

@@ -16689,9 +16689,9 @@
   "Unit {u}: read as metres.": "Unité {u} : lue en mètres.",
   "{m}: {n} gate widths needed.": "{m} : {n} largeurs de fenêtre requises.",
   "Repeated names numbered: {v}.": "Noms répétés numérotés : {v}.",
-  "{n} damaged rows skipped.": "{n} lignes abîmées ignorées.",
   "C2 and P2 need all three columns, or none": "C2 et P2 demandent les trois colonnes, ou aucune",
-  "{n} are resistivity only: no usable chargeability.": "{n} en résistivité seule : pas de chargeabilité utilisable.",
   "No usable chargeability window in the file: keep ms.": "Pas de fenêtre de chargeabilité utilisable dans le fichier : gardez ms.",
-  "One model is constant: nothing to correlate.": "Un modèle est constant : rien à corréler."
+  "One model is constant: nothing to correlate.": "Un modèle est constant : rien à corréler.",
+  "Damaged rows skipped: {n}.": "Lignes abîmées ignorées : {n}.",
+  "Resistivity only (no usable chargeability): {n}.": "Résistivité seule (pas de chargeabilité utilisable) : {n}."
 }

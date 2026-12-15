@@ -9,11 +9,15 @@ export function attachTo(lines, id, same, section) {
   return lines.map((l) => (l.id === id && same(l) ? { ...l, section } : l));
 }
 
+const data = (v) => (Array.isArray(v) && v.length && v.every((x) => x == null) ? null : v ?? null); // #4980 — all empty = none
+const sameData = (a, c, k) => JSON.stringify(data(a[k])) === JSON.stringify(data(c[k]));
+// #4973 — are these the readings a shown result was made from? (obs holds no errors)
+export const sameReadings = (a, c) => ["readings", "rho", "ip"].every((k) => sameData(a, c, k));
+
 // #4973 — saving over a line. A save with apparent resistivities is a whole dataset: when the data differ, the old errors, pole side
 // and inverted section (with its predicted values) belong to readings that are gone. Partial updates (placement, pole flip) keep them.
 export function mergeSavedLine(old, entry) {
-  const data = (v) => (Array.isArray(v) && v.length && v.every((x) => x == null) ? null : v ?? null); // #4980 — all empty = none
-  const differs = (k) => JSON.stringify(data(old[k])) !== JSON.stringify(data(entry[k]));
+  const differs = (k) => !sameData(old, entry, k);
   let base = old;
   if (Array.isArray(entry.rho) && ["readings", "rho", "ip", "err"].some(differs)) {
     base = { ...old };
