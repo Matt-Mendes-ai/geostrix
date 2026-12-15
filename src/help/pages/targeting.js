@@ -281,10 +281,10 @@ export default [
       { name: "Export the program (CSV)", what: "Writes the table with each hole's collar, direction, cost, prediction and reason, under a provenance header.", more: "The header says the rule, the grade model and the intercept rules, and that it is not a Mineral Resource estimate." },
     ],
     warnings: [
-      { says: "No hole crosses \"Au shell\" for 4 m: tick or add a nearer pad, or allow longer holes.", do: "Tick or add a pad nearer the target, or raise Max. length." },
-      { says: "Calibration: 3 of 6 drilled holes inside their range. Too few: the model is overconfident (check the variogram range and the domain).", do: "Check the variogram range and the domain, then predict again.", more: "Ranges that are too narrow come from a variogram range that is too long, or from mixing two populations in one domain." },
+      { says: "No hole crosses \"Au shell\" for 4 m: add a nearer pad or allow longer holes.", do: "Tick or add a pad nearer the target, or raise Max. length." },
+      { says: "Calibration: 3 of 6 drilled holes inside their range. Too few: the model is overconfident (check the variogram range).", do: "Check the variogram range and the domain, then predict again.", more: "Ranges that are too narrow come from a variogram range that is too long, or from mixing two populations in one domain." },
       { says: "No drilling rate: compared per metre.", do: "Type your contractor's rate in Planned hole checks to plan to a budget." },
-      { says: "3240 candidates, over 2000: tick fewer pads or a coarser step.", do: "Untick pads far from the target, or raise the azimuth step.", more: "Nothing is scored until the candidates fit: a sample of them would leave whole pads out unseen." },
+      { says: "More than 2000 candidates: tick fewer pads or a coarser step.", do: "Untick pads far from the target, or raise the azimuth step.", more: "Nothing is scored until the candidates fit: a sample of them would leave whole pads out unseen." },
     ],
     howto: { folded: true,
       sample: "WA lode gold",

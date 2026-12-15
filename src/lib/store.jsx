@@ -44,6 +44,7 @@ import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
+import { applyHolePatches } from "./drillPlanner/plannedPatches.js"; // TASKS.csv #5170
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -754,6 +755,7 @@ export function StoreProvider({ children }) {
     return id;
   }, []);
   const updatePlannedHole = useCallback((id, patch) => setPlannedHoles((p) => p.map((h) => (h.id === id ? { ...h, ...patch } : h))), []);
+  const updatePlannedHoles = useCallback((patches) => setPlannedHoles((p) => applyHolePatches(p, patches)), []); // #5170: many holes, one update, one pass
   const removePlannedHole = useCallback((id) => setPlannedHoles((p) => p.filter((h) => h.id !== id)), []);
 
   // User question after the coarsening budget (voxel.js's MAX_CELLS) was lowered for this sandbox's
@@ -2221,7 +2223,7 @@ export function StoreProvider({ children }) {
     geophysPtsMin, setGeophysPtsMin, geophysPtsMax, setGeophysPtsMax,
     voxelModels, addVoxelModel, updateVoxelModel, removeVoxelModel,
     voxelCellBudget, setVoxelCellBudget,
-    plannedHoles, addPlannedHole, updatePlannedHole, removePlannedHole,
+    plannedHoles, addPlannedHole, updatePlannedHole, updatePlannedHoles, removePlannedHole,
     generatedSurfaces, setGeneratedSurfaces, surfaceIds, setSurfaceIds /* #3494 */, modelDomains, setModelDomains, // TASKS.csv #52
     layerGroups, addLayerGroup, renameLayerGroup, deleteLayerGroup, toggleLayerGroupCollapsed, setLayerGroupFor,
     layoutElements, setLayoutElements, setLayoutElementsQuietly /* #3960 */,

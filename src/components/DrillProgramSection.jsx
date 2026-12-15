@@ -20,7 +20,8 @@ import { buildMeshQuery, intervalsInsideMesh, isMeshClosed } from "../lib/meshQu
 import { padsFromCollars, candidateHoles, insideRuns, PROGRAM_DEFAULTS } from "../lib/drillPlanner/program.js";
 import { resolveTarget, resolveRunPads, parseDips, scenarioOf, scenarioChanges } from "../lib/drillPlanner/programInputs.js"; // TASKS.csv #5119-#5123, #5136
 import { askConfirm } from "../lib/confirmDialog.js";
-import { runPlanner, runProgram } from "../lib/drillPlanner/drillPlannerClient.js";
+import { runPlanner, runProgram, tooLongText } from "../lib/drillPlanner/drillPlannerClient.js";
+import { maxReachBins } from "../lib/drillPlanner/holePrediction.js";
 import { whatChanged, dataStamp } from "../lib/drillPlanner/adaptive.js"; // TASKS.csv #3962 (P3)
 import { add_program_holes } from "../lib/drillPlanner/mcpPlanner.js"; // TASKS.csv #3962 (P5) — an AI app's suggested program, added here
 import { assayStamp } from "../lib/assayStamp.js";
@@ -83,7 +84,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     else {
       const j = judgedCollarZ(terrain ? ground : null, terrain ? null : ground, siteSpacing, padE, padN);
       if (j?.far) { setError(tr("No Elev: the nearest collar is {d} away, over {lim}. Type it.", { d: distanceText(j.f.nearestM), lim: distanceText(j.f.farLimM) })); return; }
-      if (!j || !Number.isFinite(j.z)) { setError(tr("No elevation there: load a terrain, or move the pad nearer.")); return; }
+      if (!j || !Number.isFinite(j.z)) { setError(tr("No elevation there: load a terrain or move the pad.")); return; }
       z = j.z; zSource = j.source;
     }
     setNewPads((l) => [...l, { id: `new:${l.length + 1}`, n: l.length + 1, x: padE, y: padN, z, zSource, holes: [], isNew: true }]);
@@ -98,7 +99,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   });
   // TASKS.csv #4269 — when nothing fits, the line says why and what to change (it was in the folded More: 'From 72 candidates (72 twins …)')
   const noFitText = (r) => {
-    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling. Raise Max. length.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
+    return tr("No hole fits: {t} of {n} are twins, {b} beyond the drilling.", { t: r.counts?.twins || 0, n: r.candidates, b: r.counts?.beyond || 0 });
   };
   const suggest = () => {
     if (dipsBad) { setError(badDipsText()); return; }
@@ -137,9 +138,11 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const insideOf = q ? (trace) => insideRuns(intervalsInsideMesh(q, trace).intervals) : null;
       const azimuths = []; for (let a = 0; a < 360 - 1e-9; a += inp.azStep) azimuths.push(Math.round(a * 10) / 10);
       const runPads = padsNow || resolveRunPads(inp.pads, inp.newPads, drilledPads, inp.newPads || []).pads; // #5120: the pads ticked now, or a saved program's pads one to one by kind
-      const { candidates, outside, capped, total } = candidateHoles(runPads, { azimuths, dips: inp.dips, maxLength: inp.maxLength, minLength: rules.minLength, insideOf });
-      if (capped) { setError(tr("{t} candidates, over {n}: tick fewer pads or a coarser step.", { t: total, n: PROGRAM_DEFAULTS.maxCandidates })); return; } // asked, never sampled (design.md 1.3)
-      if (!candidates.length) { setError(target ? tr("No hole crosses \"{name}\" for {m} m: tick or add a nearer pad, or allow longer holes.", { name: target.name, m: fmt(rules.minLength) }) : tr("Tick at least one pad.")); return; }
+      const { candidates, outside, capped } = candidateHoles(runPads, { azimuths, dips: inp.dips, maxLength: inp.maxLength, minLength: rules.minLength, insideOf });
+      if (capped) { setError(tr("More than {n} candidates: tick fewer pads or a coarser step.", { n: PROGRAM_DEFAULTS.maxCandidates })); return; } // asked, never sampled (design.md 1.3)
+      const longest = candidates.reduce((t, c) => Math.max(t, c.length), 0), cap = maxReachBins(4); // #5162: a hole too long to forecast is said before anything runs
+      if (longest / sc.step > cap) { setError(tooLongText({ m: Math.floor(longest / sc.step), max: cap, s: Math.ceil(longest / cap * 10) / 10 })); return; }
+      if (!candidates.length) { setError(target ? tr("No hole crosses \"{name}\" for {m} m: add a nearer pad or allow longer holes.", { name: target.name, m: fmt(rules.minLength) }) : tr("Tick at least one pad.")); return; }
       const drilledPts = { x: Float64Array.from(points, (p) => p.x), y: Float64Array.from(points, (p) => p.y), z: Float64Array.from(points, (p) => p.z), ids: points.map((p) => String(p.hole_id)) };
       const searchRadius = sc.source.searchRadiusM || model.vg.range;
       const r = await runProgram({ kind: "program", model, candidates, rules, opts: { rule: inp.rule, kappa: inp.kappa, step: sc.step, searchRadius, minSpacing: inp.minSpacing, rates, type: inp.type, pads: Object.fromEntries(runPads.map((p) => [p.id, { isNew: !!p.isNew }])), drilled: drilledPts, limits: inp.limits } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 * f) });
@@ -149,7 +152,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const preds = holes.length ? await runPlanner({ kind: "predict", model, holes, rules, opts: { step: sc.step, searchRadius } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 + 0.2 * f) }) : {};
       const changed = rerunOf ? whatChanged(rerunOf.left, r.chosen) : null;
       const toes = Object.fromEntries(r.chosen.map((h) => { const t = byId.get(h.id).trace; return [h.id, t[t.length - 1]]; })); // #5124: where a changed design now ends
-      setResult({ ...r, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, total, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
+      setResult({ ...r, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
       if (rerunOf) { // the re-run is the program's next version, said with what it changed
         const v = { n: rerunOf.prog.versions.length + 1, date: new Date().toISOString(), stamp: stampNow, scenario: { ...scenarioOf(sc.source, sc.unit, sc.step, rules, method), ...(sc.changes?.length ? { changed: sc.changes } : {}) }, holes: r.chosen.map((h) => ({ order: h.order, x: h.x, y: h.y, azimuth: h.azimuth, dip: h.dip, length: h.length, score: h.score })), changes: { keep: changed.keep.length, drop: changed.drop.length, add: changed.add.length } };
         setDrillPrograms((ps) => ps.map((p) => (p.id === rerunOf.prog.id ? { ...p, versions: [...p.versions, v] } : p)));
@@ -315,13 +318,13 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           </div>
           <MoreFold style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
             {result.chosen.length > 0 && tr("Expected grade × metres, summed: {gt}; expected holes with an intercept: {hits}.", { gt: fmt(rows.reduce((t, r) => t + (r.pred?.gtMean || 0), 0)), hits: fmt(rows.reduce((t, r) => t + (r.pred?.pHit || 0), 0)) })}
-            {" "}{tr("From {c} candidates ({t} twins of drilled or chosen holes, {b} beyond the drilling).", { c: result.candidates, t: result.counts.twins, b: result.counts.beyond })}
+            {" "}{tr("From {c} candidates ({t} twins, {b} beyond the drilling).", { c: result.candidates, t: result.counts.twins, b: result.counts.beyond })}
             {result.outside > 0 && " " + tr("{n} never crossed the target.", { n: result.outside })}
           </MoreFold>
           <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {rows.map(({ h, i, pred }) => (
               <React.Fragment key={h.id}>
-                {i === above && i < rows.length && <li data-program-line="" style={{ borderTop: "2px dashed var(--color-warn-border)", margin: "4px 0", paddingTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Below the line: worth under a quarter of the first.")}</li>}
+                {i === above && i < rows.length && <li data-program-line="" style={{ borderTop: "2px dashed var(--color-warn-border)", margin: "4px 0", paddingTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Below the line: under a quarter of the first.")}</li>}
                 <li data-program-hole="" style={{ marginBottom: 6, padding: "5px 7px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", fontSize: "var(--font-size-xs)", color: "var(--color-text)", lineHeight: 1.4, opacity: i < above ? 1 : 0.65 }}>
                   <div style={{ fontWeight: 600 }}>{result.money ? tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m, {cost} (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cost: money(h.cost), cum: money(h.cumCost) }) : tr("#{n} from {pad}: az {a}° / dip {d}° / {L} m (total {cum})", { n: h.order, pad: result.padNames[h.pad] || h.pad, a: h.azimuth, d: h.dip, L: h.length, cum: money(h.cumCost) })}</div>
                   {pred && !pred.beyond ? <div>{tr("A {p} % chance of an intercept; grade × metres, low / middle / high: {a} / {b} / {c}", { p: Math.round(pred.pHit * 100), a: fmt(pred.gt[0]), b: fmt(pred.gt[1]), c: fmt(pred.gt[2]) })}</div> : <div>{tr("Beyond the drilling: no prediction.")}</div>}
