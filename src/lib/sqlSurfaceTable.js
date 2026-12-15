@@ -7,7 +7,13 @@ export function surfaceSampleColumns(surfaceElements) {
   const fixed = new Set(SURFACE_FIXED), seen = new Set();
   return (surfaceElements || []).map((e) => e.symbol).filter((s) => { const k = String(s).toLowerCase(); if (!s || fixed.has(k) || seen.has(k)) return false; seen.add(k); return true; });
 }
-const num = (v) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : null);
+// TASKS.csv #5196 (Codex audit 43, GS-531) — spaces or a tab read as 0 (Number(" ") is 0): a numeric string is trimmed and a blank one is NULL; 0 stays 0
+const num = (v) => {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string" || !v.trim()) return null;
+  const n = Number(v.trim());
+  return Number.isFinite(n) ? n : null;
+};
 const quote = (s) => `"${String(s).replace(/"/g, '""')}"`;
 // TASKS.csv #5187 (Codex audit 43, GS-522) — the table both builders make (this file's, for its tests and callers, and the workspace's chunked one in
 // sqlTables.js): beside each element with a '<' / '>' result anywhere (a qualifier or the bdl list) its <element>_q, read by the drill assays' resolver,
