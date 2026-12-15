@@ -17,9 +17,10 @@ export function gradeRunScope(collars, assays, prep) {
 
 // TASKS.csv #5071 (GS-417) — one element's samples as the run reads them without composites (geochem.js rawSampleIntervals): rows of no length or
 // reversed left out, overlapping rows resolved into one segment at their mean (coincident 1 and 5,000 were two samples to the guide, one of about
-// 2,500 to the run), values in the element's stored unit, the pane's high-grade cap applied. -> [{ hole_id, from, to, value }]
+// 2,500 to the run), values in the element's stored unit, the pane's high-grade cap applied. -> [{ hole_id, from, to, value, lt? }]
+// TASKS.csv #5072 (GS-418) — lt: every result over the segment was '<' (a low grade of unknown value; autoGradeShell never splits on it)
 export function gradeRunIntervals(assays, sym, assayElements, prep) {
   const units = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
   const cap = Number.isFinite(Number(prep?.capValue)) && Number(prep.capValue) > 0 ? Number(prep.capValue) : null;
-  return rawSampleIntervals(assays, sym, units[sym] || "ppm", units, { capValue: cap }).intervals.map((iv) => ({ hole_id: iv.hole_id, from: iv.from, to: iv.to, value: iv.avgGrade }));
+  return rawSampleIntervals(assays, sym, units[sym] || "ppm", units, { capValue: cap }).intervals.map((iv) => ({ hole_id: iv.hole_id, from: iv.from, to: iv.to, value: iv.avgGrade, ...(iv.lt ? { lt: true } : {}) }));
 }

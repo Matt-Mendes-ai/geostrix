@@ -330,7 +330,7 @@ function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collar
     // past the toe was clamped onto the trace, or set below the collar, and moved the cut-off and search)
     if (placed && (!t || mid > t[t.length - 1].md + 0.01 || mid < t[0].md - 0.01)) continue;
     const p = t ? pointOnTrace(t, mid) : null;
-    out.push({ hole_id: a.hole_id, from: Number(a.from), to: Number(a.to), value: v, ...(p || { x: Number(c.x), y: Number(c.y), z: Number(c.z) - (Number.isFinite(mid) ? mid : 0) }) });
+    out.push({ hole_id: a.hole_id, from: Number(a.from), to: Number(a.to), value: v, ...(a.lt ? { lt: true } : {}) /* #5072 */, ...(p || { x: Number(c.x), y: Number(c.y), z: Number(c.z) - (Number.isFinite(mid) ? mid : 0) }) });
   }
   return out;
 }

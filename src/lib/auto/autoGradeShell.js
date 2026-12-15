@@ -111,15 +111,18 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   // TASKS.csv #4230 (Kendal review) — results below detection stored at the half-limit (or the limit) sit on one repeated minimum; with many of
   // the results there, the split fell between that spike and everything else, just above the floor. The split is read from the results above the file's
   // censoring floor (qaqc.js censoringFloor, the Geochem tools' rule); the floor samples still count as low grades below it.
-  const found = censoringFloor(pts.map((s) => s.value)), over = found ? pts.filter((s) => s.value > found.floor * (1 + 1e-9)) : pts;
-  const floor = found && over.length ? found : null, measured = floor ? over : pts; // every grade one value: no floor, 'all the same' below
+  // TASKS.csv #5072 (audit 37) — a result reported '<' (lt) is a low grade of unknown value: it counts in the sampled length, below any cut-off, but
+  // never places the split (forty '<' results at varying limits gave a cut-off of 1.2; a repeated minimum cannot see limits that vary)
+  const uncensored = pts.filter((s) => !s.lt);
+  const found = censoringFloor(uncensored.map((s) => s.value)), over = found ? uncensored.filter((s) => s.value > found.floor * (1 + 1e-9)) : uncensored;
+  const floor = found && over.length ? found : null, measured = floor ? over : uncensored; // every grade one value: no floor, 'all the same' below
   if (measured.length < 20) return autoResult(null, [], notes, [say("Only {n} samples above the detection floor: too few to see where the grades split.", { n: measured.length })]);
   const split = bestSplit(measured.map((s) => Math.log10(s.value)), measured.map(len));
   if (!split) return autoResult(null, [], notes, [say("All the grades are the same: there is nothing to separate into a shell.")]);
   const cutoff = twoFigures(10 ** split.cut);
   let wAll = 0, wAbove = 0;
   const above = new Set();
-  for (const s of pts) { const k = len(s); wAll += k; if (s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } }
+  for (const s of pts) { const k = len(s); wAll += k; if (!s.lt && s.value >= cutoff) { wAbove += k; above.add(s.hole_id); } } // !lt: #5072
   const shareAbove = wAbove / wAll, holesAbove = above.size;
   if (holesAbove < 2) problems.push(say("Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.", { c: `${fmtNum(cutoff)} ${unit}`.trim() }));
   if (problems.length) return autoResult(null, [], notes, problems);

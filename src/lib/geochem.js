@@ -803,7 +803,7 @@ export function rawSampleIntervals(assays, symbol, unit, elementUnits, { capValu
     resolveAssaySegments(rows, symbol, unit, elementUnits, stats).forEach((s) => {
       if (s.value == null) return;
       const avgGrade = capValue != null && s.value > capValue ? capValue : s.value;
-      intervals.push({ hole_id, from: s.from, to: s.to, avgGrade, ...(s.conflict ? { conflict: true } : {}) });
+      intervals.push({ hole_id, from: s.from, to: s.to, avgGrade, ...(s.conflict ? { conflict: true } : {}), ...(s.lt ? { lt: true } : {}) }); // lt: #5072, every result '<'
     });
   });
   return { intervals, stats };
