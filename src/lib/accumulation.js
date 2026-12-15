@@ -114,17 +114,17 @@ export function planGrid(points, { cell, radius, pad = 0, power = 2, maxNodes = 
   let n = 0;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + i * c, y = y0 + j * c, bi = Math.floor((x - x0) / b), bj = Math.floor((y - y0) / b);
-    let sw = 0, sg = 0, st = 0, exact = null;
+    let sw = 0, sg = 0, st = 0, exactN = 0, exactG = 0, exactT = 0; // #5028 — holes at the node: their mean, not the last one read
     for (let a = -1; a <= 1; a++) for (let d = -1; d <= 1; d++) {
       const l = buckets.get(key(bi + a, bj + d)); if (!l) continue;
       for (const p of l) {
         const r = Math.hypot(p.x - x, p.y - y);
         if (r > radius) continue;
-        if (r < 1e-6) { exact = p; continue; }
+        if (r < 1e-6) { exactN++; exactG += p.gt; exactT += p.thicknessM || 0; continue; }
         const w = 1 / r ** power; sw += w; sg += w * p.gt; st += w * (p.thicknessM || 0);
       }
     }
-    if (exact) { gt[i + nx * j] = exact.gt; th[i + nx * j] = exact.thicknessM || 0; n++; }
+    if (exactN) { gt[i + nx * j] = exactG / exactN; th[i + nx * j] = exactT / exactN; n++; }
     else if (sw > 0) { gt[i + nx * j] = sg / sw; th[i + nx * j] = st / sw; n++; }
   }
   return { nx, ny, x0, y0, cell: c, cellAsked: cell, gt, thickness: th, estimated: n, radius };
