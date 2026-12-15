@@ -16690,5 +16690,7 @@
   "No layer depths: {n}.": "Sem profundidades de camada: {n}.",
   "Unit {u}: read as metres.": "Unidade {u}: lida como metros.",
   "{m}: {n} gate widths needed.": "{m}: são necessárias {n} larguras de janela.",
-  "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}."
+  "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}.",
+  "{n} damaged rows skipped.": "{n} linhas danificadas ignoradas.",
+  "C2 and P2 need all three columns, or none": "C2 e P2 precisam das três colunas, ou nenhuma"
 }

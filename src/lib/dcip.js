@@ -133,6 +133,9 @@ export function guessDcipColumns(headers) {
 
 const num = (v) => { if (v == null || String(v).trim() === "" || /^(\*|na|nan|null|inf)$/i.test(String(v).trim())) return null; const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) ? n : null; };
 
+// #4969 — a cell that is neither a number nor "no electrode" is damage, not a pole
+const unreadable = (v) => v != null && String(v).trim() !== "" && num(v) == null && !/^(\*|na|nan|null|-?inf(inity)?)$/i.test(String(v).trim());
+
 // rows: objects keyed by header. Returns { readings: [[a, b|null, m, n|null]], rho, ip|null, skipped, spacing, span, array }.
 // TASKS.csv #2704 — ip holds null where a reading has a resistivity but no chargeability ('*'); ipRequest() turns that into the
 // sidecar's chargeability + ipUse
@@ -147,6 +150,7 @@ export function parseDcipRows(rows, mapping) {
   const useIp = !!mapping.ip, useErr = !!mapping.err; // err: #683 — null where a reading has none
   for (const r of rows) {
     let a = num(r[mapping.a]), b = mapping.b ? num(r[mapping.b]) : null, m = num(r[mapping.m]), n = mapping.n ? num(r[mapping.n]) : null;
+    if ([mapping.a, mapping.b, mapping.m, mapping.n].some((k) => k && unreadable(r[k]))) { skipped++; continue; }
     // #600 — a pole written in the FIRST column ('*' in T1X, the electrode in T2X) is the same pole array
     if (a == null && b != null) { a = b; b = null; }
     if (m == null && n != null) { m = n; n = null; }

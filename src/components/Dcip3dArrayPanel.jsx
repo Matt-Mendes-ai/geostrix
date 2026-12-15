@@ -151,6 +151,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
           <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.honour} onChange={(e) => set("honour", e.target.checked)} />{tr("Leave out the readings the contractor flagged as deleted")}</label>
           <div style={{ ...small, marginTop: 2 }}>
             {tr("{n} readings go in.", { n: sel.idx.length.toLocaleString() })}{" "}
+            {parsed.damaged > 0 && tr("{n} damaged rows skipped.", { n: parsed.damaged.toLocaleString() })}{" "}
             {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
             {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
             {o.useIp && hasIp && ipDeleted > 0 && o.honour && tr("{n} more are used for resistivity only: their chargeability was flagged deleted.", { n: ipDeleted.toLocaleString() })}

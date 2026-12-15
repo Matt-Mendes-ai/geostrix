@@ -16690,5 +16690,7 @@
   "No layer depths: {n}.": "دون أعماق طبقات: {n}.",
   "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر.",
   "{m}: {n} gate widths needed.": "{m}: يلزم {n} من عروض النوافذ.",
-  "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}."
+  "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
+  "{n} damaged rows skipped.": "تُخطي {n} من الصفوف التالفة.",
+  "C2 and P2 need all three columns, or none": "يحتاج C2 وP2 إلى الأعمدة الثلاثة أو لا شيء"
 }

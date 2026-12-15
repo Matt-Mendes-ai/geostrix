@@ -37,6 +37,8 @@ export function parseElectrodeArrayText(text) {
   const [cx, cy] = utm ? ["_E", "_N"] : ["_X", "_Y"];
   const pos = Object.fromEntries(ELECTRODES.map((e) => [e, [col(e + cx), col(e + cy), col(e + "_Z")]]));
   if (pos.C1.some((i) => i < 0) || pos.P1.some((i) => i < 0)) return { ok: false, reason: "C1 and P1 need easting, northing and elevation (_E, _N, _Z) columns" };
+  // #4969 — an electrode with only some of its three columns is a damaged header, not a pole array
+  if ([pos.C2, pos.P2].some((q) => q.some((i) => i < 0) && q.some((i) => i >= 0))) return { ok: false, reason: "C2 and P2 need all three columns, or none" };
   const iRa = [col("Ra"), col("Rho"), col("App_Res"), col("Rhoa")].find((i) => i >= 0) ?? -1;
   if (iRa < 0) return { ok: false, reason: "no apparent resistivity column (Ra)" };
   const iP = col("P"), iMx = col("Mx"), iRaErr = col("Ra_error"), iMxErr = [col("Mx_error_adjusted"), col("Mx_adjusted_error"), col("Mx_error")].find((i) => i >= 0) ?? -1;
@@ -50,14 +52,20 @@ export function parseElectrodeArrayText(text) {
   const crsText = meta.Units || meta["Datum/Projection"] || null;
 
   const readings = [], rho = [], g = [], mx = [], rhoErr = [], mxErr = [], rhoDel = [], mxDel = [];
-  let gFromFile = 0;
+  let gFromFile = 0, damaged = 0;
+  // #4969 — all three cells a number = an electrode; all three blank or "*" = none; anything else is damage
+  const none = (s) => /^(|\*|na|nan|null|-?inf(inity)?)$/i.test(String(s ?? "").trim());
+  const electrode = (r, ix) => {
+    if (ix.some((i) => i < 0) || ix.every((i) => none(r[i]))) return null;
+    const v = ix.map((i) => NUM(r[i]));
+    return v.every(Number.isFinite) ? v : undefined;
+  };
   for (const l of lines.slice(hi + 1)) {
     if (!l.trim()) continue;
     const r = split(l);
-    if (r.length < H.length - 2) continue;
-    const p = (e) => { const [ix, iy, iz] = pos[e]; if (ix < 0 || iy < 0) return null; const v = [NUM(r[ix]), NUM(r[iy]), iz >= 0 ? NUM(r[iz]) : NaN]; return v.every(Number.isFinite) ? v : null; };
-    const A = p("C1"), B = p("C2"), M = p("P1"), Nn = p("P2");
-    if (!A || !M) continue;
+    if (r.length < H.length - 2) { damaged++; continue; }
+    const [A, B, M, Nn] = ELECTRODES.map((e) => electrode(r, pos[e]));
+    if (!A || !M || B === undefined || Nn === undefined) { damaged++; continue; }
     const ra = NUM(r[iRa]);
     readings.push([...A, ...(B || [null, null, null]), ...M, ...(Nn || [null, null, null])]);
     rho.push(ra);
@@ -86,7 +94,7 @@ export function parseElectrodeArrayText(text) {
   }
   const has = (arr) => arr.some((v) => Number.isFinite(v));
   return {
-    ok: true, n: readings.length, readings, rho, g, gFromFile,
+    ok: true, n: readings.length, damaged, readings, rho, g, gFromFile,
     mx: has(mx) ? mx : null, rhoErr: has(rhoErr) ? rhoErr : null, mxErr: has(mxErr) ? mxErr : null,
     rhoDeleted: iRaDel >= 0 ? rhoDel : null, mxDeleted: iMxDel >= 0 ? mxDel : null,
     coords: utm ? "utm" : "local", crsText, mxWindowMs, electrodes: all.size, receiverBox: box, dipoleM: Math.round(dipole),
