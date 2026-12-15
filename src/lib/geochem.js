@@ -1348,7 +1348,10 @@ export function withMetalEquivalent(assays, metals, elementUnits) {
     }
     const eq = metalEquivalent(grades, metals);
     const q = eq == null ? undefined : gt ? ">" : allLt ? "<" : undefined;
-    return { ...r, values: { ...r.values, [symbol]: eq }, qualifiers: q ? { ...(r.qualifiers || {}), [symbol]: q } : r.qualifiers };
+    // TASKS.csv #5146 — the recalculation owns the equivalent's symbol: a '<' or '>' already on it (a CuEq imported with the assays) is dropped, only the flag derived from the metals is set
+    const { [symbol]: _old, ...others } = r.qualifiers || {};
+    const qualifiers = q ? { ...others, [symbol]: q } : Object.keys(others).length ? others : undefined;
+    return { ...r, values: { ...r.values, [symbol]: eq }, qualifiers };
   });
   return { rows, symbol, units: { ...elementUnits, [symbol]: base.unit } };
 }
