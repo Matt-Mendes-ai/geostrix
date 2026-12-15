@@ -861,19 +861,25 @@ export async function parseGridFileOffThread(file, kind, { makeWorker = null } =
   try {
     w = makeWorker ? makeWorker() : new Worker(new URL("./rasterImport.worker.js", import.meta.url), { type: "module" });
   } catch { return inline(); }
-  let buf, header = null;
-  try { if (kind === "ers") { const p = await ersParts(file); header = p.header; buf = await p.data.arrayBuffer(); } else buf = await file.arrayBuffer(); } catch { w.terminate(); return inline(); } // an ER Mapper header with no data file: the inline read says so
+  // TASKS.csv #5159 — the worker's failure is heard from the start (it used to be listened for only after the file was read, so an early failure
+  // was never heard and the import waited for ever); whichever of failure, reply or a failed read comes first settles it, once
   return new Promise((resolve) => {
     const id = ++gridImportSeq;
+    let done = false;
+    const finish = (fn) => { if (done) return; done = true; w.terminate(); resolve(fn()); };
     w.onmessage = (e) => {
       if (e.data?.id !== id) return;
-      w.terminate();
-      if (e.data.failed) { resolve(inline()); return; }
+      if (e.data.failed) { finish(inline); return; }
       const { record, dataUrl, rgba, outW, outH } = e.data.res;
-      resolve({ ...record, dataUrl, pixels: { width: outW, height: outH, data: rgba } }); // rasterFromRows' shape
+      finish(() => ({ ...record, dataUrl, pixels: { width: outW, height: outH, data: rgba } })); // rasterFromRows' shape
     };
-    w.onerror = (e) => { e?.preventDefault?.(); w.terminate(); resolve(inline()); };
-    w.postMessage({ id, kind, name: file.name, buf, header, lang: { code: currentLanguage(), dict: currentDictionary() } }, [buf]);
+    w.onerror = (e) => { e?.preventDefault?.(); finish(inline); };
+    (async () => {
+      let buf, header = null;
+      try { if (kind === "ers") { const p = await ersParts(file); header = p.header; buf = await p.data.arrayBuffer(); } else buf = await file.arrayBuffer(); } catch { finish(inline); return; } // an ER Mapper header with no data file: the inline read says so
+      if (done) return;
+      try { w.postMessage({ id, kind, name: file.name, buf, header, lang: { code: currentLanguage(), dict: currentDictionary() } }, [buf]); } catch { finish(inline); }
+    })();
   });
 }
 

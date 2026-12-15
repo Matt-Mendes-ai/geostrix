@@ -51,10 +51,11 @@ test("a superseded request is not answered; a worker that cannot start computes 
   const client = createCorrelationClient({ makeWorker: fakeWorker });
   const first = client.compute({ epoch: 2, cols, symbols: ["Cu", "Au"], method: "pearson", cache: new Map() });
   first.cancel();
-  let firstAnswered = false; first.promise.then(() => { firstAnswered = true; });
+  let firstAnswered = false, firstCancelled = false; first.promise.then(() => { firstAnswered = true; }, (e) => { firstCancelled = !!e.cancelled; }); // #5172 — it settles as cancelled
   const second = await client.compute({ epoch: 2, cols, symbols: ["Cu", "As"], method: "pearson", cache: new Map() }).promise;
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(firstAnswered, false);
+  assert.equal(firstCancelled, true);
   assert.deepEqual(second, correlationMatrix(cols, ["Cu", "As"], "pearson"));
   const none = createCorrelationClient({ makeWorker: () => { throw new Error("no worker"); } });
   assert.deepEqual(await none.compute({ epoch: 3, cols, symbols: ["Au", "Fe"], method: "log", cache: new Map() }).promise, correlationMatrix(cols, ["Au", "Fe"], "log"));

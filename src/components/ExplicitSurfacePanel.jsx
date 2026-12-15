@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { Crosshair, Move, Undo2, Trash2, X as XIcon, Pencil } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import { LOO_MAX_POINTS, explicitPoints, sectionLinesOf, explicitTrustNotes /* #4207 */ } from "../lib/explicitSurface.js"; // sectionLinesOf: #1691
-import { fitExplicitSurfaceAsync } from "../lib/explicitSurfaceClient.js"; // TASKS.csv #865
+import { fitExplicitSurfaceAsync, releaseExplicitSurface } from "../lib/explicitSurfaceClient.js"; // TASKS.csv #865; release: #5173
 import { upperNeighbour, lowerNeighbour, pileBelow as pileBelowOf, meshHeightLookup, clampUnder, orderAgainst } from "../lib/pileTops.js"; // TASKS.csv #2921; lowerNeighbour: #3113; pileBelow: #3115
 import { isopachBetween } from "../lib/isopach.js"; // TASKS.csv #3113
 import { rasterColourFields } from "../lib/rasterColour.js"; // TASKS.csv #3113
@@ -164,7 +164,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
       if (pick?.onModel) setStatus({ ok: true, text: tr("Picked on \"{model}\": the block there is {prop} {v}. The pick sits on the block's face as drawn, not on an interpolated value.", { model: pick.onModel.model, prop: pick.onModel.property || tr("value"), v: pick.onModel.value }) }); // #1840
     };
   }, [sc, snap, pickFor, setDefs]);
-  useEffect(() => () => { sc.clickRef.current = null; setPickFor(null); }, []); // on unmount only
+  useEffect(() => () => { sc.clickRef.current = null; setPickFor(null); releaseExplicitSurface(); }, []); // on unmount only; the worker lets go of the terrain and fault it kept (#5173)
   const [selId, setSelId] = useState(defs[0]?.id || "");
   const oldGround = (d) => { const was = groundOfKey((d.surfaceId && sc.meshes.current[d.surfaceId]?.userData?.builtKey) || d.builtKey); return !!was && was !== terrainPrint(terrain); }; // TASKS.csv #4700
   const def = defs.find((d) => d.id === selId) || defs[0] || null;

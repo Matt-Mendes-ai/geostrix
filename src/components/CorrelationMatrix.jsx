@@ -119,7 +119,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
       if (!done || stopped) return;
       if (!clientRef.current) clientRef.current = createCorrelationClient();
       req = clientRef.current.compute({ epoch: caches, cols: caches.cols, symbols, method, cache: caches.pairs, onProgress: setProgress });
-      req.promise.then((m) => { setAsyncMatrix({ caches, key: matrixKey, m }); setProgress(null); }, () => setProgress(null));
+      req.promise.then((m) => { setAsyncMatrix({ caches, key: matrixKey, m }); setProgress(null); }, (err) => { if (!err?.cancelled) setProgress(null); }); // #5172 — a cancelled request is not the newest one's end
     }, () => setProgress(null));
     return () => { stopped = true; req?.cancel(); };
   }, [big, matrixKey, caches]); // buildColumns reads symbols / caches / assays / detectedOnly (caches follow assays, units and detectedOnly)
