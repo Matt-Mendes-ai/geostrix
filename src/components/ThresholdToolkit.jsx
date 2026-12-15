@@ -22,7 +22,7 @@ import { fontSizes } from "../lib/theme.js";
 import { t as tr } from "../lib/i18n.js";
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { thresholdRows, drillThresholdRows } from "../lib/analysisExports.js"; // TASKS.csv #1083; drill: #2196
-import { drillThresholdEligible, DRILL_POPULATION } from "../lib/drillThresholdData.js"; // TASKS.csv #5141
+import { drillThresholdEligible, drillThresholdSegments, DRILL_POPULATION } from "../lib/drillThresholdData.js"; // TASKS.csv #5141; segments: #5142
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 
@@ -37,7 +37,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   const { collars = [], customLayers = [], project, setDisplayUnit } = useStore(); // #2504; customLayers: #3108; project / setDisplayUnit: #3236
   const [source, setSource] = useState(() => (surfaceElements.length ? "surface" : "drill"));
   const drill = source === "drill";
-  const elements = drill ? assayElements : surfaceElements, data = drill ? drillAssays : surfaceSamples;
+  const elements = drill ? assayElements : surfaceElements, data = drill ? drillAssays : surfaceSamples; // #5142 — the file's rows (the censoring floor); popData: what the rules read
   const units = useMemo(() => Object.fromEntries(elements.map((e) => [e.symbol, e.unit])), [elements]);
   const lead = useLeadCommodity();
   const [symbol, setSymbol] = useState(() => preferredElement(elements.map((e) => e.symbol), null, lead)); // #1523 — the project's lead commodity, not the first stored (S)
@@ -63,6 +63,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   useEffect(() => { if (saved) { setGroupBy(gOpts.some((o) => o.value === saved.groupBy) ? saved.groupBy : "none"); setMethod(saved.method); } }, [symbol]); // re-read the saved rule when the element changes
 
   const unit = units[symbol] || "ppm";
+  const popData = useMemo(() => (drill ? drillThresholdSegments(drillAssays, symbol, unit, units) : surfaceSamples), [drill, drillAssays, symbol, unit, units, surfaceSamples]); // #5142 — resolved, as Grade statistics
   // TASKS.csv #3236 / #3290 — the element in the project's display unit (project.displayUnits, as Best intercepts and Grade stats): the table, the notes and the
   // plot axes. The rules are worked, and a saved threshold is kept, in the stored unit (the record names it): display only.
   const shownUnit = displayUnitOf(project, symbol, unit), dk = displayFactor(unit, shownUnit);
@@ -78,9 +79,9 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
   const keyOfNow = () => (drill ? drillDomainKeyFn(groupBy, domainLayers) /* #2504: + attribute domains */ : groupKeyFn(groupBy, mapLayers, surfaceSamples)); // samples: #1796 — split by medium; drill: #2196
   const pops = useMemo(() => {
     const keyOf = keyOfNow();
-    return populations(data, { valueOf: (s) => valueIn(s, symbol, unit, units), censoredOf: (s) => flaggedLt(s) || (floor != null && Math.abs(valueIn(s, symbol, unit, units) - floor.floor) <= floor.floor * 1e-9), zeroOf: (s) => !!s.nd?.includes(symbol), keyOf, ...(drill ? { weightOf: intervalLength } : {}) }) // zeroOf: #931; weightOf: #2196
+    return populations(popData, { valueOf: (s) => valueIn(s, symbol, unit, units), censoredOf: (s) => flaggedLt(s) || (floor != null && Math.abs(valueIn(s, symbol, unit, units) - floor.floor) <= floor.floor * 1e-9), zeroOf: (s) => !!s.nd?.includes(symbol), keyOf, ...(drill ? { weightOf: intervalLength } : {}) }) // zeroOf: #931; weightOf: #2196
       .map((p) => ({ ...p, cand: candidateThresholds(p.summary) }));
-  }, [data, drill, symbol, unit, units, groupBy, mapLayers, projectLayers, floor]);
+  }, [popData, drill, symbol, unit, units, groupBy, mapLayers, projectLayers, floor]);
   const [viewKey, setViewKey] = useState(null);
   const view = pops.find((p) => p.key === viewKey) || pops[0] || null;
   // TASKS.csv #3070 — a percentage-scale major (Fe, SiO2) opens on arithmetic axes without the log rules; the tick (kept per element and
@@ -118,7 +119,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
 
   const exportCsv = () => {
     const keyOf = keyOfNow(); // #1796; drill: #2196
-    const rows = (drill ? drillThresholdRows : thresholdRows)(data, { symbol, unit, units, pops, keyOf, method, methodLabel: THRESHOLD_METHODS.find((x) => x.id === method)?.label || "none chosen" }); // #1083 — rows in lib, tested; #2507: none chosen
+    const rows = (drill ? drillThresholdRows : thresholdRows)(popData, { symbol, unit, units, pops, keyOf, method, methodLabel: THRESHOLD_METHODS.find((x) => x.id === method)?.label || "none chosen" }); // #1083 — rows in lib, tested; #2507: none chosen
     saveFile({ suggestedName: `${symbol}_${drill ? "drill_" : ""}thresholds.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows) });
   };
 
