@@ -16699,5 +16699,6 @@
   "x, y, elevation": "x, y, altitude",
   "Drift: {d}{v}.": "Dérive : {d}{v}.",
   " (not fitted)": " (non ajustée)",
-  ", held in {n} block(s) past the data": ", figée dans {n} bloc(s) au-delà des données"
+  ", held in {n} block(s) past the data": ", figée dans {n} bloc(s) au-delà des données",
+  "Not placed, codes unchanged: {n}.": "Non placées, codes inchangés : {n}."
 }

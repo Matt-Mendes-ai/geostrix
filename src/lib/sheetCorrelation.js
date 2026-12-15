@@ -95,13 +95,39 @@ export function sheetAssign(sheets, base, rowKey, assign = {}) {
   return out;
 }
 
+// TASKS.csv #5088 — every code of `bases` matched into sheets. Only a matched run's rows get a new code: a code that cannot be matched, and a
+// run that cannot be placed, keep what they had. -> { assign, matched: Set of row keys, preview, results: [{ code, kind, ... }] }
+export function matchSheets({ runs, bases, positionAt, sheetAtt, assign = {}, rowKey }) {
+  let out = { ...assign };
+  const matched = new Set(), preview = [], results = [];
+  for (const base of bases) {
+    const mine = (runs || []).filter((run) => run.code === base), placed = placeRuns(mine, positionAt);
+    const unplaced = mine.length - placed.length;
+    if (placed.length < 2) { results.push({ code: base, kind: "few", unplaced }); continue; }
+    const lens = placed.map((q) => q.run.to - q.run.from);
+    const sorted = [...lens].sort((a, b) => a - b), gap = Number(sheetAtt.gap) > 0 ? Number(sheetAtt.gap) : sorted[sorted.length >> 1];
+    const fit0 = sheetAtt.mode === "fitted" ? fitSheetAttitude(placed) : null;
+    if (sheetAtt.mode === "fitted" && !fit0) { results.push({ code: base, kind: "noPlane", unplaced }); continue; }
+    const fit = fit0 ? refineSheetAttitude(placed, fit0, gap) : null; // the swarm's own plane, not one plane through every sheet
+    const att = fit || { dip: Number(sheetAtt.dip), dipDirection: Number(sheetAtt.dipDir) };
+    const res = correlateSheets(placed, fit ? fit.normal : attitudeNormal(att.dip, att.dipDirection), gap);
+    for (const sh of res.sheets) for (const run of sh.runs) {
+      preview.push({ hole_id: run.hole_id, from: run.from, to: run.to, sheet: sh.n, code: base }); // #2722
+      for (const r of run.rows || []) matched.add(rowKey(r));
+    }
+    out = sheetAssign(res.sheets, base, rowKey, out);
+    results.push({ code: base, kind: "ok", unplaced, gap, att, fitted: !!fit, runs: placed.length, holes: new Set(placed.map((q) => q.run.hole_id)).size, sheets: res.sheets.length, twice: res.twice });
+  }
+  return { assign: out, matched, preview, results };
+}
+
 // the 3D view's desurveyed traces ([{ hole_id, pts: [{ md, x, y, z }] }], scene frame: y up, z = -north) -> positionAt(hole_id, md) in
 // (east, north, up) relative to the scene origin: projections along a normal need no world offset
 export function positionFromTraces(traces) {
   const by = new Map((traces || []).filter((t) => t?.pts?.length).map((t) => [t.hole_id, t.pts]));
   return (holeId, md) => {
     const pts = by.get(holeId);
-    if (!pts || !Number.isFinite(md)) return null;
+    if (!pts || !Number.isFinite(md) ) return null;
     let i = 1;
     while (i < pts.length - 1 && pts[i].md < md) i++;
     const a = pts[i - 1] || pts[0], b = pts[i] || a;

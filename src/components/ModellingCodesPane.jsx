@@ -8,7 +8,7 @@ import { iconAction, activateOnKey } from "../lib/a11y.js"; // TASKS.csv #687
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { gradeUnitLabel } from "../lib/geochem.js"; // TASKS.csv #2634
-import { placeRuns, fitSheetAttitude, refineSheetAttitude, attitudeNormal, correlateSheets, sheetAssign } from "../lib/sheetCorrelation.js"; // TASKS.csv #2625 / #2635
+import { matchSheets } from "../lib/sheetCorrelation.js"; // TASKS.csv #2625 / #2635
 import { Crosshair, Waypoints, X, RotateCcw, Layers3, Square, EyeOff } from "./icons.js";
 import { CODE_ROLES, codesInUse, autoNumber, inheritNumberedRoles, effectiveCode, rowKey, codedRuns, codeOverrides, deleteCodes, setLeftOut } from "../lib/modellingCodes.js";
 import { pickClick } from "../lib/viewer/customLayerBulk.js"; // TASKS.csv #4023 — Ctrl / Shift + click picks rows, as the Custom layers do (#4007)
@@ -283,28 +283,16 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
   // TASKS.csv #2625 / #2635 — the sheets matched along the attitude; #2722 — computed apart from the button so the matched sheets can be
   // drawn in 3D before any code is written. -> { rows, assign, msgs, preview: [{ hole_id, from, to, sheet, code }] }
   const computeSheets = () => {
-          const rows = inArea ? litho.filter((r) => inArea(r.hole_id)) : litho; // the Model area, as Auto-number (#2533)
-          const plain = { ...mc, assign: {} };
-          const all = codedRuns(rows, plain, groupOf);
-          const keys = new Set(rows.filter(pickedRow).map(rowKey)); // one pass, as Auto-number
-          const msgs = [], preview = []; let assign = Object.fromEntries(Object.entries(mc.assign || {}).filter(([k]) => !keys.has(k)));
-          for (const base of numberCodes) {
-            const placed = placeRuns(all.filter((run) => run.code === base), positionAt);
-            if (placed.length < 2) { msgs.push(tr("{code}: fewer than two runs could be placed in 3D.", { code: base })); continue; }
-            const fit0 = sheetAtt.mode === "fitted" ? fitSheetAttitude(placed) : null;
-            if (sheetAtt.mode === "fitted" && !fit0) { msgs.push(tr("{code}: the runs do not define a plane (too few, or along one line of holes): type an attitude.", { code: base })); continue; }
-            const lens0 = placed.map((q) => q.run.to - q.run.from).sort((a, b) => a - b), gap0 = Number(sheetAtt.gap) > 0 ? Number(sheetAtt.gap) : lens0[lens0.length >> 1];
-            const fit = fit0 ? refineSheetAttitude(placed, fit0, gap0) : null; // the swarm's own plane, not one plane through every sheet
-            const att = fit || { dip: Number(sheetAtt.dip), dipDirection: Number(sheetAtt.dipDir) };
-            const lens = placed.map((q) => q.run.to - q.run.from).sort((a, b) => a - b), med = lens[lens.length >> 1];
-            const gap = Number(sheetAtt.gap) > 0 ? Number(sheetAtt.gap) : med;
-            const res = correlateSheets(placed, fit ? fit.normal : attitudeNormal(att.dip, att.dipDirection), gap);
-            for (const sh of res.sheets) for (const run of sh.runs) preview.push({ hole_id: run.hole_id, from: run.from, to: run.to, sheet: sh.n, code: base }); // #2722
-            assign = sheetAssign(res.sheets, base, rowKey, assign);
-            msgs.push(tr("{code}: {runs} run(s) in {h} hole(s) matched into {s} sheet(s) along {dip}° → {dd}° ({how}), {g} m gap.", { code: base, runs: placed.length, h: new Set(placed.map((q) => q.run.hole_id)).size, s: res.sheets.length, dip: Math.round(att.dip), dd: Math.round(att.dipDirection), how: fit ? tr("fitted to the runs") : tr("typed"), g: +gap.toFixed(1) })
-              + (res.twice ? " " + tr("{n} time(s) a hole cuts one sheet twice: lower the gap, or the sheets are not parallel here.", { n: res.twice }) : ""));
-          }
-          return { rows, assign, msgs, preview };
+    const rows = inArea ? litho.filter((r) => inArea(r.hole_id)) : litho; // the Model area, as Auto-number (#2533)
+    const { assign, matched, preview, results } = matchSheets({ runs: codedRuns(rows, { ...mc, assign: {} }, groupOf), bases: numberCodes, positionAt, sheetAtt, assign: mc.assign || {}, rowKey }); // #5088
+    const msgs = results.map((s) => {
+      const said = s.kind === "few" ? tr("{code}: fewer than two runs could be placed in 3D.", { code: s.code })
+        : s.kind === "noPlane" ? tr("{code}: the runs do not define a plane (too few, or along one line of holes): type an attitude.", { code: s.code })
+        : tr("{code}: {runs} run(s) in {h} hole(s) matched into {s} sheet(s) along {dip}° → {dd}° ({how}), {g} m gap.", { code: s.code, runs: s.runs, h: s.holes, s: s.sheets, dip: Math.round(s.att.dip), dd: Math.round(s.att.dipDirection), how: s.fitted ? tr("fitted to the runs") : tr("typed"), g: +s.gap.toFixed(1) })
+          + (s.twice ? " " + tr("{n} time(s) a hole cuts one sheet twice: lower the gap, or the sheets are not parallel here.", { n: s.twice }) : "");
+      return said + (s.unplaced ? " " + tr("Not placed, codes unchanged: {n}.", { n: s.unplaced }) : "");
+    });
+    return { rows, assign, matched, msgs, preview };
   };
   // TASKS.csv #4070 (Matt's layout C) — the sections, built once: the Modelling codes pane shows them as steps, the Correlation pane (focus "correlate",
   // #2054) as they were
@@ -422,8 +410,9 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("The largest distance across the sheets between two runs of one sheet. Blank = the median logged run of the code.")}>{tr("Gap (m)")}<NumberInput min={0} allowEmpty value={sheetAtt.gap === "" || sheetAtt.gap == null ? null : sheetAtt.gap} placeholder={tr("auto")} onChange={(n) => setSheetAtt((a) => ({ ...a, gap: n == null ? "" : String(n) }))} style={{ ...inputStyle, width: 56 }} aria-label={tr("Gap between sheets (m)")} /></label>
         </div>
         <button disabled={!numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={async () => {
-          const { rows, assign, msgs } = computeSheets(); // #2722 — the same matching the preview shows
-          const touched = rows.filter((r) => pickedRow(r) && mc.assign?.[rowKey(r)]).length;
+          const { rows, assign, matched, msgs } = computeSheets(); // #2722 — the same matching the preview shows
+          if (!matched.size) { setSheetMsg(msgs.join(" ")); return; } // #5088 — nothing matched: nothing written
+          const touched = rows.filter((r) => matched.has(rowKey(r)) && mc.assign?.[rowKey(r)]).length;
           if (touched && !await askConfirm(tr("{touched} of these intervals already have a code you set. Auto-numbering replaces them. Continue?", { touched }))) return;
           setModellingCodes((p) => { const base = p || mc; return { ...base, assign, codes: inheritNumberedRoles(base, assign, numberCodes) }; });
           setSheetMsg(msgs.join(" ")); setSheetPreview(null);
