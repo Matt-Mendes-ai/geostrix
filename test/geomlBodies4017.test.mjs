@@ -155,7 +155,7 @@ test("#4017 the wiring: the panel offers bodies or layers, asks finer blocks for
   const fs = await import("node:fs");
   const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const p = read("src/components/PredictivePanel.jsx");
-  assert.match(p, /import \{ enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, (?:parseShellCutoffs|readShellCutoffs(?:, shellCutoffKey)?), BODY_LEVEL \} from "\.\.\/lib\/geomlBodies\.js";/);
+  assert.match(p, /import \{ enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, (?:parseShellCutoffs|readShellCutoffs(?:, shellCutoffKey)?(?:, shellEmptyReason)?), BODY_LEVEL \} from "\.\.\/lib\/geomlBodies\.js";/);
   assert.match(p, /const shape = shapePick \|\| suggestion\?\.shape \|\| "bodies";/);
   assert.match(p, /params\.block_size = unitSize\.m;/ /* #4054: what was typed (a #4019 fix fills it) wins; else the quality's, halved for bodies (resolveBlockM) */);
   assert.match(p, /halved: shape === "bodies"/);

@@ -20,6 +20,6 @@ test("the panel words each reason, and an old add-on's None as before", () => {
   assert.match(s, /const ho = res\.held_out, why = ho\?\.unavailable;/);
   assert.match(s, /ho && !why \? /);
   assert.match(s, /why === "failed" \? .*tr\("Held-back score failed: \{message\}\."/);
-  assert.match(s, /why === "no_class" \? .*tr\("No held-back score: those holes lack the unit or other rock\."\)/);
+  assert.match(s, /why === "no_class" \? .*tr\("No held-back score: those holes lack unit or other rock\."\)/);
   assert.match(s, /heldOut \? ` \$\{tr\("No held-back score: it needs 4 holes with the unit and an up-to-date add-on\."\)\}`/);
 });

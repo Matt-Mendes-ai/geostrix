@@ -5184,12 +5184,12 @@
   "Downloading {v} of {v2}": "جارٍ تنزيل {v} من {v2}",
   "Install geoML…": "تثبيت geoML…",
   "The add-on isn't available here yet.": "الإضافة غير متاحة هنا بعد.",
-  "In the browser preview: run the add-on by hand on port 8766 (addons/geoml/README.md).": "في معاينة المتصفح: شغّل الإضافة يدويًا على المنفذ 8766 (addons/geoml/README.md).",
+  "Browser preview: run the add-on by hand (addons/geoml/README.md).": "معاينة المتصفح: شغّل الإضافة يدويًا (addons/geoml/README.md).",
   "Quality": "الجودة",
   "Model quality": "جودة النموذج",
   "Fast takes about a minute, Detailed several. {v}": "السريع يستغرق نحو دقيقة، والمفصل عدة دقائق. {v}",
   "(Using a development copy of the add-on.)": "(استخدام نسخة تطوير من الإضافة.)",
-  "A model started earlier is still running in the add-on.": "نموذج بدأ سابقًا لا يزال يعمل في الإضافة.",
+  "An earlier model is still running in the add-on.": "نموذج سابق لا يزال يعمل في الإضافة.",
   "Cancel it": "إلغاؤه",
   "Model a rock unit": "نمذجة وحدة صخرية",
   "Load drillholes with a lithology log first.": "حمّل ثقوبًا بسجل ليثولوجيا أولًا.",
@@ -15833,7 +15833,7 @@
   "{n} blocks above the ground left out.": "استُبعدت {n} كتلة فوق سطح الأرض.",
   "{n} kriged grade(s) below their samples were set to the lowest.": "ضُبط {n} محتوى مُكرَّج أدنى من عيّناته على أدناها.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "هذا ضعيف. جرّب جودة أعلى أو ثقوبًا أقل أو رمزًا مدمجًا.",
-  "No progress for {t}: this step can be long. Cancel stops it safely.": "لا تقدّم منذ {t}: قد تطول هذه الخطوة. الإلغاء يوقفها بأمان.",
+  "No progress for {t}: steps can be long. Cancel is safe.": "لا تقدّم منذ {t}: قد تطول الخطوات. الإلغاء آمن.",
   "On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.": "في {k} من {n} ثقبًا محتجزًا: {a}% من نقاط الوحدة داخلها و{b}% من غيرها خارجها.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "لا توجد درجة على الثقوب المحجوزة: يلزم 4 ثقوب فيها الوحدة وإضافة محدَّثة.",
   "It reaches {a} of {n} logged intercepts; misses listed below.": "يبلغ {a} من {n} تقاطعًا مسجّلًا؛ الفائتة مدرجة أدناه.",
@@ -16713,5 +16713,7 @@
   "{n} intercepts off their traces: untested.": "{n} تقاطعات خارج مساراتها: لم تُختبر.",
   "Cut-offs not positive: {list}.": "حدود قطع غير موجبة: {list}.",
   "Held-back score failed: {message}.": "فشلت درجة الثقوب المحجوزة: {message}.",
-  "No held-back score: those holes lack the unit or other rock.": "لا درجة على الثقوب المحجوزة: تنقصها الوحدة أو صخر آخر."
+  "No held-back score: those holes lack unit or other rock.": "لا درجة على الثقوب المحجوزة: تنقصها الوحدة أو صخر آخر.",
+  "{k} blocks reach {cutoff}{unit}, too few for a shell": "{k} كتل تبلغ {cutoff}{unit}، وهي أقل من أن تكوّن غلافًا",
+  "{cutoff}{unit} shell not closed": "الغلاف عند {cutoff}{unit} غير مغلق"
 }

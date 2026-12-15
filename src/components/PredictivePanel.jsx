@@ -2,7 +2,7 @@ import { tickedHoles } from "../lib/holeFilter.js"; // TASKS.csv #1315
 import { unitIntercepts, interceptCheckPoints, scoreIntercepts } from "../lib/geomlIntercepts.js"; // TASKS.csv #1318
 import GeomlMissedIntercepts, { GeomlRunAdvice, mixText } from "./GeomlMissedIntercepts.jsx"; // TASKS.csv #1318; advice: #4019
 import { unitMix, runAdvice } from "../lib/geomlIntercepts.js"; // TASKS.csv #4019 — why intercepts are missed, and what to change
-import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, shellCutoffKey, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
+import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, shellCutoffKey, shellEmptyReason, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
 import GeomlBlockSize from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
 import { resolveBlockM, blockSizePlan } from "../lib/geomlBlockSize.js";
 import { useGeomlBlockSize } from "../lib/useGeomlBlockSize.js";
@@ -285,7 +285,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       // #1158 — a finished run is not a good model: the fit to the logs, plainly (add-on 0.1.3+)
       // #1312 — that is on the points it trained on, which flatters it (PS_POR 66% there, 24% on unseen holes): said, and tested if asked
       const ho = res.held_out, why = ho?.unavailable; // #5060 — the add-on says why there is no score
-      const unseen = ho && !why ? ` ${tr("On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.", { k: res.held_out.holes_scored ?? res.held_out.holes_left_out /* #5059: the holes actually scored */, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : why === "failed" ? ` ${tr("Held-back score failed: {message}.", { message: ho.message || "?" })}` : why === "no_class" ? ` ${tr("No held-back score: those holes lack the unit or other rock.")}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score.")}`;
+      const unseen = ho && !why ? ` ${tr("On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.", { k: res.held_out.holes_scored ?? res.held_out.holes_left_out /* #5059: the holes actually scored */, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : why === "failed" ? ` ${tr("Held-back score failed: {message}.", { message: ho.message || "?" })}` : why === "no_class" ? ` ${tr("No held-back score: those holes lack unit or other rock.")}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score.")}`;
       const fit = res.fit ? ` ${tr("On its training points: {a}% of unit points inside, {b}% of others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
       const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of {n} logged intercepts; misses listed below.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}${intercepts.untestable ? ` ${intercepts.untestable === 1 ? tr("{n} intercept off its trace: untested.", { n: 1 }) : tr("{n} intercepts off their traces: untested.", { n: intercepts.untestable })}` : ""}` : ""; // #5055
       parts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
@@ -353,7 +353,11 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
         for (const s of made) {
           const u = unitTxt, sv = { element, cutoff: s.cutoff, unit: u, v: Number(s.body.volumeM3.toPrecision(3)).toLocaleString(), a: s.inside?.inside ?? 0, n: s.inside?.of ?? 0 };
           const far = s.farLeftOut ? tr("{k} blocks over {cutoff}{unit} left out: no such sample within 2 blocks", { ...sv, k: s.farLeftOut.toLocaleString() }) : ""; // TASKS.csv #4106
-          if (!(s.body.positions.length && s.body.closed)) { shellParts.push(far || tr("no block reaches {cutoff}{unit}: no shell", sv) + tag(s.kind)); continue; }
+          if (!(s.body.positions.length && s.body.closed)) { // #5067 — an empty threshold, specks too small to keep, or a shell that did not close
+            const why = shellEmptyReason(s.body);
+            shellParts.push(far || (why === "specks" ? tr("{k} blocks reach {cutoff}{unit}, too few for a shell", { ...sv, k: s.body.qualified.toLocaleString() }) : why === "open" ? tr("{cutoff}{unit} shell not closed", sv) : tr("no block reaches {cutoff}{unit}: no shell", sv)) + tag(s.kind));
+            continue;
+          }
           R.surface("shells", { name: `geoML — ${element} ≥ ${s.cutoff}${u} shell${tag(s.kind)}`, positions: s.body.positions, indices: s.body.indices, type: "mineralization_envelope", closure: s.body.closingShare > 0 ? "artificial" : "natural",
             color: s.kind === "mean" ? "#c9552a" : s.kind === "p10" ? "#2a7fc9" : "#c9a22a", opacity: 0.5,
             params: { ...gparams, tool: "geoML grade shell", cutoff: s.cutoff, shellOf: s.kind === "mean" ? "predicted grade" : `${s.kind.toUpperCase()} of ${nsim} simulations`, volumeM3: Math.round(s.body.volumeM3), bodies: s.body.bodies, voids: s.body.voids, closingShare: +s.body.closingShare.toFixed(3), droppedSpecks: s.body.droppedSpecks, cutAtGround: cutAtTopo, reachBlocks: s.reachBlocks, farBlocksLeftOut: s.farLeftOut, samplesAtOrAbove: { n: s.above, inside: s.inside?.inside ?? null, of: s.inside?.of ?? null } } });
@@ -405,7 +409,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
             )}
           </div>
           {!st.url && !st.browser && <div style={{ marginTop: 6 }}>{tr("The add-on isn't available here yet.")}</div>}
-          {st.browser && <div style={{ marginTop: 6 }}>{tr("In the browser preview: run the add-on by hand on port 8766 (addons/geoml/README.md).")}</div>}
+          {st.browser && <div style={{ marginTop: 6 }}>{tr("Browser preview: run the add-on by hand (addons/geoml/README.md).")}</div>}
           {inst?.error && <div style={{ marginTop: 6, color: "var(--color-danger-fg)" }}>{inst.error}</div>}
         </div>
       ) : (
@@ -438,7 +442,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
           <StepPane id="geoml" label={tr("geoML models")}
             top={<>
             {busyJob && (
-              <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6 }}>{tr("A model started earlier is still running in the add-on.")}{" "}
+              <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6 }}>{tr("An earlier model is still running in the add-on.")}{" "}
                 <button type="button" onClick={() => cancelJob(busyJob).then((r) => { setBusyJob(null); setNotices((p) => [...p, r?.cancelled === false ? notice("geoML: it had already ended.") : notice("geoML: the earlier model was cancelled.")]); }, (e) => setNotices((p) => [...p, errorNotice(tr("geoML: could not cancel it ({message}).", { message: e.message }))]))} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Cancel it")}</button>
               </div>
             )}
@@ -450,7 +454,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
               </div>
               <div>{job.message}{job.elapsed ? ` · ${formatElapsed(job.elapsed)}` : ""}</div>
               {/* #1142 — the add-on's block prediction says nothing until it ends: a still bar is not a frozen app */}
-              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: this step can be long. Cancel stops it safely.", { t: formatElapsed(quietFor(job)) })}</div>}
+              {!job.cancelling && quietFor(job) >= 60 && <div style={{ marginTop: 4, color: "var(--color-text-muted)" }}>{tr("No progress for {t}: steps can be long. Cancel is safe.", { t: formatElapsed(quietFor(job)) })}</div>}
               <button type="button" disabled={!!job.cancelling} className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => cancelRun(tr("Cancelling…"))}>{tr("Cancel")}</button>
             </div>
           )}

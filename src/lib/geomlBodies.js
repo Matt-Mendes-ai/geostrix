@@ -42,6 +42,8 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
   const g = blocksGrid(b, field, dropped);
   let values = g.values;
   if (groundAt) values = capFieldAtGround(values, g.nx, g.ny, g.nz, g.origin, g.spacing, level, groundAt).values;
+  let qualified = 0; // TASKS.csv #5067 — the blocks the body could be built from (at or above the level, after the no-data and ground cuts)
+  for (let i = 0; i < values.length; i++) if (values[i] >= level) qualified++;
   const mc = marchingCubes(values, g.nx, g.ny, g.nz, level, { origin: g.origin, spacing: g.spacing, noData: "outside" });
   let faces = mc.faces, droppedSpecks = 0;
   // specks: bodies of fewer than BODY_MIN_CELLS blocks of volume go
@@ -68,7 +70,7 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
     for (const v of vol.values()) if (v >= 0) bodies++; else voids++;
   }
   return {
-    positions, indices, volumeM3: positions.length ? meshVolume(positions, indices) : 0, closed: positions.length ? isMeshClosed(positions, indices).closed : false, bodies, voids, droppedSpecks,
+    positions, indices, volumeM3: positions.length ? meshVolume(positions, indices) : 0, closed: positions.length ? isMeshClosed(positions, indices).closed : false, bodies, voids, droppedSpecks, qualified,
     closingShare: map.size ? keptWall / map.size : 0, level, cell: b.cell,
   };
 }
@@ -203,6 +205,13 @@ export function readShellCutoffs(text) {
 // -> [{ kind: "mean" | "p10" | "p90", cutoff, body (enclosedBodies' result, empty when no block reaches it), above, inside, farLeftOut }] in cut-off order, the mean shell
 //    first; farLeftOut: the mean shell's blocks at or above the cut-off left out by the reach
 export const SHELL_REACH_BLOCKS = 2;
+// TASKS.csv #5067 — why a body or shell came out empty: "none" (no block reaches the level), "specks" (blocks do, but only as specks too small to
+// keep), "open" (it did not close); null for a closed body. Every empty shell used to say "no block reaches" whatever the cause
+export function shellEmptyReason(body) {
+  if (body.positions.length && body.closed) return null;
+  if (!body.qualified) return "none";
+  return body.positions.length ? "open" : "specks";
+}
 export function gradeShells(b, { cutoffs, bands = false, dropped = null, groundAt = null, samples = null, reachBlocks = SHELL_REACH_BLOCKS } = {}) {
   const kinds = [["mean", "prediction"], ...(bands && b.p10 ? [["p10", "p10"]] : []), ...(bands && b.p90 ? [["p90", "p90"]] : [])];
   const out = [];

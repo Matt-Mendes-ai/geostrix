@@ -5184,12 +5184,12 @@
   "Downloading {v} of {v2}": "Baixando {v} de {v2}",
   "Install geoML…": "Instalar geoML…",
   "The add-on isn't available here yet.": "O complemento ainda não está disponível aqui.",
-  "In the browser preview: run the add-on by hand on port 8766 (addons/geoml/README.md).": "Na prévia do navegador: rode o complemento à mão na porta 8766 (addons/geoml/README.md).",
+  "Browser preview: run the add-on by hand (addons/geoml/README.md).": "Prévia do navegador: rode o complemento à mão (addons/geoml/README.md).",
   "Quality": "Qualidade",
   "Model quality": "Qualidade do modelo",
   "Fast takes about a minute, Detailed several. {v}": "Rápido leva cerca de um minuto, Detalhado vários. {v}",
   "(Using a development copy of the add-on.)": "(Usando uma cópia de desenvolvimento do complemento.)",
-  "A model started earlier is still running in the add-on.": "Um modelo iniciado antes ainda está rodando no complemento.",
+  "An earlier model is still running in the add-on.": "Um modelo anterior ainda está rodando no complemento.",
   "Cancel it": "Cancelá-lo",
   "Model a rock unit": "Modelar uma unidade de rocha",
   "Load drillholes with a lithology log first.": "Carregue antes furos com uma descrição de litologia.",
@@ -15833,7 +15833,7 @@
   "{n} blocks above the ground left out.": "{n} blocos acima do terreno excluídos.",
   "{n} kriged grade(s) below their samples were set to the lowest.": "{n} teor(es) krigado(s) abaixo das suas amostras foram fixados no mais baixo.",
   "That is weak. Try a higher quality, fewer holes or a merged code.": "Isso é fraco. Tente uma qualidade maior, menos furos ou um código mesclado.",
-  "No progress for {t}: this step can be long. Cancel stops it safely.": "Sem progresso há {t}: esta etapa pode demorar. Cancelar a interrompe com segurança.",
+  "No progress for {t}: steps can be long. Cancel is safe.": "Sem progresso há {t}: as etapas podem demorar. Cancelar é seguro.",
   "On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.": "Em {k} de {n} furos reservados: {a}% dos pontos da unidade dentro, {b}% dos demais fora.",
   "No held-back score: it needs 4 holes with the unit and an up-to-date add-on.": "Sem pontuação nos furos reservados: precisa de 4 furos com a unidade e um complemento atualizado.",
   "It reaches {a} of {n} logged intercepts; misses listed below.": "Alcança {a} de {n} interseções descritas; as que faltam, abaixo.",
@@ -16713,5 +16713,7 @@
   "{n} intercepts off their traces: untested.": "{n} interseções fora dos seus traçados: não testadas.",
   "Cut-offs not positive: {list}.": "Teores de corte não positivos: {list}.",
   "Held-back score failed: {message}.": "A pontuação nos furos reservados falhou: {message}.",
-  "No held-back score: those holes lack the unit or other rock.": "Sem pontuação nos furos reservados: falta neles a unidade ou outra rocha."
+  "No held-back score: those holes lack unit or other rock.": "Sem pontuação nos furos reservados: falta neles a unidade ou outra rocha.",
+  "{k} blocks reach {cutoff}{unit}, too few for a shell": "{k} blocos chegam a {cutoff}{unit}, poucos demais para uma casca",
+  "{cutoff}{unit} shell not closed": "casca em {cutoff}{unit} não fechada"
 }
