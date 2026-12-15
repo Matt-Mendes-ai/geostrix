@@ -48,7 +48,7 @@ test("#4213 two holes from one pad are one drill site; a hole on another pad is 
 test("#4213 / #4216 the Estimation dialog: one-sided blocks are not 'surrounded'; each element keeps its own method and variogram", () => {
   const m = src("components/GradeEstimationModal.jsx");
   assert.match(m, /export const surroundedOf = \(sc\) => Math\.max\(0, \(sc\?\.interpolated \|\| 0\) - Math\.min\(sc\?\.interpolated \|\| 0, sc\?\.oneSided \|\| 0\)\);/);
-  assert.match(m, /vgByElement\.current\[symbol\] = \{ method, vgModel, vgNugget, vgSill, vgRange, vgSent \};/);
+  assert.match(m, /vgByElement\.current\[symbol\] = \{ method, vgModel, vgNugget, vgSill, vgRange, vgSent(, drift)? \};/);
   assert.match(m, /switchElement\(e\.target\.value\)/);
 });
 

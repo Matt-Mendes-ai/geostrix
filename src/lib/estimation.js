@@ -23,6 +23,8 @@ export { MAX_BLOCKS, SUPPORT_COLORS, ESTIMATION_METHODS };
 import { pointOnTrace } from "./desurvey.js";
 import { experimentalVariogram, fitVariogramModel, suggestLagDistance, suggestBetweenHoleLag, variogramModelValue, variogramStationarity } from "./variogram.js"; // #709; #1027
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { crossValStats } from "./crossValRows.js"; // TASKS.csv #4963
+import { fitDrift, driftTermsOf } from "./drift.js"; // TASKS.csv #4964
 
 // Squared distance below which a query point counts as sitting ON a sample: every non-nearest-neighbour
 // method here is an EXACT interpolator, i.e. it must return the sample's own value at the sample's
@@ -195,7 +197,7 @@ export function reachProgress(mask, nx, ny, nz) {
 // TASKS.csv #4112 — the kriging counts, one shape for the block model (estimateBlockModel) and the Grade shell's grid (estimateDenseGrid): the
 // shell path returned none, so a shell kriged with negative weights, clamps or IDW fallbacks said none of it. clampedLow: #4110 (was
 // clampedNegative, #1412: the floor is now the poorest sample used, not zero); clampedHigh: #4108; beyondRange: #1027
-export const newOkCounts = () => ({ kriged: 0, exact: 0, negativeWeights: 0, fallbackIdw: 0, beyondRange: 0, clampedLow: 0, clampedHigh: 0 });
+export const newOkCounts = () => ({ kriged: 0, exact: 0, negativeWeights: 0, fallbackIdw: 0, beyondRange: 0, clampedLow: 0, clampedHigh: 0 }); // driftHeld (#4964): only in a run with a drift, below
 export function countOk(okCounts, r) {
   if (!okCounts || !r?.okMode) return;
   okCounts[r.okMode]++;
@@ -203,6 +205,7 @@ export function countOk(okCounts, r) {
   if (r.okFar) okCounts.beyondRange++;
   if (r.okLow) okCounts.clampedLow++;
   if (r.okHigh) okCounts.clampedHigh++;
+  if (r.okDriftHeld) okCounts.driftHeld = (okCounts.driftHeld || 0) + 1; // #4964 — the key only when a drift was held
 }
 export function estimateBlockModel(samplePoints, opts) {
   const { bounds, cellSize, method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts; // noCodeAsDomain: #2541
@@ -228,16 +231,20 @@ export function estimateBlockModel(samplePoints, opts) {
   const carryState = { open: true };
 
   // TASKS.csv #709 — kriging needs a variogram (resolveVariogram), in the same frame the search works in
+  // TASKS.csv #4964 — kriging with a drift: the least-squares drift through the composites (real coordinates) comes off their values here, the
+  // variogram (given, or fitted below) is the residuals', and the drift is added back at each block, held at the composites' range along each term
+  const dr = method === "ok" ? driftModel(samplePoints, opts.drift) : null;
+  if (dr) samplePoints = dr.points;
   const tw0 = method === "ok" ? withTrend(samplePoints, opts) : null;
   const variogram = method === "ok" ? resolveVariogram(tw0.pts, opts.variogram, cellSize) : null;
   if (variogram?.fitted && opts.askOnWeakFit && variogram.rSquared != null && variogram.rSquared < WEAK_FIT_R2) throw Object.assign(new Error(tr("The automatic variogram fit is weak.")), { weakFit: variogram }); // #3273
-  const estOpts = { method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null /* #3816 */, variogram, supportRef: opts.supportRef, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(dx, dy, dz), ...(opts.holeBracket === false ? { holeBracket: false } : {}) }; // holeBracket: #3275 (false: the samples-used class, for comparison) // supportRef: #1411; materialHoles: #1573; nearHoleM: #3255
+  const estOpts = { ...(dr ? { driftAt: dr.at } : {}) /* #4964 */, method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null /* #3816 */, variogram, supportRef: opts.supportRef, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(dx, dy, dz), ...(opts.holeBracket === false ? { holeBracket: false } : {}) }; // holeBracket: #3275 (false: the samples-used class, for comparison) // supportRef: #1411; materialHoles: #1573; nearHoleM: #3255
   // TASKS.csv #91/#92 — support classification is opt-in and OFF by default: it widens the neighbour
   // search and adds per-cell work, so it must never be paid for by a caller that didn't ask. `bracketTol`
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
   const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
-  const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z)) : est0;
+  const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z), x, y, z) : est0; // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
   // grade up or down the holes into metres no sample of them reaches (unsampled core, the top of selectively sampled aircore)
@@ -364,7 +371,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const holeHit = new Map();
   for (const [k, hs] of pierced) for (const h of hs) holeHit.set(h, (holeHit.get(h) || false) || piercedDone.has(k));
   const piercedBlocks = { blocks: pierced.size, estimated: piercedDone.size, holes: holeHit.size, holesEmpty: [...holeHit].filter(([, v]) => !v).map(([h]) => h) };
-  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
+  return { ...(asColumns ? { columns } : { cells }), ...(carry ? { carry } : {}) /* #3784 */, ...(dr ? { drift: dr.info } : {}) /* #4964 */, ...(unsIdx ? { nearUnsampledBlocks } : {}) /* #2596 */, piercedBlocks /* #3255 */, ...(conflictBlocks ? { conflictBlocks } : {}) /* #4704 */, blocksEstimated: asColumns ? n : cells.length, blocksSkipped, noCodeBlocks, singleHoleCells, dominatedCells, grid: { nx, ny, nz }, blocksInReach: mask ? reachInfo.reach : totalBlocks, supportCounts: wantSupport ? supportCounts : null, beyondCounts /* #2417 */, mlsCounts: method === "mls1" ? mlsCounts : null, ...(method === "ok" ? { okCounts, variogram } : {}) };
 }
 
 // TASKS.csv #142 — the grid sizing + per-cell NN/IDW math shared by estimateBlockModel (sparse cell
@@ -646,16 +653,16 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
 const NO_CODE = Object.freeze({ skip: "noCode" }); // #2541 — no estimate: the block's nearest composite has no domain code
 // TASKS.csv #3784 — a block's value credited to the samples that made it: each one's weight (the method's: NN and an exact hit are one sample; kriging
 // its positive weights; MLS the IDW2 weights its fallback uses) times its grade, scaled to the block's value
-function carryInto(carry, used, value, method, power, okRes, hit) {
-  const v = Math.max(0, value);
+function carryInto(carry, used, value, method, power, okRes, hit, raw = false) {
+  const v = Math.max(0, value), val = raw ? (q) => q.p?.rawValue ?? q.value : (q) => q.value; // raw: #4964
   if (!(v > 0) || !used.length) return;
-  if (hit) { let t = 0; for (const s of hit.on) t += s.len * Math.max(0, s.value); for (const s of hit.on) carry[s.p._ck] += (v * s.len * Math.max(0, s.value)) / t; return; }
+  if (hit) { let t = 0; for (const s of hit.on) t += s.len * Math.max(0, val(s)); for (const s of hit.on) carry[s.p._ck] += (v * s.len * Math.max(0, val(s))) / t; return; }
   if (method === "nn") { carry[used[0].p._ck] += v; return; }
   const kw = method === "ok" && okRes?.weights ? okRes.weights : null, pw = method === "mls1" || method === "ok" ? 2 : power;
   let t = 0;
-  for (let i = 0; i < used.length; i++) t += (kw ? Math.max(0, kw[i]) : used[i].len / Math.pow(used[i].d2, pw / 2)) * Math.max(0, used[i].value);
+  for (let i = 0; i < used.length; i++) t += (kw ? Math.max(0, kw[i]) : used[i].len / Math.pow(used[i].d2, pw / 2)) * Math.max(0, val(used[i]));
   if (!(t > 0)) return;
-  for (let i = 0; i < used.length; i++) carry[used[i].p._ck] += (v * (kw ? Math.max(0, kw[i]) : used[i].len / Math.pow(used[i].d2, pw / 2)) * Math.max(0, used[i].value)) / t;
+  for (let i = 0; i < used.length; i++) carry[used[i].p._ck] += (v * (kw ? Math.max(0, kw[i]) : used[i].len / Math.pow(used[i].d2, pw / 2)) * Math.max(0, val(used[i]))) / t;
 }
 
 // TASKS.csv #4704 — the samples lying on the block centre (the head of the sorted candidates), as their length-weighted mean. Where they disagree
@@ -717,6 +724,28 @@ function sampleChooser(samplePoints, opts) {
   };
 }
 
+// TASKS.csv #4964 — the drift for kriging (lib/drift.js): fitted by least squares to the composites in real coordinates; -> null (no drift asked,
+// or none can be fitted: then plain ordinary kriging, and the run says so through `info.unfitted`) or { points: the residuals (rawValue keeps
+// the grade, for the high-grade restriction and the metal carriers), at(x, y, z) -> { v, held }: the drift at a real position, held at the
+// composites' range along each term (held: it would have been extrapolated), info: what the run reports }
+function driftModel(points, drift) {
+  const terms = driftTermsOf(drift);
+  if (!terms.length) return null;
+  const D = fitDrift(points, terms);
+  if (!D) return { points, at: () => ({ v: 0, held: false }), info: { terms, unfitted: true } };
+  const lo = {}, hi = {};
+  for (const t of terms) { lo[t] = Infinity; hi[t] = -Infinity; for (const p of points) { const v = p[t]; if (v < lo[t]) lo[t] = v; if (v > hi[t]) hi[t] = v; } }
+  const at = (x, y, z) => {
+    const c = { x, y, z }; let held = false;
+    for (const t of terms) { if (c[t] < lo[t]) { c[t] = lo[t]; held = true; } else if (c[t] > hi[t]) { c[t] = hi[t]; held = true; } }
+    return { v: D.at(c.x, c.y, c.z), held };
+  };
+  return {
+    points: points.map((p) => (Number.isFinite(p.value) ? { ...p, rawValue: p.rawValue ?? p.value, value: p.value - D.at(p.x, p.y, p.z) } : p)),
+    at, info: { terms, coef: D.coef, centre: D.centre, scale: D.scale, range: Object.fromEntries(terms.map((t) => [t, [lo[t], hi[t]]])) },
+  };
+}
+
 function makeCellEstimator(samplePoints, opts = {}) {
   const {
     method = "idw2", maxSamples = 16, restrictToDomain = false,
@@ -738,7 +767,8 @@ function makeCellEstimator(samplePoints, opts = {}) {
 
   const shareIds = [], shareW = []; // #676 — scratch for the dominant-hole share, reused across blocks
   const MV = opts.memberValues?.length && method !== "ok" ? opts.memberValues : null; // #3163
-  return (cx, cy, cz) => {
+  // TASKS.csv #4964 — rx / ry / rz: the block's real position (cx / cy / cz are in a structural trend's search frame), for the drift
+  return (cx, cy, cz, rx = cx, ry = cy, rz = cz) => {
     const dists = gather(cx, cy, cz);
     const picked = pick(dists);
     if (!picked || picked.skip) return picked;
@@ -775,9 +805,14 @@ function makeCellEstimator(samplePoints, opts = {}) {
         value = idwValue(used, power);
       }
     }
+    // TASKS.csv #4964 — kriging with a drift: the samples carry residuals (value minus the drift), so the clamp above held the RESIDUAL within
+    // those used; the drift at the block (held at the composites' range along each term) is added back here
+    let driftHeld = false;
+    if (opts.driftAt && value != null) { const d = opts.driftAt(rx, ry, rz); value += d.v; driftHeld = d.held; }
     if (value == null || !Number.isFinite(value)) return null;
     const out = { value, nSamples: used.length, nHoles: holes.size };
-    if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit); // #3784
+    if (driftHeld) out.okDriftHeld = true; // #4964
+    if (opts.carry && opts.carryState?.open) carryInto(opts.carry, used, value, method, power, okRes, hit, !!opts.driftAt /* #4964: shares by the grades, not the residuals */); // #3784
     if (MV) out.mv = memberValuesAt(MV, used, method, power, mlsMode, cx, cy, cz, hit); // #3163
     if (hit?.conflict) out.conflict = true; // #4704
     if (restrictToDomain) out.domain = dists[0].domain ?? null; // TASKS.csv #3014 — the domain the block took (its nearest composite's), kept on the block
@@ -1482,6 +1517,68 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
     return inDom.kth <= safeD2 ? SETTLED : 0;
   }
   return all.kth <= safeD2 ? SETTLED : 0;
+}
+
+// TASKS.csv #4963 (Matt, 2026-12-14, after the PyVista post on pyvista-krige: the idea of a hold-out score, no code from it) — cross-validation
+// for Grade estimation: each hole's composites estimated from the OTHER holes with the run's own search, method, variogram, trend and domain
+// rule, so two variograms, or kriging against IDW, can be compared with a number. A hole is left out whole: its own composites a metre away
+// would otherwise predict it and flatter every method alike. A point with no hole id is left out alone. Each hole left out costs one rebuild
+// of the neighbour search over the rest, so on big data a stable sample is checked: at most CROSSVAL_MAX_GROUPS holes and CROSSVAL_MAX_POINTS
+// composites, chosen by a hash of each hole id and position (the same sample in any file order, and for any settings, so two runs compare like
+// with like). A variogram fitted automatically is fitted once on every composite. -> { n, skipped, holes, totalHoles, totalPoints, capped,
+// meanError (estimate - actual), rmse, mae, correlation (Pearson; null under 3 pairs or no spread), actual, estimate (Float64Array, n),
+// holeIds (n), xyz (Float64Array, 3n), variogram }
+export const CROSSVAL_MAX_POINTS = 2000, CROSSVAL_MAX_GROUPS = 200;
+const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+export function crossValidate(samplePoints, opts = {}) {
+  const { method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts;
+  const maxPoints = opts.maxPoints || CROSSVAL_MAX_POINTS, maxGroups = opts.maxGroups || CROSSVAL_MAX_GROUPS;
+  const pts = (samplePoints || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && Number.isFinite(p.value));
+  const keys = pts.map((p, i) => (p.hole_id != null ? `h\u0000${p.hole_id}` : `p\u0000${p.x}|${p.y}|${p.z}|${i}`));
+  const groups = new Map();
+  pts.forEach((p, i) => { const k = keys[i]; let g = groups.get(k); if (!g) groups.set(k, (g = [])); g.push(i); });
+  const order = [...groups.keys()].map((k) => ({ k, h: fnv(k) })).sort((a, b) => a.h - b.h || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
+  // an even share of the composites per hole, so a few long holes do not take the whole budget
+  const chosen = [];
+  const nG = Math.min(maxGroups, order.length), share = Math.max(1, Math.floor(maxPoints / Math.max(1, nG)));
+  for (const { k } of order.slice(0, nG)) {
+    let idx = groups.get(k);
+    if (idx.length > share) idx = idx.map((i) => ({ i, h: fnv(`${keys[i]}|${pts[i].x}|${pts[i].y}|${pts[i].z}`) })).sort((a, b) => a.h - b.h || a.i - b.i).slice(0, share).map((o) => o.i);
+    chosen.push({ k, idx });
+  }
+  const targets = chosen.reduce((s, g) => s + g.idx.length, 0);
+  // TASKS.csv #4964 — under a drift the variogram is the residuals' (fitted on every composite when not given); each hole left out gets a drift
+  // fitted without it, below
+  const drift0 = method === "ok" ? driftModel(pts, opts.drift) : null;
+  const tw = withTrend(pts, opts);
+  const variogram = method === "ok" && pts.length ? resolveVariogram(drift0 ? withTrend(drift0.points, opts).pts : tw.pts, opts.variogram, opts.cellSize) : null;
+  const cs = opts.cellSize || {};
+  const estOpts = { method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null, variogram, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(cs.dx || 0, cs.dy || 0, cs.dz || 0) || undefined };
+  const actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
+  let n = 0, skipped = 0, done = 0;
+  for (const g of chosen) {
+    let rest = [];
+    for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
+    let dg = null;
+    if (drift0 && rest.length) { // #4964 — the residuals of a drift fitted to the other holes (rest is in the search frame: wx / wy / wz are real)
+      dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift);
+      rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue }));
+    }
+    const est0 = rest.length ? makeCellEstimator(rest, dg ? { ...estOpts, driftAt: dg.at } : estOpts) : null;
+    for (const i of g.idx) {
+      const p = pts[i];
+      const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z), p.x, p.y, p.z) : est0(p.x, p.y, p.z)) : null;
+      if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
+      actual[n] = p.value; estimate[n] = r.value; xyz[3 * n] = p.x; xyz[3 * n + 1] = p.y; xyz[3 * n + 2] = p.z; holeIds.push(p.hole_id ?? null); n++;
+    }
+    done++;
+    opts.onProgress?.(done / chosen.length);
+  }
+  const A = actual.slice(0, n), E = estimate.slice(0, n);
+  return {
+    skipped, holes: chosen.length, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
+    ...crossValStats(A, E), actual: A, estimate: E, xyz: xyz.slice(0, 3 * n), holeIds, variogram,
+  };
 }
 
 // TASKS.csv #142 — dense-grid sibling of estimateBlockModel for the numeric (grade-shell) implicit

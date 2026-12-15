@@ -11,6 +11,7 @@ import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSli
 import { rawSampleIntervals, PRECIOUS_METALS, capAudit, lengthWeightedPercentile, gradeUnitLabel, resolvedSegments } from "../lib/geochem.js"; // gradeUnitLabel: #2218; // rawSampleIntervals: #571; lengthWeightedPercentile: #1573
 import CapAuditHint from "./CapAuditHint.jsx"; // TASKS.csv #533
 import EstimateCheck from "./EstimateCheck.jsx"; // TASKS.csv #1051
+import GradeEstimationCrossVal from "./GradeEstimationCrossVal.jsx"; // TASKS.csv #4963 — the hole-out check
 import { NEAR_UNSAMPLED_HOLES } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3507
 import { isNonMetal } from "../lib/nonMetal.js"; // TASKS.csv #3497
@@ -76,6 +77,7 @@ import { CAP_WARN_PCT } from "../lib/capWarning.js"; // TASKS.csv #3783
 import { floorElements, applyFloorModes } from "../lib/floorShare.js"; // TASKS.csv #3788
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the estimate belongs to the project it was run in
+import { DriftSelect, driftLabel } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
 import { useMcpEstimate } from "./useMcpEstimate.js"; // TASKS.csv #3932 batch 3 — an AI app's build_grade_estimate runs this dialog
 export { estimateSettingsKey };
 // TASKS.csv #3273 — a semivariance with separators (22,800,000, not 22800000)
@@ -226,6 +228,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // TASKS.csv #709 — ordinary kriging's variogram: blank = fitted to the composites at run time
   const sameElement = saved && saved.symbol === symbol; // a variogram and a cap belong to their element
   const [vgModel, setVgModel] = useState(() => (sameElement ? keep("vgModel", "spherical") : "spherical"));
+  const [drift, setDrift] = useState(() => (sameElement ? keep("drift", "none") : "none")); // TASKS.csv #4964 — kriging with a drift
   const [vgNugget, setVgNugget] = useState(() => (sameElement ? keep("vgNugget", "") : "")), [vgSill, setVgSill] = useState(() => (sameElement ? keep("vgSill", "") : "")), [vgRange, setVgRange] = useState(() => (sameElement ? keep("vgRange", "") : ""));
   const [addedKv, setAddedKv] = useState(false);
   const [searchRadius, setSearchRadius] = useState(() => keep("searchRadius", 50));
@@ -305,7 +308,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   useEffect(() => onVariogramHandoff((key, h) => {
     if (key !== openedKey || sourceKey !== "assay" || h.symbol !== symbol) return; // another element: kept for the next dialog on close
     handoffTaken.current = h.handoffSeq;
-    setMethod("ok"); setVgModel(h.vgModel); setVgNugget(h.vgNugget); setVgSill(h.vgSill); setVgRange(h.vgRange);
+    setMethod("ok"); setVgModel(h.vgModel); setVgNugget(h.vgNugget); setVgSill(h.vgSill); setVgRange(h.vgRange); setDrift(h.vgDrift || "none"); // drift: #4964, the variogram is of its residuals
     setVgSent({ from: h.vgFrom, model: h.vgModel, nugget: h.vgNugget, sill: h.vgSill, range: h.vgRange });
   }), [openedKey, sourceKey, symbol]);
   // TASKS.csv #4216 (Kendal review) — a variogram sent for Cu opened kriging with Cu's nugget, sill and range under Zn and Th (a sill of 32,070 ppm² on an element
@@ -314,10 +317,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const vgByElement = useRef({});
   const switchElement = (next) => {
     if (next === symbol) return;
-    vgByElement.current[symbol] = { method, vgModel, vgNugget, vgSill, vgRange, vgSent };
+    vgByElement.current[symbol] = { method, vgModel, vgNugget, vgSill, vgRange, vgSent, drift };
     const own = vgByElement.current[next];
-    if (own) { setMethod(own.method); setVgModel(own.vgModel); setVgNugget(own.vgNugget); setVgSill(own.vgSill); setVgRange(own.vgRange); setVgSent(own.vgSent); }
-    else { if (method === "ok") setMethod("idw2"); setVgModel("spherical"); setVgNugget(""); setVgSill(""); setVgRange(""); setVgSent(null); }
+    if (own) { setMethod(own.method); setVgModel(own.vgModel); setVgNugget(own.vgNugget); setVgSill(own.vgSill); setVgRange(own.vgRange); setVgSent(own.vgSent); setDrift(own.drift || "none"); }
+    else { if (method === "ok") setMethod("idw2"); setVgModel("spherical"); setVgNugget(""); setVgSill(""); setVgRange(""); setVgSent(null); setDrift("none"); }
     setSymbol(next);
   };
   const [running, setRunning] = useState(false);
@@ -346,7 +349,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // "Add as block model" button, under changed settings)
   const chips = useMemo(() => unsampledWord(collars) === "chips", [collars]); // TASKS.csv #3507 - "unsampled chips" on RC / aircore holes, not "unsampled core"
   const nonMetal = isNonMetal(symbol, { fromLog: sourceKey !== "assay" }); // TASKS.csv #3497 — value, not metal, for SiO2, a log, LOI
-  const settingsSig = JSON.stringify([sourceKey, logValues, symbol, setPicked, memberCaps, useComposites, compositeLength, minCoverage, domainKey, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, blockBudget, method, memberMethods, vgModel, vgNugget, vgSill, vgRange /* #4856 */, searchRadius, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, includeQAQC, restrictToDomain, noCodeAsDomain, classifySupport, shellId, belowGround, samplesFrom, planePref /* #3679 */]);
+  const settingsSig = JSON.stringify([sourceKey, logValues, symbol, setPicked, memberCaps, useComposites, compositeLength, minCoverage, domainKey, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, blockBudget, method, memberMethods, vgModel, vgNugget, vgSill, vgRange /* #4856 */, drift /* #4964 */, searchRadius, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, includeQAQC, restrictToDomain, noCodeAsDomain, classifySupport, shellId, belowGround, samplesFrom, planePref /* #3679 */]);
   const sigNow = useRef(settingsSig); sigNow.current = settingsSig;
   const runSig = useRef(null), [resultSig, setResultSig] = useState(null);
   const runCollars = useMemo(() => (samplesFrom === "checked" && checkedHoleIds?.size ? collars.filter((c) => checkedHoleIds.has(c.hole_id)) : collars), [collars, samplesFrom, checkedHoleIds]);
@@ -523,7 +526,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
 
   // #1580 — what to restore next time: kept current every render, stored when the dialog closes
   const remember = useRef(null);
-  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
+  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
   useEffect(() => () => { storeEstimateSettings(openedKey, remember.current); }, [openedKey]); // #4120: keeps a hand-off this dialog did not take
   // TASKS.csv #520 — the estimate runs in a worker: the window keeps repainting, shows progress and can be cancelled
   const [progress, setProgress] = useState(null); // 0..1 while running
@@ -709,6 +712,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...baseOpts,
           ...(method === "ok" && !weakFitAccepted.current ? { askOnWeakFit: true } : {}), // #3273 — a weak automatic fit asks first
           ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}), // #709
+          ...(method === "ok" && drift !== "none" ? { drift } : {}), // #4964
           ...(unsPts.length ? { unsampledPoints: unsPts } : {}), // #2596
           ...(logFills.length ? { logShare: true } : {}), // #2721
           ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), // #3816 — the primary's own search only: a member's grades are another element's, and it then runs its own search
@@ -758,6 +762,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...(method === "ok" ? { varianceScale: logInfo ? "log10" : "data units" } : {}), // #4855
           ...(source ? { source: `${source.label} (${sourceData.assays.length} readings, values as logged)`, valueTransform: logInfo ? `log10 (each block a geometric mean; ${logInfo.belowFloor} value(s) at or below zero floored at ${logInfo.floor})` : "none", ...(sourceData.pointRows ? { pointSupportM: sourceData.pointSupport } : {}) } : {}), // #1741
         };
+        if (est.drift) params.krigingDrift = est.drift.unfitted ? { terms: est.drift.terms, fitted: false } : { ...est.drift, fitted: true }; // #4964 — the least-squares drift added back at each block
         if (est.mlsCounts) params.mlsBlocks = est.mlsCounts; // #516 — how the linear trend was fitted
         if (est.variogram) { params.variogram = { ...est.variogram, frame: trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic" }; params.krigingBlocks = est.okCounts; } // #709
         if (est.dominatedCells) params.effectivelyOneHoleBlocks = est.dominatedCells; // #676 — 2+ holes, one with >= 95 % of the weight
@@ -882,7 +887,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         resultProject.current = { key: job.key };
         const withBlocks = members.filter((m) => m.cells.length);
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
-        setResult({ ...est, params, members, nnCells: nnCheck /* #3060 */, checkPoints: points, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
+        // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
+        const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}) }, back: logInfo ? unlogValue : null };
+        setResult({ ...est, params, members, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setAdded(false); setAddedSupport(false); setAddedKv(false); // a fresh run invalidates every "Added ✓" state
       } catch (e) {
@@ -1129,12 +1136,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                     <option value="spherical">{tr("Spherical")}</option><option value="exponential">{tr("Exponential")}</option><option value="gaussian">{tr("Gaussian")}</option>
                   </select>
                 </label>
+                <DriftSelect value={drift} onChange={setDrift} labelStyle={fieldLabel} inputStyle={inp} />
                 {[[tr("Nugget"), vgNugget, setVgNugget], [tr("Sill (total)"), vgSill, setVgSill], [tr("Range (m)"), vgRange, setVgRange]].map(([l, v, set]) => (
                   <label key={l} style={{ ...fieldLabel, width: 90 }}>{l}
                     <NumberInput min="0" allowEmpty value={v === "" || v == null ? null : v} placeholder={tr("fit")} onChange={(n) => set(n == null ? "" : String(n))} style={inp} aria-label={tr("Variogram {l}", { l })} />
                   </label>
                 ))}
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", flex: "1 1 160px" }}>{tr("Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.", { unit: gradeUnitLabel(symbol, unit) })}</div>
+                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", flex: "1 1 160px" }}>{tr("Blank = fitted when you run. Values in {unit}, squared for nugget and sill.", { unit: gradeUnitLabel(symbol, unit) })}</div>
                 {vgFromSaved && <div style={{ flex: "1 1 100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr("From the Variogram tool: {how}.", { how: vgFrom })}{Number.isFinite(capValue) && capValue > 0 ? " " + tr("The model was fitted to uncapped values and this run caps at {cap}: kriging uses its ranges and nugget-to-sill ratio, but its kriging variance is on the uncapped scale.", { cap: capValue }) : ""}</div>}{/* #3273; #3789 — the cap or transform it was computed under */}
                 <div style={{ flex: "1 1 100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{trend /* #3273 — kriging takes the trend's anisotropy, said where the range is typed */
                   ? (() => { const sc = trendSearchScales(trend); return tr("With the trend \"{name}\", kriging reads distances in its frame: the range is along its major axis, {b} and {c} of it across.", { name: trend.name || tr("flat search"), b: `${Math.round(100 / sc.semiMajor)} %`, c: `${Math.round(100 / sc.minor)} %` }); })()
@@ -1404,7 +1412,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   const short = v.betweenHoleM != null && v.range < v.betweenHoleM;
                   if (short) return <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("The variogram cannot see between your holes: its range ({r} m) is under the sample spacing ({s} m){v}, so kriging here is close to a plain average of the neighbours.", { r: Math.round(v.range), s: Math.round(v.betweenHoleM) /* #4232 (3) */, v: kr ? tr(" and {n} of {m} kriged blocks have their nearest composite beyond it", { n: far.toLocaleString(), m: kr.toLocaleString() }) : "" })}</span>;
                   return kr && far > kr / 2 ? <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("{n} of {m} kriged blocks have their nearest composite beyond the range ({r} m), where kriging is close to a plain average. A smaller search radius leaves them un-estimated instead.", { n: far.toLocaleString(), m: kr.toLocaleString(), r: Math.round(v.range) })}</span> : null;
-                })()}{result.variogram.nuggetFrom && <span>{" "}{tr("The nugget ({pct}% of the sill) is read from the downhole variogram of every composite ({pairs} pairs at a {lag} m lag): the fit's own subsample held no pair closer than {h} m.", { pct: Math.round(100 * result.variogram.nuggetFrom.ratio), pairs: result.variogram.nuggetFrom.pairs.toLocaleString(), lag: result.variogram.nuggetFrom.lagM, h: result.variogram.nuggetFrom.firstPairLagM })}</span>}{/* TASKS.csv #1572 */}{result.variogram.nugget / result.variogram.sill > 0.8 && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("The nugget is {v}% of the sill: composites barely agree even close together, so kriging gives close to a plain average of the neighbours. The variogram, not the method, is the limit.", { v: Math.round((100 * result.variogram.nugget) / result.variogram.sill) })}</span>}
+                })()}{result.params?.krigingDrift && <span data-drift="">{" "}{tr("Drift: {d}{v}.", { d: driftLabel(result.params.krigingDrift.terms.length > 1 ? "xyz" : "z"), v: !result.params.krigingDrift.fitted ? tr(" (not fitted)") : result.okCounts?.driftHeld ? tr(", held in {n} block(s) past the data", { n: result.okCounts.driftHeld.toLocaleString() }) : "" })}</span>}{/* #4964 */}{result.variogram.nuggetFrom && <span>{" "}{tr("The nugget ({pct}% of the sill) is read from the downhole variogram of every composite ({pairs} pairs at a {lag} m lag): the fit's own subsample held no pair closer than {h} m.", { pct: Math.round(100 * result.variogram.nuggetFrom.ratio), pairs: result.variogram.nuggetFrom.pairs.toLocaleString(), lag: result.variogram.nuggetFrom.lagM, h: result.variogram.nuggetFrom.firstPairLagM })}</span>}{/* TASKS.csv #1572 */}{result.variogram.nugget / result.variogram.sill > 0.8 && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("The nugget is {v}% of the sill: composites barely agree even close together, so kriging gives close to a plain average of the neighbours. The variogram, not the method, is the limit.", { v: Math.round((100 * result.variogram.nugget) / result.variogram.sill) })}</span>}
                   {result.variogram.fitted && result.variogram.rSquared != null && <span>{tr(" Fit r² {r}.", { r: result.variogram.rSquared.toFixed(2) })}</span>}{/* #1742 */}
                   {result.variogram.fitted && result.variogram.rSquared != null && result.variogram.rSquared < 0.5 && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("Weak fit (r² {r}): these points do not pin the nugget, sill and range, so the kriging weights rest on a guess. Enter values read in the Variogram tool, or estimate by inverse distance.", { r: result.variogram.rSquared.toFixed(2) })}</span>}{/* #1742 — the Variogram tool's own 'Weak fit' threshold */}
                   {result.variogram.stationarity?.noSill && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("Estimate within a domain, or remove the trend, before trusting this: the variogram reaches {r}× the population variance{v} with no sill, a sign of a trend or mixed domains, so its range is not a correlation length.", { r: result.variogram.stationarity.endRatio, v: result.variogram.stationarity.rising ? tr(" and still rising") : "" })}</span>}{/* #1576 */}
@@ -1476,6 +1484,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               )}
               </CautionFold>
               {result.blocksEstimated > 0 && result.nnCells && <EstimateCheck cells={result.cells} nnCells={result.nnCells} points={result.checkPoints} unit={gradeUnitLabel(symbol, unit) /* #2218: display only */} symbol={symbol} method={result.params.method} epsg={stampEpsg(project)} composited={result.params.composited !== false} />}
+              {result.blocksEstimated > 0 && result.cvRun && <GradeEstimationCrossVal run={result.cvRun} symbol={symbol} unit={unit} method={result.params.method} epsg={stampEpsg(project)} />}{/* #4963 */}
               {result.blocksEstimated > 0 && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
                   <input placeholder={modelName.trim() ? "" : resultName() /* #1737 — the name the result will get, not the form's current settings */} value={modelName} onChange={(e) => { setModelName(e.target.value); setAdded(false); setAddedSupport(false); }} style={{ ...inp, flex: 1, width: "auto" }} />

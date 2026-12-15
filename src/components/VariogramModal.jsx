@@ -1,6 +1,8 @@
 import { LAYER_META } from "../lib/layers.js"; // TASKS.csv #1215
 import CompositeLengthNote from "./CompositeLengthNote.jsx"; // TASKS.csv #2549
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DriftSelect } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
+import { detrendPoints, driftTermsOf } from "../lib/drift.js";
 import { makeVariogramClient } from "../lib/variogramClient.js"; // TASKS.csv #3009 — the pair loop in a worker
 import { Play } from "./icons.js";
 import { gradeUnitLabel } from "../lib/geochem.js";
@@ -12,7 +14,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #255
 import { makeRunCache } from "../lib/runCache.js"; // TASKS.csv #3061
 import { desurveyHole } from "../lib/desurvey.js";
 import {
-  fitVariogramModel, /* experimentalVariogram, directionRow: in the worker since #3009 */ MIN_HOLE_PAIRS /* #3285 */, variogramModelValue, VARIOGRAM_MODELS, verticalShare /* #3015 */,
+  fitVariogramModel, /* experimentalVariogram, directionRow: in the worker since #3009 */ MIN_HOLE_PAIRS /* #3285 */, variogramModelValue, VARIOGRAM_MODELS, verticalShare /* #3015 */, holeAttitudes, attitudeOf /* #4962 */,
   VALUE_TRANSFORMS, applyValueTransform, groupPointsByDomain, variogramStationarity, siteSpacingLag, lagsShortOfSpacing, downholeLinePoints /* #1843 */, DIRECTION_TABLE, longestDirection /* #1996 */, wellFittedDirections, directionVector /* #3385 */ } from "../lib/variogram.js";
 import { trendFromDirections, describeTrend, directionSpreadDeg, TREND_MIN_SPREAD_DEG } from "../lib/trend.js"; // TASKS.csv #3385; spread: #3787 / #3825
 import { holeSpacingSummary } from "../lib/holeSpacing.js"; // TASKS.csv #2221
@@ -89,12 +91,14 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const domainChoice = domainChoice0 && domainFold ? { ...domainChoice0, rows: domainFold.rows } : domainChoice0;
 
   const [transform, setTransform] = useState("none");
+  const [drift, setDrift] = useState("none"); // TASKS.csv #4964 — a drift removed before pairing: the residuals' variogram, for kriging with that drift
   const [estimator, setEstimator] = useState("matheron"); // TASKS.csv #1996
   const lastRun = React.useRef(null); // #1996 — the last run's points and settings, for the direction table
   // TASKS.csv #3061 — the composites (and the points the variogram pairs) kept between Compute presses while what makes them is the same:
   // the same points array also goes to the worker only once (lib/variogramClient.js names it by identity)
   const compCache = React.useRef(null), pointCache = React.useRef(null), flatCache = React.useRef(null);
-  if (!compCache.current) { compCache.current = makeRunCache(); pointCache.current = makeRunCache(); flatCache.current = makeRunCache(); }
+  const driftCache = React.useRef(null); // #4964
+  if (!compCache.current) { compCache.current = makeRunCache(); pointCache.current = makeRunCache(); flatCache.current = makeRunCache(); driftCache.current = makeRunCache(); }
   const [dirTable, setDirTable] = useState(null); // { rows, done } while it fills
   const [capPercentile, setCapPercentile] = useState(98);
 
@@ -141,8 +145,8 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const checkedKey = useMemo(() => (samplesFrom === "checked" && checkedHoleIds?.size ? [...checkedHoleIds].map(String).sort().join("\u0001") : null), [samplesFrom, checkedHoleIds]);
   const populationOf = () => anisotropyPopulationKey({ samplesFrom: checkedKey ? "checked" : "all", holes: checkedKey, unit, compositeLength, minCoverage, domainKey, domainValue, unsampled: [uns.mode, uns.value, uns.logKey, uns.logFactor, uns.alsoUnassayed].join("|"), model, estimator });
   const population = populationOf();
-  const keptAn = kept.symbol === symbol && kept.population === population ? anisotropyFromFits(kept.downhole, kept.across, { vertical: verticalShare(collars, survey) >= 0.5 /* TASKS.csv #3786 */ }) : null;
-  useEffect(() => { if (kept.symbol !== symbol) return; const an = anisotropyFromFits(kept.downhole, kept.across, { vertical: verticalShare(collars, survey) >= 0.5 }); if (an) rememberAnisotropy(kept.projectKey, symbol, an); else forgetAnisotropy(kept.projectKey, symbol); }, [kept, symbol]); // TASKS.csv #3499 — the Grade shell pane offers it too; #4850 — a new pair forgets the old one
+  const keptAn = kept.symbol === symbol && kept.population === population ? anisotropyFromFits(kept.downhole, kept.across, attitudeOf(holeAttitudes(collars, survey)) /* TASKS.csv #3786; unknown attitudes: #4962 */) : null;
+  useEffect(() => { if (kept.symbol !== symbol) return; const an = anisotropyFromFits(kept.downhole, kept.across, attitudeOf(holeAttitudes(collars, survey))); if (an) rememberAnisotropy(kept.projectKey, symbol, an); else forgetAnisotropy(kept.projectKey, symbol); }, [kept, symbol]); // TASKS.csv #3499 — the Grade shell pane offers it too; #4850 — a new pair forgets the old one
 
   // Distinct values of the chosen domain layer, so a user can run one domain at a time — the whole
   // point of the row ("per domain"): a variogram mixing two geologically different populations
@@ -201,7 +205,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           }
         }
 
-        const { points: tPoints, capValue, p95: tP95 = null, floor: tFloor = null } = pick.tf; // p95 / floor: #1746; kept: #3061
+        const { points: tPoints0, capValue, p95: tP95 = null, floor: tFloor = null } = pick.tf; // p95 / floor: #1746; kept: #3061
+        // TASKS.csv #4964 — the least-squares drift through the (transformed) values comes off them: pairs of residuals. Kept per points and drift
+        const tPoints = drift === "none" ? tPoints0 : driftCache.current.get([tPoints0, drift], () => detrendPoints(tPoints0, driftTermsOf(drift)).points).value;
         // TASKS.csv #1027 — downhole pairs: the downhole spacing; all / between-hole pairs: the spacing between holes
         // TASKS.csv #3403 — the two lag suggestions are grid searches over every point (128 + 117 ms on 147,601 composites): in the worker, which holds the points
         const sug = await vgClient.current.suggest(tPoints, { between: holeMode !== "downhole", lag: true });
@@ -245,7 +251,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         setResult({
           projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, planeLagFrom, // #2221; planeLagFrom: #3015
           nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
-          nComposites: points.length, dropped, transform, model, tP95, tFloor, // #1746
+          nComposites: points.length, dropped, transform, model, tP95, tFloor, drift, // #1746; drift: #4964
           byDepthHoles: byDepth.holes, // #1843
           nIntervals: intervals.length, unsampled: uns.params(filled), // #2417
         });
@@ -358,6 +364,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 {Object.entries(VALUE_TRANSFORMS).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
               </select>
             </label>
+            <DriftSelect value={drift} onChange={setDrift} labelStyle={fieldLabel} inputStyle={inp} />
             <label style={fieldLabel} title={tr("How each lag's semivariance comes from its pairs. Matheron, the mean of half the squared differences, can be dictated by a few extreme pairs (a massive-sulphide composite); Cressie-Hawkins and Dowd follow the bulk of the pairs.")}>{tr("Estimator")}<select value={estimator} onChange={(e) => setEstimator(e.target.value)} style={inp} aria-label={tr("Variogram estimator")}>
                 <option value="matheron">{tr("Matheron (classical)")}</option>
                 <option value="cressie">{tr("Cressie-Hawkins (robust)")}</option>
@@ -569,14 +576,14 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <button className="gs-btn gs-btn--sm" type="button" onClick={() => {
                     const how = tr("{mode}, lag {lag} m, r² {r}", { mode: result.holeMode === "downhole" ? tr("Downhole only (resolves nugget)") : result.holeMode === "between" ? tr("Between holes only") : tr("All pairs"), lag: +Number(result.lag).toPrecision(3), r: result.fit.rSquared != null ? result.fit.rSquared.toFixed(2) : "—" });
-                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how });
+                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how, drift: result.drift || "none" /* #4964 */ });
                     setSentToEst({ symbol, how, downhole: result.holeMode === "downhole", range: result.fit.range }); // downhole: the range is along the holes
                   }} title={tr("The next Estimation dialog for {el} opens on ordinary kriging with this model, nugget, sill and range", { el: symbol })}>{tr("Use this model in Estimation")}</button>
                   {sentToEst && sentToEst.symbol === symbol && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Sent: the next Estimation dialog for {el} opens on ordinary kriging with it ({how}). With a structural trend, its range runs along the trend's major axis.", { el: symbol, how: sentToEst.how })}{sentToEst.downhole ? ` ${tr("Its range ({r} m) is measured down the holes; between holes it may differ. Compare All pairs or Between holes only before kriging with it.", { r: +Number(sentToEst.range).toPrecision(3) })}` : ""}</span>}
                 </div>
               )}
               {(() => { const an = keptAn; return an && an.weak ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.55, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>{/* #3786 */}<b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("the range {where} could not be measured: its fit has r² {r}, too weak to compare. No anisotropy and no flat search are drawn from it.", { where: an.weakFit === "across" ? tr("between the holes") : tr("down the holes"), r: ((an.weakFit === "across" ? kept.across : kept.downhole).rSquared ?? 0).toFixed(2) })}</div> : an ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.55, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>{/* TASKS.csv #3080 / #3079 — downhole and across-the-holes fits of this element together, the anisotropy stated */}
-                <b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("range down the holes {a} m ({ra} r²), across them {b} m ({rb} r²): the grade is continuous {x} times as far across as down.", { a: Math.round(an.downholeM), ra: kept.downhole.rSquared != null ? kept.downhole.rSquared.toFixed(2) : "—", b: Math.round(an.acrossM), rb: kept.across.rSquared != null ? kept.across.rSquared.toFixed(2) : "—", x: +an.ratio.toFixed(1) })}{" "}{an.flat ? tr("A flat search fits: {b} m across and {a} m up and down.", { a: Math.round(an.downholeM), b: Math.round(an.acrossM) }) : an.inclined && an.ratio >= 2 ? tr("The holes are inclined, so 'down the holes' is not 'up and down': no flat search is offered. A search trend along the zone fits better.") : tr("The two ranges are close: a sphere is as good as a flat search.")}
+                <b>{tr("Anisotropy of {el}", { el: symbol })}</b>{": "}{tr("range down the holes {a} m ({ra} r²), across them {b} m ({rb} r²): the grade is continuous {x} times as far across as down.", { a: Math.round(an.downholeM), ra: kept.downhole.rSquared != null ? kept.downhole.rSquared.toFixed(2) : "—", b: Math.round(an.acrossM), rb: kept.across.rSquared != null ? kept.across.rSquared.toFixed(2) : "—", x: +an.ratio.toFixed(1) })}{" "}{an.flat ? tr("A flat search fits: {b} m across and {a} m up and down.", { a: Math.round(an.downholeM), b: Math.round(an.acrossM) }) : an.unknownAttitude && an.ratio >= 2 ? tr("Hole attitudes not all measured: no flat search.") : an.inclined && an.ratio >= 2 ? tr("The holes are inclined, so 'down the holes' is not 'up and down': no flat search is offered. A search trend along the zone fits better.") : tr("The two ranges are close: a sphere is as good as a flat search.")}
                 {an.flat && <> <button className="gs-btn gs-btn--sm" type="button" onClick={() => { sendFlatSearchToEstimation(kept.projectKey, { radiusM: an.acrossM, reachM: an.downholeM }); setKept((k) => ({ ...k, flatSent: true })); }} title={tr("The next Estimation dialog opens with this Search radius and Vertical reach. Nothing is applied until you run it.")}>{tr("Use as the flat search in Estimation")}</button>{kept.flatSent && <span> {tr("Sent.")}</span>}</>}
               </div> : null; })()}
               {result.fit && (

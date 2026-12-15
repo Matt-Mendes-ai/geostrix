@@ -567,6 +567,11 @@ export function holeAttitudes(collars, survey, maxTiltDeg = 5) {
   }
   return out;
 }
+// TASKS.csv #4962 — the anisotropy note's two reasons for no flat search: holes measured inclined, or attitudes not measured (#4862)
+export function attitudeOf(a) {
+  const vertical = a.n > 0 && a.vertical / a.n >= 0.5;
+  return { vertical, unknown: !vertical && a.unknown > a.inclined };
+}
 export function verticalShare(collars, survey, maxTiltDeg = 5) {
   const a = holeAttitudes(collars, survey, maxTiltDeg);
   return a.n ? a.vertical / a.n : 0;

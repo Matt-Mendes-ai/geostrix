@@ -3104,7 +3104,7 @@
   "Sill (total)": "Patamar (total)",
   "Range (m)": "Alcance (m)",
   "Variogram {l}": "Variograma {l}",
-  "Blank = fitted to these composites when you run. Values in the estimated unit ({unit}), squared for nugget and sill.": "Vazio = ajustado a estes compostos ao rodar. Valores na unidade estimada ({unit}), ao quadrado para pepita e patamar.",
+  "Blank = fitted when you run. Values in {unit}, squared for nugget and sill.": "Vazio = ajustado ao rodar. Valores em {unit}, ao quadrado para pepita e patamar.",
   "Search radius (m, 0 = no limit)": "Raio de busca (m, 0 = sem limite)",
   "Along trend \"{name}\": an ellipsoid of {searchRadius} × {v} × {v2} m ({v3})": "Ao longo da tendência \"{name}\": um elipsoide de {searchRadius} × {v} × {v2} m ({v3})",
   "Min samples/block": "Mín. de amostras/bloco",
@@ -16690,5 +16690,14 @@
   "No layer depths: {n}.": "Sem profundidades de camada: {n}.",
   "Unit {u}: read as metres.": "Unidade {u}: lida como metros.",
   "{m}: {n} gate widths needed.": "{m}: são necessárias {n} larguras de janela.",
-  "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}."
+  "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}.",
+  "Hole attitudes not all measured: no flat search.": "Atitude dos furos não medida em todos: sem busca plana.",
+  "Hole-out check": "Teste sem o furo",
+  "Estimates each hole's composites from the other holes with this run's settings, to compare variograms or methods by the error": "Estima os compósitos de cada furo a partir dos outros furos com os parâmetros desta execução, para comparar variogramas ou métodos pelo erro",
+  "{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}": "{n} de {total} compósitos, {h} furos: erro médio {me}, RMSE {rmse}, r {r}",
+  "Drift": "Deriva",
+  "x, y, elevation": "x, y, cota",
+  "Drift: {d}{v}.": "Deriva: {d}{v}.",
+  " (not fitted)": " (não ajustada)",
+  ", held in {n} block(s) past the data": ", fixa em {n} bloco(s) além dos dados"
 }
