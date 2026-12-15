@@ -178,7 +178,6 @@
   --fig-active-line: #f0b24a;
   --fig-surface: #14212b;
 }
-@media print { :root { --fig-label-size: 10pt; --fig-note-size: 9pt; } } /* 9 pt is the least a figure prints at */
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; width: 100%; }
@@ -546,3 +545,5 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .ge-card { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 12px; box-shadow: var(--shadow-card); }
 .ge-card-head { background: linear-gradient(180deg, var(--color-tier-basic-bg) 0%, var(--color-bg) 100%); border-bottom: 1px solid var(--color-border-subtle); border-radius: 12px 12px 0 0; }
 
+/* TASKS.csv #5206 — a printed figure: labels 10 pt, notes 9 pt, the least a figure prints at (kept last: the screen rules above are the ones before the first print block) */
+@media print { :root { --fig-label-size: 10pt; --fig-note-size: 9pt; } }
