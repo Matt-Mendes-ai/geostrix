@@ -116,7 +116,18 @@ export function blockCells(b, keep, valueAt) {
 
 // TASKS.csv #5051 — the intervals that support a domain model's distance clip: the ones training used. The engine drops the left-out codes
 // (exclude_values, compared as text) before it trains; the clip kept them, so a block beside left-out overburden or casing passed the search
-export function supportIntervals(intervals, { exclude = [] } = {}) {
+// TASKS.csv #5052 — and in pieces no longer than the training spacing (the engine merges touching runs and samples them every train_spacing
+// metres): one midpoint per record made a 0-100 m log of A drop a block at 5 m that the same log split at 10 m kept. A gap stays unsupported
+export function supportIntervals(intervals, { exclude = [], spacing = null } = {}) {
   const ex = new Set([...(exclude || [])].map(String));
-  return (intervals || []).filter((r) => !ex.has(String(r.value)));
+  const kept = (intervals || []).filter((r) => !ex.has(String(r.value)));
+  if (!(spacing > 0)) return kept;
+  const out = [];
+  for (const r of kept) {
+    const from = Number(r.from), to = Number(r.to);
+    if (!(Number.isFinite(from) && Number.isFinite(to) && to > from)) { out.push(r); continue; }
+    const k = Math.max(1, Math.ceil((to - from) / spacing - 1e-9));
+    for (let j = 0; j < k; j++) out.push({ ...r, from: j ? from + ((to - from) * j) / k : from, to: j === k - 1 ? to : from + ((to - from) * (j + 1)) / k });
+  }
+  return out;
 }

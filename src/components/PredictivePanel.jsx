@@ -235,7 +235,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       res.advice = runAdvice({ fit: res.fit, intercepts, blockM: res.blocks?.cell, secs: res.seconds, quality, heldOut, mix: runMix }); res.mix = runMix;
       // #673 — clip to the range the model LEARNT when the add-on reports it (0.1.2+); 400 m is only training's start
       const range = Math.round(res.range?.trained || 400);
-      const clip = await clipper(supportIntervals(sent, { exclude: params.exclude_values }), range); // #5051 — the intervals training used
+      const clip = await clipper(supportIntervals(sent, { exclude: params.exclude_values, spacing: params.train_spacing ?? 5 }), range); // #5051 — the intervals training used; #5052 — along them at its spacing
       await pj.landing(); // TASKS.csv #3953 — into the project it started in (its project gone: throws, and run says nothing more)
       if (shape === "layers" && res.surface?.triangles?.length) { // TASKS.csv #4017 — the add-on's open contact is the picture of layers; a body is built below from the blocks
         // #646 — triangles above the ground or beyond the range are left out (vertices kept; unused ones are harmless)
