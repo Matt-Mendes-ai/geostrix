@@ -162,12 +162,18 @@ export function renameInLayoutPages(pages, from, to, opts) {
       let n = mapObjStrings(el, LAYOUT_TEXT_KEYS, from, to, opts);
       const f = renameInFilter(el?.holeFilter, from, to); // #5182 — a filter is read term by term
       if (f !== el?.holeFilter) n = n === el ? { ...el, holeFilter: f } : { ...n, holeFilter: f };
+      // TASKS.csv #5181 (GS-516) — an atlas page's map marks its hole by id beside the collar (viewport.markHole); a strip log picture keeps the id it was drawn with
+      if (sameId(n.markHole?.id, from)) n = { ...n, markHole: { ...n.markHole, id: to } };
+      if (n.type === "image" && n !== el && n.label !== el.label && /^strip log\b/i.test(String(el.label || ""))) n = { ...n, renamedFrom: el.renamedFrom ?? from };
       if (n !== el) pe = true;
       return n;
     });
-    if (!pe) return pg;
+    // the page's own name: an atlas page (its map marks this hole) is named for the hole; any other name takes the bounded text rule
+    const atlas = (pg?.elements || []).some((el) => sameId(el?.markHole?.id, from));
+    const name = typeof pg?.name === "string" ? (atlas && pg.name === from ? to : renameInText(pg.name, from, to, opts)) : pg?.name;
+    if (!pe && name === pg?.name) return pg;
     changed = true;
-    return { ...pg, elements };
+    return { ...pg, ...(name !== pg.name ? { name } : {}), elements: pe ? elements : pg.elements };
   });
   return changed ? out : pages;
 }
