@@ -9906,7 +9906,7 @@
   "Short periods (shallow) at the top. Click a column for its station's curves.": "Périodes courtes (peu profond) en haut. Cliquez sur une colonne pour les courbes de sa station.",
   "The 3D depths are a Niblett–Bostick transform: a 1D estimate, wrong under a 3D body. Interpret the contractor's 2D / 3D inversion (Block models) instead.": "Les profondeurs en 3D sont une transformée de Niblett–Bostick : une estimation 1D, fausse sous un corps 3D. Interprétez plutôt l'inversion 2D / 3D de l'entrepreneur (Modèles de blocs).",
   "The file's own apparent resistivity differs from its impedances by a factor of {v} in either unit system; the impedances were used.": "La résistivité apparente du fichier diffère de ses impédances d'un facteur {v} dans les deux systèmes d'unités ; les impédances ont été utilisées.",
-  "The survey \"{name}\" now holds {n} stations (a station read again replaced its earlier copy).": "Le levé « {name} » compte maintenant {n} stations (une station relue a remplacé sa copie précédente).",
+  "The survey \"{name}\" now holds {n} stations.": "Le levé « {name} » compte maintenant {n} stations.",
   "This station has no apparent resistivity above zero.": "Cette station n'a aucune résistivité apparente supérieure à zéro.",
   "field units, (mV/km)/nT": "unités de terrain, (mV/km)/nT",
   "{names}: MT / AMT soundings are read on the Geophysics tab. Drop the .edi files there, or use Geophysics > MT / AMT.": "{names} : les sondages MT / AMT se lisent dans l'onglet Géophysique. Déposez-y les fichiers .edi, ou utilisez Géophysique > MT / AMT.",
@@ -16686,5 +16686,9 @@
   " ({used} of {total} holes for the pair loop, long holes in runs)": " ({used} sondages sur {total} pour le calcul des paires ; les longs sondages en tronçons)",
   "UTC offsets applied.": "Décalages UTC appliqués.",
   "One file states no UTC offset.": "Un fichier n'indique aucun décalage UTC.",
-  "Unknown units \"{u}\": set mGal or µGal.": "Unités inconnues « {u} » : indiquez mGal ou µGal."
+  "Unknown units \"{u}\": set mGal or µGal.": "Unités inconnues « {u} » : indiquez mGal ou µGal.",
+  "No layer depths: {n}.": "Sans profondeurs de couche : {n}.",
+  "Unit {u}: read as metres.": "Unité {u} : lue en mètres.",
+  "{m}: {n} gate widths needed.": "{m} : {n} largeurs de fenêtre requises.",
+  "Repeated names numbered: {v}.": "Noms répétés numérotés : {v}."
 }

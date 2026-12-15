@@ -68,6 +68,12 @@ def check_low_induction():
     assert np.all(eca > 0.95), "PRP reads positive over a conductor, as the instrument"
 
 
+def check_layer_depths():  # TASKS.csv #4949: the same cases as test/temLayers4949.test.mjs
+    for n, first, bottom in ((2, 3, 300), (3, 3, 300), (4, 3, 300), (3, 0.01, 2000), (20, 3, 300), (40, 0.5, 500)):
+        t = em1d.layer_thicknesses(n, first, bottom)
+        assert len(t) == n - 1 and abs(t.sum() - bottom) < 1e-6 * bottom, (n, first, bottom, t.sum())
+
+
 def check_jacobian():
     rng = np.random.default_rng(3)
     thick = em1d.layer_thicknesses(12, 0.3, 10.0)
@@ -119,6 +125,7 @@ if __name__ == "__main__":
     check_against_empymod()
     check_against_simpeg()
     check_low_induction()
+    check_layer_depths()
     check_jacobian()
     check_inversion()
     print("ok")

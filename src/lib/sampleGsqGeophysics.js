@@ -176,14 +176,14 @@ export function boreholeEmLayer(text, fileName, holeIds) {
 
 // ---- ground TEM: the decay constant (ms) at every station of the files, one survey for the sample; the transmitter loop (one boundary per distinct loop)
 export async function groundEmSurvey(files, readFile, surveyName) {
-  const { readTemText, channelMatrix, tauAll, toMs } = await import("./temLines.js");
+  const { readTemText, channelMatrix, tauAll } = await import("./temLines.js");
   const pts = [], loops = new Map();
   for (const rel of files) {
     const text = await (await readFile(rel)).text();
     const d = readTemText(text, rel.split("/").pop());
     const g = d.groups.find((x) => !x.aux && x.role !== "time" && x.role !== "model") || d.groups[0], times = d.gateTimes(g);
     if (!times) continue;
-    const { tau } = tauAll(channelMatrix(d, g), toMs(times));
+    const { tau } = tauAll(channelMatrix(d, g), times); // #4946: the reader's times are milliseconds already
     for (let i = 0; i < d.n; i++) if (Number.isFinite(tau[i]) && Number.isFinite(d.x[i]) && Number.isFinite(d.y[i])) pts.push({ x: d.x[i], y: d.y[i], z: d.z && Number.isFinite(d.z[i]) ? d.z[i] : null, value: +tau[i].toPrecision(5), line: String(d.line[i]), _src: surveyName });
     if (d.loop) loops.set(d.loop.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(";"), d.loop);
     await tick();

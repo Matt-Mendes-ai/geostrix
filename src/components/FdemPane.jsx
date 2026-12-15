@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Layers, Upload } from "./icons.js";
-import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints } from "../lib/fdem.js";
+import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints, layersOf } from "../lib/fdem.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { askAdoptCrs } from "../lib/adoptCrs.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
@@ -43,7 +43,8 @@ function capLines(text, maxW) {
 function Section({ dist, ks, result, range, selected, onPick }) {
   const ref = useRef(null);
   const W = 300, H = 170, pl = 40, pb = 18, pt = 4;
-  const tops = useMemo(() => { const t = [0]; for (const d of result.thick) t.push(t[t.length - 1] + d); return t; }, [result.thick]);
+  const topsOf = (j) => { const t = [0]; for (const d of layersOf(result, j)) t.push(t[t.length - 1] + d); return t; };
+  const tops = useMemo(() => topsOf(-1), [result.thick]); // the deepest grid: the axis
   const maxD = tops[tops.length - 1] * 1.08;
   const d0 = dist[ks[0]] ?? 0, d1 = Math.max(d0 + 1, dist[ks[ks.length - 1]] ?? 1);
   const sx = (d) => pl + ((d - d0) / (d1 - d0)) * (W - pl - 2), sy = (z) => pt + (z / maxD) * (H - pt - pb);
@@ -61,15 +62,15 @@ function Section({ dist, ks, result, range, selected, onPick }) {
       const j = ks[n], x0 = sx(dist[j]), x1 = n + 1 < ks.length ? sx(dist[ks[n + 1]]) : x0 + 1.5;
       const cond = src.condMs[j];
       if (!cond) continue;
-      const doi = src.doi?.[j];
+      const doi = src.doi?.[j], own = topsOf(j); // #4951
       for (let i = 0; i < cond.length; i++) {
         const v = cond[i];
         if (v == null || !(v > 0)) continue;
-        const y0 = sy(tops[i]), y1 = i + 1 < tops.length ? sy(tops[i + 1]) : sy(maxD);
+        const y0 = sy(own[i]), y1 = i + 1 < own.length ? sy(own[i + 1]) : sy(maxD);
         const [r, gg, b] = rampRgb((Math.log10(v) - lo) / (hi - lo || 1));
         g.fillStyle = `rgb(${r},${gg},${b})`;
         g.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), y1 - y0 + 0.5);
-        if (Number.isFinite(doi) && tops[i] >= doi) { g.fillStyle = "rgba(255,255,255,0.55)"; g.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), y1 - y0 + 0.5); }
+        if (Number.isFinite(doi) && own[i] >= doi) { g.fillStyle = "rgba(255,255,255,0.55)"; g.fillRect(x0, y0, Math.max(1, x1 - x0 + 0.5), y1 - y0 + 0.5); }
       }
     }
     g.strokeStyle = "#111"; g.lineWidth = 1; g.beginPath();
@@ -92,10 +93,12 @@ function Section({ dist, ks, result, range, selected, onPick }) {
 
 function SoundingView({ result, reference, j, k, survey, used }) {
   const w = 300, h = 200, pl = 46, pt = 6, pb = 34, mid = 150; // #3900: 12-unit text
-  const tops = [0]; for (const d of result.thick) tops.push(tops[tops.length - 1] + d);
-  const maxD = tops[tops.length - 1] * 1.08;
-  const prof = (c) => (c || []).map((v, i) => (v > 0 ? [Math.log10(v), tops[i], i + 1 < tops.length ? tops[i + 1] : maxD] : null)).filter(Boolean);
-  const a = prof(result.condMs?.[j]), b = reference && reference !== result ? prof(reference.condMs?.[k]) : []; // the reference is indexed by sounding
+  const topsOf = (thick) => { const t = [0]; for (const d of thick) t.push(t[t.length - 1] + d); return t; };
+  const other = reference && reference !== result ? reference : null; // the reference is indexed by sounding
+  const tops = topsOf(layersOf(result, j)), refTops = other ? topsOf(layersOf(other, k)) : null; // #4951
+  const maxD = Math.max(tops[tops.length - 1], refTops ? refTops[refTops.length - 1] : 0) * 1.08;
+  const prof = (c, t) => (c || []).map((v, i) => (v > 0 ? [Math.log10(v), t[i], i + 1 < t.length ? t[i + 1] : maxD] : null)).filter(Boolean);
+  const a = prof(result.condMs?.[j], tops), b = other ? prof(other.condMs?.[k], refTops) : [];
   const all = [...a, ...b].map((p) => p[0]);
   if (!all.length) return <div style={note}>{tr("No model for this sounding (no usable readings).")}</div>;
   const lo = Math.floor(Math.min(...all) * 2) / 2, hi = Math.max(lo + 0.5, Math.ceil(Math.max(...all) * 2) / 2);
@@ -206,6 +209,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
         sv ? tr("{name}: {src}, {n} soundings, {c} coil pair(s) ({kind}).", { name: base.name, src: sv.source, n: (s0.data?.length || 0).toLocaleString(), c: sv.coils.length, kind: sv.kind === "eca" ? tr("apparent conductivity, mS/m") : tr("in-phase and quadrature, ppm") }) : "",
         raw ? tr("{r} readings averaged into {n} soundings, one per {m} m of path.", { r: raw.readings.n.toLocaleString(), n: s0.data.length.toLocaleString(), m: settings.spacing }) : "",
         inv ? tr("{name}: Aarhus Workbench models, {n} soundings of {l} layers.", { name: inv.name, n: inv.result.condMs.length.toLocaleString(), l: inv.result.thick.length + 1 }) : "",
+        inv?.badDepths ? tr("No layer depths: {n}.", { n: inv.badDepths.toLocaleString() }) : "",
         sv?.instrument === "GEM-2" || (sv && sv.kind === "ppm") ? tr("Quadrature only by default: the in-phase carries instrument offsets and the response to magnetic minerals. Tick it per frequency if the data were levelled.") : "",
         ...notes,
       ].filter(Boolean).join(" ") });
@@ -235,7 +239,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   const range = useMemo(() => { if (!result) return [0, 1]; const v = result.condMs.flat().filter((x) => x > 0).map(Math.log10); return [percentile(v, 0.02), percentile(v, 0.98)]; }, [result]);
   const selJ = sel != null && ksLine.some((o) => o.j === sel) ? sel : ksLine[0]?.j;
   const used = (survey?.coils || []).map((c, i) => ({ c, i })).filter((u) => u.c.use);
-  const sectionResult = useMemo(() => (result ? { ...result, condMs: reindex(result.condMs, idx, resultStations), doi: reindex(result.doi, idx, resultStations) } : null), [result, idx, resultStations]);
+  const sectionResult = useMemo(() => (result ? { ...result, condMs: reindex(result.condMs, idx, resultStations), doi: reindex(result.doi, idx, resultStations), ...(result.thickBy ? { thickBy: reindex(result.thickBy, idx, resultStations) } : {}) } : null), [result, idx, resultStations]);
 
   const run = async () => {
     if (!(Number(s.height) >= 0) || s.height === "") { setMsg({ info: false, text: tr("Enter the height the instrument was carried at, above the ground (m): the readings depend on it.") }); return; }

@@ -5,7 +5,7 @@
 // station's data against its model's response, the models in 3D.
 import React, { useMemo, useRef, useState } from "react";
 import { channelMatrix, noiseGroupFor, stdKindGuess } from "../lib/temLines.js";
-import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
+import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, widthsProblem, airHeight, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
 import { modelPoints } from "../lib/fdem.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { saveFile } from "../lib/desktop.js";
@@ -174,7 +174,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
  heightsCol: st.heightsCol || null, rxCol: st.rzCol || null, tilt: st.useTilt && (tiltc.pitch || tiltc.roll) ? tiltc : null,
     noise: { use: st.useStd, kind: st.stdKind, mats: noiseMats, useFloor: st.useFloor !== false, floors }, // floors: #4142
     system: st.geom === "loop" ? { geom: "loop", a: Number(st.a) || 20, h: Math.max(0.01, Number(st.h) || 0) /* #4132 — on the ground: the engine needs the receiver above it */, filters: filters || [] }
-      : { ...(st.geom === "cloop" ? { geom: "cloop", a: Math.sqrt((Number(st.area) || 314) / Math.PI) } : { geom: "vmd" }), r: Number(st.r) || 13, h: Number(st.h) || 30, rz: Number(st.rz) || 0, filters: filters || [] },
+      : { ...(st.geom === "cloop" ? { geom: "cloop", a: Math.sqrt((Number(st.area) || 314) / Math.PI) } : { geom: "vmd" }), r: Number(st.r) || 13, h: airHeight(st.h), rz: Number(st.rz) || 0, filters: filters || [] },
     layers: { n: Number(st.layers.n) || 20, first: Number(st.layers.first) || 3, bottom: Number(st.layers.bottom) || 300 }, errRel: (Number(st.errRel) || 5) / 100,
   });
   // the engine's progress in the app's words (its own message is English): stations finished, the pass when the neighbour tie runs twice
@@ -190,6 +190,8 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     let b;
     try { b = build(); } catch (e) { setMsg({ text: tr(e.message) }); return; } // #4132 — a B-field reading per amp without the loop's size
     if (!b.request.data.length) { setMsg({ text: tr("No stations to invert.") }); return; }
+    const wp = widthsProblem(groups.map((g, k) => ({ group: g, times: times[k], widthsUs: numList(st.wave[k].widthsUs) }))); // #4956
+    if (wp) { setMsg({ text: tr("{m}: {n} gate widths needed.", { m: wp.moment, n: wp.need }) }); return; }
     const thick = layerThicknesses(b.request.layers.n, b.request.layers.first, b.request.layers.bottom);
     const abort = new AbortController();
     ctl.current = abort;

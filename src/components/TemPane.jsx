@@ -4,7 +4,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Radio, Upload } from "./icons.js";
-import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, toMs, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess } from "../lib/temLines.js";
+import { readTemText, channelMatrix, linesOf, decayTau, tauAll, numbersIn, typedGateTimes, switchGateGroup, joinMatrices, noiseGroupFor, maskNoisy, stdKindGuess } from "../lib/temLines.js";
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { surveyGridDefaults } from "../lib/surveyGridDefaults.js";
 import { idwGridToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.js";
@@ -124,7 +124,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
   }, [st?.floor, st?.useStd, st?.maxUnc, st?.stdKind, noiseMat, stdGuess]);
   const prepare = (i, row) => maskNoisy(row, noiseMat ? noiseMat.v.subarray(i * noiseMat.m, i * noiseMat.m + noiseMat.m) : null, noiseOpts).values;
   const lines = useMemo(() => (data ? linesOf(data) : []), [data]);
-  const times = useMemo(() => { if (joined) return joined.times; const t = toMs(numbersIn(st?.timesText)); return group && t.length === group.cols.length ? t : null; }, [st?.timesText, group, joined]);
+  const times = useMemo(() => { if (joined) return joined.times; const t = typedGateTimes(st?.timesText); return group && t.length === group.cols.length ? t : null; }, [st?.timesText, group, joined]);
   const line = lines.find((l) => l.key === st?.line) || lines[0];
   const sel = st?.sel ?? line?.idx[0] ?? null;
   const vals = useMemo(() => (mat && sel != null ? Array.from(mat.v.subarray(sel * mat.m, sel * mat.m + mat.m)) : null), [mat, sel]);
@@ -206,7 +206,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         <TemGridTie data={data} onTied={() => save({ ...st, data: { ...data } })} />{/* #4058 */}
         {data.loop && addBoundary && !data.localGrid && <button className="gs-btn gs-btn--sm" type="button" onClick={() => addBoundary({ name: tr("Loop: {name}", { name: data.name }), polylines: [data.loop.map((p) => ({ x: p.x, y: p.y }))], closedFlags: [true], elevation: Math.round(data.loop.reduce((s, p) => s + p.z, 0) / data.loop.length) })} style={{ marginBottom: 6 }}>{tr("Draw the loop")}</button>}{/* TASKS.csv #4079 — a surface PEM file's transmitter loop as a boundary line in 3D */}
         <div style={rowS}><span>{tr("Channels")}</span>
-          <select value={st.g} onChange={(e) => { if (e.target.value === "join") { save({ ...st, g: "join" }); return; } const g = Number(e.target.value), t = data.gateTimes(data.groups[g]); save({ ...st, g, timesText: t ? t.join(" ") : st.timesText }); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("TEM channel group")}>
+          <select value={st.g} onChange={(e) => { if (e.target.value === "join") { save({ ...st, g: "join" }); return; } save(switchGateGroup(st, data, Number(e.target.value))); }} style={{ ...smallSel, maxWidth: 190 }} aria-label={tr("TEM channel group")}>
             {data.groups.map((g, i) => <option key={g.prefix} value={i}>{tr("{name} ({m} gates)", { name: g.prefix, m: g.cols.length })}{g.aux ? ` — ${tr("uncertainty")}` : g.role === "time" ? ` — ${tr("gate times")}` : g.role === "model" ? ` — ${tr("model")}` : ""}</option>)}
             {joinable && <option value="join">{tr("Both moments joined ({m} gates)", { m: joinable.ta.length + joinable.tb.length })}</option>}{/* #3441 */}
           </select>

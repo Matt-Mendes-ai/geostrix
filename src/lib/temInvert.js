@@ -3,7 +3,8 @@
 // preset (approximate: the real numbers are in the survey's logistics report); the job request (lib: python-sidecar/app/geophys/tem1d.py
 // run_job); and the finished stations gathered from the progress events, so a cancelled run keeps them.
 import { channelMatrix } from "./temLines.js";
-import { loopEquivalentRadius } from "./cronePem.js"; // TASKS.csv #4132
+import { layerMid } from "./fdem.js";
+import { loopEquivalentRadius, loopCentroid } from "./cronePem.js"; // TASKS.csv #4132
 
 // The current waveform per moment: a long on-time (a sharp switch-on, then flat), a linear ramp-off ending at t = 0. Approximate shapes for a
 // first model, NOT a system's real waveform (SkyTEM / VTEM / a ground transmitter each have their own; the report gives them).
@@ -96,13 +97,13 @@ export function fileSystemGuess(data) {
   const bfield = !!bUnit || /^(yes|y|true|1)$/i.test(String(H.BFIELD || "").trim());
   const area = num("TXAREA") > 0 ? num("TXAREA") : num("LSIDE") > 0 && num("LSIDEACROSS") > 0 ? num("LSIDE") * num("LSIDEACROSS") : null;
   const loopR = loopEquivalentRadius(data?.loop) || (area ? Math.sqrt(area / Math.PI) : null);
-  // TASKS.csv #4140 — a fixed loop's centre (its corners' mean, in the file's coordinates), when the file gives the corners: each receiver
+  // TASKS.csv #4140 — a fixed loop's centre (of its area, in the file's coordinates), when the file gives the corners: each receiver
   // is then modelled at its own distance from it (an in-loop survey's receivers are not at the centre)
   const lp = Array.isArray(data?.loop) && data.loop.length >= 3 ? data.loop.filter((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y)) : [];
-  const centre = lp.length >= 3 ? { x: lp.reduce((t, q) => t + q.x, 0) / lp.length, y: lp.reduce((t, q) => t + q.y, 0) / lp.length } : null;
+  const centre = lp.length >= 3 ? loopCentroid(lp) : null; // #4954
   return { centre,
     ground: !!(data?.components || loopR), bfield, unit: bfield ? bUnit || "pT/A" : null, loopR, turns: num("TXTURNS") > 0 ? num("TXTURNS") : 1,
-    onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
+    onMs: num("ONTIME") > 0 ? num("ONTIME") : null, rampUs: num("TURNOFF") != null && num("TURNOFF") >= 0 ? +(num("TURNOFF") * 1000).toPrecision(6) : null /* #4955 — null >= 0 is true: a missing TURNOFF was a zero ramp */, baseFreq: num("BFREQ") > 0 ? num("BFREQ") : null,
   };
 }
 
@@ -156,6 +157,16 @@ export function heightColumn(columns) {
 // TASKS.csv #4132 — unit "pT/A" | "nT/A": B-field readings per amp, divided by momentPerAmp (the loop's area x turns, m^2) to pT / (A m^2);
 // the system then reads B (quantity "B") and only gates after the turn-off are kept (the engine does not model B inside it).
 // TASKS.csv #4140 — loopCentre { x, y }: with a ground loop (geom "loop"), each station's distance from it goes as rxOffset.
+// TASKS.csv #4956 — typed gate widths must be one a gate, none negative: they were dropped without a word and the engine sampled the centres only.
+// -> { moment, need } or null
+export function airHeight(v) {
+  // TASKS.csv #4957 — `Number(h) || 30` made a typed 0 into 30 m; only a blank is the default. The engine needs the system above the ground
+  return String(v ?? "").trim() !== "" && Number.isFinite(Number(v)) ? Math.max(0.01, Number(v)) : 30;
+}
+export function widthsProblem(moments) {
+  const bad = moments.find((mo) => Array.isArray(mo.widthsUs) && mo.widthsUs.length && !(mo.widthsUs.length === mo.times.length && mo.widthsUs.every((w) => w >= 0)));
+  return bad ? { moment: bad.group.prefix, need: bad.times.length } : null;
+}
 export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "pV", momentPerAmp = null, loopCentre = null, noise = null, every = 1, heightsCol = null, rxCol = null, tilt = null, system, layers, errRel = 0.05, lateral = 0, prior = null, free = null }) {
   const bField = isBUnit(unit);
   if (bField && !(momentPerAmp > 0)) throw new Error("A B-field reading per amp needs the loop's size (its area and turns).");
@@ -316,7 +327,7 @@ export function modelsCsv(data, result, pick) {
     const geoCells = geo.map((k) => `,${f(result[k + "M"][j], 2)},${f(result[k + "SdM"]?.[j], 2)}`).join("");
     cond.forEach((c, k) => {
       const top = tops[k], bottom = k < tops.length - 1 ? tops[k + 1] : null;
-      const above = Number.isFinite(doi) ? (top < doi ? "yes" : "no") : "";
+      const above = Number.isFinite(doi) ? (layerMid(result.thick, k) <= doi ? "yes" : "no") : ""; // #4959
       const line = String(data.line[i]).includes(",") ? `"${String(data.line[i]).replace(/"/g, '""')}"` : String(data.line[i]);
       lines.push([i + 1, line, f(data.x[i], 2), f(data.y[i], 2), z ? f(z[i], 2) : "", f(top, 2), bottom == null ? "" : f(bottom, 2), f(c, 4), c > 0 ? f(1000 / c, 3) : "", above, f(chi, 3), f(doi, 1), f(sdl?.[k], 3)].join(",") + geoCells);
       rows++;
@@ -354,7 +365,9 @@ export function layerThicknesses(n = 20, first = 3, bottom = 300) {
   if (n < 2) return [];
   const k = n - 1;
   if (first * k >= bottom) return Array(k).fill(bottom / k);
+  if (k === 1) return [bottom]; // #4949 — two layers: the one over the half-space is the whole depth asked for
   let lo = 1 + 1e-12, hi = 4, q = 2;
+  while (first * (hi ** k - 1) / (hi - 1) < bottom) hi *= 2; // #4949 — few layers need a ratio over 4 (3 layers stopped at 15 m of 300)
   for (let it = 0; it < 200; it++) { q = 0.5 * (lo + hi); const s = first * (q ** k - 1) / (q - 1); if (s < bottom) lo = q; else hi = q; }
   return Array.from({ length: k }, (_, i) => first * q ** i);
 }

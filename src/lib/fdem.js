@@ -79,17 +79,33 @@ export function fdemFromWorkbenchDat(w, name = "") {
 export function fdemFromWorkbenchInv(w, name = "") {
   const N = Number(w.header["NUMBER OF LAYERS"]) || w.cols.filter((c) => /^RHO_\d+$/.test(c)).length;
   if (!N || !w.cols.includes("RHO_1")) throw new Error("This Workbench export has no models (RHO_1 ...): a *_dat.xyz holds data, read it to invert.");
-  const bot = []; for (let i = 1; i < N; i++) bot.push(w.col[`DEP_BOT_${i}`]?.find(Number.isFinite));
-  const thick = bot.map((b, i) => b - (i ? bot[i - 1] : 0));
+  // TASKS.csv #4951 — each station's own layer depths (the first station's were used for all); one without a full, downward set has no model
+  const cols = []; for (let i = 1; i < N; i++) cols.push(w.col[`DEP_BOT_${i}`]);
+  const grid = (k) => { const b = cols.map((c) => c?.[k]); return b.every((v, i) => Number.isFinite(v) && v > (i ? b[i - 1] : 0)) ? b.map((v, i) => +(v - (i ? b[i - 1] : 0)).toPrecision(9)) : null; };
+  const grids = Array.from({ length: w.n }, (_, k) => grid(k));
+  const deepest = grids.filter(Boolean).reduce((a, g) => (!a || g.reduce((s, v) => s + v, 0) > a.reduce((s, v) => s + v, 0) ? g : a), null);
+  if (!deepest) throw new Error("This Workbench export's layer depths (DEP_BOT_1 ...) are missing or do not increase downward.");
+  const varies = grids.some((g) => g && g.some((v, i) => v !== deepest[i]));
   const condMs = [], doi = [], chi = [];
   for (let k = 0; k < w.n; k++) {
     const row = [];
     for (let i = 1; i <= N; i++) { const r = w.col[`RHO_${i}`][k]; row.push(r > 0 ? 1000 / r : null); }
-    condMs.push(row);
+    condMs.push(grids[k] ? row : null);
     doi.push(Number.isFinite(w.col.DOI_STANDARD?.[k]) ? w.col.DOI_STANDARD[k] : null);
     chi.push(Number.isFinite(w.col.RESDATA?.[k]) ? w.col.RESDATA[k] : null);
   }
-  return { name, source: "Aarhus Workbench models", stations: stationsOf(w), epsg: w.epsg, result: { thick, condMs, doi, chi, pred: null, from: "workbench" } };
+  return { name, source: "Aarhus Workbench models", stations: stationsOf(w), epsg: w.epsg, result: { thick: deepest, ...(varies ? { thickBy: grids } : {}), condMs, doi, chi, pred: null, from: "workbench" }, badDepths: grids.filter((g) => !g).length };
+}
+
+// TASKS.csv #4951 — the layer thicknesses of sounding j: its own when the file's differ by station, else the result's
+export const layersOf = (result, j) => result.thickBy?.[j] || result.thick;
+
+// TASKS.csv #4959 — the middle of layer i (the half-space's: half its last layer's thickness below its top). A layer counts as above the depth
+// of investigation when its middle is, in the 3D points and in the CSV alike (the CSV went by the top)
+export function layerMid(thick, i) {
+  let top = 0;
+  for (let k = 0; k < i && k < thick.length; k++) top += thick[k];
+  return top + (i < thick.length ? thick[i] : thick[thick.length - 1] || 1) / 2;
 }
 
 // ---- instrument CSVs -----------------------------------------------------------------------------------------------------
@@ -202,23 +218,31 @@ export const MAX_MODEL_POINTS = 100000;
 export function modelPoints(stations, result, { pick = null, src = "FDEM 1D", aboveDoi = true, maxPoints = MAX_MODEL_POINTS } = {}) {
   const all = modelPointsAll(stations, result, { pick, src, aboveDoi });
   if (all.rows.length <= maxPoints) return { ...all, every: 1 };
-  const every = Math.ceil(all.rows.length / maxPoints);
-  const rows = all.rows.filter((r) => r._j % every === 0);
-  return { rows, noZ: all.noZ, every };
+  // TASKS.csv #4960 — every Nth of the soundings that HAVE points (by file index, those could all fall between: nothing left), N raised until
+  // they fit; a cap below one sounding keeps the top of the first
+  const by = new Map();
+  for (const r of all.rows) (by.get(r._j) || by.set(r._j, []).get(r._j)).push(r);
+  const list = [...by.values()];
+  let every = Math.ceil(all.rows.length / maxPoints), kept = [];
+  for (;; every++) {
+    kept = list.filter((_, k) => k % every === 0);
+    if (kept.length === 1 || kept.reduce((s, q) => s + q.length, 0) <= maxPoints) break;
+  }
+  return { rows: kept.flat().slice(0, maxPoints), noZ: all.noZ, every };
 }
 function modelPointsAll(stations, result, { pick, src, aboveDoi }) {
-  const tops = [0]; for (const t of result.thick) tops.push(tops[tops.length - 1] + t);
-  const N = result.thick.length + 1, last = tops[N - 1] + (result.thick[N - 2] || 1);
+  const N = result.thick.length + 1;
   const rows = [];
   let noZ = 0;
   result.condMs.forEach((c, j) => {
+    if (!c) return; // #4950 — a cancelled run: this station was not finished
     const k = pick ? pick[j] : j, z0 = stations.z[k];
     if (!Number.isFinite(z0)) { if (c.some((v) => v != null)) noZ++; return; }
-    const doi = result.doi?.[j];
+    const doi = result.doi?.[j], thick = layersOf(result, j);
     for (let i = 0; i < N; i++) {
       const v = c[i];
       if (v == null || !(v > 0)) continue;
-      const mid = i < N - 1 ? (tops[i] + tops[i + 1]) / 2 : (tops[i] + last) / 2;
+      const mid = layerMid(thick, i);
       if (aboveDoi && Number.isFinite(doi) && mid > doi) break;
       rows.push({ x: stations.x[k], y: stations.y[k], z: +(z0 - mid).toFixed(2), value: +Math.log10(v).toFixed(4), depth: +mid.toFixed(2), _src: src });
       Object.defineProperty(rows[rows.length - 1], "_j", { value: j, enumerable: false }); // the sounding, for thinning (not saved)

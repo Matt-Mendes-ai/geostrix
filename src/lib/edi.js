@@ -117,9 +117,11 @@ export function parseEdi(text, name = "file.edi") {
   // Units: the file's own apparent resistivity decides when it has one; else a note in >INFO; else the SEG default
   const warnings = [];
   let units = "field", unitsFrom = "standard";
-  const probe = ["xy", "yx"].find((c) => z[c] && fileRho[c]);
+  // TASKS.csv #4952 — only a component with usable pairs can choose: an empty or zero RHO block turned declared SI into field units
+  const ratios = (c, fn) => freqs.map((f, i) => Math.log10(fileRho[c][i] / fn(z[c].re[i], z[c].im[i], f))).filter(Number.isFinite);
+  const probe = ["xy", "yx"].find((c) => z[c] && fileRho[c] && ratios(c, rhoSI).length);
   if (probe) {
-    const misfit = (fn) => Math.abs(median(freqs.map((f, i) => Math.log10(fileRho[probe][i] / fn(z[probe].re[i], z[probe].im[i], f)))));
+    const misfit = (fn) => Math.abs(median(ratios(probe, fn)));
     const mSI = misfit(rhoSI), mField = misfit(rhoField);
     units = mSI <= mField ? "SI" : "field";
     unitsFrom = "rho";
@@ -130,9 +132,12 @@ export function parseEdi(text, name = "file.edi") {
   }
   const lat = parseEdiCoord(head.LAT ?? meas.REFLAT), lon = parseEdiCoord(head.LONG ?? head.LON ?? meas.REFLONG);
   const elevRaw = head.ELEV ?? meas.REFELEV;
-  const elev = elevRaw != null && elevRaw !== "" && Number.isFinite(Number(elevRaw)) ? Number(elevRaw) : null;
+  // TASKS.csv #4953 — the elevation in metres: a file in feet put every point 3.3 times too high. elevUnits keeps what the file said
+  const elevUnits = String(head.UNITS || meas.UNITS || "M").trim(), feet = /^(f|ft|feet|foot)$/i.test(elevUnits);
+  if (!feet && !/^(m|meters?|metres?)$/i.test(elevUnits)) warnings.push(tr("Unit {u}: read as metres.", { u: elevUnits }));
+  const elev = elevRaw != null && elevRaw !== "" && Number.isFinite(Number(elevRaw)) ? (feet ? +(Number(elevRaw) * 0.3048).toFixed(4) : Number(elevRaw)) : null;
   const id = head.DATAID || keyValues(byName("=MTSECT")).SECTID || name.replace(/\.[^.]+$/, "");
-  return { id: String(id), prospect: head.PROSPECT || null, lat, lon, elev, elevUnits: head.UNITS || meas.UNITS || "M", freqs, z, fileRho, filePhs, units, unitsFrom, warnings };
+  return { id: String(id), prospect: head.PROSPECT || null, lat, lon, elev, elevUnits, freqs, z, fileRho, filePhs, units, unitsFrom, warnings };
 }
 
 // One parsed EDI -> its curves: { freqs, rho: { xy, yx, det }, phs: { xy, yx, det } } (phase folded into [0, 180))
@@ -233,6 +238,24 @@ export const sortLines = (lines) => [...lines].sort((a, b) => {
 export function mtSurveyName(parsed) {
   const p = [...new Set(parsed.map((e) => e.prospect).filter(Boolean))];
   return p.length === 1 ? `MT soundings (${p[0]})` : "MT soundings";
+}
+
+// TASKS.csv #4961 — two files of one import with the same station name: both stayed, and picking the name showed the first. A later one with
+// other data is numbered "A (2)" (a number no file uses), so reading the same files again replaces each; the same sounding twice is one.
+// -> { stations, numbered: the names given }
+export function uniqueStationIds(incoming) {
+  const taken = new Set(incoming.map((s) => s.id)), seen = new Map(), stations = [], numbered = [];
+  for (const s of incoming) {
+    const data = JSON.stringify([s.x, s.y, s.z, s.freqs, s.rho, s.phs]), of = seen.get(s.id);
+    if (!of) { seen.set(s.id, [data]); stations.push(s); continue; }
+    if (of.includes(data)) continue;
+    of.push(data);
+    let n = 2;
+    while (taken.has(`${s.id} (${n})`)) n++;
+    const id = `${s.id} (${n})`;
+    taken.add(id); numbered.push(id); stations.push({ ...s, id });
+  }
+  return { stations, numbered };
 }
 
 // stations already in a survey + new ones: a station read again replaces its earlier copy (same id), the others stay

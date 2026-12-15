@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Waves, Upload } from "./icons.js";
-import { parseEdi, ediStations, bostickPoints, mtSurveyName, mergeStations, lineOrder, sortLines } from "../lib/edi.js";
+import { parseEdi, ediStations, bostickPoints, mtSurveyName, mergeStations, uniqueStationIds, lineOrder, sortLines } from "../lib/edi.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #3931 — projectLoading / whenProjectLoaded
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
@@ -158,7 +158,8 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       if (first) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: target, declaredEpsg: 4326, fileName: files[0].name, at: { lon: first.lon, lat: first.lat } }); if (adopted) { setEpsg(adopted); target = adopted; } }
       const toXY = (lon, lat) => reprojectXY(lon, lat, 4326, target);
       const name = mtSurveyName(parsed);
-      const merged = mergeStations(geophysSurveys?.[name]?.mt?.stations, ediStations(parsed, toXY));
+      const read = uniqueStationIds(ediStations(parsed, toXY)); // #4961
+      const merged = mergeStations(geophysSurveys?.[name]?.mt?.stations, read.stations);
       const { rows, noPlace, outside } = bostickPoints(merged, name);
       setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((r) => surveyKey(r) !== name), ...rows] }));
       updateGeophysSurvey(name, { method: "mt_bostick", units: SURVEY_METHODS.mt_bostick.units, mt: { stations: merged, invariant: "det", epsg: target } });
@@ -172,7 +173,8 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       }).join("; ");
       setMsg({ info: !failed.length, text: [
         tr("Read {n} sounding(s) from {files} file(s), {lo} to {hi} Hz; impedances in {how}.", { n: parsed.length, files: files.length, lo: fmt(arrMin(freqs)), hi: fmt(arrMax(freqs)), how }),
-        merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations (a station read again replaced its earlier copy).", { name, n: merged.length }) : "",
+        merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations.", { name, n: merged.length }) : "",
+        read.numbered.length ? tr("Repeated names numbered: {v}.", { v: read.numbered.slice(0, 4).join(", ") }) : "",
         rows.length ? tr("{pts} Niblett–Bostick point(s) under {st} station(s) are the point survey \"{name}\" in 3D, coloured by log₁₀ of the resistivity: approximate 1D depths, not an inversion.", { pts: rows.length.toLocaleString(), st: merged.length - noPlace, name }) : "",
         noPlace ? tr("{n} station(s) have no latitude / longitude or no elevation: their curves are here, with no points in 3D.", { n: noPlace }) : "",
         outside ? tr("{n} reading(s) were left out of the depth transform: their phase is outside 0 to 90°.", { n: outside }) : "",

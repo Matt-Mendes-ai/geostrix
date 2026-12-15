@@ -116,6 +116,20 @@ export function parseCronePemSurface(text, fileName = "") {
   };
 }
 
+// TASKS.csv #4954 — the centre of the loop's area (the corners' mean moved with a repeated closing corner or extra points on a side); corners
+// on one line have none, and take their mean. Worked from the first corner, so map coordinates keep their precision
+export function loopCentroid(loop) {
+  if (!loop?.length) return null;
+  const o = loop[0];
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0; i < loop.length; i++) {
+    const px = loop[i].x - o.x, py = loop[i].y - o.y, q = loop[(i + 1) % loop.length], qx = q.x - o.x, qy = q.y - o.y, k = px * qy - qx * py;
+    a += k; cx += (px + qx) * k; cy += (py + qy) * k;
+  }
+  if (Math.abs(a) > 1e-6) return { x: o.x + cx / (3 * a), y: o.y + cy / (3 * a) };
+  return { x: loop.reduce((t, q) => t + q.x, 0) / loop.length, y: loop.reduce((t, q) => t + q.y, 0) / loop.length };
+}
+
 // the radius of the circle with the loop's area (shoelace over its corners), in metres, or null: a fixed loop as the ground central loop of the 1D inversion
 export function loopEquivalentRadius(loop) {
   if (!loop || loop.length < 3) return null;
