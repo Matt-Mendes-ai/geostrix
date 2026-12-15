@@ -2,7 +2,7 @@ import { tickedHoles } from "../lib/holeFilter.js"; // TASKS.csv #1315
 import { unitIntercepts, interceptCheckPoints, scoreIntercepts } from "../lib/geomlIntercepts.js"; // TASKS.csv #1318
 import GeomlMissedIntercepts, { GeomlRunAdvice, mixText } from "./GeomlMissedIntercepts.jsx"; // TASKS.csv #1318; advice: #4019
 import { unitMix, runAdvice } from "../lib/geomlIntercepts.js"; // TASKS.csv #4019 — why intercepts are missed, and what to change
-import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
+import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, shellCutoffKey, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
 import GeomlBlockSize from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
 import { resolveBlockM, blockSizePlan } from "../lib/geomlBlockSize.js";
 import { useGeomlBlockSize } from "../lib/useGeomlBlockSize.js";
@@ -101,7 +101,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
   const [suggestion, setSuggestion] = useState(null);
   // TASKS.csv #4017 (b) — a grade run's closed shells at cut-offs (typed, else the one the samples suggest), and the P10 / P90 shells beside them
   const [shellsOn, setShellsOn] = useState(true);
-  const [cutoffText, setCutoffText] = useState("");
+  const [cutoffsBy, setCutoffsBy] = useState({}); // TASKS.csv #5058 — typed cut-offs per element and unit (cutKey, below)
   const [bandsOn, setBandsOn] = useState(false);
   const cutAtTopo = clipToTopo && (!!terrain || (collars || []).length >= 3); // the Grade shell's setting: the shell ends at the terrain, else the collar surface
   useEffect(() => setShapePick(""), [unit]); // a pick is for one unit: another goes back to the suggestion
@@ -129,6 +129,9 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
   const rockEmpty = !collars.length || !lithoMetres.length, gradeEmpty = !collars.length || !elements.length;
   const [element, setElement] = useState("");
   useEffect(() => { if (!element && elements.length) setElement(elements.includes("Cu") ? "Cu" : elements.includes("Au") ? "Au" : elements[0]); }, [elements.join(",")]);
+  const cutKey = shellCutoffKey(element, (assayElements || []).find((e) => e.symbol === element)?.unit || ""); // #5058
+  const cutoffText = cutoffsBy[cutKey] ?? "";
+  const setCutoffText = (text) => setCutoffsBy((m) => ({ ...m, [cutKey]: text }));
 
   // TASKS.csv #1146 — what a run would be, before it is sent
   const unitPlan = useMemo(() => {
