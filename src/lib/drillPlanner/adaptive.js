@@ -96,8 +96,17 @@ export function compareToActual(prediction, composites) {
 }
 
 // results: compareToActual outputs. -> { n, inside, share, below, above, overconfident }
+// TASKS.csv #5180 (GS-515): the unit is the drilled hole, not the forecast: two plans linked to one collar are one hole (the later result stands)
 export function calibration(results) {
-  const r = (results || []).filter((x) => x && x.where !== "none"), inside = r.filter((x) => x.where === "inside").length;
+  const byHole = new Map(), r = [];
+  for (const x of results || []) {
+    if (!x || x.where === "none") continue;
+    if (x.hole == null) { r.push(x); continue; }
+    const k = String(x.hole), prev = byHole.get(k);
+    if (!prev || String(x.date || "") > String(prev.date || "")) byHole.set(k, x);
+  }
+  r.push(...byHole.values());
+  const inside = r.filter((x) => x.where === "inside").length;
   const share = r.length ? inside / r.length : null;
   return { n: r.length, inside, below: r.filter((x) => x.where === "below").length, above: r.filter((x) => x.where === "above").length, share, overconfident: r.length >= 5 && share < 0.6 };
 }

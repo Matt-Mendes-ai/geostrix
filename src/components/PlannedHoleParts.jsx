@@ -39,7 +39,7 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { plannedWidthOf, PLANNED_WIDTH_MIN, PLANNED_WIDTH_MAX } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { predictionState, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
+import { predictionState, activeActual, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
 // the same one-line wrapper ViewerModule keeps (see its plannedHoleTrace comment): holePlanning.plannedTrace builds every plan's trace
 const plannedHoleTrace = (hole) => plannedTrace(hole);
 
@@ -571,7 +571,7 @@ function PredictionLine({ hole }) {
     : state === "kept" ? <div style={st}>{tr("Drilled: kept as made ({date}).", { date: String(p.date || "").slice(0, 10) })}</div> : null;
   if (p.beyond) return <div data-prediction="" style={st}>{tr("Beyond the drilling: no prediction.")}{after}</div>;
   // TASKS.csv #3962 (P3) — the drilled hole's real result against this prediction (Compare drilled holes)
-  const a = hole.actual, real = a && a.element === p.element && a.where !== "none" ? <div data-actual="" style={{ ...st, color: a.where === "inside" ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>
+  const a = activeActual(hole), real = a && a.where !== "none" ? <div data-actual="" style={{ ...st, color: a.where === "inside" ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>
     {tr(a.where === "inside" ? "Drilled: {gt} grade × metres, inside the range." : a.where === "below" ? "Drilled: {gt} grade × metres, below the range: the model was optimistic here." : "Drilled: {gt} grade × metres, above the range.", { gt: fmtPred(a.gt) })}</div> : null; // #5126: a result with no like-for-like depths says nothing
   const pc = Math.round((p.pHit || 0) * 100);
   return (
@@ -621,7 +621,7 @@ export function PlannedHoleRow({ hole, onUpdate, onRemove, collars, survey }) { 
       <PredictionLine hole={hole} />
       {expanded && (
         <div style={{ marginTop: 6, borderTop: "1px solid var(--color-divider)", paddingTop: 6 }}>
-          {hole.prediction && !hole.prediction.beyond && <ProbableGradePlot prediction={hole.prediction} actual={hole.actual?.element === hole.prediction.element ? hole.actual.values : null} />}
+          {hole.prediction && !hole.prediction.beyond && <ProbableGradePlot prediction={hole.prediction} actual={activeActual(hole)?.values || null} />}
           <input placeholder={tr("Name")} value={hole.name || ""} onChange={(e) => onUpdate(hole.id, { name: e.target.value })} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 5 }} />
           <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
             <NumField label="E" value={hole.x} onChange={(v) => onUpdate(hole.id, { x: v })} />

@@ -73,6 +73,20 @@ export function predictionRecord(pred, { source, model, rules, hole, stamp, date
   };
 }
 
+// TASKS.csv #5178-#5180 (Codex audit 42, GS-513 to GS-515) — a drilled result (`actual`) belongs to ONE link and ONE forecast. Its identity is the forecast's
+// date, stamp, element and step; a result is shown and counted only while the hole is still linked to the collar it was read from and the forecast is
+// the one it was compared with (an unlink, a relink, Predict again or a failed comparison leaves the old result behind, unused). scope: { element, step } to
+// count only the results made against that grade model and composite length. A result saved before it kept `pred` is read by its collar and element.
+export const predictionId = (p) => (p ? `${p.date || ""}|${p.stamp || ""}|${p.element || ""}|${p.step ?? ""}` : "");
+export function activeActual(hole, scope = null) {
+  const a = hole?.actual, link = hole?.asDrilledHoleId, p = hole?.prediction;
+  if (!a || link == null || link === "" || !p || p.beyond) return null;
+  if (String(a.hole) !== String(link) || a.element !== p.element) return null;
+  if (a.pred != null && a.pred !== predictionId(p)) return null;
+  if (scope && ((scope.element != null && p.element !== scope.element) || (scope.step != null && p.step !== scope.step))) return null;
+  return a;
+}
+
 // the state of a hole's prediction: none, current, moved (the hole changed since), or kept (the hole is drilled: never redone)
 export function predictionState(hole) {
   const p = hole?.prediction;

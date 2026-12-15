@@ -13,7 +13,7 @@ import { plannedTrace } from "../lib/plannedTrace.js";
 import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSliced.js";
 import { preferredElement } from "../lib/preferredElement.js";
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the project's lead commodity opens the list
-import { estimateSources, freshSource, suggestedCutoff, modelStamp, predictionRecord, predictionState, fmt } from "../lib/drillPlanner/predictionInputs.js";
+import { estimateSources, freshSource, suggestedCutoff, modelStamp, predictionRecord, predictionState, predictionId, activeActual, fmt } from "../lib/drillPlanner/predictionInputs.js";
 import { runPlanner } from "../lib/drillPlanner/drillPlannerClient.js";
 import { prepareKey, prepareWithCache } from "../lib/drillPlanner/prepareCache.js"; // TASKS.csv #5134 / #5135
 import { askConfirm } from "../lib/confirmDialog.js";
@@ -54,7 +54,8 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
   // the linked holes compared with their real composites (each keeps `actual`), and the calibration over them
   const offers = useMemo(() => asDrilledOffers(plannedHoles, drilledCollars(collars).collars, undefined, survey), [plannedHoles, collars, survey]);
   const toCompare = plannedHoles.filter((h) => h.asDrilledHoleId && h.prediction && !h.prediction.beyond);
-  const cal = calibration(plannedHoles.map((h) => h.actual));
+  // #5178-#5180: only the results of the grade model and composite length on screen, each still linked to the collar and forecast it was read from, one per drilled hole
+  const cal = calibration(plannedHoles.map((h) => activeActual(h, { element: source?.element, step })));
   const link = (o) => updatePlannedHole(o.holeId, { asDrilledHoleId: o.collarId, status: "drilled" });
   const compare = async () => {
     if (!source || !toCompare.length) return;
@@ -72,7 +73,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
         const r = compareToActual(h.prediction, comps);
         if (!r) continue;
         if (r.where !== "none") n++; // #5126: a result with no like-for-like depths is kept (where "none") but not counted as compared
-        updatePlannedHole(h.id, { actual: { date, element: source.element, hole: h.asDrilledHoleId, gt: Number(r.gt.toPrecision(4)), where: r.where, extension: Math.round(r.extension * 100) / 100, short: Math.round(r.short * 100) / 100, values: r.values.map(([m, v]) => [Math.round(m * 100) / 100, Number(v.toPrecision(4))]) } });
+        updatePlannedHole(h.id, { actual: { date, pred: predictionId(h.prediction), element: source.element, hole: h.asDrilledHoleId, gt: Number(r.gt.toPrecision(4)), where: r.where, extension: Math.round(r.extension * 100) / 100, short: Math.round(r.short * 100) / 100, values: r.values.map(([m, v]) => [Math.round(m * 100) / 100, Number(v.toPrecision(4))]) } });
       }
       try { undoCheckpoint?.(tr("Compare drilled holes")); } catch { /* no history */ }
       setNote({ compared: n, other });
