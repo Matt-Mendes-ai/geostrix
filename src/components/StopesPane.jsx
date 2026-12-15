@@ -93,6 +93,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const econBad = econTyped && !econ;
   const money = (x) => `${x < 0 ? "−" : ""}${moneyText(cur, big(Math.abs(x)))}`; // a negative margin reads −$1.2M
   const missing = !model || cutV == null || !(cutV >= 0) /* #4899 — null >= 0 is true */ || !(v("levelH") > 0) || !(v("density") > 0) || rangeBad || dipBad;
+  const tooMany = (n) => setMsg(tr("The model has too many columns ({n}) for this tool.", { n }));
   const run = async () => {
     if (missing || busy) return;
     // #2279 — a level interval under the block height, said BEFORE the run (it came after a 3 s run)
@@ -108,12 +109,12 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
       for (let i = 0; i < P.length; i += 3) { if (P[i] < ax) ax = P[i]; if (P[i] > bx) bx = P[i]; if (P[i + 1] < ay) ay = P[i + 1]; if (P[i + 1] > by) by = P[i + 1]; }
       const x0 = cx + Math.floor((ax - cx) / dx) * dx, y0 = cy + Math.floor((ay - cy) / dy) * dy;
       const frame = { x0, y0, dx, dy, nx: Math.ceil((bx - x0) / dx) + 1, ny: Math.ceil((by - y0) / dy) + 1 };
-      if (frame.nx * frame.ny > 4_000_000) { setMsg(tr("The model has too many columns ({n}) for this tool.", { n: frame.nx * frame.ny })); return; }
+      if (frame.nx * frame.ny > 4_000_000) { tooMany(frame.nx * frame.ny); return; }
       ceilingAt = { values: pitCeiling(P, mesh.indices, frame), frame }; // #2279 — the grid goes to the worker, which builds the lookup
     }
     // TASKS.csv #2438 — no stope above the ground (less the crown): the ground sampled on the model's columns, for the worker
     const groundIn = ground.at ? groundGrid(model.cells, ground.at, undefined, { skin: v("skin") || 0, dipDeg: dipTyped ? v("dip") : null }) : null; // #4891
-    if (groundIn?.tooLarge) { setMsg(tr("The model has too many columns ({n}) for this tool.", { n: groundIn.tooLarge })); return; }
+    if (groundIn?.tooLarge) { tooMany(groundIn.tooLarge); return; }
     let r;
     setBusy({ level: 0, levels: 0 }); setMsg(null);
     const pj = startProjectJob ? startProjectJob({ label: tr("Stopes"), cancel: () => job.current?.cancel() }) : noJob(tr("Stopes")); // TASKS.csv #3953 — closing its project stops the worker
