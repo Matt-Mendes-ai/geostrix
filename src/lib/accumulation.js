@@ -54,7 +54,9 @@ export function holeTotalsDisplay(totals, toDisplay = (v) => v) {
   return (totals || []).map((h) => ({ ...h, gt: toDisplay(h.gt), meanGrade: h.meanGrade == null ? null : toDisplay(h.meanGrade) }));
 }
 
-// assays restricted to the metres inside one logged unit: rows clipped to the unit's intervals of their hole (the grade is the row's)
+// assays restricted to the metres inside one logged unit: rows clipped to the unit's intervals of their hole (the grade is the row's). Touching
+// records of the unit are one stretch; on a hole with more than one, each row carries its stretch (runKey), so the rock between them is neither
+// internal dilution nor length (TASKS.csv #5026)
 // unitRows: [{ hole_id, from, to, value }] of a layer; code: the unit
 export function clipAssaysToUnit(assays, unitRows, code) {
   const by = new Map();
@@ -63,12 +65,17 @@ export function clipAssaysToUnit(assays, unitRows, code) {
     const f = Number(r.from), t = Number(r.to);
     if (t > f) (by.get(r.hole_id) || by.set(r.hole_id, []).get(r.hole_id)).push([f, t]);
   }
+  for (const [hole, iv] of by) {
+    const runs = [];
+    for (const [f, t] of iv.sort((x, y) => x[0] - y[0])) { const last = runs[runs.length - 1]; if (last && f <= last[1] + 1e-6) last[1] = Math.max(last[1], t); else runs.push([f, t]); }
+    by.set(hole, runs);
+  }
   const out = [];
   for (const a of assays || []) {
-    const iv = by.get(a.hole_id);
-    if (!iv) continue;
+    const runs = by.get(a.hole_id);
+    if (!runs) continue;
     const f = Number(a.from), t = Number(a.to);
-    for (const [u0, u1] of iv) { const x0 = Math.max(f, u0), x1 = Math.min(t, u1); if (x1 > x0 + 1e-9) out.push({ ...a, from: x0, to: x1 }); }
+    runs.forEach(([u0, u1], k) => { const x0 = Math.max(f, u0), x1 = Math.min(t, u1); if (x1 > x0 + 1e-9) out.push({ ...a, from: x0, to: x1, ...(runs.length > 1 ? { runKey: `${a.hole_id}\u0000${k}` } : {}) }); });
   }
   return out;
 }
