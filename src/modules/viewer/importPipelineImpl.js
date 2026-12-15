@@ -56,6 +56,7 @@ import { loggedCodeSpellings, withLogColours } from "../../lib/logColours.js"; /
 import { surveyIdsWithoutCollar, idList, noCollarText, collarIdMap, holeRows } from "../../lib/surveyCollarCheck.js"; // TASKS.csv #3202
 import { eventNotes } from "../../lib/downholeEvents.js"; // TASKS.csv #2317
 import { applyRowFilter, defaultRowFilter, overlapSummary, overlapWorthSaying } from "../../lib/importRowFilter.js"; // TASKS.csv #2330; overlap: #2391
+import { rowFilterAlsoText } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #5191
 import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.js";
 import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
 import { alterationStyleFromName, styledAltValue, isBlankCode, NO_CODE, blankCodeText, skipBlankValue, mineralListValue } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #1511; isBlankCode: #2182; skipBlankValue: #2021
@@ -448,7 +449,7 @@ export function makeImportPipeline(ctx, h) {
       if (overlapWorthSaying(o) && o.col) setNotices((p) => [...p, notice("{fileName}: {n} of {total} interval(s) overlap another of the same hole, in {holes} hole(s); {pct}% of them have {col} = {value}, which may mark the out-of-date rows: the import's row filter can leave them out.", { fileName, n: o.n.toLocaleString(), total: o.total.toLocaleString(), holes: o.holes, pct: Math.round(o.share * 100), col: o.col, value: o.value || "(blank)" })]);
     }
     if (rowsFiltered) setNotices((p) => [...p, appendNotice(notice("{fileName}: {n} row(s) left out by the row filter ({col} kept only where it is {values}).", { fileName, n: rowsFiltered.toLocaleString(), col: rowFilter.col, values: rowFilter.keep.map((v) => v || "(blank)").join(", ") }),
-      rowFilter.also ? " " + tr("{col} was also kept only where it is {values}.", { col: rowFilter.also.col, values: rowFilter.also.keep.map((v) => v || "(blank)").join(", ") }) : "")]); // also: #3207 follow-up
+      rowFilterAlsoText(rowFilter))]); // also: #3207 follow-up; every one: #5191
     // TASKS.csv #2159 — the mapped columns' no-data codes (-999, -999.25, -9999, -99999), read as missing by num(): counted and said once
     {
       const cols = [...new Set(Object.values(mapping || {}).filter(Boolean))], hits = new Map();

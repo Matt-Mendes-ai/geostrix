@@ -37,6 +37,22 @@ export function flagQualifier(cell) {
 // how many of `rows` hold a below-detection ('<') value for any of `symbols`: a drillhole assay's qualifiers, a surface sample's
 // bdl list. The plot footers say the half-detection rule only for those, not for every sample (#2018).
 // TASKS.csv #2505 — one sample's value for `symbol` is below detection: a drillhole assay's '<' qualifier or a surface sample's bdl list
+// TASKS.csv #5186 (Codex audit 43, GS-521) — one sample's qualifier for `symbol`, however it is stored: the '<' / '>' qualifier, else '<' when the
+// element is in the sample's bdl list (older drillhole assays and surface samples), else null. The SQL workspace reads its _q columns with it.
+export function qualifierOf(r, symbol) {
+  const q = r?.qualifiers?.[symbol];
+  if (q === "<" || q === ">") return q;
+  return r?.bdl?.includes?.(symbol) ? "<" : null;
+}
+// #5187 — the symbols with a '<' / '>' result on any row (qualifier or bdl list), in `symbols`' order: the SQL tables' _q columns
+export function flaggedSymbols(rows, symbols) {
+  const has = new Set();
+  for (const a of rows || []) {
+    for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
+    if (Array.isArray(a?.bdl)) for (const s of a.bdl) has.add(s);
+  }
+  return (symbols || []).filter((s) => has.has(s));
+}
 export function isBelowDetection(r, symbol) {
   return r?.qualifiers?.[symbol] === "<" || !!r?.bdl?.includes?.(symbol);
 }

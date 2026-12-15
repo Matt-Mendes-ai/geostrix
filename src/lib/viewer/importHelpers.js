@@ -20,6 +20,9 @@ import { gridXY } from "../gridColumns.js"; // TASKS.csv #2564
 const tabular = () => import("../tabular.js"); // TASKS.csv #1493 — the CSV engine (papaparse) loads with the first table, not at launch
 import { t as tr } from "../i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { checkGpkgSize } from "../gpkgSize.js"; // TASKS.csv #1716
+import { filterChain } from "../importRowFilter.js"; // TASKS.csv #5191
+// TASKS.csv #5191 — the import notice's tail for each preset flag chained under the first (#3207's second column, now every one): both imports say it
+export const rowFilterAlsoText = (rowFilter) => filterChain(rowFilter).slice(1).map((x) => " " + tr("{col} was also kept only where it is {values}.", { col: x.col, values: x.keep.map((v) => v || "(blank)").join(", ") })).join("");
 
 // TASKS.csv #1511 (review #1497, Lawyers) — a logging database with one table per alteration style (Oxidation.csv, Silicification.csv)
 // had nowhere to go but the one Alteration layer, where Oxidation's 'Pchy' (patchy oxidation) and Silicification's 'Pchy' (patchy

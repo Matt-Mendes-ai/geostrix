@@ -24,8 +24,8 @@ test("#1235 nothing changes when X and Y matched, for other tables, or for value
 
 test("#1270 the SQL snapshot has every stored field of a layer", () => {
   const s = read("src/lib/sqlTables.js"); // #1516 — the table builders moved
-  assert.match(s, /extraCols\.forEach\(\(k\) => cols\.push/);
-  assert.match(s, /extraCols\.forEach\(\(k\) => \{ const v = r\[k\]/);
+  assert.match(s, /extraCols\.forEach\(\(e\) => cols\.push/); // #5193 — one column per field in any case (fieldColumns); sqlFieldCase5193 tests the rows
+  assert.match(s, /extraCols\.forEach\(\(e\) => \{ const v = fieldValue\(r, keysOf\(e\), skip\)/);
 });
 
 test("#1178 #1183 #1233 readouts and tables", () => {

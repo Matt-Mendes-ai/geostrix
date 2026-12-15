@@ -70,7 +70,11 @@ export function qcRowFilter(columns) {
 }
 
 // the pre-set filter for a flag column, or null -> { col, keep: [values], drop: n, flag: "superseded" | "current" }
-export function flagRowFilter(columns) {
+export const flagRowFilter = (columns) => flagRowFilters(columns)[0] || null;
+// TASKS.csv #5191 (Codex audit 43, GS-526) — every flag column's preset, in column order: Current and Rejected are independent, and one alone let
+// the column order decide whether the rejected or the non-current row came in
+export function flagRowFilters(columns) {
+  const out = [];
   for (const c of columns || []) {
     const k = key(c.col), dropTrue = DROP_WHEN_TRUE.test(k), keepTrue = KEEP_WHEN_TRUE.test(k);
     if (!dropTrue && !keepTrue) continue;
@@ -79,9 +83,15 @@ export function flagRowFilter(columns) {
     const isOut = (v) => (dropTrue ? TRUE.test(v) : FALSE.test(v));
     const keep = vals.filter((v) => !isOut(v)), drop = c.values.filter(([v]) => isOut(v)).reduce((n, [, x]) => n + x, 0);
     if (!drop || !keep.length) continue;
-    return { col: c.col, keep, drop, flag: dropTrue ? "superseded" : "current" };
+    out.push({ col: c.col, keep, drop, flag: dropTrue ? "superseded" : "current" });
   }
-  return null;
+  return out;
+}
+// #5191 — a preset and the presets chained under it (`also`), in order
+export function filterChain(f) {
+  const out = [];
+  for (let x = f; x?.col; x = x.also) out.push(x);
+  return out;
 }
 
 // -> { rows, dropped } (no filter, or a column the rows lack: unchanged)
@@ -97,11 +107,12 @@ export function applyRowFilter(rows, filter) {
 // the filter an import gets when the user has not set one: the flag column's preset, or none (the dialog's box and the commit both ask this)
 // TASKS.csv #3207 follow-up — a QC sample-type column AND a reject / supersede flag (Galore Creek's SG table: 'SG Sample Type' and 'Rejected?'): both
 // apply, the flag carried as `also` (the dialog says both; a filter the user picks in the box is one column, as before)
+// #5191 — every flag column applies, each chained as `also` under the one before (applyRowFilter follows the chain)
 export const defaultRowFilter = (headers, rows, { qc = true } = {}) => {
   const cols = rowFilterColumns(headers, rows);
-  const q = qc ? qcRowFilter(cols) : null, fl = flagRowFilter(cols);
-  if (q && fl && fl.col !== q.col) return { ...q, also: fl };
-  return q || fl || runRowFilter(cols);
+  const q = qc ? qcRowFilter(cols) : null, chain = [q, ...flagRowFilters(cols).filter((f) => f.col !== q?.col)].filter(Boolean);
+  if (!chain.length) return runRowFilter(cols);
+  return chain.reduceRight((also, f) => (also ? { ...f, also } : f), null);
 }; // run: #2898; qc: #3207
 
 // TASKS.csv #2391 (split from #2330, review #2325) — the intervals of an import that overlap another of the same hole, and the column that

@@ -27,7 +27,7 @@ import { MapPin as GMapPin, Triangle as GTriangle, Shapes as GShapes, BarChart3 
 import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, TerminalSquare, Sigma, FileCheck, X, AlertTriangle, Globe, Database, Radar } from "../components/icons.js"; // Radar: #1999
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
 const McdAnomalyPanel = React.lazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
-import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
+import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
 import { addCalculatedElement, CALC_PRESETS, presetUnitsFor, oxideTotalPreset, treoPreset, mixedUnitReads, staleCalculated, recalculateElement, freeCalcName } from "../lib/calcElement.js"; // mixedUnitReads: #3219 // TASKS.csv #401; presetUnitsFor: #2619; oxideTotalPreset: #2914
 import { majorOxides, MIN_MAJORS, anhydrousRows, sourceRow } from "../lib/oxideTotals.js"; // anhydrousRows / sourceRow: #2942 // TASKS.csv #2914 — the 'Oxide total' preset sums QAQC > Totals' majors
@@ -48,7 +48,7 @@ import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolit
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
 import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit } from "../lib/longAssays.js"; // TASKS.csv #623
-import { isSurfaceSampleTable, surfaceXYColumns } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564
+import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3698 — g/t for a precious metal stored in ppm, in the X-Y axis lists
@@ -702,7 +702,8 @@ export default function GeochemModule() {
     // TASKS.csv #2391 — the row filter (#2330) on the assay path too: the user's, else a Superseded / Current flag column's preset
     const rowFilter = modalIn.rowFilter !== undefined ? modalIn.rowFilter : defaultRowFilter(modalIn.headers || Object.keys(modalIn.allRows?.[0] || {}), modalIn.allRows, { qc: false /* #3207 — assays keep their QC samples for QAQC */ });
     const filtered = applyRowFilter(modalIn.allRows || [], rowFilter), modal = filtered.dropped ? { ...modalIn, allRows: filtered.rows } : modalIn;
-    if (filtered.dropped) setNotices((p) => [...p, notice("{fileName}: {n} row(s) left out by the row filter ({col} kept only where it is {values}).", { fileName: modal.fileName || "", n: filtered.dropped.toLocaleString(), col: rowFilter.col, values: rowFilter.keep.map((v) => v || "(blank)").join(", ") })]);
+    if (filtered.dropped) setNotices((p) => [...p, appendNotice(notice("{fileName}: {n} row(s) left out by the row filter ({col} kept only where it is {values}).", { fileName: modal.fileName || "", n: filtered.dropped.toLocaleString(), col: rowFilter.col, values: rowFilter.keep.map((v) => v || "(blank)").join(", ") }),
+      rowFilterAlsoText(rowFilter))]); // #5191 — each flag that also applied
     const { format, allRows, mapping, selectedMethod, elements } = modal;
     // TASKS.csv #1518 — each element's method code(s) (a wide file's '<el>_analysis_code' column, a long file's chosen method), kept
     // on its element so the immobile-element tools can say when a partial digestion measured them

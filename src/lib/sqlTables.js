@@ -5,9 +5,10 @@
 // took 3.9 s that way against 0.6 s in a transaction (Node, the same rows). The rows go in chunks with a turn of the event
 // loop between them, so the window paints and the modal can say how far it is ("assays: 40,000 of 83,670 rows"); a
 // transaction spanning those turns is fine on the one in-memory connection.
-import { surfaceSampleColumns } from "./sqlSurfaceTable.js"; // TASKS.csv #1799
+import { surfaceTableSpec } from "./sqlSurfaceTable.js"; // TASKS.csv #1799; the spec: #5187
 import { oxideAliases } from "./geochem.js"; // TASKS.csv #2914 — the oxide names as columns
 import { assayAttrNames, assayAttrValue } from "./assayExtraFields.js"; // TASKS.csv #3755
+import { qualifierOf, flaggedSymbols } from "./assayFlags.js"; // TASKS.csv #5186; flaggedSymbols: #5187
 
 export const CHUNK_ROWS = 4000;
 const yieldToUI = () => new Promise((r) => setTimeout(r, 0));
@@ -44,12 +45,8 @@ export function assaySampleColumns(assays) {
   return ASSAY_SAMPLE_COLUMNS.filter((k) => seen.has(k));
 }
 
-// #2521 — the elements with a '<' or '>' result on any row
-export function qualifiedSymbols(assays, symbols) {
-  const has = new Set();
-  for (const a of assays || []) for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
-  return (symbols || []).filter((s) => has.has(s));
-}
+// #2521 — the elements with a '<' or '>' result on any row; #5186 — a bdl list counts as '<' (qualifierOf), as the rows are read
+export const qualifiedSymbols = (assays, symbols) => flaggedSymbols(assays, symbols); // #5187 — shared with the surface table
 // One row per assay interval, one column per loaded element symbol — the wide/spreadsheet shape a SQL
 // WHERE clause like "Au > 1" needs (assays are stored internally as {values: {symbol: value}}, which
 // SQL can't reach into directly).
@@ -63,29 +60,72 @@ async function createAssaysTable(db, assays, assayElements, onProgress) {
   const qualSyms = qualifiedSymbols(assays, symbols);
   // TASKS.csv #3755 — the sample fields kept at import (Zone, Target ...) as TEXT columns: WHERE Zone = 'Steep'. A name another column has (an element, a fixed column) is skipped.
   const takenLower = new Set(["hole_id", "from", "to", "source", ...sampleCols, ...symbols].map((x) => String(x).toLowerCase()));
-  const attrCols = assayAttrNames(assays).filter((k) => !takenLower.has(k.toLowerCase()));
-  const cols = ["hole_id TEXT", "\"from\" REAL", "\"to\" REAL", "source TEXT", ...sampleCols.map((c) => `${c} TEXT`), ...attrCols.map((k) => `"${String(k).replace(/"/g, '""')}" TEXT`), ...symbols.map((s) => `"${String(s).replace(/"/g, '""')}" REAL`), ...qualSyms.map((s) => `"${String(s).replace(/"/g, '""')}_q" TEXT`)];
+  const attrNames = assayAttrNames(assays).filter((k) => !takenLower.has(k.toLowerCase()));
+  // TASKS.csv #5194 (Codex audit 43, GS-529) — the generated qualifier names (Zn_q) are reserved first: an imported field or an element of that name
+  // made SQLite refuse the table ('duplicate column name'). It keeps its data under the next free name (Zn_q_2); the qualifier keeps Zn_q.
+  const quote = (s) => `"${String(s).replace(/"/g, '""')}"`, lower = (s) => String(s).toLowerCase();
+  const qualNames = new Set(qualSyms.map((s) => lower(`${s}_q`)));
+  const taken = new Set([...["hole_id", "from", "to", "source", ...sampleCols].map(lower), ...qualNames]);
+  const free = (name) => { let n = name; for (let i = 2; taken.has(lower(n)); i++) n = `${name}_${i}`; taken.add(lower(n)); return n; };
+  const symCol = new Map();
+  for (const s of symbols) if (!qualNames.has(lower(s))) { symCol.set(s, s); taken.add(lower(s)); }
+  for (const s of symbols) if (!symCol.has(s)) symCol.set(s, free(s));
+  const attrCols = attrNames.map((k) => ({ key: k, name: free(k) }));
+  const cols = ["hole_id TEXT", "\"from\" REAL", "\"to\" REAL", "source TEXT", ...sampleCols.map((c) => `${c} TEXT`), ...attrCols.map((c) => `${quote(c.name)} TEXT`), ...symbols.map((s) => `${quote(symCol.get(s))} REAL`), ...qualSyms.map((s) => `${quote(`${s}_q`)} TEXT`)];
   // TASKS.csv #2914 (review #2876) — the oxide names as columns ('no such column: SiO2'): VIRTUAL generated columns, computed when read, so
   // they cost no memory and the INSERT below fills the stored columns only. A name another column already has is skipped.
   const used = new Set(cols.map((c) => c.replace(/^"?([^" ]+)"?.*$/, "$1").replace(/""/g, '"').toLowerCase()));
   const gen = oxideAliases(assayElements).filter((a) => symbols.includes(a.symbol) && !used.has(a.name.toLowerCase()))
-    .map((a) => `"${a.name}" REAL GENERATED ALWAYS AS ("${String(a.symbol).replace(/"/g, '""')}" * ${a.factor}) VIRTUAL`);
+    .map((a) => `"${a.name}" REAL GENERATED ALWAYS AS (${quote(symCol.get(a.symbol))} * ${a.factor}) VIRTUAL`); // symCol: #5194
   db.run(`CREATE TABLE assays (${[...cols, ...gen].join(", ")});`);
   await fillTable(db, "assays", `INSERT INTO assays VALUES (${cols.map(() => "?").join(",")})`, assays,
-    (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((k) => assayAttrValue(a, k)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => (a.qualifiers?.[s] === "<" || a.qualifiers?.[s] === ">" ? a.qualifiers[s] : null))], onProgress);
+    (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((c) => assayAttrValue(a, c.key)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => qualifierOf(a, s))], onProgress); // #5186
 }
+
+// TASKS.csv #5192 / #5193 (Codex audit 43, GS-527 / GS-528) — a table's other fields as SQL columns. SQLite names are case-insensitive: Area on one
+// row and AREA on another became one column read by the first spelling (the second row's value lost), or two columns SQLite refused. Spellings of
+// a field are one column now, each row read by whichever it has; a row holding two with different values keeps them apart, the second under the
+// next free name (AREA_2), as does a name in `reserved`. recordOf(row): the object holding the fields; skip(key, value): not a field here;
+// numeric(values): whether the column is REAL. -> [{ key: the column's name, numeric, keys?: the spellings it reads, when more than one }]
+export function fieldColumns(rows, recordOf, skip, { reserved = [], numeric = () => false } = {}) {
+  const groups = new Map();
+  for (const r of rows || []) {
+    const here = new Map();
+    for (const [k, v] of Object.entries(recordOf(r) || {})) {
+      if (skip(k, v)) continue;
+      const l = k.toLowerCase();
+      let g = groups.get(l);
+      if (!g) groups.set(l, (g = { spellings: [], split: false }));
+      if (!g.spellings.includes(k)) g.spellings.push(k);
+      (here.get(l) || here.set(l, new Set()).get(l)).add(String(v));
+    }
+    for (const [l, vals] of here) if (vals.size > 1) groups.get(l).split = true;
+  }
+  const taken = new Set(reserved.map((x) => String(x).toLowerCase())), out = [];
+  const free = (name) => { let n = name; for (let i = 2; taken.has(n.toLowerCase()); i++) n = `${name}_${i}`; taken.add(n.toLowerCase()); return n; };
+  for (const g of groups.values()) for (const keys of g.split ? g.spellings.map((s) => [s]) : [g.spellings]) {
+    const vals = [];
+    for (const r of rows || []) { const v = fieldValue(recordOf(r), keys, skip); if (v != null) vals.push(v); }
+    const key = free(keys[0]);
+    out.push({ key, numeric: !!numeric(vals), ...(keys.length > 1 || key !== keys[0] ? { keys } : {}) });
+  }
+  return out;
+}
+// a row's value for a column of fieldColumns: the first of its spellings the row has
+export function fieldValue(rec, keys, skip) {
+  for (const k of keys) { const v = rec?.[k]; if (!skip(k, v)) return v; }
+  return null;
+}
+const keysOf = (col) => col.keys || [col.key];
 
 // TASKS.csv #2504 (review #2486) — the collar file's other columns (attrs: Drill_Code, Tenement, the app's 'hole type', mine-grid
 // coordinates ...) as columns of the collars table, so 'grade by drill type' can be joined; a column is REAL when every value is a number
-export function collarAttrColumns(collars) {
-  const base = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length"]), kind = new Map();
-  for (const c of collars || []) for (const [k, v] of Object.entries(c?.attrs || {})) {
-    if (base.has(String(k).toLowerCase()) || v == null || v === "" || typeof v === "object") continue;
-    const num = typeof v === "number" || (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)));
-    kind.set(k, kind.get(k) === false || !num ? false : true);
-  }
-  const seen = new Set();
-  return [...kind.entries()].filter(([k]) => { const l = k.toLowerCase(); if (seen.has(l)) return false; seen.add(l); return true; }).map(([k, numeric]) => ({ key: k, numeric }));
+const COLLAR_BASE = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length"]);
+const skipCollarAttr = (k, v) => COLLAR_BASE.has(String(k).toLowerCase()) || v == null || v === "" || typeof v === "object";
+// TASKS.csv #5195 (Codex audit 43, GS-530) — REAL only when every value reads back as written (sqlNumber): a pad code '007' beside '7' made the column
+// REAL and both read 7, so COUNT(DISTINCT) and joins on the code went wrong. Such a field stays TEXT.
+export function collarAttrColumns(collars) { // #5192 — spellings of one field are one column (fieldColumns)
+  return fieldColumns(collars, (c) => c?.attrs, skipCollarAttr, { reserved: [...COLLAR_BASE], numeric: (vals) => vals.every((v) => sqlNumber(v) != null) });
 }
 async function createCollarsTable(db, collars, onProgress) {
   if (!collars.length) return;
@@ -94,24 +134,33 @@ async function createCollarsTable(db, collars, onProgress) {
   db.run(`CREATE TABLE collars (hole_id TEXT, x REAL, y REAL, z REAL, azimuth REAL, dip REAL, length REAL${extra.map((e) => `, ${q(e.key)} ${e.numeric ? "REAL" : "TEXT"}`).join("")});`);
   // TASKS.csv #1034 — dip negative = down, as every user-facing file is (stored positive-down inside the app, #190); the
   // table's CSV export put 60 for a -60 hole, which the default re-import turned upward
-  await fillTable(db, "collars", `INSERT INTO collars VALUES (?,?,?,?,?,?,?${extra.map(() => ",?").join("")})`, collars, (c) => [c.hole_id, c.x, c.y, c.z, c.azimuth ?? null, Number.isFinite(c.dip) ? -c.dip : null, c.length ?? null, ...extra.map((e) => { const v = c.attrs?.[e.key]; return v == null || v === "" || typeof v === "object" ? null : e.numeric ? Number(v) : String(v); })], onProgress);
+  await fillTable(db, "collars", `INSERT INTO collars VALUES (?,?,?,?,?,?,?${extra.map(() => ",?").join("")})`, collars, (c) => [c.hole_id, c.x, c.y, c.z, c.azimuth ?? null, Number.isFinite(c.dip) ? -c.dip : null, c.length ?? null, ...extra.map((e) => { const v = fieldValue(c.attrs, keysOf(e), skipCollarAttr); return v == null ? null : e.numeric ? sqlNumber(v) : String(v); })], onProgress); // #5192; sqlNumber: #5195
 }
 
 // #2521 — the survey rows' other fields (the station type: 'which holes have only assumed surveys'), as the collars' (#2504)
-export function surveyExtraColumns(survey) {
-  const base = new Set(["hole_id", "depth", "azimuth", "dip"]), kind = new Map();
-  for (const s of survey || []) for (const [k, v] of Object.entries(s || {})) {
-    if (base.has(String(k).toLowerCase()) || k.startsWith("_") || v == null || v === "" || typeof v === "object") continue;
-    kind.set(k, kind.get(k) === false || typeof v !== "number" ? false : true);
-  }
-  return [...kind.entries()].map(([key, numeric]) => ({ key, numeric }));
+const SURVEY_BASE = new Set(["hole_id", "depth", "azimuth", "dip"]);
+const skipSurveyField = (k, v) => SURVEY_BASE.has(String(k).toLowerCase()) || k.startsWith("_") || v == null || v === "" || typeof v === "object";
+const allNumbers = (vals) => vals.every((v) => typeof v === "number");
+export function surveyExtraColumns(survey) { // #5193 — spellings of one field are one column (fieldColumns)
+  return fieldColumns(survey, (s) => s, skipSurveyField, { reserved: [...SURVEY_BASE], numeric: allNumbers });
 }
 async function createSurveyTable(db, survey, onProgress) {
   if (!survey.length) return;
   const extra = surveyExtraColumns(survey);
   const q = (k) => `"${String(k).replace(/"/g, '""')}"`;
   db.run(`CREATE TABLE survey (hole_id TEXT, depth REAL, azimuth REAL, dip REAL${extra.map((e) => `, ${q(e.key)} ${e.numeric ? "REAL" : "TEXT"}`).join("")});`);
-  await fillTable(db, "survey", `INSERT INTO survey VALUES (?,?,?,?${extra.map(() => ",?").join("")})`, survey, (s) => [s.hole_id, s.depth, s.azimuth, Number.isFinite(s.dip) ? -s.dip : null, ...extra.map((e) => { const v = s[e.key]; return v == null || v === "" || typeof v === "object" ? null : e.numeric ? v : String(v); })], onProgress); // #1034 — negative = down
+  await fillTable(db, "survey", `INSERT INTO survey VALUES (?,?,?,?${extra.map(() => ",?").join("")})`, survey, (s) => [s.hole_id, s.depth, s.azimuth, Number.isFinite(s.dip) ? -s.dip : null, ...extra.map((e) => { const v = fieldValue(s, keysOf(e), skipSurveyField); return v == null ? null : e.numeric ? v : String(v); })], onProgress); // #5193 // #1034 — negative = down
+}
+
+// TASKS.csv #5188 / #5195 (Codex audit 43) — a value SQL may store as a number: a finite number, or a numeric string whose text the number keeps
+// ('120.5', ' 3 ', '-0.5'). A code such as '007' (a leading zero) or a 16+ digit id would read back changed (7, 1.2345678901234568e19): null.
+const NUM_TEXT = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+export function sqlNumber(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!NUM_TEXT.test(s) || /^[-+]?0\d/.test(s) || s.replace(/[eE].*$/, "").replace(/\D/g, "").replace(/^0+/, "").length > 15) return null;
+  return Number(s);
 }
 
 // One table per loaded layer key (litho/alt/vein/geotech/recovery/sg/mnlgy/magsusc/structure/etc.) —
@@ -126,27 +175,31 @@ async function createLayerTables(db, layers, onProgress, taken = new Set()) {
     let tableName = safeIdent(key, "layer").replace(/[^a-zA-Z0-9_]/g, "_");
     for (let n = 2; taken.has(tableName.toLowerCase()); n++) tableName = `${safeIdent(key, "layer").replace(/[^a-zA-Z0-9_]/g, "_")}_${n}`; // two custom layers of one name
     taken.add(tableName.toLowerCase());
-    const hasFromTo = rows[0].from !== undefined;
-    const hasDepth = rows[0].depth !== undefined;
+    // TASKS.csv #5190 (Codex audit 43, GS-525) — read over every row, not the first: a value-only first row hid every interval's from / to, and a
+    // depth row before an interval row failed to bind. A row without a field gets NULL.
+    const hasFromTo = rows.some((r) => r.from !== undefined || r.to !== undefined);
+    const hasDepth = rows.some((r) => r.depth !== undefined);
     const cols = ["hole_id TEXT"];
     if (hasFromTo) cols.push('"from" REAL', '"to" REAL');
     if (hasDepth) cols.push("depth REAL");
-    cols.push("value TEXT", "extra REAL", "description TEXT");
+    // TASKS.csv #5188 (Codex audit 43, GS-523) — a layer whose values are all numbers (specific gravity, a gamma log) has a REAL value, so ORDER BY
+    // and value > 9 compare numbers (as TEXT, 10 sorted before 2); one text value (a code, '007') keeps the column TEXT, as before
+    const filled = rows.filter((r) => r.value != null && r.value !== "");
+    const numValue = filled.length > 0 && filled.every((r) => sqlNumber(r.value) != null);
+    cols.push(`value ${numValue ? "REAL" : "TEXT"}`, "extra REAL", "description TEXT");
     // TASKS.csv #1270 — every other stored field as its own column, so "faults dipping over 60" can be asked. A column is numeric when all its values are.
-    const base = new Set(["hole_id", "from", "to", "depth", "value", "extra", "description"]), more = new Map();
-    for (const r of rows) for (const [k, v] of Object.entries(r)) {
-      if (base.has(k) || k.startsWith("_") || DISPLAY_ONLY.has(k) || v == null || v === "" || typeof v === "object") continue;
-      more.set(k, more.get(k) === false || typeof v !== "number" ? false : true);
-    }
-    const extraCols = [...more.keys()].filter((k) => !base.has(k.toLowerCase()));
-    extraCols.forEach((k) => cols.push(`"${k.replace(/"/g, '""')}" ${more.get(k) ? "REAL" : "TEXT"}`));
+    // #5193 — spellings of one field (Type / type) are one column, or two distinct ones when a row has both (fieldColumns): SQLite refused the table
+    const base = ["hole_id", "from", "to", "depth", "value", "extra", "description"];
+    const skip = (k, v) => base.includes(k.toLowerCase()) || k.startsWith("_") || DISPLAY_ONLY.has(k) || v == null || v === "" || typeof v === "object";
+    const extraCols = fieldColumns(rows, (r) => r, skip, { reserved: base, numeric: allNumbers });
+    extraCols.forEach((e) => cols.push(`"${e.key.replace(/"/g, '""')}" ${e.numeric ? "REAL" : "TEXT"}`));
     db.run(`CREATE TABLE "${tableName}" (${cols.join(", ")});`);
     await fillTable(db, tableName, `INSERT INTO "${tableName}" VALUES (${cols.map(() => "?").join(",")})`, rows, (r) => {
       const vals = [r.hole_id];
-      if (hasFromTo) vals.push(r.from, r.to);
-      if (hasDepth) vals.push(r.depth);
-      vals.push(r.value != null ? String(r.value) : null, r.extra ?? null, r.description ?? null);
-      extraCols.forEach((k) => { const v = r[k]; vals.push(v == null || typeof v === "object" ? null : more.get(k) ? v : String(v)); });
+      if (hasFromTo) vals.push(r.from ?? null, r.to ?? null); // #5190
+      if (hasDepth) vals.push(r.depth ?? null);
+      vals.push(r.value == null || r.value === "" ? null : numValue ? sqlNumber(r.value) : String(r.value), r.extra ?? null, r.description ?? null); // #5188
+      extraCols.forEach((e) => { const v = fieldValue(r, keysOf(e), skip); vals.push(v == null ? null : e.numeric ? v : String(v)); });
       return vals;
     }, onProgress);
   }
@@ -178,16 +231,12 @@ async function createBoundariesTable(db, boundaries, onProgress) {
   }, onProgress);
 }
 
-// #1799's table, in chunks like the others
+// #1799's table, in chunks like the others; #5187 — the same columns as sqlSurfaceTable.js's builder (its _q columns too)
 async function createSurfaceTable(db, samples, surfaceElements, onProgress) {
   if (!samples.length) return;
-  const symbols = surfaceSampleColumns(surfaceElements);
-  db.run(`CREATE TABLE surface_samples (sample_id TEXT, x REAL, y REAL, z REAL, medium TEXT, attrs TEXT${symbols.map((s) => `, "${s.replace(/"/g, '""')}" REAL`).join("")});`);
-  const num = (v) => (Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : null);
-  await fillTable(db, "surface_samples", `INSERT INTO surface_samples VALUES (${Array(6 + symbols.length).fill("?").join(",")})`, samples, (s) => {
-    const v = s.values || {};
-    return [s.sample_id ?? null, num(s.x), num(s.y), num(s.z), s.medium ?? null, s.attrs && Object.keys(s.attrs).length ? JSON.stringify(s.attrs) : null, ...symbols.map((k) => num(v[k]))];
-  }, onProgress);
+  const t = surfaceTableSpec(samples, surfaceElements);
+  db.run(t.createSql);
+  await fillTable(db, "surface_samples", t.insertSql, samples, t.toVals, onProgress);
 }
 
 // Fills a fresh database from whatever's loaded; onProgress({ table, done, total }) between chunks. Returns [{ name, columns }].
@@ -209,6 +258,21 @@ export async function buildTables(db, { collars, survey, layers, assays, assayEl
     tables.push({ name, columns });
   });
   return tables;
+}
+
+// TASKS.csv #5200 (Codex audit 43, GS-535) — a fresh database with the tables, read-only (#3775 (6)), from an initialized sql.js. A build that fails part
+// way (a table SQLite refuses) closes its database before rethrowing: the dialog only receives it on success, so nothing else would free its
+// WebAssembly pages (#2916). -> { db, tables }
+export async function buildDatabase(SQL, data, onProgress) {
+  const db = new SQL.Database();
+  try {
+    const tables = await buildTables(db, data, onProgress);
+    db.run("PRAGMA query_only = ON"); // TASKS.csv #3775 (6) — a read-only copy: 'DELETE FROM assays' answered '0 rows' and emptied the snapshot's table until the dialog was reopened (the project itself was never touched)
+    return { db, tables };
+  } catch (e) {
+    try { db.close(); } catch { /* already closed */ }
+    throw e;
+  }
 }
 
 // TASKS.csv #2521 — a REAL printed with 16-17 digits ('74.17110132658513') reads as six significant figures in the result grid; the CSV keeps them all
