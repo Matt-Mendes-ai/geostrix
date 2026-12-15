@@ -262,9 +262,12 @@ function faultChoices(ctx) {
   for (const s of ctx.structures) {
     const has = (v) => v != null && v !== "" && Number.isFinite(Number(v)); // Number(null) is 0: a pick with no dip is not a measurement
     if (s.value == null || s.value === "" || !has(s.dip) || !has(s.azimuth)) continue;
-    const k = String(s.value), e = by.get(k) || { key: k, picks: 0, holes: new Set() };
-    e.picks++; e.holes.add(s.hole_id); by.set(k, e);
+    // TASKS.csv #5086 (audit 37) — one type per the run's key (runStructuralModel and the plan match in upper case): 'Fault' and 'fault' were two choices
+    // of two picks each, both refused. key: the spelling logged most (a tie: the first by code order, whatever the row order)
+    const u = String(s.value).toUpperCase(), e = by.get(u) || { key: "", picks: 0, holes: new Set(), spell: new Map() };
+    e.picks++; e.holes.add(s.hole_id); e.spell.set(String(s.value), (e.spell.get(String(s.value)) || 0) + 1); by.set(u, e);
   }
+  for (const e of by.values()) e.key = [...e.spell].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
   return [...by.values()].sort((a, b) => FAULT_WORDS.test(b.key) - FAULT_WORDS.test(a.key) || b.picks - a.picks);
 }
 export const FAULTS = {
@@ -302,7 +305,7 @@ export const FAULTS = {
     ];
   },
   auto(ctx, value, mode) {
-    const c = faultChoices(ctx).find((x) => x.key === value);
+    const c = faultChoices(ctx).find((x) => x.key.toUpperCase() === String(value).toUpperCase()); // #5086 — any spelling of the type
     if (!c || c.picks < 3) return { ok: false, values: null, reasons: [], notes: [], verdict: [tr("Only {n} {v} picks with a dip and a direction: a fault surface needs three or more.", { n: c?.picks || 0, v: value })] };
     const p = this.plan(ctx, value);
     if (!p.ok) return { ok: false, values: null, reasons: [], notes: [], verdict: p.verdict };
