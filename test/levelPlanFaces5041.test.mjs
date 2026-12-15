@@ -27,3 +27,8 @@ test("sub-blocks on either side of the face", () => {
   assert.deepEqual(at([cell(5, 2, 7), ...quarters(0, 3)], 1), [7]);
   assert.deepEqual(at([cell(5, 0, 3), ...quarters(2, 7)], 1), [7, 7, 7, 7]);
 });
+
+test("a block the cut-off hides does not take the face from the shown one under it", async () => {
+  const fs = await import("node:fs");
+  assert.match(fs.readFileSync("src/modules/viewer/levelPlanBuild.js", "utf8"), /voxelPlanRects\(model\.cells\.filter\(\(c\) => ctx\.voxelCellShown\(model, c\)\), rl\)/);
+});

@@ -84,7 +84,7 @@ export function tracePolylines(trace, runs) {
 
 // block-model cells cut by the RL: { x0, y0, x1, y1, value, cell }
 // TASKS.csv #5041 — on a face two levels share the upper block alone is cut (bottom in, top out); a top face with no block above it (the
-// model's top, a step) keeps its block. Pass every block and filter the result by what is shown.
+// model's top, a step) keeps its block. Pass the blocks that are shown.
 export function voxelPlanRects(cells, rl) {
   const E = 1e-6, out = [], tops = [];
   for (const c of cells || []) {
