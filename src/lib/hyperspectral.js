@@ -76,21 +76,31 @@ function hullAt(x, y) {
   return out;
 }
 
-// bands: the window's bands (arrays, same order as wl, wavelength ascending); returns { depth, wavelength, valid, noFeature }
-export function featureMap(bands, wl, { isNoData = () => false, minDepth = 0.02 } = {}) {
-  if (bands.length < 5) throw new Error(tr("Only {n} band(s) fall inside this feature's window: a hyperspectral file needs several (EMIT has ≈ 18 around 2200 nm).", { n: bands.length }));
-  const n = bands[0].length, m = bands.length;
+// bands: the window's bands (arrays, same order as wl); returns { depth, wavelength, valid, noFeature }
+// TASKS.csv #4994 — bands at the same wavelength are averaged into one, in wavelength order (five bands all at 2,200 nm made the hull divide by a
+// zero span: depth -Infinity, counted valid); the window needs five DISTINCT wavelengths, and only a finite depth counts as valid
+export function featureMap(bands, wlIn, { isNoData = () => false, minDepth = 0.02 } = {}) {
+  const order = Array.from(wlIn, (w, i) => [w, i]).filter(([w]) => Number.isFinite(w)).sort((a, b) => a[0] - b[0]);
+  const wl = [], groups = [];
+  for (const [w, i] of order) { if (wl.length && w === wl[wl.length - 1]) groups[groups.length - 1].push(i); else { wl.push(w); groups.push([i]); } }
+  if (wl.length < 5) throw new Error(tr("Only {n} band(s) fall inside this feature's window: a hyperspectral file needs several (EMIT has ≈ 18 around 2200 nm).", { n: wl.length }));
+  const n = bands[0].length, m = wl.length;
   const depth = new Float32Array(n), wavelength = new Float32Array(n);
   const y = new Float64Array(m);
   let valid = 0, noFeature = 0;
   for (let p = 0; p < n; p++) {
     let ok = true;
-    for (let b = 0; b < m; b++) { const v = bands[b][p]; if (!(v > 0) || !Number.isFinite(v) || isNoData(v)) { ok = false; break; } y[b] = v; }
+    for (let b = 0; b < m && ok; b++) {
+      let s = 0;
+      for (const k of groups[b]) { const v = bands[k][p]; if (!(v > 0) || !Number.isFinite(v) || isNoData(v)) { ok = false; break; } s += v; }
+      y[b] = s / groups[b].length;
+    }
     if (!ok) { depth[p] = NaN; wavelength[p] = NaN; continue; }
     const hull = hullAt(wl, y);
     let iMin = 0, cMin = Infinity;
     for (let b = 0; b < m; b++) { const c = y[b] / hull[b]; if (c < cMin) { cMin = c; iMin = b; } }
     const d = 1 - cMin;
+    if (!Number.isFinite(d)) { depth[p] = NaN; wavelength[p] = NaN; continue; } // #4994
     depth[p] = d; valid++;
     if (d < minDepth || iMin === 0 || iMin === m - 1) { wavelength[p] = NaN; noFeature++; continue; }
     // parabola through the minimum and its neighbours (continuum-removed)
