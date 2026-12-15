@@ -5,25 +5,26 @@
 // and the step cards are HTML and follow the reading direction.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 
-const svgText = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
-const muted = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
+const svgText = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
+const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
 const ink = (w = 1.4, c = "text") => ({ stroke: `var(--color-${c})`, strokeWidth: w, fill: "none" });
 const fill = (c, o = 1) => ({ fill: `var(--color-${c})`, fillOpacity: o });
 const ltr = { direction: "ltr" };
 const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
-const cell = { padding: "3px 6px", borderBottom: "1px solid var(--color-border)", verticalAlign: "top" };
-const head = { ...cell, fontWeight: 700, color: "var(--color-text-secondary)", textAlign: "start" };
+const cell = { padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", verticalAlign: "top" };
+const head = { ...cell, fontWeight: 700, color: "var(--fig-context)", textAlign: "start" };
 const Table = ({ cols, rows, note }) => (
   <>
-    <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
+    <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--fig-label-size)", color: "var(--fig-ink)" }}>
       <thead><tr>{cols.map((c) => <th key={c} style={head}>{c}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={{ ...cell, fontWeight: j === 0 ? 600 : 400 }}>{c}</td>)}</tr>)}</tbody>
     </table>
-    {note && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}
+    {note && <div style={{ marginTop: 4, fontSize: "var(--fig-note-size)", color: "var(--fig-context)" }}>{note}</div>}
   </>
 );
-const small = { display: "block", fontWeight: 400, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" };
+const small = { display: "block", fontWeight: 400, fontSize: "var(--fig-note-size)", color: "var(--fig-context)" };
 
 // #4554, #4555 — which file opens with which button on Voxel / block models (the two file kinds the panel read and the page did not say: .inv and GOCAD SGrid)
 function ModelFiles() {
@@ -41,19 +42,19 @@ function ModelFiles() {
 function InvRun() {
   const steps = [[tr("Survey to model")], [tr("Station heights")], [tr("Remove base level"), tr("Magnetics: also Inducing field")], [tr("Uncertainty floor")], [tr("Core cell"), tr("Model depth")],
     [tr("Estimate size and memory")], [tr("Invert")], [tr("Did it fit?")]];
-  const card = { border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)", padding: "6px 8px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.3 };
-  const num = { fontWeight: 700, color: "var(--color-accent-dark)", marginInlineEnd: 4 };
+  const card = { border: "1px solid var(--fig-context)", borderRadius: 6, background: "var(--fig-surface)", padding: "6px 8px", fontSize: "var(--fig-label-size)", color: "var(--fig-ink)", lineHeight: 1.3 };
+  const num = { fontWeight: 700, color: "var(--fig-active-line)", marginInlineEnd: 4 };
   return (
     <div>
       <ol style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))", gap: 6, listStyle: "none", padding: 0, margin: 0 }}>
         {steps.map(([a, b], i) => (
-          <li key={i} style={i === 7 ? { ...card, borderColor: "var(--color-accent-dark)" } : card}>
+          <li key={i} style={i === 7 ? { ...card, borderColor: "var(--fig-active-line)" } : card}>
             <span style={num}>{i + 1}</span>{a}
             {b && <span style={small}>{b}</span>}
             {i === 7 && <span style={{ ...small, fontWeight: 600 }}>{"→ "}{tr("Block models")}</span>}
           </li>))}
       </ol>
-      <div style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{"↺ 6 → 5: "}{tr("Over the limit: thin the stations or coarsen the core cell.")}</div>
+      <div style={{ marginTop: 6, fontSize: "var(--fig-note-size)", color: "var(--fig-context)" }}>{"↺ 6 → 5: "}{tr("Over the limit: thin the stations or coarsen the core cell.")}</div>
     </div>
   );
 }
@@ -64,7 +65,7 @@ function InvStyle() {
   const curve = "M" + prof.map(([x, y]) => `${x} ${+y.toFixed(1)}`).join(" L");
   const section = (x0, label, tag, blob) => (
     <g>
-      <rect x={x0} y={66} width={140} height={88} style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <rect x={x0} y={66} width={140} height={88} style={{ ...fill("bg-subtle"), stroke: "var(--fig-context)" }} />
       {blob}
       <rect x={x0 + 52} y={82} width={36} height={26} style={{ ...ink(1.3, "text"), strokeDasharray: "4 3" }} />
       <text x={x0 + 4} y={78} style={svgText()}>{label}</text>
