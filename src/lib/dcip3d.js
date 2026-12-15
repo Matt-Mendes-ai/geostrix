@@ -69,7 +69,7 @@ export function lineIn3d(entry, terrain) {
     // TASKS.csv #969 — chain is the FILE's positions (along the ground for a slope-chained line): the contractor's flat-ground
     // K came from those nominal spacings; the horizontal ones made K 1/cos(slope) too large (13 % at 30 deg). Electrodes are
     // still placed at the horizontal positions above.
-    ok: true, readings: out, chain: entry.readings, rho: entry.rho, ip: entry.ip || null,
+    ok: true, readings: out, chain: entry.readings, rho: entry.rho, ip: entry.ip?.some((v) => v != null) ? entry.ip : null, // #4980
     err: Array.isArray(entry.err) && entry.err.length === entry.rho.length ? entry.err : null, errKind: entry.opts?.errKind || null, // #929
     stations: st.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)).map((p) => [p.x, p.y, p.z]),
     spacing: Number.isFinite(spacing) ? spacing : null, depth: suggestModelDepth(readings, [s0, s1], null),
@@ -112,7 +112,7 @@ export function perReadingFloors(lines, kind) {
 // The request: lines from lineIn3d (ok ones), terrain (optional, sampled under the survey for the air / ground surface)
 export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, floor, ipPct, ipFloor, maxIter = 12, geometricFactor = "flat", useIp = true }) {
   const parts = lines.map((l) => thin(l, step));
-  const withIp = useIp && linesHaveIp(parts);
+  const withIp = useIp && linesHaveIp(parts) && parts.some((l) => l.ip.some((v) => v != null)); // #4980 — thinning can leave none
   const flPct = perReadingFloors(parts, "rhoPct"), flIp = withIp ? perReadingFloors(parts, "ipMvV") : null; // #929
   const readings = parts.flatMap((l) => l.readings), chain = parts.flatMap((l) => l.chain), rho = parts.flatMap((l) => l.rho);
   const topo = parts.flatMap((l) => l.stations);

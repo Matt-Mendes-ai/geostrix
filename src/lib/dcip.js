@@ -166,7 +166,9 @@ export function parseDcipRows(rows, mapping) {
   for (let i = 1; i < pos.length; i++) { const d = pos[i] - pos[i - 1]; if (d > 1e-6 && d < spacing) spacing = d; }
   const poleB = readings.some((r) => r[1] == null), poleN = readings.some((r) => r[3] == null);
   const array = poleB && poleN ? "pole-pole" : poleB ? "pole-dipole" : poleN ? "dipole-pole" : "dipole-dipole (or any 4-electrode array)";
-  return { readings, rho, ip: useIp ? ip : null, ipKind: useIp ? ipKindOfColumn(mapping.ip) : null /* #4059 */, err: useErr ? err : null, skipped, noIp, spacing: Number.isFinite(spacing) ? spacing : null, span: pos.length ? [pos[0], pos[pos.length - 1]] : null, array };
+  // #4980 — an IP column with nothing in it is no IP
+  const anyIp = ip.some((v) => v != null);
+  return { readings, rho, ip: anyIp ? ip : null, ipKind: anyIp ? ipKindOfColumn(mapping.ip) : null /* #4059 */, err: useErr ? err : null, skipped, noIp: anyIp ? noIp : 0, spacing: Number.isFinite(spacing) ? spacing : null, span: pos.length ? [pos[0], pos[pos.length - 1]] : null, array };
 }
 
 // TASKS.csv #602 — `scale` = ground metres per file metre (the chaining scale fitted from the stations, e.g.
