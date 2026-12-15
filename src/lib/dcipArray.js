@@ -131,7 +131,10 @@ export function suggestArrayMesh(parsed) {
 export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct, floor, useFileErrors = true, useIp = true, honourIpDeleted = true, ipUnits = "ms", ipPct, ipFloor, terrain = null, terrainAt = null }) {
   const pick = (arr) => idx.map((i) => arr[i]);
   const readings = pick(parsed.readings), rho = pick(parsed.rho);
-  const withIp = useIp && parsed.mx && idx.every((i) => Number.isFinite(parsed.mx[i]));
+  // #4970 — a reading with no chargeability is masked (ipUse), as a flagged one is: not sent as 0, and it does not drop the others
+  const hasMx = (i) => Number.isFinite(parsed.mx?.[i]);
+  const ipUsable = (i) => hasMx(i) && !(honourIpDeleted && parsed.mxDeleted?.[i]);
+  const withIp = useIp && !!parsed.mx && idx.some(hasMx);
   const scale = ipUnits === "mVV" && parsed.mxWindowMs ? 1000 / Math.max(1, parsed.mxWindowMs[1] - parsed.mxWindowMs[0]) : 1;
   const topo = [];
   const seen = new Set();
@@ -146,11 +149,11 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
     }
   }
   const errPct = useFileErrors && parsed.rhoErr ? idx.map((i) => (Number.isFinite(parsed.rhoErr[i]) && parsed.rho[i] ? +(Math.abs(parsed.rhoErr[i] / parsed.rho[i]) * 100).toFixed(4) : null)) : null;
-  const ipErr = withIp && useFileErrors && parsed.mxErr ? idx.map((i) => (Number.isFinite(parsed.mxErr[i]) ? +(Math.abs(parsed.mxErr[i]) * scale).toFixed(5) : null)) : null;
-  const ipUse = withIp && honourIpDeleted && parsed.mxDeleted ? idx.map((i) => !parsed.mxDeleted[i]) : null;
+  const ipErr = withIp && useFileErrors && parsed.mxErr ? idx.map((i) => (hasMx(i) && Number.isFinite(parsed.mxErr[i]) ? +(Math.abs(parsed.mxErr[i]) * scale).toFixed(5) : null)) : null;
+  const ipUse = withIp ? idx.map(ipUsable) : null;
   return {
     readings, chain: null, rho, geometricFactor: "perReading", geometricFactorPerReading: pick(parsed.g),
-    ...(withIp ? { chargeability: idx.map((i) => +(parsed.mx[i] * scale).toFixed(5)) } : {}),
+    ...(withIp ? { chargeability: idx.map((i) => (hasMx(i) ? +(parsed.mx[i] * scale).toFixed(5) : 0)) } : {}),
     ...(ipUse && ipUse.some((v) => !v) ? { ipUse } : {}),
     topo, ...(terrain ? { topoSkipped } : {}),
     mesh: { core: Number(core), depth: Number(depth) }, maxIter: Number(maxIter) || 12,

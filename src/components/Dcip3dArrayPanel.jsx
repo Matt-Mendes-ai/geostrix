@@ -42,7 +42,8 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const sug = parsed ? suggestArrayMesh(parsed) : { core: 50, depth: 300 };
   const relErr = parsed && sel ? medianRelErrorPct(parsed, sel.idx) : null;
   const hasIp = !!parsed?.mx;
-  const ipDeleted = parsed?.mxDeleted && sel ? sel.idx.filter((i) => parsed.mxDeleted[i]).length : 0;
+  // #4970 — readings the IP fit leaves out: no Mx, or flagged deleted
+  const ipLeft = parsed?.mx && sel ? sel.idx.filter((i) => !Number.isFinite(parsed.mx[i]) || (o.honour && parsed.mxDeleted?.[i])).length : 0;
   const ipUnitLabel = o.ipUnits === "mVV" ? "mV/V" : "ms";
 
   const read = async (f) => {
@@ -154,7 +155,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             {parsed.damaged > 0 && tr("{n} damaged rows skipped.", { n: parsed.damaged.toLocaleString() })}{" "}
             {sel.leftDeleted > 0 && tr("{n} flagged deleted for resistivity are left out.", { n: sel.leftDeleted.toLocaleString() })}{" "}
             {sel.leftNonPositive > 0 && tr("{n} with a zero or negative apparent resistivity are left out.", { n: sel.leftNonPositive.toLocaleString() })}{" "}
-            {o.useIp && hasIp && ipDeleted > 0 && o.honour && tr("{n} more are used for resistivity only: their chargeability was flagged deleted.", { n: ipDeleted.toLocaleString() })}
+            {o.useIp && hasIp && ipLeft > 0 && tr("{n} are resistivity only: no usable chargeability.", { n: ipLeft.toLocaleString() })}
           </div>
           <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>
             <select value={o.step} onChange={(e) => set("step", Number(e.target.value))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Current positions")}>

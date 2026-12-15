@@ -9141,7 +9141,6 @@
   "{n} readings go in.": "تدخل {n} قراءة.",
   "{n} flagged deleted for resistivity are left out.": "تُستبعد {n} معلّمة كمحذوفة للمقاومية.",
   "{n} with a zero or negative apparent resistivity are left out.": "تُستبعد {n} ذات مقاومية ظاهرية صفرية أو سالبة.",
-  "{n} more are used for resistivity only: their chargeability was flagged deleted.": "{n} أخرى تُستخدم للمقاومية فقط: عُلّمت شحنيتها كمحذوفة.",
   "All ({n})": "الكل ({n})",
   "Every 3rd": "كل ثالثة",
   "Every 4th (quick look)": "كل رابعة (نظرة سريعة)",
@@ -16692,5 +16691,6 @@
   "{m}: {n} gate widths needed.": "{m}: يلزم {n} من عروض النوافذ.",
   "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
   "{n} damaged rows skipped.": "تُخطي {n} من الصفوف التالفة.",
-  "C2 and P2 need all three columns, or none": "يحتاج C2 وP2 إلى الأعمدة الثلاثة أو لا شيء"
+  "C2 and P2 need all three columns, or none": "يحتاج C2 وP2 إلى الأعمدة الثلاثة أو لا شيء",
+  "{n} are resistivity only: no usable chargeability.": "{n} للمقاومة فقط: لا شحنية صالحة."
 }

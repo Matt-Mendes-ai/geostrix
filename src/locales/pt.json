@@ -9141,7 +9141,6 @@
   "{n} readings go in.": "Entram {n} leituras.",
   "{n} flagged deleted for resistivity are left out.": "São excluídas {n} marcadas como eliminadas para resistividade.",
   "{n} with a zero or negative apparent resistivity are left out.": "São excluídas {n} com resistividade aparente zero ou negativa.",
-  "{n} more are used for resistivity only: their chargeability was flagged deleted.": "Mais {n} são usadas só para resistividade: a sua cargabilidade foi marcada como eliminada.",
   "All ({n})": "Todas ({n})",
   "Every 3rd": "Cada 3.ª",
   "Every 4th (quick look)": "Cada 4.ª (olhar rápido)",
@@ -16692,5 +16691,6 @@
   "{m}: {n} gate widths needed.": "{m}: são necessárias {n} larguras de janela.",
   "Repeated names numbered: {v}.": "Nomes repetidos numerados: {v}.",
   "{n} damaged rows skipped.": "{n} linhas danificadas ignoradas.",
-  "C2 and P2 need all three columns, or none": "C2 e P2 precisam das três colunas, ou nenhuma"
+  "C2 and P2 need all three columns, or none": "C2 e P2 precisam das três colunas, ou nenhuma",
+  "{n} are resistivity only: no usable chargeability.": "{n} são só de resistividade: sem cargabilidade utilizável."
 }
