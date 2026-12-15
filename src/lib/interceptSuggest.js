@@ -1,0 +1,30 @@
+// TASKS.csv #5143 / #5144 (audit 40, GS-480 / GS-481) — the cut-off Best intercepts suggests (the P90, the median and Q3, the highest value that a typed cut-off must reach)
+// is read from the rows the intercepts are cut on, of the element's OWN source:
+//   - the lab assays that are eligible: QC samples and the rows excluded in QAQC > Totals are left out unless the report includes the QC samples (twenty grades of 1-20 and
+//     twenty totals at 1,000 suggested a cut-off of 1,000, then found no intercept: the table had dropped the totals, the suggestion had not);
+//   - the source of the element it is for: a kept composites layer's rows for 'Cu (2 m composites)', the assay table for 'Cu' (a change of element looked the destination up in
+//     the table of the element it was leaving: ten raw 1s suggested 1 for ten kept composites at 50).
+// Pure.
+import { excludeQAQC, labAssays } from "./qaqc.js";
+import { weightedPercentile } from "./probPlot.js";
+
+// the rows of the element's source: comp is compositeSources' result ({ bySymbol })
+export const sourceRowsOf = (comp, symbol, assaysTable) => comp?.bySymbol?.get(symbol)?.assays ?? assaysTable;
+
+// the eligible lab rows of a source table (includeQAQC: the report keeps the QC samples)
+export const eligibleRows = (rows, includeQAQC = false) => { const lab = labAssays(rows); return includeQAQC ? lab : excludeQAQC(lab); };
+
+// the length-weighted percentile (q: 0..1) of the positive grades of `symbol`, a zero-length row counting once; null when none
+export function gradeQuantile(rows, symbol, q) {
+  const r = (rows || []).map((a) => ({ v: Number(a.values?.[symbol]), w: Number(a.to) - Number(a.from) })).filter((x) => Number.isFinite(x.v) && x.v > 0);
+  if (!r.length) return null;
+  const p = weightedPercentile(r.map((x) => x.v), r.map((x) => (x.w > 0 ? x.w : 1)), q * 100);
+  return Number.isFinite(p) && p > 0 ? p : null;
+}
+
+// the highest positive grade of `symbol`; null when none
+export function gradeMax(rows, symbol) {
+  let m = null;
+  for (const a of rows || []) { const v = Number(a.values?.[symbol]); if (Number.isFinite(v) && v > 0 && (m == null || v > m)) m = v; }
+  return m;
+}

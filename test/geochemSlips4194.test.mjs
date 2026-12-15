@@ -21,7 +21,7 @@ test("(2) a typed cut-off is kept between elements of one unit only while a samp
 test("(1)(2)(4)(9) wired", () => {
   const b = read("../src/components/BestIntercepts.jsx");
   assert.match(b, /suggestion: suggestCutoff\(sym\), max: maxOf\(sym\) \}\);/);
-  assert.match(b, /if \(\(elementUnits\[symbol\] \|\| "ppm"\) !== \(elementUnits\[sym\] \|\| "ppm"\)\) \{ setIncludeCutoff\(""\); setTopCut\(""\); \}/);
+  assert.match(b, /if \(\(elementUnits\[symbol\] \|\| "ppm"\) !== \(elementUnits\[sym\] \|\| "ppm"\)\) \{ setIncludeCutoff\(""\); setTopCut\(""\); setMinGradeLen\(0\); \/\* #5139 \*\/ \}/);
   const g = read("../src/components/GradeStatistics.jsx");
   assert.match(g, /\{`\$\{name\} \$\{capText\(v\)\}`\}/, "the plot's line labels read like the text: four figures");
   assert.match(g, /P97\.5 = \{a\}, P99 = \{b\} \{unit\}", \{ a: capText\(prob\.p975\), b: capText\(prob\.p99\)/);

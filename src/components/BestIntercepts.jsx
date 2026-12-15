@@ -44,7 +44,7 @@ import { holeTotals, holeTotalsDisplay, holeExtraMeans, holeExtraCoverage } from
 import { compositeSources } from "../lib/compositeSources.js"; // TASKS.csv #3584; a source of its own: #3744 / #3750
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
 import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
-import { weightedPercentile } from "../lib/probPlot.js"; // TASKS.csv #3752 — the length-weighted percentile, as Grade stats reads it
+import { eligibleRows, gradeMax, gradeQuantile, sourceRowsOf } from "../lib/interceptSuggest.js"; // TASKS.csv #3752 — the length-weighted percentile, as Grade stats reads it; #5143 / #5144
 import { toFixedHalfUp } from "../lib/numberFormat.js"; // TASKS.csv #3754 (9)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070 part 5
@@ -81,6 +81,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const chosenSrc = comp.bySymbol.get(symbol) || null; // #3744 — a kept composites layer, or the assay table
   const assaysIn = chosenSrc ? chosenSrc.assays : assaysTable;
   const assays = useMemo(() => labAssays(assaysIn), [assaysIn]), pxrfLeft = (assaysIn || []).length - assays.length; // #1673 — lab grades only
+  // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of this report, same as
+  // every other stat/report tool this pass touched — a synthetic standard has no business turning up
+  // as a "best intercept" next to real drillhole intervals. Left togglable in case a project's lab
+  // naming doesn't match the default patterns and a user wants to sanity-check what's being excluded.
+  const [includeQAQC, setIncludeQAQC] = useState(false);
+  const qaqcExcludedCount = useMemo(() => assays.length - excludeQAQC(assays).length, [assays]);
+  const reportAssays = useMemo(() => (includeQAQC ? assays : excludeQAQC(assays)), [assays, includeQAQC]); // moved above the suggestions that read it: #5143
   // 'Also show' and the metal equivalent: the chosen source's elements (a composites layer's other elements, averaged on the composites)
   const alsoSymbols = useMemo(() => (chosenSrc ? chosenSrc.elements.map((e) => e.symbol) : (elementsTable || []).map((e) => e.symbol)), [chosenSrc, elementsTable]);
   // TASKS.csv #1680 (review #1645, Copley) — what the reader sees: g/t for a precious metal in ppm, and on request % for a base metal in
@@ -110,15 +117,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // #3223 — the median and Q3 too, offered beside the P90 suggestion (a porphyry is reported near its median, not its P90)
   // TASKS.csv #3752 (Scottie Gold) — the percentile of the grades weighted by interval length, as Grade stats reads it (the count-based one gave 0.151 where Grade stats said P90
   // 0.100: two tools of one module, two numbers); the box takes it to ONE significant figure (a round cut-off) and the note names the exact figure; the median / Q3 buttons keep two
-  const quantileRaw = (sym, q) => {
-    const rows = assays.map((a) => ({ v: Number(a.values?.[sym]), w: Number(a.to) - Number(a.from) })).filter((r) => Number.isFinite(r.v) && r.v > 0);
-    if (!rows.length) return null;
-    const p = weightedPercentile(rows.map((r) => r.v), rows.map((r) => (r.w > 0 ? r.w : 1)), q * 100);
-    return Number.isFinite(p) && p > 0 ? p : null;
-  };
+  // TASKS.csv #5143 / #5144 — the suggestions read the ELIGIBLE rows (no QC samples, no totals excluded in QAQC) of the element's OWN source (a kept composites layer or the assay
+  // table): a change of element looked the destination up in the table of the element it was leaving, and twenty totals at 1,000 suggested a cut-off of 1,000 (lib/interceptSuggest.js)
+  const rowsFor = (sym) => (sym === symbol ? reportAssays : eligibleRows(sourceRowsOf(comp, sym, assaysTable), includeQAQC));
+  const quantileRaw = (sym, q) => gradeQuantile(rowsFor(sym), sym, q);
   const quantileOf = (sym, q, sig = 1) => { const p = quantileRaw(sym, q); return p == null ? null : Number(p.toPrecision(sig)); };
   const p90Of = (sym) => quantileOf(sym, 0.9);
-  const maxOf = (sym) => { let m = null; for (const a of assays) { const v = Number(a.values?.[sym]); if (Number.isFinite(v) && v > 0 && (m == null || v > m)) m = v; } return m; }; // TASKS.csv #4194 (2)
+  const maxOf = (sym) => gradeMax(rowsFor(sym), sym); // TASKS.csv #4194 (2)
   const [cutoff, setCutoff] = useKeptState(keptScope, "bi.cutoff", () => p90Of(symbol) ?? 0.5);
   const kept0 = keptIn(keptScope);
   if (!kept0.has("bi.cutoffBySymbol")) kept0.set("bi.cutoffBySymbol", {});
@@ -164,11 +169,6 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [extraSymbolsKept, setExtraSymbols] = useKeptState(keptScope, "bi.extraSymbols", []);
   const extraSymbols = useMemo(() => extraSymbolsKept.filter((s) => alsoSymbols.includes(s)), [extraSymbolsKept, alsoSymbols]); // #3744 — only the chosen source's
   const toggleExtraSymbol = (s) => setExtraSymbols((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
-  // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of this report, same as
-  // every other stat/report tool this pass touched — a synthetic standard has no business turning up
-  // as a "best intercept" next to real drillhole intervals. Left togglable in case a project's lab
-  // naming doesn't match the default patterns and a user wants to sanity-check what's being excluded.
-  const [includeQAQC, setIncludeQAQC] = useState(false);
   // TASKS.csv #230 — true (structure-corrected) width. Off by default: it requires the user to state
   // the mineralized structure's orientation, and there's no way to infer that reliably from assay
   // data alone, so silently guessing one would produce confidently-wrong numbers in a report. Once
@@ -208,8 +208,6 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [domainLayer, setDomainLayer] = useState("");
   const domainExtra = extraDomains.find((d) => d.key === domainLayer) || null;
   const domainRows = domainLayer ? (domainExtra ? domainExtra.rows : layers?.[domainLayer] || []) : null;
-  const qaqcExcludedCount = useMemo(() => assays.length - excludeQAQC(assays).length, [assays]);
-  const reportAssays = useMemo(() => (includeQAQC ? assays : excludeQAQC(assays)), [assays, includeQAQC]);
 
   // TASKS.csv #504 — built once per assay table / domain layer, NOT per keystroke in the cutoff boxes: the
   // averager groups by hole and caches each hole's resolved segments; the domain rows are grouped by hole so
