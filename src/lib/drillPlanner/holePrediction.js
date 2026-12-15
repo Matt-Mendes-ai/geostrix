@@ -132,13 +132,22 @@ export function holePosterior(model, trace, { step = DEFAULTS.step, searchRadius
   const P = tops.map((a) => { const p = pointOnTrace(trace, a + step / 2); return f(p.x, p.y, p.z); });
   const inReach = new Uint8Array(P.length);
   const nearest = new Map(); // data index -> its closest squared distance to the hole
+  const found = []; // by composite: its neighbours, nearest first
   P.forEach(([x, y, z], i) => {
     if (inside && !inside.some(([a, b]) => tops[i] + step / 2 >= a && tops[i] + step / 2 <= b)) return;
     const near = idx.nearestK(x, y, z, R, perPoint);
-    if (near.length) inReach[i] = 1;
+    if (near.length) { inReach[i] = 1; found[i] = near; }
     for (const [q, d2] of near) if (!(nearest.get(q) <= d2)) nearest.set(q, d2);
   });
-  const used = [...nearest].sort((a, b) => a[1] - b[1]).slice(0, maxData).map(([q]) => q);
+  let used = [...nearest].sort((a, b) => a[1] - b[1]).map(([q]) => q);
+  if (used.length > maxData) {
+    // TASKS.csv #4905 (Codex audit 27, GS-257) — the closest maxData to the hole could drop a composite's only neighbour, and it was still
+    // simulated, on nothing. Each composite's nearest is kept first; one whose neighbours all fell to the cap is beyond support
+    const own = new Set(found.filter(Boolean).map((near) => near[0][0]));
+    used = [...used.filter((q) => own.has(q)), ...used.filter((q) => !own.has(q))].slice(0, maxData);
+    const kept = new Set(used);
+    found.forEach((near, i) => { if (!near.some(([q]) => kept.has(q))) inReach[i] = 0; });
+  }
   const pts = P.filter((_, i) => inReach[i]), m = pts.length, n = used.length;
   const outsideM = inside ? tops.filter((a) => !inside.some(([lo, hi]) => a + step / 2 >= lo && a + step / 2 <= hi)).length * step : 0;
   const beyondM = (P.length - m) * step - outsideM;

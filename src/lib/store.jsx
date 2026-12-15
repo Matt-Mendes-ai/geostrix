@@ -1724,6 +1724,7 @@ export function StoreProvider({ children }) {
   const autosaveSentRef = useRef(new Map()); // #1975 — the parts the main process holds (key -> the JSON text sent)
   const autosaveBgRef = useRef(null); // #1975 — { key: [payload, name, ...], text } of the background tabs last written
   const autosaveBuildingRef = useRef(false); // TASKS.csv #3104 — a write is being built a piece at a time: the next tick waits
+  const autosaveTickRef = useRef(null), autosaveNowRef = useRef(false); // #4811 — a write wanted as soon as the tabs are in
   // TASKS.csv #4642 / #4646 — drop the recovery copy (a save, or the last tab closed): never while its question is waiting (it is another
   // session's work). The main process forgets its parts with it, so the next write sends every part
   const dropRecoveryCopy = () => {
@@ -1734,7 +1735,7 @@ export function StoreProvider({ children }) {
   };
   useEffect(() => {
     const AUTOSAVE_INTERVAL_MS = 60000; // frequent enough to matter after a crash, infrequent enough not to be a perf/disk concern for a JSON payload this size
-    const id = setInterval(() => {
+    const tick = () => {
       // TASKS.csv #465 — while the recovery banner is unanswered, the old autosave is kept intact (#340). But
       // the banner does not block work, and skipping every tick meant hours of NEW work had no crash copy.
       // As soon as there is new unsaved work, the recovered project moves into its own tab(s) — marked
@@ -1748,7 +1749,8 @@ export function StoreProvider({ children }) {
         autosaveHoldRef.current = false; heldAutosaveRef.current = null;
         setWorkspaceTabs((prev) => [...prev, ...recoveryRef.current.recoveredTabs(held, recoveryRef.current.checkProjectFile(held).newer, newerFormatTabsRef.current, t.workspaceTabs)]);
         setRecoveryStashed(held.project?.name || "Untitled project");
-        return; // the next tick writes everything, the recovered tab included
+        autosaveNowRef.current = true; // #4811 — both are written as soon as the recovered tab is in, not an interval later
+        return;
       }
       const snap = autosaveRef.current;
       const { workspaceTabs: tabs, activeTabId: activeId, activeTabDirty: activeDirty } = autosaveTabsRef.current;
@@ -1782,9 +1784,12 @@ export function StoreProvider({ children }) {
         await (await saveLazy()).sendAutosave(parts, autosaveSentRef, lastAutosaveSigRef, sent); // #1975 / #4646
       }).catch(async (err) => (await saveLazy()).autosaveFailed(err?.message || err, autosaveSentRef, lastAutosaveSigRef))
         .finally(() => { autosaveBuildingRef.current = false; });
-    }, AUTOSAVE_INTERVAL_MS);
+    };
+    autosaveTickRef.current = tick;
+    const id = setInterval(tick, AUTOSAVE_INTERVAL_MS);
     return () => clearInterval(id);
   }, []);
+  useEffect(() => { if (autosaveNowRef.current) { autosaveNowRef.current = false; autosaveTickRef.current(); } }, [workspaceTabs]); // #4811
 
   // Called once on app startup (see App.jsx) to check whether a crash-recovery snapshot exists.
   // Returns metadata only — doesn't touch current state — so App.jsx can show a banner and let the
@@ -1800,13 +1805,24 @@ export function StoreProvider({ children }) {
   }, []);
   const restoreAutosave = useLatestCallback((data) => {
     autosaveHoldRef.current = false; heldAutosaveRef.current = null;
-    return recoveryRef.current.restoreRecovered(data, recoveryRef.current.checkProjectFile(data).newer, {
+    const restored = recoveryRef.current.restoreRecovered(data, recoveryRef.current.checkProjectFile(data).newer, {
       hasWork: autosaveRef.current.hasWork, activeId: activeTabIdRef.current, open: autosaveTabsRef.current.workspaceTabs, newerTabs: newerFormatTabsRef.current,
       load: loadProjectPayload, setTabs: setWorkspaceTabs, setDirty: setActiveTabDirty, clearUndo: clearUndoHistory,
       replaced: (id) => { replacedRef.current.set(id, (replacedRef.current.get(id) || 0) + 1); noteEdit(id); }, // #4640 — a save still running was of what the tab held before
     });
+    lastAutosaveSigRef.current = []; // #4810 — the copy on disk is this session's now: the next tick rewrites it, or drops it when nothing is unsaved
+    return restored;
   });
-  const discardAutosave = useCallback(() => { autosaveHoldRef.current = false; heldAutosaveRef.current = null; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); autosaveClear(); }, []);
+  // #4814 — answers what the delete did. Failed: the copy is still held (nothing writes over it) and can be discarded again
+  const discardAutosave = useCallback(async () => {
+    const held = heldAutosaveRef.current;
+    heldAutosaveRef.current = null; // no tick moves it into tabs while it is being deleted
+    let r;
+    try { r = await autosaveClear(); } catch (err) { r = { ok: false, error: err.message }; }
+    if (r?.ok === false) { heldAutosaveRef.current = held; return r; }
+    autosaveHoldRef.current = false; lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map();
+    return { ok: true };
+  }, []);
 
   // TASKS.csv #31 — undo/redo. Snapshot-based rather than instrumenting every individual setter call
   // site across every module (collars/survey/layers/assays/customLayers/layoutElements/sections/
@@ -1978,7 +1994,7 @@ export function StoreProvider({ children }) {
     const replay = { ...undoSnapshotRef.current() };
     if (snap.assays?.__inverse) { // TASKS.csv #3110 — the token of a calculated element's Add; a table that no longer matches it is left as it is
       const live = undoSnapshotRef.current(), r = applyCalcUndo(snap.assays, rowsOf(live.assays) /* #3424 */), symbol = snap.assays.__inverse.removeElement;
-      if (r.failed) { snap = { ...snap, assays: live.assays, assayElements: live.assayElements }; try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Undo could not remove {symbol}: the assay table has changed since it was added, so it was left as it is.", { symbol }) } })); } catch { /* no window */ } }
+      if (r.failed) { snap = { ...snap, assays: live.assays, assayElements: live.assayElements }; try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, message: tr("Undo could not remove {symbol}: the assay table changed.", { symbol }) } })); } catch { /* no window */ } }
       else snap = { ...snap, assays: r.assays };
     }
     for (const f of FIELDS) if (f.track === "undo" && f.key !== "layoutPages") fieldState[f.key][1]((replay[f.key] = snap[f.key] ?? f.empty()));

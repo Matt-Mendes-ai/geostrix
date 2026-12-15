@@ -67,7 +67,11 @@ export function pitSettingsCells(inputs, currency = null) { // currency: TASKS.c
   const i = inputs || {}, out = {};
   if (currency) out.currency = currency;
   const put = (k, v) => { if (v != null && v !== "" && Number.isFinite(Number(v))) out[k] = Number(v); };
-  put("density_t_m3", i.density); put("waste_density_t_m3", i.wasteDensity); put("recovery_pct", i.recovery); put("price", i.price); if (i.priceUnit) out.price_unit = i.priceUnit;
+  // #4883: a product price is per dry tonne of product whatever the metal picker held, and its recovery field is the mass yield
+  const product = i.priceBasis === "product";
+  if (product) out.price_basis = "product";
+  put("density_t_m3", i.density); put("waste_density_t_m3", i.wasteDensity); put(product ? "mass_yield_pct" : "recovery_pct", i.recovery); put("price", i.price); if (product) out.price_unit = "$/dmt"; else if (i.priceUnit) out.price_unit = i.priceUnit;
+  if (product) { put("reference_grade", i.refGrade); put("premium_per_unit", i.adjPerUnit); }
   put("mining_cost_per_t_rock", i.miningCost); put("processing_cost_per_t_ore", i.processingCost); put("slope_deg", i.slopeDeg); put("typed_cutoff", i.typedCutoff);
   return out;
 }
@@ -228,6 +232,8 @@ export function joinByProduct(cells, byCells) {
   return { cells: out, matched };
 }
 
+// TASKS.csv #4879 (Codex audit 25, GS-231) — a PRICED grade that matches no block would earn nothing, unsaid; one only reported may miss
+const pricedMiss = (inputs, matched) => (inputs.alsoPrices || []).findIndex((p, k) => p && !matched[k]);
 // TASKS.csv #2995 (review #2876, WA iron) — other grades of the same blocks ('Report these grades too': SiO2, Al2O3, P beside the Fe of the
 // ore), joined by block centre as the by-product is. also: [{ label, unit, cells: [{ x, y, z, value }] }] -> { cells (each with .also: a
 // value or NaN per entry), matched: [count per entry] }
@@ -356,7 +362,7 @@ function chooseArcs(dx, dy, dz, slopeDeg, sectorSlopes) {
   }
   let best = null;
   const Lmax = arcLevelsFor(dx, dy, dz, Math.min(89, slopeDeg + 20)); // #2985
-  for (let d = 0; d <= 20 && slopeDeg + d < 89; d += 0.5) for (let L = 1; L <= Lmax; L++) {
+  for (let d = 0; d === 0 || (d <= 20 && slopeDeg + d < 89); d += 0.5) /* d 0 always: #4884 */ for (let L = 1; L <= Lmax; L++) {
     const a = precedenceArcs(dx, dy, dz, slopeDeg + d, L);
     if (a.length > MAX_ARCS) break;
     const w = coneWalls(a, dx, dy, dz);
@@ -364,6 +370,9 @@ function chooseArcs(dx, dy, dz, slopeDeg, sectorSlopes) {
   }
   return best ? best.a : null;
 }
+// TASKS.csv #4884 (Codex audit 25, GS-236) — the first typed slope no pattern of MAX_ARCS arcs can be drawn for on these blocks (tall, narrow
+// ones), or null: the solve would have thrown
+const slopeWithoutPattern = (g, inp) => [[inp.slopeDeg, inp.sectorSlopes], ...(inp.upperSlope?.slopeDeg > 0 && inp.upperSlope.slopeDeg < 90 ? [[inp.upperSlope.slopeDeg, null]] : [])].find(([s, sectors]) => !precedenceArcs(g.dx, g.dy, g.dz, s, null, sectors))?.[0] ?? null;
 export function precedenceArcs(dx, dy, dz, slopeDeg, maxLevels = null, sectorSlopes = null) {
   if (maxLevels == null) {
     const key = JSON.stringify([dx, dy, dz, slopeDeg, sectorSlopes || null]);
@@ -415,7 +424,7 @@ export function wallAngles(dx, dy, dz, slopeDeg, levels = null, sectorSlopes = n
 // sum of its parts, so a coarser grid does not average ore into waste. -> { nx, ny, nz, x0, y0, z0, dx, dy, dz, ground, value, oreT, metalT, wasteT, outsideT, topAssumed }
 // TASKS.csv #1875 — `fixed`: another grid's geometry ({ nx, ny, nz, x0, y0, z0, dx, dy, dz, ground, topAssumed, coarsened }), so a
 // series of revenue factors shares one grid and its shells nest cell for cell (each RF's own box would start at a different corner)
-export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null, density, wasteDensity = null, weathered = null, economics, miningCost, processingCost, groundAt = null, maxCells = 600000, fixed = null, limitM = null }) { // limitM: #2665
+export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null, density, wasteDensity = null, weathered = null, economics, miningCost, processingCost, groundAt = null, maxCells = 600000, fixed = null, limitM = null, upperSlope = null }) { // limitM: #2665; upperSlope: #4876
   const good = cells.filter((c) => Number.isFinite(c.value) && c.dx > 0 && c.dy > 0 && c.dz > 0);
   if (!good.length) return null;
   // TASKS.csv #2437 (review #2325, WA uranium) — an optional WASTE density: the blocks below cut-off and the rock outside the model take it,
@@ -435,7 +444,7 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
   });
   // TASKS.csv #1358 — a pit never goes below its deepest paying block (below it there is only cost), so the grid and the wall reach
   // stop there: on a deep fan-drilled model the reach from the model base forced 25 m blocks up to 39 m for a pit 242 m deep
-  if (!Number.isFinite(payLow)) return { empty: true };
+  if (!Number.isFinite(payLow) && !fixed) return { empty: true }; // #4881: on another shell's grid (fixed) the blocks are still valued, paying or not
   const modelBase = zLow; // #1751 — the model's own base; the grid's base is the deepest paying block (#1358), which is above it
   let nx, ny, nz, ground, topAssumed = 0, coarsened = false, top;
   if (fixed) {
@@ -445,14 +454,17 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
     // the highest ground over the blocks and a first wall reach, then the ground over the wider box
     top = zHigh;
     if (groundAt) for (const c of good) { const g = groundAt(c.x, c.y); if (Number.isFinite(g) && g > top) top = g; }
-    const reach = (top - zLow) / Math.tan((flattestSlope(slopeDeg, sectorSlopes) * Math.PI) / 180); // #1881 — the flattest wall decides the room
+    // #1881 — the flattest wall decides the room; #4876 (Codex audit 25, GS-228) — and an upper slope flatter than that takes more from its RL up
+    // (without it the walls were cut at the grid's edge: less waste, a higher margin)
+    const flat = flattestSlope(slopeDeg, sectorSlopes), upper = upperSlope && upperSlope.slopeDeg > 0 && upperSlope.slopeDeg < flat && Number.isFinite(upperSlope.rl) ? upperSlope : null;
+    const run = (h, deg) => h / Math.tan((deg * Math.PI) / 180);
+    const reachFor = () => { const split = upper ? Math.min(top, Math.max(zLow, upper.rl - dz)) : top; return run(split - zLow, flat) + (upper ? run(top - split, upper.slopeDeg) : 0); };
     // TASKS.csv #1896 — the origin steps back from the blocks' own edge by WHOLE cells, so the grid stays on the block lattice: a
     // block is one cell (or a whole number of them) whatever the slope, the sector slopes or the revenue factor. Stepping back by
     // the raw reach put the origin anywhere within a cell of the lattice, every block then straddled four columns and two levels,
     // and on Lawyers' 53.5 m blocks the margin swung $142M / $185M / $157M for 44 / 45 / 46 degrees.
-    const ex0 = x0, ey0 = y0;
-    x1 += reach; y1 += reach;
-    const dims = () => { x0 = ex0 - Math.ceil(reach / dx - 1e-9) * dx; y0 = ey0 - Math.ceil(reach / dy - 1e-9) * dy; return [Math.max(1, Math.ceil((x1 - x0) / dx)), Math.max(1, Math.ceil((y1 - y0) / dy)), Math.max(1, Math.ceil((top - zLow) / dz))]; };
+    const ex0 = x0, ey0 = y0, ex1 = x1, ey1 = y1;
+    const dims = () => { const reach = reachFor(); x1 = ex1 + reach; y1 = ey1 + reach; x0 = ex0 - Math.ceil(reach / dx - 1e-9) * dx; y0 = ey0 - Math.ceil(reach / dy - 1e-9) * dy; return [Math.max(1, Math.ceil((x1 - x0) / dx)), Math.max(1, Math.ceil((y1 - y0) / dy)), Math.max(1, Math.ceil((top - zLow) / dz))]; };
     [nx, ny, nz] = dims();
     while (nx * ny * nz > maxCells) { dx *= 1.25; dy *= 1.25; dz *= 1.25; [nx, ny, nz] = dims(); coarsened = true; }
     ground = new Float64Array(nx * ny);
@@ -494,10 +506,10 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
   const gAt = (x, y) => { const i = Math.min(nx - 1, Math.max(0, Math.floor((x - x0) / dx))), j = Math.min(ny - 1, Math.max(0, Math.floor((y - y0) / dy))); return ground[j * nx + i]; };
   // each block replaces the barren rock it overlaps, per overlapped cell
   good.forEach((c) => {
-    if (cellMargin(c, economics, miningCost, processingCost) > -miningCost && c.z - c.dz / 2 >= gAt(c.x, c.y) - 1e-6) { oreAboveGroundT += c.dx * c.dy * c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * density; oreAboveGroundBlocks++; }
+    if (cellIsOre(c, economics, processingCost) && c.z - c.dz / 2 >= gAt(c.x, c.y) - 1e-6) { oreAboveGroundT += c.dx * c.dy * c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * (c.density > 0 ? c.density : density); oreAboveGroundBlocks++; } // #4885: its code's density, as in the pit
     const span = (lo, hi, o, d, N) => [Math.max(0, Math.floor((lo - o) / d)), Math.min(N - 1, Math.ceil((hi - o) / d) - 1)];
     const [i0, i1] = span(c.x - c.dx / 2, c.x + c.dx / 2, x0, dx, nx), [j0, j1] = span(c.y - c.dy / 2, c.y + c.dy / 2, y0, dy, ny), [k0, k1] = span(c.z - c.dz / 2, c.z + c.dz / 2, z0, dz, nz);
-    const cover = Number.isFinite(c.coverage) ? c.coverage : 1, margin = cellMargin(c, economics, miningCost, processingCost), ore = margin > -miningCost;
+    const cover = Number.isFinite(c.coverage) ? c.coverage : 1, margin = cellMargin(c, economics, miningCost, processingCost), ore = cellIsOre(c, economics, processingCost); // #4878: a typed cut-off's ore may lose money (margin below -miningCost): still ore
     for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const q = at(i, j, k);
       if (!rockT[q]) continue; // in the air
@@ -776,18 +788,20 @@ export function runPitShell(inputs, { groundAt = null, collars = null, survey = 
   if (inputs.by) { const j = joinByProduct(cells, inputs.byCells); if (!j.matched) return { failed: "by-grid" }; cells = j.cells; byMatched = j.matched / cells.length; }
   // #2986 part 2 — the penalty lines' grades on the blocks (each line's own model, joined by centre)
   let penMatched = null;
-  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) { const j = joinAlso(cells, inputs.penaltyCells, "pen"); cells = j.cells; penMatched = j.matched.map((n) => (cells.length ? n / cells.length : 0)); }
+  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) { const j = joinAlso(cells, inputs.penaltyCells, "pen"); const miss = j.matched.indexOf(0); if (miss >= 0) return { failed: "pen-grid", which: miss }; /* #4879: it would charge nothing */ cells = j.cells; penMatched = j.matched.map((n) => (cells.length ? n / cells.length : 0)); }
   // #2995 — other grades of the same blocks (not priced: reported only)
   let alsoInfo = null;
-  if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); cells = j.cells; alsoInfo = inputs.alsoCells.map((a, k) => ({ label: a.label, unit: a.unit || "", element: a.element || null, matchedShare: cells.length ? j.matched[k] / cells.length : 0 })); }
+  if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); const miss = pricedMiss(inputs, j.matched); if (miss >= 0) return { failed: "also-grid", which: miss }; cells = j.cells; alsoInfo = inputs.alsoCells.map((a, k) => ({ label: a.label, unit: a.unit || "", element: a.element || null, matchedShare: cells.length ? j.matched[k] / cells.length : 0 })); }
   // TASKS.csv #2276 — collars drilled from underground are not the ground: a pit cut from the cuddies (2.38 Moz, $2.94B, 50-320 m below the real
   // surface) is refused, with the counts, instead of being priced
   if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; }
   const fromCollars = !groundAt ? collarGround(collars, survey || undefined) : null; // #1353; survey: #3582
   const fromModel = !groundAt && !fromCollars ? modelTopGround(cells) : null; // #1850 — the model's own column tops, never one flat plane
-  const grid = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: groundAt || fromCollars || fromModel });
+  const grid = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: groundAt || fromCollars || fromModel });
   if (!grid) return { failed: "no-cells" };
   if (grid.empty) return { empty: true, cutoff: economics.cutoff, cell: [] };
+  const flat = slopeWithoutPattern(grid, inputs);
+  if (flat != null) return { failed: "slope", slopeDeg: flat, cell: [grid.dx, grid.dz] };
   const groundSource = groundAt ? "terrain" : fromCollars ? "collars" : "model top";
   const solve = solvePit(grid, inputs.slopeDeg, { onProgress, sectorSlopes: inputs.sectorSlopes, upper: inputs.upperSlope || null /* #2439 */ }); // #1881
   const summary = pitSummary(grid, solve.mined);
@@ -821,60 +835,74 @@ export function runPitSeries(inputs, rfs, { groundAt = null, collars = null, sur
   if (base.byFailed) return { failed: "by-units" }; // #1917
   let cells = inputs.cells;
   if (inputs.by) { const j = joinByProduct(cells, inputs.byCells); if (!j.matched) return { failed: "by-grid" }; cells = j.cells; } // #1917
-  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) cells = joinAlso(cells, inputs.penaltyCells, "pen").cells; // #2986 part 2
-  if (inputs.alsoCells?.length) cells = joinAlso(cells, inputs.alsoCells).cells; // #3084 — the shell's other grades: each run's summary carries them (also)
+  if (inputs.priceBasis === "product" && inputs.penaltyCells?.length) { const j = joinAlso(cells, inputs.penaltyCells, "pen"); const miss = j.matched.indexOf(0); if (miss >= 0) return { failed: "pen-grid", which: miss }; cells = j.cells; } // #2986 part 2; #4879
+  if (inputs.alsoCells?.length) { const j = joinAlso(cells, inputs.alsoCells); const miss = pricedMiss(inputs, j.matched); if (miss >= 0) return { failed: "also-grid", which: miss }; cells = j.cells; } // #3084 — the shell's other grades: each run's summary carries them (also)
   const list = [...new Set(rfs.filter((r) => Number.isFinite(r) && r > 0))].sort((a, b) => a - b);
   if (!list.length) return { failed: "factors" };
   if (!groundAt && collars?.length) { const ug = collarsLookUnderground(collars); if (ug.underground) return { failed: "underground", underground: ug }; } // #2276
   const fromCollars = !groundAt ? collarGround(collars, survey || undefined) : null, ground = groundAt || fromCollars || modelTopGround(cells); // model top: #1850
   const eco = (rf) => pitEconomics({ ...inputs, revenueFactor: rf });
   const topRf = list[list.length - 1];
-  const top = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: eco(topRf), miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground });
+  const top = buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, upperSlope: inputs.upperSlope || null /* #4876 */, economics: eco(topRf), miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground });
   if (!top) return { failed: "no-cells" };
   if (top.empty) return { empty: true, cutoff: base.cutoff };
+  const flat = slopeWithoutPattern(top, inputs);
+  if (flat != null) return { failed: "slope", slopeDeg: flat, cell: [top.dx, top.dz] };
   const fixed = { nx: top.nx, ny: top.ny, nz: top.nz, x0: top.x0, y0: top.y0, z0: top.z0, dx: top.dx, dy: top.dy, dz: top.dz, ground: top.ground, topAssumed: top.topAssumed, coarsened: top.coarsened };
   // every shell is reported and valued on the ENTERED price's grid: its ore / waste decisions and cash per cell (#1609)
   const baseGrid = topRf === 1 ? top : buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: base, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground, fixed });
   const N = top.nx * top.ny * top.nz, slab = top.nx * top.ny;
-  const runs = [], order = []; // order: every mined cell once, in the order it is mined: pushback by pushback, top bench first
-  const cellRock = [], cellCash = [], cellOre = [], when = new Int32Array(N).fill(-1);
+  const runs = [], when = new Int32Array(N).fill(-1);
+  const shellCells = [], minedOf = []; // per factor: its mined cells, top bench first (#4875)
   const discount = Number.isFinite(discountPct) ? discountPct / 100 : null;
   list.forEach((rf, idx) => {
     const e = eco(rf);
     const grid = rf === topRf ? top : buildPitGrid(cells, { size: inputs.size, slopeDeg: inputs.slopeDeg, density: inputs.density, wasteDensity: inputs.wasteDensity, weathered: weatheredOf(inputs.weathered) /* #2597 */, limitM: inputs.limitM ?? null /* #2665 */, economics: e, miningCost: inputs.miningCost, processingCost: inputs.processingCost, groundAt: ground, fixed });
-    if (!grid || grid.empty) { runs.push({ rf, cutoff: e.cutoff, blocks: 0, oreT: 0, wasteT: 0, rockT: 0, metalU: 0, meanGrade: null, money: 0, moneyBase: 0, stripRatio: null, maxDepth: 0, pushbackCells: 0, pushbackRockT: 0, positions: null, indices: null }); return; }
+    if (!grid || grid.empty) { shellCells.push([]); minedOf.push(new Uint8Array(N)); runs.push({ rf, cutoff: e.cutoff, blocks: 0, oreT: 0, wasteT: 0, rockT: 0, metalU: 0, meanGrade: null, money: 0, moneyBase: 0, stripRatio: null, maxDepth: 0, pushbackCells: 0, pushbackRockT: 0, positions: null, indices: null }); return; }
     const solve = solvePit(grid, inputs.slopeDeg, { onProgress: (phases) => onProgress?.({ idx, of: list.length, rf, phases }), sectorSlopes: inputs.sectorSlopes, upper: inputs.upperSlope || null /* #2439 */ }); // #1881
     const summary = pitSummary(baseGrid, solve.mined), moneyBase = summary.money; // tonnes, grade and value at the entered price
     const moneyScaled = pitSummary(grid, solve.mined).money; // what the solver optimized: the scaled price
     // the pushback: this shell's cells not yet mined by a smaller one, top bench down
-    const pushback = [];
-    for (let k = grid.nz - 1; k >= 0; k--) for (let c = 0; c < slab; c++) { const q = k * slab + c; if (solve.mined[q] && when[q] < 0) { when[q] = idx; pushback.push(q); } }
+    const pushback = [], mine = [];
+    for (let k = grid.nz - 1; k >= 0; k--) for (let c = 0; c < slab; c++) { const q = k * slab + c; if (!solve.mined[q]) continue; mine.push(q); if (when[q] < 0) { when[q] = idx; pushback.push(q); } }
+    shellCells.push(mine); minedOf.push(solve.mined);
     let pbRock = 0;
-    pushback.forEach((q) => { order.push(q); cellRock.push(baseGrid.rockT[q]); cellOre.push(baseGrid.oreT[q]); cellCash.push(baseGrid.value[q]); pbRock += baseGrid.rockT[q]; });
+    pushback.forEach((q) => { pbRock += baseGrid.rockT[q]; });
     const surf = summary.blocks ? pitSurface(grid, solve.mined) : null;
     runs.push({ rf, cutoff: e.cutoff, ...summary, moneyBase, moneyScaled, pushbackRockT: pbRock, pushbackCells: pushback.length, maxDepth: surf?.maxDepth ?? 0, touchesBase: !!surf?.touchesBase, touchesEdge: !!surf?.touchesEdge, positions: surf?.positions ?? null, indices: surf?.indices ?? null });
   });
-  // the schedule
-  const yearly = [];
+  // TASKS.csv #4875 (Codex audit 25, GS-227) — shells need not nest: with ore denser than waste a block ore at a higher price weighs more and
+  // can stop paying, so a larger factor takes less. Each shell is scheduled from its OWN blocks: as pushbacks through the smaller shells it
+  // wholly holds (top bench first in each), and never with blocks it does not take (an empty shell had a smaller one's cash and years)
+  let yearly = [];
   if (rate > 0) {
-    let cum = 0, counted = 0, pb = 0;
-    const npvAt = new Float64Array(runs.length), undAt = new Float64Array(runs.length), yearsAt = new Float64Array(runs.length);
-    const boundary = runs.map((r) => (counted += r.pushbackCells || 0));
-    for (let i = 0; i < order.length; i++) {
-      while (pb < runs.length && i >= boundary[pb]) pb++;
-      const t = (cum + cellRock[i] / 2) / rate; // years from the start to the middle of this cell
-      cum += cellRock[i];
-      const cash = cellCash[i], disc = discount != null ? cash / Math.pow(1 + discount, t) : cash;
-      for (let j = pb; j < runs.length; j++) { npvAt[j] += disc; undAt[j] += cash; }
-      yearsAt[pb] = cum / rate;
-      const y = Math.max(0, Math.floor(cum / rate - 1e-9)); // never below year 1: a first cell holding a sliver of rock under an interpolated ground (#1850)
-      while (yearly.length <= y) yearly.push({ year: yearly.length + 1, rockT: 0, oreT: 0, cash: 0 });
-      yearly[y].rockT += cellRock[i]; yearly[y].oreT += cellOre[i]; yearly[y].cash += cash;
-    }
-    let lastYears = 0;
-    runs.forEach((r, j) => { if (r.pushbackCells) lastYears = yearsAt[j]; r.years = lastYears; r.npv = discount != null ? npvAt[j] : null; r.undiscounted = undAt[j]; });
+    const taken = new Uint8Array(N);
+    runs.forEach((r, j) => {
+      taken.fill(0);
+      const order = [];
+      for (let i = 0; i <= j; i++) if (shellCells[i].every((q) => minedOf[j][q])) for (const q of shellCells[i]) if (!taken[q]) { taken[q] = 1; order.push(q); }
+      let cum = 0, npv = 0, undiscounted = 0;
+      const years = [];
+      // #4882 (Codex audit 25, GS-234) — a cell is mined over a span of time: split at each year's end, its rock, ore and cash in proportion,
+      // and each part discounted from the middle of its own span (it was booked whole in the year it finished)
+      for (const q of order) {
+        const rock = baseGrid.rockT[q], ore = baseGrid.oreT[q], cash = baseGrid.value[q], from = cum / rate;
+        cum += rock;
+        const to = cum / rate;
+        let at = from;
+        do {
+          const y = Math.floor(at + 1e-9), next = Math.min(to, y + 1), share = to > from ? (next - at) / (to - from) : 1;
+          while (years.length <= y) years.push({ year: years.length + 1, rockT: 0, oreT: 0, cash: 0 });
+          years[y].rockT += rock * share; years[y].oreT += ore * share; years[y].cash += cash * share;
+          npv += discount != null ? (cash * share) / Math.pow(1 + discount, (at + next) / 2) : cash * share; undiscounted += cash * share;
+          at = next;
+        } while (at < to - 1e-9);
+      }
+      r.years = cum / rate; r.npv = discount != null ? npv : null; r.undiscounted = undiscounted;
+      if (order.length) yearly = years; // the year-by-year rows are the largest factor's pit
+    });
   }
   let bestNpv = -1, bestMoney = -1;
-  runs.forEach((r, j) => { if (r.npv != null && (bestNpv < 0 || r.npv > runs[bestNpv].npv)) bestNpv = j; if (bestMoney < 0 || r.moneyBase > runs[bestMoney].moneyBase) bestMoney = j; });
+  runs.forEach((r, j) => { if (r.blocks && r.npv != null && (bestNpv < 0 || r.npv > runs[bestNpv].npv)) bestNpv = j; if (bestMoney < 0 || r.moneyBase > runs[bestMoney].moneyBase) bestMoney = j; });
   return { runs, yearly, cell: [top.dx, top.dy, top.dz], grid: [top.nx, top.ny, top.nz], groundSource: groundAt ? "terrain" : fromCollars ? "collars" : "model top", coarsened: top.coarsened, topAssumed: top.topAssumed / slab, cutoffBase: base.cutoff, metalUnit: base.metalUnit, metalFactor: base.metalFactor, byMetalUnit: base.by?.metalUnit ?? null, byMetalFactor: base.by?.metalFactor ?? null /* #1917 */, bestNpv, bestMoney, rate, discountPct };
 }

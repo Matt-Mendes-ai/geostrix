@@ -10,7 +10,7 @@ import { colors } from "../lib/theme.js";
 import { lazyModal } from "../lib/lazyModal.jsx";
 import { solveOrientationToTarget, plannedTrace, solveCollarForTarget, isShallowDip, SHALLOW_DIP_DEG, nearestCollarsToTarget } from "../lib/holePlanning.js"; // nearestCollarsToTarget: #2250; // solveCollarForTarget / shallow: TASKS.csv #1835
 import { azimuthToGridOffset, loadIgrf, wrap360 } from "../lib/azimuthRef.js"; // TASKS.csv #1729
-import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks, COLLAR_ZONE_M, padClearance, minSpacingFrom /* #2976 */, padRadius /* #3824 */ } from "../lib/plannedHoleChecks.js"; // TASKS.csv #1039; COLLAR_ZONE_M: #1454
+import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks, withCurrentHoles, COLLAR_ZONE_M, padClearance, minSpacingFrom /* #2976 */, padRadius /* #3824 */ } from "../lib/plannedHoleChecks.js"; // TASKS.csv #1039; COLLAR_ZONE_M: #1454
 import { piercePoints as surfacePierces, pierceGroups } from "../lib/piercePoints.js"; // TASKS.csv #1009
 import { drilledDefaults } from "../lib/plannedDefaults.js"; // TASKS.csv #2450
 import { costByType, fixedCosts, FIXED_KEYS, collarHoleTypes } from "../lib/drillProgram.js"; // TASKS.csv #2581
@@ -29,7 +29,7 @@ import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 �
 import MoreFold from "./MoreFold.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { requestStep } from "../lib/stepRequest.js"; // TASKS.csv #4271 — the pane opens on the step that shows what was handed over
-import { plannedHolesFromRows } from "../lib/plannedImport.js"; // TASKS.csv #2651
+import { plannedHolesFromRows, holesToGrid, typed, typedAngles } from "../lib/plannedImport.js"; // TASKS.csv #2651
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2702
 import { parseTableText } from "../lib/tabular.js"; // TASKS.csv #2651
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js";
@@ -128,6 +128,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   // TASKS.csv #2651 — planned holes from a CSV: the rig sheet's columns (name, E, N, Elev, azimuth, dip, length), GeoStrix's own export included
   const importRef = useRef(null);
   const [importMsg, setImportMsg] = useState(null);
+  const ang = typedAngles(draft.azimuth, draft.dip); // #4909
   const importCsv = async (file) => {
     if (!file) return;
     try {
@@ -136,9 +137,9 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       const groundForZ = ground && !underground ? groundFill : null; // #3335 — the collar ground as judged (NaN too far: the row is skipped)
       let r = plannedHolesFromRows(rows, headers, { groundAt: groundForZ });
       // TASKS.csv #2963 — no azimuth or dip column (a vertical program is a list of E, N and depth): the form's Az / Dip for every row, asked
-      // first, never assumed. The form's azimuth goes to grid as the form's own (a true / magnetic one needs its offset, else only a vertical dip)
+      // first, never assumed. The form's azimuth is taken as typed: converted below, at each hole's collar, like the file's would be (#4903)
       if (r.noOrientation && r.missing.join(",") === "azimuth,dip") {
-        const d = Number(draft.dip), az = Number.isFinite(Number(draft.azimuth)) ? (azOffset ? wrap360(Number(draft.azimuth) + azOffset.offset) : Math.abs(Math.abs(d) - 90) < 1e-9 ? 0 : NaN) : NaN;
+        const d = ang.dip, az = Number.isFinite(ang.azimuth) ? wrap360(ang.azimuth) : NaN; // blank boxes are not 0: #4909
         if (Number.isFinite(az) && Number.isFinite(d) && await askConfirm(tr("{f} has no azimuth or dip column. Add every hole at the form's Az {a}° / Dip {d}°?", { f: file.name, a: Math.round(az * 10) / 10, d }))) r = plannedHolesFromRows(rows, headers, { fallback: { azimuth: az, dip: d }, groundAt: groundForZ });
       }
       if (r.missing.length) { setImportMsg({ warn: true, text: r.onlyNonGridAzimuth && r.missing.join(",") === "azimuth" ? tr("{f} has {col} but no grid azimuth column (azimuth, azimuth_grid, az): a true or magnetic bearing is not converted on import. Nothing was added.", { f: file.name, col: r.onlyNonGridAzimuth }) : tr("{f} lacks the column(s) {cols} (E / N / Elev, azimuth, dip, length are needed). Nothing was added.", { f: file.name, cols: r.missing.join(", ") }) }); return; }
@@ -147,22 +148,22 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       if (r.allDipsPositive && await askConfirm(tr("Every dip in {f} is positive, which GeoStrix reads as upward. Are these downward holes (flip the dips to negative)?", { f: file.name }))) holes = holes.map((h) => ({ ...h, dip: -h.dip }));
       // TASKS.csv #3824 (10) — Import CSV read every azimuth as grid north, said only in the button's tooltip, on a project whose own surveys were true north. With the form's 'Azimuth from' set to
       // true or magnetic north the sheet is asked about, and each hole converted at its own collar (kept beside it, as a typed one is); with grid north the notice says how they were read
-      let northNote = "";
+      let northNote = "", left = [];
       if (holes.length && azRef !== "grid") {
-        if (await askConfirm(tr("Are the azimuths in {f} measured from {ref} (the form's 'Azimuth from')? OK converts each to grid at its own collar; Cancel reads them as grid north.", { f: file.name, ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }))) {
+        if (r.usedFallback || await askConfirm(tr("Are the azimuths in {f} measured from {ref} (the form's 'Azimuth from')? OK converts each to grid at its own collar; Cancel reads them as grid north.", { f: file.name, ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }))) {
           if (azRef === "magnetic") await loadIgrf();
-          holes = holes.map((h) => { try { const o = azimuthToGridOffset(azRef, Number(h.x), Number(h.y), epsg, today); return { ...h, azimuthEntered: { value: h.azimuth, ref: azRef, date: today }, azimuth: Math.round(wrap360(h.azimuth + o.offset) * 100) / 100 }; } catch { return h; } });
-          northNote = " " + tr("Azimuths read as {ref} and converted to grid at each collar.", { ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") });
+          ({ holes, failed: left } = holesToGrid(holes, azRef, today, (x, y) => azimuthToGridOffset(azRef, x, y, epsg, today)));
+          northNote = holes.length ? " " + tr("Azimuths read as {ref} and converted to grid at each collar.", { ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }) : "";
         } else northNote = " " + tr("Azimuths read as grid north.");
-      } else if (holes.length) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");
+      } else if (holes.length && !r.usedFallback) northNote = " " + tr("Azimuths read as grid north (set 'Azimuth from' to true or magnetic north before importing to convert them).");
       const groundWords = groundAt ? "the terrain under the hole" : "the ground interpolated between the nearest collars (no terrain)"; // the pattern's words
       holes.forEach((h) => { const { zFromGround, zSourceFile, ...rest } = h; onAdd({ ...rest, zSource: zFromGround ? `${groundAt ? groundWords : collarFillSource(fillAt(h.x, h.y))} (Elev blank in ${file.name})` : zSourceFile ? `${zSourceFile} (as written in ${file.name})` /* #3612 (6) — the note of the sheet this came from is kept */ : `imported from ${file.name}` }); }); // #3335 — the collar ground's distance and range
       // TASKS.csv #4265 — a row left out because no collar is near enough to offer its Elev is not "a missing or bad value": said as what it is
       const skFar = r.skipped.filter((s) => s.tooFar), skBad = r.skipped.filter((s) => !s.tooFar), lineList = (a) => a.slice(0, 6).map((s) => `${s.row} (${s.why})`).join(", ") + (a.length > 6 ? ", …" : "");
-      const sk = (skBad.length ? " " + tr("{n} row(s) skipped (lines {list}): a missing or bad value.", { n: skBad.length, list: lineList(skBad) }) : "") + (skFar.length ? " " + tr("{n} row(s) skipped (lines {list}): too far from a collar for an Elev.", { n: skFar.length, list: lineList(skFar) }) : "");
+      const sk = (left.length ? " " + tr("Not added, unconverted: {list}.", { list: left.slice(0, 6).map((h) => h.name || `${Math.round(h.x)} E ${Math.round(h.y)} N`).join(", ") + (left.length > 6 ? ", …" : "") }) : "") + (skBad.length ? " " + tr("{n} row(s) skipped (lines {list}): a missing or bad value.", { n: skBad.length, list: lineList(skBad) }) : "") + (skFar.length ? " " + tr("{n} row(s) skipped (lines {list}): too far from a collar for an Elev.", { n: skFar.length, list: lineList(skFar) }) : "");
       const how = (r.usedFallback ? " " + tr("Every hole takes the form's Az {a}° / Dip {d}° (the file has no azimuth or dip column).", { a: Math.round(holes[0]?.azimuth * 10) / 10, d: holes[0]?.dip }) : "") + (r.verticalBlankAz ? " " + tr("{n} vertical row(s) with a blank azimuth read as azimuth 0.", { n: r.verticalBlankAz }) : "") + (r.zFromGround ? " " + (groundAt ? tr("{n} row(s) with a blank Elev took the terrain under the hole.", { n: r.zFromGround }) : tr("{n} row(s) with a blank Elev took the ground interpolated between the nearest collars (no terrain).", { n: r.zFromGround })) : ""); // #2963
       const up = r.lonePositive?.length && !r.allDipsPositive ? " " + tr("{n} hole(s) with a positive dip among negative ones were added as upward holes: {list}. Check them.", { n: r.lonePositive.length, list: r.lonePositive.slice(0, 6).join(", ") + (r.lonePositive.length > 6 ? ", …" : "") }) : ""; // #3348 (3)
-      setImportMsg({ warn: !holes.length || r.skipped.length > 0 || !!up, text: tr("Added {n} planned hole(s) from {f}.", { n: holes.length, f: file.name }) + northNote + how + up + sk });
+      setImportMsg({ warn: !holes.length || left.length > 0 || r.skipped.length > 0 || !!up, text: tr("Added {n} planned hole(s) from {f}.", { n: holes.length, f: file.name }) + northNote + how + up + sk });
     } catch (e) { setImportMsg({ warn: true, text: tr("Could not read {f}: {error}", { f: file.name, error: e?.message || String(e) }) }); }
   };
   useEffect(() => {
@@ -227,11 +228,12 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   // TASKS.csv #1835 — the other way round: keep the dip and azimuth, move the collar to where that line through the target meets
   // the terrain (or the typed Elev when no terrain is loaded)
   const typedElev = typedElevOf(draft.z, zSource); // #4311 / #4312 — an Elev the app filled does not stand for a typed one
-  const collarReady = targetReady && Number(draft.dip) < 0 && !isNaN(Number(draft.azimuth)) && !!azOffset && (!!ground || Number.isFinite(typedElev)); // ground: #2100
+  const collarReady = targetReady && ang.dip < 0 && Number.isFinite(ang.azimuth) && !!azOffset && (!!ground || Number.isFinite(typedElev)); // ground: #2100
   const solveCollar = () => {
     if (!collarReady) return;
     const az = wrap360(Number(draft.azimuth) + azOffset.offset); // grid
     let r = solveCollarForTarget({ x: Number(target.x), y: Number(target.y), z: Number(target.z) }, az, Number(draft.dip), { groundAt: ground || null, surfaceZ: typedElev }); // ground: #2100 — the collars' ground without a terrain
+    if (r && !r.converged) r = null; // #4902: a collar that is not on the ground is not written; the form keeps what was typed
     // TASKS.csv #3818 — the collars' ground is judged where the line meets it, as the collar boxes judge it (#3335): past three site spacings it says nothing, so the
     // typed Elev is used if there is one, else no collar is placed; past one spacing the Elev is to the metre; the distance goes into z_source
     let judged = r && r.source === "terrain" && !groundAt && !underground ? judgedCollarZ(null, collarZ, siteSpacing, r.x, r.y) : null;
@@ -255,7 +257,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
     setUpward(false);
   };
   const shallow = isShallowDip(Number(draft.dip)); // #1835
-  const canAdd = draft.x !== "" && draft.y !== "" && draft.z !== "" && !isNaN(Number(draft.x)) && !isNaN(Number(draft.y)) && !isNaN(Number(draft.z)) && !isNaN(Number(draft.azimuth)) && !isNaN(Number(draft.dip)) && Number(draft.length) > 0 && !!azOffset;
+  const canAdd = [draft.x, draft.y, draft.z, ang.azimuth, ang.dip].every((v) => Number.isFinite(typed(v))) && Number(draft.length) > 0 && !!azOffset;
   // TASKS.csv #2451 — the ground under a typed E / N when Elev is blank (not on a project drilled from underground: no ground there)
   const zOffer = useMemo(() => {
     if (draft.z !== "" || draft.x === "" || draft.y === "" || !ground || underground) return null;
@@ -268,8 +270,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const gridAz = azOffset ? Math.round(wrap360(Number(draft.azimuth) + azOffset.offset) * 100) / 100 : null;
   const submit = () => {
     if (!canAdd) return;
-    onAdd({ ...(draft.name.trim() ? { name: draft.name.trim() } : nameOffer ? { name: nameOffer } : {}) /* a blank name: the project's next id (#3347), else the store's PLAN-n (an undefined key overrode it, #1838) */, x: Number(draft.x), y: Number(draft.y), z: Number(draft.z), azimuth: wrapAz(azRef === "grid" ? Number(draft.azimuth) : gridAz), dip: limitDip(Number(draft.dip)) /* #3824 (1): held to the ranges even when Add is pressed before the field is left */, length: Number(draft.length),
-      ...(azRef !== "grid" ? { azimuthEntered: { value: Number(draft.azimuth), ref: azRef, date: today } } : {}), // #1729
+    onAdd({ ...(draft.name.trim() ? { name: draft.name.trim() } : nameOffer ? { name: nameOffer } : {}) /* a blank name: the project's next id (#3347), else the store's PLAN-n (an undefined key overrode it, #1838) */, x: Number(draft.x), y: Number(draft.y), z: Number(draft.z), azimuth: ang.azBlank ? 0 : wrapAz(azRef === "grid" ? Number(draft.azimuth) : gridAz), dip: limitDip(Number(draft.dip)) /* #3824 (1): held to the ranges even when Add is pressed before the field is left */, length: Number(draft.length),
+      ...(azRef !== "grid" && !ang.azBlank ? { azimuthEntered: { value: Number(draft.azimuth), ref: azRef, date: today } } : {}), // #1729
       zSource, // #1835
       ...(targetReady ? { target: { x: Number(target.x), y: Number(target.y), z: Number(target.z) }, pastTargetM: PAST_TARGET_M } : {}) }); // #1456 — the target goes with the hole
     setDraft((p) => ({ name: "", x: "", y: "", z: "", azimuth: p.azimuth, dip: p.dip, length: p.length })); // #2450 — the next hole starts like the last one
@@ -371,7 +373,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       </MoreFold>
         </>) },
       ]}
-      action={{ label: tr("Add hole"), onClick: submit, disabled: !canAdd, title: canAdd ? undefined : tr("+ Add hole needs E, N and Elev as numbers, and a length above 0.") }}
+      action={{ label: tr("Add hole"), onClick: submit, disabled: !canAdd, title: canAdd ? undefined : tr("+ Add hole needs E, N, Elev, Az, Dip and length above 0.") }}
       result={{ key: plannedSoFar.length || null, label: tr("Holes"), offTitle: tr("After the first hole"), body: resultBody }}
       fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="plan">
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{/* #1729 */}
@@ -437,7 +439,6 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const holesRef = useRef(plannedHoles);
   holesRef.current = plannedHoles;
   const pierceInfo = useMemo(() => new Map(holesRef.current.map((h) => { const trace = plannedHoleTrace(h), ps = surfacePierces(trace, surfaces); return [h.id, { ps, groups: pierceGroups(trace, surfaces, ps) /* #3823 */ }]; })), [geomKey, surfaces]);
-  const pierces = useMemo(() => new Map([...pierceInfo].map(([id, v]) => [id, v.ps])), [pierceInfo]);
   // TASKS.csv #2581 — a rate per hole type, kept with the project (the single field was forgotten on reopen)
   const { project, setDrillRates } = useStore();
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur); // TASKS.csv #3877 - the drilling rates and the program cost print the project currency (blank: $), as the mine-design panes do (#3797)
@@ -448,7 +449,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   modelsRef.current = voxelModels;
   const targets = useMemo(() => modelsRef.current.filter(isTargetModel).map(targetBandIndex), [targetKey]);
   const checked = useMemo(() => planChecks(holesRef.current, drilled, targets, plannedHoleTrace, { padM: padRadius(minSpacing) /* #3824 (3) */ }), [geomKey, drilled, targets, minSpacing]);
-  const results = checked.map((r) => ({ ...r, hole: plannedHoles.find((h) => h.id === r.hole.id) || r.hole })); // the current name
+  const results = withCurrentHoles(checked, plannedHoles); // the current names: #4912
   const totalM = plannedHoles.reduce((s, h) => s + (Number(h.length) || 0), 0);
   const byType = useMemo(() => costByType(plannedHoles, rates), [plannedHoles, rates]);
   const typed = byType.rows.some((r) => r.type !== "");
@@ -473,10 +474,10 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
       </div>
       {typedMin == null && autoMin != null && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -3, marginBottom: 7, lineHeight: 1.4 }}>{(holeSp > 0 && holeSp < 0.9 * siteSpacing ? tr("Min. spacing: a quarter of the drilled holes' site spacing ({s} m); the holes themselves are {h} m apart (nearest other hole, 3D). Type your own.", { s: Math.round(siteSpacing).toLocaleString(), h: Math.round(holeSp) }) /* #3820 */ : tr("Min. spacing: a quarter of the drilled holes' site spacing ({s} m). Type your own.", { s: Math.round(siteSpacing).toLocaleString() }))}</div>}{/* #2976 */}
       {typedMin != null && autoMin != null && Number(typedMin) !== autoMin && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -3, marginBottom: 7 }}>{/* TASKS.csv #3824 (9) — a cleared or typed minimum had no way back to the suggested value short of reopening the pane */}<button data-btn-own="" type="button" onClick={() => setTypedMin(null)} style={{ background: "none", border: "none", padding: 0, color: "var(--color-info)", cursor: "pointer", textDecoration: "underline", fontSize: "inherit" }}>{tr("Use the suggested {m} m", { m: autoMin })}</button></div>}
-      {typed && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 7 }}>{byType.rows.map((r) => <div key={r.type} style={{ flex: "1 1 30%" }}><NumField label={tr("{type} ($/m)", { type: r.type || tr("(no type)") })} value={rates[r.type] ?? ""} placeholder={tr("enter your rate")} onChange={(v) => setRate(r.type, v)} /></div>)}</div>}{/* #2581 */}
+      {typed && <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 7 }}>{byType.rows.map((r) => <div key={r.type} style={{ flex: "1 1 30%" }}><NumField label={tr("{type} ($/m)", { type: r.type || tr("(no type)") })} value={rates[r.type] ?? ""} placeholder={r.fallback ? String(r.rate) : tr("enter your rate")} onChange={(v) => setRate(r.type, v)} /></div>)}</div>}{/* #2581 */}
       <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 7 }}>
         {tr("{plannedHoles} {v}, {totalM} m total{v2}", { plannedHoles: plannedHoles.length, v: tr(plannedHoles.length === 1 ? "hole" : "holes"), totalM: totalM.toLocaleString(), v2: totalCost != null ? tr(" — est. ${totalCost} at ${rate}/m", { totalCost: totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }), rate }) : "" })}
-        {typed && <div style={{ marginTop: 3 }}>{/* #2581 — metres and cost by hole type */}{byType.rows.map((r) => tr("{type}: {n} hole(s), {m} m{v}", { type: r.type || tr("(no type)"), n: r.n, m: Math.round(r.m).toLocaleString(), v: r.cost != null ? tr(", est. ${c}", { c: r.cost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : "" })).join("; ")}{". "}{byType.totalCost != null ? tr("Total est. ${c}.", { c: byType.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : tr("Enter a rate for {list} to total the cost.", { list: byType.missing.map((t) => t || tr("(no type)")).join(", ") })}</div>}
+        {typed && <div style={{ marginTop: 3 }}>{/* #2581 — metres and cost by hole type */}{byType.rows.map((r) => tr("{type}: {n} hole(s), {m} m{v}", { type: r.type || tr("(no type)"), n: r.n, m: Math.round(r.m).toLocaleString(), v: r.cost != null ? tr(", est. ${c}", { c: r.cost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) + (r.fallback ? tr(" (untyped rate)") : "") : "" })).join("; ")}{". "}{byType.totalCost != null ? tr("Total est. ${c}.", { c: byType.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : tr("Enter a rate for {list} to total the cost.", { list: byType.missing.map((t) => t || tr("(no type)")).join(", ") })}</div>}
         {fixed.fixed != null && <div style={{ marginTop: 3 }}>{/* #3347 */}{tr("Fixed: {n} hole(s) × ${h} + {p} new pad(s) × ${c} = ${f}{t}", { n: fixed.holes, h: (fixed.perHole || 0).toLocaleString(), p: fixed.newPads, c: (fixed.perPad || 0).toLocaleString(), f: fixed.fixed.toLocaleString(undefined, { maximumFractionDigits: 0 }), t: totalCost != null ? tr("; program est. ${t}", { t: (totalCost + fixed.fixed).toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : typed && byType.totalCost != null ? tr("; program est. ${t}", { t: (byType.totalCost + fixed.fixed).toLocaleString(undefined, { maximumFractionDigits: 0 }) }) : "" })}</div>}
       </div>
       {voxelModels.length > 0 && !anyTargetModel && (
@@ -511,13 +512,12 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
             {nearestPlanned && <div style={{ color: plannedClose ? "var(--color-danger-fg)" : "var(--color-text-caption)" }}>{tr("Nearest planned hole: {name} — {distance} m{v}, at {md} m down this hole{pad}", { name: nearestPlanned.name || tr("Planned hole"), distance: nearestPlanned.distance.toFixed(1), v: plannedClose ? tr(" (within the {minSpacing} m minimum)", { minSpacing }) : "", md: Math.round(nearestPlanned.md), pad: nearestPlanned.samePad ? tr(" (same pad: the first {m} m of both are not compared)", { m: COLLAR_ZONE_M }) : "" })}</div>}{/* #3343 */}
             {targetHits.length > 0 && (
               <div style={{ color: "var(--color-info)", marginTop: 2 }}>
-                {targetHits.map((h) => tr("{m} m in the {band} band of \"{model}\"", { m: h.metres.toFixed(0), band: h.band || tr("target"), model: h.modelName }) + (h.estimate ? " " + (h.metres > 0 && (h.oneHoleM > 0 || h.extrapM > 0) ? tr("(blocks of an estimate, not an intercept: {a} m in blocks informed by one hole, {b} m extrapolated)", { a: Math.round(h.oneHoleM), b: Math.round(h.extrapM) }) : tr("(blocks of an estimate, not an intercept)")) : "")).join("; ")}{/* #1832 — the band's range and property; #3821 — every band, 0 m too, with its unit and what the blocks rest on */}
+                {targetHits.map((h) => tr("{m} m in the {band} band of \"{model}\"", { m: h.metres.toFixed(h.metres > 0 && h.metres < 10 ? 1 : 0) /* #4901 */, band: h.band || tr("target"), model: h.modelName }) + (h.estimate ? " " + (h.metres > 0 && (h.oneHoleM > 0 || h.extrapM > 0) ? tr("(blocks of an estimate, not an intercept: {a} m in blocks informed by one hole, {b} m extrapolated)", { a: Math.round(h.oneHoleM), b: Math.round(h.extrapM) }) : tr("(blocks of an estimate, not an intercept)")) : "")).join("; ")}{/* #1832 — the band's range and property; #3821 — every band, 0 m too, with its unit and what the blocks rest on */}
               </div>
             )}
             {/* TASKS.csv #1009 — pierce points */}
             {surfaces.length > 0 && (() => {
-              const ps = pierces.get(hole.id) || [];
-              if (!ps.length) return <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>{tr("Crosses none of the visible modelled surfaces.")}</div>;
+              if (!(pierceInfo.get(hole.id)?.groups.length)) return <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>{tr("Crosses none of the visible modelled surfaces.")}</div>;
               return (
                 <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
                   <thead><tr style={{ color: "var(--color-text-muted)", textAlign: "right" }}>
@@ -555,7 +555,7 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
         <button onClick={onExportPierces} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4 }}
           title={tr("Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle")}>{tr("Export pierce points (CSV)")}</button>
       )}
-      {surfaces.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Build or show a modelled surface (3D Modelling) to list where the planned holes cross it.")}</div>}
+      {surfaces.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Show a modelled surface (3D Modelling) to list where planned holes cross it.")}</div>}
     </div>
   </>);
 }

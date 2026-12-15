@@ -254,15 +254,27 @@ export function solveCollarForTarget(target, azimuth, dip, { groundAt = null, su
   if (typeof groundAt === "function") {
     let zs = Number.isFinite(surfaceZ) ? surfaceZ : groundAt(target.x, target.y);
     if (!Number.isFinite(zs)) return null;
-    let c = at(zs);
-    for (let i = 0; i < maxIter; i++) {
-      if (!(c.length > 0)) return null;
-      const g = groundAt(c.x, c.y);
-      if (!Number.isFinite(g)) return null;
-      if (Math.abs(g - c.z) < 0.05) return { ...c, source: "terrain", iterations: i + 1, converged: true };
-      c = at(g);
+    let w = at(zs), i = 0;
+    for (; i < maxIter && w.length > 0; i++) {
+      const g = groundAt(w.x, w.y);
+      if (!Number.isFinite(g)) break;
+      if (Math.abs(g - w.z) < 0.05) return { ...w, source: "terrain", iterations: i + 1, converged: true };
+      w = at(g);
     }
-    return c.length > 0 ? { ...c, source: "terrain", iterations: maxIter, converged: false } : null;
+    // TASKS.csv #4902 (Codex audit 27, GS-254) — that walk runs away where the ground is steeper than the hole (a collar 6 m under it was written
+    // as on the terrain). So: up the line from the target until it comes out of the ground, then halve the bracket
+    const up = (L) => { const c = at(target.z + L * Math.sin(d)); return { ...c, over: groundAt(c.x, c.y) - c.z }; }; // over: the ground above the line
+    let lo = up(0);
+    if (!(lo.over > 0)) return null; // the target is not under the ground
+    for (let L = 2; L <= 20000; L += Math.max(2, L / 200)) {
+      let hi = up(L);
+      if (!Number.isFinite(hi.over)) break; // off the terrain
+      if (hi.over > 0) { lo = hi; continue; }
+      for (let k = 0; k < 60 && Math.abs(hi.over) >= 0.05; k++) { const m = up((lo.length + hi.length) / 2); if (m.over > 0) lo = m; else hi = m; }
+      const { over, ...c } = hi;
+      return { ...c, source: "terrain", iterations: i + 1, converged: Math.abs(over) < 0.05 };
+    }
+    return w.length > 0 ? { ...w, source: "terrain", iterations: i, converged: false } : null;
   }
   if (!Number.isFinite(surfaceZ) || !(surfaceZ > target.z)) return null;
   return { ...at(surfaceZ), source: "elevation", iterations: 0, converged: true };

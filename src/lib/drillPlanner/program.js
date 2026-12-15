@@ -18,17 +18,19 @@
 // "Suggested", never "optimal": greedy selection is a sound heuristic, and the rule is the geologist's choice.
 import { predictHole, holePosterior, DEFAULTS } from "./holePrediction.js";
 import { plannedTrace } from "../plannedTrace.js";
+import { rateFor } from "../drillProgram.js";
 
 export const RULES = ["balanced", "hit", "metal", "learn"];
 export const PROGRAM_DEFAULTS = { azStep: 45, dips: [-50, -65, -80], maxLength: 250, pastTargetM: 30, maxHoles: 10, perPad: 3, kappa: 0.5, runs: 40, screenData: 200, lineShare: 0.25, padM: 10, maxCandidates: 2000 };
 
-// drilled collars [{ hole_id, x, y, z }] -> pads [{ id, x, y, z, holes, isNew: false }]: a collar within padM of a pad's centre joins it
+// drilled collars [{ hole_id, x, y, z }] -> pads [{ id, x, y, z, holes, isNew: false }]: a collar within padM of a pad's centre, in plan and in
+// elevation, joins it (#4908, GS-260: collars stacked on two underground levels made one pad half way between, where nothing has been drilled from)
 export function padsFromCollars(collars, padM = PROGRAM_DEFAULTS.padM) {
   const pads = [];
   for (const c of collars || []) {
     const x = Number(c.x), y = Number(c.y), z = Number(c.z);
     if (![x, y, z].every(Number.isFinite)) continue;
-    const p = pads.find((q) => Math.hypot(q.x - x, q.y - y) <= padM);
+    const p = pads.find((q) => Math.hypot(q.x - x, q.y - y) <= padM && Math.abs(q.z - z) <= padM);
     if (p) { p.holes.push(String(c.hole_id)); const n = p.holes.length; p.x += (x - p.x) / n; p.y += (y - p.y) / n; p.z += (z - p.z) / n; }
     else pads.push({ id: `pad:${pads.length + 1}`, x, y, z, holes: [String(c.hole_id)], isNew: false });
   }
@@ -66,7 +68,7 @@ export function candidateHoles(pads, { azimuths, dips, maxLength = PROGRAM_DEFAU
 // a hole's cost: metres x the type's rate (else the default rate), the per-hole cost, and the per-pad cost the first time a NEW pad is used.
 // money: false when no rate applies (the score is then per metre).
 export function holeCost(c, rates, { type = "", padIsNew = false, padUsed = false } = {}) {
-  const rate = Number(rates?.[type]) > 0 ? Number(rates[type]) : Number(rates?.[""]) > 0 ? Number(rates[""]) : null;
+  const rate = rateFor(rates, type);
   if (rate == null) return { cost: c.length, money: false };
   const perHole = Number(rates?.__perHole) > 0 ? Number(rates.__perHole) : 0, perPad = Number(rates?.__perPad) > 0 ? Number(rates.__perPad) : 0;
   return { cost: c.length * rate + perHole + (padIsNew && !padUsed ? perPad : 0), money: true };
@@ -181,12 +183,15 @@ export function selectProgram(model0, candidates, rules, opts = {}) {
       if (lim.perPad > 0 && (perPadUsed.get(c.pad) || 0) >= lim.perPad) continue;
       if (lim.maxMetres > 0 && cumMetres + c.length > lim.maxMetres) continue;
       const k = holeCost(c, opts.rates, { type: opts.type || "", padIsNew: !!opts.pads?.[c.pad]?.isNew, padUsed: usedPads.has(c.pad) });
-      if (k.money && lim.budget > 0 && cumCost + k.cost > lim.budget) continue;
+      if (lim.budget > 0 && (!k.money || cumCost + k.cost > lim.budget)) continue; // no rate: a budget cannot be checked (#4906)
       const sc = s.value / k.cost;
       if (!best || sc > best.score) best = { c, s, k, score: sc };
     }
     if (!best) break;
     if (best.s.stale) { score(best.c); continue; }
+    // #4907 (GS-259): the spacing is geometry, not prediction. Only candidates within the variogram range of a pick were marked for another look,
+    // so with a wider spacing a near twin was still taken: every one is judged against the holes chosen so far before it is accepted
+    if (twin(best.c)) { counts.twins++; state.set(best.c.id, { skip: "twin" }); continue; }
     const { c, s, k } = best;
     s.taken = true;
     cumCost += k.cost; cumMetres += c.length;

@@ -584,7 +584,7 @@ export default function App() {
 
   const doRestore = useCallback(() => {
     const r = restoreAutosave(recovery.data);
-    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" was restored into a new tab.", { projectName: recovery.projectName }));
+    if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" restored in a new tab.", { projectName: recovery.projectName }));
     setRecovery(null); recoveryCheck.settle(null);
     setActive("viewer");
   }, [recovery, restoreAutosave]);
@@ -593,13 +593,14 @@ export default function App() {
   useEffect(() => {
     if (!recoveryStashed) return;
     setRecovery((r) => (r && !r.unreadable ? null : r)); recoveryCheck.settle(null);
-    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") was moved into its own tab, so autosave could protect new work too.", { recoveryStashed }));
+    setRecoveryNote(tr("Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave covers both.", { recoveryStashed }));
   }, [recoveryStashed]);
   // TASKS.csv #340 — Discard permanently deletes the only copy of the recovered work, so it confirms
   // first (the button also no longer carries an X icon, which read as "close this banner").
   const doDiscardRecovery = useCallback(async () => {
     if (!await (await saveLazy()).confirmDiscard(recovery, timeAgo)) return;
-    discardAutosave();
+    const r = await discardAutosave();
+    if (r?.ok === false) { setRecovery((v) => v && { ...v, note: `${recovery.note || ""} ${tr("Not deleted: {error}", { error: r.error })}` }); return; } // #4814
     setRecovery(null); recoveryCheck.settle(null);
   }, [discardAutosave, recovery]);
 
@@ -621,7 +622,7 @@ export default function App() {
           <span style={{ flex: 1 }}>{tr("Recovered unsaved work from a previous session — \"{name}\"", { name: recovery.projectName })}
             {recovery.otherTabs?.length ? tr(" plus {n} other tab(s) ({names})", { n: recovery.otherTabs.length, names: recoveryTabNames(recovery.otherTabs) }) : ""}{/* #3047 */}
             {recovery.autosavedAt ? tr(" (autosaved {when})", { when: timeAgo(recovery.autosavedAt) }) : ""}.
-            {recovery.newer ? ` It holds work from a newer GeoStrix (project format ${recovery.newer}); this version will ask before saving over anything that version added.` : ""}{/* #686 */}
+            {recovery.newer ? ` ${tr("Newer GeoStrix (format {newer}): Save asks first.", { newer: recovery.newer })}` : ""}{/* #686, #4848 */}
             {recovery.note}{/* TASKS.csv #4645 */}
           </span>
           <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={doRestore}>{tr("Restore")}</button>

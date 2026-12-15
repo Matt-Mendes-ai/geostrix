@@ -6,6 +6,7 @@ import { askAlert, askConfirm } from "./confirmDialog.js";
 export async function saveFailed(res, saveAs) {
   const file = String(res.filePath || "").split(/[\\/]/).pop();
   if (res.inUse) return askAlert(tr("{file} is open in another tab: not saved.", { file }));
+  if (res.tooLarge) return askAlert(res.error); // #4812 — the message says why and what to do
   if (res.backupFailed && saveAs) { if (await askConfirm(tr("No backup of {file}, so not saved. Save As?\n\n{error}", { file, error: res.error }))) return saveAs(); return; }
   return askAlert(tr("Save to another folder: the project was not saved.\n\n{error}\n\nYour work is still open. A full disk, synced folder or antivirus can block saving.", { error: res.error }));
 }

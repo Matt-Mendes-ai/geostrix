@@ -10,6 +10,8 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a pit lands only in the project it was run for
 import { shortModelName, highStripRatio, HIGH_STRIP_RATIO, cutoffUnits /* #3318 */, joinByProduct /* #2115 */, pitEconomics, pitMetalOf, elementOfModel, SECTORS, hasSectorSlopes, slopeForSector, priceUnitsFor, PRICED_MASS_T, metalAmountText, gradeWithElement, oxideSuffix /* #2594 */, gradeUnitText /* #2111 */, planCellForSlope /* #2985 */, UNIT_PRICED /* #2986 */, unitWithElement /* #2995 */ } from "../lib/pitShell.js"; // pitMetalOf / elementOfModel: #1748; SECTORS: #1881
+import { clipToRing, ringWithWaste, ringOf, savedPitArea } from "../lib/pitArea.js"; // TASKS.csv #4874
+import { alsoRecovery, recoveryOutOfRange, formFromInputs, alsoFromParams } from "../lib/pitForm.js"; // TASKS.csv #4877, #4880
 import { sgSummary } from "../lib/gradeTonnage.js";
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3587
 import { valueUnit } from "../lib/blockModelExport.js";
@@ -25,7 +27,6 @@ import { topCutRecord } from "../lib/topCutCells.js";
 import NotOfferedGrades from "./NotOfferedGrades.jsx"; // TASKS.csv #2436
 import { drilledOutsideModel } from "../lib/pitDrilledOutside.js"; // TASKS.csv #2593
 import { weatheredBasePoints, weatheringCodes } from "../lib/weatheredZone.js"; // TASKS.csv #2597
-import { ringContains } from "../lib/polygonRings.js"; // TASKS.csv #2120
 import { holeTraces } from "../lib/evidenceSources.js";
 import { excludeQAQC } from "../lib/qaqc.js";
 import { valueIn } from "../lib/geochem.js";
@@ -47,14 +48,11 @@ const num = { ...smallSel, width: 84 };
 const big = (v) => new Intl.NumberFormat(undefined, { notation: "compact", maximumSignificantDigits: 3 }).format(v);
 const GRADE_UNITS = ["g/t", "ppm", "ppb", "%"];
 const EMPTY = { price: "", priceUnit: "", recovery: "", miningCost: "", processingCost: "", density: "", wasteDensity: "", slopeDeg: "", revenueFactor: "1", size: "", unit: "", sectorSlopes: {}, byModelId: "", byPrice: "", byPriceUnit: "", byRecovery: "", areaId: "" /* #2120 */, cutIn: "" /* #3318 — the typed cut-off's unit (cutoffUnits) */, upperDeg: "", upperRL: "" /* #2439 */, weathMode: "", weathThick: "", weathCode: "", weathDensity: "", densityLayer: "", densityByCode: {} /* #2647 */, limitM: "" /* #2665 */, typedCutoff: "" /* #2986 */, priceBasis: "metal", refGrade: "", adjPerUnit: "", penalties: [] /* #2986 part 2 */ }; // sectorSlopes: #1881; by*: #1917; weath*: #2597
-// TASKS.csv #1917 — the by-product's inputs ride in inputs.by; in the form they are flat fields
-// TASKS.csv #2597 — the weathered zone's inputs ride in inputs.weathered ({ density, thicknessM } or { density, freshCode }); flat in the form
-const weathFields = (inp) => ({ weathMode: inp?.weathered?.thicknessM > 0 ? "thick" : inp?.weathered?.freshCode ? "log" : "", weathThick: inp?.weathered?.thicknessM > 0 ? String(inp.weathered.thicknessM) : "", weathCode: inp?.weathered?.freshCode || "", weathDensity: inp?.weathered?.density > 0 ? String(inp.weathered.density) : "" });
-const byFields = (inp) => ({ byModelId: inp?.by?.modelId ?? "", byPrice: inp?.by?.price == null ? "" : String(inp.by.price), byPriceUnit: inp?.by?.priceUnit ?? "", byRecovery: inp?.by?.recovery == null ? "" : String(inp.by.recovery) });
 const SECTOR_GRID = [["NW", "N", "NE"], ["W", null, "E"], ["SW", "S", "SE"]]; // the compass layout of the sector slopes
 const PRICE_UNIT_MASS = { g: { g: 1, oz: 31.1034768 }, t: { t: 1, lb: 1 / 2204.62262 } }; // #1898 — the mass each price unit prices
 const FIELDS = ["price", "recovery", "miningCost", "processingCost", "density", "slopeDeg"];
 const CODES_SHOWN = 30; // TASKS.csv #2993 — density boxes shown before "Show all"
+let keptAlso = null; // #4880 — and the grades ticked, their prices, the outline an edited shell brought
 let keptForm = null; // TASKS.csv #2602 — the form as last set (a by-product cleared stays cleared when the pane reopens)
 let pitSeq = 0; // numbers each result, for the Result step (#4070)
 let kept = null; // #1356 — the last result, shown again when the pane or the tab comes back (this session)
@@ -72,9 +70,11 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     return voxelModels.filter((m) => gradeCandidate(m, (x) => cat.has(x)))
       .sort((a, c) => (valueUnit(c) ? 1 : 0) - (valueUnit(a) ? 1 : 0));
   }, [voxelModels]);
-  const last = useMemo(() => [...surfaces].reverse().find((s) => s.type === "pit_shell" && !s.params?.seriesId)?.params?.inputs || null, [surfaces]); // not a series shell (#1927)
+  const lastShell = useMemo(() => [...surfaces].reverse().find((s) => s.type === "pit_shell" && !s.params?.seriesId) || null, [surfaces]); // not a series shell (#1927)
+  const last = lastShell?.params?.inputs || null;
+  const [start] = useState(() => (keptForm && models.some((m) => (m.id ?? m.name) === keptForm.modelId) && keptAlso ? keptAlso : { ...alsoFromParams(lastShell?.params, voxelModels), savedArea: null })); // #4880
   const [modelId, setModelId] = useState(() => (keptForm && models.some((m) => (m.id ?? m.name) === keptForm.modelId) ? keptForm.modelId : models.find((m) => (m.id ?? m.name) === last?.modelId) ? last.modelId : models[0]?.id ?? models[0]?.name ?? "")); // keptForm: #2602
-  const [f, setF] = useState(() => (keptForm && models.some((m) => (m.id ?? m.name) === keptForm.modelId) ? keptForm.f : { ...EMPTY, ...(last || {}), ...byFields(last), ...weathFields(last) })); // keptForm: #2602
+  const [f, setF] = useState(() => (keptForm && models.some((m) => (m.id ?? m.name) === keptForm.modelId) ? keptForm.f : formFromInputs(last, EMPTY))); // keptForm: #2602; formFromInputs: #4880
   useEffect(() => { keptForm = { f, modelId }; }); // #2602 — after every render: the form and its model
   const [busy, setBusy] = useState(null);
   const [res, setRes] = useState(() => (kept && models.some((m) => m.name === kept.model) ? kept : null));
@@ -95,9 +95,14 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   const editPit = (s) => {
     const inp = s.params?.inputs || {};
     if (inp.modelId != null && models.some((m) => (m.id ?? m.name) === inp.modelId)) setModelId(inp.modelId);
-    setF({ ...EMPTY, ...Object.fromEntries(Object.entries(inp).filter(([k]) => k in EMPTY && k !== "sectorSlopes" && k !== "penalties").map(([k, v]) => [k, v == null ? "" : String(v)])), penalties: (inp.penalties || []).map((l) => ({ modelId: l.modelId ?? "", limit: l.limit == null ? "" : String(l.limit), perUnit: l.perUnit == null ? "" : String(l.perUnit) })) /* #2986 part 2 */, sectorSlopes: Object.fromEntries(SECTORS.map((k) => [k, inp.sectorSlopes?.[k] == null ? "" : String(inp.sectorSlopes[k])])), ...byFields(inp), ...weathFields(inp) }); // sectorSlopes: #1881; byFields: #1917; weathFields: #2597
+    // #4880 — everything the shell was run with: its fields, its ticked grades and prices, and its own outline where the design string has changed
+    const sa = savedPitArea(s.params, areas, models.find((m) => (m.id ?? m.name) === inp.modelId) || null);
+    const same = sa?.ring ? areas.find((x) => JSON.stringify(ringOf(x)) === JSON.stringify(sa.ring)) : null;
+    const own = sa?.ring && !same ? { id: `saved:${s.id}`, name: sa.name, vertices: sa.ring } : null;
+    setF({ ...formFromInputs(inp, EMPTY), areaId: (same || own)?.id || "" }); setSavedArea(own);
+    const also = alsoFromParams(s.params, voxelModels); setAlsoIds(also.alsoIds); setAlsoPx(also.alsoPx); typedPrice.current = null;
     setShowSectors(hasSectorSlopes(inp.sectorSlopes));
-    setEditingId(s.id); setMsg(null);
+    setEditingId(s.id); setMsg(sa?.missing ? tr("No pit area \"{name}\": run Pit shell again.", { name: sa.name }) : null);
   };
   // TASKS.csv #2109 (review #2013, Woodjam) — a shell's benched designs (params.pitId) go with it and the confirm names them: they stayed
   // in the project with no word, and could no longer be re-made (the Pit design picker no longer offered their shell)
@@ -133,7 +138,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   const productBad = isProduct && (!(Number(f.refGrade) > 0) || !(Number(f.typedCutoff) > 0) || (f.adjPerUnit !== "" && !Number.isFinite(Number(f.adjPerUnit))));
   const penInputs = isProduct ? penRows.map((r) => { const m = penModelOf(r); return { modelId: r.modelId, label: m ? (valueUnit(m) ? elementOfModel(m) || m.name : m.property || m.name) : "?", modelName: m?.name || null, unit: m ? valueUnit(m) || "" : "", limit: Number(r.limit), perUnit: Number(r.perUnit) }; }) : [];
   const setPen = (i, patch) => setF((p) => ({ ...p, penalties: (p.penalties || []).map((r, k) => (k === i ? { ...r, ...patch } : r)) }));
-  const [alsoIds, setAlsoIds] = useState([]);
+  const [alsoIds, setAlsoIds] = useState(start.alsoIds);
   // TASKS.csv #3793 (Scottie Gold review: the by-product's own model was also ticked under 'Report these grades too' with a price: the silver revenue was added twice, $42.79M -> $44.51M)
   // — the by-product's model is not offered there (its grade and ounces are printed already), and one element gets one price
   const alsoListed = alsoCandidates.filter((m) => m !== byModel);
@@ -149,9 +154,10 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   const byInputs = f.priceBasis !== "product" && byModel && byMetal ? { /* not with the product basis: other models enter as penalty lines (#2986 part 2) */ modelId: byModel.id ?? byModel.name, unit: byUnit, element: byElement, price: Number(f.byPrice), priceUnit: byPriceUnit, recovery: Number(f.byRecovery) } : null;
   // TASKS.csv #3311 (review Galore Creek) — a 'report too' grade with a price and recovery is priced as a by-product (lib/pitShell.js
   // alsoPrices): Cu with Au as the by-product and Ag priced here. Per chosen model: { price, priceUnit, recovery }; blank price = reported only.
-  const [alsoPx, setAlsoPx] = useState({});
+  const [alsoPx, setAlsoPx] = useState(start.alsoPx);
   const alsoMetal = (m) => { const u = valueUnit(m), el = elementOfModel(m); const met = u ? pitMetalOf(u, el) : null; return met ? { unit: u, element: el, metal: met, prices: priceUnitsFor(met, el) } : null; };
-  const alsoPriceOf = (m) => { const am = isProduct ? null : alsoMetal(m), px = alsoPx[m.id ?? m.name]; if (!am || !px || !(Number(px.price) > 0)) return null; const pu = am.prices?.some(([k]) => k === px.priceUnit) ? px.priceUnit : am.prices?.[0]?.[0]; return { unit: am.unit, element: am.element, price: Number(px.price), priceUnit: pu, recovery: Number(px.recovery) > 0 ? Number(px.recovery) : 100 }; };
+  const alsoPriceOf = (m) => { const am = isProduct ? null : alsoMetal(m), px = alsoPx[m.id ?? m.name]; if (!am || !px || !(Number(px.price) > 0)) return null; const pu = am.prices?.some(([k]) => k === px.priceUnit) ? px.priceUnit : am.prices?.[0]?.[0]; return { unit: am.unit, element: am.element, price: Number(px.price), priceUnit: pu, recovery: alsoRecovery(px.recovery) }; }; // #4877
+  const alsoBad = isProduct ? null : alsoChosen.find((m) => Number(alsoPx[m.id ?? m.name]?.price) > 0 && recoveryOutOfRange(alsoPx[m.id ?? m.name]?.recovery)) || null;
   // #3793 — an element already priced (the main metal, the by-product, an earlier 'report too' grade) takes no second price here: that grade is reported only
   const pricedEls = new Set([element, byInputs?.element].filter(Boolean)), alsoDup = new Set();
   const alsoPrices = alsoChosen.map((m) => { const p = alsoPriceOf(m); if (!p) return null; if (p.element && pricedEls.has(p.element)) { alsoDup.add(m.id ?? m.name); return null; } if (p.element) pricedEls.add(p.element); return p; });
@@ -160,27 +166,13 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   // TASKS.csv #2120 (review #2013, Woodjam) — a PIT AREA (a closed design string, not a stope outline): only the blocks whose centre lies inside
   // it are priced, so one prospect of a property-wide model gets its own grid (Woodjam's 10 m model was forced to 30.5 m cells over three)
   const areas = useMemo(() => designStrings.filter((s) => s.closed && s.vertices.length > 2 && !s.stopeRun), [designStrings]);
-  const area = areas.find((s) => s.id === f.areaId) || null;
-  const clip = (m) => { if (!m || !area) return m; const ring = area.vertices.map((p) => [p[0], p[1]]); return { ...m, cells: m.cells.filter((c) => ringContains(ring, [c.x, c.y])) }; };
-  // TASKS.csv #3314 (review Galore Creek) — with a Pit area the model's blocks outside it were left out of the run, so the walls cut through
-  // them as rock 'outside the block model', costed as barren and blamed on undrilled ground (246 Mt of estimated, paying rock; 55 % 'outside
-  // the model' where 29 % was). They now go in as known waste (grade 0, their own tonnage): the area still limits what is priced, and the
-  // barren share counts only rock outside the model. The by-product and other grades stay clipped, so no outside block earns revenue.
-  // Only the blocks the walls can reach: within the area's box padded by the model's height over tan(slope) (the area still keeps the grid
-  // to one prospect of a model that covers several).
-  const areaWithWaste = (m) => {
-    if (!m || !area) return m;
-    const ring = area.vertices.map((p) => [p[0], p[1]]), xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]);
-    let z0 = Infinity, z1 = -Infinity;
-    for (const c of m.cells) { if (c.z - (c.dz || 0) / 2 < z0) z0 = c.z - (c.dz || 0) / 2; if (c.z + (c.dz || 0) / 2 > z1) z1 = c.z + (c.dz || 0) / 2; }
-    const sl = Number(f.slopeDeg) > 0 && Number(f.slopeDeg) < 90 ? Number(f.slopeDeg) : 45, pad = Number.isFinite(z1 - z0) ? (z1 - z0) / Math.tan((sl * Math.PI) / 180) : 0;
-    let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity; // no Math.min(...spread) (#371)
-    for (let k = 0; k < xs.length; k++) { if (xs[k] < bx0) bx0 = xs[k]; if (xs[k] > bx1) bx1 = xs[k]; if (ys[k] < by0) by0 = ys[k]; if (ys[k] > by1) by1 = ys[k]; }
-    bx0 -= pad; bx1 += pad; by0 -= pad; by1 += pad;
-    const cells = [];
-    for (const c of m.cells) { if (ringContains(ring, [c.x, c.y])) cells.push(c); else if (c.x >= bx0 && c.x <= bx1 && c.y >= by0 && c.y <= by1) cells.push({ ...c, value: 0, areaOut: true }); }
-    return { ...m, cells };
-  };
+  const [savedArea, setSavedArea] = useState(start.savedArea); // #4880
+  const offered = savedArea ? [...areas, savedArea] : areas;
+  const area = offered.find((s) => s.id === f.areaId) || null;
+  useEffect(() => { keptAlso = { alsoIds, alsoPx, savedArea }; });
+  // TASKS.csv #2120 / #3314 — the area's filters (lib/pitArea.js, shared with Nested pits: #4874)
+  const clip = (m) => (area ? clipToRing(m, ringOf(area)) : m);
+  const areaWithWaste = (m) => (area ? ringWithWaste(m, ringOf(area), f.slopeDeg) : m);
   const set = (k) => (e) => { setF((p) => ({ ...p, [k]: e.target.value })); setMsg(null); }; // #1613
   // #1355 — a price belongs to the unit it was typed in: switching from a % model ($/lb) to a ppm one ($/oz) blanks it, never re-reads it
   const priceStale = f.priceBasis !== "product" && f.price !== "" && !!f.priceUnit && !!prices && !prices.some(([k]) => k === f.priceUnit); // product: #2986 part 2
@@ -224,7 +216,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   // TASKS.csv #3318 — the typed cut-off in % Cu (or the oxide) for a ppm Cu model, as Stope outlines takes it (#2111 / #2666): converted to the model's unit
   const cutUnits = isProduct ? [] : cutoffUnits(unit, element), cutUnit = cutUnits.find((u) => u.key === f.cutIn) || cutUnits[0];
   const typedCut = Number(f.typedCutoff) > 0 ? (cutUnit && !isProduct ? cutUnit.toModel(Number(f.typedCutoff)) : Number(f.typedCutoff)) : null;
-  const missing = limitBad /* #2665 */ || codeDensityBad /* #2647 */ || cutTypedBad /* #2986 */ || productBad || penBad /* #2986 part 2 */ || wasteBad || weathBad || upperBad || !model || !metal || FIELDS.some((k) => !(value(k) > 0)) || value("slopeDeg") >= 90 || value("recovery") > 100 || !(Number(f.revenueFactor) > 0) || sectorBad || byBad; // revenue factor: #1363; sectorBad: #1881; byBad: #1917
+  const missing = limitBad /* #2665 */ || codeDensityBad /* #2647 */ || cutTypedBad /* #2986 */ || productBad || penBad /* #2986 part 2 */ || wasteBad || weathBad || upperBad || !model || !metal || FIELDS.some((k) => !(value(k) > 0)) || value("slopeDeg") >= 90 || value("recovery") > 100 || !(Number(f.revenueFactor) > 0) || sectorBad || byBad || alsoBad /* #4877 */; // revenue factor: #1363; sectorBad: #1881; byBad: #1917
+  const byRecoveryMessage = (el) => tr("The {el} recovery is above 0, at most 100 %.", { el }); // #4877
   // #1753 — when every number is typed but one is out of its range, say which
   const outOfRange = (() => {
     if (!model || !metal) return null;
@@ -234,7 +227,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     if (cutTypedBad) return tr("The typed cut-off must be above 0, or blank."); // #2986
     if (isProduct && (f.refGrade === "" || f.typedCutoff === "")) return null; // #2986 part 2 — still being typed
     if (productBad) return tr("The product basis needs a reference grade and a specification grade above 0 (the premium or discount may be blank).");
-    if (penBad) return tr("Each penalty line needs its block model, a limit of 0 or more and a $ per unit over it of 0 or more.");
+    if (penBad) return tr("Each penalty line needs a block model, a limit and a $ per unit over it (0 or more).");
     if (upperBad && f.upperDeg !== "" && f.upperRL !== "") return tr("The upper slope is between 0 and 90°, with the RL it starts at."); // #2439
     if (weathBad && (f.weathDensity === "" || (f.weathMode === "thick" && f.weathThick === ""))) return null; // #2597 — still being typed
     if (weathBad) return f.weathMode === "log" && !weathBase?.points.length ? tr("No hole of the Weathering log reaches that code: choose the code of fresh rock.") : tr("The weathered zone needs a density and a thickness above 0.");
@@ -242,7 +235,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     if (!(Number(f.revenueFactor) > 0)) return tr("The revenue factor must be above 0.");
     if (byModel && (f.byPrice === "" || f.byRecovery === "")) return null; // #1917
     if (byModel && !(Number(f.byPrice) > 0)) return tr("The by-product price must be above 0.");
-    if (byModel && !(Number(f.byRecovery) > 0 && Number(f.byRecovery) <= 100)) return tr("The by-product recovery is between 0 and 100 %.");
+    if (byModel && !(Number(f.byRecovery) > 0 && Number(f.byRecovery) <= 100)) return byRecoveryMessage(byLabel);
+    if (alsoBad) return byRecoveryMessage(alsoLabel(alsoBad));
     const zero = FIELDS.find((k) => !(value(k) > 0));
     return zero ? tr("Every price, cost, recovery, density and slope must be above 0.") : null;
   })();
@@ -255,7 +249,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     const rf = Number(f.revenueFactor) > 0 ? Number(f.revenueFactor) : 1, size = Number(f.size) > 0 ? Number(f.size) : null;
     // #1881 — the sector slopes that are set, as numbers; none set: no key at all, so an older project's inputs read the same
     const sectors = Object.fromEntries(SECTORS.filter((k) => Number(f.sectorSlopes?.[k]) > 0 && Number(f.sectorSlopes?.[k]) < 90).map((k) => [k, Number(f.sectorSlopes[k])]));
-    const inputs = { unit, element, ...(typedCut ? { typedCutoff: typedCut } : {}) /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2: saved with the pit */, price: value("price"), priceUnit, recovery: value("recovery"), miningCost: value("miningCost"), processingCost: value("processingCost"), density: value("density"), ...(Number(f.wasteDensity) > 0 ? { wasteDensity: Number(f.wasteDensity) } : {}) /* #2437 */, ...(f.densityLayer && typedCodeDensities(f.densityByCode) ? { densityLayer: f.densityLayer, densityByCode: typedCodeDensities(f.densityByCode) } : {}) /* #2647 */, slopeDeg: value("slopeDeg"), revenueFactor: rf, size, ...(Object.keys(sectors).length ? { sectorSlopes: sectors } : {}), ...(byInputs ? { by: byInputs } : {}), ...(weathInputs ? { weathered: weathInputs } : {}) /* #2597 */, ...(upperTyped && !upperBad ? { upperSlope: { slopeDeg: Number(f.upperDeg), rl: Number(f.upperRL) } } : {}) /* #2439 */, ...(f.limitM !== "" && f.limitM != null && Number(f.limitM) >= 0 ? { limitM: Number(f.limitM) } : {}) /* #2665 */ }; // by: #1917
+    const inputs = { unit, element, ...(typedCut ? { typedCutoff: typedCut } : {}) /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2: saved with the pit */, price: value("price"), priceUnit, recovery: value("recovery"), miningCost: value("miningCost"), processingCost: value("processingCost"), density: value("density"), ...(Number(f.wasteDensity) > 0 ? { wasteDensity: Number(f.wasteDensity) } : {}) /* #2437 */, ...(f.densityLayer && typedCodeDensities(f.densityByCode) ? { densityLayer: f.densityLayer, densityByCode: typedCodeDensities(f.densityByCode) } : {}) /* #2647 */, slopeDeg: value("slopeDeg"), revenueFactor: rf, size, ...(Object.keys(sectors).length ? { sectorSlopes: sectors } : {}), ...(byInputs ? { by: byInputs } : {}), ...(weathInputs ? { weathered: weathInputs } : {}) /* #2597 */, ...(area ? { areaId: area.id, areaRing: ringOf(area) } : {}) /* #4874: Nested pits runs in the same outline */, ...(alsoChosen.length ? { alsoIds: alsoChosen.map((m) => m.id ?? m.name) } : {}) /* #4880 */, ...(upperTyped && !upperBad ? { upperSlope: { slopeDeg: Number(f.upperDeg), rl: Number(f.upperRL) } } : {}) /* #2439 */, ...(f.limitM !== "" && f.limitM != null && Number(f.limitM) >= 0 ? { limitM: Number(f.limitM) } : {}) /* #2665 */ }; // by: #1917
     setBusy(0); setMsg(null); // the previous result stays until a new one arrives (#1366)
     const t0 = performance.now();
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Pit shell"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Pit shell")); // TASKS.csv #3953 — closing its project stops the worker
@@ -266,7 +260,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       const alsoIn = alsoChosen.map((m) => ({ model: clip(m), label: alsoLabel(m), unit: valueUnit(m) || "", element: valueUnit(m) ? elementOfModel(m) : null, modelName: m.name })); // #2995
       const penModels = isProduct ? penRows.map((r) => clip(penModelOf(r))) : []; // #2986 part 2 — in the order of inputs.penalties
       if (alsoPrices.some(Boolean)) { inputs.alsoPrices = alsoPrices; runInputs.alsoPrices = alsoPrices; } // #3311 — aligned with alsoIn (its first entries)
-      for (const r of isProduct ? penRows : []) { const m = penModelOf(r); if (m && !alsoChosen.includes(m)) alsoIn.push({ model: clip(m), label: alsoLabel(m), unit: valueUnit(m) || "", element: valueUnit(m) ? elementOfModel(m) : null, modelName: m.name }); } // a penalty's grade is reported too
+      const used = [...alsoChosen]; // #4879: the models of alsoIn, in order, for their names and ids
+      for (const r of isProduct ? penRows : []) { const m = penModelOf(r); if (m && !alsoChosen.includes(m)) used.push(m), alsoIn.push({ model: clip(m), label: alsoLabel(m), unit: valueUnit(m) || "", element: valueUnit(m) ? elementOfModel(m) : null, modelName: m.name }); } // a penalty's grade is reported too
       job.current = runPitShellAsync(mIn, runInputs, terrain, (phases) => setBusy(phases), collarsForGround(collars, survey), byIn, alsoIn, penModels); // collars: the ground when there is no terrain (#1353); byModel: #1917; clipped to the pit area: #2120
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
@@ -275,9 +270,10 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       if (r.failed || r.empty) {
         setMsg(r.empty ? tr("At these inputs no block pays for the rock over it, so there is no pit. Cut-off grade {c} {unit}.", { c: Number(r.cutoff.toPrecision(3)), unit: `${unitWithElement(unit, element) /* #2111; #2995 */}${oxideSuffix(r.cutoff, unit, element)}` /* #2594 */ })
           : r.failed === "underground" ? tr("The collars look like underground drill positions ({upward} hole(s) drilled upward, {stacked} pair(s) of collars stacked over each other): no ground surface is known, so no pit is cut from them. Load a terrain (Maps > Terrain) for the real surface.", { upward: r.underground?.upward ?? 0, stacked: r.underground?.stacked ?? 0 }) /* #2276 */
-          : r.failed === "by-grid" ? tr("\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.", { by: byModel?.name || "?", model: model.name }) // #1917
+          : r.failed === "by-grid" || r.failed === "pen-grid" || r.failed === "also-grid" ? tr("\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.", { by: (r.failed === "by-grid" ? byModel : (r.failed === "pen-grid" ? penRows.map(penModelOf) : alsoChosen)[r.which])?.name || "?", model: model.name } /* #4879 */) // #1917
           : r.failed === "by-units" ? tr("The by-product model's grade unit cannot be priced.")
           : r.failed === "also-units" ? tr("The grade unit of \"{m}\" cannot be priced: clear its price to report it only.", { m: alsoChosen[r.which]?.name || "" }) /* #3311 */
+          : r.failed === "slope" ? tr("The pit run failed: {v}", { v: `${r.slopeDeg}°, ${+r.cell[0].toFixed(1)} × ${+r.cell[1].toFixed(1)} m` }) // #4884: no wall pattern on these blocks
           : tr("The block model has no blocks with values."));
         return;
       }
@@ -311,7 +307,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
         params: { tool: "conceptual pit shell (maximum closure, exact)", currency: cur /* TASKS.csv #3877 - the project currency the prices and costs were typed in (blank: $) */, topCut: topCutRecord(model.params) /* #3794 */, ...(area ? { pitArea: area.name, blocksInArea: clip(model).cells.length } : {}) /* #2120 */, inputs: { ...inputs, priceUnit, modelId, unit: stated ? "" : unit }, blockModel: model.name, element: element || null /* #2434 */, gradeUnit: unit, oreTonnes: Math.round(r.oreT), wasteTonnes: Math.round(r.wasteT), stripRatio: r.stripRatio == null ? null : +r.stripRatio.toFixed(2), meanGrade: r.meanGrade == null ? null : +r.meanGrade.toPrecision(4), containedMetal: Math.round(contained), containedMetalUnit: r.metalUnit, cutoffGrade: +r.cutoff.toPrecision(3), undiscountedMargin: Math.round(r.money), maxDepthM: Math.round(r.maxDepth), wallAnglesDeg: [+r.walls.flattest.toFixed(1), +r.walls.steepest.toFixed(1)], drawnWallsDeg: r.parts?.drawnWalls ? [+r.parts.drawnWalls.flattest.toFixed(1), +r.parts.drawnWalls.steepest.toFixed(1)] : null, pitCount: r.parts?.pits?.length ?? null, largestPit: r.parts?.pits?.[0] ? { oreTonnes: Math.round(r.parts.pits[0].oreT), wasteTonnes: Math.round(r.parts.pits[0].wasteT), stripRatio: r.parts.pits[0].stripRatio == null ? null : +r.parts.pits[0].stripRatio.toFixed(2), meanGrade: r.parts.pits[0].meanGrade == null ? null : +r.parts.pits[0].meanGrade.toPrecision(4) } : null /* #1929 */, largestPitBoxM: r.parts?.pits?.[0]?.boxM ? r.parts.pits[0].boxM.map((v) => Math.round(v)) : null, largestPitOreShare: r.parts?.pits?.length ? +(r.parts.pits[0].oreT / Math.max(1e-9, r.oreT)).toFixed(3) : null, blocksDeep: r.parts?.blocksDeep ?? null, gridCellM: r.cell.map((v) => +v.toFixed(1)), rockOutsideBlockModelShare: +r.barrenShare.toFixed(3), oreAboveGroundTonnes: Math.round(r.oreAboveGroundT || 0), oreAboveGroundBlocks: r.oreAboveGroundBlocks || 0, noTerrainShare: +r.topAssumed.toFixed(3), groundFrom: r.groundSource, ...(support ? { oreSingleHoleShare: +r.oreSingleHoleShare.toFixed(3), oreExtrapolatedShare: +r.oreExtrapolatedShare.toFixed(3) } : {}), ...(beyondFlagged ? { oreBeyondSampleShare: +(r.oreBeyondSampleShare || 0).toFixed(3) } : {}) /* #2435 */, ...(nearUnsFlagged ? { oreNearUnsampledShare: +(r.oreNearUnsampledShare || 0).toFixed(3) } : {}) /* #2596 */, ...(logFilled ? { oreFromLogMetalShare: +(r.oreFromLogMetalShare || 0).toFixed(3) } : {}) /* #2748 */, ...(inputs.weathered ? { weatheredTonnes: Math.round(r.weatheredT || 0) } : {}) /* #2597 */, ...(outside ? { drilledOutsideModel: { samples: outside.samples, metres: Math.round(outside.metres), holes: outside.holes, atOrAboveCutoffMetres: Math.round(outside.oreMetres), atOrAboveCutoffHoles: outside.oreHoles } } : {}) /* #2593 */, reachesModelBase: r.touchesBase,
           // #1917 — the by-product: its inputs, what the pit holds of it, and its share of the revenue; the cut-off is then a revenue test
           ...(r.by && byInputs ? { byProduct: { blockModel: byModel.name, element: byLabel, gradeUnit: byUnit, price: byInputs.price, priceUnit: byInputs.priceUnit, recovery: byInputs.recovery, meanGrade: r.by.meanGrade == null ? null : +r.by.meanGrade.toPrecision(4), containedMetal: Math.round(r.by.metalU * r.by.metalFactor), containedMetalUnit: r.by.metalUnit, revenueShare: +r.by.revenueShare.toFixed(3), blocksWithGradeShare: +r.by.matchedShare.toFixed(3) }, cutoffBasis: "a block is ore when its revenue over both metals, at these prices and recoveries, is at or above the processing cost per tonne; cutoffGrade is the main metal's alone" } : {}),
-          ...(r.alsoGrades?.length ? { otherGrades: r.alsoGrades.map((a, k) => ({ blockModel: alsoChosen[k]?.name || a.label, label: a.label, unit: a.unit, ...(a.priced && alsoPrices[k] ? { pricing: alsoPrices[k], containedMetal: +(a.priced.metalU * a.priced.metalFactor).toPrecision(5), containedMetalUnit: a.priced.metalUnit, revenueShare: +a.priced.revenueShare.toFixed(4) } : {}) /* #3311 */, meanGrade: a.meanGrade == null ? null : +a.meanGrade.toPrecision(4), oreShareWithValue: +a.oreShare.toFixed(3) })) } : {}) /* #2995 */,
+          ...(r.alsoGrades?.length ? { otherGrades: r.alsoGrades.map((a, k) => ({ blockModel: used[k]?.name || a.label, modelId: used[k]?.id ?? used[k]?.name, label: a.label, unit: a.unit, ...(a.priced && alsoPrices[k] ? { pricing: alsoPrices[k], containedMetal: +(a.priced.metalU * a.priced.metalFactor).toPrecision(5), containedMetalUnit: a.priced.metalUnit, revenueShare: +a.priced.revenueShare.toFixed(4) } : {}) /* #3311 */, meanGrade: a.meanGrade == null ? null : +a.meanGrade.toPrecision(4), oreShareWithValue: +a.oreShare.toFixed(3) })) } : {}) /* #2995 */,
           ...(isProduct ? { priceBasis: "product: price per dry tonne of product at the reference grade, ore at or above the specification grade, revenue per tonne of ore = mass yield x (price + premium x (grade - reference) - penalties)", productTonnes: Math.round(r.productT || 0) } : {}) /* #2986 part 2 */,
           ...(r.cutoffTyped ? { cutoffBasis: "typed by the user: a block at or above cutoffGrade is ore, one below it waste, whatever it would pay; breakEvenGrade is the break-even at these inputs", breakEvenGrade: r.breakEven == null ? null : +r.breakEven.toPrecision(3) } : {}) /* #2986 */,
           caution: "conceptual: undiscounted, no ramps, berms, dilution or scheduling; not a Mineral Reserve or Resource", generatedAt: new Date().toISOString() },
@@ -377,7 +373,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           <label style={row} title={tr("Optional: what a dry tonne gains (or loses) per 1 unit of grade above (or below) the reference. Blank: none, every product tonne at the price.")}>{tr("Premium or discount ($/dmt per 1 {unit}, optional)", { unit: `${gradeUnitText(unit, element)}`.trim() || "?" })}<NumberInput allowEmpty value={f.adjPerUnit} onChange={asEvent(set("adjPerUnit"))} placeholder={tr("optional")} style={num} aria-label={tr("Premium or discount per unit of grade")} /></label>
         </> : <label style={row}>{tr("Metal price")}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={priceStale ? "" : f.price} onChange={asEvent(setPrice)} style={num} aria-label={tr("Metal price")} />
           <select value={priceUnit || ""} onChange={setPriceUnit} disabled={!prices} style={{ ...smallSel, width: (prices || []).some(([, l]) => l.length > 6) ? 96 : 62 }} aria-label={tr("Price unit")}>{/* width: "$/lb U3O8", #2434 */}{(prices || []).map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select></span></label>}
-        {priceStale && <div style={warn}>{tr("The price was entered for another metal unit: enter it again for this block model.")}</div>}
+        {priceStale && <div style={warn}>{tr("The price is for another metal unit: enter it again.")}</div>}
         {isProduct ? field("recovery", tr("Mass yield (%)"), { title: tr("The share of the ore's tonnes that becomes product (100 for ore sold as mined).") }) : field("recovery", tr("Metallurgical recovery (%)"))}{/* #2986 part 2 */}
             </>) },
             { key: "costs", label: tr("Costs"), question: tr("What do mining and processing cost?"), body: (<>
@@ -418,7 +414,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           {(res.slopeDeg > 65 || (res.maxDepth > 500 && !pitWideForDepth(res))) && <div style={warn}>{/* #3315 — not for a pit wide for its depth: a bulk porphyry's pit does go past 500 m */}{tr("Steeper than 65° overall or deeper than 500 m is beyond most open pits: treat it as a sign the body is an underground question.")}</div>}
           {res.oreAboveGroundBlocks > 0 && <div style={warn}>{tr("{t} t in {n} ore-grade block(s) sit wholly above the ground and were left out: the estimate was not clipped to the ground (3D Modelling › Estimation, \"Only blocks below the ground\").", { t: big(res.oreAboveGroundT), n: res.oreAboveGroundBlocks })}</div>}{/* #1616 */}
           {res.touchesBase && <div style={warn}>{tr("The pit reaches the bottom of the block model: it may go deeper if the body does.")}</div>}
-          {res.touchesEdge && <div style={warn}>{tr("The pit reaches the edge of the grid, so it was cut off there.")}</div>}
+          {res.touchesEdge && <div style={warn}>{tr("The pit is cut off at the edge of the grid.")}</div>}
           {res.barrenShare > 0.02 && (res.outside?.samples > 0
             ? <div style={warn}>{tr("{p} % of the rock in this pit is outside the block model and counted as barren, and it is drilled: {n} sample(s) ({m} m) in {h} hole(s) lie there, {om} m in {oh} hole(s) at or above the cut-off{list}. Estimate a model that covers the pit before reading its waste and margin.", { p: Math.round(res.barrenShare * 100), n: res.outside.samples.toLocaleString(), m: Math.round(res.outside.metres).toLocaleString(), h: res.outside.holes, om: Math.round(res.outside.oreMetres).toLocaleString(), oh: res.outside.oreHoles, list: res.outside.holeIds.length ? ` (${res.outside.holeIds.slice(0, 3).join(", ")}${res.outside.holeIds.length > 3 ? ", …" : ""})` : "" })}</div>
             : <div style={warn}>{tr("{p} % of the rock in this pit is outside the block model and counted as barren: undrilled rock could hold ore or need a different cost.", { p: Math.round(res.barrenShare * 100) })}</div>)}{/* #2593 — drilled, assayed rock is not 'undrilled' */}
@@ -471,7 +467,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
         {model && alsoListed.length > 0 && <details style={{ marginTop: 4 }}><summary style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{alsoChosen.length ? tr("Report these grades too ({n})", { n: alsoChosen.length }) : tr("Report these grades too")}</summary>
           <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 3, fontSize: "var(--font-size-sm)" }} title={tr("Each chosen model's grade over the ore of the pit (not priced), joined by block centre: a model on the same grid as the pit's block model.")}>
             {alsoListed.map((m) => { const id = m.id ?? m.name, am = !isProduct && alsoIds.includes(id) ? alsoMetal(m) : null, px = alsoPx[id] || {}, setPx = (k) => (e) => setAlsoPx((p) => ({ ...p, [id]: { ...(p[id] || {}), [k]: e.target.value } })); return <Fragment key={id}><label style={{ display: "flex", gap: 5, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={alsoIds.includes(id)} onChange={(e) => setAlsoIds((p) => (e.target.checked ? [...p, id] : p.filter((x) => x !== id)))} />{m.name}{m.property ? ` (${m.property})` : ""}</label>
-              {am?.prices?.length > 0 && <span style={{ display: "flex", gap: 4, alignItems: "center", marginLeft: 20 }} title={tr("Optional: price this metal too. A priced grade earns revenue in every block, so it moves the ore decision and the pit as the by-product does. Blank: reported only.")}>{tr("Price")}<NumberInput allowEmpty min={0} value={px.price ?? ""} onChange={asEvent(setPx("price"))} style={{ ...num, width: 70 }} aria-label={tr("{el} price", { el: alsoLabel(m) })} placeholder={tr("not priced")} /><select value={px.priceUnit || am.prices[0][0]} onChange={setPx("priceUnit")} style={{ ...smallSel, width: 74 }} aria-label={tr("{el} price unit", { el: alsoLabel(m) })}>{am.prices.map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select><NumberInput allowEmpty min={0} max={100} value={px.recovery ?? ""} onChange={asEvent(setPx("recovery"))} style={{ ...num, width: 52 }} aria-label={tr("{el} recovery (%)", { el: alsoLabel(m) })} placeholder="%" /></span>}{/* #3311 */}
+              {am?.prices?.length > 0 && <span style={{ display: "flex", gap: 4, alignItems: "center", marginLeft: 20 }} title={tr("Optional: price this metal too. It then earns revenue in every block, as the by-product does. Blank: reported only.")}>{tr("Price")}<NumberInput allowEmpty min={0} value={px.price ?? ""} onChange={asEvent(setPx("price"))} style={{ ...num, width: 70 }} aria-label={tr("{el} price", { el: alsoLabel(m) })} placeholder={tr("not priced")} /><select value={px.priceUnit || am.prices[0][0]} onChange={setPx("priceUnit")} style={{ ...smallSel, width: 74 }} aria-label={tr("{el} price unit", { el: alsoLabel(m) })}>{am.prices.map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select><NumberInput allowEmpty min={0} max={100} value={px.recovery ?? ""} onChange={asEvent(setPx("recovery"))} style={{ ...num, width: 52 }} aria-label={tr("{el} recovery (%)", { el: alsoLabel(m) })} placeholder="%" /></span>}{/* #3311 */}
               {alsoDup.has(id) && <span style={{ marginLeft: 20, color: "var(--color-warn-text)" }}>{tr("{el} is already priced here (the main metal, the by-product or an earlier grade): reported only, no second price.", { el: alsoLabel(m) })}</span>}{/* #3793 */}
               </Fragment>; })}
           </div></details>}{/* #2995 */}
@@ -482,7 +478,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           <label style={row}>{tr("{el} price", { el: byLabel })}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={f.byPrice} onChange={asEvent(set("byPrice"))} style={num} aria-label={tr("By-product price")} />
             <select value={byPriceUnit || ""} onChange={set("byPriceUnit")} style={{ ...smallSel, width: (byPrices || []).some(([, l]) => l.length > 6) ? 96 : 62 }} /* #2595 — "$/lb Ta2O5" */ aria-label={tr("By-product price unit")}>{(byPrices || []).map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select></span></label>
           {field("byRecovery", tr("{el} recovery (%)", { el: byLabel }))}
-          {byGridMiss && <div style={warn}>{tr("\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate the by-product with the same cell size over the same area (the same holes or area box) and run again.", { by: byModel.name, model: model.name })}</div>}{/* #2115 — the run's own message, said on pick */}
+          {byGridMiss && <div style={warn}>{tr("\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.", { by: byModel.name, model: model.name })}</div>}{/* #2115 — the run's own message, said on pick */}
           {!typedCut && <div style={note}>{tr("A block is ore when its revenue over both metals pays the processing cost; the pit, its ore and its strip ratio follow.")}</div>}{/* #3328 (4) — not with a typed cut-off: that decides */}
         </>)}
         {isProduct && <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 4 }}>{/* #2986 part 2 — penalty lines */}
@@ -528,7 +524,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
             {sectorBad && <div style={warn}>{tr("A sector slope must be between 0 and 90°.")}</div>}
           </div>
         )}
-        {areas.length > 0 && <label style={row}>{tr("Pit area")}<select value={area ? f.areaId : ""} onChange={set("areaId")} style={{ ...smallSel, width: 0, flex: 1, minWidth: 0 }} aria-label={tr("Pit area")} title={tr("Only the blocks whose centre lies inside this closed design string are priced: one prospect of a model that covers several gets its own grid.")}><option value="">{tr("— the whole model —")}</option>{areas.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{/* #2120 */}
+        {offered.length > 0 && <label style={row}>{tr("Pit area")}<select value={area ? f.areaId : ""} onChange={set("areaId")} style={{ ...smallSel, width: 0, flex: 1, minWidth: 0 }} aria-label={tr("Pit area")} title={tr("Only the blocks whose centre lies inside this closed design string are priced: one prospect of a model that covers several gets its own grid.")}><option value="">{tr("— the whole model —")}</option>{offered.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{/* #2120 */}
         {field("revenueFactor", tr("Revenue factor"), { title: tr("Multiplies the price: below 1 gives a smaller pit, a quick test of how much it depends on price.") })}
         {field("size", tr("Pit block size (m)"), { placeholder: tr("auto"), title: tr("Blank: the block model's own size. A larger size runs faster and draws coarser walls; a block keeps its own ore or waste decision either way.") })}
         {UNIT_PRICED.has(String(element || "")) && !eco?.cutoffTyped && !isProduct && <div style={note}>{tr("{el} is priced per tonne of contained {el} or per dmtu (1 % {el} in a dry tonne), and the break-even cut-off is on the contained {el}, not a product specification: every block above it is ore. Type a cut-off to set one.", { el: element })}</div>}{/* #2986 */}

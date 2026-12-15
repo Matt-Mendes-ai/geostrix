@@ -25,7 +25,7 @@ test("(4) the undo tooltip names the model surfaces, not the store key", () => {
 test("(1) (2) (5) (6) (7) (8) (9) (10) (11) wiring", () => {
   const p = read("../src/components/PlannedHoleParts.jsx");
   assert.match(p, /limit=\{wrapAz\}/); assert.match(p, /limit=\{limitDip\}/);
-  assert.match(p, /azimuth: wrapAz\(azRef === "grid"/);
+  assert.match(p, /azimuth: (ang\.azBlank \? 0 : )?wrapAz\(azRef === "grid"/);
   assert.doesNotMatch(p, /-target`/, "a pad hole is named from the series, not 'X-target'");
   assert.match(p, /setTypedMin\(null\)/);
   assert.match(p, /Are the azimuths in \{f\} measured from \{ref\}/);

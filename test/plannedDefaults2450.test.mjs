@@ -31,5 +31,5 @@ test("the form seeds from it, keeps the last hole, offers the Elev and says why 
   assert.match(s, /azimuth: seed\?\.azimuth \?\? 0, dip: seed\?\.dip \?\? -60, length: seed\?\.length \?\? 100/);
   assert.match(s, /azimuth: p\.azimuth, dip: p\.dip, length: p\.length \}\)\); \/\/ #2450/);
   assert.match(s, /const zOffer = useMemo/);
-  assert.match(s, /\+ Add hole needs E, N and Elev as numbers/);
+  assert.match(s, /\+ Add hole needs E, N, Elev, Az, Dip/);
 });

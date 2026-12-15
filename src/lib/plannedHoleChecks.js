@@ -18,8 +18,45 @@ export function planGeometryKey(plannedHoles) {
   return JSON.stringify((plannedHoles || []).map(({ name: _n, notes: _o, ...g }) => g));
 }
 
-// the drilled traces, desurveyed as the 3D view draws them (#135): a hash grid of `cell` metres, plus each hole's
-// points and bounding box for points farther away than the grid search reaches
+// TASKS.csv #4900 (Codex audit 27, GS-252) — every separation is measured between the traces' straight segments: two holes that cross passed
+// the minimum spacing when only their ~3 m sample points were compared (2.1 m apart, reported)
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+// the closest points of segments a-b and p-q: { d, s, t }, s and t the fractions along each
+export function segClosest(a, b, p, q) {
+  const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = q.x - p.x, vy = q.y - p.y, vz = q.z - p.z, wx = a.x - p.x, wy = a.y - p.y, wz = a.z - p.z;
+  const A = ux * ux + uy * uy + uz * uz, E = vx * vx + vy * vy + vz * vz, F = vx * wx + vy * wy + vz * wz;
+  let s = 0, t = 0;
+  if (!(A > 1e-12)) t = E > 1e-12 ? clamp01(F / E) : 0;
+  else {
+    const C = ux * wx + uy * wy + uz * wz;
+    if (!(E > 1e-12)) s = clamp01(-C / A);
+    else {
+      const B = ux * vx + uy * vy + uz * vz, den = A * E - B * B;
+      s = den > 1e-12 * A * E ? clamp01((B * F - C * E) / den) : 0;
+      t = (B * s + F) / E;
+      if (t < 0) { t = 0; s = clamp01(-C / A); } else if (t > 1) { t = 1; s = clamp01((B - C) / A); }
+    }
+  }
+  return { d: Math.hypot(wx + s * ux - t * vx, wy + s * uy - t * vy, wz + s * uz - t * vz), s, t };
+}
+const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const along = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, md: (a.md ?? 0) + ((b.md ?? 0) - (a.md ?? 0)) * f });
+// a trace's segments from `from` metres down the hole: [{ a, b, len }] (a one-point trace is a point)
+function segmentsFrom(pts, from = -Infinity) {
+  const out = [];
+  for (let i = 1; i < pts.length; i++) {
+    let a = pts[i - 1]; const b = pts[i];
+    if ((b.md ?? 0) < from) continue;
+    if ((a.md ?? 0) < from) a = along(a, b, (from - (a.md ?? 0)) / ((b.md ?? 0) - (a.md ?? 0)));
+    out.push({ a, b, len: apart(a, b) });
+  }
+  if (pts.length === 1 && (pts[0].md ?? 0) >= from) out.push({ a: pts[0], b: pts[0], len: 0 });
+  return out;
+}
+const distanceTo = (p, segs) => { let best = Infinity; for (const q of segs) { const d = segClosest(p, p, q.a, q.b).d; if (d < best) best = d; } return best; };
+
+// the drilled traces, desurveyed as the 3D view draws them (#135): their segments in a hash grid of `cell` metres, plus each
+// hole's segments and bounding box for those farther away than the grid search reaches
 // TASKS.csv #2097 — collars marked proposed are left out (proposed: their ids); a hole with no survey and no azimuth / dip is in, as the
 // assumed vertical hole #2014 draws (assumed: their ids), so the checks can say so
 // TASKS.csv #2977 — kept per collars array for its survey, method and cell: opening Planned holes desurveyed the 6,390 holes each time
@@ -42,35 +79,57 @@ function drilledTraceIndexOf(collars, survey, desurveyMethod, cell) {
     if (!pts.length) continue;
     if (holeAttitudeAssumed(c, hs)) assumed.add(c.hole_id);
     const bb = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    const segs = segmentsFrom(pts);
+    for (const g of segs) { // in every grid cell its box touches
+      g.hole_id = c.hole_id;
+      const { a, b } = g, at = (u, v) => Math.floor(Math.min(u, v) / cell), to = (u, v) => Math.floor(Math.max(u, v) / cell);
+      for (let i = at(a.x, b.x); i <= to(a.x, b.x); i++) for (let j = at(a.y, b.y); j <= to(a.y, b.y); j++) for (let k = at(a.z, b.z); k <= to(a.z, b.z); k++) { const key = `${i},${j},${k}`; (grid.get(key) || grid.set(key, []).get(key)).push(g); }
+    }
     for (const p of pts) {
-      const k = `${Math.floor(p.x / cell)},${Math.floor(p.y / cell)},${Math.floor(p.z / cell)}`;
-      (grid.get(k) || grid.set(k, []).get(k)).push({ x: p.x, y: p.y, z: p.z, hole_id: c.hole_id });
       bb[0] = Math.min(bb[0], p.x); bb[1] = Math.min(bb[1], p.y); bb[2] = Math.min(bb[2], p.z); bb[3] = Math.max(bb[3], p.x); bb[4] = Math.max(bb[4], p.y); bb[5] = Math.max(bb[5], p.z);
     }
-    holes.push({ hole_id: c.hole_id, pts, bb });
+    holes.push({ hole_id: c.hole_id, pts, segs, bb });
   }
   return { grid, cell, holes, n: holes.length, assumed, proposed };
 }
 const RINGS = 3;
-// the nearest drilled point to p: the grid cells within RINGS of p's cell (exact when the best is within RINGS cells),
-// else every hole whose bounding box could hold something nearer
-function nearestDrilled(index, p, skip = null) { // skip: #3336 — a Set of hole ids left out (the pad's own holes)
+// the drilled segment nearest the segment a-b: the grid cells around its box, a ring at a time until nothing outside the searched
+// block can be nearer, else every hole whose bounding box could hold something nearer. -> { best, hole, at: the fraction along a-b }
+function nearestDrilled(index, a, b, len, skip = null) { // skip: #3336 — a Set of hole ids left out (the pad's own holes)
   const { grid, cell } = index;
-  const ci = Math.floor(p.x / cell), cj = Math.floor(p.y / cell), ck = Math.floor(p.z / cell);
-  let best = Infinity, hole = null;
-  for (let i = ci - RINGS; i <= ci + RINGS; i++) for (let j = cj - RINGS; j <= cj + RINGS; j++) for (let k = ck - RINGS; k <= ck + RINGS; k++) {
-    const list = grid.get(`${i},${j},${k}`);
-    if (list) for (const q of list) { if (skip && skip.has(q.hole_id)) continue; const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (d < best) { best = d; hole = q.hole_id; } }
+  const lo = (u, v) => Math.floor(Math.min(u, v) / cell), hi = (u, v) => Math.floor(Math.max(u, v) / cell);
+  const i0 = lo(a.x, b.x), i1 = hi(a.x, b.x), j0 = lo(a.y, b.y), j1 = hi(a.y, b.y), k0 = lo(a.z, b.z), k1 = hi(a.z, b.z);
+  let best = Infinity, hole = null, at = 0;
+  const take = (q) => { if (apart(a, q.a) - len - q.len >= best) return; const r = segClosest(a, b, q.a, q.b); if (r.d < best) { best = r.d; hole = q.hole_id; at = r.s; } };
+  for (let r = 0; r <= RINGS; r++) {
+    for (let i = i0 - r; i <= i1 + r; i++) for (let j = j0 - r; j <= j1 + r; j++) {
+      const face = r === 0 || i === i0 - r || i === i1 + r || j === j0 - r || j === j1 + r; // inside the ring before: only its two ends are new
+      for (let k = k0 - r; k <= k1 + r; k += face ? 1 : k1 - k0 + 2 * r) {
+        const list = grid.get(`${i},${j},${k}`);
+        if (list) for (const q of list) { if (skip && skip.has(q.hole_id)) continue; take(q); }
+      }
+    }
+    if (best <= r * cell) return { best, hole, at }; // anything outside the searched block is at least r cells away
   }
-  if (best <= RINGS * cell) return { best, hole }; // anything outside the searched block is at least RINGS cells away
+  const gap = (u, v, min, max) => Math.max(min - Math.max(u, v), 0, Math.min(u, v) - max);
   for (const h of index.holes) {
     if (skip && skip.has(h.hole_id)) continue;
     const [x0, y0, z0, x1, y1, z1] = h.bb;
-    const lb = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(y0 - p.y, 0, p.y - y1), Math.max(z0 - p.z, 0, p.z - z1));
-    if (lb >= best) continue;
-    for (const q of h.pts) { const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (d < best) { best = d; hole = h.hole_id; } }
+    if (Math.hypot(gap(a.x, b.x, x0, x1), gap(a.y, b.y, y0, y1), gap(a.z, b.z, z0, z1)) >= best) continue;
+    for (const q of h.segs) take(q);
   }
-  return { best, hole };
+  return { best, hole, at };
+}
+// the nearest drilled hole to a planned trace's segments -> { hole_id, distance, md (down the planned hole) } | null
+function nearestAlong(index, segs, skip = null, each = null) {
+  let out = null;
+  for (const g of segs) {
+    const { best, hole, at } = nearestDrilled(index, g.a, g.b, g.len, skip);
+    if (hole == null) continue;
+    if (each) each(hole, best);
+    if (!out || best < out.distance) out = { hole_id: hole, distance: best, md: (g.a.md ?? 0) + ((g.b.md ?? 0) - (g.a.md ?? 0)) * at };
+  }
+  return out;
 }
 
 // isTargetModel / hiddenShare / BAND_MIN_SHARE: lib/targetModel.js (the 3D view's startup code needs them, not the sums below); re-exported here for the importers of this file
@@ -95,12 +154,26 @@ export function targetBandIndex(model) {
     const k0 = Math.floor((c.z - c.dz / 2) / b), k1 = Math.floor((c.z + c.dz / 2) / b);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const key = `${i},${j},${k}`; (grid.get(key) || grid.set(key, []).get(key)).push(c); }
   }
-  const cellAt = (m) => { // #3821 — the block a point is in (its support is the estimate's own record)
-    const list = grid.get(`${Math.floor(m.x / b)},${Math.floor(m.y / b)},${Math.floor(m.z / b)}`);
-    return list ? list.find((c) => Math.abs(m.x - c.x) <= c.dx / 2 && Math.abs(m.y - c.y) <= c.dy / 2 && Math.abs(m.z - c.z) <= c.dz / 2) || null : null;
+  // TASKS.csv #4901 (Codex audit 27, GS-253) — the stretches of the segment p-q inside in-band blocks: [[from, to, block]], fractions along it.
+  // Each ~3 m stretch used to count whole or not at all, by its midpoint: a 1 m target read 0 or 3 m
+  const hits = (p, q) => {
+    const out = [], seen = new Set(), EPS = 1e-6;
+    const lo = (k) => Math.floor((Math.min(p[k], q[k]) - EPS) / b), hi = (k) => Math.floor((Math.max(p[k], q[k]) + EPS) / b);
+    for (let i = lo("x"); i <= hi("x"); i++) for (let j = lo("y"); j <= hi("y"); j++) for (let k = lo("z"); k <= hi("z"); k++) for (const c of grid.get(`${i},${j},${k}`) || []) {
+      if (seen.has(c)) continue;
+      seen.add(c);
+      let t0 = 0, t1 = 1;
+      for (const [axis, size] of [["x", "dx"], ["y", "dy"], ["z", "dz"]]) {
+        const d = q[axis] - p[axis], min = c[axis] - c[size] / 2, max = c[axis] + c[size] / 2;
+        if (Math.abs(d) < EPS) { if (p[axis] < min - EPS || p[axis] > max + EPS) t1 = -1; continue; } // alongside: in or out all the way
+        const u = (min - p[axis]) / d, v = (max - p[axis]) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+      }
+      if (t1 > t0) out.push([t0, t1, c]);
+    }
+    return out;
   };
-  const inside = (m) => !!cellAt(m);
-  return { modelId: model.id, modelName: model.name, band: targetBandText(model), inside, cellAt, estimate: !!model.params?.tool || !!model.params?.element, cells: cells.length }; // band: #1832
+  return { modelId: model.id, modelName: model.name, band: targetBandText(model), hits, estimate: !!model.params?.tool || !!model.params?.element, cells: cells.length }; // band: #1832
 }
 
 // TASKS.csv #1454 (review #1352, Silvertip) — a hole drilled from an existing pad was always "0.0 m from" its neighbour: the
@@ -145,31 +218,43 @@ export function nearestPlannedOf(holes, traces, reach = MAX_PLANNED_REACH, padM 
     if (!P?.length || !Q?.length) continue;
     const [a1, b1] = box[i], [a2, b2] = box[j];
     if (Math.hypot(Math.max(a2[0] - b1[0], 0, a1[0] - b2[0]), Math.max(a2[1] - b1[1], 0, a1[1] - b2[1]), Math.max(a2[2] - b1[2], 0, a1[2] - b2[2])) > reach) continue;
-    const pad = Math.hypot(P[0].x - Q[0].x, P[0].y - Q[0].y, P[0].z - Q[0].z) <= padM, skip = pad ? COLLAR_ZONE_M : -Infinity;
+    const pad = apart(P[0], Q[0]) <= padM, from = pad ? COLLAR_ZONE_M : -Infinity, A = segmentsFrom(P, from), B = segmentsFrom(Q, from);
     let best = Infinity, mi = 0, mj = 0;
-    for (const p of P) { if ((p.md ?? 0) < skip) continue; for (const q of Q) { if ((q.md ?? 0) < skip) continue; const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (d < best) { best = d; mi = p.md ?? 0; mj = q.md ?? 0; } } }
+    for (const g of A) for (const h of B) {
+      if (apart(g.a, h.a) - g.len - h.len >= best) continue;
+      const r = segClosest(g.a, g.b, h.a, h.b); // #4900
+      if (r.d < best) { best = r.d; mi = (g.a.md ?? 0) + ((g.b.md ?? 0) - (g.a.md ?? 0)) * r.s; mj = (h.a.md ?? 0) + ((h.b.md ?? 0) - (h.a.md ?? 0)) * r.t; }
+    }
     if (!(best <= reach)) continue;
     if (!out[i] || best < out[i].distance) out[i] = { id: holes[j].id, name: holes[j].name, distance: best, md: mi, samePad: pad };
     if (!out[j] || best < out[j].distance) out[j] = { id: holes[i].id, name: holes[i].name, distance: best, md: mj, samePad: pad };
   }
   return out;
 }
+// TASKS.csv #4912 (Codex audit 27, GS-264) — the checks are kept while only names and notes change, so every name they show is looked up as they are
+// drawn: the hole's own, and its neighbour's (which kept the old one)
+export function withCurrentHoles(checked, plannedHoles) {
+  const now = new Map((plannedHoles || []).map((h) => [h.id, h]));
+  return checked.map((r) => ({ ...r, hole: now.get(r.hole.id) || r.hole, ...(r.nearestPlanned && now.has(r.nearestPlanned.id) ? { nearestPlanned: { ...r.nearestPlanned, name: now.get(r.nearestPlanned.id).name } } : {}) }));
+}
 function nearestOf(pts, drilled, target = null, padM = PAD_M) {
     let nearestReal = null;
     const c0 = pts[0], samePad = (drilled?.holes || []).filter((h) => h.pts[0] && Math.hypot(h.pts[0].x - c0.x, h.pts[0].y - c0.y, h.pts[0].z - c0.z) <= padM).map((h) => h.hole_id);
-    const skipMd = samePad.length ? COLLAR_ZONE_M : -Infinity;
+    const skipMd = samePad.length ? COLLAR_ZONE_M : -Infinity, segs = segmentsFrom(pts, skipMd);
     // TASKS.csv #2457 (5) — beside parallel holes the separation is the same all the way down, and "at 48 m down this hole" read as a closest
     // point: the spread of the distance to that hole along the trace says so (steady)
-    const spread = new Map(); let counted = 0;
-    if (drilled?.n) for (const p of pts) { if ((p.md ?? 0) < skipMd) continue; counted++; const { best, hole: h } = nearestDrilled(drilled, p); if (h != null) { const r = spread.get(h) || { lo: Infinity, hi: -Infinity, n: 0 }; r.lo = Math.min(r.lo, best); r.hi = Math.max(r.hi, best); r.n++; spread.set(h, r); } if (h != null && (!nearestReal || best < nearestReal.distance)) nearestReal = { hole_id: h, distance: best, md: p.md ?? 0, assumed: !!drilled.assumed?.has(h) }; } // assumed: #2097
-    if (nearestReal) { const r = spread.get(nearestReal.hole_id); nearestReal.steady = !!r && r.n >= 0.8 * counted && r.hi - r.lo < 1; }
+    const spread = new Map();
+    if (drilled?.n) {
+      nearestReal = nearestAlong(drilled, segs, null, (h, d) => { const r = spread.get(h) || { lo: Infinity, hi: -Infinity, n: 0 }; r.lo = Math.min(r.lo, d); r.hi = Math.max(r.hi, d); r.n++; spread.set(h, r); });
+      if (nearestReal) nearestReal.assumed = !!drilled.assumed?.has(nearestReal.hole_id); // #2097
+    }
+    if (nearestReal) { const r = spread.get(nearestReal.hole_id); nearestReal.steady = !!r && r.n >= 0.8 * segs.length && r.hi - r.lo < 1; }
     // TASKS.csv #3612 (8) — the check named one nearest hole; a planned hole beside a pad's own hole did not say that the second (34 m away, the pad's own) was there. The next two nearest HOLES, each at its
     // own closest point (the search again with the holes already named left out), are kept with the first as `also`
     if (nearestReal && drilled?.n) {
       const skip = new Set([nearestReal.hole_id]), also = [];
       for (let k = 0; k < 2; k++) {
-        let best = null;
-        for (const p of pts) { if ((p.md ?? 0) < skipMd) continue; const { best: d, hole: h } = nearestDrilled(drilled, p, skip); if (h != null && (!best || d < best.distance)) best = { hole_id: h, distance: d, md: p.md ?? 0 }; }
+        const best = nearestAlong(drilled, segs, skip);
         if (!best) break;
         also.push(best); skip.add(best.hole_id);
       }
@@ -187,12 +272,15 @@ function nearestOf(pts, drilled, target = null, padM = PAD_M) {
     let tIdx = -1;
     if (target && [target.x, target.y, target.z].every(Number.isFinite)) { let best = Infinity; pts.forEach((p, i) => { const d = Math.hypot(p.x - target.x, p.y - target.y, p.z - target.z); if (d < best) { best = d; tIdx = i; } }); }
     const padProfile = (drilled.holes || []).filter((h) => pad.has(h.hole_id)).map((h) => {
-      const md = [], d = [];
-      for (const p of pts) { let b = Infinity; for (const q of h.pts) { const x = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (x < b) b = x; } md.push(p.md ?? 0); d.push(b); }
-      return { hole_id: h.hole_id, md, d, ...(tIdx >= 0 ? { target: { md: md[tIdx], d: d[tIdx] } } : {}) };
+      const md = [], d = [], gap = [];
+      pts.forEach((p, i) => {
+        md.push(p.md ?? 0); d.push(distanceTo(p, h.segs));
+        const next = pts[i + 1]; // #4900: the closest the two come between this point and the next
+        if (next) { let best = Infinity; const len = apart(p, next); for (const q of h.segs) { if (apart(p, q.a) - len - q.len >= best) continue; const r = segClosest(p, next, q.a, q.b).d; if (r < best) best = r; } gap.push(best); }
+      });
+      return { hole_id: h.hole_id, md, d, gap, ...(tIdx >= 0 ? { target: { md: md[tIdx], d: d[tIdx] } } : {}) };
     });
-    let nearestOff = null;
-    for (const p of pts) { const { best, hole: h } = nearestDrilled(drilled, p, pad); if (h != null && (!nearestOff || best < nearestOff.distance)) nearestOff = { hole_id: h, distance: best, md: p.md ?? 0 }; }
+    const nearestOff = nearestAlong(drilled, segs, pad);
     return { nearestReal, samePad, padProfile, nearestOff };
 }
 // TASKS.csv #3336 — a pad hole's profile read against the minimum: { below (the depth down this hole from which it stays outside the minimum,
@@ -202,19 +290,26 @@ export function padClearance(profile, minSpacing) {
   if (!n) return null;
   const toe = profile.d[n - 1], tg = profile.target ? { target: { md: profile.target.md, d: profile.target.d, inside: minSpacing > 0 && profile.target.d < minSpacing } } : {}; // target: #3426
   if (!(minSpacing > 0)) return { below: null, toe, inside: false, ...tg };
-  let last = -1; for (let i = 0; i < n; i++) if (profile.d[i] < minSpacing) last = i;
+  let last = -1; for (let i = 0; i < n; i++) if (profile.d[i] < minSpacing || profile.gap?.[i] < minSpacing) last = i; // gap: #4900
   return { below: last < 0 ? 0 : last === n - 1 ? null : profile.md[last + 1], toe, inside: last === n - 1, ...tg };
 }
 // TASKS.csv #3821 — every band gets its line (0 m included: a hole that misses the band is not a hole that was not checked), with the metres in blocks the estimate
 // informed by one hole or classed extrapolated / unsupported (the cell's own flags): the band is a model, not an intercept
+function covered(sorted) { // the length of the union of [from, to] stretches, in `from` order
+  let total = 0, end = 0;
+  for (const [a, b] of sorted) if (b > end) { total += b - Math.max(a, end); end = b; }
+  return total;
+}
 function targetHitsOf(pts, targets) {
     return (targets || []).map((t) => {
       let metres = 0, oneHole = 0, extrap = 0;
       for (let i = 1; i < pts.length; i++) {
-        const mid = { x: (pts[i].x + pts[i - 1].x) / 2, y: (pts[i].y + pts[i - 1].y) / 2, z: (pts[i].z + pts[i - 1].z) / 2 }, c = t.cellAt ? t.cellAt(mid) : t.inside(mid) ? {} : null;
-        if (!c) continue;
-        const m = pts[i].md - pts[i - 1].md;
-        metres += m; if (oneHoleBlock(c)) oneHole += m; if (c.support === "extrapolated" || c.support === "unsupported") extrap += m;
+        const found = t.hits(pts[i - 1], pts[i]);
+        if (!found.length) continue;
+        const m = pts[i].md - pts[i - 1].md, unsupported = (c) => c.support === "extrapolated" || c.support === "unsupported";
+        found.sort((a, b) => a[0] - b[0]);
+        // each stretch counted once however many blocks share it (a trace along a face), and one-hole / extrapolated over the metres inside only
+        metres += covered(found) * m; oneHole += covered(found.filter(([, , c]) => oneHoleBlock(c))) * m; extrap += covered(found.filter(([, , c]) => unsupported(c))) * m;
       }
       return { modelId: t.modelId, modelName: t.modelName, band: t.band, metres, estimate: !!t.estimate, ...(t.estimate && metres > 0 ? { oneHoleM: oneHole, extrapM: extrap } : {}) };
     });

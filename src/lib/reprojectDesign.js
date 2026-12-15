@@ -64,6 +64,9 @@ export function moveDesignsAndPicks(live, moved, T) {
     counts.push(["explicit surfaces", fields.explicitSurfaces.length]);
   }
   const surfaces = moved.generatedSurfaces;
-  if (surfaces?.some((s) => s.params?.supportHull)) fields.generatedSurfaces = surfaces.map((s) => (s.params?.supportHull ? { ...s, params: { ...s.params, supportHull: moveSupportHull(s.params.supportHull, T) } } : s));
+  // a pit shell's saved area outline moves too (#4874)
+  const movePit = (s) => (s.params?.inputs?.areaRing ? { ...s, params: { ...s.params, inputs: { ...s.params.inputs, areaRing: s.params.inputs.areaRing.map((p) => T(p[0], p[1])) } } } : s);
+  const moveHull = (s) => (s.params?.supportHull ? { ...s, params: { ...s.params, supportHull: moveSupportHull(s.params.supportHull, T) } } : s);
+  if (surfaces?.some((s) => s.params?.supportHull || s.params?.inputs?.areaRing)) fields.generatedSurfaces = surfaces.map((s) => movePit(moveHull(s)));
   return { fields, counts, worst };
 }

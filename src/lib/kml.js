@@ -14,10 +14,20 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 
 const decode = (s) => String(s ?? "")
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+  .replace(/&#(x[0-9a-f]+|\d+);/gi, (all, n) => { const c = Number(n[0] === "x" || n[0] === "X" ? `0${n}` : n); return c <= 0x10ffff ? String.fromCodePoint(c) : all; }) // #4801
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
   .trim();
 // Tag names may carry a namespace prefix (kml:Placemark) — match either.
 const tag = (name) => `(?:[\\w-]+:)?${name}`;
+// TASKS.csv #4801 — the elements of one name with their `name` attribute, in either quotes (which may hold > or the other quote)
+const attribute = `(?:"[^"]*"|'[^']*'|[^>"'/]|/(?!>))`;
+function* named(xml, element) {
+  const re = new RegExp(`<${tag(element)}(?=[\\s/>])(${attribute}*)(?:/>|>([\\s\\S]*?)</${tag(element)}>)`, "gi");
+  for (const m of xml.matchAll(re)) {
+    const n = m[1].match(/(?:^|\s)name\s*=\s*(?:"([^"]*)"|'([^']*)')/);
+    if (n && m[2] !== undefined) yield [decode(n[1] ?? n[2]), m[2]];
+  }
+}
 const firstText = (xml, name) => {
   const m = xml.match(new RegExp(`<${tag(name)}\\b[^>]*>([\\s\\S]*?)</${tag(name)}>`, "i"));
   return m ? decode(m[1]) : "";
@@ -39,6 +49,8 @@ function parseCoords(text) {
   return { coords, bad };
 }
 
+const altitudeMode = (xml) => (xml.match(/<(?:[\w-]+:)?altitudeMode>\s*(\w+)\s*</i)?.[1] || "").toLowerCase();
+
 export function parseKML(text) {
   const src = String(text);
   const features = [];
@@ -52,11 +64,12 @@ export function parseKML(text) {
     const name = firstText(body, "name");
     const description = firstText(body, "description").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const attrs = {};
-    const dataRe = new RegExp(`<${tag("Data")}\\b[^>]*name="([^"]*)"[^>]*>[\\s\\S]*?<${tag("value")}>([\\s\\S]*?)</${tag("value")}>`, "gi");
-    let d; while ((d = dataRe.exec(body))) attrs[decode(d[1])] = decode(d[2]);
-    const sdRe = new RegExp(`<${tag("SimpleData")}\\b[^>]*name="([^"]*)"[^>]*>([\\s\\S]*?)</${tag("SimpleData")}>`, "gi");
-    while ((d = sdRe.exec(body))) attrs[decode(d[1])] = decode(d[2]);
+    for (const [key, inner] of named(body, "Data")) if (new RegExp(`<${tag("value")}[\\s/>]`, "i").test(inner)) attrs[key] = firstText(inner, "value");
+    for (const [key, inner] of named(body, "SimpleData")) attrs[key] = decode(inner);
     let found = 0;
+    // TASKS.csv #4798 — a polygon's altitudeMode is written on the Polygon, around its rings
+    const polygons = [...body.matchAll(new RegExp(`<${tag("Polygon")}\\b[^>]*>([\\s\\S]*?)</${tag("Polygon")}>`, "gi"))]
+      .map((p) => ({ from: p.index, to: p.index + p[0].length, mode: altitudeMode(p[1].replace(new RegExp(`<${tag("LinearRing")}\\b[\\s\\S]*?</${tag("LinearRing")}>`, "gi"), "")) }));
     const geomRe = new RegExp(`<(${tag("Point")}|${tag("LineString")}|${tag("LinearRing")})\\b[^>]*>([\\s\\S]*?)</\\1>`, "gi");
     let g;
     while ((g = geomRe.exec(body))) {
@@ -65,7 +78,9 @@ export function parseKML(text) {
       badTuples += bad;
       if (!coords.length) continue;
       found++;
-      const absolute = /<(?:[\w-]+:)?altitudeMode>\s*absolute\s*</i.test(g[2]); // #1601 - KML altitudes count only when absolute (the default clamps to the ground)
+      // #1601 - KML altitudes count only when absolute (the default clamps to the ground); #4798: a ring takes its polygon's mode
+      const around = kind === "LinearRing" ? polygons.find((p) => g.index >= p.from && g.index < p.to) : null;
+      const absolute = (around?.mode || altitudeMode(g[2])) === "absolute";
       features.push({ name, description, attrs, placemark: nPlacemark, geomType: kind === "Point" ? "point" : kind === "LinearRing" ? "polygon" : "line", coords, ...(absolute ? { absolute } : {}) });
     }
     if (!found) skipped++;

@@ -15,10 +15,8 @@ test("#1397: 915 zeros no longer turn 'log' into equal intervals", () => {
 });
 
 test("#1454: a planned hole from an existing pad is 'same pad', compared below its collar zone", async () => {
-  const { planChecks, COLLAR_ZONE_M } = await import("../src/lib/plannedHoleChecks.js");
-  const vertical = (x, y, len) => Array.from({ length: Math.round(len / 3) + 1 }, (_, i) => ({ x, y, z: 1000 - i * 3, md: i * 3 }));
-  const drilled = { n: 1, cell: 25, grid: new Map(), holes: [{ hole_id: "D1", pts: vertical(0, 0, 300), bb: [0, 0, 700, 0, 0, 1000] }] };
-  for (const q of drilled.holes[0].pts) { const k = `${Math.floor(q.x / 25)},${Math.floor(q.y / 25)},${Math.floor(q.z / 25)}`; (drilled.grid.get(k) || drilled.grid.set(k, []).get(k)).push({ ...q, hole_id: "D1" }); }
+  const { planChecks, drilledTraceIndex, COLLAR_ZONE_M } = await import("../src/lib/plannedHoleChecks.js");
+  const drilled = drilledTraceIndex([{ hole_id: "D1", x: 0, y: 0, z: 1000, azimuth: 0, dip: 90, length: 300 }], [], "minimumCurvature");
   const angled = (h) => Array.from({ length: 101 }, (_, i) => ({ x: 2 + i * 3 * 0.7, y: 0, z: 1000 - i * 3 * 0.7, md: i * 3 })); // 45° away from D1, collar 2 m off
   const [r] = planChecks([{ id: "P1" }], drilled, [], angled);
   assert.deepEqual(r.samePad, ["D1"]);

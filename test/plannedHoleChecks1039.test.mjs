@@ -2,11 +2,21 @@
 // name / notes edits do not change the memo key, and the pierce-point angle comes from the triangle the hole crosses.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks } from "../src/lib/plannedHoleChecks.js";
+import { planGeometryKey, drilledTraceIndex, isTargetModel, targetBandIndex, planChecks, segClosest } from "../src/lib/plannedHoleChecks.js";
 import { desurveyHole } from "../src/lib/desurvey.js";
 import { plannedTrace } from "../src/lib/holePlanning.js";
 import { piercePoints } from "../src/lib/piercePoints.js";
 
+// the blocks around a point, from a 100 m bucket of the in-band cells (independent of the index under test)
+const buckets = new WeakMap();
+function at(cells, x, y, z) {
+  let m = buckets.get(cells);
+  if (!m) {
+    buckets.set(cells, (m = new Map()));
+    for (const c of cells) for (let i = Math.floor((c.x - c.dx / 2) / 100); i <= Math.floor((c.x + c.dx / 2) / 100); i++) for (let j = Math.floor((c.y - c.dy / 2) / 100); j <= Math.floor((c.y + c.dy / 2) / 100); j++) { const k = `${i},${j}`; (m.get(k) || m.set(k, []).get(k)).push(c); }
+  }
+  return (m.get(`${Math.floor(x / 100)},${Math.floor(y / 100)}`) || []).some((c) => Math.abs(x - c.x) <= c.dx / 2 && Math.abs(y - c.y) <= c.dy / 2 && Math.abs(z - c.z) <= c.dz / 2);
+}
 // the code that was in ViewerModule (planCollisionAndTargetChecks), without its support-cutoff call (no support here)
 function bruteForce(plannedHoles, collars, survey, voxelModels, method) {
   const realTraces = collars.map((c) => ({ hole_id: c.hole_id, pts: desurveyHole(c, survey.filter((s) => s.hole_id === c.hole_id && !isNaN(s.depth)), method) })).filter((t) => t.pts.length);
@@ -16,15 +26,19 @@ function bruteForce(plannedHoles, collars, survey, voxelModels, method) {
     let nearestReal = null;
     realTraces.forEach((rt) => {
       let best = Infinity;
-      pts.forEach((p) => { rt.pts.forEach((q) => { const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (d < best) best = d; }); });
+      for (let i = 1; i < pts.length; i++) for (let j = 1; j < rt.pts.length; j++) { const d = segClosest(pts[i - 1], pts[i], rt.pts[j - 1], rt.pts[j]).d; if (d < best) best = d; } // every pair of segments (#4900)
       if (best < Infinity && (!nearestReal || best < nearestReal.distance)) nearestReal = { hole_id: rt.hole_id, distance: best };
     });
     const targetHits = targetModels.map((model) => {
       const cells = model.cells.filter((c) => c.value >= model.threshold && c.value <= model.rangeMax);
       let metres = 0;
+      // sampled every 2 cm: how much of the trace is inside any of them
       for (let i = 1; i < pts.length; i++) {
-        const mid = { x: (pts[i].x + pts[i - 1].x) / 2, y: (pts[i].y + pts[i - 1].y) / 2, z: (pts[i].z + pts[i - 1].z) / 2 };
-        if (cells.some((c) => Math.abs(mid.x - c.x) <= c.dx / 2 && Math.abs(mid.y - c.y) <= c.dy / 2 && Math.abs(mid.z - c.z) <= c.dz / 2)) metres += pts[i].md - pts[i - 1].md;
+        const a = pts[i - 1], b = pts[i], n = Math.ceil((b.md - a.md) / 0.02);
+        for (let k = 0; k < n; k++) {
+          const f = (k + 0.5) / n, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
+          if (at(cells, x, y, z)) metres += (b.md - a.md) / n;
+        }
       }
       return { modelId: model.id, modelName: model.name, metres };
     }).filter((h) => h.metres > 0);
@@ -53,7 +67,9 @@ test("#1039 same nearest hole, distance and target metres as the brute-force che
     const w = want[i];
     assert.equal(g.nearestReal.hole_id, w.nearestReal.hole_id, g.hole.id);
     assert.ok(Math.abs(g.nearestReal.distance - w.nearestReal.distance) < 1e-9, g.hole.id);
-    assert.deepEqual(g.targetHits.filter((h) => h.metres > 0).map((h) => [h.modelId, +h.metres.toFixed(6)]), w.targetHits.map((h) => [h.modelId, +h.metres.toFixed(6)]), g.hole.id);
+    const hits = g.targetHits.filter((h) => h.metres > 0);
+    assert.deepEqual(hits.map((h) => h.modelId), w.targetHits.map((h) => h.modelId), g.hole.id);
+    hits.forEach((h, k) => assert.ok(Math.abs(h.metres - w.targetHits[k].metres) < 0.5, `${g.hole.id}: ${h.metres} vs ${w.targetHits[k].metres}`));
   });
   assert.ok(got.some((g) => g.targetHits.length), "some plan crosses the band");
   assert.ok(want[8].nearestReal.distance > 10000);

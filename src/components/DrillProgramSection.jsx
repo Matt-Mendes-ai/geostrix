@@ -12,7 +12,7 @@ import { drilledSiteSpacing } from "../lib/evidenceSources.js";
 import { minSpacingFrom } from "../lib/plannedHoleChecks.js";
 import { coverageNote } from "../lib/drillPlanner/coverageNote.js"; // TASKS.csv #4270
 import { judgedCollarZ, distanceText } from "../lib/collarFill.js"; // TASKS.csv #4274 — a new pad's Elev goes through the same rule as every other collar route (#3335 / #3818 / #4265)
-import { collarHoleTypes } from "../lib/drillProgram.js";
+import { collarHoleTypes, rateFor } from "../lib/drillProgram.js";
 import { nextHoleId } from "../lib/holeSeries.js";
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { collarGround } from "../lib/pitShell.js";
@@ -44,7 +44,6 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const stampNow = useMemo(() => dataStamp(assayStamp(rowsOf(assays)), collars), [assays, collars]);
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur);
   const rates = project?.drillRates || {};
-  const hasRate = Object.entries(rates).some(([k, v]) => !k.startsWith("__") && Number(v) > 0);
   const drilled = useMemo(() => drilledCollars(collars).collars, [collars]);
   const drilledPads = useMemo(() => padsFromCollars(drilled), [drilled]);
   const [newPads, setNewPads] = useState([]);
@@ -58,6 +57,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const [targetId, setTargetId] = useState("");
   const [azStep, setAzStep] = useState(PROGRAM_DEFAULTS.azStep), [dipsText, setDipsText] = useState(PROGRAM_DEFAULTS.dips.join(", ")), [maxLength, setMaxLength] = useState(null); // null: not typed, so the drilled holes' median length (autoMaxLength, #4269)
   const [type, setType] = useState("");
+  const hasRate = rateFor(rates, type) != null; // #4906: for the type to be drilled, not any type
   const [maxHoles, setMaxHoles] = useState(PROGRAM_DEFAULTS.maxHoles), [perPad, setPerPad] = useState(PROGRAM_DEFAULTS.perPad), [maxMetres, setMaxMetres] = useState(null), [budget, setBudget] = useState(null);
   const autoSpacing = useMemo(() => minSpacingFrom(drilledSiteSpacing(collars)), [collars]);
   const [spacing, setSpacing] = useState(null);
@@ -88,7 +88,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
 
   // the section's inputs as a program keeps them (pads by position: drilled pads' ids follow the collars and shift when one is added)
   const currentInputs = () => ({
-    target: closed.find((s) => s.id === targetId)?.name || null, pads: pads.filter((p) => !unticked.has(p.id)).map((p) => ({ x: p.x, y: p.y })), newPads,
+    target: closed.find((s) => s.id === targetId)?.name || null, pads: pads.filter((p) => !unticked.has(p.id)).map((p) => ({ x: p.x, y: p.y, z: p.z })), newPads,
     azStep: Math.max(5, Number(azStep) || PROGRAM_DEFAULTS.azStep), dips: dips.length ? dips : PROGRAM_DEFAULTS.dips, maxLength: Number(maxLength ?? autoMaxLength) || PROGRAM_DEFAULTS.maxLength, type,
     limits: { maxHoles: Number(maxHoles) || PROGRAM_DEFAULTS.maxHoles, perPad: Number(perPad) || 0, maxMetres: Number(maxMetres) || 0, budget: hasRate ? Number(budget) || 0 : 0 }, minSpacing, rule, kappa,
   });
@@ -116,7 +116,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const q = target ? buildMeshQuery(target.positions, target.indices) : null;
       const insideOf = q ? (trace) => insideRuns(intervalsInsideMesh(q, trace).intervals) : null;
       const azimuths = []; for (let a = 0; a < 360 - 1e-9; a += inp.azStep) azimuths.push(Math.round(a * 10) / 10);
-      const runPads = [...drilledPads.filter((p) => inp.pads.some((t) => Math.hypot(t.x - p.x, t.y - p.y) <= PROGRAM_DEFAULTS.padM)), ...(inp.newPads || []).filter((p) => inp.pads.some((t) => Math.hypot(t.x - p.x, t.y - p.y) < 1e-6))];
+      const at = (t, p, m) => Math.hypot(t.x - p.x, t.y - p.y) <= m && !(Math.abs(t.z - p.z) > m); // by level too (#4908); programs saved before it kept no z
+      const runPads = [...drilledPads.filter((p) => inp.pads.some((t) => at(t, p, PROGRAM_DEFAULTS.padM))), ...(inp.newPads || []).filter((p) => inp.pads.some((t) => at(t, p, 1e-6)))];
       const { candidates, outside, capped, total } = candidateHoles(runPads, { azimuths, dips: inp.dips, maxLength: inp.maxLength, minLength: rules.minLength, insideOf });
       if (capped) { setError(tr("{t} candidates, over {n}: tick fewer pads or a coarser step.", { t: total, n: PROGRAM_DEFAULTS.maxCandidates })); return; } // asked, never sampled (design.md 1.3)
       if (!candidates.length) { setError(target ? tr("No hole crosses \"{name}\" for {m} m: tick or add a nearer pad, or allow longer holes.", { name: target.name, m: fmt(rules.minLength) }) : tr("Tick at least one pad.")); return; }
