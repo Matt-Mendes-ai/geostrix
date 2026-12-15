@@ -162,5 +162,7 @@ export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {
   if (kind === "sam") map = sam(pixels, target).map((a) => a * (180 / Math.PI));
   else if (kind === "mf") map = matchedFilter(pixels, target);
   else map = rx(pixels);
-  return { map: map instanceof Float32Array ? map : Float32Array.from(map), valid, refScale };
+  const out = map instanceof Float32Array ? map : Float32Array.from(map);
+  let scored = 0; for (let i = 0; i < out.length; i++) if (Number.isFinite(out[i])) scored++; // #4996 — valid = accepted inputs, scored = finite results
+  return { map: out, valid, scored, refScale };
 }

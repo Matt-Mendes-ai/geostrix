@@ -12408,9 +12408,9 @@
   "{p} % of the estimated value ({n} blocks) is in blocks whose nearest drilling was never sampled for {el}: the grade was carried across unsampled chips, which is unknown here, not barren (Unsampled metres inside a sampled hole reads it as barren).": "El {p} % del valor estimado ({n} bloques) está en bloques cuyo sondaje más cercano nunca se muestreó para {el}: la ley se llevó a través de detritos (chips) sin muestrear, que aquí es desconocido, no estéril (Metros sin muestrear dentro de un sondaje muestreado lo lee como estéril).",
   "A cell height of {h} m (a quarter of the downhole range) goes with it.": "Una altura de celda de {h} m (un cuarto del alcance a lo largo del sondaje) la acompaña.",
   "{what}: {n} bands, {valid} valid pixels. {how}": "{what}: {n} bandas, {valid} píxeles válidos. {how}",
-  "A small angle means a spectrum shaped like the reference, whatever its brightness.": "Un ángulo pequeño significa un espectro con la forma de la referencia, sea cual sea su brillo.",
-  "0 is the scene's background and 1 the reference; a score is relative to this scene's own background.": "0 es el fondo de la escena y 1 la referencia; una puntuación es relativa al fondo de esta escena.",
-  "High where a pixel's spectrum is unlike the scene's background: an anomaly, not a mineral.": "Alto donde el espectro de un píxel no se parece al fondo de la escena: una anomalía, no un mineral.",
+  "A small angle: shaped like the reference, whatever its brightness.": "Un ángulo pequeño: con la forma de la referencia, sea cual sea su brillo.",
+  "0 is the scene's background, 1 the reference.": "0 es el fondo de la escena, 1 la referencia.",
+  "High where a pixel is unlike the scene's background: an anomaly, not a mineral.": "Alto donde un píxel no se parece al fondo de la escena: una anomalía, no un mineral.",
   "What to map": "Qué mapear",
   "An absorption feature (continuum removal)": "Un rasgo de absorción (remoción del continuo)",
   "A reference spectrum, or anomalies in the cube": "Un espectro de referencia, o anomalías en el cubo",
@@ -16719,5 +16719,6 @@
   "Reference × {k} to the cube's units.": "Referencia × {k} a las unidades del cubo.",
   " No NIR or red: {n} pixel left out.": " Sin NIR o rojo: {n} píxel omitido.",
   " No NIR or red: {n} pixels left out.": " Sin NIR o rojo: {n} píxeles omitidos.",
-  " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Escena {id}, {date}: nubosidad desconocida (probadas: {tried})."
+  " Scene {id}, {date}: cloud unknown (tried: {tried}).": " Escena {id}, {date}: nubosidad desconocida (probadas: {tried}).",
+  "No pixel could be scored: too few valid pixels, or spectra of zeros.": "No se pudo puntuar ningún píxel: muy pocos píxeles válidos o espectros de ceros."
 }
