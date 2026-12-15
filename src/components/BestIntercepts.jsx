@@ -36,7 +36,8 @@ import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #4283
 import { holeTotalRows } from "../lib/drillReportExport.js"; // TASKS.csv #3699
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay, unitSlug } from "../lib/displayUnits.js"; // TASKS.csv #3236
 import { BULK_COMMODITIES } from "../lib/preferredElement.js"; // TASKS.csv #2923 — no metal equivalent for a bulk commodity
-import { elementOptionLabel, isLoiHeader } from "../lib/geochem.js"; // TASKS.csv #2923 — 'Si as SiO2' in the price rows; isLoiHeader: #2924 // TASKS.csv #2200 / #2479; columnFormat: #3019
+import { payableSymbols } from "../lib/payableElements.js"; // TASKS.csv #3754 (7) / #5152 — the elements an equivalent is made of: one list for the form, the check and the calculation
+import { elementOptionLabel } from "../lib/geochem.js"; // TASKS.csv #2923 — 'Si as SiO2' in the price rows; isLoiHeader: #2924 // TASKS.csv #2200 / #2479; columnFormat: #3019
 import { pagePx, pageFormatOf, addPagesOnPaper } from "../lib/pageFormats.js"; // TASKS.csv #2479; addPagesOnPaper: #3370
 import { creditsElement } from "../lib/layoutCredits.js"; // TASKS.csv #3854
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #3854
@@ -48,7 +49,6 @@ import { eligibleRows, gradeMax, gradeQuantile, sourceRowsOf } from "../lib/inte
 import { toFixedHalfUp } from "../lib/numberFormat.js"; // TASKS.csv #3754 (9)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070 part 5
-const PENALTY_ELEMENTS = new Set(["As", "Sb", "Bi", "Hg"]); // TASKS.csv #3754 (7) — elements a smelter penalizes, so a price box makes no sense for them
 
 const RESULT_ROW_H = 26; // TASKS.csv #222 — matches AttributeTableModal's row-windowing pattern
 
@@ -223,7 +223,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // TASKS.csv #2923 (review #2876, WA iron) — iron ore is sold per tonne at a price for a reference grade with penalties for SiO2, Al2O3 and P:
   // an equivalent that adds them as payable metals has the wrong sign, so a bulk commodity (Fe, Mn, Al) is offered none
   const bulkLead = BULK_COMMODITIES.has(symbol);
-  const meqSymbols = useMemo(() => [symbol, ...extraSymbols].filter((s) => !isLoiHeader(s)), [symbol, extraSymbols]); // #2924 — LOI is not a metal to price
+  const meqSymbols = useMemo(() => payableSymbols(symbol, extraSymbols), [symbol, extraSymbols]); // #2924 — LOI is not a metal to price; #3754 (7) / #5152 — nor is a penalty element (As, Sb, Bi, Hg), which stays a report column
   const meqMetals = useMemo(() => (meqOn && !bulkLead ? meqSymbols.map((s) => ({ symbol: s, unit: elementUnits[s] || "ppm", price: Number(meqInputs[s]?.price), recovery: Number(meqInputs[s]?.recovery) / 100, oxide: !!TRADED_OXIDE[s] && meqInputs[s]?.oxide !== false /* #2731 — per lb of the traded oxide unless unticked */ })) : []), [meqOn, symbol, extraSymbols, elementUnits, meqInputs, bulkLead, meqSymbols]);
   const meqReady = meqOn && meqMetals.length > 1 && meqMetals.every((m) => m.price > 0 && m.recovery > 0 && m.recovery <= 1);
   const [cutOnEq, setCutOnEq] = useKeptState(keptScope, "bi.cutOnEq", false);
@@ -503,13 +503,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                 <input type="checkbox" checked={meqOn} onChange={(e) => setMeqOn(e.target.checked)} />{" "}{tr("Metal equivalent ({symbol}Eq) from {symbol} and the \"Also show\" elements", { symbol })}</label>
               {meqOn && (
                 <div style={{ marginTop: 6, marginLeft: 22, display: "flex", flexDirection: "column", gap: 4 }}>
-                  {meqSymbols.filter((s) => !PENALTY_ELEMENTS.has(s) || s === symbol).map((s) => ( /* #2924 — no LOI row; #3754 (7) — no price row for a penalty element (As, Sb, Bi, Hg): nobody is paid for it */
+                  {meqSymbols.map((s) => ( /* #2924 — no LOI row; #3754 (7) — no price row for a penalty element (As, Sb, Bi, Hg): nobody is paid for it */
                     <div key={s} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ minWidth: 34 }}>{elementOptionLabel(s, elementUnits[s]) /* #2923 */}</span>{tr("price")}{" "}<NumberInput allowEmpty min="0" value={meqInputs[s]?.price ?? ""} onChange={(v) => setMeqInputs((p) => ({ ...p, [s]: { ...p[s], price: v == null ? "" : String(v) } }))} style={{ ...inp, width: 80 }} aria-label={tr("{s} price", { s })} /> {TRADED_OXIDE[s] ? <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }} title={TRADED_OXIDE[s].per === "t" ? tr("{oxide} is how {s} is sold: the price per tonne of {oxide} becomes one per tonne of {s} ({f}).", { oxide: TRADED_OXIDE[s].oxide, s, f: TRADED_OXIDE[s].factor }) /* #2771 */ : tr("{oxide} is how {s} is sold: the price per pound of {oxide} becomes one per pound of {s} ({f}).", { oxide: TRADED_OXIDE[s].oxide, s, f: TRADED_OXIDE[s].factor })}><input type="checkbox" checked={meqInputs[s]?.oxide !== false} onChange={(e) => setMeqInputs((p) => ({ ...p, [s]: { ...p[s], oxide: e.target.checked } }))} />{`$/${TRADED_OXIDE[s].per || "lb"} ${TRADED_OXIDE[s].oxide}` /* per t: #2771 */}</label> : null}{tr("{v}recovery", { v: TRADED_OXIDE[s] && meqInputs[s]?.oxide !== false ? " " : (PRECIOUS_METALS.has(s) ? "$/oz" : "$/lb") + " " /* #2923 — '$/lbrecovery' */ })}{/* oxide: #2731 */}{" "}<NumberInput allowEmpty min="1" max="100" value={meqInputs[s]?.recovery ?? ""} onChange={(v) => setMeqInputs((p) => ({ ...p, [s]: { ...p[s], recovery: v == null ? "" : String(v) } }))} style={{ ...inp, width: 60 }} aria-label={tr("{s} recovery %", { s })} /> %
                     </div>
                   ))}
                   <div style={{ color: meqReady ? "var(--color-text-muted)" : "var(--color-danger-icon-strong)" }}>
-                    {extraSymbols.length === 0 ? tr("Pick at least one other element under \"Also show\".") : meqReady ? metalEquivalentFormula(meqMetals) : tr("Enter a price and recovery for every element: no equivalent until all are set.")}
+                    {meqSymbols.length < 2 ? tr("Pick at least one other element under \"Also show\".") : meqReady ? metalEquivalentFormula(meqMetals) : tr("Enter a price and recovery for every element: no equivalent until all are set.")}
                   </div>
                   {meqReady && ( // TASKS.csv #1387
                     <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }} title={tr("The equivalent is computed per sample and intercepts are built on it. A sample missing a metal is left out.")}>
