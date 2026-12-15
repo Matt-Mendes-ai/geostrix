@@ -19,11 +19,16 @@ export function sam(pixels, ref) {
   return out;
 }
 
-// mean and covariance of the finite pixels (every `step`-th, at most `max` of them), and the covariance's inverse (ridge = ridgeFrac x the mean variance)
+// mean and covariance of the finite pixels (at most `max` of them, evenly spread), and the covariance's inverse (ridge = ridgeFrac x the mean variance)
+// TASKS.csv #4995 — sampled among the VALID pixels: every step-th pixel by position landed only on missing ones under an alternating mask (no
+// background), and a step of 1 took 39,999 under a cap of 20,000
 export function background(pixels, { max = 20000, ridgeFrac = 1e-6 } = {}) {
-  const used = [];
-  const step = Math.max(1, Math.floor(pixels.length / max));
-  for (let i = 0; i < pixels.length; i += step) if (pixels[i] && finite(pixels[i])) used.push(pixels[i]);
+  const ok = new Int32Array(pixels.length);
+  let m = 0;
+  for (let i = 0; i < pixels.length; i++) if (pixels[i] && finite(pixels[i])) ok[m++] = i;
+  const take = Math.min(m, Math.max(1, Math.floor(max)));
+  const used = new Array(take);
+  for (let j = 0; j < take; j++) used[j] = pixels[ok[Math.floor(((j + 0.5) * m) / take)]];
   const n = used.length, B = used[0]?.length || 0;
   if (n < 2 || !B) return null;
   const mean = new Float64Array(B);
