@@ -3,7 +3,7 @@ import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 import StepDialog from "./StepDialog.jsx";
 import MoreFold from "./MoreFold.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
-import { valueIn, resolvedSegments, histogramWantsLog, gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 // gradeUnitLabel: #1680 // resolvedSegments: #1099; histogramWantsLog: #1524
+import { valueIn, resolvedSegments, signedReadings, histogramWantsLog, gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 // gradeUnitLabel: #1680 // resolvedSegments: #1099; signedReadings: #5147; histogramWantsLog: #1524
 import { useStore } from "../lib/store.jsx";
 import { stampLines, withStamp, ASSAY_READING_RULES, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #1099
 import { version as APP_VERSION } from "../../package.json";
@@ -131,7 +131,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const logChoices = useMemo(() => (source === "assays" ? numericSourceChoices({ layers: storeLayers, customLayers, models: false, logValidRange: storeProject?.logValidRange /* #3116 */, builtinFields: { labelOf: (k) => tr(LAYER_META[k]?.label || k) } /* #2915 */ }) : []), [source, storeLayers, customLayers, storeProject?.logValidRange]);
   // TASKS.csv #3564 — the density (and any numeric interval layer or field) in the Element list: its readings as assay-shaped intervals under one name
   const logSrc = source === "assays" ? logChoices.find((c) => c.key === symbol) || null : null;
-  const logAssays = useMemo(() => (logSrc ? sourceAssays(logSrc, { layers: storeLayers, customLayers }).assays.map((a) => ({ ...a, values: { [logSrc.key]: a.values[logSrc.symbol] } })) : null), [logSrc, storeLayers, customLayers]);
+  const logAssays = useMemo(() => (logSrc ? signedReadings(sourceAssays(logSrc, { layers: storeLayers, customLayers }).assays.map((a) => ({ ...a, values: { [logSrc.key]: a.values[logSrc.symbol] } }))) : null), [logSrc, storeLayers, customLayers]); // signedReadings: #5147 — a negative reading is a value
   const statsAssays = logAssays || labStats;
   const elementUnits = useMemo(() => (logSrc ? { ...elementUnitsBase, [logSrc.key]: logSrc.unit } : elementUnitsBase), [elementUnitsBase, logSrc]);
   const symLabel = logSrc ? logSrc.label : symbol; // what the reader sees for the element

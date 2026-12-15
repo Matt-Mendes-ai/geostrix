@@ -760,12 +760,12 @@ function groupAssayRowsByHole(assays) {
 // ceiling) from the #261 qualifiers.
 // the samples a segment's value comes from, by their interval (two results on one interval are one sample)
 const sampleKeys = (src) => (Array.isArray(src) ? src : [src]).map((r) => `${r.from}|${r.to}`);
-function resolveAssaySegments(rows, symbol, unit, elementUnits, stats) {
+function resolveAssaySegments(rows, symbol, unit, elementUnits, stats, signed = false) { // signed: TASKS.csv #5147
   const EPS = 1e-6;
   const sorted = rows.slice().sort((a, b) => a.from - b.from || a.to - b.to);
   const vals = sorted.map((r) => {
     const v = valueIn(r, symbol, unit, elementUnits);
-    if (v != null && v < 0 && symbol !== LOI /* #2887 — a negative LOI is a measured gain on ignition, read at import (readLoiCell) */) { if (stats) stats.negativeValues++; return null; }
+    if (v != null && v < 0 && !signed && symbol !== LOI /* #2887 — a negative LOI is a measured gain on ignition, read at import (readLoiCell) */) { if (stats) stats.negativeValues++; return null; }
     return v;
   });
   // TASKS.csv #3059 — the usual hole: no two rows overlap at all, so each row longer than EPS is its own segment (the breakpoint walk below gives
@@ -1224,15 +1224,20 @@ function holeGroups(list) {
   holeGroupCache.set(list, byHole);
   return byHole;
 }
+// TASKS.csv #5147 (Codex audit 40, GS-484) — a list of numeric-layer readings (sourceAssays: mag susc, a gamma count) read as signed: a negative
+// reading is a value, not a lab no-data code (-2, -1, 0, 1 had kept 0 and 1, and the mean read +0.5 where Downhole logs read -0.5). Marked on the
+// list, which the segment cache keys on; lab assays keep the lab rule.
+const SIGNED_LISTS = new WeakSet();
+export const signedReadings = (list) => { if (list) SIGNED_LISTS.add(list); return list; };
 function segmentSummary(assays, symbol, unit, elementUnits) {
-  const list = assays || [];
+  const list = assays || [], signed = SIGNED_LISTS.has(list); // #5147
   let m = segmentCache.get(list);
   if (!m) segmentCache.set(list, (m = new Map()));
   const key = `${symbol}|${unit}|${elementUnits?.[symbol] || "ppm"}`;
   let hit = m.get(key);
   if (hit) return hit;
   const segs = [];
-  holeGroups(list).forEach((rows, hole_id) => { for (const s of resolveAssaySegments(rows, symbol, unit, elementUnits, null)) if (s.value != null && s.to > s.from) segs.push(Object.freeze({ hole_id, from: s.from, to: s.to, value: s.value, lt: !!s.lt })); }); // lt: #2505
+  holeGroups(list).forEach((rows, hole_id) => { for (const s of resolveAssaySegments(rows, symbol, unit, elementUnits, null, signed)) if (s.value != null && s.to > s.from) segs.push(Object.freeze({ hole_id, from: s.from, to: s.to, value: s.value, lt: !!s.lt })); }); // lt: #2505
   // #3059 — the values and lengths in value order as two typed arrays: the values by the native numeric sort (no comparator over 147,000
   // objects), each length put in the block of its value (a binary search; the order inside a block of equal values does not change a
   // percentile or a cap audit, which read sums)
