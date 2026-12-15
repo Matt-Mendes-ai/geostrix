@@ -31,7 +31,8 @@ export function runsByHole(rows) {
   return out;
 }
 
-// -> { units: [{ unit, holes, inside }] (most holes first), order: [unit] (layered, top first), bodies: [unit], agree: Map unit -> share }
+// -> { units: [{ unit, holes, inside }] (most holes first), order: [unit] (layered, top first), bodies: [unit], agree: Map unit -> share,
+//      groups: [[unit]] (the layered units linked by holes that cut both, each top first; the largest first) }
 export function stackOrder(rows, holes = runsByHole(rows)) {
   const units = new Map(), above = new Map();
   const key = (a, b) => `${a}\u0001${b}`;
@@ -60,7 +61,17 @@ export function stackOrder(rows, holes = runsByHole(rows)) {
     agree.set(a, all ? ok / all : 0);
   }
   const layered = (u) => agree.get(u) >= AGREE_MIN && units.get(u).inside / units.get(u).holes < INSIDE_MAX;
-  return { units: list, order: ranked.filter(layered), bodies: ranked.filter((u) => !layered(u)), agree, holeCount: holes.size };
+  const order = ranked.filter(layered);
+  // TASKS.csv #5077 (audit 37) — the order holds only between units some hole links: A over B in four holes and C over D in four others ranked A, C, B, D
+  // with no hole comparing the pairs. groups: the connected sets of the order (an edge where a hole cuts both), each in the order's sequence
+  const group = new Map();
+  for (const u of order) group.set(u, u);
+  const root = (u) => { while (group.get(u) !== u) u = group.get(u); return u; };
+  for (const a of order) for (const b of order) if (a < b && ab(a, b) + ab(b, a) > 0) group.set(root(a), root(b));
+  const byRoot = new Map();
+  for (const u of order) { const r = root(u); if (!byRoot.has(r)) byRoot.set(r, []); byRoot.get(r).push(u); }
+  const groups = [...byRoot.values()].sort((g, h) => h.length - g.length || order.indexOf(g[0]) - order.indexOf(h[0]));
+  return { units: list, order, bodies: ranked.filter((u) => !layered(u)), agree, holeCount: holes.size, groups };
 }
 
 // TASKS.csv #3997 — why a cover code cannot be modelled by its top, and the route that works: c is collarCover() (lib/modellingCodes.js).

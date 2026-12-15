@@ -16692,5 +16692,6 @@
   "{m}: {n} gate widths needed.": "{m}: se necesitan {n} anchos de ventana.",
   "Repeated names numbered: {v}.": "Nombres repetidos numerados: {v}.",
   "The core measurements disagree.": "Las mediciones del testigo no concuerdan.",
-  " {n} not converted: {rows}.": " {n} sin convertir: {rows}."
+  " {n} not converted: {rows}.": " {n} sin convertir: {rows}.",
+  "No hole cuts both {a} and {b}: their order is not known.": "Ningún sondaje corta a la vez {a} y {b}: su orden no se conoce."
 }

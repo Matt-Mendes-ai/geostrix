@@ -38,6 +38,12 @@ const unitsByHoles = (ctx) => stackOrder(ctx.rows).units.map((u) => u.unit);
 // TASKS.csv #3997 — a rock that starts most holes at the collar is the cover (Century's limestone): not a layer's top, not a body
 const coverOf = (ctx, code) => (ctx.isCover?.(code) ? null : collarCover(codedRuns(ctx.rows, null, null), code));
 
+// TASKS.csv #5077 — the linked groups a choice of rocks spans (more than one: no hole fixes the order between them), else null
+const unlinked = (groups) => tr("No hole cuts both {a} and {b}: their order is not known.", { a: groups[0].join(", "), b: groups.slice(1).map((g) => g.join(", ")).join("; ") });
+function spansGroups(ctx, value) {
+  const hit = stackOrder(ctx.rows).groups.map((g) => g.filter((u) => value.includes(u))).filter((g) => g.length);
+  return hit.length > 1 ? hit : null;
+}
 export const ROCK_LAYERS = {
   id: "layers",
   title: "Rock layers",
@@ -52,15 +58,19 @@ export const ROCK_LAYERS = {
   // the cover is not a layer of the pile, so two rocks under it are needed
   suggest(ctx) {
     const s = stackOrder(ctx.rows);
-    if (s.order.filter((u) => !ctx.isCover?.(u)).length < 2) return { value: s.order.filter((u) => !ctx.isCover?.(u)), reason: tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers.") };
+    // TASKS.csv #5077 — rocks no hole links are not one stack: the largest linked group is proposed, and the order between groups is said to be unknown
+    if (s.groups.length > 1) return { value: s.groups[0], reason: unlinked(s.groups) };
+    const few = tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers."); // one sentence, said in two cases (#5077: words)
+    if (s.order.filter((u) => !ctx.isCover?.(u)).length < 2) return { value: s.order.filter((u) => !ctx.isCover?.(u)), reason: few };
     return s.order.length >= 2
       ? { value: s.order, reason: tr("These {n} rocks lie in the same order, top to bottom, in most of the holes that cut them.", { n: s.order.length }) }
-      : { value: s.order, reason: tr("Fewer than two rocks lie in a steady order down the holes: tick the ones that form layers.") };
+      : { value: s.order, reason: few };
   },
   // the layered ones first, in their order, then the rest by how many holes cut them
   choices(ctx) { const s = stackOrder(ctx.rows); return [...s.order, ...s.units.map((u) => u.unit).filter((u) => !s.order.includes(u))]; },
   ordered(ctx, picked) { const s = stackOrder(ctx.rows), rank = [...s.order, ...s.bodies, ...s.units.map((u) => u.unit)]; return [...picked].sort((a, b) => rank.indexOf(a) - rank.indexOf(b)); },
   check: (ctx, value) => (value.length < 2 ? tr("Tick at least two rocks: a layer is drawn between two of them.")
+    : spansGroups(ctx, value) ? unlinked(spansGroups(ctx, value)) /* #5077 — set that order in the Stratigraphic stack pane */
     : value.filter((u) => !ctx.isCover?.(u)).length < 2 ? tr("Only one rock under {cover}.", { cover: value.filter((u) => ctx.isCover?.(u)).join(", ") }) : null), // #4218
   contacts: (ctx, value) => ctx.intercepts().filter((c) => value.includes(String(c.unit))),
   notes: (ctx, value) => { const c = value[0] ? coverOf(ctx, value[0]) : null; return c?.cover && c.onto.length > 1 ? [coverAdvice(value[0], c, { stack: true })] : []; }, // #3997
