@@ -54,7 +54,7 @@ export function toNum(v) { // exported for logOnRead.js (#3038)
   if (typeof v === "string") { const x = +v; return x === x ? x : Number(v.replace(",", ".")); }
   return Number(String(v ?? "").replace(",", "."));
 }
-export const isNum = (v) => v != null && v !== "" && Number.isFinite(toNum(v));
+export const isNum = (v) => v != null && (typeof v === "string" ? v.trim() !== "" : true) && Number.isFinite(toNum(v)); // #5100 — Number("  ") is 0
 // TASKS.csv #3038 — a downhole log read as typed columns while the file was read (lib/logOnRead.js): { n, holes, holeIdx (Int32Array, -1 =
 // no hole), depth (Float64Array, NaN = none), channels: { col: Float64Array (NaN = not a number) }, mapping }. The functions below take it
 // wherever they take the rows, and give the same answers.
