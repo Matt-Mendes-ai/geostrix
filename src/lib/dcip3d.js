@@ -157,13 +157,18 @@ export function cells3d(result, field, { cutoff = 0.02, maxCell = Infinity, all 
   let step = Infinity;
   for (let i = 0; i < n; i++) step = Math.min(step, c.dx[i], c.dy[i]);
   if (!(step > 0) || !Number.isFinite(step)) step = 1;
+  // #4975 — the columns start at the mesh's own west and south faces: on a world grid, two cells that only touched shared a column
+  let ox = Infinity, oy = Infinity;
+  for (let i = 0; i < n; i++) { ox = Math.min(ox, c.x[i] - c.dx[i] / 2); oy = Math.min(oy, c.y[i] - c.dy[i] / 2); }
+  const EPS = 1e-3; // of a column: cell centres come rounded
   const MAX_SPAN = 16; // columns per side a big cell is spread over; beyond that only its centre column
   const colsOf = (i) => {
     const out = [];
     const span = Math.max(c.dx[i], c.dy[i]) / step;
-    if (span > MAX_SPAN) { out.push(`${Math.floor(c.x[i] / step)}|${Math.floor(c.y[i] / step)}`); return out; }
-    const x0 = Math.floor((c.x[i] - c.dx[i] / 2) / step + 1e-6), x1 = Math.ceil((c.x[i] + c.dx[i] / 2) / step - 1e-6);
-    const y0 = Math.floor((c.y[i] - c.dy[i] / 2) / step + 1e-6), y1 = Math.ceil((c.y[i] + c.dy[i] / 2) / step - 1e-6);
+    const x = c.x[i] - ox, y = c.y[i] - oy;
+    if (span > MAX_SPAN) { out.push(`${Math.floor(x / step)}|${Math.floor(y / step)}`); return out; }
+    const x0 = Math.floor((x - c.dx[i] / 2) / step + EPS), x1 = Math.ceil((x + c.dx[i] / 2) / step - EPS);
+    const y0 = Math.floor((y - c.dy[i] / 2) / step + EPS), y1 = Math.ceil((y + c.dy[i] / 2) / step - EPS);
     for (let gx = x0; gx < x1; gx++) for (let gy = y0; gy < y1; gy++) out.push(`${gx}|${gy}`);
     return out;
   };
