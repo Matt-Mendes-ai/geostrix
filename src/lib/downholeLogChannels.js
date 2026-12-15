@@ -1,3 +1,4 @@
+import { excludeQAQC } from "./qaqc.js";
 // TASKS.csv #2160 (WA drillhole review #2148; Matt's decision 2026-11-09) — downhole geophysical logs: gamma (cps / API), density (g/cc),
 // susceptibility (SI), caliper, conductivity / resistivity, eU3O8, at point depths and several channels per file (a LAS goes through las.js
 // to the same shape). One numeric layer per channel the user ticks; readings kept raw when they fit the memory budget, above it binned
@@ -236,7 +237,7 @@ export function assayIntervals(assays) {
   if (!Array.isArray(assays) || !assays.length) return null;
   const hit = ivCache.get(assays); if (hit) return hit;
   const by = new Map();
-  for (const a of assays) {
+  for (const a of excludeQAQC(assays)) { // #5096 — the samples the analyses take
     const h = String(a?.hole_id ?? "").trim(), f = Number(a?.from), t = Number(a?.to);
     if (!h || !Number.isFinite(f) || !Number.isFinite(t) || !(t > f)) continue;
     (by.get(h) || by.set(h, new Map()).get(h)).set(`${f}|${t}`, [f, t]);

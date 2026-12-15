@@ -2,16 +2,16 @@
 // log imported on 0.5 m bins) averaged over each assay sample of its hole, after its valid range and despike (#2953 / #3116), and written as a
 // numeric layer that Estimation, Grade shell, Geochem X-Y and Statistics read like any other (numericSources). The import's own 'the assay
 // intervals' bin (#3039) does the same at import, on the raw readings only.
-// Each reading goes to every sample it shares some length with (#5094; pXRF left out, as the log-vs-assay pairing does); a sample's
+// Each reading goes to every sample it shares some length with (#5094; pXRF, excluded totals and QC inserts left out, as the log-vs-assay pairing does); a sample's
 // value is the mean of its readings weighted by their length inside it, with their min, max and count. A sample whose readings cover less than `minCover` of
 // its length is left out (counted in `thin`): one 0.5 m bin is not a 2 m sample's density. Loaded on use (the pane's button).
-import { intervalSpans } from "./downholeLogs.js";
+import { intervalSpans, logSamples } from "./downholeLogs.js";
 
 // data: sourceAssays(choice, ...) -> { assays: [{ hole_id, from, to, values: { [symbol]: v } }], symbol }; assays: the project's samples.
 // -> { rows: [{ hole_id, from, to, value, min, max, n }] sorted by hole and depth, samples, readings, thin, unsampled }
 export function compositeLogToAssays(data, assays, { minCover = 0.5 } = {}) {
   const rows = data?.assays || [], symbol = data?.symbol;
-  const spansOf = intervalSpans(assays || [], (s) => s.source !== "pXRF" && Number.isFinite(s.from) && Number.isFinite(s.to));
+  const spansOf = intervalSpans(logSamples(assays), (s) => Number.isFinite(s.from) && Number.isFinite(s.to)); // #5096
   const by = new Map(), found = []; // "hole|from|to" -> { a, sv, sw, spans, n, min, max }
   let unsampled = 0, readings = 0;
   for (let i = 0; i < rows.length; i++) {

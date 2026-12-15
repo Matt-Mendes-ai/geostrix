@@ -5,6 +5,7 @@
 import { quantileSorted } from "./arrayStats.js";
 import { correlate } from "./correlation.js";
 import { valueIn } from "./geochem.js";
+import { excludeQAQC } from "./qaqc.js"; // TASKS.csv #5096
 import { t as tr } from "./i18n.js"; // TASKS.csv #3813
 
 // TASKS.csv #2948 (review #2876, WA iron: 484,531 bins, 4 to 8 s per choice) — each reading was matched to its code, its assay interval and
@@ -61,7 +62,9 @@ export function intervalSpans(items, ok = () => true) {
   };
 }
 // the samples an assay table offers a log
-const isSample = (a) => a.source !== "pXRF" && Number.isFinite(a.from) && Number.isFinite(a.to);
+// TASKS.csv #5096 — what the analyses take (no pXRF, excluded totals or QC inserts)
+export const logSamples = (assays) => excludeQAQC(assays || []);
+const isSample = (a) => Number.isFinite(a.from) && Number.isFinite(a.to);
 
 // the number of values above thr in an ascending array
 function countAbove(s, thr) { let lo = 0, hi = s.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (s[mid] <= thr) lo = mid + 1; else hi = mid; } return s.length - lo; }
@@ -145,7 +148,7 @@ export function codeTable(grouped) {
 // values through it. logVsAssay() is the two together (the same pairs, in the same order).
 // -> { hits: Array(rows.length) of the assay row holding the reading's midpoint (null: none, or no reading), count }
 export function assayIndex(rows, symbol, assays) {
-  const assayAt = intervalLookup(assays, isSample); // #2948 — a binary search, not find
+  const assayAt = intervalLookup(logSamples(assays), isSample); // #2948 — a binary search, not find
   const hits = new Array((rows || []).length).fill(null);
   let count = 0;
   (rows || []).forEach((r, i) => {
@@ -168,7 +171,7 @@ export function logVsAssayIndexed(index, element, elementUnits = {}, { perSample
   // #5094 — a pair per sample: every reading goes into each sample it shares some length with, by that length
   const bySample = perSample ? new Map() : null;
   if (bySample) {
-    const spansOf = (index.spans ||= intervalSpans(index.assays, isSample)), found = [];
+    const spansOf = (index.spans ||= intervalSpans(logSamples(index.assays), isSample)), found = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i], v = r.values?.[symbol];
       if (!Number.isFinite(v)) continue;
@@ -195,7 +198,7 @@ export function logVsAssayIndexed(index, element, elementUnits = {}, { perSample
     const r = rows[i], v = r.values[symbol];
     let g = valueIn(hit, element, unit, elementUnits);
     if (g == null || !Number.isFinite(g)) { // #5095 — another row holding this depth may have it (another suite); the first by depth that does
-      (index.spans ||= intervalSpans(index.assays, isSample))(r.hole_id, (r.from + r.to) / 2, NaN, other);
+      (index.spans ||= intervalSpans(logSamples(index.assays), isSample))(r.hole_id, (r.from + r.to) / 2, NaN, other);
       for (let j = 0; j < other.length && !Number.isFinite(g); j += 2) g = valueIn(other[j], element, unit, elementUnits);
     }
     if (g == null || !Number.isFinite(g)) continue;
