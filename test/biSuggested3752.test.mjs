@@ -16,7 +16,7 @@ test("the length-weighted P90 differs from the count-based one when long interva
 });
 test("wired: the box is one significant figure of the weighted figure, and the note names the exact one", () => {
   const b = fs.readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
-  assert.match(b, /weightedPercentile\(rows\.map/);
+  assert.match(b, /gradeQuantile\(rowsFor\(sym\), sym, q\)/); // #5143 — lib/interceptSuggest.js holds the weightedPercentile call
   assert.match(b, /const quantileOf = \(sym, q, sig = 1\)/);
   assert.match(b, /Suggested: P90 \(\{v\}, length-weighted\), rounded/);
   assert.match(b, /quantileOf\(symbol, 0\.5, 2\), q3 = quantileOf\(symbol, 0\.75, 2\)/);

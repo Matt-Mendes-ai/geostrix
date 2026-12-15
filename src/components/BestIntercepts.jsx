@@ -36,7 +36,8 @@ import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #4283
 import { holeTotalRows } from "../lib/drillReportExport.js"; // TASKS.csv #3699
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay, unitSlug } from "../lib/displayUnits.js"; // TASKS.csv #3236
 import { BULK_COMMODITIES } from "../lib/preferredElement.js"; // TASKS.csv #2923 — no metal equivalent for a bulk commodity
-import { elementOptionLabel, isLoiHeader } from "../lib/geochem.js"; // TASKS.csv #2923 — 'Si as SiO2' in the price rows; isLoiHeader: #2924 // TASKS.csv #2200 / #2479; columnFormat: #3019
+import { payableSymbols } from "../lib/payableElements.js"; // TASKS.csv #3754 (7) / #5152 — the elements an equivalent is made of: one list for the form, the check and the calculation
+import { elementOptionLabel } from "../lib/geochem.js"; // TASKS.csv #2923 — 'Si as SiO2' in the price rows; isLoiHeader: #2924 // TASKS.csv #2200 / #2479; columnFormat: #3019
 import { pagePx, pageFormatOf, addPagesOnPaper } from "../lib/pageFormats.js"; // TASKS.csv #2479; addPagesOnPaper: #3370
 import { creditsElement } from "../lib/layoutCredits.js"; // TASKS.csv #3854
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #3854
@@ -44,11 +45,10 @@ import { holeTotals, holeTotalsDisplay, holeExtraMeans, holeExtraCoverage } from
 import { compositeSources } from "../lib/compositeSources.js"; // TASKS.csv #3584; a source of its own: #3744 / #3750
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
 import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
-import { weightedPercentile } from "../lib/probPlot.js"; // TASKS.csv #3752 — the length-weighted percentile, as Grade stats reads it
+import { eligibleRows, gradeMax, gradeQuantile, sourceRowsOf } from "../lib/interceptSuggest.js"; // TASKS.csv #3752 — the length-weighted percentile, as Grade stats reads it; #5143 / #5144
 import { toFixedHalfUp } from "../lib/numberFormat.js"; // TASKS.csv #3754 (9)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070 part 5
-const PENALTY_ELEMENTS = new Set(["As", "Sb", "Bi", "Hg"]); // TASKS.csv #3754 (7) — elements a smelter penalizes, so a price box makes no sense for them
 
 const RESULT_ROW_H = 26; // TASKS.csv #222 — matches AttributeTableModal's row-windowing pattern
 
@@ -81,6 +81,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const chosenSrc = comp.bySymbol.get(symbol) || null; // #3744 — a kept composites layer, or the assay table
   const assaysIn = chosenSrc ? chosenSrc.assays : assaysTable;
   const assays = useMemo(() => labAssays(assaysIn), [assaysIn]), pxrfLeft = (assaysIn || []).length - assays.length; // #1673 — lab grades only
+  // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of this report, same as
+  // every other stat/report tool this pass touched — a synthetic standard has no business turning up
+  // as a "best intercept" next to real drillhole intervals. Left togglable in case a project's lab
+  // naming doesn't match the default patterns and a user wants to sanity-check what's being excluded.
+  const [includeQAQC, setIncludeQAQC] = useState(false);
+  const qaqcExcludedCount = useMemo(() => assays.length - excludeQAQC(assays).length, [assays]);
+  const reportAssays = useMemo(() => (includeQAQC ? assays : excludeQAQC(assays)), [assays, includeQAQC]); // moved above the suggestions that read it: #5143
   // 'Also show' and the metal equivalent: the chosen source's elements (a composites layer's other elements, averaged on the composites)
   const alsoSymbols = useMemo(() => (chosenSrc ? chosenSrc.elements.map((e) => e.symbol) : (elementsTable || []).map((e) => e.symbol)), [chosenSrc, elementsTable]);
   // TASKS.csv #1680 (review #1645, Copley) — what the reader sees: g/t for a precious metal in ppm, and on request % for a base metal in
@@ -110,15 +117,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // #3223 — the median and Q3 too, offered beside the P90 suggestion (a porphyry is reported near its median, not its P90)
   // TASKS.csv #3752 (Scottie Gold) — the percentile of the grades weighted by interval length, as Grade stats reads it (the count-based one gave 0.151 where Grade stats said P90
   // 0.100: two tools of one module, two numbers); the box takes it to ONE significant figure (a round cut-off) and the note names the exact figure; the median / Q3 buttons keep two
-  const quantileRaw = (sym, q) => {
-    const rows = assays.map((a) => ({ v: Number(a.values?.[sym]), w: Number(a.to) - Number(a.from) })).filter((r) => Number.isFinite(r.v) && r.v > 0);
-    if (!rows.length) return null;
-    const p = weightedPercentile(rows.map((r) => r.v), rows.map((r) => (r.w > 0 ? r.w : 1)), q * 100);
-    return Number.isFinite(p) && p > 0 ? p : null;
-  };
+  // TASKS.csv #5143 / #5144 — the suggestions read the ELIGIBLE rows (no QC samples, no totals excluded in QAQC) of the element's OWN source (a kept composites layer or the assay
+  // table): a change of element looked the destination up in the table of the element it was leaving, and twenty totals at 1,000 suggested a cut-off of 1,000 (lib/interceptSuggest.js)
+  const rowsFor = (sym) => (sym === symbol ? reportAssays : eligibleRows(sourceRowsOf(comp, sym, assaysTable), includeQAQC));
+  const quantileRaw = (sym, q) => gradeQuantile(rowsFor(sym), sym, q);
   const quantileOf = (sym, q, sig = 1) => { const p = quantileRaw(sym, q); return p == null ? null : Number(p.toPrecision(sig)); };
   const p90Of = (sym) => quantileOf(sym, 0.9);
-  const maxOf = (sym) => { let m = null; for (const a of assays) { const v = Number(a.values?.[sym]); if (Number.isFinite(v) && v > 0 && (m == null || v > m)) m = v; } return m; }; // TASKS.csv #4194 (2)
+  const maxOf = (sym) => gradeMax(rowsFor(sym), sym); // TASKS.csv #4194 (2)
   const [cutoff, setCutoff] = useKeptState(keptScope, "bi.cutoff", () => p90Of(symbol) ?? 0.5);
   const kept0 = keptIn(keptScope);
   if (!kept0.has("bi.cutoffBySymbol")) kept0.set("bi.cutoffBySymbol", {});
@@ -127,12 +132,12 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [suggested, setSuggested] = useKeptState(keptScope, "bi.suggested", () => p90Of(symbol)); // #1678 — the tooltip says the opening cutoff is a suggestion too
   const [cutoffNote, setCutoffNote] = useState(null); // TASKS.csv #2513 — what an element change did to the cut-off
   // TASKS.csv #3069 — a cut-off the user set (not the P90 suggestion) is offered in Grade stats for the same element, this session only
-  useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(project?.name, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, project?.name]);
+  useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(keptScope, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, keptScope]); // #5153 — by the project in the tab, not its name
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
     const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });
     // TASKS.csv #4194 (1) — a number never crosses into another unit: the Including cut-off and the top cut go with the main cut-off when the element's unit changes (700 typed in ppm for Cu read 'Including (>= 7000000 ppm)' for S in %)
-    if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); }
+    if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); setMinGradeLen(0); /* #5139 */ }
     setSymbol(sym); setCutoff(r.cutoff); setSuggested(r.suggested ? r.cutoff : null);
     setCutoffNote(r.note ? { ...r.note, from: symbol, to: sym } : null);
   };
@@ -164,11 +169,6 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [extraSymbolsKept, setExtraSymbols] = useKeptState(keptScope, "bi.extraSymbols", []);
   const extraSymbols = useMemo(() => extraSymbolsKept.filter((s) => alsoSymbols.includes(s)), [extraSymbolsKept, alsoSymbols]); // #3744 — only the chosen source's
   const toggleExtraSymbol = (s) => setExtraSymbols((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
-  // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of this report, same as
-  // every other stat/report tool this pass touched — a synthetic standard has no business turning up
-  // as a "best intercept" next to real drillhole intervals. Left togglable in case a project's lab
-  // naming doesn't match the default patterns and a user wants to sanity-check what's being excluded.
-  const [includeQAQC, setIncludeQAQC] = useState(false);
   // TASKS.csv #230 — true (structure-corrected) width. Off by default: it requires the user to state
   // the mineralized structure's orientation, and there's no way to infer that reliably from assay
   // data alone, so silently guessing one would produce confidently-wrong numbers in a report. Once
@@ -208,8 +208,6 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [domainLayer, setDomainLayer] = useState("");
   const domainExtra = extraDomains.find((d) => d.key === domainLayer) || null;
   const domainRows = domainLayer ? (domainExtra ? domainExtra.rows : layers?.[domainLayer] || []) : null;
-  const qaqcExcludedCount = useMemo(() => assays.length - excludeQAQC(assays).length, [assays]);
-  const reportAssays = useMemo(() => (includeQAQC ? assays : excludeQAQC(assays)), [assays, includeQAQC]);
 
   // TASKS.csv #504 — built once per assay table / domain layer, NOT per keystroke in the cutoff boxes: the
   // averager groups by hole and caches each hole's resolved segments; the domain rows are grouped by hole so
@@ -225,7 +223,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // TASKS.csv #2923 (review #2876, WA iron) — iron ore is sold per tonne at a price for a reference grade with penalties for SiO2, Al2O3 and P:
   // an equivalent that adds them as payable metals has the wrong sign, so a bulk commodity (Fe, Mn, Al) is offered none
   const bulkLead = BULK_COMMODITIES.has(symbol);
-  const meqSymbols = useMemo(() => [symbol, ...extraSymbols].filter((s) => !isLoiHeader(s)), [symbol, extraSymbols]); // #2924 — LOI is not a metal to price
+  const meqSymbols = useMemo(() => payableSymbols(symbol, extraSymbols), [symbol, extraSymbols]); // #2924 — LOI is not a metal to price; #3754 (7) / #5152 — nor is a penalty element (As, Sb, Bi, Hg), which stays a report column
   const meqMetals = useMemo(() => (meqOn && !bulkLead ? meqSymbols.map((s) => ({ symbol: s, unit: elementUnits[s] || "ppm", price: Number(meqInputs[s]?.price), recovery: Number(meqInputs[s]?.recovery) / 100, oxide: !!TRADED_OXIDE[s] && meqInputs[s]?.oxide !== false /* #2731 — per lb of the traded oxide unless unticked */ })) : []), [meqOn, symbol, extraSymbols, elementUnits, meqInputs, bulkLead, meqSymbols]);
   const meqReady = meqOn && meqMetals.length > 1 && meqMetals.every((m) => m.price > 0 && m.recovery > 0 && m.recovery <= 1);
   const [cutOnEq, setCutOnEq] = useKeptState(keptScope, "bi.cutOnEq", false);
@@ -299,11 +297,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   };
   // TASKS.csv #2511 — the grade column with one number of decimals for all its rows ('1.77', '0.8187', '2' read ragged): enough for the
   // largest grade to show 4 significant figures
-  const gradeDecimals = useMemo(() => { let hi = 0; for (const r of results) { const v = Math.abs(dg(r.avgGrade)); if (v > hi) hi = v; } return hi > 0 ? Math.max(0, Math.min(4, 3 - Math.floor(Math.log10(hi)))) : 2; }, [results, pct]);
+  const gradeDecimals = useMemo(() => { let hi = 0; for (const r of results) { const v = Math.abs(dg(r.avgGrade)); if (v > hi) hi = v; } return hi > 0 ? Math.max(0, Math.min(4, 3 - Math.floor(Math.log10(hi)))) : 2; }, [results, pct, dispUnit]); // #5138 — keyed on the unit shown: ppb -> % leaves pct true
   const gradeCol = (v) => (Number.isFinite(v) ? toFixedHalfUp(v, gradeDecimals) : ""); // #3754 (9) — 4.895 reads 4.90, not 4.89
   // TASKS.csv #3565 — grade × length and each 'Also show' column with one number of decimals (204.09, 11.306, 14.962 and 0.07751, 41.77, 3.085 read ragged)
-  const glFmt = useMemo(() => columnFormat(results.map((r) => dg(interceptGradeLength(r)))), [results, pct]);
-  const exFmt = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, spreadFormat(results.map((r) => (r.extras?.[s] == null ? null : s === symbol ? dg(r.extras[s]) : r.extras[s])))])), [results, shownExtras, symbol, pct]);
+  const glFmt = useMemo(() => columnFormat(results.map((r) => dg(interceptGradeLength(r)))), [results, pct, dispUnit]);
+  const exFmt = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, spreadFormat(results.map((r) => (r.extras?.[s] == null ? null : s === symbol ? dg(r.extras[s]) : r.extras[s])))])), [results, shownExtras, symbol, pct, dispUnit]);
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(showAll ? results.length : Math.min(results.length, SHOW_FIRST), RESULT_ROW_H, { containerHeight: 380 });
   // TASKS.csv #3160 (#2925 (9), review #2876) — 'Total per hole' took 2.3 s on its first click: every hole's row was drawn (and summed again
   // on each render). The totals are kept with the results and the rows windowed as the intercepts' are
@@ -311,11 +309,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     if (!(perHole && results.length)) return [];
     const ex = holeExtraMeans(results, shownExtras), cov = holeExtraCoverage(results, shownExtras); // #5032
     return holeTotalsDisplay(holeTotals(results), dg).map((h) => ({ ...h, extras: ex.get(h.hole_id) || {}, extraM: cov.get(h.hole_id) || {} }));
-  }, [perHole, results, pct, shownExtras]); // #3218 — in the shown unit (dg reads pct)
+  }, [perHole, results, pct, dispUnit, shownExtras]); // #3218 — in the shown unit (dg reads pct)
   const hv = useVirtualRows(showAll ? holeRows.length : Math.min(holeRows.length, SHOW_FIRST), RESULT_ROW_H, { containerHeight: 380 });
   // #3566 — the interval table's number format (decimals from the largest value of each column), not three decimals everywhere
   const hGT = useMemo(() => columnFormat(holeRows.map((h) => h.gt)), [holeRows]), hGrade = useMemo(() => columnFormat(holeRows.map((h) => h.meanGrade)), [holeRows]);
-  const hExtra = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, columnFormat(holeRows.map((h) => (h.extras?.[s] == null ? null : s === symbol ? dg(h.extras[s]) : h.extras[s])))])), [holeRows, shownExtras, symbol, pct]);
+  const hExtra = useMemo(() => Object.fromEntries(shownExtras.map((s) => [s, columnFormat(holeRows.map((h) => (h.extras?.[s] == null ? null : s === symbol ? dg(h.extras[s]) : h.extras[s])))])), [holeRows, shownExtras, symbol, pct, dispUnit]);
 
   // TASKS.csv #911 — the results as a table on the active Layout page (a copy: send again after changing the settings)
   const toLayout = () => {
@@ -488,7 +486,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             </label>
             <label style={fieldLabel} title={tr("A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.")}>{tr("Top cut ≤")}<NumberInput allowEmpty min="0" value={topCutKept === "" ? null : shownBox(Number(topCutKept))} placeholder={tr("uncut")} onChange={(v) => setTopCut(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Top cut")} />{/* #3747 */}
             </label>
-            <label style={fieldLabel} title={tr("Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.")}>{tr("Min grade × length")}<NumberInput min="0" value={minGradeLen} onChange={(v) => setMinGradeLen(Math.max(0, v ?? 0))} style={inp} />
+            <label style={fieldLabel} title={tr("Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.")}>{tr("Min grade × length")} ({dispUnit} × m){/* #5139 — typed in the unit shown, kept in the stored one, as the cut-off */}<NumberInput min="0" value={shownBox(minGradeLen)} onChange={(v) => setMinGradeLen(Math.max(0, toStored(v ?? 0)))} style={inp} />
             </label>
             {density && <label style={fieldLabel} title={tr("Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.")}>{tr("Weight grades by")}
               <select value={weightBy} onChange={(e) => setWeightBy(e.target.value)} style={inp} aria-label={tr("Weight grades by")}>
@@ -505,13 +503,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                 <input type="checkbox" checked={meqOn} onChange={(e) => setMeqOn(e.target.checked)} />{" "}{tr("Metal equivalent ({symbol}Eq) from {symbol} and the \"Also show\" elements", { symbol })}</label>
               {meqOn && (
                 <div style={{ marginTop: 6, marginLeft: 22, display: "flex", flexDirection: "column", gap: 4 }}>
-                  {meqSymbols.filter((s) => !PENALTY_ELEMENTS.has(s) || s === symbol).map((s) => ( /* #2924 — no LOI row; #3754 (7) — no price row for a penalty element (As, Sb, Bi, Hg): nobody is paid for it */
+                  {meqSymbols.map((s) => ( /* #2924 — no LOI row; #3754 (7) — no price row for a penalty element (As, Sb, Bi, Hg): nobody is paid for it */
                     <div key={s} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ minWidth: 34 }}>{elementOptionLabel(s, elementUnits[s]) /* #2923 */}</span>{tr("price")}{" "}<NumberInput allowEmpty min="0" value={meqInputs[s]?.price ?? ""} onChange={(v) => setMeqInputs((p) => ({ ...p, [s]: { ...p[s], price: v == null ? "" : String(v) } }))} style={{ ...inp, width: 80 }} aria-label={tr("{s} price", { s })} /> {TRADED_OXIDE[s] ? <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }} title={TRADED_OXIDE[s].per === "t" ? tr("{oxide} is how {s} is sold: the price per tonne of {oxide} becomes one per tonne of {s} ({f}).", { oxide: TRADED_OXIDE[s].oxide, s, f: TRADED_OXIDE[s].factor }) /* #2771 */ : tr("{oxide} is how {s} is sold: the price per pound of {oxide} becomes one per pound of {s} ({f}).", { oxide: TRADED_OXIDE[s].oxide, s, f: TRADED_OXIDE[s].factor })}><input type="checkbox" checked={meqInputs[s]?.oxide !== false} onChange={(e) => setMeqInputs((p) => ({ ...p, [s]: { ...p[s], oxide: e.target.checked } }))} />{`$/${TRADED_OXIDE[s].per || "lb"} ${TRADED_OXIDE[s].oxide}` /* per t: #2771 */}</label> : null}{tr("{v}recovery", { v: TRADED_OXIDE[s] && meqInputs[s]?.oxide !== false ? " " : (PRECIOUS_METALS.has(s) ? "$/oz" : "$/lb") + " " /* #2923 — '$/lbrecovery' */ })}{/* oxide: #2731 */}{" "}<NumberInput allowEmpty min="1" max="100" value={meqInputs[s]?.recovery ?? ""} onChange={(v) => setMeqInputs((p) => ({ ...p, [s]: { ...p[s], recovery: v == null ? "" : String(v) } }))} style={{ ...inp, width: 60 }} aria-label={tr("{s} recovery %", { s })} /> %
                     </div>
                   ))}
                   <div style={{ color: meqReady ? "var(--color-text-muted)" : "var(--color-danger-icon-strong)" }}>
-                    {extraSymbols.length === 0 ? tr("Pick at least one other element under \"Also show\".") : meqReady ? metalEquivalentFormula(meqMetals) : tr("Enter a price and recovery for every element: no equivalent until all are set.")}
+                    {meqSymbols.length < 2 ? tr("Pick at least one other element under \"Also show\".") : meqReady ? metalEquivalentFormula(meqMetals) : tr("Enter a price and recovery for every element: no equivalent until all are set.")}
                   </div>
                   {meqReady && ( // TASKS.csv #1387
                     <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }} title={tr("The equivalent is computed per sample and intercepts are built on it. A sample missing a metal is left out.")}>

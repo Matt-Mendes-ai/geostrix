@@ -42,6 +42,7 @@ import { logClasses, logClassRank, NO_READING } from "../lib/logClasses.js"; // 
 import { DISPLAY_UNITS, isPlainUnit, displayFactor, toDisplay, fromDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3236
 import { overlapMeans, aboveCutoffRows, parseCutoffs, readCutoffs /* #4186 */, defaultCutoffs, gradeStatsCsvRows } from "../lib/cutoffTable.js"; // TASKS.csv #2912; csv: #3069
 import { interceptCutoffFor } from "../lib/interceptCutoff.js"; // TASKS.csv #3069
+import { scopeOf } from "../lib/keptState.js"; // TASKS.csv #5153
 import { drillThresholdOffers, sortedThresholdOffers } from "../lib/thresholds.js"; // TASKS.csv #3069 — the saved drill thresholds, offered as in Best intercepts; sorted: #3160
 import { fileCensoring, fileCeiling, markCeiling } from "../lib/qaqc.js"; // fileCeiling, markCeiling: #3729; // TASKS.csv #2913 — Thresholds' censoring rule; #3083: found on the file's results, as Thresholds does
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -101,7 +102,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const assays = useMemo(() => labAssays(assaysIn), [assaysIn]), pxrfLeft = (assaysIn || []).length - assays.length; // #1673 — lab grades only
   const [at, setAt] = useState(0); // the step
   const elementUnitsBase = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]);
-  const { project, geochemThresholds = [], setDisplayUnit } = useStore(); // #1099 — the CRS line of the export stamp; geochemThresholds: #3069; setDisplayUnit: #3236
+  const { project, geochemThresholds = [], setDisplayUnit, getProjectToken } = useStore(); // #1099 — the CRS line of the export stamp; geochemThresholds: #3069; setDisplayUnit: #3236
   // TASKS.csv #228 — surface geochemistry has no downhole domain (litho/alt/etc are interval layers
   // tied to hole_id/from/to, which surface samples don't have) but DOES have its own natural grouping
   // dimension, sampling medium (soil/rock chip/stream sediment/...), so "source" picks which dataset
@@ -265,7 +266,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   }, [symbol, shownUnit, storedUnit]);
   const [alsoSyms, setAlsoSyms] = useState([]);
   const alsoShown = logSrc ? [] : alsoSyms.filter((x) => x !== symbol && activeElements.some((e) => e.symbol === x)); // a layer's readings have no other element (#3564)
-  const cutDefaults = useMemo(() => defaultCutoffs({ median: overallStats?.median, q3: overallStats?.q3, p90: weightedPercentile(prob.vs, prob.ws, 90) }), [overallStats, prob]);
+  const cutDefaults = useMemo(() => defaultCutoffs({ median: overallStats?.median, q3: overallStats?.q3, p90: lengthQuantile(prob.vs, prob.ws, 0.9) /* #5150 — the one length-weighted quantile */ }), [overallStats, prob]);
   const cutRead = useMemo(() => readCutoffs(cutText), [cutText]); // TASKS.csv #4186 — what the box was read as, and what it could not read
   const cutTyped = cutRead.values;
   const cutoffs = cutTyped.length ? cutTyped : cutDefaults;
@@ -274,13 +275,13 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const cutOffers = useMemo(() => {
     if (source !== "assays" || !symbol) return [];
     const unit = elementUnits[symbol] || "ppm", out = [];
-    const bi = interceptCutoffFor(project?.name, symbol, unit);
+    const bi = interceptCutoffFor(scopeOf(getProjectToken?.()), symbol, unit); // #5153 — the project in the tab, not its name
     if (bi != null) out.push({ key: "bi", value: toShown(bi) /* #3236 */, label: tr("Best intercepts {v}", { v: +toShown(bi).toPrecision(4) }), title: tr("Best intercepts' cut-off for {symbol}. Click to add.", { symbol }) });
     // the highest four: #3160. A trailing comment here once swallowed the push, so the loop's body was the return: undefined with no saved
     // threshold (Grade stats closed on cutOffers.length), the first offer never added with one
     for (const o of sortedThresholdOffers(drillThresholdOffers(geochemThresholds, symbol, unit)).slice(0, 4)) out.push({ key: "t:" + o.key, value: toShown(o.value) /* #3236 */, label: `${o.population ? `${o.population.split(": ").pop()} ` : ""}${+Number(toShown(o.value)).toPrecision(4)}`, title: tr("{rule}{pop}, decided {date}. Click to add it.", { rule: o.rule, pop: o.population ? ` (${o.population})` : "", date: o.decided }) });
     return out.filter((o, i, a) => a.findIndex((p) => p.value === o.value) === i);
-  }, [source, symbol, elementUnits, project?.name, geochemThresholds, dk]); // dk: #3236
+  }, [source, symbol, elementUnits, getProjectToken, project, geochemThresholds, dk]); // dk: #3236; the project's scope changes with it: #5153
   const addCutoff = (v) => setCutText([...new Set([...cutoffs, v])].sort((a, b) => a - b).join(", "));
   const cutRows = useMemo(() => {
     if (!rows.length || !cutoffs.length) return [];

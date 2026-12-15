@@ -9,7 +9,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the 
 import { customDomainOptions, isCategoricalLayer, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #1678; #1515; attributes: #2504
 import { displayUnitOf, toDisplay, fromDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3475
 import { countDuplicateAssayIntervals, capAudit, capAuditText, gradeUnitLabel } from "../lib/geochem.js"; // gradeUnitLabel: #1680
-import { compositeSet, compositeLayerRows, compositeSetCsvRows } from "../lib/compositeSet.js"; // TASKS.csv #3567 — every element in one run
+import { compositeSet, compositeLayerRows, compositeSetCsvRows, weightingStampLine } from "../lib/compositeSet.js"; // TASKS.csv #3567 — every element in one run
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
 import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { spreadFormat } from "../lib/interceptTable.js"; // TASKS.csv #3579 — one number of decimals per column
@@ -79,8 +79,10 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
   const [minEnd, setMinEnd] = useState(1);
   const [kept, setKept] = useState(null); // the text under 'Keep in the project'
 
-  const [capValue, setCapValue] = useState("");
-  const capStored = capValue === "" ? null : fromDisplay(Number(capValue), unit, shownUnit); // the cap box is in the shown unit
+  // TASKS.csv #5145 (audit 40, GS-482) — the cap is kept in the STORED unit, for the element it was typed for: the box shows it in the unit shown (a change of the display unit converts it
+  // instead of reading the typed number in the new unit) and a change of element clears it (a 0.5 typed for Cu in % was 0.0005 ppm for an element shown in ppb)
+  const [capStored, setCapStored] = useState(null);
+  const capValue = capStored == null ? null : +toDisplay(capStored, unit, shownUnit).toPrecision(12); // the cap box is in the shown unit
   const [domainKey, setDomainKey] = useState(""); // "" = no domain honoring
   // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of compositing, same as
   // Best Intercepts — a QC insert has no business being composited into a resource-estimation input.
@@ -136,7 +138,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     const rows = compositeLayerRows(results, syms);
     if (!rows.length) { setKept(tr("No composite has a {symbol} grade: no layer was made.", { symbol })); return; }
     const name = `Composites ${length} m: ${syms.join(" ")}`;
-    const notes = `Composites of ${syms.join(", ")} at ${length} m, min coverage ${Math.round(minCoverage * 100)} %, grades ${weightedOn ? "weighted by length x density" : "length-weighted"}${capStored == null ? "" : `, ${symbol} capped at ${capStored} ${unit}`}${domainKey ? `, breaking at ${domainMeta.label}` : ""}; short end piece: ${shortEnd === "merge" ? `added above when under ${minEnd} m` : shortEnd === "drop" ? `dropped when under ${minEnd} m` : "kept"}. Value is ${symbol} (${unit}); each element is a field in its own stored unit, with coverage_<element> in %.`;
+    const notes = `Composites of ${syms.join(", ")} at ${length} m, min coverage ${Math.round(minCoverage * 100)} %, grades ${weightedOn ? "weighted by length x density" : "length-weighted"}${capStored == null ? "" : `, ${symbol} capped at ${capStored} ${unit}`}${domainKey ? `, breaking at ${domainMeta.label}` : ""}; short end piece: ${shortEnd === "merge" ? `added above when under ${minEnd} m` : shortEnd === "drop" ? `dropped when under ${minEnd} m` : "kept"}. Value is ${symbol} (${unit}); each element is a field in its own stored unit, with coverage_<element> in %.${syms.length > 1 && weightingStampLine(results, syms) ? ` Weighting by element: ${weightingStampLine(results, syms)}.` : ""}`; // #5151
     // TASKS.csv #3700 (5) — each field's unit and which field the value repeats: Grade statistics and X-Y list one entry a field, with its unit (they listed the value
     // and, beside it, the same element as a field 'as logged', its statistics headed 'ZN (AS LOGGED)')
     const fieldUnits = { ...Object.fromEntries(syms.map((s) => [s, elementUnits[s] || "ppm"])), ...Object.fromEntries(syms.map((s) => [`coverage_${s}`, "%"])), density: "t/m³" };
@@ -157,6 +159,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
       ...(shownUnit !== unit ? [`Display unit: ${symbol} is shown in ${shownUnit} on screen; every value in this file is in ${unit} (as stored)`] : []), // #3475
       ...(capStored == null ? [] : [`Capping audit: ${capAuditText(capAudit(compAssays, symbol, unit, elementUnits, capStored), unit)}`]), // #533
       `Grades: ${weightedOn ? "weighted by length x density (the project's Specific gravity layer; a sample with no density takes the mean of the others in the composite)" : "length-weighted over the assayed metres"}${syms.length > 1 ? ` | elements composited together on the same windows: ${syms.join(", ")} (a window an element did not keep, for coverage, is blank in its columns)` : ""}`, // #3562; #3567
+      ...(syms.length > 1 && weightingStampLine(results, syms) ? [`Weighting by element: ${weightingStampLine(results, syms)}`] : []), // #5151 — each element's own, the primary's is the row's grade_weighting
       `Short piece at a hole's or domain's end: ${shortEnd === "merge" ? `added to the composite above when under ${minEnd} m` : shortEnd === "drop" ? `dropped when under ${minEnd} m` : "kept at any length"}`, // #3575
       `Windows that held some sample, left out for being under ${Math.round(minCoverage * 100)} % covered (${symbol}): ${cs.perElement?.[symbol]?.underCovered ?? 0}`, // #3575
       `Domain boundaries honoured: ${domainKey ? domainMeta.label : "no"}`,
@@ -202,7 +205,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
               <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples (standards/blanks/duplicates) in this report")}</label>
           )}
         <div style={row}>
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={inp}>
+            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCapStored(null); /* #5145 */ }} style={inp}>
                 {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
@@ -232,10 +235,10 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
                 {customDomains.map((d) => <option key={d.key} value={d.key}>{d.attribute || d.grouped ? attributeDomainLabel(d, tr) : d.label}</option>)}{/* #1678; attributes: #2504 */}
               </select>
             </label>
-            <label style={fieldLabel} title={tr("Cap any single raw sample's grade at this value before it's folded into a composite average — applied per-sample, before compositing, matching standard practice.")}>{tr("High-grade cap ({unit})", { unit: unitL })}<NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapValue(v == null ? "" : String(v))} style={inp} />
+            <label style={fieldLabel} title={tr("Cap any single raw sample's grade at this value before it's folded into a composite average — applied per-sample, before compositing, matching standard practice.")}>{tr("High-grade cap ({unit})", { unit: unitL })}<NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapStored(v == null ? null : fromDisplay(v, unit, shownUnit))} style={inp} />
             </label>
             <div style={{ gridColumn: "1 / -1", flexBasis: "100%" }}>
-              <CapAuditHint assays={compAssays} symbol={symbol} unit={unit} unitLabel={unitL} /* #2192: g/t beside the g/t field */ elementUnits={elementUnits} capValue={capStored} toShown={sh} /* #3475 */ onSetCap={(v) => setCapValue(String(Number(sh(v).toPrecision(4))))} />
+              <CapAuditHint assays={compAssays} symbol={symbol} unit={unit} unitLabel={unitL} /* #2192: g/t beside the g/t field */ elementUnits={elementUnits} capValue={capStored} toShown={sh} /* #3475 */ onSetCap={(v) => setCapStored(fromDisplay(Number(sh(v).toPrecision(4)), unit, shownUnit))} />
             </div>
         </div>
         <MoreFold summary={tr("Fine-tune…")}>

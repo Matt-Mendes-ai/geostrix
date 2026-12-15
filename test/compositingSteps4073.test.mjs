@@ -8,7 +8,7 @@ const m = readSrc("src/components/CompositingModal.jsx");
 const split = stepSplit(m, ["data", "rules", "result"]);
 const WHERE = {
   data: ["setSymbol(", "setExtraSyms(", "setIncludeQAQC(", "dupInfo.exactDuplicates"],
-  rules: ["setLength(", "setDomainKey(", "setCapValue(", "setMinCoverage(", "setWeightBy(", "setShortEnd(", "setMinEnd(", "<CapAuditHint"],
+  rules: ["setLength(", "setDomainKey(", "setCapStored(v == null", "setMinCoverage(", "setWeightBy(", "setShortEnd(", "setMinEnd(", "<CapAuditHint"],
   result: ["scrollRef", "onClick={keepAsLayer}", "<CsvStampToggle", "onClick: exportCSV", "{kept &&"],
 };
 

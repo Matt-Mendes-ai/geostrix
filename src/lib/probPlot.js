@@ -33,24 +33,8 @@ export function weightedPercentile(values, weights, p) {
   return v[n - 1];
 }
 
-// TASKS.csv #4917 — the quantile (p: 0..1) of the length distribution: the value the cumulative length reaches p of the total in, and the
-// midpoint of the two values where it lands exactly on the boundary between them. Splitting or merging intervals and the length unit do not
-// move it, and equal lengths give the usual median. null when no row has a length
-export function lengthQuantile(values, weights, p) {
-  const { v, w, n, total } = sortedWeighted(values, weights, { keepZero: true });
-  if (!(total > 0)) return null;
-  const target = p * total, eps = total * 1e-9;
-  let acc = 0;
-  for (let k = 0; k < n; k++) {
-    if (!(w[k] > 0)) continue;
-    acc += w[k];
-    if (acc > target + eps) return v[k];
-    if (acc < target - eps) continue;
-    for (let j = k + 1; j < n; j++) if (w[j] > 0) return target > eps ? (v[k] + v[j]) / 2 : v[j];
-    return v[k];
-  }
-  return v[n - 1];
-}
+// TASKS.csv #4917 / #5150 — lengthQuantile (the one length-weighted quantile of Grade statistics, Best intercepts and Thresholds) lives in arrayStats.js, beside the sort it reads
+export { lengthQuantile } from "./arrayStats.js";
 
 // what capping at `cap` does: samples above it, and the share of the metal (grade x length) removed
 export function capEffect(values, weights, cap) {
