@@ -132,7 +132,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     cutoffBySymbol.current[symbol] = cutoff;
     const r = cutoffOnElementChange({ cutoff, typed: suggested == null || cutoff !== suggested, fromUnit: elementUnits[symbol], toUnit: elementUnits[sym], kept: cutoffBySymbol.current[sym] ?? null, suggestion: suggestCutoff(sym), max: maxOf(sym) });
     // TASKS.csv #4194 (1) — a number never crosses into another unit: the Including cut-off and the top cut go with the main cut-off when the element's unit changes (700 typed in ppm for Cu read 'Including (>= 7000000 ppm)' for S in %)
-    if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); }
+    if ((elementUnits[symbol] || "ppm") !== (elementUnits[sym] || "ppm")) { setIncludeCutoff(""); setTopCut(""); setMinGradeLen(0); /* #5139 */ }
     setSymbol(sym); setCutoff(r.cutoff); setSuggested(r.suggested ? r.cutoff : null);
     setCutoffNote(r.note ? { ...r.note, from: symbol, to: sym } : null);
   };
@@ -488,7 +488,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             </label>
             <label style={fieldLabel} title={tr("A top cut: each sample's grade is capped at this value; the cut grade shows beside the uncut one.")}>{tr("Top cut ≤")}<NumberInput allowEmpty min="0" value={topCutKept === "" ? null : shownBox(Number(topCutKept))} placeholder={tr("uncut")} onChange={(v) => setTopCut(v == null ? "" : String(toStored(v)))} style={inp} aria-label={tr("Top cut")} />{/* #3747 */}
             </label>
-            <label style={fieldLabel} title={tr("Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.")}>{tr("Min grade × length")}<NumberInput min="0" value={minGradeLen} onChange={(v) => setMinGradeLen(Math.max(0, v ?? 0))} style={inp} />
+            <label style={fieldLabel} title={tr("Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.")}>{tr("Min grade × length")} ({dispUnit} × m){/* #5139 — typed in the unit shown, kept in the stored one, as the cut-off */}<NumberInput min="0" value={shownBox(minGradeLen)} onChange={(v) => setMinGradeLen(Math.max(0, toStored(v ?? 0)))} style={inp} />
             </label>
             {density && <label style={fieldLabel} title={tr("Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.")}>{tr("Weight grades by")}
               <select value={weightBy} onChange={(e) => setWeightBy(e.target.value)} style={inp} aria-label={tr("Weight grades by")}>
