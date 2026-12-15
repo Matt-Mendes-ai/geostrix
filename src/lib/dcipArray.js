@@ -10,7 +10,8 @@
 // default, so the model compares with the contractor's (which is in the same units), or converted to mV/V (x 1000 / window ms).
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
-const NUM = (s) => { const v = Number(s); return Number.isFinite(v) ? v : NaN; };
+// #4968 — a blank cell is missing, not Number("") = 0 (which made an electrode at 0, 0, 0)
+const NUM = (s) => { const v = s == null || String(s).trim() === "" ? NaN : Number(s); return Number.isFinite(v) ? v : NaN; };
 const ELECTRODES = ["C1", "C2", "P1", "P2"];
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 const keyOf = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
