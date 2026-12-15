@@ -43,17 +43,29 @@ export function fitSheetAttitude(placed) {
   return a ? { dip: a.dip, dipDirection: a.dipDir, normal: f.normal, planarity: f.planarity } : null;
 }
 
-// placed: placeRuns(...); normal: the attitude's upward normal; gapM: the largest gap along the normal inside one sheet
+// TASKS.csv #5090 — a sheet's runs, top first, cut until none spans more than the gap: at the widest break (ties: the one nearest the middle)
+// TASKS.csv #5092 — the gap is inclusive whatever interpolation leaves in the last digits
+function cutToGap(items, gapM) {
+  const tol = 1e-6 * Math.max(1, gapM), out = [], todo = [items];
+  while (todo.length) {
+    const g = todo.pop();
+    if (!g.length) continue;
+    if (g.length < 2 || g[0].d - g[g.length - 1].d <= gapM + tol) { out.push(g); continue; }
+    let big = 0, at = 1;
+    for (let i = 1; i < g.length; i++) big = Math.max(big, g[i - 1].d - g[i].d);
+    let off = Infinity;
+    for (let i = 1; i < g.length; i++) if (g[i - 1].d - g[i].d >= big - tol && Math.abs(i - g.length / 2) < off) { off = Math.abs(i - g.length / 2); at = i; }
+    todo.push(g.slice(at), g.slice(0, at)); // the upper part is taken first
+  }
+  return out;
+}
+
+// placed: placeRuns(...); normal: the attitude's upward normal; gapM: the largest distance along the normal between two runs of one sheet
 // -> { sheets: [{ n, d, runs }], twice: holes with two runs in one sheet, spread: the largest within-sheet spread along the normal }
 export function correlateSheets(placed, normal, gapM) {
   const l = Math.hypot(normal.x, normal.y, normal.z) || 1, nx = normal.x / l, ny = normal.y / l, nz = normal.z / l;
   const items = (placed || []).map((q) => ({ ...q, d: q.p.x * nx + q.p.y * ny + q.p.z * nz })).sort((a, b) => b.d - a.d); // top first
-  const sheets = [];
-  for (const it of items) {
-    const cur = sheets[sheets.length - 1];
-    if (cur && cur.last - it.d <= gapM) { cur.runs.push(it.run); cur.last = it.d; cur.dSum += it.d; }
-    else sheets.push({ runs: [it.run], first: it.d, last: it.d, dSum: it.d });
-  }
+  const sheets = cutToGap(items, gapM).map((g) => ({ runs: g.map((q) => q.run), first: g[0].d, last: g[g.length - 1].d, dSum: g.reduce((a, q) => a + q.d, 0) }));
   let twice = 0, spread = 0;
   const out = sheets.map((s, i) => {
     const holes = new Set();
