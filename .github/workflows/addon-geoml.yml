@@ -54,6 +54,10 @@ jobs:
       - name: Held-out check test
         working-directory: addons/geoml
         run: python tests/test_held_out.py
+      # TASKS.csv #5061 — check probabilities at full precision (stand-ins for geoML)
+      - name: Check probability test
+        working-directory: addons/geoml
+        run: python tests/test_check_probability.py
       - name: PyInstaller with a bootloader compiled here (as the main engine, #456)
         env:
           PYINSTALLER_COMPILE_BOOTLOADER: "1"

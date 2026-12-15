@@ -153,7 +153,8 @@ def _probabilities_at(geoml, model, points):
             return None
         pts = geoml.data.PointData(pd.DataFrame(np.asarray(points, float), columns=["X", "Y", "Z"]), ["X", "Y", "Z"])
         model.predict(pts)
-        return np.asarray(pts.values("UNIT/Target/probability")).ravel().round(3).tolist()
+        # TASKS.csv #5061 — full precision: rounded to 3 decimals, 0.5004 came back as 0.5 and the app's "over 0.5" marked it missed
+        return np.asarray(pts.values("UNIT/Target/probability"), float).ravel().tolist()
     except Exception:  # noqa: BLE001
         return None
 
