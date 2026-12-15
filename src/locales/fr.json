@@ -5157,7 +5157,7 @@
   "Starting the add-on": "Démarrage de l'extension",
   "; following the trend \"{name}\"": "; selon la tendance « {name} »",
   "contact surface {tri} triangles (darker = less certain)": "surface de contact {tri} triangles (plus foncé = moins certain)",
-  "no block is both below the ground and within {range} m of a sample.": "aucun bloc n'est à la fois sous le sol et à moins de {range} m d'un échantillon.",
+  "no block is below ground and within {range} m of a sample.": "aucun bloc n'est sous le sol et à moins de {range} m d'un échantillon.",
   "Predictive modelling (geoML)": "Modélisation prédictive (geoML)",
   "Models with": "Des modèles avec",
   "uncertainty": "incertitude",
@@ -15802,7 +15802,7 @@
   "{assays} intervals loaded": "{assays} intervalles chargés",
   "Starting the add-on ({s} s; slower the first time)": "Démarrage de l'extension ({s} s ; plus lent la première fois)",
   " — the trend \"{name}\" was NOT applied: add-on {v} predates trends": " — la tendance « {name} » n'a PAS été appliquée : l'extension {v} est antérieure aux tendances",
-  "{c} contacts need {n} inducing points, more than add-on {v} holds: update it, merge thin codes or choose fewer holes.": "{c} contacts demandent {n} points inducteurs, plus que l'extension {v} n'en garde : mettez-la à jour, fusionnez les codes minces ou choisissez moins de sondages.",
+  "{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.": "{c} contacts demandent {n} points inducteurs ; l'extension {v} en garde moins : mettez-la à jour, fusionnez les codes minces ou choisissez moins de sondages.",
   "Training skipped: same as the last run.": "Entraînement sauté : identique à l'exécution précédente.",
   "Trained again: the add-on had been freed.": "Réentraîné : l'extension avait été libérée.",
   "{n} surveys": "{n} levés",
@@ -16710,5 +16710,6 @@
   "{code} (tie)": "{code} (égalité)",
   "No interval matches a collar: check the hole ids.": "Aucun intervalle ne correspond à un collet : vérifiez les identifiants des sondages.",
   "{n} intercept off its trace: untested.": "{n} intersection hors de sa trace : non testée.",
-  "{n} intercepts off their traces: untested.": "{n} intersections hors de leurs traces : non testées."
+  "{n} intercepts off their traces: untested.": "{n} intersections hors de leurs traces : non testées.",
+  "Cut-offs not positive: {list}.": "Teneurs de coupure non positives : {list}."
 }

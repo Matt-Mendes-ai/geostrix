@@ -2,7 +2,7 @@ import { tickedHoles } from "../lib/holeFilter.js"; // TASKS.csv #1315
 import { unitIntercepts, interceptCheckPoints, scoreIntercepts } from "../lib/geomlIntercepts.js"; // TASKS.csv #1318
 import GeomlMissedIntercepts, { GeomlRunAdvice, mixText } from "./GeomlMissedIntercepts.jsx"; // TASKS.csv #1318; advice: #4019
 import { unitMix, runAdvice } from "../lib/geomlIntercepts.js"; // TASKS.csv #4019 — why intercepts are missed, and what to change
-import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, parseShellCutoffs, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
+import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesExtraSeconds, gradeExtraSeconds, gradeShells, gradeCutoffSuggestion, readShellCutoffs, BODY_LEVEL } from "../lib/geomlBodies.js"; // TASKS.csv #4017 — closed bodies from the probability blocks
 import GeomlBlockSize from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
 import { resolveBlockM, blockSizePlan } from "../lib/geomlBlockSize.js";
 import { useGeomlBlockSize } from "../lib/useGeomlBlockSize.js";
@@ -195,7 +195,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       const oldAddon = !addonHas(health, "trend"); // #692 — asked, not guessed from the version string
       // TASKS.csv #1158 — an add-on that cannot cap the inducing points would fill the memory and sit at 8 %: say so instead of starting
       if (kind === "domain" && (unitPlan?.inducingBuilt || 0) > INDUCING_LIMIT_NO_CAP && !addonHas(health, "max_inducing")) {
-        throw new Error(tr("{c} contacts need {n} inducing points, more than add-on {v} holds: update it, merge thin codes or choose fewer holes.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), v: health?.version || "?" }));
+        throw new Error(tr("{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), v: health?.version || "?" }));
       }
       if (trend) params = { ...params, trend: trendToGeoml(trend) };
       const res = await runJob(kind, params, (s) => { if (!getRun()?.cancelling) updateRun({ progress: s.progress, message: s.message, elapsed: s.elapsed }); toBar(s.progress); }, ctrl.signal);
@@ -307,6 +307,9 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       stats.negativeValues ? tr("{n} negative lab codes read as unassayed.", { n: stats.negativeValues.toLocaleString() }) : "",
     ].filter(Boolean).join(" "); // TASKS.csv #4137 — sentences through tr()
     if (!samples.length) { setNotices((q) => [...q, notice("geoML grade model: no {element} samples to model after QA/QC rows were left out.", { element })]); return; }
+    // TASKS.csv #5057 — a typed cut-off that is not a positive number stops here, before training; only a blank box takes the suggestion
+    const typedCuts = readShellCutoffs(cutoffText);
+    if (shellsOn && typedCuts.bad.length) { setNotices((q) => [...q, errorNotice(tr("Cut-offs not positive: {list}.", { list: typedCuts.bad.join(", ") }))]); return; }
     const unitTxt = el?.unit ? ` ${el.unit}` : "";
     const gq = planGrade({ samples, composite: QUALITY[quality].grade.composite, inducing: QUALITY[quality].grade.inducing, iterations: QUALITY[quality].grade.iterations }); // #1146
     const gradeLabel = `${element} grade (${QUALITY[quality].label.toLowerCase()})`;
@@ -322,7 +325,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       const keep = r.keep.map((k, i) => k && Number.isFinite(b.prediction[i])); // a spread only where there is a grade
       const cells = blockCells(b, keep, (i) => b.prediction[i]);
       const spread = b.p10 && b.p90 ? blockCells(b, keep, (i) => b.p90[i] - b.p10[i]) : [];
-      if (!cells.length) throw new Error(tr("no block is both below the ground and within {range} m of a sample.", { range }));
+      if (!cells.length) throw new Error(tr("no block is below ground and within {range} m of a sample.", { range }));
       const vals = cells.map((c) => c.value).sort((p, q) => p - q); // the top quarter of the blocks kept
       const min = vals[0], max = vals[vals.length - 1], p75 = percentileSorted(vals, 0.75); // #740
       // TASKS.csv #677 — a geoML grade model is a grade estimate by another engine: its parameters, unit and the
@@ -338,7 +341,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       // TASKS.csv #4017 (b) — closed shells at the cut-offs, from the predicted grade (and the P10 / P90 of its simulations), cut at the ground like the Grade shell
       const shellParts = [];
       if (shellsOn) {
-        const typed = parseShellCutoffs(cutoffText), cuts = typed.length ? typed : gradePlan?.cutSuggestion?.first ? [gradePlan.cutSuggestion.first] : [];
+        const cuts = typedCuts.blank ? (gradePlan?.cutSuggestion?.first ? [gradePlan.cutSuggestion.first] : []) : typedCuts.cutoffs; // #5057
         const made = gradeShells(b, { cutoffs: cuts, bands: bandsOn, dropped: r.outOfRange, groundAt: cutAtTopo ? gclip.ground : null, samples: gclip.points });
         const tag = (k) => (k === "p10" ? " (P10)" : k === "p90" ? " (P90)" : "");
         for (const s of made) {
@@ -525,7 +528,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
                   {shellsOn && (() => { const cs = gradePlan?.cutSuggestion, u = (assayElements || []).find((e) => e.symbol === element)?.unit || ""; return (
                     <>
                       <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-                        <span>{tr("Cut-offs ({unit})", { unit: u })}</span><input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} placeholder={cs?.first != null ? String(cs.first) : ""} style={{ ...smallSel, width: 110 }} /></label>
+                        <span>{tr("Cut-offs ({unit})", { unit: u })}</span><input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} placeholder={cs?.first != null ? String(cs.first) : ""} aria-invalid={readShellCutoffs(cutoffText).bad.length > 0 || undefined /* #5057 */} style={{ ...smallSel, width: 110, ...(readShellCutoffs(cutoffText).bad.length ? { borderColor: "var(--color-warn-text)" } : {}) }} /></label>
                       {cs?.first != null && <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("Median {m}, Q3 {q}, P90 {p}", { m: cs.median, q: cs.q3, p: cs.p90 })}</div>}
                       <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" checked={bandsOn} onChange={(e) => setBandsOn(e.target.checked)} />{tr("Also the P10 and P90 shells")}</label>
                     </>); })()}

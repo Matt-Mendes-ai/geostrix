@@ -5157,7 +5157,7 @@
   "Starting the add-on": "Iniciando o complemento",
   "; following the trend \"{name}\"": "; seguindo a tendência \"{name}\"",
   "contact surface {tri} triangles (darker = less certain)": "superfície de contato {tri} triângulos (mais escuro = menos certo)",
-  "no block is both below the ground and within {range} m of a sample.": "nenhum bloco está ao mesmo tempo abaixo do solo e a menos de {range} m de uma amostra.",
+  "no block is below ground and within {range} m of a sample.": "nenhum bloco está abaixo do solo e a menos de {range} m de uma amostra.",
   "Predictive modelling (geoML)": "Modelagem preditiva (geoML)",
   "Models with": "Modelos com",
   "uncertainty": "incerteza",
@@ -15802,7 +15802,7 @@
   "{assays} intervals loaded": "{assays} intervalos carregados",
   "Starting the add-on ({s} s; slower the first time)": "Iniciando o complemento ({s} s; mais lento na primeira vez)",
   " — the trend \"{name}\" was NOT applied: add-on {v} predates trends": " — a tendência \"{name}\" NÃO foi aplicada: o complemento {v} é anterior às tendências",
-  "{c} contacts need {n} inducing points, more than add-on {v} holds: update it, merge thin codes or choose fewer holes.": "{c} contatos exigem {n} pontos indutores, mais do que o complemento {v} mantém: atualize-o, mescle os códigos finos ou escolha menos furos.",
+  "{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.": "{c} contatos exigem {n} pontos indutores; o complemento {v} mantém menos: atualize-o, mescle os códigos finos ou escolha menos furos.",
   "Training skipped: same as the last run.": "Treinamento pulado: igual à execução anterior.",
   "Trained again: the add-on had been freed.": "Treinado de novo: o complemento tinha sido liberado.",
   "{n} surveys": "{n} levantamentos",
@@ -16710,5 +16710,6 @@
   "{code} (tie)": "{code} (empate)",
   "No interval matches a collar: check the hole ids.": "Nenhum intervalo corresponde a uma boca de furo: verifique os IDs dos furos.",
   "{n} intercept off its trace: untested.": "{n} interseção fora do seu traçado: não testada.",
-  "{n} intercepts off their traces: untested.": "{n} interseções fora dos seus traçados: não testadas."
+  "{n} intercepts off their traces: untested.": "{n} interseções fora dos seus traçados: não testadas.",
+  "Cut-offs not positive: {list}.": "Teores de corte não positivos: {list}."
 }

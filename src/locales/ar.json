@@ -5157,7 +5157,7 @@
   "Starting the add-on": "جارٍ تشغيل الإضافة",
   "; following the trend \"{name}\"": "؛ باتباع الاتجاه «{name}»",
   "contact surface {tri} triangles (darker = less certain)": "سطح التماس {tri} مثلث (الأغمق = أقل يقينًا)",
-  "no block is both below the ground and within {range} m of a sample.": "لا كتلة تحت الأرض وضمن {range} م من عينة في آن واحد.",
+  "no block is below ground and within {range} m of a sample.": "لا كتلة تحت الأرض وضمن {range} م من عينة.",
   "Predictive modelling (geoML)": "النمذجة التنبؤية (geoML)",
   "Models with": "نماذج مع",
   "uncertainty": "عدم اليقين",
@@ -15802,7 +15802,7 @@
   "{assays} intervals loaded": "{assays} فترة محمّلة",
   "Starting the add-on ({s} s; slower the first time)": "جارٍ تشغيل الإضافة ({s} ث؛ أبطأ في المرة الأولى)",
   " — the trend \"{name}\" was NOT applied: add-on {v} predates trends": " — لم يُطبق الاتجاه «{name}»: الإضافة {v} أقدم من الاتجاهات",
-  "{c} contacts need {n} inducing points, more than add-on {v} holds: update it, merge thin codes or choose fewer holes.": "يتطلب {c} تماسًا {n} نقطة استقراء، أكثر مما تحتفظ به الإضافة {v}: حدّثها أو ادمج الرموز الرقيقة أو اختر ثقوبًا أقل.",
+  "{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.": "يتطلب {c} تماسًا {n} نقطة استقراء؛ وتحتفظ الإضافة {v} بأقل: حدّثها أو ادمج الرموز الرقيقة أو اختر ثقوبًا أقل.",
   "Training skipped: same as the last run.": "تُخطّي التدريب: مطابق للتشغيل السابق.",
   "Trained again: the add-on had been freed.": "أُعيد التدريب: كانت الإضافة قد حُرّرت.",
   "{n} surveys": "{n} مسوح",
@@ -16710,5 +16710,6 @@
   "{code} (tie)": "{code} (تعادل)",
   "No interval matches a collar: check the hole ids.": "لا يطابق أي فاصل فوهةً: تحقّق من معرّفات الثقوب.",
   "{n} intercept off its trace: untested.": "{n} تقاطع خارج مساره: لم يُختبر.",
-  "{n} intercepts off their traces: untested.": "{n} تقاطعات خارج مساراتها: لم تُختبر."
+  "{n} intercepts off their traces: untested.": "{n} تقاطعات خارج مساراتها: لم تُختبر.",
+  "Cut-offs not positive: {list}.": "حدود قطع غير موجبة: {list}."
 }

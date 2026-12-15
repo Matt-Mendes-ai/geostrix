@@ -181,6 +181,13 @@ export function gradeCutoffSuggestion(values) {
 
 // "0.5, 1; 2" -> [0.5, 1, 2] (positive numbers only, once each, ascending)
 export const parseShellCutoffs = (text) => [...new Set(String(text || "").split(/[\s,;]+/).map((t) => (t === "" ? NaN : Number(t))).filter((v) => Number.isFinite(v) && v > 0))].sort((a, b) => a - b);
+// TASKS.csv #5057 — the same reading, saying which tokens are not positive numbers: a box of "oops", 0 or -1 read as empty and drew a shell at the
+// suggested cut-off instead, and "1, abc" kept only 1. blank: nothing typed (the suggestion's turn); bad: the tokens to name before a run
+export function readShellCutoffs(text) {
+  const tokens = String(text ?? "").split(/[\s,;]+/).filter(Boolean);
+  const bad = tokens.filter((t) => { const v = Number(t); return !(Number.isFinite(v) && v > 0); });
+  return { cutoffs: parseShellCutoffs(tokens.join(" ")), bad, blank: !tokens.length };
+}
 
 // b: the run's blocks ({ cell, x, y, z, prediction, p10?, p90? }); cutoffs: [number]; bands: also the P10 and P90 shells (when the blocks carry them); dropped / groundAt: as enclosedBodies;
 // samples: [{ x, y, z, value }] to check each shell against (the samples at or above its cut-off that fall inside it)

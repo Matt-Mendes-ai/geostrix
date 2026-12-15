@@ -5157,7 +5157,7 @@
   "Starting the add-on": "Iniciando el complemento",
   "; following the trend \"{name}\"": "; siguiendo la tendencia \"{name}\"",
   "contact surface {tri} triangles (darker = less certain)": "superficie de contacto {tri} triángulos (más oscuro = menos seguro)",
-  "no block is both below the ground and within {range} m of a sample.": "ningún bloque está a la vez bajo el suelo y a menos de {range} m de una muestra.",
+  "no block is below ground and within {range} m of a sample.": "ningún bloque está bajo el suelo y a menos de {range} m de una muestra.",
   "Predictive modelling (geoML)": "Modelado predictivo (geoML)",
   "Models with": "Modelos con",
   "uncertainty": "incertidumbre",
@@ -15802,7 +15802,7 @@
   "{assays} intervals loaded": "{assays} intervalos cargados",
   "Starting the add-on ({s} s; slower the first time)": "Iniciando el complemento ({s} s; más lento la primera vez)",
   " — the trend \"{name}\" was NOT applied: add-on {v} predates trends": " — la tendencia \"{name}\" NO se aplicó: el complemento {v} es anterior a las tendencias",
-  "{c} contacts need {n} inducing points, more than add-on {v} holds: update it, merge thin codes or choose fewer holes.": "{c} contactos requieren {n} puntos inductores, más de lo que mantiene el complemento {v}: actualícelo, fusione los códigos delgados o elija menos sondajes.",
+  "{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.": "{c} contactos requieren {n} puntos inductores; el complemento {v} mantiene menos: actualícelo, fusione los códigos delgados o elija menos sondajes.",
   "Training skipped: same as the last run.": "Entrenamiento omitido: igual que la corrida anterior.",
   "Trained again: the add-on had been freed.": "Entrenado de nuevo: el complemento se había liberado.",
   "{n} surveys": "{n} levantamientos",
@@ -16710,5 +16710,6 @@
   "{code} (tie)": "{code} (empate)",
   "No interval matches a collar: check the hole ids.": "Ningún intervalo coincide con un collar: revise los ID de sondaje.",
   "{n} intercept off its trace: untested.": "{n} intersección fuera de su traza: sin evaluar.",
-  "{n} intercepts off their traces: untested.": "{n} intersecciones fuera de sus trazas: sin evaluar."
+  "{n} intercepts off their traces: untested.": "{n} intersecciones fuera de sus trazas: sin evaluar.",
+  "Cut-offs not positive: {list}.": "Leyes de corte no positivas: {list}."
 }
