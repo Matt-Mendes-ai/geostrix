@@ -24,4 +24,5 @@ test("the form asks for what is blank", () => {
   assert.match(p, /const ang = typedAngles\(draft\.azimuth, draft\.dip\)/);
   assert.match(p, /const canAdd = \[draft\.x, draft\.y, draft\.z, ang\.azimuth, ang\.dip\]\.every\(\(v\) => Number\.isFinite\(typed\(v\)\)\)/);
   assert.match(p, /azRef !== "grid" && !ang\.azBlank \? \{ azimuthEntered/);
+  assert.match(p, /title: canAdd \? undefined : tr\("\+ Add hole needs E, N, Elev, Az, Dip and a length above 0\."\)/, "the disabled button names the angles too");
 });
