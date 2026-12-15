@@ -297,7 +297,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     setLast((l) => (l?.name === lineName ? null : l));
     setMsg({ ok: true, text: tr("Pole: {end}.", { name: lineName, end: side === "high" ? tr("higher-coordinate end") : tr("lower-coordinate end") }) });
   };
-  const keepLine = (extra = {}) => saveDcipLine({ name: lineName, readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, ...(parsed.err ? { err: parsed.err } : {}), line: { ...line }, opts: { ...opts }, savedAt: new Date().toISOString(), ...extra });
+  const keepLine = (extra = {}) => saveDcipLine({ name: lineName, readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind, ...(parsed.err ? { err: parsed.err } : {}), line: { ...line }, opts: { ...opts }, savedAt: new Date().toISOString(), ...(file?.plot ? { poleSide: file.plot.poleSide } : {}), ...extra });
   const loadSaved = (id) => {
     const e = dcipLines.find((l) => l.id === id);
     if (!e) return;

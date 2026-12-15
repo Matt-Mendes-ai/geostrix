@@ -8,3 +8,15 @@ export function attachTo(lines, id, same, section) {
   if (!lines.some((l) => l.id === id && same(l))) return null;
   return lines.map((l) => (l.id === id && same(l) ? { ...l, section } : l));
 }
+
+// #4973 — saving over a line. A save with apparent resistivities is a whole dataset: when the data differ, the old errors, pole side
+// and inverted section (with its predicted values) belong to readings that are gone. Partial updates (placement, pole flip) keep them.
+export function mergeSavedLine(old, entry) {
+  const differs = (k) => JSON.stringify(old[k] ?? null) !== JSON.stringify(entry[k] ?? null);
+  let base = old;
+  if (Array.isArray(entry.rho) && ["readings", "rho", "ip", "err"].some(differs)) {
+    base = { ...old };
+    for (const k of ["err", "poleSide", "ipKind", "section"]) delete base[k];
+  }
+  return { ...base, ...entry, id: old.id };
+}
