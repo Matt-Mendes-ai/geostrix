@@ -119,7 +119,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
 
   const exportCsv = () => {
     const keyOf = keyOfNow(); // #1796; drill: #2196
-    const rows = (drill ? drillThresholdRows : thresholdRows)(popData, { symbol, unit, units, pops, keyOf, method, methodLabel: THRESHOLD_METHODS.find((x) => x.id === method)?.label || "none chosen" }); // #1083 — rows in lib, tested; #2507: none chosen
+    const rows = (drill ? drillThresholdRows : thresholdRows)(popData, { symbol, unit, units, pops, keyOf, method, floor: floor?.floor ?? null, methodLabel: THRESHOLD_METHODS.find((x) => x.id === method)?.label || "none chosen" }); // #1083 — rows in lib, tested; #2507: none chosen
     saveFile({ suggestedName: `${symbol}_${drill ? "drill_" : ""}thresholds.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows) });
   };
 
