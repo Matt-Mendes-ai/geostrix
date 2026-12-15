@@ -372,8 +372,10 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   const ctx = canvas.getContext("2d");
   const imgData = ctx.createImageData(outW, outH);
 
+  // TASKS.csv #4984 — the file's NoData value codes MISSING INPUT: bandFn got it (isNoData0) for the source values, and a band it derived is
+  // missing only where it is not a number (a perfect spectral match, angle 0, in a file whose NoData is 0 was blanked)
   let noData = null;
-  try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData = nd; } catch (_) { /* not all files have it */ }
+  if (!bandFn) try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData = nd; } catch (_) { /* not all files have it */ }
 
   let singleBandStretch = null; // #708
   if (bandCount >= 3) {
