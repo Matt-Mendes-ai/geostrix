@@ -146,6 +146,18 @@ export function assayRamp(values) {
   const items = [0, 1, 2, 3, 4].map((k) => [k === 0 ? `≤ ${fmt3(at(k))}` : k === 4 ? `≥ ${fmt3(at(k))}` : fmt3(at(k)), color(at(k))]);
   return { lo, hi, log, color, items };
 }
+// TASKS.csv #5039 — the rows at a depth: an interval holds its top and not its base, so a depth on a contact is in the lower one alone,
+// whatever the rows' order; a base counts only where no row of the same kind (keyOf) goes on from there (the last interval, a gap)
+export function atDepth(rows, md, keyOf, spanOf = (r) => r) {
+  const E = 1e-6, hit = [], goesOn = new Set();
+  for (const r of rows || []) {
+    const { from, to } = spanOf(r);
+    if (!(md >= from - E && md <= to + E)) continue;
+    hit.push(r);
+    if (md < to - E) goesOn.add(keyOf(r));
+  }
+  return hit.filter((r) => md < spanOf(r).to - E || !goesOn.has(keyOf(r)));
+}
 export function planAssayLayers(points, holes, groups, projectValues) {
   const bySym = new Map();
   for (const p of points || []) if (p.assay) { if (!bySym.has(p.assay.sym)) bySym.set(p.assay.sym, []); bySym.get(p.assay.sym).push(p); }
@@ -161,7 +173,13 @@ export function planAssayLayers(points, holes, groups, projectValues) {
       const { from, to, value } = p.assay, color = colorOf(p), label = `${sym}: ${gradeText(value)}${unit ? ` ${unit}` : ""}`; // gradeText: #2515
       const parts = (h.runs || []).map(([a, b]) => [Math.max(from, a), Math.min(to, b)]).filter(([a, b]) => b - a > 1e-6);
       if (parts.length) intervals.push({ hole_id: p.hole_id, layer, color, label, from, to, lines: tracePolylines(h.trace, parts) });
-      for (const pc of h.pierce || []) if (pc.md >= from && pc.md <= to && !(pc.logs || []).some((l) => l.layer === layer)) (pc.logs = pc.logs || []).push({ label, color, layer });
+    }
+    // the pierce points: the sample at that depth (#5039; overlapping samples: the shallowest top, then the highest)
+    for (const [hole_id, list] of groupByHole([...pts].sort((a, b) => a.assay.from - b.assay.from || b.assay.value - a.assay.value))) {
+      for (const pc of holeOf.get(hole_id)?.pierce || []) {
+        const [p] = atDepth(list, pc.md, () => sym, (r) => r.assay);
+        if (p && !(pc.logs || []).some((l) => l.layer === layer)) (pc.logs = pc.logs || []).push({ label: `${sym}: ${gradeText(p.assay.value)}${unit ? ` ${unit}` : ""}`, color: colorOf(p), layer });
+      }
     }
   }
   return { intervals, legends };

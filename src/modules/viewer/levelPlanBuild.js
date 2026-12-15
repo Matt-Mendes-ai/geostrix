@@ -8,7 +8,7 @@
 // - it loads with the window (LevelPlanWindow's chunk), not at startup (#3159).
 // ctx: what the build reads from the 3D view, as ViewerModule's planCtx() gives it (data and its resolvers: colours, labels, filters).
 // What the RL does not change (each hole's trace, the layers' primitives) is kept in ctx.cache (#2982) until the view's inputs change.
-import { slabRuns, piercePoints, tracePolylines, pointAtMd, voxelPlanRects, meshPlanCut, planAssayLayers, groupByHole } from "../../lib/levelPlan.js";
+import { slabRuns, piercePoints, tracePolylines, pointAtMd, voxelPlanRects, meshPlanCut, planAssayLayers, groupByHole, atDepth } from "../../lib/levelPlan.js";
 import { t as tr } from "../../lib/i18n.js";
 
 export const PLAN_HOLE_STEP = 400, PLAN_ROW_STEP = 15000;
@@ -92,8 +92,8 @@ export function* planBuild(ctx, rl, half, { holesOnly = false } = {}) {
   for (const h of holes) {
     if (++k % PLAN_HOLE_STEP === 0) yield 0.8 + (0.1 * k) / holes.length;
     for (const p of h.pierce) {
-      p.logs = (ivBy.get(h.hole_id) || []).filter((iv) => p.md >= iv.from && p.md <= iv.to).map((iv) => ({ label: iv.label, color: iv.color, layer: iv.layer }));
-      p.assays = (ptBy.get(h.hole_id) || []).filter((pt) => p.md >= pt.assay.from && p.md <= pt.assay.to).map((pt) => pt.label);
+      p.logs = atDepth(ivBy.get(h.hole_id), p.md, (iv) => iv.layer).map((iv) => ({ label: iv.label, color: iv.color, layer: iv.layer })); // #5039
+      p.assays = atDepth(ptBy.get(h.hole_id), p.md, (pt) => pt.assay.sym, (pt) => pt.assay).map((pt) => pt.label);
       for (const r of nearestReadings(rdBy.get(h.hole_id), h.runs, p.md)) { // #1706
         if (p.logs.some((l) => l.layer === r.layer)) continue; // a logged interval there wins (a mineralization interval)
         p.logs.push({ label: `${r.label} (${f1(r.md)} m)`, color: r.color, layer: r.layer });
