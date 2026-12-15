@@ -53,7 +53,7 @@ test("the key names a code from the project's dictionary, cut to the key's row",
 test("wiring: the section window's choice, the bars, the brackets; the payload in ViewerModule", () => {
   const w = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   assert.match(w, /localStorage\.getItem\("geostrix\.sectionGradeLabels"\) === "intercepts"/);
-  assert.match(w, /const intercepts = gradeLabels\?\.mode === "intercepts" \? sectionIntercepts\(points, \{ cutoffs: gradeLabels\.cutoffs \|\| \{\} \}\) : \[\];/);
+  assert.match(w, /const intercepts = gradeLabels\?\.mode === "intercepts" \? sectionIntercepts\(\[\.\.\.points, \.\.\.assayBelow\], \{ cutoffs: gradeLabels\.cutoffs \|\| \{\} \}\) : \[\];/);
   assert.match(w, /gradeBarFrac\(a\.value, barAxis\[a\.sym\]\) \* BAR_MAX/);
   assert.match(w, /floatLabels\.push\(\{ key: `bi_\$\{i\}`, text: c\.text/);
   assert.match(w, /tr\("Grade bars on a log scale: \{list\}"/);
