@@ -82,6 +82,22 @@ export function applyCustomFields(row, r, customFields) {
   return row;
 }
 
+// TASKS.csv #5218 — a collar's picked fields go in its attrs, where every reader looks (SQL collars table, hole filter, Layout collar table,
+// edit table, colour by, exports); on the collar itself they were seen by colour by and exports only. Typed as declared: a number field
+// with a blank or non-number cell is no field (NaN read as text 'NaN' in SQL); a category is trimmed; text is kept as read.
+export function applyCollarCustomFields(row, r, customFields) {
+  if (!customFields || !customFields.length) return row;
+  const attrs = { ...(row.attrs || {}) };
+  for (const { column, name, type } of customFields) {
+    if (!column || !name) continue;
+    const raw = r[column];
+    if (raw == null || isNullText(raw) || String(raw).trim() === "") continue;
+    if (type === "number") { const n = Number(String(raw).trim()); if (Number.isFinite(n)) attrs[name] = n; }
+    else attrs[name] = type === "category" ? String(raw).trim() : raw;
+  }
+  return Object.keys(attrs).length ? { ...row, attrs } : row;
+}
+
 export function normNumericInterval(r, mapping, customFields) {
   // TASKS.csv #605 — point readings (mag sus by depth): from = to = depth
   const pointDepth = !mapping.from && mapping.depth ? num(r[mapping.depth]) : null;
