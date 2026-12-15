@@ -4,7 +4,7 @@
 // reads on a 200,000-row log), memoized on the store's references: the card asks again on every render and gets the same object back until the
 // project changes. The per-hole runs are built here and handed to autoUnits (stackOrder / suggestCover / suggestBody), which would each read the
 // log again otherwise.
-import { stackOrder, suggestCover, suggestBody, AGREE_MIN, INSIDE_MAX } from "../auto/autoUnits.js";
+import { stackOrder, suggestCover, suggestBody, holeRuns, AGREE_MIN, INSIDE_MAX } from "../auto/autoUnits.js"; // holeRuns: #5110
 import { siteSpacing, depthSites } from "../auto/autoCommon.js";
 import { QUICK_RESOLUTION } from "../auto/autoSurface.js";
 import { axisResolution, blockCellsM } from "../modelResolution.js";
@@ -92,15 +92,15 @@ function readFacts(s) {
       }
     }
   }
-  // runs, top down, one unit per run (autoUnits' runsByHole, from the rows just read)
+  // runs, top down, one unit per run. TASKS.csv #5110 — autoUnits' own builder (holeRuns, as runsByHole; this had a copy that joined one unit's rows across
+  // unlogged gaps), from the rows just read. A gap now splits a unit's run, so the counts below take a contact or a return only where the unit changes
   const runs = new Map();
   let contactHoles = 0;
+  const changes = (list, k) => k > 0 && list[k - 1].unit !== list[k].unit;
   for (const [h, list] of byHole) {
-    list.sort((a, b) => a.from - b.from);
-    const out = [];
-    for (const q of list) { const last = out[out.length - 1]; if (last && last.unit === q.unit) last.to = Math.max(last.to, q.to); else out.push({ ...q }); }
+    const out = holeRuns(list);
     runs.set(h, out);
-    if (out.length >= 2) contactHoles++;
+    if (out.some((q, k) => changes(out, k))) contactHoles++;
   }
   const order = stackOrder(rows, runs);
   const unitInfo = new Map(order.units.map((u) => [u.unit, u]));
@@ -118,7 +118,7 @@ function readFacts(s) {
   // holes where the top of a steady unit is a contact (a run of it under another run)
   const steadySet = new Set(steady);
   let steadyContactHoles = 0;
-  for (const list of runs.values()) if (list.some((q, k) => k > 0 && steadySet.has(q.unit))) steadyContactHoles++;
+  for (const list of runs.values()) if (list.some((q, k) => changes(list, k) && steadySet.has(q.unit))) steadyContactHoles++;
   const coverRole = (u) => roleOf(u) === "overburden";
   // TASKS.csv #4036 (walk-through, WA lode gold): a code the stack leaves out by its role (core loss, casing, cover) lies inside other rocks by its nature and is no body to model
   const bodyOrder = { ...order, bodies: order.bodies.filter((u) => !leftOutWhy(roleOf(u)) || ["dyke", "vein", "breccia", "intrusion", "cross-cutting"].includes(roleOf(u))) };
@@ -137,7 +137,7 @@ function readFacts(s) {
   if (takeSet.size >= 2) {
     for (const list of runs.values()) {
       const seen = new Map();
-      for (const q of list) if (q.to > q.from && takeSet.has(q.unit)) seen.set(q.unit, (seen.get(q.unit) || 0) + 1); // the run's own count skips an interval with no length
+      list.forEach((q, k) => { if (q.to > q.from && takeSet.has(q.unit) && (k === 0 || changes(list, k))) seen.set(q.unit, (seen.get(q.unit) || 0) + 1); }); // the run's own count skips an interval with no length; returns after another unit only (#5110: stackRepeats)
       if (seen.size < 2) continue;
       retHoles++;
       let rep = false;

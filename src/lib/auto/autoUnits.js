@@ -24,14 +24,16 @@ export function runsByHole(rows) {
     by.get(r.hole_id).push({ unit: String(r.value), from, to: Number.isFinite(to) ? to : from });
   }
   const out = new Map();
-  for (const [h, list] of by) {
-    list.sort((a, b) => a.from - b.from);
-    const runs = [];
-    // TASKS.csv #5085 (audit 37) — rows of one unit merge only where they touch: A at 0-1 and 99-100 m was one 0-100 m run across 98 m unlogged
-    for (const r of list) { const last = runs[runs.length - 1]; if (last && last.unit === r.unit && touches(last, r)) last.to = Math.max(last.to, r.to); else runs.push({ ...r }); }
-    out.set(h, runs);
-  }
+  for (const [h, list] of by) out.set(h, holeRuns(list));
   return out;
+}
+// one hole's rows ({ unit, from, to }) -> its runs top down (sorts the list in place). TASKS.csv #5085 (audit 37) — rows of one unit merge only where
+// they touch: A at 0-1 and 99-100 m was one 0-100 m run across 98 m unlogged. TASKS.csv #5110 — the one builder: guideFacts calls it too
+export function holeRuns(list) {
+  list.sort((a, b) => a.from - b.from);
+  const runs = [];
+  for (const r of list) { const last = runs[runs.length - 1]; if (last && last.unit === r.unit && touches(last, r)) last.to = Math.max(last.to, r.to); else runs.push({ ...r }); }
+  return runs;
 }
 
 // -> { units: [{ unit, holes, inside }] (most holes first), order: [unit] (layered, top first), bodies: [unit], agree: Map unit -> share,
