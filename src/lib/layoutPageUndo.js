@@ -44,3 +44,27 @@ export function pageAfterUndo(curPages, targetPages, activeId, stepPageId) {
   if (has(activeId)) return activeId;
   return target[0].id;
 }
+
+// TASKS.csv #5184 (Codex audit 42, GS-519) — the page and the label of an undo step live in WeakMaps keyed by the step's snapshot object, and the history caps (undoMapLayerCap, undoTableCap)
+// replace a step by a copy when they drop a big layer or table from it: the copy had neither, so Undo stayed on the page it was on and the tooltip lost the step's name. Each map's entry for a
+// replaced step is given to its copy (the steps are matched by place: both caps return the same number of steps). -> how many steps were replaced
+export function carryStepMeta(before, after, maps) {
+  if (!Array.isArray(before) || !Array.isArray(after) || before === after || before.length !== after.length) return 0;
+  let n = 0;
+  for (let i = 0; i < before.length; i++) {
+    const a = before[i], b = after[i];
+    if (!a || !b || a === b || typeof a !== "object" || typeof b !== "object") continue;
+    n++;
+    for (const m of maps || []) if (m.has(a) && !m.has(b)) m.set(b, m.get(a));
+  }
+  return n;
+}
+
+// TASKS.csv #5185 (Codex audit 42, GS-520) — the undo watcher's baseline after a deferred credit (store creditLater): the credit is written into the history and is no step, but the old
+// code then took the whole current snapshot as the baseline, so an edit of another field in the same React commit was never compared (an assay edit batched with the credit could not be undone).
+// The pages are the credit's: the baseline takes them from the current snapshot and every other field stays as it was. -> { creditOnly: nothing else changed (no step), baseline }
+export function creditBaseline(prev, current) {
+  if (!prev || !current) return { creditOnly: true, baseline: current };
+  if (Object.keys(current).every((k) => k === "layoutPages" || current[k] === prev[k])) return { creditOnly: true, baseline: current };
+  return { creditOnly: false, baseline: { ...prev, layoutPages: current.layoutPages } };
+}

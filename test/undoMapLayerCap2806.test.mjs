@@ -51,7 +51,7 @@ test("#2806 kept whatever the count: layers in the project (shared features: a r
 
 test("#2806 wired where a step is pushed", () => {
   const store = fs.readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.match(store, /const capped = capRemovedMapLayers\(undoPast\.current, \[undoPrevSnapshot\.current\?\.mapLayers\]\);\s+if \(capped\.dropped\) \{ undoPast\.current = capped\.steps; sayUndoCap\(capped\.names\); \}/);
+  assert.match(store, /const capped = capRemovedMapLayers\(undoPast\.current, \[undoPrevSnapshot\.current\?\.mapLayers\]\);\s+if \(capped\.dropped\) \{ carryStepMeta\(undoPast\.current, capped\.steps, \[undoPageOf\.current, undoStepLabels\.current\]\); \/\* #5184 \*\/ undoPast\.current = capped\.steps; sayUndoCap\(capped\.names\); \}/);
   assert.equal(store.match(/sayUndoCap\(capped\.names\)/g).length, 2, "said at both places");
   assert.match(store, /const sayUndoCap = \(names\) => \{ const message = cappedNotice\(names\); if \(message\) try \{ window\.dispatchEvent\(new CustomEvent\(EXPORT_RESULT_EVENT/);
   // and where Undo commits an edit still in flight (the redo steps kept whole)

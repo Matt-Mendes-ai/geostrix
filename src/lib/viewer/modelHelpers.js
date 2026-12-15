@@ -1,3 +1,4 @@
+import { interceptKey } from "../interceptKey.js"; // TASKS.csv #5177
 import { buildMeshQuery, closestPointOnMesh } from "../meshQuery.js"; // TASKS.csv #518
 // TASKS.csv #445 step 2 — plain helpers the modelling runs (modules/viewer/useModelling.js) and ViewerModule.jsx
 // both use, moved unchanged from the top of ViewerModule.jsx (comments included).
@@ -94,7 +95,7 @@ export function findOnTrace(pts, md) {
 // from/value rather than an array index, since layers.litho/layers.alt can be re-filtered/re-ordered by
 // import/removal without changing which physical intercept a row represents.
 export function interceptId(layerKey, row) {
-  return `${layerKey}:${row.hole_id}:${row.from}:${row.value}`;
+  return interceptKey(layerKey, row.hole_id, row.from, row.value); // TASKS.csv #5177 — the hole part escaped, so a hole with a colon reads back whole
 }
 
 // TASKS.csv #88 — nugget value sent for a point marked "soft" in the Boundary intercepts table. GemPy's
