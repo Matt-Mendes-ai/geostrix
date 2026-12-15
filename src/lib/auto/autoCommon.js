@@ -35,8 +35,10 @@ export const twoFigures = (v) => (fin(v) && v > 0 ? +v.toPrecision(2) : null);
 export const metres = (v) => fmtNum(v, { maximumFractionDigits: v < 10 ? 2 : v < 100 ? 1 : 0 });
 
 // the drill sites and their median spacing (a fan from one pad counts once). TASKS.csv #4293 — by the one pad rule (lib/siteYardstick.js; this took collars within 2 m as a site, so a 2 m fan at each pad read 2 m); spacing stays null under 3 sites
+// TASKS.csv #5082 (audit 37) — a null or blank coordinate is missing, not 0 (Number(null) is 0: a site at 0, 0 that stretched the spacing)
+const coord = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
 export function siteSpacing(collars) {
-  const pts = (collars || []).filter((c) => fin(Number(c?.x)) && fin(Number(c?.y))).map((c) => ({ x: Number(c.x), y: Number(c.y) }));
+  const pts = (collars || []).filter((c) => fin(coord(c?.x)) && fin(coord(c?.y))).map((c) => ({ x: Number(c.x), y: Number(c.y) }));
   const r = siteYardstick(pts);
   return { sites: r?.sites ?? new Set(pts.map((p) => `${Math.round(p.x / 2)},${Math.round(p.y / 2)}`)).size, spacing: r && r.sites >= 3 ? r.spacingM : null };
 }
@@ -58,9 +60,10 @@ export function depthSites(holes, survey) {
   }
   return (holes || []).map((h) => {
     const n = near.get(h.hole_id) || (fin(Number(h.azimuth)) && fin(Number(h.dip)) ? { az: Number(h.azimuth), dip: Number(h.dip) } : null), half = want.get(h.hole_id);
-    if (!n || half === undefined) return { hole_id: h.hole_id, x: h.x, y: h.y };
+    const x = coord(h.x), y = coord(h.y); // #5082 — null + reach was a position
+    if (!n || half === undefined || !fin(x) || !fin(y)) return { hole_id: h.hole_id, x: h.x, y: h.y };
     const reach = half * Math.cos((n.dip * Math.PI) / 180), a = (n.az * Math.PI) / 180;
-    return { hole_id: h.hole_id, x: h.x + reach * Math.sin(a), y: h.y + reach * Math.cos(a) };
+    return { hole_id: h.hole_id, x: x + reach * Math.sin(a), y: y + reach * Math.cos(a) };
   });
 }
 
