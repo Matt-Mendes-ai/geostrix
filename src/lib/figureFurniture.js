@@ -69,7 +69,7 @@ export function stereonetFurniture(o) {
   const missing = o.filtered - o.plotted;
   caption.push(`n = ${o.plotted.toLocaleString("en-US")} of ${o.filtered.toLocaleString("en-US")} picks plotted (${o.total.toLocaleString("en-US")} in all)${missing > 0 ? `; ${missing} without a dip direction (alpha only) not plotted` : ""} · source: ${o.source === "downhole" ? "downhole picks" : o.source === "surface" ? "outcrop measurements" : "downhole and outcrop"} · type: ${!o.typeFilter || o.typeFilter === "all" ? "all" : o.typeFilter} · domain: ${o.domainName || "whole property"}`);
   const tz = s?.terzaghi;
-  caption.push(tz?.applied ? `Terzaghi-weighted: ${tz.weighted} of ${s.n} picks weighted by 1/sin(alpha)${tz.unweighted ? `, ${tz.unweighted} at weight 1` : ""}${tz.cappedCount ? `, ${tz.cappedCount} at the ×${tz.maxWeight} cap` : ""}; effective n = ${f1(s.nEff)}` : "Not Terzaghi-weighted");
+  caption.push(tz?.applied && tz.weighted > 0 ? `Terzaghi-weighted: ${tz.weighted} of ${s.n} picks weighted by 1/sin(alpha)${tz.unweighted ? `, ${tz.unweighted} at weight 1` : ""}${tz.cappedCount ? `, ${tz.cappedCount} at the ×${tz.maxWeight} cap` : ""}; effective n = ${f1(s.nEff)}` : "Not Terzaghi-weighted");
   if (s && (o.view === "rose" || o.showMean)) {
     let st = `Mean plane ${f1(s.meanDip)}° / ${f1(s.meanDipDir)}° (dip / dip direction), pole ${f1(s.meanPlunge)}° → ${f1(s.meanTrend)}°`;
     st += s.noPreferred ? "; no preferred orientation (k < 3, or random by Bingham's test): no confidence cone" : `; k = ${s.k === Infinity ? "∞" : f1(s.k)}, α95 = ${f1(s.alpha95)}°`;

@@ -63,6 +63,10 @@ export function trendLabel({ typeLabel, area, n, k, outcropOnly }) {
   return [typeLabel, area, (n === 1 ? (outcropOnly ? "1 outcrop reading" : "1 reading") : outcropOnly ? `${n} outcrop readings` : `${n} readings`), Number.isFinite(k) ? `k ${k.toFixed(1)}` : null].filter(Boolean).join(", ");
 }
 // the trend's name: 'Stereonet mean (Terzaghi-weighted) (81° → 16°)' as before, with what it is the mean of when the net says: 'Mean of Vein, 65 outcrop readings (81° → 16°)' (TrendsPanel's automatic-name test already reads 'Mean of ...')
+// TASKS.csv #5010 (audit 33) — the mean IS Terzaghi-weighted only when a reading shown was weighted: the option can be on (applied) with every
+// reading an outcrop one, and the trend was saved as weighted from the checkbox
+export const trendWeighted = (stats) => !!stats?.terzaghi?.applied && stats.terzaghi.weighted > 0;
+
 export function stereonetTrendName({ terzaghi, dip, azimuth, label }) {
   const at = `(${dip.toFixed(0)}° → ${azimuth.toFixed(0)}°)`;
   return `${label ? `Mean of ${label}` : "Stereonet mean"}${terzaghi ? " (Terzaghi-weighted)" : ""} ${at}`;
