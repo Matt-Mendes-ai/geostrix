@@ -69,7 +69,7 @@ test("the panel holds on mount, releases on unmount, and a run after a release s
   assert.match(p, /useEffect\(\(\) => \{ addonHold\(\); return \(\) => addonRelease\(\); \}, \[\]\);/);
   assert.match(p, /takeFreedNote\(\) \? ` \$\{tr\("Trained again: the add-on had been freed\."\)\}`/);
   const g = readFileSync(new URL("../src/lib/geomlAddon.js", import.meta.url), "utf8");
-  assert.match(g, /if \(s\.state === "done"\) \{ const r = await jobResult\(job\.id\); ranSinceRelease = true; return r; \}/);
+  assert.match(g, /if \(s\.state === "done"\) \{\s*const r = await jobResult\(job\.id\); ranSinceRelease = true;/); // #5066 then checks the signal before returning r
   assert.match(g, /if \(ranSinceRelease\) freedAfterRun = true;/);
   assert.equal(A.takeFreedNote(), false);
 });

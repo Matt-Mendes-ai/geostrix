@@ -194,6 +194,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     const t0 = Date.now();
     try {
       const health = await addonReady((s) => updateRun({ message: tr("Starting the add-on ({s} s; slower the first time)", { s }) }));
+      if (ctrl.signal.aborted) throw new Error("Cancelled."); // TASKS.csv #5066 — cancelled while the add-on started: no job
       // TASKS.csv #650 — the structural trend chosen for geoML (Model settings → Structural trends); add-on 0.1.0 ignores it
       const oldAddon = !addonHas(health, "trend"); // #692 — asked, not guessed from the version string
       // TASKS.csv #1158 — an add-on that cannot cap the inducing points would fill the memory and sit at 8 %: say so instead of starting
@@ -202,6 +203,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       }
       if (trend) params = { ...params, trend: trendToGeoml(trend) };
       const res = await runJob(kind, params, (s) => { if (!getRun()?.cancelling) updateRun({ progress: s.progress, message: s.message, elapsed: s.elapsed }); toBar(s.progress); }, ctrl.signal);
+      if (ctrl.signal.aborted) throw new Error("Cancelled."); // #5066 — never publish a run cancelled while its result arrived
       const note = `${await onResult(res, pj)}${trend ? (oldAddon ? tr(" — the trend \"{name}\" was NOT applied: add-on {v} predates trends", { name: trend.name, v: health?.version || "?" }) : tr("; following the trend \"{name}\"", { name: trend.name })) : ""}${res.reused_training ? ` ${tr("Training skipped: same as the last run.")}` : takeFreedNote() ? ` ${tr("Trained again: the add-on had been freed.")}` : ""} ${tr("Nothing is added yet: use the Result block.")}`; // TASKS.csv #4055 — the model kept from the last run
       const secs = Math.round((Date.now() - t0) / 1000);
       record = { label, note, secs, at: new Date().toLocaleTimeString(), intercepts: res.intercepts || null, advice: res.advice || null, mix: res.mix || null, blockM: res.blocks?.cell ?? null }; // advice, mix, blockM: #4019
