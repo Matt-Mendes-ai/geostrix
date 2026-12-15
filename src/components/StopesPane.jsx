@@ -24,6 +24,7 @@ import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — th
 import { stopeRuns, stopeIdsOnLevel, stopeStringIds, runModel } from "../lib/stopeRuns.js"; // TASKS.csv #1968
 import NotOfferedGrades from "./NotOfferedGrades.jsx"; // TASKS.csv #2436
 import { stopeGroundSource, groundGrid, flatBodyCheck, drillLevels } from "../lib/stopeGround.js"; // TASKS.csv #2438; drillLevels: #2284
+import { stopeDipState } from "../lib/stopeDip.js"; // TASKS.csv #5114
 import { pitCeiling } from "../lib/pitCeiling.js"; // TASKS.csv #1964 (the lookup is built in the worker, #2279)
 import MiningWidthIntercepts from "./MiningWidthIntercepts.jsx"; // TASKS.csv #3796 — the narrow-vein route
 import { modelSearchPlane } from "../lib/miningWidthIntercepts.js";
@@ -84,7 +85,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const cutUnits = cutoffUnits(unit, element), cutUnit = cutUnits.find((u) => u.key === f.cutIn) || cutUnits[0], pctOk = cutUnits.length > 1, pctIn = cutUnit.key !== "";
   const cutV = v("cutoff") == null ? null : cutUnit.toModel(v("cutoff"));
   const rangeBad = v("zMin") != null && v("zMax") != null && !(v("zMax") > v("zMin")); // #1893
-  const dipTyped = v("dip") != null || v("dipDir") != null, dipBad = dipTyped && !(v("dip") > 0 && v("dip") < 90 && v("dipDir") != null && v("dipDir") >= 0 && v("dipDir") <= 360); // #1953 — both or neither
+  const { typed: dipTyped, bad: dipBad } = stopeDipState(v("dip"), v("dipDir")); // #1953, #5114: 90 is a vertical body — both or neither
   // TASKS.csv #3797 (Matt's decision, 2026-11-16) — the optional Economics: price, recovery and a mining / processing / other cost per tonne; a proposed cut-off that names the costs in it
   const cur = currencyOf(project), eMetal = model ? pitMetalOf(unit, element) : null, ePrices = eMetal ? priceUnitsFor(eMetal, element) : null;
   const ePriceUnit = ePrices ? (ePrices.some(([k]) => k === f.priceUnit) ? f.priceUnit : ePrices[0][0]) : "";
@@ -269,7 +270,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
             {alsoCandidates.map((m) => { const id = m.id ?? m.name; return <label key={id} style={{ display: "flex", gap: 5, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={alsoIds.includes(id)} onChange={(e) => setAlsoIds((p) => (e.target.checked ? [...p, id] : p.filter((x) => x !== id)))} />{m.name}{m.property ? ` (${m.property})` : ""}</label>; })}
           </div></details>}{/* #3084 */}
         {/* TASKS.csv #1953 — a dipping vein: the stopes lean with it, the width and skin are measured across it */}
-        {field("dip", tr("Dip of the body (°)"), { max: 89, placeholder: tr("vertical"), title: tr("Blank: vertical columns. With a dip, the blocks are taken along it, each stope leans with the body between its levels, and the width and skin are measured across the body.") })}{/* #2438 — not only a vein */}
+        {field("dip", tr("Dip of the body (°)"), { max: 90, placeholder: tr("vertical"), title: tr("Blank: vertical columns. With a dip, the blocks are taken along it, each stope leans with the body between its levels, and the width and skin are measured across the body.") })}{/* #2438 — not only a vein */}
         {field("dipDir", tr("Dip direction (°)"), { max: 360, placeholder: tr("—") })}
         {/* TASKS.csv #1964 — open pit then underground: stopes only under the pit's floor, column by column, with an optional crown pillar */}
         {pits.length > 0 && <label style={row}>{tr("Start below")}<select value={f.pitId} onChange={set("pitId")} style={{ ...smallSel, width: 0, flex: 1, minWidth: 0 }} aria-label={tr("Pit the stopes start below")} title={tr("A pit shell or pit design: on each level a column is used only where the whole level lies under the pit's floor above it, so no stope sits in the volume the pit mines.")}><option value="">{tr("No pit (the whole model)")}</option>{pits.map((s) => <option key={s.id} value={s.id}>{String(s.name)}</option>)}</select></label>}
