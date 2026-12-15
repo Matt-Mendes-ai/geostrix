@@ -12,7 +12,7 @@ import { assayIndex } from "./downholeLogs.js";
 export function compositeLogToAssays(data, assays, { minCover = 0.5 } = {}) {
   const rows = data?.assays || [], symbol = data?.symbol;
   const idx = assayIndex(rows, symbol, assays || []);
-  const by = new Map(); // assay row -> { sv, sl, n, min, max }
+  const by = new Map(); // assay row -> { sv, sw, spans, n, min, max }
   let unsampled = 0, readings = 0;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i], v = r.values?.[symbol];
@@ -22,19 +22,29 @@ export function compositeLogToAssays(data, assays, { minCover = 0.5 } = {}) {
     const len = r.to > r.from ? r.to - r.from : 0;
     const w = len > 0 ? len : 1;
     const e = by.get(hit);
-    if (e) { e.sv += v * w; e.sw += w; e.sl += len; e.n++; if (v < e.min) e.min = v; if (v > e.max) e.max = v; }
-    else by.set(hit, { sv: v * w, sw: w, sl: len, n: 1, min: v, max: v });
+    if (e) { e.sv += v * w; e.sw += w; e.spans.push([r.from, r.from + len]); e.n++; if (v < e.min) e.min = v; if (v > e.max) e.max = v; }
+    else by.set(hit, { sv: v * w, sw: w, spans: [[r.from, r.from + len]], n: 1, min: v, max: v });
     readings++;
   }
   const out = [];
   let thin = 0;
   for (const [a, e] of by) {
     const from = Number(a.from), to = Number(a.to), L = to - from;
-    if (L > 0 && e.sl / L < minCover) { thin++; continue; }
+    if (L > 0 && covered(e.spans, from, to) / L < minCover - 1e-9) { thin++; continue; }
     out.push({ hole_id: String(a.hole_id), from, to, value: e.sv / e.sw, min: e.min, max: e.max, n: e.n });
   }
   out.sort((p, q) => (p.hole_id < q.hole_id ? -1 : p.hole_id > q.hole_id ? 1 : p.from - q.from || p.to - q.to));
   return { rows: out, samples: out.length, readings, thin, unsampled };
+}
+
+// TASKS.csv #5093 — the length of [from, to] the spans cover, what two of them share counted once
+function covered(spans, from, to) {
+  let sum = 0, end = from;
+  for (const [a, b] of spans.sort((p, q) => p[0] - q[0])) {
+    const lo = Math.max(a, end), hi = Math.min(b, to);
+    if (hi > lo) { sum += hi - lo; end = hi; }
+  }
+  return sum;
 }
 
 // the new layer's name: '<log> on assay intervals', made unique against the project's custom layers (project data: English)
