@@ -26,7 +26,7 @@ import { changeElementBasis, rebaseRows, rebaseThresholds } from "./oxideBasisCh
 import { withImportLeftOut } from "./importLeftOut.js"; // TASKS.csv #2493
 import { cappedNotice, capRemovedMapLayers, vertexCount, BIG_VERTICES } from "./undoMapLayerCap.js"; // TASKS.csv #2806; vertexCount / BIG_VERTICES: #2814
 import { capUndoTables, tableCapNotice } from "./undoTableCap.js"; // TASKS.csv #2894
-import { pageAfterUndo, creditIntoSteps, isQuietRefresh, carryStepMeta } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
+import { pageAfterUndo, creditIntoSteps, isQuietRefresh, carryStepMeta, creditBaseline } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
 import { forgetEstimates, moveEstimates } from "./estimateMemory.js"; // TASKS.csv #4659
 const planKeptModule = () => import("./planKept.js"); // TASKS.csv #4670 — the Maps plan's set-up by project key; on demand, not in the startup bundle
 import { createProjectJobs, newProjectKey, syncTabKeys } from "./projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into its own project
@@ -1960,7 +1960,11 @@ export function StoreProvider({ children }) {
     if (creditRefreshIds.current) {
       const ids = creditRefreshIds.current; creditRefreshIds.current = null;
       creditIntoSteps([...undoPast.current, ...undoFuture.current, undoBeforeBurst.current, undoPrevSnapshot.current], ids, (pg) => creditedNow([pg])?.[0]);
-      if (!undoApplying.current) { undoPrevSnapshot.current = undoSnapshot(); return; }
+      if (!undoApplying.current) { // #5185 — the credit is no step, but another field changed in the same commit still is: only the pages' baseline moves
+        const r = creditBaseline(undoPrevSnapshot.current, undoSnapshot());
+        undoPrevSnapshot.current = r.baseline;
+        if (r.creditOnly) return;
+      }
     }
     const current = undoSnapshot(), replay = undoApplying.current;
     if (replay) { // #4748 — this commit is the replay; anything else that came in with it is an edit made on top of what was replayed

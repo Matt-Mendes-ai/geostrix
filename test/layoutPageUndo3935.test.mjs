@@ -107,6 +107,6 @@ test("the store marks the late credit as a system refresh, and its watcher folds
   const branch = s.slice(at, s.indexOf("    const current = undoSnapshot(), replay = undoApplying.current;", at));
   assert.match(branch, /creditIntoSteps\(\[\.\.\.undoPast\.current, \.\.\.undoFuture\.current, undoBeforeBurst\.current, undoPrevSnapshot\.current\], ids,/);
   assert.match(branch, /creditRefreshIds\.current = null;/); // used once
-  assert.match(branch, /undoPrevSnapshot\.current = undoSnapshot\(\); return;/);
+  assert.match(branch, /creditBaseline\(undoPrevSnapshot\.current, undoSnapshot\(\)\);\s+undoPrevSnapshot\.current = r\.baseline;\s+if \(r\.creditOnly\) return;/); // #5185: a credit-only commit is no step; another field changed in it still is
   assert.doesNotMatch(branch, /commitUndoBurst|undoBeforeBurst\.current = /); // no step, and no burst started
 });

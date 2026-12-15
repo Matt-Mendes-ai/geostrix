@@ -59,3 +59,12 @@ export function carryStepMeta(before, after, maps) {
   }
   return n;
 }
+
+// TASKS.csv #5185 (Codex audit 42, GS-520) — the undo watcher's baseline after a deferred credit (store creditLater): the credit is written into the history and is no step, but the old
+// code then took the whole current snapshot as the baseline, so an edit of another field in the same React commit was never compared (an assay edit batched with the credit could not be undone).
+// The pages are the credit's: the baseline takes them from the current snapshot and every other field stays as it was. -> { creditOnly: nothing else changed (no step), baseline }
+export function creditBaseline(prev, current) {
+  if (!prev || !current) return { creditOnly: true, baseline: current };
+  if (Object.keys(current).every((k) => k === "layoutPages" || current[k] === prev[k])) return { creditOnly: true, baseline: current };
+  return { creditOnly: false, baseline: { ...prev, layoutPages: current.layoutPages } };
+}
