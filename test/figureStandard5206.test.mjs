@@ -63,7 +63,7 @@ const FIGS = ["geochem", "geophysics", "geophysicsB", "gettingStarted", "index",
 const rawColours = (src) => (src.replace(/\/\/[^\n]*/g, "").match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g) || []).length;
 // a figure moved onto the tokens (#5207: one per commit) is listed in MOVED: no typed line weight, no neutral page colour (text, border, background, accent: the roles come from --fig-*), and its raw colours may only be the project's own
 // geology colours and ramps (RAW_COUNT, which only goes down); a status colour (danger, info, warning) stays the page's own. The others may only go DOWN from their count today.
-const MOVED = ["sections", "modelling", "modellingB", "layout"];
+const MOVED = ["sections", "modelling", "modellingB", "layout", "geochem"];
 const RAW_COUNT = { sections: 0, geochem: 0, geophysics: 7, geophysicsB: 0, gettingStarted: 0, index: 12, layout: 3, mapping: 0, maps: 0, modelling: 12, modellingB: 0, pictures: 0 };
 test("a figure on the tokens carries no typed line weight or neutral page colour; the others do not gain raw colours", () => {
   for (const f of FIGS) {
