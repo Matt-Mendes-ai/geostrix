@@ -42,7 +42,7 @@ import { excludeQAQC } from "../../lib/qaqc.js";
 import { belowDetection, MOSTLY_BELOW } from "../../lib/floorShare.js";
 import { belowCutoffText } from "../../lib/belowDetectionText.js"; // TASKS.csv #4215 — a shell at the detection limit
 import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034
-import { checkStackInputs, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
+import { checkStackInputs, sameFieldOf, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
 import { inputCheckNotice, singularCause } from "../../lib/gempyInputWords.js"; // TASKS.csv #3986
 import { noCollarsNotice } from "../../lib/noCollars.js"; // TASKS.csv #1841 — what is waiting for collars
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
@@ -309,7 +309,7 @@ export function createModellingRuns(ctx, mcRef) {
     }
     // TASKS.csv #3986 — the inputs checked for what makes GemPy's matrix singular, fixed where it can be, and said (lib/gempyInputCheck.js)
     const ptsBefore = new Map(specs.map((sp) => [sp.label, sp.points.length]));
-    const inputCheck = checkStackInputs(specs, { needOrientation: !cakeRun });
+    const inputCheck = checkStackInputs(specs, { needOrientation: !cakeRun, sameField: sameFieldOf({ cakeRun, relation }) }); // sameField: #5157
     specs.splice(0, specs.length, ...inputCheck.specs);
     inputCheck.fixes.dropped.forEach((d) => why.push({ kind: "tooFew", label: d.label, before: ptsBefore.get(d.label) ?? d.n, after: d.n }));
     // TASKS.csv #4024 — a unit whose orientations were all invalid (and none to borrow) is not dropped: its dip is estimated from its own contacts, as a run with no structure picks does
