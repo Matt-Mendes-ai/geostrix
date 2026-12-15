@@ -29,6 +29,8 @@ import { pointInRings } from "./mapLayers.js";
 import { quantileSorted, median, sortedWeighted } from "./arrayStats.js"; // TASKS.csv #1114; sortedWeighted: #2910
 import { codeIndex, codeAt, NO_CODE } from "./sampleLithology.js"; // TASKS.csv #2510
 import { histogramWantsLog, convertUnit } from "./geochem.js"; // TASKS.csv #3070 — Grade stats' scale rule (#2912)
+import { unitBasis } from "./geochemColumns.js"; // TASKS.csv #5140
+import { isPlainUnit } from "./displayUnits.js"; // TASKS.csv #5140
 
 const LN10 = Math.log(10);
 const log10 = (v) => Math.log(v) / LN10;
@@ -348,6 +350,19 @@ export function drillDomainKeyFn(domain, layers) {
 }
 // a saved threshold for the surface tools (anomaly maps, catchments): not a drill one (#2196)
 export const isSurfaceThreshold = (t) => t && t.source !== "drill";
+// TASKS.csv #5140 (Codex audit 40, GS-477) — the saved surface threshold of an element, in the samples' unit: a 0.5 % Cu rule over samples now
+// stored in ppm flagged every one (0.5 < 1,000). Converted between mass fractions (0.5 % is 5,000 ppm; an oxide basis through its element, as
+// valueIn reads it); any other pair ('cps' against ppm) is not applied but returned as stale, for a fresh decision. A record with no unit is
+// read in the samples' unit, as before. -> { saved: the record with its values in `unit` | null, stale: the record | null }
+const massUnit = (u) => isPlainUnit(u) || !!unitBasis(u).oxide;
+export function surfaceThresholdIn(records, symbol, unit) {
+  const r = (records || []).find((t) => t?.symbol === symbol && isSurfaceThreshold(t));
+  if (!r) return { saved: null, stale: null };
+  if (!r.unit || r.unit === unit) return { saved: r, stale: null };
+  if (!massUnit(r.unit) || !massUnit(unit)) return { saved: null, stale: r };
+  const values = Object.fromEntries(Object.entries(r.values || {}).map(([k, v]) => [k, Number.isFinite(v) ? convertUnit(v, r.unit, unit) : v]));
+  return { saved: { ...r, values, unit, convertedFrom: r.unit }, stale: null };
+}
 
 // TASKS.csv #2507 (review #2486, WA lithium) — a rule whose threshold no sample of the population reaches (above its maximum, or over 100 for a
 // per-cent unit): Median + 2 MAD gave 29.1 % Li on a population topping at 3.32 %, pre-selected and ready to save. -> true when unusable

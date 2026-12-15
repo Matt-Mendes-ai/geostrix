@@ -26,7 +26,7 @@ import { CATEGORY_COLORS, assignCodeColours } from "./codeColour.js"; // TASKS.c
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4245 — NULL / NA in a flag column are no value
 import { textAttrFields, textAttrFieldGroups, numericAttrValues } from "./textAttrFields.js"; // TASKS.csv #4263; numericAttrValues: #4261
 import { rampColours } from "./mapGraduated.js"; // TASKS.csv #4261
-import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary } from "./thresholds.js";
+import { populations, groupKeyFn, candidateThresholds, robustZ, quantileSorted, defaultPopulations, populationSummary, surfaceThresholdIn } from "./thresholds.js"; // surfaceThresholdIn: #5140
 import { valueIn } from "./geochem.js";
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { startBreaks, classOfValue, breakLabels, classColours } from "./classBreaks.js"; // TASKS.csv #4846
@@ -121,9 +121,10 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     valueName = `${sym}_${unit.replace("%", "pct")}`;
     if (c.scheme === "custom") ({ classes, label, anomalousFrom, custom } = customClasses(samples, c, sym, unit, units, mapLayers, classOf)); // #4846
     else {
-    const saved = thresholds.find((t) => t.symbol === sym && t.source !== "drill"); // #2196 — a drill threshold is not a surface one
+    const { saved, stale } = surfaceThresholdIn(thresholds, sym, unit); // #2196 — a drill threshold is not a surface one; #5140 — in the samples' unit
     const scheme = c.scheme === "threshold" && saved ? "threshold" : "percentile";
-    if (c.scheme === "threshold" && !saved) notes.push({ text: "No threshold saved for {sym} (Geochem > Thresholds): percentile classes shown instead.", params: { sym } });
+    if (c.scheme === "threshold" && stale) notes.push({ text: "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.", params: { sym, u: stale.unit } });
+    else if (c.scheme === "threshold" && !saved) notes.push({ text: "No threshold saved for {sym} (Geochem > Thresholds): percentile classes shown instead.", params: { sym } });
     const groupBy = c.groupBy || (scheme === "threshold" ? saved.groupBy : defaultPopulations(samples)); // #932
     const pooledP = poolSmallPopulations(populations(samples, { valueOf: (s) => valueIn(s, sym, unit, units), keyOf: groupKeyFn(groupBy, mapLayers, samples) })); // #1820; samples: #1796
     const pops = pooledP.pops;

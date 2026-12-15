@@ -52,7 +52,7 @@ test("a saved drill threshold is kept apart: the surface tools never read it", (
   const a = anomalyClasses(samples, { mode: "element", symbol: "Au", scheme: "threshold" }, { units: { Au: "ppm" }, thresholds: drillOnly });
   const b = anomalyClasses(samples, { mode: "element", symbol: "Au", scheme: "threshold" }, { units: { Au: "ppm" }, thresholds: [] });
   assert.deepEqual(JSON.stringify(a?.legend ?? a), JSON.stringify(b?.legend ?? b)); // as if no threshold was saved
-  for (const f of ["../src/lib/catchments.js", "../src/components/SurfacePlanMap.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /source !== "drill"/);
+  for (const f of ["../src/lib/catchments.js", "../src/components/SurfacePlanMap.jsx"]) assert.match(readFileSync(new URL(f, import.meta.url), "utf8"), /source !== "drill"|surfaceThresholdIn\(/); // #5140 — catchments read thresholds.js's surfaceThresholdIn (isSurfaceThreshold)
 });
 
 test("the toolkit offers the drill source and saves it with its weighting", () => {

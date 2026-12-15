@@ -16748,5 +16748,6 @@
   "mass yield": "rendimiento en masa",
   "Not added, unconverted: {list}.": "No agregados, sin convertir: {list}.",
   " (untyped rate)": " (tarifa sin tipo)",
-  "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos."
+  "Block model removed: run the outlines again.": "Se quitó el modelo de bloques: vuelva a calcular los contornos.",
+  "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "El umbral guardado de {sym} está en otra unidad ({u}): se muestran clases por percentil."
 }

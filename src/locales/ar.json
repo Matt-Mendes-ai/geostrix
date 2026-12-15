@@ -16748,5 +16748,6 @@
   "mass yield": "المردود الكتلي",
   "Not added, unconverted: {list}.": "لم تُضف، لم تُحوَّل: {list}.",
   " (untyped rate)": " (سعر بلا نوع)",
-  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود."
+  "Block model removed: run the outlines again.": "أزيل نموذج الكتل: أعد تشغيل الحدود.",
+  "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "العتبة المحفوظة لـ {sym} بوحدة أخرى ({u}): تُعرض فئات المئينات بدلاً منها."
 }
