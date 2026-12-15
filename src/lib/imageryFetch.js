@@ -215,17 +215,25 @@ export function sclCover(scl, n) {
 export const coverBad = (cov) => (cov && Number.isFinite(cov.cloud) && Number.isFinite(cov.shadow) ? cov.cloud + cov.shadow : null);
 // TASKS.csv #4992 — the newest clear scene: candidates are read newest first (fetchOne(scene) -> { masked: { cover } }) until one is MEASURED
 // at or under maxAreaCloud; an unknown cover never counts as clear (it was taken as 0 %, and the next scene was never read). Keeps the lowest
-// measured cover, else the newest. -> { scene, r, bad (null = unknown), tried: [{ date, bad }] }
-export async function pickClearScene(candidates, fetchOne, { tries = 3, maxAreaCloud = 0.1 } = {}) {
+// measured cover, else the newest. -> { scene, r, bad (null = unknown), tried: [{ date, bad, error? }] }
+// TASKS.csv #4998 — a scene that cannot be read is noted and the next one read (one failed read ended the fetch); a cancel stops at once;
+// when none can be read, one error lists them
+export async function pickClearScene(candidates, fetchOne, { tries = 3, maxAreaCloud = 0.1, signal = null } = {}) {
   let best = null;
   const tried = [];
   for (const scene of candidates.slice(0, tries)) {
-    const r = await fetchOne(scene);
+    let r;
+    try { r = await fetchOne(scene); } catch (e) {
+      if (isCancelledError(e) || signal?.aborted) throw e;
+      tried.push({ date: scene.date, bad: null, error: e?.message || String(e) });
+      continue;
+    }
     const bad = coverBad(r?.masked?.cover);
     tried.push({ date: scene.date, bad });
     if (!best || (bad != null && (best.bad == null || bad < best.bad))) best = { scene, r, bad };
     if (bad != null && bad <= maxAreaCloud) break;
   }
+  if (!best) throw new Error(tr("No scene could be read: {list}.", { list: tried.map((t) => `${t.date} (${t.error})`).join("; ") }));
   return { ...best, tried };
 }
 
@@ -384,7 +392,7 @@ export async function fetchSceneTrueColour(scene, bboxLonLat, { targetEpsg = nul
   return {
     name: `Sentinel-2 ${scene.date} true colour (${scene.id}, ≈ ${pixelM} m pixels)`,
     bbox, dataUrl, gridW: out.width, gridH: out.height, epsg: out.epsg, scene, pixelM: Math.max(out.scaleX, out.scaleY), areaCloud: coverBad(r.masked?.cover), // null = unknown (#4992)
-    note: tr(" Scene {id}, {date}: the red / green / blue surface reflectance of the scene the index was made from, stretched together; snow, cloud and water are shown as they are.", { id: scene.id, date: scene.date }),
+    note: tr(" Scene {id}, {date}: the true colour of the scene the index was made from; snow, cloud and water shown as they are.", { id: scene.id, date: scene.date }),
   };
 }
 
@@ -403,8 +411,8 @@ export async function fetchLatestTrueColour(bboxLonLat, { targetEpsg = null, max
   const usable = found.filter((s) => s.coverage >= 0.98 && ["B2", "B3", "B4"].every((b) => s.bands[b]));
   const candidates = (usable.length ? usable : found.filter((s) => ["B2", "B3", "B4"].every((b) => s.bands[b]))).sort((a, b) => b.date.localeCompare(a.date) || a.cloud - b.cloud);
   if (!candidates.length) throw new Error(tr("No Sentinel-2 scene of the last {m} months covers this area with under {c}% cloud.", { m: monthsBack, c: maxTileCloud }));
-  const { scene, r, bad, tried: seen } = await pickClearScene(candidates, (s) => fetchSceneStack(s, bboxLonLat, ["B4", "B3", "B2"], { targetEpsg, maxPx, mask: false, bandsOnly: true, onProgress, signal }), { tries, maxAreaCloud }); // #4992
-  const tried = seen.map((t) => `${t.date} ${t.bad == null ? "?" : `${Math.round(100 * t.bad)}%`}`);
+  const { scene, r, bad, tried: seen } = await pickClearScene(candidates, (s) => fetchSceneStack(s, bboxLonLat, ["B4", "B3", "B2"], { targetEpsg, maxPx, mask: false, bandsOnly: true, onProgress, signal }), { tries, maxAreaCloud, signal }); // #4992, #4998
+  const tried = seen.map((t) => `${t.date} ${t.error ? "×" : t.bad == null ? "?" : `${Math.round(100 * t.bad)}%`}`); // × = could not be read (#4998)
   const { out } = r;
   const { dataUrl, bbox, pixelM } = renderTrueColour(out, r.mapping);
   return {
