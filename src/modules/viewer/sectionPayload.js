@@ -18,6 +18,7 @@ import { sectionGrid, sameLine, unpackUnits, sectionPixels, blockSpacing, sectio
 import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
 import { distToSegment } from "./ViewerParts.jsx";
+import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5210
 
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
@@ -57,18 +58,9 @@ export function makeSectionPayload(c) {
   };
   const buildSectionPayload = (a, b, corridor, scope = {}, secId = null) => {
     const azimuth = (Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI + 360) % 360;
-    // TASKS.csv #4726 — a hole is on the section when a piece of its trace crosses the corridor (corridorRuns clips each piece), not only when a
-    // trace point falls in it: a hole crossing between two points 3 m apart was left off. A box test skips the holes nowhere near.
-    const bx0 = Math.min(a.x, b.x) - corridor, bx1 = Math.max(a.x, b.x) + corridor, by0 = Math.min(a.y, b.y) - corridor, by1 = Math.max(a.y, b.y) + corridor;
-    const nearBox = (t) => { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < t.wx.length; i++) { const x = t.wx[i], y = t.wy[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 >= bx0 && x0 <= bx1 && y1 >= by0 && y0 <= by1; };
-    // TASKS.csv #499 — each hole carries the depth runs that are actually inside the corridor and its offset
-    // from the line; everything drawn on the hole is clipped to those runs below (sectionCorridor.js).
-    const holes = tracesRef.current.filter((t) => (visibleHoles[t.hole_id] !== false || t.hole_id === scope.holeAsked /* #3680 — asked for by name */) && nearBox(t)).map((t) => {
-      const trace = t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] }));
-      const cr = corridorRuns(trace, a, b, corridor);
-      if (!cr.runs.length) return null;
-      return { hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset, ...(t.assumed?.length ? { assumed: t.assumed.map((sp) => ({ from: sp.from, to: sp.to })) } : {}) /* #4174 — the stretches with no survey station (unsurveyedSpans) */, ...(highlighted?.has(String(t.hole_id)) ? { highlighted: true } : {}) /* #4319 */ };
-    }).filter(Boolean);
+    // TASKS.csv #4726 / #5210 — which holes the section takes is lib/sectionHoles.js selectSectionTraces, the same function the Buffer read-out counts with.
+    // TASKS.csv #499 — each hole carries the depth runs that are actually inside the corridor and its offset from the line; everything drawn on the hole is clipped to those runs below (sectionCorridor.js).
+    const holes = selectSectionTraces(tracesRef.current, a, b, corridor, { visibleHoles, holeAsked: scope.holeAsked /* #3680 */ }).inRange.map(({ t, trace, cr }) => ({ hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset, ...(t.assumed?.length ? { assumed: t.assumed.map((sp) => ({ from: sp.from, to: sp.to })) } : {}) /* #4174 — the stretches with no survey station (unsurveyedSpans) */, ...(highlighted?.has(String(t.hole_id)) ? { highlighted: true } : {}) /* #4319 */ }));
     const holeIds = new Set(holes.map((h) => h.hole_id));
 
     // User request: "make the geophysics voxel display on the cross section too" (reference: a Rogue
