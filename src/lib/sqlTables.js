@@ -127,20 +127,18 @@ async function createCollarsTable(db, collars, onProgress) {
 }
 
 // #2521 — the survey rows' other fields (the station type: 'which holes have only assumed surveys'), as the collars' (#2504)
-export function surveyExtraColumns(survey) {
-  const base = new Set(["hole_id", "depth", "azimuth", "dip"]), kind = new Map();
-  for (const s of survey || []) for (const [k, v] of Object.entries(s || {})) {
-    if (base.has(String(k).toLowerCase()) || k.startsWith("_") || v == null || v === "" || typeof v === "object") continue;
-    kind.set(k, kind.get(k) === false || typeof v !== "number" ? false : true);
-  }
-  return [...kind.entries()].map(([key, numeric]) => ({ key, numeric }));
+const SURVEY_BASE = new Set(["hole_id", "depth", "azimuth", "dip"]);
+const skipSurveyField = (k, v) => SURVEY_BASE.has(String(k).toLowerCase()) || k.startsWith("_") || v == null || v === "" || typeof v === "object";
+const allNumbers = (vals) => vals.every((v) => typeof v === "number");
+export function surveyExtraColumns(survey) { // #5193 — spellings of one field are one column (fieldColumns)
+  return fieldColumns(survey, (s) => s, skipSurveyField, { reserved: [...SURVEY_BASE], numeric: allNumbers });
 }
 async function createSurveyTable(db, survey, onProgress) {
   if (!survey.length) return;
   const extra = surveyExtraColumns(survey);
   const q = (k) => `"${String(k).replace(/"/g, '""')}"`;
   db.run(`CREATE TABLE survey (hole_id TEXT, depth REAL, azimuth REAL, dip REAL${extra.map((e) => `, ${q(e.key)} ${e.numeric ? "REAL" : "TEXT"}`).join("")});`);
-  await fillTable(db, "survey", `INSERT INTO survey VALUES (?,?,?,?${extra.map(() => ",?").join("")})`, survey, (s) => [s.hole_id, s.depth, s.azimuth, Number.isFinite(s.dip) ? -s.dip : null, ...extra.map((e) => { const v = s[e.key]; return v == null || v === "" || typeof v === "object" ? null : e.numeric ? v : String(v); })], onProgress); // #1034 — negative = down
+  await fillTable(db, "survey", `INSERT INTO survey VALUES (?,?,?,?${extra.map(() => ",?").join("")})`, survey, (s) => [s.hole_id, s.depth, s.azimuth, Number.isFinite(s.dip) ? -s.dip : null, ...extra.map((e) => { const v = fieldValue(s, keysOf(e), skipSurveyField); return v == null ? null : e.numeric ? v : String(v); })], onProgress); // #5193 // #1034 — negative = down
 }
 
 // TASKS.csv #5188 / #5195 (Codex audit 43) — a value SQL may store as a number: a finite number, or a numeric string whose text the number keeps
@@ -179,20 +177,18 @@ async function createLayerTables(db, layers, onProgress, taken = new Set()) {
     const numValue = filled.length > 0 && filled.every((r) => sqlNumber(r.value) != null);
     cols.push(`value ${numValue ? "REAL" : "TEXT"}`, "extra REAL", "description TEXT");
     // TASKS.csv #1270 — every other stored field as its own column, so "faults dipping over 60" can be asked. A column is numeric when all its values are.
-    const base = new Set(["hole_id", "from", "to", "depth", "value", "extra", "description"]), more = new Map();
-    for (const r of rows) for (const [k, v] of Object.entries(r)) {
-      if (base.has(k) || k.startsWith("_") || DISPLAY_ONLY.has(k) || v == null || v === "" || typeof v === "object") continue;
-      more.set(k, more.get(k) === false || typeof v !== "number" ? false : true);
-    }
-    const extraCols = [...more.keys()].filter((k) => !base.has(k.toLowerCase()));
-    extraCols.forEach((k) => cols.push(`"${k.replace(/"/g, '""')}" ${more.get(k) ? "REAL" : "TEXT"}`));
+    // #5193 — spellings of one field (Type / type) are one column, or two distinct ones when a row has both (fieldColumns): SQLite refused the table
+    const base = ["hole_id", "from", "to", "depth", "value", "extra", "description"];
+    const skip = (k, v) => base.includes(k.toLowerCase()) || k.startsWith("_") || DISPLAY_ONLY.has(k) || v == null || v === "" || typeof v === "object";
+    const extraCols = fieldColumns(rows, (r) => r, skip, { reserved: base, numeric: allNumbers });
+    extraCols.forEach((e) => cols.push(`"${e.key.replace(/"/g, '""')}" ${e.numeric ? "REAL" : "TEXT"}`));
     db.run(`CREATE TABLE "${tableName}" (${cols.join(", ")});`);
     await fillTable(db, tableName, `INSERT INTO "${tableName}" VALUES (${cols.map(() => "?").join(",")})`, rows, (r) => {
       const vals = [r.hole_id];
       if (hasFromTo) vals.push(r.from ?? null, r.to ?? null); // #5190
       if (hasDepth) vals.push(r.depth ?? null);
       vals.push(r.value == null || r.value === "" ? null : numValue ? sqlNumber(r.value) : String(r.value), r.extra ?? null, r.description ?? null); // #5188
-      extraCols.forEach((k) => { const v = r[k]; vals.push(v == null || typeof v === "object" ? null : more.get(k) ? v : String(v)); });
+      extraCols.forEach((e) => { const v = fieldValue(r, keysOf(e), skip); vals.push(v == null ? null : e.numeric ? v : String(v)); });
       return vals;
     }, onProgress);
   }
