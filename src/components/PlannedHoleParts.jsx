@@ -571,8 +571,8 @@ function PredictionLine({ hole }) {
     : state === "kept" ? <div style={st}>{tr("Drilled: kept as made ({date}).", { date: String(p.date || "").slice(0, 10) })}</div> : null;
   if (p.beyond) return <div data-prediction="" style={st}>{tr("Beyond the drilling: no prediction.")}{after}</div>;
   // TASKS.csv #3962 (P3) — the drilled hole's real result against this prediction (Compare drilled holes)
-  const a = hole.actual, real = a && a.element === p.element ? <div data-actual="" style={{ ...st, color: a.where === "inside" ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>
-    {tr(a.where === "inside" ? "Drilled: {gt} grade × metres, inside the range." : a.where === "below" ? "Drilled: {gt} grade × metres, below the range: the model was optimistic here." : "Drilled: {gt} grade × metres, above the range.", { gt: fmtPred(a.gt) })}</div> : null;
+  const a = hole.actual, real = a && a.element === p.element && a.where !== "none" ? <div data-actual="" style={{ ...st, color: a.where === "inside" ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>
+    {tr(a.where === "inside" ? "Drilled: {gt} grade × metres, inside the range." : a.where === "below" ? "Drilled: {gt} grade × metres, below the range: the model was optimistic here." : "Drilled: {gt} grade × metres, above the range.", { gt: fmtPred(a.gt) })}</div> : null; // #5126: a result with no like-for-like depths says nothing
   const pc = Math.round((p.pHit || 0) * 100);
   return (
     <div data-prediction="" style={st}>

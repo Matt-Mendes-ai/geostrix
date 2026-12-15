@@ -58,8 +58,9 @@ test("What changed: the re-run program against the holes still to drill — kept
 test("by distance the drilled hole must point the plan's way: a fan hole on the same pad is another hole (live, P3)", () => {
   const planned = [{ id: "p1", name: "PLAN-1", x: 0, y: 0, azimuth: 90, dip: -60 }, { id: "p2", name: "PLAN-2", x: 100, y: 0, azimuth: 0, dip: -85 }];
   const collars = [{ hole_id: "FAN", x: 0, y: 0 }, { hole_id: "ASDRILLED", x: 3, y: 2 }, { hole_id: "STEEP", x: 101, y: 0 }];
-  const survey = [{ hole_id: "FAN", depth: 0, azimuth: 270, dip: -60 }, { hole_id: "ASDRILLED", depth: 0, azimuth: 96, dip: -58 }, { hole_id: "ASDRILLED", depth: 50, azimuth: 99, dip: -57 }, { hole_id: "STEEP", depth: 0, azimuth: 200, dip: -88 }];
+  // a drilled hole's stored dip is positive down (desurvey reads I = 90 - dip), the plan's negative down (#5133)
+  const survey = [{ hole_id: "FAN", depth: 0, azimuth: 270, dip: 60 }, { hole_id: "ASDRILLED", depth: 0, azimuth: 96, dip: 58 }, { hole_id: "ASDRILLED", depth: 50, azimuth: 99, dip: 57 }, { hole_id: "STEEP", depth: 0, azimuth: 200, dip: 88 }];
   const o = asDrilledOffers(planned, collars, LINK_M, survey);
   assert.deepEqual(o.map((x) => [x.holeId, x.collarId]), [["p1", "ASDRILLED"], ["p2", "STEEP"]], "the fan hole (270°) is not offered; a steep hole's azimuth is not compared");
-  assert.equal(asDrilledOffers(planned, [{ hole_id: "FAN", x: 0, y: 0, azimuth: 270, dip: -60 }]).length, 0, "the collar's own direction when there is no survey");
+  assert.equal(asDrilledOffers(planned, [{ hole_id: "FAN", x: 0, y: 0, azimuth: 270, dip: 60 }]).length, 0, "the collar's own direction when there is no survey");
 });
