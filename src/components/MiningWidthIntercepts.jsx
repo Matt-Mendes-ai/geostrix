@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { desurveyHole } from "../lib/desurvey.js";
-import { miningWidthRows } from "../lib/miningWidthIntercepts.js";
+import { miningWidthRows, comparableUnits } from "../lib/miningWidthIntercepts.js";
 import { t as tr } from "../lib/i18n.js";
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
@@ -14,13 +14,13 @@ export default function MiningWidthIntercepts({ element, unit, cutoff, minWidth,
   const { assays = [], assayElements = [], collars = [], survey = [], desurveyMethod } = useStore();
   const [open, setOpen] = useState(false);
   const el = assayElements.find((e) => e.symbol === element) || null;
-  const sameUnit = !!el && el.unit === unit;
+  const sameUnit = !!el && comparableUnits(el.unit, unit);
   const rows = useMemo(() => {
     if (!open || !el || !sameUnit || !(cutoff >= 0) || !(minWidth > 0)) return null;
     const byHole = new Map(); for (const s of survey) { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); }
     const traces = new Map(); for (const c of collars) { try { const t = desurveyHole(c, byHole.get(c.hole_id) || [], desurveyMethod); if (t?.length) traces.set(c.hole_id, t); } catch (_) { /* no trace for it */ } }
-    return miningWidthRows(assays, traces, { element, unit: el.unit, units: Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), cutoff, dipDeg, dipDirDeg, minWidth });
-  }, [open, assays, assayElements, collars, survey, desurveyMethod, element, el, sameUnit, cutoff, minWidth, dipDeg, dipDirDeg]);
+    return miningWidthRows(assays, traces, { element, unit: el.unit, cutoffUnit: unit, units: Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), cutoff, dipDeg, dipDirDeg, minWidth });
+  }, [open, assays, assayElements, collars, survey, desurveyMethod, element, el, sameUnit, unit, cutoff, minWidth, dipDeg, dipDirDeg]);
   const f = (v, p = 3) => (v == null ? "—" : Number(v.toPrecision(p)));
   return (
     <details style={{ marginTop: 6 }} onToggle={(e) => setOpen(e.currentTarget.open)}>

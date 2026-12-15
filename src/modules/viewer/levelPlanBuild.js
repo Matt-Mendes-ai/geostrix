@@ -8,7 +8,7 @@
 // - it loads with the window (LevelPlanWindow's chunk), not at startup (#3159).
 // ctx: what the build reads from the 3D view, as ViewerModule's planCtx() gives it (data and its resolvers: colours, labels, filters).
 // What the RL does not change (each hole's trace, the layers' primitives) is kept in ctx.cache (#2982) until the view's inputs change.
-import { slabRuns, piercePoints, tracePolylines, pointAtMd, voxelPlanRects, meshPlanCut, planAssayLayers, groupByHole } from "../../lib/levelPlan.js";
+import { slabRuns, piercePoints, tracePolylines, pointAtMd, voxelPlanRects, meshPlanCut, planAssayLayers, groupByHole, atDepth } from "../../lib/levelPlan.js";
 import { t as tr } from "../../lib/i18n.js";
 
 export const PLAN_HOLE_STEP = 400, PLAN_ROW_STEP = 15000;
@@ -92,8 +92,8 @@ export function* planBuild(ctx, rl, half, { holesOnly = false } = {}) {
   for (const h of holes) {
     if (++k % PLAN_HOLE_STEP === 0) yield 0.8 + (0.1 * k) / holes.length;
     for (const p of h.pierce) {
-      p.logs = (ivBy.get(h.hole_id) || []).filter((iv) => p.md >= iv.from && p.md <= iv.to).map((iv) => ({ label: iv.label, color: iv.color, layer: iv.layer }));
-      p.assays = (ptBy.get(h.hole_id) || []).filter((pt) => p.md >= pt.assay.from && p.md <= pt.assay.to).map((pt) => pt.label);
+      p.logs = atDepth(ivBy.get(h.hole_id), p.md, (iv) => iv.layer).map((iv) => ({ label: iv.label, color: iv.color, layer: iv.layer })); // #5039
+      p.assays = atDepth(ptBy.get(h.hole_id), p.md, (pt) => pt.assay.sym, (pt) => pt.assay).map((pt) => pt.label);
       for (const r of nearestReadings(rdBy.get(h.hole_id), h.runs, p.md)) { // #1706
         if (p.logs.some((l) => l.layer === r.layer)) continue; // a logged interval there wins (a mineralization interval)
         p.logs.push({ label: `${r.label} (${f1(r.md)} m)`, color: r.color, layer: r.layer });
@@ -182,19 +182,30 @@ const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 // custom point layer, Mag. susc.) by the same rule: one hole's readings of one layer on one spot show as the highest of them.
 const spotValue = (p) => (p.assay ? p.assay.value : p.layer && p.value !== "" && p.value != null ? Number(p.value) : NaN);
 export function highestOnSpot(points, tol = 0.5) {
-  const out = [], spots = new Map();
-  for (const p of points) {
-    const v = spotValue(p);
-    if (!Number.isFinite(v)) { out.push(p); continue; }
-    const k = `${p.hole_id}|${p.assay ? p.assay.sym : p.layer}`, list = spots.get(k) || spots.set(k, []).get(k);
-    const s = list.find((q) => Math.abs(q.p.x - p.x) <= tol && Math.abs(q.p.y - p.y) <= tol);
-    if (!s) { const e = { p, v, n: 1, at: out.length }; list.push(e); out.push(p); continue; }
-    s.n++;
-    if (v > s.v) { s.p = p; s.v = v; }
-    out[s.at] = s.p;
+  const by = new Map(), shown = new Map(), dropped = new Set();
+  points.forEach((p, i) => {
+    if (!Number.isFinite(spotValue(p))) return;
+    const k = `${p.hole_id}|${p.assay ? p.assay.sym : p.layer}`;
+    (by.get(k) || by.set(k, []).get(k)).push(i);
+  });
+  for (const list of by.values()) {
+    // TASKS.csv #5042 — spots are made west to east (then south, then down the hole), each around its first reading, whatever order the
+    // readings came in and whatever their values
+    const spots = [];
+    for (const i of list.sort((a, b) => points[a].x - points[b].x || points[a].y - points[b].y || points[a].md - points[b].md)) {
+      const p = points[i];
+      let s = null;
+      for (let k = spots.length - 1; k >= 0 && p.x - spots[k].x <= tol; k--) if (Math.abs(spots[k].y - p.y) <= tol) { s = spots[k]; break; }
+      if (s) s.members.push(i); else spots.push({ x: p.x, y: p.y, members: [i] });
+    }
+    for (const { members } of spots) {
+      const best = members.reduce((b, i) => (spotValue(points[i]) > spotValue(points[b]) ? i : b), members[0]), at = members.reduce((a, i) => Math.min(a, i), members[0]), n = members.length;
+      for (const i of members) dropped.add(i);
+      dropped.delete(at); // the spot keeps its first reading's place in the list
+      shown.set(at, n > 1 ? { ...points[best], label: `${points[best].label} ${tr("(highest of {n} in the slab)", { n })}` } : points[best]);
+    }
   }
-  for (const list of spots.values()) for (const s of list) if (s.n > 1) out[s.at] = { ...s.p, label: `${s.p.label} ${tr("(highest of {n} in the slab)", { n: s.n })}` };
-  return out;
+  return points.flatMap((p, i) => (dropped.has(i) ? [] : [shown.get(i) || p]));
 }
 
 // TASKS.csv #3248 — the logged layers hidden in the 3D View that have rows (a model layer such as Strat unit), offered greyed by the plan's

@@ -62,7 +62,7 @@ test("projected along strike from the first pierce point, at their own elevation
   const down = projectPierces(pierces, f, "downhole");
   assert.ok(Math.abs(down[0].thick - 2 / cosHN) < 1e-9);
   const rows = pierceRows(pts, { gradeLabel: "g/t Au", gtLabel: "m·g/t Au", kind: "true" });
-  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "along_strike_m", "elevation_m", "x", "y", "z", "downhole_m", "true_m", "horizontal_m", "thickness_used_true_m", "grade_g_t_Au", "gt_m_g_t_Au"]);
+  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "along_strike_m", "elevation_m", "x", "y", "z", "downhole_m", "true_m", "horizontal_m", "thickness_used_true_m", "sampled_used_true_m", "thickness_source", "grade_g_t_Au", "gt_m_g_t_Au"]);
 });
 
 test("the grids stop at the pierce points' outline; grade is GT over thickness; round levels and bands", () => {

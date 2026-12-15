@@ -21,7 +21,7 @@ import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import FlatPanels from "./FlatPanels.jsx"; // TASKS.csv #2650
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
-import { stopeRuns, stopeIdsOnLevel, stopeStringIds } from "../lib/stopeRuns.js"; // TASKS.csv #1968
+import { stopeRuns, stopeIdsOnLevel, stopeStringIds, runModel } from "../lib/stopeRuns.js"; // TASKS.csv #1968
 import NotOfferedGrades from "./NotOfferedGrades.jsx"; // TASKS.csv #2436
 import { stopeGroundSource, groundGrid, flatBodyCheck, drillLevels } from "../lib/stopeGround.js"; // TASKS.csv #2438; drillLevels: #2284
 import { pitCeiling } from "../lib/pitCeiling.js"; // TASKS.csv #1964 (the lookup is built in the worker, #2279)
@@ -62,6 +62,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const job = useRef(null);
   useEffect(() => () => job.current?.cancel(), []); // a closed pane stops its run
   const model = models.find((m) => (m.id ?? m.name) === f.modelId) || null;
+  const ran = runModel(models, res); // #5035 — the model of the result shown, not one chosen since or of the same name
   // TASKS.csv #3084 — other grades of the same blocks (SiO2, Al2O3, P beside Fe) over each stope's tonnes, as Pit shell's (#2995)
   const alsoCandidates = models.filter((m) => m !== model); // #3801 (2) — only what the tool accepts: not the geophysical models under 'Not offered'
   const [alsoIds, setAlsoIds] = useState([]);
@@ -220,10 +221,10 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
           action={!busy ? { label: tr("Outline the stopes"), onClick: run, disabled: missing, icon: <Layers3 size={14} />, title: missing && !rangeBad ? tr("Enter the cut-off, the level interval and the density: none has a default.") : undefined } : { label: busy.levels ? tr("Outlining level {k} of {n}: cancel", { k: busy.level, n: busy.levels }) : tr("Outlining: cancel"), onClick: () => job.current?.cancel() }}
           result={{ key: stopeKey, body: res && (<>
             <StepNumbers rows={numbers} />
-          <TopCutNote model={models.find((m) => m.name === res.model) || model} />{/* #3794 */}
+          <TopCutNote model={ran} />{/* #3794 */}
           {flat?.flat && <div style={warn}>{tr("A flat-lying body: the largest outline spans {a} × {b} m in plan on a {h} m level ({t} t). These are level outlines, not stopes; a flat body is a question for the pit tools or a method this tool does not design.", { a: Math.round(flat.a), b: Math.round(flat.b), h: +flat.h.toFixed(1), t: big(flat.tonnes) })}</div>}{/* #2438 */}
           {flat?.massive && <div style={warn}>{tr("A massive body: the largest outline spans {a} × {b} m in plan on a {h} m level ({t} t), and outlines are found on {n} levels over {H} m of height. These are level outlines, not stopes: a body wide on every level is a bulk-mining question (a pit, or a cave), which this tool does not design.", { a: Math.round(flat.a), b: Math.round(flat.b), h: +flat.h.toFixed(1), t: big(flat.tonnes), n: flat.levels, H: Math.round(flat.bodyH) })}</div>}{/* #3317 */}
-          {flat?.flat && <FlatPanels model={models.find((m) => m.name === res.model) || model} cutoff={Number(res.inputs?.cutoff)} density={Number(res.inputs?.density)} unit={res.unit} element={res.element} inputStyle={num} />}{/* #2650 */}
+          {flat?.flat && <FlatPanels model={ran} cutoff={Number(res.inputs?.cutoff)} density={Number(res.inputs?.density)} unit={res.unit} element={res.element} inputStyle={num} />}{/* #2650 */}
           {Number(res.inputs.skin) > 0 && res.skinCols === 0 && <div style={warn}>{tr("No skin dilution: the skin is under half a column. The dilution above is internal only: the blocks under the cut-off inside the outlines.")}{/* #3003 (3) — one statement */}</div>}
           {res.blockH > 0 && Number(res.inputs.levelH) < res.blockH - 1e-9 && <div style={warn}>{tr("Levels under {h} m are slices of the same block: the per-level figures repeat.", { h: res.blockH })}</div>}
           {res.totals.stopes === 0 && res.pit && res.oreColumns > 0 && res.oreColumns === res.pit.shut ? <div style={warn}>{tr("Every column at the cut-off lies inside the pit or its pillar.")}</div> : res.totals.stopes === 0 && (res.oreColumns === 0

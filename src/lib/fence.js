@@ -124,6 +124,17 @@ export function holesInCorridor(traces, line, corridor, share = 0.5) {
   if (!line || !(corridor > 0)) return [];
   const out = [];
   const inside = (x, y) => { const pr = projectToLine({ x, y }, line); return Math.abs(pr.offset) <= corridor && pr.s >= -corridor && pr.s <= (line.length ?? Infinity) + corridor; };
+  // TASKS.csv #5043 — the share of a segment inside: its offset and distance along the line change evenly, so each limit cuts it at one place
+  const insideShare = (x0, y0, x1, y1) => {
+    const a = projectToLine({ x: x0, y: y0 }, line), b = projectToLine({ x: x1, y: y1 }, line);
+    let t0 = 0, t1 = 1;
+    for (const [u, v, lo, hi] of [[a.offset, b.offset, -corridor, corridor], [a.s, b.s, -corridor, (line.length ?? Infinity) + corridor]]) {
+      if (Math.abs(v - u) < 1e-9) { if (u < lo || u > hi) return 0; continue; }
+      const p = (lo - u) / (v - u), q = (hi - u) / (v - u);
+      t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
+    }
+    return Math.max(0, t1 - t0);
+  };
   for (const t of traces || []) {
     if (!t?.wx?.length) continue;
     if (t.wx.length === 1) { if (inside(t.wx[0], t.wy[0])) out.push(t.hole_id); continue; }
@@ -131,7 +142,7 @@ export function holesInCorridor(traces, line, corridor, share = 0.5) {
     for (let i = 0; i < t.wx.length - 1; i++) {
       const seg = Math.hypot(t.wx[i + 1] - t.wx[i], t.wy[i + 1] - t.wy[i], t.wz[i + 1] - t.wz[i]);
       tot += seg;
-      if (inside((t.wx[i] + t.wx[i + 1]) / 2, (t.wy[i] + t.wy[i + 1]) / 2)) inLen += seg; // a segment counts by its midpoint
+      inLen += seg * insideShare(t.wx[i], t.wy[i], t.wx[i + 1], t.wy[i + 1]);
     }
     if (tot > 0 ? inLen / tot >= share : inside(t.wx[0], t.wy[0])) out.push(t.hole_id);
   }

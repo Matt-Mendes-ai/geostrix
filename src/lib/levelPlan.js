@@ -10,6 +10,7 @@
 import { magColor } from "./layers.js"; // #1537
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { gradeText } from "./gradeText.js"; // TASKS.csv #2515
+import { resultText } from "./detectionLimit.js"; // TASKS.csv #5040
 
 // md runs [[md0, md1], ...] where zmin <= z <= zmax, interpolated at the crossings
 export function slabRuns(trace, zmin, zmax) {
@@ -82,12 +83,30 @@ export function tracePolylines(trace, runs) {
 }
 
 // block-model cells cut by the RL: { x0, y0, x1, y1, value, cell }
+// TASKS.csv #5041 — on a face two levels share the upper block alone is cut (bottom in, top out); a top face with no block above it (the
+// model's top, a step) keeps its block. Pass the blocks that are shown.
 export function voxelPlanRects(cells, rl) {
-  const out = [];
+  const E = 1e-6, out = [], tops = [];
   for (const c of cells || []) {
     const dz = c.dz || 0;
-    if (rl < c.z - dz / 2 || rl > c.z + dz / 2) continue;
-    out.push({ x0: c.x - (c.dx || 0) / 2, y0: c.y - (c.dy || 0) / 2, x1: c.x + (c.dx || 0) / 2, y1: c.y + (c.dy || 0) / 2, value: c.value, cell: c });
+    if (rl < c.z - dz / 2 - E || rl > c.z + dz / 2 + E) continue;
+    (dz > 0 && rl > c.z + dz / 2 - E ? tops : out).push({ x0: c.x - (c.dx || 0) / 2, y0: c.y - (c.dy || 0) / 2, x1: c.x + (c.dx || 0) / 2, y1: c.y + (c.dy || 0) / 2, value: c.value, cell: c });
+  }
+  if (!out.length) return tops;
+  // the blocks through the RL, by buckets of the largest side: is a top-face block's footprint already filled from above?
+  let side = 1e-3;
+  for (const r of out) side = Math.max(side, r.x1 - r.x0, r.y1 - r.y0);
+  const buckets = new Map(), span = (lo, hi) => [Math.floor(lo / side), Math.floor((hi - E) / side)];
+  for (const r of out) {
+    const [i0, i1] = span(r.x0, r.x1), [j0, j1] = span(r.y0, r.y1);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = `${i},${j}`; (buckets.get(k) || buckets.set(k, []).get(k)).push(r); }
+  }
+  for (const t of tops) {
+    const [i0, i1] = span(t.x0, t.x1), [j0, j1] = span(t.y0, t.y1), near = new Set();
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const r of buckets.get(`${i},${j}`) || []) near.add(r);
+    let filled = 0;
+    for (const r of near) filled += Math.max(0, Math.min(r.x1, t.x1) - Math.max(r.x0, t.x0)) * Math.max(0, Math.min(r.y1, t.y1) - Math.max(r.y0, t.y0));
+    if (filled < (t.x1 - t.x0) * (t.y1 - t.y0) * (1 - E)) out.push(t);
   }
   return out;
 }
@@ -146,6 +165,18 @@ export function assayRamp(values) {
   const items = [0, 1, 2, 3, 4].map((k) => [k === 0 ? `≤ ${fmt3(at(k))}` : k === 4 ? `≥ ${fmt3(at(k))}` : fmt3(at(k)), color(at(k))]);
   return { lo, hi, log, color, items };
 }
+// TASKS.csv #5039 — the rows at a depth: an interval holds its top and not its base, so a depth on a contact is in the lower one alone,
+// whatever the rows' order; a base counts only where no row of the same kind (keyOf) goes on from there (the last interval, a gap)
+export function atDepth(rows, md, keyOf, spanOf = (r) => r) {
+  const E = 1e-6, hit = [], goesOn = new Set();
+  for (const r of rows || []) {
+    const { from, to } = spanOf(r);
+    if (!(md >= from - E && md <= to + E)) continue;
+    hit.push(r);
+    if (md < to - E) goesOn.add(keyOf(r));
+  }
+  return hit.filter((r) => md < spanOf(r).to - E || !goesOn.has(keyOf(r)));
+}
 export function planAssayLayers(points, holes, groups, projectValues) {
   const bySym = new Map();
   for (const p of points || []) if (p.assay) { if (!bySym.has(p.assay.sym)) bySym.set(p.assay.sym, []); bySym.get(p.assay.sym).push(p); }
@@ -155,13 +186,20 @@ export function planAssayLayers(points, holes, groups, projectValues) {
     const layer = `assay:${sym}`, g = (groups || []).find((x) => x.key === `assay_${sym}`), unit = pts[0].assay.u ? gradeUnitLabel(sym, pts[0].assay.u) : ""; // TASKS.csv #3749 — g/t for Au in ppm
     const ramp = g?.grade ? null : assayRamp(projectValues ? projectValues(sym) : pts.map((p) => p.assay.value));
     const colorOf = (p) => (ramp ? ramp.color(Number(p.assay.value)) : p.color);
+    const textOf = ({ value, q, pxrf }) => `${sym}: ${resultText({ values: { [sym]: value }, qualifiers: { [sym]: q } }, sym, gradeText)}${unit ? ` ${unit}` : ""}${pxrf ? " (pXRF)" : ""}`; // #5040 — '<', '>' and pXRF kept
     legends[layer] = { title: unit ? `${sym} (${unit})` : sym, items: ramp ? ramp.items.map(([l, c]) => [unit ? `${l} ${unit}` : l, c]) : (g?.items || []).filter(([, c]) => c && c !== "transparent") };
     for (const p of pts) {
       const h = holeOf.get(p.hole_id); if (!h) continue;
-      const { from, to, value } = p.assay, color = colorOf(p), label = `${sym}: ${gradeText(value)}${unit ? ` ${unit}` : ""}`; // gradeText: #2515
+      const { from, to } = p.assay, color = colorOf(p), label = textOf(p.assay); // gradeText: #2515
       const parts = (h.runs || []).map(([a, b]) => [Math.max(from, a), Math.min(to, b)]).filter(([a, b]) => b - a > 1e-6);
       if (parts.length) intervals.push({ hole_id: p.hole_id, layer, color, label, from, to, lines: tracePolylines(h.trace, parts) });
-      for (const pc of h.pierce || []) if (pc.md >= from && pc.md <= to && !(pc.logs || []).some((l) => l.layer === layer)) (pc.logs = pc.logs || []).push({ label, color, layer });
+    }
+    // the pierce points: the sample at that depth (#5039; overlapping samples: the shallowest top, then the highest)
+    for (const [hole_id, list] of groupByHole([...pts].sort((a, b) => a.assay.from - b.assay.from || b.assay.value - a.assay.value))) {
+      for (const pc of holeOf.get(hole_id)?.pierce || []) {
+        const [p] = atDepth(list, pc.md, () => sym, (r) => r.assay);
+        if (p && !(pc.logs || []).some((l) => l.layer === layer)) (pc.logs = pc.logs || []).push({ label: textOf(p.assay), color: colorOf(p), layer });
+      }
     }
   }
   return { intervals, legends };

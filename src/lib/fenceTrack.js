@@ -5,6 +5,8 @@ import { LAYER_META } from "./layers.js";
 import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3573 — the unit the project shows an element in
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3586 — else g/t for Au / Ag / Pt / Pd stored in ppm, as in every tool
 import { isNumericLayer } from "./domainLayers.js";
+import { isPxrfRow } from "./qaqcCore.js"; // TASKS.csv #5045
+import { resultText } from "./detectionLimit.js";
 
 // -> [{ key, label, kind: "assay" | "layer", symbol?, rows? }]; label(text) translates a built-in layer's label
 export function numericTrackSources({ layers = {}, customLayers = [], assays = [], assayElements = [], displayUnits = null } = {}, label = (s) => s) { // displayUnits: #3573
@@ -15,7 +17,12 @@ export function numericTrackSources({ layers = {}, customLayers = [], assays = [
       if (!symbol) continue;
       // TASKS.csv #3573 / #3586 — one name for one column in every tool: the unit the project shows the element in (#3236; the values follow it), else g/t for a precious metal stored in ppm (1 ppm = 1 g/t), else the file's own
       const shown = e?.unit ? displayUnitOf({ displayUnits }, symbol, e.unit) : undefined, chosen = !!shown && shown !== e.unit;
-      out.push({ key: `assay:${symbol}`, label: shown ? `${symbol} (${chosen ? shown : gradeUnitLabel(symbol, e.unit)})` : symbol, kind: "assay", symbol, ...(chosen ? { unit: e.unit, shown } : {}) });
+      const src = { key: `assay:${symbol}`, label: shown ? `${symbol} (${chosen ? shown : gradeUnitLabel(symbol, e.unit)})` : symbol, kind: "assay", symbol, ...(chosen ? { unit: e.unit, shown } : {}) };
+      // TASKS.csv #5045 — the laboratory's results and the pXRF readings are two tracks, the second named
+      const read = (px) => assays.some((a) => isPxrfRow(a) === px && Number.isFinite(num(a.values?.[symbol])));
+      const lab = read(false), pxrf = read(true);
+      if (lab || !pxrf) out.push(src);
+      if (pxrf) out.push({ ...src, key: `${src.key}:pxrf`, label: `${src.label} pXRF`, pxrf: true });
     }
   }
   for (const [k, m] of Object.entries(LAYER_META)) {
@@ -39,9 +46,9 @@ export function numericTrackRows(src, holeIds, assays = [], opts = {}) {
   const add = (id, r) => { (byHole[id] = byHole[id] || []).push(r); vals.push(r.v); };
   if (src?.kind === "assay") {
     for (const a of assays || []) {
-      if (!want.has(a.hole_id)) continue;
+      if (!want.has(a.hole_id) || isPxrfRow(a) !== !!src.pxrf) continue;
       const v0 = num(a.values?.[src.symbol]), v = src.shown ? toDisplay(v0, src.unit, src.shown) : v0, from = num(a.from), to = num(a.to);
-      if (Number.isFinite(v) && Number.isFinite(from) && to > from) add(a.hole_id, { from, to, v });
+      if (Number.isFinite(v) && Number.isFinite(from) && to > from) add(a.hole_id, { from, to, v, ...(a.qualifiers?.[src.symbol] ? { q: a.qualifiers[src.symbol] } : {}) });
     }
   } else if (src?.rows) {
     for (const r of src.rows) {
@@ -80,3 +87,29 @@ export const trackFraction = (v, lo, hi, log = false) => {
   if (log) return v > lo ? Math.min(1, Math.log(v / lo) / Math.log(hi / lo || 10)) : 0;
   return Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1)));
 };
+
+// a row's value as written ('<', '>'), for the hover
+export const trackValueText = (r) => resultText({ values: { v: r.v }, qualifiers: { v: r.q } }, "v");
+
+// TASKS.csv #5044 / #5046 — what one hole's track draws, by its own rows: a bar per interval, a line through its point readings, a marker for
+// a single one. at(depth) -> { x, y } on the panel (held within the hole) | null; fraction(v) 0..1 of the track's width beyond `base`.
+// -> { bars: [{ row, quad: [[x, y] x4] }], line: [[x, y]], dots: [{ row, x, y }] }
+export function trackMarks(rows, at, { base, width, fraction }) {
+  const bars = [], line = [], read = [];
+  const normal = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; };
+  for (const r of rows || []) {
+    const len = width * fraction(r.v);
+    if (r.at == null) {
+      const a = at(r.from), b = at(r.to);
+      if (!a || !b) continue;
+      const [nx, ny] = normal(a, b), off = (p, d) => [p.x + nx * d, p.y + ny * d];
+      bars.push({ row: r, quad: [off(a, base), off(b, base), off(b, base + len), off(a, base + len)] });
+      continue;
+    }
+    const p = at(r.at), up = at(r.at - 1), down = at(r.at + 1);
+    if (!p || !up || !down) continue;
+    const [nx, ny] = normal(up, down); // the downhole direction, at the hole's ends too
+    line.push([p.x + nx * (base + len), p.y + ny * (base + len)]); read.push(r);
+  }
+  return { bars, line, dots: line.length === 1 ? [{ row: read[0], x: line[0][0], y: line[0][1] }] : [] };
+}

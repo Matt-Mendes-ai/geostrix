@@ -3,8 +3,11 @@
 // grid: accumulation.js planGrid / planKriging planGridOK ({ nx, ny, x0, y0, cell, gt, thickness, sdGT?, sdTh? }; x0, y0 the first node, j = 0 the south row)
 
 // TASKS.csv #4759 — the method a grid was really made with, for export text: kriging with one variable left at inverse distance names it
-export const gridMethodText = (grid) => grid.method !== "ok" ? "inverse distance squared"
-  : grid.kriged.gt && grid.kriged.thickness ? "ordinary kriging" : `ordinary kriging (${grid.kriged.gt ? "thickness" : "GT"} by inverse distance squared: no variogram)`;
+export const gridMethodText = (grid) => {
+  if (grid.method !== "ok") return "inverse distance squared";
+  const fitted = grid.kriged.gt && grid.kriged.thickness ? "ordinary kriging" : `ordinary kriging (${grid.kriged.gt ? "thickness" : "GT"} by inverse distance squared: no variogram)`;
+  return grid.fallback > 0 ? `${fitted} (${grid.fallback} node value(s) by inverse distance squared: no solution)` : fitted; // TASKS.csv #5048
+};
 
 // the estimated nodes only -> rows { x, y, <gtName>, thickness_m, gt_sd?, thickness_sd? } (a node with no hole in reach has no row)
 export function planGridRows(grid, gtName = "gt") {

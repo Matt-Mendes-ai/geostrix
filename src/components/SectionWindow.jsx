@@ -23,6 +23,7 @@ import { loadPatternTiles, patternDefs, patternFill, sectionTilePx, registerCust
 import { flushSync } from "react-dom"; // TASKS.csv #1090 — render at print size for an export, synchronously
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2210
 import { gradeText } from "../lib/gradeText.js"; // TASKS.csv #2515
+import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #5021
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 — g/t for a precious metal stored in ppm in the top-grade labels
 import { sectionIntercepts, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
@@ -818,6 +819,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
 const selectStyle = { padding: "5px 8px", background: "#f4f5f7", border: "1px solid #d9dce1", borderRadius: 6, color: "#1a2028", fontSize: "var(--font-size-sm)" };
 
 // TASKS.csv #3280 (Galore review) — '1 holes · 60 intervals' and an offset of '-0…+6 m': singular / plural, and a sign from the rounded metre
+// TASKS.csv #5021 — a sample's grade label: the result as written ('<', '>'), unit, element, pXRF
+const gradeLabelOf = (a) => {
+  const shown = resultText({ values: { [a.sym]: a.value }, qualifiers: { [a.sym]: a.q } }, a.sym, gradeText);
+  return (a.u ? `${shown} ${gradeUnitLabel(a.sym, a.u)} ${a.sym}` : shown) + (a.pxrf ? " (pXRF)" : "");
+};
 const countText = (n, one, many) => tr(n === 1 ? one : many, { n: n || 0 });
 const signedM = (v) => { const r = Math.round(v); return r > 0 ? `+${r}` : String(r === 0 ? 0 : r); };
 
@@ -1276,7 +1282,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
               <line x1={bx0} y1={by0} x2={bx1} y2={by1} stroke={row.color} strokeWidth={Math.min(thick, 6)} strokeLinecap="butt"><title>{`${row.label} (${+Number(a.from).toFixed(2)}–${+Number(a.to).toFixed(2)} m)` /* #2622 — a depth clipped at the buffer printed as '333.24174602201447' */}</title></line>
               {/* TASKS.csv #1700 — the grade labels go through the collision pass with the depth and hole labels (they stacked on each
                   other and ran over the elevation axis); unit: #1475 */}
-              {labelledAssays.has(row) && floatLabels.push({ key: `grade_${i}`, text: (a.u ? `${gradeText(a.value)} ${gradeUnitLabel(a.sym, a.u)} ${a.sym}` : gradeText(a.value)) + (a.pxrf ? " (pXRF)" : ""), /* #2362; gradeText: #2515 */ size: fs(9), fill: "#1a2028", prio: 2, within: [PAD, W - PAD, PAD, H - PAD] /* #2603: inside the plot */, cands: [{ x: bx1 + nx * 3, y: by1 + ny * 3 + 3, anchor: nx >= 0 ? "start" : "end" }, { x: bx1 + nx * 3, y: by1 + ny * 3 + 3 + fs(10), anchor: nx >= 0 ? "start" : "end" }, { x: bx1 + nx * 3, y: by1 + ny * 3 - fs(8), anchor: nx >= 0 ? "start" : "end" }] }) && null}
+              {labelledAssays.has(row) && floatLabels.push({ key: `grade_${i}`, text: gradeLabelOf(a), /* #2362; gradeText: #2515 */ size: fs(9), fill: "#1a2028", prio: 2, within: [PAD, W - PAD, PAD, H - PAD] /* #2603: inside the plot */, cands: [{ x: bx1 + nx * 3, y: by1 + ny * 3 + 3, anchor: nx >= 0 ? "start" : "end" }, { x: bx1 + nx * 3, y: by1 + ny * 3 + 3 + fs(10), anchor: nx >= 0 ? "start" : "end" }, { x: bx1 + nx * 3, y: by1 + ny * 3 - fs(8), anchor: nx >= 0 ? "start" : "end" }] }) && null}
             </g>
           );
         }

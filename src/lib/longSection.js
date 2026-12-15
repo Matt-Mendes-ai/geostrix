@@ -36,35 +36,55 @@ export function sectionFrame(pierces, { mode = "azimuth", azimuthDeg = null } = 
 
 // The three thicknesses of an intercept from its downhole length and the hole's direction across it (dir: a unit vector, or null):
 // true = downhole x |cos(hole, plane normal)|; horizontal = true / sin(dip) (a vertical plane: the same as true); downhole as logged.
+// TASKS.csv #5036 — a plane dipping under 1 degree has no horizontal crossing width (null), rather than a huge one from a held dip.
 // Without a direction (no survey, one point) the downhole length is all there is: true and horizontal are null.
+export const hasHorizontalWidth = (frame) => !(Number(frame?.dip) < 1);
 export function thicknesses(downholeM, dir, frame) {
   if (!(downholeM > 0)) return { downhole: 0, true: 0, horizontal: 0 };
   if (!dir || !frame?.normal) return { downhole: downholeM, true: null, horizontal: null };
   const n = frame.normal, c = Math.abs(dir.x * n.x + dir.y * n.y + dir.z * n.z);
-  const t = downholeM * Math.min(1, c), s = Math.sin(Math.max(1, Math.min(90, frame.dip)) * RAD);
-  return { downhole: downholeM, true: t, horizontal: t / s };
+  const t = downholeM * Math.min(1, c);
+  return { downhole: downholeM, true: t, horizontal: hasHorizontalWidth(frame) ? t / Math.sin(Math.min(90, frame.dip) * RAD) : null };
 }
 
 // pierces: [{ hole_id, x, y, z, thicknessM (downhole), meanGrade, dir }] (a hole assayed with no intercept: thicknessM 0); kind: "true" |
 // "horizontal" | "downhole". -> [{ hole_id, along, elev, x, y, z, thick, grade, gt, downhole, true, horizontal }]: along strike from the
 // westmost / southmost pierce point's projection (metres, left to right), elevation as it is; GT = grade x the chosen thickness. A hole
-// with no direction keeps its downhole thickness (counted in `noDir`).
-export function projectPierces(pierces, frame, kind = "true") {
+// TASKS.csv #5037 — GT is the intercepts' sampled grade x length (holeTotals' gt) scaled as the thickness is; unsampled metres carry none, and
+// `sampled` is the part of the thickness that was sampled. A hole
+// with no direction keeps its downhole thickness (counted in `noDir`). `kind` on the result: the thickness used ("true" where "horizontal"
+// was asked of a level plane).
+export function projectPierces(pierces, frame, asked = "true") {
+  const kind = asked === "horizontal" && !hasHorizontalWidth(frame) ? "true" : asked; // #5036
   const a = frame.strikeAz * RAD, sx = Math.sin(a), sy = Math.cos(a);
   let noDir = 0;
   const out = [];
   for (const p of pierces || []) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
-    const th = thicknesses(p.thicknessM, p.dir, frame);
-    let t = kind === "downhole" ? th.downhole : th[kind];
-    if (t == null) { t = th.downhole; if (p.thicknessM > 0) noDir++; }
-    const grade = p.thicknessM > 0 && Number.isFinite(p.meanGrade) ? p.meanGrade : 0;
-    out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick: t, grade, gt: grade * t, ...th });
+    const full = p.thicknessM > 0 ? p.thicknessM : 0, sampledM = Math.min(full, Number.isFinite(p.sampledM) ? p.sampledM : full);
+    const grade = full && Number.isFinite(p.meanGrade) ? p.meanGrade : 0;
+    // TASKS.csv #5038 — each intercept by its own direction, then summed; a pierce without parts is one piece
+    let thick = 0, sampled = 0, share = 0, missing = false, had = false;
+    const th = { downhole: 0, true: 0, horizontal: 0 };
+    for (const part of !full ? [] : p.parts?.length ? p.parts : [{ thicknessM: full, sampledM, share: 1, dir: p.dir }]) {
+      if (!(part.thicknessM > 0)) continue;
+      const w = thicknesses(part.thicknessM, part.dir, frame);
+      for (const k of ["downhole", "true", "horizontal"]) th[k] = th[k] == null || w[k] == null ? null : th[k] + w[k];
+      let used = w[kind];
+      if (used == null) { used = w.downhole; missing = true; } else had = true;
+      const scale = used / part.thicknessM;
+      thick += used; sampled += Math.min(part.sampledM, part.thicknessM) * scale; share += part.share * scale;
+    }
+    if (missing) noDir++;
+    const source = !missing ? kind : had ? `${kind} and downhole` : "downhole"; // #5049 — what the thickness is
+    const gt = (full && Number.isFinite(p.gt) ? p.gt : grade * sampledM) * share; // #5037
+    out.push({ hole_id: p.hole_id, along: (p.x - frame.origin.x) * sx + (p.y - frame.origin.y) * sy, elev: p.z, x: p.x, y: p.y, z: p.z, thick, sampled, grade, gt, source, ...th });
   }
   // start the along-strike axis at the first pierce point
   const a0 = out.length ? arrMin(out.map((q) => q.along)) : 0;
   for (const q of out) q.along -= a0;
   out.noDir = noDir;
+  out.kind = kind;
   return out;
 }
 
@@ -94,8 +114,9 @@ const sectionPoints = (points) => (points || []).map((q) => ({ x: q.along, y: q.
 // the grid masked to the outline of the pierce points, with the grade as GT over thickness (standard deviations, when the grid has them, masked too)
 // TASKS.csv #3123 (split from #3089) — the mask: the pierce points' convex outline (the default), or only the nodes within `maskM` of a pierce point
 // (a lode drilled in two separate patches: the outline spans the barren gap between them). maskM <= 0 / not a number: the outline.
+// TASKS.csv #5047 — pierce points in one line (or two of them) outline no area: masked by the search radius instead.
 function finishSection(g, P, { maskM = 0 } = {}) {
-  const near = maskM > 0, hull = hull2d(P.map((p) => [p.x, p.y])), m2 = maskM * maskM;
+  const hull = hull2d(P.map((p) => [p.x, p.y])), reach = maskM > 0 ? maskM : hull.length < 3 ? g.radius : 0, near = reach > 0, m2 = reach * reach;
   const grade = new Float64Array(g.nx * g.ny).fill(NaN);
   let n = 0;
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
@@ -108,7 +129,7 @@ function finishSection(g, P, { maskM = 0 } = {}) {
     n++;
     if (g.thickness[k] > 1e-9) grade[k] = g.gt[k] / g.thickness[k];
   }
-  return { ...g, grade, hull: near ? [] : hull, estimated: n, maskM: near ? maskM : 0 }; // no outline to draw in the distance mask
+  return { ...g, grade, hull: near ? [] : hull, estimated: n, maskM: near ? reach : 0 }; // no outline to draw in the distance mask
 }
 export function sectionGrids(points, { cell, radius, maxNodes = 120000, maskM = 0 } = {}) {
   const P = sectionPoints(points);
@@ -162,5 +183,5 @@ export function pierceRows(points, { gradeLabel, gtLabel, kind }) {
   const g = String(gradeLabel).replace(/[^\w%]+/g, "_"), t = String(gtLabel).replace(/[^\w%]+/g, "_");
   return points.map((q) => ({ hole_id: q.hole_id, along_strike_m: +q.along.toFixed(1), elevation_m: +q.elev.toFixed(1), x: +q.x.toFixed(1), y: +q.y.toFixed(1), z: +q.z.toFixed(1),
     downhole_m: +q.downhole.toFixed(2), true_m: q.true == null ? "" : +q.true.toFixed(2), horizontal_m: q.horizontal == null ? "" : +q.horizontal.toFixed(2),
-    [`thickness_used_${kind}_m`]: +q.thick.toFixed(2), [`grade_${g}`]: +q.grade.toPrecision(5), [`gt_${t}`]: +q.gt.toPrecision(5) }));
+    [`thickness_used_${kind}_m`]: +q.thick.toFixed(2), [`sampled_used_${kind}_m`]: +q.sampled.toFixed(2), thickness_source: q.source, [`grade_${g}`]: +q.grade.toPrecision(5), [`gt_${t}`]: +q.gt.toPrecision(5) }));
 }
