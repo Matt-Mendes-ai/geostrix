@@ -38,6 +38,11 @@ const QUALITY = {
 const fmtMB = (b) => (b ? `${Math.round(b / 1e6).toLocaleString()} MB` : "—");
 const PROB_STOPS = labStopsAt([{ value: 0, color: "#f4f1de" }, { value: 0.5, color: "#f2b134" }, { value: 0.8, color: "#d9601a" }, { value: 1, color: "#8f1f3d" }]); // #702 — Lab, like the other ramps
 
+// TASKS.csv #5053 — the add-on traces every hole by minimum curvature (geoML's DrillholeData; the request carries no method), so everything a
+// geoML run places here (the clip's support, the intercept check points) uses it too, whatever the project's desurvey method: with another
+// method the same interval sat on a different path in training and in the checks (43 m apart at 50 m in a hole turning from 90 to 30 degrees)
+const GEOML_DESURVEY = "minimumCurvature";
+
 export default function PredictivePanel({ lithoGroups = [], modellingCodes = null /* #4019 */, visibleHoles, collars: allCollars, survey: allSurvey, litho: allLitho, assays: allAssays, assayElements, terrain, desurveyMethod, trend, setNotices, clipToTopo = true /* TASKS.csv #4017 - the Grade shell's "end the shell at the terrain" setting, read here */ }) {
   // TASKS.csv #1315 — Matt: "geoML is modelling unseen holes". Every hole in the project was sent, whatever the hole list said. Now only the ticked ones, unless asked.
   const [useHidden, setUseHidden] = useState(false);
@@ -106,11 +111,11 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     const timer = setTimeout(async () => {
       const { desurveyHole, pointOnTrace } = await import("../lib/desurvey.js");
       const iv = (litho || []).filter((r) => r.value != null && r.value !== "" && Number.isFinite(r.from) && Number.isFinite(r.to)).map((r) => ({ hole_id: String(r.hole_id), from: r.from, to: r.to, value: String(r.value) }));
-      const c = interceptCheckPoints(unitIntercepts(iv, new Set([...unit].map(String))), collars, survey || [], desurveyHole, pointOnTrace, desurveyMethod);
+      const c = interceptCheckPoints(unitIntercepts(iv, new Set([...unit].map(String))), collars, survey || [], desurveyHole, pointOnTrace, GEOML_DESURVEY);
       if (!dead) setSuggestion(suggestShape(c.spans, c.points, collars.length));
     }, 300);
     return () => { dead = true; clearTimeout(timer); };
-  }, [unit, litho, collars, survey, desurveyMethod]);
+  }, [unit, litho, collars, survey]);
   const shape = shapePick || suggestion?.shape || "bodies";
   // TASKS.csv #4054 — the block size each run asks for: what was typed, else the quality's, halved for closed solids (bodies, grade shells); and what it makes of the model box
   const blockBox = useMemo(() => modelBox((collars || []).map((c) => ({ x: c.x, y: c.y, z: c.z, length: c.length }))), [collars]);
@@ -156,7 +161,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
   const clipper = async (intervals, range) => {
     const [{ samplePointsFromIntervals }, { desurveyHole }, { makeGround, makeNearData, clipBlocks }] = await Promise.all([
       import("../lib/estimation.js"), import("../lib/desurvey.js"), import("../lib/geomlClip.js")]);
-    const { points } = samplePointsFromIntervals(intervals.map((r) => ({ ...r, avgGrade: Number.isFinite(r.value) ? r.value : 1 })), collars, survey || [], desurveyHole, desurveyMethod);
+    const { points } = samplePointsFromIntervals(intervals.map((r) => ({ ...r, avgGrade: Number.isFinite(r.value) ? r.value : 1 })), collars, survey || [], desurveyHole, GEOML_DESURVEY);
     const ground = makeGround({ terrain, collars }), near = points.length ? makeNearData(points.map((q) => [q.x, q.y, q.z]), range) : null;
     const clip = (blocks) => clipBlocks(blocks, { ground, near });
     clip.ground = ground; // TASKS.csv #4017 — the body is cut at it
@@ -223,7 +228,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     const params = { ...holes(plan?.holeIds), intervals: sent, target_values: [...unit], exclude_values: [...leaveOut].filter((v) => !unit.has(v)), model: deep ? "deep" : "stationary", ...QUALITY[quality].domain, ...(plan ? { train_spacing: plan.trainSpacing, inducing_spacing: plan.inducingSpacing } : {}), max_inducing: INDUCING_CAP, ...(plan?.denseOn ? { focus_spacing: FOCUS_SPACING, focus_other: FOCUS_OTHER } : {}), ...(heldOut ? { held_out: true } : {}) }; // #1312: an older add-on ignores these
     params.block_size = unitSize.m; // TASKS.csv #4054 — what was typed (a #4019 fix fills it), else the quality's, halved for a body (#4017)
     const { desurveyHole, pointOnTrace } = await import("../lib/desurvey.js");
-    const check = interceptCheckPoints(unitIntercepts(sent, unit), collars, survey || [], desurveyHole, pointOnTrace, desurveyMethod); // #1318
+    const check = interceptCheckPoints(unitIntercepts(sent, unit), collars, survey || [], desurveyHole, pointOnTrace, GEOML_DESURVEY); // #1318
     params.check_points = check.points;
     const sizing = plan && (plan.focused || plan.factor > 1) ? { holesSent: plan.nHoles, holesInProject: plan.totalHoles, focusM: plan.focused ? plan.focusM : null, trainSpacingM: plan.trainSpacing, inducingSpacingM: plan.inducingSpacing, pointsWithoutSizing: plan.wanted.points } : null;
     const runLabel = `${name} (${deep ? "fold-following" : "stationary"}, ${QUALITY[quality].label.toLowerCase()})`;
