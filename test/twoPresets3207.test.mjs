@@ -33,8 +33,10 @@ test("one preset alone is as before; an assay import keeps its QC samples and st
 
 test("the dialog and the notice say the second column", () => {
   const b = fs.readFileSync(new URL("../src/components/RowFilterBox.jsx", import.meta.url), "utf8");
-  assert.match(b, /preset\?\.also && f === preset/);
+  assert.match(b, /f === preset && filterChain\(preset\)\.slice\(1\)\.map/); // #5191 — every chained flag, not only the second
   assert.match(b, /const kept = f\?\.also \? applyRowFilter\(rows, f\)\.rows\.length/, "the box's count includes the second column");
   const u = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(u, /rowFilter\.also \? " " \+ tr\("\{col\} was also kept only where it is \{values\}\."/);
+  assert.match(u, /rowFilterAlsoText\(rowFilter\)/); // #5191 — the helper (lib/viewer/importHelpers.js) says each chained flag
+  const h = fs.readFileSync(new URL("../src/lib/viewer/importHelpers.js", import.meta.url), "utf8");
+  assert.match(h, /tr\("\{col\} was also kept only where it is \{values\}\."/);
 });

@@ -1,7 +1,7 @@
 // TASKS.csv #2330 (review #2325, WA uranium) — the import dialog's optional row filter: "only rows where <column> is <values>", with each
 // value's count, pre-set when a Superseded / Current flag column marks rows as out of date (lib/importRowFilter.js)
 import React, { useMemo } from "react";
-import { rowFilterColumns, defaultRowFilter, applyRowFilter } from "../lib/importRowFilter.js"; // applyRowFilter: #3207 follow-up
+import { rowFilterColumns, defaultRowFilter, applyRowFilter, filterChain } from "../lib/importRowFilter.js"; // applyRowFilter: #3207 follow-up; filterChain: #5191
 import { t as tr } from "../lib/i18n.js";
 
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -45,11 +45,11 @@ export default function RowFilterBox({ modal, onChange, sel, qc = null }) { // q
           ? tr("{col} marks {n} row(s) as superseded (out of date): they are left out. Tick their value to keep them.", { col: preset.col, n: preset.drop.toLocaleString() })
           : tr("{col} marks {n} row(s) as not current: they are left out. Tick their value to keep them.", { col: preset.col, n: preset.drop.toLocaleString() })}</div>
       )}
-      {preset?.also && f === preset && ( /* TASKS.csv #3207 follow-up — a second preset column, applied too */
-        <div style={{ ...note, marginTop: 4, color: "var(--color-warn-text)" }}>{preset.also.flag === "superseded"
-          ? tr("{col} marks {n} row(s) as superseded or rejected: they are left out too.", { col: preset.also.col, n: preset.also.drop.toLocaleString() })
-          : tr("{col} marks {n} row(s) as not current: they are left out too.", { col: preset.also.col, n: preset.also.drop.toLocaleString() })}</div>
-      )}
+      {f === preset && filterChain(preset).slice(1).map((x) => ( /* TASKS.csv #3207 follow-up — a second preset column, applied too; #5191 — every one */
+        <div key={x.col} style={{ ...note, marginTop: 4, color: "var(--color-warn-text)" }}>{x.flag === "superseded"
+          ? tr("{col} marks {n} row(s) as superseded or rejected: they are left out too.", { col: x.col, n: x.drop.toLocaleString() })
+          : tr("{col} marks {n} row(s) as not current: they are left out too.", { col: x.col, n: x.drop.toLocaleString() })}</div>
+      ))}
       {f && <div style={{ ...note, marginTop: 4 }}>{tr("{k} of {n} rows will be imported.", { k: kept.toLocaleString(), n: rows.length.toLocaleString() })}</div>}
     </div>
   );
