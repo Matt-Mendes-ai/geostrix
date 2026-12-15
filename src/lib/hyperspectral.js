@@ -30,14 +30,24 @@ export function parseWavelengths(text) {
 
 // Per-band wavelengths from the GeoTIFF's GDAL metadata (what GDAL / rioxarray write): an item whose name contains
 // "wavelength", else a number in the band description ("2201.6 nm", "Band 120 (2201.6)"). meta = [per band object].
+// TASKS.csv #4993 — a description's number is a wavelength only with a unit, in parentheses after a label, or alone: "Band 1" ... "Band 10"
+// were read as micrometres (1,000 to 10,000 nm); and a list of band numbers (1..N or 0..N-1) is not wavelengths
+const descWavelength = (v) => {
+  const s = String(v).trim();
+  const unit = s.match(/(\d+(?:\.\d+)?)\s*(nm|um|µm)\b/i);
+  if (unit) return parseFloat(unit[1]) * (/u|µ/i.test(unit[2]) ? 1000 : 1);
+  const n = s.match(/\((\d+(?:\.\d+)?)\)\s*$/) || s.match(/^(\d+(?:\.\d+)?)$/);
+  return n ? parseFloat(n[1]) : NaN;
+};
 export function wavelengthsFromGdalMetadata(meta) {
   const out = meta.map((m) => {
     if (!m) return NaN;
     for (const [k, v] of Object.entries(m)) if (/wavelength/i.test(k) && Number.isFinite(parseFloat(v))) return parseFloat(v);
-    for (const [k, v] of Object.entries(m)) if (/desc/i.test(k)) { const n = String(v).match(/(\d+(?:\.\d+)?)\s*(nm|um|µm)?\)?\s*$/i); if (n) return parseFloat(n[1]) * (/u|µ/i.test(n[2] || "") ? 1000 : 1); }
+    for (const [k, v] of Object.entries(m)) if (/desc/i.test(k)) { const w = descWavelength(v); if (Number.isFinite(w)) return w; }
     return NaN;
   });
   if (!out.every(Number.isFinite)) return null;
+  if (out.length > 1 && out.every((v, i) => v === i + out[0]) && (out[0] === 0 || out[0] === 1)) return null; // band numbers (#4993)
   return out.every((v) => v < 20) ? out.map((v) => v * 1000) : out;
 }
 

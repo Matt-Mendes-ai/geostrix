@@ -23,6 +23,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const [wl, setWl] = useState(null); // nm per band, or null
   const [wlSource, setWlSource] = useState("");
   const [wlText, setWlText] = useState("");
+  const [editWl, setEditWl] = useState(false); // TASKS.csv #4993 — a list found in the file can still be replaced by hand
   const [feature, setFeature] = useState("aloh2200");
   const [mode, setMode] = useState("feature"); // TASKS.csv #2003 - "feature" (continuum removal) | "match" (a reference spectrum, or anomalies)
   const [kind, setKind] = useState("sam"); // sam | mf | rx
@@ -46,12 +47,12 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
     onError: (e) => { setError(tr("Not a readable GeoTIFF ({message}).", { message: e.message })); setFile(null); },
   });
   const picker = pickerRef.current;
-  const pickFile = (f) => { setError(null); setWl(null); setWlSource(""); setFile(null); return picker.pick(f); };
+  const pickFile = (f) => { setError(null); setWl(null); setWlSource(""); setFile(null); setEditWl(false); return picker.pick(f); };
   const applyList = (text, source) => {
     const w = parseWavelengths(text);
     if (!file) return;
     if (w.length !== file.bands) { setError(tr("{n} wavelengths found, but the file has {bands} bands.", { n: w.length, bands: file.bands })); return; }
-    setError(null); setWl(w); setWlSource(source);
+    setError(null); setWl(w); setWlSource(source); setEditWl(false);
   };
 
   const f = FEATURES[feature];
@@ -115,9 +116,10 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       {file && (
         <div>
           <div style={label}>{tr("2. Band wavelengths")}</div>
-          {wl ? <div style={small}>{tr("{n} wavelengths, {lo}-{hi} nm, {source}.", { n: wl.length, lo: Math.round(Math.min(...wl)), hi: Math.round(Math.max(...wl)), source: wlSource })}</div> : (
+          {wl && <div style={small}>{tr("{n} wavelengths, {lo}-{hi} nm, {source}.", { n: wl.length, lo: Math.round(Math.min(...wl)), hi: Math.round(Math.max(...wl)), source: wlSource })} {!editWl && <button className="gs-btn gs-btn--sm" onClick={() => setEditWl(true)}>{tr("Change")}</button>}</div>}
+          {wl && !editWl ? null : (
             <>
-              <div style={small}>{tr("The file does not say its band wavelengths. Load the ENVI header (.hdr) that came with the data, or paste the list (nm or µm).")}</div>
+              {!wl && <div style={small}>{tr("The file does not say its band wavelengths. Load its ENVI header (.hdr) or paste the list (nm or µm).")}</div>}
               <div style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "flex-start" }}>
                 <button className="gs-btn gs-btn--sm" onClick={() => hdrInput.current.click()}>{tr("Load .hdr…")}</button>
                 <input ref={hdrInput} type="file" accept=".hdr,.txt,.csv" style={{ display: "none" }} onChange={async (e) => { const x = e.target.files?.[0]; e.target.value = ""; if (!x) return; const ok = picker.guard(); const text = await x.text(); if (ok()) applyList(text, tr("from {name}", { name: x.name })); /* #4987 — for the file still picked */ }} />

@@ -5765,7 +5765,7 @@
   "NASA EMIT L2A surface reflectance (free with an Earthdata login), cut to your area as a multiband GeoTIFF. A few hundred pixels across is plenty.": "انعكاسية السطح EMIT L2A من ناسا (مجانية بحساب Earthdata)، مقصوصة إلى منطقتك كملف GeoTIFF متعدد النطاقات. بضع مئات من البكسلات عرضًا تكفي.",
   "2. Band wavelengths": "2. الأطوال الموجية للنطاقات",
   "{n} wavelengths, {lo}-{hi} nm, {source}.": "{n} طولًا موجيًا، {lo}-{hi} نانومتر، {source}.",
-  "The file does not say its band wavelengths. Load the ENVI header (.hdr) that came with the data, or paste the list (nm or µm).": "لا يذكر الملف الأطوال الموجية لنطاقاته. حمّل ترويسة ENVI ‏(.hdr) المرافقة للبيانات، أو الصق القائمة (نانومتر أو ميكرومتر).",
+  "The file does not say its band wavelengths. Load its ENVI header (.hdr) or paste the list (nm or µm).": "لا يذكر الملف الأطوال الموجية لنطاقاته. حمّل ترويسة ENVI ‏(.hdr) الخاصة به أو الصق القائمة (نانومتر أو ميكرومتر).",
   "Load .hdr…": "تحميل .hdr…",
   "from {name}": "من {name}",
   "Band wavelengths": "الأطوال الموجية للنطاقات",

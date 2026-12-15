@@ -5765,7 +5765,7 @@
   "NASA EMIT L2A surface reflectance (free with an Earthdata login), cut to your area as a multiband GeoTIFF. A few hundred pixels across is plenty.": "Reflectância de superfície EMIT L2A da NASA (grátis com uma conta Earthdata), recortada para a sua área como GeoTIFF multibanda. Algumas centenas de pixels de lado bastam.",
   "2. Band wavelengths": "2. Comprimentos de onda das bandas",
   "{n} wavelengths, {lo}-{hi} nm, {source}.": "{n} comprimentos de onda, {lo}-{hi} nm, {source}.",
-  "The file does not say its band wavelengths. Load the ENVI header (.hdr) that came with the data, or paste the list (nm or µm).": "O arquivo não informa os comprimentos de onda das bandas. Carregue o cabeçalho ENVI (.hdr) que veio com os dados ou cole a lista (nm ou µm).",
+  "The file does not say its band wavelengths. Load its ENVI header (.hdr) or paste the list (nm or µm).": "O arquivo não informa os comprimentos de onda das bandas. Carregue o seu cabeçalho ENVI (.hdr) ou cole a lista (nm ou µm).",
   "Load .hdr…": "Carregar .hdr…",
   "from {name}": "de {name}",
   "Band wavelengths": "Comprimentos de onda das bandas",
