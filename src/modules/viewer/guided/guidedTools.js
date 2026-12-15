@@ -10,7 +10,7 @@
 //         notes(ctx, value) -> [sentence], run(api, value), prefill(api, value) }
 import { stackOrder, suggestBody, suggestCover, coverAdvice } from "../../../lib/auto/autoUnits.js";
 import { coverExplicitDef } from "../../../lib/coverExplicit.js"; // TASKS.csv #4307
-import { codedRuns, collarCover } from "../../../lib/modellingCodes.js"; // TASKS.csv #3997
+import { codedRuns, collarCover, overburdenBases } from "../../../lib/modellingCodes.js"; // TASKS.csv #3997; overburdenBases: #5076
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
@@ -98,11 +98,14 @@ export const BODIES = {
 
 // TASKS.csv #3908 step 4 — the base of the cover or weathered zone: the implicit run on a code whose role is overburden draws its BASE
 // (#1684). A code read as rock would give its top, the wrong surface, so the tool stops and says where to mark it as cover.
-// The contacts: where the cover ends, down each hole (the top of whatever lies under its last interval).
+// The contacts: where the cover ends on a logged unit, down each hole. TASKS.csv #5076 (audit 37) — read as the run reads them (lib/modellingCodes.js
+// overburdenBases): the deepest end of the code was taken, so cover logged again at the toe hid the valid base above it (OB 0-1, rock 1-2, OB 2-3: none)
 function coverBases(ctx, code) {
-  const ends = new Map();
-  for (const r of ctx.rows) if (String(r.value) === code) ends.set(r.hole_id, Math.max(ends.get(r.hole_id) ?? -Infinity, Number(r.to)));
-  return ctx.intercepts().filter((c) => ends.has(c.hole_id) && Math.abs(Number(c.from) - ends.get(c.hole_id)) < 0.01);
+  const role = (name) => (ctx.isCover?.(name) ? "overburden" : ctx.roleOf?.(name) || "stratigraphic");
+  const { bases } = overburdenBases(codedRuns(ctx.rows, null, null), null, role, (run) => String(run.code) === code);
+  const at = new Map();
+  for (const b of bases) (at.get(b.hole_id) || at.set(b.hole_id, []).get(b.hole_id)).push(b.md);
+  return ctx.intercepts().filter((c) => (at.get(c.hole_id) || []).some((md) => Math.abs(Number(c.from) - md) < 0.01));
 }
 export const COVER = {
   id: "cover",
