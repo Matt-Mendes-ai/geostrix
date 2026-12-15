@@ -8,14 +8,23 @@
 // -> { panels: [{ i, j, x, y, nodes, area, gt, thick, tonnes, gtArea, ore }], totals: { panels, orePanels, area, tonnes, gtArea, grade, thick } } | null
 export function gridPanels(grid, { panelM, gtCut, density } = {}) {
   if (!grid || !(panelM > 0) || !(gtCut >= 0) || !(density > 0)) return null;
-  const A = grid.cell * grid.cell, by = new Map();
+  const c = grid.cell, A = c * c, by = new Map(), E = 1e-6;
+  // a side so small that the panels could not be listed: nothing
+  if ((grid.nx * c / panelM + 1) * (grid.ny * c / panelM + 1) > Math.max(250000, 4 * grid.nx * grid.ny)) return null;
   for (let j = 0; j < grid.ny; j++) for (let i = 0; i < grid.nx; i++) {
     const k = i + grid.nx * j, g = grid.gt[k];
     if (!Number.isFinite(g)) continue;
-    const x = grid.x0 + i * grid.cell, y = grid.y0 + j * grid.cell, pi = Math.floor((x - grid.x0 + grid.cell / 2) / panelM), pj = Math.floor((y - grid.y0 + grid.cell / 2) / panelM), key = `${pi},${pj}`;
-    let p = by.get(key);
-    if (!p) { p = { i: pi, j: pj, x: grid.x0 - grid.cell / 2 + (pi + 0.5) * panelM, y: grid.y0 - grid.cell / 2 + (pj + 0.5) * panelM, nodes: 0, area: 0, vol: 0, gtArea: 0 }; by.set(key, p); }
-    p.nodes++; p.area += A; p.vol += (grid.thickness[k] || 0) * A; p.gtArea += g * A;
+    const cover = grid.cover ? grid.cover[k] : 1, lx = i * c, ly = j * c; // from the grid's south-west edge
+    // TASKS.csv #5034 — each panel takes the share of the cell it covers, not the whole cell by its centre
+    for (let pj = Math.floor((ly + c * E) / panelM); pj * panelM < ly + c - c * E; pj++) {
+      const wy = (Math.min(ly + c, (pj + 1) * panelM) - Math.max(ly, pj * panelM)) / c;
+      for (let pi = Math.floor((lx + c * E) / panelM); pi * panelM < lx + c - c * E; pi++) {
+        const w = wy * (Math.min(lx + c, (pi + 1) * panelM) - Math.max(lx, pi * panelM)) / c, key = `${pi},${pj}`;
+        let p = by.get(key);
+        if (!p) { p = { i: pi, j: pj, x: grid.x0 - c / 2 + (pi + 0.5) * panelM, y: grid.y0 - c / 2 + (pj + 0.5) * panelM, nodes: 0, area: 0, vol: 0, gtArea: 0 }; by.set(key, p); }
+        p.nodes += w; p.area += cover * A * w; p.vol += (grid.thickness[k] || 0) * A * w; p.gtArea += g * A * w;
+      }
+    }
   }
   if (!by.size) return null;
   const panels = [...by.values()].map((p) => ({ i: p.i, j: p.j, x: p.x, y: p.y, nodes: p.nodes, area: p.area, gt: p.gtArea / p.area, thick: p.vol / p.area, tonnes: p.vol * density, gtArea: p.gtArea, ore: p.gtArea / p.area >= gtCut && p.vol > 0 }))
