@@ -56,10 +56,10 @@ test("#3994 a loop (A over B, B over C, C over A, each clear on its own) is list
   assert.equal(p.order[3], "D", "an unrelated unit keeps its place at the end");
 });
 
-test("#3994 a unit seen with others in fewer than three holes stays where it is (too little to move it on)", () => {
+test("#3994 a unit seen with others in fewer than three holes: placed by them when they agree, and said (#5204); kept otherwise (sortFewHoles5204)", () => {
   const rows = logs([...many(5, ["A", "B"]), ["Q", "A"], ["Q", "B"]]); // Q is logged above both, in 2 holes only
   const p = holesOrderPlan(rows, ["A", "B", "Q"]);
-  assert.deepEqual(p.order, ["A", "B", "Q"]); assert.ok(p.kept.includes("Q")); assert.equal(p.minHoles, 3);
+  assert.deepEqual(p.order, ["Q", "A", "B"]); assert.deepEqual(p.fewHoles, ["Q"]); assert.ok(!p.kept.includes("Q")); assert.equal(p.minHoles, 3);
   const three = holesOrderPlan(logs([...many(5, ["A", "B"]), ["Q", "A"], ["Q", "A"], ["Q", "A"]]), ["A", "B", "Q"]);
   assert.equal(three.order[0], "Q", "in three holes that log it with A it is above A");
 });
