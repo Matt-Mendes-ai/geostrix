@@ -211,7 +211,7 @@ export function logVsAssayIndexed(index, element, elementUnits = {}, { perSample
   let k = 0, sl = 0, sa = 0;
   for (let i = 0; i < n; i++) { const a = ys[i]; if (a > 0) { ratios[k++] = xs[i] / a; sl += xs[i] * lens[i]; sa += a * lens[i]; } }
   const sortedRatios = ratios.subarray(0, k).sort(); // #2948 — the typed array's own numeric sort
-  const rt = { medianRatio: k ? sortedRatios[k >> 1] : NaN, weightedRatio: sa > 0 ? sl / sa : NaN };
+  const rt = { medianRatio: k ? (sortedRatios[(k - 1) >> 1] + sortedRatios[k >> 1]) / 2 : NaN /* #5097 */, weightedRatio: sa > 0 ? sl / sa : NaN };
   const out = { xs, ys, n, unit, ...rt, ...(perSample ? { perSample: true } : {}) };
   let pairs = null;
   Object.defineProperty(out, "pairs", { enumerable: true, get() { if (!pairs) { pairs = new Array(n); for (let i = 0; i < n; i++) pairs[i] = [xs[i], ys[i]]; } return pairs; } });
