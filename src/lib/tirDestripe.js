@@ -146,8 +146,8 @@ export function mean3(v, w, h) {
 }
 
 // bands: the five TIR radiance arrays (bands 10-14, NaN = no data) of one window. Finds the stripe angle from ratios of the bands, destripes every band in two passes (the second takes
-// what the first's neighbour averages left), optionally takes the 3 x 3 mean, and leaves out the pixels colder than 0 degrees C at 10.7 um (snow, ice, cloud, cold water: L1T has no mask).
-// -> { bands, angleDeg, stripesBefore, stripesAfter (the mean over the bands, relative to the local mean), cold (pixels left out), valid (pixels before that), smoothed }
+// what the first's neighbour averages left), leaves out the pixels colder than 0 degrees C at 10.7 um (snow, ice, cloud, cold water: L1T has no mask), then optionally takes the 3 x 3 mean (#4990).
+// -> { bands, angleDeg, stripesBefore, stripesAfter (the mean over the bands, relative to the local mean), cold (pixels left out), valid (pixels with data before that and before the mean), smoothed }
 export function treatTirBands(bands, w, h, { smooth = true, passes = 2, coldK = COLD_K, around = null } = {}) {
   const ratio = (a, b) => Float32Array.from(a, (x, i) => x / b[i]);
   const f = findStripeAngle([ratio(bands[1], bands[0]), ratio(bands[2], bands[3]), ratio(bands[4], bands[3]), Float32Array.from(bands[1], (x, i) => (x * x) / (bands[0][i] * bands[2][i]))], w, h, { around });
@@ -156,12 +156,15 @@ export function treatTirBands(bands, w, h, { smooth = true, passes = 2, coldK = 
   let out = bands;
   for (let p = 0; p < passes; p++) out = out.map((b) => destripe(b, w, h, angleDeg));
   const stripesAfter = mean(out.map((b) => stripeAmplitude(b, w, h, angleDeg)));
-  if (smooth) out = out.map((b) => mean3(b, w, h));
+  // TASKS.csv #4990 — the cold pixels are left out BEFORE the 3 x 3 mean: after it, a cold pixel's warm neighbours lifted it above 0 °C (a
+  // radiance of 1 among 10s became 9, ~295 K) and its cold value pulled theirs down; now it stays blank and no mean takes it in
+  if (out === bands) out = bands.map((b) => Float32Array.from(b));
   let cold = 0, valid = 0;
   for (let i = 0; i < w * h; i++) {
     if (!Number.isFinite(out[3][i])) continue;
     valid++;
     if (brightnessTemperature(out[3][i]) < coldK) { cold++; for (const b of out) b[i] = NaN; }
   }
+  if (smooth) out = out.map((b) => mean3(b, w, h));
   return { bands: out, angleDeg, stripesBefore, stripesAfter, cold, valid, smoothed: smooth };
 }
