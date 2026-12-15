@@ -21,7 +21,8 @@ export const tickedHoles = (rows, visible, key = "hole_id") => rows.filter((r) =
 // TASKS.csv #1504 (review #1497, Lawyers) — the collar file's other columns are kept on each hole (attrs: year, drill_type, zone,
 // status...), but nothing could pick holes by them. A filter term 'field=value' matches a collar attribute (field name and value
 // case-insensitive, the value as a whole word or the whole value); id terms match any one of them, attribute terms must all match.
-const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/_/g, " "); // "_" stands for a space in a typed term
+// TASKS.csv #5199 — a comma inside a value is read as a full-width comma on both sides (the menu writes it so: pickTerm), as the filter splits on commas
+const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/_/g, " ").replace(/,/g, "，"); // "_" stands for a space in a typed term
 export function collarsMatching(collars, filter) {
   const terms = String(filter || "").split(/[,\s]+/).filter(Boolean);
   const attrTerms = terms.filter((t) => t.includes("=")).map((t) => { const i = t.indexOf("="); return [norm(t.slice(0, i)), norm(t.slice(i + 1))]; }).filter(([k]) => k);
@@ -47,7 +48,7 @@ export function collarsWithPick(collars, pick) {
   return (collars || []).filter((c) => { const a = c?.attrs || {}; return Object.keys(a).some((x) => norm(x) === k && norm(a[x]) === v); });
 }
 // The same pick written as a typed filter term (spaces as '_', as the 3D View's hole list writes it, #2488), for a box that takes typed text
-export const pickTerm = (key, value) => `${String(key).trim().replace(/\s+/g, "_")}=${String(value).trim().replace(/\s+/g, "_")}`;
+export const pickTerm = (key, value) => `${String(key).trim().replace(/\s+/g, "_").replace(/,/g, "，")}=${String(value).trim().replace(/\s+/g, "_").replace(/,/g, "，")}`; // #5199 — no comma left to split on
 
 // TASKS.csv #1703 (review #1645, Copley) — 'East Dome' typed in the 3D View's Holes filter found nothing although every collar carries
 // PROSPECT. When plain text (no 'field=value' term) matches no hole id, the holes whose collar fields contain that text (case-insensitive,
