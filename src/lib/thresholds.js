@@ -26,7 +26,7 @@
 // Robust z-score of a sample within its group: (log10 x - median) / (1.4826 MAD), both of the group's log10 values.
 import { isLabMetaField, fieldLabel } from "./labMetaFields.js"; // TASKS.csv #1828
 import { pointInRings } from "./mapLayers.js";
-import { quantileSorted, median, sortedWeighted } from "./arrayStats.js"; // TASKS.csv #1114; sortedWeighted: #2910
+import { quantileSorted, median, sortedWeighted, lengthQuantile } from "./arrayStats.js"; // TASKS.csv #1114; sortedWeighted: #2910; lengthQuantile: #5150
 import { codeIndex, codeAt, NO_CODE } from "./sampleLithology.js"; // TASKS.csv #2510
 import { histogramWantsLog, convertUnit } from "./geochem.js"; // TASKS.csv #3070 — Grade stats' scale rule (#2912)
 
@@ -180,7 +180,9 @@ export function candidateThresholds(summary) {
   const out = Object.fromEntries(THRESHOLD_METHODS.map((m) => [m.id, null]));
   if (!summary || !summary.n) return { values: out, prob: null };
   const { sorted: s, sortedLog: L, n } = summary;
-  const q = summary.weights ? (p) => weightedQuantileSorted(s, summary.weights, p) : (p) => quantileSorted(s, p); // #2196
+  // TASKS.csv #2196 — length-weighted for drill assays; #5150 — the percentile candidates are the length distribution's quantile (arrayStats lengthQuantile), the one Best intercepts' suggested
+  // cut-off and Grade statistics' default cut-off read: twenty one-metre grades 1-20 gave 18.5 here and 18 there. The other statistics of the summary keep their plotting-position quantile.
+  const q = summary.weights ? (p) => lengthQuantile(s, summary.weights, p) : (p) => quantileSorted(s, p);
   out.p90 = q(0.9); out.p95 = q(0.95); out.p98 = q(0.98);
   if (n >= MIN_N_ROBUST) {
     out.mean2sd = 10 ** (summary.meanL + 2 * summary.sdL);

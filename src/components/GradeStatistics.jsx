@@ -264,7 +264,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   }, [symbol, shownUnit, storedUnit]);
   const [alsoSyms, setAlsoSyms] = useState([]);
   const alsoShown = logSrc ? [] : alsoSyms.filter((x) => x !== symbol && activeElements.some((e) => e.symbol === x)); // a layer's readings have no other element (#3564)
-  const cutDefaults = useMemo(() => defaultCutoffs({ median: overallStats?.median, q3: overallStats?.q3, p90: weightedPercentile(prob.vs, prob.ws, 90) }), [overallStats, prob]);
+  const cutDefaults = useMemo(() => defaultCutoffs({ median: overallStats?.median, q3: overallStats?.q3, p90: lengthQuantile(prob.vs, prob.ws, 0.9) /* #5150 — the one length-weighted quantile */ }), [overallStats, prob]);
   const cutRead = useMemo(() => readCutoffs(cutText), [cutText]); // TASKS.csv #4186 — what the box was read as, and what it could not read
   const cutTyped = cutRead.values;
   const cutoffs = cutTyped.length ? cutTyped : cutDefaults;

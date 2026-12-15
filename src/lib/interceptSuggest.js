@@ -6,7 +6,7 @@
 //     the table of the element it was leaving: ten raw 1s suggested 1 for ten kept composites at 50).
 // Pure.
 import { excludeQAQC, labAssays } from "./qaqc.js";
-import { weightedPercentile } from "./probPlot.js";
+import { lengthQuantile } from "./arrayStats.js"; // TASKS.csv #5150 — the one length-weighted quantile, as Thresholds and Grade statistics read it
 
 // the rows of the element's source: comp is compositeSources' result ({ bySymbol })
 export const sourceRowsOf = (comp, symbol, assaysTable) => comp?.bySymbol?.get(symbol)?.assays ?? assaysTable;
@@ -18,7 +18,7 @@ export const eligibleRows = (rows, includeQAQC = false) => { const lab = labAssa
 export function gradeQuantile(rows, symbol, q) {
   const r = (rows || []).map((a) => ({ v: Number(a.values?.[symbol]), w: Number(a.to) - Number(a.from) })).filter((x) => Number.isFinite(x.v) && x.v > 0);
   if (!r.length) return null;
-  const p = weightedPercentile(r.map((x) => x.v), r.map((x) => (x.w > 0 ? x.w : 1)), q * 100);
+  const p = lengthQuantile(r.map((x) => x.v), r.map((x) => (x.w > 0 ? x.w : 1)), q);
   return Number.isFinite(p) && p > 0 ? p : null;
 }
 
