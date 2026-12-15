@@ -19,6 +19,8 @@ export function createCorrelationClient({ makeWorker } = {}) {
   // also a new object each time, so the worker dropped its columns on every request and a tick computed the earlier pairs without them
   let worker = null, failed = false, seq = 0, sentEpoch = null, epochNo = 0, sent = new Set();
   const pending = new Map();
+  // TASKS.csv #5158 — a new worker holds none of the columns the old one was sent
+  const forget = () => { sentEpoch = null; sent = new Set(); };
   const start = () => {
     if (worker || failed) return worker;
     try { worker = makeWorker ? makeWorker() : new Worker(new URL("./correlation.worker.js", import.meta.url), { type: "module" }); } catch { failed = true; return null; }
@@ -29,7 +31,7 @@ export function createCorrelationClient({ makeWorker } = {}) {
       pending.delete(d.id);
       if (d.failed) p.reject(new Error(d.failed)); else p.resolve(d.matrix);
     };
-    worker.onerror = (e) => { e?.preventDefault?.(); failed = true; const all = [...pending.values()]; pending.clear(); worker?.terminate?.(); worker = null; all.forEach((p) => p.fallback()); };
+    worker.onerror = (e) => { e?.preventDefault?.(); failed = true; const all = [...pending.values()]; pending.clear(); worker?.terminate?.(); worker = null; forget(); all.forEach((p) => p.fallback()); };
     return worker;
   };
   return {
@@ -44,13 +46,15 @@ export function createCorrelationClient({ makeWorker } = {}) {
         if (!w) { here(); return; }
         if (epoch !== sentEpoch) { sentEpoch = epoch; epochNo++; sent = new Set(); }
         const fresh = {}, transfer = [];
-        for (const s of symbols) if (!sent.has(s) && cols[s]) { fresh[s] = packColumn(cols[s]); transfer.push(fresh[s].buffer); sent.add(s); }
+        for (const s of symbols) if (!sent.has(s) && cols[s]) { fresh[s] = packColumn(cols[s]); transfer.push(fresh[s].buffer); }
         pending.set(id, { resolve: (m) => { if (!cancelled) resolve(m); }, reject: (err) => { if (!cancelled) reject(err); }, onProgress: (p) => { if (!cancelled) onProgress?.(p); }, fallback: () => { if (!cancelled) here(); } });
-        w.postMessage({ id, epoch: epochNo, cols: fresh, symbols, method }, transfer);
+        // TASKS.csv #5158 — a column counts as sent only once the post went through; a send that throws answers from this thread and leaves the marks alone
+        try { w.postMessage({ id, epoch: epochNo, cols: fresh, symbols, method }, transfer); } catch { pending.delete(id); if (!cancelled) here(); return; }
+        for (const s in fresh) sent.add(s);
       });
       return { promise, cancel: () => { cancelled = true; pending.delete(id); } };
     },
-    terminate() { worker?.terminate?.(); worker = null; pending.clear(); },
+    terminate() { worker?.terminate?.(); worker = null; pending.clear(); forget(); },
   };
 }
 
