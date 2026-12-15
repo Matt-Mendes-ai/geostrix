@@ -6,11 +6,18 @@
 import { holeDirectionOverInterval, trueWidthFactor } from "./trueWidth.js";
 import { computeBestIntercepts, interceptSampledM } from "./geochem.js";
 import { excludeQAQC } from "./qaqc.js";
+import { displayFactor, isPlainUnit } from "./displayUnits.js";
+
+// TASKS.csv #5111 — ppm and g/t are one number, ppb and % a factor away; any other unit (an oxide basis) only against itself
+export const comparableUnits = (a, b) => a === b || (isPlainUnit(a) && isPlainUnit(b));
 
 // the panel's table from the project's assays: #5017 — lab grades only, no QC samples or excluded records, as Best intercepts
-export function miningWidthRows(assays, traces, { element, unit, units, cutoff, dipDeg, dipDirDeg, minWidth }) {
-  const comps = computeBestIntercepts(excludeQAQC(assays || []), element, unit, units, { cutoff, maxInternalDilution: 2, minLength: 0 });
-  return diluteIntercepts(comps, traces, { dipDeg, dipDirDeg, minWidth });
+// unit: the assays'; cutoffUnit (default: the same): the cut-off's, and the unit the rows' grades come back in
+export function miningWidthRows(assays, traces, { element, unit, cutoffUnit = unit, units, cutoff, dipDeg, dipDirDeg, minWidth }) {
+  const k = displayFactor(unit, cutoffUnit); // #5111
+  const comps = computeBestIntercepts(excludeQAQC(assays || []), element, unit, units, { cutoff: cutoff / k, maxInternalDilution: 2, minLength: 0 });
+  const rows = diluteIntercepts(comps, traces, { dipDeg, dipDirDeg, minWidth });
+  return k === 1 ? rows : rows.map((r) => ({ ...r, grade: r.grade * k, dilutedGrade: r.dilutedGrade * k, gramMetres: r.gramMetres * k }));
 }
 
 // composites: computeBestIntercepts' rows ({ hole_id, from, to, length, avgGrade }); traces: Map hole_id -> desurveyHole's trace; opts: { dipDeg, dipDirDeg, minWidth }
