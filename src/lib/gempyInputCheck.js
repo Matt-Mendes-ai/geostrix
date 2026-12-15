@@ -79,7 +79,15 @@ export function lineSpread(points) {
 
 // the check and its fixes -> { specs (a new list; the specs objects copied), fixes: { dupes, orientationDupes, shared, dropped, borrowed }, risks }
 //   dupes: [{ label, n }]; shared: [{ label, other, n }]; dropped: [{ label, n }]; borrowed: [{ label }]; risks: [{ kind, label, other?, m? }]
-export function checkStackInputs(specs, { tol = 0.5, needOrientation = true } = {}) {
+// TASKS.csv #5157 — sameField(a, b): whether two tops are solved in ONE field, where a spot of both makes the matrix singular. Default: every
+// top shares one (as before). Erode gives each top its own GemPy group and the layer-cake grids each top alone: there a spot of two tops is a
+// pinch-out (#1030) or a seam thinner than tol, and taking it from the lower top left the pinched seam metres thick where the logs had none.
+export function sameFieldOf({ cakeRun, relation }) {
+  if (cakeRun) return () => false;
+  if (relation === "onlap") return () => true;
+  return (a, b) => a.package != null && a.package === b.package; // erode: shared only inside one package (#1309), none without packages
+}
+export function checkStackInputs(specs, { tol = 0.5, needOrientation = true, sameField = () => true } = {}) {
   const fixes = { dupes: [], orientationDupes: 0, orientationConflicts: [], shared: [], dropped: [], borrowed: [] }, risks = []; // orientationConflicts: #4838
   let out = specs.map((s) => ({ ...s, points: [...(s.points || [])], orientations: [...(s.orientations || [])] }));
   // 1. each surface's and fault's own duplicates
@@ -101,11 +109,11 @@ export function checkStackInputs(specs, { tol = 0.5, needOrientation = true } = 
     for (const s of out) {
       if (s.fault) continue;
       const byOther = new Map();
-      const pts = s.points.filter((p) => { for (const t of seen) if (t.g.hit(p)) { byOther.set(t.label, (byOther.get(t.label) || 0) + 1); return false; } return true; });
+      const pts = s.points.filter((p) => { for (const t of seen) if (sameField(t.spec, s) && t.g.hit(p)) { byOther.set(t.label, (byOther.get(t.label) || 0) + 1); return false; } return true; }); // sameField: #5157
       next.set(s, pts);
       for (const [other, n] of byOther) shared.push({ label: s.label, other, n });
       if (dead.has(s)) continue; // left out: claims nothing
-      const g = grid(tol); pts.forEach((p) => g.add(p)); seen.push({ label: s.label, g });
+      const g = grid(tol); pts.forEach((p) => g.add(p)); seen.push({ label: s.label, spec: s, g });
     }
     const fell = out.filter((s) => !s.fault && !dead.has(s) && next.get(s).length < 2);
     if (fell.length) { fell.forEach((s) => dead.add(s)); continue; }
@@ -132,6 +140,7 @@ export function checkStackInputs(specs, { tol = 0.5, needOrientation = true } = 
   }
   const surf = out.filter((s) => !s.fault);
   for (let a = 0; a < surf.length; a++) for (let b = a + 1; b < surf.length; b++) {
+    if (!sameField(surf[a], surf[b])) continue; // #5157: tops in their own fields cannot make one matrix singular
     const g = grid(5); surf[a].points.forEach((p) => g.add(p));
     const hit = surf[b].points.find((p) => g.hit(p));
     if (hit) { risks.push({ kind: "close", label: surf[b].label, other: surf[a].label, m: 5 }); break; }
