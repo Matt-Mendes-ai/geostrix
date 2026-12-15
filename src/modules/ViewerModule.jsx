@@ -54,7 +54,7 @@ import { surveyAzimuthDipAt, desurveyMatters } from "../lib/desurvey.js"; // des
 import { unitSupport } from "../lib/unitSupport.js"; // #2096
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
 import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.csv #4007 — Delete all, picked rows, an import's layers
-import { renameProblem, renameConflicts, holeRowCounts, mapCustomLayers, renameInRows, deleteInRows } from "../lib/holeEdit.js"; // TASKS.csv #3681
+import { loadHoleEdit } from "../lib/holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js (rename / delete a hole everywhere) loads when the prompt opens, not at startup
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
 import { ABOVE_TOPS } from "../lib/aboveTops.js"; // TASKS.csv #356; blockToCells and modelledIntervals load on use (#4264), from lib/modelCheck.js
 import { openSectionWindow, saveFile, copyText } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
@@ -5612,7 +5612,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     { label: hl.lit.has(String(holeId)) ? tr("Unhighlight") : tr("Highlight"), onClick: () => hl.highlight(holeId) }, // #4319
     { label: tr("Highlight ids…"), onClick: pasteHighlight },
     "-",
-    { label: tr("Rename hole…"), onClick: () => askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, async (name) => {
+    { label: tr("Rename hole…"), onClick: () => { loadHoleEdit(); askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, async (name) => {
+      const { renameProblem, renameConflicts, mapCustomLayers, renameInRows } = await loadHoleEdit();
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
       if (bad === "same" || (!next && name == null)) return;
       if (bad) { setNotices((p) => [...p, errorNotice(tr(bad === "exists" ? "Can't rename {hole}: a hole called {next} already exists." : "Can't rename {hole}: the new id is empty.", { hole: holeId, next }))]); return; }
@@ -5621,8 +5622,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       renameHole(holeId, next); setCustomLayers((p) => mapCustomLayers(p, (rows) => renameInRows(rows, holeId, next))); // the viewer's own copy of the custom layers too (it mirrors them to the store)
       setVisibleHoles((p) => { if (!(holeId in p)) return p; const { [holeId]: v, ...rest } = p; return { ...rest, [next]: v }; });
       setNotices((p) => [...p, notice("Renamed {hole} to {next} in the collars, survey, layers and assays.", { hole: holeId, next })]);
-    }) },
+    }); } },
     { label: tr("Delete hole…"), onClick: async () => {
+      const { holeRowCounts, mapCustomLayers, deleteInRows } = await loadHoleEdit();
       const n = holeRowCounts({ collars, survey, layers, assays, customLayers }, holeId);
       if (!await confirmDestructive(tr("Delete {hole} with its survey, intervals, assays and custom-layer rows (rows in all: {total})?", { hole: holeId, total: n.collars + n.survey + n.intervals + n.assays + n.custom }), { undoable: true })) return;
       deleteHole(holeId); setCustomLayers((p) => mapCustomLayers(p, (rows) => deleteInRows(rows, holeId)));

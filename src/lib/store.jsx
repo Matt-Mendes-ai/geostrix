@@ -15,7 +15,7 @@ const loadLayoutKit = () => (layoutKit ? Promise.resolve(layoutKit)
 import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; // TASKS.csv #400; qaqcCore: #1345
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
-import * as holeEditLib from "./holeEdit.js"; // TASKS.csv #3681
+import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
@@ -1243,8 +1243,9 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3681 — one hole renamed or deleted in every table that keys rows by it (lib/holeEdit.js), as one step: all the setters run in this one
   // handler, so React batches them into one commit and one Undo restores them together. A rename to an id a collar already has is refused by the caller.
   const collarsLive = useRef(collars); collarsLive.current = collars; // TASKS.csv #5182 — the ids the text of a rename must not cut ('BH-1-S' stays when BH-1 is renamed)
-  const renameHole = useCallback((from, to) => {
-    const H = holeEditLib, text = { known: new Set((collarsLive.current || []).map((c) => String(c?.hole_id)).filter((x) => x !== String(from))) };
+  const renameHole = useCallback((from, to) => { const H = holeEditNow(); if (H) renameWith(H, from, to); else loadHoleEdit().then((m) => renameWith(m, from, to)); }, []); // the callers have loaded it already: one batch
+  const renameWith = (H, from, to) => {
+    const text = { known: new Set((collarsLive.current || []).map((c) => String(c?.hole_id)).filter((x) => x !== String(from))) };
     setCollars((p) => H.renameInRows(p, from, to)); setSurvey((p) => H.renameInRows(p, from, to));
     setLayers((p) => H.mapLayers(p, (v) => H.renameInRows(v, from, to)));
     setAssays((p) => H.renameInRows(p, from, to));
@@ -1252,9 +1253,9 @@ export function StoreProvider({ children }) {
     setExcludedIntercepts((p) => H.renameInInterceptIds(p, from, to)); setSoftIntercepts((p) => H.renameInInterceptIds(p, from, to));
     setInterceptSets((p) => H.renameInInterceptSets(p, from, to));
     setSections((p) => H.renameInSections(p, from, to, text)); setPlannedHoles((p) => H.renameInPlanned(p, from, to, text)); setLayoutPages((p) => H.renameInLayoutPages(p, from, to, text)); // #3705; text: #5182
-  }, []);
-  const deleteHole = useCallback((id) => {
-    const H = holeEditLib;
+  };
+  const deleteHole = useCallback((id) => { const H = holeEditNow(); if (H) deleteWith(H, id); else loadHoleEdit().then((m) => deleteWith(m, id)); }, []);
+  const deleteWith = (H, id) => {
     setCollars((p) => H.deleteInRows(p, id)); setSurvey((p) => H.deleteInRows(p, id));
     setLayers((p) => H.mapLayers(p, (v) => H.deleteInRows(v, id)));
     setAssays((p) => H.deleteInRows(p, id));
@@ -1263,7 +1264,7 @@ export function StoreProvider({ children }) {
     setInterceptSets((p) => H.deleteInInterceptSets(p, id));
     setSections((p) => H.deleteInSections(p, id)); // #3705
     setPlannedHoles((p) => H.deleteInPlanned(p, id)); // #5175 — a plan linked to this hole is open again
-  }, []);
+  };
 
   const newProject = useCallback(() => {
     setFields(emptyFields()); // TASKS.csv #448 — every saved field (#343: seven used to keep the old project's values)
