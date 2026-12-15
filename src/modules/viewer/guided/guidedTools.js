@@ -316,7 +316,7 @@ function traceOf(ctx, c) {
     for (const s of ctx.survey || []) (by.get(s.hole_id) || by.set(s.hole_id, []).get(s.hole_id)).push(s);
     m.by = by;
   }
-  if (!m.has(c.hole_id)) { let t = null; try { t = desurveyHole(c, m.by.get(c.hole_id) || []); } catch { t = null; } m.set(c.hole_id, t?.length ? t : null); }
+  if (!m.has(c.hole_id)) { let t = null; try { t = desurveyHole(c, m.by.get(c.hole_id) || [], ctx.gradePrep?.desurveyMethod); } catch { t = null; } m.set(c.hole_id, t?.length ? t : null); } // desurveyMethod: #5070, the run's
   return m.get(c.hole_id);
 }
 function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep)) {
@@ -325,7 +325,11 @@ function gradeSamples(ctx, sym, placed = false, scope = gradeRunScope(ctx.collar
   for (const a of gradeRunIntervals(scope.assays, sym, ctx.assayElements, ctx.gradePrep)) {
     const v = a.value, c = at.get(a.hole_id);
     if (!Number.isFinite(v) || !c) continue;
-    const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null, p = t ? pointOnTrace(t, mid) : null;
+    const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null;
+    // TASKS.csv #5070 — placed as the run places them (estimation.js samplePointsFromIntervals): no trace, or a midpoint off its ends, is no sample (a row
+    // past the toe was clamped onto the trace, or set below the collar, and moved the cut-off and search)
+    if (placed && (!t || mid > t[t.length - 1].md + 0.01 || mid < t[0].md - 0.01)) continue;
+    const p = t ? pointOnTrace(t, mid) : null;
     out.push({ hole_id: a.hole_id, from: Number(a.from), to: Number(a.to), value: v, ...(p || { x: Number(c.x), y: Number(c.y), z: Number(c.z) - (Number.isFinite(mid) ? mid : 0) }) });
   }
   return out;
