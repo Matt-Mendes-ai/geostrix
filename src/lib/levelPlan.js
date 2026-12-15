@@ -10,6 +10,7 @@
 import { magColor } from "./layers.js"; // #1537
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { gradeText } from "./gradeText.js"; // TASKS.csv #2515
+import { resultText } from "./detectionLimit.js"; // TASKS.csv #5040
 
 // md runs [[md0, md1], ...] where zmin <= z <= zmax, interpolated at the crossings
 export function slabRuns(trace, zmin, zmax) {
@@ -167,10 +168,11 @@ export function planAssayLayers(points, holes, groups, projectValues) {
     const layer = `assay:${sym}`, g = (groups || []).find((x) => x.key === `assay_${sym}`), unit = pts[0].assay.u ? gradeUnitLabel(sym, pts[0].assay.u) : ""; // TASKS.csv #3749 — g/t for Au in ppm
     const ramp = g?.grade ? null : assayRamp(projectValues ? projectValues(sym) : pts.map((p) => p.assay.value));
     const colorOf = (p) => (ramp ? ramp.color(Number(p.assay.value)) : p.color);
+    const textOf = ({ value, q, pxrf }) => `${sym}: ${resultText({ values: { [sym]: value }, qualifiers: { [sym]: q } }, sym, gradeText)}${unit ? ` ${unit}` : ""}${pxrf ? " (pXRF)" : ""}`; // #5040 — '<', '>' and pXRF kept
     legends[layer] = { title: unit ? `${sym} (${unit})` : sym, items: ramp ? ramp.items.map(([l, c]) => [unit ? `${l} ${unit}` : l, c]) : (g?.items || []).filter(([, c]) => c && c !== "transparent") };
     for (const p of pts) {
       const h = holeOf.get(p.hole_id); if (!h) continue;
-      const { from, to, value } = p.assay, color = colorOf(p), label = `${sym}: ${gradeText(value)}${unit ? ` ${unit}` : ""}`; // gradeText: #2515
+      const { from, to } = p.assay, color = colorOf(p), label = textOf(p.assay); // gradeText: #2515
       const parts = (h.runs || []).map(([a, b]) => [Math.max(from, a), Math.min(to, b)]).filter(([a, b]) => b - a > 1e-6);
       if (parts.length) intervals.push({ hole_id: p.hole_id, layer, color, label, from, to, lines: tracePolylines(h.trace, parts) });
     }
@@ -178,7 +180,7 @@ export function planAssayLayers(points, holes, groups, projectValues) {
     for (const [hole_id, list] of groupByHole([...pts].sort((a, b) => a.assay.from - b.assay.from || b.assay.value - a.assay.value))) {
       for (const pc of holeOf.get(hole_id)?.pierce || []) {
         const [p] = atDepth(list, pc.md, () => sym, (r) => r.assay);
-        if (p && !(pc.logs || []).some((l) => l.layer === layer)) (pc.logs = pc.logs || []).push({ label: `${sym}: ${gradeText(p.assay.value)}${unit ? ` ${unit}` : ""}`, color: colorOf(p), layer });
+        if (p && !(pc.logs || []).some((l) => l.layer === layer)) (pc.logs = pc.logs || []).push({ label: textOf(p.assay), color: colorOf(p), layer });
       }
     }
   }
