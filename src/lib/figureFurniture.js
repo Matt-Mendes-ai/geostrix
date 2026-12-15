@@ -68,6 +68,7 @@ export function stereonetFurniture(o) {
     : `${o.projection === "equalAngle" ? "Equal-angle (Wulff)" : "Equal-area (Schmidt)"} net, lower hemisphere, poles to planes`);
   const missing = o.filtered - o.plotted;
   caption.push(`n = ${o.plotted.toLocaleString("en-US")} of ${o.filtered.toLocaleString("en-US")} picks plotted (${o.total.toLocaleString("en-US")} in all)${missing > 0 ? `; ${missing} without a dip direction (alpha only) not plotted` : ""} · source: ${o.source === "downhole" ? "downhole picks" : o.source === "surface" ? "outcrop measurements" : "downhole and outcrop"} · type: ${!o.typeFilter || o.typeFilter === "all" ? "all" : o.typeFilter} · domain: ${o.domainName || "whole property"}`);
+  if (o.selection) caption.push(o.selection); // TASKS.csv #5015 — area, boundary, 3D view, quality limit
   const tz = s?.terzaghi;
   caption.push(tz?.applied && tz.weighted > 0 ? `Terzaghi-weighted: ${tz.weighted} of ${s.n} picks weighted by 1/sin(alpha)${tz.unweighted ? `, ${tz.unweighted} at weight 1` : ""}${tz.cappedCount ? `, ${tz.cappedCount} at the ×${tz.maxWeight} cap` : ""}; effective n = ${f1(s.nEff)}` : "Not Terzaghi-weighted");
   if (s && (o.view === "rose" || o.showMean)) {

@@ -7,7 +7,7 @@ import { colorForStructure, PALETTES } from "../lib/layers.js";
 import { typeKeyOf, typeEntries } from "../lib/stereonetTypes.js"; // TASKS.csv #1440
 import { TREND_MIN_PICKS, TREND_MAX_ALPHA95 } from "../lib/stereonetGroups.js"; // TASKS.csv #3845
 import { pointInBoundary } from "../lib/pointInPolygon.js"; // TASKS.csv #3843
-import { keepWhere, classEntries, areaEntries, keepPick, trendLabel, stereonetTrendName, surfacePicksOf, trendWeighted /* #5010 */ } from "../lib/stereonetGroups.js"; // TASKS.csv #3843
+import { keepWhere, classEntries, areaEntries, keepPick, trendLabel, stereonetTrendName, surfacePicksOf, trendWeighted /* #5010 */, selectionLine, plottedTypes /* #5015 */ } from "../lib/stereonetGroups.js"; // TASKS.csv #3843
 import { saveFile } from "../lib/desktop.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -183,7 +183,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted: cut ? cut.plotted : plotted, filtered: cut ? cut.rows.length : filtered.length, total: picks.length, source, typeFilter,
       domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats: cut ? cut.stats : stats, shape: (cut ? cut.fabric : fabric)?.shape, showMean, roseN: rose?.n, roseFlat, 
       contour: showContours && view === "stereonet" ? contour : null, contourLevels: CONTOUR_LEVELS, contourColors: CONTOUR_COLORS,
-      types: (typeFilter === "all" ? types : [typeFilter]).map((t) => ({ label: labelOf.get(t) ?? t, color: colorForStructure(labelOf.get(t) ?? t) })), date: new Date().toISOString().slice(0, 10) });
+      selection: selectionLine({ area: areaFilter, boundary: (locate?.boundaries || []).find((b) => b.id === boundaryId) || null, viewOnly: viewOnly && !!locate?.inView, qualityMax: oriLayer ? qualityMax : "", qualityLayer: oriLayer?.name }), // #5015
+      types: plottedTypes(cut ? cut.rows : filtered, typeList).map((t) => ({ label: t.label, color: colorForStructure(t.label) })), date: new Date().toISOString().slice(0, 10) });
     const content = exportSvgMarkup(svgEl, { furniture }).markup;
     saveFile({ suggestedName: view === "rose" ? "rose-diagram.svg" : "stereonet.svg", filters: [{ name: "SVG", extensions: ["svg"] }], content, encoding: "text" });
   };
