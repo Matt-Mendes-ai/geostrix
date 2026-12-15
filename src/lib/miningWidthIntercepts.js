@@ -4,6 +4,14 @@
 // diluted grade = grade x true width / max(true width, minimum width). A hole whose geometry cannot be resolved (no survey, no dip typed) is kept with its
 // downhole length as the width and says so (trueWidthM null): never a silent downhole number under a 'true width' heading. Pure.
 import { holeDirectionOverInterval, trueWidthFactor } from "./trueWidth.js";
+import { computeBestIntercepts } from "./geochem.js";
+import { excludeQAQC } from "./qaqc.js";
+
+// the panel's table from the project's assays: #5017 — lab grades only, no QC samples or excluded records, as Best intercepts
+export function miningWidthRows(assays, traces, { element, unit, units, cutoff, dipDeg, dipDirDeg, minWidth }) {
+  const comps = computeBestIntercepts(excludeQAQC(assays || []), element, unit, units, { cutoff, maxInternalDilution: 2, minLength: 0 });
+  return diluteIntercepts(comps, traces, { dipDeg, dipDirDeg, minWidth });
+}
 
 // composites: computeBestIntercepts' rows ({ hole_id, from, to, length, avgGrade }); traces: Map hole_id -> desurveyHole's trace; opts: { dipDeg, dipDirDeg, minWidth }
 // -> [{ hole_id, from, to, downholeM, trueWidthM (null: not resolved), grade, widthM (the width the grade is spread over), dilutedGrade, diluted, gramMetres }] best metal first

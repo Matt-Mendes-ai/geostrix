@@ -3,9 +3,8 @@
 // Maths: lib/miningWidthIntercepts.js. Computed when the section is opened.
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
-import { computeBestIntercepts } from "../lib/geochem.js";
 import { desurveyHole } from "../lib/desurvey.js";
-import { diluteIntercepts } from "../lib/miningWidthIntercepts.js";
+import { miningWidthRows } from "../lib/miningWidthIntercepts.js";
 import { t as tr } from "../lib/i18n.js";
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
@@ -18,11 +17,9 @@ export default function MiningWidthIntercepts({ element, unit, cutoff, minWidth,
   const sameUnit = !!el && el.unit === unit;
   const rows = useMemo(() => {
     if (!open || !el || !sameUnit || !(cutoff >= 0) || !(minWidth > 0)) return null;
-    const comps = computeBestIntercepts(assays, element, el.unit, Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), { cutoff, maxInternalDilution: 2, minLength: 0 });
     const byHole = new Map(); for (const s of survey) { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); }
     const traces = new Map(); for (const c of collars) { try { const t = desurveyHole(c, byHole.get(c.hole_id) || [], desurveyMethod); if (t?.length) traces.set(c.hole_id, t); } catch (_) { /* no trace for it */ } }
-    const comp = Array.isArray(comps) ? comps : comps?.composites || comps?.rows || [];
-    return diluteIntercepts(comp, traces, { dipDeg, dipDirDeg, minWidth });
+    return miningWidthRows(assays, traces, { element, unit: el.unit, units: Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), cutoff, dipDeg, dipDirDeg, minWidth });
   }, [open, assays, assayElements, collars, survey, desurveyMethod, element, el, sameUnit, cutoff, minWidth, dipDeg, dipDirDeg]);
   const f = (v, p = 3) => (v == null ? "—" : Number(v.toPrecision(p)));
   return (
