@@ -290,7 +290,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
         : s.kind === "noPlane" ? tr("{code}: the runs do not define a plane (too few, or along one line of holes): type an attitude.", { code: s.code })
         : tr("{code}: {runs} run(s) in {h} hole(s) matched into {s} sheet(s) along {dip}° → {dd}° ({how}), {g} m gap.", { code: s.code, runs: s.runs, h: s.holes, s: s.sheets, dip: Math.round(s.att.dip), dd: Math.round(s.att.dipDirection), how: s.fitted ? tr("fitted to the runs") : tr("typed"), g: +s.gap.toFixed(1) })
           + (s.twice ? " " + tr("{n} time(s) a hole cuts one sheet twice: lower the gap, or the sheets are not parallel here.", { n: s.twice }) : "");
-      return said + (s.unplaced ? " " + tr("Not placed, codes unchanged: {n}.", { n: s.unplaced }) : "");
+      return said + (s.unplaced ? " " + tr("Not placed, codes unchanged: {n}.", { n: s.unplaced }) : "") + (s.past ? " " + tr("Runs past the end of the hole: {n}.", { n: s.past }) : "");
     });
     return { rows, assign, matched, msgs, preview };
   };

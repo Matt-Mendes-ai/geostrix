@@ -16700,5 +16700,6 @@
   "Drift: {d}{v}.": "الانجراف: {d}{v}.",
   " (not fitted)": " (غير مطابق)",
   ", held in {n} block(s) past the data": "، ثابت في {n} كتلة خارج البيانات",
-  "Not placed, codes unchanged: {n}.": "لم توضع، والرموز كما هي: {n}."
+  "Not placed, codes unchanged: {n}.": "لم توضع، والرموز كما هي: {n}.",
+  "Runs past the end of the hole: {n}.": "مقاطع تتجاوز نهاية الثقب: {n}."
 }

@@ -116,7 +116,8 @@ export function matchSheets({ runs, bases, positionAt, sheetAtt, assign = {}, ro
       for (const r of run.rows || []) matched.add(rowKey(r));
     }
     out = sheetAssign(res.sheets, base, rowKey, out);
-    results.push({ code: base, kind: "ok", unplaced, gap, att, fitted: !!fit, runs: placed.length, holes: new Set(placed.map((q) => q.run.hole_id)).size, sheets: res.sheets.length, twice: res.twice });
+    const past = placed.filter((q) => !positionAt(q.run.hole_id, q.run.from) || !positionAt(q.run.hole_id, q.run.to)).length; // #5089
+    results.push({ code: base, kind: "ok", unplaced, past, gap, att, fitted: !!fit, runs: placed.length, holes: new Set(placed.map((q) => q.run.hole_id)).size, sheets: res.sheets.length, twice: res.twice });
   }
   return { assign: out, matched, preview, results };
 }
@@ -127,7 +128,7 @@ export function positionFromTraces(traces) {
   const by = new Map((traces || []).filter((t) => t?.pts?.length).map((t) => [t.hole_id, t.pts]));
   return (holeId, md) => {
     const pts = by.get(holeId);
-    if (!pts || !Number.isFinite(md) ) return null;
+    if (!pts || !Number.isFinite(md) || md < pts[0].md - 1e-6 || md > pts[pts.length - 1].md + 1e-6) return null; // #5089 — not the toe for a deeper run
     let i = 1;
     while (i < pts.length - 1 && pts[i].md < md) i++;
     const a = pts[i - 1] || pts[0], b = pts[i] || a;

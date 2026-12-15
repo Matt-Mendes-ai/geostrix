@@ -16700,5 +16700,6 @@
   "Drift: {d}{v}.": "Dérive : {d}{v}.",
   " (not fitted)": " (non ajustée)",
   ", held in {n} block(s) past the data": ", figée dans {n} bloc(s) au-delà des données",
-  "Not placed, codes unchanged: {n}.": "Non placées, codes inchangés : {n}."
+  "Not placed, codes unchanged: {n}.": "Non placées, codes inchangés : {n}.",
+  "Runs past the end of the hole: {n}.": "Passes au-delà du fond du sondage : {n}."
 }
