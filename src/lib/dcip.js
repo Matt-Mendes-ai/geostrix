@@ -82,8 +82,8 @@ export function parseDcipWhitespaceText(text) {
   }
   // TASKS.csv #1326 — a Geosoft IP file can hold Vp and I but no apparent resistivity: nothing could be imported from it
   // #1660 — the current's unit: mA when the header block says so ("I (in mA)") or the currents look like milliamps
-  const made = addRhoFromVpI(headers, rows, /\bI\b[^·]{0,20}\bmA\b/.test(meta));
-  if (made) return { headers: [...headers, "RHO"], rows, note: `${tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? "" : "" })} ${tr("This file has no apparent resistivity: it was computed from Vp (mV), I (A) and the electrode positions.")}` };
+  const made = addRhoFromVpI(headers, rows, meta);
+  if (made) return { headers: [...headers, "RHO"], rows, note: `${tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? "" : "" })} ${tr("This file has no apparent resistivity: it was computed from Vp (mV), I ({u}) and the electrode positions.", { u: made })}` };
   return { headers, rows, note: tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? tr(", {skipped} line(s) with a different column count skipped", { skipped }) : "" }) };
 }
 // Apparent resistivity = K x V / I, K = 2 pi / (1/AM - 1/BM - 1/AN + 1/BN), an electrode at infinity leaving its terms out. Vp in mV and I in A, as these files state them:
@@ -95,18 +95,21 @@ export function apparentResistivity(a, b, m, n, vpMv, iA) {
   if (!Number.isFinite(g) || g === 0) return null;
   return ((2 * Math.PI) / Math.abs(g)) * ((vpMv / 1000) / iA);
 }
-function addRhoFromVpI(headers, rows, saysMa = false) {
+function addRhoFromVpI(headers, rows, meta = "") {
   const g = guessDcipColumns(headers);
   const vp = headers.find((h) => norm(h) === "vp"), cur = headers.find((h) => norm(h) === "i" || norm(h) === "current");
   if (g.rho || !vp || !cur || !g.a || !g.m) return false;
-  // #1660 — transmitter currents are a few amps: a median above 20 is milliamps
+  // #1660 — transmitter currents are a few amps: a median above 20 is milliamps. #4967 — only when the file declares neither unit
   const cs = rows.map((r) => num(r[cur])).filter((x) => x > 0).sort((p, q) => p - q);
-  const toA = saysMa || (cs.length && cs[cs.length >> 1] > 20) ? 1 / 1000 : 1;
+  const saysMa = /\bI\b[^·]{0,20}\bmA\b/.test(meta);
+  const saysA = /\b(?:I|[Cc]urrent)\b\s*(?:[(\[]\s*(?:in\s+)?(?:A|[Aa]mps?|[Aa]mperes?)\s*[)\]]|(?:is\s+)?in\s+(?:A(?![A-Za-z])|[Aa]mps?\b|[Aa]mperes?\b))/.test(meta);
+  const unit = saysMa || (!saysA && cs.length && cs[cs.length >> 1] > 20) ? "mA" : "A";
+  const toA = unit === "mA" ? 1 / 1000 : 1;
   for (const r of rows) {
     const v = apparentResistivity(num(r[g.a]), g.b ? num(r[g.b]) : null, num(r[g.m]), g.n ? num(r[g.n]) : null, num(r[vp]), num(r[cur]) * toA);
     r.RHO = v == null ? "" : String(v);
   }
-  return true;
+  return unit;
 }
 // Two passes: the full header (units included: "M (mV/V)" -> m_mv_v, a chargeability) first, then the header
 // without a bracketed unit ("Rho_a (ohm.m)" -> rho_a). A header is used for one field only.

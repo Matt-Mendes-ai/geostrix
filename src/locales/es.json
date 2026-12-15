@@ -7975,7 +7975,7 @@
   "Strip log": "Registro en columna",
   "Under this click ({n})": "Bajo este clic ({n})",
   "this is a table of plot points with no electrode positions. Import the .IPG file of the same line instead.": "esta es una tabla de puntos de gráfico sin posiciones de electrodos. Importe el archivo .IPG de la misma línea.",
-  "This file has no apparent resistivity: it was computed from Vp (mV), I (A) and the electrode positions.": "Este archivo no tiene resistividad aparente: se calculó a partir de Vp (mV), I (A) y las posiciones de los electrodos.",
+  "This file has no apparent resistivity: it was computed from Vp (mV), I ({u}) and the electrode positions.": "Este archivo no tiene resistividad aparente: se calculó a partir de Vp (mV), I ({u}) y las posiciones de los electrodos.",
   "these are base-station readings: times and field values with no positions, so there is nothing to place on the map.": "son lecturas de estación base: horas y valores de campo sin posiciones, así que no hay nada que ubicar en el mapa.",
   "{name} has no stations named by grid position, like \"9000N 4650E\".": "{name} no tiene estaciones nombradas por posición de cuadrícula, como \"9000N 4650E\".",
   " Placed from {name}.": " Ubicado a partir de {name}.",
