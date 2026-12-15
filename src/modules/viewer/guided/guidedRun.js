@@ -12,10 +12,10 @@ const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const SETTINGS_WAIT_MS = 5000, QUIET_MS = 1500, RUN_WAIT_MS = 9 * 60000;
 
 // the tool's ctx, as GuidedTool.jsx builds it (a test holds the two to the same fields)
-export function guidedCtx(store, computeIntercepts) {
+export function guidedCtx(store, computeIntercepts, gradePrep = null) { // gradePrep: #5068, the grade run's own settings (guidedApi.gradePrep)
   const rows = store.layers?.litho || [], mcodes = store.modellingCodes?.codes || [];
   let cache = null;
-  return { rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, custom: store.customLayers || [] /* #4210 */, assays: store.assays || [], survey: store.survey || [], assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain,
+  return { rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, custom: store.customLayers || [] /* #4210 */, assays: store.assays || [], survey: store.survey || [], gradePrep, assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain,
     describe: () => "", target: (v) => (mcodes.some((c) => c.name === v) ? `mcode:${v}` : v), roleOf: (v) => mcodes.find((c) => c.name === v)?.role || roleForLithology(v), isCover: (v) => (mcodes.find((c) => c.name === v)?.role || roleForLithology(v)) === "overburden",
     intercepts: () => (cache ||= (computeIntercepts?.() || []).filter((c) => c.layerKey === "litho")) };
 }

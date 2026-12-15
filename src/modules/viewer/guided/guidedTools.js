@@ -14,6 +14,7 @@ import { codedRuns, collarCover } from "../../../lib/modellingCodes.js"; // TASK
 import { t as tr, fmtNum } from "../../../lib/i18n.js";
 import { autoGradeShell } from "../../../lib/auto/autoGradeShell.js";
 import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
+import { gradeRunRows } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
@@ -320,7 +321,7 @@ function traceOf(ctx, c) {
 }
 function gradeSamples(ctx, sym, placed = false) {
   const at = new Map(ctx.collars.map((c) => [c.hole_id, c])), out = [];
-  for (const a of ctx.assays || []) {
+  for (const a of gradeRunRows(ctx.assays, ctx.gradePrep)) { // #5068 — the rows the run reads (no pXRF, inserts or excluded totals)
     const v = Number(a?.values?.[sym]), c = at.get(a?.hole_id);
     if (!Number.isFinite(v) || !c) continue;
     const mid = (Number(a.from) + Number(a.to)) / 2, t = placed && Number.isFinite(mid) ? traceOf(ctx, c) : null, p = t ? pointOnTrace(t, mid) : null;
