@@ -7,7 +7,7 @@
 // estimate gets inflated, so this matters for exactly the reporting GeoStrix is used for.
 //
 // THE FORMULA, and why it's this one:
-//   trueWidth = downholeLength × |ĥ · n̂|
+//   trueWidth = downholeLength × |ĥ · n̂|   (on a curved hole ĥ is the step per drilled metre, #5023)
 // where ĥ is the unit vector along the drillhole through the intercept and n̂ is the unit NORMAL
 // (pole) to the mineralized structure. Sanity-checked at both limits before being written:
 //   - hole drilled exactly perpendicular to the structure → ĥ is parallel to n̂ → |ĥ·n̂| = 1 →
@@ -26,19 +26,20 @@
 import { poleTrendPlunge, trendPlungeToVec } from "./stereonet.js";
 import { pointOnTrace } from "./desurvey.js";
 
-// Unit vector along the hole ACROSS a specific intercept, taken as the chord from the intercept's
-// own top to its own bottom rather than a tangent at a single point. For a curved (real, surveyed)
-// hole those differ, and the chord is the physically right one here: it's the direction the hole
-// actually traversed the structure over exactly the interval whose thickness is being corrected.
+// The hole's advance per drilled metre ACROSS a specific intercept: the straight step from its top to its bottom (not a tangent at one point),
+// divided by the metres drilled between them. TASKS.csv #5023: not the unit chord — on a curved hole the chord is shorter than the drilled
+// length, and |unit chord . n| x drilled gave 5.6 m for two contacts 4 m apart. So |this . n| x drilled length is the distance between the
+// contacts along the normal; its length is 1 on a straight stretch and less on a bend. Past the trace's ends only the part on it is read.
 export function holeDirectionOverInterval(trace, fromMD, toMD) {
   if (!trace || trace.length < 2 || !(toMD > fromMD)) return null;
-  const a = pointOnTrace(trace, fromMD);
-  const b = pointOnTrace(trace, toMD);
+  const t0 = Math.max(fromMD, trace[0].md), t1 = Math.min(toMD, trace[trace.length - 1].md);
+  if (!(t1 - t0 > 1e-9)) return null;
+  const a = pointOnTrace(trace, t0);
+  const b = pointOnTrace(trace, t1);
   if (!a || !b) return null;
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-  const len = Math.hypot(dx, dy, dz);
-  if (!(len > 1e-9)) return null;
-  return { x: dx / len, y: dy / len, z: dz / len };
+  if (!(Math.hypot(dx, dy, dz) > 1e-9)) return null;
+  return { x: dx / (t1 - t0), y: dy / (t1 - t0), z: dz / (t1 - t0) };
 }
 
 // The dimensionless correction factor |ĥ · n̂| in [0,1]. Returned separately from the width itself so

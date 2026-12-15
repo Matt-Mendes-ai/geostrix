@@ -61,13 +61,13 @@ test("#588 true-width factor: 1 / 0 / 0.7071 for a vertical hole through flat / 
   assert.ok(Math.abs(trueWidthFactor(DOWN, 90, 90)) < 1e-12);
   assert.ok(Math.abs(trueWidthFactor(DOWN, 45, 45) - Math.SQRT1_2) < 1e-12);
 });
-test("#588 true width on a curved trace uses the chord across the intercept", () => {
+test("#588 true width on a curved trace is the step between the two contacts along the normal", () => { // #5023
   // vertical for 10 m, then turning horizontal toward east: 10 m down, then 10 m east
   const trace = [{ md: 0, x: 0, y: 0, z: 0 }, { md: 10, x: 0, y: 0, z: -10 }, { md: 20, x: 10, y: 0, z: -10 }];
-  // 5-15 m: from (0,0,-5) to (5,0,-10), chord at 45 deg; through a flat plane the factor is cos 45
+  // 5-15 m: from (0,0,-5) to (5,0,-10); through a flat plane the contacts are 5 m apart on the normal, of 10 m drilled (#5023)
   const r = trueWidthForIntercept(trace, 5, 15, 0, 0);
-  assert.ok(Math.abs(r.factor - Math.SQRT1_2) < 1e-9);
-  assert.ok(Math.abs(r.trueWidth - 10 * Math.SQRT1_2) < 1e-9);
+  assert.ok(Math.abs(r.factor - 0.5) < 1e-9);
+  assert.ok(Math.abs(r.trueWidth - 5) < 1e-9);
   // the vertical leg alone gives the full width
   assert.ok(Math.abs(trueWidthForIntercept(trace, 1, 9, 0, 0).factor - 1) < 1e-9);
 });
