@@ -1260,6 +1260,7 @@ export function StoreProvider({ children }) {
     setExcludedIntercepts((p) => H.deleteInInterceptIds(p, id)); setSoftIntercepts((p) => H.deleteInInterceptIds(p, id));
     setInterceptSets((p) => H.deleteInInterceptSets(p, id));
     setSections((p) => H.deleteInSections(p, id)); // #3705
+    setPlannedHoles((p) => H.deleteInPlanned(p, id)); // #5175 — a plan linked to this hole is open again
   }, []);
 
   const newProject = useCallback(() => {

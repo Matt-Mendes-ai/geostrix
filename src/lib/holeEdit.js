@@ -122,10 +122,30 @@ export function deleteInSections(sections, id) {
   if (!(sections || []).some((s) => s?.holeAsked === id)) return sections;
   return sections.map((s) => { if (s?.holeAsked !== id) return s; const { holeAsked: _h, ...rest } = s; return rest; });
 }
+// TASKS.csv #5174 (Codex audit 42, GS-509) — a planned hole is linked to the drilled hole it became by its id (asDrilledHoleId, and actual.hole once the comparison ran): a rename of the
+// collar moves the exact links with it (they stayed at the old id, so the comparison searched the old name and a reused id would have picked up another hole)
+const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 export function renameInPlanned(planned, from, to, opts) {
   let changed = false;
-  const out = (planned || []).map((p) => { const n = mapObjStrings(p, ["name"], from, to, opts); if (n !== p) changed = true; return n; });
+  const out = (planned || []).map((p) => {
+    let n = mapObjStrings(p, ["name"], from, to, opts);
+    if (sameId(n.asDrilledHoleId, from)) n = n === p ? { ...p, asDrilledHoleId: to } : { ...n, asDrilledHoleId: to };
+    if (sameId(n.actual?.hole, from)) n = { ...n, actual: { ...n.actual, hole: to } };
+    if (n !== p) changed = true;
+    return n;
+  });
   return changed ? out : planned;
+}
+// TASKS.csv #5175 (GS-510) — a deleted collar leaves its plan counted as drilled (a link to a hole that is gone, so the program found nothing left to drill there and the prediction stayed
+// kept). The live link is cleared and a plan marked 'drilled' is open again ('proposed'); the comparison already made stays as a record (actual.hole) and `unlinkedFrom` says which hole it
+// was linked to. The same store step: one Undo gives the link back.
+export function deleteInPlanned(planned, id) {
+  if (!(planned || []).some((p) => sameId(p?.asDrilledHoleId, id))) return planned;
+  return planned.map((p) => {
+    if (!sameId(p?.asDrilledHoleId, id)) return p;
+    const { asDrilledHoleId: _l, ...rest } = p;
+    return { ...rest, asDrilledHoleId: null, unlinkedFrom: String(id), ...(p.status === "drilled" ? { status: "proposed" } : {}) };
+  });
 }
 const LAYOUT_TEXT_KEYS = ["text", "title", "caption", "label", "name"];
 export function renameInLayoutPages(pages, from, to, opts) {
