@@ -45,3 +45,12 @@ export const marker = {
 // a label that has to cross a line keeps the surface behind its letters (a halo), so the line never runs through the text
 export const halo = { paintOrder: "stroke", stroke: FIG.surface, strokeWidth: 4, strokeLinejoin: "round" };
 export const rad = (deg) => (deg * Math.PI) / 180;
+
+// The plain values behind the --fig-* variables (src/styles/app.css), for the renderers that cannot read a CSS variable: canvas 2D (longSectionFigure.js), three.js, an SVG that is exported as a file.
+// One table, two readers: test/figureStandard5206.test.mjs pins that app.css holds these same values, so a Help figure (variables) and a canvas figure (this) cannot drift. Dark applies under data-theme="dark".
+export const FIG_VALUES = {
+  light: { ink: "#163747", include: "#006965", context: "#637784", activeFill: "#ffe5ad", activeLine: "#94600e", surface: "#ffffff" },
+  dark: { ink: "#dbe8ef", include: "#4fc3b9", context: "#9db0bc", activeFill: "#4a3912", activeLine: "#f0b24a", surface: "#14212b" },
+};
+export const figureColours = (theme = "light") => FIG_VALUES[theme === "dark" ? "dark" : "light"];
+export const FIG_PX = { context: 1, boundary: 1.5, focus: 2.5, label: 14, note: 12, printLabelPt: 10, printNotePt: 9 }; // line weights and text sizes at display size, for a canvas

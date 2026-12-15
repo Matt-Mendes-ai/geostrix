@@ -16757,5 +16757,6 @@
   "Suggests holes from the pads, the best value per $ first, each chosen as if the ones before it were drilled. A suggestion: you decide.": "يقترح ثقوبًا من المنصات، الأفضل قيمةً لكل $ أولًا، يُختار كل منها كأن ما قبله قد حُفر. اقتراح: القرار لك.",
   "{next} has {total} rows but no collar. Merge {hole} into it?": "يحتوي {next} على {total} صفوف دون فوهة. هل تدمج {hole} فيه؟",
   "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "العتبة المحفوظة لـ {sym} بوحدة أخرى ({u}): تُعرض فئات المئينات بدلاً منها.",
-  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} عينة بلا إحصاءة Gi*: يشمل نصف القطر كل عينات الوسط، أو أن القيم لا تتغير."
+  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} عينة بلا إحصاءة Gi*: يشمل نصف القطر كل عينات الوسط، أو أن القيم لا تتغير.",
+  "Schematic": "تخطيطي"
 }

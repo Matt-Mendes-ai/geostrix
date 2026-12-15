@@ -16757,5 +16757,6 @@
   "Suggests holes from the pads, the best value per $ first, each chosen as if the ones before it were drilled. A suggestion: you decide.": "Sugiere sondajes desde las plataformas, primero el mejor valor por $, cada uno elegido como si los anteriores estuvieran perforados. Una sugerencia: usted decide.",
   "{next} has {total} rows but no collar. Merge {hole} into it?": "{next} tiene {total} filas pero ningún collar. ¿Combinar {hole} en él?",
   "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "El umbral guardado de {sym} está en otra unidad ({u}): se muestran clases por percentil.",
-  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} muestra(s) sin estadístico Gi*: el radio abarca todas las muestras del medio, o los valores no varían."
+  "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} muestra(s) sin estadístico Gi*: el radio abarca todas las muestras del medio, o los valores no varían.",
+  "Schematic": "Esquemático"
 }

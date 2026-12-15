@@ -88,3 +88,40 @@ test("every label in the section figures is a tr() key that exists in all five l
   assert.ok(keys.length >= 15);
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`../src/locales/${l}.json`)); for (const k of keys) assert.ok(k in d, `${l}: ${k}`); }
 });
+
+// ---- the plain values for canvas and exported figures, and the Block Diagram helper (Main's note, 2026-12-15) ----
+import { FIG_VALUES, figureColours, FIG_PX } from "../src/help/diagrams/figureStyle.js";
+import { oblique, blockFaces, planeQuad, pointsAttr } from "../src/help/diagrams/figureBlock.js";
+const TOKEN_OF = { ink: "--fig-ink", include: "--fig-include", context: "--fig-context", activeFill: "--fig-active-fill", activeLine: "--fig-active-line", surface: "--fig-surface" };
+test("canvas and exported figures read the same values the CSS variables hold (light and dark)", () => {
+  for (const [role, token] of Object.entries(TOKEN_OF)) {
+    assert.equal(FIG_VALUES.light[role].toLowerCase(), val(light, token).toLowerCase(), `light ${role}`);
+    assert.equal(FIG_VALUES.dark[role].toLowerCase(), (val(dark, token) || val(light, token)).toLowerCase(), `dark ${role}`);
+  }
+  assert.equal(figureColours("dark"), FIG_VALUES.dark);
+  assert.equal(figureColours(), FIG_VALUES.light);
+  assert.equal(figureColours("nonsense"), FIG_VALUES.light);
+  assert.deepEqual([FIG_PX.context, FIG_PX.boundary, FIG_PX.focus, FIG_PX.label, FIG_PX.note], [1, 1.5, 2.5, 14, 12]);
+});
+test("the oblique view: the front keeps its shape, depth runs up and to the right, a plane sits at its depth", () => {
+  const P = oblique({ x: 10, y: 100, k: 0.5, angle: 30 });
+  assert.deepEqual(P([0, 0, 0]), [10, 100]);
+  assert.deepEqual(P([40, 20, 0]), [50, 80], "x right, y up");
+  const [dx, dy] = [P([0, 0, 40])[0] - 10, 100 - P([0, 0, 40])[1]];
+  assert.ok(dx > 0 && dy > 0, "depth goes up and right");
+  assert.ok(Math.abs(Math.hypot(dx, dy) - 20) < 1e-9, "k times its length");
+  const f = blockFaces(P, { w: 40, h: 20, d: 40 });
+  assert.equal(f.front.length, 4); assert.equal(f.top.length, 4); assert.equal(f.side.length, 4);
+  assert.deepEqual([f.front[1][0] - f.front[0][0], f.front[1][1] - f.front[0][1]], [40, 0], "the front is true");
+  assert.deepEqual(f.top[0], f.front[3], "the top rises from the front's top edge");
+  assert.deepEqual(f.side[0], f.front[1], "the side leaves the front's right edge");
+  const q = planeQuad(P, { x0: 0, x1: 40, y0: 0, y1: 20, z: 20 });
+  assert.equal(q.length, 4); assert.ok(q.every(([x]) => x >= 10) && q[0][0] > f.front[3][0], "the plane is behind the front by its depth");
+  assert.equal(pointsAttr([[1.234, 2], [3, 4.5678]]), "1.23,2 3,4.57");
+});
+test("the block pieces draw on the tokens and every oblique sketch can say Schematic, in all five languages", () => {
+  const src = read("../src/help/diagrams/figureBlock.jsx").replace(/\/\/[^\n]*/g, "");
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(src), "no raw colour");
+  assert.match(src, /tr\("Schematic"\)/);
+  for (const l of ["es", "pt", "fr", "ar"]) assert.ok("Schematic" in JSON.parse(read(`../src/locales/${l}.json`)), l);
+});
