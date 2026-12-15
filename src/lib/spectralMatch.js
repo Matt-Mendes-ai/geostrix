@@ -127,6 +127,20 @@ export function resampleSpectrum(ref, wl) {
 // bands: one array per band (same length = the pixels), kind 'sam' (the angle in DEGREES, low = like the reference) | 'mf' (matched filter, 0 background to 1
 // target) | 'rx' (anomaly, high = unlike the background); ref: the reference at the bands (sam / mf). A pixel with a non-positive or masked value in any
 // band is masked (NaN). -> { map: Float32Array, valid }
+// TASKS.csv #4989 — the factor that puts a reference spectrum on the cube's scale: a cube stored as reflectance x 10,000 (or x 100) matched
+// against a 0-1 reference made the matched filter meaningless (the target scored -0.556, not 1), and a reference in percent against a 0-1
+// cube the same. When the medians of the cube's valid values and of the reference are more than 10^1.5 (~30) times apart, which a mineral
+// and a scene in the same units never are, the factor is the nearest power of ten; else 1
+export function referenceScale(bands, ref, isNoData = () => false) {
+  const r = (ref ? Array.from(ref) : []).filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  const s = [];
+  for (const a of bands || []) { const step = Math.max(1, Math.floor((a?.length || 0) / 2000)); for (let i = 0; i < (a?.length || 0); i += step) { const v = a[i]; if (Number.isFinite(v) && v > 0 && !isNoData(v)) s.push(v); } }
+  if (!r.length || !s.length) return 1;
+  s.sort((a, b) => a - b);
+  const e = Math.log10(s[s.length >> 1] / r[r.length >> 1]);
+  return Math.abs(e) >= 1.5 ? 10 ** Math.round(e) : 1;
+}
+
 export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {}) {
   const m = bands.length, n = bands[0]?.length || 0;
   const pixels = new Array(n);
@@ -137,9 +151,11 @@ export function matchMap(bands, kind, ref = null, { isNoData = () => false } = {
     for (let b = 0; b < m; b++) { const v = bands[b][p]; if (!Number.isFinite(v) || isNoData(v)) { ok = false; break; } s[b] = v; }
     if (ok) { pixels[p] = s; valid++; } else pixels[p] = null;
   }
+  const refScale = kind === "rx" ? 1 : referenceScale(bands, ref, isNoData); // #4989
+  const target = refScale === 1 ? ref : Array.from(ref, (v) => v * refScale);
   let map;
-  if (kind === "sam") map = sam(pixels, ref).map((a) => a * (180 / Math.PI));
-  else if (kind === "mf") map = matchedFilter(pixels, ref);
+  if (kind === "sam") map = sam(pixels, target).map((a) => a * (180 / Math.PI));
+  else if (kind === "mf") map = matchedFilter(pixels, target);
   else map = rx(pixels);
-  return { map: map instanceof Float32Array ? map : Float32Array.from(map), valid };
+  return { map: map instanceof Float32Array ? map : Float32Array.from(map), valid, refScale };
 }

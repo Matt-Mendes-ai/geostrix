@@ -16715,5 +16715,6 @@
   "Held-back score failed: {message}.": "Le score sur les sondages réservés a échoué : {message}.",
   "No held-back score: those holes lack unit or other rock.": "Pas de score sur les sondages réservés : il leur manque l'unité ou une autre roche.",
   "{k} blocks reach {cutoff}{unit}, too few for a shell": "{k} blocs atteignent {cutoff}{unit}, trop peu pour une coque",
-  "{cutoff}{unit} shell not closed": "coque à {cutoff}{unit} non fermée"
+  "{cutoff}{unit} shell not closed": "coque à {cutoff}{unit} non fermée",
+  "Reference × {k} to the cube's units.": "Référence × {k} aux unités du cube."
 }
