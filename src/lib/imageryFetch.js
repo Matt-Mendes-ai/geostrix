@@ -27,7 +27,7 @@ export const PC_SEARCH = "https://planetarycomputer.microsoft.com/api/stac/v1/se
 const PC_TOKEN = "https://planetarycomputer.microsoft.com/api/sas/v1/token/astersa/aster";
 
 // Sentinel-2 band roles (spectralIndices.js SENSORS.sentinel2) -> Earth Search asset keys
-const S2_ASSETS = { B2: "blue", B3: "green", B4: "red", B8: "nir", B11: "swir16", B12: "swir22" };
+const S2_ASSETS = { B2: "blue", B3: "green", B4: "red", B8: "nir", B11: "swir16", B12: "swir22", B6: "rededge2", B8A: "nir08" };
 // ASTER TIR unit conversion coefficients (W m-2 sr-1 um-1 per DN), fixed for bands 10-14 (ASTER user handbook)
 const ASTER_TIR_UCC = [0.006822, 0.00678, 0.00659, 0.005693, 0.005225];
 // Sentinel-2 scene classification: classes masked out (no data, saturated, cloud shadow, water, cloud, cirrus, snow)

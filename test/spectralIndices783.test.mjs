@@ -24,7 +24,7 @@ test("bad expressions say what is wrong, and nothing outside the language runs",
 });
 
 test("every preset compiles against its sensor's bands", () => {
-  for (const p of INDEX_PRESETS) {
+  for (const p of INDEX_PRESETS.filter((p) => !p.uses) /* #4826: a product lists its bands and has no expression */) {
     const { uses } = compileExpression(p.expr, SENSORS[p.sensor].roles);
     assert.ok(uses.length >= 2, p.id);
   }

@@ -28,7 +28,7 @@ export const SENSORS = {
   },
   sentinel2: {
     label: "Sentinel-2 surface reflectance",
-    roles: ["B2", "B3", "B4", "B8", "B11", "B12"],
+    roles: ["B2", "B3", "B4", "B8", "B11", "B12", "B6", "B8A"], // B6, B8A: #4826
     defaultBands: {}, // exports differ in band order: the user maps them
     reflectance: true, nir: "B8", red: "B4", // #789: the dark floor and the vegetation mask
     pixel: "10-20 m",
@@ -62,6 +62,9 @@ export const INDEX_PRESETS = [
   { id: "s2_ferric", sensor: "sentinel2", label: "Ferric iron (red / blue)", expr: "B4/B2", what: "Iron oxides (hematite, goethite, jarosite: gossans, oxidised zones) reflect red and absorb blue: high values = ferric iron." },
   { id: "s2_ferrous", sensor: "sentinel2", label: "Ferrous iron", expr: "B12/B8 + B3/B4", what: "Ferrous iron in silicates (chlorite, mafic rock) absorbs near 1 micron: high values = ferrous iron." },
   { id: "s2_clay", sensor: "sentinel2", label: "Clay / hydroxyl (SWIR 1 / SWIR 2)", expr: "B11/B12", what: "Al-OH and Mg-OH minerals (clays, sericite, chlorite) absorb near 2.2 microns (band 12): high values = hydroxyl-bearing alteration. Broad bands: it cannot tell kaolinite from sericite." },
+  // TASKS.csv #4826 — Grant Boxer's Sent2_Processing_Plugin v1.23.0 (lib/s2Products.js): `uses` = the bands a product reads, no expression
+  { id: "s2_femin_ratio", sensor: "sentinel2", label: "Iron minerals: ratio", femin: "ratio", uses: ["B3", "B4"], maskUses: ["B3", "B4", "B8"], formula: "B4 / B3" },
+  { id: "s2_femin_peak", sensor: "sentinel2", label: "Iron minerals: peak", femin: "peak", uses: ["B3", "B6", "B8A"], maskUses: ["B3", "B4", "B8"], formula: "B3, B6, B8A" },
   { id: "ls_ferric", sensor: "landsat", label: "Ferric iron (red / blue)", expr: "B4/B2", what: "Iron oxides reflect red and absorb blue: high values = ferric iron (gossans, oxidised zones)." },
   { id: "ls_ferrous", sensor: "landsat", label: "Ferrous iron (SWIR 1 / NIR)", expr: "B6/B5", what: "Ferrous iron absorbs in the near infrared: high values = ferrous iron." },
   { id: "ls_clay", sensor: "landsat", label: "Clay / hydroxyl (SWIR 1 / SWIR 2)", expr: "B6/B7", what: "Hydroxyl-bearing minerals absorb in SWIR 2 (band 7): high values = clay / sericite / chlorite alteration." },
