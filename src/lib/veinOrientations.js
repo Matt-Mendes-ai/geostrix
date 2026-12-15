@@ -8,6 +8,16 @@ import { fisherStats } from "./stereonet.js";
 export const VEIN_TYPE_RE = /vein|stringer|stockwork|stwk|vnlt|dyke|dike|\bvn\b|\bqv\b/i;
 export const VEIN_PICK_TOL_M = 2;
 
+// TASKS.csv #5001 (audit 33) — the families a logged reading can stand in for: a vein takes vein words, a dyke dyke words (VEIN_TYPE_RE held both,
+// so three Dyke readings became a quartz vein's attitude). A code the project maps to a class (codeClasses: { CODE: "vein" }) joins that family.
+const VEIN_FAMILY_RE = /vein|stringer|stockwork|stwk|vnlt|\bvn\b|\bqv\b/i, DYKE_FAMILY_RE = /dyke|dike/i;
+const familyOf = (type, codeClasses) => {
+  const t = String(type ?? ""), mapped = codeClasses?.[t.trim().toUpperCase()];
+  if (mapped === "vein") return "vein";
+  if (DYKE_FAMILY_RE.test(t)) return "dyke";
+  return VEIN_FAMILY_RE.test(t) ? "vein" : null;
+};
+
 const num = (v) => (v == null || v === "" ? NaN : Number(v));
 
 // intercepts: [{ holeId, from, to }]; structures: the structure layer's rows ({ hole_id, depth, value, dip, azimuth })
@@ -31,15 +41,16 @@ export function coreAttitudeWins(fitted, logged, { minAngle = CORE_WINS_ANGLE, m
   return angle > minAngle ? { angle, dip: logged.meanDip, dipDir: logged.meanDipDir, n: logged.n, alpha95: logged.alpha95 } : null;
 }
 
-export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TOL_M, veinValue = null } = {}) {
+export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TOL_M, veinValue = null, codeClasses = null } = {}) {
   const byHole = new Map();
   for (const i of intercepts || []) { if (!byHole.has(i.holeId)) byHole.set(i.holeId, []); byHole.get(i.holeId).push(i); }
   const own = veinValue == null ? null : String(veinValue).toUpperCase();
+  const family = veinValue == null ? "vein" : familyOf(veinValue, codeClasses); // #5001 — null: the vein's own code only
   const picks = (structures || []).filter((s) => {
     const d = num(s.depth), dip = num(s.dip), az = num(s.azimuth);
     if (!Number.isFinite(d) || !Number.isFinite(dip) || !Number.isFinite(az)) return false;
     const type = String(s.value ?? "");
-    if (!VEIN_TYPE_RE.test(type) && type.toUpperCase() !== own) return false;
+    if (type.toUpperCase() !== own && !(family && familyOf(type, codeClasses) === family)) return false; // #5001
     return (byHole.get(s.hole_id) || []).some((i) => d >= Number(i.from) - tolM && d <= Number(i.to) + tolM);
   }).map((s) => ({ ...s, dip: num(s.dip), azimuth: num(s.azimuth) }));
   if (!picks.length) return { n: 0, holes: 0, picks: [], tolM };
