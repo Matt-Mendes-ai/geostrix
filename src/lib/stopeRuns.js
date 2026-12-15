@@ -9,6 +9,8 @@ export function stopeRunKey(s) {
   const p = s?.params || {};
   return p.runId || ["earlier", p.blockModel ?? "", p.cutoff ?? "", p.minWidthM ?? "", p.skinM ?? "", p.density ?? ""].join("|");
 }
+// a level is its floor to the millimetre (#4894: 0 and 0.4 m were one choice, and removing it took both)
+const levelOf = (rl) => Math.round(rl * 1000) / 1000;
 // -> [{ key, model, cutoff, unit, ids, count, levels [rl...], tonnes, visible (count shown), when (ISO) }] newest first
 export function stopeRuns(surfaces) {
   const runs = new Map();
@@ -18,7 +20,7 @@ export function stopeRuns(surfaces) {
     let r = runs.get(k);
     if (!r) { r = { key: k, model: p.blockModel || "", cutoff: p.cutoff, unit: p.gradeUnit || "", element: p.element || null, density: Number.isFinite(p.density) ? p.density : null, metalU: 0, hasMetal: false, ids: [], levels: new Set(), tonnes: 0, visible: 0, when: p.generatedAt || "" }; runs.set(k, r); }
     r.ids.push(s.id);
-    if (Number.isFinite(p.levelRL)) r.levels.add(Math.round(p.levelRL));
+    if (Number.isFinite(p.levelRL)) r.levels.add(levelOf(p.levelRL));
     r.tonnes += Number(p.tonnes) || 0;
     if (Number.isFinite(p.metalU)) { r.metalU += p.metalU; r.hasMetal = true; } // TASKS.csv #3795 — a saved run keeps its metal, so the line after a reopen can say it
     if (s.visible !== false) r.visible++;
@@ -28,7 +30,7 @@ export function stopeRuns(surfaces) {
 }
 // the ids of one run's stopes on one level
 export function stopeIdsOnLevel(surfaces, key, rl) {
-  return (surfaces || []).filter((s) => s?.type === "stope" && stopeRunKey(s) === key && Math.round(s.params?.levelRL) === rl).map((s) => s.id);
+  return (surfaces || []).filter((s) => s?.type === "stope" && stopeRunKey(s) === key && levelOf(s.params?.levelRL) === levelOf(rl)).map((s) => s.id);
 }
 // the outline strings of a run (tagged since this change), or every stope outline string (run null)
 export function stopeStringIds(strings, runKey = null) {

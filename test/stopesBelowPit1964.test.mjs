@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pitCeiling, ceilingLookup } from "../src/lib/pitCeiling.js";
 import { stopeOutlines } from "../src/lib/stopeOutlines.js";
+import { buildMeshQuery, isPointInsideMesh } from "../src/lib/meshQuery.js";
 
 // a 10 x 10 block model of 10 m blocks, 0-100 m RL, every block at grade 5
 const cells = [];
@@ -81,8 +82,11 @@ test("a leaning stope (a dipping vein) is checked where both its rings stand", (
     if (!s.positions) continue;
     for (let k = 0; k < s.positions.length; k += 3) {
       const x = s.positions[k], y = s.positions[k + 1], z = s.positions[k + 2];
-      // a ring vertex strictly inside the pit's footprint stands at or under its floor
-      if (x > 20.01 && x < 49.99 && y > 30.01 && y < 69.99) assert.ok(z <= 60 + 1e-6, `leaning stope at ${x},${y} reaches ${z}`);
+      // a vertex inside the pit's footprint by more than half a column (the centres are what is checked) stands at or under its floor
+      if (x > 25.01 && x < 44.99 && y > 35.01 && y < 64.99) assert.ok(z <= 60 + 1e-6, `leaning stope at ${x},${y} reaches ${z}`);
     }
+    // #4887 — and no solid holds a point of the pit (its cap covered the hole)
+    const q = buildMeshQuery(s.positions, s.indices);
+    for (const z of [65, 75, 85, 95]) for (const y of [41, 52]) assert.equal(isPointInsideMesh(q, { x: 36, y, z }), false, `${l.rl}: 36,${y},${z} is inside a stope`);
   }
 });

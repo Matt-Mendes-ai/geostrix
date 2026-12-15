@@ -7,7 +7,7 @@ import { Box, Download, Layers3 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the outlines land only in the project they were run for
-import { stopeRows } from "../lib/stopeOutlines.js";
+import { stopeRows, columnGrid, distinctLabels } from "../lib/stopeOutlines.js";
 import { elementOfModel, gradeWithElement, gradeUnitText, cutoffUnits, pitMetalOf, priceUnitsFor, metalAmountText, metalCells, shortModelName } from "../lib/pitShell.js"; // TASKS.csv #2594; units: #2111; cutoffUnits: #2666; metal: #3795
 import { runStopeOutlinesAsync } from "../lib/stopeOutlinesClient.js"; // TASKS.csv #2279 — off the UI thread
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
@@ -29,7 +29,7 @@ import MiningWidthIntercepts from "./MiningWidthIntercepts.jsx"; // TASKS.csv #3
 import { modelSearchPlane } from "../lib/miningWidthIntercepts.js";
 import TopCutNote from "./TopCutNote.jsx"; // TASKS.csv #3794
 import { topCutCells, topCutRecord } from "../lib/topCutCells.js";
-import { stopeEconomicsSetup, stopeValue, stopeValueCells, NOT_INCLUDED } from "../lib/stopeEconomics.js"; // TASKS.csv #3797 — the optional economics
+import { stopeEconomicsSetup, stopeValue, stopeValueCells, NOT_INCLUDED, priceFor } from "../lib/stopeEconomics.js"; // TASKS.csv #3797 — the optional economics
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
@@ -71,10 +71,11 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const unit = model ? valueUnit(model) || "" : "";
   const element = model ? elementOfModel(model) : null; // #2594 — 'Cut-off (% Li)', not 'Cut-off (%)'
   const stopeDensityRange = densityRangeOf(project), sg = useMemo(() => sgSummary(layers?.sg, stopeDensityRange), [layers?.sg, stopeDensityRange.min, stopeDensityRange.max]); // the range: #3587
-  const ground = useMemo(() => stopeGroundSource(terrain, collars), [terrain, collars]); // #2438 — the ground the pit tools use
+  const ground = useMemo(() => stopeGroundSource(terrain, collars, survey), [terrain, collars, survey]); // #2438 — the ground the pit tools use
   const levels = useMemo(() => (ground.underground ? drillLevels(collars) : null), [ground.underground, collars]); // #2284 — the mine's drill levels
   const zRange = useMemo(() => { if (!model) return null; let lo = Infinity, hi = -Infinity; for (const c of model.cells) { if (c.z - c.dz / 2 < lo) lo = c.z - c.dz / 2; if (c.z + c.dz / 2 > hi) hi = c.z + c.dz / 2; } return [lo, hi]; }, [model]);
   const blockH = model?.cells?.[0]?.dz; // #1886 — the level interval's placeholder and the slicing warning
+  const cols = useMemo(() => (model?.cells?.length ? columnGrid(model.cells) : null), [model]); // #4888 — the run's columns (the median block)
   const set = (k) => (e) => { setF((p) => ({ ...p, [k]: e.target.value })); setMsg(null); };
   const v = (k) => (f[k] === "" ? null : Number(f[k]));
   // TASKS.csv #2111 — a Cu model in ppm takes its cut-off in % too (0.3 % = 3000 ppm); the run, its record and the names stay in the model's unit
@@ -86,11 +87,13 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   // TASKS.csv #3797 (Matt's decision, 2026-11-16) — the optional Economics: price, recovery and a mining / processing / other cost per tonne; a proposed cut-off that names the costs in it
   const cur = currencyOf(project), eMetal = model ? pitMetalOf(unit, element) : null, ePrices = eMetal ? priceUnitsFor(eMetal, element) : null;
   const ePriceUnit = ePrices ? (ePrices.some(([k]) => k === f.priceUnit) ? f.priceUnit : ePrices[0][0]) : "";
-  const econ = useMemo(() => (model && eMetal ? stopeEconomicsSetup({ unit, element, price: f.price, priceUnit: ePriceUnit, recovery: f.recovery, miningCost: f.miningCost, processingCost: f.processingCost, otherCost: f.otherCost }) : null), [model, eMetal, unit, element, f.price, ePriceUnit, f.recovery, f.miningCost, f.processingCost, f.otherCost]);
-  const econTyped = ["price", "recovery", "miningCost", "processingCost", "otherCost"].some((k) => f[k] !== "");
+  const price = priceFor(f, element); // #4898 — blank on a model of another element
+  const econ = useMemo(() => (model && eMetal ? stopeEconomicsSetup({ unit, element, price, priceUnit: ePriceUnit, recovery: f.recovery, miningCost: f.miningCost, processingCost: f.processingCost, otherCost: f.otherCost }) : null), [model, eMetal, unit, element, price, ePriceUnit, f.recovery, f.miningCost, f.processingCost, f.otherCost]);
+  const econTyped = [price, f.recovery, f.miningCost, f.processingCost, f.otherCost].some((x) => x !== "");
   const econBad = econTyped && !econ;
   const money = (x) => `${x < 0 ? "−" : ""}${moneyText(cur, big(Math.abs(x)))}`; // a negative margin reads −$1.2M
-  const missing = !model || !(cutV >= 0) || !(v("levelH") > 0) || !(v("density") > 0) || rangeBad || dipBad;
+  const missing = !model || cutV == null || !(cutV >= 0) /* #4899 — null >= 0 is true */ || !(v("levelH") > 0) || !(v("density") > 0) || rangeBad || dipBad;
+  const tooMany = (n) => setMsg(tr("The model has too many columns ({n}) for this tool.", { n }));
   const run = async () => {
     if (missing || busy) return;
     // #2279 — a level interval under the block height, said BEFORE the run (it came after a 3 s run)
@@ -101,16 +104,17 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
     if (pit) {
       const mesh = meshOf?.(pit.id);
       if (!mesh) { setMsg(tr("The pit's mesh is not in the view: show it and try again.")); return; }
-      const P = mesh.positions, c0 = model.cells[0], dx = c0.dx, dy = c0.dy;
+      const P = mesh.positions, { dx, dy, x0: cx, y0: cy } = cols; // #4888
       let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
       for (let i = 0; i < P.length; i += 3) { if (P[i] < ax) ax = P[i]; if (P[i] > bx) bx = P[i]; if (P[i + 1] < ay) ay = P[i + 1]; if (P[i + 1] > by) by = P[i + 1]; }
-      const x0 = c0.x + Math.floor((ax - c0.x) / dx) * dx, y0 = c0.y + Math.floor((ay - c0.y) / dy) * dy;
+      const x0 = cx + Math.floor((ax - cx) / dx) * dx, y0 = cy + Math.floor((ay - cy) / dy) * dy;
       const frame = { x0, y0, dx, dy, nx: Math.ceil((bx - x0) / dx) + 1, ny: Math.ceil((by - y0) / dy) + 1 };
-      if (frame.nx * frame.ny > 4_000_000) { setMsg(tr("The model has too many columns ({n}) for this tool.", { n: frame.nx * frame.ny })); return; }
+      if (frame.nx * frame.ny > 4_000_000) { tooMany(frame.nx * frame.ny); return; }
       ceilingAt = { values: pitCeiling(P, mesh.indices, frame), frame }; // #2279 — the grid goes to the worker, which builds the lookup
     }
     // TASKS.csv #2438 — no stope above the ground (less the crown): the ground sampled on the model's columns, for the worker
-    const groundIn = ground.at ? groundGrid(model.cells, ground.at) : null;
+    const groundIn = ground.at ? groundGrid(model.cells, ground.at, undefined, { skin: v("skin") || 0, dipDeg: dipTyped ? v("dip") : null }) : null; // #4891
+    if (groundIn?.tooLarge) { tooMany(groundIn.tooLarge); return; }
     let r;
     setBusy({ level: 0, levels: 0 }); setMsg(null);
     const pj = startProjectJob ? startProjectJob({ label: tr("Stopes"), cancel: () => job.current?.cancel() }) : noJob(tr("Stopes")); // TASKS.csv #3953 — closing its project stops the worker
@@ -129,12 +133,13 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
     const oldStrings = kept?.addedStringIds || []; // #1922 — and its outline strings
     if (oldStrings.length) { const gone = new Set(oldStrings); setDesignStrings((L) => L.filter((s) => !gone.has(s.id))); }
     const replaced = addedIds.length || oldStrings.length ? tr("The earlier run's {n} stope solid(s) and {m} outline string(s) were replaced by this one.", { n: addedIds.length, m: oldStrings.length }) : null; // #3801 (5)
-    const ot = r.totals?.oreTonnes || 0, sup = ot > 0 && (r.totals.thinT != null) ? { thin: r.totals.thinT / ot, extrap: r.totals.extrapT / ot, beyond: r.totals.beyondT / ot } : null; // #3794 — the shares of the ore above the cut-off
-    kept = { ...r, econ: econ ? { setup: econ, value: stopeValue(r, econ), currency: cur, priceUnitLabel: withCurrency((ePrices.find(([k]) => k === ePriceUnit) || [])[1] || "", cur) } : null /* #3797 */, support: sup, topCut: topCutRecord(model.params), topCutCells: topCutCells(model.params), alsoLabels: alsoChosen.map((m) => { const el = elementOfModel(m), u = valueUnit(m); return el && u ? `${el} (${gradeUnitText(u, el)})` : m.property || m.name; }) /* #3084; the unit: #3801 (3) */, inputs: { ...f, ...(pctIn ? { cutoff: String(cutV), cutIn: "" } : {}) /* #2111 */ }, model: model.name, pitName: pit ? String(pit.name) : null /* #1964 */, unit, element /* #2594 */, groundSource: groundIn ? ground.source : null /* #2438 */, seconds: Math.round((performance.now() - t0) / 100) / 10, addedIds: [], runId: `stoperun_${Date.now()}` }; // runId: #1968 — its solids and strings are managed together
+    const ot = r.totals?.oreTonnes || 0, sup = ot > 0 && r.evidence /* #4886 */ && (r.totals.thinT != null) ? { thin: r.totals.thinT / ot, extrap: r.totals.extrapT / ot, beyond: r.totals.beyondT / ot } : null; // #3794 — the shares of the ore above the cut-off
+    kept = { ...r, econ: econ ? { setup: econ, value: stopeValue(r, econ), currency: cur, priceUnitLabel: withCurrency((ePrices.find(([k]) => k === ePriceUnit) || [])[1] || "", cur) } : null /* #3797 */, support: sup, topCut: topCutRecord(model.params), topCutCells: topCutCells(model.params), alsoLabels: distinctLabels(alsoChosen.map((m) => { const el = elementOfModel(m), u = valueUnit(m); return el && u ? `${el} (${gradeUnitText(u, el)})` : m.property || m.name; }), alsoChosen.map((m) => m.name)) /* #3084; the unit: #3801 (3); told apart: #4897 */, inputs: { ...f, ...(pctIn ? { cutoff: String(cutV), cutIn: "" } : {}) /* #2111 */ }, model: model.name, pitName: pit ? String(pit.name) : null /* #1964 */, unit, element /* #2594 */, groundSource: groundIn ? ground.source : null /* #2438 */, seconds: Math.round((performance.now() - t0) / 100) / 10, addedIds: [], runId: `stoperun_${Date.now()}` }; // runId: #1968 — its solids and strings are managed together
     setRes(kept); setAdded({ solids: false, strings: false }); setMsg(replaced);
   };
   // #1885 — what the typed width and skin became on this model's columns
-  const effWidthM = res ? res.widthCols * Math.min(...res.cell) : 0, effSkinM = res ? res.skinCols * Math.min(...res.cell) : 0;
+  const bothWays = (a) => (a[0] === a[1] ? +a[0].toFixed(2) : `${+a[0].toFixed(2)} × ${+a[1].toFixed(2)}`); // #4895 — unlike column sides: east-west × north-south
+  const effWidthM = res ? bothWays(res.widthM) : 0, effSkinM = res ? bothWays(res.skinM) : 0;
   const addSolids = () => {
     let n = 0;
     const ids = [];
@@ -155,7 +160,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   };
   const addStrings = () => {
     const strings = [];
-    res.levels.forEach((l, li) => l.stopes.forEach((s, si) => strings.push({ id: `string_stope_${Date.now()}_${li}_${si}`, stopeRun: res.runId /* #1968 */, name: tr("Stope {rl} m #{n}", { rl: Math.round(l.rl), n: si + 1 }), color: LEVEL_COLOURS[li % LEVEL_COLOURS.length], visible: true, closed: true, vertices: s.outline.map((p) => p.map((x) => +x.toFixed(3))) })));
+    res.levels.forEach((l, li) => l.stopes.forEach((s, si) => [s.outline, ...(s.holes || [])].forEach((ring, ri) => strings.push({ id: `string_stope_${Date.now()}_${li}_${si}${ri ? `_${ri}` : ""}`, stopeRun: res.runId /* #1968 */, name: tr("Stope {rl} m #{n}", { rl: Math.round(l.rl), n: si + 1 }), color: LEVEL_COLOURS[li % LEVEL_COLOURS.length], visible: true, closed: true, vertices: ring.map((p) => p.map((x) => +x.toFixed(3))) })))); // a hole the pit keeps is its own string (#4887)
     setDesignStrings((L) => [...L, ...strings]);
     if (kept === res) { kept = { ...res, addedStringIds: strings.map((s) => s.id) }; setRes(kept); } // #1922
     setAdded((a) => ({ ...a, strings: true })); setMsg(tr("{n} outline(s) added as design strings (Strings tool).", { n: strings.length }));
@@ -163,7 +168,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const resMetal = res ? pitMetalOf(res.unit, res.element) : null; // #3795 — troy ounces and kilograms for gold and silver, tonnes and pounds for the rest
   const metalText = (mu) => (resMetal && mu >= 0 ? metalAmountText(mu * resMetal.factor, resMetal.unit, res.element, big) : "—");
   // TASKS.csv #3799 — a table of tonnes carries the density it used and the settings that shaped it
-  const settingsCells = () => ({ density_t_m3: Number(res.inputs.density), level_interval_m: Number(res.inputs.levelH), min_width_typed_m: Number(res.inputs.minWidth) || 0, min_width_applied_m: +effWidthM.toFixed(2), skin_typed_m: Number(res.inputs.skin) || 0, skin_applied_m: +effSkinM.toFixed(2), min_length_m: Number(res.inputs.minLength) || 0, dip_deg: res.dip ? res.dip.dipDeg : "", dip_dir_deg: res.dip ? res.dip.dipDirDeg : "", pillar_m: res.pit ? res.pit.pillar : "", below_pit: res.pitName || "", crown_m: res.ground ? res.ground.crown : "" });
+  const settingsCells = () => ({ density_t_m3: Number(res.inputs.density), level_interval_m: Number(res.inputs.levelH), min_width_typed_m: Number(res.inputs.minWidth) || 0, min_width_applied_m: effWidthM, skin_typed_m: Number(res.inputs.skin) || 0, skin_applied_m: effSkinM, min_length_m: Number(res.inputs.minLength) || 0, dip_deg: res.dip ? res.dip.dipDeg : "", dip_dir_deg: res.dip ? res.dip.dipDirDeg : "", pillar_m: res.pit ? res.pit.pillar : "", below_pit: res.pitName || "", crown_m: res.ground ? res.ground.crown : "" });
   const econIndex = (ri) => { let n = ri; for (let li = 0; li < res.levels.length; li++) { if (n < res.levels[li].stopes.length) return [li, n]; n -= res.levels[li].stopes.length; } return [0, 0]; }; // the CSV row -> its level and stope
   const exportCsv = () => saveFile({ suggestedName: "stope_outlines.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(stopeRows(res, gradeUnitText(res.unit, res.element) === "g/t" ? "gpt" : res.unit /* #3801 (1) — grade_gpt, not grade_ppm, for gold */, res.alsoLabels || [], resMetal ? (mu, pre) => metalCells(mu, resMetal, pre) : null).map((r, ri) => ({ ...r, ...(res.econ ? stopeValueCells(res.econ.value, ...econIndex(ri), res.econ.currency) : {}) /* #3797 */, block_model: res.model, element: res.element || "" /* #2594 */, cutoff: res.inputs.cutoff, ...settingsCells() /* #3799 */, ...(res.topCutCells || {}) /* #3794 */, crs: crsCell(project) }))) });
   const line = (label, val) => <div style={row}><span>{label}</span><b>{val}</b></div>;
@@ -199,16 +204,16 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
             </>) },
             { key: "levels", label: tr("Levels"), question: tr("How are the levels and stopes cut?"), body: (<>
         {field("levelH", tr("Level interval (m)"), { title: tr("The height of each stope: the distance between sublevels. A column counts as ore on a level only where its blocks fill at least half of it."), placeholder: blockH ? String(blockH) : "" })}
-        {field("zMin", tr("From RL (m)"), { placeholder: zRange ? String(Math.round(zRange[0] * 10) / 10) : "" })}{/* the level a blank run starts at (the model's base): #1923, #1919 */}
+        {field("zMin", tr("From RL (m)"), { min: null, /* #4899 — below sea level */ placeholder: zRange ? String(Math.round(zRange[0] * 10) / 10) : "" })}{/* the level a blank run starts at (the model's base): #1923, #1919 */}
         {levels && <div style={{ ...note, marginTop: 2 }}>{tr("The collars sit on {n} drill levels ({list} m), a median {s} m apart.", { n: levels.levels.length, list: levels.levels.slice(0, 6).map((v) => Math.round(v)).join(", ") + (levels.levels.length > 6 ? ", …" : ""), s: Math.round(levels.spacing) })} <button onClick={() => setF((p) => ({ ...p, zMin: String(Math.round(levels.from)), levelH: String(Math.round(levels.spacing)) }))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Use the drill levels")}</button></div>}{/* TASKS.csv #2284 */}
-        {field("zMax", tr("To RL (m)"), { placeholder: zRange ? String(Math.round(zRange[1])) : "" })}
+        {field("zMax", tr("To RL (m)"), { min: null, placeholder: zRange ? String(Math.round(zRange[1])) : "" })}
         {field("minWidth", tr("Minimum mining width (m)"), { title: tr("Anything thinner is dropped (a morphological opening by this width, in whole columns of the model).") })}
         {field("minLength", tr("Minimum length (m)"), { title: tr("A patch shorter than this in both directions is dropped.") })}
         {field("skin", tr("Dilution skin (m)"), { title: tr("The outline grows by this all round; the added rock carries the model's grade there, or none.") })}
         {field("density", tr("Density (t/m³)"))}
         {sg && !f.density && <div style={{ ...note, marginTop: 2 }}><button onClick={() => setF((p) => ({ ...p, density: String(sg.mean) }))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Use the logged mean, {v}", { v: sg.mean })}</button>{sg.left > 0 && <span style={{ marginLeft: 6 }}>{tr("{n} density value(s) outside {min}–{max} t/m³ left out (the range is set in Data QC).", { n: sg.left.toLocaleString(), min: sg.range.min, max: sg.range.max })}</span> /* #3587 */}</div>}
         {dipBad && <div style={warn}>{tr("A dip needs both the dip (0–90°) and the dip direction (0–360°).")}</div>}
-        {model && v("minWidth") > 0 && v("minWidth") < Math.min(model.cells[0]?.dx ?? Infinity, model.cells[0]?.dy ?? Infinity) - 1e-9 && <div style={warn}>{tr("A minimum mining width of {w} m is under this model's {c} m columns: a stope outline here is never narrower than one column, so the result is the grade shell's thickness mined, not a {w} m vein. For a body this narrow, estimate a model with a cell of {w} m or less, or read the intercepts diluted to the width below.", { w: v("minWidth"), c: Math.min(model.cells[0].dx, model.cells[0].dy) })}</div>}
+        {cols && v("minWidth") > 0 && v("minWidth") < Math.min(cols.dx, cols.dy) - 1e-9 && <div style={warn}>{tr("A minimum mining width of {w} m is under this model's {c} m columns: a stope outline here is never narrower than one column, so the result is the grade shell's thickness mined, not a {w} m vein. For a body this narrow, estimate a model with a cell of {w} m or less, or read the intercepts diluted to the width below.", { w: v("minWidth"), c: Math.min(cols.dx, cols.dy) })}</div>}
         {rangeBad && <div style={warn}>{tr("From RL must be below To RL.")}</div>}
             </>) },
           ]}
@@ -252,7 +257,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
           {res.ground && res.ground.shut > 0 && <div style={note}>{tr("{n} column-level(s) at the cut-off reach above the ground less the {c} m crown ({src}) and were left out.", { n: res.ground.shut, c: res.ground.crown, src: res.groundSource === "terrain" ? tr("the terrain") : tr("interpolated between the collars") })}</div>}{/* #2438 */}
           {res.dip && <div style={note}>{tr("Along a dip of {d}° towards {a}°: each stope leans with the vein; the {w} m width and {s} m skin across it are {wg} m and {sg} m on the ground.", { d: res.dip.dipDeg, a: res.dip.dipDirDeg, w: res.inputs.minWidth || 0, s: res.inputs.skin || 0, wg: +res.dip.widthOnGroundM.toFixed(1), sg: +res.dip.skinOnGroundM.toFixed(1) })}</div>}{/* #1953 */}
           {/* #1885 — the width and skin as applied; #1886 — a level interval below the block height slices the same block */}
-          <div style={note}>{tr("Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).", { w: res.inputs.minWidth || 0, n: res.widthCols, m: +effWidthM.toFixed(1), s: res.inputs.skin || 0, k: res.skinCols, t: +effSkinM.toFixed(1) })}</div>
+          <div style={note}>{tr("Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).", { w: res.inputs.minWidth || 0, n: res.widthCols, m: effWidthM, s: res.inputs.skin || 0, k: res.skinCols, t: effSkinM })}</div>
           {res.levels.some((l) => l.stopes.some((s) => s.holesFilled)) && <div style={note}>{tr("Holes inside a patch were filled into the stope.")}</div>}
             </MoreFold>
           </>) }}
@@ -272,7 +277,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         {ground.at && field("crown", tr("Crown under the ground (m)"), { placeholder: "0", title: tr("Rock left between the ground and the top of the highest stope. Blank: none; no stope reaches above the ground.") })}
         {!ground.at && <div style={note}>{ground.underground ? tr("The collars look like underground drill positions, so no ground is known: the levels are not checked against the surface. Load a terrain (Maps > Terrain).") : tr("No terrain or collar elevations: the levels are not checked against the ground.")}</div>}
         {ground.source === "collars" && <CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ />}
-        {model && <div style={note}>{tr("Columns of {dx} × {dy} m (the model's blocks); widths and skins round to whole columns.", { dx: model.cells[0]?.dx ?? "?", dy: model.cells[0]?.dy ?? "?" })}</div>}
+        {cols && <div style={note}>{tr("Columns of {dx} × {dy} m (the model's blocks); widths and skins round to whole columns.", { dx: cols.dx, dy: cols.dy })}</div>}
         {/* TASKS.csv #3796 — a minimum width under one column, said BEFORE the run: the outline is never narrower than the model's column */}
         {model && !dipTyped && modelSearchPlane(model.params) && (() => { const pl = modelSearchPlane(model.params); return <div style={{ ...note, marginTop: 2 }}>{tr("The model's estimate searched along a plane dipping {d}° towards {a}°.", { d: pl.dipDeg, a: pl.dipDirDeg })} <button onClick={() => setF((p) => ({ ...p, dip: String(pl.dipDeg), dipDir: String(pl.dipDirDeg) }))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "1px 6px" }}>{tr("Use it as the dip")}</button></div>; })()}
         {model && !(v("zMin") > 0 || f.zMin !== "") && zRange && <div style={note}>{tr("Levels start at the model's base ({rl} m): type a round From RL to get round floors.", { rl: Math.round(zRange[0] * 10) / 10 })}</div>}{/* #3801 (6) */}
@@ -280,7 +285,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         {/* TASKS.csv #3797 (Matt's decision, 2026-11-16) — the optional Economics: revenue, cost and margin of the outlines, and a cut-off that carries the mining cost */}
         {model && eMetal && <details open={econTyped} style={{ marginTop: 6 }}><summary style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("Economics (optional)")}</summary>
           <label style={row} title={tr("The currency the typed prices and costs are in, printed by Pit shell, Nested pits, Pit design and Stope outlines. A label only: nothing is converted. Blank: $.")}>{tr("Currency (blank: $)")}<input type="text" maxLength={8} value={project?.currency || ""} placeholder="$" onChange={(e) => setProjectCurrency?.(e.target.value)} style={{ ...num, width: 64 }} aria-label={tr("Currency")} /></label>
-          <label style={row}>{tr("Price")}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={f.price} onChange={asEvent(set("price"))} style={num} aria-label={tr("Price")} /><select value={ePriceUnit} onChange={set("priceUnit")} style={{ ...smallSel, width: (ePrices || []).some(([, l]) => l.length > 6) ? 96 : 62 }} aria-label={tr("Price unit")}>{(ePrices || []).map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select></span></label>
+          <label style={row}>{tr("Price")}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={price} onChange={asEvent((e) => { setF((p) => ({ ...p, price: e.target.value, priceOf: element || "" })); setMsg(null); })} style={num} aria-label={tr("Price")} /><select value={ePriceUnit} onChange={set("priceUnit")} style={{ ...smallSel, width: (ePrices || []).some(([, l]) => l.length > 6) ? 96 : 62 }} aria-label={tr("Price unit")}>{(ePrices || []).map(([k, l]) => <option key={k} value={k}>{withCurrency(l, cur)}</option>)}</select></span></label>
           {field("recovery", tr("Recovery (%)"))}
           {field("miningCost", tr("Mining cost ({cur}/t)", { cur }), { title: tr("Per tonne of the diluted outline (the whole stope, not only the material above the cut-off).") })}
           {field("processingCost", tr("Processing cost ({cur}/t)", { cur }), { title: tr("Per tonne of the diluted outline, as the mining cost.") })}

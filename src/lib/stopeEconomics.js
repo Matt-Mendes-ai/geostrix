@@ -8,6 +8,10 @@ import { pitEconomics } from "./pitShell.js";
 export const NOT_INCLUDED = ["mining recovery", "pillars", "capital", "discounting", "a schedule", "cost by depth", "stope optimization"];
 const num = (v) => (Number.isFinite(Number(v)) && String(v).trim() !== "" ? Number(v) : null);
 
+// TASKS.csv #4898 — a typed price is for the element it was typed for (inputs.priceOf): read for another model it is blank, not a
+// gold price per ounce taken as a copper price per pound; it is back with the first model
+export const priceFor = (inputs, element) => (inputs?.priceOf == null || inputs.priceOf === (element || "") ? inputs?.price ?? "" : "");
+
 // inputs: { unit, element, price, priceUnit, recovery (%), miningCost, processingCost, otherCost ($/t, blank = 0) } -> null when the price, recovery or costs cannot be used, else
 // { revenuePerGrade, perTonne: { mining, processing, other, total }, breakEven (the cut-off in the model's unit with every cost in it), mill (processing only, or null), includes: ['mining', ...], metalUnit, metalFactor }
 export function stopeEconomicsSetup(inputs) {
