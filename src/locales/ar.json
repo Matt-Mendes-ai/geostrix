@@ -8264,7 +8264,7 @@
   ", one measurement only": "، قياس واحد فقط",
   "\"{label}\": attitude {dip}° / {dipDir}° from {n} oriented-core measurement(s) at the intercepts ({types}; {holes} hole(s); within {tol} m){spread}. The intercept midpoints alone could not fix it.": "\"{label}\": الوضعية {dip}° / {dipDir}° من {n} قياس(ات) لُب موجّه عند التقاطعات ({types}؛ {holes} ثقب؛ ضمن {tol} م){spread}. لم تكن النقاط الوسطى للتقاطعات وحدها كافية لتحديدها.",
   "\"{label}\": the {n} oriented-core vein measurement(s) at the intercepts average {dip}° / {dipDir}°{spread}, {angle}° from the plane fitted to the midpoints.": "\"{label}\": متوسط قياسات العروق الـ{n} في اللب الموجّه عند التقاطعات هو {dip}° / {dipDir}°{spread}، على بعد {angle}° من المستوى الملائم للنقاط الوسطى.",
-  "No oriented-core vein measurements lie within {tol} m of these intercepts.": "لا توجد قياسات عروق في لب موجّه ضمن {tol} م من هذه التقاطعات.",
+  "No oriented-core vein measurements within {tol} m.": "لا توجد قياسات عروق في لب موجّه ضمن {tol} م.",
   "{type}: {core} core + {outcrop} outcrop": "{type}: {core} من اللب + {outcrop} من المنكشف",
   "{type} (outcrop)": "{type} (منكشف)",
   "Filled poles: core; open poles: outcrop": "الأقطاب المملوءة: اللب؛ الأقطاب المفرغة: المنكشف",
@@ -16690,5 +16690,6 @@
   "No layer depths: {n}.": "دون أعماق طبقات: {n}.",
   "Unit {u}: read as metres.": "الوحدة {u}: قُرئت بالمتر.",
   "{m}: {n} gate widths needed.": "{m}: يلزم {n} من عروض النوافذ.",
-  "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}."
+  "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
+  "The core measurements disagree.": "قياسات اللب غير متوافقة."
 }

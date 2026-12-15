@@ -41,6 +41,10 @@ export function coreAttitudeWins(fitted, logged, { minAngle = CORE_WINS_ANGLE, m
   return angle > minAngle ? { angle, dip: logged.meanDip, dipDir: logged.meanDipDir, n: logged.n, alpha95: logged.alpha95 } : null;
 }
 
+// TASKS.csv #5002 (audit 33) — a logged mean that can stand in for the vein's attitude: one reading, or a set with a preferred orientation and a
+// defined cone. Three orthogonal readings (noPreferred, alpha95 180) built a vein dipping 90.
+export const loggedMeanUsable = (l) => !!l?.n && Number.isFinite(l.meanDip) && Number.isFinite(l.meanDipDir) && (l.n === 1 || (!l.noPreferred && Number.isFinite(l.alpha95) && l.alpha95 < 90));
+
 export function loggedVeinAttitude(intercepts, structures, { tolM = VEIN_PICK_TOL_M, veinValue = null, codeClasses = null } = {}) {
   const byHole = new Map();
   for (const i of intercepts || []) { if (!byHole.has(i.holeId)) byHole.set(i.holeId, []); byHole.get(i.holeId).push(i); }
