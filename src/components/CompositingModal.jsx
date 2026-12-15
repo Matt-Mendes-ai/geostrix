@@ -79,8 +79,10 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
   const [minEnd, setMinEnd] = useState(1);
   const [kept, setKept] = useState(null); // the text under 'Keep in the project'
 
-  const [capValue, setCapValue] = useState("");
-  const capStored = capValue === "" ? null : fromDisplay(Number(capValue), unit, shownUnit); // the cap box is in the shown unit
+  // TASKS.csv #5145 (audit 40, GS-482) — the cap is kept in the STORED unit, for the element it was typed for: the box shows it in the unit shown (a change of the display unit converts it
+  // instead of reading the typed number in the new unit) and a change of element clears it (a 0.5 typed for Cu in % was 0.0005 ppm for an element shown in ppb)
+  const [capStored, setCapStored] = useState(null);
+  const capValue = capStored == null ? null : +toDisplay(capStored, unit, shownUnit).toPrecision(12); // the cap box is in the shown unit
   const [domainKey, setDomainKey] = useState(""); // "" = no domain honoring
   // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of compositing, same as
   // Best Intercepts — a QC insert has no business being composited into a resource-estimation input.
@@ -202,7 +204,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
               <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples (standards/blanks/duplicates) in this report")}</label>
           )}
         <div style={row}>
-            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => setSymbol(e.target.value)} style={inp}>
+            <label style={fieldLabel}>{tr("Element")}<select value={symbol} onChange={(e) => { setSymbol(e.target.value); setCapStored(null); /* #5145 */ }} style={inp}>
                 {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
               </select>
             </label>
@@ -232,10 +234,10 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
                 {customDomains.map((d) => <option key={d.key} value={d.key}>{d.attribute || d.grouped ? attributeDomainLabel(d, tr) : d.label}</option>)}{/* #1678; attributes: #2504 */}
               </select>
             </label>
-            <label style={fieldLabel} title={tr("Cap any single raw sample's grade at this value before it's folded into a composite average — applied per-sample, before compositing, matching standard practice.")}>{tr("High-grade cap ({unit})", { unit: unitL })}<NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapValue(v == null ? "" : String(v))} style={inp} />
+            <label style={fieldLabel} title={tr("Cap any single raw sample's grade at this value before it's folded into a composite average — applied per-sample, before compositing, matching standard practice.")}>{tr("High-grade cap ({unit})", { unit: unitL })}<NumberInput allowEmpty min="0" placeholder={tr("none")} value={capValue} onChange={(v) => setCapStored(v == null ? null : fromDisplay(v, unit, shownUnit))} style={inp} />
             </label>
             <div style={{ gridColumn: "1 / -1", flexBasis: "100%" }}>
-              <CapAuditHint assays={compAssays} symbol={symbol} unit={unit} unitLabel={unitL} /* #2192: g/t beside the g/t field */ elementUnits={elementUnits} capValue={capStored} toShown={sh} /* #3475 */ onSetCap={(v) => setCapValue(String(Number(sh(v).toPrecision(4))))} />
+              <CapAuditHint assays={compAssays} symbol={symbol} unit={unit} unitLabel={unitL} /* #2192: g/t beside the g/t field */ elementUnits={elementUnits} capValue={capStored} toShown={sh} /* #3475 */ onSetCap={(v) => setCapStored(fromDisplay(Number(sh(v).toPrecision(4)), unit, shownUnit))} />
             </div>
         </div>
         <MoreFold summary={tr("Fine-tune…")}>
