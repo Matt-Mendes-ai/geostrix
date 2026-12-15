@@ -175,7 +175,7 @@ export function medianRelErrorPct(parsed, idx) {
 // TASKS.csv #1967 — compare a model with another loaded block model (the contractor's): at the first model's cell centres that fall
 // inside a cell of the second (air / no-data cells left out), the rank correlation of the values (of their logs when `log`), the
 // medians, and where each model's top 2 % sits. b's cells may be any rectilinear or octree set: found through a hash grid.
-// -> { n, rank, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} } | null (fewer than 30 shared cells)
+// -> { n, rank | null, medianA, medianB, topA {x, y, z}, topB {x, y, z}, offsetM {plan, vertical} | null } | null (fewer than 30 shared cells)
 export function compareBlockModels(aCells, bCells, { log = false, minSupport = null } = {}) {
   const A = (aCells || []).filter((c) => Number.isFinite(c.value) && (minSupport == null || !(c.support < minSupport)));
   const B = (bCells || []).filter((c) => Number.isFinite(c.value));
@@ -208,9 +208,11 @@ export function compareBlockModels(aCells, bCells, { log = false, minSupport = n
   let num = 0, da = 0, db = 0;
   for (let i = 0; i < ra.length; i++) { num += (ra[i] - ma) * (rb[i] - mb); da += (ra[i] - ma) ** 2; db += (rb[i] - mb) ** 2; }
   const med = (v) => { const s = [...v].sort((p, q) => p - q); return s[s.length >> 1]; };
-  const top = (which) => { const s = [...pairs].sort((p, q) => q[which] - p[which]).slice(0, Math.max(1, Math.floor(pairs.length * 0.02))); return { x: mean(s.map((p) => p[2].x)), y: mean(s.map((p) => p[2].y)), z: mean(s.map((p) => p[2].z)) }; };
+  // #4981 — every cell tied with the threshold, not whichever came first
+  const top = (which) => { const sorted = [...pairs].sort((p, q) => q[which] - p[which]), least = sorted[Math.max(1, Math.floor(pairs.length * 0.02)) - 1][which], s = sorted.filter((p) => p[which] >= least); return { x: mean(s.map((p) => p[2].x)), y: mean(s.map((p) => p[2].y)), z: mean(s.map((p) => p[2].z)) }; };
   const tA = top(0), tB = top(1);
+  const varies = da > 0 && db > 0; // #4981 — a constant series has no rank correlation and no peak
   const un = (v) => (log ? 10 ** v : v);
-  return { n: pairs.length, rank: da && db ? num / Math.sqrt(da * db) : 0, medianA: un(med(pairs.map((p) => p[0]))), medianB: un(med(pairs.map((p) => p[1]))), topA: tA, topB: tB,
-    offsetM: { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } };
+  return { n: pairs.length, rank: varies ? num / Math.sqrt(da * db) : null, medianA: un(med(pairs.map((p) => p[0]))), medianB: un(med(pairs.map((p) => p[1]))), topA: tA, topB: tB,
+    offsetM: varies ? { plan: Math.hypot(tA.x - tB.x, tA.y - tB.y), vertical: tA.z - tB.z } : null };
 }

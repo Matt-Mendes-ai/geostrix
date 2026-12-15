@@ -16692,5 +16692,6 @@
   "{n} damaged rows skipped.": "{n} linhas danificadas ignoradas.",
   "C2 and P2 need all three columns, or none": "C2 e P2 precisam das três colunas, ou nenhuma",
   "{n} are resistivity only: no usable chargeability.": "{n} são só de resistividade: sem cargabilidade utilizável.",
-  "No usable chargeability window in the file: keep ms.": "O arquivo não tem uma janela de cargabilidade utilizável: mantenha ms."
+  "No usable chargeability window in the file: keep ms.": "O arquivo não tem uma janela de cargabilidade utilizável: mantenha ms.",
+  "One model is constant: nothing to correlate.": "Um modelo é constante: não há o que correlacionar."
 }

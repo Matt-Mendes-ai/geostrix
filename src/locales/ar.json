@@ -16692,5 +16692,6 @@
   "{n} damaged rows skipped.": "تُخطي {n} من الصفوف التالفة.",
   "C2 and P2 need all three columns, or none": "يحتاج C2 وP2 إلى الأعمدة الثلاثة أو لا شيء",
   "{n} are resistivity only: no usable chargeability.": "{n} للمقاومة فقط: لا شحنية صالحة.",
-  "No usable chargeability window in the file: keep ms.": "لا توجد نافذة شحنية صالحة في الملف: أبقِ ms."
+  "No usable chargeability window in the file: keep ms.": "لا توجد نافذة شحنية صالحة في الملف: أبقِ ms.",
+  "One model is constant: nothing to correlate.": "أحد النموذجين ثابت: لا شيء لربطه."
 }

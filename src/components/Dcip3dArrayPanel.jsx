@@ -211,7 +211,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
                     </div>
                     {against[field] && (c ? (
                       <div style={{ ...small, marginTop: 3, color: "var(--color-text-secondary)" }}>
-                        {tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
+                        {c.rank == null ? tr("One model is constant: nothing to correlate.") : tr("{n} shared cells where the data see: rank correlation {r}{log}, medians {a} here and {b} there. The top 2 % lie {d} m apart in plan, {v} m in elevation.", {
                           n: c.n.toLocaleString(), r: c.rank.toFixed(2), log: field === "resistivity" ? tr(" (on the logs)") : "", a: fmt(c.medianA), b: fmt(c.medianB), d: Math.round(c.offsetM.plan), v: Math.round(Math.abs(c.offsetM.vertical)) })}
                         {field === "chargeability" && o.ipUnits === "mVV" ? " " + tr("This model is in mV/V: a contractor model made from Mx in ms differs by the window factor.") : ""}
                       </div>
