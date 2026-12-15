@@ -4,8 +4,11 @@
 import { median } from "./arrayStats.js"; // TASKS.csv #4019 — the shared median (#1114)
 export const CHECK_STEP_M = 2.5, CHECK_MAX_PER_INTERCEPT = 40;
 
-// intervals: [{ hole_id, from, to, value }]; targets: a Set of codes -> [{ hole_id, from, to }], touching intervals of the unit as one
-export function unitIntercepts(intervals, targets) {
+// TASKS.csv #5062 — the one run builder (the planner's holeRuns / unitRuns and the intercepts below): per hole, by depth, rows of one class
+// (unit or not) that touch or overlap are one run, and a gap ends a run. -> [{ hole_id, target, from, to, contact }]; contact: the run starts where
+// one of the other class ends. The planner had no gaps: A at 0-3 and 97-100 m was one 100 m run there, one 6 m run of the unit, two intercepts here
+export const RUN_GAP_M = 0.01;
+export function logRuns(intervals, targets) {
   const by = new Map();
   for (const r of intervals) { const k = String(r.hole_id); (by.get(k) || by.set(k, []).get(k)).push(r); }
   const out = [];
@@ -13,15 +16,20 @@ export function unitIntercepts(intervals, targets) {
     list.sort((a, b) => a.from - b.from);
     let cur = null;
     for (const r of list) {
-      if (!targets.has(String(r.value))) { cur = null; continue; }
-      if (cur && r.from <= cur.to + 0.01) cur.to = Math.max(cur.to, r.to);
-      else out.push(cur = { hole_id, from: r.from, to: r.to });
+      const target = targets.has(String(r.value)), touches = !!cur && r.from <= cur.to + RUN_GAP_M;
+      if (touches && cur.target === target) cur.to = Math.max(cur.to, r.to);
+      else out.push(cur = { hole_id, target, from: r.from, to: r.to, contact: touches });
     }
   }
   return out;
 }
 
-// -> { points: [[x, y, z]], spans: [{ hole_id, from, to, start, count }] }; a hole with no collar or trace has no span
+// intervals: [{ hole_id, from, to, value }]; targets: a Set of codes -> [{ hole_id, from, to }], touching intervals of the unit as one
+export const unitIntercepts = (intervals, targets) => logRuns(intervals, targets).filter((r) => r.target).map(({ hole_id, from, to }) => ({ hole_id, from, to }));
+
+// -> { points: [[x, y, z]], spans: [{ hole_id, from, to, start, count }], untestable: [{ hole_id, from, to }] }; a hole with no collar or trace has no span.
+// TASKS.csv #5055 — both limits are checked against the trace: pointOnTrace holds a depth past the toe AT the toe, so a 105-110 m interval on a
+// 100 m hole was checked twice at one toe point and scored as reached. Wholly off the trace: untestable, counted apart; partly: the part along it
 export function interceptCheckPoints(intercepts, collars, survey, desurveyHole, pointOnTrace, method) {
   const collarOf = new Map(collars.map((c) => [String(c.hole_id), c])), surveyOf = new Map(), traces = new Map();
   for (const s of survey || []) { const k = String(s.hole_id); (surveyOf.get(k) || surveyOf.set(k, []).get(k)).push(s); }
@@ -29,22 +37,24 @@ export function interceptCheckPoints(intercepts, collars, survey, desurveyHole, 
     if (!traces.has(k)) traces.set(k, collarOf.has(k) ? desurveyHole(collarOf.get(k), surveyOf.get(k) || [], method) : null);
     return traces.get(k);
   };
-  const points = [], spans = [];
+  const points = [], spans = [], untestable = [];
   for (const iv of intercepts) {
     const t = trace(String(iv.hole_id));
     if (!t?.length) continue;
-    const count = Math.max(1, Math.min(CHECK_MAX_PER_INTERCEPT, Math.ceil((iv.to - iv.from) / CHECK_STEP_M)));
+    const top = t[0].md, toe = t[t.length - 1].md, from = Math.max(iv.from, top), to = Math.min(iv.to, toe);
+    if (!(to >= from) || iv.from > toe + 0.01 || iv.to < top - 0.01) { untestable.push({ hole_id: iv.hole_id, from: iv.from, to: iv.to }); continue; }
+    const count = Math.max(1, Math.min(CHECK_MAX_PER_INTERCEPT, Math.ceil((to - from) / CHECK_STEP_M)));
     spans.push({ ...iv, start: points.length, count });
     for (let i = 0; i < count; i++) {
-      const q = pointOnTrace(t, iv.from + ((i + 0.5) / count) * (iv.to - iv.from));
+      const q = pointOnTrace(t, from + ((i + 0.5) / count) * (to - from));
       points.push([+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2)]);
     }
   }
-  return { points, spans };
+  return { points, spans, untestable };
 }
 
 // -> { logged, reached, missed: [{ hole_id, from, to, best }] }, or null from an add-on that did not answer (older than 0.1.5, or the check failed)
-export function scoreIntercepts(spans, probabilities) {
+export function scoreIntercepts(spans, probabilities, untestable = []) { // untestable: #5055, intervals off their trace (counted, never scored)
   if (!Array.isArray(probabilities) || !spans.length || probabilities.length !== spans[spans.length - 1].start + spans[spans.length - 1].count) return null;
   const missed = [];
   for (const s of spans) {
@@ -53,7 +63,7 @@ export function scoreIntercepts(spans, probabilities) {
     if (!(best > 0.5)) missed.push({ hole_id: s.hole_id, from: s.from, to: s.to, best });
   }
   missed.sort((a, b) => a.hole_id.localeCompare(b.hole_id, undefined, { numeric: true }) || a.from - b.from);
-  return { logged: spans.length, reached: spans.length - missed.length, missed };
+  return { logged: spans.length, reached: spans.length - missed.length, missed, untestable: untestable?.length || 0 };
 }
 
 const csvText = (v) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);

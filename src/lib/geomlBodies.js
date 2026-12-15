@@ -42,6 +42,8 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
   const g = blocksGrid(b, field, dropped);
   let values = g.values;
   if (groundAt) values = capFieldAtGround(values, g.nx, g.ny, g.nz, g.origin, g.spacing, level, groundAt).values;
+  let qualified = 0; // TASKS.csv #5067 — the blocks the body could be built from (at or above the level, after the no-data and ground cuts)
+  for (let i = 0; i < values.length; i++) if (values[i] >= level) qualified++;
   const mc = marchingCubes(values, g.nx, g.ny, g.nz, level, { origin: g.origin, spacing: g.spacing, noData: "outside" });
   let faces = mc.faces, droppedSpecks = 0;
   // specks: bodies of fewer than BODY_MIN_CELLS blocks of volume go
@@ -57,6 +59,9 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
   const take = (v) => { let i = map.get(v); if (i === undefined) { i = map.size; map.set(v, i); const p = mc.vertices[v]; pos.push(p[0], p[1], p[2]); } return i; };
   for (const f of faces) idx.push(take(f[0]), take(f[1]), take(f[2]));
   const positions = Float64Array.from(pos), indices = Uint32Array.from(idx);
+  // TASKS.csv #5063 — the closing wall's share of the vertices KEPT: taken on the whole mesh, a dropped edge speck labelled an interior body artificial
+  let keptWall = 0;
+  if (mc.closingVertices) for (const v of map.keys()) if (mc.wall?.[v]) keptWall++;
   // a connected surface that encloses a void (a pocket of other rock inside the unit) is wound inward: it is a hole in a body, not a body of its own
   let bodies = 0, voids = 0;
   if (faces.length) {
@@ -65,22 +70,34 @@ export function enclosedBodies(b, { level = BODY_LEVEL, dropped = null, groundAt
     for (const v of vol.values()) if (v >= 0) bodies++; else voids++;
   }
   return {
-    positions, indices, volumeM3: positions.length ? meshVolume(positions, indices) : 0, closed: positions.length ? isMeshClosed(positions, indices).closed : false, bodies, voids, droppedSpecks,
-    closingShare: mc.vertices.length ? mc.closingVertices / mc.vertices.length : 0, level, cell: b.cell,
+    positions, indices, volumeM3: positions.length ? meshVolume(positions, indices) : 0, closed: positions.length ? isMeshClosed(positions, indices).closed : false, bodies, voids, droppedSpecks, qualified,
+    closingShare: map.size ? keptWall / map.size : 0, level, cell: b.cell,
   };
 }
 
 // the closing side checked against the unit's own logged intercepts: the check points ([[x, y, z]], along them, from geomlIntercepts.interceptCheckPoints) that
-// fall inside the closed body, and the intercepts (spans: { start, count }) with a point inside. -> { points, inside, spans, reached } or null when there is no closed body
+// fall inside the closed body, and the intercepts (spans: { start, count }) with a point inside. -> { points (tested), inside, spans (tested), untested, reached } or null when there is no closed body
 export function interceptsInsideBodies(positions, indices, points, spans, { maxPoints = 3000 } = {}) {
   if (!positions?.length || !indices?.length || !points?.length || !spans?.length || !isMeshClosed(positions, indices).closed) return null;
+  // TASKS.csv #5050 — every intercept gets at least one tested point (its middle one) and the rest of the budget is shared by length: a stride over
+  // the points skipped whole intercepts, which then counted as outside (a body holding all 3,001 one-point intercepts reported 1,501 reached)
   const q = buildMeshQuery(positions, indices);
-  const step = Math.max(1, Math.ceil(points.length / maxPoints)), ins = new Uint8Array(points.length);
-  let n = 0, inside = 0;
-  for (let i = 0; i < points.length; i += step) { ins[i] = isPointInsideMesh(q, { x: points[i][0], y: points[i][1], z: points[i][2] }) ? 1 : 0; n++; inside += ins[i]; }
-  let reached = 0;
-  for (const s of spans) { let any = false; for (let i = s.start; i < s.start + s.count && !any; i++) if (ins[i]) any = true; if (any) reached++; }
-  return { points: n, inside, spans: spans.length, reached, pointShare: n ? inside / n : 0 };
+  const total = spans.reduce((a, s) => a + Math.max(0, s.count || 0), 0) || 1;
+  let n = 0, inside = 0, reached = 0, tested = 0;
+  for (const s of spans) {
+    const count = Math.max(0, s.count || 0);
+    const k = Math.min(count, Math.max(1, Math.floor((count * maxPoints) / total)));
+    let any = false, seen = 0;
+    for (let j = 0; j < k; j++) {
+      const p = points[s.start + Math.floor(((j + 0.5) * count) / k)];
+      if (!p) continue;
+      seen++; n++;
+      if (isPointInsideMesh(q, { x: p[0], y: p[1], z: p[2] })) { inside++; any = true; }
+    }
+    if (seen) tested++;
+    if (any) reached++;
+  }
+  return { points: n, inside, spans: tested, untested: spans.length - tested, reached, pointShare: n ? inside / n : 0 };
 }
 
 // 'bodies' | 'layers' for a unit, from how its logged intercepts sit and from nothing else (never the deposit type): a LAYER is a unit that most holes cut once, as
@@ -169,6 +186,16 @@ export function gradeCutoffSuggestion(values) {
 
 // "0.5, 1; 2" -> [0.5, 1, 2] (positive numbers only, once each, ascending)
 export const parseShellCutoffs = (text) => [...new Set(String(text || "").split(/[\s,;]+/).map((t) => (t === "" ? NaN : Number(t))).filter((v) => Number.isFinite(v) && v > 0))].sort((a, b) => a - b);
+// TASKS.csv #5057 — the same reading, saying which tokens are not positive numbers: a box of "oops", 0 or -1 read as empty and drew a shell at the
+// suggested cut-off instead, and "1, abc" kept only 1. blank: nothing typed (the suggestion's turn); bad: the tokens to name before a run
+// TASKS.csv #5058 — typed cut-offs are kept per element and stored unit: one box for every element sent a 500 typed for copper in ppm as 500 %
+// for the next element. Another element, or a changed unit, starts blank (its suggestion); coming back shows what was typed for it
+export const shellCutoffKey = (element, unit) => `${element ?? ""}|${unit ?? ""}`;
+export function readShellCutoffs(text) {
+  const tokens = String(text ?? "").split(/[\s,;]+/).filter(Boolean);
+  const bad = tokens.filter((t) => { const v = Number(t); return !(Number.isFinite(v) && v > 0); });
+  return { cutoffs: parseShellCutoffs(tokens.join(" ")), bad, blank: !tokens.length };
+}
 
 // b: the run's blocks ({ cell, x, y, z, prediction, p10?, p90? }); cutoffs: [number]; bands: also the P10 and P90 shells (when the blocks carry them); dropped / groundAt: as enclosedBodies;
 // samples: [{ x, y, z, value }] to check each shell against (the samples at or above its cut-off that fall inside it)
@@ -178,6 +205,13 @@ export const parseShellCutoffs = (text) => [...new Set(String(text || "").split(
 // -> [{ kind: "mean" | "p10" | "p90", cutoff, body (enclosedBodies' result, empty when no block reaches it), above, inside, farLeftOut }] in cut-off order, the mean shell
 //    first; farLeftOut: the mean shell's blocks at or above the cut-off left out by the reach
 export const SHELL_REACH_BLOCKS = 2;
+// TASKS.csv #5067 — why a body or shell came out empty: "none" (no block reaches the level), "specks" (blocks do, but only as specks too small to
+// keep), "open" (it did not close); null for a closed body. Every empty shell used to say "no block reaches" whatever the cause
+export function shellEmptyReason(body) {
+  if (body.positions.length && body.closed) return null;
+  if (!body.qualified) return "none";
+  return body.positions.length ? "open" : "specks";
+}
 export function gradeShells(b, { cutoffs, bands = false, dropped = null, groundAt = null, samples = null, reachBlocks = SHELL_REACH_BLOCKS } = {}) {
   const kinds = [["mean", "prediction"], ...(bands && b.p10 ? [["p10", "p10"]] : []), ...(bands && b.p90 ? [["p90", "p90"]] : [])];
   const out = [];

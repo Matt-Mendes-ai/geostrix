@@ -83,10 +83,14 @@ export function clipBlocks(blocks, { ground, near }) {
   let air = 0, far = 0;
   for (let i = 0; i < blocks.length; i++) {
     const c = blocks[i];
+    // TASKS.csv #5056 — the two masks are independent: an air block's range was never tested, so with the ground cut off the bodies and shells
+    // (which close against outOfRange) kept air blocks beyond the samples. Counts stay disjoint: air above the ground, far below it
     const g = ground ? ground(c.x, c.y) : NaN;
-    if (Number.isFinite(g) && c.z > g) { keep[i] = false; air++; continue; }
-    if (near && !near(c.x, c.y, c.z)) { keep[i] = false; outOfRange[i] = true; far++; continue; }
-    keep[i] = true;
+    const isAir = Number.isFinite(g) && c.z > g;
+    outOfRange[i] = !!(near && !near(c.x, c.y, c.z));
+    keep[i] = !isAir && !outOfRange[i];
+    if (isAir) air++;
+    else if (outOfRange[i]) far++;
   }
   return { keep, air, far, outOfRange };
 }
@@ -112,4 +116,22 @@ export function blockCells(b, keep, valueAt) {
     if (Number.isFinite(value)) cells.push({ x: b.x[i], y: b.y[i], z: b.z[i], dx: b.cell, dy: b.cell, dz: b.cell, value });
   }
   return cells;
+}
+
+// TASKS.csv #5051 — the intervals that support a domain model's distance clip: the ones training used. The engine drops the left-out codes
+// (exclude_values, compared as text) before it trains; the clip kept them, so a block beside left-out overburden or casing passed the search
+// TASKS.csv #5052 — and in pieces no longer than the training spacing (the engine merges touching runs and samples them every train_spacing
+// metres): one midpoint per record made a 0-100 m log of A drop a block at 5 m that the same log split at 10 m kept. A gap stays unsupported
+export function supportIntervals(intervals, { exclude = [], spacing = null } = {}) {
+  const ex = new Set([...(exclude || [])].map(String));
+  const kept = (intervals || []).filter((r) => !ex.has(String(r.value)));
+  if (!(spacing > 0)) return kept;
+  const out = [];
+  for (const r of kept) {
+    const from = Number(r.from), to = Number(r.to);
+    if (!(Number.isFinite(from) && Number.isFinite(to) && to > from)) { out.push(r); continue; }
+    const k = Math.max(1, Math.ceil((to - from) / spacing - 1e-9));
+    for (let j = 0; j < k; j++) out.push({ ...r, from: j ? from + ((to - from) * j) / k : from, to: j === k - 1 ? to : from + ((to - from) * (j + 1)) / k });
+  }
+  return out;
 }

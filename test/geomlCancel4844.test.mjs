@@ -25,7 +25,9 @@ test("#4844 lost contact: said cancelled only when the add-on said so", async ()
 test("#4844 Cancel from the panel that does not reach the add-on says so", async () => {
   addon(new Error("timeout"));
   const ctrl = new AbortController();
-  ctrl.abort();
+  // cancelled once the job has started (#5066: a signal cancelled before the start starts no job at all)
+  const f = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => { const r = await f(url, opts); if (opts.method === "POST" && !String(url).endsWith("/cancel")) ctrl.abort(); return r; };
   await assert.rejects(runJob("grade", {}, null, ctrl.signal, { pollMs: 1 }), /may still be running/);
 });
 

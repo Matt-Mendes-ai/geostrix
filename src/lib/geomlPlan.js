@@ -7,6 +7,7 @@
 // coarsened. A grade model has no unit to focus on: its composites get longer. A run within budget goes exactly as asked.
 // Pure: no React, no DOM.
 import { t as tr } from "./i18n.js";
+import { logRuns } from "./geomlIntercepts.js"; // TASKS.csv #5062 — the one gap-aware run builder
 
 export const POINT_BUDGET = 4000;     // training points: 2.7 x Harry
 export const INDUCING_BUDGET = 500;   // inducing points: 1.2 x Harry; together ~1 s per iteration
@@ -33,21 +34,8 @@ const near = (a, b, d) => Number.isFinite(a.x) && Number.isFinite(b.x) && Math.h
 // any spacing. Metres / spacing said 500 inducing points for Treaty Creek V4; it builds about 5,970. Checked against measured
 // runs: PS_POR 3,215 and 530 points (this gives 3,263 and 560), V4 7,976 (8,391).
 export function holeRuns(intervals, targets) {
-  const by = new Map();
-  for (const r of intervals) { const k = String(r.hole_id); (by.get(k) || by.set(k, []).get(k)).push(r); }
-  const lengths = [];
-  let contacts = 0;
-  for (const list of by.values()) {
-    list.sort((a, b) => a.from - b.from);
-    let cls = null, start = 0, end = 0;
-    for (const r of list) {
-      const c = targets.has(String(r.value));
-      if (c !== cls) { if (cls !== null) { lengths.push(end - start); contacts++; } cls = c; start = r.from; }
-      end = r.to;
-    }
-    if (cls !== null) lengths.push(end - start);
-  }
-  return { lengths, contacts };
+  const runs = logRuns(intervals, targets); // #5062 — a gap ends a run, and no contact is counted across it
+  return { lengths: runs.map((r) => r.to - r.from), contacts: runs.filter((r) => r.contact).length };
 }
 // TASKS.csv #1312 — dense sampling near the unit: every 2.5 m in it and at its contacts, the other rock thinned to FOCUS_OTHER. Scored on holes
 // left out of training (Fast; inside / outside): PS_POR 0 / 100 -> 24 / 95, PS_DK 0 / 100 -> 17 / 97, Harry SED 23 / 94 -> 37 / 93 (mean of
@@ -59,18 +47,7 @@ export function holeRuns(intervals, targets) {
 export const FOCUS_SPACING = 2.5, FOCUS_OTHER = 1500, THIN_RUN_M = 5;
 const medianOf = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
 // holeRuns' lengths with only the unit's own runs
-export function unitRuns(intervals, targets) {
-  const by = new Map();
-  for (const r of intervals) { const k = String(r.hole_id); (by.get(k) || by.set(k, []).get(k)).push(r); }
-  const lengths = [];
-  for (const list of by.values()) {
-    list.sort((a, b) => a.from - b.from);
-    let cur = 0;
-    for (const r of list) { if (targets.has(String(r.value))) cur += r.to - r.from; else { if (cur) lengths.push(cur); cur = 0; } }
-    if (cur) lengths.push(cur);
-  }
-  return lengths;
-}
+export const unitRuns = (intervals, targets) => logRuns(intervals, targets).filter((r) => r.target).map((r) => r.to - r.from); // #5062
 // -> { medianRunM, thin, available, points } for a plan's intervals; available: it would fit the budget and be finer than the spacing in use
 export function focusPlan(intervals, targets, trainSpacing, otherPoints, contacts, deep = false) {
   const lengths = unitRuns(intervals, targets);
@@ -135,3 +112,10 @@ export function roughTime(seconds) {
   if (s < 3600) return tr("about {n} min", { n: Math.round(s / 60) });
   return tr("about {n} h", { n: +(s / 3600).toFixed(s < 36000 ? 1 : 0) });
 }
+
+// TASKS.csv #5065 — a grade run's counts for its saved parameters: what was asked (the quality's) and what the add-on reports it used. The preset
+// was saved as both: 60 composites at Fast use 20 inducing points (a third of the composites, at least 20), not 200, and an early stop is not the cap
+export const gradeRunCounts = (res, asked) => ({
+  inducingPointsRequested: asked.inducing, inducingPoints: Number.isFinite(res?.inducing_points) ? res.inducing_points : null,
+  iterationsCap: asked.iterations, iterationsRun: Number.isFinite(res?.iterations?.run) ? res.iterations.run : null,
+});

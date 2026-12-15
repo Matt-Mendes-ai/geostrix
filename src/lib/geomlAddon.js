@@ -68,7 +68,7 @@ export async function addonReady(onWait, maxMs = 120000) {
       if (r.ok) health = await r.json();
     } catch { /* not up yet */ }
     if (health) {
-      const stranger = () => new Error(tr("Another program answered on port {port} instead of GeoStrix's predictive-modelling add-on, so no data was sent. Close other copies of GeoStrix and try again.", { port: c.port }));
+      const stranger = () => new Error(tr("Another program answered on port {port}, not GeoStrix's predictive-modelling add-on; no data was sent. Close other copies of GeoStrix and retry.", { port: c.port }));
       if (c.token && (health.proof || expectProof)) {
         if (health.proof !== (await sidecarProof(c.token, nonce))) throw stranger();
       } else if (c.token) {
@@ -78,7 +78,7 @@ export async function addonReady(onWait, maxMs = 120000) {
       }
       return health;
     }
-    if (Date.now() - t0 > maxMs) throw new Error(tr("The predictive-modelling add-on didn't start within two minutes. Its log is in GeoStrix's settings folder (addons/geoml/addon.log)."));
+    if (Date.now() - t0 > maxMs) throw new Error(tr("The predictive-modelling add-on didn't start within two minutes. Log: GeoStrix's settings folder, addons/geoml/addon.log."));
     onWait?.(Math.round((Date.now() - t0) / 1000));
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -144,6 +144,9 @@ export const cancelJob = (id) => call(`/v1/jobs/${encodeURIComponent(id)}/cancel
 // model already running carries that job's id (err.busyJobId) so the panel can offer to cancel it.
 export const MAX_MISSES = 5;
 export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 } = {}) {
+  // TASKS.csv #5066 — the signal is checked before the start, after every awaited call and before returning: checked only at the top of each
+  // poll, a Cancel during the last status call or the result download still returned the result, and a cancelled signal started a job
+  if (signal?.aborted) throw new Error("Cancelled.");
   let job;
   try { job = await startJob(kind, params); }
   catch (e) {
@@ -155,13 +158,15 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
   const stop = () => cancelJob(job.id).then((r) => r?.cancelled !== false, () => null);
   const giveUp = async (err) => { await stop(); throw err; };
   let misses = 0, lastErr = null;
+  const cancelled = async () => new Error((await stop()) === null ? tr("Model may still be running.") : "Cancelled.");
   for (;;) {
-    if (signal?.aborted) throw new Error((await stop()) === null ? tr("Model may still be running.") : "Cancelled.");
+    if (signal?.aborted) throw await cancelled();
     await new Promise((r) => setTimeout(r, pollMs));
+    if (signal?.aborted) throw await cancelled();
     let s;
     try { s = await jobStatus(job.id); misses = 0; }
     catch (e) {
-      if (e.status === 404) return giveUp(new Error(tr("The add-on stopped during the run, so the model is lost. Its log: GeoStrix's settings folder, addons/geoml/addon.log.")));
+      if (e.status === 404) return giveUp(new Error(tr("The add-on stopped during the run; the model is lost. Log: GeoStrix's settings folder, addons/geoml/addon.log.")));
       misses++; lastErr = e;
       if (misses >= MAX_MISSES) {
         const stopped = await stop(), v = { message: lastErr.message };
@@ -171,8 +176,13 @@ export async function runJob(kind, params, onProgress, signal, { pollMs = 1000 }
       }
       continue;
     }
+    if (signal?.aborted) throw await cancelled(); // #5066
     onProgress?.(s);
-    if (s.state === "done") { const r = await jobResult(job.id); ranSinceRelease = true; return r; } // #4055: a model to say was dropped if the add-on is freed
+    if (s.state === "done") {
+      const r = await jobResult(job.id); ranSinceRelease = true; // #4055: a model to say was dropped if the add-on is freed
+      if (signal?.aborted) throw new Error("Cancelled."); // #5066 — the model had ended: nothing to stop, nothing to publish
+      return r;
+    }
     if (s.state === "error" || s.state === "failed") throw new Error(s.error || tr("The model failed."));
     if (s.state === "cancelled") throw new Error("Cancelled.");
   }
