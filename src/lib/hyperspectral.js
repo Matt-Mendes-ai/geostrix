@@ -94,3 +94,22 @@ export function featureMap(bands, wl, { isNoData = () => false, minDepth = 0.02 
   }
   return { depth, wavelength, valid, noFeature };
 }
+
+// TASKS.csv #4987 — a chosen cube's band count and wavelengths, read from the file: { bands, width, height, wl (nm per band, or null) }
+export async function readCubeInfo(f) {
+  const { fromArrayBuffer } = await import("geotiff");
+  const image = await (await fromArrayBuffer(await f.arrayBuffer())).getImage();
+  const bands = image.getSamplesPerPixel() || 1, meta = [];
+  if (bands >= 10) for (let b = 0; b < bands; b++) { let m = null; try { m = await image.getGDALMetadata(b); } catch { /* none */ } meta.push(m); }
+  return { bands, width: image.getWidth(), height: image.getHeight(), wl: bands >= 10 ? wavelengthsFromGdalMetadata(meta) : null };
+}
+// TASKS.csv #4987 — each read belongs to the pick that started it: choosing cube A, then B before A's read ended, left B selected with A's
+// wavelengths. pick(f) reads it and calls onDone(f, info) / onError(e, f) only if no other file was picked meanwhile; guard() -> () => boolean,
+// true while the file picked when it was called is still the one (a header file read for it)
+export function cubePicker({ read, onDone, onError }) {
+  let n = 0;
+  return {
+    pick: async (f) => { const mine = ++n; try { const info = await read(f); if (mine === n) onDone(f, info); } catch (e) { if (mine === n) onError(e, f); } },
+    guard: () => { const mine = n; return () => mine === n; },
+  };
+}
