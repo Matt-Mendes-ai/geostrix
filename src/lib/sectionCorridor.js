@@ -79,3 +79,12 @@ export function corridorRuns(trace, a, b, corridor) {
 }
 
 export const mdInRuns = (md, runs) => (runs || []).some(([a, b]) => md >= a - 1e-6 && md <= b + 1e-6);
+
+// an assay point or hidden result ({ hole_id, md, assay: { from, to } }) kept to the runs of its hole inside the corridor: one piece per run it
+// crosses, centred in it (#5022); run: which run, on a hole that has more than one, so the intercepts do not join them
+export function clipAssayToRuns(pt, runs) {
+  return (runs || []).flatMap(([r0, r1], run) => {
+    const from = Math.max(pt.assay.from, r0), to = Math.min(pt.assay.to, r1);
+    return to - from > 1e-6 ? [{ ...pt, md: (from + to) / 2, assay: { ...pt.assay, from, to, ...(runs.length > 1 ? { run } : {}) } }] : [];
+  });
+}

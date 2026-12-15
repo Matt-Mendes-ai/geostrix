@@ -32,7 +32,7 @@ export function sectionIntercepts(points, { cutoffs = {}, dilution = 2, minLengt
     const a = r?.assay;
     if (!a || a.pxrf || !Number.isFinite(a.value) || !(a.to > a.from)) continue;
     if (!bySym.has(a.sym)) bySym.set(a.sym, { u: a.u || "ppm", rows: [] });
-    bySym.get(a.sym).rows.push({ hole_id: r.hole_id, from: a.from, to: a.to, values: { [a.sym]: a.value }, ...(a.q ? { qualifiers: { [a.sym]: a.q } } : {}) }); // #5021
+    bySym.get(a.sym).rows.push({ hole_id: r.hole_id, from: a.from, to: a.to, values: { [a.sym]: a.value }, ...(a.run != null ? { runKey: `${r.hole_id}\u0000${a.run}` } : {}) /* #5022 */, ...(a.q ? { qualifiers: { [a.sym]: a.q } } : {}) }); // #5021
   }
   const out = [];
   for (const [sym, { u, rows }] of bySym) {

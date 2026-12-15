@@ -7,7 +7,7 @@ import { alphaOnlyFan, meanPole, apparentDipOn } from "../../lib/sectionStructur
 import { assayLegendGroups, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
 import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
-import { corridorRuns, mdInRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
+import { corridorRuns, mdInRuns, clipAssayToRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
 import { corridorScatter } from "../../lib/sectionScatter.js"; // TASKS.csv #1807
 import { plannedWidthOf } from "../../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { sectionCustomLegendItems } from "../../lib/customColour.js"; // TASKS.csv #2669
@@ -144,11 +144,11 @@ export function makeSectionPayload(c) {
       const kept = intervals.flatMap((iv) => clip(iv.hole_id, iv.from, iv.to).map(([f, t]) => ({ ...iv, from: f, to: t })));
       intervals.length = 0; intervals.push(...kept);
       const keptPts = points.flatMap((pt) => {
-        if (pt.assay) { const c = clip(pt.hole_id, pt.assay.from, pt.assay.to); return c.length ? [{ ...pt, md: (c[0][0] + c[c.length - 1][1]) / 2, assay: { ...pt.assay, from: c[0][0], to: c[c.length - 1][1] } }] : []; }
+        if (pt.assay) return clipAssayToRuns(pt, runsOf.get(pt.hole_id));
         return mdInRuns(pt.md, runsOf.get(pt.hole_id)) ? [pt] : [];
       });
       points.length = 0; points.push(...keptPts);
-      const keptBelow = below.flatMap((pt) => { const c = clip(pt.hole_id, pt.assay.from, pt.assay.to); return c.length ? [{ ...pt, assay: { ...pt.assay, from: c[0][0], to: c[c.length - 1][1] } }] : []; });
+      const keptBelow = below.flatMap((pt) => clipAssayToRuns(pt, runsOf.get(pt.hole_id)));
       below.length = 0; below.push(...keptBelow);
       const keptPlanes = planes.filter((pl) => mdInRuns(pl.depth, runsOf.get(pl.hole_id)));
       planes.length = 0; planes.push(...keptPlanes);

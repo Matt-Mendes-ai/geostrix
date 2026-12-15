@@ -602,7 +602,8 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
   const { byHole, stats } = groupAssayRowsByHole(assays);
 
   const composites = [];
-  byHole.forEach((rows, hole_id) => {
+  byHole.forEach((rows) => {
+    const hole_id = rows[0].hole_id;
     // TASKS.csv #331 — walk non-overlapping depth SEGMENTS, not raw rows: a re-assay overlapping its
     // parent interval, or a double-imported row, used to be counted once per row (0-4 m @ 2 plus a 1-2 m
     // re-assay @ 5 reported "0-2 m @ 6.5"; a duplicated 0-1 m @ 10 plus 1-2 m @ 1 reported "2 m @ 10.5"
@@ -726,8 +727,9 @@ function groupAssayRowsByHole(assays) {
   assays.forEach((a) => {
     if (a.from == null || a.to == null || !(a.to > a.from) || a.hole_id == null) return;
     if (isDuplicate(a)) { stats.duplicatesSkipped++; return; }
-    if (!byHole.has(a.hole_id)) byHole.set(a.hole_id, []);
-    byHole.get(a.hole_id).push(a);
+    const k = a.runKey ?? a.hole_id; // runKey: a separate stretch of a hole, composited apart (#5022, #5026)
+    if (!byHole.has(k)) byHole.set(k, []);
+    byHole.get(k).push(a);
   });
   return { byHole, stats };
 }
