@@ -16732,5 +16732,9 @@
   "Iron minerals: ratio": "Minerales de hierro: cociente",
   "Iron minerals: peak": "Minerales de hierro: pico",
   "Bare ground": "Suelo desnudo",
-  "Not a mineral map.": "No es un mapa de minerales."
+  "Not a mineral map.": "No es un mapa de minerales.",
+  "Ferric oxides": "Óxidos férricos",
+  "Ferrous silicates": "Silicatos ferrosos",
+  "Geology composite": "Compuesto geológico",
+  "Regolith composite": "Compuesto de regolito"
 }

@@ -3,6 +3,7 @@
 // of the reflectance peak from a parabola through B3, B6 and B8A (Van der Werff & Van der Meer), with vegetation and water masked.
 // Pure (no DOM) and loaded on demand. Bands are reflectance, NaN = no value.
 import { t as tr } from "./i18n.js";
+import { compileExpression } from "./spectralIndices.js";
 
 export const FE_CLASSES = [
   { code: 0, name: "Unclassified", color: [200, 200, 200] },
@@ -75,8 +76,36 @@ export function classPicture(classes) {
   return out;
 }
 
+// TASKS.csv #4827 — three channels as 8-bit red, green, blue, each stretched between its own 0.05 and 99.5 percentiles (the plugin's), alpha 0
+// where a channel has no value. -> [r, g, b, alpha] Float32Arrays
+export function rgbComposite(channels, lo = 0.05, hi = 99.5) {
+  const n = channels[0].length, alpha = new Float32Array(n).fill(255);
+  const out = channels.map((c) => {
+    const step = Math.max(1, Math.floor(n / 1e6)), sample = [];
+    for (let i = 0; i < n; i += step) if (Number.isFinite(c[i])) sample.push(c[i]);
+    const s = Float32Array.from(sample).sort();
+    const at = (p) => { const x = (p / 100) * (s.length - 1), k = Math.floor(x); return s.length ? s[k] + (x - k) * (s[Math.min(s.length - 1, k + 1)] - s[k]) : 0; };
+    const a = at(lo), span = at(hi) - a, byte = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(c[i])) { alpha[i] = 0; continue; }
+      byte[i] = Math.round(Math.min(255, Math.max(0, ((c[i] - a) / (span > 0 ? span : 1)) * 255)));
+    }
+    return byte;
+  });
+  for (let i = 0; i < n; i++) if (!alpha[i]) for (const c of out) c[i] = 0;
+  return [...out, alpha];
+}
+
 // the rasters a product preset makes: { suffix (of the raster's name), make(bands) -> values or { rgba }, legend }
 export function productOutputs(preset, { mask = true } = {}) {
+  if (preset.rgb) { // TASKS.csv #4827 — three ratios or bands as red, green, blue
+    const fns = preset.rgb.map((x) => compileExpression(x, preset.uses).fn);
+    return [{ suffix: "", make: (b) => {
+      const n = b[preset.uses[0]].length, env = {}, channels = fns.map(() => new Float32Array(n));
+      for (let i = 0; i < n; i++) { for (const r of preset.uses) env[r] = b[r][i]; fns.forEach((fn, k) => { channels[k][i] = fn(env); }); }
+      return { rgba: rgbComposite(channels) };
+    } }];
+  }
   if (!preset.femin) return [];
   const run = (b) => ironMinerals(b, { method: preset.femin, mask });
   const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");

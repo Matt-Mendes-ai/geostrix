@@ -86,7 +86,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   // NIR and red). A custom b1..bN expression on a file has unknown units, so neither applies there.
   const sens = SENSORS[activeSensor];
   const reflective = !!sens.reflectance && !(isCustom && !fetchMode);
-  const vegRoles = reflective && !product && maskVeg && sens.nir ? [sens.nir, sens.red] : [];
+  const vegRoles = reflective && !product && !(preset?.veg && !isCustom) && maskVeg && sens.nir ? [sens.nir, sens.red] : [];
   const mapRoles = [...new Set([...parsed.uses, ...feRoles, ...vegRoles])];
   const vegUnmapped = fetchMode ? [] : vegRoles.filter((r) => !(bandOf(r) >= 1 && bandOf(r) <= (file?.bands || 0)));
 
@@ -145,7 +145,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       + (vegetated ? tr(vegetated === 1 ? " {vegetated} vegetated pixel (NDVI above {max}) was left out." : " {vegetated} vegetated pixels (NDVI above {max}) were left out.", { vegetated: vegetated.toLocaleString(), max: vegMaxN }) : "")
       + (vegUnknown ? tr(vegUnknown === 1 ? " No NIR or red: {n} pixel left out." : " No NIR or red: {n} pixels left out.", { n: vegUnknown.toLocaleString() }) : "") // #4991
       + (reflective && maskVeg && !vegOn ? tr(" Vegetation was not masked: {v} not mapped to a file band.", { v: vegRoles.join(" / ") }) : "");
-    const note = tr(" Index {expr}{v}.{v2}{v3}{v4} A ratio of surface signals, not a mineral map: vegetation, snow, water and shadow change it; only exposed rock or soil counts.", { expr, v: fetchMode ? "" : tr(" with {v}", { v: parsed.uses.map((r) => `${r} = band ${map[r]}`).join(", ") }), v2: sourceNote || "", v3: blank ? tr(blank === 1 ? " {blank} pixel is blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero)." : " {blank} pixels are blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero).", { blank: blank.toLocaleString(), v2: ((100 * blank) / Math.max(1, total)).toPrecision(2) }) + masks : masks, v4: isCustom ? "" : encUsed === "byte" ? " " + tr(preset.what) : tr(" {what} Pixel size of the source: {pixel}.", { what: tr(preset.what), pixel: SENSORS[sensorKey].pixel }) }); // #2124: not the sensor's pixel
+    const note = preset?.veg && !isCustom ? (sourceNote || "") + masks : tr(" Index {expr}{v}.{v2}{v3}{v4} A ratio of surface signals, not a mineral map: vegetation, snow, water and shadow change it; only exposed rock or soil counts.", { expr, v: fetchMode ? "" : tr(" with {v}", { v: parsed.uses.map((r) => `${r} = band ${map[r]}`).join(", ") }), v2: sourceNote || "", v3: blank ? tr(blank === 1 ? " {blank} pixel is blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero)." : " {blank} pixels are blank ({v2}%: masked, at 0 / nodata / negative, or a division by zero).", { blank: blank.toLocaleString(), v2: ((100 * blank) / Math.max(1, total)).toPrecision(2) }) + masks : masks, v4: isCustom || !preset.what /* #4827 */ ? "" : encUsed === "byte" ? " " + tr(preset.what) : tr(" {what} Pixel size of the source: {pixel}.", { what: tr(preset.what), pixel: SENSORS[sensorKey].pixel }) }); // #2124: not the sensor's pixel
     const trustNote = trust && !trust.ok ? " " + tr("Can't trust this index: its spread ({spread}%) is within this scene's noise and stripes ({floor}%). Try a daytime scene from the clear months, or ASTER AST_05 emissivity files (an Earthdata login), corrected for temperature and atmosphere.", { spread: (100 * trust.spread / (trust.level || 1)).toFixed(2), floor: (100 * Math.max(trust.noise, trust.stripes) / (trust.level || 1)).toFixed(2) }) : ""; // #4052
     const encNote = pixelNote(encUsed, encGuessed); // #928
     const byteNote = encUsed === "byte" ? " " + tr("8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.") : ""; // #2124
@@ -161,7 +161,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     for (const out of productOutputs(product, { mask: maskFe })) {
       const { raster, msg } = await buildRasterImport(theFile, {
         epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg,
-        name: `${product.label}, ${out.suffix} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
+        name: `${[product.label, out.suffix].filter(Boolean).join(", ")} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
         bandFn: (bands, isNoData) => {
           const enc = fileEncodingFor({ isCustom: false, fetchMode, sensorReflective: true, dnEnc });
           if (enc && !encUsed) { encGuessed = enc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits: file?.bits ?? null }) : enc; }
@@ -303,7 +303,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     {isCustom
       ? <input value={custom} onChange={(e) => setCustom(e.target.value)} style={{ ...sel, width: "100%", boxSizing: "border-box", fontFamily: "monospace" }} aria-label={tr("Expression")} placeholder={fetchMode ? "e.g. (B8 - B4) / (B8 + B4)" : "e.g. (b4 - b3) / (b4 + b3)"} />
       : product ? <div style={small}><code>{product.formula}</code></div>
-      : <div style={small}><code>{expr}</code> — {tr(preset?.what)}</div>}
+      : <div style={small}><code>{expr}</code>{preset?.what && <> — {tr(preset.what)}</>}</div>}
     {isCustom && <div style={small}>{tr("{v}; + − × / ^ and brackets.", { v: fetchMode ? tr("Bands: {roles}", { roles: roles.join(", ") }) : tr("Bands are b1 … b{v}", { v: file?.bands || "n" }) })}</div>}
     {parsed.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{parsed.error}</div>}
     {product?.femin && ( /* TASKS.csv #4826 — NDVI 0-0.3 and NDWI <= 0 are kept */
@@ -312,13 +312,13 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         <span>{tr("Bare ground")}</span>
       </label>
     )}
-    {reflective && !product && sens.nir && (
+    {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && (
       <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
         <input type="checkbox" checked={maskVeg} onChange={(e) => setMaskVeg(e.target.checked)} style={{ marginTop: 2 }} />
         <span>{tr("Leave out vegetation (NDVI above {max}, from {nir} and {red}).{v}", { max: vegMaxN, nir: sens.nir, red: sens.red, v: fetchMode ? tr(" Downloads one more band.") : "" })}{/* #1472 — nothing is downloaded from a file */}</span>
       </label>
     )}
-    {reflective && !product && sens.nir && maskVeg && ( /* TASKS.csv #2010 — the threshold is the user's */
+    {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && maskVeg && ( /* TASKS.csv #2010 — the threshold is the user's */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6, marginInlineStart: 22 }}>
         {tr("Vegetated above NDVI")}
         <NumberInput step="0.05" min="-1" max="1" allowEmpty value={vegMax === "" || vegMax == null ? null : vegMax} onChange={(n) => setVegMax(n == null ? "" : String(n))} aria-label={tr("NDVI above which a pixel is vegetated")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />

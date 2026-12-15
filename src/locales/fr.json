@@ -16732,5 +16732,9 @@
   "Iron minerals: ratio": "Minéraux de fer : rapport",
   "Iron minerals: peak": "Minéraux de fer : pic",
   "Bare ground": "Sol nu",
-  "Not a mineral map.": "Ce n'est pas une carte minéralogique."
+  "Not a mineral map.": "Ce n'est pas une carte minéralogique.",
+  "Ferric oxides": "Oxydes ferriques",
+  "Ferrous silicates": "Silicates ferreux",
+  "Geology composite": "Composition géologique",
+  "Regolith composite": "Composition du régolithe"
 }

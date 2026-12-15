@@ -16732,5 +16732,9 @@
   "Iron minerals: ratio": "معادن الحديد: النسبة",
   "Iron minerals: peak": "معادن الحديد: القمة",
   "Bare ground": "الأرض المكشوفة",
-  "Not a mineral map.": "ليست خريطة معادن."
+  "Not a mineral map.": "ليست خريطة معادن.",
+  "Ferric oxides": "أكاسيد الحديديك",
+  "Ferrous silicates": "سيليكات الحديدوز",
+  "Geology composite": "مركّب جيولوجي",
+  "Regolith composite": "مركّب الغطاء الصخري المفتت"
 }
