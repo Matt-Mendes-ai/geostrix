@@ -18,7 +18,7 @@ import { trendToGeoml } from "../lib/trend.js"; // TASKS.csv #650
 import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
-import { checkBlocks, blockPoints, blockCells } from "../lib/geomlClip.js"; // TASKS.csv #741
+import { checkBlocks, blockPoints, blockCells, supportIntervals } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
 import { errorNotice, notice } from "../lib/notices.js"; // TASKS.csv #739
 import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -235,7 +235,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       res.advice = runAdvice({ fit: res.fit, intercepts, blockM: res.blocks?.cell, secs: res.seconds, quality, heldOut, mix: runMix }); res.mix = runMix;
       // #673 — clip to the range the model LEARNT when the add-on reports it (0.1.2+); 400 m is only training's start
       const range = Math.round(res.range?.trained || 400);
-      const clip = await clipper(sent, range);
+      const clip = await clipper(supportIntervals(sent, { exclude: params.exclude_values }), range); // #5051 — the intervals training used
       await pj.landing(); // TASKS.csv #3953 — into the project it started in (its project gone: throws, and run says nothing more)
       if (shape === "layers" && res.surface?.triangles?.length) { // TASKS.csv #4017 — the add-on's open contact is the picture of layers; a body is built below from the blocks
         // #646 — triangles above the ground or beyond the range are left out (vertices kept; unused ones are harmless)

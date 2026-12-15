@@ -113,3 +113,10 @@ export function blockCells(b, keep, valueAt) {
   }
   return cells;
 }
+
+// TASKS.csv #5051 — the intervals that support a domain model's distance clip: the ones training used. The engine drops the left-out codes
+// (exclude_values, compared as text) before it trains; the clip kept them, so a block beside left-out overburden or casing passed the search
+export function supportIntervals(intervals, { exclude = [] } = {}) {
+  const ex = new Set([...(exclude || [])].map(String));
+  return (intervals || []).filter((r) => !ex.has(String(r.value)));
+}
