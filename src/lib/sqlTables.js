@@ -8,6 +8,7 @@
 import { surfaceSampleColumns } from "./sqlSurfaceTable.js"; // TASKS.csv #1799
 import { oxideAliases } from "./geochem.js"; // TASKS.csv #2914 — the oxide names as columns
 import { assayAttrNames, assayAttrValue } from "./assayExtraFields.js"; // TASKS.csv #3755
+import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5186
 
 export const CHUNK_ROWS = 4000;
 const yieldToUI = () => new Promise((r) => setTimeout(r, 0));
@@ -44,10 +45,13 @@ export function assaySampleColumns(assays) {
   return ASSAY_SAMPLE_COLUMNS.filter((k) => seen.has(k));
 }
 
-// #2521 — the elements with a '<' or '>' result on any row
+// #2521 — the elements with a '<' or '>' result on any row; #5186 — a bdl list counts as '<' (qualifierOf), as the rows are read
 export function qualifiedSymbols(assays, symbols) {
   const has = new Set();
-  for (const a of assays || []) for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
+  for (const a of assays || []) {
+    for (const [s, q] of Object.entries(a?.qualifiers || {})) if (q === "<" || q === ">") has.add(s);
+    if (Array.isArray(a?.bdl)) for (const s of a.bdl) has.add(s);
+  }
   return (symbols || []).filter((s) => has.has(s));
 }
 // One row per assay interval, one column per loaded element symbol — the wide/spreadsheet shape a SQL
@@ -72,7 +76,7 @@ async function createAssaysTable(db, assays, assayElements, onProgress) {
     .map((a) => `"${a.name}" REAL GENERATED ALWAYS AS ("${String(a.symbol).replace(/"/g, '""')}" * ${a.factor}) VIRTUAL`);
   db.run(`CREATE TABLE assays (${[...cols, ...gen].join(", ")});`);
   await fillTable(db, "assays", `INSERT INTO assays VALUES (${cols.map(() => "?").join(",")})`, assays,
-    (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((k) => assayAttrValue(a, k)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => (a.qualifiers?.[s] === "<" || a.qualifiers?.[s] === ">" ? a.qualifiers[s] : null))], onProgress);
+    (a) => [a.hole_id, a.from, a.to, a.source ?? null, ...sampleCols.map((c) => (a[c] != null && a[c] !== "" ? String(a[c]) : null)), ...attrCols.map((k) => assayAttrValue(a, k)), ...symbols.map((s) => (a.values?.[s] != null ? a.values[s] : null)), ...qualSyms.map((s) => qualifierOf(a, s))], onProgress); // #5186
 }
 
 // TASKS.csv #2504 (review #2486) — the collar file's other columns (attrs: Drill_Code, Tenement, the app's 'hole type', mine-grid
