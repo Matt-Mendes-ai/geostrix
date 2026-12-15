@@ -110,6 +110,6 @@ test("wired: the Geophysics tab reads .edi files into the MT pane; the 3D View p
   const p = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.ok(p.includes("MT / AMT soundings are read on the Geophysics tab."));
   const pane = readFileSync(new URL("../src/components/MtSoundingsPane.jsx", import.meta.url), "utf8");
-  assert.match(pane, /askAdoptCrs\(\{ isEmpty: projectIsEmpty, currentEpsg: target, declaredEpsg: 4326/);
+  assert.match(pane, /askAdoptCrs\(\{ isEmpty: projectIsEmpty, currentEpsg: target, declaredEpsg: 4326|adoptImportCrs\(\{ project, projectIsEmpty, declaredEpsg: first \? 4326 : null, fileName: files\[0\]\.name, at: first \? \{ lon: first\.lon, lat: first\.lat \}/); // #4966 — through adoptImportCrs (the project's CRS only when set)
   assert.match(pane, /updateGeophysSurvey\(name, \{ method: "mt_bostick"/);
 });

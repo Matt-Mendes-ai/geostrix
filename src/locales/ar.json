@@ -10100,7 +10100,6 @@
   "Reading {n} file(s)…": "جارٍ قراءة {n} ملف…",
   "{name} has no positions (latitude / longitude or X / Y columns).": "{name} بلا مواقع (أعمدة خط العرض / الطول أو X / Y).",
   "Positions from the file's latitude and longitude (WGS 84), in {crs}.": "المواقع من خط عرض الملف وطوله (WGS 84)، في {crs}.",
-  "Positions from the file's X and Y, taken as the project's {crs}: the file does not say its coordinate system.": "المواقع من X وY في الملف، تُعتبر {crs} الخاص بالمشروع: لا يذكر الملف نظام إحداثياته.",
   "Ground elevation from the column {col}.": "ارتفاع الأرض من العمود {col}.",
   "The file has no elevation column: the models can be drawn here, but not placed in 3D.": "لا يحتوي الملف على عمود ارتفاع: يمكن رسم النماذج هنا، لكن لا يمكن وضعها في العرض ثلاثي الأبعاد.",
   "The models' file holds {a} soundings and the data's {b}: not drawn together.": "ملف النماذج يحوي {a} سبرًا وملف البيانات {b}: لا يُرسمان معًا.",

@@ -10100,7 +10100,6 @@
   "Reading {n} file(s)…": "Lendo {n} arquivo(s)…",
   "{name} has no positions (latitude / longitude or X / Y columns).": "{name} não tem posições (colunas latitude / longitude ou X / Y).",
   "Positions from the file's latitude and longitude (WGS 84), in {crs}.": "Posições a partir da latitude e longitude do arquivo (WGS 84), em {crs}.",
-  "Positions from the file's X and Y, taken as the project's {crs}: the file does not say its coordinate system.": "Posições a partir de X e Y do arquivo, tomadas como {crs} do projeto: o arquivo não indica seu sistema de coordenadas.",
   "Ground elevation from the column {col}.": "Elevação do terreno a partir da coluna {col}.",
   "The file has no elevation column: the models can be drawn here, but not placed in 3D.": "O arquivo não tem coluna de elevação: os modelos podem ser desenhados aqui, mas não posicionados em 3D.",
   "The models' file holds {a} soundings and the data's {b}: not drawn together.": "O arquivo de modelos tem {a} sondagens e o de dados {b}: não são desenhados juntos.",

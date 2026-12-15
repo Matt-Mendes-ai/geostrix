@@ -9,7 +9,7 @@ import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { surveyGridDefaults } from "../lib/surveyGridDefaults.js";
 import { idwGridToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
-import { askAdoptCrs } from "../lib/adoptCrs.js";
+import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
 import TemInvertPanel from "./TemInvertPanel.jsx"; // TASKS.csv #3440 step 3 — the 1D inversion
@@ -142,8 +142,8 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       const d = readTemText(text, file.name);
       if (d.localGrid && project?.crsSet === false && project?.localGrid) d.placed = "project"; // #4058 — a local-grid project takes a local-grid file as it is
       // positions into the project CRS: a Workbench file's own EPSG; a Geosoft .xyz or CSV's X / Y are taken as the project's
-      let target = project?.epsg;
-      if (d.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: target, declaredEpsg: d.epsg, fileName: file.name }); if (adopted) { setEpsg(adopted); target = adopted; } }
+      const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: d.epsg, fileName: file.name }); // #4966 — never the placeholder
+      if (adopted) setEpsg(adopted);
       if (d.epsg && target && Number(d.epsg) !== Number(target)) {
         for (let i = 0; i < d.n; i++) { const q = reprojectXY(d.x[i], d.y[i], d.epsg, target); d.x[i] = q ? q.x : NaN; d.y[i] = q ? q.y : NaN; }
       }
