@@ -65,7 +65,7 @@ export function drillPlanGradeInput(el, assays, assayElements, displayUnits = nu
     if (!shown) return { ...r, unit: gradeUnitLabel(key, unit) }; // #2685
     return { ...r, perHole: new Map([...(r.perHole || new Map())].map(([id, v]) => [id, conv(v)])), biRows: new Map([...(r.biRows || new Map())].map(([id, row]) => [id, { ...row, grade: conv(row.grade) }])) /* #3858 */, biRule: shownCutoffRule(r.biRule, unit, shown, key), unit: gradeUnitLabel(key, shown) };
   }
-  const segs = resolvedSegments(assays, key, unit, units);
+  const segs = resolvedSegments(excludeQAQC(assays), key, unit, units); // TASKS.csv #5156 — the same eligible rows as the best intercept (#5131): no pXRF, QC inserts or rows excluded in QAQC > Totals
   if (!shown || !segs) return { segs, unit: gradeUnitLabel(key, unit) };
   let byUnit = shownSegCache.get(segs);
   if (!byUnit) shownSegCache.set(segs, (byUnit = new Map()));

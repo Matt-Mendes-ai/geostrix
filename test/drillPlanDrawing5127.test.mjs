@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "nod
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
-import { holePlan, fitDrillPlan, turnedFrameFit, holesToFit, plannedAsCollars, allHolesSteep, pxPerMetre, PAGE_PX_PER_PAPER_M, bestInterceptGT, bestInterceptRows, traceBetween, drillPlanColouring } from "../src/lib/drillPlan.js";
+import { holePlan, fitDrillPlan, turnedFrameFit, holesToFit, plannedAsCollars, allHolesSteep, pxPerMetre, PAGE_PX_PER_PAPER_M, bestInterceptGT, bestInterceptRows, traceBetween, drillPlanColouring, holeGradeValues } from "../src/lib/drillPlan.js";
 import { computeBestIntercepts } from "../src/lib/geochem.js";
 import { plannedTrace } from "../src/lib/plannedTrace.js";
 import { colors } from "../src/lib/theme.js";
@@ -152,4 +152,14 @@ test("#5131 rows excluded in QAQC > Totals and QC inserts count for nothing eith
 });
 test("#5131 a typed cut-off is untouched", () => {
   assert.equal(drillPlanBiRule({ biCutoff: 7 }, [...base, ...pxrf], "Au").cutoff, 7);
+});
+
+// ---- #5156: "highest grade" and "whole hole grade x length" read the same eligible rows
+test("#5156 colour by max / gt: pXRF, QC inserts and rows excluded in Totals do not change a hole's value", () => {
+  const rows = [...base, ...Array.from({ length: 10 }, (_, i) => A("H", i, i + 1, 1000, { source: "pXRF" })), ...pxrf, A("H", 3, 4, 900, { excluded: "total" }), A("STD-1", 0, 1, 900, { sample_type: "standard" })];
+  const per = (kind) => { const gi = drillPlanGradeInput({ id: "e5", type: "drillplan", colourBy: `${kind}:Au` }, rows, elems); return holeGradeValues(gi.segs, kind); };
+  assert.equal(per("max").get("H"), 2, "the lab 2 g/t, not the pXRF 1000");
+  assert.equal(per("gt").get("H"), 20);
+  assert.equal(per("max").has("X"), false, "a hole with only pXRF readings has no lab result");
+  assert.equal(per("max").has("T") || per("gt").has("T"), false);
 });
