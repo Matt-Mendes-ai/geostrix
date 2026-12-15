@@ -11,12 +11,26 @@ import { metalOf } from "./gradeTonnage.js";
 // -> [{ hole_id, thicknessM, sampledM, gt, meanGrade, intercepts, from, to, x, y, z, dir, topRL, baseRL }], best GT first. z: the intercepts'
 // mid-point elevation (length-weighted, with x and y: the pierce point of a long section, #3089); dir: the hole's unit direction from the
 // first intercept's top to the last one's base (null when they share a place), for a true thickness across a plane
-export function holeTotals(intercepts, positionAt = null) {
-  const by = new Map();
+// TASKS.csv #5025 — each intercept's density in a hole mean of density-weighted grades: its own, or the hole's mean where it has none; 1 (by
+// length) on a hole with no density at all. -> (row) => { rho, known }
+function interceptDensities(intercepts) {
+  const by = new Map(), own = (r) => (r.weighting === "density" && r.meanDensity > 0 ? r.meanDensity : null);
   for (const r of intercepts || []) {
-    const h = by.get(r.hole_id) || { hole_id: r.hole_id, thicknessM: 0, sampledM: 0, gt: 0, intercepts: 0, from: Infinity, to: -Infinity, sx: 0, sy: 0, sz: 0, sw: 0 };
+    const rho = own(r), s = interceptSampledM(r);
+    if (rho == null || !(s > 0)) continue;
+    const h = by.get(r.hole_id) || by.set(r.hole_id, { m: 0, mass: 0 }).get(r.hole_id);
+    h.m += s; h.mass += s * rho;
+  }
+  return (r) => { const h = by.get(r.hole_id); return { rho: own(r) ?? (h ? h.mass / h.m : 1), known: !!h }; };
+}
+
+export function holeTotals(intercepts, positionAt = null) {
+  const by = new Map(), densityOf = interceptDensities(intercepts);
+  for (const r of intercepts || []) {
+    const h = by.get(r.hole_id) || { hole_id: r.hole_id, thicknessM: 0, sampledM: 0, gt: 0, intercepts: 0, from: Infinity, to: -Infinity, sx: 0, sy: 0, sz: 0, sw: 0, gm: 0, mass: 0, byDensity: false };
     const len = Number(r.length) || 0, s = interceptSampledM(r);
     h.thicknessM += len; h.sampledM += s; h.gt += interceptGradeLength(r); h.intercepts++;
+    const d = densityOf(r); h.gm += interceptGradeLength(r) * d.rho; h.mass += s * d.rho; if (d.known) h.byDensity = true; // #5025
     h.from = Math.min(h.from, r.from); h.to = Math.max(h.to, r.to);
     const p = positionAt ? positionAt(r.hole_id, (r.from + r.to) / 2) : null;
     if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { h.sx += p.x * len; h.sy += p.y * len; h.sz += (Number.isFinite(p.z) ? p.z : 0) * len; h.sw += len; }
@@ -26,7 +40,7 @@ export function holeTotals(intercepts, positionAt = null) {
   for (const h of by.values()) {
     const top = positionAt ? positionAt(h.hole_id, h.from) : null, base = positionAt ? positionAt(h.hole_id, h.to) : null;
     const d = top && base ? [base.x - top.x, base.y - top.y, base.z - top.z] : null, dl = d ? Math.hypot(...d) : 0;
-    out.push({ hole_id: h.hole_id, thicknessM: h.thicknessM, sampledM: h.sampledM, gt: h.gt, meanGrade: h.sampledM > 0 ? h.gt / h.sampledM : null, intercepts: h.intercepts,
+    out.push({ hole_id: h.hole_id, thicknessM: h.thicknessM, sampledM: h.sampledM, gt: h.gt, meanGrade: h.mass > 0 ? h.gm / h.mass : null, weighting: h.byDensity ? "density" : "length", intercepts: h.intercepts,
       from: h.from, to: h.to, x: h.sw > 0 ? h.sx / h.sw : null, y: h.sw > 0 ? h.sy / h.sw : null, z: h.sw > 0 ? h.sz / h.sw : null, dir: dl > 1e-9 ? { x: d[0] / dl, y: d[1] / dl, z: d[2] / dl } : null, // #3089
       topRL: top ? top.z : null, baseRL: base ? base.z : null });
   }
@@ -165,11 +179,11 @@ export function gtUnitLabel(gradeLabel, oxide = null) {
 // weighted by the intercepts' downhole lengths (an intercept's value is already its own length-weighted mean over its window); an intercept with no value for the element
 // is left out of that element's mean. -> Map(hole_id -> { symbol: mean | null })
 export function holeExtraMeans(intercepts, symbols) {
-  const acc = new Map();
+  const acc = new Map(), densityOf = interceptDensities(intercepts); // #5025
   for (const r of intercepts || []) {
     let h = acc.get(r.hole_id);
     if (!h) acc.set(r.hole_id, (h = Object.fromEntries((symbols || []).map((s) => [s, { n: 0, w: 0 }]))));
-    const w = Number(r.length) || 0;
+    const w = (Number(r.length) || 0) * densityOf(r).rho;
     for (const s of symbols || []) { const v = r.extras?.[s]; if (v != null && Number.isFinite(Number(v)) && w > 0) { h[s].n += Number(v) * w; h[s].w += w; } }
   }
   const out = new Map();
