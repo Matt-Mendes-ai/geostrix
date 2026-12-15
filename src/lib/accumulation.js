@@ -3,7 +3,7 @@
 // rules (lib/geochem.js computeBestIntercepts: cut-off, minimum length, internal dilution), its top and base RL; then a 2D estimate of GT
 // and thickness on a plan grid (inverse distance), a contour at a GT cut-off the user types, and area x GT x density = metal. Lighter than
 // a block model, so it suits modest hardware. Pure: no DOM.
-import { interceptSampledM, interceptGradeLength, unitBasis } from "./geochem.js";
+import { interceptSampledM, interceptGradeLength, unitBasis, LOI } from "./geochem.js";
 import { CALC_PRESETS } from "./calcElement.js";
 import { metalOf } from "./gradeTonnage.js";
 
@@ -195,5 +195,19 @@ export function holeExtraMeans(intercepts, symbols) {
   }
   const out = new Map();
   acc.forEach((h, id) => out.set(id, Object.fromEntries(Object.entries(h).map(([s, a]) => [s, a.w > 0 ? a.n / a.w : null]))));
+  return out;
+}
+
+// the holes drilled and assayed for the element with no intercept (hit: the holes with one), each with the middle of its first and last assayed
+// sample -> Map(hole_id -> [mdFirst, mdLast]); they are the plan estimate's zeros. #5027 — a negative number is a lab code (as in the intercepts,
+// except LOI), not a result: a hole with only -999 is unknown, not barren
+export function zeroControlHoles(assays, symbol, hit) {
+  const out = new Map();
+  for (const a of assays || []) {
+    const v = a.values?.[symbol];
+    if (hit.has(a.hole_id) || !Number.isFinite(v) || (v < 0 && symbol !== LOI)) continue;
+    const m = (Number(a.from) + Number(a.to)) / 2, cur = out.get(a.hole_id);
+    if (!cur) out.set(a.hole_id, [m, m]); else { cur[0] = Math.min(cur[0], m); cur[1] = Math.max(cur[1], m); }
+  }
   return out;
 }

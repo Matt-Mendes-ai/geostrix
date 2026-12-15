@@ -13,7 +13,7 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3452
 import { desurveyHole } from "../lib/desurvey.js";
 import { computeBestIntercepts, gradeUnitLabel } from "../lib/geochem.js";
 import { excludeQAQC } from "../lib/qaqc.js";
-import { holeTotals, clipAssaysToUnit, planSpacing, planGrid, planSummary, contourSegments, oxideOffer, gtUnitLabel } from "../lib/accumulation.js";
+import { holeTotals, clipAssaysToUnit, zeroControlHoles, planSpacing, planGrid, planSummary, contourSegments, oxideOffer, gtUnitLabel } from "../lib/accumulation.js";
 import { saveFile } from "../lib/desktop.js";
 import { gridPanels } from "../lib/flatPanels.js"; // TASKS.csv #2650 — the plan grid cut into panels
 import { toCsv, FORMULA_LEAD } from "../lib/tabular.js";
@@ -76,10 +76,8 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
     const rows = computeBestIntercepts(src, symbol, unit, Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), { cutoff: cut / f, maxInternalDilution: Number(dilution) || 0, minLength: Number(minLength) || 0 });
     const hs = holeTotals(rows, positionAt).map((h) => ({ ...h, gt: h.gt * f, meanGrade: h.meanGrade == null ? null : h.meanGrade * f }));
     // drilled and assayed for the element but no intercept: a 0 (the estimate closes against it), placed at the hole's middle sample
-    const withEl = new Map();
-    for (const a of src) if (Number.isFinite(a.values?.[symbol])) { const m = (Number(a.from) + Number(a.to)) / 2, cur = withEl.get(a.hole_id); if (!cur) withEl.set(a.hole_id, [m, m]); else { cur[0] = Math.min(cur[0], m); cur[1] = Math.max(cur[1], m); } }
     const hit = new Set(hs.map((h) => h.hole_id)), zeros = [];
-    for (const [h, [a, b]] of withEl) if (!hit.has(h)) { const p = positionAt(h, (a + b) / 2); if (p) zeros.push({ hole_id: h, x: p.x, y: p.y, z: p.z, gt: 0, thicknessM: 0 }); } // z: #3089
+    for (const [h, [a, b]] of zeroControlHoles(src, symbol, hit)) { const p = positionAt(h, (a + b) / 2); if (p) zeros.push({ hole_id: h, x: p.x, y: p.y, z: p.z, gt: 0, thicknessM: 0 }); } // z: #3089
     return { holes: hs, zeros };
   }, [symbol, unit, cut, f, minLength, dilution, unitCode, lab, layers, assayElements, positionAt]);
 
