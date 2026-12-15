@@ -183,20 +183,24 @@ export function gtUnitLabel(gradeLabel, oxide = null) {
 }
 
 // TASKS.csv #3566 (Fireweed / Macpass rehearsal) — 'Total per hole' left out the 'Also show' elements that were ticked. Each element's mean over a hole's intercepts,
-// weighted by the intercepts' downhole lengths (an intercept's value is already its own length-weighted mean over its window); an intercept with no value for the element
-// is left out of that element's mean. -> Map(hole_id -> { symbol: mean | null })
-export function holeExtraMeans(intercepts, symbols) {
-  const acc = new Map(), densityOf = interceptDensities(intercepts); // #5025
+// weighted by the metres of each intercept assayed for it (extraM; its length where none is given), times its density (#5025); an intercept with no value for the
+// element is left out. TASKS.csv #5032: weighted by the whole length, one assayed metre of a 10 m intercept counted ten times. -> Map(hole_id -> { symbol: mean | null })
+const assayedMetres = (r, s) => { const v = r.extras?.[s]; return v != null && Number.isFinite(Number(v)) ? Math.max(0, Number(r.extraM?.[s] ?? r.length) || 0) : 0; };
+const perHoleElement = (intercepts, symbols, add, result) => {
+  const acc = new Map();
   for (const r of intercepts || []) {
     let h = acc.get(r.hole_id);
-    if (!h) acc.set(r.hole_id, (h = Object.fromEntries((symbols || []).map((s) => [s, { n: 0, w: 0 }]))));
-    const w = (Number(r.length) || 0) * densityOf(r).rho;
-    for (const s of symbols || []) { const v = r.extras?.[s]; if (v != null && Number.isFinite(Number(v)) && w > 0) { h[s].n += Number(v) * w; h[s].w += w; } }
+    if (!h) acc.set(r.hole_id, (h = Object.fromEntries((symbols || []).map((s) => [s, { n: 0, w: 0, m: 0 }]))));
+    for (const s of symbols || []) { const m = assayedMetres(r, s); if (m > 0) add(h[s], r, s, m); }
   }
-  const out = new Map();
-  acc.forEach((h, id) => out.set(id, Object.fromEntries(Object.entries(h).map(([s, a]) => [s, a.w > 0 ? a.n / a.w : null]))));
-  return out;
+  return new Map([...acc].map(([id, h]) => [id, Object.fromEntries(Object.entries(h).map(([s, a]) => [s, result(a)]))]));
+};
+export function holeExtraMeans(intercepts, symbols) {
+  const densityOf = interceptDensities(intercepts);
+  return perHoleElement(intercepts, symbols, (a, r, s, m) => { const w = m * densityOf(r).rho; a.n += Number(r.extras[s]) * w; a.w += w; }, (a) => (a.w > 0 ? a.n / a.w : null));
 }
+// the metres each of those means rests on -> Map(hole_id -> { symbol: metres })
+export const holeExtraCoverage = (intercepts, symbols) => perHoleElement(intercepts, symbols, (a, r, s, m) => { a.m += m; }, (a) => a.m);
 
 // the holes drilled and assayed for the element with no intercept (hit: the holes with one), each with the middle of its first and last assayed
 // sample -> Map(hole_id -> [mdFirst, mdLast]); they are the plan estimate's zeros. #5027 — a negative number is a lab code (as in the intercepts,

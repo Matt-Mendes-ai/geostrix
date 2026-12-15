@@ -40,7 +40,7 @@ import { elementOptionLabel, isLoiHeader } from "../lib/geochem.js"; // TASKS.cs
 import { pagePx, pageFormatOf, addPagesOnPaper } from "../lib/pageFormats.js"; // TASKS.csv #2479; addPagesOnPaper: #3370
 import { creditsElement } from "../lib/layoutCredits.js"; // TASKS.csv #3854
 import { projectCredits } from "../lib/credits.js"; // TASKS.csv #3854
-import { holeTotals, holeTotalsDisplay, holeExtraMeans } from "../lib/accumulation.js"; // TASKS.csv #2419 — Total per hole; holeExtraMeans: #3566
+import { holeTotals, holeTotalsDisplay, holeExtraMeans, holeExtraCoverage } from "../lib/accumulation.js"; // TASKS.csv #2419 — Total per hole; holeExtraMeans: #3566
 import { compositeSources } from "../lib/compositeSources.js"; // TASKS.csv #3584; a source of its own: #3744 / #3750
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
 import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
@@ -246,9 +246,13 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       rows = attachIncluding(rows, computeBestIntercepts(A, S, unit, U, { cutoff: incC, maxInternalDilution, minLength: 0, densityAt }));
       rows.stats = stats;
     }
+    const extrasOf = (r) => { // each 'Also show' element's mean over the intercept and the metres it rests on (#5032)
+      const got = shownExtras.map((s) => [s, rangeAvg.detail(r.hole_id, r.from, r.to, s, elementUnits[s] || "ppm")]);
+      return { extras: Object.fromEntries(got.map(([s, d]) => [s, d ? d.value : null])), extraM: Object.fromEntries(got.map(([s, d]) => [s, d ? d.covered : 0])) };
+    };
     const out = rows.filter((r) => interceptGradeLength(r) >= minGradeLen - 1e-9).map((r) => ({ // #2475
       ...r,
-      extras: Object.fromEntries(shownExtras.map((s) => [s, rangeAvg(r.hole_id, r.from, r.to, s, elementUnits[s] || "ppm")])),
+      ...extrasOf(r),
       // null (not a fallback to downhole length) whenever the geometry can't be resolved — see
       // trueWidth.js: showing the UNCORRECTED number under a "True width" heading would be worse
       // than showing nothing.
@@ -305,8 +309,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // on each render). The totals are kept with the results and the rows windowed as the intercepts' are
   const holeRows = useMemo(() => { // #3566 — with the 'Also show' elements' means
     if (!(perHole && results.length)) return [];
-    const ex = holeExtraMeans(results, shownExtras);
-    return holeTotalsDisplay(holeTotals(results), dg).map((h) => ({ ...h, extras: ex.get(h.hole_id) || {} }));
+    const ex = holeExtraMeans(results, shownExtras), cov = holeExtraCoverage(results, shownExtras); // #5032
+    return holeTotalsDisplay(holeTotals(results), dg).map((h) => ({ ...h, extras: ex.get(h.hole_id) || {}, extraM: cov.get(h.hole_id) || {} }));
   }, [perHole, results, pct, shownExtras]); // #3218 — in the shown unit (dg reads pct)
   const hv = useVirtualRows(showAll ? holeRows.length : Math.min(holeRows.length, SHOW_FIRST), RESULT_ROW_H, { containerHeight: 380 });
   // #3566 — the interval table's number format (decimals from the largest value of each column), not three decimals everywhere
@@ -414,7 +418,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
         extraUnitOf: (s) => (s === symbol && pct ? unitSlug(dispUnit) : elementUnits[s] || "ppm"), extraValueOf: (s, v) => (s === symbol ? dg(v) : v) });
       const stampH = stampLines({ tool: "Best intercepts, total per hole", version: APP_VERSION, epsg: stampEpsg(project), params: [
         ...stampParams.filter((l) => l && !/^(Order|Intercepts):/.test(l)),
-        `Total per hole: each hole's intercepts summed: their total downhole length (not a true thickness), grade x length over the sampled metres (in ${dispUnit} x m), the mean grade over those metres${weightedOn ? " (by length x density)" : ""}${shownExtras.length ? ", and each 'Also show' element's mean over the intercepts, weighted by their lengths" : ""}`,
+        `Total per hole: each hole's intercepts summed: their total downhole length (not a true thickness), grade x length over the sampled metres (in ${dispUnit} x m), the mean grade over those metres${weightedOn ? " (by length x density)" : ""}${shownExtras.length ? ", and each 'Also show' element's mean over the metres assayed for it ({element}_assayed_m), by the same weighting" : ""}`,
         `Holes: ${holes.length}; intercepts: ${results.length}`,
       ] });
       saveFile({ suggestedName: `best_intercepts_per_hole_${gradeSym}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(holes), stampH) });
@@ -575,7 +579,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             <div ref={hv.scrollRef} onScroll={hv.onScroll} style={{ overflow: "auto", maxHeight: 380, minHeight: 120, flexShrink: 0 }}>{/* windowed: #3160 */}
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
                 <thead><tr style={{ position: "sticky", top: 0, background: "var(--color-bg)" }}>{[tr("Hole"), tr("Intercepts"), tr("Total length (m, downhole)"), tr("Grade × length ({unit} × m)", { unit: dispUnit }), `${gradeSym} (${dispUnit}${weightedOn ? `, ${byDens}` : ""})`, ...shownExtras.map((s) => `${s} (${s === symbol && pct ? dispUnit : gradeUnitLabel(s, elementUnits[s])}${weightedOn ? `, ${byDens}` : ""})`)].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-                <tbody>{hv.topPad > 0 && <tr style={{ height: hv.topPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}{hs.slice(hv.startIndex, hv.endIndex).map((h) => <tr key={h.hole_id} style={{ height: RESULT_ROW_H, boxSizing: "border-box" }}><td style={td}>{h.hole_id}</td><td style={td}>{h.intercepts}</td><td style={td}>{h.thicknessM.toFixed(2)}</td><td style={td}>{hGT(h.gt)}</td><td style={td}>{h.meanGrade == null ? "—" : hGrade(h.meanGrade)}</td>{shownExtras.map((s) => <td key={s} style={td}>{h.extras?.[s] == null ? "—" : hExtra[s]((s === symbol ? dg(h.extras[s]) : h.extras[s]))}</td>)}</tr>)}{hv.bottomPad > 0 && <tr style={{ height: hv.bottomPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}</tbody>
+                <tbody>{hv.topPad > 0 && <tr style={{ height: hv.topPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}{hs.slice(hv.startIndex, hv.endIndex).map((h) => <tr key={h.hole_id} style={{ height: RESULT_ROW_H, boxSizing: "border-box" }}><td style={td}>{h.hole_id}</td><td style={td}>{h.intercepts}</td><td style={td}>{h.thicknessM.toFixed(2)}</td><td style={td}>{hGT(h.gt)}</td><td style={td}>{h.meanGrade == null ? "—" : hGrade(h.meanGrade)}</td>{shownExtras.map((s) => { const part = h.extras?.[s] != null && h.extraM[s] < h.thicknessM - 0.005; /* #5032 — assayed over part of the length */ return <td key={s} style={td} title={part ? `${s}: ${h.extraM[s].toFixed(2)} / ${h.thicknessM.toFixed(2)} m` : undefined}>{h.extras?.[s] == null ? "—" : hExtra[s]((s === symbol ? dg(h.extras[s]) : h.extras[s]))}{part ? ` (${h.extraM[s].toFixed(2)} m)` : ""}</td>; })}</tr>)}{hv.bottomPad > 0 && <tr style={{ height: hv.bottomPad }}><td colSpan={5 + shownExtras.length} style={{ padding: 0, border: "none" }} /></tr>}</tbody>
               </table>
             </div>); })()}
           {perHole && results.length > 0 && !showAll && holeRows.length > SHOW_FIRST && <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(true)}>{tr("Show all {n}", { n: holeRows.length.toLocaleString() })}</button>}

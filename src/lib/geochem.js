@@ -921,7 +921,7 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
   const EPS = 1e-6;
   const { byHole } = groupAssayRowsByHole(assays);
   const cache = new Map(); // `${hole}|${symbol}|${unit}` -> segments sorted by depth
-  return (hole_id, from, to, symbol, unit) => {
+  const detail = (hole_id, from, to, symbol, unit) => { // -> { value, covered: the metres of the window with a result } | null
     const rows = byHole.get(hole_id);
     if (!rows) return null;
     const k = `${hole_id}|${symbol}|${unit}`;
@@ -941,9 +941,12 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
       if (parts) parts.push({ v: sg.value, w: overlap, rho: densityAt(hole_id, a0, b0) });
     }
     if (coveredWidth <= EPS) return null;
-    if (parts) { const wg = weightedGrade(parts); if (wg.weighted) return wg.grade; }
-    return weighted / coveredWidth;
+    const wg = parts ? weightedGrade(parts) : null;
+    return { value: wg?.weighted ? wg.grade : weighted / coveredWidth, covered: coveredWidth };
   };
+  const average = (...window) => detail(...window)?.value ?? null;
+  average.detail = detail; // #5032
+  return average;
 }
 
 // ---------- fixed-length downhole compositing ----------
