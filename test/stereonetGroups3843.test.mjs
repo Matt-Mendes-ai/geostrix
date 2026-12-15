@@ -57,7 +57,7 @@ test("#3843 wired: the modal offers the class and the area, a class is not 'pool
   assert.match(m, /\{areaList\.length > 0 && \(/);
   assert.match(m, /const pooledTypes = typeFilter === "all" && types\.length > 1;/); // a class or one type is not pooled
   assert.match(m, /!classList\.some\(\(c\) => c\.key === typeFilter\)/); // the validity effect keeps a class
-  assert.match(m, /name: stereonetTrendName\(\{ terzaghi: !!terzaghiOn, dip: stats\.meanDip, azimuth: stats\.meanDipDir, label: trendLabel\(/);
+  assert.match(m, /name: stereonetTrendName\(\{ terzaghi: (!!terzaghiOn|trendWeighted\(stats\)), dip: stats\.meanDip, azimuth: stats\.meanDipDir, label: trendLabel\(/);
   const v = read("../src/modules/ViewerModule.jsx");
   assert.match(v, /surfaceSets=\{surfaceStructures \|\| \[\]\}/);
   assert.match(v, /onUseAsTrend=\{\(\{ azimuth, dip, terzaghi, name \}\) => \{/);

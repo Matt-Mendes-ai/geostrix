@@ -2,7 +2,7 @@ import { cellsFromColumnsSliced, checkColumns, memberColumns } from "./estimatio
 import { packPointsSliced } from "./pointColumns.js"; // TASKS.csv #3008 — the points as columns, not 147,000 cloned objects; sliced: #3389
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 // TASKS.csv #520 — UI-thread side of estimation.worker.js. runEstimation("block" | "dense", points, opts,
-// { onProgress(fraction), signal }) resolves with exactly what estimateBlockModel / estimateDenseGrid return.
+// { onProgress(fraction), signal }) resolves with exactly what estimateBlockModel / estimateDenseGrid return; "crossval": crossValidate's (#4963).
 // Aborting the signal terminates the worker and rejects with an error whose .cancelled is true. If a worker
 // can't be started at all, the estimator runs on this thread instead (slower to feel, same result).
 // #661 — a block model comes back as typed columns; the rest of the app reads cell objects, built here once
@@ -26,7 +26,7 @@ export function runEstimation(kind, points, opts, { onProgress, signal, checkOnl
     if (signal?.aborted) { reject(cancelledError()); return; }
     const inline = () => import("./estimation.js").then((m) => {
       if (signal?.aborted) throw cancelledError();
-      const fn = kind === "dense" ? m.estimateDenseGrid : m.estimateBlockModel;
+      const fn = kind === "crossval" ? m.crossValidate /* #4963 */ : kind === "dense" ? m.estimateDenseGrid : m.estimateBlockModel;
       // #3580 (b) — no worker: the shell's post-process here, the same result as the worker's
       if (kind === "dense" && opts.post) return import("./viewer/shellPost.js").then(({ shellPost }) => { const g = fn(points, { ...opts, onProgress }); const { values: _v, supportCode: _c, supportIndex: _i, ...rest } = g; return { ...rest, post: shellPost(g, { ...opts.post, inShellPoints: opts.post.inShellPoints || [], farPoints: opts.post.farPoints || null }) }; });
       return (checkOnly || opts.members) && kind !== "dense" ? withCells(fn(points, { ...opts, onProgress, columns: true }), { checkOnly }) : fn(points, { ...opts, onProgress }); // #3060; members (columns only): #3163

@@ -22,5 +22,6 @@ test("plots, classification, plot-data export and the footer all leave them out;
   assert.match(g, /qcInSource && !plotQc \? " " \+ tr\("\{k\} QC insert\(s\) \(standards, blanks, duplicates\) left out\."/);
   assert.match(g, /<input type="checkbox" checked=\{!!plotQc\} onChange=\{\(e\) => setPlotQc\(e\.target\.checked\)\} \/>\{tr\("Plot the \{n\} QC insert\(s\)"/);
   // the pXRF counts are taken against the source rows BEFORE the QC filter (or the QC inserts would be counted as pXRF)
-  assert.match(g, /tr\("\{k\} pXRF reading\(s\) left out: lab assays only\.", \{ k: \(assays\.length - sourceAll\.length\)/);
+  assert.match(g, /sourceLeftOut\(assays, sourceAll, plotSource, diagSurface\)/); // #5109
+  assert.match(g, /tr\("\{k\} pXRF reading\(s\) left out: lab assays only\.", \{ k: sourceOut\.toLocaleString\(\)/);
 });

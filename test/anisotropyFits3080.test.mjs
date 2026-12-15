@@ -30,6 +30,6 @@ test("the flat search goes to the next Estimation dialog's settings, nothing els
 });
 test("wiring", () => {
   const s = fs.readFileSync(new URL("../src/components/VariogramModal.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(s, /anisotropyFromFits\(kept\.downhole, kept\.across, \{ vertical: verticalShare\(collars, survey\) >= 0\.5/); // #3786 — the holes' dip decides whether a flat search is offered
+  assert.match(s, /anisotropyFromFits\(kept\.downhole, kept\.across, attitudeOf\(holeAttitudes\(collars, survey\)\)/); // #3786 — the holes' dip decides whether a flat search is offered (half vertical, through attitudeOf since #4962)
   assert.match(s, /sendFlatSearchToEstimation\(kept\.projectKey, \{ radiusM: an\.acrossM, reachM: an\.downholeM \}\)/);
 });

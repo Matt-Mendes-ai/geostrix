@@ -43,7 +43,7 @@ import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv 
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
-import { attachTo, newDcipLineId } from "./dcipBind.js"; // TASKS.csv #4816
+import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -537,7 +537,7 @@ export function StoreProvider({ children }) {
   const saveDcipLine = useCallback((entry) => setDcipLines((p) => {
     const i = p.findIndex((l) => l.name === entry.name);
     if (i < 0) return [...p, { id: newDcipLineId(), ...entry }];
-    const next = p.slice(); next[i] = { ...p[i], ...entry, id: p[i].id }; return next;
+    const next = p.slice(); next[i] = mergeSavedLine(p[i], entry); return next; // #4973
   }), []);
   const removeDcipLine = useCallback((id) => setDcipLines((p) => p.filter((l) => l.id !== id)), []);
   // TASKS.csv #4816 — a finished run's section, to the line it was run on. -> false when that line is gone or holds other readings

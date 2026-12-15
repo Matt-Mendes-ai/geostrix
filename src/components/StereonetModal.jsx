@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "./icons.js";
 import { findOriQualityLayer, oriQualityIndex, filterByQuality, qualityLevels, qualityNote } from "../lib/oriQuality.js"; // TASKS.csv #1545
-import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape } from "../lib/stereonet.js";
+import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape, withNumericAttitude, roseCut } from "../lib/stereonet.js"; // withNumericAttitude: #5014; roseCut: #5009
 import { netZoom } from "../lib/stereonetZoom.js"; // TASKS.csv #2971
 import { colorForStructure, PALETTES } from "../lib/layers.js";
 import { typeKeyOf, typeEntries } from "../lib/stereonetTypes.js"; // TASKS.csv #1440
 import { TREND_MIN_PICKS, TREND_MAX_ALPHA95 } from "../lib/stereonetGroups.js"; // TASKS.csv #3845
 import { pointInBoundary } from "../lib/pointInPolygon.js"; // TASKS.csv #3843
-import { keepWhere, classEntries, areaEntries, keepPick, trendLabel, stereonetTrendName, surfacePicksOf } from "../lib/stereonetGroups.js"; // TASKS.csv #3843
+import { keepWhere, classEntries, areaEntries, keepPick, trendLabel, stereonetTrendName, surfacePicksOf, trendWeighted /* #5010 */, selectionLine, plottedTypes /* #5015 */ } from "../lib/stereonetGroups.js"; // TASKS.csv #3843
 import { saveFile } from "../lib/desktop.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -63,7 +63,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
   // TASKS.csv #428 — outcrop measurements (Geophysics > Surface structures) on the same net. #1440 — they carry the file's own
   // type text, so core "Bedding" and outcrop "Bedding" are one type (counted by source); with Both, outcrop poles are open.
   const [source, setSource] = useState(downholePicks.length ? "downhole" : "surface");
-  const picks = useMemo(() => (source === "downhole" ? downholePicks : source === "surface" ? surfacePicks : [...downholePicks, ...surfacePicks]), [source, downholePicks, surfacePicks]);
+  // TASKS.csv #5014 — each reading's dip and direction as numbers once (a text "45" plotted its pole at 45180 while the mean read 45)
+  const picks = useMemo(() => [...(source === "downhole" ? downholePicks : source === "surface" ? surfacePicks : [...downholePicks, ...surfacePicks])].map(withNumericAttitude), [source, downholePicks, surfacePicks]);
   // TASKS.csv #2389 (review #2325, WA uranium) — nothing from either source: say where structure data comes from, as the Structures
   // pane and the Downhole plot do, instead of an empty net beside 'Mean orientation needs at least 2 picks'
   const noData = !downholePicks.length && !surfacePicks.length;
@@ -144,10 +145,12 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     [filtered, projection, showContours, view, terzaghi]
   );
 
-  // TASKS.csv #278 — rose bins, only computed while that view is showing.
+  // TASKS.csv #278 — rose bins, only computed while that view is showing. #5009 — a dip cut-off is one set (cut) for the petals and the saved
+  // figure's counts, mean and weighting
+  const cut = useMemo(() => (view === "rose" ? roseCut(filtered, roseMinDip, terzaghi) : null), [view, filtered, roseMinDip, terzaghi]);
   const rose = useMemo(
-    () => (view === "rose" ? roseDiagramBins(roseMinDip > 0 ? filtered.filter((p) => Number(p.dip) >= roseMinDip) : filtered, { binSizeDeg: roseBin, mode: roseMode, terzaghi }) : null),
-    [filtered, view, roseBin, roseMode, terzaghi, roseMinDip]
+    () => (view === "rose" ? roseDiagramBins(cut ? cut.rows : filtered, { binSizeDeg: roseBin, mode: roseMode, terzaghi }) : null),
+    [filtered, cut, view, roseBin, roseMode, terzaghi]
   );
   // TASKS.csv #4782 — horizontal planes are in neither rose (a 'Dips of at least' filter has its own count, #2270)
   const roseFlat = view === "rose" && !(roseMinDip > 0) ? filtered.filter((p) => p.dip === 0 && Number.isFinite(p.azimuth)).length : 0;
@@ -177,10 +180,11 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     const svgEl = svgRef.current;
     if (!svgEl) return;
     // TASKS.csv #1068 — the caption and keys the dialog shows beside the net, drawn under it in the file
-    const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted, filtered: filtered.length, total: picks.length, source, typeFilter,
-      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats, shape: fabric?.shape, showMean, roseN: rose?.n, roseFlat, 
+    const furniture = stereonetFurniture({ view, projection, roseMode, roseBin, roseMinDip, plotted: cut ? cut.plotted : plotted, filtered: cut ? cut.rows.length : filtered.length, total: picks.length, source, typeFilter,
+      domainName: domainId ? (domains.find((d) => d.id === domainId) || {}).name || domainId : "", stats: cut ? cut.stats : stats, shape: (cut ? cut.fabric : fabric)?.shape, showMean, roseN: rose?.n, roseFlat, 
       contour: showContours && view === "stereonet" ? contour : null, contourLevels: CONTOUR_LEVELS, contourColors: CONTOUR_COLORS,
-      types: (typeFilter === "all" ? types : [typeFilter]).map((t) => ({ label: labelOf.get(t) ?? t, color: colorForStructure(labelOf.get(t) ?? t) })), date: new Date().toISOString().slice(0, 10) });
+      selection: selectionLine({ area: areaFilter, boundary: (locate?.boundaries || []).find((b) => b.id === boundaryId) || null, viewOnly: viewOnly && !!locate?.inView, qualityMax: oriLayer ? qualityMax : "", qualityLayer: oriLayer?.name }), // #5015
+      types: plottedTypes(cut ? cut.rows : filtered, typeList).map((t) => ({ label: t.label, color: colorForStructure(t.label) })), date: new Date().toISOString().slice(0, 10) });
     const content = exportSvgMarkup(svgEl, { furniture }).markup;
     saveFile({ suggestedName: view === "rose" ? "rose-diagram.svg" : "stereonet.svg", filters: [{ name: "SVG", extensions: ["svg"] }], content, encoding: "text" });
   };
@@ -554,7 +558,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                 )}
                 {onUseAsTrend && (
                   <button
-                    onClick={() => { if (noTrend) return; onUseAsTrend({ azimuth: stats.meanDipDir, dip: stats.meanDip, terzaghi: !!terzaghiOn, name: stereonetTrendName({ terzaghi: !!terzaghiOn, dip: stats.meanDip, azimuth: stats.meanDipDir, label: trendLabel({ typeLabel: classList.find((c) => c.key === typeFilter)?.label ?? labelOf.get(typeFilter) ?? (types.length === 1 ? labelOf.get(types[0]) : null), area: areaFilter === "all" ? null : areaFilter, n: stats.n, k: stats.k, outcropOnly: filtered.every((p) => p.outcrop) }) }) }); }} // #1066; terzaghi: #1446 — the trend's name says which mean
+                    onClick={() => { if (noTrend) return; onUseAsTrend({ azimuth: stats.meanDipDir, dip: stats.meanDip, terzaghi: trendWeighted(stats), name: stereonetTrendName({ terzaghi: trendWeighted(stats), dip: stats.meanDip, azimuth: stats.meanDipDir, label: trendLabel({ typeLabel: classList.find((c) => c.key === typeFilter)?.label ?? labelOf.get(typeFilter) ?? (types.length === 1 ? labelOf.get(types[0]) : null), area: areaFilter === "all" ? null : areaFilter, n: stats.n, k: stats.k, outcropOnly: filtered.every((p) => p.outcrop) }) }) }); }} // #1066; terzaghi: #1446 — the trend's name says which mean
                     disabled={isGirdle || pooledTypes || noTrend} // pooledTypes: TASKS.csv #1827 — a mean over several structure types is no one orientation; noTrend: #3379
                     className="gs-btn" style={{ width: "100%", marginTop: 7, padding: "5px 8px", fontSize: "var(--font-size-xs)", borderColor: "#a9c6e0", color: "#2f6fe0", opacity: isGirdle || pooledTypes || noTrend ? 0.5 : 1, cursor: isGirdle || pooledTypes || noTrend ? "not-allowed" : "pointer" }}
                     title={pooledTypes ? tr("Disabled: this mean pools {n} structure types (faults, veins, bedding…), which is not one orientation. Pick one structure type first.", { n: types.length }) : tooFew ? tr("Disabled: {n} reading(s) with a 95 % cone of {a}° are too few or too scattered to call a trend (at least {min} readings and a cone of {max}° or less). Add readings, or pick the type or area with more.", { n: stats.n, a: stats.alpha95.toFixed(0), min: TREND_MIN_PICKS, max: TREND_MAX_ALPHA95 }) /* #3845 */ : noTrend ? (picks.every((p) => p.outcrop) ? tr("Disabled: these picks show no preferred orientation (k = {k}, at the level of random planes), so their mean plane is not a trend to model. Pick one structure type or one area first.", { k: stats.k.toFixed(1) }) : tr("Disabled: these picks show no preferred orientation (k = {k}, at the level of random planes), so their mean plane is not a trend to model. Filter to fewer holes or one domain first.", { k: stats.k.toFixed(1) })) /* #3379; the outcrop wording: #3845 */ : isGirdle ? tr("Disabled: this population is a girdle (a fold), so its mean plane is not a real orientation. Filter to one fold limb first.") : tr("Add this mean plane as a new structural trend (Modelling tab > Trends): the plane only — pitch 90° (down dip) and ratios 3 : 2 : 1, to edit there")}

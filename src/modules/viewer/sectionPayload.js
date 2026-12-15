@@ -3,7 +3,7 @@
 // modelled-unit backdrop (modelBackdropFor). TASKS.csv #3996 — moved out of ViewerModule.jsx as they were (its cap, and the startup bundle:
 // loaded with the first section, with modelSection / sectionScatter / sectionLegend / piercePoints). c: the viewer's state, refs and helpers.
 import { LAYER_META, colorForVoxelValue } from "../../lib/layers.js";
-import { alphaOnlyFan, meanPole, apparentDipOn } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
+import { alphaOnlyFan, sectionPriorFor, apparentDipOn } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
 import { assayLegendGroups, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
 import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
@@ -114,12 +114,10 @@ export function makeSectionPayload(c) {
     const planes = [];
     if (scope.layerKeys != null ? scope.layerKeys.includes("structure") : layerVisible.structure) {
       // TASKS.csv #1130 — alpha-only picks (no beta): a fan of possible apparent dips and the most likely one, from the
-      // mean pole of the oriented picks of the same type (else of all oriented picks); hole attitude at the pick from
+      // mean pole of the oriented picks of the same type on this section (#5007: no longer all types); hole attitude at the pick from
       // structurePicksWithHoleAttitude (the stereonet's Terzaghi source)
       const rows = structurePicksWithHoleAttitude || [];
-      const oriented = rows.filter((s) => Number.isFinite(s.dip) && Number.isFinite(s.azimuth));
-      const priorAll = meanPole(oriented), priorBy = new Map();
-      const priorFor = (v) => { if (!priorBy.has(v)) priorBy.set(v, meanPole(oriented.filter((s) => s.value === v))); return priorBy.get(v) || priorAll; };
+      const priorFor = sectionPriorFor(rows, (s) => holeIds.has(s.hole_id) && isRowVisible("structure", s)); // #5007 — the readings this section draws, its type only
       rows.filter((s) => holeIds.has(s.hole_id) && isRowVisible("structure", s)).forEach((s) => {
         const color = effectiveColor("structure", s.value);
         const label = effectiveLabel("structure", s.value);

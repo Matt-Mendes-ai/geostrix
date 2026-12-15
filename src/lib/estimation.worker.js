@@ -3,7 +3,7 @@
 // "Not responding" after ~5 s, no repaint, no autosave, no cancel). Same pattern as solidImport.worker.js: the
 // inputs are plain sample points + options; progress is posted once per z-slice (throttled); Cancel terminates
 // the worker. A dense grid's typed arrays are transferred, not copied.
-import { estimateBlockModel, estimateDenseGrid } from "./estimation.js";
+import { estimateBlockModel, estimateDenseGrid, crossValidate } from "./estimation.js"; // crossValidate: TASKS.csv #4963
 import { columnBuffers } from "./estimationCells.js"; // #661
 import { unpackPoints } from "./pointColumns.js"; // TASKS.csv #3008
 import { shellPost } from "./viewer/shellPost.js"; // TASKS.csv #3580 (b) — a grade shell's cut, iso-surface and counts here, not in the window
@@ -22,6 +22,11 @@ self.onmessage = (e) => {
       const now = Date.now();
       if (fraction >= 1 || now - last > 120) { last = now; self.postMessage({ type: "progress", fraction }); }
     };
+    if (kind === "crossval") { // TASKS.csv #4963 — each hole estimated from the others; the arrays are transferred
+      const result = crossValidate(points, { ...opts, onProgress });
+      self.postMessage({ type: "done", result }, [result.actual.buffer, result.estimate.buffer, result.xyz.buffer]);
+      return;
+    }
     if (kind === "dense") {
       const result = estimateDenseGrid(points, { ...opts, onProgress });
       if (opts.post) { // #3580 (b): the mesh and the counts go back, not the grid

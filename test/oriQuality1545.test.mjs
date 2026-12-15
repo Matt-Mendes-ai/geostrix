@@ -59,7 +59,7 @@ test("the Stereonet and the Downhole plot take the custom layers and offer the f
     assert.match(s, /customLayers = \[\](, isChecked = null)?(, locate = null)? \}\)/, f); // isChecked: #3282 (the Downhole plot)
     assert.match(s, /const oriLayer = useMemo\(\(\) => findOriQualityLayer\(customLayers\), \[customLayers\]\);/, f);
     assert.match(s, /aria-label=\{tr\("Orientation quality ≤"\)\}/, f);
-    assert.match(s, /filterByQuality\(/, f);
+    assert.match(s, /filterByQuality\(|downholePlotRows\(/, f); // the Downhole plot's through lib/downholePlotRows.js: #5003
   }
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.equal((v.match(/customLayers=\{storeCustomLayers \|\| \[\]\} \/\* TASKS\.csv #1545/g) || []).length, 2);

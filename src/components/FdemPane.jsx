@@ -7,7 +7,7 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Layers, Upload } from "./icons.js";
 import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints, layersOf } from "../lib/fdem.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
-import { askAdoptCrs } from "../lib/adoptCrs.js";
+import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { runEm1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { smallSel } from "../lib/sidebarStyles.js";
@@ -179,13 +179,10 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
           raw = c; sv = { ...c, stations: null, data: null };
         }
       }
-      let target = project?.epsg;
       const declared = sv?.epsg || inv?.epsg || (raw?.readings.lat ? 4326 : null);
-      if (declared) {
-        const r = raw?.readings, at = declared === 4326 && r ? { lon: r.lon.find(Number.isFinite), lat: r.lat.find(Number.isFinite) } : null;
-        const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: target, declaredEpsg: declared, fileName: files[0].name, at });
-        if (adopted) { setEpsg(adopted); target = adopted; }
-      }
+      const r0 = raw?.readings, at = declared === 4326 && r0 ? { lon: r0.lon.find(Number.isFinite), lat: r0.lat.find(Number.isFinite) } : null;
+      const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: declared, fileName: files[0].name, at }); // #4966 — never the placeholder
+      if (adopted) setEpsg(adopted);
       const placeStations = (o) => { if (!o) return o; const p = place(o.stations.x, o.stations.y, o.epsg, target); return { ...o, stations: { ...o.stations, x: p.map((q) => q[0]), y: p.map((q) => q[1]) } }; };
       sv = sv && !raw ? placeStations(sv) : sv;
       inv = placeStations(inv);
@@ -193,7 +190,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
         const r = raw.readings;
         raw.xy = r.lat && r.lon ? place(r.lon, r.lat, 4326, target) : r.x ? r.x.map((x, k) => [x, r.y[k]]) : null;
         if (!raw.xy) throw new Error(tr("{name} has no positions (latitude / longitude or X / Y columns).", { name: raw.name }));
-        notes.push(r.lat ? tr("Positions from the file's latitude and longitude (WGS 84), in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : tr("Positions from the file's X and Y, taken as the project's {crs}: the file does not say its coordinate system.", { crs: `EPSG:${target}` }));
+        notes.push(r.lat ? tr("Positions from the file's latitude and longitude (WGS 84), in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: "X", y: "Y" }) /* #4966 — names no CRS: the project may have none */);
         if (r.zFrom) notes.push(tr("Ground elevation from the column {col}.", { col: r.zFrom }) + (/alt/i.test(r.zFrom) ? " " + tr("Check this GPS height against the terrain before trusting 3D depths: heights above the ellipsoid can differ from sea level by tens of metres.") : ""));
         else notes.push(tr("The file has no elevation column: the models can be drawn here, but not placed in 3D."));
       }

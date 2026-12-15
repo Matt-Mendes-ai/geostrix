@@ -47,8 +47,18 @@ function vecToTrendPlunge(v) {
 // 60 — cross-checked independently via d x s vector algebra (dip vector cross strike vector) before
 // this formula was written, not derived from the formula itself.
 export function poleTrendPlunge(dipDirDeg, dipDeg) {
-  return { trend: (dipDirDeg + 180) % 360, plunge: 90 - dipDeg };
+  return { trend: (Number(dipDirDeg) + 180) % 360, plunge: 90 - dipDeg }; // Number: #5014 ("45" + 180 was "45180")
 }
+
+// TASKS.csv #5014 (audit 33) — a reading's dip and dip direction as numbers, once, before plotting, zooming and statistics: a numeric text is its
+// number, a blank (or spaces) is no reading (null; Number("") is 0), anything else is kept as written (not plotted, counted as such)
+const readingOf = (v) => (v == null ? v : typeof v === "string" && v.trim() === "" ? null : Number.isFinite(Number(v)) ? Number(v) : v);
+export function withNumericAttitude(p) {
+  if (!p) return p;
+  const dip = readingOf(p.dip), azimuth = readingOf(p.azimuth);
+  return dip === p.dip && azimuth === p.azimuth ? p : { ...p, dip, azimuth };
+}
+export const hasAttitude = (p) => typeof readingOf(p?.dip) === "number" && typeof readingOf(p?.azimuth) === "number";
 
 // Stereographic projection of a trend/plunge direction onto the net, LOWER HEMISPHERE, returned as
 // {x, y} in a unit-radius disk (x = east, y = north, matching how the net is normally drawn with north
@@ -268,7 +278,7 @@ function poleVectorsAndWeights(picks, terzaghi) {
   const vecs = [], weights = [], isWeighted = [];
   let weighted = 0, unweighted = 0, cappedCount = 0, minAlpha = Infinity, maxW = 1;
   (picks || []).forEach((p) => {
-    if (p.dip == null || p.azimuth == null || isNaN(p.dip) || isNaN(p.azimuth)) return;
+    if (!hasAttitude(p)) return; // #5014: a blank is no reading
     const { trend, plunge } = poleTrendPlunge(Number(p.azimuth), Number(p.dip));
     vecs.push(trendPlungeToVec(trend, plunge));
     let w = 1;
@@ -439,7 +449,7 @@ export function roseDiagramBins(picks, { binSizeDeg = 10, mode = "strike", terza
   const counts = new Array(nBins).fill(0);
   const on = !!(terzaghi && terzaghi.enabled);
   const maxWeight = (terzaghi && terzaghi.maxWeight) || DEFAULT_TERZAGHI_MAX_WEIGHT;
-  const readable = (picks || []).filter((p) => !(p.dip == null || p.azimuth == null || isNaN(p.dip) || isNaN(p.azimuth)));
+  const readable = (picks || []).filter(hasAttitude); // #5014
   // TASKS.csv #4782 — a horizontal plane has no strike and no dip direction (its stored dipDir 0 is a placeholder): not in either rose
   const usable = readable.filter((p) => Number(p.dip) !== 0);
   const isWeighted = usable.map((p) => on && hasHoleAttitude(p));
@@ -575,4 +585,13 @@ export function fabricShape(s1, s2, s3, n) {
   if (s1 > 0.65) return { shape: "cluster", K, C };
   if (s1 < 0.45) return { shape: "weak", K, C };
   return { shape: "moderate", K, C };
+}
+
+// TASKS.csv #5009 (audit 33) — the rose's 'Dips of at least' cut-off as one set: its readings, how many plot, their statistics and fabric. The
+// saved rose's caption took the counts, mean and weighting of every reading while the petals drew only these. null with no cut-off.
+export function roseCut(picks, minDip, terzaghi) {
+  if (!(minDip > 0)) return null;
+  const rows = (picks || []).filter((p) => Number(p.dip) >= minDip);
+  const stats = fisherStats(rows, { terzaghi });
+  return { rows, plotted: rows.filter(hasAttitude).length, stats, fabric: stats ? fabricShape(stats.s1, stats.s2, stats.s3, stats.n) : null };
 }

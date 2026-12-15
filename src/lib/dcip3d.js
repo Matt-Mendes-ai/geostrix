@@ -69,7 +69,7 @@ export function lineIn3d(entry, terrain) {
     // TASKS.csv #969 — chain is the FILE's positions (along the ground for a slope-chained line): the contractor's flat-ground
     // K came from those nominal spacings; the horizontal ones made K 1/cos(slope) too large (13 % at 30 deg). Electrodes are
     // still placed at the horizontal positions above.
-    ok: true, readings: out, chain: entry.readings, rho: entry.rho, ip: entry.ip || null,
+    ok: true, readings: out, chain: entry.readings, rho: entry.rho, ip: entry.ip?.some((v) => v != null) ? entry.ip : null, // #4980
     err: Array.isArray(entry.err) && entry.err.length === entry.rho.length ? entry.err : null, errKind: entry.opts?.errKind || null, // #929
     stations: st.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)).map((p) => [p.x, p.y, p.z]),
     spacing: Number.isFinite(spacing) ? spacing : null, depth: suggestModelDepth(readings, [s0, s1], null),
@@ -90,8 +90,7 @@ export function suggest3d(lines) {
 function thin(line, step) {
   if (!(step > 1)) return line;
   const key = (r) => `${r[0]},${r[1]},${r[2]},${r[3]},${r[4]},${r[5]}`;
-  const order = [];
-  for (const r of line.readings) { const k = key(r); if (!order.includes(k)) order.push(k); }
+  const order = [...new Set(line.readings.map(key))]; // #4983 — a Set: a list scanned per reading took a minute on 40,000
   const keep = new Set(order.filter((_, i) => i % step === 0));
   const idx = line.readings.map((r, i) => (keep.has(key(r)) ? i : -1)).filter((i) => i >= 0);
   return { ...line, readings: idx.map((i) => line.readings[i]), chain: idx.map((i) => line.chain[i]), rho: idx.map((i) => line.rho[i]), ip: line.ip ? idx.map((i) => line.ip[i]) : null, err: line.err ? idx.map((i) => line.err[i]) : null };
@@ -112,7 +111,7 @@ export function perReadingFloors(lines, kind) {
 // The request: lines from lineIn3d (ok ones), terrain (optional, sampled under the survey for the air / ground surface)
 export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, floor, ipPct, ipFloor, maxIter = 12, geometricFactor = "flat", useIp = true }) {
   const parts = lines.map((l) => thin(l, step));
-  const withIp = useIp && linesHaveIp(parts);
+  const withIp = useIp && linesHaveIp(parts) && parts.some((l) => l.ip.some((v) => v != null)); // #4980 — thinning can leave none
   const flPct = perReadingFloors(parts, "rhoPct"), flIp = withIp ? perReadingFloors(parts, "ipMvV") : null; // #929
   const readings = parts.flatMap((l) => l.readings), chain = parts.flatMap((l) => l.chain), rho = parts.flatMap((l) => l.rho);
   const topo = parts.flatMap((l) => l.stations);
@@ -157,13 +156,18 @@ export function cells3d(result, field, { cutoff = 0.02, maxCell = Infinity, all 
   let step = Infinity;
   for (let i = 0; i < n; i++) step = Math.min(step, c.dx[i], c.dy[i]);
   if (!(step > 0) || !Number.isFinite(step)) step = 1;
+  // #4975 — the columns start at the mesh's own west and south faces: on a world grid, two cells that only touched shared a column
+  let ox = Infinity, oy = Infinity;
+  for (let i = 0; i < n; i++) { ox = Math.min(ox, c.x[i] - c.dx[i] / 2); oy = Math.min(oy, c.y[i] - c.dy[i] / 2); }
+  const EPS = 1e-3; // of a column: cell centres come rounded
   const MAX_SPAN = 16; // columns per side a big cell is spread over; beyond that only its centre column
   const colsOf = (i) => {
     const out = [];
     const span = Math.max(c.dx[i], c.dy[i]) / step;
-    if (span > MAX_SPAN) { out.push(`${Math.floor(c.x[i] / step)}|${Math.floor(c.y[i] / step)}`); return out; }
-    const x0 = Math.floor((c.x[i] - c.dx[i] / 2) / step + 1e-6), x1 = Math.ceil((c.x[i] + c.dx[i] / 2) / step - 1e-6);
-    const y0 = Math.floor((c.y[i] - c.dy[i] / 2) / step + 1e-6), y1 = Math.ceil((c.y[i] + c.dy[i] / 2) / step - 1e-6);
+    const x = c.x[i] - ox, y = c.y[i] - oy;
+    if (span > MAX_SPAN) { out.push(`${Math.floor(x / step)}|${Math.floor(y / step)}`); return out; }
+    const x0 = Math.floor((x - c.dx[i] / 2) / step + EPS), x1 = Math.ceil((x + c.dx[i] / 2) / step - EPS);
+    const y0 = Math.floor((y - c.dy[i] / 2) / step + EPS), y1 = Math.ceil((y + c.dy[i] / 2) / step - EPS);
     for (let gx = x0; gx < x1; gx++) for (let gy = y0; gy < y1; gy++) out.push(`${gx}|${gy}`);
     return out;
   };

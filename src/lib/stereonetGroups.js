@@ -3,6 +3,7 @@
 import { structureClass } from "./mapStructures.js";
 import { STRUCTURE_CLASS_LABELS } from "./mapLayers.js";
 import { typeKeyOf } from "./stereonetTypes.js";
+import { hasAttitude } from "./stereonet.js"; // #5015
 
 // the surface structure sets' readings as the Stereonet's outcrop picks, with the reading's class and area kept
 export function surfacePicksOf(sets) {
@@ -63,6 +64,31 @@ export function trendLabel({ typeLabel, area, n, k, outcropOnly }) {
   return [typeLabel, area, (n === 1 ? (outcropOnly ? "1 outcrop reading" : "1 reading") : outcropOnly ? `${n} outcrop readings` : `${n} readings`), Number.isFinite(k) ? `k ${k.toFixed(1)}` : null].filter(Boolean).join(", ");
 }
 // the trend's name: 'Stereonet mean (Terzaghi-weighted) (81° → 16°)' as before, with what it is the mean of when the net says: 'Mean of Vein, 65 outcrop readings (81° → 16°)' (TrendsPanel's automatic-name test already reads 'Mean of ...')
+// TASKS.csv #5015 (audit 33) — the saved figure's selection: the area, the boundary (with its extent), the 3D-view restriction and the quality
+// limit; two selections of equal size read the same without it. Export text, so English. null when nothing narrows the readings.
+export function selectionLine({ area = "all", boundary = null, viewOnly = false, qualityMax = "", qualityLayer = "" } = {}) {
+  const parts = [];
+  if (area && area !== "all") parts.push(`area ${area}`);
+  if (boundary?.polylines?.length) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const ring of boundary.polylines) for (const p of ring || []) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    const r = (v) => Math.round(v);
+    parts.push(`inside boundary ${boundary.name || boundary.id}${Number.isFinite(x0) ? ` (E ${r(x0)}-${r(x1)}, N ${r(y0)}-${r(y1)})` : ""}`);
+  }
+  if (viewOnly) parts.push("readings in the 3D view only");
+  if (qualityMax !== "" && qualityMax != null) parts.push(`orientation quality ≤ ${qualityMax}${qualityLayer ? ` (${qualityLayer})` : ""}`);
+  return parts.length ? `Selection: ${parts.join("; ")}` : null;
+}
+// the types of the readings on the net (with a dip and a dip direction), in typeList's order: the key listed every type of the source
+export function plottedTypes(rows, typeList) {
+  const on = new Set((rows || []).filter(hasAttitude).map(typeKeyOf));
+  return (typeList || []).filter((t) => on.has(t.key));
+}
+
+// TASKS.csv #5010 (audit 33) — the mean IS Terzaghi-weighted only when a reading shown was weighted: the option can be on (applied) with every
+// reading an outcrop one, and the trend was saved as weighted from the checkbox
+export const trendWeighted = (stats) => !!stats?.terzaghi?.applied && stats.terzaghi.weighted > 0;
+
 export function stereonetTrendName({ terzaghi, dip, azimuth, label }) {
   const at = `(${dip.toFixed(0)}° → ${azimuth.toFixed(0)}°)`;
   return `${label ? `Mean of ${label}` : "Stereonet mean"}${terzaghi ? " (Terzaghi-weighted)" : ""} ${at}`;

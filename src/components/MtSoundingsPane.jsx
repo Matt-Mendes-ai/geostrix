@@ -8,7 +8,7 @@ import { parseEdi, ediStations, bostickPoints, mtSurveyName, mergeStations, uniq
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #3931 — projectLoading / whenProjectLoaded
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
-import { askAdoptCrs } from "../lib/adoptCrs.js";
+import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
@@ -153,9 +153,9 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
         } catch (err) { failed.push(err.message); }
       }
       if (!parsed.length) { setMsg({ info: false, text: failed.join(" ") }); return; }
-      let target = project?.epsg;
       const first = parsed.find((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon));
-      if (first) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: target, declaredEpsg: 4326, fileName: files[0].name, at: { lon: first.lon, lat: first.lat } }); if (adopted) { setEpsg(adopted); target = adopted; } }
+      const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: first ? 4326 : null, fileName: files[0].name, at: first ? { lon: first.lon, lat: first.lat } : null }); // #4966 — never the placeholder
+      if (adopted) setEpsg(adopted);
       const toXY = (lon, lat) => reprojectXY(lon, lat, 4326, target);
       const name = mtSurveyName(parsed);
       const read = uniqueStationIds(ediStations(parsed, toXY)); // #4961
