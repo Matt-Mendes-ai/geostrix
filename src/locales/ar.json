@@ -16620,7 +16620,7 @@
   "{list}: pick the unit, or untick.": "{list}: اختر الوحدة، أو ألغِ التحديد.",
   "{list}: unit not read.": "{list}: وحدة لم تُقرأ.",
   "The previous session's autosave could not be read. Kept at:": "تعذّرت قراءة الحفظ التلقائي لجلسة سابقة. حُفظ في:",
-  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.": "عملك المستعاد («{recoveryStashed}») في تبويب خاص به؛ الحفظ التلقائي يشمل الاثنين.",
+  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave covers both.": "عملك المستعاد («{recoveryStashed}») في تبويب خاص به؛ الحفظ التلقائي يشمل الاثنين.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "احفظ المشروع للاحتفاظ به: نُسخ العمل غير المحفوظ للاسترداد في {time}، ويُعرض مجدداً بعد أي تعطّل.",
   "Unreadable, left empty: {list}.": "تعذّرت قراءته وتُرك فارغًا: {list}.",
   "Original kept: {path}": "حُفظ الأصل في: {path}",

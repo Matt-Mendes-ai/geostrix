@@ -16620,7 +16620,7 @@
   "{list}: pick the unit, or untick.": "{list} : choisissez l’unité, ou décochez.",
   "{list}: unit not read.": "{list} : unité non lue.",
   "The previous session's autosave could not be read. Kept at:": "La sauvegarde automatique d'une session précédente n'a pas pu être lue. Elle a été conservée ici :",
-  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave now covers both.": "Votre travail récupéré (« {recoveryStashed} ») est dans son propre onglet ; l'enregistrement automatique couvre les deux.",
+  "Your recovered work (\"{recoveryStashed}\") is in its own tab; autosave covers both.": "Votre travail récupéré (« {recoveryStashed} ») est dans son propre onglet ; l'enregistrement automatique couvre les deux.",
   "Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.": "Enregistrez le projet pour le garder : le travail non enregistré a été copié pour récupération à {time}, proposé de nouveau après un plantage.",
   "Unreadable, left empty: {list}.": "Illisible, laissé vide : {list}.",
   "Original kept: {path}": "Original conservé : {path}",
