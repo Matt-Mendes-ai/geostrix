@@ -6,7 +6,7 @@ import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
 import { saveFile } from "../lib/desktop.js";
 import { toCsv, FORMULA_LEAD } from "../lib/tabular.js";
-import { sectionFrame, projectPierces, sectionGrids, sectionGridsOK, sectionSpacing, contourLevels, pierceRows } from "../lib/longSection.js"; // sectionGridsOK: #3122
+import { sectionFrame, projectPierces, sectionGrids, sectionGridsOK, sectionSpacing, contourLevels, pierceRows, hasHorizontalWidth } from "../lib/longSection.js"; // sectionGridsOK: #3122
 import { layoutLongSection, drawLongSection } from "../lib/longSectionFigure.js";
 import { imagePdf, dataUrlBytes } from "../lib/imagePdf.js";
 import { gridMethodText } from "../lib/planGridExport.js"; // TASKS.csv #4759
@@ -23,7 +23,9 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
   const [azText, setAzText] = useState("");
   const [kind, setKind] = useState("true");
   const frame = useMemo(() => (mode === "fit" ? fitFrame : sectionFrame(pierces, { mode: "azimuth", azimuthDeg: azText === "" ? NaN : Number(azText) })), [mode, fitFrame, pierces, azText]);
-  const points = useMemo(() => (frame.error ? [] : projectPierces(pierces, frame, kind)), [frame, pierces, kind]);
+  const level = !frame.error && !hasHorizontalWidth(frame); // #5036 — a level plane has no horizontal width
+  const used = level && kind === "horizontal" ? "true" : kind;
+  const points = useMemo(() => (frame.error ? [] : projectPierces(pierces, frame, used)), [frame, pierces, used]);
   const spacing = useMemo(() => (points.length >= 2 ? sectionSpacing(points) : null), [points]);
   const [cell, setCell] = useState(""), [radius, setRadius] = useState("");
   const cellM = Number(cell) > 0 ? Number(cell) : spacing ? Math.max(1, Math.round(spacing / 4)) : null;
@@ -47,7 +49,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
     const ok = grid.method === "ok";
     const vals = [grid.thickness, grid.grade, grid.gt];
     const levels = vals.map((v, k) => contourLevels(v, { step: steps[k] }));
-    const kw = KIND_WORD[kind];
+    const kw = KIND_WORD[used];
     const panels = [
       { title: `(a) Thickness, ${kw} (m)`, values: grid.thickness, levels: levels[0], unit: "m" },
       { title: `(b) Grade (${shownGrade})`, values: grid.grade, levels: levels[1], unit: shownGrade },
@@ -71,8 +73,8 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
   const toLayout = () => { if (!fig) return; addLayoutImage({ label: `GT long section, ${symbol} (${Math.round(frame.strikeAz)}°)`, src: fig.png, naturalW: fig.w, naturalH: fig.h }); goToModule("layout"); };
   const saveCsv = () => {
     if (!points.length) return;
-    const header = `# Grade x thickness long-section pierce points (GeoStrix): ${symbol}, intercepts at ${cut} ${shownGrade}; section along ${Math.round(frame.strikeAz)} deg${mode === "fit" ? `, the intercepts' best-fit plane dipping ${Math.round(frame.dip)} deg` : ""}; thickness used: ${KIND_WORD[kind]}; GT = grade x that thickness; a hole assayed with no intercept is a 0`;
-    saveFile({ suggestedName: `${base}_pierce_points.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [header, toCsv(pierceRows(points, { gradeLabel: shownGrade, gtLabel, kind }), { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
+    const header = `# Grade x thickness long-section pierce points (GeoStrix): ${symbol}, intercepts at ${cut} ${shownGrade}; section along ${Math.round(frame.strikeAz)} deg${mode === "fit" ? `, the intercepts' best-fit plane dipping ${Math.round(frame.dip)} deg` : ""}; thickness used: ${KIND_WORD[used]}; GT = grade x that thickness; a hole assayed with no intercept is a 0`;
+    saveFile({ suggestedName: `${base}_pierce_points.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [header, toCsv(pierceRows(points, { gradeLabel: shownGrade, gtLabel, kind: used }), { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
   };
 
   return (
@@ -83,8 +85,8 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
           <option value="azimuth">{tr("A vertical plane at a typed azimuth")}</option>
         </select></label>
         {mode === "azimuth" && <label style={field} title={tr("The direction along strike, read left to right on the section (degrees from grid north).")}>{tr("Azimuth along strike (°)")}<NumberInput allowEmpty value={azText === "" || azText == null ? null : azText} placeholder={fitFrame.error ? tr("azimuth") : String(Math.round(fitFrame.strikeAz))} onChange={(n) => { setAzText(n == null ? "" : String(n)); setFig(null); }} style={inp} aria-label={tr("Azimuth along strike (°)")} /></label>}
-        <label style={field}>{tr("Thickness")}<select value={kind} onChange={(e) => { setKind(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Long section thickness")}>
-          {Object.entries(kindLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        <label style={field}>{tr("Thickness")}<select value={used} onChange={(e) => { setKind(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Long section thickness")}>
+          {Object.entries(kindLabel).map(([k, l]) => <option key={k} value={k} disabled={k === "horizontal" && level}>{l}</option>)}
         </select></label>
         <label style={field}>{tr("Cell (m)")}<NumberInput min="0" allowEmpty value={cell === "" || cell == null ? null : cell} placeholder={cellM ? String(cellM) : ""} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} aria-label={tr("Long section cell (m)")} /></label>
         <label style={field} title={tr("No pierce point within this distance of a node leaves it out. Blank = 2.5 times their typical spacing on the section.")}>{tr("Search radius (m)")}<NumberInput min="0" allowEmpty value={radius === "" || radius == null ? null : radius} placeholder={radiusM ? String(radiusM) : ""} onChange={(n) => setRadius(n == null ? "" : String(n))} style={inp} aria-label={tr("Long section search radius (m)")} /></label>
@@ -110,10 +112,10 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
       {!frame.error && (
         <div style={note}>{/* TASKS.csv #4090 — the count and the cautions in view; how the points are placed and the blank defaults behind More */}
           {tr("{n} pierce point(s), {z} of them holes with no intercept (read as 0).", { n: points.length, z: (zeros || []).length })}
-          {mode === "azimuth" && kind !== "downhole" ? " " + tr("Against a typed vertical plane, thickness is measured across that plane, not the true thickness of a dipping lode; the best-fit plane gives that.") : ""}
-          {points.noDir > 0 && kind !== "downhole" ? " " + tr("{n} hole(s) have no direction across their intercept (no survey): their downhole thickness is used.", { n: points.noDir }) : ""}
+          {mode === "azimuth" && used !== "downhole" ? " " + tr("Against a typed vertical plane, thickness is measured across that plane, not the true thickness of a dipping lode; the best-fit plane gives that.") : ""}
+          {points.noDir > 0 && used !== "downhole" ? " " + tr("{n} hole(s) have no direction across their intercept (no survey): their downhole thickness is used.", { n: points.noDir }) : ""}
           <MoreFold>{tr("{n} pierce point(s) on the section ({z} hole(s) assayed with no intercept, read as 0), each at its intercepts' length-weighted mid-point, projected on the vertical plane along {s}°.", { n: points.length, z: (zeros || []).length, s: Math.round(frame.strikeAz) })}
-            {" "}{tr("Thickness: {k}; GT is the grade times that thickness.", { k: kindLabel[kind] })}
+            {" "}{tr("Thickness: {k}; GT is the grade times that thickness.", { k: kindLabel[used] })}
             {spacing ? " " + tr("Pierce points typically {s} m apart on the section: blank cell = a quarter of that, blank search = 2.5 times it.", { s: Math.round(spacing) }) : ""}</MoreFold>
         </div>
       )}

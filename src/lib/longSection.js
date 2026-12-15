@@ -36,20 +36,24 @@ export function sectionFrame(pierces, { mode = "azimuth", azimuthDeg = null } = 
 
 // The three thicknesses of an intercept from its downhole length and the hole's direction across it (dir: a unit vector, or null):
 // true = downhole x |cos(hole, plane normal)|; horizontal = true / sin(dip) (a vertical plane: the same as true); downhole as logged.
+// TASKS.csv #5036 — a plane dipping under 1 degree has no horizontal crossing width (null), rather than a huge one from a held dip.
 // Without a direction (no survey, one point) the downhole length is all there is: true and horizontal are null.
+export const hasHorizontalWidth = (frame) => !(Number(frame?.dip) < 1);
 export function thicknesses(downholeM, dir, frame) {
   if (!(downholeM > 0)) return { downhole: 0, true: 0, horizontal: 0 };
   if (!dir || !frame?.normal) return { downhole: downholeM, true: null, horizontal: null };
   const n = frame.normal, c = Math.abs(dir.x * n.x + dir.y * n.y + dir.z * n.z);
-  const t = downholeM * Math.min(1, c), s = Math.sin(Math.max(1, Math.min(90, frame.dip)) * RAD);
-  return { downhole: downholeM, true: t, horizontal: t / s };
+  const t = downholeM * Math.min(1, c);
+  return { downhole: downholeM, true: t, horizontal: hasHorizontalWidth(frame) ? t / Math.sin(Math.min(90, frame.dip) * RAD) : null };
 }
 
 // pierces: [{ hole_id, x, y, z, thicknessM (downhole), meanGrade, dir }] (a hole assayed with no intercept: thicknessM 0); kind: "true" |
 // "horizontal" | "downhole". -> [{ hole_id, along, elev, x, y, z, thick, grade, gt, downhole, true, horizontal }]: along strike from the
 // westmost / southmost pierce point's projection (metres, left to right), elevation as it is; GT = grade x the chosen thickness. A hole
-// with no direction keeps its downhole thickness (counted in `noDir`).
-export function projectPierces(pierces, frame, kind = "true") {
+// with no direction keeps its downhole thickness (counted in `noDir`). `kind` on the result: the thickness used ("true" where "horizontal"
+// was asked of a level plane).
+export function projectPierces(pierces, frame, asked = "true") {
+  const kind = asked === "horizontal" && !hasHorizontalWidth(frame) ? "true" : asked; // #5036
   const a = frame.strikeAz * RAD, sx = Math.sin(a), sy = Math.cos(a);
   let noDir = 0;
   const out = [];
@@ -65,6 +69,7 @@ export function projectPierces(pierces, frame, kind = "true") {
   const a0 = out.length ? arrMin(out.map((q) => q.along)) : 0;
   for (const q of out) q.along -= a0;
   out.noDir = noDir;
+  out.kind = kind;
   return out;
 }
 
