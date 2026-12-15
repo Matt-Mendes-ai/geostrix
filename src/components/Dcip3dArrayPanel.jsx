@@ -69,7 +69,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
     if (o.useIp && hasIp && !(num(o.ipPct) > 0) && !(num(o.ipFloor) > 0)) p.push(tr("Enter the chargeability uncertainty (% and / or a floor, in {u}).", { u: ipUnitLabel }));
     if (!(num(o.core !== "" ? o.core : sug.core) >= 5)) p.push(tr("The cell size must be at least 5 m."));
     if (!voxKinds(o).length) p.push(tr("Tick Observed and / or Extrapolated under 3D voxels: with neither, the run would add no block model.")); // #1978
-    if (o.ipUnits === "mVV" && !parsed?.mxWindowMs) p.push(tr("The file does not state its chargeability window, so ms cannot be converted to mV/V: keep ms."));
+    if (o.ipUnits === "mVV" && !parsed?.mxWindowMs) p.push(tr("No usable chargeability window in the file: keep ms."));
     return p;
   };
   const estimate = async () => {

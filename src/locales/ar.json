@@ -9121,7 +9121,6 @@
   "{name} is not a 3D array file GeoStrix can read: {reason}.": "{name} ليس ملف مصفوفة ثلاثية الأبعاد يستطيع GeoStrix قراءته: {reason}.",
   "No reading is left to invert.": "لم تبقَ أي قراءة للعكس.",
   "Enter the chargeability uncertainty (% and / or a floor, in {u}).": "أدخل عدم اليقين في الشحنية (% و/أو حد أدنى، بوحدة {u}).",
-  "The file does not state its chargeability window, so ms cannot be converted to mV/V: keep ms.": "لا يذكر الملف نافذة الشحنية، فلا يمكن تحويل ms إلى mV/V: أبقِ ms.",
   "3D DC/IP inversion ({name})": "عكس DC/IP ثلاثي الأبعاد ({name})",
   ", chargeability {f}x": "، الشحنية {f}x",
   "The fit did not reach the target: more iterations, a smaller cell or a larger uncertainty, or bad readings the flags missed.": "لم يبلغ التوافق الهدف: مزيد من التكرارات، أو خلية أصغر، أو عدم يقين أكبر، أو قراءات سيئة فاتتها العلامات.",
@@ -16692,5 +16691,6 @@
   "Repeated names numbered: {v}.": "رُقّمت الأسماء المكررة: {v}.",
   "{n} damaged rows skipped.": "تُخطي {n} من الصفوف التالفة.",
   "C2 and P2 need all three columns, or none": "يحتاج C2 وP2 إلى الأعمدة الثلاثة أو لا شيء",
-  "{n} are resistivity only: no usable chargeability.": "{n} للمقاومة فقط: لا شحنية صالحة."
+  "{n} are resistivity only: no usable chargeability.": "{n} للمقاومة فقط: لا شحنية صالحة.",
+  "No usable chargeability window in the file: keep ms.": "لا توجد نافذة شحنية صالحة في الملف: أبقِ ms."
 }

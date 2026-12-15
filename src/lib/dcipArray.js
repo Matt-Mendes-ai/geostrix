@@ -8,6 +8,7 @@
 // about half of them negative. Without a P column it is computed from the coordinates (half-space, 3D distances).
 // Chargeability: SJ's Mx is in ms (the decay integrated over the window, 200-1800 ms at Kodiak). It is inverted as given by
 // default, so the model compares with the contractor's (which is in the same units), or converted to mV/V (x 1000 / window ms).
+import { t as tr } from "./i18n.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 // #4968 — a blank cell is missing, not Number("") = 0 (which made an electrode at 0, 0, 0)
@@ -48,7 +49,8 @@ export function parseElectrodeArrayText(text) {
   for (const l of lines.slice(0, hi)) { const m = /^\s*([^:#][^:]{0,80}?)\s*:\s*(.+?)\s*$/.exec(l); if (m) meta[m[1]] = m[2]; }
   const wKey = Object.keys(meta).find((k) => /mx start-end time/i.test(k));
   const w = wKey ? /([\d.]+)\s*-\s*([\d.]+)/.exec(meta[wKey]) : null;
-  const mxWindowMs = w ? [Number(w[1]), Number(w[2])] : null;
+  // #4971 — only an ordered window: "1800-200" was clamped to 1 ms, turning 5 ms into 5,000 mV/V
+  const mxWindowMs = w && NUM(w[2]) > NUM(w[1]) ? [NUM(w[1]), NUM(w[2])] : null;
   const crsText = meta.Units || meta["Datum/Projection"] || null;
 
   const readings = [], rho = [], g = [], mx = [], rhoErr = [], mxErr = [], rhoDel = [], mxDel = [];
@@ -135,7 +137,8 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
   const hasMx = (i) => Number.isFinite(parsed.mx?.[i]);
   const ipUsable = (i) => hasMx(i) && !(honourIpDeleted && parsed.mxDeleted?.[i]);
   const withIp = useIp && !!parsed.mx && idx.some(hasMx);
-  const scale = ipUnits === "mVV" && parsed.mxWindowMs ? 1000 / Math.max(1, parsed.mxWindowMs[1] - parsed.mxWindowMs[0]) : 1;
+  if (withIp && ipUnits === "mVV" && !parsed.mxWindowMs) throw new Error(tr("No usable chargeability window in the file: keep ms."));
+  const scale = ipUnits === "mVV" && withIp ? 1000 / (parsed.mxWindowMs[1] - parsed.mxWindowMs[0]) : 1;
   const topo = [];
   const seen = new Set();
   for (const r of readings) for (let k = 0; k < 4; k++) { if (r[3 * k] == null) continue; const kk = `${r[3 * k]},${r[3 * k + 1]}`; if (!seen.has(kk)) { seen.add(kk); topo.push([r[3 * k], r[3 * k + 1], r[3 * k + 2]]); } }

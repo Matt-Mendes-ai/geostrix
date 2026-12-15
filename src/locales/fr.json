@@ -9121,7 +9121,6 @@
   "{name} is not a 3D array file GeoStrix can read: {reason}.": "{name} n'est pas un fichier de dispositif 3D que GeoStrix sait lire : {reason}.",
   "No reading is left to invert.": "Il ne reste aucune mesure à inverser.",
   "Enter the chargeability uncertainty (% and / or a floor, in {u}).": "Saisissez l'incertitude de chargeabilité (% et / ou un plancher, en {u}).",
-  "The file does not state its chargeability window, so ms cannot be converted to mV/V: keep ms.": "Le fichier n'indique pas sa fenêtre de chargeabilité : les ms ne peuvent pas être convertis en mV/V, gardez les ms.",
   "3D DC/IP inversion ({name})": "Inversion 3D DC/PP ({name})",
   ", chargeability {f}x": ", chargeabilité {f}x",
   "The fit did not reach the target: more iterations, a smaller cell or a larger uncertainty, or bad readings the flags missed.": "L'ajustement n'a pas atteint la cible : plus d'itérations, une cellule plus petite ou une incertitude plus grande, ou des mesures erronées que les indicateurs ont manquées.",
@@ -16692,5 +16691,6 @@
   "Repeated names numbered: {v}.": "Noms répétés numérotés : {v}.",
   "{n} damaged rows skipped.": "{n} lignes abîmées ignorées.",
   "C2 and P2 need all three columns, or none": "C2 et P2 demandent les trois colonnes, ou aucune",
-  "{n} are resistivity only: no usable chargeability.": "{n} en résistivité seule : pas de chargeabilité utilisable."
+  "{n} are resistivity only: no usable chargeability.": "{n} en résistivité seule : pas de chargeabilité utilisable.",
+  "No usable chargeability window in the file: keep ms.": "Pas de fenêtre de chargeabilité utilisable dans le fichier : gardez ms."
 }
