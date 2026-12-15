@@ -33,7 +33,8 @@ self.onmessage = (e) => {
   const m = e.data;
   if (m.type === "lang") { setDictionary(m.code, m.dict); return; }
   if (m.type === "terrain") { terrain = m.terrain; return; }
-  if (m.type === "fault") { fault = { key: m.key, mesh: m.mesh }; return; }
+  if (m.type === "fault") { fault = m.key == null ? null : { key: m.key, mesh: m.mesh }; return; }
+  if (m.type === "release") { terrain = null; fault = null; queue.length = 0; return; } // TASKS.csv #5173
   queue.push(m);
   if (!draining) { draining = true; setTimeout(drain, 0); }
 };
