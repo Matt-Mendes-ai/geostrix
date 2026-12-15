@@ -146,7 +146,7 @@ function barTrack(rows, x, sy, max) {
     const h = Math.max(1, y1 - y0);
     const v = Number(r.value);
     const w = Number.isFinite(v) ? Math.max(0, Math.min(1, v / max)) * (TRACK_W - 10) : 0;
-    return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${rqdColor(v)}"><title>${Number.isFinite(v) ? v.toFixed(0) : "?"} (${r.from}-${r.to} m)</title></rect>`;
+    return `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${rqdColor(v)}"><title>${Number.isFinite(v) ? sigText(v, 4) /* #5107 — 2.63 t/m³ read 3 */ : "?"} (${r.from}-${r.to} m)</title></rect>`;
   }).join("");
 }
 
