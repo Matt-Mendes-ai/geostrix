@@ -2284,14 +2284,6 @@ export default function LayoutModule() {
             style={{ display: "flex", alignItems: "center", gap: 4, height: 22, marginBottom: 2, marginLeft: 4, padding: "0 8px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-text)", fontSize: "var(--font-size-sm)", cursor: "pointer" }} /* TASKS.csv #1776 — drawn like the page bar's selects beside it: grey on the dark bar read as disabled */
           >
             <LayoutGrid size={12} />{" "}{tr("Atlas…")}</button>
-          {landed && ( /* TASKS.csv #5212 */
-            <span data-section-landed="" role="status" style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-              {landed.closed ? tr("Closed.") : tr("On {page}", { page: landed.page })}
-              {!landed.closed && <button type="button" className="gs-btn gs-btn--sm" onClick={async () => { const r = await showSection(landed.id); if (!r?.ok) setLanded({ ...landed, closed: true }); }}>{tr("Back to section")}</button>}
-              <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" onClick={() => requestLayoutPrint()}>{tr("Export PDF")}</button>
-              <X size={12} role="button" tabIndex={0} aria-label={tr("Close")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setLanded(null)} onKeyDown={activateOnKey} />
-            </span>
-          )}
           {exportNote && ( /* TASKS.csv #908 */
             <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={exportNote.text}>
               {exportNote.text}
@@ -2299,6 +2291,14 @@ export default function LayoutModule() {
             </span>
           )}
         </div>
+        {landed && ( /* TASKS.csv #5212 */
+            <span data-section-landed="" role="status" style={{ padding: "6px 30px 0", fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            {landed.closed ? tr("Closed.") : tr("On {page}", { page: landed.page })}
+              {!landed.closed && <button type="button" className="gs-btn gs-btn--sm" onClick={async () => { const r = await showSection(landed.id); if (!r?.ok) setLanded({ ...landed, closed: true }); }}>{tr("Back to section")}</button>}
+              <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" onClick={() => requestLayoutPrint()}>{tr("Export PDF")}</button>
+              <X size={12} role="button" tabIndex={0} aria-label={tr("Close")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setLanded(null)} onKeyDown={activateOnKey} />
+            </span>
+          )}
         {atlasModalOpen && (
           <GenerateAtlasModal
             onClose={() => setAtlasModalOpen(false)}
