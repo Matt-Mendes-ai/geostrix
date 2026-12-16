@@ -4,6 +4,7 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const svgText = (size = "sm") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
 const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
@@ -20,7 +21,7 @@ function PolygonSteps() {
   ];
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 420 118" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 420 118" width="100%" aria-hidden="true">
         {frames.map((f, i) => {
           const ox = 6 + i * 104;
           const d = f.pts.map(([x, y], k) => `${k ? "L" : "M"}${ox + x} ${y + 16}`).join(" ");
@@ -38,7 +39,7 @@ function PolygonSteps() {
             </g>
           );
         })}
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -47,7 +48,7 @@ function PolygonSteps() {
 function StrikeDipSymbol() {
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 420 190" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 420 190" width="100%" aria-hidden="true">
         <text x={104} y={14} textAnchor="middle" style={svgText()}>{tr("The symbol")}</text>
         <rect x={6} y={22} width={196} height={150} style={box} />
         <line x1={64} y1={130} x2={64} y2={96} style={{ stroke: "var(--fig-context)" }} strokeDasharray="3 3" /><path d="M64 92 l-3.5 7 h7 z" style={{ fill: "var(--fig-context)" }} />
@@ -68,7 +69,7 @@ function StrikeDipSymbol() {
         <path d="M349 79 A40 40 0 0 1 337 132" fill="none" style={{ stroke: "var(--color-info)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" /><path d="M337 138 l-6 -8 l12 -1 z" style={{ fill: "var(--color-info)" }} />
         <text x={352} y={120} style={svgText()}>+90°</text>
         <text x={226} y={44} style={muted()}>{tr("Strike direction")}</text>
-      </svg>
+      </FitSvg>
     </div>
   );
 }

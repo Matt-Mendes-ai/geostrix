@@ -16,6 +16,7 @@ import { GETTING_STARTED_DIAGRAMS as GS } from "./gettingStarted.jsx"; // TASKS.
 import { MODELLING_DIAGRAMS as M } from "./modelling.jsx"; // TASKS.csv #4384-#4599 — the 3D Modelling tools' own figures
 import { MAPS_DIAGRAMS as MP } from "./maps.jsx"; // TASKS.csv #4371 — the Maps tools' own figures
 import { LAYOUT_DIAGRAMS as LY } from "./layout.jsx"; // TASKS.csv #4379, #4499 — the Layout tools' own figures
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const card = { border: "1px solid var(--fig-context)", borderRadius: 6, background: "var(--fig-surface)", padding: "6px 8px", fontSize: "var(--fig-label-size)", color: "var(--fig-ink)", lineHeight: 1.3 };
 const num = { fontWeight: 700, color: "var(--fig-active-line)", marginInlineEnd: 4 };
@@ -39,7 +40,7 @@ function FilesWhere() {
   const H = 30 * rows.length + 8;
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox={`0 0 300 ${H}`} width="100%" aria-hidden="true">
+      <FitSvg viewBox={`0 0 300 ${H}`} width="100%" aria-hidden="true">
         {rows.map(([file, where], i) => { const y = 8 + i * 30; return (
           <g key={file}>
             <rect x={2} y={y} width={104} height={22} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
@@ -49,7 +50,7 @@ function FilesWhere() {
             <rect x={170} y={y} width={128} height={22} rx={4} style={{ fill: i === 3 ? "var(--color-tier-advanced-bg)" : "var(--color-tier-basic-bg)", stroke: "var(--fig-context)" }} />
             <text x={234} y={y + 15} textAnchor="middle" style={svgText("xs")}>{where}</text>
           </g>); })}
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -60,7 +61,7 @@ function SectionFenceLog() {
   const dots = (dx) => holes.map(([x, y], i) => <circle key={i} cx={x + dx} cy={y} r={3} style={{ fill: "var(--fig-ink)" }} />);
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 330 150" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 330 150" width="100%" aria-hidden="true">
         <rect x={4} y={14} width={104} height={100} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
         {dots(0)}
         <line x1={14} y1={48} x2={104} y2={60} style={{ stroke: "var(--fig-include)" }} strokeWidth={SW.focus} vectorEffect="non-scaling-stroke" />
@@ -75,7 +76,7 @@ function SectionFenceLog() {
         <text x={165} y={145} textAnchor="middle" style={muted()}>{tr("several lines")}</text>
         <text x={274} y={130} textAnchor="middle" style={svgText()}>{tr("Strip log")}</text>
         <text x={274} y={145} textAnchor="middle" style={muted()}>{tr("one hole")}</text>
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -107,14 +108,14 @@ function LayoutSheet() {
   );
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 300 200" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 300 200" width="100%" aria-hidden="true">
         <rect x={2} y={2} width={296} height={196} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
         {box(12, 12, 190, 140, tr("A view"), true)}
         {box(210, 12, 78, 80, tr("Legend"))}
         {box(210, 98, 78, 24, tr("North arrow"))}
         {box(210, 128, 78, 24, tr("Scale bar"))}
         {box(12, 160, 276, 30, tr("Title block"))}
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -131,7 +132,7 @@ function BuildModel() {
   );
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 300 150" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 300 150" width="100%" aria-hidden="true">
         {hole(22, 0)}{hole(52, 10)}
         {arrow(72, 104, 64)}
         <rect x={106} y={42} width={88} height={44} rx={6} style={{ fill: "var(--fig-active-fill)", stroke: "var(--fig-active-line)" }} />
@@ -143,7 +144,7 @@ function BuildModel() {
         <text x={43} y={134} textAnchor="middle" style={svgText()}>{tr("Your logs")}</text>
         <text x={150} y={134} textAnchor="middle" style={svgText()}>{tr("One question")}</text>
         <text x={261} y={134} textAnchor="middle" style={svgText()}>{tr("A model")}</text>
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -160,7 +161,7 @@ function SurfaceShellBlock() {
   }
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 300 150" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 300 150" width="100%" aria-hidden="true">
         <g>{holes(14)}
           {dot(16, 48)}{dot(45, 56)}{dot(74, 66)}
           <path d="M6 44 C 30 50, 50 56, 86 70" style={{ fill: "none", stroke: "var(--fig-include)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
@@ -176,7 +177,7 @@ function SurfaceShellBlock() {
         <text x={148} y={139} textAnchor="middle" style={muted()}>{tr("around grades")}</text>
         <text x={250} y={124} textAnchor="middle" style={svgText()}>{tr("Block model")}</text>
         <text x={250} y={139} textAnchor="middle" style={muted()}>{tr("per block")}</text>
-      </svg>
+      </FitSvg>
     </div>
   );
 }

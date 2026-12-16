@@ -5,6 +5,7 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const svgText = (size = "sm") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
 const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
@@ -27,7 +28,7 @@ function Arrow({ x1, y1, x2, y2, color = "var(--fig-context)" }) {
 function MouseKeys() {
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 380 170" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 380 170" width="100%" aria-hidden="true">
         <rect x={68} y={24} width={54} height={84} rx={27} style={box} />
         <line x1={68} y1={62} x2={122} y2={62} style={{ stroke: "var(--fig-context)" }} />
         <line x1={95} y1={24} x2={95} y2={62} style={{ stroke: "var(--fig-context)" }} />
@@ -56,7 +57,7 @@ function MouseKeys() {
         <text x={290} y={150} textAnchor="middle" style={muted()}>{tr("T top, B bottom")}</text>
         <text x={290} y={163} textAnchor="middle" style={muted()}>{tr("N, S, E, W: from that side")}</text>
         <text x={95} y={150} textAnchor="middle" style={muted()}>{tr("Home: fit")}</text>
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -66,7 +67,7 @@ function DataCheck() {
   const rows = [[tr("Errors"), "var(--color-danger-solid)", 170], [tr("Warnings"), "var(--fig-include)", 120], [tr("Notes"), "var(--color-info)", 70]];
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 330 112" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 330 112" width="100%" aria-hidden="true">
         {rows.map(([label, color, w], i) => { const y = 8 + i * 30; return (
           <g key={label}>
             <rect x={4} y={y} width={322} height={24} rx={4} style={box} />
@@ -76,7 +77,7 @@ function DataCheck() {
           </g>); })}
         <Arrow x1={318} y1={14} x2={318} y2={100} />
         <text x={308} y={106} textAnchor="end" style={muted()}>{tr("Worst first")}</text>
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -86,7 +87,7 @@ function ExportShort() {
   const rows = [["Leapfrog, Micromine", "OMF"], ["QGIS", "GeoPackage"], ["Google Earth", "KMZ"], [tr("Print"), "PDF"]];
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 330 124" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 330 124" width="100%" aria-hidden="true">
         {rows.map(([prog, file], i) => { const y = 6 + i * 30; return (
           <g key={prog}>
             <rect x={4} y={y} width={146} height={22} rx={4} style={box} />
@@ -95,7 +96,7 @@ function ExportShort() {
             <rect x={184} y={y} width={142} height={22} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
             <text x={255} y={y + 15} textAnchor="middle" style={svgText("xs")}>{file}</text>
           </g>); })}
-      </svg>
+      </FitSvg>
     </div>
   );
 }

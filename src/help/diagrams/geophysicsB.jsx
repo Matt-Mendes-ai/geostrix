@@ -6,13 +6,14 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { sizeVar, WEIGHT, weightOf, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const svgText = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
 const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
 const ink = (w = 1.4, c = "text") => ({ stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke", fill: "none" });
 const fill = (c, o = 1) => ({ fill: roleColour(c), fillOpacity: o });
 const ltr = { direction: "ltr" };
-const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
+const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><FitSvg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</FitSvg></div>;
 const cell = { padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", verticalAlign: "top" };
 const head = { ...cell, fontWeight: 700, color: "var(--fig-context)", textAlign: "start" };
 const Table = ({ cols, rows, note }) => (

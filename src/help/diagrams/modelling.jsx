@@ -5,13 +5,14 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { WEIGHT, SW, weightOf, sizeVar, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — colours, weights and label sizes from the figure tokens
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 export const UNIT = ["#d9b44a", "#7aa95c", "#c0504d", "#8fa7c9", "#b48ac4"]; // the unit colours of index.jsx's BuildModel / SurfaceShellBlock
 export const ltr = { direction: "ltr" };
 export const txt = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)", fontVariantNumeric: "tabular-nums" });
 export const mut = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)", fontVariantNumeric: "tabular-nums" });
 export const ink = (w = 1.4, c = "text") => ({ fill: "none", stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke" });
-export const Box = ({ h = 160, w = 300, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
+export const Box = ({ h = 160, w = 300, children }) => <div dir="ltr" style={ltr}><FitSvg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</FitSvg></div>;
 // h: a halo in the page colour, for a label that sits over the drawing
 export const T = ({ x, y, children, a = "middle", s = "xs", m = false, w, h = false }) => <text x={x} y={y} textAnchor={a} style={{ ...(m ? mut(s) : txt(s)), ...(h ? { stroke: "var(--fig-surface)", strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", paintOrder: "stroke" } : null) }} fontWeight={w}>{children}</text>;
 export const hole = (x, y0, y1, k = x, c = "text-muted") => <line key={`h${k}`} x1={x} y1={y0} x2={x} y2={y1} style={{ stroke: roleColour(c) }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />;
@@ -32,9 +33,9 @@ export const log = (x, y, items, w = 14, labels = true, side = "right") => {
 function WhichModel() {
   const holes = (x0) => [0, 26, 52].map((dx) => hole(x0 + dx, 10, 82, `${x0}${dx}`));
   const cols = [
-    [50, tr("Surface"), [tr("Implicit surface"), tr("Strat. stack"), tr("Explicit surface"), tr("Model from map"), tr("Faults")]],
-    [150, tr("Closed volume"), [tr("Vein / dyke"), tr("Alteration"), tr("Grade shell")]],
-    [250, tr("Block model"), [tr("Estimation"), tr("Grade-tonnage"), tr("Block calculator")]],
+    [60, tr("Surface"), [tr("Implicit surface"), tr("Strat. stack"), tr("Explicit surface"), tr("Model from map"), tr("Faults")]],
+    [180, tr("Closed volume"), [tr("Vein / dyke"), tr("Alteration"), tr("Grade shell")]],
+    [300, tr("Block model"), [tr("Estimation"), tr("Grade-tonnage"), tr("Block calculator")]],
   ];
   const cells = [];
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
@@ -42,13 +43,13 @@ function WhichModel() {
     cells.push(<rect key={`${r}${c}`} x={218 + c * 16} y={14 + r * 16} width={16} height={16} style={{ fill: hot ? UNIT[2] : r < 1 ? UNIT[0] : UNIT[1], stroke: "var(--fig-context)" }} opacity={hot ? 0.9 : 0.55} />);
   }
   return (
-    <Box h={196}>
-      <g>{holes(24)}{dot(24, 34)}{dot(50, 42)}{dot(76, 52)}<path d="M10 30 C 34 36, 54 42, 90 56" style={ink(2, "accent")} /></g>
-      <g>{holes(124)}
+    <Box w={360} h={196}>
+      <g transform="translate(10 0)">{holes(24)}{dot(24, 34)}{dot(50, 42)}{dot(76, 52)}<path d="M10 30 C 34 36, 54 42, 90 56" style={ink(2, "accent")} /></g>
+      <g transform="translate(30 0)">{holes(124)}
         {[[124, 36, 18], [150, 30, 26], [176, 40, 14]].map(([x, y, h]) => <rect key={x} x={x - 3} y={y} width={6} height={h} style={{ fill: UNIT[2] }} />)}
         <ellipse cx={150} cy={44} rx={36} ry={20} style={{ ...ink(1.8, "danger-solid"), strokeDasharray: "4 3" }} />
       </g>
-      <g>{cells}</g>
+      <g transform="translate(50 0)">{cells}</g>
       {cols.map(([x, head, tools]) => (
         <g key={x}>
           <T x={x} y={104} s="sm" w={600}>{head}</T>
@@ -252,11 +253,13 @@ function StereoCluster() {
   </g>);
   const arrow = (x) => <path d={`M${x} 46 L${x + 16} 46 M${x + 11} 42 L${x + 16} 46 L${x + 11} 50`} style={ink(1.4, "text-muted")} />;
   return (
-    <Box h={124} w={330}>
+    <Box h={124} w={350}>
+      <g transform="translate(10 0)">
       {net(36, pts1)}{arrow(72)}{sec(100, [[0, 37, 29], [16, 46, 29], [32, 55, 29], [48, 64, 29]], true)}
       {net(198, pts2)}{arrow(234)}{sec(262, [[0, 40, -40], [16, 60, 70], [32, 36, 10], [48, 58, -15]], false)}
       <T x={36} y={98}>{tr("One cluster")}</T><T x={124} y={98}>{tr("One surface")}</T>
       <T x={198} y={98}>{tr("Scatter")}</T><T x={286} y={98}>{tr("No surface")}</T>
+      </g>
     </Box>
   );
 }

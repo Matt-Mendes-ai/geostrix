@@ -85,7 +85,7 @@ test("a diagram label longer than its place is not cut, in the app's Help and in
 });
 test("the section figures: geometry in a dir=ltr frame, the key follows the reading direction, aria-hidden (the page's alt describes it)", () => {
   const parts = read("../src/help/diagrams/figureParts.jsx"), sec = read("../src/help/diagrams/sections.jsx");
-  assert.match(parts, /<div dir="ltr" style=\{\{ direction: "ltr" \}\}>\s*<svg viewBox=\{viewBox\} width="100%" aria-hidden="true"/);
+  assert.match(parts, /<div dir="ltr" style=\{\{ direction: "ltr" \}\}>\s*<FitSvg viewBox=\{viewBox\} width="100%" aria-hidden="true"/);
   assert.match(parts, /<FigKey items=\{keyItems\} \/>/);
   assert.ok(!/<FigKey|dir="ltr"/.test(sec.replace(/\/\/[^\n]*/g, "")), "sections.jsx draws only through the shared frame");
   for (const id of ["sectionLine", "fenceLines", "slabPlan", "sectionWindow"]) assert.match(sec, new RegExp(`${id}: ${id[0].toUpperCase() + id.slice(1)}`));
