@@ -11,7 +11,11 @@
 //   save      N12: a file, a clock and an undo arrow (TASKS.csv #3979)
 //   control   N13: a QC control chart, one standard outside its limits (TASKS.csv #3979)
 import React from "react";
-import { Block, V, paint, holesOnFace, collarsOnTop } from "../../components/DropDiagram.jsx";
+import { Block, holesOnFace, collarsOnTop } from "../../components/DropDiagram.jsx"; // the oblique block is the app's own drop-zone drawing and keeps its colours
+import { WEIGHT, weightOf, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — the pictures' own lines take the figure roles and weights
+
+const V = (c) => roleColour(c);
+const paint = (fill, fo = 1, stroke = null, sw = 1) => ({ style: { fill: fill ? V(fill) : "none", fillOpacity: fo, stroke: stroke ? V(stroke) : "none", strokeWidth: WEIGHT[weightOf(sw)], vectorEffect: "non-scaling-stroke" } });
 
 const L = (x, t) => [x, 46 + ((x - 18) * 24) / 90 + 42 * t]; // a point on the block's front-left face: x across (18..108), t down (0..1)
 const Rf = (x, t) => [x, 70 - ((x - 108) * 24) / 98 + 42 * t]; // on the front-right face (x 108..206)
@@ -27,19 +31,19 @@ const Svg = ({ children }) => <svg viewBox="0 0 224 122" width="100%" aria-hidde
 const Tile = ({ id, x, y, w, h }) => (<>
   <defs><radialGradient id={`${id}m`} cx="0.35" cy="0.3" r="0.9"><stop offset="0" style={{ stopColor: V("bg"), stopOpacity: 1 }} /><stop offset="1" style={{ stopColor: V("text-muted"), stopOpacity: 0.26 }} /></radialGradient></defs>
   <ellipse cx={x + w / 2} cy={y + h + 5} rx={w * 0.55} ry="4" {...paint("text-muted", 0.14)} />
-  <rect x={x} y={y} width={w} height={h} rx="8" style={{ fill: `url(#${id}m)`, stroke: V("text-muted"), strokeWidth: 1 }} />
+  <rect x={x} y={y} width={w} height={h} rx="8" style={{ fill: `url(#${id}m)`, stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />
 </>);
-const arrowRight = (x, y) => <><line x1={x} y1={y} x2={x + 12} y2={y} style={{ stroke: V("text-muted"), strokeWidth: 1.6 }} /><path d={`M${x + 12} ${y - 4} L${x + 17} ${y} L${x + 12} ${y + 4} Z`} {...paint("text-muted", 1)} /></>;
+const arrowRight = (x, y) => <><line x1={x} y1={y} x2={x + 12} y2={y} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} /><path d={`M${x + 12} ${y - 4} L${x + 17} ${y} L${x + 12} ${y + 4} Z`} {...paint("text-muted", 1)} /></>;
 
 function Support({ id }) {
   return (<Svg>
-    <defs><pattern id={`${id}hatch`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" {...paint("accent", 0.22)} /><line x1="0" y1="0" x2="0" y2="5" style={{ stroke: V("accent-dark"), strokeWidth: 1.4 }} /></pattern></defs>
+    <defs><pattern id={`${id}hatch`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" {...paint("accent", 0.22)} /><line x1="0" y1="0" x2="0" y2="5" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} /></pattern></defs>
     <Block id={id} after={<>
       <path d={lens(L, 34, 104, 0.52, 0.2)} {...paint("tier-basic", 0.78, "tier-basic", 1.2)} />
       <path d={lens(Rf, 108, 170, 0.5, 0.17)} {...paint("tier-basic", 0.14, "text-muted", 1.1)} strokeDasharray="3 2.5" />
       {holesOnFace([[40, 52, 0.9], [66, 58, 0.7], [90, 64, 0.85]])}
-      <path d={lens(Rf, 176, 202, 0.42, 0.14, 10)} style={{ fill: `url(#${id}hatch)`, stroke: V("accent-dark"), strokeWidth: 1 }} />
-      <line x1="189" y1="46" x2="190" y2="74" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
+      <path d={lens(Rf, 176, 202, 0.42, 0.14, 10)} style={{ fill: `url(#${id}hatch)`, stroke: V("accent-dark"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />
+      <line x1="189" y1="46" x2="190" y2="74" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
       <ellipse cx="189" cy="45" rx="3" ry="1.6" {...paint("tier-basic", 1)} />
     </>} />
   </Svg>);
@@ -56,7 +60,7 @@ function Depth({ id }) {
         <ellipse cx="90" cy={L(90, 0.22)[1]} rx="12" ry="6" {...paint("info", 0.62)} />
         <ellipse cx="40" cy={L(40, 0.82)[1]} rx="22" ry="8" {...paint("danger-solid", 0.5)} />
         <path d={poly([...doi, L(108, 1), L(18, 1)])} {...paint("bg", 0.72)} />
-        <path d={"M" + doi.map((p) => p.join(" ")).join(" L")} style={{ fill: "none", stroke: V("text"), strokeWidth: 1.4, strokeDasharray: "4 3" }} />
+        <path d={"M" + doi.map((p) => p.join(" ")).join(" L")} style={{ fill: "none", stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeDasharray: "4 3" }} />
       </g>
       <g clipPath={`url(#${id}rf)`} opacity="0.55">
         <path d={RIGHT_FACE} {...paint("tier-basic", 0.18)} />
@@ -74,10 +78,10 @@ function Lands({ id }) {
     <Block id={id} after={<>
       <path d={outline(0, 0)} {...paint("tier-basic", 0.3, "tier-basic", 1.6)} />
       {collarsOnTop}
-      <circle cx="200" cy="30" r="7" {...paint("tier-basic", 1)} /><path d="M196.5 30 l2.5 2.6 l4.6 -5" style={{ fill: "none", stroke: V("bg"), strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }} />
-      <path d={outline(-114, -26)} style={{ fill: V("danger-solid"), fillOpacity: 0.08, stroke: V("danger-solid"), strokeWidth: 1.4, strokeDasharray: "4 3" }} />
-      <path d="M78 14 Q100 6 122 22" style={{ fill: "none", stroke: V("danger-solid"), strokeWidth: 1.2, strokeDasharray: "3 3" }} /><path d="M117 20 l5 2.4 l-1.2 -5.2" style={{ fill: "none", stroke: V("danger-solid"), strokeWidth: 1.2 }} />
-      <circle cx="12" cy="10" r="7" {...paint("danger-solid", 1)} /><path d="M9 7 l6 6 M15 7 l-6 6" style={{ stroke: V("bg"), strokeWidth: 1.8, strokeLinecap: "round" }} />
+      <circle cx="200" cy="30" r="7" {...paint("tier-basic", 1)} /><path d="M196.5 30 l2.5 2.6 l4.6 -5" style={{ fill: "none", stroke: V("bg"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeLinecap: "round", strokeLinejoin: "round" }} />
+      <path d={outline(-114, -26)} style={{ fill: V("danger-solid"), fillOpacity: 0.08, stroke: V("danger-solid"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeDasharray: "4 3" }} />
+      <path d="M78 14 Q100 6 122 22" style={{ fill: "none", stroke: V("danger-solid"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeDasharray: "3 3" }} /><path d="M117 20 l5 2.4 l-1.2 -5.2" style={{ fill: "none", stroke: V("danger-solid"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />
+      <circle cx="12" cy="10" r="7" {...paint("danger-solid", 1)} /><path d="M9 7 l6 6 M15 7 l-6 6" style={{ stroke: V("bg"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
     </>} />
   </Svg>);
 }
@@ -85,13 +89,13 @@ function Lands({ id }) {
 function Norths({ id }) {
   const o = [112, 104], end = (deg, len) => { const a = (deg * Math.PI) / 180; return [o[0] + len * Math.sin(a), o[1] - len * Math.cos(a)]; };
   const ray = (deg, len, c) => { const [x, y] = end(deg, len), a = (deg * Math.PI) / 180, h = (b) => [x - 8 * Math.sin(a + b), y + 8 * Math.cos(a + b)];
-    return <><line x1={o[0]} y1={o[1]} x2={x} y2={y} style={{ stroke: V(c), strokeWidth: 2.6, strokeLinecap: "round" }} /><path d={`M${x} ${y} L${h(0.42).join(" ")} L${h(-0.42).join(" ")} Z`} {...paint(c, 1)} /></>; };
-  const arc = (d0, d1, r, c) => { const [x0, y0] = end(d0, r), [x1, y1] = end(d1, r); return <path d={`M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`} style={{ fill: "none", stroke: V(c), strokeWidth: 1.4 }} />; };
+    return <><line x1={o[0]} y1={o[1]} x2={x} y2={y} style={{ stroke: V(c), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} /><path d={`M${x} ${y} L${h(0.42).join(" ")} L${h(-0.42).join(" ")} Z`} {...paint(c, 1)} /></>; };
+  const arc = (d0, d1, r, c) => { const [x0, y0] = end(d0, r), [x1, y1] = end(d1, r); return <path d={`M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`} style={{ fill: "none", stroke: V(c), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} />; };
   return (<Svg>
     <Tile id={id} x={52} y={4} w={120} h={108} />
-    <path d="M58 70 Q84 52 108 64 T166 54 L166 104 Q140 96 112 102 T58 100 Z" {...paint("tier-basic", 0.16)} /><path d="M58 36 Q90 22 120 32 T166 26" style={{ fill: "none", stroke: V("text-muted"), strokeWidth: 0.7, strokeOpacity: 0.5 }} />
-    {[72, 92, 112, 132, 152].map((x) => <line key={x} x1={x} y1="6" x2={x} y2="110" style={{ stroke: V("text-muted"), strokeWidth: 0.7, strokeOpacity: 0.45 }} />)}
-    {[24, 44, 64, 84].map((y) => <line key={y} x1="54" y1={y} x2="170" y2={y} style={{ stroke: V("text-muted"), strokeWidth: 0.7, strokeOpacity: 0.35 }} />)}
+    <path d="M58 70 Q84 52 108 64 T166 54 L166 104 Q140 96 112 102 T58 100 Z" {...paint("tier-basic", 0.16)} /><path d="M58 36 Q90 22 120 32 T166 26" style={{ fill: "none", stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeOpacity: 0.5 }} />
+    {[72, 92, 112, 132, 152].map((x) => <line key={x} x1={x} y1="6" x2={x} y2="110" style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeOpacity: 0.45 }} />)}
+    {[24, 44, 64, 84].map((y) => <line key={y} x1="54" y1={y} x2="170" y2={y} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeOpacity: 0.35 }} />)}
     {arc(0, 10, 46, "info")}{arc(10, 27, 62, "danger-solid")}
     {ray(0, 92, "text")}{ray(10, 90, "info")}{ray(27, 86, "danger-solid")}
     <circle cx={o[0]} cy={o[1]} r="3" {...paint("text", 1)} />
@@ -106,13 +110,13 @@ function Cutoff({ id }) {
   return (<Svg>
     <Tile id={`${id}a`} x={10} y={8} w={98} h={100} />
     {HIST.map((h, i) => <rect key={i} x={x0 + i * bw} y={base - h * 1.7} width={bw - 1.4} height={h * 1.7} rx="1" {...paint(i >= cut ? "accent" : "text-muted", i >= cut ? 0.9 : 0.32)} />)}
-    <line x1="16" y1={base} x2="104" y2={base} style={{ stroke: V("text-muted"), strokeWidth: 1 }} />
-    <line x1={cx} y1="16" x2={cx} y2={base + 4} style={{ stroke: V("text"), strokeWidth: 1.6, strokeDasharray: "4 3" }} />
+    <line x1="16" y1={base} x2="104" y2={base} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />
+    <line x1={cx} y1="16" x2={cx} y2={base + 4} style={{ stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeDasharray: "4 3" }} />
     <path d={`M${cx - 4} 12 h8 l-4 6 Z`} {...paint("text", 1)} />
     {arrowRight(112, 58)}
     <Tile id={`${id}b`} x={134} y={18} w={82} h={72} />
     {CELLS.map((row, r) => row.map((v, c) => <rect key={`${r}-${c}`} x={140 + c * 14.4} y={24 + r * 15} width="13" height="13.6" rx="2" {...paint(v >= 0.5 ? "accent" : "text-muted", v >= 0.5 ? 0.88 : 0.12)} />))}
-    <path d="M154.4 39 H197.6 V69 H183.2 V84 H168.8 V69 H154.4 Z" style={{ fill: "none", stroke: V("accent-dark"), strokeWidth: 1.6 }} />
+    <path d="M154.4 39 H197.6 V69 H183.2 V84 H168.8 V69 H154.4 Z" style={{ fill: "none", stroke: V("accent-dark"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} />
   </Svg>);
 }
 
@@ -122,19 +126,19 @@ const SAMPLES = [[12, 22, 0.12], [22, 30, 0.55], [30, 50, 0.9], [50, 57, 0.18], 
 const COMPS = [[12, 32, 0.45], [32, 52, 0.85], [52, 72, 0.62], [72, 92, 0.2], [92, 106, 0.45]];
 function Composite({ id }) {
   const col = (x, segs, faint = false) => segs.map(([a, b, g], k) => g == null
-    ? <rect key={k} x={x - 7} y={a} width="14" height={b - a} style={{ fill: `url(#${id}gap)`, stroke: V("text-muted"), strokeWidth: 0.8 }} />
+    ? <rect key={k} x={x - 7} y={a} width="14" height={b - a} style={{ fill: `url(#${id}gap)`, stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />
     : <rect key={k} x={x - 7} y={a} width="14" height={b - a - 0.6} rx="1.5" {...paint("accent", faint ? 0.15 + g * 0.35 : 0.12 + g * 0.85)} />);
   return (<Svg>
-    <defs><pattern id={`${id}gap`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" {...paint("bg", 1)} /><line x1="0" y1="0" x2="0" y2="4" style={{ stroke: V("text-muted"), strokeWidth: 1.2 }} /></pattern></defs>
+    <defs><pattern id={`${id}gap`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" {...paint("bg", 1)} /><line x1="0" y1="0" x2="0" y2="4" style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} /></pattern></defs>
     <Tile id={id} x={8} y={4} w={208} h={108} />
     {col(44, SAMPLES)}
     {arrowRight(64, 58)}
     {col(112, COMPS)}
-    <rect x="104" y="92" width="16" height="14" rx="2" style={{ fill: "none", stroke: V("text"), strokeWidth: 1.2, strokeDasharray: "3 2" }} />
+    <rect x="104" y="92" width="16" height="14" rx="2" style={{ fill: "none", stroke: V("text"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeDasharray: "3 2" }} />
     {arrowRight(132, 58)}
     {col(178, SAMPLES, true)}
-    <path d="M192 22 h6 v50 h-6" style={{ fill: "none", stroke: V("tier-basic"), strokeWidth: 2.2, strokeLinejoin: "round" }} />
-    <rect x="171" y="50" width="14" height="7" style={{ fill: "none", stroke: V("tier-basic"), strokeWidth: 1.2, strokeDasharray: "2 1.5" }} />
+    <path d="M192 22 h6 v50 h-6" style={{ fill: "none", stroke: V("tier-basic"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinejoin: "round" }} />
+    <rect x="171" y="50" width="14" height="7" style={{ fill: "none", stroke: V("tier-basic"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeDasharray: "2 1.5" }} />
     {col(178, SAMPLES.filter(([, , g]) => g != null && g >= 0.5))}
   </Svg>);
 }
@@ -142,20 +146,20 @@ function Composite({ id }) {
 // N12 — Save, autosave, undo: three icons on one tile (a file, a clock, an undo arrow), each coloured as its legend swatch (TASKS.csv #3979)
 function SaveIcons({ id }) {
   const ico = (cx, kind) => {
-    const cy = 58, ink = { fill: "none", strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" };
+    const cy = 58, ink = { fill: "none", strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round", strokeLinejoin: "round" };
     if (kind === "file") return (<g>
       <path d={`M${cx - 18} ${cy - 26} H${cx + 6} L${cx + 18} ${cy - 14} V${cy + 26} H${cx - 18} Z`} {...paint("bg", 1, "text", 2.4)} />
-      <path d={`M${cx + 6} ${cy - 26} V${cy - 14} H${cx + 18}`} style={{ ...ink, stroke: V("text"), strokeWidth: 2 }} />
-      <line x1={cx - 10} y1={cy + 2} x2={cx + 10} y2={cy + 2} style={{ stroke: V("text-muted"), strokeWidth: 2.4, strokeLinecap: "round" }} />
-      <line x1={cx - 10} y1={cy + 10} x2={cx + 10} y2={cy + 10} style={{ stroke: V("text-muted"), strokeWidth: 2.4, strokeLinecap: "round" }} />
-      <line x1={cx - 10} y1={cy + 18} x2={cx + 2} y2={cy + 18} style={{ stroke: V("text-muted"), strokeWidth: 2.4, strokeLinecap: "round" }} />
+      <path d={`M${cx + 6} ${cy - 26} V${cy - 14} H${cx + 18}`} style={{ ...ink, stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} />
+      <line x1={cx - 10} y1={cy + 2} x2={cx + 10} y2={cy + 2} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
+      <line x1={cx - 10} y1={cy + 10} x2={cx + 10} y2={cy + 10} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
+      <line x1={cx - 10} y1={cy + 18} x2={cx + 2} y2={cy + 18} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
     </g>);
     if (kind === "clock") return (<g>
       <circle cx={cx} cy={cy} r="26" {...paint("bg", 1, "info", 3)} />
       <path d={`M${cx} ${cy - 15} V${cy} L${cx + 11} ${cy + 7}`} style={{ ...ink, stroke: V("info") }} />
     </g>);
     return (<g>
-      <path d={`M${cx - 20} ${cy - 4} H${cx + 6} A15 15 0 0 1 ${cx + 6} ${cy + 26} H${cx - 6}`} style={{ ...ink, stroke: V("accent"), strokeWidth: 4 }} />
+      <path d={`M${cx - 20} ${cy - 4} H${cx + 6} A15 15 0 0 1 ${cx + 6} ${cy + 26} H${cx - 6}`} style={{ ...ink, stroke: V("accent"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke" }} />
       <path d={`M${cx - 12} ${cy - 16} L${cx - 24} ${cy - 4} L${cx - 12} ${cy + 8} Z`} {...paint("accent", 1)} />
     </g>);
   };
@@ -174,10 +178,10 @@ function Control({ id }) {
   const pts = RUN.map((y, i) => [x0 + i * step, y]);
   return (<Svg>
     <Tile id={id} x={8} y={4} w={208} h={108} />
-    <line x1="16" y1="58" x2="208" y2="58" style={{ stroke: V("text"), strokeWidth: 1.4 }} />
-    {[38, 78].map((y) => <line key={y} x1="16" y1={y} x2="208" y2={y} style={{ stroke: V("text"), strokeWidth: 1.2, strokeDasharray: "4 3" }} />)}
-    {[26, 90].map((y) => <line key={y} x1="16" y1={y} x2="208" y2={y} style={{ stroke: V("text-muted"), strokeWidth: 1.2, strokeDasharray: "2 3" }} />)}
-    <path d={"M" + pts.map((p) => p.join(" ")).join(" L")} style={{ fill: "none", stroke: V("tier-basic"), strokeWidth: 1.4 }} />
+    <line x1="16" y1="58" x2="208" y2="58" style={{ stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} />
+    {[38, 78].map((y) => <line key={y} x1="16" y1={y} x2="208" y2={y} style={{ stroke: V("text"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeDasharray: "4 3" }} />)}
+    {[26, 90].map((y) => <line key={y} x1="16" y1={y} x2="208" y2={y} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeDasharray: "2 3" }} />)}
+    <path d={"M" + pts.map((p) => p.join(" ")).join(" L")} style={{ fill: "none", stroke: V("tier-basic"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} />
     {pts.map(([x, y], i) => y < 22
       ? <circle key={i} cx={x} cy={y} r="5" {...paint("danger-solid", 1, "bg", 1)} />
       : <circle key={i} cx={x} cy={y} r="3.4" {...paint("tier-basic", 1)} />)}
@@ -192,8 +196,8 @@ function Control({ id }) {
 //   program   P4: pads round a target, their candidate holes, the suggested ones, and the ranked table with its line
 //   range     P5: a block model, only the cells in a range, and the shell round them
 const GROUND = (y) => `M10 ${y} L214 ${y}`;
-const dash = (c, w = 1.4, d = "4 3") => ({ fill: "none", stroke: V(c), strokeWidth: w, strokeDasharray: d, strokeLinecap: "round" });
-const solid = (c, w = 1.4) => ({ fill: "none", stroke: V(c), strokeWidth: w, strokeLinecap: "round", strokeLinejoin: "round" });
+const dash = (c, w = 1.4, d = "4 3") => ({ fill: "none", stroke: V(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke", strokeDasharray: d, strokeLinecap: "round" });
+const solid = (c, w = 1.4) => ({ fill: "none", stroke: V(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke", strokeLinecap: "round", strokeLinejoin: "round" });
 
 function Evidence({ id }) {
   const SC = [[0.1, 0.2, 0.4, 0.3, 0.1], [0.1, 0.4, 0.7, 0.8, 0.3], [0.2, 0.5, 0.8, 0.95, 0.4], [0.3, 0.4, 0.5, 0.5, 0.2], [0.4, 0.3, 0.3, 0.2, 0.1]];
@@ -218,7 +222,7 @@ function Evidence({ id }) {
     {SC.map((row, r) => row.map((v, c) => <rect key={`${r}${c}`} x={165 + c * 10.2} y={25 + r * 10.2} width="9.2" height="9.2" rx="1.3" {...paint("danger-solid", v)} />))}
     {[[171, 68], [177, 73], [172, 76]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.2" {...paint("text", 1, "bg", 0.8)} />)}
     <ellipse cx="198" cy="47" rx="13" ry="11" style={dash("accent-dark", 1.8, "3 2")} />
-    <rect x="165" y="100" width="48" height="6" rx="3" style={{ fill: `url(#${id}bar)`, stroke: V("text-muted"), strokeWidth: 0.6 }} />
+    <rect x="165" y="100" width="48" height="6" rx="3" style={{ fill: `url(#${id}bar)`, stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />
   </Svg>);
 }
 
@@ -259,21 +263,21 @@ function Program({ id }) {
   return (<Svg>
     <Tile id={`${id}a`} x={4} y={4} w={112} h={108} />
     <path d="M52 34 L90 30 L100 62 L72 82 L50 70 Z" {...paint("text-muted", 0.25, "text-muted", 1.2)} />
-    {pads.flatMap(([x, y], k) => fan(x, y, k === 0 ? -10 : k === 1 ? -80 : -120, k === 0 ? 60 : k === 1 ? 10 : -40, 6).map(([ex, ey], i) => <line key={`${k}${i}`} x1={x} y1={y} x2={ex} y2={ey} style={{ stroke: V("text-muted"), strokeWidth: 0.9, strokeOpacity: 0.7 }} />))}
-    <line x1="26" y1="24" x2="62" y2="48" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
-    <line x1="26" y1="90" x2="58" y2="70" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
-    <line x1="92" y1="90" x2="80" y2="62" style={{ stroke: V("accent-dark"), strokeWidth: 3, strokeLinecap: "round" }} />
+    {pads.flatMap(([x, y], k) => fan(x, y, k === 0 ? -10 : k === 1 ? -80 : -120, k === 0 ? 60 : k === 1 ? 10 : -40, 6).map(([ex, ey], i) => <line key={`${k}${i}`} x1={x} y1={y} x2={ex} y2={ey} style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke", strokeOpacity: 0.7 }} />))}
+    <line x1="26" y1="24" x2="62" y2="48" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
+    <line x1="26" y1="90" x2="58" y2="70" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
+    <line x1="92" y1="90" x2="80" y2="62" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
     {pads.map(([x, y], i) => <rect key={i} x={x - 5} y={y - 5} width="10" height="10" rx="2" {...paint("text", 1, "bg", 1)} />)}
     <Tile id={`${id}b`} x={124} y={4} w={96} h={86} />
     {[0, 1, 2, 3, 4].map((r) => <g key={r}>
       <rect x="130" y={12 + r * 14} width="84" height="11" rx="2" {...paint(r < 3 ? "accent" : "text-muted", r < 3 ? 0.4 : 0.14)} />
-      <line x1="134" y1={17.5 + r * 14} x2="150" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: 2, strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
-      <line x1="156" y1={17.5 + r * 14} x2="188" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: 2, strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
-      <line x1="194" y1={17.5 + r * 14} x2="208" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: 2, strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
+      <line x1="134" y1={17.5 + r * 14} x2="150" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
+      <line x1="156" y1={17.5 + r * 14} x2="188" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
+      <line x1="194" y1={17.5 + r * 14} x2="208" y2={17.5 + r * 14} style={{ stroke: V("text"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeOpacity: r < 3 ? 0.8 : 0.35, strokeLinecap: "round" }} />
     </g>)}
     <line x1="128" y1="55" x2="216" y2="55" style={dash("danger-solid", 1.4, "3 2")} />
     <rect x="132" y="96" width="80" height="14" rx="4" {...paint("bg", 1, "accent-dark", 1.4)} />
-    <line x1="146" y1="103" x2="198" y2="103" style={{ stroke: V("accent-dark"), strokeWidth: 2.4, strokeLinecap: "round" }} />
+    <line x1="146" y1="103" x2="198" y2="103" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
   </Svg>);
 }
 
@@ -289,11 +293,11 @@ function Range({ id }) {
     <Tile id={`${id}a`} x={4} y={6} w={68} h={72} />{grid(8, 0)}
     <Tile id={`${id}b`} x={78} y={6} w={68} h={72} />{grid(82, 1)}
     <Tile id={`${id}c`} x={152} y={6} w={68} h={72} />{grid(156, 2)}
-    <path d="M168.6 27 H204 V52 H193 V64 H168.6 Z" style={{ fill: V("accent"), fillOpacity: 0.18, stroke: V("accent-dark"), strokeWidth: 1.8, strokeLinejoin: "round" }} />
-    {[10, 84].map((x) => <g key={x}><line x1={x + 4} y1="96" x2={x + 56} y2="96" style={{ stroke: V("text-muted"), strokeWidth: 3, strokeLinecap: "round", strokeOpacity: 0.5 }} /></g>)}
-    <line x1="14" y1="96" x2="64" y2="96" style={{ stroke: V("text"), strokeWidth: 3, strokeLinecap: "round" }} />
+    <path d="M168.6 27 H204 V52 H193 V64 H168.6 Z" style={{ fill: V("accent"), fillOpacity: 0.18, stroke: V("accent-dark"), strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", strokeLinejoin: "round" }} />
+    {[10, 84].map((x) => <g key={x}><line x1={x + 4} y1="96" x2={x + 56} y2="96" style={{ stroke: V("text-muted"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round", strokeOpacity: 0.5 }} /></g>)}
+    <line x1="14" y1="96" x2="64" y2="96" style={{ stroke: V("text"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
     <circle cx="14" cy="96" r="4.4" {...paint("bg", 1, "text", 1.6)} /><circle cx="64" cy="96" r="4.4" {...paint("bg", 1, "text", 1.6)} />
-    <line x1="106" y1="96" x2="138" y2="96" style={{ stroke: V("text"), strokeWidth: 3, strokeLinecap: "round" }} />
+    <line x1="106" y1="96" x2="138" y2="96" style={{ stroke: V("text"), strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", strokeLinecap: "round" }} />
     <circle cx="106" cy="96" r="4.4" {...paint("bg", 1, "accent-dark", 1.8)} /><circle cx="138" cy="96" r="4.4" {...paint("bg", 1, "text", 1.6)} />
   </Svg>);
 }
@@ -301,19 +305,19 @@ function Range({ id }) {
 // legend swatches (HTML, in CardPage): what each kind looks like
 export const SWATCH = {
   data: { background: "var(--color-tier-basic)", opacity: 0.8 },
-  extrapolated: { background: "var(--color-bg)", border: "1.5px dashed var(--color-text-muted)" },
-  oneHole: { background: "repeating-linear-gradient(45deg, var(--color-accent-dark) 0 1.5px, var(--color-warn-bg) 1.5px 5px)" },
-  ink: { background: "var(--color-text)" }, info: { background: "var(--color-info)" }, danger: { background: "var(--color-danger-solid)" },
-  line: { background: "none", borderTop: "2px dashed var(--color-text)", height: 0, marginTop: 6 },
-  pale: { background: "var(--color-bg)", border: "1px solid var(--color-border)" }, ghost: { background: "var(--color-danger-solid)", opacity: 0.35 },
+  extrapolated: { background: "var(--fig-surface)", border: "1.5px dashed var(--fig-context)" },
+  oneHole: { background: "repeating-linear-gradient(45deg, var(--fig-active-line) 0 1.5px, var(--color-warn-bg) 1.5px 5px)" },
+  ink: { background: "var(--fig-ink)" }, info: { background: "var(--color-info)" }, danger: { background: "var(--color-danger-solid)" },
+  line: { background: "none", borderTop: "2px dashed var(--fig-ink)", height: 0, marginTop: 6 },
+  pale: { background: "var(--fig-surface)", border: "1px solid var(--fig-context)" }, ghost: { background: "var(--color-danger-solid)", opacity: 0.35 },
   ok: { background: "var(--color-tier-basic)", borderRadius: 999 }, bad: { background: "none", border: "1.5px dashed var(--color-danger-solid)" },
-  above: { background: "var(--color-accent)" }, below: { background: "var(--color-text-muted)", opacity: 0.3 },
-  grade: { background: "linear-gradient(90deg, var(--color-bg-subtle), var(--color-accent))" }, gap: { background: "repeating-linear-gradient(45deg, var(--color-text-muted) 0 1.2px, var(--color-bg) 1.2px 4px)" },
-  ramp: { background: "var(--color-accent-dark)", height: 3, marginTop: 4 }, score: { background: "linear-gradient(90deg, var(--color-bg-subtle), var(--color-danger-solid))" },
-  covered: { background: "var(--color-tier-basic)", opacity: 0.3 }, open: { background: "var(--color-accent)", border: "1px solid var(--color-accent-dark)" },
-  planned: { background: "none", borderTop: "2.5px dashed var(--color-accent-dark)", height: 0, marginTop: 6 }, target: { background: "var(--color-tier-basic)", opacity: 0.25, border: "1px solid var(--color-tier-basic)" },
-  outside: { background: "var(--color-info)", opacity: 0.45 }, candidate: { background: "none", borderTop: "1px solid var(--color-text-muted)", height: 0, marginTop: 6 }, shell: { background: "var(--color-accent)", opacity: 0.25, border: "1.5px solid var(--color-accent-dark)" },
-  endPiece: { background: "none", border: "1.5px dashed var(--color-text)" }, intercept: { background: "none", borderInlineEnd: "3px solid var(--color-tier-basic)", borderTop: "2px solid var(--color-tier-basic)", borderBottom: "2px solid var(--color-tier-basic)" },
+  above: { background: "var(--fig-include)" }, below: { background: "var(--fig-context)", opacity: 0.3 },
+  grade: { background: "linear-gradient(90deg, var(--fig-surface), var(--fig-include))" }, gap: { background: "repeating-linear-gradient(45deg, var(--fig-context) 0 1.2px, var(--fig-surface) 1.2px 4px)" },
+  ramp: { background: "var(--fig-active-line)", height: 3, marginTop: 4 }, score: { background: "linear-gradient(90deg, var(--fig-surface), var(--color-danger-solid))" },
+  covered: { background: "var(--color-tier-basic)", opacity: 0.3 }, open: { background: "var(--fig-include)", border: "1px solid var(--fig-active-line)" },
+  planned: { background: "none", borderTop: "2.5px dashed var(--fig-active-line)", height: 0, marginTop: 6 }, target: { background: "var(--color-tier-basic)", opacity: 0.25, border: "1px solid var(--color-tier-basic)" },
+  outside: { background: "var(--color-info)", opacity: 0.45 }, candidate: { background: "none", borderTop: "1px solid var(--fig-context)", height: 0, marginTop: 6 }, shell: { background: "var(--fig-include)", opacity: 0.25, border: "1.5px solid var(--fig-active-line)" },
+  endPiece: { background: "none", border: "1.5px dashed var(--fig-ink)" }, intercept: { background: "none", borderInlineEnd: "3px solid var(--color-tier-basic)", borderTop: "2px solid var(--color-tier-basic)", borderBottom: "2px solid var(--color-tier-basic)" },
 };
 
 // id -> { Pic, legend: [[swatch, English label (a tr key)]] }

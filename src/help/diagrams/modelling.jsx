@@ -22,7 +22,7 @@ export const log = (x, y, items, w = 14, labels = true, side = "right") => {
   return items.map(([code, c, len, flag], i) => {
     const y0 = at; at += len;
     return (<g key={`${x}-${i}`}>
-      <rect x={x} y={y0} width={w} height={len} style={{ fill: typeof c === "number" ? UNIT[c] : c, stroke: flag ? "var(--color-danger-solid)" : "var(--fig-context)", strokeWidth: flag ? 2 : 1 }} />
+      <rect x={x} y={y0} width={w} height={len} style={{ fill: typeof c === "number" ? UNIT[c] : c, stroke: flag ? "var(--color-danger-solid)" : "var(--fig-context)", strokeWidth: WEIGHT[flag ? "boundary" : "context"] }} />
       {labels && code ? <text x={side === "left" ? x - 3 : x + w + 3} y={y0 + len / 2 + 3} textAnchor={side === "left" ? "end" : "start"} style={mut("xs")}>{code}</text> : null}
     </g>);
   });
@@ -423,7 +423,7 @@ function BlockCalc() {
     const cells = [];
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
       const g = gaps.includes(`${r}${c}`);
-      cells.push(<rect key={`${r}${c}`} x={x0 + c * 16} y={20 + r * 16} width={16} height={16} style={{ fill: g ? "var(--fig-surface)" : UNIT[out ? 2 : title === "Zn" ? 1 : 3], stroke: g && out ? "var(--color-danger-solid)" : "var(--fig-context)", strokeWidth: g && out ? 1.6 : 1 }} opacity={g ? 1 : 0.8} />);
+      cells.push(<rect key={`${r}${c}`} x={x0 + c * 16} y={20 + r * 16} width={16} height={16} style={{ fill: g ? "var(--fig-surface)" : UNIT[out ? 2 : title === "Zn" ? 1 : 3], stroke: g && out ? "var(--color-danger-solid)" : "var(--fig-context)", strokeWidth: WEIGHT[g && out ? "boundary" : "context"], vectorEffect: "non-scaling-stroke" }} opacity={g ? 1 : 0.8} />);
     }
     return <g key={x0}>{cells}<T x={x0 + 32} y={14} s="sm" w={600}>{title}</T></g>;
   };
