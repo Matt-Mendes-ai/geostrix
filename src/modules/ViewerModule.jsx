@@ -1463,6 +1463,12 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     setGuidePending(false); setSectionGuide({ phase: "drawing" }); armSection();
   };
   const cancelSection = () => { setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setSectionGuide((g) => (g?.phase === "drawing" ? null : g)); };
+  const sectionTabRef = useRef(store.activeTabId); // TASKS.csv #5209: a section being drawn belongs to the project it was started in
+  useEffect(() => {
+    if (sectionTabRef.current === store.activeTabId) return;
+    sectionTabRef.current = store.activeTabId;
+    cancelSection(); setSectionGuide(null);
+  }, [store.activeTabId]);
   const runSectionGuideRef = useRef(null); runSectionGuideRef.current = runSectionGuide;
   useModuleAction(["section-guide"], () => runSectionGuideRef.current());
   const guideAct = (kind) => {

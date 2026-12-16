@@ -46,3 +46,8 @@ test("#5209 the card: example or Add data when empty, Data QC when no traces, Co
   assert.match(v, /setSectionGuide\(\(g\) => \(g\?\.phase === "drawing" \? \{ phase: "done", id \} : g\)\)/, "a section drawn while guided moves the card on");
   assert.match(v, /sendSectionResnap\(\{ tabId: sectionGuide\.id/, "Snapshot to Layout goes through the section window's own snapshot");
 });
+
+test("#5209 a project tab switch drops an armed section and the guide card", () => {
+  const src = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  assert.match(src, /sectionTabRef\.current = store\.activeTabId;\s*cancelSection\(\); setSectionGuide\(null\);/);
+});
