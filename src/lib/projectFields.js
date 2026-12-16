@@ -13,6 +13,7 @@
 //   load(data)     optional: read the value from a payload (default: data[key] || empty())
 import { f32ToB64, b64ToF32, f64ToB64, b64ToF64 } from "./base64.js"; // TASKS.csv #3159: not inversion.js, which put the inversion helpers in startup
 import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #1114
+import { migrateCollarFields } from "./collarFieldMigrate.js"; // TASKS.csv #5219
 
 // TASKS.csv #796 — a High / Very high detail terrain (up to 1025 x 1025 nodes) as JSON numbers is ~10 MB of text;
 // as Float32 base64 it is 5.6 MB and exact to Float32 (~0.1 mm at 1,000 m). Grids up to the Standard 200 x 200 keep
@@ -360,6 +361,7 @@ export function fieldsFromPayload(data, name, dropped = []) {
   out.activeLayoutPageId = resolveActivePage(out.layoutPages, data.activeLayoutPageId);
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
+  out.collars = migrateCollarFields(out.collars); // TASKS.csv #5219 — a collar field saved on the collar before #5218 moves into attrs (the file format is unchanged)
   { const known = holeIdsOf(data); out.excludedIntercepts = migrateInterceptIds(out.excludedIntercepts, known); out.softIntercepts = migrateInterceptIds(out.softIntercepts, known); out.interceptSets = migrateInterceptSets(out.interceptSets, known); }
   return out;
 }

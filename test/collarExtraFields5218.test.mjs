@@ -1,7 +1,7 @@
 // TASKS.csv #5218 — a collar column picked as an extra field in the import dialog was written onto the collar itself (c.Pad), and taken out
 // of the fields kept automatically (c.attrs). The SQL collars table, the hole filter, the Layout collar table and the edit table read only
 // c.attrs, so picking a field hid it ("no such column: Pad"). The collar import now keeps a picked field in c.attrs, typed as declared, and
-// the SQL collars table also reads such fields from a project saved before (top-level, merged with attrs by fieldColumns). Made-up collars.
+// a project saved before has them moved into attrs on load (#5219), merged with an attrs spelling by fieldColumns. Made-up collars.
 import test from "node:test";
 import assert from "node:assert/strict";
 import initSqlJs from "sql.js";
@@ -10,6 +10,7 @@ import { applyCollarCustomFields } from "../src/lib/viewer/importHelpers.js";
 import { collarAttrChoices, collarsWithPick } from "../src/lib/holeFilter.js";
 import { collarTableFieldChoices } from "../src/lib/collarTable.js";
 import { collarFieldColumns } from "../src/lib/collarEditRows.js";
+import { fieldsFromPayload } from "../src/lib/projectFields.js";
 
 const SQL = await initSqlJs();
 const FIELDS = [{ column: "Pad", name: "Pad", type: "category" }, { column: "Area", name: "Area", type: "text" }, { column: "Depth", name: "Planned_m", type: "number" }];
@@ -49,11 +50,11 @@ test("#5218 the hole filter, the Layout collar table and the edit table list a p
   assert.ok(collarFieldColumns(collars).some((c) => c.key === "Planned_m"), "edit table columns");
 });
 
-test("#5218 a project saved before: a field on the collar itself is a column too, one column with its attrs spelling", async () => {
-  const collars = [
+test("#5218 a project saved before, once opened: a field that was on the collar is a column, one column with its attrs spelling", async () => {
+  const { collars } = fieldsFromPayload({ collars: [
     { hole_id: "DH-23-001", x: 1, y: 2, z: 3, Pad: "007", Year: 2021, _rowEpsg: "", attrs: { Area: "North" } },
     { hole_id: "DH-23-002", x: 1, y: 2, z: 3, Year: 2022, attrs: { PAD: "7", Area: "South" } },
-  ];
+  ] }, "Old project");
   const cols = collarAttrColumns(collars).map((c) => `${c.key}:${c.numeric ? "REAL" : "TEXT"}`).sort();
   assert.deepEqual(cols, ["Area:TEXT", "Pad:TEXT", "Year:REAL"]);
   const db = new SQL.Database();
