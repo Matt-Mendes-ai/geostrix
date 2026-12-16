@@ -24,7 +24,7 @@ export default function BufferReadout({ buffer, start, getTraces, visibleHoles, 
   return (
     <span data-buffer-readout="" role="status" aria-live="polite" style={{ display: "flex", flexDirection: "column", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginLeft: 6, lineHeight: 1.3 }}>
       <span>{tr("±{each} m, {total} m wide", { each: r.each, total: r.total })}</span>
-      {n != null && <span data-buffer-count={n} style={{ color: n > 0 ? "var(--color-text-secondary)" : "var(--color-warning-text, var(--color-text-secondary))" }}>{tr("{n} in range", { n })}{n === 0 && why ? `, ${why}` : ""}</span>}
+      {n != null && <span data-buffer-count={n} style={{ color: n > 0 ? "var(--color-text-secondary)" : "var(--color-warn-text)" }}>{tr("{n} in range", { n })}{n === 0 && why ? `, ${why}` : ""}</span>}
       {n === 0 && r.wider && <button type="button" className="gs-btn gs-btn--sm" data-buffer-wider={r.wider.buffer} onClick={() => onApply(r.wider.buffer)}>{tr("Use {b} m ({n})", { b: r.wider.buffer, n: r.wider.inRange })}</button>}
     </span>
   );
