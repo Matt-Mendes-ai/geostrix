@@ -77,6 +77,14 @@ export function s2Window(geo, bbox, coarse = 20) {
   return { width: Math.round((xb - xa) / r0), height: Math.round((ya - yb) / r0), x0: xa, y1: ya, res: r0 };
 }
 
+// TASKS.csv #5225 — the JPEG 2000 resolution level a band is decoded at: the coarsest whose pixels are no larger than the output cell (each level
+// halves the pixels' size: a 10 m band for a 30 m window decodes at 20 m), at most 5 (a Sentinel-2 band's decompositions)
+export const s2DecodeLevel = (bandRes, outRes, max = 5) => Math.max(0, Math.min(max, Math.floor(Math.log2(outRes / bandRes) + 1e-9)));
+// MB a decode takes: the codestream twice (the file read, and its copy in the wasm heap), about 10 bytes per pixel at the level, and a margin.
+// Measured 2026-12-15 on a synthetic 10980² band (109 MB file): heap 942 / 413 / 315 MB at levels 0 / 1 / 2; a 50 km read with a 20 m band peaked
+// at 1,530 MB at level 0 and 770-790 MB at level 1 (Node, the reader and the wasm); the app's renderer peaked at 1,507 MB for a level-0 read
+export const jp2DecodeMB = (bytes, width, height, level = 0) => Math.round((2 * bytes) / 1e6 + (10 * Math.ceil(width / 2 ** level) * Math.ceil(height / 2 ** level)) / 1e6 + 150);
+
 // the plugin's offset step, at the band's own resolution: 0 stays 0 (no data), otherwise DN + offset held to 1..65535
 export function offsetDn(data, offset = 0) {
   if (!offset) return data;

@@ -16824,5 +16824,6 @@
   "Goethite": "الغوثايت",
   "Jarosite": "الجاروسايت",
   "Hematite": "الهيماتايت",
-  "Defaults: {source}.": "القيم الافتراضية: {source}."
+  "Defaults: {source}.": "القيم الافتراضية: {source}.",
+  "Memory: about {need} needed, {free} free.": "الذاكرة: يلزم نحو {need}، والمتاح {free}."
 }

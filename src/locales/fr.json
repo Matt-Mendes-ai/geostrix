@@ -16824,5 +16824,6 @@
   "Goethite": "Goethite",
   "Jarosite": "Jarosite",
   "Hematite": "Hématite",
-  "Defaults: {source}.": "Valeurs par défaut : {source}."
+  "Defaults: {source}.": "Valeurs par défaut : {source}.",
+  "Memory: about {need} needed, {free} free.": "Mémoire : environ {need} nécessaires, {free} libres."
 }
