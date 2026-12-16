@@ -195,6 +195,7 @@ export default function LayoutModule() {
     viewportPendingRequest, // TASKS.csv #3965 — a resized frame is not captured again while another capture is out
     undoCheckpoint, // TASKS.csv #3184 — each insert / duplicate / paste its own undo step
     setProjectTitle, // TASKS.csv #3611 / #3612 — the title the sheets print
+    activeTabId, // TASKS.csv #5227
   } = useStore();
   // TASKS.csv #3591 — every page the app makes itself (a snapshot's own page, a split's, an Atlas page, a table's continuation) prints the data credit when the project has one: the {credits}
   // text is added to a page that does not print it (lib/layoutCredits.js). Since #3854 the store's addLayoutPages adds it, for every caller (Best intercepts from the 3D View too);
@@ -367,6 +368,11 @@ export default function LayoutModule() {
   // doesn't linger.
   const [syncNotice, setSyncNotice] = useState("");
   const [landed, setLanded] = useState(null); // TASKS.csv #5212: { id (the section), page (its name), closed }
+  const landedTabRef = useRef(activeTabId); // TASKS.csv #5227: another project tab has no such page
+  useEffect(() => {
+    if (landedTabRef.current === activeTabId) return;
+    landedTabRef.current = activeTabId; setLanded(null);
+  }, [activeTabId]);
   // TASKS.csv #2312 — a new paper size or orientation lays a starter template out again (its frame, title, title block and north arrow),
   // and says so; other elements stay where they were (the export's past-the-edge check names any left outside)
   const [formatNote, setFormatNote] = useState("");
@@ -2286,7 +2292,7 @@ export default function LayoutModule() {
           >
             <LayoutGrid size={12} />{" "}{tr("Atlas…")}</button>
           {exportNote && ( /* TASKS.csv #908 */
-            <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={exportNote.text}>
+            <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "40%" /* TASKS.csv #5227 — a long failure squeezed the page tabs; all of it is in the tooltip */ }} title={exportNote.text}>
               {exportNote.text}
               <X size={12} role="button" tabIndex={0} aria-label={tr("Dismiss message")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setExportNote(null)} onKeyDown={activateOnKey} />
             </span>
