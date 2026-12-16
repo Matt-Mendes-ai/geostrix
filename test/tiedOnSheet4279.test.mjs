@@ -40,6 +40,6 @@ test("#4279 a map picture on a page of its own: a round scale, and the starter's
   assert.equal(els[2].boundTo, "map1");
   assert.ok(Math.abs(els[2].pxPerMeter - fit.w / pic.worldWidthAtCaptureM) < 1e-9);
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /const fit = a\.worldWidthAtCaptureM > 0 && !a\.keyDrawn \? roundScaleSize\(\{ worldWidthAtCaptureM: a\.worldWidthAtCaptureM, aspect: a\.aspect \}, FIT_SCALES,/); // #5228
+  assert.match(m, /fit = a\.worldWidthAtCaptureM > 0 && !a\.keyDrawn \? roundScaleSize\(\{ worldWidthAtCaptureM: a\.worldWidthAtCaptureM, aspect: a\.aspect \}, FIT_SCALES,/); // #5228
   assert.match(m, /const furniture = map0 \? \[\{ id: "north", type: "north", x: S\.north\.x, y: S\.north\.y \}, \{ id: "scale", type: "scale", x: 40, y: S\.scale\.y, meters: 100 \}\] : \[\];/);
 });
