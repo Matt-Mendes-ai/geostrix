@@ -39,13 +39,13 @@ function DomainBlocks() {
       <path d={`M${f1(14)} 14 L${f2(14)} 14 L${f2(104)} 104 L${f1(104)} 104 Z`} style={{ fill: "var(--fig-active-fill)", stroke: "var(--fig-active-line)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", fillOpacity: 0.75 }} />
       <path d={`M${f1(14)} 14 L${f1(104)} 104`} style={ink(2, "danger-solid")} />
       <path d={`M${f2(14)} 14 L${f2(104)} 104`} style={ink(2, "danger-solid")} />
-      {holes.map((x) => hole(x, 14, 14 + 62 + (x % 7) * 3, `h${x}`))}
+      {holes.map((x) => hole(x, 14, 14 + 40 + (x % 7) * 3, `h${x}`))}
       {holes.map((x) => { const inside = x > 120 && x < 220; return inside ? dot(x, 14, "var(--fig-include)", 3.4, `d${x}`) : <circle key={`d${x}`} cx={x} cy={14} r={3} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)", strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />; })}
       <T x={f1(14) + 4} y={116} a="start" m>{tr("Fault 1")}</T>
       <T x={f2(14) - 4} y={116} a="end" m>{tr("Fault 2")}</T>
-      <T x={166} y={80} h>{tr("Domain")}</T>
-      <T x={f1(60) + 6} y={44} a="start" m>{tr("Side B")}</T>
-      <T x={f2(60) - 6} y={44} a="end" m>{tr("Side A")}</T>
+      <T x={166} y={101} h>{tr("Domain")}</T>
+      <T x={f1(60) + 8} y={85} a="start" m>{tr("Side B")}</T>
+      <T x={f2(60) - 8} y={85} a="end" m>{tr("Side A")}</T>
     </Box>
   );
 }

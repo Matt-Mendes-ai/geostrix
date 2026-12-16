@@ -95,7 +95,7 @@ function SlabPlan() {
 
 // the section window: its three controls over a section; a hole outside the buffer is drawn dashed (and the key says so)
 function SectionWindow() {
-  const chip = (x, w, text) => <g><rect x={x} y={10} width={w} height={26} rx={4} style={panel} /><text x={x + w / 2} y={28} textAnchor="middle" style={label()}>{text}</text></g>;
+  const chip = (x, w, text) => <g><rect x={x} y={6} width={w} height={40} rx={4} style={panel} /><text x={x + w / 2} y={24} textAnchor="middle" style={label()}>{text}</text></g>;
   return (
     <FigFrame viewBox="0 0 320 236">
       <rect x={2} y={2} width={316} height={232} rx={5} style={{ ...panel, fill: "none" }} />

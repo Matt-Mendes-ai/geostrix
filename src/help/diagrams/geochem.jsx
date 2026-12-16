@@ -4,7 +4,7 @@
 // keys of a few words; the spatial ones are SVG in a dir="ltr" box and never mirror. The two tables show a file's own header text, which is not translated.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { WEIGHT, SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { WEIGHT, SW, sizeVar, halo } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const svgText = (size = "sm") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
@@ -52,28 +52,30 @@ function AssayFormats() {
 // one intercept: nine samples down a hole as bars, a cut-off line, the dilution inside the intercept, the including core and the + at the hole's end; beside it downhole length against true width
 function InterceptAnatomy() {
   const grades = [10, 22, 60, 78, 26, 70, 92, 64, 40]; // bar length per sample; the cut-off is at 34
-  const cut = 34, k = 1.1, x0 = 66, h = 15, y0 = 30;
+  const cut = 34, k = 1.1, x0 = 112, h = 15, y0 = 30;
   const right = x0 + 92 * k + 8;
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox="0 0 420 200" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 478 200" width="100%" aria-hidden="true">
         {grades.map((g, i) => <rect key={i} x={x0} y={y0 + i * h} width={g * k} height={h - 2} style={{ fill: g >= cut ? "var(--fig-include)" : "var(--fig-context)", opacity: g >= cut ? 0.9 : 0.45 }} />)}
         <line x1={x0 + cut * k} y1={y0 - 6} x2={x0 + cut * k} y2={y0 + 9 * h + 2} style={{ stroke: "var(--fig-ink)" }} strokeDasharray="4 3" />
         <text x={x0 + cut * k} y={y0 - 12} textAnchor="middle" style={svgText()}>{tr("Cut-off")}</text>
         <path d={`M${x0 - 6} ${y0 + 2 * h} v${6 * h - 2}`} fill="none" style={{ stroke: "var(--fig-ink)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
         <text x={x0 - 10} y={y0 + 5 * h + 4} textAnchor="end" style={svgText()}>{tr("Intercept")}</text>
         <path d={`M${right} ${y0 + 4 * h + 2} h5 v${h - 4} h-5`} fill="none" style={{ stroke: "var(--color-danger-solid)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
-        <text x={right + 9} y={y0 + 4 * h + 12} data-max={282 - right - 9} style={muted("sm")}>{tr("Internal dilution")}</text>
+        <text x={right + 9} y={y0 + 4 * h + 12} data-max={316 - right - 9} style={muted("sm")}>{tr("Internal dilution")}</text>
         <path d={`M${right} ${y0 + 5 * h + 2} h5 v${2 * h - 4} h-5`} fill="none" style={{ stroke: "var(--color-info)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
         <text x={right + 9} y={y0 + 6 * h + 6} style={muted("sm")}>{tr("Including")}</text>
         <text x={right} y={y0 + 8 * h + 10} style={muted("sm")}>+  {tr("May continue")}</text>
-        <rect x={276} y={22} width={138} height={148} rx={3} style={box} />
+        <g transform="translate(46 0)">
+        <rect x={276} y={22} width={150} height={148} rx={3} style={box} />
         <g transform="rotate(-24 340 96)"><rect x={294} y={64} width={92} height={30} style={{ fill: "var(--fig-active-fill)", stroke: "var(--fig-active-line)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", opacity: 0.75 }} /></g>
-        <line x1={300} y1={34} x2={374} y2={154} style={{ stroke: "var(--fig-ink)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
+        <line x1={313.6} y1={56} x2={374} y2={154} style={{ stroke: "var(--fig-ink)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
         <Arrow x1={330} y1={82} x2={348} y2={111} color="var(--color-info)" both />
-        <text x={408} y={166} textAnchor="end" style={muted("sm")}>{tr("Downhole length")}</text>
+        <text x={420} y={166} textAnchor="end" style={muted("sm")}>{tr("Downhole length")}</text>
         <Arrow x1={352} y1={59} x2={334} y2={80} color="var(--color-danger-solid)" both />
         <text x={282} y={38} style={muted("sm")}>{tr("True width")}</text>
+        </g>
         <text x={x0} y={192} style={muted()}>{tr("Leapfrog: economic composites")}</text>
       </FitSvg>
     </div>
@@ -88,10 +90,10 @@ function CompositeEnds() {
     { x: 210, label: tr("Add above"), parts: [[0, 30, 55], [30, 60, 55], [60, 118, 55]] },
     { x: 304, label: tr("Drop"), parts: [[0, 30, 55], [30, 60, 55], [60, 90, 55]], drop: [90, 118] },
   ];
-  const top = 34, k = 1.3;
+  const top = 50, k = 1.3;
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox="0 0 400 226" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 400 242" width="100%" aria-hidden="true">
         {cols.map((c) => (
           <g key={c.label}>
             <text x={c.x + 30} y={20} textAnchor="middle" style={svgText()}>{c.label}</text>
@@ -103,9 +105,9 @@ function CompositeEnds() {
             {c.drop && <text x={c.x + 30} y={top + (c.drop[0] + 16) * k} textAnchor="middle" style={{ ...svgText("lg"), fill: "var(--color-danger-solid)" }}>×</text>}
           </g>
         ))}
-        <text x={52} y={top + 88 * k + 6} textAnchor="middle" style={muted()}>{tr("No sample")}</text>
+        <text x={52} y={top + 88 * k + 6} textAnchor="middle" style={{ ...muted(), ...halo }}>{tr("No sample")}</text>
         <text x={146} y={top + 118 * k + 14} textAnchor="middle" style={muted()}>{tr("Short end")}</text>
-        <text x={14} y={220} style={muted()}>{tr("Leapfrog: residual end length")}</text>
+        <text x={14} y={236} style={muted()}>{tr("Leapfrog: residual end length")}</text>
       </FitSvg>
     </div>
   );
@@ -146,7 +148,7 @@ function LevelSurveys() {
   const tie = [[66, 54, 84, 50], [58, 78, 96, 74], [52, 36, 104, 40]];
   const panel = (ox, after) => (
     <g transform={`translate(${ox} 0)`}>
-      <rect x={4} y={22} width={150} height={104} style={box} />
+      <rect x={4} y={22} width={150} height={118} style={box} />
       {A.map(([x, y], i) => <circle key={`a${i}`} cx={x + 4} cy={y + 24} r={4} style={{ fill: "var(--fig-include)", opacity: 0.45 }} />)}
       {B.map(([x, y], i) => <rect key={`b${i}`} x={x + 1} y={y + 21} width={8} height={8} style={{ fill: "var(--fig-include)", opacity: after && i !== 3 ? 0.45 : i === 3 && after ? 1 : 0.95 }} />)}
       {!after && tie.map(([x1, y1, x2, y2], i) => <ellipse key={i} cx={(x1 + x2) / 2 + 4} cy={(y1 + y2) / 2 + 24} rx={20} ry={9} fill="none" style={{ stroke: "var(--fig-ink)" }} />)}
@@ -154,14 +156,14 @@ function LevelSurveys() {
   );
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox="0 0 340 170" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 340 184" width="100%" aria-hidden="true">
         <text x={80} y={14} textAnchor="middle" style={svgText()}>{tr("Before")}</text>
         <text x={254} y={14} textAnchor="middle" style={svgText()}>{tr("Levelled")}</text>
         {panel(0, false)}{panel(176, true)}
-        <text x={20} y={146} style={muted()}>● {tr("Survey A (reference)")}</text>
-        <text x={20} y={160} style={muted()}>■ {tr("Survey B")}</text>
-        <text x={128} y={120} textAnchor="middle" style={svgText()}>{tr("Ties")}</text>
-        <text x={254} y={144} textAnchor="middle" style={svgText()}>{tr("Real anomaly stays")}</text>
+        <text x={20} y={160} style={muted()}>● {tr("Survey A (reference)")}</text>
+        <text x={20} y={174} style={muted()}>■ {tr("Survey B")}</text>
+        <text x={56} y={135} textAnchor="middle" style={svgText()}>{tr("Ties")}</text>
+        <text x={254} y={158} textAnchor="middle" style={svgText()}>{tr("Real anomaly stays")}</text>
         <Arrow x1={160} y1={74} x2={184} y2={74} />
       </FitSvg>
     </div>

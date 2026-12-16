@@ -62,15 +62,15 @@ function WhichModel() {
 
 // #4514 — Model settings: the model area round four holes, the resolution's cells, the surface detail along a contact, two holes not used
 function ModelArea() {
-  const xs = [22, 64, 108, 152, 196, 272];
+  const xs = [22, 64, 108, 152, 196, 318];
   const cells = [];
   for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) {
     const y = 34 + r * 18, below = y + 9 > 62 + c * 3.2;
     cells.push(<rect key={`${r}${c}`} x={50 + c * 18} y={y} width={18} height={18} style={{ fill: below ? UNIT[1] : UNIT[0], stroke: "var(--fig-surface)" }} opacity={0.45} />);
   }
   return (
-    <Box h={170}>
-      <line x1={6} y1={22} x2={294} y2={22} style={ink(1, "text-muted")} />
+    <Box w={340} h={170}>
+      <line x1={6} y1={22} x2={334} y2={22} style={ink(1, "text-muted")} />
       {cells}
       {xs.map((x, i) => hole(x, 22, 130, x, i === 0 || i === 5 ? "border" : "text"))}
       <rect x={46} y={28} width={170} height={100} rx={3} style={{ ...ink(1.4, "info"), strokeDasharray: "5 3" }} />
@@ -78,11 +78,11 @@ function ModelArea() {
       {[60, 78, 96, 114, 132, 150, 168, 186, 204].map((x) => { const y = 62 + ((x - 50) / 162) * 28; return <line key={x} x1={x} y1={y - 3} x2={x} y2={y + 3} style={ink(1, "accent")} />; })}
       <T x={131} y={146} s="sm" w={600}>{tr("Model area")}</T>
       <T x={222} y={112} a="start">{tr("Surface detail")}</T>
-      <line x1={226} y1={104} x2={212} y2={92} style={ink(1, "text-muted")} />
+      <line x1={226} y1={98} x2={212} y2={92} style={ink(1, "text-muted")} />
       <T x={222} y={44} a="start">{tr("Resolution")}</T>
       <line x1={226} y1={47} x2={206} y2={52} style={ink(1, "text-muted")} />
       <T x={4} y={146} a="start" m>{tr("Not used")}</T>
-      <T x={296} y={146} a="end" m>{tr("Not used")}</T>
+      <T x={336} y={146} a="end" m>{tr("Not used")}</T>
     </Box>
   );
 }
@@ -90,16 +90,16 @@ function ModelArea() {
 // #4516 — Lithology groups: one hole's logged codes, the two groups they go into, the same hole as two modelled units with one contact
 function LithoGroups() {
   const codes = [["CAS", "#9aa3ad", 12], ["OVB", "#c9b28a", 18], ["AND", UNIT[1], 26], ["BAS", "#4f7d4a", 20], ["AND", UNIT[1], 26]];
-  const chip = (x, y, code, c) => <g key={`${x}${y}`}><rect x={x} y={y} width={30} height={14} rx={7} style={{ fill: c, stroke: "var(--fig-context)" }} /><text x={x + 15} y={y + 10} textAnchor="middle" style={txt("xs")}>{code}</text></g>;
+  const chip = (x, y, code, c) => <g key={`${x}${y}`}><rect x={x} y={y} width={36} height={14} rx={7} style={{ fill: c, stroke: "var(--fig-context)" }} /><text x={x + 18} y={y + 10} textAnchor="middle" style={txt("xs")}>{code}</text></g>;
   const arrow = (x, y) => <g><line x1={x} y1={y} x2={x + 16} y2={y} style={ink(1.4, "text-muted")} /><path d={`M${x + 16} ${y - 4} L${x + 22} ${y} L${x + 16} ${y + 4} Z`} style={{ fill: "var(--fig-context)" }} /></g>;
   return (
     <Box h={150}>
       {log(40, 14, codes)}
       {arrow(84, 64)}
-      <rect x={112} y={18} width={78} height={40} rx={6} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
-      <T x={151} y={30} w={600}>{tr("Cover")}</T>{chip(116, 38, "CAS", "#9aa3ad")}{chip(156, 38, "OVB", "#c9b28a")}
-      <rect x={112} y={66} width={78} height={40} rx={6} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
-      <T x={151} y={78} w={600}>{tr("Volcanics")}</T>{chip(116, 86, "AND", UNIT[1])}{chip(156, 86, "BAS", "#4f7d4a")}
+      <rect x={105} y={18} width={92} height={40} rx={6} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
+      <T x={151} y={30} w={600}>{tr("Cover")}</T>{chip(110, 38, "CAS", "#9aa3ad")}{chip(156, 38, "OVB", "#c9b28a")}
+      <rect x={105} y={66} width={92} height={40} rx={6} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
+      <T x={151} y={78} w={600}>{tr("Volcanics")}</T>{chip(110, 86, "AND", UNIT[1])}{chip(156, 86, "BAS", "#4f7d4a")}
       {arrow(198, 64)}
       <rect x={236} y={14} width={14} height={30} style={{ fill: "#c9b28a", stroke: "var(--fig-context)" }} />
       <rect x={236} y={44} width={14} height={72} style={{ fill: UNIT[1], stroke: "var(--fig-context)" }} />
@@ -124,11 +124,11 @@ function AutoNumber() {
     </g>
   );
   return (
-    <Box h={140} w={360}>
+    <Box h={158} w={360}>
       {panel(0, tr("Logged"), [], "DAC", false, false)}
       {panel(120, tr("Auto-numbered"), ["DAC1", "", "DAC2", "", "DAC3"], "DAC2", true, false)}
       {panel(240, tr("Connected"), ["DAC1", "", "DAC2", "", "DAC3"], "DAC3", false, true)}
-      <rect x={138} y={120} width={12} height={10} style={{ fill: UNIT[0], stroke: "var(--color-danger-solid)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} /><T x={156} y={129} a="start" m>{tr("Missing flow")}</T>
+      <rect x={138} y={138} width={12} height={10} style={{ fill: UNIT[0], stroke: "var(--color-danger-solid)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} /><T x={156} y={147} a="start" m>{tr("Missing flow")}</T>
     </Box>
   );
 }
@@ -195,21 +195,21 @@ function ErodeConformable() {
 function ExplicitPicks() {
   const picks = [[90, 74], [200, 64], [110, 102], [170, 98], [226, 94]];
   return (
-    <Box h={170}>
+    <Box w={392} h={170}>
       <path d="M28 54 L252 40 L288 120 L58 134 Z" style={{ fill: UNIT[1], stroke: "var(--fig-context)" }} opacity={0.75} />
       <path d="M62 66 L226 54 L254 108 L90 120 Z" style={{ fill: UNIT[1] }} opacity={0.35} />
       <path d="M62 66 L226 54 L254 108 L90 120 Z" style={{ fill: "var(--fig-surface)" }} opacity={0.55} />
       <path d="M128 72 Q150 46 172 68" style={ink(1.6, "accent")} />
       <path d="M100 22 L180 16 L180 100 L100 106 Z" style={{ ...ink(1, "info"), strokeDasharray: "4 3" }} />
       <path d="M100 86 L180 80" style={ink(2.4, "info")} />
-      {picks.map(([x, y]) => <g key={x}>{hole(x, 8, y, `p${x}`, "text")}{dot(x, y, "var(--fig-ink)", 3)}</g>)}
-      {hole(150, 8, 54, "p150", "text")}{dot(150, 54, "var(--color-danger-solid)", 3.4)}
+      {picks.map(([x, y]) => <g key={x}>{hole(x, 30, y, `p${x}`, "text")}{dot(x, y, "var(--fig-ink)", 3)}</g>)}
+      {hole(150, 30, 54, "p150", "text")}{dot(150, 54, "var(--color-danger-solid)", 3.4)}
       <T x={60} y={20} a="start">{tr("Pick")}</T>
       <line x1={70} y1={23} x2={88} y2={70} style={ink(1, "text-muted")} />
-      <T x={186} y={14} a="start">{tr("Wrong pick, kept")}</T>
-      <line x1={190} y1={17} x2={154} y2={51} style={ink(1, "text-muted")} />
-      <T x={184} y={128} a="start">{tr("Section line")}</T>
-      <line x1={186} y1={122} x2={168} y2={83} style={ink(1, "text-muted")} />
+      <T x={186} y={18} a="start">{tr("Wrong pick, kept")}</T>
+      <line x1={190} y1={22} x2={154} y2={51} style={ink(1, "text-muted")} />
+      <T x={96} y={158} a="start">{tr("Section line")}</T>
+      <line x1={118} y1={148} x2={128} y2={84} style={ink(1, "text-muted")} />
       <T x={292} y={150} a="end" m>{tr("Extended")}</T>
       <line x1={270} y1={142} x2={262} y2={122} style={ink(1, "text-muted")} />
     </Box>
@@ -221,18 +221,18 @@ function MapBlock() {
   const top = [["M20 50 L80 50 L150 14 L90 14 Z", 1], ["M80 50 L140 50 L210 14 L150 14 Z", 3], ["M140 50 L200 50 L270 14 L210 14 Z", 0]];
   const dip = (x, y) => <g key={`d${x}`}><path d={`M${x - 10} ${y + 5} L${x + 10} ${y - 5}`} style={ink(1.8)} /><path d={`M${x} ${y} L${x + 7} ${y}`} style={ink(1.8)} /></g>;
   return (
-    <Box h={170} w={360}>
+    <Box h={180} w={384}>
       {top.map(([d, c]) => <path key={d} d={d} style={{ fill: UNIT[c], stroke: "var(--fig-context)" }} opacity={0.8} />)}
       <path d="M80 50 L150 14 M140 50 L210 14" style={ink(1.8)} />
       <path d="M20 50 L200 50 L200 150 L20 150 Z M200 50 L270 14 L270 114 L200 150" style={ink(1, "text-muted")} />
       <path d="M80 50 L115 150 M140 50 L175 150" style={{ ...ink(1.6, "text"), strokeDasharray: "5 4" }} />
       {dip(60, 38)}{dip(118, 32)}
-      <T x={226} y={74} a="start">{tr("Mapped contact")}</T>
-      <line x1={228} y1={68} x2={178} y2={33} style={ink(1, "text-muted")} />
-      <T x={36} y={74} a="start">{tr("Dip")}</T>
-      <line x1={44} y1={66} x2={58} y2={42} style={ink(1, "text-muted")} />
-      <T x={26} y={140} a="start" h>{tr("Extended down")}</T>
-      <line x1={70} y1={132} x2={99} y2={106} style={ink(1, "text-muted")} />
+      <T x={288} y={104} a="start">{tr("Mapped contact")}</T>
+      <line x1={284} y1={98} x2={178} y2={33} style={ink(1, "text-muted")} />
+      <T x={14} y={14} a="start">{tr("Dip")}</T>
+      <line x1={38} y1={19} x2={52} y2={41} style={ink(1, "text-muted")} />
+      <T x={26} y={170} a="start" h>{tr("Extended down")}</T>
+      <line x1={70} y1={158} x2={99} y2={106} style={ink(1, "text-muted")} />
       {[0, 3, 1].map((c, i) => <rect key={c} x={284} y={20 + i * 16} width={12} height={12} style={{ fill: UNIT[c], stroke: "var(--fig-context)" }} />)}
       <T x={300} y={30} a="start" m>{tr("Youngest")}</T>
       <T x={300} y={62} a="start" m>{tr("Oldest")}</T>
@@ -306,7 +306,8 @@ function VeinWalls() {
   const back = []; for (let x = 210; x >= 20; x -= 10) back.push([x, fw(x)]);
   const P = (pts) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   return (
-    <Box h={160}>
+    <Box w={400} h={160}>
+      <g transform="translate(96 0)">
       <path d={`${P(band)} L270 ${hw(270) + 6} ${P(back).replace("M", "L")} Z`} style={{ fill: UNIT[4] }} opacity={0.18} />
       <path d={`${P(band)} ${P(back).replace("M", "L")} Z`} style={{ fill: UNIT[4] }} opacity={0.5} />
       <path d={P(band)} style={ink(1.6)} /><path d={P(back.slice().reverse())} style={ink(1.6)} />
@@ -317,14 +318,15 @@ function VeinWalls() {
         <line x1={xa} y1={ya} x2={xb} y2={yb} style={{ stroke: UNIT[4] }} strokeWidth={SW.focus} vectorEffect="non-scaling-stroke" />
         {dot(xa, ya, "var(--fig-ink)", 2.6, `a${x0}`)}{dot(xb, yb, "var(--fig-ink)", 2.6, `b${x0}`)}
       </g>); })}
-      <T x={18} y={30} a="start">{tr("Hangingwall")}</T>
-      <T x={26} y={84} a="start">{tr("Footwall")}</T>
-      <T x={236} y={70} a="start">{tr("Midplane")}</T>
+            <T x={236} y={70} a="start">{tr("Midplane")}</T>
       <line x1={234} y1={68} x2={206} y2={hw(206) + th(206) / 2} style={ink(1, "text-muted")} />
       <T x={150} y={128} h>{tr("Solid")}</T>
       <line x1={150} y1={120} x2={160} y2={hw(160) + th(160) - 3} style={ink(1, "text-muted")} />
       <T x={296} y={140} a="end" m>{tr("Search")}</T>
       <line x1={280} y1={131} x2={256} y2={hw(256) + 8} style={ink(1, "text-muted")} />
+      </g>
+      <T x={4} y={44} a="start">{tr("Hangingwall")}</T>
+      <T x={4} y={76} a="start">{tr("Footwall")}</T>
     </Box>
   );
 }
