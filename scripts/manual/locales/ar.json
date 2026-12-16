@@ -1523,6 +1523,7 @@
   "In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.": "في Layout، اضبط الصفحة على Portrait. ثم في نافذة المقطع اضغط Snapshot to Layout.",
   "Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.": "يجعل Re-snapshot with the text at print size التسميات مقروءة. ويعيدك Back to section إلى المقطع.",
   "Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.": "اضغط Export PDF واختر مكان الحفظ. الإلغاء لا يحفظ شيئًا ويُبقي الصفحة.",
-  "The exported page: a section looking north with holes {ids}, elevation and distance axes and a scale bar.": "الصفحة المصدَّرة: مقطع ينظر شمالًا بالثقوب {ids}، مع محوري الارتفاع والمسافة ومقياس رسم.",
-  "Local grid in metres, north up. Made-up data, no real project.": "شبكة محلية بالمتر، الشمال إلى الأعلى. بيانات مختلقة، لا مشروع حقيقي."
+  "Local grid in metres, north up. Made-up data, no real project.": "شبكة محلية بالمتر، الشمال إلى الأعلى. بيانات مختلقة، لا مشروع حقيقي.",
+  "The section to expect, looking north: holes {ids}, with elevation and distance in metres.": "المقطع المتوقع، بالنظر شمالًا: الثقوب {ids}، مع الارتفاع والمسافة بالمتر.",
+  "Looking north, no vertical exaggeration. Local grid in metres. Made-up data, no real project.": "بالنظر شمالًا، دون مبالغة رأسية. شبكة محلية بالمتر. بيانات مختلقة، لا مشروع حقيقي."
 }

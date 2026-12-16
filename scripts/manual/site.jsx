@@ -159,9 +159,9 @@ function figureText(f) {
     rows,
   };
 }
-// TASKS.csv #5227 — the worked example of the whole route: Figure 1's holes typed as one collar table, six steps to the PDF, and the page the app made of them
+// TASKS.csv #5227 — the worked example of the whole route: Figure 1's holes typed as one collar table, six steps to the PDF, and the section they make, drawn from the same data
 function RouteFigure({ f }) {
-  const n = figureNumber(f.id), rows = routeCollars(EXAMPLE), ex = EXAMPLE;
+  const D = SECTION_SELECTION_DIAGRAMS[f.diagram], n = figureNumber(f.id), rows = routeCollars(EXAMPLE), ex = EXAMPLE;
   const inIds = selectionTable(ex).filter((r) => r.inside).map((r) => r.id).join(", ");
   const v = { e: ex.centre.e, n: ex.centre.n, az: ex.azimuth, len: ex.length, buf: ex.buffer, ids: inIds, fig: figureNumber("section-selection") };
   const title = mt("From drilling data to a section PDF");
@@ -176,8 +176,8 @@ function RouteFigure({ f }) {
   return (
     <figure className="fig numbered" id={`fig-${f.id}`}>
       <ol className="walk">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-      <a href={shotPath(f.shot)}><img src={shotPath(f.shot)} alt={mt("The exported page: a section looking north with holes {ids}, elevation and distance axes and a scale bar.", v)} loading="lazy" decoding="async" /></a>
-      <figcaption className="cap"><b>{mt("Figure {n}", { n })}.</b> <b>{title}.</b> {mt("Local grid in metres, north up. Made-up data, no real project.")} <i>{mt("Source: example made for this manual.")}</i></figcaption>
+      <div role="img" aria-label={mt("The section to expect, looking north: holes {ids}, with elevation and distance in metres.", v)}><D /></div>
+      <figcaption className="cap"><b>{mt("Figure {n}", { n })}.</b> <b>{title}.</b> {mt("Looking north, no vertical exaggeration. Local grid in metres. Made-up data, no real project.")} <i>{mt("Source: example made for this manual.")}</i></figcaption>
       <div className="tablewrap"><table className="figdata">
         <caption>{mt("Data for Figure {n}", { n })}</caption>
         <thead><tr>{Object.keys(rows[0]).map((k) => <th scope="col" key={k} lang="en" dir="ltr">{k}</th>)}</tr></thead>

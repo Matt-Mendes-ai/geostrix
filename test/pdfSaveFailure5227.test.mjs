@@ -27,9 +27,9 @@ test("#5227 a caller that reports for itself gets no second notice; cancel annou
   assert.deepEqual(seen, []);
 });
 
-test("#5227 Layout words the failure and clears 'Preparing' on cancel; the section window has the notice", () => {
+test("#5227 Layout clears 'Preparing' after a cancel or a failure and leaves the wording to the save notice; the section window has it too", () => {
   const layout = read("src/modules/LayoutModule.jsx");
-  assert.match(layout, /quiet: true/);
-  assert.match(layout, /res\?\.error \? \{ text: tr\("\{file\} was not saved: \{error\}", \{ file: name, error: res\.error \}\), error: true \} : null/);
+  assert.match(layout, /else setExportNote\(null\); \/\/ TASKS\.csv #5227/);
+  assert.doesNotMatch(layout, /preferCSSPageSize: true, quiet: true/);
   assert.match(read("src/components/SectionTabs.jsx"), /<ExportToast \/>/);
 });

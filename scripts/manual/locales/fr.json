@@ -1523,6 +1523,7 @@
   "In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.": "Dans Layout, mettez la page en Portrait. Puis, dans la fenêtre de coupe, cliquez sur Snapshot to Layout.",
   "Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.": "Re-snapshot with the text at print size rend les étiquettes lisibles. Back to section revient à la coupe.",
   "Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.": "Cliquez sur Export PDF et choisissez l'emplacement. Annuler n'enregistre rien et conserve la page.",
-  "The exported page: a section looking north with holes {ids}, elevation and distance axes and a scale bar.": "La page exportée : une coupe regardant le nord avec les sondages {ids}, les axes d'altitude et de distance et une barre d'échelle.",
-  "Local grid in metres, north up. Made-up data, no real project.": "Grille locale en mètres, nord en haut. Données inventées, aucun projet réel."
+  "Local grid in metres, north up. Made-up data, no real project.": "Grille locale en mètres, nord en haut. Données inventées, aucun projet réel.",
+  "The section to expect, looking north: holes {ids}, with elevation and distance in metres.": "La coupe attendue, regardant le nord : sondages {ids}, avec altitude et distance en mètres.",
+  "Looking north, no vertical exaggeration. Local grid in metres. Made-up data, no real project.": "Vue vers le nord, sans exagération verticale. Grille locale en mètres. Données inventées, aucun projet réel."
 }

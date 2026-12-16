@@ -93,4 +93,33 @@ export function SectionSelectionSimple() {
     </FigFrame>
   );
 }
-export const SECTION_SELECTION_DIAGRAMS = { sectionSelectionPlan: SectionSelectionPlan, sectionSelectionSimple: SectionSelectionSimple };
+// TASKS.csv #5227 — Figure 3: the section the worked example ends with, looking north, no vertical exaggeration (0.85 px = 1 m both ways). Distance along A to B, elevation from the collar
+export function SectionRouteView() {
+  const ex = EXAMPLE, k = 0.85, top = 1000, X = (d) => 80 + d * k, Z = (z) => 34 + (top - z) * k;
+  const { a } = sectionOf(ex), on = selection(ex).filter((s) => s.inside);
+  return (
+    <FigFrame viewBox="0 0 360 372" keyItems={[[line.include, tr("Trace inside the buffer")], [line.context, tr("Trace outside the buffer")]]}>
+      {[1000, 900, 800, 700].map((z) => (
+        <g key={z}>
+          <line x1={X(0)} y1={Z(z)} x2={X(ex.length)} y2={Z(z)} style={line.context} />
+          <text x={X(0) - 8} y={Z(z) + 4} textAnchor="end" style={note()}>{tr("{n} m", { n: z })}</text>
+        </g>
+      ))}
+      {on.map((s) => {
+        const h = ex.holes.find((x) => x.id === s.id).trace, end = h[h.length - 1], x = X(h[0].x - a.x);
+        const down = Math.sqrt(Math.max(0, 1 - (Math.hypot(end.x - h[0].x, end.y - h[0].y) / end.md) ** 2)); // metres of elevation per metre of hole
+        return (
+          <g key={s.id}>
+            <line x1={x} y1={Z(top)} x2={x} y2={Z(top - end.md * down)} style={{ ...line.context, strokeWidth: "var(--fig-w-boundary)" }} />
+            {s.runs.map(([f, t]) => <line key={f} x1={x} y1={Z(top - f * down)} x2={x} y2={Z(top - t * down)} style={line.include} />)}
+            <Lbl x={x} y={Z(top) - 9} anchor="middle">{s.id}</Lbl>
+          </g>
+        );
+      })}
+      {[0, 100, 200].map((d) => <text key={d} x={X(d)} y={348} textAnchor="middle" style={note()}>{tr("{n} m", { n: d })}</text>)}
+      <Lbl x={X(0)} y={366} anchor="middle">A</Lbl>
+      <Lbl x={X(ex.length)} y={366} anchor="middle">B</Lbl>
+    </FigFrame>
+  );
+}
+export const SECTION_SELECTION_DIAGRAMS = { sectionSelectionPlan: SectionSelectionPlan, sectionSelectionSimple: SectionSelectionSimple, sectionRoute: SectionRouteView };

@@ -23,8 +23,7 @@ test("#5227 the section window's page carries the route as Figure 3, with its st
     assert.ok(f, dir);
     assert.ok(f.includes(word), `${dir}: ${word}`);
     assert.match(f, /<ol class="walk">(<li>[\s\S]*?<\/li>){6}<\/ol>/, dir);
-    assert.match(f, /<img src="\/help\/img\/section-route\.webp" alt="[^"]+"/, dir);
+    assert.match(f, /role="img" aria-label="[^"]+">[\s\S]*?<svg[\s\S]*?<text/, dir); // the section as vector, with real text
     for (const c of routeCollars(EXAMPLE)) assert.ok(f.includes(`<th scope="row">${c.hole_id}</th><td>${c.easting}</td>`), `${dir}${c.hole_id}`);
   }
-  assert.ok(fs.existsSync(new URL("../website/help/img/section-route.webp", import.meta.url)));
 });
