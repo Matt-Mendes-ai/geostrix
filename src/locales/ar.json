@@ -16762,5 +16762,12 @@
   "{next} has {total} rows but no collar. Merge {hole} into it?": "يحتوي {next} على {total} صفوف دون فوهة. هل تدمج {hole} فيه؟",
   "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "العتبة المحفوظة لـ {sym} بوحدة أخرى ({u}): تُعرض فئات المئينات بدلاً منها.",
   "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} عينة بلا إحصاءة Gi*: يشمل نصف القطر كل عينات الوسط، أو أن القيم لا تتغير.",
-  "Schematic": "تخطيطي"
+  "Schematic": "تخطيطي",
+ "Hole on the section": "ثقب ضمن المقطع",
+ "Hole not on the section": "ثقب خارج المقطع",
+ "Trace inside the buffer": "المسار داخل النطاق",
+ "Trace outside the buffer": "المسار خارج النطاق",
+ "Distance from the collar to the line": "المسافة من الفوهة إلى الخط",
+ "±{n} m": "±{n} م",
+ "{n} m": "{n} م"
 }

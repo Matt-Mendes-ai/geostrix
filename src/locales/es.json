@@ -16762,5 +16762,12 @@
   "{next} has {total} rows but no collar. Merge {hole} into it?": "{next} tiene {total} filas pero ningún collar. ¿Combinar {hole} en él?",
   "The saved {sym} threshold is in another unit ({u}): percentile classes shown instead.": "El umbral guardado de {sym} está en otra unidad ({u}): se muestran clases por percentil.",
   "{n} sample(s) have no Gi* statistic: the radius takes in every sample of the medium, or the values do not vary.": "{n} muestra(s) sin estadístico Gi*: el radio abarca todas las muestras del medio, o los valores no varían.",
-  "Schematic": "Esquemático"
+  "Schematic": "Esquemático",
+ "Hole on the section": "Sondaje en la sección",
+ "Hole not on the section": "Sondaje fuera de la sección",
+ "Trace inside the buffer": "Trayectoria dentro de la franja",
+ "Trace outside the buffer": "Trayectoria fuera de la franja",
+ "Distance from the collar to the line": "Distancia del collar a la línea",
+ "±{n} m": "±{n} m",
+ "{n} m": "{n} m"
 }
