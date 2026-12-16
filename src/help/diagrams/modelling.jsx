@@ -4,24 +4,25 @@
 // Loaded with the Help pane, never at startup; listed in DIAGRAMS (./index.jsx).
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { WEIGHT, SW, weightOf, sizeVar, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — colours, weights and label sizes from the figure tokens
 
 export const UNIT = ["#d9b44a", "#7aa95c", "#c0504d", "#8fa7c9", "#b48ac4"]; // the unit colours of index.jsx's BuildModel / SurfaceShellBlock
 export const ltr = { direction: "ltr" };
-export const txt = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
-export const mut = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
-export const ink = (w = 1.4, c = "text") => ({ fill: "none", stroke: `var(--color-${c})`, strokeWidth: w });
+export const txt = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)", fontVariantNumeric: "tabular-nums" });
+export const mut = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)", fontVariantNumeric: "tabular-nums" });
+export const ink = (w = 1.4, c = "text") => ({ fill: "none", stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke" });
 export const Box = ({ h = 160, w = 300, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
 // h: a halo in the page colour, for a label that sits over the drawing
-export const T = ({ x, y, children, a = "middle", s = "xs", m = false, w, h = false }) => <text x={x} y={y} textAnchor={a} style={{ ...(m ? mut(s) : txt(s)), ...(h ? { stroke: "var(--color-bg)", strokeWidth: 3, paintOrder: "stroke" } : null) }} fontWeight={w}>{children}</text>;
-export const hole = (x, y0, y1, k = x, c = "text-muted") => <line key={`h${k}`} x1={x} y1={y0} x2={x} y2={y1} style={{ stroke: `var(--color-${c})` }} strokeWidth={1.3} />;
-export const dot = (x, y, c = "var(--color-text)", r = 2.6, k = `${x}-${y}`) => <circle key={k} cx={x} cy={y} r={r} style={{ fill: c }} />;
+export const T = ({ x, y, children, a = "middle", s = "xs", m = false, w, h = false }) => <text x={x} y={y} textAnchor={a} style={{ ...(m ? mut(s) : txt(s)), ...(h ? { stroke: "var(--fig-surface)", strokeWidth: WEIGHT.focus, vectorEffect: "non-scaling-stroke", paintOrder: "stroke" } : null) }} fontWeight={w}>{children}</text>;
+export const hole = (x, y0, y1, k = x, c = "text-muted") => <line key={`h${k}`} x1={x} y1={y0} x2={x} y2={y1} style={{ stroke: roleColour(c) }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />;
+export const dot = (x, y, c = "var(--fig-ink)", r = 2.6, k = `${x}-${y}`) => <circle key={k} cx={x} cy={y} r={r} style={{ fill: c }} />;
 // a strip log: [[code, colour index, length]] from y, width w
 export const log = (x, y, items, w = 14, labels = true, side = "right") => {
   let at = y;
   return items.map(([code, c, len, flag], i) => {
     const y0 = at; at += len;
     return (<g key={`${x}-${i}`}>
-      <rect x={x} y={y0} width={w} height={len} style={{ fill: typeof c === "number" ? UNIT[c] : c, stroke: flag ? "var(--color-danger-solid)" : "var(--color-border)", strokeWidth: flag ? 2 : 1 }} />
+      <rect x={x} y={y0} width={w} height={len} style={{ fill: typeof c === "number" ? UNIT[c] : c, stroke: flag ? "var(--color-danger-solid)" : "var(--fig-context)", strokeWidth: WEIGHT[flag ? "boundary" : "context"] }} />
       {labels && code ? <text x={side === "left" ? x - 3 : x + w + 3} y={y0 + len / 2 + 3} textAnchor={side === "left" ? "end" : "start"} style={mut("xs")}>{code}</text> : null}
     </g>);
   });
@@ -38,7 +39,7 @@ function WhichModel() {
   const cells = [];
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
     const hot = (r === 1 && c > 0 && c < 3) || (r === 2 && c === 1);
-    cells.push(<rect key={`${r}${c}`} x={218 + c * 16} y={14 + r * 16} width={16} height={16} style={{ fill: hot ? UNIT[2] : r < 1 ? UNIT[0] : UNIT[1], stroke: "var(--color-border)" }} opacity={hot ? 0.9 : 0.55} />);
+    cells.push(<rect key={`${r}${c}`} x={218 + c * 16} y={14 + r * 16} width={16} height={16} style={{ fill: hot ? UNIT[2] : r < 1 ? UNIT[0] : UNIT[1], stroke: "var(--fig-context)" }} opacity={hot ? 0.9 : 0.55} />);
   }
   return (
     <Box h={196}>
@@ -64,7 +65,7 @@ function ModelArea() {
   const cells = [];
   for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) {
     const y = 34 + r * 18, below = y + 9 > 62 + c * 3.2;
-    cells.push(<rect key={`${r}${c}`} x={50 + c * 18} y={y} width={18} height={18} style={{ fill: below ? UNIT[1] : UNIT[0], stroke: "var(--color-bg)" }} opacity={0.45} />);
+    cells.push(<rect key={`${r}${c}`} x={50 + c * 18} y={y} width={18} height={18} style={{ fill: below ? UNIT[1] : UNIT[0], stroke: "var(--fig-surface)" }} opacity={0.45} />);
   }
   return (
     <Box h={170}>
@@ -88,20 +89,20 @@ function ModelArea() {
 // #4516 — Lithology groups: one hole's logged codes, the two groups they go into, the same hole as two modelled units with one contact
 function LithoGroups() {
   const codes = [["CAS", "#9aa3ad", 12], ["OVB", "#c9b28a", 18], ["AND", UNIT[1], 26], ["BAS", "#4f7d4a", 20], ["AND", UNIT[1], 26]];
-  const chip = (x, y, code, c) => <g key={`${x}${y}`}><rect x={x} y={y} width={30} height={14} rx={7} style={{ fill: c, stroke: "var(--color-border)" }} /><text x={x + 15} y={y + 10} textAnchor="middle" style={txt("xs")}>{code}</text></g>;
-  const arrow = (x, y) => <g><line x1={x} y1={y} x2={x + 16} y2={y} style={ink(1.4, "text-muted")} /><path d={`M${x + 16} ${y - 4} L${x + 22} ${y} L${x + 16} ${y + 4} Z`} style={{ fill: "var(--color-text-muted)" }} /></g>;
+  const chip = (x, y, code, c) => <g key={`${x}${y}`}><rect x={x} y={y} width={30} height={14} rx={7} style={{ fill: c, stroke: "var(--fig-context)" }} /><text x={x + 15} y={y + 10} textAnchor="middle" style={txt("xs")}>{code}</text></g>;
+  const arrow = (x, y) => <g><line x1={x} y1={y} x2={x + 16} y2={y} style={ink(1.4, "text-muted")} /><path d={`M${x + 16} ${y - 4} L${x + 22} ${y} L${x + 16} ${y + 4} Z`} style={{ fill: "var(--fig-context)" }} /></g>;
   return (
     <Box h={150}>
       {log(40, 14, codes)}
       {arrow(84, 64)}
-      <rect x={112} y={18} width={78} height={40} rx={6} style={{ fill: "var(--color-bg-subtle)", stroke: "var(--color-border)" }} />
+      <rect x={112} y={18} width={78} height={40} rx={6} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
       <T x={151} y={30} w={600}>{tr("Cover")}</T>{chip(116, 38, "CAS", "#9aa3ad")}{chip(156, 38, "OVB", "#c9b28a")}
-      <rect x={112} y={66} width={78} height={40} rx={6} style={{ fill: "var(--color-bg-subtle)", stroke: "var(--color-border)" }} />
+      <rect x={112} y={66} width={78} height={40} rx={6} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
       <T x={151} y={78} w={600}>{tr("Volcanics")}</T>{chip(116, 86, "AND", UNIT[1])}{chip(156, 86, "BAS", "#4f7d4a")}
       {arrow(198, 64)}
-      <rect x={236} y={14} width={14} height={30} style={{ fill: "#c9b28a", stroke: "var(--color-border)" }} />
-      <rect x={236} y={44} width={14} height={72} style={{ fill: UNIT[1], stroke: "var(--color-border)" }} />
-      {dot(243, 44, "var(--color-text)", 3.2)}
+      <rect x={236} y={14} width={14} height={30} style={{ fill: "#c9b28a", stroke: "var(--fig-context)" }} />
+      <rect x={236} y={44} width={14} height={72} style={{ fill: UNIT[1], stroke: "var(--fig-context)" }} />
+      {dot(243, 44, "var(--fig-ink)", 3.2)}
       <T x={47} y={134} s="sm">{tr("Logged codes")}</T>
       <T x={151} y={134} s="sm">{tr("Groups")}</T>
       <T x={243} y={134} s="sm">{tr("Modelled units")}</T>
@@ -126,7 +127,7 @@ function AutoNumber() {
       {panel(0, tr("Logged"), [], "DAC", false, false)}
       {panel(120, tr("Auto-numbered"), ["DAC1", "", "DAC2", "", "DAC3"], "DAC2", true, false)}
       {panel(240, tr("Connected"), ["DAC1", "", "DAC2", "", "DAC3"], "DAC3", false, true)}
-      <rect x={138} y={120} width={12} height={10} style={{ fill: UNIT[0], stroke: "var(--color-danger-solid)", strokeWidth: 2 }} /><T x={156} y={129} a="start" m>{tr("Missing flow")}</T>
+      <rect x={138} y={120} width={12} height={10} style={{ fill: UNIT[0], stroke: "var(--color-danger-solid)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke" }} /><T x={156} y={129} a="start" m>{tr("Missing flow")}</T>
     </Box>
   );
 }
@@ -143,7 +144,7 @@ function ImplicitTop() {
       {H.map(([x, c]) => (<g key={x}>
         <rect x={x - 3} y={g(x)} width={6} height={c - g(x)} style={{ fill: UNIT[0] }} />
         <rect x={x - 3} y={c} width={6} height={124 - c} style={{ fill: UNIT[1] }} />
-        {dot(x, c, "var(--color-text)", 3)}
+        {dot(x, c, "var(--fig-ink)", 3)}
       </g>))}
       <rect x={237} y={g(240)} width={6} height={124 - g(240)} style={{ fill: UNIT[1] }} />
       <path d="M30 44 L80 52 L130 60 L180 68" style={ink(2, "accent")} />
@@ -194,13 +195,13 @@ function ExplicitPicks() {
   const picks = [[90, 74], [200, 64], [110, 102], [170, 98], [226, 94]];
   return (
     <Box h={170}>
-      <path d="M28 54 L252 40 L288 120 L58 134 Z" style={{ fill: UNIT[1], stroke: "var(--color-border)" }} opacity={0.75} />
+      <path d="M28 54 L252 40 L288 120 L58 134 Z" style={{ fill: UNIT[1], stroke: "var(--fig-context)" }} opacity={0.75} />
       <path d="M62 66 L226 54 L254 108 L90 120 Z" style={{ fill: UNIT[1] }} opacity={0.35} />
-      <path d="M62 66 L226 54 L254 108 L90 120 Z" style={{ fill: "var(--color-bg)" }} opacity={0.55} />
+      <path d="M62 66 L226 54 L254 108 L90 120 Z" style={{ fill: "var(--fig-surface)" }} opacity={0.55} />
       <path d="M128 72 Q150 46 172 68" style={ink(1.6, "accent")} />
       <path d="M100 22 L180 16 L180 100 L100 106 Z" style={{ ...ink(1, "info"), strokeDasharray: "4 3" }} />
       <path d="M100 86 L180 80" style={ink(2.4, "info")} />
-      {picks.map(([x, y]) => <g key={x}>{hole(x, 8, y, `p${x}`, "text")}{dot(x, y, "var(--color-text)", 3)}</g>)}
+      {picks.map(([x, y]) => <g key={x}>{hole(x, 8, y, `p${x}`, "text")}{dot(x, y, "var(--fig-ink)", 3)}</g>)}
       {hole(150, 8, 54, "p150", "text")}{dot(150, 54, "var(--color-danger-solid)", 3.4)}
       <T x={60} y={20} a="start">{tr("Pick")}</T>
       <line x1={70} y1={23} x2={88} y2={70} style={ink(1, "text-muted")} />
@@ -220,7 +221,7 @@ function MapBlock() {
   const dip = (x, y) => <g key={`d${x}`}><path d={`M${x - 10} ${y + 5} L${x + 10} ${y - 5}`} style={ink(1.8)} /><path d={`M${x} ${y} L${x + 7} ${y}`} style={ink(1.8)} /></g>;
   return (
     <Box h={170} w={360}>
-      {top.map(([d, c]) => <path key={d} d={d} style={{ fill: UNIT[c], stroke: "var(--color-border)" }} opacity={0.8} />)}
+      {top.map(([d, c]) => <path key={d} d={d} style={{ fill: UNIT[c], stroke: "var(--fig-context)" }} opacity={0.8} />)}
       <path d="M80 50 L150 14 M140 50 L210 14" style={ink(1.8)} />
       <path d="M20 50 L200 50 L200 150 L20 150 Z M200 50 L270 14 L270 114 L200 150" style={ink(1, "text-muted")} />
       <path d="M80 50 L115 150 M140 50 L175 150" style={{ ...ink(1.6, "text"), strokeDasharray: "5 4" }} />
@@ -231,7 +232,7 @@ function MapBlock() {
       <line x1={44} y1={66} x2={58} y2={42} style={ink(1, "text-muted")} />
       <T x={26} y={140} a="start" h>{tr("Extended down")}</T>
       <line x1={70} y1={132} x2={99} y2={106} style={ink(1, "text-muted")} />
-      {[0, 3, 1].map((c, i) => <rect key={c} x={284} y={20 + i * 16} width={12} height={12} style={{ fill: UNIT[c], stroke: "var(--color-border)" }} />)}
+      {[0, 3, 1].map((c, i) => <rect key={c} x={284} y={20 + i * 16} width={12} height={12} style={{ fill: UNIT[c], stroke: "var(--fig-context)" }} />)}
       <T x={300} y={30} a="start" m>{tr("Youngest")}</T>
       <T x={300} y={62} a="start" m>{tr("Oldest")}</T>
     </Box>
@@ -263,7 +264,7 @@ function StereoCluster() {
 // #4526 — Faults: the three extents of one fault in section, with the same four evidence points
 function FaultExtents() {
   const y = (x0, x) => 20 + (x - x0) * 0.9;
-  const ev = (x0) => [36, 46, 56, 66].map((dx) => dot(x0 + dx, y(x0, x0 + dx), "var(--color-text)", 2.6, `${x0}e${dx}`));
+  const ev = (x0) => [36, 46, 56, 66].map((dx) => dot(x0 + dx, y(x0, x0 + dx), "var(--fig-ink)", 2.6, `${x0}e${dx}`));
   const panel = (x0, title, body) => (<g key={x0}>
     <rect x={x0 + 4} y={14} width={96} height={86} style={ink(1, "text-muted")} />
     {body}{ev(x0)}
@@ -309,9 +310,9 @@ function VeinWalls() {
       <path d={P(band.map(([x]) => [x, hw(x) + th(x) / 2]))} style={{ ...ink(1.2, "text"), strokeDasharray: "4 3" }} />
       <path d={`M210 ${hw(210)} L270 ${hw(270) + 6} L210 ${fw(210)}`} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 3" }} />
       {holes.map((x0) => { const [xa, ya] = cut(x0, hw), [xb, yb] = cut(x0, fw), xe = x0 - 0.3 * (140 - 8); return (<g key={x0}>
-        <line x1={x0} y1={8} x2={xe} y2={140} style={{ stroke: "var(--color-text-muted)" }} strokeWidth={1.3} />
-        <line x1={xa} y1={ya} x2={xb} y2={yb} style={{ stroke: UNIT[4] }} strokeWidth={5} />
-        {dot(xa, ya, "var(--color-text)", 2.6, `a${x0}`)}{dot(xb, yb, "var(--color-text)", 2.6, `b${x0}`)}
+        <line x1={x0} y1={8} x2={xe} y2={140} style={{ stroke: "var(--fig-context)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
+        <line x1={xa} y1={ya} x2={xb} y2={yb} style={{ stroke: UNIT[4] }} strokeWidth={SW.focus} vectorEffect="non-scaling-stroke" />
+        {dot(xa, ya, "var(--fig-ink)", 2.6, `a${x0}`)}{dot(xb, yb, "var(--fig-ink)", 2.6, `b${x0}`)}
       </g>); })}
       <T x={18} y={30} a="start">{tr("Hangingwall")}</T>
       <T x={26} y={84} a="start">{tr("Footwall")}</T>
@@ -329,8 +330,8 @@ function VeinWalls() {
 // unaltered is logged
 function AlterationHalo() {
   const iv = (x, a, b, kind, k) => kind === "alt" ? <rect key={k} x={x - 4} y={a} width={8} height={b - a} style={{ fill: UNIT[4] }} />
-    : kind === "un" ? <rect key={k} x={x - 4} y={a} width={8} height={b - a} style={{ fill: "var(--color-bg)", stroke: "var(--color-text-muted)" }} />
-      : <line key={k} x1={x} y1={a} x2={x} y2={b} style={{ stroke: "var(--color-text-muted)", strokeDasharray: "2 3" }} strokeWidth={1.4} />;
+    : kind === "un" ? <rect key={k} x={x - 4} y={a} width={8} height={b - a} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
+      : <line key={k} x1={x} y1={a} x2={x} y2={b} style={{ stroke: "var(--fig-context)", strokeDasharray: "2 3" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />;
   const H = [[40, [[14, 40, "un"], [40, 110, "un"]]], [95, [[14, 34, "un"], [34, 76, "alt"], [76, 110, "un"]]], [150, [[14, 40, "un"], [40, 88, "alt"], [88, 110, "un"]]], [205, [[14, 60, "un"], [60, 110, "un"]]], [262, [[14, 44, "gap"], [44, 70, "alt"], [70, 110, "gap"]]]];
   return (
     <Box h={156}>
@@ -339,8 +340,8 @@ function AlterationHalo() {
       {H.map(([x, ivs]) => <g key={x}>{ivs.map(([a, b, k], i) => iv(x, a, b, k, `${x}-${i}`))}</g>)}
       <T x={298} y={112} a="end" m>{tr("Nothing to stop it")}</T>
       <rect x={8} y={132} width={8} height={10} style={{ fill: UNIT[4] }} /><T x={20} y={141} a="start" m>{tr("Altered")}</T>
-      <rect x={82} y={132} width={8} height={10} style={{ fill: "var(--color-bg)", stroke: "var(--color-text-muted)" }} /><T x={94} y={141} a="start" m>{tr("Unaltered")}</T>
-      <line x1={172} y1={132} x2={172} y2={142} style={{ stroke: "var(--color-text-muted)", strokeDasharray: "2 3" }} strokeWidth={1.4} /><T x={178} y={141} a="start" m>{tr("Not logged")}</T>
+      <rect x={82} y={132} width={8} height={10} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} /><T x={94} y={141} a="start" m>{tr("Unaltered")}</T>
+      <line x1={172} y1={132} x2={172} y2={142} style={{ stroke: "var(--fig-context)", strokeDasharray: "2 3" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" /><T x={178} y={141} a="start" m>{tr("Not logged")}</T>
     </Box>
   );
 }
@@ -351,9 +352,9 @@ function GeomlBand() {
   const body = (k) => `M${40 - 6 * k} 60 C 60 ${48 - 2 * k}, 80 ${40 - 10 * k}, 100 ${52 - 2 * k} C 120 ${40 - 12 * k}, 140 ${44 - 12 * k}, 160 ${54 - 2 * k} C 180 ${44 - 12 * k}, 210 ${46 - 4 * k}, 222 ${58} C ${226 + 4 * k} ${70 + 4 * k}, 200 ${80 + 12 * k}, 160 ${70 + 2 * k} C 140 ${82 + 12 * k}, 120 ${80 + 12 * k}, 100 ${70 + 2 * k} C 80 ${82 + 10 * k}, 50 ${76 + 4 * k}, ${40 - 6 * k} 60 Z`;
   return (
     <Box h={150}>
-      {[2, 1, 0].map((k) => <path key={k} d={body(k)} style={{ fill: UNIT[2], stroke: UNIT[2], strokeWidth: 1.2 }} fillOpacity={0.12 + (2 - k) * 0.12} />)}
-      {holes.map((x) => <line key={x} x1={x} y1={10} x2={x} y2={112} style={{ stroke: "var(--color-text-muted)", strokeDasharray: x === 220 ? "4 3" : undefined }} strokeWidth={1.4} />)}
-      <rect x={218} y={48} width={4} height={18} style={{ fill: "var(--color-text)" }} /><rect x={218} y={90} width={4} height={12} style={{ fill: "var(--color-text)" }} />
+      {[2, 1, 0].map((k) => <path key={k} d={body(k)} style={{ fill: UNIT[2], stroke: UNIT[2], strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} fillOpacity={0.12 + (2 - k) * 0.12} />)}
+      {holes.map((x) => <line key={x} x1={x} y1={10} x2={x} y2={112} style={{ stroke: "var(--fig-context)", strokeDasharray: x === 220 ? "4 3" : undefined }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />)}
+      <rect x={218} y={48} width={4} height={18} style={{ fill: "var(--fig-ink)" }} /><rect x={218} y={90} width={4} height={12} style={{ fill: "var(--fig-ink)" }} />
       <path d="M228 58 L232 63 L240 52" style={ink(2.2, "accent")} />
       <path d="M229 91 L239 101 M239 91 L229 101" style={ink(2.2, "danger-solid")} />
       <T x={220} y={124}>{tr("Held back")}</T>
@@ -371,20 +372,20 @@ function EstimationSearch() {
   for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) {
     const x = 12 + c * C, y = 10 + r * C, cx = x + C / 2, cy = y + C / 2;
     const n = holes.filter(([hx, hy]) => Math.hypot(hx - cx, hy - cy) <= R).length;
-    cells.push(<rect key={`${r}-${c}`} x={x} y={y} width={C} height={C} style={{ fill: n >= 2 ? UNIT[0] : n === 1 ? UNIT[0] : "var(--color-bg)", stroke: "var(--color-border)" }} fillOpacity={n >= 2 ? 0.9 : n === 1 ? 0.3 : 1} />);
+    cells.push(<rect key={`${r}-${c}`} x={x} y={y} width={C} height={C} style={{ fill: n >= 2 ? UNIT[0] : n === 1 ? UNIT[0] : "var(--fig-surface)", stroke: "var(--fig-context)" }} fillOpacity={n >= 2 ? 0.9 : n === 1 ? 0.3 : 1} />);
   }
   return (
     <Box h={150} w={330}>
       {cells}
-      {holes.map(([x, y]) => dot(x, y, "var(--color-text)", 3.2))}
+      {holes.map(([x, y]) => dot(x, y, "var(--fig-ink)", 3.2))}
       <circle cx={62} cy={60} r={R} style={{ ...ink(1.4, "info"), strokeDasharray: "4 3" }} />
       {dot(62, 60, "var(--color-info)", 2)}
       <line x1={62} y1={60} x2={62 - R * 0.7} y2={60 + R * 0.7} style={ink(1.2, "info")} />
       <T x={12} y={144} a="start" h>{tr("Search radius")}</T>
-      <rect x={202} y={20} width={14} height={14} style={{ fill: UNIT[0], stroke: "var(--color-border)" }} fillOpacity={0.9} /><T x={221} y={31} a="start" m>{tr("Two holes or more")}</T>
-      <rect x={202} y={42} width={14} height={14} style={{ fill: UNIT[0], stroke: "var(--color-border)" }} fillOpacity={0.3} /><T x={221} y={53} a="start" m>{tr("One hole")}</T>
-      <rect x={202} y={64} width={14} height={14} style={{ fill: "var(--color-bg)", stroke: "var(--color-border)" }} /><T x={221} y={75} a="start" m>{tr("Not estimated")}</T>
-      {dot(209, 94, "var(--color-text)", 3.2)}<T x={221} y={98} a="start" m>{tr("Drillhole")}</T>
+      <rect x={202} y={20} width={14} height={14} style={{ fill: UNIT[0], stroke: "var(--fig-context)" }} fillOpacity={0.9} /><T x={221} y={31} a="start" m>{tr("Two holes or more")}</T>
+      <rect x={202} y={42} width={14} height={14} style={{ fill: UNIT[0], stroke: "var(--fig-context)" }} fillOpacity={0.3} /><T x={221} y={53} a="start" m>{tr("One hole")}</T>
+      <rect x={202} y={64} width={14} height={14} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} /><T x={221} y={75} a="start" m>{tr("Not estimated")}</T>
+      {dot(209, 94, "var(--fig-ink)", 3.2)}<T x={221} y={98} a="start" m>{tr("Drillhole")}</T>
     </Box>
   );
 }
@@ -405,10 +406,10 @@ function GtPlanLong() {
       <T x={146} y={60} a="start" m>{tr("GT cut-off")}</T>
       <line x1={144} y1={57} x2={100} y2={70} style={ink(1, "text-muted")} />
       <path d="M214 14 L230 14 L250 124 L234 124 Z" style={{ fill: UNIT[2] }} opacity={0.55} />
-      {[[196, 60], [204, 84], [214, 104]].map(([x, y], i) => <line key={i} x1={x - 20} y1={y - 50} x2={x + 46} y2={y + 14} style={{ stroke: "var(--color-text-muted)" }} strokeWidth={1.2} />)}
-      <rect x={258} y={14} width={64} height={110} style={{ fill: "var(--color-bg)", stroke: "var(--color-border)" }} />
+      {[[196, 60], [204, 84], [214, 104]].map(([x, y], i) => <line key={i} x1={x - 20} y1={y - 50} x2={x + 46} y2={y + 14} style={{ stroke: "var(--fig-context)" }} strokeWidth={SW.context} vectorEffect="non-scaling-stroke" />)}
+      <rect x={258} y={14} width={64} height={110} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
       <path d="M266 50 C 280 36, 306 40, 314 60 C 318 84, 290 96, 272 84 C 262 76, 262 60, 266 50 Z" style={{ ...ink(1.4, "accent"), strokeDasharray: "4 3" }} />
-      {[[276, 56], [296, 66], [286, 82], [306, 100]].map(([x, y]) => dot(x, y, "var(--color-text)", 3))}
+      {[[276, 56], [296, 66], [286, 82], [306, 100]].map(([x, y]) => dot(x, y, "var(--fig-ink)", 3))}
       <T x={262} y={152} s="sm" w={600}>{tr("Long section")}</T>
       <T x={322} y={140} a="end" m>{tr("Pierce point")}</T>
       <line x1={306} y1={132} x2={306} y2={104} style={ink(1, "text-muted")} />
@@ -422,7 +423,7 @@ function BlockCalc() {
     const cells = [];
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
       const g = gaps.includes(`${r}${c}`);
-      cells.push(<rect key={`${r}${c}`} x={x0 + c * 16} y={20 + r * 16} width={16} height={16} style={{ fill: g ? "var(--color-bg)" : UNIT[out ? 2 : title === "Zn" ? 1 : 3], stroke: g && out ? "var(--color-danger-solid)" : "var(--color-border)", strokeWidth: g && out ? 1.6 : 1 }} opacity={g ? 1 : 0.8} />);
+      cells.push(<rect key={`${r}${c}`} x={x0 + c * 16} y={20 + r * 16} width={16} height={16} style={{ fill: g ? "var(--fig-surface)" : UNIT[out ? 2 : title === "Zn" ? 1 : 3], stroke: g && out ? "var(--color-danger-solid)" : "var(--fig-context)", strokeWidth: WEIGHT[g && out ? "boundary" : "context"], vectorEffect: "non-scaling-stroke" }} opacity={g ? 1 : 0.8} />);
     }
     return <g key={x0}>{cells}<T x={x0 + 32} y={14} s="sm" w={600}>{title}</T></g>;
   };
@@ -445,7 +446,7 @@ function UnsampledThree() {
   const col = (x0, title, mode) => {
     const bar = (y, h, w, k, extra) => <rect key={k} x={x0 + 18} y={y} width={w} height={h} style={{ fill: UNIT[0] }} {...extra} />;
     return (<g key={x0}>
-      <rect x={x0} y={14} width={10} height={96} style={{ fill: "var(--color-bg)", stroke: "var(--color-border)" }} />
+      <rect x={x0} y={14} width={10} height={96} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
       <rect x={x0} y={24} width={10} height={20} style={{ fill: UNIT[2] }} /><rect x={x0} y={80} width={10} height={20} style={{ fill: UNIT[2] }} />
       {mode === "logged" && <path d={`M${x0} 50 L${x0 + 10} 60 M${x0} 60 L${x0 + 10} 70 M${x0} 66 L${x0 + 6} 74`} style={ink(1, "text-muted")} />}
       {bar(24, 20, 40, "a")}{bar(80, 20, 36, "b")}

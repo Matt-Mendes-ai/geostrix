@@ -4,19 +4,20 @@
 // The export table is body text in English (as the page's other text is), not a translated label.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 
-const svgText = (size = "sm") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
-const muted = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
+const svgText = (size = "sm") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
+const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
 const ltr = { direction: "ltr" };
-const box = { fill: "var(--color-bg-subtle)", stroke: "var(--color-border)" };
+const box = { fill: "var(--fig-surface)", stroke: "var(--fig-context)" };
 
 // an arrow from (x1, y1) to (x2, y2) with a small head at the end
-function Arrow({ x1, y1, x2, y2, color = "var(--color-text-muted)" }) {
+function Arrow({ x1, y1, x2, y2, color = "var(--fig-context)" }) {
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, s = 5;
   const bx = x2 - ux * s, by = y2 - uy * s;
   return (
     <g>
-      <line x1={x1} y1={y1} x2={bx} y2={by} style={{ stroke: color }} strokeWidth={1.6} />
+      <line x1={x1} y1={y1} x2={bx} y2={by} style={{ stroke: color }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
       <path d={`M${x2} ${y2} L${bx - uy * 3} ${by + ux * 3} L${bx + uy * 3} ${by - ux * 3} Z`} style={{ fill: color }} />
     </g>
   );
@@ -28,18 +29,18 @@ function MouseKeys() {
     <div dir="ltr" style={ltr}>
       <svg viewBox="0 0 380 170" width="100%" aria-hidden="true">
         <rect x={68} y={24} width={54} height={84} rx={27} style={box} />
-        <line x1={68} y1={62} x2={122} y2={62} style={{ stroke: "var(--color-border)" }} />
-        <line x1={95} y1={24} x2={95} y2={62} style={{ stroke: "var(--color-border)" }} />
-        <rect x={91} y={34} width={8} height={16} rx={4} style={{ fill: "var(--color-accent)" }} />
+        <line x1={68} y1={62} x2={122} y2={62} style={{ stroke: "var(--fig-context)" }} />
+        <line x1={95} y1={24} x2={95} y2={62} style={{ stroke: "var(--fig-context)" }} />
+        <rect x={91} y={34} width={8} height={16} rx={4} style={{ fill: "var(--fig-include)" }} />
         <Arrow x1={84} y1={42} x2={50} y2={42} color="var(--color-tier-basic)" />
         <text x={46} y={46} textAnchor="end" style={svgText()}>{tr("Rotate")}</text>
         <Arrow x1={106} y1={42} x2={140} y2={42} color="var(--color-info)" />
         <text x={144} y={46} style={svgText()}>{tr("Pan")}</text>
-        <Arrow x1={95} y1={30} x2={95} y2={20} color="var(--color-accent-dark)" />
+        <Arrow x1={95} y1={30} x2={95} y2={20} color="var(--fig-active-line)" />
         <text x={95} y={14} textAnchor="middle" style={svgText()}>{tr("Zoom")}</text>
         <text x={95} y={128} textAnchor="middle" style={muted()}>{tr("Shift + left: pan")}</text>
         <rect x={262} y={42} width={56} height={56} rx={3} style={box} />
-        {[274, 290, 306].map((x) => <g key={x}><circle cx={x} cy={48} r={2.5} style={{ fill: "var(--color-text)" }} /><line x1={x} y1={48} x2={x} y2={92} style={{ stroke: "var(--color-accent)" }} strokeWidth={2} /></g>)}
+        {[274, 290, 306].map((x) => <g key={x}><circle cx={x} cy={48} r={2.5} style={{ fill: "var(--fig-ink)" }} /><line x1={x} y1={48} x2={x} y2={92} style={{ stroke: "var(--fig-include)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" /></g>)}
         <Arrow x1={290} y1={20} x2={290} y2={38} />
         <text x={290} y={14} textAnchor="middle" style={{ ...svgText(), fontWeight: 700 }}>T</text>
         <Arrow x1={290} y1={122} x2={290} y2={102} />
@@ -62,7 +63,7 @@ function MouseKeys() {
 
 // a Data QC list: counts at the top, the worst first
 function DataCheck() {
-  const rows = [[tr("Errors"), "var(--color-danger-solid)", 170], [tr("Warnings"), "var(--color-accent)", 120], [tr("Notes"), "var(--color-info)", 70]];
+  const rows = [[tr("Errors"), "var(--color-danger-solid)", 170], [tr("Warnings"), "var(--fig-include)", 120], [tr("Notes"), "var(--color-info)", 70]];
   return (
     <div dir="ltr" style={ltr}>
       <svg viewBox="0 0 330 112" width="100%" aria-hidden="true">
@@ -91,7 +92,7 @@ function ExportShort() {
             <rect x={4} y={y} width={146} height={22} rx={4} style={box} />
             <text x={77} y={y + 15} textAnchor="middle" style={svgText("xs")}>{prog}</text>
             <Arrow x1={156} y1={y + 11} x2={178} y2={y + 11} />
-            <rect x={184} y={y} width={142} height={22} rx={4} style={{ fill: "var(--color-tier-basic-bg)", stroke: "var(--color-border)" }} />
+            <rect x={184} y={y} width={142} height={22} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
             <text x={255} y={y + 15} textAnchor="middle" style={svgText("xs")}>{file}</text>
           </g>); })}
       </svg>
@@ -111,13 +112,13 @@ const EXPORT_ROWS = [
   ["Back into GeoStrix", "Save Project", "File > Save Project", "Everything", "—"],
 ];
 function ExportTable() {
-  const th = { textAlign: "start", fontWeight: 600, color: "var(--color-text)", padding: "3px 6px", borderBottom: "1px solid var(--color-border)", whiteSpace: "nowrap" };
-  const td = { padding: "3px 6px", borderBottom: "1px solid var(--color-border-subtle)", verticalAlign: "top", color: "var(--color-text-secondary)" };
+  const th = { textAlign: "start", fontWeight: 600, color: "var(--fig-ink)", padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", whiteSpace: "nowrap" };
+  const td = { padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", verticalAlign: "top", color: "var(--fig-context)" };
   return (
     <div lang="en" dir="auto" style={{ overflowX: "auto" }}>
-      <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", lineHeight: 1.35, minWidth: 560 }}>
+      <table style={{ borderCollapse: "collapse", fontSize: "var(--fig-label-size)", lineHeight: 1.35, minWidth: 560 }}>
         <thead><tr>{["Going to", "Use", "Where", "Holds", "Leaves out"].map((h) => <th key={h} scope="col" style={th}>{h}</th>)}</tr></thead>
-        <tbody>{EXPORT_ROWS.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={j === 0 ? { ...td, color: "var(--color-text)", fontWeight: 600 } : td}>{c}</td>)}</tr>)}</tbody>
+        <tbody>{EXPORT_ROWS.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={j === 0 ? { ...td, color: "var(--fig-ink)", fontWeight: 600 } : td}>{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );

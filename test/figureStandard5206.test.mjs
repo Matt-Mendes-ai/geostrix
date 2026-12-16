@@ -61,18 +61,27 @@ test("the manual builds its stylesheet with the figure tokens too (light values,
 
 const FIGS = ["geochem", "geophysics", "geophysicsB", "gettingStarted", "index", "layout", "mapping", "maps", "modelling", "modellingB", "pictures", "sections"];
 const rawColours = (src) => (src.replace(/\/\/[^\n]*/g, "").match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g) || []).length;
-// a figure moved onto the tokens (#5207: one per commit) is listed here with 0; the others may only go DOWN from their count today (their own geology colours and ramps are not part of the standard)
-const MOVED = ["sections"];
-const RAW_COUNT = { geochem: 0, geophysics: 7, geophysicsB: 0, gettingStarted: 0, index: 12, layout: 3, mapping: 0, maps: 0, modelling: 12, modellingB: 0, pictures: 0 };
-test("a figure on the tokens carries no raw colour and no typed line weight; the others do not gain raw colours", () => {
+// a figure moved onto the tokens (#5207: one per commit) is listed in MOVED: no typed line weight, no neutral page colour (text, border, background, accent: the roles come from --fig-*), and its raw colours may only be the project's own
+// geology colours and ramps (RAW_COUNT, which only goes down); a status colour (danger, info, warning) stays the page's own. The others may only go DOWN from their count today.
+const MOVED = ["sections", "modelling", "modellingB", "layout", "geochem", "geophysicsB", "gettingStarted", "mapping", "maps", "geophysics", "index", "pictures"];
+const RAW_COUNT = { sections: 0, geochem: 0, geophysics: 7, geophysicsB: 0, gettingStarted: 0, index: 12, layout: 3, mapping: 0, maps: 0, modelling: 12, modellingB: 0, pictures: 0 };
+test("a figure on the tokens carries no typed line weight or neutral page colour; the others do not gain raw colours", () => {
   for (const f of FIGS) {
     const src = read(`../src/help/diagrams/${f}.jsx`), n = rawColours(src);
+    assert.ok(n <= RAW_COUNT[f], `${f}.jsx gained raw colours (${n} > ${RAW_COUNT[f]})`);
     if (MOVED.includes(f)) {
-      assert.equal(n, 0, `${f}.jsx has ${n} raw colours: take them from figureStyle.js`);
-      assert.ok(!/strokeWidth=\{\d/.test(src) && !/strokeWidth: ?\d/.test(src), `${f}.jsx: line weights come from WEIGHT`);
-      assert.ok(!/var\(--color-/.test(src), `${f}.jsx: colours come from the --fig-* roles`);
-    } else assert.ok(n <= RAW_COUNT[f], `${f}.jsx gained raw colours (${n} > ${RAW_COUNT[f]})`);
+      const code = src.replace(/\/\/[^\n]*/g, "");
+      assert.ok(!/strokeWidth=\{\d/.test(code) && !/strokeWidth: ?\d/.test(code), `${f}.jsx: line weights come from WEIGHT / SW`);
+      assert.ok(!/var\(--color-(text|text-muted|text-secondary|border|border-subtle|bg|bg-subtle|accent|accent-dark)\)/.test(code), `${f}.jsx: neutral colours come from the --fig-* roles`);
+      assert.ok(!/strokeWidth: (?!WEIGHT)|strokeWidth=\{(?!SW\.)/.test(code), `${f}.jsx: every line weight, a helper's parameter too, is WEIGHT or SW`);
+      assert.ok(!/var\(--color-\$\{/.test(code), `${f}.jsx: a helper that builds a page colour name goes through roleColour (figureStyle.js)`);
+      assert.ok(!/var\(--font-size-(xs|sm)\)/.test(code), `${f}.jsx: label and note sizes come from --fig-label-size / --fig-note-size`);
+    }
   }
+});
+test("a diagram label longer than its place is not cut, in the app's Help and in the manual", () => {
+  assert.match(read("../src/styles/app.css"), /figure\[role="img"\]:not\(\[data-help-picture\]\) svg \{ overflow: visible; \}/);
+  assert.match(read("../scripts/manual/help.css"), /figure\.fig\[role="img"\] svg \{ overflow: visible; \}/);
 });
 test("the section figures: geometry in a dir=ltr frame, the key follows the reading direction, aria-hidden (the page's alt describes it)", () => {
   const parts = read("../src/help/diagrams/figureParts.jsx"), sec = read("../src/help/diagrams/sections.jsx");

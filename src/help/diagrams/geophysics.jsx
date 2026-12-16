@@ -4,18 +4,19 @@
 // dir="ltr" box, never mirrored; the tables are HTML and follow the reading direction.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { WEIGHT, SW, sizeVar, weightOf, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 
-const svgText = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
-const muted = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
-const ink = (w = 1.4, c = "text") => ({ stroke: `var(--color-${c})`, strokeWidth: w, fill: "none" });
-const fill = (c, o = 1) => ({ fill: `var(--color-${c})`, fillOpacity: o });
+const svgText = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
+const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
+const ink = (w = 1.4, c = "text") => ({ stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke", fill: "none" });
+const fill = (c, o = 1) => ({ fill: roleColour(c), fillOpacity: o });
 const ltr = { direction: "ltr" };
 const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
 const path = (pts) => "M" + pts.map(([x, y]) => `${+x.toFixed(1)} ${+y.toFixed(1)}`).join(" L");
-const cell = { padding: "3px 6px", borderBottom: "1px solid var(--color-border)", verticalAlign: "top" };
-const head = { ...cell, fontWeight: 700, color: "var(--color-text-secondary)", textAlign: "start" };
+const cell = { padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", verticalAlign: "top" };
+const head = { ...cell, fontWeight: 700, color: "var(--fig-context)", textAlign: "start" };
 const Table = ({ cols, rows }) => (
-  <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
+  <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--fig-label-size)", color: "var(--fig-ink)" }}>
     <thead><tr>{cols.map((c) => <th key={c} style={head}>{c}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={{ ...cell, fontWeight: j === r.length - 1 ? 600 : 400 }}>{c}</td>)}</tr>)}</tbody>
   </table>
@@ -76,7 +77,7 @@ function DcipLine() {
       {pseudo.map(([x, y, v], i) => <circle key={i} cx={x} cy={y} r={3.2} style={fill("danger-solid", 0.15 + 0.8 * v)} />)}
       <text x={316} y={66} textAnchor="end" style={svgText()}>{tr("Pseudosection")}</text>
       <text x={316} y={78} textAnchor="end" style={muted()}>{tr("apparent values")}</text>
-      <rect x={30} y={100} width={260} height={76} style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <rect x={30} y={100} width={260} height={76} style={{ ...fill("bg-subtle"), stroke: "var(--fig-context)" }} />
       <ellipse cx={170} cy={128} rx={36} ry={13} style={fill("danger-solid", 0.75)} />
       <ellipse cx={95} cy={118} rx={22} ry={8} style={fill("info", 0.6)} />
       <path d={`${doi} L290 176 L30 176 Z`} style={fill("bg", 0.75)} />
@@ -138,7 +139,7 @@ function TemDecay() {
 function BoreholeEm() {
   const prof = Array.from({ length: 29 }, (_, i) => { const d = i * 4.4; const s = (d - 64) / 14; return [250 + (-40 * s) / (1 + s * s), 18 + d]; });
   return (
-    <Box w={330} h={156}>
+    <Box w={345} h={156}>
       <line x1={10} y1={16} x2={170} y2={16} style={ink(1.6, "text-muted")} />
       <line x1={70} y1={16} x2={98} y2={146} style={ink(3, "accent-dark")} />
       <circle cx={70} cy={16} r={3.5} style={fill("text")} />
@@ -148,7 +149,7 @@ function BoreholeEm() {
       <line x1={250} y1={18} x2={250} y2={146} style={ink(1, "text-muted")} />
       <path d={path(prof)} style={ink(2, "info")} />
       <text x={250} y={12} textAnchor="middle" style={svgText()}>{tr("Cross component")}</text>
-      <text x={290} y={70} style={muted()}>{tr("sign changes")}</text>
+      <text x={342} y={106} textAnchor="end" style={muted()}>{tr("sign changes")}</text>
       <text x={196} y={146} style={muted()}>{tr("depth down hole")}</text>
     </Box>
   );
@@ -164,7 +165,7 @@ function MtViews() {
       <text x={50} y={14} textAnchor="middle" style={svgText()}>{tr("Pseudosection")}</text>
       <text x={50} y={110} textAnchor="middle" style={muted()}>{tr("period down")}</text>
       <path d="M100 58 L120 58" style={ink(1.4, "text-muted")} /><path d="M116 54 L122 58 L116 62" style={ink(1.4, "text-muted")} />
-      <rect x={128} y={22} width={84} height={72} style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <rect x={128} y={22} width={84} height={72} style={{ ...fill("bg-subtle"), stroke: "var(--fig-context)" }} />
       <path d={path([[132, 40], [150, 44], [168, 56], [186, 70], [208, 76]])} style={ink(1.6, "info")} />
       <path d={path([[132, 46], [150, 52], [168, 60], [186, 66], [208, 68]])} style={ink(1.6, "danger-solid")} />
       <text x={170} y={14} textAnchor="middle" style={svgText()}>{tr("Station curves")}</text>
@@ -207,8 +208,8 @@ function FdemSection() {
 function CellMerge() {
   const cube = (x0, n, label, sub) => {
     const s = 72 / n, out = [];
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push(<rect key={`${i}${j}`} x={x0 + i * s} y={24 + j * s} width={s} height={s} style={{ ...fill("info", 0.25 + 0.6 * (((i * 7 + j * 3) % n) / n)), stroke: "var(--color-bg)", strokeWidth: 0.6 }} />);
-    return <g>{out}<path d={`M${x0} 24 L${x0 + 14} 12 L${x0 + 86} 12 L${x0 + 72} 24 Z M${x0 + 72} 24 L${x0 + 86} 12 L${x0 + 86} 84 L${x0 + 72} 96 Z`} style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push(<rect key={`${i}${j}`} x={x0 + i * s} y={24 + j * s} width={s} height={s} style={{ ...fill("info", 0.25 + 0.6 * (((i * 7 + j * 3) % n) / n)), stroke: "var(--fig-surface)", strokeWidth: WEIGHT.context, vectorEffect: "non-scaling-stroke" }} />);
+    return <g>{out}<path d={`M${x0} 24 L${x0 + 14} 12 L${x0 + 86} 12 L${x0 + 72} 24 Z M${x0 + 72} 24 L${x0 + 86} 12 L${x0 + 86} 84 L${x0 + 72} 96 Z`} style={{ ...fill("bg-subtle"), stroke: "var(--fig-context)" }} />
       <text x={x0 + 40} y={114} textAnchor="middle" style={svgText()}>{label}</text><text x={x0 + 40} y={128} textAnchor="middle" style={muted()}>{sub}</text></g>;
   };
   return (
@@ -226,7 +227,7 @@ function OmfRoutes() {
   const rows = [[tr("Points"), tr("3D view")], [tr("Lines"), tr("3D view")], [tr("Surfaces"), tr("3D view")], [tr("Volumes"), tr("Block models")], [tr("Grid surfaces, v2"), tr("Skipped")]];
   return (
     <Box w={330} h={150}>
-      <path d="M10 40 L44 40 L54 50 L54 110 L10 110 Z" style={{ ...fill("bg-subtle"), stroke: "var(--color-border)" }} />
+      <path d="M10 40 L44 40 L54 50 L54 110 L10 110 Z" style={{ ...fill("bg-subtle"), stroke: "var(--fig-context)" }} />
       <text x={32} y={80} textAnchor="middle" style={svgText()}>.omf</text>
       <text x={32} y={128} textAnchor="middle" style={muted()}>v1</text>
       {rows.map(([a, b], i) => { const y = 18 + i * 28, skip = i === 4; return (
@@ -277,13 +278,13 @@ function RadioCover() {
       <text x={165} y={145} textAnchor="middle" style={muted()}>{tr("only the top 30 cm")}</text>
       {/* TASKS.csv #4606 — then the K-eTh-eU ternary image the page ends on (Maps): red K, green eTh, blue eU, as RasterModule's makeTernary paints it.
           The fills are the image's own colours, not theme colours, so they are literal. */}
-      {ternaryCells(8).map(({ d, rgb }, k) => <path key={`t${k}`} d={d} fill={rgb} stroke={rgb} strokeWidth={0.6} />)}
+      {ternaryCells(8).map(({ d, rgb }, k) => <path key={`t${k}`} d={d} fill={rgb} stroke={rgb} strokeWidth={SW.context} vectorEffect="non-scaling-stroke" />)}
       <path d="M75 172 L20 262 L130 262 Z" style={ink(1)} />
       <text x={75} y={168} textAnchor="middle" style={svgText()}>K</text>
       <text x={14} y={274} style={svgText()}>eTh</text>
       <text x={124} y={274} style={svgText()}>eU</text>
       {[["rgb(230,40,40)", tr("Red: K, potassic alteration")], ["rgb(40,190,60)", tr("Green: eTh")], ["rgb(50,90,230)", tr("Blue: eU")], ["rgb(255,255,255)", tr("White: all three high")], ["rgb(40,40,40)", tr("Dark: cover or water")]].map(([c, label], k) => (
-        <g key={`k${k}`}><rect x={160} y={180 + k * 18} width={10} height={10} fill={c} style={{ stroke: "var(--color-border)" }} /><text x={176} y={189 + k * 18} style={svgText()}>{label}</text></g>
+        <g key={`k${k}`}><rect x={160} y={180 + k * 18} width={10} height={10} fill={c} style={{ stroke: "var(--fig-context)" }} /><text x={176} y={189 + k * 18} style={svgText()}>{label}</text></g>
       ))}
     </Box>
   );

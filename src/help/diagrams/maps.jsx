@@ -4,18 +4,19 @@
 // variables, sizes its font tokens, labels are tr() keys of a few words; the spatial ones are SVG in a dir="ltr" box and never mirror. The claim names and numbers are invented.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
+import { SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 
-const svgText = (size = "sm") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text)" });
-const muted = (size = "xs") => ({ fontSize: `var(--font-size-${size})`, fill: "var(--color-text-muted)" });
+const svgText = (size = "sm") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
+const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
 const ltr = { direction: "ltr" };
-const box = { fill: "var(--color-bg-subtle)", stroke: "var(--color-border)" };
-const th = { padding: "3px 8px", textAlign: "start", fontWeight: 600, borderBottom: "1px solid var(--color-border)" };
+const box = { fill: "var(--fig-surface)", stroke: "var(--fig-context)" };
+const th = { padding: "3px 8px", textAlign: "start", fontWeight: 600, borderBottom: "1px solid var(--fig-context)" };
 const td = { padding: "3px 8px", verticalAlign: "top" };
-const tbl = { borderCollapse: "collapse", fontSize: "var(--font-size-sm)", color: "var(--color-text)" };
+const tbl = { borderCollapse: "collapse", fontSize: "var(--fig-label-size)", color: "var(--fig-ink)" };
 
-function Arrow({ x1, y1, x2, y2, color = "var(--color-text-muted)" }) {
+function Arrow({ x1, y1, x2, y2, color = "var(--fig-context)" }) {
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, s = 5;
-  return <g><line x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: color }} strokeWidth={1.4} /><path d={`M${x2} ${y2} L${x2 - ux * s - uy * 3} ${y2 - uy * s + ux * 3} L${x2 - ux * s + uy * 3} ${y2 - uy * s - ux * 3} Z`} style={{ fill: color }} /></g>;
+  return <g><line x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: color }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" /><path d={`M${x2} ${y2} L${x2 - ux * s - uy * 3} ${y2 - uy * s + ux * 3} L${x2 - ux * s + uy * 3} ${y2 - uy * s - ux * 3} Z`} style={{ fill: color }} /></g>;
 }
 
 // three rows: what is wrong, the button to use, and what it changes
@@ -46,7 +47,7 @@ function OutlineKinds() {
     <div dir="ltr" style={ltr}>
       <table style={tbl}>
         <thead><tr><th style={th}>{tr("File")}</th><th style={th}>{tr("Placed by")}</th><th style={th}>{tr("You get")}</th></tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}><td style={{ ...td, fontFamily: "var(--font-mono, monospace)", fontSize: "var(--font-size-xs)", whiteSpace: "nowrap" }}>{r[0]}</td><td style={td}>{r[1]}</td><td style={td}>{r[2]}</td></tr>)}</tbody>
+        <tbody>{rows.map((r, i) => <tr key={i}><td style={{ ...td, fontFamily: "var(--font-mono, monospace)", fontSize: "var(--fig-note-size)", whiteSpace: "nowrap" }}>{r[0]}</td><td style={td}>{r[1]}</td><td style={td}>{r[2]}</td></tr>)}</tbody>
       </table>
     </div>
   );
@@ -87,7 +88,7 @@ function ClaimBox() {
   const rows = [[tr("Name"), "Blue Jay 3"], [tr("Tenure #"), "100001"], [tr("Status"), tr("Active")], [tr("Expiry"), "2027-04-30"], [tr("Area (ha)"), "412.6"]];
   const claim = (x, w, c, label) => (
     <g>
-      <rect x={x} y={34} width={w} height={96} style={{ fill: c, opacity: 0.22, stroke: c }} strokeWidth={1.5} />
+      <rect x={x} y={34} width={w} height={96} style={{ fill: c, opacity: 0.22, stroke: c }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
       <text x={x + w / 2} y={150} textAnchor="middle" style={muted()}>{label}</text>
     </g>
   );
@@ -103,9 +104,9 @@ function ClaimBox() {
         ))}
         <text x={10} y={146} style={muted()}>☑ {tr("Drape on terrain")}</text>
         {claim(230, 110, "var(--color-success-fg)", tr("Active"))}
-        {claim(340, 80, "var(--color-accent)", tr("Pending"))}
+        {claim(340, 80, "var(--fig-include)", tr("Pending"))}
         {claim(420, 90, "var(--color-danger-solid)", tr("Expired"))}
-        {[[260, 66], [290, 90], [318, 62], [276, 112]].map((h, i) => <circle key={i} cx={h[0]} cy={h[1]} r={3.2} style={{ fill: "var(--color-text)" }} />)}
+        {[[260, 66], [290, 90], [318, 62], [276, 112]].map((h, i) => <circle key={i} cx={h[0]} cy={h[1]} r={3.2} style={{ fill: "var(--fig-ink)" }} />)}
       </svg>
     </div>
   );
