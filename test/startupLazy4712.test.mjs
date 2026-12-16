@@ -20,7 +20,7 @@ test("#4712 the startup import graph has no static path to the moved blocks", { 
   const r = await build({
     entryPoints: ["src/main.jsx"], bundle: true, splitting: true, format: "esm", minify: false, metafile: true, write: false, outdir: "out", logLevel: "silent",
     loader: { ".jsx": "jsx", ".png": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl", ".ttf": "dataurl", ".wasm": "empty", ".css": "empty" },
-    define: { __GEOSTRIX_FEATURES__: '{"mineDesign":false}' }, external: ["electron"], plugins: [stubQuery],
+    define: { __GEOSTRIX_FEATURES__: '{"mineDesign":false}' }, external: ["electron", "fs", "path" /* #4829: the OpenJPEG glue's Node branch (loaded on use) */], plugins: [stubQuery],
   });
   const inputs = r.metafile.inputs;
   const edges = (m) => (inputs[m]?.imports || []).filter((i) => i.kind === "import-statement" || i.kind === "require-call").map((i) => i.path);

@@ -22,6 +22,8 @@ const ADVICE = [
 
 // name -> one sentence for a notice, or null when the file is not one of these
 export function unreadableFormatAdvice(name) {
+  // TASKS.csv #4829 — a Sentinel-2 band (T10UDV_..._B04_10m.jp2) is read, in Maps > Spectral index (lib/sentinel2Read.js); other JPEG 2000 is not
+  if (/(?:^|[_\-.\s])B(?:0?[1-9]|1[0-2]|8A)(?:_[126]0m)?\.(?:jp2|j2k)$/i.test(String(name || ""))) return tr("{name}: a Sentinel-2 band, read in Maps > Spectral index.", { name });
   const a = ADVICE.find((x) => x.re.test(String(name || "")));
   return a ? tr("{name} is {what} that GeoStrix cannot read: {how}.", { name, what: a.what, how: a.how }) : null;
 }

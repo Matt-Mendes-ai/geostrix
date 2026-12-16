@@ -16801,5 +16801,17 @@
   "{n} in range, {h} hidden, {o} outside": "{n} dans la zone, {h} masqués, {o} dehors",
   "Preview {b} m": "Aperçu {b} m",
   "{b} m: {n} in range": "{b} m : {n} dans la zone",
-  "Undo ({b} m)": "Annuler ({b} m)"
+  "Undo ({b} m)": "Annuler ({b} m)",
+  "No {bands} band.": "Bande {bands} absente.",
+  "{name}: no georeferencing.": "{name} : pas de géoréférencement.",
+  "Mixed CRSs.": "SCR mélangés.",
+  "Area off the tile.": "La zone est hors de la tuile.",
+  "{name}: not JPEG 2000.": "{name} : pas du JPEG 2000.",
+  "{name}: {w} × {h} px, not {w2} × {h2}.": "{name} : {w} × {h} px, pas {w2} × {h2}.",
+  " Offset {o}, ÷ {q}, baseline {b}.": " Décalage {o}, ÷ {q}, référence de traitement {b}.",
+  "Use a file": "Utiliser un fichier",
+  "Sentinel-2 folder…": "Dossier Sentinel-2…",
+  "ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2: a .SAFE folder or bands. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.": "Émissivité ASTER : AST_05, bandes 10-14. ASTER VNIR + SWIR : AST_07XT, bandes 1-9 empilées. Sentinel-2 : un dossier .SAFE ou des bandes. Sentinel-2 ou Landsat : un GeoTIFF de réflectance aux bandes empilées ; nommez ses bandes ci-dessous.",
+  "{name}: a Sentinel-2 band, read in Maps > Spectral index.": "{name} : une bande Sentinel-2, lue dans Cartes > Indice spectral.",
+  "use a shorter folder path": "utilisez un chemin de dossier plus court"
 }

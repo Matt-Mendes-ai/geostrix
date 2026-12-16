@@ -32,7 +32,7 @@ test("b1 / b2 of 4000 and 2000 with the Sentinel-2 offset is 3, as the preset gi
 test("the dialog uses it, shows the control for a custom expression, and saves the conversion", () => {
   const m = fs.readFileSync(new URL("../src/components/SpectralIndexModal.jsx", import.meta.url), "utf8");
   assert.match(m, /fileEncodingFor\(\{ isCustom, fetchMode, sensorReflective: !!sens\.reflectance, dnEnc \}\)/);
-  assert.match(m, /\{file && sens\.reflectance && \(/);
+  assert.match(m, /\{file && sens\.reflectance && (?:!file\.meta && )?\(/);
   assert.match(m, /isCustom && <option value="raw">/);
   assert.match(m, /\.\.\.\(encUsed \? \{ encoding: encUsed \} : \{\}\)/);
 });

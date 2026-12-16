@@ -14,7 +14,8 @@ import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
 import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */, fileEncodingFor /* #5000 */ } from "../lib/spectralIndices.js";
 import { buildRasterImport } from "../lib/raster.js";
-import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour } from "../lib/imageryFetch.js";
+import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour, stackInCrs, stackFile } from "../lib/imageryFetch.js"; // stackInCrs / stackFile: #4829
+import { discoverS2Files } from "../lib/sentinel2Safe.js"; // TASKS.csv #4829
 import { NDSI_SNOW_MIN, ndsiMinOf } from "../lib/snowTest.js"; // TASKS.csv #4051 — the second snow test
 import { searchAdvice, monthName } from "../lib/asterScenes.js"; import { indexTrust } from "../lib/tirDestripe.js"; // TASKS.csv #4052 — ASTER: which scene first, and whether the index can be trusted
 import BasemapView from "./BasemapView.jsx";
@@ -33,6 +34,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const startProjectJob = useStartProjectJob(); // TASKS.csv #3953
   const setTaskProgress = useSetTaskProgress(); // TASKS.csv #3976 — the scene's download in the status bar
   const fileInput = useRef(null);
+  const folderInput = useRef(null); // TASKS.csv #4829 — a Sentinel-2 .SAFE folder
   const [mode, setMode] = useState("fetch"); // "fetch" (#784) | "file" (#783)
   const [file, setFile] = useState(null); // { file, bands, width, height }
   const [dnEnc, setDnEnc] = useState("auto"); // TASKS.csv #928 — how the file's pixel values become reflectance
@@ -74,7 +76,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const preset = INDEX_PRESETS.find((p) => p.id === presetId);
   const isCustom = presetId === CUSTOM;
   // custom: b1..bN on a file; the sensor's band names (B4, B11 ...) on fetched imagery
-  const roles = isCustom && !fetchMode ? Array.from({ length: file?.bands || 0 }, (_, k) => `b${k + 1}`) : SENSORS[activeSensor].roles;
+  const roles = isCustom && !fetchMode && !file?.s2 ? Array.from({ length: file?.bands || 0 }, (_, k) => `b${k + 1}`) : SENSORS[activeSensor].roles;
   const product = !isCustom && preset?.uses ? preset : null; // TASKS.csv #4826 — a product reads its own bands: no expression
   const expr = isCustom ? custom : preset?.expr || "";
   const parsed = useMemo(() => { if (product) return { uses: product.uses, error: null }; try { return { ...compileExpression(expr, roles), error: null }; } catch (e) { return { uses: [], error: e.message }; } }, [product, expr, roles.join(",")]); // roles is rebuilt each render: keyed by its content
@@ -110,6 +112,22 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       setError(tr("Not a readable GeoTIFF ({message}).", { message: e.message })); setFile(null);
     }
   };
+  // TASKS.csv #4829 — a Sentinel-2 .SAFE folder, or loose band files (JP2 / GeoTIFF named B02, B8A …): the bands found by name and mapped,
+  // read at Make (lib/sentinel2Read.js) over the area; with the folder's metadata the values are reflectance. Not Sentinel-2: one GeoTIFF as before.
+  const pickFiles = async (list) => {
+    const files = [...(list || [])];
+    if (!files.length) return;
+    const d = discoverS2Files(files.map((f) => f.webkitRelativePath || f.name));
+    const roles = SENSORS.sentinel2.roles.filter((r) => d.bands[r]);
+    if (roles.length < 2) { const f = files.find((x) => /\.tiff?$/i.test(x.name)) || files[0]; pickFile(f); return; } // not Sentinel-2 bands: one GeoTIFF, as before
+    const lost = roles.map((r) => files.find((f) => (f.webkitRelativePath || f.name) === d.bands[r].path)).find((f) => f && f.size === 0); // a path Windows cannot open
+    if (lost) { const { pathTooLong } = await import("../lib/sentinel2Read.js"); setError(pathTooLong(lost).message); setFile(null); return; }
+    setError(null);
+    const name = (files[0].webkitRelativePath || "").split("/")[0] || files[0].name.replace(/\.[^.]+$/, "");
+    pickSensor("sentinel2");
+    setFile({ s2: files, meta: !!d.product, name, bands: roles.length, roles });
+    setMapping(Object.fromEntries(roles.map((r, k) => [r, k + 1])));
+  };
 
   const search = async () => {
     if (!area) return;
@@ -132,10 +150,10 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     const byteFile = !fetchMode && reflective && (dnEnc === "byte" || (dnEnc === "auto" && bits === 8));
     const title = isCustom ? `Index ${expr}` : byteFile ? `${preset.label}, 8-bit values` : `${preset.label}, ${(fetchMode ? IMAGERY_SOURCES[source].label : SENSORS[sensorKey].label).split(" (")[0]}`; // fetched ASTER is radiance, not emissivity
     const { raster, msg } = await buildRasterImport(theFile, {
-      epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg, name: `${title} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
+      epsg, tie, defaultElevation, sourceEpsg: fetchMode || file?.s2 ? "" : sourceEpsg, name: `${title} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
       bandFn: (bands, isNoData) => {
         // #928 — a reflective file is converted to reflectance first (fetched scenes already are)
-        const enc = fileEncodingFor({ isCustom, fetchMode, sensorReflective: !!sens.reflectance, dnEnc }); // #5000 — a custom expression too
+        const enc = file?.meta ? "reflectance" : fileEncodingFor({ isCustom, fetchMode, sensorReflective: !!sens.reflectance, dnEnc }); // #5000 — a custom expression too; #4829: a .SAFE folder's stack is reflectance
         if (enc) { encGuessed = enc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits }) : enc; }
         const r = evaluateIndex(bands, map, expr, { isNoData, floor: reflective ? "auto" : 0, veg: vegOn ? { nir: sens.nir, red: sens.red, max: vegMaxN } : null, dnScale: sens.dnScale || 10000, encoding: encUsed }); ({ blank, dark, vegetated, vegUnknown } = r); total = r.values.length;
         if (tirStats && tirStats.width * tirStats.height === r.values.length) trust = indexTrust(r.values, tirStats.width, tirStats.height, tirStats.angleDeg); // #4052 — is the index wider than this scene's noise and stripes
@@ -161,10 +179,10 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     const rasters = [];
     for (const out of productOutputs(product, { mask: maskFe, components: pcCount })) {
       const { raster, msg } = await buildRasterImport(theFile, {
-        epsg, tie, defaultElevation, sourceEpsg: fetchMode ? "" : sourceEpsg,
+        epsg, tie, defaultElevation, sourceEpsg: fetchMode || file?.s2 ? "" : sourceEpsg,
         name: `${[product.label, out.suffix].filter(Boolean).join(", ")} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
         bandFn: (bands, isNoData) => {
-          const enc = fileEncodingFor({ isCustom: false, fetchMode, sensorReflective: true, dnEnc });
+          const enc = file?.meta ? "reflectance" : fileEncodingFor({ isCustom: false, fetchMode, sensorReflective: true, dnEnc }); // #4829
           if (enc && !encUsed) { encGuessed = enc === "auto"; encUsed = encGuessed ? detectEncoding(Object.values(map).map((b) => bands[Number(b) - 1]).filter(Boolean), sensorKey, { bits: file?.bits ?? null }) : enc; }
           return out.make(reflectanceBands(bands, map, Object.keys(map), { isNoData, conv: encUsed ? DN_ENCODINGS[encUsed].f : null }));
         },
@@ -194,7 +212,13 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         if (!file || unmapped.length) return;
         const vegOn = vegRoles.length > 0 && !vegUnmapped.length;
         const map = Object.fromEntries((vegOn || product ? mapRoles : parsed.uses).map((r) => [r, bandOf(r)]));
-        if (product) await makeProducts(file.file, map, sensor, "", job); else await makeIndex(file.file, map, sensor, "", vegOn, job);
+        if (file.s2) { // TASKS.csv #4829 — the bands read now, over the area, onto one 10 m stack in the project CRS
+          const { readS2Files } = await import("../lib/sentinel2Read.js");
+          const st = await readS2Files(file.s2, Object.keys(map), { bboxLonLat: area?.bboxLonLat || null, onProgress: (d, n) => setProgress({ d, n }), signal: job.signal });
+          const { out, note: rp } = stackInCrs(st.out, tie ? Number(tie.epsg) : epsg);
+          const f = stackFile(out, `${file.name}.tif`);
+          if (product) await makeProducts(f, st.mapping, "sentinel2", st.note + rp, job); else await makeIndex(f, st.mapping, "sentinel2", st.note + rp, vegOn, job);
+        } else if (product) await makeProducts(file.file, map, sensor, "", job); else await makeIndex(file.file, map, sensor, "", vegOn, job);
       }
     } catch (e) {
       if (!job.gone) setError(isCancelledError(e) ? tr("Spectral index cancelled.") /* #3976 */ : e.message); // #3963 — a project closed mid-download: the banner says it
@@ -220,18 +244,26 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const chip = (on) => ({ padding: "4px 12px", borderRadius: 12, fontSize: "var(--font-size-sm)", cursor: "pointer", border: "1px solid " + (on ? "var(--color-selected-border)" : "var(--color-border-light)"), background: on ? "var(--color-selected-bg)" : "var(--color-bg)", color: on ? "var(--color-text)" : "var(--color-text-secondary)", fontWeight: on ? 600 : 400, fontFamily: "inherit" });
   const tab = (m, text) => <button type="button" data-btn-own onClick={() => { setMode(m); setError(null); setStep(0); if (m === "file") pickSensor(sensor); else if (m === "fetch") pickSource(source); }} style={chip(mode === m)} aria-pressed={mode === m}>{text}</button>;
   const canRun = !parsed.error && !busy && (fetchMode ? !!scene : !!file && !unmapped.length);
-  const modes = <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{tab("fetch", tr("Fetch imagery"))}{tab("file", tr("Use a GeoTIFF file"))}{tab("hyper", tr("Hyperspectral (EMIT)"))}</div>;
+  const modes = <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{tab("fetch", tr("Fetch imagery"))}{tab("file", tr("Use a file"))}{tab("hyper", tr("Hyperspectral (EMIT)"))}</div>;
   const col = (children) => <div style={{ flex: 1, minWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>{children}</div>;
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={small}><b>Sentinel-2</b> {tr("Copernicus reflectance (Element 84 Earth Search), free. Cloud, shadow, snow and water are masked.")}</div>
       <div style={small}><b>ASTER</b> {tr("ASTER L1T from Microsoft's Planetary Computer, free: 2000-2006, thermal bands 10-14 at 90 m as at-sensor radiance; compare within one scene.")}</div>
-      <div style={small}><b>{tr("Use a GeoTIFF file")}</b> {tr("ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.")}</div>
+      <div style={small}><b>{tr("Use a file")}</b> {tr("ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2: a .SAFE folder or bands. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.")}</div>
       <div style={small}><b>{tr("Thermal bands")}</b> {tr("Scan-line stripes and pixels colder than 0 °C are always taken out.")}</div>
     </details>
   );
   // fetch: 1 Imagery (source, area, dates) -> Find scenes; 2 Scene; 3 Index -> Fetch and make the index
+  // the area: a fetch's, and a .SAFE folder's window (#4829)
+  const areaSelect = (
+    <select value={areaId} onChange={(e) => { if (e.target.value === "__draw") { setDrawing(true); return; } setAreaId(e.target.value); setScenes(null); }} style={{ ...sel, maxWidth: 240 }} aria-label={tr("Area")}>
+      {areaOptions.map((o) => <option key={o.id} value={o.id}>{tr(o.label)}</option>)}
+      {drawn && <option value="drawn">{tr("The area drawn on the map")}</option>}
+      <option value="__draw">{tr("Draw an area on a map…")}</option>
+    </select>
+  );
   const imageryStep = col(<>
     {modes}
     <div style={label}>{tr("Imagery")}</div>
@@ -239,11 +271,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       <select value={source} onChange={(e) => pickSource(e.target.value)} style={sel} aria-label={tr("Imagery source")}>
         {Object.entries(IMAGERY_SOURCES).map(([k, s]) => <option key={k} value={k}>{tr(s.label)}</option>)}
       </select>
-      <select value={areaId} onChange={(e) => { if (e.target.value === "__draw") { setDrawing(true); return; } setAreaId(e.target.value); setScenes(null); }} style={{ ...sel, maxWidth: 240 }} aria-label={tr("Area")}>
-        {areaOptions.map((o) => <option key={o.id} value={o.id}>{tr(o.label)}</option>)}
-        {drawn && <option value="drawn">{tr("The area drawn on the map")}</option>}
-        <option value="__draw">{tr("Draw an area on a map…")}</option>
-      </select>
+      {areaSelect}
     </div>
     {source === "sentinel2" && (
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", ...small }}>{tr("From")}{" "}<input type="date" value={dates.from} onChange={(e) => setDates((d) => ({ ...d, from: e.target.value }))} style={sel} aria-label={tr("From date")} />{tr("to")}{" "}<input type="date" value={dates.to} onChange={(e) => setDates((d) => ({ ...d, to: e.target.value }))} style={sel} aria-label={tr("To date")} />{tr("cloud under")}{" "}<NumberInput min={0} max={100} allowEmpty value={maxCloud === "" || maxCloud == null ? null : maxCloud} onChange={(n) => setMaxCloud(n == null ? "" : String(n))} style={{ ...sel, width: 56 }} aria-label={tr("Maximum cloud cover")} />%
@@ -275,11 +303,16 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   // file: 1 File -> 2 Index (with the band mapping) -> Make the index raster
   const fileStep = col(<>
     {modes}
-    <div style={label}>{tr("Multiband GeoTIFF")}</div>
-    <button type="button" className="gs-btn" onClick={() => fileInput.current.click()} style={{ alignSelf: "flex-start" }}><Upload size={14} /> {file ? tr("Choose another file…") : tr("Choose a file…")}</button>
-    <input ref={fileInput} type="file" accept=".tif,.tiff" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) pickFile(f); e.target.value = ""; }} />
-    {file && <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("File"), value: file.file.name }, { label: tr("Bands"), value: String(file.bands) }, { label: tr("Size"), value: `${file.width.toLocaleString()} × ${file.height.toLocaleString()} px` }, file.bits === 8 && reflective && { label: tr("Pixel values"), value: tr("8-bit"), level: "some", title: tr("8-bit values: a picture or raw counts, not surface reflectance.") }]} /></div>}
-    {file && sens.reflectance && ( /* TASKS.csv #928; #5000: for a custom expression too */
+    <div style={label}>{tr("File")}</div>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <button type="button" className="gs-btn" onClick={() => fileInput.current.click()}><Upload size={14} /> {tr("Choose a file…")}</button>
+      <button type="button" className="gs-btn" onClick={() => folderInput.current.click()}><Upload size={14} /> {tr("Sentinel-2 folder…")}</button>
+    </div>
+    <input ref={fileInput} type="file" multiple accept=".tif,.tiff,.jp2,.j2k" style={{ display: "none" }} onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
+    <input ref={folderInput} type="file" webkitdirectory="" style={{ display: "none" }} onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
+    {file?.s2 && areaSelect}
+    {file && <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("File"), value: file.s2 ? file.name : file.file.name }, { label: tr("Bands"), value: file.s2 ? file.roles.join(", ") : String(file.bands) }, !file.s2 && { label: tr("Size"), value: `${file.width.toLocaleString()} × ${file.height.toLocaleString()} px` }, file.bits === 8 && reflective && { label: tr("Pixel values"), value: tr("8-bit"), level: "some", title: tr("8-bit values: a picture or raw counts, not surface reflectance.") }]} /></div>}
+    {file && sens.reflectance && !file.meta && ( /* TASKS.csv #928; #5000: for a custom expression too; #4829: a .SAFE folder's metadata says it */
       <label style={{ ...small, display: "flex", alignItems: "center", gap: 6 }}>{tr("Pixel values")}
         <select value={dnEnc} onChange={(e) => setDnEnc(e.target.value)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-sm)" }} aria-label={tr("How the file's pixel values become reflectance")}>
           <option value="auto">{tr("Guess from the values")}</option>
@@ -291,7 +324,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   </>);
   const indexStep = col(<>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      {!fetchMode && (
+      {!fetchMode && !file?.s2 && (
         <select value={sensor} onChange={(e) => pickSensor(e.target.value)} style={sel} aria-label={tr("Sensor")}>
           {Object.entries(SENSORS).map(([k, s]) => <option key={k} value={k}>{tr(s.label)}</option>)}
         </select>
@@ -344,7 +377,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         <span>{tr("(usually 0.4; thin snow reads lower)")}</span>
       </label>
     )}
-    {!fetchMode && !isCustom && file && (
+    {!fetchMode && !isCustom && file && !file.s2 && (
       <div>
         <div style={label}>{tr("Which file band is which")}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 6 }}>
@@ -361,7 +394,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     )}
     {progress && <div role="status" style={small}>{tr("Reading band {v} of {n}…", { v: Math.min(progress.d + 1, progress.n), n: progress.n })}</div>}
   </>);
-  const bandHint = !fetchMode && file && unmapped.length ? tr("Say which file band holds {unmapped}.", { unmapped: unmapped.join(", ") }) : !fetchMode && vegUnmapped.length ? tr("Map {v} for the vegetation mask, or untick it.", { v: vegUnmapped.join(", ") }) : "";
+  const bandHint = !fetchMode && file && unmapped.length ? (file.s2 ? tr("No {bands} band.", { bands: unmapped.join(", ") }) /* #4829: no band selects */ : tr("Say which file band holds {unmapped}.", { unmapped: unmapped.join(", ") })) : !fetchMode && vegUnmapped.length ? tr("Map {v} for the vegetation mask, or untick it.", { v: vegUnmapped.join(", ") }) : "";
   const runLabel = busy ? (fetchMode ? tr("Fetching…") : tr("Computing…")) : fetchMode ? tr("Fetch and make the index") : tr("Make the index raster");
   const steps = mode === "hyper"
     ? [{ key: "hyper", label: tr("Hyperspectral (EMIT)"), render: () => col(<>{modes}<HyperspectralTab epsg={epsg} tie={tie} defaultElevation={defaultElevation} sourceEpsg={sourceEpsg} onImport={onImport} onClose={onClose} bare onPrimary={setHyperPrimary} /></>),
