@@ -15,6 +15,9 @@ import { FIRST_STEPS, FIRST_STEPS_NEXT } from "../../src/help/guide.js";
 import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
 import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
 import { DropPicture } from "../../src/components/DropDiagram.jsx";
+import { SECTION_SELECTION_DIAGRAMS } from "../../src/help/diagrams/sectionSelection.jsx"; // TASKS.csv #5208 — the manual's numbered figures (scripts/manual/figures.js)
+import { EXAMPLE, SIMPLIFIED, selectionTable, simplifiedSelection } from "../../src/lib/sectionSelectionExample.js";
+import { figureNumber, figuresOf } from "./figures.js";
 import { t as tr, useDictionary } from "../../src/lib/i18n.js";
 import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
 import appCss from "../../src/styles/app.css";
@@ -123,6 +126,55 @@ function Picture({ picture, pid }) {
   return <figure className="fig drops" role="img" aria-label={T(picture.alt)} dir="ltr">{drops.map((d) => <DropPicture key={d} picture={d} />)}</figure>;
 }
 
+// ---- the numbered figures (TASKS.csv #5208) -------------------------------------------------------------------------------------------------
+// Figure N: the drawing (vector, real text; the page's alt describes it), a caption with the method, the units and the source, and the table the drawing comes from, so a reader can
+// reproduce it. Every number in the words and the table is the engine's answer for the example's data (src/lib/sectionSelectionExample.js), never typed.
+const num = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(1)));
+function figureText(f) {
+  const ex = f.example === "EXAMPLE" ? EXAMPLE : SIMPLIFIED, c = ex.centre, geo = { e: c.e, n: c.n, az: ex.azimuth, len: ex.length, buf: ex.buffer };
+  if (f.simplified) {
+    const sel = simplifiedSelection(ex), inN = sel.filter((s) => s.inside).length;
+    return {
+      title: mt("The simplified case: six vertical holes"),
+      alt: mt("Plan of six vertical holes beside a straight section line from A to B with a {buf} m buffer either side. Each hole carries its distance to the line. {k} holes are on the section; {m} are not.", { ...geo, k: inN, m: sel.length - inN }),
+      paras: [
+        mt("Simplified example, for vertical holes only. A vertical hole has one position, so the distance from its collar to the straight section line decides: within ±{buf} m, it is on the section. {k} of {total} holes are.", { ...geo, k: inN, total: sel.length }),
+        mt("This test cannot say whether the trace of an angled hole enters a section (hole H5 in Figure {fig}): GeoStrix tests the whole trace.", { fig: figureNumber("section-selection") }),
+        mt("Section centre E {e} m, N {n} m, azimuth {az}°, length {len} m, buffer ±{buf} m. Local grid in metres, north up. Made-up data, no real project."),
+      ].map((t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in geo ? geo[k] : m))),
+      source: mt("Source: example made for this manual."),
+      rows: sel.map((s) => ({ id: s.id, e: s.collar.x, n: s.collar.y, offset: s.offset, inside: s.inside })),
+    };
+  }
+  const rows = selectionTable(ex), inRows = rows.filter((r) => r.inside), h5 = rows.find((r) => r.id === "H5");
+  return {
+    title: mt("Which holes are on a section"),
+    alt: mt("Plan of seven holes and a section line from A to B with a {buf} m buffer either side, rounded past A and B. Holes {inIds} are on the section; {outIds} are not. H5 starts outside the buffer, but its trace crosses it.", { ...geo, inIds: inRows.map((r) => r.id).join(", "), outIds: rows.filter((r) => !r.inside).map((r) => r.id).join(", ") }),
+    paras: [
+      mt("A hole is on the section when any part of its trace is within the buffer of the section line. The buffer is measured to the line from A to B, so it is rounded past each end."),
+      mt("Hole H5's collar is {off} m north of the line, but its trace is inside the buffer from {f} to {t} m down the hole, so it is on the section. {k} of {total} holes are."),
+      mt("Section centre E {e} m, N {n} m, azimuth {az}°, length {len} m, buffer ±{buf} m. Local grid in metres, north up. Made-up data, no real project."),
+    ].map((t) => t.replace(/\{(\w+)\}/g, (m, k) => ({ ...geo, off: num(Math.abs(h5.offset)), f: num(h5.runs[0][0]), t: num(h5.runs[0][1]), k: inRows.length, total: rows.length })[k] ?? m)),
+    source: mt("Source: example made for this manual. The rule is the one the section window applies. To reproduce: StrixViewer > Sections > Section by coordinates with the centre, azimuth and length above, then set Buffer ± to {buf}.", geo),
+    rows,
+  };
+}
+function ManualFigure({ f }) {
+  const D = SECTION_SELECTION_DIAGRAMS[f.diagram], n = figureNumber(f.id), t = figureText(f);
+  const yes = mt("Yes"), no = mt("No");
+  return (
+    <figure className="fig numbered" id={`fig-${f.id}`}>
+      <div role="img" aria-label={t.alt}><D /></div>
+      <figcaption className="cap"><b>{mt("Figure {n}", { n })}.</b> <b>{t.title}.</b>{t.paras.map((p, i) => <React.Fragment key={i}> {p}</React.Fragment>)} <i>{t.source}</i></figcaption>
+      <div className="tablewrap"><table className="figdata">
+        <caption>{mt("Data for Figure {n}", { n })}</caption>
+        <thead><tr><th scope="col">{mt("Hole")}</th><th scope="col">{mt("Collar E (m)")}</th><th scope="col">{mt("Collar N (m)")}</th><th scope="col">{mt("Offset from the line (m, + is left of A to B)")}</th>{!f.simplified && <th scope="col">{mt("Inside the buffer (m down the hole)")}</th>}<th scope="col">{mt("On the section")}</th></tr></thead>
+        <tbody>{t.rows.map((r) => <tr key={r.id}><th scope="row">{r.id}</th><td>{r.e}</td><td>{r.n}</td><td>{num(r.offset)}</td>{!f.simplified && <td>{r.runs.length ? r.runs.map(([a, b]) => `${a}–${b}`).join(", ") : "—"}</td>}<td>{r.inside ? yes : no}</td></tr>)}</tbody>
+      </table></div>
+    </figure>
+  );
+}
+
 // TASKS.csv #4321 — a screenshot the page names (`shot`, src/help/content.js): the image links to its full-size file, so a phone can open it larger
 export const shotsOf = (p) => [].concat(p.shot || []);
 // an area's own screenshot (scripts/manual/areaShots.js, TASKS.csv #4406), under its heading on the area page and in the PDF chapter
@@ -174,6 +226,7 @@ function ToolPage({ p, L, headingTag = "h2", part }) {
           <dl className="keys">{keys.map((f) => <div key={f.name}><dt {...EN}>{f.name}</dt><dd {...A(f.gist)}>{T(f.gist)}</dd></div>)}</dl>
         </>)}
         {[].concat(p.figure || []).map((f, i) => <Picture key={i} picture={f} pid={`${p.id}f${i}`} />)}
+        {figuresOf(p.id).map((f) => <ManualFigure key={f.id} f={f} />)}{/* TASKS.csv #5208 — the numbered figures of the manual (not in the in-app Help) */}
         {strip.length > 0
           ? <ol className="strip">{strip.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol>
           : steps.length > 0 && (<><h3 className="keys-head">{howHead}</h3><ol className="walk">{steps.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol></>)}

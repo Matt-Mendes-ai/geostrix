@@ -33,3 +33,13 @@ test("simplified example: six vertical holes, the plain distance rule, and it ag
   // the plain rule is the perpendicular distance to the infinite line; the engine measures to the segment: they differ only past the ends, so the example keeps every hole alongside the line
   for (const p of plain) assert.equal(p.inside, engine.find((s) => s.id === p.id).inside, p.id);
 });
+
+test("the table and the drawing's trace pieces come from the engine: H5's run starts and ends where the trace meets the buffer's edges", async () => {
+  const { selectionTable, planPoint } = await import("../src/lib/sectionSelectionExample.js");
+  const rows = selectionTable(EXAMPLE), h5 = rows.find((r) => r.id === "H5");
+  assert.deepEqual(h5.runs, [[140, 340]]);
+  assert.equal(rows.filter((r) => r.inside).length, 4);
+  assert.deepEqual(rows.find((r) => r.id === "H6").runs, []);
+  const tr5 = EXAMPLE.holes.find((h) => h.id === "H5").trace, a = planPoint(tr5, 140), b = planPoint(tr5, 340);
+  assert.ok(Math.abs(a.y - 525) < 1e-9 && Math.abs(b.y - 475) < 1e-9, `${a.y} ${b.y}`); // the buffer's edges, 25 m either side of N 500
+});

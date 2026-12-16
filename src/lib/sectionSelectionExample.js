@@ -52,3 +52,18 @@ export function simplifiedSelection(ex) {
   const { a, b } = sectionOf(ex);
   return ex.holes.map((h) => { const c = h.trace[0], offset = +signedOffset(c.x, c.y, a, b).toFixed(2); return { id: h.id, collar: { x: c.x, y: c.y }, offset, inside: Math.abs(offset) <= ex.buffer }; });
 }
+
+// the plan position at measured depth `md` along a trace (straight between its points): where a run of the hole inside the buffer starts and ends on the drawing
+export function planPoint(trace, md) {
+  for (let i = 1; i < trace.length; i++) {
+    const p = trace[i - 1], q = trace[i];
+    if (md <= q.md || i === trace.length - 1) { const t = q.md === p.md ? 0 : Math.min(1, Math.max(0, (md - p.md) / (q.md - p.md))); return { x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) }; }
+  }
+  return { x: trace[0].x, y: trace[0].y };
+}
+
+// the table that goes with the figure, every number from the engine's answer (so the caption, the table and the drawing cannot disagree):
+// hole, collar E, collar N, signed offset of the collar from the line (+ = left of A to B), the depth range inside the buffer (m down the hole) or null, on the section
+export function selectionTable(ex) {
+  return selection(ex).map((s) => ({ id: s.id, e: s.collar.x, n: s.collar.y, offset: s.offset, runs: s.runs.map(([f, t]) => [Math.round(f), Math.round(t)]), inside: s.inside }));
+}
