@@ -25,7 +25,7 @@ test("thirteen pictures (N1-N6, N12 and N13 of #3979, and the five of the Target
     assert.match(svg, /^<svg viewBox="0 0 224 122"/, id);
     assert.doesNotMatch(svg, /<text|<tspan/, `${id}: the words are the HTML legend`);
     assert.doesNotMatch(svg, /(fill|stroke|stop-color|color)\s*[:=]\s*"?\s*(#[0-9a-fA-F]{3,8}|rgba?\(|hsla?\()/, `${id}: tokens only`);
-    assert.match(svg, /var\(--color-/, id);
+    assert.match(svg, /var\(--(color|fig)-/, id); // the figure tokens are tokens too (TASKS.csv #5207)
     assert.ok(legend.length >= 2 && legend.length <= 5, `${id}: a short legend`);
     for (const [kind] of legend) assert.ok(SWATCH[kind], `${id}: swatch ${kind}`);
     assert.ok(svg.length < 12000, `${id}: small (${svg.length} bytes)`);
