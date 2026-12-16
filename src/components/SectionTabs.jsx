@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import SectionWindow from "./SectionWindow.jsx";
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343
-import { getSectionData, onSectionData, closeSectionTab, popOutSectionTab, setSectionTabUnsaved } from "../lib/desktop.js";
+import { getSectionData, onSectionData, onSectionShow, closeSectionTab, popOutSectionTab, setSectionTabUnsaved } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js";
 import { askConfirm, askAlert } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 
@@ -21,8 +21,9 @@ export default function SectionTabs() {
       if (!d.refreshOnly) setActive(d.id);
     };
     const off = onSectionData(take);
+    const offShow = onSectionShow((id) => setActive(id)); // TASKS.csv #5212
     getSectionData().then((list) => (list || []).forEach(take)).catch(() => {}); // #617 — a push can arrive before this lazy component listens
-    return off;
+    return () => { off(); offShow(); };
   }, []);
   const shown = tabs.some((t) => t.id === active) ? active : tabs[0]?.id ?? null;
   const title = tabs.find((t) => t.id === shown)?.title;

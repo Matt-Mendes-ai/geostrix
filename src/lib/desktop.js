@@ -219,6 +219,14 @@ export async function getSectionData() {
 export async function closeSectionTab(id) { return d?.closeSectionTab ? d.closeSectionTab(id) : null; }
 export async function popOutSectionTab(payload) { return d?.popOutSectionTab ? d.popOutSectionTab((await import("./sectionPack.js")).packSectionPayload(payload)) : null; } // #2343
 export function setSectionTabUnsaved(id, unsaved, text) { d?.setSectionTabUnsaved?.(id, unsaved, text); } // #1323
+// TASKS.csv #5212 — bring an open section forward; { ok: false } when it is closed (or in a browser)
+export async function showSection(id) {
+  return d?.showSection ? d.showSection(id) : { ok: false };
+}
+export function onSectionShow(cb) {
+  return d?.onSectionShow ? d.onSectionShow(cb) : () => {};
+}
+
 export function onSectionData(cb) {
   if (d) return d.onSectionData(cb);
   return () => {};

@@ -752,6 +752,14 @@ ipcMain.handle("close-section-windows", (ev) => {
 // window's React store. When the user clicks "Snapshot to Layout" in a section window, it can't call
 // store.addLayoutImage() directly; instead it sends the snapshot here and we relay it to the main
 // window, whose App.jsx listens via onSectionSnapshot() and forwards it into the store.
+// TASKS.csv #5212 — Layout's 'Back to section': bring an open section forward, its drawing as it is
+ipcMain.handle("show-section", (ev, id) => {
+  const w = mainWindow && BrowserWindow.fromWebContents(ev.sender) === mainWindow ? sectionTabs.get(id) : null;
+  if (!w || w.isDestroyed()) return { ok: false };
+  w.webContents.send("section-show", id);
+  if (w.isMinimized()) w.restore(); w.focus();
+  return { ok: true };
+});
 ipcMain.handle("section-snapshot", (_e, payload) => {
   if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.webContents.send("section-snapshot", payload); return { ok: true }; }
   return { ok: false };
