@@ -22,7 +22,7 @@ export const FIRST_STEPS = [
     text: "Left-drag turns the view, right-drag pans, the wheel zooms. Switch a layer on in the sidebar to colour the holes.", tutorial: "view-and-logs" },
   { title: "Sections and logs", diagram: "sectionFenceLog", alt: "In plan: a section is one line through the holes, a fence is several lines, a strip log is one hole.",
     text: "A section cuts one line through the holes; a strip log shows one hole. StrixViewer > Sections > Draw section, then click two points.",
-    button: { label: "Draw a section", act: "cross-section" }, tutorial: "sections-and-layout" },
+    button: { label: "Draw my first section", act: "section-guide" }, tutorial: "sections-and-layout" },
   { title: "Lay out a page", diagram: "layoutSheet", alt: "A Layout page: a view, the legend, north arrow and scale bar beside it, the title block along the foot.",
     text: "Layout tab > Sheets puts a view, legend, north arrow and scale bar on a page with a title block.",
     button: { label: "Open Layout", act: "module-layout" }, tutorial: "sections-and-layout" },
