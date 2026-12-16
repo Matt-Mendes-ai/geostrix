@@ -1,13 +1,14 @@
 // TASKS.csv #5206 (the figure standard) — the pieces the Help figures share, drawn from figureStyle.js: the frame (never mirrored), an arrow, the north arrow, a marker and the key.
 import React from "react";
 import { FIG, line, label, marker, WEIGHT } from "./figureStyle.js";
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 // the figure's box: left to right in every language (the geometry never mirrors; the key under it follows the reading direction); the picture is described by the page's alt, not read twice.
 // keyItems: [[glyph, words]] - a number (a badge on the drawing), "in" / "out" (a filled / open marker), or a style object (a line sample): words wrap, so a long translation never runs into the drawing
 export const FigFrame = ({ viewBox, children, keyItems }) => (
   <div>
     <div dir="ltr" style={{ direction: "ltr" }}>
-      <svg viewBox={viewBox} width="100%" aria-hidden="true" style={{ display: "block" }}>{children}</svg>
+      <FitSvg viewBox={viewBox} width="100%" aria-hidden="true" style={{ display: "block" }}>{children}</FitSvg>
     </div>
     {keyItems?.length ? <FigKey items={keyItems} /> : null}
   </div>

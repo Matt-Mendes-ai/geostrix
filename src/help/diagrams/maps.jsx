@@ -5,6 +5,7 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const svgText = (size = "sm") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
 const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
@@ -72,13 +73,13 @@ function WebServices() {
         <thead><tr><th style={th}>{tr("Service")}</th><th style={th}>{tr("You get")}</th><th style={th}>{tr("Keeps values?")}</th><th style={th}>{tr("Listed under")}</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}><td style={{ ...td, fontWeight: 600 }}>{r[0]}</td><td style={td}>{r[1]}</td><td style={td}>{r[2]}</td><td style={td}>{r[3]}</td></tr>)}</tbody>
       </table>
-      <svg viewBox="0 0 520 106" width="100%" aria-hidden="true" style={{ marginTop: 8 }}>
+      <FitSvg viewBox="0 0 520 106" width="100%" aria-hidden="true" style={{ marginTop: 8 }}>
         {step(0, "1", tr("Service"), [tr("Common services"), tr("or a URL"), "Fetch layers"])}
         {step(181, "2", tr("Layer"), [tr("Choose a layer…")])}
         {step(362, "3", tr("Details"), [tr("WMS: Area, Detail"), tr("WFS: Limit to the"), tr("project area"), "Import this layer"])}
         <Arrow x1={160} y1={52} x2={179} y2={52} />
         <Arrow x1={341} y1={52} x2={360} y2={52} />
-      </svg>
+      </FitSvg>
     </div>
   );
 }
@@ -94,12 +95,12 @@ function ClaimBox() {
   );
   return (
     <div dir="ltr" style={ltr}>
-      <svg viewBox="0 0 520 170" width="100%" aria-hidden="true">
-        <rect x={0} y={8} width={190} height={146} rx={5} style={box} />
+      <FitSvg viewBox="0 0 520 170" width="100%" aria-hidden="true">
+        <rect x={0} y={8} width={208} height={146} rx={5} style={box} />
         {rows.map((r, i) => (
           <g key={i}>
             <text x={10} y={30 + i * 22} style={muted("sm")}>{r[0]}</text>
-            <text x={90} y={30 + i * 22} style={svgText()}>{r[1]}</text>
+            <text x={122} y={30 + i * 22} style={svgText()}>{r[1]}</text>
           </g>
         ))}
         <text x={10} y={146} style={muted()}>☑ {tr("Drape on terrain")}</text>
@@ -107,7 +108,7 @@ function ClaimBox() {
         {claim(340, 80, "var(--fig-include)", tr("Pending"))}
         {claim(420, 90, "var(--color-danger-solid)", tr("Expired"))}
         {[[260, 66], [290, 90], [318, 62], [276, 112]].map((h, i) => <circle key={i} cx={h[0]} cy={h[1]} r={3.2} style={{ fill: "var(--fig-ink)" }} />)}
-      </svg>
+      </FitSvg>
     </div>
   );
 }

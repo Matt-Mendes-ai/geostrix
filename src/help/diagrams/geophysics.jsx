@@ -5,13 +5,14 @@
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { WEIGHT, SW, sizeVar, weightOf, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { FitSvg } from "./fitSvg.jsx"; // TASKS.csv #5220 — labels stay inside their figure
 
 const svgText = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
 const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
 const ink = (w = 1.4, c = "text") => ({ stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke", fill: "none" });
 const fill = (c, o = 1) => ({ fill: roleColour(c), fillOpacity: o });
 const ltr = { direction: "ltr" };
-const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
+const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><FitSvg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</FitSvg></div>;
 const path = (pts) => "M" + pts.map(([x, y]) => `${+x.toFixed(1)} ${+y.toFixed(1)}`).join(" L");
 const cell = { padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", verticalAlign: "top" };
 const head = { ...cell, fontWeight: 700, color: "var(--fig-context)", textAlign: "start" };
@@ -118,7 +119,7 @@ function TemDecay() {
   const X = (t) => 40 + t * 26, Y = (v) => 20 + v * 22; // t: gate 0..10; v: log-decade from the top
   const pts = Array.from({ length: 11 }, (_, i) => [X(i), Y(Math.min(5.1, 0.3 + i * 0.42 + (i > 5 ? (i - 5) * 0.08 : 0)))]);
   return (
-    <Box w={330} h={170}>
+    <Box w={330} h={182}>
       <line x1={40} y1={14} x2={40} y2={140} style={ink(1, "text-muted")} />
       <line x1={40} y1={140} x2={310} y2={140} style={ink(1, "text-muted")} />
       {pts.map(([x], i) => <line key={i} x1={x} y1={136} x2={x} y2={144} style={ink(1, "text-muted")} />)}
@@ -130,7 +131,7 @@ function TemDecay() {
       <text x={pts[7][0] + 6} y={pts[7][1] - 12} style={svgText()}>{tr("tau: late fit")}</text>
       <text x={46} y={24} style={svgText()}>{tr("Decay")}</text>
       <text x={175} y={160} textAnchor="middle" style={muted()}>{tr("gates (time, log)")}</text>
-      <text x={12} y={80} transform="rotate(-90 12 80)" textAnchor="middle" style={muted()}>{tr("signal (log)")}</text>
+      <text x={16} y={90} transform="rotate(-90 16 90)" textAnchor="middle" style={muted()}>{tr("signal (log)")}</text>
     </Box>
   );
 }
@@ -257,7 +258,7 @@ function MagProfile() {
       <text x={X(3)} y={60} style={muted()}>{tr("Step: levelling")}</text>
       <text x={X(3)} y={112} style={muted()}>{tr("Neighbours")}</text>
       <text x={175} y={140} textAnchor="middle" style={muted()}>{tr("distance along the line")}</text>
-      <text x={12} y={66} transform="rotate(-90 12 66)" textAnchor="middle" style={muted()}>nT</text>
+      <text x={16} y={66} transform="rotate(-90 16 66)" textAnchor="middle" style={muted()}>nT</text>
     </Box>
   );
 }
@@ -266,7 +267,7 @@ function MagProfile() {
 function RadioCover() {
   const wave = (x, y0, n) => Array.from({ length: n }, (_, k) => <path key={k} d={`M${x + k * 12} ${y0} q 3 -6 0 -12 q -3 -6 0 -12 q 3 -6 0 -12`} style={ink(1.4, "danger-solid")} />);
   return (
-    <Box w={330} h={282}>
+    <Box w={330} h={386}>
       <rect x={4} y={86} width={322} height={44} style={fill("bg-subtle")} />
       {Array.from({ length: 27 }, (_, k) => <line key={k} x1={8 + k * 12} y1={128} x2={20 + k * 12} y2={90} style={ink(0.6, "border")} />)}
       <rect x={114} y={74} width={104} height={12} style={fill("tier-basic", 0.5)} />
@@ -284,7 +285,7 @@ function RadioCover() {
       <text x={14} y={274} style={svgText()}>eTh</text>
       <text x={124} y={274} style={svgText()}>eU</text>
       {[["rgb(230,40,40)", tr("Red: K, potassic alteration")], ["rgb(40,190,60)", tr("Green: eTh")], ["rgb(50,90,230)", tr("Blue: eU")], ["rgb(255,255,255)", tr("White: all three high")], ["rgb(40,40,40)", tr("Dark: cover or water")]].map(([c, label], k) => (
-        <g key={`k${k}`}><rect x={160} y={180 + k * 18} width={10} height={10} fill={c} style={{ stroke: "var(--fig-context)" }} /><text x={176} y={189 + k * 18} style={svgText()}>{label}</text></g>
+        <g key={`k${k}`}><rect x={26} y={290 + k * 18} width={10} height={10} fill={c} style={{ stroke: "var(--fig-context)" }} /><text x={42} y={299 + k * 18} style={svgText()}>{label}</text></g>
       ))}
     </Box>
   );
