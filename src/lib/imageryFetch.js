@@ -244,6 +244,30 @@ export async function pickClearScene(candidates, fetchOne, { tries = 3, maxAreaC
 // (`out`) instead of building a GeoTIFF.
 // TASKS.csv #4051 — `snow`: the second snow test (lib/snowTest.js) that runs with the classification mask, on unless `snow: false`; { min, minGreen } change its thresholds
 // TASKS.csv #4052 — `tir`: the ASTER thermal bands' treatment (lib/tirDestripe.js treatTirBands), on unless `tir: false`; { smooth: false } keeps the pixels as they are
+// The importer keeps an index's VALUES only when it needs no reprojection (#326: a picture resample is not a value
+// re-grid), and the scenes come in WGS 84 / UTM while projects are often NAD83(CSRS) / UTM: so the stack is resampled
+// here onto a grid in the project CRS (nearest pixel: reflectances and mask edges stay exactly as delivered).
+// TASKS.csv #4829 — shared with a Sentinel-2 .SAFE folder read from disk (sentinel2Read.js). -> { out, note }
+export function stackInCrs(out, targetEpsg) {
+  const dst = Number(targetEpsg);
+  if (!(dst && dst !== Number(out.epsg) && getProj4DefSync(out.epsg) && getProj4DefSync(dst))) return { out, note: "" };
+  const h = out.scaleX / 2; // pixel-area stack -> its pixel-centre nodes
+  const rp = reprojectGrid({ xmin: out.x0 + h, ymin: out.y1 - out.height * out.scaleY + h, xmax: out.x0 + out.width * out.scaleX - h, ymax: out.y1 - h, gridW: out.width, gridH: out.height, bands: out.bands }, getProj4DefSync(out.epsg), getProj4DefSync(dst), out.width, out.height, { nearest: true });
+  const sx = (rp.bbox[2] - rp.bbox[0]) / Math.max(1, rp.gridW - 1), sy = (rp.bbox[3] - rp.bbox[1]) / Math.max(1, rp.gridH - 1);
+  return { out: { width: rp.gridW, height: rp.gridH, bands: rp.bandsOut, epsg: dst, scaleX: sx, scaleY: sy, x0: rp.bbox[0] - sx / 2, y1: rp.bbox[3] + sy / 2 },
+    note: tr(" Resampled (nearest pixel) from EPSG:{epsg} into the project's EPSG:{dst} so the values are kept.", { epsg: out.epsg, dst }) };
+}
+// a stack { width, height, bands, epsg, scaleX, scaleY, x0, y1 } as one Float32 multiband GeoTIFF File (NaN = no data)
+export function stackFile(out, name) {
+  const S = out.bands.length, m = out.width * out.height, data = new Float32Array(m * S);
+  for (let i = 0; i < m; i++) for (let b = 0; b < S; b++) data[i * S + b] = out.bands[b][i];
+  const buf = writeGeoTiff(data, {
+    width: out.width, height: out.height, SamplesPerPixel: S, PlanarConfiguration: 1, BitsPerSample: Array(S).fill(32), SampleFormat: Array(S).fill(3),
+    ModelPixelScale: [out.scaleX, out.scaleY, 0], ModelTiepoint: [0, 0, 0, out.x0, out.y1, 0], GTModelTypeGeoKey: 1, GTRasterTypeGeoKey: 1, ProjectedCSTypeGeoKey: out.epsg,
+  });
+  return new File([buf], name, { type: "image/tiff" });
+}
+
 export async function fetchSceneStack(scene, bboxLonLat, roles, { onProgress, maxPx = 2000, targetEpsg = null, mask = true, bandsOnly = false, snow = undefined, tir = undefined, signal } = {}) { // signal: #3963
   const src = IMAGERY_SOURCES[scene.source];
   const g = windowGrid(bboxLonLat, scene.epsg, src.nativeM, maxPx);
@@ -330,27 +354,11 @@ export async function fetchSceneStack(scene, bboxLonLat, roles, { onProgress, ma
         { angle: t.angleDeg, before: (100 * t.stripesBefore).toFixed(2), after: (100 * t.stripesAfter).toFixed(2), smooth: t.smoothed ? tr(", then a 3 × 3 mean (about {m} m)", { m: Math.round(3 * g.cell) }) : "", cold: t.cold.toLocaleString(), valid: t.valid.toLocaleString() });
     }
   }
-  // The importer keeps an index's VALUES only when it needs no reprojection (#326: a picture resample is not a value
-  // re-grid), and the scenes come in WGS 84 / UTM while projects are often NAD83(CSRS) / UTM: so the stack is resampled
-  // here onto a grid in the project CRS (nearest pixel: reflectances and mask edges stay exactly as delivered).
-  let out = { width: g.width, height: g.height, bands, epsg: Number(scene.epsg), scaleX: g.cell, scaleY: g.cell, x0: g.box[0], y1: g.box[3] };
-  const dst = Number(targetEpsg);
-  if (dst && dst !== Number(scene.epsg) && getProj4DefSync(scene.epsg) && getProj4DefSync(dst)) {
-    const h = g.cell / 2; // pixel-area stack -> its pixel-centre nodes
-    const rp = reprojectGrid({ xmin: g.box[0] + h, ymin: g.box[1] + h, xmax: g.box[2] - h, ymax: g.box[3] - h, gridW: g.width, gridH: g.height, bands }, getProj4DefSync(scene.epsg), getProj4DefSync(dst), g.width, g.height, { nearest: true });
-    const sx = (rp.bbox[2] - rp.bbox[0]) / Math.max(1, rp.gridW - 1), sy = (rp.bbox[3] - rp.bbox[1]) / Math.max(1, rp.gridH - 1);
-    out = { width: rp.gridW, height: rp.gridH, bands: rp.bandsOut, epsg: dst, scaleX: sx, scaleY: sy, x0: rp.bbox[0] - sx / 2, y1: rp.bbox[3] + sy / 2 };
-    note += tr(" Resampled (nearest pixel) from EPSG:{epsg} into the project's EPSG:{dst} so the values are kept.", { epsg: scene.epsg, dst });
-  }
+  const out0 = { width: g.width, height: g.height, bands, epsg: Number(scene.epsg), scaleX: g.cell, scaleY: g.cell, x0: g.box[0], y1: g.box[3] };
+  const { out, note: rpNote } = stackInCrs(out0, targetEpsg);
+  note += rpNote;
   if (bandsOnly) { stats.ms = Date.now() - t0; return { out, mapping, note, grid: g, masked, snow: snowStats, tir: tirStats, stats }; } // #816
-  // interleave into one Float32 multiband GeoTIFF (NaN = no data)
-  const S = out.bands.length, m = out.width * out.height, data = new Float32Array(m * S);
-  for (let i = 0; i < m; i++) for (let b = 0; b < S; b++) data[i * S + b] = out.bands[b][i];
-  const buf = writeGeoTiff(data, {
-    width: out.width, height: out.height, SamplesPerPixel: S, PlanarConfiguration: 1, BitsPerSample: Array(S).fill(32), SampleFormat: Array(S).fill(3),
-    ModelPixelScale: [out.scaleX, out.scaleY, 0], ModelTiepoint: [0, 0, 0, out.x0, out.y1, 0], GTModelTypeGeoKey: 1, GTRasterTypeGeoKey: 1, ProjectedCSTypeGeoKey: out.epsg,
-  });
-  const file = new File([buf], `${scene.id}.tif`, { type: "image/tiff" });
+  const file = stackFile(out, `${scene.id}.tif`);
   stats.ms = Date.now() - t0;
   return { file, mapping, note, grid: g, masked, snow: snowStats, tir: tirStats, stats };
 }
