@@ -79,6 +79,10 @@ test("a figure on the tokens carries no typed line weight or neutral page colour
     }
   }
 });
+test("a diagram label longer than its place is not cut, in the app's Help and in the manual", () => {
+  assert.match(read("../src/styles/app.css"), /figure\[role="img"\]:not\(\[data-help-picture\]\) svg \{ overflow: visible; \}/);
+  assert.match(read("../scripts/manual/help.css"), /figure\.fig\[role="img"\] svg \{ overflow: visible; \}/);
+});
 test("the section figures: geometry in a dir=ltr frame, the key follows the reading direction, aria-hidden (the page's alt describes it)", () => {
   const parts = read("../src/help/diagrams/figureParts.jsx"), sec = read("../src/help/diagrams/sections.jsx");
   assert.match(parts, /<div dir="ltr" style=\{\{ direction: "ltr" \}\}>\s*<svg viewBox=\{viewBox\} width="100%" aria-hidden="true"/);

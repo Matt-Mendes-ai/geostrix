@@ -208,3 +208,5 @@
 .manual dl.glossary > div { display: contents; }
 .manual dl.glossary dt { font-weight: 600; }
 .manual dl.glossary dd { margin: 0; }
+/* TASKS.csv #5207 — a diagram label longer than its place runs into the margin instead of being cut */
+figure.fig[role="img"] svg { overflow: visible; }
