@@ -19,6 +19,8 @@ export function nearestTraceDistance(traces, a, b, visibleHoles = {}) {
   let best = null;
   for (const t of traces || []) {
     if (visibleHoles[t.hole_id] === false) continue;
+    // a large project: a trace whose box is no nearer than the best so far is not measured (runs on every pointer move when nothing is in range)
+    if (best != null) { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let i = 0; i < t.wx.length; i++) { const x = t.wx[i], y = t.wy[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } if (Math.hypot(Math.max(0, x0 - Math.max(a.x, b.x), Math.min(a.x, b.x) - x1), Math.max(0, y0 - Math.max(a.y, b.y), Math.min(a.y, b.y) - y1)) >= best) continue; }
     const n = t.wx.length;
     if (n === 1) { const d = segSeg({ x: t.wx[0], y: t.wy[0] }, { x: t.wx[0], y: t.wy[0] }, a, b); if (best == null || d < best) best = d; }
     for (let i = 1; i < n; i++) { const d = segSeg({ x: t.wx[i - 1], y: t.wy[i - 1] }, { x: t.wx[i], y: t.wy[i] }, a, b); if (best == null || d < best) best = d; }
