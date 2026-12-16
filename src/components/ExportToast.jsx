@@ -3,6 +3,7 @@
 // a failure stays until dismissed (it says why: a file open in another program, a full disk ...).
 import React, { useEffect, useState } from "react";
 import { EXPORT_RESULT_EVENT } from "../lib/desktop.js";
+import { shortPaths } from "../lib/shortPaths.js"; // TASKS.csv #5229
 import { t as tr } from "../lib/i18n.js";
 
 const folderOf = (p) => { const s = String(p || ""); const i = Math.max(s.lastIndexOf("\\"), s.lastIndexOf("/")); return i > 0 ? s.slice(0, i) : ""; };
@@ -26,9 +27,9 @@ export default function ExportToast() {
       {items.map((x) => (
         <div key={x.id} role={x.ok ? "status" : "alert"} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 12px", borderRadius: 6, fontSize: "var(--font-size-base)", lineHeight: 1.4, boxShadow: "0 2px 8px rgba(0,0,0,0.18)",
           background: x.ok ? "var(--color-bg)" : "var(--color-danger-bg)", border: `1px solid ${x.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, color: x.ok ? "var(--color-text)" : "var(--color-danger-text)" }}>
-          <span style={{ flex: 1 }}>{x.message ? x.message /* #1087 — a plain message (undo / redo) */ : x.ok
+          <span title={x.error || undefined} style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{x.message ? x.message /* #1087 — a plain message (undo / redo) */ : x.ok
             ? tr("Saved {file} to {folder}.", { file: baseOf(x.filePath) || x.name, folder: folderOf(x.filePath) || tr("the chosen folder") })
-            : tr("{file} was not saved: {error}", { file: baseOf(x.filePath) || x.name || tr("The file"), error: x.error })}</span>
+            : tr("{file} was not saved: {error}", { file: baseOf(x.filePath) || x.name || tr("The file"), error: shortPaths(x.error) })}</span>
           {typeof x.undo === "function" && <button data-btn-own="" type="button" onClick={() => { setItems((L) => L.filter((y) => y.id !== x.id)); x.undo(); }} style={{ background: "none", border: "1px solid var(--color-border)", borderRadius: 4, cursor: "pointer", color: "inherit", font: "inherit", padding: "0 8px" }}>{tr("Undo")}</button>}
           <button data-btn-own="" type="button" onClick={() => setItems((L) => L.filter((y) => y.id !== x.id))} aria-label={tr("Dismiss")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontSize: "var(--font-size-lg)", lineHeight: 1, padding: 0 }}>×</button>
         </div>
