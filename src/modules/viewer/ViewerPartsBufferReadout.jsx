@@ -32,6 +32,7 @@ export default function BufferReadout({ buffer, start, getTraces, visibleHoles, 
     : r.reason === "distance" ? tr("Nearest: {d} m", { d: Math.round(r.nearest) }) : null;
   const apply = (v) => { setUndoTo(buffer); onApply(v); };
   const rect = open && btn.current ? btn.current.getBoundingClientRect() : null;
+  const top = rect ? (btn.current.closest(".ge-ribbon")?.getBoundingClientRect().bottom ?? rect.bottom) : 0; // below the ribbon: the diagram never covers the read-out it explains
   return (
     <span data-buffer-readout="" role="status" aria-live="polite" style={{ display: "flex", flexDirection: "column", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginLeft: 6, lineHeight: 1.3 }}>
       <span>{tr("±{each} m, {total} m wide", { each: r.each, total: r.total })} <button ref={btn} data-btn-own="" type="button" data-buffer-diagram-toggle="" aria-expanded={open} onClick={() => setOpen(!open)} style={{ background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", font: "inherit", textDecoration: "underline" }}>{tr("Diagram")}</button></span>
@@ -39,7 +40,7 @@ export default function BufferReadout({ buffer, start, getTraces, visibleHoles, 
       {n === 0 && r.wider && !preview && <button type="button" className="gs-btn gs-btn--sm" data-buffer-wider={r.wider.buffer} onClick={() => setPreview(r.wider.buffer)}>{tr("Preview {b} m", { b: r.wider.buffer })}</button>}
       {preview && <span data-buffer-preview={preview}>{tr("{b} m: {n} in range", { b: preview, n: pv ? pv.inRange : 0 })} <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-buffer-apply="" onClick={() => apply(preview)}>{tr("Apply")}</button> <button type="button" className="gs-btn gs-btn--sm" data-buffer-cancel-preview="" onClick={() => setPreview(null)}>{tr("Cancel")}</button></span>}
       {undoTo != null && undoTo !== buffer && !preview && <button type="button" className="gs-btn gs-btn--sm" data-buffer-undo="" onClick={() => { onApply(undoTo); setUndoTo(null); }}>{tr("Undo ({b} m)", { b: undoTo })}</button>}
-      {open && rect && <div role="dialog" aria-label={tr("Diagram")} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); btn.current?.focus(); } }} style={{ position: "fixed", left: Math.max(8, Math.min(rect.left, window.innerWidth - 340)), top: rect.bottom + 6, zIndex: 60 }}>
+      {open && rect && <div role="dialog" aria-label={tr("Diagram")} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); btn.current?.focus(); } }} style={{ position: "fixed", left: Math.max(8, Math.min(rect.left, window.innerWidth - 340)), top: top + 6, zIndex: 60 }}>
         <BufferDiagram start={start} end={b} getTraces={getTraces} buffer={buffer} visibleHoles={visibleHoles} preview={preview} />
       </div>}
     </span>
