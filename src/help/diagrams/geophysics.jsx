@@ -106,10 +106,10 @@ function TerrainCanopy() {
       <text x={98} y={58} textAnchor="middle" style={svgText()}>{tr("Forest: canopy top")}</text>
       <text x={225} y={92} textAnchor="middle" style={svgText()}>{tr("Mined since")}</text>
       <text x={225} y={122} textAnchor="middle" style={muted()}>{tr("collar below it")}</text>
-      <text x={4} y={14} style={{ ...svgText(), fill: "var(--color-danger-solid)" }}>{tr("Surface model")}</text>
-      <text x={4} y={28} style={svgText()}>{tr("Bare earth")}</text>
-      <line x1={70} y1={10} x2={92} y2={10} style={{ ...ink(2, "danger-solid"), strokeDasharray: "5 3" }} />
-      <line x1={70} y1={24} x2={92} y2={24} style={ink(2, "text")} />
+      <text x={32} y={14} style={{ ...svgText(), fill: "var(--color-danger-solid)" }}>{tr("Surface model")}</text>
+      <text x={32} y={32} style={svgText()}>{tr("Bare earth")}</text>
+      <line x1={4} y1={10} x2={26} y2={10} style={{ ...ink(2, "danger-solid"), strokeDasharray: "5 3" }} />
+      <line x1={4} y1={28} x2={26} y2={28} style={ink(2, "text")} />
     </Box>
   );
 }
@@ -124,7 +124,7 @@ function TemDecay() {
       <line x1={40} y1={140} x2={310} y2={140} style={ink(1, "text-muted")} />
       {pts.map(([x], i) => <line key={i} x1={x} y1={136} x2={x} y2={144} style={ink(1, "text-muted")} />)}
       <line x1={40} y1={130} x2={310} y2={130} style={{ ...ink(1.2, "danger-solid"), strokeDasharray: "4 3" }} />
-      <text x={308} y={126} textAnchor="end" style={{ ...muted(), fill: "var(--color-danger-solid)" }}>{tr("noise floor")}</text>
+      <text x={46} y={124} style={{ ...muted(), fill: "var(--color-danger-solid)" }}>{tr("noise floor")}</text>
       <path d={path(pts)} style={ink(1.4, "text-muted")} />
       {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={3.2} style={fill(i >= 5 ? "accent" : "text")} />)}
       <line x1={pts[5][0] - 10} y1={pts[5][1] - 8} x2={pts[10][0] + 8} y2={pts[10][1] + 8} style={ink(2, "accent-dark")} />
@@ -227,7 +227,7 @@ function CellMerge() {
 function OmfRoutes() {
   const rows = [[tr("Points"), tr("3D view")], [tr("Lines"), tr("3D view")], [tr("Surfaces"), tr("3D view")], [tr("Volumes"), tr("Block models")], [tr("Grid surfaces, v2"), tr("Skipped")]];
   return (
-    <Box w={330} h={150}>
+    <Box w={370} h={150}>
       <path d="M10 40 L44 40 L54 50 L54 110 L10 110 Z" style={{ ...fill("bg-subtle"), stroke: "var(--fig-context)" }} />
       <text x={32} y={80} textAnchor="middle" style={svgText()}>.omf</text>
       <text x={32} y={128} textAnchor="middle" style={muted()}>v1</text>
@@ -235,7 +235,7 @@ function OmfRoutes() {
         <g key={i}>
           <path d={`M56 75 L130 ${y}`} style={{ ...ink(1.2, skip ? "border" : "text-muted"), strokeDasharray: skip ? "4 3" : undefined }} />
           <text x={136} y={y + 4} style={svgText()}>{a}</text>
-          <text x={324} y={y + 4} textAnchor="end" style={skip ? muted() : { ...svgText(), fontWeight: 700 }}>{b}</text>
+          <text x={364} y={y + 4} textAnchor="end" style={skip ? muted() : { ...svgText(), fontWeight: 700 }}>{b}</text>
         </g>); })}
     </Box>
   );
@@ -255,7 +255,7 @@ function MagProfile() {
       <path d={path(line)} style={ink(2.2, "accent-dark")} />
       <text x={X(15)} y={44} textAnchor="middle" style={svgText()}>{tr("The chosen line")}</text>
       <text x={X(24) + 6} y={56} style={svgText()}>{tr("Spike: noise")}</text>
-      <text x={X(3)} y={60} style={muted()}>{tr("Step: levelling")}</text>
+      <text x={36} y={24} style={muted()}>{tr("Step: levelling")}</text>
       <text x={X(3)} y={112} style={muted()}>{tr("Neighbours")}</text>
       <text x={175} y={140} textAnchor="middle" style={muted()}>{tr("distance along the line")}</text>
       <text x={16} y={66} transform="rotate(-90 16 66)" textAnchor="middle" style={muted()}>nT</text>

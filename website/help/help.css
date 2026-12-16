@@ -412,6 +412,7 @@
 .manual .s1kgbiwi { background:var(--color-info);opacity:0.45; }
 .manual .s1khueoy { fill:var(--color-accent);fill-opacity:0.95;stroke:var(--color-bg);stroke-width:0.6; }
 .manual .s1kpt340 { fill:var(--fig-context); }
+.manual .s1kx49y2 { font-size:var(--fig-note-size);fill:var(--fig-context);paint-order:stroke;stroke:var(--fig-surface);stroke-width:4;stroke-linejoin:round; }
 .manual .s1kz3y9m { fill:none;stroke:var(--color-danger-solid);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;stroke-dasharray:3 3; }
 .manual .s1kz54ti { stroke:var(--fig-context);stroke-width:var(--fig-w-context);stroke-dasharray:3 3;vector-effect:non-scaling-stroke; }
 .manual .s1l93jyl { fill:none;stroke:var(--color-danger-solid);stroke-width:var(--fig-w-boundary);vector-effect:non-scaling-stroke;stroke-dasharray:3 2; }

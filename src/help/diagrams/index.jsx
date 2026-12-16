@@ -40,15 +40,15 @@ function FilesWhere() {
   const H = 30 * rows.length + 8;
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox={`0 0 300 ${H}`} width="100%" aria-hidden="true">
+      <FitSvg viewBox={`0 0 368 ${H}`} width="100%" aria-hidden="true">
         {rows.map(([file, where], i) => { const y = 8 + i * 30; return (
           <g key={file}>
             <rect x={2} y={y} width={104} height={22} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
             <text x={54} y={y + 15} textAnchor="middle" style={svgText("xs")}>{file}</text>
             <line x1={110} y1={y + 11} x2={158} y2={y + 11} style={{ stroke: "var(--fig-context)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
             <path d={`M158 ${y + 7} L166 ${y + 11} L158 ${y + 15} Z`} style={{ fill: "var(--fig-context)" }} />
-            <rect x={170} y={y} width={128} height={22} rx={4} style={{ fill: i === 3 ? "var(--color-tier-advanced-bg)" : "var(--color-tier-basic-bg)", stroke: "var(--fig-context)" }} />
-            <text x={234} y={y + 15} textAnchor="middle" style={svgText("xs")}>{where}</text>
+            <rect x={170} y={y} width={196} height={22} rx={4} style={{ fill: i === 3 ? "var(--color-tier-advanced-bg)" : "var(--color-tier-basic-bg)", stroke: "var(--fig-context)" }} />
+            <text x={268} y={y + 15} textAnchor="middle" style={svgText("xs")}>{where}</text>
           </g>); })}
       </FitSvg>
     </div>
@@ -108,13 +108,13 @@ function LayoutSheet() {
   );
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox="0 0 300 200" width="100%" aria-hidden="true">
-        <rect x={2} y={2} width={296} height={196} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
+      <FitSvg viewBox="0 0 354 200" width="100%" aria-hidden="true">
+        <rect x={2} y={2} width={350} height={196} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
         {box(12, 12, 190, 140, tr("A view"), true)}
-        {box(210, 12, 78, 80, tr("Legend"))}
-        {box(210, 98, 78, 24, tr("North arrow"))}
-        {box(210, 128, 78, 24, tr("Scale bar"))}
-        {box(12, 160, 276, 30, tr("Title block"))}
+        {box(210, 12, 132, 80, tr("Legend"))}
+        {box(210, 98, 132, 24, tr("North arrow"))}
+        {box(210, 128, 132, 24, tr("Scale bar"))}
+        {box(12, 160, 330, 30, tr("Title block"))}
       </FitSvg>
     </div>
   );

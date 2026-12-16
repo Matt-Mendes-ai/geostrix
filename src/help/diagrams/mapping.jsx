@@ -21,21 +21,21 @@ function PolygonSteps() {
   ];
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox="0 0 420 118" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 420 134" width="100%" aria-hidden="true">
         {frames.map((f, i) => {
           const ox = 6 + i * 104;
           const d = f.pts.map(([x, y], k) => `${k ? "L" : "M"}${ox + x} ${y + 16}`).join(" ");
           return (
             <g key={i}>
-              <rect x={ox} y={16} width={86} height={80} style={box} />
+              <rect x={ox} y={16} width={86} height={96} style={box} />
               <line x1={ox + 4} y1={58} x2={ox + 82} y2={40} style={{ stroke: "var(--fig-context)" }} strokeDasharray="3 3" />
               {f.pts.length > 0 && <path d={d + (f.closed ? " Z" : "")} style={{ fill: f.closed ? "var(--fig-include)" : "none", fillOpacity: 0.35, stroke: "var(--fig-ink)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />}
               {f.pts.map(([x, y], k) => <circle key={k} cx={ox + x} cy={y + 16} r={2.8} style={{ fill: "var(--fig-ink)" }} />)}
               {f.cursor && f.pts.length > 0 && <circle cx={ox + f.pts[f.pts.length - 1][0]} cy={f.pts[f.pts.length - 1][1] + 16} r={f.ring ? 7 : 5} fill="none" style={{ stroke: "var(--color-info)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />}
-              {f.closed && <rect x={ox + 58} y={72} width={9} height={9} style={{ fill: "var(--fig-include)" }} />}
-              {f.closed && <text x={ox + 70} y={80} style={muted()}>{tr("Unit")}</text>}
+              {f.closed && <rect x={ox + 8} y={93} width={9} height={9} style={{ fill: "var(--fig-include)" }} />}
+              {f.closed && <text x={ox + 22} y={102} style={muted()}>{tr("Unit")}</text>}
               <text x={ox + 6} y={30} style={{ ...muted("sm"), fontWeight: 600 }}>{i + 1}</text>
-              <text x={ox + 43} y={110} textAnchor="middle" style={svgText()}>{f.label}</text>
+              <text x={ox + 43} y={126} textAnchor="middle" style={svgText()}>{f.label}</text>
             </g>
           );
         })}

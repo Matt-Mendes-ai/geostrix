@@ -87,14 +87,14 @@ function ExportShort() {
   const rows = [["Leapfrog, Micromine", "OMF"], ["QGIS", "GeoPackage"], ["Google Earth", "KMZ"], [tr("Print"), "PDF"]];
   return (
     <div dir="ltr" style={ltr}>
-      <FitSvg viewBox="0 0 330 124" width="100%" aria-hidden="true">
+      <FitSvg viewBox="0 0 350 124" width="100%" aria-hidden="true">
         {rows.map(([prog, file], i) => { const y = 6 + i * 30; return (
           <g key={prog}>
-            <rect x={4} y={y} width={146} height={22} rx={4} style={box} />
-            <text x={77} y={y + 15} textAnchor="middle" style={svgText("xs")}>{prog}</text>
-            <Arrow x1={156} y1={y + 11} x2={178} y2={y + 11} />
-            <rect x={184} y={y} width={142} height={22} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
-            <text x={255} y={y + 15} textAnchor="middle" style={svgText("xs")}>{file}</text>
+            <rect x={4} y={y} width={176} height={22} rx={4} style={box} />
+            <text x={92} y={y + 15} textAnchor="middle" style={svgText("xs")}>{prog}</text>
+            <Arrow x1={186} y1={y + 11} x2={208} y2={y + 11} />
+            <rect x={214} y={y} width={132} height={22} rx={4} style={{ fill: "var(--fig-surface)", stroke: "var(--fig-context)" }} />
+            <text x={280} y={y + 15} textAnchor="middle" style={svgText("xs")}>{file}</text>
           </g>); })}
       </FitSvg>
     </div>

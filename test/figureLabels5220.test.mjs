@@ -16,7 +16,7 @@ const src = (p) => JSON.stringify(path.join(here, "..", "src", p).replace(/\\/g,
 const out = path.join(dir, "figs.mjs");
 writeFileSync(out, buildSync({
   stdin: {
-    contents: `export { DIAGRAMS } from ${src("help/diagrams/index.jsx")}; export * from ${src("help/diagrams/figureText.js")};
+    contents: `export { DIAGRAMS } from ${src("help/diagrams/index.jsx")}; export * from ${src("help/diagrams/figureText.js")}; export * from ${src("help/diagrams/figureStrokes.js")};
       export { setTextSize, TEXT_BUMP } from ${src("lib/textSize.js")}; export { useDictionary } from ${src("lib/i18n.js")};`,
     resolveDir: here, loader: "js",
   },
@@ -28,58 +28,10 @@ const F = await import(pathToFileURL(out).href);
 const unescape = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 const attr = (tag, name) => new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag)?.[1];
 
-// the points of a path's strokes, curves sampled
-const bezier = (p) => Array.from({ length: 25 }, (_, i) => { let q = p; while (q.length > 1) q = q.slice(1).map((b, k) => [q[k][0] + (b[0] - q[k][0]) * (i / 24), q[k][1] + (b[1] - q[k][1]) * (i / 24)]); return q[0]; });
-function pathStrokes(d) {
-  const all = [];
-  let cur = [], at = [0, 0], start = [0, 0], control = null;
-  for (const [, c, args] of d.matchAll(/([MLHVCSQTAZmlhvcsqtaz])([^MLHVCSQTAZmlhvcsqtaz]*)/g)) {
-    const n = (args.match(/-?(?:\d*\.\d+|\d+)(?:e-?\d+)?/g) || []).map(Number), C = c.toUpperCase();
-    if (C === "Z") { cur.push(start); at = start; continue; }
-    const step = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 }[C];
-    for (let i = 0; i + step <= n.length; i += step) {
-      const v = n.slice(i, i + step), from = c === C ? [0, 0] : at, pt = (k) => [v[k] + from[0], v[k + 1] + from[1]];
-      if (C === "M" && !i) { if (cur.length > 1) all.push(cur); at = start = pt(0); cur = [at]; continue; }
-      if (C === "H") at = [v[0] + from[0], at[1]];
-      else if (C === "V") at = [at[0], v[0] + from[1]];
-      else if (C === "C" || C === "S" || C === "Q") {
-        const q = C === "C" ? [at, pt(0), pt(2), pt(4)] : C === "Q" ? [at, pt(0), pt(2)] : [at, control ? [2 * at[0] - control[0], 2 * at[1] - control[1]] : at, pt(0), pt(2)];
-        cur.push(...bezier(q)); control = q[q.length - 2]; at = q[q.length - 1]; continue;
-      } else at = pt(step - 2);
-      cur.push(at);
-    }
-  }
-  if (cur.length > 1) all.push(cur);
-  return all;
-}
-
 // the outlines a shape element strokes, as lists of points
 function strokes(name, attrs) {
   const style = attr(attrs, "style") || "", paint = /(?:^|;)stroke:([^;]+)/.exec(style)?.[1] ?? attr(attrs, "stroke");
-  if (!paint || paint === "none") return [];
-  const n = (k) => +(attr(attrs, k) || 0);
-  if (name === "line") return [[[n("x1"), n("y1")], [n("x2"), n("y2")]]];
-  if (name === "path") return pathStrokes(attr(attrs, "d") || "");
-  if (name === "polyline" || name === "polygon") {
-    const v = (attr(attrs, "points") || "").split(/[ ,]+/).filter(Boolean).map(Number), pts = [];
-    for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
-    return [name === "polygon" ? [...pts, pts[0]] : pts];
-  }
-  if (name === "rect") { const x = n("x"), y = n("y"), r = x + n("width"), b = y + n("height"); return [[[x, y], [r, y], [r, b], [x, b], [x, y]]]; }
-  if (name === "circle" || name === "ellipse") {
-    const rx = n("r") || n("rx"), ry = n("r") || n("ry");
-    return [Array.from({ length: 49 }, (_, i) => [n("cx") + rx * Math.cos((i * Math.PI) / 24), n("cy") + ry * Math.sin((i * Math.PI) / 24)])];
-  }
-  return [];
-}
-
-// does the segment a-b pass through the box
-function through([ax, ay], [bx, by], box) {
-  let t0 = 0, t1 = 1;
-  for (const [p, q] of [[ax - bx, ax - box.l], [bx - ax, box.r - ax], [ay - by, ay - box.t], [by - ay, box.b - ay]]) {
-    if (!p) { if (q < 0) return false; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
-  }
-  return t1 > t0;
+  return paint && paint !== "none" ? F.shapeStrokes(name, (k) => attr(attrs, k)) : [];
 }
 
 // the drawn labels of one rendered diagram: for each <svg>, its box, every text line with its extent (estimated, as laid out) and every stroke
@@ -135,8 +87,8 @@ const problems = (size, lang, struck = new Map()) => {
       if (!box.w) continue;
       // a label with its own halo is drawn over lines on purpose
       for (const t of texts.filter((t) => !t.skip && !t.turn && !t.halo)) for (const line of t.lines.filter((line) => line.t.trim())) {
-        const e = extent(t, line), edge = 0.1 * (e.r - e.l), ink = { l: e.l + edge, r: e.r - edge, t: line.y - 0.55 * t.size, b: line.y - 0.05 * t.size };
-        if (lines.some((pts) => pts.some((p, i) => i && through(pts[i - 1], p, ink)))) struck.set(id, `${lang || "en"} ${size} ${id}: a line runs through "${line.t}"`);
+        const e = extent(t, line);
+        if (lines.some((pts) => F.struck(pts, { l: e.l, r: e.r, y: line.y, size: t.size, anchor: t.anchor }))) struck.set(`${id}|${line.t}`, `${lang || "en"} ${size} ${id}: a line runs through "${line.t}"`);
       }
       const drawn = texts.filter((t) => !t.skip).flatMap((t) => t.lines.filter((line) => line.t.trim()).map((line) => ({ t, line: line.t, e: extent(t, line) })));
       labels += drawn.length;
@@ -164,18 +116,26 @@ for (const lang of LANGS) {
   });
 }
 
-// TASKS.csv #5223 — figures where a line of the drawing still meets a label (some are leader lines reaching it); take a figure off when it is fixed
-const CROSSED = new Set([
-  "geoTemDecay", "geoMagProfile", "interceptAnatomy", "polygonSteps", "modelArea", "erodeConformable", "explicitPicks", "mapBlock", "faultExtents", "veinWalls", "alterationHalo", "coverBase", "geoTerrainCanopy",
-  "surveyPlanner", "gtPlanLong", "unsampledThree", "placeholderRows", "claimBox", "estimationSearch", "planMapSheet", "domainBlocks", "geoMtViews", "strikeDipSymbol", "autoNumber", "compositeEnds", "filesWhere", "layoutSheet",
-  "levelSurveys", "sectionWindow", "geoStationHeights", "mouseKeys", "geoDcipLine", "geoCellMerge", "lithoGroups", "geoFdemSection", "qaqcPanels", "webServices",
-]);
+// TASKS.csv #5223 / #5224 — figures where a line still runs through a label; take a figure off when it is fixed
+const CROSSED = new Set([]);
+
+test("#5224: a line through a label counts; a leader that stops at the label's side does not", () => {
+  const label = { l: 100, r: 200, y: 50, size: 14, anchor: "start" };
+  assert.equal(F.struck([[150, 20], [150, 80]], label), true, "straight through");
+  assert.equal(F.struck([[150, 20], [150, 50]], label), true, "an axis that ends inside the words");
+  assert.equal(F.struck([[60, 46], [101, 46]], label), false, "a leader reaching the left side");
+  assert.equal(F.struck([[60, 46], [130, 46]], label), true, "a line that runs on into the words");
+  assert.equal(F.struck([[20, 46], [90, 46]], label), false, "a line that stops short");
+  const moved = F.layoutLabels([{ text: "a label", x: 10, y: 50, anchor: "start", size: 14, weight: 400 }], { x: 0, y: 0, w: 200, h: 90 }, [[[30, 0], [30, 90]]]);
+  assert.equal(F.struck([[30, 0], [30, 90]], { l: moved.placed[0].x, r: moved.placed[0].x + F.estimateWidth("a label", 14), y: moved.placed[0].y, size: 14 }), false, "the layout moves a label off a line");
+});
 
 test("#5223: no line runs through a label, outside the listed figures", () => {
   const struck = new Map();
   for (const lang of LANGS) for (const size of SIZES) problems(size, lang, struck);
-  assert.deepEqual([...struck].filter(([id]) => !CROSSED.has(id)).map(([, why]) => why), []);
-  assert.deepEqual([...CROSSED].filter((id) => !struck.has(id)), [], "fixed: take it off the list");
+  const figures = new Set([...struck.keys()].map((k) => k.split("|")[0]));
+  assert.deepEqual([...struck].filter(([k]) => !CROSSED.has(k.split("|")[0])).map(([, why]) => why), []);
+  assert.deepEqual([...CROSSED].filter((id) => !figures.has(id)), [], "fixed: take it off the list");
 });
 
 // widths Chromium measured in Exo 2 (Arabic: the system font), in ems: the widest against the estimate, and the longest, per script

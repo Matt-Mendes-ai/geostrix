@@ -62,7 +62,7 @@ function WebServices() {
   ];
   const step = (x, n, head, lines) => (
     <g>
-      <rect x={x} y={4} width={158} height={96} rx={5} style={box} />
+      <rect x={x} y={4} width={158} height={130} rx={5} style={box} />
       <text x={x + 10} y={22} style={{ ...svgText(), fontWeight: 600 }}>{n} {head}</text>
       {lines.map((l, i) => <text key={i} x={x + 10} y={40 + i * 14} style={muted()}>{l}</text>)}
     </g>
@@ -73,7 +73,7 @@ function WebServices() {
         <thead><tr><th style={th}>{tr("Service")}</th><th style={th}>{tr("You get")}</th><th style={th}>{tr("Keeps values?")}</th><th style={th}>{tr("Listed under")}</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}><td style={{ ...td, fontWeight: 600 }}>{r[0]}</td><td style={td}>{r[1]}</td><td style={td}>{r[2]}</td><td style={td}>{r[3]}</td></tr>)}</tbody>
       </table>
-      <FitSvg viewBox="0 0 520 106" width="100%" aria-hidden="true" style={{ marginTop: 8 }}>
+      <FitSvg viewBox="0 0 520 140" width="100%" aria-hidden="true" style={{ marginTop: 8 }}>
         {step(0, "1", tr("Service"), [tr("Common services"), tr("or a URL"), "Fetch layers"])}
         {step(181, "2", tr("Layer"), [tr("Choose a layer…")])}
         {step(362, "3", tr("Details"), [tr("WMS: Area, Detail"), tr("WFS: Limit to the"), tr("project area"), "Import this layer"])}
