@@ -1515,5 +1515,14 @@
  "Plan of six vertical holes beside a straight section line from A to B with a {buf} m buffer either side. Each hole carries its distance to the line. {k} holes are on the section; {m} are not.": "Planta de seis furos verticais ao lado de uma linha de seção reta de A a B com uma faixa de {buf} m de cada lado. Cada furo mostra sua distância à linha. {k} furos estão na seção; {m} não.",
  "Simplified example, for vertical holes only. A vertical hole has one position, so the distance from its collar to the straight section line decides: within ±{buf} m, it is on the section. {k} of {total} holes are.": "Exemplo simplificado, só para furos verticais. Um furo vertical tem uma única posição, então a distância da sua boca à linha de seção reta decide: a ±{buf} m ou menos, está na seção. {k} de {total} furos estão.",
  "This test cannot say whether the trace of an angled hole enters a section (hole H5 in Figure {fig}): GeoStrix tests the whole trace.": "Este teste não consegue dizer se a trajetória de um furo inclinado entra em uma seção (furo H5 na Figura {fig}): o GeoStrix testa a trajetória inteira.",
- "Source: example made for this manual.": "Fonte: exemplo feito para este manual."
+ "Source: example made for this manual.": "Fonte: exemplo feito para este manual.",
+  "From drilling data to a section PDF": "Dos dados de sondagem a um PDF da seção",
+  "Type the table below into a .csv file and add it with Add data, as collars in a local grid.": "Digite a tabela abaixo em um arquivo .csv e adicione-o com Add data, como colares em uma grade local.",
+  "StrixViewer > Sections > Section by coordinates: centre E {e}, N {n}, azimuth {az}°, length {len} m.": "StrixViewer > Sections > Section by coordinates: centro E {e}, N {n}, azimute {az}°, comprimento {len} m.",
+  "Set Buffer ± to {buf}. The section holds {ids}, as in Figure {fig}.": "Defina Buffer ± como {buf}. A seção contém {ids}, como na Figura {fig}.",
+  "In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.": "No Layout, defina a página como Portrait. Depois, na janela da seção, clique em Snapshot to Layout.",
+  "Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.": "Re-snapshot with the text at print size deixa os rótulos legíveis. Back to section volta à seção.",
+  "Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.": "Clique em Export PDF e escolha onde salvar. Cancelar não salva nada e mantém a página.",
+  "The exported page: a section looking north with holes {ids}, elevation and distance axes and a scale bar.": "A página exportada: uma seção olhando para o norte com os furos {ids}, eixos de elevação e distância e uma barra de escala.",
+  "Local grid in metres, north up. Made-up data, no real project.": "Grade local em metros, norte para cima. Dados inventados, nenhum projeto real."
 }

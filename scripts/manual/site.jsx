@@ -16,7 +16,7 @@ import { DIAGRAMS } from "../../src/help/diagrams/index.jsx";
 import { HELP_PICTURES, SWATCH } from "../../src/help/diagrams/pictures.jsx";
 import { DropPicture } from "../../src/components/DropDiagram.jsx";
 import { SECTION_SELECTION_DIAGRAMS } from "../../src/help/diagrams/sectionSelection.jsx"; // TASKS.csv #5208 — the manual's numbered figures (scripts/manual/figures.js)
-import { EXAMPLE, SIMPLIFIED, selectionTable, simplifiedSelection } from "../../src/lib/sectionSelectionExample.js";
+import { EXAMPLE, SIMPLIFIED, selectionTable, simplifiedSelection, routeCollars } from "../../src/lib/sectionSelectionExample.js";
 import { figureNumber, figuresOf } from "./figures.js";
 import { t as tr, useDictionary } from "../../src/lib/i18n.js";
 import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
@@ -159,7 +159,36 @@ function figureText(f) {
     rows,
   };
 }
+// TASKS.csv #5227 — the worked example of the whole route: Figure 1's holes typed as one collar table, six steps to the PDF, and the page the app made of them
+function RouteFigure({ f }) {
+  const n = figureNumber(f.id), rows = routeCollars(EXAMPLE), ex = EXAMPLE;
+  const inIds = selectionTable(ex).filter((r) => r.inside).map((r) => r.id).join(", ");
+  const v = { e: ex.centre.e, n: ex.centre.n, az: ex.azimuth, len: ex.length, buf: ex.buffer, ids: inIds, fig: figureNumber("section-selection") };
+  const title = mt("From drilling data to a section PDF");
+  const steps = [
+    mt("Type the table below into a .csv file and add it with Add data, as collars in a local grid.", v),
+    mt("StrixViewer > Sections > Section by coordinates: centre E {e}, N {n}, azimuth {az}°, length {len} m.", v),
+    mt("Set Buffer ± to {buf}. The section holds {ids}, as in Figure {fig}.", v),
+    mt("In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.", v),
+    mt("Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.", v),
+    mt("Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.", v),
+  ];
+  return (
+    <figure className="fig numbered" id={`fig-${f.id}`}>
+      <ol className="walk">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+      <a href={shotPath(f.shot)}><img src={shotPath(f.shot)} alt={mt("The exported page: a section looking north with holes {ids}, elevation and distance axes and a scale bar.", v)} loading="lazy" decoding="async" /></a>
+      <figcaption className="cap"><b>{mt("Figure {n}", { n })}.</b> <b>{title}.</b> {mt("Local grid in metres, north up. Made-up data, no real project.")} <i>{mt("Source: example made for this manual.")}</i></figcaption>
+      <div className="tablewrap"><table className="figdata">
+        <caption>{mt("Data for Figure {n}", { n })}</caption>
+        <thead><tr>{Object.keys(rows[0]).map((k) => <th scope="col" key={k} lang="en" dir="ltr">{k}</th>)}</tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.hole_id}><th scope="row">{r.hole_id}</th>{Object.values(r).slice(1).map((x, i) => <td key={i}>{x}</td>)}</tr>)}</tbody>
+      </table></div>
+    </figure>
+  );
+}
+
 function ManualFigure({ f }) {
+  if (f.route) return <RouteFigure f={f} />;
   const D = SECTION_SELECTION_DIAGRAMS[f.diagram], n = figureNumber(f.id), t = figureText(f);
   const yes = mt("Yes"), no = mt("No");
   return (

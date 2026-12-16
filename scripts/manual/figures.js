@@ -4,6 +4,7 @@
 export const MANUAL_FIGURES = [
   { id: "section-selection", page: "section-window", diagram: "sectionSelectionPlan", example: "EXAMPLE", simplified: false },
   { id: "section-selection-simple", page: "section-window", diagram: "sectionSelectionSimple", example: "SIMPLIFIED", simplified: true },
+  { id: "section-route", page: "section-window", example: "EXAMPLE", route: true, shot: "section-route.webp" }, // TASKS.csv #5227
 ];
 export const figureNumber = (id) => MANUAL_FIGURES.findIndex((f) => f.id === id) + 1;
 export const figuresOf = (pageId) => MANUAL_FIGURES.filter((f) => f.page === pageId);

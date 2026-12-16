@@ -1515,5 +1515,14 @@
  "Plan of six vertical holes beside a straight section line from A to B with a {buf} m buffer either side. Each hole carries its distance to the line. {k} holes are on the section; {m} are not.": "مخطط لستة ثقوب رأسية بجانب خط مقطع مستقيم من A إلى B مع نطاق {buf} م على كل جانب. يحمل كل ثقب مسافته إلى الخط. {k} ثقوب ضمن المقطع؛ و{m} ليست كذلك.",
  "Simplified example, for vertical holes only. A vertical hole has one position, so the distance from its collar to the straight section line decides: within ±{buf} m, it is on the section. {k} of {total} holes are.": "مثال مبسط للثقوب الرأسية فقط. للثقب الرأسي موضع واحد، فتحسم المسافة بين فوهته وخط المقطع المستقيم: ضمن ±{buf} م يكون ضمن المقطع. {k} من {total} ثقوب ضمن المقطع.",
  "This test cannot say whether the trace of an angled hole enters a section (hole H5 in Figure {fig}): GeoStrix tests the whole trace.": "لا يستطيع هذا الاختبار تحديد ما إذا كان مسار ثقب مائل يدخل مقطعًا (الثقب H5 في الشكل {fig}): يختبر GeoStrix المسار كاملًا.",
- "Source: example made for this manual.": "المصدر: مثال أُعدّ لهذا الدليل."
+ "Source: example made for this manual.": "المصدر: مثال أُعدّ لهذا الدليل.",
+  "From drilling data to a section PDF": "من بيانات الحفر إلى ملف PDF للمقطع",
+  "Type the table below into a .csv file and add it with Add data, as collars in a local grid.": "اكتب الجدول أدناه في ملف ‎.csv وأضفه باستخدام Add data، على أنه فوهات في شبكة محلية.",
+  "StrixViewer > Sections > Section by coordinates: centre E {e}, N {n}, azimuth {az}°, length {len} m.": "StrixViewer > Sections > Section by coordinates: المركز E {e}، N {n}، السمت {az}°، الطول {len} م.",
+  "Set Buffer ± to {buf}. The section holds {ids}, as in Figure {fig}.": "اضبط Buffer ± على {buf}. يضم المقطع {ids}، كما في الشكل {fig}.",
+  "In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.": "في Layout، اضبط الصفحة على Portrait. ثم في نافذة المقطع اضغط Snapshot to Layout.",
+  "Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.": "يجعل Re-snapshot with the text at print size التسميات مقروءة. ويعيدك Back to section إلى المقطع.",
+  "Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.": "اضغط Export PDF واختر مكان الحفظ. الإلغاء لا يحفظ شيئًا ويُبقي الصفحة.",
+  "The exported page: a section looking north with holes {ids}, elevation and distance axes and a scale bar.": "الصفحة المصدَّرة: مقطع ينظر شمالًا بالثقوب {ids}، مع محوري الارتفاع والمسافة ومقياس رسم.",
+  "Local grid in metres, north up. Made-up data, no real project.": "شبكة محلية بالمتر، الشمال إلى الأعلى. بيانات مختلقة، لا مشروع حقيقي."
 }
