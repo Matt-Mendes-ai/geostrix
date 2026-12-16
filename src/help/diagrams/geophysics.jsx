@@ -140,7 +140,7 @@ function TemDecay() {
 function BoreholeEm() {
   const prof = Array.from({ length: 29 }, (_, i) => { const d = i * 4.4; const s = (d - 64) / 14; return [250 + (-40 * s) / (1 + s * s), 18 + d]; });
   return (
-    <Box w={345} h={156}>
+    <Box w={345} h={168}>
       <line x1={10} y1={16} x2={170} y2={16} style={ink(1.6, "text-muted")} />
       <line x1={70} y1={16} x2={98} y2={146} style={ink(3, "accent-dark")} />
       <circle cx={70} cy={16} r={3.5} style={fill("text")} />
@@ -150,8 +150,8 @@ function BoreholeEm() {
       <line x1={250} y1={18} x2={250} y2={146} style={ink(1, "text-muted")} />
       <path d={path(prof)} style={ink(2, "info")} />
       <text x={250} y={12} textAnchor="middle" style={svgText()}>{tr("Cross component")}</text>
-      <text x={342} y={106} textAnchor="end" style={muted()}>{tr("sign changes")}</text>
-      <text x={196} y={146} style={muted()}>{tr("depth down hole")}</text>
+      <text x={342} y={106} textAnchor="end" data-max={84} style={muted()}>{tr("sign changes")}</text>
+      <text x={196} y={162} style={muted()}>{tr("depth down hole")}</text>
     </Box>
   );
 }

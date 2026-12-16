@@ -1,5 +1,6 @@
 // TASKS.csv #5220 — every label of every Help diagram stays inside its figure and off the other labels, in five languages (Arabic right to left) at
 // every text size. The layout is static arithmetic (figureText.js), so this renders the real diagrams and reads the drawing back; no browser is needed.
+// TASKS.csv #5223 — and no line of the drawing runs through a label (the figures still crossed are listed below; none may join them).
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -27,7 +28,61 @@ const F = await import(pathToFileURL(out).href);
 const unescape = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
 const attr = (tag, name) => new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag)?.[1];
 
-// the drawn labels of one rendered diagram: for each <svg>, its box and every text line with its extent (estimated, as laid out)
+// the points of a path's strokes, curves sampled
+const bezier = (p) => Array.from({ length: 25 }, (_, i) => { let q = p; while (q.length > 1) q = q.slice(1).map((b, k) => [q[k][0] + (b[0] - q[k][0]) * (i / 24), q[k][1] + (b[1] - q[k][1]) * (i / 24)]); return q[0]; });
+function pathStrokes(d) {
+  const all = [];
+  let cur = [], at = [0, 0], start = [0, 0], control = null;
+  for (const [, c, args] of d.matchAll(/([MLHVCSQTAZmlhvcsqtaz])([^MLHVCSQTAZmlhvcsqtaz]*)/g)) {
+    const n = (args.match(/-?(?:\d*\.\d+|\d+)(?:e-?\d+)?/g) || []).map(Number), C = c.toUpperCase();
+    if (C === "Z") { cur.push(start); at = start; continue; }
+    const step = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 }[C];
+    for (let i = 0; i + step <= n.length; i += step) {
+      const v = n.slice(i, i + step), from = c === C ? [0, 0] : at, pt = (k) => [v[k] + from[0], v[k + 1] + from[1]];
+      if (C === "M" && !i) { if (cur.length > 1) all.push(cur); at = start = pt(0); cur = [at]; continue; }
+      if (C === "H") at = [v[0] + from[0], at[1]];
+      else if (C === "V") at = [at[0], v[0] + from[1]];
+      else if (C === "C" || C === "S" || C === "Q") {
+        const q = C === "C" ? [at, pt(0), pt(2), pt(4)] : C === "Q" ? [at, pt(0), pt(2)] : [at, control ? [2 * at[0] - control[0], 2 * at[1] - control[1]] : at, pt(0), pt(2)];
+        cur.push(...bezier(q)); control = q[q.length - 2]; at = q[q.length - 1]; continue;
+      } else at = pt(step - 2);
+      cur.push(at);
+    }
+  }
+  if (cur.length > 1) all.push(cur);
+  return all;
+}
+
+// the outlines a shape element strokes, as lists of points
+function strokes(name, attrs) {
+  const style = attr(attrs, "style") || "", paint = /(?:^|;)stroke:([^;]+)/.exec(style)?.[1] ?? attr(attrs, "stroke");
+  if (!paint || paint === "none") return [];
+  const n = (k) => +(attr(attrs, k) || 0);
+  if (name === "line") return [[[n("x1"), n("y1")], [n("x2"), n("y2")]]];
+  if (name === "path") return pathStrokes(attr(attrs, "d") || "");
+  if (name === "polyline" || name === "polygon") {
+    const v = (attr(attrs, "points") || "").split(/[ ,]+/).filter(Boolean).map(Number), pts = [];
+    for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]);
+    return [name === "polygon" ? [...pts, pts[0]] : pts];
+  }
+  if (name === "rect") { const x = n("x"), y = n("y"), r = x + n("width"), b = y + n("height"); return [[[x, y], [r, y], [r, b], [x, b], [x, y]]]; }
+  if (name === "circle" || name === "ellipse") {
+    const rx = n("r") || n("rx"), ry = n("r") || n("ry");
+    return [Array.from({ length: 49 }, (_, i) => [n("cx") + rx * Math.cos((i * Math.PI) / 24), n("cy") + ry * Math.sin((i * Math.PI) / 24)])];
+  }
+  return [];
+}
+
+// does the segment a-b pass through the box
+function through([ax, ay], [bx, by], box) {
+  let t0 = 0, t1 = 1;
+  for (const [p, q] of [[ax - bx, ax - box.l], [bx - ax, box.r - ax], [ay - by, ay - box.t], [by - ay, box.b - ay]]) {
+    if (!p) { if (q < 0) return false; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+  }
+  return t1 > t0;
+}
+
+// the drawn labels of one rendered diagram: for each <svg>, its box, every text line with its extent (estimated, as laid out) and every stroke
 function figures(html, px) {
   const figs = [], stack = [];
   let svg = null, text = null;
@@ -43,13 +98,13 @@ function figures(html, px) {
     const here_ = { x: up.x + (move ? +move[1] : 0), y: up.y + (move ? +(move[2] || 0) : 0), turned: up.turned || (!!tr && !move) };
     if (name === "svg") {
       const [x, y, w, h] = (attr(attrs, "viewBox") || "0 0 0 0").split(" ").map(Number);
-      svg = { box: { x, y, w, h }, texts: [] }; figs.push(svg);
+      svg = { box: { x, y, w, h }, texts: [], lines: [] }; figs.push(svg);
     } else if (name === "text" && svg) {
       const style = attr(attrs, "style") || "", named = /font-size:([^;]+)/.exec(style)?.[1], x = +(attr(attrs, "x") || 0);
       text = {
         size: px[named] ?? (parseFloat(named) || px["var(--fig-note-size)"]), weight: /font-weight:(\w+)/.exec(style)?.[1] ?? attr(attrs, "font-weight") ?? 400,
         mono: /font-family:[^;]*mono/.test(style), anchor: attr(attrs, "text-anchor") || "start", turn: /rotate\(-90/.test(tr), skip: here_.turned && !/rotate\(-90/.test(tr),
-        lines: [{ x: here_.x + x, y: here_.y + +(attr(attrs, "y") || 0), t: "" }],
+        halo: /(?:^|;)stroke:(?!none)/.test(style), lines: [{ x: here_.x + x, y: here_.y + +(attr(attrs, "y") || 0), t: "" }],
       };
     } else if (name === "tspan" && text) {
       const first = text.lines.length === 1 && !text.lines[0].t, dy = parseFloat(attr(attrs, "dy") || 0) * (/em/.test(attr(attrs, "dy") || "") ? text.size : 1);
@@ -57,6 +112,7 @@ function figures(html, px) {
       if (first) { if (x !== null) text.lines[0].x = x; text.lines[0].y += dy; }
       else if (x !== null || dy) { const last = text.lines[text.lines.length - 1]; text.lines.push({ x: x ?? last.x, y: last.y + dy, t: "" }); }
     }
+    if (svg && !here_.turned) for (const pts of strokes(name, attrs)) svg.lines.push(pts.map(([a, b]) => [a + here_.x, b + here_.y]));
     if (!self) stack.push(here_);
   }
   return figs;
@@ -69,14 +125,19 @@ function extent(text, line) {
   return { l, r: l + w, t: line.y - 0.7 * text.size, b: line.y + 0.15 * text.size };
 }
 
-const problems = (size, lang) => {
+const problems = (size, lang, struck = new Map()) => {
   F.useDictionary(lang || "en", lang ? JSON.parse(readFileSync(path.join(here, "..", "src", "locales", `${lang}.json`), "utf8")) : {});
   F.setTextSize(size);
   const px = F.figurePx(F.TEXT_BUMP[size]), found = [];
   let labels = 0;
   for (const [id, Fig] of Object.entries(F.DIAGRAMS)) {
-    for (const { box, texts } of figures(renderToStaticMarkup(React.createElement(Fig)), px)) {
+    for (const { box, texts, lines } of figures(renderToStaticMarkup(React.createElement(Fig)), px)) {
       if (!box.w) continue;
+      // a label with its own halo is drawn over lines on purpose
+      for (const t of texts.filter((t) => !t.skip && !t.turn && !t.halo)) for (const line of t.lines.filter((line) => line.t.trim())) {
+        const e = extent(t, line), edge = 0.1 * (e.r - e.l), ink = { l: e.l + edge, r: e.r - edge, t: line.y - 0.55 * t.size, b: line.y - 0.05 * t.size };
+        if (lines.some((pts) => pts.some((p, i) => i && through(pts[i - 1], p, ink)))) struck.set(id, `${lang || "en"} ${size} ${id}: a line runs through "${line.t}"`);
+      }
       const drawn = texts.filter((t) => !t.skip).flatMap((t) => t.lines.filter((line) => line.t.trim()).map((line) => ({ t, line: line.t, e: extent(t, line) })));
       labels += drawn.length;
       for (const { line, e } of drawn) {
@@ -92,15 +153,30 @@ const problems = (size, lang) => {
   return { found, labels };
 };
 
-for (const lang of ["", "es", "pt", "fr", "ar"]) {
+const LANGS = ["", "es", "pt", "fr", "ar"], SIZES = ["normal", "large", "larger"];
+for (const lang of LANGS) {
   test(`#5220: ${lang || "en"} — every diagram label stays in its figure and off the others, at every text size`, () => {
-    for (const size of ["normal", "large", "larger"]) {
+    for (const size of SIZES) {
       const { found, labels } = problems(size, lang);
       assert.ok(labels > 300, `the diagrams were read (${labels} labels)`);
       assert.deepEqual(found, []);
     }
   });
 }
+
+// TASKS.csv #5223 — figures where a line of the drawing still meets a label (some are leader lines reaching it); take a figure off when it is fixed
+const CROSSED = new Set([
+  "geoTemDecay", "geoMagProfile", "interceptAnatomy", "polygonSteps", "modelArea", "erodeConformable", "explicitPicks", "mapBlock", "faultExtents", "veinWalls", "alterationHalo", "coverBase", "geoTerrainCanopy",
+  "surveyPlanner", "gtPlanLong", "unsampledThree", "placeholderRows", "claimBox", "estimationSearch", "planMapSheet", "domainBlocks", "geoMtViews", "strikeDipSymbol", "autoNumber", "compositeEnds", "filesWhere", "layoutSheet",
+  "levelSurveys", "sectionWindow", "geoStationHeights", "mouseKeys", "geoDcipLine", "geoCellMerge", "lithoGroups", "geoFdemSection", "qaqcPanels", "webServices",
+]);
+
+test("#5223: no line runs through a label, outside the listed figures", () => {
+  const struck = new Map();
+  for (const lang of LANGS) for (const size of SIZES) problems(size, lang, struck);
+  assert.deepEqual([...struck].filter(([id]) => !CROSSED.has(id)).map(([, why]) => why), []);
+  assert.deepEqual([...CROSSED].filter((id) => !struck.has(id)), [], "fixed: take it off the list");
+});
 
 // widths Chromium measured in Exo 2 (Arabic: the system font), in ems: the widest against the estimate, and the longest, per script
 const MEASURED = [
