@@ -4,15 +4,12 @@
 // Loaded with the Help pane, never at startup; listed in DIAGRAMS (./index.jsx).
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { WEIGHT, SW, weightOf, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — colours, weights and label sizes from the figure tokens
+import { WEIGHT, SW, weightOf, sizeVar, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — colours, weights and label sizes from the figure tokens
 
 export const UNIT = ["#d9b44a", "#7aa95c", "#c0504d", "#8fa7c9", "#b48ac4"]; // the unit colours of index.jsx's BuildModel / SurfaceShellBlock
 export const ltr = { direction: "ltr" };
 export const txt = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)", fontVariantNumeric: "tabular-nums" });
 export const mut = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)", fontVariantNumeric: "tabular-nums" });
-// the old role names the callers pass (ink(1.4, "accent"), hole(.., "text-muted")) -> the figure roles; a status colour (danger, info ...) stays the page's own
-const ROLE = { text: "var(--fig-ink)", "text-muted": "var(--fig-context)", border: "var(--fig-context)", accent: "var(--fig-include)" };
-const roleColour = (c) => ROLE[c] ?? `var(--color-${c})`;
 export const ink = (w = 1.4, c = "text") => ({ fill: "none", stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke" });
 export const Box = ({ h = 160, w = 300, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
 // h: a halo in the page colour, for a label that sits over the drawing

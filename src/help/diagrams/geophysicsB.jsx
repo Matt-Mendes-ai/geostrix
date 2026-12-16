@@ -5,12 +5,12 @@
 // and the step cards are HTML and follow the reading direction.
 import React from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
+import { sizeVar, WEIGHT, weightOf, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 
 const svgText = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-ink)" });
 const muted = (size = "xs") => ({ fontSize: sizeVar(size), fill: "var(--fig-context)" });
-const ink = (w = 1.4, c = "text") => ({ stroke: `var(--color-${c})`, strokeWidth: w, fill: "none" });
-const fill = (c, o = 1) => ({ fill: `var(--color-${c})`, fillOpacity: o });
+const ink = (w = 1.4, c = "text") => ({ stroke: roleColour(c), strokeWidth: WEIGHT[weightOf(w)], vectorEffect: "non-scaling-stroke", fill: "none" });
+const fill = (c, o = 1) => ({ fill: roleColour(c), fillOpacity: o });
 const ltr = { direction: "ltr" };
 const Box = ({ w, h, children }) => <div dir="ltr" style={ltr}><svg viewBox={`0 0 ${w} ${h}`} width="100%" aria-hidden="true">{children}</svg></div>;
 const cell = { padding: "3px 6px", borderBottom: "1px solid var(--fig-context)", verticalAlign: "top" };

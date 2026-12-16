@@ -62,3 +62,6 @@ export const SW = { context: 1, boundary: 1.5, focus: 2.5 };
 export const weightOf = (n) => (n <= 1.2 ? "context" : n <= 2 ? "boundary" : "focus");
 // the label / note text sizes for a helper that takes the old token step ("xs" | "sm" | ...)
 export const sizeVar = (step) => (step === "sm" ? "var(--fig-label-size)" : step === "xs" ? "var(--fig-note-size)" : `var(--font-size-${step})`);
+// the old role names the diagram helpers pass (ink(1.4, "accent"), fill("text-muted")) -> the figure roles; a status colour (danger, info ...) stays the page's own
+const ROLE = { text: "var(--fig-ink)", "text-muted": "var(--fig-context)", border: "var(--fig-context)", accent: "var(--fig-include)", bg: "var(--fig-surface)", "bg-subtle": "var(--fig-surface)" };
+export const roleColour = (c) => ROLE[c] ?? `var(--color-${c})`;

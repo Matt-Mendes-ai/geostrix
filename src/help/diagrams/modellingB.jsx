@@ -36,7 +36,7 @@ function DomainBlocks() {
   const holes = [34, 68, 148, 180, 262, 296];
   return (
     <Box h={124} w={330}>
-      <path d={`M${f1(14)} 14 L${f2(14)} 14 L${f2(104)} 104 L${f1(104)} 104 Z`} style={{ fill: "var(--fig-active-fill)", stroke: "var(--fig-active-line)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", fillOpacity: 0.75, stroke: "none" }} />
+      <path d={`M${f1(14)} 14 L${f2(14)} 14 L${f2(104)} 104 L${f1(104)} 104 Z`} style={{ fill: "var(--fig-active-fill)", stroke: "var(--fig-active-line)", strokeWidth: WEIGHT.boundary, vectorEffect: "non-scaling-stroke", fillOpacity: 0.75 }} />
       <path d={`M${f1(14)} 14 L${f1(104)} 104`} style={ink(2, "danger-solid")} />
       <path d={`M${f2(14)} 14 L${f2(104)} 104`} style={ink(2, "danger-solid")} />
       {holes.map((x) => hole(x, 14, 14 + 62 + (x % 7) * 3, `h${x}`))}
