@@ -48,3 +48,10 @@ test("#5210 the read-out: a diagram toggle (Plan / Block, Esc closes), a preview
   assert.match(d, /data-diagram-view/); assert.match(d, /role="img"/); assert.match(d, /direction: "ltr"/, "geography is not mirrored in right-to-left languages");
   assert.doesNotMatch(d, /#[0-9a-fA-F]{6}/, "theme tokens only");
 });
+
+test("#5210 the diagram's counts cover every hole, not only the ones near enough (or under the cap) to draw", () => {
+  const at = (id, x, y) => ({ hole_id: id, pts: [{ md: 0 }, { md: 100 }], wx: [x, x], wy: [y, y], wz: [0, -100] });
+  const d = bufferDiagram({ a: { x: 0, y: 0 }, b: { x: 200, y: 0 }, traces: [at("A", 20, 0), at("B", 100, 5), at("FAR", 100, 5000)], buffer: 25, cap: 1 });
+  assert.equal(d.holes.length, 1);
+  assert.deepEqual(d.counts, { in: 2, hidden: 0, out: 1 });
+});

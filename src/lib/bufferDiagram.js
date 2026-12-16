@@ -30,6 +30,8 @@ export function bufferDiagram({ a, b, traces, buffer, visibleHoles = {}, preview
     holes.push({ id: t.hole_id, u: u0, v: v0, state, trace: pts });
     if (holes.length >= cap) break;
   }
-  const counts = { in: holes.filter((h) => h.state === "in").length, hidden: holes.filter((h) => h.state === "hidden").length, out: holes.filter((h) => h.state === "out").length };
+  // counted over every hole, not only those near enough (or under the cap) to draw, so it agrees with the read-out
+  const out = (traces || []).filter((t) => t.wx?.length && !inIds.has(t.hole_id) && !hiddenIds.has(t.hole_id) && visibleHoles[t.hole_id] !== false).length;
+  const counts = { in: inIds.size, hidden: hiddenIds.size, out };
   return { length: L, north: [uy, ux], band: buffer, previewBand: preview && preview > buffer ? preview : null, extent: { u0: -uPad, u1: L + uPad, v: vMax }, holes, counts };
 }
