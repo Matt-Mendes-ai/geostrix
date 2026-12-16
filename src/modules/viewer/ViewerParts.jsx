@@ -8,12 +8,12 @@ import { Bookmark, BookmarkPlus, ChevronDown, ChevronUp, Database, Download, Ref
 import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES } from "../../components/Ribbon.jsx";
 import { AddDataIcon, ModelIcon, GridIcon, FigureIcon, ThemesIcon, Slice3dIcon, DrawSectionIcon, FenceIcon, SectionImageIcon, LevelPlanIcon, IdentifyIcon, MeasureIcon, BestInterceptsIcon, GeologyIcon, SnapshotIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #3958
 import HoverToolInfo from "../../components/HoverToolInfo.jsx";
-import BufferReadout from "./ViewerPartsBufferReadout.jsx"; // TASKS.csv #5210
+const BufferReadout = lazyPart(() => import("./ViewerPartsBufferReadout.jsx")); // TASKS.csv #5210 — startup size: drawn only while a section is armed
 import RibbonMenu from "../../components/RibbonMenu.jsx"; // TASKS.csv #3928
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
 
 import { confirmDestructive } from "../../lib/confirmDestructive.js";
-import { lazyModal } from "../../lib/lazyModal.jsx";
+import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { orphanHoleIds } from "../../lib/noCollars.js"; // TASKS.csv #1809
 import { VE_CHOICES, veOf } from "./verticalExaggeration.js"; // TASKS.csv #2623
@@ -84,7 +84,7 @@ export function ViewToolbar({
       </RibbonGroup>
       <RibbonGroup label="View" advanced={!noHoles}>{/* #1707 — all Advanced (3D slice not with no holes, #2778): no empty caption in Simple */}
         <div className="ge-ribbon-cell ge-adv">
-          <HoverToolInfo title={tr("Grid")} text={tr("The ground grid: resize it, change its spacing or colour, or add wall grids.")} suppress={openPopover === "grid"}>
+          <HoverToolInfo title={tr("Grid")} text={tr("The ground grid: size, spacing, colour, wall grids.")} suppress={openPopover === "grid"}>
             <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "grid" ? "active" : ""}`} aria-expanded={openPopover === "grid"} aria-haspopup="dialog" onClick={() => toggle("grid")}><GridIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{tr("Grid")}</span></button>
           </HoverToolInfo>
           {openPopover === "grid" && (
@@ -104,7 +104,7 @@ export function ViewToolbar({
                 <NumberInput min={1} step={1} title={tr("Divisions")} aria-label={tr("Divisions")} value={gridOnAuto ? gridAuto.divisions : gridConfig.divisions} onChange={(v) => setGridConfig((g) => ({ ...g, sizeAuto: false, divisions: v }))} style={{ width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} wrapStyle={{ width: 0, flex: 1 }} />
                 <input type="color" title={tr("Grid colour")} value={gridConfig.color} onChange={(e) => setGridConfig((g) => ({ ...g, color: e.target.value }))} style={{ width: 30, height: 28, padding: 0, border: "1px solid var(--color-border)", borderRadius: 5, background: "none", cursor: "pointer" }} />
               </div>
-              {gridAuto && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 4 }} title={tr("Size and centre the grid from the collars; typing a size turns this off.")}>{/* #2318 */}
+              {gridAuto && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 4 }} title={tr("Fit the grid to the collars; typing a size turns this off.")}>{/* #2318 */}
                 <input type="checkbox" checked={gridOnAuto} onChange={(e) => setGridConfig((g) => (e.target.checked ? { ...g, sizeAuto: true } : { ...g, sizeAuto: false, size: gridAuto.size, divisions: gridAuto.divisions }))} />{tr("Size from the data ({cell} m cells)", { cell: fmtNum((gridAuto.size / gridAuto.divisions)) })}</label>}
               {/* TASKS.csv #311 — the origin axis lines: off by default (debug-looking in a screenshot); colours as the gizmo's (#189) */}
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 8, cursor: "pointer" }} title={tr("Draw X/Y/Z axis lines at the project origin. Off by default.")}>
@@ -148,7 +148,7 @@ export function ViewToolbar({
                 placeholder={projectName || tr("Figure title…")}
                 value={figureOverlay.titleText || ""}
                 onChange={(e) => setFigureOverlay((f) => ({ ...f, titleText: e.target.value }))}
-                title={tr("Overrides the project name in the overlay title. Leave blank to use the project name.")}
+                title={tr("Replaces the project name in the title. Blank keeps it.")}
                 style={{ width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit", marginBottom: 8, opacity: figureOverlay.enabled ? 1 : 0.45 }}
               />
               {/* The scale-bar honesty statement. A perspective camera has no single scale — the bar is
@@ -161,7 +161,7 @@ export function ViewToolbar({
           )}
         </div>
         <div className="ge-ribbon-cell ge-adv">
-          <HoverToolInfo title={tr("Themes")} text={tr("Save this view as a named theme to reload or use in a Layout Viewport.")} suppress={openPopover === "themes"}>
+          <HoverToolInfo title={tr("Themes")} text={tr("Save this view as a named theme.")} suppress={openPopover === "themes"}>
             <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "themes" ? "active" : ""}`} aria-expanded={openPopover === "themes"} aria-haspopup="dialog" onClick={() => toggle("themes")}><ThemesIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{tr("Themes")}</span></button>
           </HoverToolInfo>
           {openPopover === "themes" && (
@@ -231,7 +231,7 @@ export function ViewToolbar({
       </RibbonGroup>
       <RibbonGroup label="Measure & check">
         <div className="ge-ribbon-cell">
-          <HoverToolInfo title={tr("Identify")} text={tr("Click anything to see its layer and details, and what lies behind it. Esc stops.")}>
+          <HoverToolInfo title={tr("Identify")} text={tr("Click anything for its layer and details. Esc stops.")}>
             <button data-btn-own="" className={`ge-ribbon-btn ${identifyOn ? "active" : ""}`} aria-pressed={identifyOn} onClick={onToggleIdentify}><IdentifyIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{tr("Identify")}</span></button>
           </HoverToolInfo>
         </div>
@@ -283,7 +283,7 @@ export function ViewToolbar({
       </RibbonGroup>
       <RibbonGroup label="Output">
         <div className="ge-ribbon-cell">
-          <HoverToolInfo title={tr("Snapshot to Layout")} text={snapshotDisabled ? tr("Load data first. Then this view, as framed, goes on the Layout page as an image.") : tr("Put this view, as framed, on the Layout page as an image.")}>
+          <HoverToolInfo title={tr("Snapshot to Layout")} text={snapshotDisabled ? tr("Load data first. Then the framed view goes to Layout as an image.") : tr("Put this view, as framed, on the Layout page as an image.")}>
             <button data-btn-own="" className={`ge-ribbon-btn${snapshotDisabled ? " is-disabled" : ""}`} onClick={snapshotDisabled ? undefined : onSnapshot} aria-disabled={snapshotDisabled || undefined}><SnapshotIcon size={22} color={RIBBON_TONES.output} /><span className="ge-ribbon-label">{tr("Snapshot")}</span></button>
           </HoverToolInfo>
         </div>

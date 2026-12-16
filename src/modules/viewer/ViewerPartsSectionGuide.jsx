@@ -22,7 +22,7 @@ export default function SectionGuideCard({ phase, check, sent, onAct, onClose })
         <div style={{ paddingRight: 14 }}>{tr("Data ready.")}</div>
         <div style={row}><button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-continue="" onClick={() => onAct("continue")}>{tr("Continue")}</button></div> {/* gs-primary-alt */}
       </>) : (<>
-        <div style={{ paddingRight: 14 }}>{check.kind === "empty" ? tr("No data yet.") : check.kind === "coords" ? tr("{n} collars lack coordinates.", { n: check.n }) : check.kind === "hidden" ? tr("All holes are hidden.") : tr("Holes have no traces. Check depths and survey.")}</div>
+        <div style={{ paddingRight: 14 }}>{check.kind === "empty" ? tr("No data yet.") : check.kind === "coords" ? tr("{n} collars lack coordinates.", { n: check.n }) : check.kind === "hidden" ? tr("All holes are hidden.") : tr("No traces. Check depths and survey.")}</div>
         <div style={row}>
           {check.kind === "empty" ? (<>
             <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-sample="" onClick={() => onAct("sample")}>{tr("Try the sample")}</button> {/* gs-primary-alt */}
