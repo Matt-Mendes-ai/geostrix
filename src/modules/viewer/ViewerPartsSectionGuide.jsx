@@ -7,7 +7,6 @@ import { MACPASS_CREDIT } from "../../lib/sampleCredits.js";
 
 const row = { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 };
 export default function SectionGuideCard({ phase, check, sent, onAct, onClose }) {
-  const empty = check.empty;
   return (
     <div data-section-guide={phase} role="status" tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
       style={{ position: "absolute", top: 12, right: 12, zIndex: 20, maxWidth: 280, fontSize: "var(--font-size-sm)", color: "var(--color-text)", background: "var(--color-bg)", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--color-border-light)", boxShadow: "0 4px 14px rgba(0,0,0,0.4)" }}>
@@ -23,14 +22,16 @@ export default function SectionGuideCard({ phase, check, sent, onAct, onClose })
         <div style={{ paddingRight: 14 }}>{tr("Data ready.")}</div>
         <div style={row}><button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-continue="" onClick={() => onAct("continue")}>{tr("Continue")}</button></div>
       </>) : (<>
-        <div style={{ paddingRight: 14 }}>{empty ? tr("No data yet.") : tr("Holes have no traces. Check depths and survey.")}</div>
+        <div style={{ paddingRight: 14 }}>{check.kind === "empty" ? tr("No data yet.") : check.kind === "coords" ? tr("{n} collars lack coordinates.", { n: check.n }) : check.kind === "hidden" ? tr("All holes are hidden.") : tr("Holes have no traces. Check depths and survey.")}</div>
         <div style={row}>
-          {empty ? (<>
-            <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-sample="" onClick={() => onAct("sample")}>{tr("Open example")}</button>
-            <button type="button" className="gs-btn gs-btn--sm" data-guide-add="" onClick={() => onAct("add")}>{tr("Add data")}</button>
-          </>) : <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-qc="" onClick={() => onAct("qc")}>{tr("Open Data QC")}</button>}
+          {check.kind === "empty" ? (<>
+            <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-sample="" onClick={() => onAct("sample")}>{tr("Try the sample")}</button>
+            <button type="button" className="gs-btn gs-btn--sm" data-guide-add="" onClick={() => onAct("add")}>{tr("Use my project")}</button>
+          </>) : check.kind === "hidden" ? <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-show="" onClick={() => onAct("show")}>{tr("Show all holes")}</button>
+            : <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-qc="" onClick={() => onAct("qc")}>{tr("Open Data QC")}</button>}
+          <button type="button" className="gs-btn gs-btn--sm" data-guide-anyway="" onClick={() => onAct("anyway")}>{tr("Draw anyway")}</button>
         </div>
-        {empty && <div data-guide-credit="" lang="en" dir="auto" style={{ marginTop: 6, color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{MACPASS_CREDIT}</div>}
+        {check.kind === "empty" && <div data-guide-credit="" lang="en" dir="auto" style={{ marginTop: 6, color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{MACPASS_CREDIT}</div>}
       </>)}
     </div>
   );

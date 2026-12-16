@@ -147,7 +147,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   const makeGround = async (zoneEpsg = null) => {
     engaged.current = true;
     const useEpsg = zoneEpsg || epsg;
-    const offline = () => setStripDone({ text: tr("No internet connection: using the collar heights for now. Add a terrain later with Add data."), warn: true });
+    const offline = () => setStripDone({ text: tr("Offline: using the collar heights. Add a terrain later with Add data."), warn: true });
     if (typeof navigator !== "undefined" && navigator.onLine === false) { offline(); return; }
     setBusy(true);
     const job = terrainJob(); // TASKS.csv #3953
@@ -176,7 +176,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     } catch (e) {
       if (job.gone) return; // #3963 — its project closed mid-download: the banner says it
       if (typeof navigator !== "undefined" && navigator.onLine === false) offline();
-      else setStripDone({ text: tr("The ground could not be downloaded ({error}): using the collar heights for now. Add a terrain later with Add data.", { error: String(e?.message || e) }), warn: true });
+      else setStripDone({ text: tr("The ground did not download ({error}). Using the collar heights; add a terrain later.", { error: String(e?.message || e) }), warn: true });
     } finally { setBusy(false); bar.end(); job.end(); } // job: TASKS.csv #3953; bar: #3976
   };
 

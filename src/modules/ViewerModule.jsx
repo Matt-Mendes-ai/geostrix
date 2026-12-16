@@ -1458,16 +1458,19 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // TASKS.csv #5209 (figure standard, pilot: Draw a section) — "Draw my first section": the data check, the arming, and the card (viewer/ViewerPartsSectionGuide.jsx)
   const [sectionGuide, setSectionGuide] = useState(() => (guidePending() ? { phase: "blocked" } : null)); // { phase: "blocked" | "drawing" | "done", id, sent }
   const armSection = () => { setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); sectionTopView(camState.current, cameraRef.current, setNotices); setSectionMode(true); sectionPts.current = []; setSectionPreview(null); };
-  const runSectionGuide = () => {
-    if (!sectionGuideCheck({ collars, traces: tracesRef.current }).ok) { setGuidePending(true); setSectionGuide({ phase: "blocked" }); return; }
+  const runSectionGuide = (anyway = false) => {
+    if (!anyway && !sectionGuideCheck({ collars, traces: tracesRef.current, visibleHoles }).ok) { setGuidePending(true); setSectionGuide({ phase: "blocked" }); return; }
     setGuidePending(false); setSectionGuide({ phase: "drawing" }); armSection();
   };
+  const cancelSection = () => { setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setSectionGuide((g) => (g?.phase === "drawing" ? null : g)); };
   const runSectionGuideRef = useRef(null); runSectionGuideRef.current = runSectionGuide;
   useModuleAction(["section-guide"], () => runSectionGuideRef.current());
   const guideAct = (kind) => {
     if (kind === "sample") window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: "sample:yk_macpass" }));
     else if (kind === "add") requestModuleAction("open-start-dialog");
     else if (kind === "qc") setQcModalOpen(true);
+    else if (kind === "show") setVisibleHoles({});
+    else if (kind === "anyway") runSectionGuide(true);
     else if (kind === "snapshot") { if (sectionGuide?.id && sendSectionResnap({ tabId: sectionGuide.id, textFactor: 1, elementId: null, round: 0 })) setSectionGuide({ ...sectionGuide, sent: true }); }
     else runSectionGuide(); // continue / another
   };
@@ -7066,9 +7069,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
         <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
         {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
-        {sectionGuide && sectionGuide.phase !== "drawing" && !sectionMode && <SectionGuideCard phase={sectionGuide.phase} check={sectionGuideCheck({ collars, traces: tracesRef.current })} sent={!!sectionGuide.sent} onAct={guideAct} onClose={() => { setGuidePending(false); setSectionGuide(null); }} />}{/* TASKS.csv #5209 */}
+        {sectionGuide && sectionGuide.phase !== "drawing" && !sectionMode && <SectionGuideCard phase={sectionGuide.phase} check={sectionGuideCheck({ collars, traces: tracesRef.current, visibleHoles })} sent={!!sectionGuide.sent} onAct={guideAct} onClose={() => { setGuidePending(false); setSectionGuide(null); }} />}{/* TASKS.csv #5209 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
-          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Choose the end point. Esc cancels.") : tr("Click the start, then the end of the section. Esc cancels.")}</div>
+          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Click the end of the section.") : tr("Click the start of the section.")} <button data-btn-own="" type="button" data-section-cancel="" className="gs-btn gs-btn--sm" style={{ marginLeft: 6 }} onClick={cancelSection}>{tr("Cancel (Esc)")}</button></div>
         )}
         {/* TASKS.csv #298 — the toast is now a real ARIA live region, so setNotices() messages reach a
             screen-reader user instead of only sighted ones. Two details matter here:
