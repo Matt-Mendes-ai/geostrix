@@ -4,7 +4,7 @@
 // selection). Colours are theme tokens. A text alternative says the same in words.
 import React, { useMemo, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { bufferDiagram, EXAMPLE } from "../../lib/bufferDiagram.js";
+import { bufferDiagram, diagramLabels, EXAMPLE } from "../../lib/bufferDiagram.js";
 
 const W = 300, H = 170, PAD = 14;
 const BAND = "var(--fig-active-fill)", BAND_EDGE = "var(--fig-active-line)", IN = "var(--fig-include)", OUT = "var(--fig-context)", LINE = "var(--fig-ink)"; // TASKS.csv #5206 figure tokens
@@ -23,10 +23,11 @@ export default function BufferDiagram({ start, end, getTraces, buffer, visibleHo
   const band = (r, dash) => <polygon points={poly([[e.u0, -r], [e.u1, -r], [e.u1, r], [e.u0, r]])} fill={dash ? "none" : BAND} stroke={BAND_EDGE} strokeWidth="1" strokeDasharray="4 3" />;
   const [ax, ay] = P(0, 0), [bx, by] = P(d.length, 0);
   const sum = tr("{n} in range, {h} hidden, {o} outside", { n: d.counts.in, h: d.counts.hidden, o: d.counts.out });
+  const named = diagramLabels(d.holes.map((h) => { const [x, y] = P(h.u, h.v); return { id: h.id, x, y, state: h.state }; }));
   return (
     <div data-buffer-diagram={view} style={{ width: W + 16, padding: 8, background: "var(--color-bg)", border: "1px solid var(--color-border-light)", borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,0.3)", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-      <div role="group" aria-label={tr("Diagram view")} style={{ display: "flex", gap: 4, marginBottom: 4 }}>
-        {[["plan", tr("Plan")], ["block", tr("Block")]].map(([k, label]) => <button key={k} type="button" className={`gs-btn gs-btn--sm${view === k ? " gs-btn--primary" : ""}`} aria-pressed={view === k} data-diagram-view={k} onClick={() => setView(k)}>{label}</button>)}
+      <div role="group" aria-label={tr("View")} style={{ display: "flex", gap: 4, marginBottom: 4 }}>
+        {[["plan", tr("Plan view")], ["block", tr("Block")]].map(([k, label]) => <button key={k} type="button" className={`gs-btn gs-btn--sm${view === k ? " gs-btn--primary" : ""}`} aria-pressed={view === k} data-diagram-view={k} onClick={() => setView(k)}>{label}</button>)}
         {example && <span style={{ marginLeft: "auto" }}>{tr("Example")}</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${example ? tr("Example") + ": " : ""}${tr("±{each} m, {total} m wide", { each: d.band, total: 2 * d.band })}. ${sum}`} style={{ display: "block", direction: "ltr" }}>
@@ -43,7 +44,7 @@ export default function BufferDiagram({ start, end, getTraces, buffer, visibleHo
               {h.trace.length > 1 && <polyline points={poly(h.trace)} fill="none" stroke={c} strokeWidth="1" opacity="0.7" />}
               {block && <line x1={x} y1={y} x2={x} y2={y + 22} stroke={c} strokeWidth="1.5" strokeDasharray={h.state === "in" ? undefined : "3 2"} />}
               <circle cx={x} cy={y} r={r} fill={h.state === "in" ? IN : "var(--fig-surface)"} stroke={c} strokeWidth="1.5" strokeDasharray={h.state === "hidden" ? "2 1.5" : undefined} />
-              {d.holes.length <= 12 && <text x={x} y={y - 6} textAnchor="middle" style={NOTE} fill={c}>{h.id}</text>}
+              {named.has(h.id) && <text x={x} y={y - 6} textAnchor="middle" style={NOTE} fill={c}>{h.id}</text>}
             </g>
           );
         })}

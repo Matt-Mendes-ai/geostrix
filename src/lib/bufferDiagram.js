@@ -35,3 +35,14 @@ export function bufferDiagram({ a, b, traces, buffer, visibleHoles = {}, preview
   const counts = { in: inIds.size, hidden: hiddenIds.size, out };
   return { length: L, north: [uy, ux], band: buffer, previewBand: preview && preview > buffer ? preview : null, extent: { u0: -uPad, u1: L + uPad, v: vMax }, holes, counts };
 }
+
+// Which drawn holes get their name: inside holes first, never one that would cover a name already placed, `most` at the most.
+export function diagramLabels(points, most = 12) {
+  const ids = new Set(), placed = [], w = (id) => String(id).length * 6 + 4, rank = { in: 0, hidden: 1, out: 2 };
+  for (const p of [...points].sort((a, b) => rank[a.state] - rank[b.state])) {
+    if (ids.size >= most) break;
+    if (placed.some((q) => Math.abs(p.x - q.x) < (w(p.id) + w(q.id)) / 2 && Math.abs(p.y - q.y) < 11)) continue;
+    placed.push(p); ids.add(p.id);
+  }
+  return ids;
+}
