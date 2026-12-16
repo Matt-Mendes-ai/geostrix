@@ -117,7 +117,9 @@
       "owner": "Matt-Mendes-ai",
       "repo": "geostrix",
       "releaseType": "release",
-      "publisherName": ["Open Source Developer Matheus Mendes de Albuquerque"]
+      "publisherName": [
+        "Open Source Developer Matheus Mendes de Albuquerque"
+      ]
     },
     "win": {
       "target": [
@@ -180,5 +182,10 @@
   "allowScripts": {
     "electron@44.11.5": true,
     "esbuild@0.21.5": true
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   }
 }
