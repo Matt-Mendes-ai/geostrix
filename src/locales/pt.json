@@ -16820,5 +16820,9 @@
   "Sentinel-2 folder…": "Pasta Sentinel-2…",
   "ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2: a .SAFE folder or bands. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.": "Emissividade ASTER: AST_05, bandas 10-14. ASTER VNIR + SWIR: AST_07XT, bandas 1-9 empilhadas. Sentinel-2: uma pasta .SAFE ou bandas. Sentinel-2 ou Landsat: um GeoTIFF de reflectância com as bandas empilhadas; diga abaixo qual banda é qual.",
   "{name}: a Sentinel-2 band, read in Maps > Spectral index.": "{name}: uma banda Sentinel-2; é lida em Mapas > Índice espectral.",
-  "use a shorter folder path": "use um caminho de pasta mais curto"
+  "use a shorter folder path": "use um caminho de pasta mais curto",
+  "Goethite": "Goethita",
+  "Jarosite": "Jarosita",
+  "Hematite": "Hematita",
+  "Defaults: {source}.": "Valores padrão: {source}."
 }

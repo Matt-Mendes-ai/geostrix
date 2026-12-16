@@ -44,6 +44,19 @@ export const SENSORS = {
   },
 };
 
+// TASKS.csv #4666 — the iron-mineral limits (lib/s2Products.js), as Grant Boxer set them in Sent2_Processing_Plugin v1.23.0 after the Acid-MD
+// Sentinel-2 study (Remote Sens. 2026, 18, 2240): the B4 / B3 classes are Cudahy's composition-ratio limits; the peak classes are +-5 nm round the
+// image-derived reflectance peaks of goethite 780, jarosite 735 and hematite 850 nm (Van der Werff & Van der Meer's parabola); the mask keeps
+// NDVI 0 to 0.3 and NDWI (B3 - B8) / (B3 + B8) of 0 or less (the study's Sentinel-2 limit). Defaults only: the dialog's Limits fold changes them
+// for a run, and each raster records the ones it was made with (spectralIndex.limits). Here, not in s2Products.js, so the dialog has them
+// without loading the products.
+const frozen = (o) => Object.freeze(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Object.freeze(v)])));
+export const FE_LIMITS = Object.freeze({
+  ratio: frozen({ goethite: [0.6, 0.9], jarosite: [1.8, 2.1], hematite: [3.3, 3.5] }),
+  peak: frozen({ goethite: [775, 785], jarosite: [730, 740], hematite: [845, 855] }),
+  ndvi: Object.freeze([0, 0.3]), ndwiMax: 0,
+});
+
 export const INDEX_PRESETS = [
   { id: "aster_qi", sensor: "aster_tir", label: "Quartz index (silica)", expr: "B11*B11/(B10*B12)", what: "Quartz's emissivity has a doublet low (the reststrahlen feature) in ASTER bands 10 and 12 with a relative high in band 11: high values = silica-rich rock, silicification, quartz veins or silica caps (Ninomiya 2003)." },
   { id: "aster_ci", sensor: "aster_tir", label: "Carbonate index", expr: "B13/B14", what: "Carbonates have an emissivity low in band 14: high values = limestone, marble or carbonate alteration (Ninomiya 2003)." },
