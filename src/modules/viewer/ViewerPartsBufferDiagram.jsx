@@ -7,7 +7,8 @@ import { t as tr } from "../../lib/i18n.js";
 import { bufferDiagram, EXAMPLE } from "../../lib/bufferDiagram.js";
 
 const W = 300, H = 170, PAD = 14;
-const BAND = "var(--color-warn-bg)", BAND_EDGE = "var(--color-warn-text)", IN = "var(--color-success-text)", OUT = "var(--color-text-muted)", LINE = "var(--color-text-strong)";
+const BAND = "var(--fig-active-fill)", BAND_EDGE = "var(--fig-active-line)", IN = "var(--fig-include)", OUT = "var(--fig-context)", LINE = "var(--fig-ink)"; // TASKS.csv #5206 figure tokens
+const NOTE = { fontSize: "var(--fig-note-size)" };
 
 export default function BufferDiagram({ start, end, getTraces, buffer, visibleHoles, preview }) {
   const [view, setView] = useState("plan"); // "plan" | "block"
@@ -29,26 +30,26 @@ export default function BufferDiagram({ start, end, getTraces, buffer, visibleHo
         {example && <span style={{ marginLeft: "auto" }}>{tr("Example")}</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${example ? tr("Example") + ": " : ""}${tr("±{each} m, {total} m wide", { each: d.band, total: 2 * d.band })}. ${sum}`} style={{ display: "block", direction: "ltr" }}>
-        <rect x="1" y="1" width={W - 2} height={H - 18} fill="var(--color-bg-subtle)" stroke="var(--color-border-subtle)" />
+        <rect x="1" y="1" width={W - 2} height={H - 18} fill="var(--fig-surface)" stroke="var(--color-border-subtle)" />
         {d.previewBand && band(d.previewBand, true)}
         {band(d.band, false)}
         <line x1={ax} y1={ay} x2={bx} y2={by} stroke={LINE} strokeWidth="2" />
-        <text x={ax - 4} y={ay + 4} textAnchor="end" fontSize="10" fill={LINE}>A</text>
-        <text x={bx + 4} y={by + 4} fontSize="10" fill={LINE}>A′</text>
+        <text x={ax - 4} y={ay + 4} textAnchor="end" style={NOTE} fill={LINE}>A</text>
+        <text x={bx + 4} y={by + 4} style={NOTE} fill={LINE}>A′</text>
         {d.holes.map((h) => {
           const [x, y] = P(h.u, h.v), r = 3.6, c = h.state === "in" ? IN : OUT;
           return (
             <g key={h.id} data-hole-state={h.state}>
               {h.trace.length > 1 && <polyline points={poly(h.trace)} fill="none" stroke={c} strokeWidth="1" opacity="0.7" />}
               {block && <line x1={x} y1={y} x2={x} y2={y + 22} stroke={c} strokeWidth="1.5" strokeDasharray={h.state === "in" ? undefined : "3 2"} />}
-              <circle cx={x} cy={y} r={r} fill={h.state === "in" ? IN : "var(--color-bg)"} stroke={c} strokeWidth="1.5" strokeDasharray={h.state === "hidden" ? "2 1.5" : undefined} />
-              {d.holes.length <= 12 && <text x={x} y={y - 6} textAnchor="middle" fontSize="9" fill={c}>{h.id}</text>}
+              <circle cx={x} cy={y} r={r} fill={h.state === "in" ? IN : "var(--fig-surface)"} stroke={c} strokeWidth="1.5" strokeDasharray={h.state === "hidden" ? "2 1.5" : undefined} />
+              {d.holes.length <= 12 && <text x={x} y={y - 6} textAnchor="middle" style={NOTE} fill={c}>{h.id}</text>}
             </g>
           );
         })}
-        <text x={W - 6} y={H - 5} textAnchor="end" fontSize="9" fill={OUT}>{`A–A′ ${Math.round(d.length)} m`}</text>
-        <text x="6" y={H - 5} fontSize="9" fill={OUT}>{block ? tr("Schematic") : `±${d.band} m`}</text>
-        <g aria-hidden="true" stroke={LINE} fill={LINE}><line x1="22" y1="30" x2={22 + 14 * d.north[0]} y2={30 - 14 * d.north[1]} strokeWidth="1.5" /><text x={22 + 20 * d.north[0] - 3} y={34 - 20 * d.north[1]} fontSize="9" stroke="none">N</text></g>
+        <text x={W - 6} y={H - 5} textAnchor="end" style={NOTE} fill={OUT}>{`A–A′ ${Math.round(d.length)} m`}</text>
+        <text x="6" y={H - 5} style={NOTE} fill={OUT}>{block ? tr("Schematic") : `±${d.band} m`}</text>
+        <g aria-hidden="true" stroke={LINE} fill={LINE}><line x1="22" y1="30" x2={22 + 14 * d.north[0]} y2={30 - 14 * d.north[1]} strokeWidth="1.5" /><text x={22 + 20 * d.north[0] - 3} y={34 - 20 * d.north[1]} style={NOTE} stroke="none">N</text></g>
       </svg>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
         <span>● {tr("Inside")}</span><span>○ {tr("Outside")}</span><span>◌ {tr("Hidden")}</span>
