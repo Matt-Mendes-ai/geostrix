@@ -1,8 +1,9 @@
 // TASKS.csv #5210 (usability pilot, PR2) — the buffer diagram's geometry uses the section engine's own selection; the engine does not depend on how many
 // survey stations describe the same trace (the station-spacing question of audit item GS-389, asked of the section engine).
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { bufferDiagram, EXAMPLE } from "../src/lib/bufferDiagram.js";
+import { bufferDiagram, EXAMPLE, diagramLabels } from "../src/lib/bufferDiagram.js";
 import { selectSectionTraces } from "../src/lib/sectionHoles.js";
 
 const trace = (hole_id, pts) => ({ hole_id, pts: pts.map((p, i) => ({ md: i * 10 })), wx: pts.map((p) => p[0]), wy: pts.map((p) => p[1]), wz: pts.map((p) => p[2] ?? 0) });
@@ -54,4 +55,15 @@ test("#5210 the diagram's counts cover every hole, not only the ones near enough
   const d = bufferDiagram({ a: { x: 0, y: 0 }, b: { x: 200, y: 0 }, traces: [at("A", 20, 0), at("B", 100, 5), at("FAR", 100, 5000)], buffer: 25, cap: 1 });
   assert.equal(d.holes.length, 1);
   assert.deepEqual(d.counts, { in: 2, hidden: 0, out: 1 });
+});
+
+test("#5210 labels never stack: a hole whose name would cover another's goes unlabelled, inside holes first", () => {
+  const got = diagramLabels([{ id: "OUT-1", x: 100, y: 50, state: "out" }, { id: "IN-1", x: 102, y: 51, state: "in" }, { id: "IN-2", x: 104, y: 52, state: "in" }, { id: "FAR", x: 200, y: 50, state: "out" }]);
+  assert.deepEqual([...got].sort(), ["FAR", "IN-1"]);
+  assert.equal(diagramLabels(Array.from({ length: 40 }, (_, i) => ({ id: `H${i}`, x: i * 100, y: 0, state: "in" }))).size, 12);
+});
+
+test("#5210 the plan toggle has its own key: 'Plan' also means a schedule (Arabic said so)", () => {
+  const src = readFileSync(new URL("../src/modules/viewer/ViewerPartsBufferDiagram.jsx", import.meta.url), "utf8");
+  assert.ok(src.includes('tr("Plan view")') && !src.includes('tr("Plan")'));
 });
