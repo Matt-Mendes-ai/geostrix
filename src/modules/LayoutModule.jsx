@@ -2285,7 +2285,7 @@ export default function LayoutModule() {
           >
             <LayoutGrid size={12} />{" "}{tr("Atlas…")}</button>
           {landed && ( /* TASKS.csv #5212 */
-            <span data-section-landed="" role="status" style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: "var(--color-text)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <span data-section-landed="" role="status" style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
               {landed.closed ? tr("Closed.") : tr("On {page}", { page: landed.page })}
               {!landed.closed && <button type="button" className="gs-btn gs-btn--sm" onClick={async () => { const r = await showSection(landed.id); if (!r?.ok) setLanded({ ...landed, closed: true }); }}>{tr("Back to section")}</button>}
               <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" onClick={() => requestLayoutPrint()}>{tr("Export PDF")}</button>
