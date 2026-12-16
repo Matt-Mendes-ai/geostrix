@@ -7,7 +7,7 @@
 // TASKS.csv #4073 — on the shared StepDialog: fetch is 1 Imagery (source, area, dates: pre-filled) -> Find scenes, 2 Scene (the first chosen), 3 Index
 // -> Fetch and make the index; a file is 1 File (its bands and size as numbers) -> 2 Index (with the band mapping); Hyperspectral is one screen (its tab, bare).
 import React, { useMemo, useRef, useState } from "react";
-import { isCancelledError } from "../lib/desktop.js"; // TASKS.csv #3976
+import { isCancelledError, problemReportInfo /* #5225: free memory */ } from "../lib/desktop.js"; // TASKS.csv #3976
 import { Upload, Search } from "./icons.js";
 import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
@@ -44,6 +44,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [custom, setCustom] = useState("b1/b2");
   const [mapping, setMapping] = useState({});
   const [error, setError] = useState(null);
+  const [memWarn, setMemWarn] = useState(null); // TASKS.csv #5225 — a Sentinel-2 read that may not fit in free memory
   const [busy, setBusy] = useState(false);
   // #784 — fetch state
   const [source, setSource] = useState("sentinel2");
@@ -199,7 +200,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
 
   const run = async () => {
     if (parsed.error) return;
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setMemWarn(null);
     const job = startProjectJob ? startProjectJob({ label: tr("Spectral index") }) : noJob(tr("Spectral index")); // TASKS.csv #3953
     // TASKS.csv #3976 — a scene's download: the bar in the status bar, with Cancel stopping the reads (#3963's signal)
     const bar = fetchMode ? (await import("../lib/fetchProgress.js")).startFetchProgress(setTaskProgress, { label: tr("Spectral index"), stages: [["read", 0.85], ["index", 0.15]], onCancel: () => job.abort() }) : null;
@@ -215,8 +216,10 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         const vegOn = vegRoles.length > 0 && !vegUnmapped.length;
         const map = Object.fromEntries((vegOn || product ? mapRoles : parsed.uses).map((r) => [r, bandOf(r)]));
         if (file.s2) { // TASKS.csv #4829 — the bands read now, over the area, onto one 10 m stack in the project CRS
-          const { readS2Files } = await import("../lib/sentinel2Read.js");
-          const st = await readS2Files(file.s2, Object.keys(map), { bboxLonLat: area?.bboxLonLat || null, onProgress: (d, n) => setProgress({ d, n }), signal: job.signal });
+          const { readS2Files, memoryNote } = await import("../lib/sentinel2Read.js");
+          const st = await readS2Files(file.s2, Object.keys(map), { bboxLonLat: area?.bboxLonLat || null, onProgress: (d, n) => setProgress({ d, n }), signal: job.signal,
+            onPlan: async ({ needMB }) => { const i = await problemReportInfo().catch(() => null); // #5225 — said before the first band is decoded; kept if the read fails
+              setMemWarn(memoryNote(needMB, i?.memoryGB?.free)); } });
           const { out, note: rp } = stackInCrs(st.out, tie ? Number(tie.epsg) : epsg);
           const f = stackFile(out, `${file.name}.tif`);
           if (product) await makeProducts(f, st.mapping, "sentinel2", st.note + rp, job); else await makeIndex(f, st.mapping, "sentinel2", st.note + rp, vegOn, job);
@@ -413,6 +416,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
       </div>
     )}
     {progress && <div role="status" style={small}>{tr("Reading band {v} of {n}…", { v: Math.min(progress.d + 1, progress.n), n: progress.n })}</div>}
+    {memWarn && <div role="status" style={{ ...small, color: "var(--color-warn-text)" }}>{memWarn}</div>}
   </>);
   const bandHint = !fetchMode && file && unmapped.length ? (file.s2 ? tr("No {bands} band.", { bands: unmapped.join(", ") }) /* #4829: no band selects */ : tr("Say which file band holds {unmapped}.", { unmapped: unmapped.join(", ") })) : !fetchMode && vegUnmapped.length ? tr("Map {v} for the vegetation mask, or untick it.", { v: vegUnmapped.join(", ") }) : "";
   const runLabel = busy ? (fetchMode ? tr("Fetching…") : tr("Computing…")) : fetchMode ? tr("Fetch and make the index") : tr("Make the index raster");

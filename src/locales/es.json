@@ -16817,5 +16817,6 @@
   "Goethite": "Goethita",
   "Jarosite": "Jarosita",
   "Hematite": "Hematita",
-  "Defaults: {source}.": "Valores predeterminados: {source}."
+  "Defaults: {source}.": "Valores predeterminados: {source}.",
+  "Memory: about {need} needed, {free} free.": "Memoria: se necesitan unos {need}; hay {free} libres."
 }
