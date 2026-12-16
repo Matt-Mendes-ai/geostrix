@@ -1,0 +1,14 @@
+Sentinel-2 processing methods in GeoStrix, from Grant Boxer's Sent2_Processing_Plugin v1.23.0 (a QGIS processing plugin, "Sentinel-2 Processing").
+Copied into GeoStrix with the author's permission, given on 2026-12-14; the plugin carries no licence of its own.
+
+What GeoStrix takes from it (Maps > Spectral index):
+- the iron-mineral band ratio B4 / B3 and its classes (goethite, jarosite, hematite; Cudahy's limits), and the wavelength of the
+  reflectance peak from a parabola through B3, B6 and B8A with its classes (Van der Werff & Van der Meer), as applied to Sentinel-2 in
+  the Acid-MD study (Remote Sens. 2026, 18, 2240); the vegetation and water mask before them (NDVI 0 to 0.3, NDWI 0 or less);
+- the principal components of the eight bands B2, B3, B4, B6, B8, B8A, B11, B12;
+- the ratios ferric oxides B11 / B8, ferrous silicates B12 / B11 and gossan B11 / B4, the geology composite (B12, B4, B2) and the
+  regolith composite (B11 / B12, B8A / B12, B8A / B3), and the vegetation-stress ratios;
+- reading a Sentinel-2 L2A .SAFE folder or its band files: finding the bands, the processing-baseline 04.00 offset, and the 20 m and
+  60 m bands resampled bilinear to 10 m.
+
+The code was rewritten in JavaScript for GeoStrix; the limits are defaults the user can change.

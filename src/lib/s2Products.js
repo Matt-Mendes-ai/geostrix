@@ -3,7 +3,7 @@
 // of the reflectance peak from a parabola through B3, B6 and B8A (Van der Werff & Van der Meer), with vegetation and water masked.
 // Pure (no DOM) and loaded on demand. Bands are reflectance, NaN = no value.
 import { t as tr } from "./i18n.js";
-import { compileExpression } from "./spectralIndices.js";
+import { compileExpression, FE_LIMITS } from "./spectralIndices.js"; // FE_LIMITS: #4666
 import { symmetricEigen } from "./geochemDomains.js";
 
 export const FE_CLASSES = [
@@ -13,9 +13,7 @@ export const FE_CLASSES = [
   { code: 3, name: "Hematite", color: [215, 25, 28] },
 ];
 export const NO_CLASS = 255; // masked or no value
-const RATIO_RANGES = [[0.6, 0.9, 1], [1.8, 2.1, 2], [3.3, 3.5, 3]];
-const PEAK_RANGES = [[775, 785, 1], [730, 740, 2], [845, 855, 3]]; // 780, 735 and 850 nm, +- 5 nm
-const NDVI_RANGE = [0, 0.3], NDWI_MAX = 0; // kept: bare or sparse ground that is not water
+const CLASS_CODE = { goethite: 1, jarosite: 2, hematite: 3 }; // the limits: FE_LIMITS (spectralIndices.js, #4666), the user's for a run
 
 // {role: Float32Array} from a file's bands: mapping = {role: 1-based band}, conv converts a stored value to reflectance
 export function reflectanceBands(bands, mapping, roles, { isNoData = () => false, conv = null } = {}) {
@@ -44,10 +42,11 @@ export function parabolaPeak(a, b, c, x1 = 560, x2 = 740, x3 = 865) {
 
 export const IRON_ROLES = { ratio: ["B3", "B4"], peak: ["B3", "B6", "B8A"], mask: ["B3", "B4", "B8"] };
 
-// -> { values (ratio, or peak nm; NaN = masked or no value), classes, masked, invalid }
-export function ironMinerals(b, { method = "ratio", mask = true } = {}) {
+// -> { values (ratio, or peak nm; NaN = masked or no value), classes, masked, invalid }; limits: FE_LIMITS's shape (#4666)
+export function ironMinerals(b, { method = "ratio", mask = true, limits = FE_LIMITS } = {}) {
   const n = b.B3.length, values = new Float32Array(n), classes = new Uint8Array(n);
-  const ranges = method === "peak" ? PEAK_RANGES : RATIO_RANGES;
+  const ranges = Object.entries(limits[method === "peak" ? "peak" : "ratio"]).map(([k, [lo, hi]]) => [lo, hi, CLASS_CODE[k]]);
+  const [ndviLo, ndviHi] = limits.ndvi, ndwiMax = limits.ndwiMax;
   let masked = 0, invalid = 0;
   for (let i = 0; i < n; i++) {
     let v = method === "peak" ? parabolaPeak(b.B3[i], b.B6[i], b.B8A[i]) : b.B4[i] / b.B3[i];
@@ -56,7 +55,7 @@ export function ironMinerals(b, { method = "ratio", mask = true } = {}) {
       const nir = b.B8[i], red = b.B4[i], green = b.B3[i];
       const ndvi = (nir - red) / (nir + red), ndwi = (green - nir) / (green + nir);
       if (!Number.isFinite(ndvi) || !Number.isFinite(ndwi)) why = "invalid";
-      else if (ndvi < NDVI_RANGE[0] || ndvi > NDVI_RANGE[1] || ndwi > NDWI_MAX) why = "masked";
+      else if (ndvi < ndviLo || ndvi > ndviHi || ndwi > ndwiMax) why = "masked";
     }
     if (why) { if (why === "masked") masked++; else invalid++; values[i] = NaN; classes[i] = NO_CLASS; continue; }
     values[i] = v;
@@ -142,7 +141,7 @@ export function pcaCsvRows(pca) {
 }
 
 // the rasters a product preset makes: { suffix (of the raster's name), make(bands) -> values or { rgba }, legend }
-export function productOutputs(preset, { mask = true, components = 4 } = {}) {
+export function productOutputs(preset, { mask = true, components = 4, limits = FE_LIMITS } = {}) {
   if (preset.pca) { // TASKS.csv #4828 — one fit, on the first read; each component is its own raster
     const k = Math.min(PCA_BANDS.length, Math.max(2, Math.round(Number(components) || 4)));
     let fit = null;
@@ -162,10 +161,13 @@ export function productOutputs(preset, { mask = true, components = 4 } = {}) {
     } }];
   }
   if (!preset.femin) return [];
-  const run = (b) => ironMinerals(b, { method: preset.femin, mask });
+  const run = (b) => ironMinerals(b, { method: preset.femin, mask, limits });
+  // #4666 — what this run's classes used, kept on the raster (spectralIndex.limits)
+  const method = preset.femin === "peak" ? "peak" : "ratio";
+  const used = () => ({ limits: { [method]: JSON.parse(JSON.stringify(limits[method])), ...(mask ? { ndvi: [...limits.ndvi], ndwiMax: limits.ndwiMax } : {}) } });
   const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
   return [
-    { suffix: preset.femin === "peak" ? "nm" : "B4 / B3", make: (b) => run(b).values },
-    { suffix: "classes", make: (b) => ({ rgba: classPicture(run(b).classes) }), legend: { units: FE_CLASSES.map((c) => ({ name: c.name, color: hex(c.color) })) } },
+    { suffix: preset.femin === "peak" ? "nm" : "B4 / B3", make: (b) => run(b).values, meta: used },
+    { suffix: "classes", make: (b) => ({ rgba: classPicture(run(b).classes) }), legend: { units: FE_CLASSES.map((c) => ({ name: c.name, color: hex(c.color) })) }, meta: used },
   ];
 }

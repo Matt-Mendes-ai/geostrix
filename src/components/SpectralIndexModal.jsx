@@ -12,7 +12,7 @@ import { Upload, Search } from "./icons.js";
 import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
-import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */, fileEncodingFor /* #5000 */ } from "../lib/spectralIndices.js";
+import { SENSORS, INDEX_PRESETS, compileExpression, evaluateIndex, VEG_NDVI_MAX, DN_ENCODINGS, detectEncoding, ndviLimitOf, cloudLimitOf /* #4999 */, fileEncodingFor /* #5000 */, FE_LIMITS /* #4666 */ } from "../lib/spectralIndices.js";
 import { buildRasterImport } from "../lib/raster.js";
 import { IMAGERY_SOURCES, searchScenes, fetchSceneStack, fetchSceneTrueColour, stackInCrs, stackFile } from "../lib/imageryFetch.js"; // stackInCrs / stackFile: #4829
 import { discoverS2Files } from "../lib/sentinel2Safe.js"; // TASKS.csv #4829
@@ -23,6 +23,7 @@ import HyperspectralTab from "./HyperspectralTab.jsx"; // TASKS.csv #807
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { lastSummer } from "../lib/summerDates.js"; // TASKS.csv #2464 — the project's own hemisphere
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4666
 import { useStartProjectJob, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #3976 — // TASKS.csv #3953 — the stable starter only (no re-render on store writes)
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the index lands only in the project it was made for
 
@@ -63,6 +64,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
   const [snowMin, setSnowMin] = useState(String(NDSI_SNOW_MIN));
   const snowMinN = ndsiMinOf(snowMin);
   const [maskFe, setMaskFe] = useState(true); // TASKS.csv #4826 — the iron minerals' vegetation and water mask
+  const [feLimits, setFeLimits] = useState(FE_LIMITS); // TASKS.csv #4666 — Grant Boxer's limits, the user's to change for a run
   const [pcCount, setPcCount] = useState("4"); // TASKS.csv #4828
   const [colourNote, setColourNote] = useState(null);
   const [smoothTir, setSmoothTir] = useState(true); // TASKS.csv #4052 — a 3 x 3 mean of the thermal bands (their speckle is as wide as an index of a few per cent)
@@ -177,7 +179,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     const { productOutputs, reflectanceBands } = await import("../lib/s2Products.js");
     let encUsed = null, encGuessed = false, first = null;
     const rasters = [];
-    for (const out of productOutputs(product, { mask: maskFe, components: pcCount })) {
+    for (const out of productOutputs(product, { mask: maskFe, components: pcCount, limits: feLimits })) {
       const { raster, msg } = await buildRasterImport(theFile, {
         epsg, tie, defaultElevation, sourceEpsg: fetchMode || file?.s2 ? "" : sourceEpsg,
         name: `${[product.label, out.suffix].filter(Boolean).join(", ")} — ${fetchMode ? `${scene.date} ${scene.id.split("_").slice(0, 2).join("_")}` : theFile.name}`,
@@ -351,6 +353,24 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         <span>{tr("Bare ground")}</span>
       </label>
     )}
+    {product?.femin && (() => { /* TASKS.csv #4666 — the class and mask limits; defaults FE_LIMITS (spectralIndices.js cites the sources) */
+      const m = product.femin === "peak" ? "peak" : "ratio", lim = feLimits;
+      const put = (path, k, v) => setFeLimits((o) => { const c = JSON.parse(JSON.stringify(o)), t = path.reduce((a, p) => a[p], c); t[k] = v; return c; });
+      const num = (path, k, label) => <NumberInput aria-label={label} step="any" value={path.reduce((a, p) => a[p], lim)[k]} onChange={(n) => n != null && put(path, k, n)} style={{ width: 56, fontSize: "var(--font-size-sm)" }} />;
+      const pair = (label, path) => (
+        <div key={label} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+          <span style={{ minWidth: 64 }}>{label}</span>{num(path, 0, label)}–{num(path, 1, label)}
+        </div>
+      );
+      return (
+        <MoreFold summary={tr("Limits")} style={small}>
+          {pair(tr("Goethite"), [m, "goethite"])}{pair(tr("Jarosite"), [m, "jarosite"])}{pair(tr("Hematite"), [m, "hematite"])}
+          {maskFe && <>{pair("NDVI", ["ndvi"])}<div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}><span style={{ minWidth: 64 }}>NDWI ≤</span>{num([], "ndwiMax", "NDWI")}</div></>}
+          <div>{tr("Defaults: {source}.", { source: "Grant Boxer, Sent2_Processing v1.23.0; Cudahy; Van der Werff & Van der Meer" })}{" "}
+            <button type="button" className="gs-btn gs-btn--quiet gs-btn--sm" onClick={() => setFeLimits(FE_LIMITS)}>{tr("Reset")}</button></div>
+        </MoreFold>
+      );
+    })()}
     {reflective && !product && !(preset?.veg && !isCustom) && sens.nir && (
       <label style={{ ...small, display: "flex", alignItems: "flex-start", gap: 6 }}>
         <input type="checkbox" checked={maskVeg} onChange={(e) => setMaskVeg(e.target.checked)} style={{ marginTop: 2 }} />

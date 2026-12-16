@@ -193,6 +193,10 @@ export function bundledData() {
   if (existsSync(path.join(ROOT, "src", "lib", "usgsSpectraSubset.json"))) out.push({ name: "USGS Spectral Library Version 7 (36-mineral subset, Hyperspectral tab reference spectra)", version: "splib07", license: "Public domain (U.S. Government work)",
     url: "https://doi.org/10.5066/F7RR1WDJ",
     text: "Spectra from the USGS Spectral Library Version 7, a U.S. Geological Survey data release in the public domain; acknowledgement of the USGS is appreciated. Citation: Kokaly, R.F., Clark, R.N., Swayze, G.A., Livo, K.E., Hoefen, T.M., Pearson, N.C., Wise, R.A., Benzel, W.M., Lowers, H.A., Driscoll, R.L., and Klein, A.J., 2017, USGS Spectral Library Version 7: U.S. Geological Survey Data Series 1035, 61 p., https://doi.org/10.3133/ds1035. One spectrum per mineral (ASD field or Beckman laboratory measurement), resampled to 5 nm from 350 to 2500 nm by scripts/spectral/build-usgs-splib-subset.py; no other change. Provided without warranty." });
+  // TASKS.csv #4666 — Grant Boxer's Sentinel-2 methods, copied into GeoStrix with his permission (his plugin carries no licence of its own)
+  const gb = path.join(ROOT, "src", "lib", "sent2Processing-CREDIT.txt");
+  if (existsSync(gb)) out.push({ name: "Sentinel-2 processing methods (Grant Boxer, Sent2_Processing_Plugin v1.23.0)", version: "1.23.0", license: "Used with the author's permission",
+    url: null, text: readFileSync(gb, "utf8").trim() });
   return out;
 }
 
