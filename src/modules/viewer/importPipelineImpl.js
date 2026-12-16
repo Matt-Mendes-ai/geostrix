@@ -60,7 +60,7 @@ import { rowFilterAlsoText } from "../../lib/viewer/importHelpers.js"; // TASKS.
 import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.js";
 import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
 import { alterationStyleFromName, styledAltValue, isBlankCode, NO_CODE, blankCodeText, skipBlankValue, mineralListValue } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #1511; isBlankCode: #2182; skipBlankValue: #2021
-import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, normNumericInterval, normStructure, skippedRowsText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
+import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, applyCollarCustomFields, normNumericInterval, normStructure, skippedRowsText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
 import { unreadableFormatAdvice } from "../../lib/unreadableFormats.js"; // TASKS.csv #603
 import { looksLikeTextTable } from "../../lib/textTableSniff.js"; // TASKS.csv #3737
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
@@ -646,7 +646,7 @@ export function makeImportPipeline(ctx, h) {
       const dateReaders = new Map(), ambiguousDates = [];
       for (const c of attrCols) { const rd = dateColumnReader(ranked.rows.map((r) => r[c]), c); /* c: #4161 */ if (rd?.ambiguous) ambiguousDates.push(c); else if (rd) dateReaders.set(String(c).replace(/\s+/g, " ").trim(), rd); }
       const withDates = (a) => (dateReaders.size && a.attrs ? { attrs: withDateFields(a.attrs, dateReaders) } : a);
-      let rows = ranked.rows.map((r) => applyCustomFields({
+      let rows = ranked.rows.map((r) => applyCollarCustomFields({ // #5218: picked fields in attrs
         // TASKS.csv #337 — num(): a blank cell is missing (NaN), not 0 (a blank RL used to put the collar at sea level).
         hole_id: String(r[mapping.hole_id] ?? "").trim(), x: num(r[mapping.x]), y: num(r[mapping.y]), z: num(r[mapping.z]),
         azimuth: mapping.azimuth && !isSurveyAtt(r)?.azimuth ? num(r[mapping.azimuth]) : undefined, // #3875: not the survey's, when the table says it was
