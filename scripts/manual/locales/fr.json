@@ -1515,5 +1515,15 @@
  "Plan of six vertical holes beside a straight section line from A to B with a {buf} m buffer either side. Each hole carries its distance to the line. {k} holes are on the section; {m} are not.": "Plan de six sondages verticaux le long d'une ligne de coupe droite de A à B avec un tampon de {buf} m de chaque côté. Chaque sondage porte sa distance à la ligne. {k} sondages sont dans la coupe; {m} ne le sont pas.",
  "Simplified example, for vertical holes only. A vertical hole has one position, so the distance from its collar to the straight section line decides: within ±{buf} m, it is on the section. {k} of {total} holes are.": "Exemple simplifié, pour des sondages verticaux seulement. Un sondage vertical n'a qu'une position : c'est la distance de son collet à la ligne de coupe droite qui décide ; à ±{buf} m ou moins, il est dans la coupe. {k} sondages sur {total} le sont.",
  "This test cannot say whether the trace of an angled hole enters a section (hole H5 in Figure {fig}): GeoStrix tests the whole trace.": "Ce test ne peut pas dire si la trace d'un sondage incliné entre dans une coupe (sondage H5 de la Figure {fig}) : GeoStrix teste toute la trace.",
- "Source: example made for this manual.": "Source : exemple fait pour ce manuel."
+ "Source: example made for this manual.": "Source : exemple fait pour ce manuel.",
+  "From drilling data to a section PDF": "Des données de sondage à un PDF de la coupe",
+  "Type the table below into a .csv file and add it with Add data, as collars in a local grid.": "Saisissez le tableau ci-dessous dans un fichier .csv et ajoutez-le avec Add data, comme collets en grille locale.",
+  "StrixViewer > Sections > Section by coordinates: centre E {e}, N {n}, azimuth {az}°, length {len} m.": "StrixViewer > Sections > Section by coordinates : centre E {e}, N {n}, azimut {az}°, longueur {len} m.",
+  "Set Buffer ± to {buf}. The section holds {ids}, as in Figure {fig}.": "Réglez Buffer ± sur {buf}. La coupe contient {ids}, comme à la Figure {fig}.",
+  "In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.": "Dans Layout, mettez la page en Portrait. Puis, dans la fenêtre de coupe, cliquez sur Snapshot to Layout.",
+  "Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.": "Re-snapshot with the text at print size rend les étiquettes lisibles. Back to section revient à la coupe.",
+  "Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.": "Cliquez sur Export PDF et choisissez l'emplacement. Annuler n'enregistre rien et conserve la page.",
+  "Local grid in metres, north up. Made-up data, no real project.": "Grille locale en mètres, nord en haut. Données inventées, aucun projet réel.",
+  "The section to expect, looking north: holes {ids}, with elevation and distance in metres.": "La coupe attendue, regardant le nord : sondages {ids}, avec altitude et distance en mètres.",
+  "Looking north, no vertical exaggeration. Local grid in metres. Made-up data, no real project.": "Vue vers le nord, sans exagération verticale. Grille locale en mètres. Données inventées, aucun projet réel."
 }

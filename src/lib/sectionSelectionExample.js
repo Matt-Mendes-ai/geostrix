@@ -67,3 +67,14 @@ export function planPoint(trace, md) {
 export function selectionTable(ex) {
   return selection(ex).map((s) => ({ id: s.id, e: s.collar.x, n: s.collar.y, offset: s.offset, runs: s.runs.map(([f, t]) => [Math.round(f), Math.round(t)]), inside: s.inside }));
 }
+
+// TASKS.csv #5227 — the same holes as one collar table a reader can type and import (a straight hole's azimuth and dip from its ends)
+export const ROUTE_ELEVATION = 1000;
+export function routeCollars(ex) {
+  return ex.holes.map((h) => {
+    const p = h.trace[0], q = h.trace[h.trace.length - 1], run = Math.hypot(q.x - p.x, q.y - p.y), depth = q.md - p.md;
+    const azimuth = run ? +(((Math.atan2(q.x - p.x, q.y - p.y) * 180) / Math.PI + 360) % 360).toFixed(1) : 0;
+    const dip = run ? +(-(Math.acos(run / depth) * 180) / Math.PI).toFixed(1) : -90;
+    return { hole_id: h.id, easting: p.x, northing: p.y, elevation: ROUTE_ELEVATION, depth, azimuth, dip };
+  });
+}

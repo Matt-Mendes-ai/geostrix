@@ -195,6 +195,7 @@ export default function LayoutModule() {
     viewportPendingRequest, // TASKS.csv #3965 — a resized frame is not captured again while another capture is out
     undoCheckpoint, // TASKS.csv #3184 — each insert / duplicate / paste its own undo step
     setProjectTitle, // TASKS.csv #3611 / #3612 — the title the sheets print
+    activeTabId, // TASKS.csv #5227
   } = useStore();
   // TASKS.csv #3591 — every page the app makes itself (a snapshot's own page, a split's, an Atlas page, a table's continuation) prints the data credit when the project has one: the {credits}
   // text is added to a page that does not print it (lib/layoutCredits.js). Since #3854 the store's addLayoutPages adds it, for every caller (Best intercepts from the 3D View too);
@@ -347,6 +348,7 @@ export default function LayoutModule() {
         const oldTitle = document.title; document.title = documentTitle(layoutPages, project); // #3612 (1) — the PDF's document title
         let res; try { res = await savePDF(name, { ...pdfOptions(layoutPages[0]?.format), preferCSSPageSize: true }); } finally { document.title = oldTitle; }
         if (res?.ok) setExportNote({ text: tr("Exported {n} page(s) to {path}.", { n: layoutPages.length, path: res.filePath || name }) + printFailedText(done), error: false });
+        else setExportNote(null); // TASKS.csv #5227: nothing left 'Preparing' after a cancel or a failure (the save notice says why)
       } catch (e) { setExportNote({ text: e.message || String(e), error: true }); }
       finally { if (!cancelled) { setPrinting(null); setPrintSrcs({}); /* #2303 — the print images are for this export only */ } }
     })();
@@ -366,6 +368,11 @@ export default function LayoutModule() {
   // doesn't linger.
   const [syncNotice, setSyncNotice] = useState("");
   const [landed, setLanded] = useState(null); // TASKS.csv #5212: { id (the section), page (its name), closed }
+  const landedTabRef = useRef(activeTabId); // TASKS.csv #5227: another project tab has no such page
+  useEffect(() => {
+    if (landedTabRef.current === activeTabId) return;
+    landedTabRef.current = activeTabId; setLanded(null);
+  }, [activeTabId]);
   // TASKS.csv #2312 — a new paper size or orientation lays a starter template out again (its frame, title, title block and north arrow),
   // and says so; other elements stay where they were (the export's past-the-edge check names any left outside)
   const [formatNote, setFormatNote] = useState("");

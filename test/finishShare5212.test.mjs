@@ -26,3 +26,8 @@ test("#5212 Layout's bar exports through the existing PDF route", () => {
   assert.ok(layout.includes("data-section-landed"));
   assert.match(layout, /data-section-landed[\s\S]{0,900}?requestLayoutPrint\(\)/);
 });
+
+test("#5227 the bar belongs to its project tab: switching tabs clears it", () => {
+  const src = rd("src/modules/LayoutModule.jsx");
+  assert.match(src, /landedTabRef\.current === activeTabId\) return;\s*landedTabRef\.current = activeTabId;\s*setLanded\(null\);\s*\}, \[activeTabId\]\)/);
+});

@@ -10,10 +10,10 @@ const page = (dir) => fs.readFileSync(new URL(`../website/${dir}help/strixviewer
 const figures = (html) => html.match(/<figure class="fig numbered".*?<\/figure>/gs) || [];
 
 test("the figures are numbered by their place in the list, and both belong to the section window's page", () => {
-  assert.deepEqual(MANUAL_FIGURES.map((f) => f.id), ["section-selection", "section-selection-simple"]);
+  assert.deepEqual(MANUAL_FIGURES.map((f) => f.id), ["section-selection", "section-selection-simple", "section-route"]);
   assert.equal(figureNumber("section-selection"), 1);
   assert.equal(figureNumber("section-selection-simple"), 2);
-  assert.equal(figuresOf("section-window").length, 2);
+  assert.equal(figuresOf("section-window").length, 3); // the third: #5227, the whole route
 });
 
 test("the English page carries Figure 1 and Figure 2 with a caption, a source line and a data table", () => {
@@ -53,7 +53,7 @@ test("the units and the reference are on the caption: metres, azimuth, north up,
 test("Spanish, Portuguese, French and Arabic pages carry the same two figures in their own words, with the geometry left to right", () => {
   for (const [dir, figure, units] of [["es/", "Figura", "azimut 90°"], ["pt-br/", "Figura", "azimute 90°"], ["fr/", "Figure", "azimut 90°"], ["ar/", "الشكل", "السمت 90°"]]) {
     const fs2 = figures(page(dir));
-    assert.equal(fs2.length, 2, dir);
+    assert.equal(fs2.length, 3, dir);
     assert.match(fs2[0], new RegExp(`${figure} 1`), dir);
     assert.match(fs2[1], new RegExp(`${figure} 2`), dir);
     assert.ok(fs2[0].includes(units), `${dir}: ${units}`);

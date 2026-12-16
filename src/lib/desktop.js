@@ -6,8 +6,15 @@ const d = typeof window !== "undefined" ? window.desktop : null;
 export const isDesktop = !!(d && d.isDesktop);
 
 // TASKS.csv #398 — pdf = { pageSize, landscape } from lib/pageFormats.js pdfOptions(); omitted = A4 landscape.
-export async function savePDF(suggestedName, pdf = {}) {
-  if (d) return d.exportPDF({ suggestedName, ...pdf });
+export async function savePDF(suggestedName, { quiet = false, ...pdf } = {}) {
+  if (d) {
+    // TASKS.csv #5227 — like saveFile: a failed write resolves with the system's message and is announced, never Electron's IPC wrapper
+    try { return await d.exportPDF({ suggestedName, ...pdf }); } catch (err) {
+      const error = String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
+      if (!quiet) announce({ ok: false, filePath: null, error, name: suggestedName });
+      return { ok: false, error };
+    }
+  }
   // browser fallback: trigger the print dialog
   window.print();
   return { ok: false, fallback: true };
