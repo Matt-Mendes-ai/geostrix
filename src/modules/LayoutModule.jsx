@@ -98,6 +98,7 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3603
 const SCALE_BAR_PX = 180; // default/initial bar length (px) for a freshly-added, never-synced scale bar
 const PX_PER_MM = 96 / 25.4; // matches the ~96dpi assumption used throughout Layout (scale bar, viewport scale estimate)
 const DEFAULT_PX_PER_METER = SCALE_BAR_PX / 100; // a plain "Add scale bar" starts at 100 m / 180 px, same as before this element gained a real px-per-metre ratio
+let keptLanded = null; // TASKS.csv #5229 — the section bar survives the app's remount on a language change
 // TASKS.csv #907 — the plot scales exploration figures are drawn at (Matt: "set a scale eg 1:5000, 1:10000")
 const SCALE_PRESETS = [500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20000, 25000, 50000, 100000, 150000, 200000, 250000, 500000, 1000000]; // 1,500 / 15,000 / 150,000 / 200,000: #2484 (Fit's round scales) // 250k-1M: #2132 (a district fit read 'custom') // 7,500: #3858 (a fan that 1:6,000 holds went from 1:5,000 to 1:10,000)
 
@@ -195,7 +196,6 @@ export default function LayoutModule() {
     viewportPendingRequest, // TASKS.csv #3965 — a resized frame is not captured again while another capture is out
     undoCheckpoint, // TASKS.csv #3184 — each insert / duplicate / paste its own undo step
     setProjectTitle, // TASKS.csv #3611 / #3612 — the title the sheets print
-    activeTabId, // TASKS.csv #5227
   } = useStore();
   // TASKS.csv #3591 — every page the app makes itself (a snapshot's own page, a split's, an Atlas page, a table's continuation) prints the data credit when the project has one: the {credits}
   // text is added to a page that does not print it (lib/layoutCredits.js). Since #3854 the store's addLayoutPages adds it, for every caller (Best intercepts from the 3D View too);
@@ -367,12 +367,10 @@ export default function LayoutModule() {
   // right under the button; cleared when selection changes so a stale message from a different element
   // doesn't linger.
   const [syncNotice, setSyncNotice] = useState("");
-  const [landed, setLanded] = useState(null); // TASKS.csv #5212: { id (the section), page (its name), closed }
-  const landedTabRef = useRef(activeTabId); // TASKS.csv #5227: another project tab has no such page
-  useEffect(() => {
-    if (landedTabRef.current === activeTabId) return;
-    landedTabRef.current = activeTabId; setLanded(null);
-  }, [activeTabId]);
+  const [landed, setLandedState] = useState(keptLanded); // TASKS.csv #5212: { id (the section), page (its name), closed }
+  const setLanded = (v) => { keptLanded = v; setLandedState(v); };
+  // TASKS.csv #5229 — shown only where the section's picture is: not in another project, nor after its page or picture is removed
+  const landedHere = landed && layoutPages.some((pg) => ((pg.id === activeLayoutPageId ? elements : pg.elements) || []).some((e) => e.sectionTabId === landed.id));
   // TASKS.csv #2312 — a new paper size or orientation lays a starter template out again (its frame, title, title block and north arrow),
   // and says so; other elements stay where they were (the export's past-the-edge check names any left outside)
   const [formatNote, setFormatNote] = useState("");
@@ -2306,7 +2304,7 @@ export default function LayoutModule() {
             </span>
           )}
         </div>
-        {landed && ( /* TASKS.csv #5212 */
+        {landedHere && ( /* TASKS.csv #5212 */
             <span data-section-landed="" role="status" style={{ padding: "6px 30px 0", fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             {landed.closed ? tr("Closed.") : tr("On {page}", { page: landed.page })}
               {!landed.closed && <button type="button" className="gs-btn gs-btn--sm" onClick={async () => { const r = await showSection(landed.id); if (!r?.ok) setLanded({ ...landed, closed: true }); }}>{tr("Back to section")}</button>}
