@@ -251,6 +251,20 @@ export function roundScaleSize({ worldWidthAtCaptureM, aspect }, scales, maxW, m
   }
   return null;
 }
+// TASKS.csv #5228 — the scales a section picture is fitted at when it arrives: finer than the picker's list, whose step from 1 : 2,500 to 1 : 5,000 left a first snapshot at half the room
+export const FIT_SCALES = [500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7500, 10000, 12500, 15000, 20000, 25000, 30000, 40000, 50000, 60000, 75000, 100000, 125000, 150000, 200000, 250000, 300000, 400000, 500000, 750000, 1000000];
+// a section picture whose caption would print too small to read: the text factor to draw it again at 7 pt, else null
+export function readableTextFactor(el, minPt = 6) {
+  const pt = isSectionImage(el) && el.sectionTabId && !el.keyDrawn ? sectionTextPt(el) : null;
+  return pt != null && pt < minPt ? sectionTextFactor(el) : null;
+}
+// drawn again with bigger text the figure spans more metres: its scale steps down when needed to stay in the room it was fitted to (el.autoFit), only while the user has not resized it
+export function refitDrawnAgain(el, worldWidthAtCaptureM, aspect) {
+  if (!el.autoFit || Math.abs(el.w - el.autoFit.w) > 0.5) return null;
+  const from = Math.round(sectionScaleDenom(el) || 0), fit = roundScaleSize({ worldWidthAtCaptureM, aspect }, FIT_SCALES.filter((n) => n >= from), el.autoFit.maxW, el.autoFit.maxH);
+  return fit ? { w: fit.w, h: fit.h, autoFit: { ...el.autoFit, w: fit.w } } : null;
+}
+
 // does the section picture at 1 : n fit the page (width and height, px)?
 export const sectionFitsPage = (el, n, pageW, pageH) => { const aspect = el.aspect || (el.naturalW && el.naturalH ? el.naturalW / el.naturalH : 1), w = sectionWidthForScale(el, n); return w <= pageW && w / aspect <= pageH; };
 

@@ -169,8 +169,8 @@ function RouteFigure({ f }) {
     mt("Type the table below into a .csv file and add it with Add data, as collars in a local grid.", v),
     mt("StrixViewer > Sections > Section by coordinates: centre E {e}, N {n}, azimuth {az}°, length {len} m.", v),
     mt("Set Buffer ± to {buf}. The section holds {ids}, as in Figure {fig}.", v),
-    mt("In Layout, set the page to Portrait. Then, in the Section window, press Snapshot to Layout.", v),
-    mt("Re-snapshot with the text at print size makes the labels readable. Back to section returns to the section.", v),
+    mt("In the Section window, press Snapshot to Layout.", v),
+    mt("Layout names the page the section landed on. Back to section returns to it.", v),
     mt("Press Export PDF and choose where to save. Cancel saves nothing and keeps the page.", v),
   ];
   return (

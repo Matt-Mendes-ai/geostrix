@@ -87,7 +87,7 @@ import { legendFit, legendRowH, legendLabelW, legendBoxSize, legendBoxFit, isLeg
 import { scoreRasterLegendGroups, isScoreRaster } from "../lib/viewer/scoreRasterLegend.js"; // TASKS.csv #2794
 import { holeAttitudeAssumed } from "../lib/desurvey.js"; // TASKS.csv #2134 — the notice counts the assumed-vertical holes
 import { freeSpot, spotIsFree, growInPlace /* #3865 */, starterBand, spotInBand /* #3857 */, placeCollarTable, elementBox, copyOffset, followResize /* #2483 */ } from "../lib/layoutPlace.js"; // copyOffset: #2715 // elementBox: #1870 // TASKS.csv #1484 — new items into free space; #2135 the collar table
-import { roundScale, roundScaleSize, sectionFitsPage /* #3874 */ } from "../lib/layoutGeometry.js"; // TASKS.csv #1486
+import { roundScale, roundScaleSize, FIT_SCALES, readableTextFactor, refitDrawnAgain /* #5228 */, sectionFitsPage /* #3874 */ } from "../lib/layoutGeometry.js"; // TASKS.csv #1486
 import { numericClips, numericLayerColorFn } from "../lib/numericClip.js"; // TASKS.csv #1482
 import { categoryColor, categoryLabel } from "../lib/layers.js"; // TASKS.csv #1289
 import { legendSyncState, staleBoundLegends } from "../lib/layoutLegendSync.js"; // TASKS.csv #2471
@@ -475,7 +475,8 @@ export default function LayoutModule() {
         // TASKS.csv #3022 (review #2876) — not rounded to whole pixels: the scale is read back from the width, and a rounded width turned a
         // picked 1 : 5,000 into '1 : 5,002 along the section'
         const w = denom && world ? sectionWidthForScale({ worldWidthAtCaptureM: world }, denom) : el.w;
-        const upd = { ...el, src: img.src, naturalW: img.naturalW, naturalH: img.naturalH, aspect, w, h: w / aspect, textFactor: img.textFactor || 1, legendItems: img.legendItems || el.legendItems, worldWidthAtCaptureM: world, stripWorldWidthM: img.stripWorldWidthM ?? el.stripWorldWidthM /* #4612 */ };
+        const again5228 = refitDrawnAgain(el, world, aspect); // TASKS.csv #5228
+        const upd = { ...el, src: img.src, naturalW: img.naturalW, naturalH: img.naturalH, aspect, w, h: w / aspect, textFactor: img.textFactor || 1, legendItems: img.legendItems || el.legendItems, worldWidthAtCaptureM: world, stripWorldWidthM: img.stripWorldWidthM ?? el.stripWorldWidthM /* #4612 */, ...again5228 };
         next.set(el.id, upd);
         const pt = sectionTextPt(upd), round = Number(img.resnapRound) || 0;
         if (pt != null && Math.abs(pt - 7) > 0.7 && round < 3 && upd.sectionTabId) { sendSectionResnap({ tabId: upd.sectionTabId, elementId: upd.id, textFactor: +((upd.textFactor * 7) / pt).toFixed(3), round: round + 1, stripWorldWidthM: upd.stripWorldWidthM /* #4612 — the sheet's strip stays */ }); again++; }
@@ -487,6 +488,7 @@ export default function LayoutModule() {
       replacing.forEach((img) => consumeLayoutImage(img.id));
       setSyncNotice(depthNote && !again ? depthNote : again ? tr("Snapshot taken again; adjusting its text once more for the plot scale…") : tr("Redrawn at print size, same scale."));
     }
+    const fits = new Map(); // TASKS.csv #5228 — the room each section picture was fitted to
     const noRoom = new Set(); // #3608 — the ids of the pictures that found no free space on this page
     const placedSoFar = [...elements]; // #1484 — each snapshot into the page's free space, not stacked at (90, 90)
     const additions = pendingLayoutImages.filter((img) => !replacing.includes(img)).map((img) => {
@@ -498,7 +500,8 @@ export default function LayoutModule() {
       // TASKS.csv #3874 (#3716 (6)) — a section snapshot: the largest ROUND scale whose picture fits the page's free band, at the left margin below the title (it arrived 176 mm wide on a
       // 432 mm sheet, right of the title, at no round scale)
       if (img.worldWidthAtCaptureM > 0 && !img.keyDrawn) {
-        const band = starterBand(placedSoFar, A4), fit = roundScaleSize({ worldWidthAtCaptureM: img.worldWidthAtCaptureM, aspect }, SCALE_PRESETS, A4.w - 80 - (img.legendItems?.length ? 186 : 0) /* its legend goes right of it */, band.bottom - band.top);
+        const band = starterBand(placedSoFar, A4), maxFitW = A4.w - 80 - (img.legendItems?.length ? 186 : 0) /* its legend goes right of it */, fit = roundScaleSize({ worldWidthAtCaptureM: img.worldWidthAtCaptureM, aspect }, FIT_SCALES, maxFitW, band.bottom - band.top);
+        if (fit) fits.set(img.id, { w: fit.w, maxW: maxFitW, maxH: band.bottom - band.top });
         if (fit) { const w3 = fit.w, h3 = fit.h /* not rounded to whole pixels: the scale is read back from the width (#3022) */, spot3 = spotInBand(placedSoFar, Math.ceil(w3), Math.ceil(h3), A4, band); if (spot3) { w = w3; h = h3; spot = spot3; free = true; } }
       }
       if (!free) { // TASKS.csv #3857 — the starter page's free band (between the title and the scale bar / credit): the picture fitted to it before the page is said to have no room
@@ -519,6 +522,7 @@ export default function LayoutModule() {
       // without needing a live theme, which a flattened snapshot doesn't have.
       return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM ?? null, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
     });
+    for (const a of additions) { const f = fits.get(a.id); if (f && Math.abs(a.w - f.w) < 0.5) a.autoFit = f; } // TASKS.csv #5228
     // TASKS.csv #1128 — a cross-section snapshot comes with its legend as a Layout element (movable, editable, bound to
     // the snapshot so "Sync" refreshes it), right of the image when it fits on the sheet, else below it
     // TASKS.csv #2739 (side session 6) — a strip log draws its own key (keyDrawn): no second legend beside it
@@ -531,6 +535,8 @@ export default function LayoutModule() {
       placedSoFar.push({ ...spot, w: 170, h: lh });
       return { id: `legend_${a.id}`, type: "legend", ...spot, items, boundViewportId: a.id };
     });
+    // TASKS.csv #5228 — a section picture that would print unreadably small text is asked for again at print size (the window has just sent it)
+    const drawReadable = (a) => { const textFactor = readableTextFactor(a); if (textFactor) sendSectionResnap({ tabId: a.sectionTabId, elementId: a.id, textFactor, round: 1 }); };
     if (!additions.length) return;
     // TASKS.csv #1870 (review #1646, Kodiak) — a section snapshot landed over the page's plan frame and its legend over the plan's legend when
     // the page had no free room: a snapshot that would overlap another frame goes onto a new page of its own, and the notice says which
@@ -544,8 +550,8 @@ export default function LayoutModule() {
       // fitted at the largest round scale under the starter's title band, and the starter's arrow (or 'looking' label) and bar are tied to it
       const S = starterLayout(paper, creditsRef.current || ""), bandH = S.scale.y - 12 - 90;
       const atTop = additions.map((a, i) => {
-        const fit = a.worldWidthAtCaptureM > 0 && !a.keyDrawn ? roundScaleSize({ worldWidthAtCaptureM: a.worldWidthAtCaptureM, aspect: a.aspect }, SCALE_PRESETS, P.w - 80 - (legends.some((g) => g.boundViewportId === a.id) ? 186 : 0), bandH) : null;
-        if (fit && i === 0) return { ...a, x: 40, y: 90, w: fit.w, h: fit.h };
+        const maxFitW = P.w - 80 - (legends.some((g) => g.boundViewportId === a.id) ? 186 : 0), fit = a.worldWidthAtCaptureM > 0 && !a.keyDrawn ? roundScaleSize({ worldWidthAtCaptureM: a.worldWidthAtCaptureM, aspect: a.aspect }, FIT_SCALES, maxFitW, bandH) : null;
+        if (fit && i === 0) return { ...a, x: 40, y: 90, w: fit.w, h: fit.h, autoFit: { w: fit.w, maxW: maxFitW, maxH: bandH } };
         const w = Math.round(Math.min(P.w - 160, 700, (P.h - 160) * a.aspect)); return { ...a, x: 40, y: 40 + i * 20, w, h: Math.round(w / a.aspect) };
       });
       const moved = atTop.map((a) => { const l = legends.find((g) => g.boundViewportId === a.id); if (!l) return null; const right = a.x + a.w + 16; return { ...l, x: right + 170 <= P.w ? right : a.x, y: right + 170 <= P.w ? a.y : a.y + a.h + 16 }; }).filter(Boolean);
@@ -555,6 +561,7 @@ export default function LayoutModule() {
       addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: map0 ? tieStarterFurniture([...atTop, ...moved, ...furniture], map0) : [...atTop, ...moved] }], paper);
       const whereNote = frames.length && additions.some(overlapsFrame) ? tr("The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".", { name }) : tr("The picture is on a new page, \"{name}\": on this one it would cover the title block, legend, scale bar or text.", { name }); setSyncNotice(whereNote); setExportNote({ text: whereNote, error: false }); // #3608; TASKS.csv #3857 — also in the page bar: nothing is selected on the open page, and the notice in an element's panel was never seen
       setLanded(landedSection(additions, name)); // #5212
+      atTop.forEach(drawReadable);
       additions.forEach((img) => consumeLayoutImage(img.id));
       return;
     }
@@ -565,6 +572,7 @@ export default function LayoutModule() {
     }
     setSelected(additions[additions.length - 1]?.id ?? null);
     setLanded(landedSection(additions, activePage?.name)); // #5212
+    additions.forEach(drawReadable);
     additions.forEach((img) => consumeLayoutImage(img.id));
   }, [pendingLayoutImages, consumeLayoutImage]);
 

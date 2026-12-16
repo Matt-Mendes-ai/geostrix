@@ -47,7 +47,7 @@ test("#3874 a scale that makes the picture larger than the page is greyed in the
   const lm = src("../src/modules/LayoutModule.jsx");
   assert.match(lm, /disabled=\{!fits\}/);
   assert.match(lm, /tr\("\{scale\} \(larger than the page\)"/);
-  assert.match(lm, /roundScaleSize\(\{ worldWidthAtCaptureM: img\.worldWidthAtCaptureM, aspect \}, SCALE_PRESETS/);
+  assert.match(lm, /roundScaleSize\(\{ worldWidthAtCaptureM: img\.worldWidthAtCaptureM, aspect \}, FIT_SCALES/); // #5228: the finer list for the automatic fit
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     assert.ok(j["{scale} (larger than the page)"].includes("{scale}") && j["Larger than the page at this scale"], lang);

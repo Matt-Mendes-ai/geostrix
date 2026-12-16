@@ -4,6 +4,7 @@
 import { pagePx } from "./pageFormats.js";
 import { CREDIT_TEXT, pagePrintsCredit, PAGE_MARGIN, textLines, creditLines, creditsElement, withCreditPages } from "./creditLine.js"; // TASKS.csv #3854 — the store's part, kept out of the startup bundle
 export { pagePrintsCredit, PAGE_MARGIN, textLines, creditLines, creditsElement, withCreditPages };
+import { LOOK_SHIFT } from "./layoutLinks.js"; // TASKS.csv #5228
 import { elementBox } from "./layoutPlace.js"; // TASKS.csv #3707
 
 
@@ -32,6 +33,16 @@ export function starterLayout(format, text = "") {
   return { north: { x: w - 123, y: 40 }, scale: { y: cr.y - 8 - 50 }, credits: { x: cr.x, y: cr.y, w: cr.w } };
 }
 // a page whose paper changed: the starter's north arrow, scale bar and credit that are still where the OLD paper put them move to where the new one does (one the user moved stays); -> elements
+// TASKS.csv #5228 — a section snapshot's own pieces on a new paper size: 'Looking N' stands where the north arrow did, so it follows that corner; the picture and what is tied to it are
+// pulled back onto the sheet. Anything the user placed stays (the export names what is off the sheet)
+function keptOnSheet(el, oldFormat, newFormat, was, now) {
+  const a = pagePx(oldFormat), page = pagePx(newFormat);
+  if (!el || (a.w === page.w && a.h === page.h)) return el;
+  if (String(el.id).startsWith("look_") && Math.abs(el.x - (was.north.x - LOOK_SHIFT)) <= 1) return { ...el, x: Math.max(0, now.north.x - LOOK_SHIFT) };
+  if (!(el.boundTo || el.boundViewportId || (el.type === "image" && el.sectionTabId))) return el;
+  const b = elementBox(el), x = Math.max(0, Math.min(el.x, page.w - b.w)), y = Math.max(0, Math.min(el.y, page.h - b.h));
+  return x === el.x && y === el.y ? el : { ...el, x, y };
+}
 export function refitStarter(elements, oldFormat, newFormat, text = "", oldText = text) { // oldText: the credit the old layout was made for (a credit that arrived after the page)
   const was = starterLayout(oldFormat, oldText), now = starterLayout(newFormat, text), at = (a, b) => Math.abs(a - b) <= 1;
   // TASKS.csv #3702 — an element that would not move is returned AS IT IS (the same object): the caller tells 'nothing to do' by identity, and a new object for an unmoved north arrow made the Layout write a stale
@@ -41,7 +52,7 @@ export function refitStarter(elements, oldFormat, newFormat, text = "", oldText 
     if (el?.id === "north" && el.type === "north" && at(el.x, was.north.x) && at(el.y, was.north.y)) return moved(el, now.north) ? { ...el, ...now.north } : el;
     if (el?.id === "scale" && el.type === "scale" && at(el.y, was.scale.y)) return moved(el, { y: now.scale.y }) ? { ...el, y: now.scale.y } : el;
     if (el?.id === "credits" && el.type === "text" && at(el.y, was.credits.y) && at(el.x, was.credits.x)) return moved(el, now.credits) ? { ...el, ...now.credits } : el;
-    return el;
+    return keptOnSheet(el, oldFormat, newFormat, was, now);
   });
 }
 // TASKS.csv #3702 — for a functional state update: the refitted list, or `elements` itself when nothing moves (so a setter given this as its updater leaves the state alone, and an element added in the same render survives)
