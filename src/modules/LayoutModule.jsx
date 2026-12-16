@@ -345,8 +345,9 @@ export default function LayoutModule() {
         }
         const name = `${base}.pdf`;
         const oldTitle = document.title; document.title = documentTitle(layoutPages, project); // #3612 (1) — the PDF's document title
-        let res; try { res = await savePDF(name, { ...pdfOptions(layoutPages[0]?.format), preferCSSPageSize: true }); } finally { document.title = oldTitle; }
+        let res; try { res = await savePDF(name, { ...pdfOptions(layoutPages[0]?.format), preferCSSPageSize: true, quiet: true }); } finally { document.title = oldTitle; }
         if (res?.ok) setExportNote({ text: tr("Exported {n} page(s) to {path}.", { n: layoutPages.length, path: res.filePath || name }) + printFailedText(done), error: false });
+        else setExportNote(res?.error ? { text: tr("{file} was not saved: {error}", { file: name, error: res.error }), error: true } : null); // TASKS.csv #5227
       } catch (e) { setExportNote({ text: e.message || String(e), error: true }); }
       finally { if (!cancelled) { setPrinting(null); setPrintSrcs({}); /* #2303 — the print images are for this export only */ } }
     })();

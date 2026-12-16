@@ -2,6 +2,7 @@
 // exhaust an 8 GB laptop. Every tab stays mounted, hidden, so a half-drawn line survives switching. "Own window" (SectionWindow) still pops one out to
 // compare two side by side. Pure routing: the main process owns which section is in which window.
 import React, { useEffect, useRef, useState } from "react";
+import ExportToast from "./ExportToast.jsx";
 import SectionWindow from "./SectionWindow.jsx";
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343
 import { getSectionData, onSectionData, onSectionShow, closeSectionTab, popOutSectionTab, setSectionTabUnsaved } from "../lib/desktop.js";
@@ -53,7 +54,7 @@ export default function SectionTabs() {
     unsaved.current.delete(payload.id); // its own window reports it now
     leave(payload.id);
   };
-  if (!tabs.length) return <SectionWindow />; // a browser tab reads its section from sessionStorage; here, "Waiting for section data…"
+  if (!tabs.length) return <><SectionWindow /><ExportToast /></>; // a browser tab reads its section from sessionStorage; here, "Waiting for section data…"
   return (
     <div className="ge-section-host" style={{ height: "100vh", display: "flex", flexDirection: "column", background: "#ffffff" }}>
       {tabs.length > 1 && (
@@ -73,6 +74,7 @@ export default function SectionTabs() {
           </div>
         ))}
       </div>
+      <ExportToast />{/* TASKS.csv #5227 — this window's PNG / SVG / PDF exports say whether they were saved */}
     </div>
   );
 }
