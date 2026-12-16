@@ -17,3 +17,9 @@ export function sectionGuideCheck({ collars, traces, visibleHoles }) {
 const KEY = "geostrix.sectionGuide";
 export function guidePending() { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } }
 export function setGuidePending(on) { try { if (on) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch { /* no storage */ } }
+
+// TASKS.csv #5212: the section picture that just landed on a Layout page (a strip log has a depth scale: not one)
+export function landedSection(additions, page) {
+  const a = (additions || []).find((x) => x.type === "image" && x.sectionTabId && !(x.depthHeightAtCaptureM > 0));
+  return a ? { id: a.sectionTabId, page } : null;
+}

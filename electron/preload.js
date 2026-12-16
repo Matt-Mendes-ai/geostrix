@@ -85,6 +85,8 @@ contextBridge.exposeInMainWorld("desktop", {
   computerTemplatesRead: () => ipcRenderer.invoke("computer-templates-read"), // TASKS.csv #1487
   computerTemplatesWrite: (content) => ipcRenderer.invoke("computer-templates-write", content), // TASKS.csv #1487
   onSectionData: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on("section-data", h); return () => ipcRenderer.removeListener("section-data", h); },
+  showSection: (id) => ipcRenderer.invoke("show-section", id), // TASKS.csv #5212
+  onSectionShow: (cb) => { const h = (_e, id) => cb(id); ipcRenderer.on("section-show", h); return () => ipcRenderer.removeListener("section-show", h); },
   onMenu: (cb) => { const h = (_e, action) => cb(action); ipcRenderer.on("menu", h); return () => ipcRenderer.removeListener("menu", h); },
   // TASKS.csv #3190 — AI App Access (the optional, local, read-only MCP server): the switch, its status, and the window answering the project questions
   mcpStatus: () => ipcRenderer.invoke("mcp-status"),

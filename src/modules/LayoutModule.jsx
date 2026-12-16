@@ -22,7 +22,7 @@ import { samplesTableRows, holesWithoutCollars } from "../lib/samplesTable.js"; 
 import { mergeCaseTwins } from "../lib/legendCaseTwins.js"; // TASKS.csv #2609
 import { collarGridName } from "../lib/gridName.js"; // TASKS.csv #2306
 import PatternSwatch from "../components/PatternSwatch.jsx"; // TASKS.csv #1995
-import { savePDF, saveFile, exportPDFData, canvasPngBytes, sendSectionResnap } from "../lib/desktop.js"; // saveFile / exportPDFData: TASKS.csv #909 Export PNG; canvasPngBytes: #1040; sendSectionResnap: #1485
+import { savePDF, saveFile, exportPDFData, canvasPngBytes, sendSectionResnap, showSection } from "../lib/desktop.js"; // saveFile / exportPDFData: TASKS.csv #909 Export PNG; canvasPngBytes: #1040; sendSectionResnap: #1485
 import { pdfOptions } from "../lib/pageFormats.js"; // TASKS.csv #511
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #1644
 import PromptModal from "../components/PromptModal.jsx";
@@ -32,6 +32,7 @@ import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — s
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
+import { landedSection } from "../lib/sectionGuide.js"; // TASKS.csv #5212
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
 import { tableTextFit, collarTableCells, splitHalvesFit, measureTableText, collarWholeFit, isTailRow } from "../lib/collarTable.js"; // collarWholeFit / isTailRow: #4302 // TASKS.csv #3374; collarTableCells / splitHalvesFit: #3411; measureTableText: #4283
 import { rampTickLabels, endLabelsFit } from "../lib/legendScale.js"; // TASKS.csv #4280 — a colour bar's tick labels that fit
@@ -364,6 +365,7 @@ export default function LayoutModule() {
   // right under the button; cleared when selection changes so a stale message from a different element
   // doesn't linger.
   const [syncNotice, setSyncNotice] = useState("");
+  const [landed, setLanded] = useState(null); // TASKS.csv #5212: { id (the section), page (its name), closed }
   // TASKS.csv #2312 — a new paper size or orientation lays a starter template out again (its frame, title, title block and north arrow),
   // and says so; other elements stay where they were (the export's past-the-edge check names any left outside)
   const [formatNote, setFormatNote] = useState("");
@@ -476,7 +478,7 @@ export default function LayoutModule() {
       // picked (#2483 followResize)
       setElements((els) => [...next.values()].reduce((acc, upd) => followResize(acc, upd.id, upd, A4 /* #4279 */), els));
       replacing.forEach((img) => consumeLayoutImage(img.id));
-      setSyncNotice(depthNote && !again ? depthNote : again ? tr("Snapshot taken again; adjusting its text once more for the plot scale…") : tr("Snapshot taken again with its text at print size, at the same plot scale."));
+      setSyncNotice(depthNote && !again ? depthNote : again ? tr("Snapshot taken again; adjusting its text once more for the plot scale…") : tr("Redrawn at print size, same scale."));
     }
     const noRoom = new Set(); // #3608 — the ids of the pictures that found no free space on this page
     const placedSoFar = [...elements]; // #1484 — each snapshot into the page's free space, not stacked at (90, 90)
@@ -545,6 +547,7 @@ export default function LayoutModule() {
       const furniture = map0 ? [{ id: "north", type: "north", x: S.north.x, y: S.north.y }, { id: "scale", type: "scale", x: 40, y: S.scale.y, meters: 100 }] : [];
       addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: map0 ? tieStarterFurniture([...atTop, ...moved, ...furniture], map0) : [...atTop, ...moved] }], paper);
       const whereNote = frames.length && additions.some(overlapsFrame) ? tr("The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".", { name }) : tr("The picture is on a new page, \"{name}\": on this one it would cover the title block, legend, scale bar or text.", { name }); setSyncNotice(whereNote); setExportNote({ text: whereNote, error: false }); // #3608; TASKS.csv #3857 — also in the page bar: nothing is selected on the open page, and the notice in an element's panel was never seen
+      setLanded(landedSection(additions, name)); // #5212
       additions.forEach((img) => consumeLayoutImage(img.id));
       return;
     }
@@ -554,6 +557,7 @@ export default function LayoutModule() {
       if (idle.dropped.length) setExportNote({ text: tr("No map here: the starter scale bar and north arrow were removed (Undo restores them).") /* #4292 (9) — shorter: it ran past the window's edge */, error: false });
     }
     setSelected(additions[additions.length - 1]?.id ?? null);
+    setLanded(landedSection(additions, activePage?.name)); // #5212
     additions.forEach((img) => consumeLayoutImage(img.id));
   }, [pendingLayoutImages, consumeLayoutImage]);
 
@@ -2276,7 +2280,7 @@ export default function LayoutModule() {
           </select>
           <button data-btn-own=""
             onClick={() => setAtlasModalOpen(true)}
-            title={tr("Generate atlas — batch-create one page per drillhole/section from the current page as a template")}
+            title={tr("One page per hole or section, from this page")}
             style={{ display: "flex", alignItems: "center", gap: 4, height: 22, marginBottom: 2, marginLeft: 4, padding: "0 8px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-text)", fontSize: "var(--font-size-sm)", cursor: "pointer" }} /* TASKS.csv #1776 — drawn like the page bar's selects beside it: grey on the dark bar read as disabled */
           >
             <LayoutGrid size={12} />{" "}{tr("Atlas…")}</button>
@@ -2287,6 +2291,14 @@ export default function LayoutModule() {
             </span>
           )}
         </div>
+        {landed && ( /* TASKS.csv #5212 */
+            <span data-section-landed="" role="status" style={{ padding: "6px 30px 0", fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            {landed.closed ? tr("Closed.") : tr("On {page}", { page: landed.page })}
+              {!landed.closed && <button type="button" className="gs-btn gs-btn--sm" onClick={async () => { const r = await showSection(landed.id); if (!r?.ok) setLanded({ ...landed, closed: true }); }}>{tr("Back to section")}</button>}
+              <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" onClick={() => requestLayoutPrint()}>{tr("Export PDF")}</button>
+              <X size={12} role="button" tabIndex={0} aria-label={tr("Close")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setLanded(null)} onKeyDown={activateOnKey} />
+            </span>
+          )}
         {atlasModalOpen && (
           <GenerateAtlasModal
             onClose={() => setAtlasModalOpen(false)}
@@ -2604,7 +2616,7 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
       ]} />
       {showPt && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
         sel.sectionTabId
-          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block" title={tr("Snapshot again with the text at print size")}>{tr("Re-snapshot with the text at print size")}</button>
+          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block">{tr("Re-snapshot with the text at print size")}</button>
           : <div style={note}>{tr("Open the section again and snapshot it from there to get the text at print size.")}</div>
       )}
       {resnapNote && <div style={note}>{resnapNote}</div>}
