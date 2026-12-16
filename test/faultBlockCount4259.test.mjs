@@ -32,6 +32,6 @@ test("#4259 wiring: the short status says it; the view says Draw section is arme
   assert.ok(p.includes("const short = first + blockNote +"));
   assert.ok(src("lib/explicitTrim.js").includes("inBlock: inputsOnMesh(used, res), inputs: used.length"));
   const v = src("modules/ViewerModule.jsx");
-  assert.ok(v.includes('{sectionPreview ? tr("Start point set — click the end point") : tr("Draw section: click its two ends (Esc cancels).")}'));
+  assert.ok(v.includes('{sectionPreview ? tr("Choose the end point. Esc cancels.") : tr("Click the start, then the end of the section. Esc cancels.")}'));
   assert.match(v, /sectionTopView\(camState\.current, cameraRef\.current, setNotices\); setSectionMode\(true\);/);
 });

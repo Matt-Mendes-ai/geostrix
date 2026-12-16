@@ -249,6 +249,8 @@ import { logLodTick } from "./viewer/logLod.js"; // TASKS.csv #2802
 import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js"; // TASKS.csv #3144
 import { buildDrillholeScene, collarColorFor, voxelFitCorners, isIntervalRow } from "./viewer/drillholeScene.js"; // TASKS.csv #2176
 import { viewNdc } from "../lib/viewer/clickPoint.js"; // TASKS.csv #2803
+import { setLiveLine } from "./viewer/sectionLive.js"; // TASKS.csv #5209
+import { SECTION_HOVER_EVENT } from "./viewer/ViewerPartsBufferReadout.jsx"; // TASKS.csv #5210
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
 import { snapMeasurePoint } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643
@@ -1079,6 +1081,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [showSectionLines, setShowSectionLines] = useState(true); // TASKS.csv #1011
   const plannedMeshesRef = useRef({}); // id -> THREE.Group (line + toe marker)
   const plannedFatRef = useRef(null); const [plannedFatReady, setPlannedFatReady] = useState(false); const plannedWidth = plannedWidthOf(project); // TASKS.csv #4165 — lib/viewer/plannedLine.js, loaded when a width above 1 is chosen
+  const sectionLiveRef = useRef(null); // TASKS.csv #5209
+  const sectionStartZ = useRef(0);
   const measureGroupRef = useRef(null); // TASKS.csv #121 — line/polygon + vertex markers for the active measurement
   const [implicitSurfaces, setImplicitSurfaces] = useState([]); // [{id, name, visible, vertexCount, faceCount}]
   const surfacesNowRef = useRef([]); surfacesNowRef.current = implicitSurfaces; const surfaceGrave = useRef(new Map()); // TASKS.csv #3494 — the removed surfaces kept for Undo
@@ -2086,6 +2090,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // TASKS.csv #121 — measurement tool's own group, same reasoning as plannedGroup/voxelGroup.
     const measureGroup = new THREE.Group(); measureGroup.name = "measure"; root.add(measureGroup);
     measureGroupRef.current = measureGroup;
+    const sectionLiveGroup = new THREE.Group(); sectionLiveGroup.name = "sectionLive"; root.add(sectionLiveGroup); sectionLiveRef.current = sectionLiveGroup; // TASKS.csv #5209 — the live line of a section being drawn
 
     // See sceneReady's own comment above — lets effects declared earlier in the component (and thus
     // run before this one on initial mount) re-run now that sceneRef.current is actually populated.
@@ -5166,10 +5171,32 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const w = groundPointFromHits(raycaster, pickHits(raycaster)); // #3838 — what is under the cursor (bare ground: the surface the map is drawn on), not the reference level; #4173 — not a trace at depth
     if (!w) return;
     const world = { x: w.x, y: w.y };
-    sectionPts.current.push(world);
+    sectionPts.current.push(world); sectionStartZ.current = w.z ?? 0;
     if (sectionPts.current.length === 2) { launchSection(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
     else setSectionPreview({ a: world });
   }, [sectionMode, pickHits, groundPointFromHits]);
+  // TASKS.csv #5209 / #5210 — after the first click a line follows the pointer and the Buffer read-out counts holes along it; neither re-renders this component
+  useEffect(() => {
+    const start = sectionMode ? sectionPreview?.a : null;
+    const mount = mountRef.current;
+    const hover = (d) => { try { window.dispatchEvent(new CustomEvent(SECTION_HOVER_EVENT, { detail: d })); } catch { /* no window */ } };
+    if (!start || !mount) { setLiveLine(sectionLiveRef.current, null, null, null); hover(null); return undefined; }
+    let raf = 0, last = null;
+    const run = () => {
+      raf = 0;
+      if (!last) return;
+      const rect = mount.getBoundingClientRect();
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(new THREE.Vector2(((last.x - rect.left) / rect.width) * 2 - 1, -((last.y - rect.top) / rect.height) * 2 + 1), activeCameraRef.current);
+      const w = groundPointFromHits(raycaster, pickHits(raycaster));
+      if (!w) return;
+      hover({ x: w.x, y: w.y });
+      setLiveLine(sectionLiveRef.current, { ...start, z: sectionStartZ.current }, { x: w.x, y: w.y, z: w.z ?? sectionStartZ.current }, originRef.current);
+    };
+    const move = (e) => { last = { x: e.clientX, y: e.clientY }; if (!raf) raf = requestAnimationFrame(run); };
+    mount.addEventListener("pointermove", move);
+    return () => { mount.removeEventListener("pointermove", move); if (raf) cancelAnimationFrame(raf); setLiveLine(sectionLiveRef.current, null, null, null); hover(null); };
+  }, [sectionMode, sectionPreview, pickHits, groundPointFromHits]);
 
   // TASKS.csv #121 — measurement tool. Same self-contained per-click raycast style as onSectionClick
   // above (a fresh raycast right here rather than trusting the `cursor` store value, which is only
@@ -5736,6 +5763,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           sectionMode={sectionMode}
           onToggleSection={() => { setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); if (!sectionMode) sectionTopView(camState.current, cameraRef.current, setNotices); /* #3574 */ setSectionMode((s) => !s); sectionPts.current = []; setSectionPreview(null); }}
           sectionCorridor={sectionCorridor} setSectionCorridor={setSectionCorridor}
+          sectionStart={sectionPreview?.a || null} getTraces={() => tracesRef.current} visibleHoles={visibleHoles} collarCount={collars.length} /* TASKS.csv #5210 — the Buffer read-out */
           identifyOn={identify.on} onToggleIdentify={toggleIdentify}
           measureMode={measureMode} onToggleMeasure={toggleMeasureOnOff} onSwitchMeasureMode={switchMeasureMode} measurePts={measurePts} clearMeasure={clearMeasure}
           interpretOpen={!!interpretOpen} onInterpret={() => openInterpret(true)} /* TASKS.csv #1152 */
@@ -7020,7 +7048,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
         {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
-          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Start point set — click the end point") : tr("Draw section: click its two ends (Esc cancels).")}</div>
+          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Choose the end point. Esc cancels.") : tr("Click the start, then the end of the section. Esc cancels.")}</div>
         )}
         {/* TASKS.csv #298 — the toast is now a real ARIA live region, so setNotices() messages reach a
             screen-reader user instead of only sighted ones. Two details matter here:
