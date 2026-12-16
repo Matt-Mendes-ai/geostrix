@@ -509,6 +509,7 @@ export default function App() {
       else if (action === "set-epsg") { setActive("maps"); requestModuleAction("maps-crs"); } // #485 / #749 — the CRS lives in the Maps tab
       // TASKS.csv #565 — these used to do nothing (import-*) or only switch tab (cross-section)
       else if (action === "cross-section") { setActive("viewer"); requestModuleAction("draw-section"); }
+      else if (action === "section-guide") { setActive("viewer"); requestModuleAction("section-guide"); } // TASKS.csv #5209
       else if (action === "import-csv") {
         const target = { viewer: ["viewer", "import-collars"], modelling: ["modelling", "import-collars"], targeting: ["targeting", "import-collars"], geochem: ["geochem", "import-assays"], geophysics: ["geophysics", "import-points"], maps: ["maps", "import-raster"] }[activeRef.current] || ["viewer", "import-collars"];
         setActive(target[0]); requestModuleAction(target[1]);

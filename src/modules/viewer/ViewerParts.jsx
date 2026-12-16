@@ -219,7 +219,7 @@ export function ViewToolbar({
         {sectionMode && (
           <>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginLeft: 4 }} title={tr("Every visible layer goes into the section")}>{tr("Buffer (m)")}<NumberInput min={1} value={sectionCorridor} onChange={(v) => { bufferTyped.current = true; setSectionCorridor(v); }} style={{ width: 60, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} />
-            {spacing && !bufferTyped.current && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("Type a buffer to keep your own. Measured: {n} drill sites, median {s} m to the nearest.", { n: fmtNum(spacing.sites), s: Math.round(spacing.spacing * 10) / 10 })}>{spacing.buffer < spacing.spacing / 2 - 0.5 ? tr("the cap") /* #4191 (1) — 'half the … m pad spacing' stood beside a buffer at its cap */ : spacing.shared ? tr("half the {s} m pad spacing", { s: Math.round(spacing.spacing * 10) / 10 }) /* #3763 — holes fanned from shared pads: the median distance between PADS */ : tr("half the {s} m drill spacing", { s: Math.round(spacing.spacing * 10) / 10 })}</span>}{/* #2517 */}
+            {spacing && !bufferTyped.current && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("Type your own buffer. Measured: {n} sites, median {s} m apart.", { n: fmtNum(spacing.sites), s: Math.round(spacing.spacing * 10) / 10 })}>{spacing.buffer < spacing.spacing / 2 - 0.5 ? tr("the cap") /* #4191 (1) — 'half the … m pad spacing' stood beside a buffer at its cap */ : spacing.shared ? tr("half the {s} m pad spacing", { s: Math.round(spacing.spacing * 10) / 10 }) /* #3763 — holes fanned from shared pads: the median distance between PADS */ : tr("half the {s} m drill spacing", { s: Math.round(spacing.spacing * 10) / 10 })}</span>}{/* #2517 */}
           </label>
           <BufferReadout buffer={sectionCorridor} start={sectionStart} getTraces={getTraces} visibleHoles={visibleHoles} collarCount={collarCount} onApply={(v) => { bufferTyped.current = true; setSectionCorridor(v); }} />
           </>
@@ -236,7 +236,7 @@ export function ViewToolbar({
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">
-          <HoverToolInfo title={tr("Measure")} text={measureMode ? tr("Active: click points to measure; click again to stop. Distance chains a line; Area closes a polygon.") : tr("Click points to measure. Distance chains a line; Area closes a polygon.")}>
+          <HoverToolInfo title={tr("Measure")} text={measureMode ? tr("Click points to measure. Click again to stop.") : tr("Click points to measure. Distance chains a line; Area closes a polygon.")}>
             <button data-btn-own="" className={`ge-ribbon-btn ${measureMode ? "active" : ""}`} aria-pressed={!!(measureMode)} onClick={onToggleMeasure}><MeasureIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{tr("Measure")}</span></button>
           </HoverToolInfo>
         </div>
@@ -257,7 +257,7 @@ export function ViewToolbar({
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell ge-adv">{/* TASKS.csv #3914 — a specialist report: Advanced */}
-          <HoverToolInfo title={tr("Contact picks")} text={boundaryDisabled ? `${boundaryWhy || tr("Load some lithology/alteration interval data first.")} ` + tr("Review each unit boundary as a 3D point: exclude it or mark it soft before a surface.") : tr("Review each unit boundary as a 3D point: exclude it or mark it soft before a surface.")}>
+          <HoverToolInfo title={tr("Contact picks")} text={boundaryDisabled ? `${boundaryWhy || tr("Load some lithology/alteration interval data first.")} ` + tr("Exclude or soften unit boundary points before a surface.") : tr("Exclude or soften unit boundary points before a surface.")}>
             <button data-btn-own="" className={`ge-ribbon-btn${boundaryDisabled ? " is-disabled" : ""}`} onClick={boundaryDisabled ? undefined : onBoundaryIntercepts} aria-disabled={boundaryDisabled || undefined}><Milestone size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Contact picks")}</span></button>{/* #1702 — was "Intercepts" */}
           </HoverToolInfo>
         </div>
@@ -348,7 +348,7 @@ export function OrphanHoles({ layers, assays, collars, onOpenStripLog }) {
   if (!ids.length) return null;
   return (
     <>
-      <div className="ge-section-label" style={{ marginTop: 16 }} title={tr("Holes in the logs or assays with no collar: not drawn in 3D; their strip logs still open")}>{tr("Holes without collars ({n})", { n: ids.length })}</div>
+      <div className="ge-section-label" style={{ marginTop: 16 }} title={tr("No collar: not drawn in 3D; strip logs still open.")}>{tr("Holes without collars ({n})", { n: ids.length })}</div>
       {ids.map((id) => (
         <div key={id} role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onOpenStripLog(id)} title={tr("Strip log — {hole_id}", { hole_id: id })}
           style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 5, cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>

@@ -57,7 +57,7 @@ import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.
 import { loadHoleEdit } from "../lib/holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js (rename / delete a hole everywhere) loads when the prompt opens, not at startup
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
 import { ABOVE_TOPS } from "../lib/aboveTops.js"; // TASKS.csv #356; blockToCells and modelledIntervals load on use (#4264), from lib/modelCheck.js
-import { openSectionWindow, saveFile, copyText } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
+import { openSectionWindow, saveFile, copyText, sendSectionResnap } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
 import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
 import SampleList from "./viewer/SampleList.jsx"; // TASKS.csv #4094 — the samples as one table (replaces #3541's buttons)
 import ManualLink from "../components/ManualLink.jsx"; // TASKS.csv #4321
@@ -250,6 +250,8 @@ import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js";
 import { buildDrillholeScene, collarColorFor, voxelFitCorners, isIntervalRow } from "./viewer/drillholeScene.js"; // TASKS.csv #2176
 import { viewNdc } from "../lib/viewer/clickPoint.js"; // TASKS.csv #2803
 import { setLiveLine } from "./viewer/sectionLive.js"; // TASKS.csv #5209
+import SectionGuideCard from "./viewer/ViewerPartsSectionGuide.jsx"; // TASKS.csv #5209
+import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { SECTION_HOVER_EVENT } from "./viewer/ViewerPartsBufferReadout.jsx"; // TASKS.csv #5210
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
@@ -1433,7 +1435,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       if (document.querySelector("[role=dialog], [aria-modal=true]")) return;
       if (contextMenu || layerContextMenu || openPopover) { setContextMenu(null); setLayerContextMenu(null); setOpenPopover(null); return; }
       if (rectZoomMode) { setRectZoomMode(false); setRectVisual(null); rectDragRef.current = null; return; }
-      if (sectionMode) { setSectionMode(false); sectionPts.current = []; setSectionPreview(null); return; }
+      if (sectionMode) { setSectionMode(false); sectionPts.current = []; setSectionPreview(null); setSectionGuide((g) => (g?.phase === "drawing" ? null : g)); return; }
       if (pickHoleMode) { setPickHoleMode(false); return; }
       if (interpretRef.current.on) { stopInterpret(); return; } // #1152
       if (mcConnectFrom) { setMcConnectFrom(null); return; }
@@ -1453,6 +1455,22 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   useModuleAction(["open-geoml", "open-pane"], (a, p) => setToolPane(a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml")); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
   const [guided, setGuided] = useState(null); useModuleAction(["guided-open"], (a, p) => setGuided(p?.tool || "start")); // TASKS.csv #3908 — the Model menu
   useModuleAction(["open-data-qc"], () => setQcModalOpen(true)); // TASKS.csv #4178 — the start card's 'Check my data' line opens it (Data QC is not on the Basic ribbon)
+  // TASKS.csv #5209 (figure standard, pilot: Draw a section) — "Draw my first section": the data check, the arming, and the card (viewer/ViewerPartsSectionGuide.jsx)
+  const [sectionGuide, setSectionGuide] = useState(() => (guidePending() ? { phase: "blocked" } : null)); // { phase: "blocked" | "drawing" | "done", id, sent }
+  const armSection = () => { setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); sectionTopView(camState.current, cameraRef.current, setNotices); setSectionMode(true); sectionPts.current = []; setSectionPreview(null); };
+  const runSectionGuide = () => {
+    if (!sectionGuideCheck({ collars, traces: tracesRef.current }).ok) { setGuidePending(true); setSectionGuide({ phase: "blocked" }); return; }
+    setGuidePending(false); setSectionGuide({ phase: "drawing" }); armSection();
+  };
+  const runSectionGuideRef = useRef(null); runSectionGuideRef.current = runSectionGuide;
+  useModuleAction(["section-guide"], () => runSectionGuideRef.current());
+  const guideAct = (kind) => {
+    if (kind === "sample") window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: "sample:yk_macpass" }));
+    else if (kind === "add") requestModuleAction("open-start-dialog");
+    else if (kind === "qc") setQcModalOpen(true);
+    else if (kind === "snapshot") { if (sectionGuide?.id && sendSectionResnap({ tabId: sectionGuide.id, textFactor: 1, elementId: null, round: 0 })) setSectionGuide({ ...sectionGuide, sent: true }); }
+    else runSectionGuide(); // continue / another
+  };
   useModuleAction(["import-collars", "draw-section"], (a) => {
     if (a === "import-collars") { fileInputs.current.collar?.click(); return; }
     setRectZoomMode(false); setMeasureMode(null); setMeasurePts([]); sectionTopView(camState.current, cameraRef.current, setNotices); setSectionMode(true); sectionPts.current = []; setSectionPreview(null); // top view: #4259, as the toolbar (#3574)
@@ -5541,6 +5559,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     let name = base;
     for (let k = 2; (sections || []).some((s) => s.name === name); k++) name = `${base} (${k})`;
     upsertSection({ id, name, ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor, contacts: [] });
+    setSectionGuide((g) => (g?.phase === "drawing" ? { phase: "done", id } : g)); // TASKS.csv #5209
     // lithoUnits: the same distinct-litho-value list the Modelling tab's unit pickers use (litho_units
     // above) — passed through so the pop-out's "Draw contact" flow can offer a real unit picker instead
     // of a freeform typed name (see SectionWindow.jsx's finishContact comment for why: a contact tied
@@ -7047,6 +7066,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             the canvas at this same bottom-left corner — no DOM element needed for it anymore. */}
         <HiddenHolesNote collars={collars} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} />{/* #3555 */}
         {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
+        {sectionGuide && sectionGuide.phase !== "drawing" && !sectionMode && <SectionGuideCard phase={sectionGuide.phase} check={sectionGuideCheck({ collars, traces: tracesRef.current })} sent={!!sectionGuide.sent} onAct={guideAct} onClose={() => { setGuidePending(false); setSectionGuide(null); }} />}{/* TASKS.csv #5209 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
           <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Choose the end point. Esc cancels.") : tr("Click the start, then the end of the section. Esc cancels.")}</div>
         )}
