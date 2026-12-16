@@ -249,10 +249,9 @@ import { logLodTick } from "./viewer/logLod.js"; // TASKS.csv #2802
 import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js"; // TASKS.csv #3144
 import { buildDrillholeScene, collarColorFor, voxelFitCorners, isIntervalRow } from "./viewer/drillholeScene.js"; // TASKS.csv #2176
 import { viewNdc } from "../lib/viewer/clickPoint.js"; // TASKS.csv #2803
-import { setLiveLine } from "./viewer/sectionLive.js"; // TASKS.csv #5209
-import SectionGuideCard from "./viewer/ViewerPartsSectionGuide.jsx"; // TASKS.csv #5209
+import { setLiveLine, SECTION_HOVER_EVENT } from "./viewer/sectionLive.js"; // TASKS.csv #5209
+const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide.jsx")); // TASKS.csv #5209 — startup size: drawn only while the guide is up
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
-import { SECTION_HOVER_EVENT } from "./viewer/ViewerPartsBufferReadout.jsx"; // TASKS.csv #5210
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
 import { snapMeasurePoint } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643

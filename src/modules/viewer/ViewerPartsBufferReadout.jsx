@@ -5,9 +5,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { sectionReadout } from "../../lib/sectionReadout.js";
+import { SECTION_HOVER_EVENT } from "./sectionLive.js";
 import BufferDiagram from "./ViewerPartsBufferDiagram.jsx";
 
-export const SECTION_HOVER_EVENT = "geostrix-section-hover";
+
 
 export default function BufferReadout({ buffer, start, getTraces, visibleHoles, collarCount, onApply }) {
   const [end, setEnd] = useState(null);

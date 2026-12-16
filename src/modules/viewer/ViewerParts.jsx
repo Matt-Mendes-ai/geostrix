@@ -8,12 +8,12 @@ import { Bookmark, BookmarkPlus, ChevronDown, ChevronUp, Database, Download, Ref
 import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES } from "../../components/Ribbon.jsx";
 import { AddDataIcon, ModelIcon, GridIcon, FigureIcon, ThemesIcon, Slice3dIcon, DrawSectionIcon, FenceIcon, SectionImageIcon, LevelPlanIcon, IdentifyIcon, MeasureIcon, BestInterceptsIcon, GeologyIcon, SnapshotIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #3958
 import HoverToolInfo from "../../components/HoverToolInfo.jsx";
-import BufferReadout from "./ViewerPartsBufferReadout.jsx"; // TASKS.csv #5210
+const BufferReadout = lazyPart(() => import("./ViewerPartsBufferReadout.jsx")); // TASKS.csv #5210 — startup size: drawn only while a section is armed
 import RibbonMenu from "../../components/RibbonMenu.jsx"; // TASKS.csv #3928
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
 
 import { confirmDestructive } from "../../lib/confirmDestructive.js";
-import { lazyModal } from "../../lib/lazyModal.jsx";
+import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { orphanHoleIds } from "../../lib/noCollars.js"; // TASKS.csv #1809
 import { VE_CHOICES, veOf } from "./verticalExaggeration.js"; // TASKS.csv #2623

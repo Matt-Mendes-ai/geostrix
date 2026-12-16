@@ -2,6 +2,8 @@
 // scene (a plain line group, rebuilt on each move), so the view does not re-render per move. a, b: world { x, y, z }; origin: the scene origin.
 import * as THREE from "three";
 
+export const SECTION_HOVER_EVENT = "geostrix-section-hover"; // the pointer's end point, for the Buffer read-out (TASKS.csv #5210)
+
 export function setLiveLine(group, a, b, origin) {
   if (!group) return;
   while (group.children.length) { const o = group.children.pop(); o.geometry?.dispose(); o.material?.dispose(); }
