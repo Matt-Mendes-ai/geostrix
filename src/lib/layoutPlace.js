@@ -90,6 +90,11 @@ export function starterBand(elements, page, margin = 40) {
   return { top, bottom };
 }
 
+// TASKS.csv #5228 — a tall section arriving on a page that holds only the starter furniture turns it portrait (a new snapshot page already does, lib/pageFormats.js): on landscape its
+// labels crowded at half the scale
+export const turnsPortrait = (elements, format, images) => format?.orientation !== "portrait" && images.length > 0 && (elements || []).every((el) => STARTER_IDS.has(el?.id))
+  && images.every((i) => i.worldWidthAtCaptureM > 0 && !i.keyDrawn && !i.replaceElementId && i.naturalW < i.naturalH);
+
 // a w x h item at the top of the band, at the first x (from the margin, 20 px steps) where nothing covers it; null when no x is free (freeSpot's 20 px rows missed a band whose top is not on the grid)
 export function spotInBand(elements, w, h, page, band, { margin = 40, step = 20 } = {}) {
   const y = band.top;

@@ -7,6 +7,7 @@ import { FIT_SCALES, readableTextFactor, refitDrawnAgain, roundScaleSize, sectio
 import { refitStarter, starterLayout } from "../src/lib/layoutCredits.js";
 import { pagePx } from "../src/lib/pageFormats.js";
 import { LOOK_SHIFT } from "../src/lib/layoutLinks.js";
+import { turnsPortrait } from "../src/lib/layoutPlace.js";
 
 // a figure 243.5 m wide, taller than wide (the pilot's case): 1:2,500 is too tall for the band, the old list jumped to 1:5,000
 const fig = { worldWidthAtCaptureM: 243.5, aspect: 0.545 };
@@ -61,4 +62,17 @@ test("#5228 Layout fits with these scales, marks the fit and asks for readable t
   assert.equal((src.match(/roundScaleSize\([^\n]*?FIT_SCALES/g) || []).length, 2);
   assert.match(src, /readableTextFactor\(a\)/);
   assert.match(src, /refitDrawnAgain\(el, world, aspect\)/);
+});
+
+test("#5228 a tall section arriving on a blank landscape page turns it portrait; anything else leaves the paper alone", () => {
+  const blank = [{ id: "title" }, { id: "north" }, { id: "scale" }, { id: "credits" }], land = { size: "A4", orientation: "landscape" };
+  const tall = { worldWidthAtCaptureM: 243.5, naturalW: 545, naturalH: 1000 };
+  assert.equal(turnsPortrait(blank, land, [tall]), true);
+  assert.equal(turnsPortrait(blank, undefined, [tall]), true); // no format stored: A4 landscape
+  assert.equal(turnsPortrait(blank, { ...land, orientation: "portrait" }, [tall]), false);
+  assert.equal(turnsPortrait([...blank, { id: "mine", type: "text" }], land, [tall]), false);
+  assert.equal(turnsPortrait(blank, land, [{ ...tall, naturalW: 2000 }]), false); // wide
+  assert.equal(turnsPortrait(blank, land, [{ ...tall, keyDrawn: true }]), false); // a strip log
+  assert.equal(turnsPortrait(blank, land, [{ ...tall, replaceElementId: "a" }]), false);
+  assert.equal(turnsPortrait(blank, land, []), false);
 });

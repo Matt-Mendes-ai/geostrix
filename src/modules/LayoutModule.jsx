@@ -86,7 +86,7 @@ import { toggleColumnBreak, clearColumnBreaks, hasColumnBreaks, startsColumn, ca
 import { legendFit, legendRowH, legendLabelW, legendBoxSize, legendBoxFit, isLegendBox, rowChunks } from "../lib/legendFit.js"; // rowChunks: #4303; // TASKS.csv #2134; row rules and box: #2869; a sized box: #3395
 import { scoreRasterLegendGroups, isScoreRaster } from "../lib/viewer/scoreRasterLegend.js"; // TASKS.csv #2794
 import { holeAttitudeAssumed } from "../lib/desurvey.js"; // TASKS.csv #2134 — the notice counts the assumed-vertical holes
-import { freeSpot, spotIsFree, growInPlace /* #3865 */, starterBand, spotInBand /* #3857 */, placeCollarTable, elementBox, copyOffset, followResize /* #2483 */ } from "../lib/layoutPlace.js"; // copyOffset: #2715 // elementBox: #1870 // TASKS.csv #1484 — new items into free space; #2135 the collar table
+import { turnsPortrait /* #5228 */, freeSpot, spotIsFree, growInPlace /* #3865 */, starterBand, spotInBand /* #3857 */, placeCollarTable, elementBox, copyOffset, followResize /* #2483 */ } from "../lib/layoutPlace.js"; // copyOffset: #2715 // elementBox: #1870 // TASKS.csv #1484 — new items into free space; #2135 the collar table
 import { roundScale, roundScaleSize, FIT_SCALES, readableTextFactor, refitDrawnAgain /* #5228 */, sectionFitsPage /* #3874 */ } from "../lib/layoutGeometry.js"; // TASKS.csv #1486
 import { numericClips, numericLayerColorFn } from "../lib/numericClip.js"; // TASKS.csv #1482
 import { categoryColor, categoryLabel } from "../lib/layers.js"; // TASKS.csv #1289
@@ -451,6 +451,8 @@ export default function LayoutModule() {
   // land exactly on top of each other.
   useEffect(() => {
     if (!pendingLayoutImages.length) return;
+    // TASKS.csv #5228 — turn first, then place (this effect runs again with the new paper)
+    if (turnsPortrait(elements, activePage?.format, pendingLayoutImages)) { changePageFormat({ ...pageFormatOf(activePage), orientation: "portrait" }); return; }
     const maxW = A4.w - 160;
     // TASKS.csv #1485 — a snapshot taken again for an element already on the page replaces its picture (its place and width stay)
     const replacing = pendingLayoutImages.filter((img) => img.replaceElementId && elements.some((el) => el.id === img.replaceElementId));
@@ -572,7 +574,7 @@ export default function LayoutModule() {
     setLanded(landedSection(additions, activePage?.name)); // #5212
     additions.forEach(drawReadable);
     additions.forEach((img) => consumeLayoutImage(img.id));
-  }, [pendingLayoutImages, consumeLayoutImage]);
+  }, [pendingLayoutImages, consumeLayoutImage, activePage?.format?.orientation]);
 
   useEffect(() => { setSyncNotice(""); }, [selected]);
 
