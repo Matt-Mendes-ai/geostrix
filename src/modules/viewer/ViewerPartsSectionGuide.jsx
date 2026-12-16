@@ -20,15 +20,15 @@ export default function SectionGuideCard({ phase, check, sent, onAct, onClose })
         <div style={{ marginTop: 6, color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{tr("PDF: Layout, then File > Export PDF.")}</div>
       </>) : check.ok ? (<>
         <div style={{ paddingRight: 14 }}>{tr("Data ready.")}</div>
-        <div style={row}><button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-continue="" onClick={() => onAct("continue")}>{tr("Continue")}</button></div>
+        <div style={row}><button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-continue="" onClick={() => onAct("continue")}>{tr("Continue")}</button></div> {/* gs-primary-alt */}
       </>) : (<>
         <div style={{ paddingRight: 14 }}>{check.kind === "empty" ? tr("No data yet.") : check.kind === "coords" ? tr("{n} collars lack coordinates.", { n: check.n }) : check.kind === "hidden" ? tr("All holes are hidden.") : tr("Holes have no traces. Check depths and survey.")}</div>
         <div style={row}>
           {check.kind === "empty" ? (<>
-            <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-sample="" onClick={() => onAct("sample")}>{tr("Try the sample")}</button>
+            <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-sample="" onClick={() => onAct("sample")}>{tr("Try the sample")}</button> {/* gs-primary-alt */}
             <button type="button" className="gs-btn gs-btn--sm" data-guide-add="" onClick={() => onAct("add")}>{tr("Use my project")}</button>
-          </>) : check.kind === "hidden" ? <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-show="" onClick={() => onAct("show")}>{tr("Show all holes")}</button>
-            : <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-qc="" onClick={() => onAct("qc")}>{tr("Open Data QC")}</button>}
+          </>) : check.kind === "hidden" ? <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-show="" onClick={() => onAct("show")}>{tr("Show all holes")}</button> /* gs-primary-alt */
+            : <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-guide-qc="" onClick={() => onAct("qc")}>{tr("Open Data QC")}</button>} {/* gs-primary-alt */}
           <button type="button" className="gs-btn gs-btn--sm" data-guide-anyway="" onClick={() => onAct("anyway")}>{tr("Draw anyway")}</button>
         </div>
         {check.kind === "empty" && <div data-guide-credit="" lang="en" dir="auto" style={{ marginTop: 6, color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)" }}>{MACPASS_CREDIT}</div>}
