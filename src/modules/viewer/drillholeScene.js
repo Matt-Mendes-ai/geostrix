@@ -239,6 +239,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
   const labelAnchors = []; // #1277 — one per hole, drawn after the loop and again on a label-mode change
   if (!collars.length) {
     sceneCaches.delete(groups); // #2176 — the next build with holes is a full one
+    if (tracesRef.current.length) { tracesRef.current = []; setTracesSeq((n) => n + 1); } // #5222: no holes, no traces
     clearGroups(Object.values(groups));
     setDataLoaded(false);
     hasAutoFitRef.current = false;
@@ -494,7 +495,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
   const buildErrors = [];
   const traceHoles = []; // #2176 step 3 — { holeId, pts, dashed } for addTraceChunks
   const sleeveHoles = []; // #3761 — { holeId, spans: [trace points] }: the pale sleeve over a hole's unsurveyed stretches
-  const traceById = new Map(tracesRef.current.map((t) => [t.hole_id, t])); // #2170: was a filter per hole, O(holes²) (11.8 s at 20,544)
+  const traceById = new Map(); // #5222: this build's holes only (never another project's, or a removed hole); a map, not a filter per hole (#2170)
   const perHole = (c) => { // TASKS.csv #3648 — one hole; the loop below runs them all, in slices when ctx.slice
    try {
     // #2176 — the hole's kept desurvey, trace and lookup when its collar, survey rows, method and the origin are the same
