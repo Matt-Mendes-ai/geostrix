@@ -4733,18 +4733,13 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #5232 — the tracking of planned holes that have a target radius or a linked drilled hole: the projected trace (dashed) and the ring at the target, in 3D and on sections.
   // lib/dirTrack.js loads only when some hole asks for it; with none, nothing is imported and nothing is held.
   const [planTracks, setPlanTracks] = useState({});
-  const planTracksRef = useRef({});
+  const planTracksRef = useRef({}), trackKit = useRef(null);
   planTracksRef.current = planTracks;
   useEffect(() => {
     const want = plannedHoles.filter((h) => h.target && (h.tol > 0 || h.asDrilledHoleId));
     if (!want.length) { setPlanTracks((p) => (Object.keys(p).length ? {} : p)); return undefined; }
     let live = true;
-    import("../lib/dirTrack.js").then((m) => {
-      if (!live) return;
-      const out = {};
-      want.forEach((h) => { const t = m.trackPlannedHole(h, { collars, survey, method: desurveyMethod, plannedPts: plannedHoleTrace(h) }); if (t) out[h.id] = t; });
-      setPlanTracks(out);
-    });
+    import("../lib/dirTrack.js").then((m) => { if (live) { trackKit.current = m; setPlanTracks(m.trackAll(want, { collars, survey, method: desurveyMethod, traceOf: plannedHoleTrace })); } });
     return () => { live = false; };
   }, [plannedHoles, collars, survey, desurveyMethod]);
   useEffect(() => {
@@ -4796,19 +4791,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
       // TASKS.csv #5232 — the target ring (a circle of the target radius across the hole) and the drilled hole's projection ahead, dashed, in the status colour
       const trk = planTracks[hole.id];
-      if (trk) {
-        const tint = { ok: 0x3f8f5f, amber: 0xc08a3c, red: 0xc0392b, passed: 0xc0392b }[trk.state] ?? PLANNED_COLOR;
-        const toScene = (p) => new THREE.Vector3(p.x - ox, p.z - oz, -(p.y - oy));
-        if (trk.ring) {
-          const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(trk.ring.map(toScene)), new THREE.LineBasicMaterial({ color: tint }));
-          holeGroup.add(ring);
-        }
-        if (trk.proj?.length > 1) {
-          const projected = new THREE.Line(new THREE.BufferGeometry().setFromPoints(trk.proj.map(toScene)), new THREE.LineDashedMaterial({ color: tint, dashSize: 1.5, gapSize: 1.5 }));
-          projected.computeLineDistances();
-          holeGroup.add(projected);
-        }
-      }
+      if (trk) trackKit.current.trackObjects({ Line: THREE.Line, BufferGeometry: THREE.BufferGeometry, LineBasicMaterial: THREE.LineBasicMaterial, LineDashedMaterial: THREE.LineDashedMaterial }, trk, PLANNED_COLOR, (p) => new THREE.Vector3(p.x - ox, p.z - oz, -(p.y - oy))).forEach((o) => holeGroup.add(o));
 
       holeGroup.visible = hole.visible !== false;
       group.add(holeGroup);
@@ -5562,7 +5545,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // (on use, like sectionDigitise.js #903), not at startup; this already returned a promise
   const openSectionOrSay = async (sent) => { const payload = { ...sent, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
   // TASKS.csv #759 — the section payload and its model backdrop, in viewer/sectionPayload.js since #3996 (loaded with the first section)
-  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles: plannedHoles.map((h) => (planTracksRef.current[h.id] ? { ...h, _track: planTracksRef.current[h.id] } : h)) /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
+  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
 
   // TASKS.csv #525 — a LEVEL PLAN: what the plane z = rl cuts and the slab rl ± half holds (hole runs, logs, assays, structures, pierces,
   // block-model cells, model surfaces, planned holes), as a section draws them (layerPrimitivesFor). #3137 — built a slice at a time in

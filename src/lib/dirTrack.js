@@ -136,3 +136,24 @@ export function trackPlannedHole(hole, { collars, survey, method, plannedPts } =
   }
   return tol ? { ...res, ring: ringPoints(target, res.normal || { x: 0, y: 0, z: 1 }, tol) } : res;
 }
+
+// every planned hole in `holes` that has a track -> { [id]: track }. traceOf(hole): the planned hole's trace (the 3D view's plannedHoleTrace)
+export function trackAll(holes, { collars, survey, method, traceOf }) {
+  const out = {};
+  for (const h of holes) { const t = trackPlannedHole(h, { collars, survey, method, plannedPts: traceOf ? traceOf(h) : null }); if (t) out[h.id] = t; }
+  return out;
+}
+
+// the 3D view's two lines for one track (the THREE classes passed in, not the namespace: passing `THREE` whole made the bundler keep all of three in the startup chunk): the target ring and the projected trace, dotted, in the status colour
+// toScene({x, y, z}) -> THREE.Vector3; planned: the planned-hole colour (the ring of a hole with no drilled trace)
+const TINT = { ok: 0x3f8f5f, amber: 0xc08a3c, red: 0xc0392b, passed: 0xc0392b };
+export function trackObjects(T, trk, planned, toScene) {
+  const tint = TINT[trk.state] ?? planned, out = [];
+  if (trk.ring) out.push(new T.Line(new T.BufferGeometry().setFromPoints(trk.ring.map(toScene)), new T.LineBasicMaterial({ color: tint })));
+  if (trk.proj?.length > 1) {
+    const line = new T.Line(new T.BufferGeometry().setFromPoints(trk.proj.map(toScene)), new T.LineDashedMaterial({ color: tint, dashSize: 1.5, gapSize: 1.5 }));
+    line.computeLineDistances();
+    out.push(line);
+  }
+  return out;
+}

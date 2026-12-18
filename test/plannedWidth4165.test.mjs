@@ -45,7 +45,7 @@ test("wiring: the store keeps it with the project; the pane sets it; the 3D view
   assert.match(v, /\{plannedHoles\.length > 0 && <PlannedWidthField \/>\}/);
   assert.match(v, /holeGroup\.add\(line\);\n      if \(fat\) holeGroup\.add\(fat\.plannedBand\(pts, \{ color: PLANNED_COLOR, width \}\)\);/);
   assert.match(v, /if \(width > 1 && !plannedFatRef\.current\) import\("\.\.\/lib\/viewer\/plannedLine\.js"\)/);
-  assert.match(v, /\}, \[plannedHoles, deferRound, plannedWidth, plannedFatReady\]\);/);
+  assert.match(v, /\}, \[plannedHoles, deferRound, plannedWidth, plannedFatReady, planTracks\]\);/);
   assert.match(v, /plannedHoleTrace, plannedWidth \/\* #4165 \*\//);
   assert.match(src("modules/viewer/sectionPayload.js"), /plannedOnSection\.push\(\{ name: h\.name \|\| h\.id, width: plannedWidthOf\(project\)/);
   assert.match(src("modules/viewer/levelPlanBuild.js"), /planned\.push\(\{ name: ph\.name \|\| ph\.id, width: ctx\.plannedWidth/);
