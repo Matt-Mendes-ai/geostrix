@@ -105,12 +105,15 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   const src = new Int32Array(N); // the grid node each node takes its values from
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) src[j * nx + i] = Math.min(s.ny - 1, Math.max(0, j - 1)) * s.nx + Math.min(s.nx - 1, Math.max(0, i - 1));
   const at = (c, n, cell) => (c === 0 ? 0 : c === n - 1 ? (n - 2) * cell : (c - 0.5) * cell); // the ring at 0 and the box edge, nodes at cell centres
-  const top = new Float64Array(N), base = new Float64Array(N), thick = new Uint8Array(N);
+  // TASKS.csv #5236 — per node: Tz the top (under the box ceiling), Gz the ground (Infinity off the terrain), Lz the floor (on the box floor);
+  // the slab is there where min(Tz, Gz) - Lz >= 0. top / base / thick: as the node itself reads them (a node past the ground line: one vertex
+  // at the ground, as before), for the triangles the ground does not cross.
+  const Tz = new Float64Array(N), Gz = new Float64Array(N), Lz = new Float64Array(N), top = new Float64Array(N), base = new Float64Array(N), thick = new Uint8Array(N);
   let nodes = 0;
   for (let i = 0; i < N; i++) {
     const q = src[i];
-    let a = Math.min(T[q], zmax), b = B ? B[q] : zmin;
-    if (ground && Number.isFinite(ground[q])) a = Math.min(a, ground[q]);
+    Tz[i] = Math.min(T[q], zmax); Gz[i] = ground && Number.isFinite(ground[q]) ? ground[q] : Infinity; Lz[i] = Math.max(B ? B[q] : zmin, zmin);
+    let a = Math.min(Tz[i], Gz[i]), b = Lz[i];
     b = Math.max(Math.min(b, a), zmin);
     a = Math.max(a, b);
     top[i] = a; base[i] = b;
@@ -124,7 +127,26 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   // the grid's triangles as the surfaces split it: (a, a + nx, a + 1) and (a + 1, a + nx, a + nx + 1), wound up (counter-clockwise from above)
   const C = (nx - 1) * (ny - 1), on = new Uint8Array(2 * C);
   const corners = (t) => { const c = t >> 1, a = Math.floor(c / (nx - 1)) * nx + (c % (nx - 1)); return t & 1 ? [a + 1, a + nx, a + nx + 1] : [a, a + nx, a + 1]; };
-  for (let t = 0; t < 2 * C; t++) { const [p, q, r] = corners(t); if (thick[p] || thick[q] || thick[r]) on[t] = 1; }
+  // #5236 — a triangle the ground (or where the top meets it) crosses is cut, not drawn whole: a node past the line where the floor meets
+  // the ground was held at the ground, and the slab ran on to it as a wedge, so its edge followed the grid (a staircase of node-sized steps)
+  // per node, as bits: 1 the top above the ground, 2 under it, 4 past the floor's ground line (no slab), 8 thick, 16 off the terrain
+  const bits = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const g = Gz[i];
+    if (g === Infinity) { bits[i] = 16 | (thick[i] ? 8 : 0); continue; }
+    const sg = Tz[i] - g;
+    bits[i] = (sg > 0 ? 1 : sg < 0 ? 2 : 0) | (Math.min(Tz[i], g) - Lz[i] < 0 ? 4 : 0) | (thick[i] ? 8 : 0);
+  }
+  const cutT = new Uint8Array(2 * C);
+  for (let c = 0; c < C; c++) {
+    const a = Math.floor(c / (nx - 1)) * nx + (c % (nx - 1)), ba = bits[a], bb = bits[a + 1], bc = bits[a + nx], bd = bits[a + nx + 1];
+    for (let up = 0; up < 2; up++) {
+      const o = up ? bd : ba, m = bb | bc | o; // the lower triangle (a, a + nx, a + 1), the upper (a + 1, a + nx, a + nx + 1)
+      // cut where the top crosses the ground, or the floor's ground line runs through it; wholly past that line (no corner thick): nothing
+      if (!(m & 16) && ((m & 3) === 3 || ((m & 4) && (m & 8)))) cutT[2 * c + up] = 1;
+      else if (m & 8) on[2 * c + up] = 1;
+    }
+  }
   // the triangle across each edge: the diagonal inside the cell, the cell's sides shared with the neighbour cells
   const across = (t, e) => {
     const c = t >> 1, ci = c % (nx - 1), cj = Math.floor(c / (nx - 1)), up = t & 1;
@@ -133,6 +155,8 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
     if (!up) { if (e === 1) return t + 1; if (e === 0) return ci > 0 ? 2 * (c - 1) + 1 : -1; return cj > 0 ? 2 * (c - (nx - 1)) + 1 : -1; }
     if (e === 0) return t - 1; if (e === 1) return cj < ny - 2 ? 2 * (c + (nx - 1)) : -1; return ci < nx - 2 ? 2 * (c + 1) : -1;
   };
+  // the roof runs u -> w here; the wall runs back w -> u along the roof, and u -> w along the floor
+  const wall = (ru, rw, fu, fw) => { if (fu !== ru) idx.push(rw, ru, fu); if (fw !== rw) idx.push(rw, fu, fw); };
   for (let t = 0; t < 2 * C; t++) {
     if (!on[t]) continue;
     const v = corners(t);
@@ -140,13 +164,80 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
     idx.push(floor(v[0]), floor(v[2]), floor(v[1]));
     for (let e = 0; e < 3; e++) {
       const o = across(t, e);
-      if (o >= 0 && on[o]) continue;
-      const u = v[e], w = v[(e + 1) % 3], ru = roof(u), rw = roof(w), fu = floor(u), fw = floor(w);
-      // the roof runs u -> w here; the wall runs back w -> u along the roof, and u -> w along the floor
-      if (fu !== ru) idx.push(rw, ru, fu);
-      if (fw !== rw) idx.push(rw, fu, fw);
+      if (o >= 0 && (on[o] || cutT[o])) continue;
+      const u = v[e], w = v[(e + 1) % 3];
+      wall(roof(u), roof(w), floor(u), floor(w));
     }
   }
+  // #5236 — the cut triangles: split where the top meets the ground (s = Tz - Gz changes sign: the roof is the top on one side, the ground on
+  // the other), then each part cut where its thickness h = roof - floor is 0 (the floor meets the ground). Every attribute is linear in a
+  // part, so the cuts are exact for the model. A point on a grid edge is keyed by the edge and its place along it, computed from the edge's
+  // two nodes in one order, so the triangles either side share it (closed); a point inside a triangle lies where the slab is 0 thick.
+  const keyed = new Map(); // key -> [roof index, floor index]
+  const vert = (V) => {
+    if (V.n >= 0 && h0(V) >= 0) return [roof(V.n), floor(V.n)];
+    let r = keyed.get(V.k);
+    if (!r) {
+      const zr = Math.min(V.T, V.G), zf = Math.min(V.L, zr), ri = pos.length / 3;
+      pos.push(origin.x + V.x, origin.y + V.y, origin.z + zr);
+      let fi = ri;
+      if (zr - zf > eps) { fi = ri + 1; pos.push(origin.x + V.x, origin.y + V.y, origin.z + zf); }
+      r = [ri, fi]; keyed.set(V.k, r);
+    }
+    return r;
+  };
+  const h0 = (V) => Math.min(V.T, V.G) - V.L;
+  // a polygon vertex: a node (n), a point on the grid edge p < q at u along it, or a point inside triangle t; k its key
+  const nodeV = (i) => ({ n: i, p: -1, q: -1, u: 0, k: `n${i}`, x: s.xmin + at(i % nx, nx, cellX), y: s.ymax - at(Math.floor(i / nx), ny, cellY), T: Tz[i], G: Gz[i], L: Lz[i] });
+  const along = (V, p, q) => (V.n === p ? 0 : V.n === q ? 1 : V.n < 0 && V.p === p && V.q === q ? V.u : -1); // V's place on the grid edge p < q, or -1
+  const edgeOf = (A, B) => { // the grid edge both lie on, or null
+    if (A.n >= 0 && B.n >= 0) return [Math.min(A.n, B.n), Math.max(A.n, B.n)];
+    const E = A.n < 0 ? A : B, o = A.n < 0 ? B : A;
+    if (E.p < 0) return null;
+    return (o.n >= 0 ? o.n === E.p || o.n === E.q : o.p === E.p && o.q === E.q) ? [E.p, E.q] : null;
+  };
+  const cross = (A, B, fa, fb, t) => { // the point where f (linear; fa at A, fb at B, of opposite signs) is 0
+    const e = edgeOf(A, B);
+    if (e) { // on a grid edge: from its end nearer p, so the triangles either side get the same point
+      const [p, q] = e, ua = along(A, p, q), ub = along(B, p, q), [lo, hi, flo, fhi] = ua < ub ? [ua, ub, fa, fb] : [ub, ua, fb, fa];
+      const u = lo + ((hi - lo) * flo) / (flo - fhi), m = (a, b) => a + u * (b - a), P = nodeV(p), Q = nodeV(q);
+      return { n: -1, p, q, u, k: `${p}:${q}:${u}`, x: m(P.x, Q.x), y: m(P.y, Q.y), T: m(P.T, Q.T), G: m(P.G, Q.G), L: m(P.L, Q.L) };
+    }
+    // inside the triangle (where the two parts meet): from the end with the lower key, so both parts get the same point
+    const [S, E2, fs, fe] = A.k < B.k ? [A, B, fa, fb] : [B, A, fb, fa], r = fs / (fs - fe), m = (a, b) => a + r * (b - a);
+    return { n: -1, p: -1, q: -1, u: 0, k: `t${t}:${S.k}|${E2.k}`, x: m(S.x, E2.x), y: m(S.y, E2.y), T: m(S.T, E2.T), G: m(S.G, E2.G), L: m(S.L, E2.L) };
+  };
+  const clip = (P, f, t) => { // the part of the convex polygon P where f >= 0, in P's order
+    const out = [], fv = P.map(f);
+    for (let a = 0; a < P.length; a++) {
+      const b = (a + 1) % P.length;
+      if (fv[a] >= 0) out.push(P[a]);
+      if ((fv[a] > 0 && fv[b] < 0) || (fv[a] < 0 && fv[b] > 0)) out.push(cross(P[a], P[b], fv[a], fv[b], t));
+    }
+    return out;
+  };
+  for (let t = 0; t < 2 * C; t++) {
+    if (!cutT[t]) continue;
+    const v = corners(t), P = v.map(nodeV), sv = (V) => V.T - V.G;
+    const parts = P.some((V) => sv(V) > 0) && P.some((V) => sv(V) < 0) ? [clip(P, (V) => -sv(V), t), clip(P, sv, t)] : [P];
+    for (const part of parts) {
+      const Q = part.length >= 3 ? clip(part, h0, t) : [];
+      if (Q.length < 3 || Q.every((V) => h0(V) <= eps)) continue;
+      const I = Q.map(vert);
+      for (let a = 1; a + 1 < I.length; a++) { idx.push(I[0][0], I[a][0], I[a + 1][0]); idx.push(I[0][1], I[a + 1][1], I[a][1]); }
+      // walls where the part meets the box edge (or a triangle with no slab)
+      for (let e = 0; e < 3; e++) {
+        const o = across(t, e);
+        if (o >= 0 && (on[o] || cutT[o])) continue;
+        const p = Math.min(v[e], v[(e + 1) % 3]), q = Math.max(v[e], v[(e + 1) % 3]);
+        for (let a = 0; a < Q.length; a++) {
+          const b = (a + 1) % Q.length;
+          if (along(Q[a], p, q) >= 0 && along(Q[b], p, q) >= 0) wall(I[a][0], I[b][0], I[a][1], I[b][1]);
+        }
+      }
+    }
+  }
+  if (!idx.length) return null;
   return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), nodes };
 }
 

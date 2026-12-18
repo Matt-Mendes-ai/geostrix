@@ -149,10 +149,11 @@ test("#5231 a slab cut by the ground is sampled at the block size: within 1 % of
   const sh = slabShell(fine, 0), v = meshVolume(sh.positions, sh.indices);
   assert.equal(isMeshClosed(sh.positions, sh.indices).closed, true);
   assert.ok(Math.abs(v - ref) < 0.01 * ref, `refined slab ${Math.round(v)} m3 against ${Math.round(ref)} m3`);
-  // on the cake's own nodes the ground cut is that coarse
+  // on the cake's own nodes the ground cut was that coarse (11 % short); since #5236 each triangle is cut along the ground line, so with a
+  // plane ground the cake's own nodes are as close (the block-size nodes still follow a real terrain between them)
   const coarse = { ...r.slabs, ground: Float32Array.from({ length: r.slabs.nx * r.slabs.ny }, (_, i) => groundAt(r.slabs.xmin + ((i % r.slabs.nx) + 0.5) * r.slabs.cellX)) };
   const shC = slabShell(coarse, 0), vc = meshVolume(shC.positions, shC.indices);
-  assert.ok(Math.abs(vc - ref) > Math.abs(v - ref), `coarse ${Math.round(vc)} m3`);
+  assert.ok(Math.abs(vc - ref) < 0.001 * ref, `coarse ${Math.round(vc)} m3 against ${Math.round(ref)} m3`);
   // never past the node cap
   assert.ok(fine.nx * fine.ny <= 100_000);
   assert.equal(slabFactor({ ...r.slabs, nx: 128, ny: 128, cellX: 100, cellY: 100 }, [0, 12800, 0, 12800, 0, 10], [1280, 1280, 1]), 2);
