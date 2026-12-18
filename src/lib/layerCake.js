@@ -199,11 +199,16 @@ export function presenceOf(obs, eps = 1e-6) {
     return outside(x, y);
   };
 }
-// a unit's thickness: the exact field, times its presence eased as q (2 - q) (1 at a logged pick with a flat slope there, so nodes beside it
-// read its thickness; 0 at an absent pick)
+// a unit's thickness: the exact field, times its presence eased (1 at a logged pick with a flat slope there, so nodes beside it read its
+// thickness; 0 at an absent pick)
+// TASKS.csv #5235 — Matt's decision: a unit logged in one hole and absent in the next ends halfway between them (the half-distance
+// convention of coal modelling), not at the absent hole. q = 2 w - 1 is 0 where the presence is a half: the midpoint of each edge from a
+// logged pick to an absent one, and inside a triangle the line through those midpoints. Over half the distance #5233's ease q (2 - q) bent
+// four times as sharply at the logged pick and the grid went from 74 to 99 nodes a side on the #2905 pile; 1 - (1 - q)^3 is flat and
+// unbent there (74 again) and tapers to the midpoint as a wedge.
 function thicknessField(obs) {
   const f = fieldThrough(obs), w = presenceOf(obs);
-  return w ? (x, y) => { const q = w(x, y); return q > 0 ? Math.max(0, f(x, y)) * q * (2 - q) : 0; } : f;
+  return w ? (x, y) => { const q = 2 * w(x, y) - 1; if (q <= 0) return 0; const r = 1 - q; return Math.max(0, f(x, y)) * (1 - r * r * r); } : f;
 }
 
 // TASKS.csv #3086 — a fault of the stack as a plane: through its points' centroid, with the normal of its orientations' mean pole (a fault
