@@ -48,6 +48,8 @@ test("the field: a spline up to 600 observations, exact at each; the local field
   assert.ok(many.every((o) => g(o.x, o.y) === o.v), "a pick returns its own value");
   const mid = g(20.5, 20.5);
   assert.ok(mid > 290 && mid < 310, "between picks: a weighted mean of the nearest");
-  assert.equal(fieldThrough([{ x: 0, y: 0, v: 5 }, { x: 1, y: 1, v: 7 }])(50, 50), 6);
+  // #5234: two picks are a line: linear between them, the end pick's value beyond (it was their mean, 6, everywhere)
+  const two = fieldThrough([{ x: 0, y: 0, v: 5 }, { x: 1, y: 1, v: 7 }]);
+  assert.equal(two(0.5, 0.5), 6); assert.equal(two(50, 50), 7); assert.equal(two(-3, -3), 5);
   assert.match(readFileSync(new URL("../src/lib/layerCake.js", import.meta.url), "utf8"), / above = modelledAt\(P, k, k - 1\);/, "the thickness from the modelled top above"); // #5201 — and from the modelled top below, above the anchor
 });
