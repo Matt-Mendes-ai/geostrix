@@ -64,8 +64,8 @@ function TrackLine({ track, hold, onHold }) {
       <span style={{ flex: 1, color: TRACK_COLOUR[track.state] || TRACK_COLOR_FALLBACK, fontWeight: 600 }}>{trackText(track)}</span>
       {track.mode !== "actual" && (
         <span role="group" title={tr("Hold the last direction, or carry on its recent bend")} style={{ display: "flex", gap: 2 }}>
-          <button type="button" aria-pressed={hold} onClick={() => onHold(true)} style={seg(hold)}>{tr("Hold")}</button>
-          <button type="button" aria-pressed={!hold} onClick={() => onHold(false)} style={seg(!hold)}>{tr("Trend")}</button>
+          <button type="button" data-btn-own="" aria-pressed={hold} onClick={() => onHold(true)} style={seg(hold)}>{tr("Hold")}</button>
+          <button type="button" data-btn-own="" aria-pressed={!hold} onClick={() => onHold(false)} style={seg(!hold)}>{tr("Trend")}</button>
         </span>
       )}
     </div>
