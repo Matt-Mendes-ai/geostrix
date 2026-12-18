@@ -44,6 +44,26 @@ export function gridAt(values, g, x, y) {
   return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
 }
 
+// TASKS.csv #5231 — a unit volume's slab on finer nodes than the cake's own (half the hole spacing: 100 m on a 250 m coal pattern): the tops
+// as the model reads them (gridAt, bilinear) and the ground at each fine node. On the cake's nodes the ground cut a seam at 100 m steps and
+// its volume came out 11 % short of a cell-sum; at the block size it is within 0.2 %. f per side; groundAt(x, y) in the API frame, NaN off it.
+export function refineSlabs(sl, f, groundAt = null) {
+  const n = Math.max(1, Math.round(f)), nx = sl.nx * n, ny = sl.ny * n, cellX = sl.cellX / n, cellY = sl.cellY / n;
+  const tops = sl.tops.map(() => new Float32Array(nx * ny)), ground = groundAt ? new Float32Array(nx * ny) : null;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = sl.xmin + (i + 0.5) * cellX, y = sl.ymax - (j + 0.5) * cellY, q = j * nx + i;
+    for (let k = 0; k < tops.length; k++) tops[k][q] = n === 1 ? sl.tops[k][q] : gridAt(sl.tops[k], sl, x, y);
+    if (ground) { const v = groundAt(x, y); ground[q] = Number.isFinite(v) ? v : NaN; }
+  }
+  return { ...sl, nx, ny, cellX, cellY, tops, ...(ground ? { ground } : {}) };
+}
+// the factor that brings the slab's nodes to the block size (extent / resolution: the block's), at most maxNodes nodes in all
+export function slabFactor(sl, extent, resolution, maxNodes = 100_000) {
+  const bx = (extent[1] - extent[0]) / resolution[0], by = (extent[3] - extent[2]) / resolution[1];
+  const want = Math.ceil(Math.max(sl.cellX / bx, sl.cellY / by) - 1e-9), cap = Math.floor(Math.sqrt(maxNodes / (sl.nx * sl.ny)));
+  return Math.max(1, Math.min(want, cap));
+}
+
 // the median distance from a hole's top to the nearest other hole's (in plan), from a bucket grid; 0 with fewer than 3
 export function nearestSpacing(pts) {
   const P = [], seen = new Set();

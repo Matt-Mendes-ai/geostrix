@@ -943,12 +943,12 @@ export function createModellingRuns(ctx, mcRef) {
       }
       // TASKS.csv #5231 — a layer-cake's units are the slabs between its gridded tops: 'Add unit volumes' builds those (unitVolumes.slabShell), not
       // the block grid's cells, with the ground at each node when the run is cut at it (as the block is, #1029)
+      const { refineSlabs, slabFactor } = cakeRun && res.cake?.slabs ? await import("../../lib/layerCake.js") : {}; // on use, as the run's own
       const cakeSlabs = cakeRun && res.cake?.slabs && !anisotropy.enabled ? (() => {
         const sl = res.cake.slabs, o = originRef.current;
-        if (!clipGround) return sl;
-        const g = new Float32Array(sl.nx * sl.ny);
-        for (let j = 0; j < sl.ny; j++) for (let i = 0; i < sl.nx; i++) { const v = clipGround.at(sl.xmin + (i + 0.5) * sl.cellX + o.x, sl.ymax - (j + 0.5) * sl.cellY + o.y); g[j * sl.nx + i] = Number.isFinite(v) ? v - o.z : NaN; }
-        return { ...sl, ground: g };
+        // on nodes at the block size, not the cake's own (half the hole spacing): the ground cut a seam at those steps (#5231 follow-up)
+        const ground = clipGround ? (x, y) => { const v = clipGround.at(x + o.x, y + o.y); return Number.isFinite(v) ? v - o.z : NaN; } : null;
+        return refineSlabs(sl, slabFactor(sl, res.block.extent, res.block.resolution), ground);
       })() : null;
       setLastLithBlock({ ...(lowestOpen ? { openBelow: lowestOpen } : {}) /* #2917 — for 'Add unit volumes' */, ...(cakeSlabs ? { slabs: cakeSlabs } : {}) /* #5231 */, ...(Object.keys(secResults).length ? { sections: secResults, aboveLabel: aboveText } : {}), ...(exact ? { intervals: evalRows.filter((q) => "modelled" in q).map((q) => ({ hole_id: q.hole_id, from: q.row.from, to: q.row.to, logged: q.row.value, modelled: q.modelled })) } : {}), block: lbBlock, ...(clipTerrain ? { cutAtTerrain: clipTerrain.name || "terrain" } : {}), units: specs.map((sp) => ({ name: sp.meshName, label: sp.meshName, color: sp.color })), origin: { ...originRef.current }, when: new Date().toLocaleTimeString(), title: `${unitSpecs.length > 1 ? `stack ${unitSpecs.map((sp) => sp.meshName).join(" over ")}` : unitSpecs[0]?.label || unitSpecs[0]?.meshName || ""}${unitSpecs.length < specs.length ? `, ${specs.length - unitSpecs.length} fault(s)` : ""}`, structural: trendTool === "structural", /* #1554 — "stack" only for several units; a structure run offers no unit volumes */ matchedPct: chk.total ? Math.round((100 * chk.matched) / chk.total) : null });
       // TASKS.csv #679 — the trend's scales multiply to 1 (trendScales: iso / max * iso / int * iso / min), so a warped

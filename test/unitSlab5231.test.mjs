@@ -127,3 +127,33 @@ test("#5231 a slab's record has its volume and no block count; its export says w
   const bs = unitShell(block, "U");
   assert.deepEqual(shellRecord(bs, meshVolume(bs.positions, bs.indices)), { cells: 8, cellVolumeM3: 125, cellsVolumeM3: 1000, shellVolumeM3: 1000 });
 });
+
+test("#5231 a slab cut by the ground is sampled at the block size: within 1 % of a fine cell-sum (the cake's 100 m nodes left a seam 11 % short)", async () => {
+  const { refineSlabs, slabFactor, gridAt } = await import("../src/lib/layerCake.js");
+  // 12 holes 250 m apart; the seam S (2 m) and the unit under it dip west; the ground falls east and cuts S in the east half
+  const holes = [];
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) holes.push({ id: `DH-23-${String(holes.length + 1).padStart(3, "0")}`, x: 125 + a * 250, y: 125 + b * 250 });
+  const rl = (h) => 100 - 0.1 * (1000 - h.x);
+  const pts = (f) => holes.map((h) => ({ x: h.x, y: h.y, z: f(h), hole_id: h.id }));
+  const specs = [{ meshName: "S", points: pts(rl) }, { meshName: "B", points: pts((h) => rl(h) - 2) }];
+  const extent = [0, 1000, 0, 750, -100, 150], resolution = [60, 45, 25];
+  const r = layerCake(specs, extent, resolution);
+  const groundAt = (x) => 120 - 0.05 * x; // above S in the west, under its top in the east
+  const f = slabFactor(r.slabs, extent, resolution);
+  assert.ok(f >= 2, `refined (${f})`);
+  const fine = refineSlabs(r.slabs, f, groundAt);
+  assert.equal(fine.nx, r.slabs.nx * f);
+  // the reference: the cake's own (bilinear) tops at 2.5 m cells, cut at the ground there
+  const g = r.grid; let ref = 0;
+  for (let y = 1.25; y < 750; y += 2.5) for (let x = 1.25; x < 1000; x += 2.5) { const a = Math.min(gridAt(r.slabs.tops[0], g, x, y), groundAt(x)), b = Math.min(gridAt(r.slabs.tops[1], g, x, y), a); ref += (a - b) * 6.25; }
+  const sh = slabShell(fine, 0), v = meshVolume(sh.positions, sh.indices);
+  assert.equal(isMeshClosed(sh.positions, sh.indices).closed, true);
+  assert.ok(Math.abs(v - ref) < 0.01 * ref, `refined slab ${Math.round(v)} m3 against ${Math.round(ref)} m3`);
+  // on the cake's own nodes the ground cut is that coarse
+  const coarse = { ...r.slabs, ground: Float32Array.from({ length: r.slabs.nx * r.slabs.ny }, (_, i) => groundAt(r.slabs.xmin + ((i % r.slabs.nx) + 0.5) * r.slabs.cellX)) };
+  const shC = slabShell(coarse, 0), vc = meshVolume(shC.positions, shC.indices);
+  assert.ok(Math.abs(vc - ref) > Math.abs(v - ref), `coarse ${Math.round(vc)} m3`);
+  // never past the node cap
+  assert.ok(fine.nx * fine.ny <= 100_000);
+  assert.equal(slabFactor({ ...r.slabs, nx: 128, ny: 128, cellX: 100, cellY: 100 }, [0, 12800, 0, 12800, 0, 10], [1280, 1280, 1]), 2);
+});
