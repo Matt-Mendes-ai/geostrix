@@ -71,7 +71,7 @@ export function incropLayer(entries, { name }) {
     features.push({ geometry: line, parts: [line], attributes: { unit: e.unit, length_m: Math.round(len * 10) / 10 } });
   }
   return {
-    name, sourceName: name, geomType: "polyline", hasZ: true, features, fields: ["unit", "length_m"], styleField: "unit",
+    name, sourceName: name, geomType: "polyline", hasZ: true, features, fields: ["unit", "length_m"], styleField: "unit", lineWidth: 3, // #5230: Thick, so a first look reads
     categories: withLines.map((e) => ({ value: e.unit, label: e.unit, color: e.color, outline: null, visible: true, count: e.lines.length })),
     color: withLines[0].color, opacity: 1, visible: true, drapeMode: "terrain", elevation: 0, bbox: [x0, y0, x1, y1],
     provenance: { tool: INCROP_TOOL }, crsNote: "the project CRS (made in GeoStrix: where each modelled top meets the ground)",

@@ -59,6 +59,7 @@ import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { structureGroundCounts, surfaceFlatElevation, noTerrainGround } from "../lib/viewer/surfacePlacement.js"; import { terrainGroundAt } from "../lib/viewer/geomath.js"; import { mapLayerOnCollars } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #2485 (2); surfaceFlatElevation: #2753; noTerrainGround, mapLayerOnCollars: #3368
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import LineWidthSelect from "./LineWidthSelect.jsx"; // TASKS.csv #5230
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -805,6 +806,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
                 <button onClick={() => changeStyleField(l, l.styleField, true)} className="gs-btn gs-btn--sm">{tr("Graduated classes")}</button>
               </div>
             )}
+            {l.geomType === "polyline" && <LineWidthSelect value={l.lineWidth} onChange={(lineWidth) => updateMapLayer(l.id, { lineWidth })} />}{/* #5230 */}
             {l.geomType === "polygon" && (
               <label style={{ ...row, cursor: "pointer" }}>
                 <input type="checkbox" checked={l.showOutlines !== false} onChange={(e) => updateMapLayer(l.id, { showOutlines: e.target.checked })} />

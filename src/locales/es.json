@@ -14328,7 +14328,6 @@
   "Already connected as \"{name}\": it stays open in the Browser panel until you disconnect.": "Ya conectado como \"{name}\": queda abierto en el panel Explorador hasta que lo desconecte.",
   "Click a table to import all of it (a table over {n} rows asks first). Use the query box below for your own SQL.": "Haga clic en una tabla para importarla completa (una tabla de más de {n} filas pregunta antes). Use el cuadro de consulta de abajo para su propio SQL.",
   "Use a coordinate system in metres. In latitude and longitude ({name}), with elevations in metres, terrain draws as spikes and distances and volumes come out wrong.": "Use un sistema de coordenadas en metros. En latitud y longitud ({name}), con elevaciones en metros, el terreno se dibuja en picos y las distancias y volúmenes salen mal.",
-  "Each hole's best intercept as grade × length, by Best intercepts' rule (the cut-off, at most this internal dilution, at least this length). No cut-off typed: the element's 90th percentile. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "El mejor intercepto de cada sondaje como ley × longitud, según la regla de Mejores interceptos (la ley de corte, como máximo esta dilución interna, al menos esta longitud). Sin ley de corte escrita: el percentil 90 del elemento. Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano.",
   "Squares on the block model's plan, not a mine design. From drillholes instead: 3D Modelling › Grade estimation › Grade × thickness in plan, its Panel side.": "Cuadrados en la planta del modelo de bloques, no es un diseño de mina. Desde sondajes: Modelado 3D › Estimación de leyes › Ley × espesor en planta, su Lado del panel.",
   "One page per tool: what it does and is not, each field and how to set it, its warnings and a short walk-through. Works offline.": "Una página por herramienta: qué hace y qué no es, cada campo y cómo fijarlo, sus avisos y un recorrido breve. Funciona sin conexión.",
   "A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.": "Una tabla de códigos y descripciones (CSV: las dos primeras columnas, o columnas llamadas code y description). La etiqueta de cada código en leyendas, claves de sección y logs de sondaje pasa a ser su descripción; los colores se mantienen.",
@@ -16825,5 +16824,9 @@
   "Jarosite": "Jarosita",
   "Hematite": "Hematita",
   "Defaults: {source}.": "Valores predeterminados: {source}.",
-  "Memory: about {need} needed, {free} free.": "Memoria: se necesitan unos {need}; hay {free} libres."
+  "Memory: about {need} needed, {free} free.": "Memoria: se necesitan unos {need}; hay {free} libres.",
+  "Thin": "Fina",
+  "Thick": "Gruesa",
+  "Heavier": "Más gruesa",
+  "Each hole's best intercept as grade × length, by Best intercepts' rule. No cut-off typed: the element's 90th percentile. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "El mejor intercepto de cada sondaje como ley × longitud, según la regla de Mejores interceptos. Sin ley de corte escrita: el percentil 90 del elemento. Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano."
 }

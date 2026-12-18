@@ -17,6 +17,7 @@
 // map has, and handles holes and multipart units for free via the even-odd fill rule. The cost is a
 // finite texel size, chosen per layer below (~1 m/px, capped).
 import { graduatedClassKey } from "./mapGraduated.js"; // TASKS.csv #1600
+import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
 import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 
@@ -247,6 +248,34 @@ export function drawMapLayer(ctx, layer, bbox, width, height) {
   });
   pass("fill");
   if (layer.geomType === "polygon") pass("outline"); // outlines after ALL fills, so a neighbour's fill never covers a shared edge
+  return drawn;
+}
+
+// TASKS.csv #5230 — a line layer with a chosen width is drawn on the Maps plan as lines at that width (a texture's lines were a hairline once zoomed out): the
+// features in view only, in their category colours, hidden categories skipped. X / Y map map coordinates to plan pixels; view: [xmin, ymin, xmax, ymax].
+// -> the number of features drawn
+export function drawMapLineLayer(ctx, layer, X, Y, view, alpha = 1) {
+  const catByValue = new Map((layer.categories || []).map((c) => [c.value, c]));
+  const fallback = { color: layer.color || "#e2a63c", visible: true };
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = lineWidthPx(layer); ctx.lineJoin = "round"; ctx.lineCap = "round";
+  let drawn = 0;
+  for (const f of layer.features || []) {
+    const cat = layer.styleField ? (catByValue.get(layerCategoryValue(layer, f)) || fallback) : fallback;
+    if (cat.visible === false) continue;
+    let seen = false;
+    ctx.strokeStyle = cat.color;
+    for (const line of f.parts || []) {
+      if (line.length < 2) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of line) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+      if (x1 < view[0] || x0 > view[2] || y1 < view[1] || y0 > view[3]) continue;
+      ctx.beginPath();
+      line.forEach(([x, y], i) => (i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+      ctx.stroke(); seen = true;
+    }
+    if (seen) drawn++;
+  }
+  ctx.restore();
   return drawn;
 }
 
