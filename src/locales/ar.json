@@ -16839,5 +16839,6 @@
   "Passed the target by {miss} m": "تجاوز الهدف بمقدار {miss} م",
   "Hold": "تثبيت",
   "Hold the last direction, or carry on its recent bend": "تثبيت آخر اتجاه أو متابعة انحنائه الأخير",
-  "Not applied yet: press Build.": "لم يُطبَّق بعد: اضغط بناء."
+  "Not applied yet: press Build.": "لم يُطبَّق بعد: اضغط بناء.",
+  ", thickness within {m} m": "، السماكة بفارق لا يتجاوز {m} م"
 }

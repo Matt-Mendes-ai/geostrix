@@ -20,9 +20,10 @@
 // `evaluated` (the id at each of evalPts, exactly, from the grids). API frame: x east, y north, z up, origin-relative. Pure.
 import { thinPlate } from "./explicitSurface.js"; // the Explicit surface's spline, exact through its inputs
 import { median } from "./arrayStats.js"; // #1114 — the one median
+import { Delaunay } from "d3-delaunay";
 
 // the grid over the box's plan: at most maxNodes a side (128: 0.7 s a grid; 200: 3.3 s, on a loaded machine), square cells, and no finer
-// than `minCell` (half the hole spacing: finer nodes add time, not detail, between picks)
+// than `minCell` (half the hole spacing, finer only where the holes need it: #5233)
 // TASKS.csv #4841 — square cells sized for the longer side and at least two rows put a 1,000 x 1 m strip's two rows of nodes at y = -2.9 and
 // -10.7 m, outside it. Each axis now fits its own span: nx / ny the whole target cells in it, then cellX / cellY = span / count, so the nodes (cell
 // centres) are inside the box on both axes. cell: the target size (the larger of the two, as reported).
@@ -155,6 +156,54 @@ export function fieldThrough(obs) {
   if (obs.length > MAX_SPLINE) return nearField(obs);
   if (obs.length >= 3) { const f = thinPlate(obs.map((o) => o.x), obs.map((o) => o.y), obs.map((o) => o.v)); if (f) return f; }
   return () => mean;
+}
+
+// TASKS.csv #5233 — where a unit is, by its thickness picks: 1 at a pick where it is logged (v >= eps), 0 where it is absent (#1030's
+// pinch-out picks), linear on the picks' Delaunay triangles; beyond them, the value at the nearest point of their outline. null when the unit
+// is at every pick. A thickness spline through 1 m in two holes and 0 in ten swung 0.1-0.5 m above 0 between the ten, and the seam spread
+// over half the box; times this it is 0 from the absent holes on.
+export function presenceOf(obs, eps = 1e-6) {
+  const sites = new Map();
+  for (const o of obs) { const k = `${o.x},${o.y}`, w = o.v >= eps ? 1 : 0, e = sites.get(k); if (e) e.w = Math.max(e.w, w); else sites.set(k, { x: o.x, y: o.y, w }); }
+  const S = [...sites.values()];
+  if (S.every((s) => s.w === 1)) return null;
+  if (S.every((s) => s.w === 0)) return () => 0;
+  const d = Delaunay.from(S, (s) => s.x, (s) => s.y), T = d.triangles, H = d.halfedges, nt = T.length / 3;
+  if (!nt || d.collinear) return (x, y) => S[d.find(x, y)].w; // in a line: the nearest pick's
+  const X = Float64Array.from(S, (s) => s.x), Y = Float64Array.from(S, (s) => s.y), Wv = Float64Array.from(S, (s) => s.w), hull = d.hull;
+  const cross = (a, b, px, py) => (X[b] - X[a]) * (py - Y[a]) - (Y[b] - Y[a]) * (px - X[a]);
+  const outside = (x, y) => { // the nearest point of the outline, linear along its edges
+    let best = Infinity, val = 0;
+    for (let q = 0; q < hull.length; q++) {
+      const a = hull[q], b = hull[(q + 1) % hull.length], ex = X[b] - X[a], ey = Y[b] - Y[a], L = ex * ex + ey * ey;
+      const t = L ? Math.max(0, Math.min(1, ((x - X[a]) * ex + (y - Y[a]) * ey) / L)) : 0, dd = (x - X[a] - t * ex) ** 2 + (y - Y[a] - t * ey) ** 2;
+      if (dd < best) { best = dd; val = Wv[a] + t * (Wv[b] - Wv[a]); }
+    }
+    return val;
+  };
+  let last = 0; // a walk from the last triangle: the grid asks row by row
+  return (x, y) => {
+    let t = last;
+    for (let step = 0; step < nt + 3; step++) {
+      const i0 = T[3 * t], i1 = T[3 * t + 1], i2 = T[3 * t + 2], sg = Math.sign(cross(i0, i1, X[i2], Y[i2])) || 1;
+      let next = -1;
+      for (let e = 0; e < 3 && next < 0; e++) if (sg * cross(T[3 * t + e], T[3 * t + ((e + 1) % 3)], x, y) < -1e-9) next = H[3 * t + e] < 0 ? -2 : Math.floor(H[3 * t + e] / 3);
+      if (next === -2) { last = t; return outside(x, y); }
+      if (next < 0) {
+        last = t;
+        const A = cross(i1, i2, X[i0], Y[i0]), l0 = cross(i1, i2, x, y) / A, l1 = cross(i2, i0, x, y) / A;
+        return Math.max(0, Math.min(1, l0 * Wv[i0] + l1 * Wv[i1] + (1 - l0 - l1) * Wv[i2]));
+      }
+      t = next;
+    }
+    return outside(x, y);
+  };
+}
+// a unit's thickness: the exact field, times its presence eased as q (2 - q) (1 at a logged pick with a flat slope there, so nodes beside it
+// read its thickness; 0 at an absent pick)
+function thicknessField(obs) {
+  const f = fieldThrough(obs), w = presenceOf(obs);
+  return w ? (x, y) => { const q = w(x, y); return q > 0 ? Math.max(0, f(x, y)) * q * (2 - q) : 0; } : f;
 }
 
 // TASKS.csv #3086 — a fault of the stack as a plane: through its points' centroid, with the normal of its orientations' mean pole (a fault
@@ -303,6 +352,9 @@ function faultMesh(plane, extent, name, steps = 48) {
 // cell and an evaluated point are in the block of their own place. The faults come back
 // as their planes, cut to the box. With no fault: one block, as before.
 export const MIN_BLOCK_PICKS = 3;
+// #5233 — the grid's thickness at a pick within 5 cm of the fields', where maxNodes allows. At 2 cm the #2905 pile (a unit stepping from 0 to
+// 5 m between holes 85 m apart) took 128 nodes a side and 8x the time of its 24; at 5 cm 74 and 3.5x. The coal seam: 22 x 15, misses 1.5 cm.
+export const CAKE_MISS_M = 0.05;
 // TASKS.csv #5201 — the top a cake hangs from, among tops s .. e (pointsByTop: each top's picks): of the tops whose picks (one per hole) can carry
 // a surface (three or more, not in a line), the one with the most picks, then the widest spread (the picks' plan covariance), then the
 // youngest; none can: the youngest (s), as before. A pile whose every top has the same picks (pinch-outs included, #1030) keeps its first top.
@@ -327,7 +379,8 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const n = specs.length;
   if (!n) return { error: "no units" };
   const tops = specs.map((s) => topsByHole(s.points));
-  const g = cakeGrid(extent, maxNodes, nearestSpacing(tops.flatMap((t) => [...t.by.values()])) / 2), N = g.nx * g.ny;
+  const spacing = nearestSpacing(tops.flatMap((t) => [...t.by.values()]));
+  let g = cakeGrid(extent, maxNodes, spacing / 2); // #5233: finer below, where the holes need it
   for (let k = 0; k < n; k++) if (!tops[k].all.length) return { error: `${specs[k].meshName}: no top picks` };
   const report = { units: [], clamped: [] };
   const pkgOf = specs.map((s) => s.package ?? 0);
@@ -429,6 +482,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     return v;
   };
   const rows = []; // [sort key, report row]: report.units in stack order
+  const thickAt = []; // #5233 — each unit's thickness picks: { k: the top they are picks of, hi / lo: the unit's top and the next, obs }
   let built = 0;
   const thicknessRow = (obs) => ({ holes: obs.length, median: median(obs.filter((o) => o.v >= 1e-6).map((o) => o.v)) || 0, zeroHoles: obs.filter((o) => o.v < 1e-6).length }); // the median where present
   for (const c of cakes) {
@@ -441,7 +495,8 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     for (let k = a - 1; k >= c.s; k--) {
       const P = tops[k].all, below = modelledAt(P, k, k + 1, true);
       const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, p.z - below[i]) }));
-      for (const b of blockKeys) fields.get(b)[k] = { up: fieldThrough(inBlock(k, b, obs)) };
+      for (const b of blockKeys) fields.get(b)[k] = { up: thicknessField(inBlock(k, b, obs)) };
+      thickAt.push({ k, hi: k, lo: k + 1, obs });
       rows.push([k, { unit: specs[k].meshName, below: specs[k + 1].meshName, thickness: thicknessRow(obs) }]);
       onProgress?.(++built, n + 1);
     }
@@ -451,12 +506,53 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     for (let k = a + 1; k <= c.e; k++) {
       const P = tops[k].all, above = modelledAt(P, k, k - 1);
       const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, above[i] - p.z) }));
-      for (const b of blockKeys) fields.get(b)[k] = { thick: fieldThrough(inBlock(k, b, obs)) };
+      for (const b of blockKeys) fields.get(b)[k] = { thick: thicknessField(inBlock(k, b, obs)) };
+      thickAt.push({ k, hi: k - 1, lo: k, obs });
       rows.push([k - 1, { unit: specs[k - 1].meshName, below: specs[k].meshName, thickness: thicknessRow(obs) }]);
       onProgress?.(++built, n + 1); // #3085
     }
   }
   report.units = rows.sort((p, q) => p[0] - q[0]).map((r) => r[1]);
+  // TASKS.csv #5233 — the grid: the meshes, slabs and block read the tops bilinearly between its nodes, at half the hole spacing a seam's
+  // logged 1 m read 0.95 m and its 0 in an absent hole 0.1 m (nodes 100 m apart on a 250 m pattern). The thickness the nodes around each pick
+  // give there, against the fields' own at the pick: while it misses by more than CAKE_MISS_M, a finer grid (a quarter, a sixth ... a sixteenth
+  // of the spacing, up to maxNodes a side). Against the fields, not the picks: a miss of the fields themselves (three picks on a line give a
+  // unit its mean thickness) is the model check's to report, and no grid mends it. Only the picks and the nodes around them are evaluated.
+  const corner = (gd, x, y) => {
+    const fx = (x - gd.xmin) / gd.cellX - 0.5, fy = (gd.ymax - y) / gd.cellY - 0.5, i0 = Math.max(0, Math.min(gd.nx - 2, Math.floor(fx))), j0 = Math.max(0, Math.min(gd.ny - 2, Math.floor(fy)));
+    return { q: j0 * gd.nx + i0, tx: Math.max(0, Math.min(1, fx - i0)), ty: Math.max(0, Math.min(1, fy - j0)) };
+  };
+  const pickBlock = (t, i) => (multi ? blockOr0(pickKey[t.k][i]) : blockKeys[0]);
+  const worstMiss = (gd) => {
+    const per = new Map();
+    const slot = (b, key, x, y) => {
+      let e = per.get(b);
+      if (!e) per.set(b, (e = { at: new Map(), xs: [], ys: [] }));
+      let s = e.at.get(key);
+      if (s === undefined) { s = e.xs.length; e.at.set(key, s); e.xs.push(x); e.ys.push(y); }
+      return s;
+    };
+    const node = (b, q) => { const i = q % gd.nx; return slot(b, q, gd.xmin + (i + 0.5) * gd.cellX, gd.ymax - ((q - i) / gd.nx + 0.5) * gd.cellY); };
+    const plan = thickAt.map((t) => t.obs.map((o, i) => {
+      const b = pickBlock(t, i), c = corner(gd, o.x, o.y);
+      return { b, c, s: [c.q, c.q + 1, c.q + gd.nx, c.q + gd.nx + 1].map((q) => node(b, q)), p: slot(b, `${o.x},${o.y}`, o.x, o.y) };
+    }));
+    const Z = new Map([...per].map(([b, e]) => [b, topsAt(e.xs, e.ys, n - 1, null, b)]));
+    let worst = 0;
+    thickAt.forEach((t, u) => t.obs.forEach((_, i) => {
+      const { b, c, s, p } = plan[u][i], z = Z.get(b), th = (m) => z[t.hi][m] - z[t.lo][m];
+      worst = Math.max(worst, Math.abs((th(s[0]) * (1 - c.tx) + th(s[1]) * c.tx) * (1 - c.ty) + (th(s[2]) * (1 - c.tx) + th(s[3]) * c.tx) * c.ty - th(p)));
+    }));
+    return worst;
+  };
+  for (const d of [4, 6, 8, 12, 16]) {
+    if (!thickAt.length) break;
+    const gd = cakeGrid(extent, maxNodes, spacing / d);
+    if (gd.nx === g.nx && gd.ny === g.ny) break; // at maxNodes already
+    if (worstMiss(g) <= CAKE_MISS_M) break;
+    g = gd;
+  }
+  const N = g.nx * g.ny;
   // the grid: the meshes and the block (the clamp counted per top, as nodes held under the one above)
   const gx = new Float64Array(N), gy = new Float64Array(N);
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { gx[j * g.nx + i] = g.xmin + (i + 0.5) * g.cellX; gy[j * g.nx + i] = g.ymax - (j + 0.5) * g.cellY; } // #4841
@@ -518,6 +614,12 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     return { name: s.meshName, vertices, faces };
   });
   for (let k = 1; k < n; k++) if (held[k]) report.clamped.push({ unit: specs[k].meshName, nodes: held[k], of: N });
+  // #5233 — the model check: each unit's thickness at its picks as the grid gives it, against the picks' (m)
+  report.thicknessMiss = [...thickAt].sort((p, q) => p.hi - q.hi).map((t) => {
+    let worst = 0;
+    t.obs.forEach((o, i) => { const Z = ZB.get(pickBlock(t, i)); worst = Math.max(worst, Math.abs(gridAt(Z[t.hi], g, o.x, o.y) - gridAt(Z[t.lo], g, o.x, o.y) - o.v)); });
+    return { unit: specs[t.hi].meshName, holes: t.obs.length, worst };
+  });
   planes.forEach((pl, f) => surfaces.push(faultMesh(pl, extent, faultNames[f])));
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent, [bx, by, bz] = resolution;
   const ids = new Int32Array(bx * by * bz), dx = (xmax - xmin) / bx, dy = (ymax - ymin) / by, dz = (zmax - zmin) / bz, col = new Float64Array(n);

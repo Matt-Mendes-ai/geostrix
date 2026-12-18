@@ -137,7 +137,8 @@ test("speed: the grid no finer than half the hole spacing; the ground read once 
   const g = cakeGrid([0, 1060, 0, 1060], 128, 85 / 2);
   assert.ok(g.cell >= 85 / 2 - 1e-9 && g.nx === 24 && Math.abs(g.nx * g.cellX - 1060) < 1e-9, `${g.cell} m, ${g.nx} nodes`); // #4841: 24 cells of 44.2 m fill the 1,060 m (25 of 42.5 m overhung it)
   const r = layerCake(pile(), EXT, RES);
-  assert.ok(r.grid.nx <= 26, "a coarser grid on 85 m holes (was 128 a side)");
+  // #5233: finer where the holes need it (B steps from absent to 5 m between two columns: 74 a side, not 24), still not the 128 of before #2905
+  assert.ok(r.grid.nx <= 80, `a coarser grid on 85 m holes (was 128 a side): ${r.grid.nx}`);
   let calls = 0;
   const block = { extent: [0, 100, 0, 100, 0, 50], resolution: [4, 4, 10], ids: new Int32Array(160).fill(2), labels: [null, "A"] };
   const capped = capBlockAtGround(block, () => { calls++; return 25; }, (q) => q);
