@@ -16839,5 +16839,6 @@
   "Passed the target by {miss} m": "Passou do alvo por {miss} m",
   "Hold": "Manter",
   "Hold the last direction, or carry on its recent bend": "Manter a última direção ou continuar a curva recente",
-  "Not applied yet: press Build.": "Ainda não aplicado: clique em Construir."
+  "Not applied yet: press Build.": "Ainda não aplicado: clique em Construir.",
+  ", thickness within {m} m": ", espessura com erro de até {m} m"
 }

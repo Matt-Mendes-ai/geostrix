@@ -959,7 +959,8 @@ export function createModellingRuns(ctx, mcRef) {
       const vols = unitVolumes(volBlock).filter((v) => v.name && !(Math.round(loggedMetres.get(v.name) ?? 1) === 0) && !(baseRun && !clipGround)).map((v) => ({ ...v, volume: v.volume / warpDet })); // #1029 — below the ground
       const pct = (a, b) => (b > 0 ? `${Math.round((100 * a) / b)}%` : "—");
       const fmtVol = (v) => (v >= 1e9 ? `${(v / 1e9).toFixed(2)} km³` : `${(v / 1e6).toFixed(1)} Mm³`);
-      const perUnit = chk.units.map((u) => `${u.unit} ${pct(u.matched, u.logged)} of ${Math.round(u.logged)} m${u.mostOftenModelledAs !== undefined && u.matched < u.logged ? ` (otherwise mostly modelled as ${u.mostOftenModelledAs ?? (baseRun ? "below its base" : "above the modelled tops")})` : ""}`).join("; "); // baseRun: #1684
+      const thickMiss = new Map((res.cake?.report?.thicknessMiss || []).map((m) => [m.unit, m.worst])); // TASKS.csv #5233 — as the grid gives it at the picks
+      const perUnit = chk.units.map((u) => `${u.unit} ${pct(u.matched, u.logged)} of ${Math.round(u.logged)} m${thickMiss.has(u.unit) ? tr(", thickness within {m} m", { m: thickMiss.get(u.unit).toFixed(2) }) : ""}${u.mostOftenModelledAs !== undefined && u.matched < u.logged ? ` (otherwise mostly modelled as ${u.mostOftenModelledAs ?? (baseRun ? "below its base" : "above the modelled tops")})` : ""}`).join("; "); // baseRun: #1684
       const worst = chk.holes.filter((h) => h.logged >= 5).slice(0, 3).map((h) => `${h.hole_id} ${pct(h.matched, h.logged)}`).join(", ");
       // TASKS.csv #1190 — a trend tripled a "unit volume" because the padded box of the stretched points is a much bigger volume: say so, so two runs are not compared by it
       if (anisotropy.enabled) {
