@@ -17,7 +17,8 @@ const mediaOf = (samples) => { const m = new Map(); for (const s of samples || [
 import { niceScaleBar } from "../lib/surfacePlan.js";
 import { hillshadeRGBA, pixelAreaBbox } from "../lib/hillshade.js"; // TASKS.csv #2990 — the no-data cells transparent; #4739: over its pixel area
 import { decodeNoDataMask } from "../lib/demFill.js"; // TASKS.csv #2990
-import { drawMapLayer, mapStyleSignature, mapTextureSize } from "../lib/mapLayers.js";
+import { drawMapLayer, drawMapLineLayer, mapStyleSignature, mapTextureSize } from "../lib/mapLayers.js";
+import { lineWidthPx } from "../lib/lineWidth.js"; // TASKS.csv #5230
 import { keyedCanvas } from "../lib/rasterKey.js";
 import { createPlanImageCache, planRasterFrame, loadPlanImage, inView } from "../lib/planImageCache.js"; // TASKS.csv #4660
 import { planDataExtent, planFarLayers } from "../lib/mapsPlan.js"; // planFarLayers: TASKS.csv #2125
@@ -311,6 +312,8 @@ export default function MapsPlanView() {
     });
     mapLayers.forEach((l) => {
       if (l.visible === false || !l.bbox || !l.features?.length) return;
+      // #5230: a line layer with a chosen width is drawn as lines at that width (its texture drew a hairline once zoomed out); the others keep their texture
+      if (l.geomType === "polyline" && l.lineWidth != null) { drawMapLineLayer(ctx, l, X, Y, viewBoxL, l.opacity ?? 0.6); return; }
       const sig = mapStyleSignature(l), hit = layerCache.current.get(l.id);
       let c = hit && hit.sig === sig ? hit.canvas : null;
       if (!c) {
@@ -360,7 +363,7 @@ export default function MapsPlanView() {
     const viewBox = [left, top - size.h * v.mPerPx, left + size.w * v.mPerPx, top];
     boundaries.forEach((b) => {
       if (b.visible === false) return;
-      ctx.strokeStyle = b.color || "#e2a63c"; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = b.color || "#e2a63c"; ctx.lineWidth = lineWidthPx(b); // #5230: the layer's own width (1.5 before it had one)
       ctx.beginPath();
       (b.polylines || []).forEach((pl) => { if (pl.length < 2 || !polylineInView(pl, viewBox)) return; pl.forEach((p, i) => (i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y)))); });
       ctx.stroke();
