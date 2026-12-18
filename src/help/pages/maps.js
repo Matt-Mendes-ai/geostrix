@@ -146,6 +146,7 @@ export default [
       { name: "Boundary card (show / hide, parts, remove)", what: "The eye shows or hides it; the bin removes it, after asking.", more: "The count is its separate lines." },
       { name: "Elev.", what: "The elevation of an undraped boundary.", more: "Set the ground, section or bench level. It starts from the project's data (usually the collars)." },
       { name: "Colour", what: "The boundary's line colour." },
+      { name: "Width", what: "Thin, Normal, Thick or Heavier.", more: "Kept with the boundary and used on Layout. Lines in the 3D view stay one pixel wide." },
     ],
     warnings: [
       { says: "claims.shp: it states no CRS (or its .prj is not recognized): the coordinates were taken as EPSG:26909, check where it lies", do: "Check it lands around your data; if not, reproject it.", more: "The shapefile has no .prj (or the GeoPackage no CRS), or the .prj names a coordinate system GeoStrix cannot convert, so the project's was assumed and nothing was reprojected. Move it with Maps > A layer, or reproject the file in your GIS (Maps > A file)." },

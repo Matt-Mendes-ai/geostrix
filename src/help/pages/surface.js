@@ -25,6 +25,7 @@ export default [
       { name: "Opacity", what: "How see-through the layer is.", more: "A layer that covers the whole area (a property outline) starts nearly transparent with outlines on. Lower it to see holes, samples or another layer underneath." },
       { name: "Colour by / .qml", gist: "unit field, or style", what: "The attribute the colours follow; .qml applies a QGIS Categorized style.", more: "A .qml picked with the layer at import does the same. Colour by the unit code your legend uses. One colour per value." },
       { name: "Polygon outlines", what: "Draws polygon edges, so small units stay visible." },
+      { name: "Width", what: "Thin, Normal, Thick or Heavier, for a line layer such as incrop lines.", more: "Kept with the layer and used on Layout. Lines in the 3D view stay one pixel wide." },
       { name: "Legend", what: "The layer's values with their counts; tick to show, swatch to recolour." },
       { name: "Show / hide, remove", what: "The eye shows or hides the layer; the delete button removes it from the project." },
     ],
