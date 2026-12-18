@@ -33,8 +33,9 @@ test("a thin flat pile: tops in order everywhere, through the picks, and the blo
   const ms = performance.now() - t0;
   assert.ok(!r.error, r.error);
   assert.ok(ms < 3000, `${ms.toFixed(0)} ms (GemPy took 9.5 minutes on the review's block)`);
-  // never crossing: every node of every top at or under the one above
-  for (let k = 1; k < 4; k++) for (let i = 0; i < r.surfaces[k].vertices.length; i++) assert.ok(r.surfaces[k].vertices[i][2] <= r.surfaces[k - 1].vertices[i][2] + 1e-6);
+  // never crossing: every node of every top at or under the one above (the grid's nodes come first; since #5238 a top that moves with a
+  // unit's end has more vertices after them, on that line)
+  for (let k = 1; k < 4; k++) for (let i = 0; i < r.grid.nx * r.grid.ny; i++) assert.ok(r.surfaces[k].vertices[i][2] <= r.surfaces[k - 1].vertices[i][2] + 1e-6);
   // through the picks: each top within a few decimetres of its pick in every hole (a grid node per 42.5 m cell)
   const g = r.grid;
   for (const [k, s] of specs.entries()) {
