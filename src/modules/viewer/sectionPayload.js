@@ -261,7 +261,7 @@ export function makeSectionPayload(c) {
       if (!tr?.length || !corridorRuns(tr, a, b, corridor).runs.length) return; // #4726 — crossing between trace points counts
       // TASKS.csv #1010 — with the depths along the planned trace (ticks and the end depth on the section) and where it
       // crosses the visible modelled surfaces (#1009), labelled with their depths
-      plannedOnSection.push({ name: h.name || h.id, width: plannedWidthOf(project) /* #4165 */, trace: tr.map((p) => ({ x: p.x, y: p.y, z: p.z, md: p.md })), pierces: surfacePierces(tr, pierceSurfaces).map((q) => ({ x: q.x, y: q.y, z: q.z, md: q.md, name: q.surfaceName })) });
+      plannedOnSection.push({ name: h.name || h.id, width: plannedWidthOf(project) /* #4165 */, track: c.tracks?.[h.id] ? { state: c.tracks[h.id].state, tol: c.tracks[h.id].tol, target: c.tracks[h.id].target, proj: (c.tracks[h.id].proj || []).map((p) => ({ x: p.x, y: p.y, z: p.z })) } /* #5232 */ : null, trace: tr.map((p) => ({ x: p.x, y: p.y, z: p.z, md: p.md })), pierces: surfacePierces(tr, pierceSurfaces).map((q) => ({ x: q.x, y: q.y, z: q.z, md: q.md, name: q.surfaceName })) });
     });
 
     const modelBackdrop = modelBackdropFor(a, b, secId, showTerrain, corridor); // #759

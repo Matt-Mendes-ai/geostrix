@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Crosshair, GitCompareArrows } from "./icons.js";
 import { solveOrientationToTarget, missDistanceToTarget, comparePlannedToActual, solveWithDeviation, plannedTrace, hasDeviation } from "../lib/holePlanning.js";
 import { desurveyHole, holeAttitudeAssumed } from "../lib/desurvey.js";
@@ -44,9 +44,46 @@ function TargetField({ label, value, onChange }) {
   );
 }
 
+// TASKS.csv #5232 — the one status line under As-drilled: green inside the radius, amber when a bend within the max still reaches the target, red when it cannot
+const TRACK_COLOUR = { ok: "#3f8f5f", amber: "#c08a3c", red: "var(--color-danger-fg)", passed: "var(--color-danger-fg)", none: "var(--color-text-secondary)" };
+function trackText(k) {
+  const miss = k.miss.toFixed(1);
+  if (k.state === "passed") return tr("Passed the target by {miss} m", { miss });
+  const head = k.tol ? tr("Miss {miss} of {tol} m", { miss, tol: k.tol }) : tr("Miss {miss} m", { miss });
+  const n = k.now;
+  if (k.state === "ok" || !n) return head;
+  if (!n.feasible) return `${head}. ${tr("Too far off the hole's direction")}`;
+  const dls = n.dls.toFixed(1), tf = Math.round(n.toolface) % 360;
+  if (k.state === "amber" && k.correctBy != null) return `${head}. ${tr("Bend {dls}°/30 m, toolface {tf}°, start by {md} m", { dls, tf, md: Math.round(k.correctBy) })}`;
+  return `${head}. ${tr("Needs {dls}°/30 m, toolface {tf}°", { dls, tf })}`;
+}
+function TrackLine({ track, hold, onHold }) {
+  const seg = (on) => ({ ...btn, width: "auto", padding: "2px 7px", background: on ? "#e3ecf5" : "var(--color-bg-subtle)", borderColor: on ? "var(--color-selected-border)" : "var(--color-border-light)" });
+  return (
+    <div role="status" style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 6, fontSize: "var(--font-size-sm)", lineHeight: 1.4 }}>
+      <span style={{ flex: 1, color: TRACK_COLOUR[track.state] || TRACK_COLOR_FALLBACK, fontWeight: 600 }}>{trackText(track)}</span>
+      {track.mode !== "actual" && (
+        <span role="group" title={tr("Hold the last direction, or carry on its recent bend")} style={{ display: "flex", gap: 2 }}>
+          <button type="button" data-btn-own="" aria-pressed={hold} onClick={() => onHold(true)} style={seg(hold)}>{tr("Hold")}</button>
+          <button type="button" data-btn-own="" aria-pressed={!hold} onClick={() => onHold(false)} style={seg(!hold)}>{tr("Trend")}</button>
+        </span>
+      )}
+    </div>
+  );
+}
+const TRACK_COLOR_FALLBACK = "var(--color-text)";
+
 export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, collars, survey }) {
   const { desurveyMethod } = useStore(); // TASKS.csv #135 — the as-drilled trace must match the 3D view
   const [tab, setTab] = useState(null); // null | "target" | "actual"
+  // TASKS.csv #5232 — tracking the linked drilled hole against the target radius and max bend (lib/dirTrack.js, loaded on demand: nothing in the startup bundle)
+  const [track, setTrack] = useState(null);
+  useEffect(() => {
+    if (!hole.target || !(hole.tol > 0 || hole.asDrilledHoleId)) { setTrack(null); return undefined; }
+    let live = true;
+    import("../lib/dirTrack.js").then((m) => { if (live) setTrack(m.trackPlannedHole(hole, { collars, survey, method: desurveyMethod, plannedPts })); });
+    return () => { live = false; };
+  }, [hole, collars, survey, desurveyMethod, plannedPts]);
 
   const target = hole.target || null;
   const targetComplete = target && Number.isFinite(target.x) && Number.isFinite(target.y) && Number.isFinite(target.z);
@@ -151,13 +188,18 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
           </div>
           {/* TASKS.csv #1733 — the project's own lift / drift, one click */}
           {ownDev && <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.4 }}>
-            <span style={{ flex: 1 }}>{tr("This project's surveyed holes: lift {l}, drift {d} °/100 m (median of {n} inclined holes, {a} to {b} m of survey).", { l: ownDev.lift.toFixed(2), d: ownDev.drift.toFixed(2), n: ownDev.holes, a: ownDev.spanMin, b: ownDev.spanMax })}</span>
+            <span style={{ flex: 1 }}>{tr("Surveyed holes here: lift {l}, drift {d} °/100 m (median of {n} holes).", { l: ownDev.lift.toFixed(2), d: ownDev.drift.toFixed(2), n: ownDev.holes })}</span>
             <button type="button" onClick={() => onUpdate(hole.id, { lift: +ownDev.lift.toFixed(2), drift: +ownDev.drift.toFixed(2) })} className="gs-btn gs-btn--sm">{tr("Use them")}</button>
           </div>}
           <div style={rowStyle}>
             <TargetField label={tr("Target E")} value={target?.x} onChange={(v) => setTarget({ x: v })} />
             <TargetField label={tr("Target N")} value={target?.y} onChange={(v) => setTarget({ y: v })} />
             <TargetField label={tr("Target Elev")} value={target?.z} onChange={(v) => setTarget({ z: v })} />
+          </div>
+          {/* TASKS.csv #5232 — the ring drawn at the target, and the bend the run can deliver; both saved with the hole */}
+          <div style={rowStyle}>
+            <TargetField label={tr("Target radius (m)")} value={hole.tol} onChange={(v) => onUpdate(hole.id, { tol: v })} />
+            <TargetField label={tr("Max bend °/30 m")} value={hole.maxDls} onChange={(v) => onUpdate(hole.id, { maxDls: v })} />
           </div>
           {!targetComplete ? (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Fill in all three coordinates to solve.")}</div>
@@ -177,7 +219,7 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
                 </div>
               )}
               {straightWithDev && (
-                <div style={{ fontSize: "var(--font-size-sm)", color: "#c08a3c", marginBottom: 4, lineHeight: 1.5 }}>{tr("Aimed straight at it, this hole's lift / drift would pass {distance} m from the target{v}.", { distance: straightWithDev.distance.toFixed(1), v: straightWithDev.beyondToe ? tr(" (and end short of it)") : "" })}</div>
+                <div style={{ fontSize: "var(--font-size-sm)", color: "#c08a3c", marginBottom: 4, lineHeight: 1.5 }}>{tr("Aimed straight, lift / drift pass {distance} m from the target{v}.", { distance: straightWithDev.distance.toFixed(1), v: straightWithDev.beyondToe ? tr(" (and end short of it)") : "" })}</div>
               )}
               {devSolved && (
                 <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4, lineHeight: 1.5 }}>{tr("Aim-off for the deviation:")}{" "}<b>{tr("Az {azimuth}°", { azimuth: devSolved.azimuth.toFixed(1) })}</b> / <b>{tr("Dip {dip}°", { dip: devSolved.dip.toFixed(1) })}</b>{tr(", target reached at {devSolved} m{v}.", { devSolved: devSolved.length.toFixed(1), v: devSolved.miss >= 1 ? tr(" (closest {miss} m — check the lift / drift)", { miss: devSolved.miss.toFixed(1) }) : "" })}</div>
@@ -199,9 +241,10 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
           {/* TASKS.csv #2104 — sorted with a filter; only holes with a survey or their own azimuth / dip (an assumed vertical trace is not
               an as-drilled path to compare with) */}
           <CollarPicker ids={traceable.ids} value={drilledId} onChange={(id) => onUpdate(hole.id, { asDrilledHoleId: id || null })} first={tr("— not drilled yet —")} ariaLabel={tr("As-drilled hole")} style={{ ...inputStyle, marginBottom: 6, cursor: "pointer" }} />
-          {traceable.left > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("{n} collar(s) with no survey and no azimuth / dip are not listed: their path is not known.", { n: traceable.left })}</div>}
+          {traceable.left > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("{n} collar(s) with no survey or direction are not listed.", { n: traceable.left })}</div>}
+          {drilledId && track && track.state !== "plan" && <TrackLine track={track} hold={!!hole.trackHold} onHold={(v) => onUpdate(hole.id, { trackHold: v })} />}{/* TASKS.csv #5232 */}
           {drilledId && !comparison && (
-            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("Couldn't build a trace for {drilledId} — check it has a collar with a usable azimuth/dip.", { drilledId })}</div>
+            <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("No trace for {drilledId}: check its collar azimuth and dip.", { drilledId })}</div>
           )}
           {comparison && (
             <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", lineHeight: 1.6 }}>

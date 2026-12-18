@@ -1451,6 +1451,16 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
           <g key={`ph${i}`}>
             <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={colors.planned} strokeWidth={plannedStroke(1.6, ph.width)} strokeDasharray={plannedDash([6, 4], 1.6, ph.width)} /* #4165 */><title>{tr("Planned hole: {name}", { name: ph.name })}</title></polyline>
             {marks}
+            {ph.track && (() => { // TASKS.csv #5232 — the projected trace (dotted) and the target ring, in the status colour
+              const k = ph.track, tint = { ok: "#3f8f5f", amber: "#c08a3c", red: "#c0392b", passed: "#c0392b" }[k.state] || colors.planned;
+              const tgt = k.target, a0 = along(tgt.x, tgt.y), cx = sx(a0), cy = sz(tgt.z);
+              return (
+                <g>
+                  {k.proj.length > 1 && <polyline points={k.proj.map((p) => `${sx(along(p.x, p.y))},${sz(p.z)}`).join(" ")} fill="none" stroke={tint} strokeWidth="1.6" strokeDasharray="2 3" />}
+                  {k.tol > 0 && <ellipse cx={cx} cy={cy} rx={Math.abs(sx(a0 + k.tol) - cx)} ry={Math.abs(sz(tgt.z + k.tol) - cy)} fill="none" stroke={tint} strokeWidth="1.4" />}
+                </g>
+              );
+            })()}
           </g>
         );
       })}
