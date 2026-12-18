@@ -151,10 +151,37 @@ function nearField(obs) {
     return sw ? sv / sw : 0;
   };
 }
+// TASKS.csv #5234 — picks in one line (a single fence of holes; any two picks) carry no spline, and their mean missed each of them (a seam
+// logged 1.5, 1.9 and 2.6 m was 2.0 m everywhere). Along the line: linear between the picks (picks at one place: their mean), the end picks'
+// values beyond them; across it, the same. null when the picks are not in a line.
+function lineField(obs) {
+  let cx = 0, cy = 0;
+  for (const o of obs) { cx += o.x; cy += o.y; }
+  cx /= obs.length; cy /= obs.length;
+  let sxx = 0, sxy = 0, syy = 0;
+  for (const o of obs) { const dx = o.x - cx, dy = o.y - cy; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; }
+  if (sxx + syy < 1e-12) return null;
+  const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(ang), uy = Math.sin(ang);
+  let span = 0, off = 0;
+  for (const o of obs) { const dx = o.x - cx, dy = o.y - cy; span = Math.max(span, Math.abs(dx * ux + dy * uy)); off = Math.max(off, Math.abs(dy * ux - dx * uy)); }
+  if (off > 1e-6 * span) return null;
+  const at = obs.map((o) => ({ t: (o.x - cx) * ux + (o.y - cy) * uy, v: o.v })).sort((p, q) => p.t - q.t), T = [], V = [], tol = 1e-9 * span;
+  for (let i = 0; i < at.length;) { let j = i, s = 0; while (j < at.length && at[j].t - at[i].t <= tol) s += at[j++].v; T.push(at[i].t); V.push(s / (j - i)); i = j; }
+  const n = T.length;
+  return (x, y) => {
+    const t = (x - cx) * ux + (y - cy) * uy;
+    if (t <= T[0]) return V[0];
+    if (t >= T[n - 1]) return V[n - 1];
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m; else hi = m; }
+    return V[lo] + ((t - T[lo]) / (T[hi] - T[lo])) * (V[hi] - V[lo]);
+  };
+}
 export function fieldThrough(obs) {
   const mean = obs.length ? obs.reduce((t, o) => t + o.v, 0) / obs.length : 0;
   if (obs.length > MAX_SPLINE) return nearField(obs);
   if (obs.length >= 3) { const f = thinPlate(obs.map((o) => o.x), obs.map((o) => o.y), obs.map((o) => o.v)); if (f) return f; }
+  if (obs.length >= 2) { const f = lineField(obs); if (f) return f; } // #5234
   return () => mean;
 }
 

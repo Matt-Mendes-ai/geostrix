@@ -56,14 +56,15 @@ test("#5233 the model check reports each unit's thickness miss at its picks, in 
   const r = layerCake(coalSpecs(), EXT, RES), tm = r.report.thicknessMiss;
   assert.deepEqual(tm.map((m) => m.unit), ["UA", "US", "UB"]);
   for (const m of tm) { assert.equal(m.holes, 12); assert.ok(m.worst <= CAKE_MISS_M, `${m.unit}: ${m.worst}`); }
-  // a unit whose three picks lie on a line has no spline: its mean thickness, and the check says how far that misses
+  // a unit whose three picks lie on a line has no spline: since #5234 a thickness along the line, so the check reports a few cm (it was
+  // their mean, 1.5 m off)
   const line = holes.filter((h) => h.x === -375), specs = [
     { meshName: "UL", points: line.map((h, q) => ({ x: h.x, y: h.y, z: 30 + [1, 2.5, 4][q], hole_id: h.id })) },
     { meshName: "UM", points: holes.map((h) => ({ x: h.x, y: h.y, z: 30, hole_id: h.id })) },
     { meshName: "UN", points: holes.map((h) => ({ x: h.x, y: h.y, z: 10, hole_id: h.id })) },
   ];
   const miss = layerCake(specs, EXT, RES).report.thicknessMiss.find((m) => m.unit === "UL");
-  assert.ok(miss && Math.abs(miss.worst - 1.5) < 0.05, `UL misses ${miss?.worst} m (1, 2.5, 4 against their mean 2.5)`);
+  assert.ok(miss && miss.worst <= CAKE_MISS_M, `UL misses ${miss?.worst} m (1, 2.5, 4 along the line)`);
 });
 
 test("#5233 the grid is finer only where the holes need it", () => {
