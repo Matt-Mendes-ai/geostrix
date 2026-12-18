@@ -6,7 +6,7 @@ self.onmessage = ({ data: { id, specs, extent, resolution, evalPts, faults } }) 
   try {
     const r = layerCake(specs, extent, resolution, { evalPts, faults, onProgress: (done, total) => self.postMessage({ id, progress: [done, total] }) });
     if (r.error) { self.postMessage({ id, failed: r.error }); return; }
-    self.postMessage({ id, res: { surfaces: r.surfaces, block: r.block, evaluated: r.evaluated, grid: r.grid, report: r.report } }, [r.block.ids.buffer]);
+    self.postMessage({ id, res: { surfaces: r.surfaces, block: r.block, evaluated: r.evaluated, grid: r.grid, report: r.report, ...(r.slabs ? { slabs: r.slabs } : {}) /* #5231 */ } }, [r.block.ids.buffer]);
   } catch (err) {
     self.postMessage({ id, failed: String(err?.message || err) });
   }

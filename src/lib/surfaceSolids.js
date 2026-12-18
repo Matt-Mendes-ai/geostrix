@@ -262,3 +262,12 @@ export function suggestCellSize(extent, target = 250_000) {
   const p = 10 ** Math.floor(Math.log10(raw));
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((v) => v >= raw) || 10 * p;
 }
+
+// TASKS.csv #5231 — the Result panel's block settings apply when its 'Build the blocks' runs; 'Add unit volumes' and 'Add as block model' use the
+// last model as it is. A block height typed and never built looked applied (the same 64,220 blocks). Pending: something was typed and the panel
+// has not built with these settings. now / built: { cell, cellZ, base, extend, cutGround }; built null before this panel's first build.
+export function blockSettingsPending(now, built, typed) {
+  if (!typed) return false;
+  if (!built) return true;
+  return ["cell", "cellZ", "base", "extend", "cutGround"].some((k) => (now[k] ?? null) !== (built[k] ?? null));
+}

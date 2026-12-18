@@ -530,7 +530,10 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   }
   if (planes.length) report.blocks = { faults: faultNames, blocks: blockKeys.length, picks: blockKeys.map((b) => pickKey.reduce((t, ks) => t + ks.filter((v) => v === b).length, 0)), fromAll };
   onProgress?.(n + 1, n + 1); // #3085
-  return { surfaces, block, evaluated, grid: g, report };
+  // TASKS.csv #5231 — the tops on the grid, for each unit's closed volume as the slab between its top and the next (unitVolumes.slabShell): the
+  // block grid made a thin seam strips and steps. One fault block only: across faults the units keep their block shells.
+  const slabs = multi ? null : { nx: g.nx, ny: g.ny, xmin: g.xmin, ymax: g.ymax, cellX: g.cellX, cellY: g.cellY, tops: ZB.get(blockKeys[0]), zmin: extent[4], zmax: extent[5] };
+  return { surfaces, block, evaluated, grid: g, report, ...(slabs ? { slabs } : {}) };
 }
 
 // TASKS.csv #2905 — near-flat contacts: the dip of the plane through each top's picks (least squares z = a + b x + c y), the steepest of
