@@ -93,13 +93,14 @@ export function unitShell(block, unitName, origin = { x: 0, y: 0, z: 0 }) {
 // it. A node with no thickness is ONE vertex, roof and floor alike, so the slab thins to an edge where the unit pinches out (no wall there).
 // Exact for the model: the volume is the space between the two piecewise-linear surfaces. Along a line where a unit thins to nothing inside
 // it, that edge is used four times: closed (isMeshClosed, #2907).
-// s: { nx, ny, xmin, ymax, cellX, cellY, tops: [Float32Array nx * ny per top, node (i, j) at j * nx + i], ground?: Float32Array, zmin, zmax }
+// s: { nx, ny, xmin, ymax, cellX, cellY, tops: [Float32Array nx * ny per top, node (i, j) at j * nx + i], ground?: Float32Array, pinch?,
+// spline?: [per unit a Float32Array or null] (#5237), zmin, zmax }
 // in the API frame; node (i, j) at x = xmin + (i + 0.5) cellX, y = ymax - (j + 0.5) cellY (layerCake.js). The cake holds each top at its edge
 // nodes out to the box (gridAt), so the slab does too: a ring of nodes on the box edges with the edge nodes' values, and the slab fills the box
 // as the blocks did (ending at the edge nodes lost half a cell a side: 28 % of a seam on an 8 x 6 grid). -> { positions (world), indices,
 // nodes: the nodes with thickness } or null when the unit has none.
 export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
-  const { cellX, cellY, tops, ground, zmin, zmax } = s, T = tops[k], B = k + 1 < tops.length ? tops[k + 1] : null;
+  const { cellX, cellY, tops, ground, zmin, zmax } = s, T = tops[k], B = k + 1 < tops.length ? tops[k + 1] : null, S = s.pinch?.[k] || null, SP = s.spline?.[k] || null;
   if (!T) return null;
   const nx = s.nx + 2, ny = s.ny + 2, N = nx * ny; // with the ring on the box edges
   const src = new Int32Array(N); // the grid node each node takes its values from
@@ -108,11 +109,15 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   // TASKS.csv #5236 — per node: Tz the top (under the box ceiling), Gz the ground (Infinity off the terrain), Lz the floor (on the box floor);
   // the slab is there where min(Tz, Gz) - Lz >= 0. top / base / thick: as the node itself reads them (a node past the ground line: one vertex
   // at the ground, as before), for the triangles the ground does not cross.
-  const Tz = new Float64Array(N), Gz = new Float64Array(N), Lz = new Float64Array(N), top = new Float64Array(N), base = new Float64Array(N), thick = new Uint8Array(N);
+  // TASKS.csv #5237 — where the unit ends (layerCake.refineSlabs): Qz its half-distance function (s.pinch: 0 on the line, negative past it),
+  // Fz its thickness spline (s.spline); 1 without them. The tops' bilinear tails ran the slab a cake cell past either, and its edge followed
+  // the cells; the slab is now cut where each is 0.
+  const Tz = new Float64Array(N), Gz = new Float64Array(N), Lz = new Float64Array(N), Qz = new Float64Array(N), Fz = new Float64Array(N), top = new Float64Array(N), base = new Float64Array(N), thick = new Uint8Array(N);
   let nodes = 0;
   for (let i = 0; i < N; i++) {
     const q = src[i];
     Tz[i] = Math.min(T[q], zmax); Gz[i] = ground && Number.isFinite(ground[q]) ? ground[q] : Infinity; Lz[i] = Math.max(B ? B[q] : zmin, zmin);
+    Qz[i] = S ? S[q] : 1; Fz[i] = SP ? SP[q] : 1;
     let a = Math.min(Tz[i], Gz[i]), b = Lz[i];
     b = Math.max(Math.min(b, a), zmin);
     a = Math.max(a, b);
@@ -129,21 +134,24 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   const corners = (t) => { const c = t >> 1, a = Math.floor(c / (nx - 1)) * nx + (c % (nx - 1)); return t & 1 ? [a + 1, a + nx, a + nx + 1] : [a, a + nx, a + 1]; };
   // #5236 — a triangle the ground (or where the top meets it) crosses is cut, not drawn whole: a node past the line where the floor meets
   // the ground was held at the ground, and the slab ran on to it as a wedge, so its edge followed the grid (a staircase of node-sized steps)
-  // per node, as bits: 1 the top above the ground, 2 under it, 4 past the floor's ground line (no slab), 8 thick, 16 off the terrain
+  // per node, as bits: 1 the top above the ground, 2 under it, 4 past the floor's ground line (no slab), 8 thick, 16 off the terrain; 32 / 64
+  // past the unit's half-distance line / its spline's 0 (#5237)
   const bits = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     const g = Gz[i];
-    if (g === Infinity) { bits[i] = 16 | (thick[i] ? 8 : 0); continue; }
+    const past = (Math.min(Tz[i], g) - Lz[i] < 0 || Qz[i] < 0 || Fz[i] < 0 ? 4 : 0) | (Qz[i] < 0 ? 32 : 0) | (Fz[i] < 0 ? 64 : 0); // #5237 — also off the terrain
+    if (g === Infinity) { bits[i] = 16 | past | (thick[i] ? 8 : 0); continue; }
     const sg = Tz[i] - g;
-    bits[i] = (sg > 0 ? 1 : sg < 0 ? 2 : 0) | (Math.min(Tz[i], g) - Lz[i] < 0 ? 4 : 0) | (thick[i] ? 8 : 0);
+    bits[i] = (sg > 0 ? 1 : sg < 0 ? 2 : 0) | past | (thick[i] ? 8 : 0);
   }
   const cutT = new Uint8Array(2 * C);
   for (let c = 0; c < C; c++) {
     const a = Math.floor(c / (nx - 1)) * nx + (c % (nx - 1)), ba = bits[a], bb = bits[a + 1], bc = bits[a + nx], bd = bits[a + nx + 1];
     for (let up = 0; up < 2; up++) {
       const o = up ? bd : ba, m = bb | bc | o; // the lower triangle (a, a + nx, a + 1), the upper (a + 1, a + nx, a + nx + 1)
+      if (bb & bc & o & 96) continue; // #5237 — wholly past the half-distance line or the spline's 0 (each linear in it): nothing
       // cut where the top crosses the ground, or the floor's ground line runs through it; wholly past that line (no corner thick): nothing
-      if (!(m & 16) && ((m & 3) === 3 || ((m & 4) && (m & 8)))) cutT[2 * c + up] = 1;
+      if ((!(m & 16) && (m & 3) === 3) || ((m & 4) && (m & 8))) cutT[2 * c + up] = 1;
       else if (m & 8) on[2 * c + up] = 1;
     }
   }
@@ -175,10 +183,10 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   // two nodes in one order, so the triangles either side share it (closed); a point inside a triangle lies where the slab is 0 thick.
   const keyed = new Map(); // key -> [roof index, floor index]
   const vert = (V) => {
-    if (V.n >= 0 && h0(V) >= 0) return [roof(V.n), floor(V.n)];
+    if (V.n >= 0 && h0(V) >= 0 && V.Q >= 0 && V.F >= 0) return [roof(V.n), floor(V.n)];
     let r = keyed.get(V.k);
     if (!r) {
-      const zr = Math.min(V.T, V.G), zf = Math.min(V.L, zr), ri = pos.length / 3;
+      const zr = Math.min(V.T, V.G), zf = V.thin ? zr : Math.min(V.L, zr), ri = pos.length / 3; // on the pinch-out line: one vertex (#5237)
       pos.push(origin.x + V.x, origin.y + V.y, origin.z + zr);
       let fi = ri;
       if (zr - zf > eps) { fi = ri + 1; pos.push(origin.x + V.x, origin.y + V.y, origin.z + zf); }
@@ -186,9 +194,9 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
     }
     return r;
   };
-  const h0 = (V) => Math.min(V.T, V.G) - V.L;
+  const h0 = (V) => Math.min(V.T, V.G) - V.L, hq = (V) => V.Q, hf = (V) => V.F, th = (V) => (V.thin ? 0 : h0(V));
   // a polygon vertex: a node (n), a point on the grid edge p < q at u along it, or a point inside triangle t; k its key
-  const nodeV = (i) => ({ n: i, p: -1, q: -1, u: 0, k: `n${i}`, x: s.xmin + at(i % nx, nx, cellX), y: s.ymax - at(Math.floor(i / nx), ny, cellY), T: Tz[i], G: Gz[i], L: Lz[i] });
+  const nodeV = (i) => ({ n: i, p: -1, q: -1, u: 0, k: `n${i}`, x: s.xmin + at(i % nx, nx, cellX), y: s.ymax - at(Math.floor(i / nx), ny, cellY), T: Tz[i], G: Gz[i], L: Lz[i], Q: Qz[i], F: Fz[i] });
   const along = (V, p, q) => (V.n === p ? 0 : V.n === q ? 1 : V.n < 0 && V.p === p && V.q === q ? V.u : -1); // V's place on the grid edge p < q, or -1
   const edgeOf = (A, B) => { // the grid edge both lie on, or null
     if (A.n >= 0 && B.n >= 0) return [Math.min(A.n, B.n), Math.max(A.n, B.n)];
@@ -196,33 +204,36 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
     if (E.p < 0) return null;
     return (o.n >= 0 ? o.n === E.p || o.n === E.q : o.p === E.p && o.q === E.q) ? [E.p, E.q] : null;
   };
-  const cross = (A, B, fa, fb, t) => { // the point where f (linear; fa at A, fb at B, of opposite signs) is 0
+  const mg = (m, a, b) => (a === Infinity || b === Infinity ? Infinity : m(a, b)); // the ground; off the terrain at either end: none (#5237)
+  const cross = (A, B, fa, fb, t, thin) => { // the point where f (linear; fa at A, fb at B, of opposite signs) is 0; thin: on the pinch-out line
     const e = edgeOf(A, B);
     if (e) { // on a grid edge: from its end nearer p, so the triangles either side get the same point
       const [p, q] = e, ua = along(A, p, q), ub = along(B, p, q), [lo, hi, flo, fhi] = ua < ub ? [ua, ub, fa, fb] : [ub, ua, fb, fa];
       const u = lo + ((hi - lo) * flo) / (flo - fhi), m = (a, b) => a + u * (b - a), P = nodeV(p), Q = nodeV(q);
-      return { n: -1, p, q, u, k: `${p}:${q}:${u}`, x: m(P.x, Q.x), y: m(P.y, Q.y), T: m(P.T, Q.T), G: m(P.G, Q.G), L: m(P.L, Q.L) };
+      return { n: -1, p, q, u, k: `${p}:${q}:${u}`, x: m(P.x, Q.x), y: m(P.y, Q.y), T: m(P.T, Q.T), G: mg(m, P.G, Q.G), L: m(P.L, Q.L), Q: m(P.Q, Q.Q), F: m(P.F, Q.F), thin: thin || (A.thin && B.thin) };
     }
     // inside the triangle (where the two parts meet): from the end with the lower key, so both parts get the same point
     const [S, E2, fs, fe] = A.k < B.k ? [A, B, fa, fb] : [B, A, fb, fa], r = fs / (fs - fe), m = (a, b) => a + r * (b - a);
-    return { n: -1, p: -1, q: -1, u: 0, k: `t${t}:${S.k}|${E2.k}`, x: m(S.x, E2.x), y: m(S.y, E2.y), T: m(S.T, E2.T), G: m(S.G, E2.G), L: m(S.L, E2.L) };
+    return { n: -1, p: -1, q: -1, u: 0, k: `t${t}:${S.k}|${E2.k}`, x: m(S.x, E2.x), y: m(S.y, E2.y), T: m(S.T, E2.T), G: mg(m, S.G, E2.G), L: m(S.L, E2.L), Q: m(S.Q, E2.Q), F: m(S.F, E2.F), thin: thin || (A.thin && B.thin) };
   };
-  const clip = (P, f, t) => { // the part of the convex polygon P where f >= 0, in P's order
+  const clip = (P, f, t, thin = false) => { // the part of the convex polygon P where f >= 0, in P's order
     const out = [], fv = P.map(f);
     for (let a = 0; a < P.length; a++) {
       const b = (a + 1) % P.length;
       if (fv[a] >= 0) out.push(P[a]);
-      if ((fv[a] > 0 && fv[b] < 0) || (fv[a] < 0 && fv[b] > 0)) out.push(cross(P[a], P[b], fv[a], fv[b], t));
+      if ((fv[a] > 0 && fv[b] < 0) || (fv[a] < 0 && fv[b] > 0)) out.push(cross(P[a], P[b], fv[a], fv[b], t, thin));
     }
     return out;
   };
   for (let t = 0; t < 2 * C; t++) {
     if (!cutT[t]) continue;
     const v = corners(t), P = v.map(nodeV), sv = (V) => V.T - V.G;
-    const parts = P.some((V) => sv(V) > 0) && P.some((V) => sv(V) < 0) ? [clip(P, (V) => -sv(V), t), clip(P, sv, t)] : [P];
+    const parts = P.every((V) => V.G !== Infinity) && P.some((V) => sv(V) > 0) && P.some((V) => sv(V) < 0) ? [clip(P, (V) => -sv(V), t), clip(P, sv, t)] : [P];
     for (const part of parts) {
-      const Q = part.length >= 3 ? clip(part, h0, t) : [];
-      if (Q.length < 3 || Q.every((V) => h0(V) <= eps)) continue;
+      let Q = part.length >= 3 ? clip(part, h0, t) : [];
+      if (S && Q.length >= 3) Q = clip(Q, hq, t, true); // #5237 — and where the unit ends
+      if (SP && Q.length >= 3) Q = clip(Q, hf, t, true);
+      if (Q.length < 3 || Q.every((V) => th(V) <= eps)) continue;
       const I = Q.map(vert);
       for (let a = 1; a + 1 < I.length; a++) { idx.push(I[0][0], I[a][0], I[a + 1][0]); idx.push(I[0][1], I[a + 1][1], I[a][1]); }
       // walls where the part meets the box edge (or a triangle with no slab)

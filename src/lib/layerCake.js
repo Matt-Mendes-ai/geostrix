@@ -51,12 +51,18 @@ export function gridAt(values, g, x, y) {
 export function refineSlabs(sl, f, groundAt = null) {
   const n = Math.max(1, Math.round(f)), nx = sl.nx * n, ny = sl.ny * n, cellX = sl.cellX / n, cellY = sl.cellY / n;
   const tops = sl.tops.map(() => new Float32Array(nx * ny)), ground = groundAt ? new Float32Array(nx * ny) : null;
+  // #5237 — per unit absent at some picks: q = 2 w - 1 (presenceOf), 0 on its half-distance line, at each node (exact: not read between the
+  // cake's nodes, which put the line up to 7 m off where q bends between its triangles, on a 250 m coal pattern)
+  const pw = sl.presence ? sl.presence.map((o) => (o ? presenceOf(o) : null)) : null, pinch = pw ? pw.map((w) => (w ? new Float32Array(nx * ny) : null)) : null;
+  const spline = sl.spline ? sl.spline.map((a) => (a ? new Float32Array(nx * ny) : null)) : null; // and the thickness spline, as the tops
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = sl.xmin + (i + 0.5) * cellX, y = sl.ymax - (j + 0.5) * cellY, q = j * nx + i;
     for (let k = 0; k < tops.length; k++) tops[k][q] = n === 1 ? sl.tops[k][q] : gridAt(sl.tops[k], sl, x, y);
+    if (pinch) for (let k = 0; k < pinch.length; k++) if (pinch[k]) pinch[k][q] = 2 * pw[k](x, y) - 1;
+    if (spline) for (let k = 0; k < spline.length; k++) if (spline[k]) spline[k][q] = n === 1 ? sl.spline[k][q] : gridAt(sl.spline[k], sl, x, y);
     if (ground) { const v = groundAt(x, y); ground[q] = Number.isFinite(v) ? v : NaN; }
   }
-  return { ...sl, nx, ny, cellX, cellY, tops, ...(ground ? { ground } : {}) };
+  return { ...sl, nx, ny, cellX, cellY, tops, ...(pinch ? { pinch } : {}), ...(spline ? { spline } : {}), ...(ground ? { ground } : {}) };
 }
 // the factor that brings the slab's nodes to the block size (extent / resolution: the block's), at most maxNodes nodes in all
 export function slabFactor(sl, extent, resolution, maxNodes = 100_000) {
@@ -233,9 +239,13 @@ export function presenceOf(obs, eps = 1e-6) {
 // logged pick to an absent one, and inside a triangle the line through those midpoints. Over half the distance #5233's ease q (2 - q) bent
 // four times as sharply at the logged pick and the grid went from 74 to 99 nodes a side on the #2905 pile; 1 - (1 - q)^3 is flat and
 // unbent there (74 again) and tapers to the midpoint as a wedge.
+const eased = (q, fv) => { if (q <= 0) return 0; const r = 1 - q; return Math.max(0, fv) * (1 - r * r * r); };
 function thicknessField(obs) {
   const f = fieldThrough(obs), w = presenceOf(obs);
-  return w ? (x, y) => { const q = 2 * w(x, y) - 1; if (q <= 0) return 0; const r = 1 - q; return Math.max(0, f(x, y)) * (1 - r * r * r); } : f;
+  if (!w) return f;
+  const t = (x, y) => { const q = 2 * w(x, y) - 1; return q <= 0 ? 0 : eased(q, f(x, y)); };
+  t.spline = f; t.w = w; // #5237 — the slab's grid asks for the spline itself, signed, at every node (layerCake's topsAt)
+  return t;
 }
 
 // TASKS.csv #3086 — a fault of the stack as a plane: through its points' centroid, with the normal of its orientations' mean pole (a fault
@@ -455,9 +465,16 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   // every top at places (xs, ys) in block b, in order, each held at or under the one above (an unconformity truncates the cake under it;
   // nothing crosses). upTo: the tops 0 .. upTo only (with their cake's anchor and the tops above it); clamped (optional): per top, a mask of
   // the places held under the one above (#4839). Only the tops built so far. out.raw: the tops before that hold (#5201: a top above the anchor
-  // is the one under it plus its thickness).
-  const topsAt = (xs, ys, upTo = n - 1, clamped = null, b = blockKeys[0]) => {
+  // is the one under it plus its thickness). sig (optional, #5237): per unit, its thickness spline at each place, signed (null for a unit with
+  // no thickness field: a cake's last).
+  const topsAt = (xs, ys, upTo = n - 1, clamped = null, b = blockKeys[0], sig = null) => {
     const out = new Array(n), raw = new Array(n), F = fields.get(blockOr0(b)), m = xs.length;
+    const th = (f, i, sk) => { // unit thickness at place i; with sk, the spline's own value kept there
+      if (!sk) return f(xs[i], ys[i]);
+      const s = f.spline ? f.spline(xs[i], ys[i]) : f(xs[i], ys[i]);
+      sk[i] = s;
+      return f.spline ? eased(2 * f.w(xs[i], ys[i]) - 1, s) : s;
+    };
     let prev = null; // the top placed last, above
     const place = (k) => {
       const z = new Float64Array(m), r = raw[k];
@@ -474,14 +491,14 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
       for (let i = 0; i < m; i++) za[i] = fa(xs[i], ys[i]);
       raw[c.a] = za;
       for (let k = c.a - 1; k >= c.s && F[k]; k--) {
-        const f = F[k].up, z = new Float64Array(m), below = raw[k + 1];
-        for (let i = 0; i < m; i++) z[i] = below[i] + Math.max(0, f(xs[i], ys[i]));
+        const f = F[k].up, z = new Float64Array(m), below = raw[k + 1], sk = sig ? (sig[k] = new Float64Array(m)) : null;
+        for (let i = 0; i < m; i++) z[i] = below[i] + Math.max(0, th(f, i, sk));
         raw[k] = z;
       }
       for (let k = c.s; k <= c.a; k++) if (raw[k]) place(k);
       for (let k = c.a + 1; k <= c.e && k <= upTo && F[k]; k++) {
-        const f = F[k].thick, z = new Float64Array(m), above = out[k - 1];
-        for (let i = 0; i < m; i++) z[i] = above[i] - Math.max(0, f(xs[i], ys[i]));
+        const f = F[k].thick, z = new Float64Array(m), above = out[k - 1], sk = sig ? (sig[k - 1] = new Float64Array(m)) : null;
+        for (let i = 0; i < m; i++) z[i] = above[i] - Math.max(0, th(f, i, sk));
         raw[k] = z;
         place(k);
       }
@@ -515,6 +532,11 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   };
   const rows = []; // [sort key, report row]: report.units in stack order
   const thickAt = []; // #5233 — each unit's thickness picks: { k: the top they are picks of, hi / lo: the unit's top and the next, obs }
+  // TASKS.csv #5237 — a unit's slab ended where its gridded thickness reached 0, and the tops' bilinear tails ran it a cake cell past its
+  // pinch-out, so its edge followed the cells. The slab is now cut (unitVolumes.slabShell) where the unit ends: its half-distance line (q = 0;
+  // presence: the unit's thickness picks when it is absent at some, refineSlabs makes q = 2 w - 1 at each slab node) and where its thickness
+  // spline is 0 (spline: the spline at the cake's nodes, read between them). One block only (no slabs with faults).
+  const presence = new Array(n).fill(null), absentAt = (k, obs) => { if (!multi && obs.some((o) => o.v < 1e-6) && obs.some((o) => o.v >= 1e-6)) presence[k] = obs.map((o) => ({ x: o.x, y: o.y, v: o.v })); };
   let built = 0;
   const thicknessRow = (obs) => ({ holes: obs.length, median: median(obs.filter((o) => o.v >= 1e-6).map((o) => o.v)) || 0, zeroHoles: obs.filter((o) => o.v < 1e-6).length }); // the median where present
   for (const c of cakes) {
@@ -529,6 +551,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
       const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, p.z - below[i]) }));
       for (const b of blockKeys) fields.get(b)[k] = { up: thicknessField(inBlock(k, b, obs)) };
       thickAt.push({ k, hi: k, lo: k + 1, obs });
+      absentAt(k, obs);
       rows.push([k, { unit: specs[k].meshName, below: specs[k + 1].meshName, thickness: thicknessRow(obs) }]);
       onProgress?.(++built, n + 1);
     }
@@ -540,6 +563,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
       const obs = P.map((p, i) => ({ x: p.x, y: p.y, v: Math.max(0, above[i] - p.z) }));
       for (const b of blockKeys) fields.get(b)[k] = { thick: thicknessField(inBlock(k, b, obs)) };
       thickAt.push({ k, hi: k - 1, lo: k, obs });
+      absentAt(k - 1, obs);
       rows.push([k - 1, { unit: specs[k - 1].meshName, below: specs[k].meshName, thickness: thicknessRow(obs) }]);
       onProgress?.(++built, n + 1); // #3085
     }
@@ -592,7 +616,8 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   // TASKS.csv #4839 — only the first block was counted, and the count was reset when a fault split the model: a top held at every node
   // with no fault was reported as never held with one. A node now counts once per top, in the block its surface shows.
   const ZB = new Map(), heldIn = new Map();
-  for (const b of blockKeys) { const m = specs.map(() => new Uint8Array(N)); heldIn.set(b, m); ZB.set(b, topsAt(gx, gy, n - 1, m, b).map((z) => Float32Array.from(z))); }
+  const sig = multi ? null : new Array(n).fill(null); // #5237
+  for (const b of blockKeys) { const m = specs.map(() => new Uint8Array(N)); heldIn.set(b, m); ZB.set(b, topsAt(gx, gy, n - 1, m, b, b === blockKeys[0] ? sig : null).map((z) => Float32Array.from(z))); }
   const held = new Array(n).fill(0);
   if (!multi) for (let k = 1; k < n; k++) held[k] = heldIn.get(blockKeys[0])[k].reduce((s, v) => s + v, 0);
   // TASKS.csv #4833 — a node took the block of its place at the top's median elevation, while the block model and the evaluated points use
@@ -686,7 +711,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   onProgress?.(n + 1, n + 1); // #3085
   // TASKS.csv #5231 — the tops on the grid, for each unit's closed volume as the slab between its top and the next (unitVolumes.slabShell): the
   // block grid made a thin seam strips and steps. One fault block only: across faults the units keep their block shells.
-  const slabs = multi ? null : { nx: g.nx, ny: g.ny, xmin: g.xmin, ymax: g.ymax, cellX: g.cellX, cellY: g.cellY, tops: ZB.get(blockKeys[0]), zmin: extent[4], zmax: extent[5] };
+  const slabs = multi ? null : { nx: g.nx, ny: g.ny, xmin: g.xmin, ymax: g.ymax, cellX: g.cellX, cellY: g.cellY, tops: ZB.get(blockKeys[0]), presence, spline: sig.map((a) => (a && a.some((v) => v < 0) ? Float32Array.from(a) : null)) /* #5237 */, zmin: extent[4], zmax: extent[5] };
   return { surfaces, block, evaluated, grid: g, report, ...(slabs ? { slabs } : {}) };
 }
 
