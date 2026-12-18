@@ -5,7 +5,7 @@
 import React, { useMemo, useState } from "react";
 import { Box, X as XIcon } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762
+import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
 import { isMeshClosed } from "../lib/meshQuery.js";
 import { validateSolidCached } from "../lib/meshValidate.js"; // TASKS.csv #860; cached: #3791
 import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #804
@@ -112,6 +112,9 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
   const thinCell = thinnest && cell && cell > thinnest.t / 3 ? cellAcross(thinnest.t) : null;
   const thinCells = thinCell && box ? Math.round((box[1] - box[0]) / thinCell) * Math.round((box[3] - box[2]) / thinCell) * Math.round((box[5] - box[4]) / thinCell) : 0;
 
+  const settingsNow = { cell, cellZ, base, extend, cutGround: !!(cutGround && terrain) };
+  const [builtWith, setBuiltWith] = useState(null); // #5231 — the settings of this panel's last build
+  const pending = blockSettingsPending(settingsNow, builtWith, cellIn !== "" || cellZIn !== "" || baseIn !== "");
   const build = () => {
     try {
       const o = origin;
@@ -119,6 +122,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
       const extent = [box[0] - o.x, box[1] - o.x, box[2] - o.y, box[3] - o.y, box[4] - o.z, box[5] - o.z];
       const ground = worldGround ? (x, y) => { const g = worldGround(x + o.x, y + o.y); return Number.isFinite(g) ? g - o.z : NaN; } : null; // #4123: or the collars' ground
       const r = surfacesToBlock({ tops: tops.map(toApi), solids: solids.map(toApi), extent, cell, cellZ, ground, extend, topUnit }); // cellZ: #2922
+      setBuiltWith(settingsNow); // #5231
       // a surface's own colour, unless an earlier unit already has it (imported solids all share one default): then
       // null, and the pane colours the unit by its name like a logged code. #830 / #832: one entry per unit (several
       // contacts can bound one), and the layers of one unit (Basalt A, Basalt B) may share a colour
@@ -144,9 +148,11 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
 
   const row = { display: "flex", alignItems: "center", gap: 6, marginBottom: 5, fontSize: "var(--font-size-sm)" };
   // TASKS.csv #3988 — the block count and its note: one line beside the Build button when the panel sits in the Result block
-  const countText = nCells > 2_000_000 ? tr("{n} blocks: over the 2,000,000 limit — use a larger block size.", { n: nCells.toLocaleString() }) : nCells > 300_000 ? tr("{n} blocks in the box: quick to build, but slow and memory-hungry to add as a block model or unit volumes. A larger block size keeps it light.", { n: nCells.toLocaleString() }) /* #891 */ : tr("{n} blocks in the box.", { n: nCells.toLocaleString() });
-  const countLine = <div title={inline ? countText : undefined} style={{ fontSize: "var(--font-size-xs)", color: nCells > 300_000 ? "var(--color-warn-text)" : "var(--color-text-muted)", marginBottom: inline ? 0 : 6, ...(inline ? { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null) }}>{countText}</div>;
-  const buildBtn = <button onClick={build} disabled={!used.length || !cell || nCells > 2_000_000} className="gs-btn gs-btn--block" style={{ marginBottom: 0, width: inline ? "auto" : undefined, opacity: used.length && nCells <= 2_000_000 ? 1 : 0.5 }}><Box size={14} />{" "}{tr("Build the blocks")}</button>;
+  const countText = nCells > 2_000_000 ? tr("{n} blocks: over the 2,000,000 limit — use a larger block size.", { n: nCells.toLocaleString() }) : nCells > 300_000 ? tr("{n} blocks: slow and memory-hungry to add as a block model or unit volumes. A larger block size keeps it light.", { n: nCells.toLocaleString() }) /* #891 */ : tr("{n} blocks in the box.", { n: nCells.toLocaleString() });
+  // #5231 — typed settings the last model was not built with: said in the count line until Build runs
+  const lineText = pending ? tr("Not applied yet: press Build.") : countText;
+  const countLine = <div role={pending ? "status" : undefined} title={inline ? lineText : undefined} style={{ fontSize: "var(--font-size-xs)", color: nCells > 300_000 || pending ? "var(--color-warn-text)" : "var(--color-text-muted)", marginBottom: inline ? 0 : 6, ...(inline ? { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null) }}>{lineText}</div>;
+  const buildBtn = <button onClick={build} disabled={!used.length || !cell || nCells > 2_000_000} className={pending ? "gs-btn gs-btn--block gs-btn--primary" : "gs-btn gs-btn--block"} style={{ marginBottom: 0, width: inline ? "auto" : undefined, opacity: used.length && nCells <= 2_000_000 ? 1 : 0.5 }}><Box size={14} />{" "}{tr("Build the blocks")}</button>;
   return (
     <div style={inline ? null : { margin: "4px 0 10px", padding: "8px 10px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)" }}>
       {inline && <div style={{ display: "flex", alignItems: "center", gap: 8 }}>{buildBtn}{auto && countLine}</div>}
@@ -178,7 +184,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
           <span style={{ width: 90, flexShrink: 0, color: "var(--color-text-secondary)" }}>{tr("Block size (m)")}</span>
           <NumberInput min="0" allowEmpty value={cellIn === "" || cellIn == null ? null : cellIn} placeholder={String(auto.cell)} onChange={(n) => setCellIn(n == null ? "" : String(n))} style={{ ...numInput, width: 80, flex: "none" }} wrapStyle={{ flex: "none" }} aria-label={tr("Block size (m)")} />
         </div>
-        <div style={row} title={tr("Optional: a block height of its own (flat blocks for a flat, thin unit). Blank: cubes of the block size.")}>{/* #2922 */}
+        <div style={row} title={tr("Optional: flat blocks for a flat, thin unit. Blank: cubes of the block size.")}>{/* #2922 */}
           <span style={{ width: 90, flexShrink: 0, color: "var(--color-text-secondary)" }}>{tr("Block height (m)")}</span>
           <NumberInput min="0" allowEmpty value={cellZIn === "" || cellZIn == null ? null : cellZIn} placeholder={tr("= block size")} onChange={(n) => setCellZIn(n == null ? "" : String(n))} style={{ ...numInput, width: 80, flex: "none" }} wrapStyle={{ flex: "none" }} aria-label={tr("Block height (m)")} />
         </div>

@@ -53,7 +53,7 @@ test("#4264 ViewerModule loads each where it is used", () => {
   assert.match(v, /\(await import\("\.\/viewer\/drillholeExport\.js"\)\)\.exportDrillholeTablesWith\(/);
   assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.blockToCells\(lb\.block, lb\.origin\)/);
   assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.modelledIntervals\(lb\.block, samples\)/);
-  assert.match(v, /const \{ unitShell, meshVolume \} = await import\("\.\.\/lib\/unitVolumes\.js"\)/);
+  assert.match(v, /const \{ unitShell, (?:slabShell, shellRecord, )?meshVolume \} = await import\("\.\.\/lib\/unitVolumes\.js"\)/);
   assert.match(v, /const addModelledLayer = async \(\) => \{/, "awaits the model check");
   assert.ok(!/^import .*from "\.\.\/lib\/(modelCheck|unitVolumes)\.js"/m.test(v) && !/^import .*viewer\/(drillholeExport|OmfObjectRow)\.jsx?"/m.test(v));
   const h = read("../src/modules/viewer/useSurfaceChecks.js");

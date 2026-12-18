@@ -86,6 +86,77 @@ export function unitShell(block, unitName, origin = { x: 0, y: 0, z: 0 }) {
   return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), cells, cellVolume, blockVolume: cells * cellVolume };
 }
 
+// TASKS.csv #5231 — a layer-cake's unit is the slab between its gridded top and the next top down, so that is its closed volume: the block grid
+// (10 m blocks by default) made a 1-2 m coal seam a run of strike-parallel strips with gaps, a staircase at VE 5-10x, and a seam thinning to
+// nothing could not be seen. Roof on top k, floor on top k + 1 (the box floor under the last top), both cut at the ground and the model box.
+// Each grid triangle with some thickness at a corner gives a roof and a floor triangle; a wall closes every edge with no such triangle beyond
+// it. A node with no thickness is ONE vertex, roof and floor alike, so the slab thins to an edge where the unit pinches out (no wall there).
+// Exact for the model: the volume is the space between the two piecewise-linear surfaces. Along a line where a unit thins to nothing inside
+// it, that edge is used four times: closed (isMeshClosed, #2907).
+// s: { nx, ny, xmin, ymax, cellX, cellY, tops: [Float32Array nx * ny per top, node (i, j) at j * nx + i], ground?: Float32Array, zmin, zmax }
+// in the API frame; node (i, j) at x = xmin + (i + 0.5) cellX, y = ymax - (j + 0.5) cellY (layerCake.js). The cake holds each top at its edge
+// nodes out to the box (gridAt), so the slab does too: a ring of nodes on the box edges with the edge nodes' values, and the slab fills the box
+// as the blocks did (ending at the edge nodes lost half a cell a side: 28 % of a seam on an 8 x 6 grid). -> { positions (world), indices,
+// nodes: the nodes with thickness } or null when the unit has none.
+export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
+  const { cellX, cellY, tops, ground, zmin, zmax } = s, T = tops[k], B = k + 1 < tops.length ? tops[k + 1] : null;
+  if (!T) return null;
+  const nx = s.nx + 2, ny = s.ny + 2, N = nx * ny; // with the ring on the box edges
+  const src = new Int32Array(N); // the grid node each node takes its values from
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) src[j * nx + i] = Math.min(s.ny - 1, Math.max(0, j - 1)) * s.nx + Math.min(s.nx - 1, Math.max(0, i - 1));
+  const at = (c, n, cell) => (c === 0 ? 0 : c === n - 1 ? (n - 2) * cell : (c - 0.5) * cell); // the ring at 0 and the box edge, nodes at cell centres
+  const top = new Float64Array(N), base = new Float64Array(N), thick = new Uint8Array(N);
+  let nodes = 0;
+  for (let i = 0; i < N; i++) {
+    const q = src[i];
+    let a = Math.min(T[q], zmax), b = B ? B[q] : zmin;
+    if (ground && Number.isFinite(ground[q])) a = Math.min(a, ground[q]);
+    b = Math.max(Math.min(b, a), zmin);
+    a = Math.max(a, b);
+    top[i] = a; base[i] = b;
+    if (Number.isFinite(a) && Number.isFinite(b) && a - b > eps) { thick[i] = 1; nodes++; }
+  }
+  if (!nodes) return null;
+  const R = new Int32Array(N).fill(-1), F = new Int32Array(N).fill(-1), pos = [], idx = [];
+  const X = (i) => origin.x + s.xmin + at(i % nx, nx, cellX), Y = (i) => origin.y + s.ymax - at(Math.floor(i / nx), ny, cellY);
+  const roof = (i) => { if (R[i] < 0) { R[i] = pos.length / 3; pos.push(X(i), Y(i), origin.z + top[i]); if (!thick[i]) F[i] = R[i]; } return R[i]; };
+  const floor = (i) => { if (!thick[i]) return roof(i); if (F[i] < 0) { F[i] = pos.length / 3; pos.push(X(i), Y(i), origin.z + base[i]); } return F[i]; };
+  // the grid's triangles as the surfaces split it: (a, a + nx, a + 1) and (a + 1, a + nx, a + nx + 1), wound up (counter-clockwise from above)
+  const C = (nx - 1) * (ny - 1), on = new Uint8Array(2 * C);
+  const corners = (t) => { const c = t >> 1, a = Math.floor(c / (nx - 1)) * nx + (c % (nx - 1)); return t & 1 ? [a + 1, a + nx, a + nx + 1] : [a, a + nx, a + 1]; };
+  for (let t = 0; t < 2 * C; t++) { const [p, q, r] = corners(t); if (thick[p] || thick[q] || thick[r]) on[t] = 1; }
+  // the triangle across each edge: the diagonal inside the cell, the cell's sides shared with the neighbour cells
+  const across = (t, e) => {
+    const c = t >> 1, ci = c % (nx - 1), cj = Math.floor(c / (nx - 1)), up = t & 1;
+    // lower triangle (a, a+nx, a+1): edges a->a+nx (west side), a+nx->a+1 (diagonal), a+1->a (north side)
+    // upper triangle (a+1, a+nx, a+nx+1): edges a+1->a+nx (diagonal), a+nx->a+nx+1 (south side), a+nx+1->a+1 (east side)
+    if (!up) { if (e === 1) return t + 1; if (e === 0) return ci > 0 ? 2 * (c - 1) + 1 : -1; return cj > 0 ? 2 * (c - (nx - 1)) + 1 : -1; }
+    if (e === 0) return t - 1; if (e === 1) return cj < ny - 2 ? 2 * (c + (nx - 1)) : -1; return ci < nx - 2 ? 2 * (c + 1) : -1;
+  };
+  for (let t = 0; t < 2 * C; t++) {
+    if (!on[t]) continue;
+    const v = corners(t);
+    idx.push(roof(v[0]), roof(v[1]), roof(v[2]));
+    idx.push(floor(v[0]), floor(v[2]), floor(v[1]));
+    for (let e = 0; e < 3; e++) {
+      const o = across(t, e);
+      if (o >= 0 && on[o]) continue;
+      const u = v[e], w = v[(e + 1) % 3], ru = roof(u), rw = roof(w), fu = floor(u), fw = floor(w);
+      // the roof runs u -> w here; the wall runs back w -> u along the roof, and u -> w along the floor
+      if (fu !== ru) idx.push(rw, ru, fu);
+      if (fw !== rw) idx.push(rw, fu, fw);
+    }
+  }
+  return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), nodes };
+}
+
+// TASKS.csv #5231 — what a unit volume's record says about its shell: a block shell its block count (TASKS.csv #517), a slab that it is one (it
+// has no blocks: the record read a block count and threw, and no volume was added). vol: the shell's meshVolume.
+export function shellRecord(s, vol) {
+  if (s.cells == null) return { slab: true, shellVolumeM3: Math.round(vol) };
+  return { cells: s.cells, cellVolumeM3: +s.cellVolume.toFixed(3), cellsVolumeM3: Math.round(s.blockVolume), shellVolumeM3: Math.round(vol) };
+}
+
 // signed volume of a closed triangle mesh (divergence theorem), in the positions' units — for the tests and the notice
 export function meshVolume(positions, indices) {
   let v6 = 0;

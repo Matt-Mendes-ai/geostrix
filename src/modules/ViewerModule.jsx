@@ -3437,8 +3437,8 @@ ${describeTrend(t)}` };
   const addUnitVolumes = async () => {
     const lb = lastLithBlock; if (!lb) return;
     const { isOpenUnit, openUnitText } = await import("../lib/viewer/openUnitVolume.js"); // #3112, on use
-    const { unitShell, meshVolume } = await import("../lib/unitVolumes.js"); // #4264 — on use
-    { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks: building their closed volumes takes a few seconds and makes large meshes. Build them anyway?", { n: n.toLocaleString() }))) return; } // #891
+    const { unitShell, slabShell, shellRecord, meshVolume } = await import("../lib/unitVolumes.js"); // #4264 — on use; slabShell, shellRecord: #5231
+    if (!lb.slabs) { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks: building their closed volumes takes a few seconds and makes large meshes. Build them anyway?", { n: n.toLocaleString() }))) return; } // #891
     const o = originRef.current, stamp = Date.now(), added = [], lines = [];
     const ust = blockUnitStats(lb.block); // TASKS.csv #877
     // #3112 — the run's lowest unit with no base (openBelow, #2917) is everything to the box floor: built only when asked, and named so
@@ -3453,7 +3453,7 @@ ${describeTrend(t)}` };
       const ot = openLabel != null && label === openLabel ? openUnitText(ob, label, lb.title, lb.when) : null;
       if (ot && !withOpen) return;
       // the block is in the model's API frame; lb.origin is the world origin it was built with
-      const s = unitShell(lb.block, label, lb.origin);
+      const s = lb.slabs ? slabShell(lb.slabs, lb.block.labels.indexOf(label) - 1, lb.origin) : unitShell(lb.block, label, lb.origin); // #5231 — a layer-cake's unit: its slab
       if (!s) return;
       const w = s.positions, scene = new Float32Array(w.length);
       for (let i = 0; i < w.length; i += 3) { scene[i] = w[i] - o.x; scene[i + 1] = w[i + 2] - o.z; scene[i + 2] = o.y - w[i + 1]; }
@@ -3472,8 +3472,8 @@ ${describeTrend(t)}` };
       added.push({
         id, name: ot ? ot.name : `${label} volume (${lb.title.replace(/^stack /, "")}, ${lb.when})`, visible: true, vertexCount: nVerts, faceCount: nTris,
         type: "unit_volume", relationships: [], closure: "closed",
-        params: { tool: "unit volume from the implicit model's lithology block", unit: label, model: lb.title, ...(ot ? { openBelow: ot.where } : {}), builtAt: lb.builtAtIso || lb.when, ...(lb.source ? { sourceKey: lb.source.key, sourceIds: lb.source.ids, sourceRecipe: lb.source.recipe } : {}), /* builtAtIso / source: #878 */ cells: s.cells, cellVolumeM3: +s.cellVolume.toFixed(3), cellsVolumeM3: Math.round(s.blockVolume), shellVolumeM3: Math.round(vol),
-          ...(ust.units[label] ? { volumeBandM3: Math.round(ust.units[label].bandM3), blockSizeM: ust.blockM.map((v) => +v.toFixed(2)), cutByBox: ust.units[label].box } : {}), /* TASKS.csv #877 */ note: lb.block.resampledFromTrend ? tr("Built from the trend model resampled onto a grid, so the shell follows its steps; the exact volume is in the Model check message. A unit beyond the model box is closed there.") : tr("Cut at the model box: a unit that continues beyond it is closed there.") },
+        params: { tool: "unit volume from the implicit model's lithology block", unit: label, model: lb.title, ...(ot ? { openBelow: ot.where } : {}), builtAt: lb.builtAtIso || lb.when, ...(lb.source ? { sourceKey: lb.source.key, sourceIds: lb.source.ids, sourceRecipe: lb.source.recipe } : {}), /* builtAtIso / source: #878 */ ...shellRecord(s, vol) /* #5231: a slab has no block count */,
+          ...(ust.units[label] ? (lb.slabs ? { cutByBox: ust.units[label].box } : { volumeBandM3: Math.round(ust.units[label].bandM3), blockSizeM: ust.blockM.map((v) => +v.toFixed(2)), cutByBox: ust.units[label].box }) : {}), /* TASKS.csv #877; a slab has no block band (#5231) */ note: lb.block.resampledFromTrend ? tr("Built from the trend model resampled onto a grid, so the shell follows its steps; the exact volume is in the Model check message. A unit beyond the model box is closed there.") : tr("Cut at the model box: a unit that continues beyond it is closed there.") },
       });
       lines.push(ot ? tr("{label} {v} Mm³ ({where})", { label, v: (vol / 1e6).toFixed(2), where: whereTr }) : tr("{label} {v} Mm³", { label, v: (vol / 1e6).toFixed(2) }));
     });
