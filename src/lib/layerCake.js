@@ -662,9 +662,98 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     }
     return { name, vertices, faces };
   };
+  // TASKS.csv #5238 — where a unit ends (#5237: its half-distance line, q = 0, and where its thickness spline is 0), the block and the
+  // surfaces end it too: the bilinear tops carried a few cm of it a cell past there, so blocks were coded as it and its top and base stayed
+  // apart. Past either line the unit is 0 thick, and the tops built from it move with it by what was left: under its cake's anchor the tops
+  // below (top u + 1 .. the cake's last) move up, over it the tops above (the cake's first .. top u) move down. One block only.
+  const gates = [];
+  if (!multi) for (const c of cakes) for (let u = c.s; u < c.e; u++) {
+    const w = presence[u] ? presenceOf(presence[u]) : null, s = sig[u] && sig[u].some((v) => v < 0) ? sig[u] : null;
+    if (!w && !s) continue;
+    // the lower of the two, exact (presence) and bilinear (the spline) as the slabs read them: past either line is past the end, and one
+    // line a unit means the spline's 0 wandering where the unit is gone already splits nothing
+    const F = (x, y) => Math.min(w ? 2 * w(x, y) - 1 : Infinity, s ? gridAt(s, g, x, y) : Infinity), f = new Float64Array(N);
+    for (let i = 0; i < N; i++) f[i] = Math.min(w ? 2 * w(gx[i], gy[i]) - 1 : Infinity, s ? s[i] : Infinity);
+    gates.push(u < c.a ? { u, lo: c.s, hi: u, sgn: -1, F, f } : { u, lo: u + 1, hi: c.e, sgn: 1, F, f });
+  }
+  const gateColumn = (Z, x, y) => { // the tops Z at (x, y), read between the nodes: each unit past where it ends made 0 thick
+    for (const t of gates) {
+      if (!(t.F(x, y) < 0)) continue;
+      const d = Z[t.u] - Z[t.u + 1];
+      if (d > 0) for (let k = t.lo; k <= t.hi; k++) Z[k] += t.sgn * d;
+    }
+  };
+  // a top that moves with some unit's end: the grid's triangles those lines cross are split on them, and a point on or past a line takes
+  // the top moved there (the nodes past it have the unit 0 thick already). A line's point on an edge is bisected on the exact function, as
+  // the blocks read it (between the nodes a line through a 50 m cell could be metres off), and one on a grid edge is keyed by the edge, so
+  // the triangles either side share it; a piece of four or more points is fanned from its centre (points along one edge give flat triangles).
+  const gatedSurface = (name, k, Gk) => {
+    const Zs = ZB.get(blockKeys[0]), vertices = new Array(N), faces = [], keyed = new Map();
+    for (let i = 0; i < N; i++) vertices[i] = [gx[i], gy[i], Zs[k][i]];
+    const fns = Gk.map((t) => ({ v: t.f, F: t.F }));
+    const need = [...new Set([k, ...Gk.flatMap((t) => [t.u, t.u + 1])])], at = (j) => need.indexOf(j);
+    const zk = at(k), zu = Gk.map((t) => [at(t.u), at(t.u + 1)]);
+    const nodeV = (i) => ({ i, e: null, key: `n${i}`, x: gx[i], y: gy[i], z: need.map((j) => Zs[j][i]), f: fns.map((fn) => fn.v[i]) });
+    const zAt = (V) => { // top k at V, moved by each unit V is on or past the end of
+      let z = V.z[zk];
+      Gk.forEach((t, m) => { if (V.f[m] <= 0) z += t.sgn * (V.z[zu[m][0]] - V.z[zu[m][1]]); });
+      return z;
+    };
+    const id = (V) => {
+      if (V.i >= 0) return V.i;
+      let r = keyed.get(V.key);
+      if (r === undefined) { r = vertices.length; vertices.push([V.x, V.y, zAt(V)]); keyed.set(V.key, r); }
+      return r;
+    };
+    const edgeOf = (A, B) => {
+      const ends = (V) => (V.i >= 0 ? [V.i] : V.e || []);
+      if (A.i >= 0 && B.i >= 0) return [Math.min(A.i, B.i), Math.max(A.i, B.i)];
+      const E = A.i < 0 && A.e ? A.e : B.i < 0 && B.e ? B.e : null;
+      return E && ends(A).every((p) => E.includes(p)) && ends(B).every((p) => E.includes(p)) ? E : null;
+    };
+    const cut = (A, B, m, tri) => { // where function m is 0 between A and B
+      const E = edgeOf(A, B), [P, Q] = A.key < B.key ? [A, B] : [B, A], Fm = fns[m].F, up = P.f[m] > 0;
+      let lo = 0, hi = 1;
+      for (let it = 0; it < 26; it++) { const r = (lo + hi) / 2; if (Fm(P.x + r * (Q.x - P.x), P.y + r * (Q.y - P.y)) > 0 === up) lo = r; else hi = r; }
+      const r = (lo + hi) / 2, x = P.x + r * (Q.x - P.x), y = P.y + r * (Q.y - P.y);
+      const f = fns.map((fn, j) => (j === m ? 0 : fn.F(x, y)));
+      return { i: -1, e: E, key: `${E ? `e${E[0]}:${E[1]}` : `t${tri}`}:${m}:${P.key}|${Q.key}`, x, y, z: P.z.map((v, j) => v + r * (Q.z[j] - v)), f };
+    };
+    const split = (P, m, tri) => { // the convex polygon P on each side of function m's 0
+      const neg = [], pos = [];
+      for (let a = 0; a < P.length; a++) {
+        const A = P[a], B = P[(a + 1) % P.length], fa = A.f[m], fb = B.f[m];
+        if (fa >= 0) pos.push(A);
+        if (fa <= 0) neg.push(A);
+        if ((fa > 0 && fb < 0) || (fa < 0 && fb > 0)) { const C = cut(A, B, m, tri); pos.push(C); neg.push(C); }
+      }
+      return [neg, pos];
+    };
+    const emit = (P) => {
+      if (P.length < 3) return;
+      const I = P.map(id);
+      if (I.length === 3) { faces.push(I); return; }
+      const c = vertices.length, x = P.reduce((t, V) => t + V.x, 0) / P.length, y = P.reduce((t, V) => t + V.y, 0) / P.length;
+      vertices.push([x, y, I.reduce((t, i) => t + vertices[i][2], 0) / I.length]);
+      for (let a = 0; a < I.length; a++) faces.push([c, I[a], I[(a + 1) % I.length]]);
+    };
+    const tri = (a, b, c, t) => {
+      let crossed = false;
+      for (const fn of fns) { const p = fn.v[a], q = fn.v[b], r = fn.v[c]; if ((p > 0 || q > 0 || r > 0) && (p < 0 || q < 0 || r < 0)) { crossed = true; break; } }
+      if (!crossed) { faces.push([a, b, c]); return; }
+      let pieces = [[a, b, c].map(nodeV)];
+      for (let m = 0; m < fns.length; m++) pieces = pieces.flatMap((P) => (P.length < 3 ? [] : split(P, m, t)));
+      pieces.forEach(emit);
+    };
+    let t = 0;
+    for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) { const a = j * g.nx + i; tri(a, a + g.nx, a + 1, t++); tri(a + 1, a + g.nx, a + g.nx + 1, t++); }
+    return { name, vertices, faces };
+  };
   // meshes: the grid's nodes, two triangles a cell (one block); each block's piece of the surface (#4833)
   const surfaces = specs.map((s, k) => {
     if (multi) return blockSurface(s.meshName, k);
+    const Gk = gates.filter((t) => t.lo <= k && k <= t.hi);
+    if (Gk.length) return gatedSurface(s.meshName, k, Gk); // #5238
     const Z = ZB.get(blockKeys[0])[k], vertices = new Array(N), faces = [];
     for (let i = 0; i < N; i++) vertices[i] = [gx[i], gy[i], Z[i]];
     for (let j = 0; j < g.ny - 1; j++) for (let i = 0; i < g.nx - 1; i++) { const a = j * g.nx + i; faces.push([a, a + g.nx, a + 1], [a + 1, a + g.nx, a + g.nx + 1]); }
@@ -686,7 +775,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     for (let iz = 0; iz < bz; iz++) {
       const z = zmin + (iz + 0.5) * dz;
       const b = multi ? blockOr0(keyOf(x, y, z)) : blockKeys[0];
-      if (b !== colKey) { const Zb = ZB.get(b); for (let k = 0; k < n; k++) col[k] = gridAt(Zb[k], g, x, y); colKey = b; }
+      if (b !== colKey) { const Zb = ZB.get(b); for (let k = 0; k < n; k++) col[k] = gridAt(Zb[k], g, x, y); colKey = b; if (gates.length) gateColumn(col, x, y); }
       let id = 1;
       for (let k = 0; k < n && col[k] > z; k++) id++;
       ids[ix * by * bz + iy * bz + iz] = id;
