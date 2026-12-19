@@ -23,7 +23,8 @@ import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASK
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
 import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
 import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
-import { setFoldOffer, nextFoldOffer } from "../../lib/viewer/foldOffer.js"; // TASKS.csv #5251, #5252
+import { setFoldOffer, nextFoldOffer } from "../../lib/viewer/foldOffer.js";
+import { stackRerunHide, hideForRun, showHiddenBy } from "../../lib/viewer/stackRerun.js"; // TASKS.csv #5253 // TASKS.csv #5251, #5252
 import { isOverturnedValue } from "../../lib/layers.js"; // TASKS.csv #5244
 import { rockWithoutRows, unloggedDrilling } from "../../lib/unloggedGaps.js"; // TASKS.csv #2380
 import { stackOrderAtHoles } from "../../lib/stackOrderAtHoles.js"; // TASKS.csv #2376
@@ -156,6 +157,7 @@ export function createModellingRuns(ctx, mcRef) {
     startProjectJob, // TASKS.csv #3953 (the store's, via useModelling)
     implicitGroupRef,
     implicitMeshesRef,
+    implicitSurfacesRef, // TASKS.csv #5253 — the surfaces before a stack run, for hiding its earlier run's
     importStateRef,
     includeSectionContacts,
     explicitSurfaces, // TASKS.csv #811
@@ -811,6 +813,7 @@ export function createModellingRuns(ctx, mcRef) {
         solveSeconds: Math.round(baseSolveSeconds * 10) / 10, // #2383 — what this run cost, for the next one of its size
         // TASKS.csv #1101 — the points and orientations this run sent for this surface (world, unwarped, with nuggets)
         runId, inputs: captureInputs(spec, sidecarSpecs[specIndex], originRef.current),
+        ...(stackOpts.incropStack?.key ? { stack: stackOpts.incropStack.key } : {}), // TASKS.csv #5253 — the Strat. stack it came from
         ...(res.faultOffsets ? { faultOffsets: res.faultOffsets } : {}), // #1054 — which units each fault offset in this run
       };
       setImplicitSurfaces((p) => [...p, { id, name: spec.label, visible: true, vertexCount: sceneVerts.length /* #3045: the kept vertices */, faceCount: faces.length, type: spec.type || "other", relationships: [], params }]);
@@ -822,6 +825,13 @@ export function createModellingRuns(ctx, mcRef) {
         if (inv.sampled && inv.fraction > 0.05) folds.push(tr("\"{name}\" folds back over itself at {folded} of {sampled} sampled locations.", { name: spec.label, folded: inv.folded, sampled: inv.sampled }));
       }
     });
+    // TASKS.csv #5253 — a new run of a Strat. stack hides (never deletes) what an earlier run of the same stack left showing; each keeps
+    // hiddenByRun so the notice's Undo and Ctrl+Z (surfaceUndo.js) bring it back
+    const hidPrev = stackOpts.incropStack?.key && addedLabels.length ? stackRerunHide(implicitSurfacesRef?.current, { key: stackOpts.incropStack.key, runId, names: addedLabels }) : [];
+    if (hidPrev.length) {
+      for (const id of hidPrev) if (implicitMeshesRef.current[id]) implicitMeshesRef.current[id].visible = false;
+      setImplicitSurfaces((p) => hideForRun(p, hidPrev, runId));
+    }
     // TASKS.csv #5202 — incrop lines: where each top meets the ground (lib/incropLines.js, loaded only here), one Maps line layer; a rerun replaces its own
     if (incropSrc.length && addMapLayer) {
       const ic = await import("../../lib/incropLines.js"), o = originRef.current, [gx0, gy0, gx1, gy1] = clipGround.bbox;
@@ -1064,6 +1074,8 @@ export function createModellingRuns(ctx, mcRef) {
       // points are gathered: only the last few notices are on screen once a run ends.
       specs.filter((s) => s.contactHoles?.length).forEach((s) => setNotices((p) => [...p, notice("{unitName}: contacts come from these holes: {list}.", { unitName: s.meshName, list: [...s.contactHoles.slice(0, 30).map(([h, n]) => `${h} (${n})`), ...(s.contactHoles.length > 30 ? [tr("+{n} more", { n: s.contactHoles.length - 30 })] : [])].join(", ") })]));
       setNotices((p) => [...p, notice(newMeshes.length > 1 ? "Added {newMeshes} surfaces: {v2}.{rangeNote}" : "Added {newMeshes} surface: {v2}.{rangeNote}", { newMeshes: newMeshes.length, v2: addedLabels.map((l) => `"${l}"`).join(", "), rangeNote })]);
+      // TASKS.csv #5253 — one line, its Undo the only action: the earlier run's surfaces shown again, this run's kept
+      if (hidPrev.length) setNotices((p) => [...p, { ...notice("Hid {n} surface(s) of this stack's last run.", { n: hidPrev.length }), action: { label: tr("Undo"), run: () => setImplicitSurfaces((q) => { const r = showHiddenBy(q, [runId], { clear: true }); for (const id of r.ids) if (implicitMeshesRef.current[id]) implicitMeshesRef.current[id].visible = true; return r.list; }) } }]);
       // Fit the camera to all newly-created meshes together (not just one) — without this, a
       // successful run can be visually indistinguishable from a silent failure: the mesh is added to
       // the scene but the camera doesn't move, so unless it happens to land inside the current view

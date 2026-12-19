@@ -3054,7 +3054,7 @@ ${describeTrend(t)}` };
     const last = notices[notices.length - 1];
     const key = notices.length;
     const level = noticeLevel(last);
-    setToast({ text: noticeText(last), level, key });
+    setToast({ text: noticeText(last), level, key, action: last?.action }); // action: #5253
     // TASKS.csv #390 — an error stays until dismissed (a failed save/export that vanished after 5 s was
     // easy to miss); everything else still fades after 5 s.
     if (level === "error") return;
@@ -3580,6 +3580,7 @@ ${describeTrend(t)}` };
     getProjectToken,
     implicitGroupRef,
     implicitMeshesRef,
+    implicitSurfacesRef, // TASKS.csv #5253
     importStateRef,
     includeSectionContacts,
     explicitSurfaces, // TASKS.csv #811 — lines tagged with an explicit surface are not "unmatched" in an implicit run
@@ -6980,7 +6981,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {notices.length > 0 && (
           <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
             {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
-            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
+            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
           </div>
         )}
       </div>
@@ -7119,8 +7120,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           )}
           {toast && toast.level !== "error" && (
             // #690 — hovering keeps it up; a Dismiss button as errors have
-            <div key={toast.key} onMouseEnter={holdToast} onMouseLeave={releaseToast} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "var(--font-size-base)", color: "var(--color-text)", background: "var(--color-bg)", padding: "8px 10px 8px 14px", borderRadius: 7, border: "1px solid var(--color-border-light)", boxShadow: "0 4px 14px rgba(0,0,0,0.4)", pointerEvents: "auto" }}>
+            <div key={toast.key} onMouseEnter={holdToast} onMouseLeave={releaseToast} onFocus={holdToast} onBlur={releaseToast} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "var(--font-size-base)", color: "var(--color-text)", background: "var(--color-bg)", padding: "8px 10px 8px 14px", borderRadius: 7, border: "1px solid var(--color-border-light)", boxShadow: "0 4px 14px rgba(0,0,0,0.4)", pointerEvents: "auto" }}>
               <span style={{ flex: 1 }}>{toast.text}</span>
+              {toast.action && <button type="button" className="gs-btn gs-btn--sm" onClick={() => { toast.action.run(); setToast(null); }} style={{ flexShrink: 0 }}>{toast.action.label}</button>}{/* #5253 — a notice's one action (Undo); it times out as the others */}
               <button data-btn-own="" type="button" aria-label={tr("Dismiss message")} title={tr("Dismiss")} onClick={() => setToast(null)} style={{ flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--color-text-secondary)", display: "flex" }}><X size={14} /></button>
             </div>
           )}

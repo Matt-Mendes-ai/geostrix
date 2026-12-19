@@ -16855,5 +16855,6 @@
   "Axial plane dips towards": "O plano axial mergulha para",
   "The axis and the axial plane on the stereonet": "O eixo e o plano axial no estereograma",
   "Use fold trend {plunge}° → {trend}°": "Usar tendência de dobra {plunge}° → {trend}°",
-  "\"{name}\" ✓": "“{name}” ✓"
+  "\"{name}\" ✓": "“{name}” ✓",
+  "Hid {n} surface(s) of this stack's last run.": "{n} superfície(s) da execução anterior desta coluna foram ocultadas."
 }
