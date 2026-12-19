@@ -4,6 +4,7 @@ import { findOriQualityLayer, oriQualityIndex, filterByQuality, qualityLevels, q
 import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape, withNumericAttitude, roseCut } from "../lib/stereonet.js"; // withNumericAttitude: #5014; roseCut: #5009
 import { useFoldOffer } from "../lib/viewer/foldOffer.js"; // TASKS.csv #5251
 import { foldTrend } from "../lib/foldTrend.js"; // TASKS.csv #5251
+import { azPrinted } from "../lib/dipText.js"; // TASKS.csv #5257 — azimuths read 0-359.9, never 360.0
 import { netZoom } from "../lib/stereonetZoom.js"; // TASKS.csv #2971
 import { colorForStructure, PALETTES } from "../lib/layers.js";
 import { typeKeyOf, typeEntries } from "../lib/stereonetTypes.js"; // TASKS.csv #1440
@@ -343,7 +344,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                 const pt = toSvg(projectPole(p.azimuth, p.dip, projection));
                 const color = colorOf(p), open = both && p.outcrop; // #1440 — filled = core, open = outcrop
                 return <circle key={`pole_${i}`} cx={pt.x} cy={pt.y} r={3.2} fill={open ? "#ffffff" : color} stroke={open ? color : "#1a2028"} strokeWidth={open ? 1.4 : 0.5} opacity={0.9}>
-                  <title>{tr("{v} — dip {dip}° / dipdir {azimuth}°{v2}", { v: p.value || tr("(unlabeled)"), dip: deg1(p.dip), azimuth: deg1(p.azimuth), v2: p.hole_id ? ` (${p.hole_id} @ ${p.depth}m)` : p.outcrop && Number.isFinite(p.x) && Number.isFinite(p.y) ? ` (${p.station ? `${p.station}, ` : ""}${Math.round(p.x)} E, ${Math.round(p.y)} N)` /* #2971 */ : "" })}</title>
+                  <title>{tr("{v} — dip {dip}° / dipdir {azimuth}°{v2}", { v: p.value || tr("(unlabeled)"), dip: deg1(p.dip), azimuth: azPrinted(p.azimuth), v2: p.hole_id ? ` (${p.hole_id} @ ${p.depth}m)` : p.outcrop && Number.isFinite(p.x) && Number.isFinite(p.y) ? ` (${p.station ? `${p.station}, ` : ""}${Math.round(p.x)} E, ${Math.round(p.y)} N)` /* #2971 */ : "" })}</title>
                 </circle>;
               })}
 
@@ -358,10 +359,10 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                 return (
                   <g>
                     <path d={gcd} fill="none" stroke="#c0392b" strokeWidth={2} strokeDasharray="5 3" opacity={0.95}>
-                      <title>{tr("Mean plane — dip {meanDip}° / dipdir {meanDipDir}°", { meanDip: stats.meanDip.toFixed(1), meanDipDir: stats.meanDipDir.toFixed(1) })}</title>
+                      <title>{tr("Mean plane — dip {meanDip}° / dipdir {meanDipDir}°", { meanDip: stats.meanDip.toFixed(1), meanDipDir: azPrinted(stats.meanDipDir) })}</title>
                     </path>
                     <circle cx={mp.x} cy={mp.y} r={5.5} fill="#c0392b" stroke="#ffffff" strokeWidth={1.5}>
-                      <title>{tr("Mean pole — trend {meanTrend}° / plunge {meanPlunge}°", { meanTrend: stats.meanTrend.toFixed(1), meanPlunge: stats.meanPlunge.toFixed(1) })}</title>
+                      <title>{tr("Mean pole — trend {meanTrend}° / plunge {meanPlunge}°", { meanTrend: azPrinted(stats.meanTrend), meanPlunge: stats.meanPlunge.toFixed(1) })}</title>
                     </circle>
                   </g>
                 );
@@ -380,10 +381,10 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                 return (
                   <g>
                     <path d={gcd} fill="none" stroke="#7d3c98" strokeWidth={1.8} opacity={0.9}>
-                      <title>{tr("Best-fit girdle (π-circle) — dip {girdleDip}° / dipdir {girdleDipDir}°", { girdleDip: stats.girdleDip.toFixed(1), girdleDipDir: stats.girdleDipDir.toFixed(1) })}</title>
+                      <title>{tr("Best-fit girdle (π-circle) — dip {girdleDip}° / dipdir {girdleDipDir}°", { girdleDip: stats.girdleDip.toFixed(1), girdleDipDir: azPrinted(stats.girdleDipDir) })}</title>
                     </path>
                     <rect x={bp.x - 5} y={bp.y - 5} width={10} height={10} fill="#7d3c98" stroke="#ffffff" strokeWidth={1.5} transform={`rotate(45 ${bp.x} ${bp.y})`}>
-                      <title>{tr("Fold (β) axis — trend {betaTrend}° / plunge {betaPlunge}°", { betaTrend: stats.betaTrend.toFixed(1), betaPlunge: stats.betaPlunge.toFixed(1) })}</title>
+                      <title>{tr("Fold (β) axis — trend {betaTrend}° / plunge {betaPlunge}°", { betaTrend: azPrinted(stats.betaTrend), betaPlunge: stats.betaPlunge.toFixed(1) })}</title>
                     </rect>
                   </g>
                 );
@@ -529,8 +530,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                 <div style={{ fontWeight: 600, marginBottom: 3, color: "#c0392b" }}>{tr("Mean orientation (n={n})", { n: stats.n })}</div>
                 {/* TASKS.csv #1207 — bedding, veins and faults are not one population */}
                 {typeFilter === "all" && types.length > 1 && <div style={{ marginBottom: 3, color: "#8a5a00" }}>{tr("Mixed types: this pools {n} structure types, so the figures below do not describe one population. Pick one type for a meaningful mean.", { n: types.length })}</div>}
-                <div>{tr("Plane:")}{" "}<b>{stats.meanDip.toFixed(1)}° / {stats.meanDipDir.toFixed(1)}°</b> <span style={{ color: "#65717e" }}>{tr("(dip/dipdir)")}</span></div>
-                <div>{tr("Pole: {meanPlunge}° → {meanTrend}°", { meanPlunge: stats.meanPlunge.toFixed(1), meanTrend: stats.meanTrend.toFixed(1) })}{" "}<span style={{ color: "#65717e" }}>{tr("(plunge/trend)")}</span></div>
+                <div>{tr("Plane:")}{" "}<b>{stats.meanDip.toFixed(1)}° / {azPrinted(stats.meanDipDir)}°</b> <span style={{ color: "#65717e" }}>{tr("(dip/dipdir)")}</span></div>
+                <div>{tr("Pole: {meanPlunge}° → {meanTrend}°", { meanPlunge: stats.meanPlunge.toFixed(1), meanTrend: azPrinted(stats.meanTrend) })}{" "}<span style={{ color: "#65717e" }}>{tr("(plunge/trend)")}</span></div>
                 <div style={{ marginTop: 4, borderTop: "1px solid #e3e6ea", paddingTop: 4 }}>
                   {stats.noPreferred ? ( /* TASKS.csv #1066 — no k / α95 cone for a population random planes would match */
                     <div style={{ color: "var(--color-warn-text)", fontWeight: 600 }} title={tr("Random planes give k ≈ 2 with this method, and their α95 shrinks as picks are added, so a small cone here does not mean a well-known trend. Flagged when k is below 3 or Bingham's test cannot reject a uniform spread (5 %).")}>{tr("No preferred orientation (k = {k}, at the level of random planes) — no confidence cone given.", { k: stats.k.toFixed(1) })}</div>
@@ -566,9 +567,9 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                   <div style={{ marginTop: 5, borderTop: "1px solid #e3e6ea", paddingTop: 4 }}>
                     <div style={{ fontWeight: 600, color: "#7d3c98", marginBottom: 2 }}>{tr("Fold (β) axis")}</div>
                     <div title={tr("The line the folding rotates about: the pole to the best-fit girdle. For a cylindrical fold this, not the mean plane, is the orientation to use.")}>
-                      <b>{stats.betaPlunge.toFixed(1)}° → {stats.betaTrend.toFixed(1)}°</b> <span style={{ color: "#65717e" }}>{tr("(plunge/trend)")}</span>
+                      <b>{stats.betaPlunge.toFixed(1)}° → {azPrinted(stats.betaTrend)}°</b> <span style={{ color: "#65717e" }}>{tr("(plunge/trend)")}</span>
                     </div>
-                    <div style={{ color: "#55606e" }} title={tr("The great circle the poles spread along (the π-circle), given as a plane.")}>{tr("Girdle plane: {girdleDip}° / {girdleDipDir}°", { girdleDip: stats.girdleDip.toFixed(1), girdleDipDir: stats.girdleDipDir.toFixed(1) })}{" "}<span style={{ color: "#65717e" }}>{tr("(dip/dipdir)")}</span>
+                    <div style={{ color: "#55606e" }} title={tr("The great circle the poles spread along (the π-circle), given as a plane.")}>{tr("Girdle plane: {girdleDip}° / {girdleDipDir}°", { girdleDip: stats.girdleDip.toFixed(1), girdleDipDir: azPrinted(stats.girdleDipDir) })}{" "}<span style={{ color: "#65717e" }}>{tr("(dip/dipdir)")}</span>
                     </div>
                   </div>
                 )}

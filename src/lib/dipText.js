@@ -9,3 +9,11 @@ export function dipPrinted(dip, { downPositive = false } = {}) {
   if (Math.abs(v) < 0.05) return "0.0";
   return v > 0 ? `+${t}` : t;
 }
+// TASKS.csv #5257 - an azimuth, trend or dip direction printed to one decimal, wrapped to 0-359.9: a fold axis of 359.97 read 360.0 on
+// the stereonet. "?" when it is not a number. Pure.
+export function azPrinted(az) {
+  const n = az === "" || az == null ? NaN : Number(az);
+  if (!Number.isFinite(n)) return "?";
+  const r = Math.round(n * 10) / 10;
+  return (((r % 360) + 360) % 360).toFixed(1);
+}
