@@ -14906,7 +14906,6 @@
   "{name}: {n} points on no sheet, left out.": "{name}: {n} نقاط خارج كل الصفائح، استُبعدت.",
   "No fault evidence yet.": "لا توجد أدلة على صدوع بعد.",
   "Each line starts left out: give it its fault.": "يبدأ كل خط مستبعدًا: أسنِد إليه صدعه.",
-  "default dip {d}°": "الميل الافتراضي {d}°",
   "Fitted plane {dip}° → {dir}°.": "المستوى المُطابَق {dip}° ← {dir}°.",
   "Points on one line: give a dip and dip direction.": "نقاط على خط واحد: أدخل الميل واتجاه الميل.",
   "A guess: few points or one hole. Check it against the logs.": "تخمين: نقاط قليلة أو ثقب واحد. قارنه بالسجلات.",
@@ -16861,5 +16860,6 @@
   "Strike {strike}°, down to {down}°, about {m} m: {a} / {b}.": "المضرب {strike}°، الهابط نحو {down}°، نحو {m} م: {a} / {b}.",
   "Normal: section missing in {holes}.": "عادي: مقطع ناقص في {holes}.",
   "Reverse: units repeat in {holes}.": "معكوس: وحدات متكررة في {holes}.",
-  "Likely faults: {n}": "صدوع محتملة: {n}"
+  "Likely faults: {n}": "صدوع محتملة: {n}",
+  "default dip {d}/{dir}": "الميل الافتراضي {d}/{dir}"
 }

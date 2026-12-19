@@ -23,6 +23,9 @@ import { unitAges, ageOrder, sameAgeBreaks, faciesGroups } from "../lib/mapAgeOr
 import { cutMapOrder, mergeUnits } from "../lib/mapOrderCut.js"; // TASKS.csv #3936 — the order cut down to GemPy's limit, offered
 import { GEMPY_MAX_SURFACES, GEMPY_MAX_FAULTS } from "../lib/gempyLimits.js"; // TASKS.csv #3936; faults: #3985
 import { faultType, faultMajor, dipDefault, lineLength, pickFaults, joinPieces } from "../lib/faultPick.js"; // TASKS.csv #3985
+import { tracePickAttitude } from "../lib/faultEvidence.js"; // TASKS.csv #5263
+import { desurveyHole, pointOnTrace } from "../lib/desurvey.js"; // TASKS.csv #5263 — the core fault picks, placed on the holes
+import { faultLikeName } from "../lib/layers.js";
 import { useMcpMapModel } from "./useMcpMapModel.js"; // TASKS.csv #4053
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 
@@ -55,6 +58,27 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   const faultFeatures = useMemo(() => (faultLayer?.features || []).filter((f) => Object.values(f.attributes || {}).some((v) => /fault|thrust|shear/i.test(String(v)))), [faultLayer]);
   const measuredFaults = useMemo(() => allRows.filter((r) => r.cls === "fault"), [allRows]);
   const [faultSet, setFaultSet] = useState({}); // index -> { dip, dipDir, on }
+  const { collars: storeCollars, survey: storeSurvey, desurveyMethod } = useStore(); // TASKS.csv #2724 (moved up for #5263)
+  const { layers: storeLayers } = useStore(); // TASKS.csv #5263
+  const groundAt = useMemo(() => {
+    if (!terrain?.bbox) return null;
+    return (x, y) => terrainGroundAt(terrain, x, y); // TASKS.csv #927
+  }, [terrain]);
+  // TASKS.csv #5263 — the oriented core fault picks, placed on their holes: a trace with no outcrop fault nearby takes its dip and side from
+  // the picks on its plane (said as from a measured fault) (lib/faultEvidence.js tracePickAttitude); only with fault lines chosen
+  const corePicks = useMemo(() => {
+    const rows = faultFeatures.length ? (storeLayers?.structure || []).filter((s) => Number.isFinite(s.dip) && Number.isFinite(s.azimuth) && Number.isFinite(s.depth) && faultLikeName(`${s.value} ${s.structure_id || ""}`)) : [];
+    if (!rows.length) return [];
+    const byHole = new Map(), surveyBy = new Map(), collarOf = new Map((storeCollars || []).map((c) => [c.hole_id, c]));
+    for (const s of storeSurvey || []) (surveyBy.get(s.hole_id) || surveyBy.set(s.hole_id, []).get(s.hole_id)).push(s);
+    const out = [];
+    for (const s of rows) {
+      if (!byHole.has(s.hole_id)) { const c = collarOf.get(s.hole_id); let t = []; try { t = c ? desurveyHole(c, surveyBy.get(s.hole_id) || [], desurveyMethod) : []; } catch { t = []; } byHole.set(s.hole_id, t); }
+      const t = byHole.get(s.hole_id), w = t.length ? pointOnTrace(t, s.depth) : null;
+      if (w) out.push({ x: w.x, y: w.y, z: w.z, dip: s.dip, azimuth: s.azimuth });
+    }
+    return out;
+  }, [faultFeatures, storeLayers?.structure, storeCollars, storeSurvey, desurveyMethod]);
   const faults = useMemo(() => faultFeatures.map((f, i) => {
     const line = f.parts?.[0] || f.geometry;
     const a = line[0], b = line[line.length - 1];
@@ -64,19 +88,17 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
     let near = null, best = 500;
     for (const m of measuredFaults) for (const q of line) { const d = Math.hypot(m.x - q[0], m.y - q[1]); if (d < best) { best = d; near = m; } }
     const angle = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
-    const side = near ? (angle(near.dipDir, perp[0]) <= angle(near.dipDir, perp[1]) ? 0 : 1) : 0;
+    const picked = near ? null : tracePickAttitude(line, corePicks, { ground: groundAt || undefined }); // #5263
+    const toward = near ? near.dipDir : picked?.dipDir;
+    const side = Number.isFinite(toward) ? (angle(toward, perp[0]) <= angle(toward, perp[1]) ? 0 : 1) : 0;
     const s = faultSet[i] || {};
     const name = String(Object.values(f.attributes || {}).find((v) => /fault|thrust|shear/i.test(String(v))) || tr("Fault")) + ` ${i + 1}`;
     const type = faultType(f); // TASKS.csv #3985 — its type, length and a dip default from the type (thrust 30, normal 60), said to be a default
-    return { i, name, line, perp, on: s.on ?? true, dip: s.dip ?? (near ? near.dip : dipDefault(type)), dipDir: s.dipDir ?? perp[side], measured: !!near, type, major: faultMajor(f), lengthM: lineLength(line), dipIsDefault: s.dip == null && !near };
-  }), [faultFeatures, measuredFaults, faultSet]);
+    return { i, name, line, perp, on: s.on ?? true, dip: s.dip ?? (near ? near.dip : picked ? Math.round(picked.dip) : dipDefault(type)), dipDir: s.dipDir ?? perp[side], measured: !!near || !!picked, type, major: faultMajor(f), lengthM: lineLength(line), dipIsDefault: s.dip == null && !near && !picked };
+  }), [faultFeatures, measuredFaults, faultSet, corePicks, groundAt]);
   const setFault = (i, patch) => setFaultSet((p) => ({ ...p, [i]: { ...(p[i] || {}), ...patch } }));
 
   // the suggestion (recomputed when the inputs change), then the user's order and roles
-  const groundAt = useMemo(() => {
-    if (!terrain?.bbox) return null;
-    return (x, y) => terrainGroundAt(terrain, x, y); // TASKS.csv #927
-  }, [terrain]);
   // TASKS.csv #3369 — on the nearest-hole outlines: no order votes from their borders, and each code starts on the role the logs give it
   const { modellingCodes: mcodes, goToModule } = useStore(); // goToModule: #4125
   const logRoleOf = useMemo(() => { if (!nearestHole) return null; const r = roleWithCodes(mcodes); return (u) => mapRoleFromLog(r(u)); }, [nearestHole, mcodes]);
@@ -136,7 +158,6 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   const [sheetDipDir, setSheetDipDir] = useState("");
   const contactOffer = useMemo(() => (bodyShape === "sheet" ? contactOrientationNear(allRows, layer, unitField, bodyUnits) : null), [bodyShape, allRows, layer, unitField, bodyUnits.join("\u0001")]);
   // TASKS.csv #2724 — the dip and dip direction fitted to the unit's logged intercepts (strike from the map outline), offered on a click
-  const { collars: storeCollars, survey: storeSurvey, desurveyMethod } = useStore();
   const [sheetFit, setSheetFit] = useState(null); // { text, warn }
   useEffect(() => { setSheetFit(null); }, [bodyShape, bodyUnits.join("\u0001"), layer, unitField]);
   const fitUnit = bodyShape === "sheet" && bodyUnits.length === 1 ? bodyUnits[0] : null;
