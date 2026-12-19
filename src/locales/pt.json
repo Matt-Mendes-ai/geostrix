@@ -5860,7 +5860,6 @@
   " The map's contacts were sampled every {s} m, not every {s0} m, to keep about {n} points: GemPy's memory grows with the square of the points ({n0} at {s0} m).": " Os contatos do mapa foram amostrados a cada {s} m, não a cada {s0} m, para ficar em cerca de {n} pontos: a memória do GemPy cresce com o quadrado dos pontos ({n0} a {s0} m).",
   "Not run: {why}": "Não executado: {why}",
   " (assumed: the computer's memory could not be read)": " (suposto: não foi possível ler a memória do computador)",
-  " Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).": " Poucos picks em um bloco para: {list}; ali o topo vem dos picks de todos os blocos (sem rejeito).",
   " Faults left out (no dip, points in a line): {list}.": " Falhas excluídas (sem mergulho, pontos em linha): {list}.",
   ", more than a 16 GB computer can give it: the run may fail or stall the computer": ", mais do que um computador de 16 GB pode lhe dar: a execução pode falhar ou travar o computador",
   "by this computer's last {n} GemPy run(s)": "pelas últimas {n} execuções do GemPy neste computador",
@@ -16862,5 +16861,7 @@
   "default dip {d}/{dir}": "mergulho padrão {d}/{dir}",
   " Not offset, with no evidence on one side: {list}.": " Não deslocada, sem evidência de um lado: {list}.",
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " Falhas {list}: {b} blocos, cada um seu próprio modelo em camadas ({picks} picks).",
-  " Ending at their extent: {list}.": " Terminam na sua extensão: {list}."
+  " Ending at their extent: {list}.": " Terminam na sua extensão: {list}.",
+  " Too few picks in a block, so from all the picks (not offset): {list}.": " Poucos picks num bloco, então de todos os picks (sem deslocar): {list}.",
+  " Moved from the next block by the fault's step (too few picks): {list}.": " Movido do bloco vizinho pelo rejeito da falha (poucos picks): {list}."
 }

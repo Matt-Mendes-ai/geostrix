@@ -5860,7 +5860,6 @@
   " The map's contacts were sampled every {s} m, not every {s0} m, to keep about {n} points: GemPy's memory grows with the square of the points ({n0} at {s0} m).": " أُخذت عينات تماسات الخريطة كل {s} م بدلًا من كل {s0} م للإبقاء على نحو {n} نقطة: تنمو ذاكرة GemPy مع مربع عدد النقاط ({n0} عند {s0} م).",
   "Not run: {why}": "لم يُشغَّل: {why}",
   " (assumed: the computer's memory could not be read)": " (مفترض: تعذّرت قراءة ذاكرة الحاسوب)",
-  " Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).": " نقاط قليلة جداً في كتلة لـ: {list}؛ هناك يُؤخذ السطح العلوي من نقاط كل الكتل (دون إزاحة).",
   " Faults left out (no dip, points in a line): {list}.": " صدوع مستبعدة (بلا ميل، نقاط على خط): {list}.",
   ", more than a 16 GB computer can give it: the run may fail or stall the computer": "، أكثر مما يستطيع حاسوب بذاكرة 16 غيغابايت أن يمنحه: قد يفشل التشغيل أو يُجمّد الحاسوب",
   "by this computer's last {n} GemPy run(s)": "وفق آخر {n} تشغيلات لـ GemPy على هذا الحاسوب",
@@ -16862,5 +16861,7 @@
   "default dip {d}/{dir}": "الميل الافتراضي {d}/{dir}",
   " Not offset, with no evidence on one side: {list}.": " غير مُزاحة، لا دليل على أحد الجانبين: {list}.",
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " الصدوع {list}: {b} كتل، لكل منها نموذجها الطبقي ({picks} نقاط).",
-  " Ending at their extent: {list}.": " تنتهي عند امتدادها: {list}."
+  " Ending at their extent: {list}.": " تنتهي عند امتدادها: {list}.",
+  " Too few picks in a block, so from all the picks (not offset): {list}.": " نقاط قليلة في كتلة، لذا من كل النقاط (دون إزاحة): {list}.",
+  " Moved from the next block by the fault's step (too few picks): {list}.": " نُقلت من الكتلة المجاورة بمقدار رمية الصدع (نقاط قليلة): {list}."
 }
