@@ -3594,7 +3594,7 @@ ${describeTrend(t)}` };
     mapContactWorldPoints,
     mapLayers,
     addRaster, rasters, removeRaster, updateRaster, // TASKS.csv #758; updateRaster: #3989
-    addMapLayer: store.addMapLayer, removeMapLayer, // TASKS.csv #5202
+    addMapLayer: store.addMapLayer, removeMapLayer, updateMapLayer, // TASKS.csv #5202; update: #5248
     modelAbortControllerRef,
     modelDomainId,
     modelResolution,

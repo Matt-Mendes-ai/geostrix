@@ -56,7 +56,7 @@ export function incropLines(vertices, faces, groundAt) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
 // entries: [{ unit, color, lines }] (youngest first) -> a Maps line layer, or null when no top has a line. Project data: English.
-export function incropLayer(entries, { name }) {
+export function incropLayer(entries, { name, stack = null }) { // stack: #5248, the stack that made it
   const withLines = (entries || []).filter((e) => e.lines?.length);
   if (!withLines.length) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -74,6 +74,34 @@ export function incropLayer(entries, { name }) {
     name, sourceName: name, geomType: "polyline", hasZ: true, features, fields: ["unit", "length_m"], styleField: "unit", lineWidth: 3, // #5230: Thick, so a first look reads
     categories: withLines.map((e) => ({ value: e.unit, label: e.unit, color: e.color, outline: null, visible: true, count: e.lines.length })),
     color: withLines[0].color, opacity: 1, visible: true, drapeMode: "terrain", elevation: 0, bbox: [x0, y0, x1, y1],
-    provenance: { tool: INCROP_TOOL }, crsNote: "the project CRS (made in GeoStrix: where each modelled top meets the ground)",
+    provenance: { tool: INCROP_TOOL, ...(stack ? { stack } : {}) }, crsNote: "the project CRS (made in GeoStrix: where each modelled top meets the ground)",
   };
+}
+
+// TASKS.csv #5248 — what a run does with the incrop layers already in Maps: a stack run (stackKey) updates the layer its stack made, found by
+// that key, not by the name (a rerun that built one top fewer renamed it, and the old layer stayed beside the new one). A layer saved
+// before the key (v0.2.29) is the stack's when its name matches or its units are all this stack's and include every top this run drew. Any
+// other run replaces by name, as before, but never a stack's layer. The newest match is updated in place, keeping the user's width,
+// opacity, visibility, drape, unit colours and a name they gave; older copies go. -> { add, update: { id, patch } | null, remove: [ids] }
+const STYLE = ["lineWidth", "opacity", "visible", "drapeMode", "elevation", "showOutlines", "color"];
+const unitsOf = (l) => (l?.categories || []).map((c) => String(c.value ?? c.label ?? "").replace(/^(Top|Base) of /, ""));
+export function incropRerun(mapLayers, layer, { stackKey = null, stackUnits = null } = {}) {
+  const drawn = unitsOf(layer), inStack = new Set(stackUnits || []);
+  const mine = (mapLayers || []).filter((l) => {
+    if (l?.provenance?.tool !== INCROP_TOOL) return false;
+    const k = l.provenance.stack;
+    if (!stackKey) return !k && l.name === layer.name;
+    if (k) return k === stackKey;
+    if (l.name === layer.name) return true;
+    const u = unitsOf(l);
+    return u.length > 0 && u.every((x) => inStack.has(x)) && drawn.every((x) => u.includes(x));
+  });
+  if (!mine.length) return { add: layer, update: null, remove: [] };
+  const old = mine[mine.length - 1], patch = { ...layer };
+  delete patch.id;
+  for (const k of STYLE) if (old[k] !== undefined) delete patch[k];
+  if (old.name && old.sourceName && old.name !== old.sourceName) delete patch.name;
+  const prev = new Map((old.categories || []).map((c) => [c.value, c]));
+  patch.categories = (layer.categories || []).map((c) => { const q = prev.get(c.value); return q ? { ...c, color: q.color, visible: q.visible, outline: q.outline } : c; });
+  return { add: null, update: { id: old.id, patch }, remove: mine.filter((l) => l !== old).map((l) => l.id) };
 }
