@@ -17,7 +17,7 @@ test("#1543 the stack says its fault warnings before solving and asks once about
 test("#1544 solid blocks: structures and older runs not used by default; units named after the unit", () => {
   const s = read("../src/components/SurfaceSolidsPanel.jsx");
   assert.match(s, /const notATop = \/\^structure:\/i\.test\(s\.name \|\| ""\)/);
-  assert.match(s, /SOLID_SURFACE_TYPES\.has\(s\.type\) \|\| notATop\) \? "none" : "top"/);
+  assert.match(s, /notATop: s\.type === "fault" \|\| s\.type === "vein_hangingwall" \|\| s\.type === "vein_footwall" \|\| SOLID_SURFACE_TYPES\.has\(s\.type\) \|\| notATop \}\)/); // #5259: through defaultSolidRole
   assert.match(s, /older \? \{ \.\.\.it, older, defaultRole: "none" \} : it/);
   assert.ok(s.includes("const unitName = String(s.name || \"\").replace(/^top of"), "a Top of X surface names the unit X");
 });

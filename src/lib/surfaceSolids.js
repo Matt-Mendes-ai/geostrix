@@ -321,6 +321,16 @@ export function suggestCellSize(extent, target = 250_000) {
   return [1, 2, 2.5, 5, 10].map((m) => m * p).find((v) => v >= raw) || 10 * p;
 }
 
+// TASKS.csv #5259 (study #5256) — the role a surface starts with in 'Build the blocks'. A hidden surface starts as 'Not used': the hidden
+// reference meshes and the earlier stack runs (hidden by #5253) went into the block as unit tops, so the build now starts from what the
+// last model shows. contact: 'lower' | 'upper' for an explicit surface's contact, else null. Pure.
+export function defaultSolidRole({ type, closed = false, contact = null, notATop = false, hidden = false }) {
+  if (type === "unit_volume" || hidden) return "none"; // unit volumes are this tool's own output
+  if (closed) return "solid";
+  if (contact) return contact === "lower" ? "base" : "top";
+  return notATop ? "none" : "top";
+}
+
 // TASKS.csv #5231 — the Result panel's block settings apply when its 'Build the blocks' runs; 'Add unit volumes' and 'Add as block model' use the
 // last model as it is. A block height typed and never built looked applied (the same 64,220 blocks). Pending: something was typed and the panel
 // has not built with these settings. now / built: { cell, cellZ, base, extend, cutGround }; built null before this panel's first build.
