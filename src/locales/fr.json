@@ -16840,5 +16840,7 @@
   "Hold": "Maintenir",
   "Hold the last direction, or carry on its recent bend": "Maintenir la dernière direction ou poursuivre sa courbure récente",
   "Not applied yet: press Build.": "Pas encore appliqué : cliquez sur Construire.",
-  ", thickness within {m} m": ", épaisseur à {m} m près"
+  ", thickness within {m} m": ", épaisseur à {m} m près",
+  "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName} : {n} contact(s) avec une unité plus jeune en dessous (un flanc renversé ou répété) ajoutés à son toit.",
+  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contact(s) avec une unité plus jeune sous une plus ancienne (un flanc renversé ou répété) ont été attribués au toit de l'unité plus ancienne."
 }
