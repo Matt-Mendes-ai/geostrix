@@ -16856,5 +16856,6 @@
   "The axis and the axial plane on the stereonet": "المحور والمستوى المحوري على الشبكة المجسامية",
   "Use fold trend {plunge}° → {trend}°": "استخدم اتجاه الطية {plunge}° → {trend}°",
   "\"{name}\" ✓": "«{name}» ✓",
-  "Hid {n} surface(s) of this stack's last run.": "أُخفيت {n} من أسطح التشغيل السابق لهذا العمود."
+  "Hid {n} surface(s) of this stack's last run.": "أُخفيت {n} من أسطح التشغيل السابق لهذا العمود.",
+  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} لا يزيح {tops}: أقل من 3 نقاط في أحد الجانبين."
 }

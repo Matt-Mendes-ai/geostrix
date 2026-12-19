@@ -44,7 +44,7 @@ export function implicitRequestRecord({ tool, extent, resolution, trendFrame, or
     precision: null, rangeUsed: null, rangeDefault: null,
     surfaces: (specs || []).map((s, k) => ({
       name: s.label || s.meshName || null, fault: !!s.fault, meshName: s.meshName || null,
-      ...(s.package != null ? { package: s.package } : {}), ...(s.fault ? { offsets: Array.isArray(s.offsets) ? [...s.offsets] : null } : {}),
+      ...(s.package != null ? { package: s.package } : {}), ...(s.fault ? { offsets: Array.isArray(s.offsets) ? [...s.offsets] : null } : {}), ...(s.fault && s.offsetsDropped?.length ? { offsetsDropped: [...s.offsetsDropped] } : {}) /* #5261 */,
       points: (s.points || []).map((p, i) => { const n = sent?.[k]?.points?.[i]?.nugget ?? p.nugget; return { ...at(p), nugget: Number.isFinite(n) ? n : null }; }),
       orientations: (s.orientations || []).map((q) => ({ ...at(q), dip: +Number(q.dip).toFixed(2), azimuth: +Number(q.azimuth).toFixed(2) })),
     })),

@@ -54,3 +54,23 @@ export function faultOffsetsBySides(faults, tops, { minEach = 3, marginM = 50 } 
   }
   return out;
 }
+// TASKS.csv #5261 (study #5256) — the Strat. stack's form of the rule above. groups: the series GemPy solves ([[top], ...] under Erode, the
+// tops of each package between marked unconformities): GemPy offsets a series whole, so a series is offset when its picks together lie on
+// both sides. A fault's own offsets (#1054: units from one down, faults it also offsets) are kept and only narrowed. -> per fault (by
+// meshName): { offsets, oneSided } when a series it would offset is left out, else null (nothing changes: the request stays as it was).
+export function stackOffsetsBySides(faults, groups, { minEach = 3, marginM = 50 } = {}) {
+  const out = {};
+  for (const f of faults) {
+    const o = f.orientations?.[0], oneSided = [];
+    if (o && f.points?.length >= 2) for (const g of groups) {
+      if (!g.some((s) => s.points?.length)) continue; // no picks at all: nothing to judge by, as before
+      let pos = 0, neg = 0;
+      for (const s of g) for (const p of s.points || []) { const d = faultSide(p, f.points, o.dip, o.azimuth); if (d > marginM) pos++; else if (d < -marginM) neg++; }
+      if (!(pos >= minEach && neg >= minEach)) oneSided.push(...g.map((s) => s.meshName));
+    }
+    const wanted = Array.isArray(f.offsets) ? f.offsets : groups.flat().map((s) => s.meshName); // no list: GemPy's default, every unit
+    const left = oneSided.filter((n) => wanted.includes(n));
+    out[f.meshName] = left.length ? { offsets: wanted.filter((n) => !left.includes(n)), oneSided: left } : null;
+  }
+  return out;
+}

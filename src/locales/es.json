@@ -16856,5 +16856,6 @@
   "The axis and the axial plane on the stereonet": "El eje y el plano axial en el estereograma",
   "Use fold trend {plunge}° → {trend}°": "Usar tendencia de pliegue {plunge}° → {trend}°",
   "\"{name}\" ✓": "«{name}» ✓",
-  "Hid {n} surface(s) of this stack's last run.": "Se ocultaron {n} superficie(s) de la corrida anterior de esta columna."
+  "Hid {n} surface(s) of this stack's last run.": "Se ocultaron {n} superficie(s) de la corrida anterior de esta columna.",
+  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} no desplaza {tops}: menos de 3 puntos de un lado."
 }
