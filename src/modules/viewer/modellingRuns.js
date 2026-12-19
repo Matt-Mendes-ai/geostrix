@@ -86,6 +86,7 @@ import { askConfirm, askChoice } from "../../lib/confirmDialog.js"; // TASKS.csv
 import { holesOrderPlan, movesText } from "../../lib/holesOrder.js"; // TASKS.csv #3994
 import { setLastShellCells } from "../../lib/lastShellCells.js"; // TASKS.csv #3932 batch 3
 import { arrMin, arrMax } from "../../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 
 // TASKS.csv #803 — the interpolated grid intersected with "below the terrain" (lib/groundCap.js), so a grade shell or
 // alteration envelope that reaches the surface closes ON the ground instead of in the air. toReal: grid frame ->
@@ -768,7 +769,7 @@ export function createModellingRuns(ctx, mcRef) {
         sceneVerts.forEach((v, i) => { pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; });
         return (meshQ = { positions: pos, indices: idx, query: buildMeshQuery(pos, idx) });
       };
-      if (specs.length > 1) orderSurfs.push({ label: spec.label, package: spec.package, verts: sceneVerts, faces, meshQuery }); // #2376; meshQuery: #3119
+      if (specs.length > 1 && !spec.fault) orderSurfs.push({ label: spec.label, package: spec.package, verts: sceneVerts, faces, meshQuery }); // #2376; meshQuery: #3119
       if (stackOpts.ensemble && specs.length === 1) ensembleBase = { spec, mesh, id, sceneVerts, faces };
       // TASKS.csv #83 — `type` starts from each tool's own guess (see guessSurfaceType/the inline
       // guesses at each spec's construction site above); `relationships` starts empty — declared
@@ -1911,8 +1912,11 @@ export function createModellingRuns(ctx, mcRef) {
     }
     // TASKS.csv #360 — faults that offset the stack, solved in the same GemPy run (FAULT groups)
     const faultSpecs = [], faultKey = new Map(), faultWarnings = [], randomFaults = []; // randomFaults: #1543
+    // TASKS.csv #5258 (study #5256) — the units' box (world): a Faults-pane fault takes points on its own sheet inside it, so they do not grow the solve's box
+    const unitPts = specs.flatMap((s) => s.points || []), oW = originRef.current;
+    const unitBox = unitPts.length ? { xmin: arrMin(unitPts.map((p) => p.x)) + oW.x, xmax: arrMax(unitPts.map((p) => p.x)) + oW.x, ymin: arrMin(unitPts.map((p) => p.y)) + oW.y, ymax: arrMax(unitPts.map((p) => p.y)) + oW.y, zmin: arrMin(unitPts.map((p) => p.z)) + oW.z, zmax: arrMax(unitPts.map((p) => p.z)) + oW.z } : null;
     stackFaults.forEach((key) => {
-      const f = gatherFaultSpec(key, traces);
+      const f = gatherFaultSpec(key, traces, unitBox);
       if (f.spec) { faultSpecs.push(f.spec); faultKey.set(key, f.spec); } else setNotices((p) => [...p, notice("Fault \"{v}\" left out: {why}", { v: key.replace("|", " — "), why: f.why })]);
       faultWarnings.push(...(f.warnings || [])); // #1372 — said after the run: the run's own messages pushed them out of the last six
       if (f.spec && f.random) randomFaults.push(f.random);
@@ -2167,12 +2171,14 @@ export function createModellingRuns(ctx, mcRef) {
     await runSurfaceStack([...faultSpecs, ...specs], { fromMap: true /* #3162 */, mapLayer: p.layer, mapField: p.field, onFit: p.onFit, aboveColor: unitColour(order[0]) /* #3989 */, fullDetail: !!p.fullDetail /* #3198 follow-up */, relation: breaks.size ? "erode" : p.relation || stackRelation, aboveUnit: order[0], packages: new Set(specs.map((s) => s.package)).size, ...(planZ != null ? { groundFallbackZ: planZ } : {}) }); // #2410 // #1309
   };
 
-  const gatherFaultSpec = (key, traces) => {
+  const gatherFaultSpec = (key, traces, unitBox = null) => {
     const [type, id] = key.split("|");
     if (type === "surf") { // TASKS.csv #4006 — a fault built in the Faults pane: the points and orientations it was solved from (world, kept on it)
       const s = (ctx.generatedSurfaces || []).find((x) => x.id === id), inp = s?.params?.inputs, o = originRef.current;
       if (!inp?.points?.length || !inp?.orientations?.length) return { why: tr("the fault surface is no longer in the project, or it keeps no inputs.") };
-      return { warnings: [], spec: { label: `Fault: ${String(s.name).replace(/^Fault:\s*/i, "")}` /* #4221 — it read 'Fault: Fault: Fault 1' */, meshName: s.name, points: inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
+      // TASKS.csv #5258 (study #5256) — and points on the sheet built: one from one pick was left out (under two points), one from two came back bent
+      const onSheet = sheetPoints(s.vertices || s.positions, unitBox).map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z }));
+      return { warnings: [], spec: { label: `Fault: ${String(s.name).replace(/^Fault:\s*/i, "")}` /* #4221 — it read 'Fault: Fault: Fault 1' */, meshName: s.name, points: [...inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), ...onSheet], orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
     }
     const rows = (layers.structure || []).filter((s) => String(s.value) === type && (s.structure_id || "") === id && Number.isFinite(s.dip) && Number.isFinite(s.azimuth));
     const points = [];
