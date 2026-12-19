@@ -16844,5 +16844,6 @@
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName} : {n} contact(s) avec une unité plus jeune en dessous (un flanc renversé ou répété) ajoutés à son toit.",
   "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contact(s) avec une unité plus jeune sous une plus ancienne (un flanc renversé ou répété) ont été attribués au toit de l'unité plus ancienne.",
   "Incrop lines": "Lignes d'affleurement",
-  "How far the surfaces pass from the logged contacts": "Distance typique entre les surfaces et les contacts décrits"
+  "How far the surfaces pass from the logged contacts": "Distance typique entre les surfaces et les contacts décrits",
+  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "{n} mesure(s) de stratification d'affleurement n'ont pas été utilisées : la pile stratigraphique prend ses orientations des structures décrites dans les sondages."
 }

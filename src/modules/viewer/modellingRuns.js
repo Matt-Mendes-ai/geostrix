@@ -42,6 +42,7 @@ import { excludeQAQC } from "../../lib/qaqc.js";
 import { belowDetection, MOSTLY_BELOW } from "../../lib/floorShare.js";
 import { belowCutoffText } from "../../lib/belowDetectionText.js"; // TASKS.csv #4215 — a shell at the detection limit
 import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034
+import { outcropBeddingRows } from "../../lib/viewer/outcropBedding.js"; // TASKS.csv #5243
 import { checkStackInputs, sameFieldOf, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
 import { inputCheckNotice, singularCause } from "../../lib/gempyInputWords.js"; // TASKS.csv #3986
 import { noCollarsNotice } from "../../lib/noCollars.js"; // TASKS.csv #1841 — what is waiting for collars
@@ -134,6 +135,7 @@ export function createModellingRuns(ctx, mcRef) {
     assays,
     unitLitho, unitField, // TASKS.csv #2378 — the Lithology rows with the unit from the chosen field (all holes), and that field
     customLayers, // TASKS.csv #1739 — a vein's logged angle to core axis may sit on a custom interval layer
+    surfaceStructures, // TASKS.csv #5243 — outcrop structures (useModelling adds it)
     logValidRange, // TASKS.csv #3116 — the built-in logs' range / despike (useModelling adds it)
     clipToDomainBoundary,
     clipToTopo,
@@ -1936,6 +1938,8 @@ export function createModellingRuns(ctx, mcRef) {
     const stackUnitNames = [...new Set(unitNames.map((u, i) => { const t = targets[i]; return t && typeof t === "object" ? t.name : String(t ?? u).replace(/^mcode:/, ""); }))];
     await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }) }); // TASKS.csv #271; #1309; #2905
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
+    // TASKS.csv #5243 — outcrop bedding stations are not orientations of the stack (yet: #5245); the run says so instead of ignoring them silently
+    if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.", { n: outcropBed })]); }
   };
 
   // TASKS.csv #817 — a stratigraphic model from the surface geology ALONE (no drillholes needed). Matt: "I wanna have a

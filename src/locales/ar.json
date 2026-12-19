@@ -16844,5 +16844,6 @@
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: أُضيف {n} تماس مع وحدة أحدث أسفلها (جناح مقلوب أو مكرر) إلى سطحها العلوي.",
   "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم.",
   "Incrop lines": "خطوط التكشف",
-  "How far the surfaces pass from the logged contacts": "المسافة النموذجية بين الأسطح والتماسات المسجّلة"
+  "How far the surfaces pass from the logged contacts": "المسافة النموذجية بين الأسطح والتماسات المسجّلة",
+  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "لم تُستخدم {n} من قياسات التطبق في المكاشف: يأخذ العمود الطبقي اتجاهاته من البنى المسجلة في الثقوب."
 }
