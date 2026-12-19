@@ -22,6 +22,8 @@ import { taskSlot, rampProgress } from "../../lib/taskSlot.js"; // TASKS.csv #23
 import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASKS.csv #3953 — a run delivers only into the project it started in
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
 import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
+import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
+import { setFoldOffer } from "../../lib/viewer/foldOffer.js"; // TASKS.csv #5251
 import { isOverturnedValue } from "../../lib/layers.js"; // TASKS.csv #5244
 import { rockWithoutRows, unloggedDrilling } from "../../lib/unloggedGaps.js"; // TASKS.csv #2380
 import { stackOrderAtHoles } from "../../lib/stackOrderAtHoles.js"; // TASKS.csv #2376
@@ -241,13 +243,15 @@ export function createModellingRuns(ctx, mcRef) {
     // trend, so it differs from the run it replays only by its points (the app's settings may have changed since). Every other caller gives none
     // of these, and the run is as before.
     const replay = stackOpts.replay || null;
-    const rangeMultiplier = replay ? (Number(replay.rangeMultiplier) > 0 ? Number(replay.rangeMultiplier) : 0) : ctx.rangeMultiplier;
+    const rangeAsked = replay ? (Number(replay.rangeMultiplier) > 0 ? Number(replay.rangeMultiplier) : 0) : ctx.rangeMultiplier;
     // TASKS.csv #650 — the trend chosen for geology models; #679 — structural surfaces have their own slot
     const trendTool = stackOpts.trendTool || "implicit";
     // TASKS.csv #2905 — a layer-cake stack (lib/layerCake.js): elevation grids built here instead of the GemPy solve; the same clipping,
     // contact fit, model check, volumes and sections follow. It works in plan (E / N) and takes no trend.
     const cakeRun = stackOpts.engine === "layercake";
     const tw = replay ? { enabled: false } : trendWarp(trendTool), anisotropy = cakeRun ? { enabled: false } : tw; // replay: #2640 — no trend
+    // TASKS.csv #5251 — a fold trend with a vertical axial plane (the data-only default) runs at its own range (x0.5, #5249) when the range is Auto
+    const rangeMultiplier = !(Number(rangeAsked) > 0) && anisotropy.enabled && anisotropy.trend?.fold?.range > 0 ? anisotropy.trend.fold.range : rangeAsked;
     if (cakeRun && tw.enabled) setNotices((p) => [...p, notice("The layer-cake builds each top as an elevation grid in plan, so the geology trend is not used for it.")]);
     if (cakeRun && stackOpts.pinchFor) rawSpecs = rawSpecs.map((sp) => (stackOpts.pinchFor.get(sp.meshName)?.length ? { ...sp, points: [...sp.points, ...stackOpts.pinchFor.get(sp.meshName)] } : sp)); // #1030
     const trendWord = trendTool === "structural" ? "structural trend" : "geology trend";
@@ -1810,8 +1814,11 @@ export function createModellingRuns(ctx, mcRef) {
         ...outcropBeddingRows(surfaceStructures).map((r) => ({ dip: r.dip, dipDir: r.dipDir })),
       ];
       const reps = stackRepeats(layers.litho || [], kOf, targets.length), f = foldedLayers(reps, planes);
-      return f.folded ? { ...f, holes: reps.holes, repeating: reps.repeating } : null;
+      return f.folded ? { ...f, holes: reps.holes, repeating: reps.repeating, axis: foldAxis(planes) /* #5251 */ } : null;
     })();
+    // TASKS.csv #5251 — with a bedding girdle, a fold trend is on offer in the Strat. stack pane (lib/foldTrend.js); never applied unasked
+    const offerKey = `stack:${[...unitNamesAll].sort().join("|")}`;
+    setFoldOffer((o) => (!fold?.axis ? null : o?.key === offerKey && o.axis.trend === fold.axis.trend && o.axis.plunge === fold.axis.plunge ? o : { key: offerKey, axis: fold.axis, axialDip: 90, side: 1 }));
     if (fold) setNotices((p) => [...p, fold.by === "dips" ? notice("Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes })
       : notice("Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes, n: fold.overturned })]);
     const coverAt = unitNames.findIndex((_, i) => i !== ovbAt), coverT = coverAt >= 0 ? targets[coverAt] : null;

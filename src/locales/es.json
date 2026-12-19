@@ -16849,5 +16849,11 @@
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "Capas plegadas: las unidades se repiten en {r} de {h} sondajes y la estratificación buza en ambos sentidos. Concordante, una superficie por unidad, las modela.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "Capas plegadas: las unidades se repiten en {r} de {h} sondajes y {n} mediciones de estratificación están invertidas. Concordante, una superficie por unidad, las modela.",
   "Folded layers: a top folding back is expected.": "Capas plegadas: es de esperar que un techo se repliegue.",
-  "Repeats; bedding dips both ways.": "Se repite; la estratificación buza en ambos sentidos."
+  "Repeats; bedding dips both ways.": "Se repite; la estratificación buza en ambos sentidos.",
+  "The axial plane's dip: 90° (vertical) unless you know it from the hinges, a section or the map.": "El manteo del plano axial: 90° (vertical), salvo que lo conozca por las charnelas, una sección o el mapa.",
+  "Axial plane": "Plano axial",
+  "Axial plane dips towards": "El plano axial mantea hacia",
+  "The axis and the axial plane on the stereonet": "El eje y el plano axial en el estereograma",
+  "Use fold trend {plunge}° → {trend}°": "Usar tendencia de pliegue {plunge}° → {trend}°",
+  "\"{name}\" ✓": "«{name}» ✓"
 }

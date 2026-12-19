@@ -44,7 +44,8 @@ test("#2640 Stage 2 the replay overrides: only a run given `replay` (the fitted 
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   // without replay each value is the expression the run always used
   assert.match(m, /const replay = stackOpts\.replay \|\| null;/);
-  assert.match(m, /const rangeMultiplier = replay \? \(Number\(replay\.rangeMultiplier\) > 0 \? Number\(replay\.rangeMultiplier\) : 0\) : ctx\.rangeMultiplier;/);
+  // #5251: the asked range is named rangeAsked; a fold trend's own range then applies to non-replay runs only (a replay takes no trend)
+  assert.match(m, /const rangeAsked = replay \? \(Number\(replay\.rangeMultiplier\) > 0 \? Number\(replay\.rangeMultiplier\) : 0\) : ctx\.rangeMultiplier;/);
   assert.match(m, /const tw = replay \? \{ enabled: false \} : trendWarp\(trendTool\)/);
   assert.match(m, /const \[xmin, xmax\] = replay \? replay\.extent\.slice\(0, 2\) : pad\(xr\.min, xr\.max\);/);
   assert.match(m, /const \[ymin, ymax\] = replay \? replay\.extent\.slice\(2, 4\) : pad\(yr\.min, yr\.max\);/);

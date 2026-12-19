@@ -16849,5 +16849,11 @@
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "Camadas dobradas: as unidades se repetem em {r} de {h} furos e o acamamento mergulha nos dois sentidos. Concordante, uma superfície por unidade, as modela.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "Camadas dobradas: as unidades se repetem em {r} de {h} furos e {n} medições de acamamento estão invertidas. Concordante, uma superfície por unidade, as modela.",
   "Folded layers: a top folding back is expected.": "Camadas dobradas: é esperado que um topo se dobre sobre si mesmo.",
-  "Repeats; bedding dips both ways.": "Repete-se; o acamamento mergulha nos dois sentidos."
+  "Repeats; bedding dips both ways.": "Repete-se; o acamamento mergulha nos dois sentidos.",
+  "The axial plane's dip: 90° (vertical) unless you know it from the hinges, a section or the map.": "O mergulho do plano axial: 90° (vertical), a menos que você o conheça pelas charneiras, por uma seção ou pelo mapa.",
+  "Axial plane": "Plano axial",
+  "Axial plane dips towards": "O plano axial mergulha para",
+  "The axis and the axial plane on the stereonet": "O eixo e o plano axial no estereograma",
+  "Use fold trend {plunge}° → {trend}°": "Usar tendência de dobra {plunge}° → {trend}°",
+  "\"{name}\" ✓": "“{name}” ✓"
 }
