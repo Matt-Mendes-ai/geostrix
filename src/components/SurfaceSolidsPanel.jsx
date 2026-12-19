@@ -5,7 +5,7 @@
 import React, { useMemo, useState } from "react";
 import { Box, X as XIcon } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending, runBoxFloor } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
+import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending, runBoxFloor, defaultSolidRole } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
 import { isMeshClosed } from "../lib/meshQuery.js";
 import { validateSolidCached } from "../lib/meshValidate.js"; // TASKS.csv #860; cached: #3791
 import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #804
@@ -56,7 +56,8 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
     // surface 'Top of X' bounds the unit X (it named the unit 'Top of V-Vcl-Intermed')
     const notATop = /^structure:/i.test(s.name || "") || ["dyke", "breccia_body", "alteration_envelope", "mineralization_envelope"].includes(s.type);
     const unitName = String(s.name || "").replace(/^top of\s+/i, "");
-    return { unitAbove: s.params?.unitAbove || null /* #4123 */, broken, defects, dip, steep, leaning, id: s.id, name: s.name, unit: d ? layerLabel(d) : unitName, baseUnit: d ? unitOf(d) : unitName, mesh: m, closed, xy: [xmin, xmax, ymin, ymax], z: zStats(m.positions), defaultRole: s.type === "unit_volume" ? "none" : closed ? "solid" : d ? (contactOf(d) === "lower" ? "base" : "top") : (s.type === "fault" || s.type === "vein_hangingwall" || s.type === "vein_footwall" || SOLID_SURFACE_TYPES.has(s.type) || notATop) ? "none" : "top" }; // unit volumes are this tool's own output; faults / vein walls are steep, not unit tops; an OPEN body (#804) has no inside and is no top either
+    return { unitAbove: s.params?.unitAbove || null /* #4123 */, broken, defects, dip, steep, leaning, id: s.id, name: s.name, unit: d ? layerLabel(d) : unitName, baseUnit: d ? unitOf(d) : unitName, mesh: m, closed, xy: [xmin, xmax, ymin, ymax], z: zStats(m.positions), defaultRole: defaultSolidRole({ type: s.type, closed, contact: d ? (contactOf(d) === "lower" ? "lower" : "upper") : null, hidden: s.visible === false /* #5259 */,
+      notATop: s.type === "fault" || s.type === "vein_hangingwall" || s.type === "vein_footwall" || SOLID_SURFACE_TYPES.has(s.type) || notATop }) }; // unit volumes are this tool's own output; faults / vein walls are steep, not unit tops; an OPEN body (#804) has no inside and is no top either
   }).filter(Boolean).map((it, k, all) => { // #1544 — an earlier run of a surface that was modelled again is not used by default
     const key = it.name.trim().toLowerCase(), older = all.slice(k + 1).some((o) => o.name.trim().toLowerCase() === key);
     return older ? { ...it, older, defaultRole: "none" } : it;
