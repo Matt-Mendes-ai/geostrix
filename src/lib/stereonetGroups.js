@@ -90,6 +90,7 @@ export function plottedTypes(rows, typeList) {
 export const trendWeighted = (stats) => !!stats?.terzaghi?.applied && stats.terzaghi.weighted > 0;
 
 export function stereonetTrendName({ terzaghi, dip, azimuth, label }) {
-  const at = `(${dip.toFixed(0)}° → ${azimuth.toFixed(0)}°)`;
+  const az = ((Math.round(azimuth) % 360) + 360) % 360; // TASKS.csv #5257 — 359.6 named the trend 360°
+  const at = `(${dip.toFixed(0)}° → ${az}°)`;
   return `${label ? `Mean of ${label}` : "Stereonet mean"}${terzaghi ? " (Terzaghi-weighted)" : ""} ${at}`;
 }

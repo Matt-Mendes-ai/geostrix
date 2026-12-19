@@ -1,4 +1,4 @@
-import { dipPrinted } from "./dipText.js"; // TASKS.csv #3878
+import { dipPrinted, azPrinted } from "./dipText.js"; // TASKS.csv #3878; azPrinted: #5257
 // TASKS.csv #1048 / #1068 (review #1016, software artist + structural geologist) — the caption and key of an exported
 // figure. Every figure export serialized only its <svg>; what a reader needs to interpret it (which net, n, filters, the
 // statistics, what the colours mean, which hole) sat in the dialog's HTML around it, so a Terzaghi-corrected contour
@@ -72,10 +72,10 @@ export function stereonetFurniture(o) {
   const tz = s?.terzaghi;
   caption.push(tz?.applied && tz.weighted > 0 ? `Terzaghi-weighted: ${tz.weighted} of ${s.n} picks weighted by 1/sin(alpha)${tz.unweighted ? `, ${tz.unweighted} at weight 1` : ""}${tz.cappedCount ? `, ${tz.cappedCount} at the ×${tz.maxWeight} cap` : ""}; effective n = ${f1(s.nEff)}` : "Not Terzaghi-weighted");
   if (s && (o.view === "rose" || o.showMean)) {
-    let st = `Mean plane ${f1(s.meanDip)}° / ${f1(s.meanDipDir)}° (dip / dip direction), pole ${f1(s.meanPlunge)}° → ${f1(s.meanTrend)}°`;
+    let st = `Mean plane ${f1(s.meanDip)}° / ${azPrinted(s.meanDipDir)}° (dip / dip direction), pole ${f1(s.meanPlunge)}° → ${azPrinted(s.meanTrend)}°`;
     st += s.noPreferred ? "; no preferred orientation (k < 3, or random by Bingham's test): no confidence cone" : `; k = ${s.k === Infinity ? "∞" : f1(s.k)}, α95 = ${f1(s.alpha95)}°`;
     st += `; S = ${s.s1.toFixed(2)} / ${s.s2.toFixed(2)} / ${s.s3.toFixed(2)}`;
-    if (o.shape === "girdle") st += `; girdle: fold (β) axis ${f1(s.betaPlunge)}° → ${f1(s.betaTrend)}°`;
+    if (o.shape === "girdle") st += `; girdle: fold (β) axis ${f1(s.betaPlunge)}° → ${azPrinted(s.betaTrend)}°`;
     caption.push(st);
   }
   if (o.contour) caption.push(`Kamb density contours in σ above a uniform spread of the same n; counting circle ${f1(o.contour.countingAngleDeg)}°, n = ${o.contour.n}, peak ${f1(o.contour.maxSigma)}σ${o.contour.n < 20 ? ". Low sample count: treat the contours as indicative only" : ""}`);
