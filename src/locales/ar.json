@@ -15176,7 +15176,6 @@
   "Folded or steep": "مطوي أو شديد الميل",
   "Follows the composites closely, in a sphere around each": "يتبع المركّبات عن قرب، في كرة حول كل منها",
   "How do the units lie?": "كيف تتوضّع الوحدات؟",
-  "How far the surfaces pass from the logged contacts, typically": "المسافة النموذجية بين الأسطح والتماسات المسجّلة",
   "Now: Automatic (Fine-tune)": "الآن: تلقائي (الضبط الدقيق)",
   "Other element or log": "عنصر أو سجلّ آخر",
   "Packages between unconformities": "حزم بين عدم التوافقات",
@@ -16840,5 +16839,7 @@
   "Hold": "تثبيت",
   "Hold the last direction, or carry on its recent bend": "تثبيت آخر اتجاه أو متابعة انحنائه الأخير",
   "Not applied yet: press Build.": "لم يُطبَّق بعد: اضغط بناء.",
-  ", thickness within {m} m": "، السماكة بفارق لا يتجاوز {m} م"
+  ", thickness within {m} m": "، السماكة بفارق لا يتجاوز {m} م",
+  "Incrop lines": "خطوط التكشف",
+  "How far the surfaces pass from the logged contacts": "المسافة النموذجية بين الأسطح والتماسات المسجّلة"
 }

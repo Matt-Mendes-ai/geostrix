@@ -59,7 +59,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
                 title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : !implicitTarget ? tr("Choose a unit first.") : null) }}
               result={{ key: ir?.runId ?? null, body: ir && <StepNumbers rows={[
                 { label: tr("Surfaces"), value: ir.n.toLocaleString(), title: ir.names.join(", ") },
-                { label: tr("Typical miss"), value: m(ir.typicalMissM), title: tr("How far the surfaces pass from the logged contacts, typically") },
+                { label: tr("Typical miss"), value: m(ir.typicalMissM), title: tr("How far the surfaces pass from the logged contacts") },
                 { label: tr("Worst miss"), value: m(ir.worstMissM) },
                 ir.left ? { label: tr("Contacts left out"), value: `${ir.left.toLocaleString()} / ${ir.of.toLocaleString()}`, level: "some" } : null,
               ]} /> }}

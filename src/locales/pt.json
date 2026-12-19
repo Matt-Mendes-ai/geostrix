@@ -15176,7 +15176,6 @@
   "Folded or steep": "Dobrado ou íngreme",
   "Follows the composites closely, in a sphere around each": "Segue de perto os compósitos, numa esfera em volta de cada um",
   "How do the units lie?": "Como as unidades se dispõem?",
-  "How far the surfaces pass from the logged contacts, typically": "Distância típica entre as superfícies e os contatos descritos",
   "Now: Automatic (Fine-tune)": "Agora: Automático (Ajuste fino)",
   "Other element or log": "Outro elemento ou perfil",
   "Packages between unconformities": "Pacotes entre discordâncias",
@@ -16840,5 +16839,7 @@
   "Hold": "Manter",
   "Hold the last direction, or carry on its recent bend": "Manter a última direção ou continuar a curva recente",
   "Not applied yet: press Build.": "Ainda não aplicado: clique em Construir.",
-  ", thickness within {m} m": ", espessura com erro de até {m} m"
+  ", thickness within {m} m": ", espessura com erro de até {m} m",
+  "Incrop lines": "Linhas de afloramento",
+  "How far the surfaces pass from the logged contacts": "Distância típica entre as superfícies e os contatos descritos"
 }

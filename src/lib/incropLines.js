@@ -77,3 +77,5 @@ export function incropLayer(entries, { name }) {
     provenance: { tool: INCROP_TOOL }, crsNote: "the project CRS (made in GeoStrix: where each modelled top meets the ground)",
   };
 }
+// TASKS.csv #5246 — the newest incrop layer of a project's map layers (a rerun replaces its own, so normally the only one), else null
+export const latestIncrop = (mapLayers) => [...(mapLayers || [])].reverse().find((l) => l?.provenance?.tool === INCROP_TOOL) || null;

@@ -44,7 +44,7 @@ export default function StructuralPane({ implicitSurfaces, emptyPaneHint, gempyT
                 title: gempyTitle(!struct_types.length ? tr("No structure picks with an orientation yet.") : !structuralTarget ? tr("Choose a structure type first.") : null) }}
               result={{ key: sr?.runId ?? null, body: sr && <StepNumbers rows={[
                 { label: tr("Surfaces"), value: sr.n.toLocaleString(), title: sr.names.join(", ") },
-                { label: tr("Typical miss"), value: m(sr.typicalMissM), title: tr("How far the surfaces pass from the logged contacts, typically") },
+                { label: tr("Typical miss"), value: m(sr.typicalMissM), title: tr("How far the surfaces pass from the logged contacts") },
                 { label: tr("Worst miss"), value: m(sr.worstMissM) },
                 sr.left ? { label: tr("Contacts left out"), value: `${sr.left.toLocaleString()} / ${sr.of.toLocaleString()}`, level: "some" } : null,
               ]} /> }}
