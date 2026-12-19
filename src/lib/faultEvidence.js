@@ -76,8 +76,39 @@ export function fitPlane(points) {
   return { centroid: c, normal: n, dip, dipDir, rms: Math.sqrt(Math.max(0, values[2])), flat, n: P.length, spread: [spread0, spread1] /* TASKS.csv #4103 — the standard deviations along the two in-plane axes (lib/traceFit.js's dip error) */ };
 }
 
-// a mapped fault's dip: the map's own (a dip attribute), else the nearest outcrop fault within 500 m (its side too), else the type's default
-export function mappedFaultAttitude(feature, line, outcropFaults = [], nearM = 500) {
+// TASKS.csv #5263 (study #5256) — the oriented core fault picks that belong to a mapped trace with no dip of its own: a pick whose plane,
+// carried up to the ground, passes within nearM of the trace and strikes with it (within strikeTol), from no more than maxM away -> their
+// mean attitude (the poles summed) { dip, dipDir, n }, or null. line: [[x, y], ...]; picks: [{ x, y, z, dip, azimuth }]; ground(x, y) -> z
+// (NaN off the terrain: the pick's own level is used, the plan distance)
+export function tracePickAttitude(line, picks, { ground = () => NaN, nearM = 150, strikeTol = 30, maxM = 2000 } = {}) {
+  if (!line?.length || !picks?.length) return null;
+  const pts = line.length >= 2 ? thinLine(line, 100) : line;
+  const p0 = line[0], p1 = line[line.length - 1], traceStrike = deg(Math.atan2(p1[0] - p0[0], p1[1] - p0[1]));
+  const strikeOff = (a, b) => { const d = Math.abs(((a - b) % 180) + 180) % 180; return Math.min(d, 180 - d); };
+  let nx = 0, ny = 0, nz = 0, n = 0;
+  for (const p of picks) {
+    const dip = Number(p.dip), az = Number(p.azimuth);
+    if (!finite(p.x, p.y, p.z, dip, az) || !(dip > 0) || dip > 90) continue;
+    if (strikeOff(az - 90, traceStrike) > strikeTol) continue;
+    const s = Math.sin(dip * Math.PI / 180), c = Math.cos(dip * Math.PI / 180), a = az * Math.PI / 180;
+    const nrm = [s * Math.sin(a), s * Math.cos(a), c]; // the upward normal
+    let best = Infinity, plan = Infinity;
+    for (const q of pts) {
+      const gz = ground(q[0], q[1]), z = Number.isFinite(gz) ? gz : p.z;
+      best = Math.min(best, Math.abs((q[0] - p.x) * nrm[0] + (q[1] - p.y) * nrm[1] + (z - p.z) * nrm[2]) / s); // horizontal, to the plane
+      plan = Math.min(plan, Math.hypot(q[0] - p.x, q[1] - p.y));
+    }
+    if (best > nearM || plan > maxM) continue;
+    nx += nrm[0]; ny += nrm[1]; nz += nrm[2]; n++;
+  }
+  if (!n) return null;
+  const L = Math.hypot(nx, ny, nz);
+  return { dip: deg(Math.acos(Math.min(1, nz / L))), dipDir: norm360(deg(Math.atan2(nx, ny))), n };
+}
+
+// a mapped fault's dip: the map's own (a dip attribute), else the nearest outcrop fault within 500 m (its side too), else the core fault
+// picks on its plane (#5263), else the type's default
+export function mappedFaultAttitude(feature, line, outcropFaults = [], nearM = 500, { picks = [], ground } = {}) {
   const a = feature?.attributes || {};
   const dipAttr = Number(Object.entries(a).find(([k]) => /^dip$|^dip_?(angle|deg)$/i.test(k))?.[1]);
   const dirAttr = Number(Object.entries(a).find(([k]) => /^(dip_?dir(ection)?|dipdir|dd)$/i.test(k))?.[1]);
@@ -91,6 +122,8 @@ export function mappedFaultAttitude(feature, line, outcropFaults = [], nearM = 5
   const side = near && Number.isFinite(near.dipDir) ? (angle(near.dipDir, perp[0]) <= angle(near.dipDir, perp[1]) ? 0 : 1) : 0;
   if (Number.isFinite(dipAttr)) return { dip: dipAttr, dipDir: Number.isFinite(dirAttr) ? dirAttr : perp[side], source: "map" };
   if (near) return { dip: near.dip, dipDir: perp[side], source: "outcrop" };
+  const fromPicks = tracePickAttitude(line, picks, { ground });
+  if (fromPicks) return { dip: fromPicks.dip, dipDir: fromPicks.dipDir, source: "picks", n: fromPicks.n };
   return { dip: dipDefault(faultType(feature)), dipDir: perp[0], source: "default" };
 }
 
@@ -132,7 +165,7 @@ export function evidenceItems({ picks = [], intervals = [], outcrop = [], mapped
       const id = `mapped:${layer?.id ?? ""}:${i}:${j}`;
       const pts = thinLine(part).map(([x, y]) => ({ x, y, z: ground(x, y) })).filter((q) => finite(q.z));
       if (pts.length < 2) continue;
-      const att = mappedFaultAttitude(feature, part, oc);
+      const att = mappedFaultAttitude(feature, part, oc, 500, { picks, ground }); // picks: #5263
       const dip = Number.isFinite(userDip[id]) ? userDip[id] : att.dip;
       const nOri = Math.max(2, Math.min(8, Math.round(lineLength(part) / 1000)));
       const at = new Set(Array.from({ length: nOri }, (_, k) => Math.round((k * (pts.length - 1)) / (nOri - 1))));
@@ -166,7 +199,9 @@ export function evidenceItems({ picks = [], intervals = [], outcrop = [], mapped
 // dip the user set), and what to say. -> { ok, points, orientations, plane, guess, why?, said: [{ key, vars }] }
 export function faultSpec(items, { dip = null, dipDir = null } = {}) {
   const points = items.flatMap((it) => it.points || []);
-  let orientations = items.flatMap((it) => it.orientations || []);
+  // TASKS.csv #5263 — a trace's default dip is left out where the fault's other evidence has real orientations (picks, outcrop, a map's dip)
+  const real = items.filter((it) => it.dipSource !== "default").flatMap((it) => it.orientations || []);
+  let orientations = real.length ? real : items.flatMap((it) => it.orientations || []);
   const plane = fitPlane(points);
   const said = [];
   if (!points.length) return { ok: false, points, orientations, plane, guess: true, why: "no-points", said };

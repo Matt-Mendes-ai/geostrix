@@ -14906,7 +14906,6 @@
   "{name}: {n} points on no sheet, left out.": "{name}: {n} puntos fuera de toda lámina, omitidos.",
   "No fault evidence yet.": "Aún no hay evidencia de fallas.",
   "Each line starts left out: give it its fault.": "Cada línea empieza omitida: asígnele su falla.",
-  "default dip {d}°": "buzamiento por defecto {d}°",
   "Fitted plane {dip}° → {dir}°.": "Plano ajustado {dip}° → {dir}°.",
   "Points on one line: give a dip and dip direction.": "Puntos en una línea: indique buzamiento y dirección de buzamiento.",
   "A guess: few points or one hole. Check it against the logs.": "Una suposición: pocos puntos o un solo sondaje. Contrástela con los registros.",
@@ -16861,5 +16860,6 @@
   "Strike {strike}°, down to {down}°, about {m} m: {a} / {b}.": "Rumbo {strike}°, bajo hacia {down}°, unos {m} m: {a} / {b}.",
   "Normal: section missing in {holes}.": "Normal: falta sección en {holes}.",
   "Reverse: units repeat in {holes}.": "Inversa: unidades repetidas en {holes}.",
-  "Likely faults: {n}": "Fallas probables: {n}"
+  "Likely faults: {n}": "Fallas probables: {n}",
+  "default dip {d}/{dir}": "buzamiento por defecto {d}/{dir}"
 }

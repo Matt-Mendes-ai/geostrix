@@ -14906,7 +14906,6 @@
   "{name}: {n} points on no sheet, left out.": "{name}: {n} pontos fora de qualquer lâmina, deixados de fora.",
   "No fault evidence yet.": "Ainda não há evidência de falhas.",
   "Each line starts left out: give it its fault.": "Cada linha começa de fora: atribua-lhe sua falha.",
-  "default dip {d}°": "mergulho padrão {d}°",
   "Fitted plane {dip}° → {dir}°.": "Plano ajustado {dip}° → {dir}°.",
   "Points on one line: give a dip and dip direction.": "Pontos em uma linha: informe o mergulho e a direção de mergulho.",
   "A guess: few points or one hole. Check it against the logs.": "Uma suposição: poucos pontos ou um só furo. Confira com as descrições.",
@@ -16861,5 +16860,6 @@
   "Strike {strike}°, down to {down}°, about {m} m: {a} / {b}.": "Direção {strike}°, abatido para {down}°, cerca de {m} m: {a} / {b}.",
   "Normal: section missing in {holes}.": "Normal: falta seção em {holes}.",
   "Reverse: units repeat in {holes}.": "Inversa: unidades repetidas em {holes}.",
-  "Likely faults: {n}": "Falhas prováveis: {n}"
+  "Likely faults: {n}": "Falhas prováveis: {n}",
+  "default dip {d}/{dir}": "mergulho padrão {d}/{dir}"
 }

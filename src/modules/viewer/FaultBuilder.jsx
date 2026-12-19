@@ -162,7 +162,7 @@ export default function FaultBuilder(props) {
           {byKind[k].map((it) => (
             <React.Fragment key={it.id}><div data-fault-item={it.id} style={{ display: "flex", alignItems: "center", gap: 6, ...note, color: "var(--color-text-secondary)" }}>
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={it.name}>
-                {it.name} · {it.points.length === 1 ? tr("{n} point", { n: 1 }) : tr("{n} points", { n: it.points.length })}{it.orientations.length ? ` · ${tr("{n} with a dip", { n: it.orientations.length })}` : ""}{it.dipSource === "default" ? ` · ${tr("default dip {d}°", { d: it.orientations[0]?.dip })}` : ""}{it.level != null ? ` · ${tr("RL {z} m", { z: it.level })}` : ""}
+                {it.name} · {it.points.length === 1 ? tr("{n} point", { n: 1 }) : tr("{n} points", { n: it.points.length })}{it.orientations.length ? ` · ${tr("{n} with a dip", { n: it.orientations.length })}` : ""}{it.dipSource === "default" ? ` · ${tr("default dip {d}/{dir}", { d: it.orientations[0]?.dip, dir: String(Math.round(it.orientations[0]?.azimuth ?? 0) % 360).padStart(3, "0") })}` : ""}{/* the side: #5263 */}{it.level != null ? ` · ${tr("RL {z} m", { z: it.level })}` : ""}
               </span>
               <select value={faultOf(it)} onChange={(e) => { const v = Number(e.target.value); if (v === names.length) setNames((p) => [...p, tr("Fault {n}", { n: p.length + 1 })]); setAssign((p) => ({ ...p, [it.id]: v })); }} style={{ ...smallSel, flex: "0 0 auto", maxWidth: 110 }} aria-label={tr("The fault {item} belongs to", { item: it.name })}>
                 {names.map((n, i) => <option key={i} value={i}>{n}</option>)}
