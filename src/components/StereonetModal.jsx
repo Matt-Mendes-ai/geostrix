@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "./icons.js";
 import { findOriQualityLayer, oriQualityIndex, filterByQuality, qualityLevels, qualityNote } from "../lib/oriQuality.js"; // TASKS.csv #1545
 import { projectPole, projectLowerHemisphere, greatCirclePoints, fisherStats, kambContourGrid, roseDiagramBins, DEFAULT_TERZAGHI_MAX_WEIGHT, fabricShape, withNumericAttitude, roseCut } from "../lib/stereonet.js"; // withNumericAttitude: #5014; roseCut: #5009
+import { useFoldOffer } from "../lib/viewer/foldOffer.js"; // TASKS.csv #5251
+import { foldTrend } from "../lib/foldTrend.js"; // TASKS.csv #5251
 import { netZoom } from "../lib/stereonetZoom.js"; // TASKS.csv #2971
 import { colorForStructure, PALETTES } from "../lib/layers.js";
 import { typeKeyOf, typeEntries } from "../lib/stereonetTypes.js"; // TASKS.csv #1440
@@ -43,6 +45,7 @@ const deg1 = (v) => (Number.isFinite(Number(v)) ? +Number(v).toFixed(1) : v); //
 // the statistics and Add as structural trend; Export SVG). It opens on Plot: every pick is in by default.
 export default function StereonetModal({ picks: downholePicks, surfacePicks: surfacePicksIn = [], surfaceSets = null, onClose, onUseAsTrend, domains = [], domainFilter = null, customLayers = [], locate = null }) { // customLayers: TASKS.csv #1545
   const surfacePicks = useMemo(() => (surfaceSets ? surfacePicksOf(surfaceSets) : surfacePicksIn), [surfaceSets, surfacePicksIn]); // TASKS.csv #3843 - from the structure sets: class and area kept
+  const foldOffer = useFoldOffer(); // TASKS.csv #5251 — the fold trend on offer (or just used): its axial plane and axis are drawn
   const [step, setStep] = useState(1); // TASKS.csv #4073 — every pick is in by default: open on the plot (with no data, its empty state says where structure data comes from, #2389); Picks one click back
   const [view, setView] = useState("stereonet"); // TASKS.csv #278 — "stereonet" | "rose"
   const [projection, setProjection] = useState("equalArea");
@@ -381,6 +384,18 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
                     <rect x={bp.x - 5} y={bp.y - 5} width={10} height={10} fill="#7d3c98" stroke="#ffffff" strokeWidth={1.5} transform={`rotate(45 ${bp.x} ${bp.y})`}>
                       <title>{tr("Fold (β) axis — trend {betaTrend}° / plunge {betaPlunge}°", { betaTrend: stats.betaTrend.toFixed(1), betaPlunge: stats.betaPlunge.toFixed(1) })}</title>
                     </rect>
+                  </g>
+                );
+              })()}
+              {/* TASKS.csv #5251 — the fold trend on offer: its axial plane (dashed) and its axis (a ring), as the Strat. stack pane has them set; green, apart from the red mean and the purple girdle */}
+              {view !== "rose" && foldOffer && (() => {
+                const ft = foldTrend(foldOffer.axis, { axialDip: foldOffer.axialDip, side: foldOffer.side });
+                const d = greatCirclePoints(ft.dipAzimuth, ft.dip, projection, 64).map(toSvg).map((pt, j) => `${j === 0 ? "M" : "L"} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`).join(" ");
+                const ap = toSvg(projectLowerHemisphere(foldOffer.axis.trend, foldOffer.axis.plunge, projection));
+                return (
+                  <g data-fold-trend>
+                    <path d={d} fill="none" stroke="#117a65" strokeWidth={1.8} strokeDasharray="6 3" />
+                    <circle cx={ap.x} cy={ap.y} r={7} fill="none" stroke="#117a65" strokeWidth={2} />
                   </g>
                 );
               })()}

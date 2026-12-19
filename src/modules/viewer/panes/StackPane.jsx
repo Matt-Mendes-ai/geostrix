@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, Layers, Layers3, X } from "../../../components/
 import MoreFold from "../../../components/MoreFold.jsx";
 import StepPane, { StepChoices, StepNumbers } from "../../../components/StepPane.jsx";
 import LayerExportSelect from "../../../components/LayerExportSelect.jsx"; // TASKS.csv #5246
+import FoldTrendOffer from "./FoldTrendOffer.jsx"; // TASKS.csv #5251
 import { latestIncrop } from "../../../lib/incropLines.js";
 import { iconAction } from "../../../lib/a11y.js";
 import { t as tr } from "../../../lib/i18n.js";
@@ -18,7 +19,7 @@ import SortByHoles from "../SortByHoles.jsx";
 import { Fragment } from "react";
 
 import { packageStarts } from "../../../lib/viewer/stackPackages.js"; // TASKS.csv #4831
-export default function StackPane({ mapLayers, storeProject, setNotices, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
+export default function StackPane({ mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
   return (<>
 {toolPane === "stack" && (<>
         {paneHeader("Stratigraphic stack", Layers, "model", true /* #4070 */)}
@@ -168,13 +169,13 @@ export default function StackPane({ mapLayers, storeProject, setNotices, addAllC
               ]}
               action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: clusterGuard(() => runStackModel(stackUnits, { method: stackMethod })) /* #4122 */,
                 disabled: stackUnits.length < 2 || implicitBusy, icon: <Layers3 size={14} />, title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : stackUnits.length < 2 ? tr("Choose at least two units for the stack first.") : null) }}
-              result={{ key: sr?.runId ?? null, body: sr && <StepNumbers rows={[
+              result={{ key: sr?.runId ?? null, body: sr && <><StepNumbers rows={[
                 { label: tr("Surfaces"), value: sr.n.toLocaleString(), title: sr.names.join(", ") },
                 { label: tr("Typical miss"), value: m(sr.typicalMissM), title: tr("How far the surfaces pass from the logged contacts") },
                 { label: tr("Worst miss"), value: m(sr.worstMissM) },
                 sr.left ? { label: tr("Contacts left out"), value: `${sr.left.toLocaleString()} / ${sr.of.toLocaleString()}`, level: "some" } : null,
                 incrop ? { label: tr("Incrop lines"), value: <LayerExportSelect layer={incrop} project={storeProject} setNotices={setNotices} /> } : null,
-              ]} /> }}
+              ]} /><FoldTrendOffer {...{ stackUnits, structuralTrends, setStructuralTrends, setStereonetOpen, setNotices }} /></> }}
               fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="stack">
         {/* TASKS.csv #810 — the stack reads the same option; it had no checkbox, so drawn contacts were dropped unseen */}
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 8, cursor: "pointer" }} title={tr("Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points")}>

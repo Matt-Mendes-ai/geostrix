@@ -16849,5 +16849,11 @@
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "طبقات مطوية: تتكرر الوحدات في {r} من {h} ثقوب ويميل التطبق في الاتجاهين. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "طبقات مطوية: تتكرر الوحدات في {r} من {h} ثقوب و{n} من قياسات التطبق مقلوبة. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",
   "Folded layers: a top folding back is expected.": "طبقات مطوية: انثناء السطح العلوي على نفسه متوقع.",
-  "Repeats; bedding dips both ways.": "تتكرر؛ ويميل التطبق في الاتجاهين."
+  "Repeats; bedding dips both ways.": "تتكرر؛ ويميل التطبق في الاتجاهين.",
+  "The axial plane's dip: 90° (vertical) unless you know it from the hinges, a section or the map.": "ميل المستوى المحوري: 90° (رأسي) ما لم تعرفه من المفصلات أو من مقطع أو من الخريطة.",
+  "Axial plane": "المستوى المحوري",
+  "Axial plane dips towards": "يميل المستوى المحوري نحو",
+  "The axis and the axial plane on the stereonet": "المحور والمستوى المحوري على الشبكة المجسامية",
+  "Use fold trend {plunge}° → {trend}°": "استخدم اتجاه الطية {plunge}° → {trend}°",
+  "\"{name}\" ✓": "«{name}» ✓"
 }
