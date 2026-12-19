@@ -16856,5 +16856,6 @@
   "The axis and the axial plane on the stereonet": "L'axe et le plan axial sur le stéréogramme",
   "Use fold trend {plunge}° → {trend}°": "Utiliser la tendance de pli {plunge}° → {trend}°",
   "\"{name}\" ✓": "« {name} » ✓",
-  "Hid {n} surface(s) of this stack's last run.": "{n} surface(s) de la dernière exécution de cette pile masquée(s)."
+  "Hid {n} surface(s) of this stack's last run.": "{n} surface(s) de la dernière exécution de cette pile masquée(s).",
+  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} ne décale pas {tops} : moins de 3 points d'un côté."
 }

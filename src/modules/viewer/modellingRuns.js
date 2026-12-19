@@ -1938,6 +1938,18 @@ export function createModellingRuns(ctx, mcRef) {
       setNotices((p) => [...p, ...blockedFaults.map((b) => notice("{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.", b))]);
       return;
     }
+    // TASKS.csv #5261 (study #5256) — under Erode (a GemPy series per top) or packages (one per package), a fault offsets only the series with
+    // picks on both of its sides, as Model from map (#4021): a top with every pick on one side of a fault took an unconstrained offset there
+    // and, the youngest erosional surface, cut away the units below (73 % of logged metres on the study, 96 % with this). "Faults as solved"
+    // then lists what each fault offsets
+    if (faultSpecs.length && !cake && (breakAt.size || stackRelation === "erode")) {
+      const { stackOffsetsBySides } = await import("../../lib/faultSides.js");
+      const groups = breakAt.size ? [...new Set(specs.map((s) => s.package))].map((k) => specs.filter((s) => s.package === k)) : specs.map((s) => [s]);
+      const sides = stackOffsetsBySides(faultSpecs, groups);
+      const dropped = faultSpecs.filter((f) => sides[f.meshName]);
+      for (const f of dropped) { f.offsets = sides[f.meshName].offsets; f.offsetsDropped = sides[f.meshName].oneSided; } // the run record keeps both, so a replay matches
+      if (dropped.length) setNotices((p) => [...p, ...dropped.map((f) => notice("{fault} does not offset {tops}: under 3 picks on one side.", { fault: f.meshName, tops: f.offsetsDropped.join(", ") }))]);
+    }
     // TASKS.csv #1543 (review #1497, Lawyers) — what the picks say about a fault is known now: said before the solve too (it came 173 s
     // later), and a fault whose picks are no more aligned than random planes is asked about once, so minutes of GemPy can be saved
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
