@@ -16857,5 +16857,9 @@
   "Use fold trend {plunge}° → {trend}°": "Usar tendência de dobra {plunge}° → {trend}°",
   "\"{name}\" ✓": "“{name}” ✓",
   "Hid {n} surface(s) of this stack's last run.": "{n} superfície(s) da execução anterior desta coluna foram ocultadas.",
-  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} não desloca {tops}: menos de 3 pontos de um lado."
+  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} não desloca {tops}: menos de 3 pontos de um lado.",
+  "Strike {strike}°, down to {down}°, about {m} m: {a} / {b}.": "Direção {strike}°, abatido para {down}°, cerca de {m} m: {a} / {b}.",
+  "Normal: section missing in {holes}.": "Normal: falta seção em {holes}.",
+  "Reverse: units repeat in {holes}.": "Inversa: unidades repetidas em {holes}.",
+  "Likely faults: {n}": "Falhas prováveis: {n}"
 }

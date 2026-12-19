@@ -7,6 +7,7 @@ import MoreFold from "../../../components/MoreFold.jsx";
 import StepPane, { StepChoices, StepNumbers } from "../../../components/StepPane.jsx";
 import LayerExportSelect from "../../../components/LayerExportSelect.jsx"; // TASKS.csv #5246
 import FoldTrendOffer from "./FoldTrendOffer.jsx"; // TASKS.csv #5251
+import FaultHints from "./FaultHints.jsx"; // TASKS.csv #5262
 import { latestIncrop } from "../../../lib/incropLines.js";
 import { iconAction } from "../../../lib/a11y.js";
 import { t as tr } from "../../../lib/i18n.js";
@@ -19,7 +20,7 @@ import SortByHoles from "../SortByHoles.jsx";
 import { Fragment } from "react";
 
 import { packageStarts } from "../../../lib/viewer/stackPackages.js"; // TASKS.csv #4831
-export default function StackPane({ mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
+export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
   return (<>
 {toolPane === "stack" && (<>
         {paneHeader("Stratigraphic stack", Layers, "model", true /* #4070 */)}
@@ -122,6 +123,7 @@ export default function StackPane({ mapLayers, storeProject, setNotices, structu
             return list.length ? <optgroup key={label} label={label}>{list.map((c) => <option key={c.key} value={c.key}>{c.built ? tr("{name} (from the Faults pane)", { name: c.label }) /* #4006 */ : c.id ? `${c.type} — ${c.id}` : tr("{type} (all picks)", { type: c.type })} · {c.built ? tr(c.n === 1 ? "{n} point" : "{n} points", { n: c.n }) : tr(c.n === 1 ? "{n} pick" : "{n} picks", { n: c.n })}{faultK[c.key] ? (faultK[c.key].random ? tr(" · k {k}, no preferred orientation", { k: Number(faultK[c.key].k).toFixed(1) }) : tr(" · k {k}", { k: Number.isFinite(faultK[c.key].k) ? Number(faultK[c.key].k).toFixed(0) : "∞" })) : ""}</option>)}</optgroup> : null;
           })}
         </select>
+        <FaultHints hints={faultHints} />
         {stackFaults.map((k, fi) => {
           // TASKS.csv #1054 — what this fault offsets: every unit (GemPy's default) or the units from one down (an erosional
           // stack: a cover laid down after the fault stays whole), and the faults listed after it that it also displaces

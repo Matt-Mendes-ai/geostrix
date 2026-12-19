@@ -9,7 +9,7 @@ import { shellBudgetsFor } from "../../lib/estimationMeta.js"; // NUMERIC_CELL_D
 import { useMachineMemoryGB, fetchFits } from "../../lib/fetchMemory.js"; // TASKS.csv #3581 // gradeShellBudgetNote: #1416
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withChangeLog } from "../../lib/explicitLog.js"; // TASKS.csv #878
-import { roleForLithology } from "../../lib/layers.js"; // group roles: #2052
+import { roleForLithology, isOverturnedValue } from "../../lib/layers.js"; // group roles: #2052
 import { codedRuns, topsForCode, codeInfo, overburdenBases, leftOutLayers, leftOutIn, isLeftOutUnit } from "../../lib/modellingCodes.js"; // TASKS.csv #871; #1684
 import { pileFromRuns, absentTops, orderFromHoles } from "../../lib/pileTops.js"; // TASKS.csv #2921; orderFromHoles: #2926
 import { holesOrderPlan } from "../../lib/holesOrder.js"; // TASKS.csv #3994 — Sort by the holes
@@ -510,6 +510,27 @@ export default function ModellingPanes(props) {
     if (toolPane !== "stack" || stackUnits.length < 2) return null;
     return holesOrderPlan(layers.litho || [], stackUnits, stackCodesOf);
   }, [toolPane, stackUnits, layers.litho, areaRuns, lithoGroups]); // resolveLithoTarget is rebuilt every render from lithoGroups
+  // TASKS.csv #5262 — the faults the holes suggest (steps in the tops between neighbouring holes, missing section, repeats; fold repeats told
+  // apart by #5244's bedding), for the Faults step: listed, never added. Only while the pane is open, after the edits settle.
+  const [faultHints, setFaultHints] = useState(null);
+  useEffect(() => {
+    if (toolPane !== "stack" || stackUnits.length < 2) { setFaultHints(null); return undefined; }
+    let dead = false;
+    const timer = setTimeout(async () => {
+      const [{ faultSuggestions, stackHoleRuns, foldedBeddingOf }, { desurveyHole, pointOnTrace }] = await Promise.all([import("../../lib/faultSuggest.js"), import("../../lib/desurvey.js")]);
+      const kOf = new Map();
+      stackUnits.forEach((u, k) => stackCodesOf(u).forEach((c) => { if (!kOf.has(c)) kOf.set(c, k); }));
+      const rows = modelArea === "checked" ? (layers.litho || []).filter((r) => visibleHoles?.[r.hole_id] !== false) : layers.litho || [];
+      const surveyBy = new Map(), byId = new Map((collars || []).map((c) => [c.hole_id, c]));
+      for (const s of survey || []) (surveyBy.get(s.hole_id) || surveyBy.set(s.hole_id, []).get(s.hole_id)).push(s);
+      const holes = stackHoleRuns(rows, kOf, collars, (id) => { try { return desurveyHole(byId.get(id), surveyBy.get(id) || [], desurveyMethod); } catch { return []; } }, pointOnTrace);
+      let pk = 0;
+      const packageOf = stackUnits.map((u) => { const p = pk; if (stackBreaks.includes(u)) pk++; return p; }); // an unconformity below u
+      const r = faultSuggestions({ holes, n: stackUnits.length, packageOf, foldedBedding: foldedBeddingOf(layers.structure, surfaceStructures, isOverturnedValue) });
+      if (!dead) setFaultHints(r);
+    }, 400);
+    return () => { dead = true; clearTimeout(timer); };
+  }, [toolPane, stackUnits, stackBreaks, layers.litho, layers.structure, surfaceStructures, collars, survey, desurveyMethod, modelArea, visibleHoles, lithoGroups]); // stackCodesOf is rebuilt every render from lithoGroups
   // TASKS.csv #3999 — what 'Add all' could add: the codes the 'Add a unit…' list offers (not a cross-cutting, no-recovery, cover or left-out one), by the same rules
   const [addAllOpen, setAddAllOpen] = useState(false);
   // TASKS.csv #4033 — the guide's doors (lib/guide/paneIntent.js): Model settings and Strat. stack open filled in. Nothing is run or added; the person presses the button.
@@ -589,7 +610,7 @@ export default function ModellingPanes(props) {
         {toolPane === "correlation" && <CorrelationPane {...{ SurfaceGeologyProjection, collars, emptyPaneHint, litho_units, mapConstraint, mapLayers, mcodesPane, paneHeader, projectMapContact, setFenceOpen, setMapConstraint, surfaceStructures, terrain, toolPane }} />}
         {toolPane === "geoml" && <GeomlPane {...{ PredictivePanel, assayElements, assays, clipToTopo, collars, desurveyMethod, layers, leftOutNote, lithoGroups, modellingCodes, paneHeader, setNotices, survey, surfaceStructures /* #5244 */, terrain, toolPane, trendFor, visibleHoles }} />}
         {toolPane === "implicit" && <ImplicitPane {...{ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }} />}
-        {toolPane === "stack" && <StackPane {...{ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, mapLayers, storeProject, setNotices /* #5246 */, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */ }} />}
+        {toolPane === "stack" && <StackPane {...{ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, mapLayers, storeProject, setNotices /* #5246 */, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, faultHints /* #5262 */ }} />}
         {toolPane === "faults" && <FaultsPane {...{ paneHeader, props, toolPane }} />}
         {toolPane === "structural" && <StructuralPane {...{ implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane }} />}
         {toolPane === "alteration" && <AlterationPane {...{ altCustomLayers, altPointLayers, altPoint, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }} />}
