@@ -14713,6 +14713,7 @@
   "{n} units stay where they are: the holes do not place them.": "{n} unidades quedan donde están: los sondajes no las sitúan.",
   "Placed from 1-2 holes only: {list}.": "Colocado solo por 1-2 sondajes: {list}.",
   "Incrop lines added to Maps: {list}.": "Líneas de afloramiento añadidas a Mapas: {list}.",
+  "Incrop lines updated in Maps: {list}.": "Líneas de afloramiento actualizadas en Mapas: {list}.",
   "{units}: each pair is clear in the holes, but together they go round in a circle": "{units}: cada par es claro en los sondajes, pero juntos dan una vuelta en círculo",
   "{unit} down {n}": "{unit} baja {n}",
   "{unit} up {n}": "{unit} sube {n}",

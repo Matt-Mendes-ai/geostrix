@@ -190,7 +190,7 @@ export function createModellingRuns(ctx, mcRef) {
     surfaceDetail, // TASKS.csv #766
     addVoxelModel, // TASKS.csv #757
     addRaster, mapLayers, rasters, removeRaster, // TASKS.csv #758
-    addMapLayer, removeMapLayer, // TASKS.csv #5202 — the incrop lines
+    addMapLayer, removeMapLayer, updateMapLayer, // TASKS.csv #5202 — the incrop lines; update: #5248
     updateRaster, // TASKS.csv #3989 — the 'where it differs' overlay shown or hidden from the fit card
     resolveLithoTarget,
     sceneToApi,
@@ -817,9 +817,15 @@ export function createModellingRuns(ctx, mcRef) {
         const gk = `${x}|${y}`; let g = groundMemo.get(gk); if (g === undefined) groundMemo.set(gk, (g = clipGround.at(x, y))); return g;
       };
       const name = `Incrop lines (${incropSrc.map((s) => s.unit).join(", ")})`;
-      const layer = ic.incropLayer(incropSrc.map((s) => ({ unit: s.unit, color: s.color, lines: ic.incropLines(s.verts.map((v) => [v.x + o.x, -v.z + o.y, v.y + o.z]), s.faces, groundAt) })), { name });
-      (mapLayers || []).filter((l) => l.provenance?.tool === ic.INCROP_TOOL && l.name === name).forEach((l) => removeMapLayer?.(l.id));
-      if (layer) { addMapLayer(layer); setNotices((p) => [...p, notice("Incrop lines added to Maps: {list}.", { list: layer.categories.map((c) => c.label).join(", ") })]); }
+      const layer = ic.incropLayer(incropSrc.map((s) => ({ unit: s.unit, color: s.color, lines: ic.incropLines(s.verts.map((v) => [v.x + o.x, -v.z + o.y, v.y + o.z]), s.faces, groundAt) })), { name, stack: stackOpts.incropStack?.key });
+      // #5248 — a rerun of the same stack updates its own layer (found by the stack, not the name), keeping the user's style
+      const r = layer ? ic.incropRerun(mapLayers, layer, { stackKey: stackOpts.incropStack?.key, stackUnits: stackOpts.incropStack?.units }) : null;
+      if (r) {
+        r.remove.forEach((id) => removeMapLayer?.(id));
+        if (r.update && updateMapLayer) updateMapLayer(r.update.id, r.update.patch);
+        else { if (r.update) removeMapLayer?.(r.update.id); addMapLayer(layer); }
+        setNotices((p) => [...p, notice(r.update && updateMapLayer ? "Incrop lines updated in Maps: {list}." : "Incrop lines added to Maps: {list}.", { list: layer.categories.map((c) => c.label).join(", ") })]);
+      }
     }
     if (folds.length) setNotices((p) => [...p, notice("{list} {why} Check relationships lists it again with the other checks.", { list: folds.join(" "), why: tr(FOLD_EXPLAIN) })]); // #2058; #3777 — the reading once, after the list
     // TASKS.csv #512 — onlap stacks share one scalar field, so the sidecar sends each repeated pick once
@@ -1926,7 +1932,9 @@ export function createModellingRuns(ctx, mcRef) {
         }
       }
     }
-    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }) }); // TASKS.csv #271; #1309; #2905
+    // TASKS.csv #5248 — the stack's own units (as listed, not only the tops built) name its incrop layer, so a rerun finds it
+    const stackUnitNames = [...new Set(unitNames.map((u, i) => { const t = targets[i]; return t && typeof t === "object" ? t.name : String(t ?? u).replace(/^mcode:/, ""); }))];
+    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }) }); // TASKS.csv #271; #1309; #2905
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
   };
 

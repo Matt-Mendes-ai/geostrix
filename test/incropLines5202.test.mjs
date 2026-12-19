@@ -81,7 +81,7 @@ test("#5202 the run adds the layer lazily (no startup growth) and a rerun replac
   const src = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(src, /await import\("\.\.\/\.\.\/lib\/incropLines\.js"\)/);
   assert.doesNotMatch(src, /^import [^\n]*incropLines/m);
-  assert.match(src, /provenance\?\.tool === ic\.INCROP_TOOL/);
+  assert.match(src, /ic\.incropRerun\(mapLayers, layer/); // #5248: found by the stack that made it (lib/incropLines.js incropRerun)
   // the top as modelled, not the surface trimmed near its contacts: the incrop lies up-dip of the drilling (live, synthetic coal: 1 of 6 tops had a line)
   assert.match(src, /incropSrc\.push\(\{ unit: spec\.label, color: [^}]*\.\.\.preReach \}\)/);
 });
