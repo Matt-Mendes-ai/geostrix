@@ -65,7 +65,8 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
   const [roseMinDip, setRoseMinDip] = useState(0); // TASKS.csv #1444 — strikes of steep planes only (0 = all)
   // TASKS.csv #428 — outcrop measurements (Geophysics > Surface structures) on the same net. #1440 — they carry the file's own
   // type text, so core "Bedding" and outcrop "Bedding" are one type (counted by source); with Both, outcrop poles are open.
-  const [source, setSource] = useState(downholePicks.length ? "downhole" : "surface");
+  // TASKS.csv #5254 — beside a fold trend offer, whose axis comes from the core and the outcrop bedding, both sets (outcrop poles open)
+  const [source, setSource] = useState(downholePicks.length ? (foldOffer && surfacePicks.length ? "both" : "downhole") : "surface");
   // TASKS.csv #5014 — each reading's dip and direction as numbers once (a text "45" plotted its pole at 45180 while the mean read 45)
   const picks = useMemo(() => [...(source === "downhole" ? downholePicks : source === "surface" ? surfacePicks : [...downholePicks, ...surfacePicks])].map(withNumericAttitude), [source, downholePicks, surfacePicks]);
   // TASKS.csv #2389 (review #2325, WA uranium) — nothing from either source: say where structure data comes from, as the Structures

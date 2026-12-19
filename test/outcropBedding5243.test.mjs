@@ -19,7 +19,7 @@ test("#5243 outcrop bedding rows: bedding with a position and an attitude, from 
 
 test("#5243 the stack run says how many outcrop bedding measurements it left out", () => {
   const runs = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  const key = "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.";
+  const key = "{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.";
   const at = runs.indexOf("outcropBeddingRows(surfaceStructures)");
   assert.ok(at > runs.indexOf("const runStackModel"), "said by the stack run");
   assert.ok(runs.indexOf(key, at) > at);

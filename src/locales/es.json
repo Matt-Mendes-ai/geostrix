@@ -16845,7 +16845,7 @@
   "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contacto(s) con una unidad más joven bajo una más antigua (un flanco invertido o repetido) se asignaron al techo de la unidad más antigua.",
   "Incrop lines": "Líneas de afloramiento",
   "How far the surfaces pass from the logged contacts": "Distancia típica entre las superficies y los contactos registrados",
-  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "No se usaron {n} medición(es) de estratificación de afloramiento: la columna estratigráfica toma sus orientaciones de las estructuras registradas en los sondajes.",
+  "{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.": "{n} medición(es) de estratificación de afloramiento se usaron solo para detectar pliegues y su eje, no en las superficies.",
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "Capas plegadas: las unidades se repiten en {r} de {h} sondajes y la estratificación buza en ambos sentidos. Concordante, una superficie por unidad, las modela.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "Capas plegadas: las unidades se repiten en {r} de {h} sondajes y {n} mediciones de estratificación están invertidas. Concordante, una superficie por unidad, las modela.",
   "Folded layers: a top folding back is expected.": "Capas plegadas: es de esperar que un techo se repliegue.",
