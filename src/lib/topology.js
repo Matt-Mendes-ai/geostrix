@@ -63,6 +63,8 @@ export function meshMeanDipDeg(positions, indices, up = "y") {
 }
 // the one explanation of a fold-back, said once after the list of surfaces (it leads with the steep / repeated unit: a layer-cake route is the last reading, not the first)
 export const FOLD_EXPLAIN = "Folding back means two elevations at one location: a unit that is not one layer (a steep intrusive or repeated sheets: model it as a closed body in Modelling codes, or as Veins / dykes), an interpolation artefact, a real overturned fold, or interbeds of neighbouring units in a flat pile (one surface through each hole's first top: the Strat. stack's Layer-cake method, or the Explicit surface's 'Add the logged tops').";
+// TASKS.csv #5244 — the reading when the stack found folded layers (lib/foldedLayers.js): the fold first, not a steep body
+export const FOLD_EXPLAIN_FOLDED = "Folded layers: a top folding back is expected.";
 /**
  * Bounding box of a flat position array. Returns null for an empty mesh.
  */

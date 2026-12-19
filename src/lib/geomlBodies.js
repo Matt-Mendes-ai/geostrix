@@ -105,7 +105,7 @@ export function interceptsInsideBodies(positions, indices, points, spans, { maxP
 // in a hole, a very different level from hole to hole, or a unit at the collar that most holes cut (the matrix) - is a BODY, closed against the box and the ground.
 // spans: [{ hole_id, from, to, start, count }] and points: [[x, y, z]] as from geomlIntercepts.interceptCheckPoints; holes: how many holes the model has.
 // -> { shape, why: [text], holesCut, holes, share, spreadM, thicknessM }; the text is English (shown through tr by the panel as one of a few messages)
-export function suggestShape(spans, points, holes) {
+export function suggestShape(spans, points, holes, { foldedBedding = false } = {}) { // foldedBedding: TASKS.csv #5244 (lib/foldedLayers.js)
   const by = new Map();
   for (const s of spans || []) { const a = by.get(s.hole_id) || by.set(s.hole_id, []).get(s.hole_id); a.push(s); }
   const holesCut = by.size, total = Math.max(holes || 0, holesCut);
@@ -126,7 +126,8 @@ export function suggestShape(spans, points, holes) {
   out.spreadM = Math.round(spread); out.thicknessM = Math.round(thickness); out.singleBandShare = single / holesCut;
   const collarShare = atCollar.filter(Boolean).length / atCollar.length;
   if (out.share < 0.5) { out.reason = "partial"; return out; }
-  if (out.singleBandShare < 0.8) { out.reason = "several"; return out; }
+  // TASKS.csv #5244 — cut more than once in most holes, with bedding dipping both ways (or overturned): folded layers, an open contact
+  if (out.singleBandShare < 0.8) { if (foldedBedding) { out.shape = "layers"; out.reason = "folded"; } else out.reason = "several"; return out; }
   if (collarShare >= 0.5) { out.reason = "collar"; return out; }
   if (spread > Math.max(2 * thickness, 20)) { out.reason = "uneven"; return out; }
   out.shape = "layers"; out.reason = "horizon";

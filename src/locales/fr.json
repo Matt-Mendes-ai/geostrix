@@ -14212,7 +14212,7 @@
   "Soils over basalt and granite, or in B and C horizons, have different backgrounds: judge each on its own. Group by medium, any sample-file column, or map unit.": "Les sols sur basalte et sur granite, ou dans les horizons B et C, ont des fonds géochimiques différents : jugez chacun séparément. Regroupez par milieu, par n'importe quelle colonne du fichier d'échantillons ou par unité de la carte.",
   "{symbol} reads as a major element: the plots and rules use the values themselves, and the log rules are behind the tick. A major is often read by its cut-offs too (Grade stats, Above cut-off).": "{symbol} se lit comme un élément majeur : les graphiques et les règles utilisent les valeurs elles-mêmes, et les règles logarithmiques sont derrière la case. Un majeur se lit souvent aussi par ses teneurs de coupure (Statistiques de teneurs, Au-dessus de la coupure).",
   "Geologists disagree on the right rule. The threshold you save is a decision, stored with its date and rule for review.": "Les géologues ne s'accordent pas sur la bonne règle. Le seuil que vous enregistrez est une décision, conservée avec sa date et sa règle pour être revue.",
-  "Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. You can install the add-on any time.": "Chargez d'abord les sondages : geoML a besoin d'un sondage avec un collet et une description lithologique ou des analyses ; ce projet n'en a aucun. Vous pouvez installer le module à tout moment.",
+  "Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. The add-on installs any time.": "Chargez d'abord les sondages : geoML a besoin d'un sondage avec un collet et une description lithologique ou des analyses ; ce projet n'en a aucun. Le module s'installe à tout moment.",
   "This processor lacks AVX, which the add-on needs. GeoStrix's own modelling tools work without it.": "Ce processeur n'a pas AVX, dont l'extension a besoin. Les outils de modélisation de GeoStrix fonctionnent sans.",
   "Trains on a point every {s} m in the unit and its contacts, plus a thinned sample of other rock. It helped thin units but not a thick one: check unseen holes.": "S'entraîne avec un point tous les {s} m dans l'unité et à ses contacts, plus un échantillon réduit de l'autre roche. Cela a aidé les unités minces mais pas une unité épaisse : vérifiez les sondages non vus.",
   "{c} contacts need {n} inducing points; an up-to-date add-on keeps {cap} along the holes, so the model will be coarse. Check its fit to the logs.": "{c} contacts demandent {n} points inducteurs ; un module à jour en garde {cap} le long des sondages, donc le modèle sera grossier. Vérifiez son ajustement aux journaux.",
@@ -15067,7 +15067,7 @@
   "IP phase uncertainty (%)": "Incertitude de la phase IP (%)",
   "{names} (IP phase, mrad)": "{names} (phase IP, mrad)",
   "zone {z}": "zone {z}",
-  ", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\" beside your other models. Everything runs on this computer.": ", Ítalo Gonçalves). Les résultats apparaissent dans la vue 3D sous le nom « geoML — … » à côté de vos autres modèles. Tout s'exécute sur cet ordinateur.",
+  ", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\". Everything runs on this computer.": ", Ítalo Gonçalves). Les résultats apparaissent dans la vue 3D sous le nom « geoML — … ». Tout s'exécute sur cet ordinateur.",
   "Time grows with holes and quality: start with Fast. {v}": "Le temps augmente avec les sondages et la qualité : commencez par Rapide. {v}",
   "Add-on {v} still works; {v2} is available.": "L'extension {v} fonctionne toujours ; la {v2} est disponible.",
   "Update to {v}…": "Mettre à jour vers {v}…",
@@ -16845,5 +16845,9 @@
   "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contact(s) avec une unité plus jeune sous une plus ancienne (un flanc renversé ou répété) ont été attribués au toit de l'unité plus ancienne.",
   "Incrop lines": "Lignes d'affleurement",
   "How far the surfaces pass from the logged contacts": "Distance typique entre les surfaces et les contacts décrits",
-  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "{n} mesure(s) de stratification d'affleurement n'ont pas été utilisées : la pile stratigraphique prend ses orientations des structures décrites dans les sondages."
+  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "{n} mesure(s) de stratification d'affleurement n'ont pas été utilisées : la pile stratigraphique prend ses orientations des structures décrites dans les sondages.",
+  "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "Couches plissées : les unités se répètent dans {r} sondages sur {h} et la stratification pend dans les deux sens. Concordant, une surface par unité, les modélise.",
+  "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "Couches plissées : les unités se répètent dans {r} sondages sur {h} et {n} mesures de stratification sont renversées. Concordant, une surface par unité, les modélise.",
+  "Folded layers: a top folding back is expected.": "Couches plissées : un toit qui se replie est attendu.",
+  "Repeats; bedding dips both ways.": "Répétée ; la stratification pend dans les deux sens."
 }

@@ -21,6 +21,8 @@ import { roundVolume, loggedVolumeCheck, areaPerHole } from "../../lib/volumeChe
 import { taskSlot, rampProgress } from "../../lib/taskSlot.js"; // TASKS.csv #2379; rampProgress: #2383
 import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASKS.csv #3953 — a run delivers only into the project it started in
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
+import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
+import { isOverturnedValue } from "../../lib/layers.js"; // TASKS.csv #5244
 import { rockWithoutRows, unloggedDrilling } from "../../lib/unloggedGaps.js"; // TASKS.csv #2380
 import { stackOrderAtHoles } from "../../lib/stackOrderAtHoles.js"; // TASKS.csv #2376
 import { intensityRank, INTENSITY_SCALE } from "../../lib/intensityVocab.js"; // TASKS.csv #2230
@@ -74,7 +76,7 @@ import { explicitInterfacePoints } from "../../lib/explicitUnits.js"; // TASKS.c
 import { pinchOutPoints } from "../../lib/pinchOut.js"; // TASKS.csv #1030
 import { fisherStats } from "../../lib/stereonet.js"; // TASKS.csv #1066
 import { captureInputs, implicitRequestRecord, withSolveFacts } from "../../lib/gempyInputs.js"; // TASKS.csv #1101; implicitRequestRecord: #2640
-import { inversionCheck, FOLD_CONTACT_TYPES, meshMeanDipDeg, STEEP_DIP_DEG, FOLD_EXPLAIN } from "../../lib/topology.js"; // TASKS.csv #2058 — the fold-back check in the run's own notice; the steep test and the one explanation: #3777
+import { inversionCheck, FOLD_CONTACT_TYPES, meshMeanDipDeg, STEEP_DIP_DEG, FOLD_EXPLAIN, FOLD_EXPLAIN_FOLDED } from "../../lib/topology.js"; // TASKS.csv #2058 — the fold-back check in the run's own notice; the steep test and the one explanation: #3777
 import { shellBudgetAdvice, sharePct } from "../../lib/shellBudget.js"; // TASKS.csv #2223
 import { findNumericSource, sourceAssays, logPoints, unlogGrid } from "../../lib/numericSources.js"; // TASKS.csv #1741 — a log or a numeric layer field as the grade-shell source
 import { askConfirm, askChoice } from "../../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #3994
@@ -325,7 +327,8 @@ export function createModellingRuns(ctx, mcRef) {
     if (!specs.length) { setNotices((p) => [...p, ...held, withCode(errorNotice(nothingLeftText(why)), "nothing-left", { reasons: why.map((r) => ({ ...r, unit: unitOfLabel(r.label) })) })]); return; } // code: #4034 // ...held: #2918's, said before it
     // TASKS.csv #762 — the picks themselves, before the solve (GemPy's condition number was measured blind to most of this)
     // TASKS.csv #2539 (review #2486) — an orientation the run estimated itself (no structure pick) is not a pick to 'fix or exclude': worded apart
-    const pickIssues = specs.map((sp) => { const r = pickReport(sp, { origin: originRef.current }); return r && { ...r, estimated: !!sp.orientationEstimated }; }).filter(Boolean);
+    // #5244 — on folded layers a top cut twice down a hole is the fold, which the run has already said: not a pick to fix
+    const pickIssues = specs.map((sp) => { let r = pickReport(sp, { origin: originRef.current }); if (r?.conflicts && stackOpts.folded) r = r.duplicates || r.close || r.orientations ? { ...r, conflicts: 0 } : null; return r && { ...r, estimated: !!sp.orientationEstimated }; }).filter(Boolean);
     if (pickIssues.length) {
       const onlyEstimate = pickIssues.every((r) => r.estimated && !r.duplicates && !r.close && !r.conflicts);
       held.push(notice(onlyEstimate ? "Pick check before solving — {v} The run goes ahead as it is." : "Pick check before solving — {v} The run goes ahead as it is: fix or exclude these in the Contact picks table if they are wrong.", { v: pickIssues.map((r) => [
@@ -829,7 +832,7 @@ export function createModellingRuns(ctx, mcRef) {
         setNotices((p) => [...p, notice(r.update && updateMapLayer ? "Incrop lines updated in Maps: {list}." : "Incrop lines added to Maps: {list}.", { list: layer.categories.map((c) => c.label).join(", ") })]);
       }
     }
-    if (folds.length) setNotices((p) => [...p, notice("{list} {why} Check relationships lists it again with the other checks.", { list: folds.join(" "), why: tr(FOLD_EXPLAIN) })]); // #2058; #3777 — the reading once, after the list
+    if (folds.length) setNotices((p) => [...p, notice("{list} {why} Check relationships lists it again with the other checks.", { list: folds.join(" "), why: tr(stackOpts.folded ? FOLD_EXPLAIN_FOLDED : FOLD_EXPLAIN) })]); // #2058; #5244: folded layers; #3777 — the reading once, after the list
     // TASKS.csv #512 — onlap stacks share one scalar field, so the sidecar sends each repeated pick once
     // TASKS.csv #1054 — what each fault offset, as GemPy applied it, and the limit no choice here can lift
     if (res.faultOffsets && Object.keys(res.faultOffsets).length) setNotices((p) => [...p, notice("Faults as solved: {list}. Each fault runs through the whole model box (GemPy here cannot end a fault).", { list: Object.entries(res.faultOffsets).map(([f, u]) => tr("{fault} offsets {units}", { fault: f, units: u.length ? u.join(", ") : tr("nothing") })).join("; ") })]);
@@ -1302,7 +1305,7 @@ export function createModellingRuns(ctx, mcRef) {
   // the one contact every hole shares), as "Base of OVB", not from its collars. `underOverburden`: in a stack, the unit directly
   // below the overburden takes the contacts under it as its tops (that contact IS the base of overburden); `extraBases` are the
   // overburden bases resting on OTHER units, added to that same top so it is the whole erosional surface.
-  const gatherLithoSurfaceSpec = (target, traces, { silent = false, mapConstraint: mapC = null, pileOrder = null, underOverburden = false, extraBases = null, stackPile = null } = {}) => {
+  const gatherLithoSurfaceSpec = (target, traces, { silent = false, mapConstraint: mapC = null, pileOrder = null, underOverburden = false, extraBases = null, stackPile = null, folded = false /* #5244 */ } = {}) => {
     const isMcode = typeof target === "object" && target !== null && target.kind === "mcode";
     const isGroup = typeof target === "object" && target !== null && !isMcode;
     const unitName = isGroup || isMcode ? target.name : target;
@@ -1471,12 +1474,13 @@ export function createModellingRuns(ctx, mcRef) {
     // worst miss): the holes are named, inside a stack too, with what splits them
     { const per = new Map(); points.forEach((p) => { if (p.hole_id != null) per.set(p.hole_id, (per.get(p.hole_id) || 0) + 1); });
       const multi = [...per].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
-      if (multi.length) setNotices((p) => [...p, notice("{unitName}: {n} hole(s) give more than one top of this one surface ({list}), so it is forced through all of them. A repeated unit is several surfaces: split it with Modelling codes (Auto-number or Connect) or an intercept set.", { unitName, n: multi.length, list: multi.slice(0, 6).map(([h, k]) => `${h} ${k}`).join(", ") + (multi.length > 6 ? ", …" : "") })]);
+      // TASKS.csv #5244 — in folded layers (the stack found them) a unit crossed twice by a hole is one folded surface: neither advice applies
+      if (multi.length && !folded) setNotices((p) => [...p, notice("{unitName}: {n} hole(s) give more than one top of this one surface ({list}), so it is forced through all of them. A repeated unit is several surfaces: split it with Modelling codes (Auto-number or Connect) or an intercept set.", { unitName, n: multi.length, list: multi.slice(0, 6).map(([h, k]) => `${h} ${k}`).join(", ") + (multi.length > 6 ? ", …" : "") })]);
       // TASKS.csv #2234 (review #2174, WA gold) — a unit repeated in most of its holes (a steep monzonite: 57 holes, 75 near-vertical pick pairs) is
       // not a layer: one 'top of' surface folds back over itself; the closed-body and vein tools model it as a body
       // TASKS.csv #2927 (review #2876, WA iron) — on a near-flat pile whose repeats are split by the same neighbours (SONAM / ONAM / SONAM, 2 m
       // interbeds), they are interbeds, not a steep body: said so, with the route that takes one top per hole
-      if (per.size >= 4 && multi.length / per.size >= 0.25) {
+      if (folded) { /* #5244: folded layers, said once by the stack */ } else if (per.size >= 4 && multi.length / per.size >= 0.25) {
         const first = new Map(); points.forEach((p) => { if (p.hole_id != null && !(first.get(p.hole_id)?.z >= p.z)) first.set(p.hole_id, p); });
         const dip = planeDipDeg([...first.values()]);
         const unitVals = isMcode ? mcodeLogged : codes, byH = rowsByHole(layers.litho || []);
@@ -1793,6 +1797,23 @@ export function createModellingRuns(ctx, mcRef) {
     }
     // TASKS.csv #3997 — the youngest unit when it is the cover (it starts most holes at the collar): its few tops would put a slab in the
     // stack, so with fewer than three it is left out as one that needs none; and it is said that its base is the surface to model
+    // TASKS.csv #5244 — units that repeat down the holes with bedding dipping both ways (or marked overturned) are folded layers, not a steep
+    // body, interbeds or veins: said once, and the advice that reads the repeats otherwise is left out (lib/foldedLayers.js). Raw codes and
+    // groups only (a modelling code already splits a repeated unit); not for the layer-cake, which has no fold to offer
+    const fold = (() => {
+      if (cake || targets.some((t) => t && typeof t === "object" && t.kind === "mcode")) return null;
+      const kOf = new Map();
+      targets.forEach((t, k) => { if (t) (typeof t === "object" ? t.codes || [] : [t]).forEach((c) => { if (!kOf.has(c)) kOf.set(c, k); }); });
+      const useTypes = new Set(orientTypes);
+      const planes = [
+        ...(layers.structure || []).filter((s) => useTypes.has(String(s.value))).map((s) => ({ dip: s.dip, dipDir: s.azimuth, overturned: s.overturned === true || isOverturnedValue(s.overturned) })),
+        ...outcropBeddingRows(surfaceStructures).map((r) => ({ dip: r.dip, dipDir: r.dipDir })),
+      ];
+      const reps = stackRepeats(layers.litho || [], kOf, targets.length), f = foldedLayers(reps, planes);
+      return f.folded ? { ...f, holes: reps.holes, repeating: reps.repeating } : null;
+    })();
+    if (fold) setNotices((p) => [...p, fold.by === "dips" ? notice("Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes })
+      : notice("Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes, n: fold.overturned })]);
     const coverAt = unitNames.findIndex((_, i) => i !== ovbAt), coverT = coverAt >= 0 ? targets[coverAt] : null;
     const coverCC = coverT ? collarCover(codedRuns(layers.litho, coverT.kind === "mcode" ? modellingCodes : null, typeof coverT === "object" ? mcodeGroupOf : null), typeof coverT === "object" ? coverT.name : coverT) : null;
     // TASKS.csv #5239 — the stack's own pile (youngest first) for raw-code and group units: a younger unit logged under an older one is a
@@ -1809,7 +1830,7 @@ export function createModellingRuns(ctx, mcRef) {
       const under = ovbAt >= 0 && i === ovbAt + 1; // #1684
       const myCodes = under ? new Set(typeof target === "object" && !target.kind ? target.codes || [] : [typeof target === "object" ? target.name : target]) : null;
       const extraBases = under ? ovbBases.filter((b) => !myCodes.has(b.below) && !myCodes.has(b.row.value) && !(typeof target === "object" && !target.kind && mcodeGroupOf(b.row.value) === target.name)) : null;
-      let spec = target ? gatherLithoSurfaceSpec(target, traces, { silent: true, pileOrder, underOverburden: under, extraBases, stackPile }) : null;
+      let spec = target ? gatherLithoSurfaceSpec(target, traces, { silent: true, pileOrder, underOverburden: under, extraBases, stackPile, folded: !!fold }) : null;
       if (spec && i === coverAt && coverCC?.cover && spec.points.length < 3) spec = null; // #3997
       if (spec) { specs.push(spec); specKey.set(u, spec); } else skipped.push(target && typeof target === "object" ? target.name : target || "(deleted group)");
       if (stackBreaks?.includes(u) && specs.length) breakAt.add(specs.length - 1);
@@ -1926,7 +1947,7 @@ export function createModellingRuns(ctx, mcRef) {
       }
       // TASKS.csv #2532 — units that come back down the holes are not layers: said before the run, which asks to go ahead
       const rep = stackRepeats(layers.litho || [], kOf, specs.length);
-      if (rep.holes >= 3 && rep.repeating >= rep.holes / 2) {
+      if (!fold && rep.holes >= 3 && rep.repeating >= rep.holes / 2) { // #5244: not asked of folded layers
         const units = rep.byUnit.map((c, k) => [c, k]).filter(([c]) => c > 0).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([c, k]) => tr("{unit} in {n}", { unit: specs[k].meshName, n: c })).join(", ");
         if (!await askConfirm(tr("In {r} of {h} holes logging two or more of these units, a unit returns after another (up to {m} times in one hole: {units}). Surfaces will cut through alternating units; the Vein / dyke tool or a closed body (Modelling codes) models them. Run the stack anyway?", { r: rep.repeating, h: rep.holes, m: rep.maxRuns, units }))) {
           setNotices((p) => [...p, notice("Stack run cancelled before solving: in {r} of {h} holes a unit comes back after another ({units}).", { r: rep.repeating, h: rep.holes, units })]);
@@ -1936,7 +1957,7 @@ export function createModellingRuns(ctx, mcRef) {
     }
     // TASKS.csv #5248 — the stack's own units (as listed, not only the tops built) name its incrop layer, so a rerun finds it
     const stackUnitNames = [...new Set(unitNames.map((u, i) => { const t = targets[i]; return t && typeof t === "object" ? t.name : String(t ?? u).replace(/^mcode:/, ""); }))];
-    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }) }); // TASKS.csv #271; #1309; #2905
+    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }), ...(fold ? { folded: true } : {}) /* #5244 */ }); // TASKS.csv #271; #1309; #2905
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
     // TASKS.csv #5243 — outcrop bedding stations are not orientations of the stack (yet: #5245); the run says so instead of ignoring them silently
     if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.", { n: outcropBed })]); }

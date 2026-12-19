@@ -386,6 +386,7 @@ export default [
       { says: "Need at least 2 units with data to model a stack — …", do: "Add units, or read the notices above it." },
       { says: "Tuff and Siltstone, between their neighbours. A conformable stack is one shared field: …", means: "They are modelled where they were not logged.", do: "Choose Erode, or mark an unconformity, if they pinch out." },
       { says: "Faults as solved: F1, F2. Each fault runs through the whole model box (GemPy here cannot end a fault).", do: "Check the offsets beyond the picks; use a domain if a fault ends." },
+      { says: "Folded layers: units repeat down 7 of 18 holes and bedding dips both ways. Conformable, one surface per unit, models them.", means: "Units come back down the holes and the bedding dips both ways, or picks are marked overturned: the pile is folded, not a steep body or interbeds, so that advice is not shown and a top folding back is expected. geoML suggests Layers for such a unit.", do: "Keep Conformable; check the fold on a section across the holes." }, // TASKS.csv #5244
     ],
     howto: { folded: true,
       sample: "WA lode gold",
