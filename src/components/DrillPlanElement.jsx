@@ -13,6 +13,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #2686 — the shape key's
 
 import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { collarSpacing } from "../lib/planDots.js"; // TASKS.csv #3017 — the Maps plan's rule (#2989)
+import { planLayerDrawing, PATH_SCALE, T as PATH_T, POINT_PX } from "../lib/planLayers.js"; // TASKS.csv #5247 — the visible map layers and boundaries the Plan map sheet carries
 const INK = "#1a2028";
 // TASKS.csv #2611 — the categorical palette without its yellow (#F0E442 with a white outline vanished on the white map)
 const ON_WHITE = CATEGORICAL_SAFE_COLORS.filter((c) => String(c).toUpperCase() !== "#F0E442");
@@ -154,11 +155,13 @@ export function gridLabelPlace(t, axis, fontPx, w, h) {
 }
 
 // gridCaption (#2301): what the grid's numbers are ('local mine grid', the CRS name), from the page
-export default function DrillPlanElement({ el, collars, gridCaption = "", assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null }) { // plannedHoles: #2259; survey / desurveyMethod: #3367; displayUnits: #3382
+export default function DrillPlanElement({ el, collars, gridCaption = "", assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null, mapLayers = null, boundaries = null /* #5247 */ }) { // plannedHoles: #2259; survey / desurveyMethod: #3367; displayUnits: #3382
   const FONT = layoutFontStack(el?.fontFamily); // TASKS.csv #2144 — the element's typeface (none: Exo 2)
   const traces = useMemo(() => planTraces(collars, survey, desurveyMethod), [collars, survey, desurveyMethod]); // #3367 — kept per collars / survey / method
   const d = useMemo(() => drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, traces, desurveyMethod, displayUnits), [el, collars, assays, assayElements, plannedHoles, traces, desurveyMethod, displayUnits]);
   const grid = useMemo(() => drillPlanGrid(el), [el]);
+  // TASKS.csv #5247 — only a sheet that listed layers in its legend (el.layers, set by the Plan map sheet) draws them, and only those still visible: vector paths, one per class, under the grid and the holes
+  const layerDrawing = useMemo(() => (el.layers && (mapLayers?.length || boundaries?.length) ? planLayerDrawing({ mapLayers, boundaries, ids: el.layers, el }) : []), [el.layers, el.w, el.h, el.scale, el.centre?.x, el.centre?.y, mapLayers, boundaries]);
   // TASKS.csv #3599 (Fireweed rehearsal) — a hole never assayed and an assayed hole below the cut-off were both a plain black trace the key did not list:
   // a reader took the black line through the zone as 'tested, nothing'. Never assayed: a dashed grey trace; assayed, nothing at the cut-off: a solid grey one;
   // the key lines say so. A graded hole keeps its class colour.
@@ -178,6 +181,9 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
     <svg width={d.w} height={d.h} style={{ display: "block", background: "#ffffff" }} aria-label="drill plan">
       <defs><clipPath id={`dp_${el.id}`}><rect x="0" y="0" width={d.w} height={d.h} /></clipPath></defs>
       <g clipPath={`url(#dp_${el.id})`}>
+        {layerDrawing.length > 0 && <g transform={`scale(${PATH_SCALE})`} data-plan-layers>{layerDrawing.map((p, i) => p.kind === "fill"
+          ? <path key={i} d={p.d} fill={p.colour} fillOpacity={p.opacity} fillRule={p.evenodd ? "evenodd" : undefined} stroke={p.edge || "none"} strokeWidth={p.width * PATH_T} strokeLinejoin="round" />
+          : <path key={i} d={p.d} fill="none" stroke={p.colour} strokeOpacity={p.opacity} strokeWidth={(p.kind === "point" ? POINT_PX : p.width) * PATH_T} strokeLinecap="round" strokeLinejoin="round" />)}</g>}{/* #5247 — d is in tenths of a px */}
         {grid && <g stroke="#d5dae1" strokeWidth={0.6}>{grid.xs.map((t) => <line key={`gx${t.px}`} x1={t.px} y1={0} x2={t.px} y2={d.h} />)}{grid.ys.map((t) => <line key={`gy${t.px}`} x1={0} y1={t.px} x2={d.w} y2={t.px} />)}</g>}{/* #2301 */}
         {grid && (() => { /* #2738 — a white box behind each label, not a stroked halo (one text per label in the PDF) */
           const gf = Math.max(6, d.fontPx - 1), cap = gridCaption ? `Grid ${grid.spacing.toLocaleString("en-US")} m, ${gridCaption}` : `Grid ${grid.spacing.toLocaleString("en-US")} m`;

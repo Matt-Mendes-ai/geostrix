@@ -76,19 +76,21 @@ const titleEl = (text, frame) => ({ id: "title", type: "title", x: M, y: 30, tex
 const legendEl = (items, frame, idSuffix) => {
   if (!items?.length) return null;
   const box = legendBoxSize(items), x = frame.page.w - M - box.w, y = Math.max(TOP + 40, frame.y); // under the north arrow
-  return { id: `legend_${idSuffix}`, type: "legend", items, x, y, w: box.w, h: Math.min(box.h, frame.s.scale.y - 12 - y) };
+  // #5247 — a sized box keeps 40 px for its head over its rows (legendFit.js legendBoxFit): with the map layers' group headings the key lost its last rows to the bare legendBoxSize height
+  const h = Math.max(box.h, 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0));
+  return { id: `legend_${idSuffix}`, type: "legend", items, x, y, w: box.w, h: Math.min(h, frame.s.scale.y - 12 - y) };
 };
 // the starter's north arrow and 100 m bar, at the starter's places, for tieStarterFurniture to tie to the map or picture
 const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, y: frame.s.north.y }, { id: "scale", type: "scale", x: M, y: frame.s.scale.y, meters: 100 }];
 
 // Plan map: every hole (collars, planned holes as collars) on a drill plan at the largest round scale that holds them, its key as the legend,
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
-export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false }) {
+export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
   const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
   const title = "{project}: drill plan", legendW = legendItems.length ? legendBoxSize(legendItems).w : 0, frame = frameOf(format, legendW, credit, title);
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
   if (!fit) return null;
-  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: frame.x, y: frame.y, w: Math.round(frame.w), h: Math.round(frame.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...(onlyChecked ? { onlyChecked: true } : {}) };
+  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: frame.x, y: frame.y, w: Math.round(frame.w), h: Math.round(frame.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) };
   const els = [titleEl(title, frame), plan, ...furniture(frame), legendEl(legendItems, frame, stamp)].filter(Boolean);
   return { elements: tieStarterFurniture(els, plan) };
 }
