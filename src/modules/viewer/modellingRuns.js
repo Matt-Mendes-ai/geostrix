@@ -1970,8 +1970,9 @@ export function createModellingRuns(ctx, mcRef) {
     const stackUnitNames = [...new Set(unitNames.map((u, i) => { const t = targets[i]; return t && typeof t === "object" ? t.name : String(t ?? u).replace(/^mcode:/, ""); }))];
     await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, foldOffer: { key: offerKey, axis: fold?.axis || null } /* #5252 */, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }), ...(fold ? { folded: true } : {}) /* #5244 */ }); // TASKS.csv #271; #1309; #2905
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
-    // TASKS.csv #5243 — outcrop bedding stations are not orientations of the stack (yet: #5245); the run says so instead of ignoring them silently
-    if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.", { n: outcropBed })]); }
+    // TASKS.csv #5243 — outcrop bedding stations are not orientations of the stack (#5245, #5250: they worsen it); the run says so instead of
+    // ignoring them silently. #5254: they do count toward the fold check (#5244) and its axis (#5251), which the notice says
+    if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.", { n: outcropBed })]); }
   };
 
   // TASKS.csv #817 — a stratigraphic model from the surface geology ALONE (no drillholes needed). Matt: "I wanna have a
