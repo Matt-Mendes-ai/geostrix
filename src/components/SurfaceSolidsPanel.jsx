@@ -5,7 +5,7 @@
 import React, { useMemo, useState } from "react";
 import { Box, X as XIcon } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
+import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending, runBoxFloor } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
 import { isMeshClosed } from "../lib/meshQuery.js";
 import { validateSolidCached } from "../lib/meshValidate.js"; // TASKS.csv #860; cached: #3791
 import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #804
@@ -79,11 +79,13 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
     const ymin = Math.min(...used.map((it) => it.xy[2])), ymax = Math.max(...used.map((it) => it.xy[3]));
     const zlo = Math.min(...used.map((it) => it.z.min)), zhi = Math.max(...used.map((it) => it.z.max));
     const span = Math.max(1, zhi - zlo);
-    // the lowest top's unit has no surface below it: by default it goes down a quarter of the stack's height
-    const base = tops.length ? Math.min(zlo, ...tops.map((it) => it.z.min)) - 0.25 * span : zlo;
+    // the lowest top's unit has no surface below it: by default it goes down a quarter of the stack's height, or (#5242) to the floor of
+    // the model box its stack run solved in
+    const rf = runBoxFloor(tops.map((it) => (surfaces || []).find((s) => s.id === it.id)));
+    const base = rf != null && rf < zlo ? rf : tops.length ? Math.min(zlo, ...tops.map((it) => it.z.min)) - 0.25 * span : zlo;
     const extent = [xmin, xmax, ymin, ymax, base, zhi];
     return { extent, cell: suggestCellSize(extent) };
-  }, [used, tops]);
+  }, [used, tops, surfaces]);
   const [cellIn, setCellIn] = useState("");
   const [cellZIn, setCellZIn] = useState(""); // TASKS.csv #2922 (Matt's decision, (b)) — an optional block height, as Undrilled zones (#2966)
   const [baseIn, setBaseIn] = useState("");
