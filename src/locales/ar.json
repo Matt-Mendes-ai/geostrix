@@ -16842,5 +16842,6 @@
   "Not applied yet: press Build.": "لم يُطبَّق بعد: اضغط بناء.",
   ", thickness within {m} m": "، السماكة بفارق لا يتجاوز {m} م",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: أُضيف {n} تماس مع وحدة أحدث أسفلها (جناح مقلوب أو مكرر) إلى سطحها العلوي.",
-  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم."
+  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم.",
+  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "لم تُستخدم {n} من قياسات التطبق في المكاشف: يأخذ العمود الطبقي اتجاهاته من البنى المسجلة في الثقوب."
 }

@@ -16842,5 +16842,6 @@
   "Not applied yet: press Build.": "Ainda não aplicado: clique em Construir.",
   ", thickness within {m} m": ", espessura com erro de até {m} m",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: {n} contato(s) com uma unidade mais jovem abaixo (um flanco invertido ou repetido) adicionados ao seu topo.",
-  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contato(s) com uma unidade mais jovem sob uma mais antiga (um flanco invertido ou repetido) foram atribuídos ao topo da unidade mais antiga."
+  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contato(s) com uma unidade mais jovem sob uma mais antiga (um flanco invertido ou repetido) foram atribuídos ao topo da unidade mais antiga.",
+  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "{n} medição(ões) de acamamento de afloramento não foram usadas: a coluna estratigráfica usa as orientações das estruturas descritas nos furos."
 }
