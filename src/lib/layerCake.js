@@ -308,7 +308,34 @@ export function faultPlane(fault, info = null) {
   return conflicting ? { c, n: v, conflicting } : { c, n: v };
 }
 // which side of every fault plane a point is on: one character per fault -> the fault block's key ("" with no faults)
-const blockKey = (planes, x, y, z) => planes.map((f) => ((x - f.c[0]) * f.n[0] + (y - f.c[1]) * f.n[1] + (z - f.c[2]) * f.n[2] >= 0 ? "+" : "-")).join("");
+// TASKS.csv #5264 — a fault cut by another is two planes (halves, one each side of fault `by`, which comes before it): the half on the
+// point's side of `by`
+const halfOf = (f, key) => (f.halves ? f.halves[key[f.by] === "+" ? 1 : 0] : f);
+const blockKey = (planes, x, y, z) => { let k = ""; for (const f of planes) { const h = halfOf(f, k); k += (x - h.c[0]) * h.n[0] + (y - h.c[1]) * h.n[1] + (z - h.c[2]) * h.n[2] >= 0 ? "+" : "-"; } return k; };
+// TASKS.csv #5264 (study #5256) — a fault built with a finite extent (the Faults pane's "finite": the ellipse around its evidence plus a
+// margin, faultEvidence.faultEllipse, the same ellipse here) has its tips at the ends of the ellipse's long axis (along strike): its throw
+// is whole at the centre and falls linearly to 0 at each tip (a fault's own profile; a plateau over the inner half put the #5256 study's
+// F3 at 34 m where it had 24 m and 7 m, P90 5-9 m beside it against 2-3 m); past the tips there is no fault. -> the ellipse, or null. points: its evidence (not points on its sheet)
+function tipEllipse(points, n, marginM) {
+  const P = points.filter((p) => !p.sheet && [p.x, p.y, p.z].every(Number.isFinite));
+  if (!P.length || !(marginM >= 0)) return null;
+  const c = [0, 1, 2].map((a) => P.reduce((t, p) => t + [p.x, p.y, p.z][a], 0) / P.length);
+  let u = [-n[1], n[0], 0]; const ul = Math.hypot(u[0], u[1]);
+  u = ul > 1e-9 ? [u[0] / ul, u[1] / ul, 0] : [1, 0, 0];
+  const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+  let a = 0, b = 0;
+  for (const p of P) { const d = [p.x - c[0], p.y - c[1], p.z - c[2]]; a = Math.max(a, Math.abs(d[0] * u[0] + d[1] * u[1] + d[2] * u[2])); b = Math.max(b, Math.abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2])); }
+  const A = a + marginM;
+  return A > 0 ? { c, u, v, a: A, b: Math.max(b + marginM, A / 2) } : null;
+}
+// the throw's share at a place: 1 with no tip, 0 past the tip. Along strike only (the ellipse's long axis): every top at one place moves by
+// the same share, so the units keep their thickness (a share that also fell down dip stretched the unit between two tops near the tip)
+const taperAt = (f, x, y) => {
+  const e = f.tip;
+  if (!e) return 1;
+  const s = ((x - e.c[0]) * e.u[0] + (y - e.c[1]) * e.u[1]) / e.a;
+  return Math.max(0, Math.min(1, 1 - Math.abs(s)));
+};
 // a fault plane as a mesh, cut to the box: a grid over the plane along strike and down dip (a box 24 km wide and 300 m tall gets fine steps
 // down dip: one step size from the box's diagonal left no row of cells inside it).
 // TASKS.csv #4840 — the triangles whose centre was in the box were kept and their corners clamped to the box one coordinate at a time, which
@@ -417,7 +444,7 @@ export function cakeAnchor(pointsByTop, s, e) {
   }
   return best;
 }
-export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts = null, onProgress = null, faults = [] } = {}) {
+export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts = null, onProgress = null, faults = [], fieldsOnly = false } = {}) {
   const n = specs.length;
   if (!n) return { error: "no units" };
   const tops = specs.map((s) => topsByHole(s.points));
@@ -431,14 +458,39 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   // TASKS.csv #4830 — a fault's offsets (the units it offsets, from a chosen one down; absent: every unit) were dropped and every unit was split
   // at every fault, so a cover laid down after the fault stepped at it too. A unit a fault does not offset is now fitted across it. A fault
   // offsetting another fault cannot be modelled with fixed planes: that link is ignored and said (report.faultLinksIgnored).
+  // TASKS.csv #5264 — it is now: the fault it offsets is two planes, each through that fault's own evidence on one side of it, with its
+  // orientation (report.faultsSplit); ignored only where that fault has no evidence on one side, or is cut by more than one, or cuts one itself
   const unitNames = new Set(specs.map((s) => s.meshName)), allFaults = new Set((faults || []).map((f) => f.meshName));
+  const solved = [];
   for (const f of faults || []) {
     const info = {}, pl = faultPlane(f, info);
     if (info.conflicting) (report.faultsConflicting ||= []).push(f.meshName); // #4835 — its readings disagree: not used
-    const links = Array.isArray(f.offsets) ? f.offsets.filter((u) => allFaults.has(u) && !unitNames.has(u)) : [];
-    if (links.length) (report.faultLinksIgnored ||= []).push({ fault: f.meshName, faults: links });
-    if (pl) { planes.push({ ...pl, targets: Array.isArray(f.offsets) ? new Set(f.offsets) : null }); faultNames.push(f.meshName); } else (report.faultsLeftOut ||= []).push(f.meshName);
+    if (!pl) { (report.faultsLeftOut ||= []).push(f.meshName); continue; }
+    const tip = f.extent?.kind === "finite" ? tipEllipse(f.points || [], pl.n, Number(f.extent.marginM) || 0) : null; // #5264
+    solved.push({ f, pl: { ...pl, targets: Array.isArray(f.offsets) ? new Set(f.offsets) : null, ...(tip ? { tip } : {}) } });
   }
+  const builtOf = new Map(solved.map((x) => [x.f.meshName, x]));
+  const cutBy = new Map(); // fault -> [the faults that offset it]
+  for (const { f } of solved) for (const u of Array.isArray(f.offsets) ? f.offsets : []) if (allFaults.has(u) && !unitNames.has(u)) cutBy.set(u, [...(cutBy.get(u) || []), f.meshName]);
+  for (const f of faults || []) {
+    const links = Array.isArray(f.offsets) ? f.offsets.filter((u) => allFaults.has(u) && !unitNames.has(u)) : [];
+    const ignored = links.filter((u) => {
+      const B = builtOf.get(u), A = builtOf.get(f.meshName);
+      if (!A || !B || cutBy.get(u).length !== 1 || cutBy.has(f.meshName) || A.pl.halves) return true;
+      const sideA = (p) => (p.x - A.pl.c[0]) * A.pl.n[0] + (p.y - A.pl.c[1]) * A.pl.n[1] + (p.z - A.pl.c[2]) * A.pl.n[2] >= 0;
+      const ev = (B.f.points || []).filter((p) => !p.sheet && [p.x, p.y, p.z].every(Number.isFinite)), neg = ev.filter((p) => !sideA(p)), pos = ev.filter(sideA);
+      if (!neg.length || !pos.length) return true;
+      const half = (P) => ({ c: [0, 1, 2].map((a) => P.reduce((t, p) => t + [p.x, p.y, p.z][a], 0) / P.length), n: B.pl.n });
+      B.pl = { ...B.pl, halves: [half(neg), half(pos)], byName: f.meshName };
+      (report.faultsSplit ||= []).push({ fault: u, by: f.meshName });
+      return false;
+    });
+    if (ignored.length) (report.faultLinksIgnored ||= []).push({ fault: f.meshName, faults: ignored });
+  }
+  // a fault cut by another comes after it (its key reads the other's side first)
+  for (const x of [...solved.filter((q) => !q.pl.halves), ...solved.filter((q) => q.pl.halves)]) { planes.push(x.pl); faultNames.push(x.f.meshName); }
+  planes.forEach((pl) => { if (pl.halves) pl.by = faultNames.indexOf(pl.byName); });
+  if (planes.some((pl) => pl.tip)) report.faultTips = planes.flatMap((pl, i) => (pl.tip ? [faultNames[i]] : []));
   const offsetBy = specs.map((s) => planes.map((pl) => !pl.targets || pl.targets.has(s.meshName))); // per unit, per plane: does it step there
   const keyOf = (x, y, z) => (planes.length ? blockKey(planes, x, y, z) : "");
   const pickKey = tops.map((t) => t.all.map((p) => keyOf(p.x, p.y, p.z)));
@@ -530,6 +582,35 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     }
     return v;
   };
+  // TASKS.csv #5264 — a fault with a tip (study #5256): its throw is a share w of the whole at each place, 0 past its tip line. Each block's
+  // tops are fitted through its own picks as before (where w = 1 they are the tops); the restored cake (built below) is one cake across the
+  // tipped faults, through the picks with each hanging wall moved back by w times the fault's throw: at a place it is moved forward again by
+  // its own w. Where w < 1 the top is W times the block's own and (1 - W) times the restored one (W: the product of the tipped faults' w),
+  // so it passes through the picks (both do), keeps the block's own steps where the throw is whole, and is one surface past the tip.
+  const tipFaults = planes.flatMap((pl, f) => (pl.tip ? [f] : [])), tipped = multi && tipFaults.length > 0;
+  const hwChar = (f) => (planes[f].n[2] >= 0 ? "+" : "-"); // the hanging wall: the side above the plane
+  // throwOf[f][k]: Map(context -> the hanging wall's top minus the footwall's at the centre: the median of each step over its share w, at the
+  // picks near the fault where w >= 0.5). A context:
+  // the block key without that fault's own side (across another fault the throw is its own, and none is known with no picks near it there)
+  let restored = null, throwOf = null;
+  const ctxOf = (key, f) => key.slice(0, f) + key.slice(f + 1);
+  const throwAt = (f, k, key) => throwOf[f][k]?.get(ctxOf(key, f));
+  const blendTops = (b, xs, ys, Tops) => {
+    const own = Tops(b), m = xs.length, out = own.map((z) => Float64Array.from(z));
+    if (!restored) return out;
+    const R = restored.topsAt(xs, ys, n - 1, null, restored.keyFrom(b));
+    for (let k = 0; k < n; k++) {
+      const fs = tipFaults.filter((f) => offsetBy[k][f] && Number.isFinite(throwAt(f, k, b)));
+      if (!fs.length) continue;
+      for (let i = 0; i < m; i++) {
+        let Wt = 1, add = 0;
+        for (const f of fs) { const w = taperAt(planes[f], xs[i], ys[i]); Wt *= w; if (b[f] === hwChar(f)) add += w * throwAt(f, k, b); }
+        if (Wt < 1) out[k][i] = Wt * own[k][i] + (1 - Wt) * (R[k][i] + add);
+      }
+    }
+    for (let k = 1; k < n; k++) for (let i = 0; i < m; i++) if (out[k][i] > out[k - 1][i]) out[k][i] = out[k - 1][i]; // held under the one above
+    return out;
+  };
   const rows = []; // [sort key, report row]: report.units in stack order
   const thickAt = []; // #5233 — each unit's thickness picks: { k: the top they are picks of, hi / lo: the unit's top and the next, obs }
   // TASKS.csv #5237 — a unit's slab ended where its gridded thickness reached 0, and the tops' bilinear tails ran it a cake cell past its
@@ -569,6 +650,36 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     }
   }
   report.units = rows.sort((p, q) => p[0] - q[0]).map((r) => r[1]);
+  if (fieldsOnly) return { topsAt, faultNames, multi, blockKeys };
+  if (tipped) { // #5264 — each tipped fault's throw per top, then the restored cake
+    const near = Math.max(2 * spacing, 200);
+    throwOf = planes.map(() => new Array(n).fill(null));
+    for (const f of tipFaults) for (let k = 0; k < n; k++) {
+      if (!offsetBy[k][f]) continue;
+      const pl = planes[f], d = new Map();
+      tops[k].all.forEach((p, i) => {
+        const key = pickKey[k][i], other = key.slice(0, f) + (key[f] === "+" ? "-" : "+") + key.slice(f + 1), h = halfOf(pl, key);
+        const w = taperAt(pl, p.x, p.y);
+        if (!fields.has(other) || w < 0.5 || Math.abs((p.x - h.c[0]) * h.n[0] + (p.y - h.c[1]) * h.n[1] + (p.z - h.c[2]) * h.n[2]) > near) return;
+        const zo = topsAt([p.x], [p.y], k, null, other)[k][0];
+        const c = ctxOf(key, f);
+        if (!d.has(c)) d.set(c, []);
+        d.get(c).push((key[f] === hwChar(f) ? p.z - zo : zo - p.z) / w);
+      });
+      throwOf[f][k] = new Map([...d].map(([c, v]) => [c, median(v)]));
+    }
+    const moved = specs.map((sp, k) => ({ ...sp, points: (sp.points || []).map((p) => {
+      if (![p.x, p.y, p.z].every(Number.isFinite)) return p;
+      const key = keyOf(p.x, p.y, p.z);
+      let dz = 0;
+      for (const f of tipFaults) if (offsetBy[k][f] && key[f] === hwChar(f) && Number.isFinite(throwAt(f, k, key))) dz += taperAt(planes[f], p.x, p.y) * throwAt(f, k, key);
+      return dz ? { ...p, z: p.z - dz } : p;
+    }) }));
+    const inner = layerCake(moved, extent, resolution, { maxNodes, faults: (faults || []).filter((f) => !tipFaults.some((t) => faultNames[t] === f.meshName)), fieldsOnly: true });
+    if (!inner.error) restored = { topsAt: inner.topsAt, keyFrom: (b) => inner.faultNames.map((nm) => b[faultNames.indexOf(nm)] ?? "+").join("") };
+    // the throw per top where the fault is best sampled (its context with the most picks near it)
+    report.faultThrows = tipFaults.map((f) => ({ fault: faultNames[f], throwM: throwOf[f].map((m) => { const v = m ? [...m.values()] : []; return v.length ? Math.round(v[0] * 10) / 10 : null; }) }));
+  }
   // TASKS.csv #5233 — the grid: the meshes, slabs and block read the tops bilinearly between its nodes, at half the hole spacing a seam's
   // logged 1 m read 0.95 m and its 0 in an absent hole 0.1 m (nodes 100 m apart on a 250 m pattern). The thickness the nodes around each pick
   // give there, against the fields' own at the pick: while it misses by more than CAKE_MISS_M, a finer grid (a quarter, a sixth ... a sixteenth
@@ -618,6 +729,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const ZB = new Map(), heldIn = new Map();
   const sig = multi ? null : new Array(n).fill(null); // #5237
   for (const b of blockKeys) { const m = specs.map(() => new Uint8Array(N)); heldIn.set(b, m); ZB.set(b, topsAt(gx, gy, n - 1, m, b, b === blockKeys[0] ? sig : null).map((z) => Float32Array.from(z))); }
+  if (tipped) { const raw = new Map(ZB); for (const b of blockKeys) ZB.set(b, blendTops(b, gx, gy, (bb) => raw.get(bb)).map((z) => Float32Array.from(z))); }
   const held = new Array(n).fill(0);
   if (!multi) for (let k = 1; k < n; k++) held[k] = heldIn.get(blockKeys[0])[k].reduce((s, v) => s + v, 0);
   // TASKS.csv #4833 — a node took the block of its place at the top's median elevation, while the block model and the evaluated points use
@@ -651,7 +763,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
       const pieces = (poly, f, kk) => {
         if (poly.length < 3) return;
         if (f === planes.length) { if (blockOr0(kk) === b) emit(poly); return; }
-        const [ng, ps] = halves(poly, planes[f]);
+        const [ng, ps] = halves(poly, halfOf(planes[f], kk)); // #5264: a cut fault's half on this side
         pieces(ng, f + 1, kk + "-"); pieces(ps, f + 1, kk + "+");
       };
       const tri = (a, c, d) => {
@@ -766,7 +878,22 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     t.obs.forEach((o, i) => { const Z = ZB.get(pickBlock(t, i)); worst = Math.max(worst, Math.abs(gridAt(Z[t.hi], g, o.x, o.y) - gridAt(Z[t.lo], g, o.x, o.y) - o.v)); });
     return { unit: specs[t.hi].meshName, holes: t.obs.length, worst };
   });
-  planes.forEach((pl, f) => surfaces.push(faultMesh(pl, extent, faultNames[f])));
+  planes.forEach((pl, f) => { // #5264 — a tipped fault ends at its tip line; a cut fault is its two halves, each on its own side of the cut
+    const parts = pl.halves ? pl.halves.map((h, side) => ({ h, side })) : [{ h: pl, side: null }], vertices = [], faces = [];
+    for (const { h, side } of parts) {
+      const m = faultMesh({ c: h.c, n: pl.n }, extent, faultNames[f]), base = vertices.length, by = pl.halves ? planes[pl.by] : null;
+      vertices.push(...m.vertices);
+      for (const t of m.faces) {
+        const q = [0, 1, 2].map((a) => (m.vertices[t[0]][a] + m.vertices[t[1]][a] + m.vertices[t[2]][a]) / 3);
+        if (pl.tip && taperAt(pl, q[0], q[1]) <= 0) continue;
+        if (by && ((q[0] - by.c[0]) * by.n[0] + (q[1] - by.c[1]) * by.n[1] + (q[2] - by.c[2]) * by.n[2] >= 0 ? 1 : 0) !== side) continue;
+        faces.push(t.map((v) => v + base));
+      }
+    }
+    const used = new Map(), kept = []; // only the vertices its faces use
+    const out = faces.map((t) => t.map((v) => { if (!used.has(v)) { used.set(v, kept.length); kept.push(vertices[v]); } return used.get(v); }));
+    surfaces.push({ name: faultNames[f], vertices: kept, faces: out });
+  });
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent, [bx, by, bz] = resolution;
   const ids = new Int32Array(bx * by * bz), dx = (xmax - xmin) / bx, dy = (ymax - ymin) / by, dz = (zmax - zmin) / bz, col = new Float64Array(n);
   for (let ix = 0; ix < bx; ix++) for (let iy = 0; iy < by; iy++) {
@@ -792,7 +919,8 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     for (const [b, qs] of byBlock) {
       const place = new Map(), ux = [], uy = [];
       const at = qs.map((q) => { const [x, y] = evalPts[q]; const key = `${x}|${y}`; let i = place.get(key); if (i === undefined) { i = ux.length; place.set(key, i); ux.push(x); uy.push(y); } return i; });
-      const T = topsAt(ux, uy, n - 1, null, b);
+      const memo = new Map(), Tb = (bb) => { if (!memo.has(bb)) memo.set(bb, topsAt(ux, uy, n - 1, null, bb)); return memo.get(bb); };
+      const T = tipped ? blendTops(b, ux, uy, Tb) : Tb(b); // #5264
       qs.forEach((q, m) => { const z = evalPts[q][2], i = at[m]; let id = 1; for (let k = 0; k < n && T[k][i] > z; k++) id++; evaluated[q] = id; });
     }
   }

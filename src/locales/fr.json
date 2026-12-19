@@ -13902,7 +13902,6 @@
   "The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top as an elevation grid from the thicknesses, in order, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)": "Les toits sont presque plats (le plus pentu {d}°) et les unités font environ {t} m d'épaisseur, moins que la cellule verticale de {dz} m, qu'un seul champ GemPy ne peut séparer. Les couches planes construisent chaque toit en grille d'altitude à partir des épaisseurs, dans l'ordre, en quelques secondes. Lancer la pile en couches planes ? (Annuler lance GemPy.)",
   "Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Stack method).": "Non lancé : il faut environ {g} Go de mémoire, plus que cet ordinateur ne peut donner ({ram} Go en tout{assumed}). Utilisez moins d'unités, une Zone du modèle plus petite, les Groupes litho ou la méthode Layer-cake (Méthode de la pile).",
   "This GemPy run is about {x} times a few-minute run ({p} contact points, {o} orientations, {s} surfaces, {b} cells): about {m} minutes {how} and {g} GB of memory{warn}. The 15-minute stop is off: Cancel on the status bar stops it. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it. Run it?": "Ce calcul GemPy représente environ {x} fois un calcul de quelques minutes ({p} points de contact, {o} orientations, {s} surfaces, {b} cellules) : environ {m} minutes {how} et {g} Go de mémoire{warn}. L'arrêt à 15 minutes est désactivé : Annuler dans la barre d'état l'arrête. Moins d'unités, une Zone du modèle plus petite ou une Résolution plus faible (Paramètres du modèle) le raccourcissent. Le lancer ?",
-  " Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks); a top steps at each fault that offsets it.": " Failles {list} : {b} bloc(s) de faille, chacun son propre modèle en couches ({picks} pointés) ; un toit est décalé par chaque faille qui le décale.",
   " The typical miss is over half a cell: model a smaller area first (Model settings › Model area, one prospect's holes).": " L'écart typique dépasse une demi-maille : modélisez d'abord une zone plus petite (Paramètres du modèle › Zone du modèle, les sondages d'un prospect).",
   " With the {trendWord} \"{v}\" the model is solved in a stretched frame; the check, volumes and \"Add as block model\" all account for it.": " Avec la {trendWord} « {v} », le modèle est résolu dans un repère étiré ; la vérification, les volumes et « Ajouter comme modèle de blocs » en tiennent compte.",
   "the model's unit at the ground, evaluated at each node in the same solve; grey where the ground is above the youngest modelled top; blank outside the model box": "l'unité du modèle au sol, évaluée à chaque nœud dans la même résolution ; gris là où le sol est au-dessus du toit modélisé le plus jeune ; vide hors de la boîte du modèle",
@@ -16635,7 +16634,6 @@
   "An earlier model is running: cancel it first.": "Un modèle précédent est en cours : annulez-le d'abord.",
   "geoML: it had already ended.": "geoML : il était déjà terminé.",
   " Fault readings disagree, not used: {list}.": " Les mesures de la faille divergent, non utilisées : {list}.",
-  " A layer-cake fault cannot offset a fault; ignored: {list}.": " Une faille du modèle en couches ne peut pas décaler une autre faille ; ignoré : {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "SCR inconnu « {name} » : indiquez le SCR source.",
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientation(s) contradictoire(s) écartée(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "Les parois coupent le toit ou se coupent entre elles : utilisez des parois plus raides.",
@@ -16861,5 +16859,8 @@
   "Normal: section missing in {holes}.": "Normale : section manquante dans {holes}.",
   "Reverse: units repeat in {holes}.": "Inverse : unités répétées dans {holes}.",
   "Likely faults: {n}": "Failles probables : {n}",
-  "default dip {d}/{dir}": "pendage par défaut {d}/{dir}"
+  "default dip {d}/{dir}": "pendage par défaut {d}/{dir}",
+  " Not offset, with no evidence on one side: {list}.": " Non décalée, sans indice d'un côté : {list}.",
+  " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " Failles {list} : {b} blocs, chacun son propre modèle en couches ({picks} pointés).",
+  " Ending at their extent: {list}.": " Se terminent à leur étendue : {list}."
 }
