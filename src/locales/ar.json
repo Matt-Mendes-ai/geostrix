@@ -15176,7 +15176,6 @@
   "Folded or steep": "مطوي أو شديد الميل",
   "Follows the composites closely, in a sphere around each": "يتبع المركّبات عن قرب، في كرة حول كل منها",
   "How do the units lie?": "كيف تتوضّع الوحدات؟",
-  "How far the surfaces pass from the logged contacts, typically": "المسافة النموذجية بين الأسطح والتماسات المسجّلة",
   "Now: Automatic (Fine-tune)": "الآن: تلقائي (الضبط الدقيق)",
   "Other element or log": "عنصر أو سجلّ آخر",
   "Packages between unconformities": "حزم بين عدم التوافقات",
@@ -16842,5 +16841,7 @@
   "Not applied yet: press Build.": "لم يُطبَّق بعد: اضغط بناء.",
   ", thickness within {m} m": "، السماكة بفارق لا يتجاوز {m} م",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: أُضيف {n} تماس مع وحدة أحدث أسفلها (جناح مقلوب أو مكرر) إلى سطحها العلوي.",
-  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم."
+  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم.",
+  "Incrop lines": "خطوط التكشف",
+  "How far the surfaces pass from the logged contacts": "المسافة النموذجية بين الأسطح والتماسات المسجّلة"
 }

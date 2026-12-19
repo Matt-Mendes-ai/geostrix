@@ -15176,7 +15176,6 @@
   "Folded or steep": "Plegado o inclinado",
   "Follows the composites closely, in a sphere around each": "Sigue de cerca los compósitos, en una esfera alrededor de cada uno",
   "How do the units lie?": "¿Cómo se disponen las unidades?",
-  "How far the surfaces pass from the logged contacts, typically": "Distancia típica entre las superficies y los contactos registrados",
   "Now: Automatic (Fine-tune)": "Ahora: Automático (Ajuste fino)",
   "Other element or log": "Otro elemento o registro",
   "Packages between unconformities": "Paquetes entre discordancias",
@@ -16842,5 +16841,7 @@
   "Not applied yet: press Build.": "Aún sin aplicar: pulse Construir.",
   ", thickness within {m} m": ", espesor con un error de hasta {m} m",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: {n} contacto(s) con una unidad más joven debajo (un flanco invertido o repetido) añadidos a su techo.",
-  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contacto(s) con una unidad más joven bajo una más antigua (un flanco invertido o repetido) se asignaron al techo de la unidad más antigua."
+  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contacto(s) con una unidad más joven bajo una más antigua (un flanco invertido o repetido) se asignaron al techo de la unidad más antigua.",
+  "Incrop lines": "Líneas de afloramiento",
+  "How far the surfaces pass from the logged contacts": "Distancia típica entre las superficies y los contactos registrados"
 }

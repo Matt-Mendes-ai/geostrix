@@ -60,6 +60,9 @@ import { structureGroundCounts, surfaceFlatElevation, noTerrainGround } from "..
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import LineWidthSelect from "./LineWidthSelect.jsx"; // TASKS.csv #5230
+import LayerExportSelect from "./LayerExportSelect.jsx"; // TASKS.csv #5246
+import { INCROP_TOOL } from "../lib/incropLines.js";
+import { noticeLevel, noticeText } from "../lib/notices.js";
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -807,6 +810,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
               </div>
             )}
             {l.geomType === "polyline" && <LineWidthSelect value={l.lineWidth} onChange={(lineWidth) => updateMapLayer(l.id, { lineWidth })} />}{/* #5230 */}
+            {l.provenance?.tool === INCROP_TOOL && <div style={{ marginTop: 5 }}><LayerExportSelect layer={l} project={project} setNotices={(fn) => { const n = fn([]).pop(); if (n) setMapMsg({ ok: noticeLevel(n) !== "error", text: noticeText(n) }); }} /></div>}{/* #5246 — the right-click export of StrixViewer > Map layers, here */}
             {l.geomType === "polygon" && (
               <label style={{ ...row, cursor: "pointer" }}>
                 <input type="checkbox" checked={l.showOutlines !== false} onChange={(e) => updateMapLayer(l.id, { showOutlines: e.target.checked })} />
