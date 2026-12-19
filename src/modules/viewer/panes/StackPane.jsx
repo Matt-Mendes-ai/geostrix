@@ -145,7 +145,7 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
                 {stackUnits.slice(1).map((u) => <option key={u} value={u} disabled={!starts.has(u)}>{tr("Offsets {unit} and the units below it", { unit: resolveLithoTarget(u)?.name || u })}</option>)}
               </select>
             )}
-            {stackMethod !== "layercake" && later.map((g) => ( /* #4830: the layer-cake's faults are fixed planes */
+            {later.map((g) => ( /* #5264: the layer-cake models it too (the fault it offsets as two planes); #4830 hid it there */
               <label key={g} style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 3, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
                 <input type="checkbox" checked={(cfg.faults || []).includes(g)} onChange={(e) => setCfg({ faults: e.target.checked ? [...(cfg.faults || []), g] : (cfg.faults || []).filter((x) => x !== g) })} />
                 {tr("Also offsets the fault {fault}", { fault: label(g) })}

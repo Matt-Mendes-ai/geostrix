@@ -13902,7 +13902,6 @@
   "The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top as an elevation grid from the thicknesses, in order, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)": "الأسطح العلوية شبه مسطحة (أشدها ميلاً {d}°) وسمك الوحدات نحو {t} م، أقل من الخلية الرأسية البالغة {dz} م، والتي لا يستطيع حقل GemPy واحد الفصل بينها. تبني الطبقات المسطحة كل سطح كشبكة ارتفاع من السماكات، بالترتيب، في ثوانٍ. تشغيل التتابع كطبقات مسطحة؟ (الإلغاء يشغل GemPy.)",
   "Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Stack method).": "لم يُشغَّل: يحتاج إلى نحو {g} غيغابايت من الذاكرة، أكثر مما يستطيع هذا الحاسوب منحه ({ram} غيغابايت إجمالاً{assumed}). استخدم وحدات أقل، أو منطقة نموذج أصغر، أو مجموعات صخرية، أو طريقة الطبقات المكدسة (طريقة التتابع).",
   "This GemPy run is about {x} times a few-minute run ({p} contact points, {o} orientations, {s} surfaces, {b} cells): about {m} minutes {how} and {g} GB of memory{warn}. The 15-minute stop is off: Cancel on the status bar stops it. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it. Run it?": "هذا التشغيل لـ GemPy يقارب {x} ضعف تشغيل لبضع دقائق ({p} نقطة تماس، {o} اتجاهاً، {s} سطحاً، {b} خلية): نحو {m} دقيقة {how} و{g} غيغابايت من الذاكرة{warn}. التوقف عند 15 دقيقة مُلغى: الإلغاء في شريط الحالة يوقفه. وحدات أقل، أو منطقة نموذج أصغر، أو دقة أقل (إعدادات النموذج) تقصّره. هل تريد تشغيله؟",
-  " Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks); a top steps at each fault that offsets it.": " الصدوع {list}: {b} كتلة صدعية، لكل منها نموذج طبقي خاص ({picks} نقطة)؛ يُزاح السطح العلوي عند كل صدع يزيحه.",
   " The typical miss is over half a cell: model a smaller area first (Model settings › Model area, one prospect's holes).": " الخطأ النموذجي يتجاوز نصف خلية: نمذج منطقة أصغر أولًا (إعدادات النموذج › منطقة النموذج، ثقوب موقع واحد).",
   " With the {trendWord} \"{v}\" the model is solved in a stretched frame; the check, volumes and \"Add as block model\" all account for it.": " مع {trendWord} «{v}» يُحل النموذج في إطار ممطوط؛ ويأخذ الفحص والأحجام و«إضافة كنموذج كتل» ذلك في الحسبان.",
   "the model's unit at the ground, evaluated at each node in the same solve; grey where the ground is above the youngest modelled top; blank outside the model box": "وحدة النموذج عند الأرض، مقيّمة عند كل عقدة في الحل نفسه؛ رمادي حيث الأرض فوق أحدث قمة منمذجة؛ فارغ خارج صندوق النموذج",
@@ -16635,7 +16634,6 @@
   "An earlier model is running: cancel it first.": "نموذج سابق قيد التشغيل: ألغِه أولاً.",
   "geoML: it had already ended.": "geoML: كان قد انتهى.",
   " Fault readings disagree, not used: {list}.": " قراءات الصدع متعارضة، لم تُستخدم: {list}.",
-  " A layer-cake fault cannot offset a fault; ignored: {list}.": " لا يستطيع صدع النموذج الطبقي إزاحة صدع آخر؛ تم التجاهل: {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "نظام إحداثيات غير معروف \"{name}\": حدّد نظام الإحداثيات المصدر.",
   "{n} clashing orientation(s) dropped ({labels})": "استُبعد {n} اتجاه متعارض ({labels})",
   "Walls cross the top or each other: use steeper walls.": "تتقاطع الجدران مع السطح أو مع بعضها: استخدم جدراناً أشد انحداراً.",
@@ -16861,5 +16859,8 @@
   "Normal: section missing in {holes}.": "عادي: مقطع ناقص في {holes}.",
   "Reverse: units repeat in {holes}.": "معكوس: وحدات متكررة في {holes}.",
   "Likely faults: {n}": "صدوع محتملة: {n}",
-  "default dip {d}/{dir}": "الميل الافتراضي {d}/{dir}"
+  "default dip {d}/{dir}": "الميل الافتراضي {d}/{dir}",
+  " Not offset, with no evidence on one side: {list}.": " غير مُزاحة، لا دليل على أحد الجانبين: {list}.",
+  " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " الصدوع {list}: {b} كتل، لكل منها نموذجها الطبقي ({picks} نقاط).",
+  " Ending at their extent: {list}.": " تنتهي عند امتدادها: {list}."
 }

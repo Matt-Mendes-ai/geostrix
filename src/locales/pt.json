@@ -13902,7 +13902,6 @@
   "The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top as an elevation grid from the thicknesses, in order, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)": "Os topos são quase planos (o mais inclinado {d}°) e as unidades têm cerca de {t} m de espessura, menos que a célula vertical de {dz} m, que um único campo do GemPy não consegue separar. As camadas planas constroem cada topo como uma grade de cota a partir das espessuras, em ordem, em segundos. Rodar a pilha como camadas planas? (Cancelar roda o GemPy.)",
   "Not run: needs about {g} GB of memory, more than this computer can give ({ram} GB in all{assumed}). Use fewer units, a smaller Model area, Litho groups or the Layer-cake method (Stack method).": "Não executada: precisa de cerca de {g} GB de memória, mais do que este computador pode dar ({ram} GB no total{assumed}). Use menos unidades, uma Área do modelo menor, Grupos litológicos ou o método Layer-cake (Método da pilha).",
   "This GemPy run is about {x} times a few-minute run ({p} contact points, {o} orientations, {s} surfaces, {b} cells): about {m} minutes {how} and {g} GB of memory{warn}. The 15-minute stop is off: Cancel on the status bar stops it. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it. Run it?": "Esta execução do GemPy é cerca de {x} vezes uma de poucos minutos ({p} pontos de contato, {o} orientações, {s} superfícies, {b} células): cerca de {m} minutos {how} e {g} GB de memória{warn}. O limite de 15 minutos está desligado: Cancelar na barra de status a interrompe. Menos unidades, uma Área do modelo menor ou uma Resolução menor (Config. modelo) a encurtam. Executar?",
-  " Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks); a top steps at each fault that offsets it.": " Falhas {list}: {b} bloco(s) de falha, cada um com seu próprio modelo em camadas ({picks} picks); um topo é deslocado em cada falha que o desloca.",
   " The typical miss is over half a cell: model a smaller area first (Model settings › Model area, one prospect's holes).": " O erro típico excede meia célula: modele primeiro uma área menor (Config. modelo › Área do modelo, os furos de um prospecto).",
   " With the {trendWord} \"{v}\" the model is solved in a stretched frame; the check, volumes and \"Add as block model\" all account for it.": " Com a {trendWord} “{v}” o modelo é resolvido num referencial esticado; a verificação, os volumes e “Adicionar como modelo de blocos” levam isso em conta.",
   "the model's unit at the ground, evaluated at each node in the same solve; grey where the ground is above the youngest modelled top; blank outside the model box": "a unidade do modelo no terreno, avaliada em cada nó na mesma solução; cinza onde o solo está acima do topo modelado mais jovem; vazio fora da caixa do modelo",
@@ -16635,7 +16634,6 @@
   "An earlier model is running: cancel it first.": "Um modelo anterior em execução: cancele-o primeiro.",
   "geoML: it had already ended.": "geoML: já havia terminado.",
   " Fault readings disagree, not used: {list}.": " As leituras da falha discordam, não usadas: {list}.",
-  " A layer-cake fault cannot offset a fault; ignored: {list}.": " Uma falha do modelo em camadas não pode deslocar outra falha; ignorado: {list}.",
   "Unknown CRS \"{name}\": set the Source CRS.": "SRC desconhecido \"{name}\": defina o SRC de origem.",
   "{n} clashing orientation(s) dropped ({labels})": "{n} orientação(ões) conflitante(s) descartada(s) ({labels})",
   "Walls cross the top or each other: use steeper walls.": "As paredes cruzam o topo ou umas às outras: use paredes mais íngremes.",
@@ -16861,5 +16859,8 @@
   "Normal: section missing in {holes}.": "Normal: falta seção em {holes}.",
   "Reverse: units repeat in {holes}.": "Inversa: unidades repetidas em {holes}.",
   "Likely faults: {n}": "Falhas prováveis: {n}",
-  "default dip {d}/{dir}": "mergulho padrão {d}/{dir}"
+  "default dip {d}/{dir}": "mergulho padrão {d}/{dir}",
+  " Not offset, with no evidence on one side: {list}.": " Não deslocada, sem evidência de um lado: {list}.",
+  " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " Falhas {list}: {b} blocos, cada um seu próprio modelo em camadas ({picks} picks).",
+  " Ending at their extent: {list}.": " Terminam na sua extensão: {list}."
 }

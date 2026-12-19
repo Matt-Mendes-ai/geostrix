@@ -1,8 +1,9 @@
 // TASKS.csv #4830 — the flat-lying (layer-cake) run dropped a fault's targets (the Stack pane's "Offsets {unit} and the units below it", sent
 // as the fault's offsets): runLayerCake kept only its points and orientations, and the solver split every unit at every fault, so a younger
 // cover laid down after the fault stepped at it too. The targets now reach the solver, and a unit a fault does not offset is fitted across
-// it (its picks on both sides). A fault offsetting another fault cannot be modelled by fixed planes: the layer-cake ignores that link, says
-// so in its report, and the Stack pane does not offer it for the layer-cake.
+// it (its picks on both sides). A fault offsetting another fault was ignored by the layer-cake and not offered for it; since TASKS.csv #5264
+// the fault it offsets is two planes (test/cakeFaultTips5264), and the link is ignored and said only where that fault has no evidence on
+// one side, and the Stack pane offers it for the layer-cake too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,10 +36,11 @@ test("the offset older unit steps under a flat cover; the block agrees", async (
   assert.deepEqual(r.evaluated, [3, 2]); // at 40 m: under Old (50) in the west, above it (30) in the east
 });
 
-test("a fault-to-fault link is not modelled by the layer-cake: said in the report; the pane does not offer it", async () => {
-  const G = { meshName: "G", points: [0, 50, 100].map((x) => ({ x, y: 50, z: 50 })), orientations: [{ dip: 90, azimuth: 0 }] };
+test("a fault-to-fault link with no evidence on one side is not modelled by the layer-cake: said in the report; the pane offers the link", async () => {
+  const G = { meshName: "G", points: [60, 80, 100].map((x) => ({ x, y: 50, z: 50 })), orientations: [{ dip: 90, azimuth: 0 }] };
   const r = await runLayerCake([unit("Young", 80, 80), unit("Old", 50, 30)], EXT, [10, 10, 10], { faults: [F(["Old", "G"]), G] });
   assert.deepEqual(r.report.faultLinksIgnored, [{ fault: "F", faults: ["G"] }]);
   const pane = readFileSync(new URL("../src/modules/viewer/panes/StackPane.jsx", import.meta.url), "utf8");
-  assert.match(pane, /stackMethod !== "layercake" && later\.map/);
+  assert.match(pane, /\{later\.map\(\(g\) =>/);
+  assert.doesNotMatch(pane, /stackMethod !== "layercake" && later\.map/);
 });

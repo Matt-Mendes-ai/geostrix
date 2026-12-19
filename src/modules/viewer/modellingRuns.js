@@ -638,9 +638,10 @@ export function createModellingRuns(ctx, mcRef) {
       const th = rp.units.filter((u) => u.thickness).map((u) => tr("{unit} {m} m in {n} holes{z}", { unit: u.unit, m: u.thickness.median.toFixed(1), n: u.thickness.holes, z: u.thickness.zeroHoles ? tr(" (absent in {k})", { k: u.thickness.zeroHoles }) : "" })).join(", ");
       const cut = rp.clamped.map((c) => tr("{unit} at {pct}% of the grid", { unit: c.unit, pct: Math.max(1, Math.round((100 * c.nodes) / c.of)) })).join(", ");
       const bl = rp.blocks; // #3086 — the fault blocks
-      const blocks = bl ? tr(" Faults {list}: {b} fault block(s), each its own layer-cake ({picks} picks); a top steps at each fault that offsets it.", { list: bl.faults.join(", "), b: bl.blocks, picks: bl.picks.join(" / ") })
+      const blocks = bl ? tr(" Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).", { list: bl.faults.join(", "), b: bl.blocks, picks: bl.picks.join(" / ") })
+        + (rp.faultTips?.length ? tr(" Ending at their extent: {list}.", { list: rp.faultTips.join(", ") }) : "") // #5264 — a rerun of an older finite fault changes here
         + (bl.fromAll.length ? tr(" Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).", { list: [...new Set(bl.fromAll.map((f) => f.unit))].join(", ") }) : "") : "";
-      const links = rp.faultLinksIgnored?.length ? tr(" A layer-cake fault cannot offset a fault; ignored: {list}.", { list: rp.faultLinksIgnored.map((l) => `${l.fault} → ${l.faults.join(", ")}`).join("; ") }) : ""; // #4830
+      const links = rp.faultLinksIgnored?.length ? tr(" Not offset, with no evidence on one side: {list}.", { list: rp.faultLinksIgnored.map((l) => `${l.fault} → ${l.faults.join(", ")}`).join("; ") }) : ""; // #4830; #5264: a fault the layer-cake cuts is two planes
       const leftOut = links + (rp.faultsConflicting?.length ? tr(" Fault readings disagree, not used: {list}.", { list: rp.faultsConflicting.join(", ") }) : "") // #4835
         + (rp.faultsLeftOut?.length ? tr(" Faults left out (no dip, points in a line): {list}.", { list: rp.faultsLeftOut.join(", ") }) : "");
       return notice("Layer-cake: each package's first top gridded through its picks ({nx} x {ny} nodes of {cell} m), each lower top the one above minus the unit's thickness. Median thickness: {th}.{cut}", { nx: g.nx, ny: g.ny, cell: Math.round(g.cell * 10) / 10, th: th || "—", cut: (cut ? tr(" Held under the top above (an unconformity cutting the units under it, or picks above it): {list}.", { list: cut }) : "") + blocks + leftOut });
@@ -2189,8 +2190,9 @@ export function createModellingRuns(ctx, mcRef) {
       const s = (ctx.generatedSurfaces || []).find((x) => x.id === id), inp = s?.params?.inputs, o = originRef.current;
       if (!inp?.points?.length || !inp?.orientations?.length) return { why: tr("the fault surface is no longer in the project, or it keeps no inputs.") };
       // TASKS.csv #5258 (study #5256) — and points on the sheet built: one from one pick was left out (under two points), one from two came back bent
-      const onSheet = sheetPoints(s.vertices || s.positions, unitBox).map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z }));
-      return { warnings: [], spec: { label: `Fault: ${String(s.name).replace(/^Fault:\s*/i, "")}` /* #4221 — it read 'Fault: Fault: Fault 1' */, meshName: s.name, points: [...inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), ...onSheet], orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true } };
+      const onSheet = sheetPoints(s.vertices || s.positions, unitBox).map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, sheet: true })); // sheet: #5264, not its evidence
+      const fe = s.params?.faultEvidence, ext = fe?.extent === "finite" ? { extent: { kind: "finite", marginM: Number(fe.marginM) || 0 } } : {}; // TASKS.csv #5264 — the layer-cake tapers it to 0 at its tips
+      return { warnings: [], spec: { label: `Fault: ${String(s.name).replace(/^Fault:\s*/i, "")}` /* #4221 — it read 'Fault: Fault: Fault 1' */, meshName: s.name, points: [...inp.points.map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z })), ...onSheet], orientations: inp.orientations.map(([x, y, z, dip, azimuth]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, dip, azimuth })), color: colorForStructure("FLT"), type: "fault", fault: true, ...ext } };
     }
     const rows = (layers.structure || []).filter((s) => String(s.value) === type && (s.structure_id || "") === id && Number.isFinite(s.dip) && Number.isFinite(s.azimuth));
     const points = [];
