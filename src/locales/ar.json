@@ -16857,5 +16857,9 @@
   "Use fold trend {plunge}° → {trend}°": "استخدم اتجاه الطية {plunge}° → {trend}°",
   "\"{name}\" ✓": "«{name}» ✓",
   "Hid {n} surface(s) of this stack's last run.": "أُخفيت {n} من أسطح التشغيل السابق لهذا العمود.",
-  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} لا يزيح {tops}: أقل من 3 نقاط في أحد الجانبين."
+  "{fault} does not offset {tops}: under 3 picks on one side.": "{fault} لا يزيح {tops}: أقل من 3 نقاط في أحد الجانبين.",
+  "Strike {strike}°, down to {down}°, about {m} m: {a} / {b}.": "المضرب {strike}°، الهابط نحو {down}°، نحو {m} م: {a} / {b}.",
+  "Normal: section missing in {holes}.": "عادي: مقطع ناقص في {holes}.",
+  "Reverse: units repeat in {holes}.": "معكوس: وحدات متكررة في {holes}.",
+  "Likely faults: {n}": "صدوع محتملة: {n}"
 }
