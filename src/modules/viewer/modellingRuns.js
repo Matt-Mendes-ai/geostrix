@@ -23,7 +23,7 @@ import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASK
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
 import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
 import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
-import { setFoldOffer } from "../../lib/viewer/foldOffer.js"; // TASKS.csv #5251
+import { setFoldOffer, nextFoldOffer } from "../../lib/viewer/foldOffer.js"; // TASKS.csv #5251, #5252
 import { isOverturnedValue } from "../../lib/layers.js"; // TASKS.csv #5244
 import { rockWithoutRows, unloggedDrilling } from "../../lib/unloggedGaps.js"; // TASKS.csv #2380
 import { stackOrderAtHoles } from "../../lib/stackOrderAtHoles.js"; // TASKS.csv #2376
@@ -608,6 +608,10 @@ export function createModellingRuns(ctx, mcRef) {
     modelAbortControllerRef.current = null;
     // TASKS.csv #3953 — into the project that started it, only: shown now, at once; open in another tab, when that tab is shown; closed, never
     if (!(await landed(job))) { setTaskProgress?.((cur) => (cur && cur.label === label ? null : cur)); return; }
+    // TASKS.csv #5252 — the fold trend offer belongs to this run: a GemPy stack that solved offers its girdle axis (none without one); a
+    // layer-cake (asked for, or switched to by the thin-units question, which re-runs with these options) clears it; a failed or cancelled
+    // solve leaves the last result, and its offer, as they were
+    if (stackOpts.foldOffer && (cakeRun || res.ok)) setFoldOffer((o) => nextFoldOffer(o, stackOpts.foldOffer, !cakeRun));
     if (!res.ok) {
       setTaskProgress?.(null);
       // #3986 — a singular matrix: one short line with the likely cause; the stack's names and the engine's words behind More
@@ -1816,9 +1820,9 @@ export function createModellingRuns(ctx, mcRef) {
       const reps = stackRepeats(layers.litho || [], kOf, targets.length), f = foldedLayers(reps, planes);
       return f.folded ? { ...f, holes: reps.holes, repeating: reps.repeating, axis: foldAxis(planes) /* #5251 */ } : null;
     })();
-    // TASKS.csv #5251 — with a bedding girdle, a fold trend is on offer in the Strat. stack pane (lib/foldTrend.js); never applied unasked
+    // TASKS.csv #5251 — with a bedding girdle, a fold trend is on offer in the Strat. stack pane (lib/foldTrend.js); never applied unasked.
+    // #5252: handed to the run, which sets it once its solve lands (a layer-cake clears it)
     const offerKey = `stack:${[...unitNamesAll].sort().join("|")}`;
-    setFoldOffer((o) => (!fold?.axis ? null : o?.key === offerKey && o.axis.trend === fold.axis.trend && o.axis.plunge === fold.axis.plunge ? o : { key: offerKey, axis: fold.axis, axialDip: 90, side: 1 }));
     if (fold) setNotices((p) => [...p, fold.by === "dips" ? notice("Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes })
       : notice("Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes, n: fold.overturned })]);
     const coverAt = unitNames.findIndex((_, i) => i !== ovbAt), coverT = coverAt >= 0 ? targets[coverAt] : null;
@@ -1964,7 +1968,7 @@ export function createModellingRuns(ctx, mcRef) {
     }
     // TASKS.csv #5248 — the stack's own units (as listed, not only the tops built) name its incrop layer, so a rerun finds it
     const stackUnitNames = [...new Set(unitNames.map((u, i) => { const t = targets[i]; return t && typeof t === "object" ? t.name : String(t ?? u).replace(/^mcode:/, ""); }))];
-    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }), ...(fold ? { folded: true } : {}) /* #5244 */ }); // TASKS.csv #271; #1309; #2905
+    await runSurfaceStack([...faultSpecs, ...specs], { relation: breakAt.size ? "erode" : stackRelation, packages, foldOffer: { key: offerKey, axis: fold?.axis || null } /* #5252 */, incropStack: { key: `stack:${[...stackUnitNames].sort().join("|")}`, units: stackUnitNames }, ...(youngestSkipped ? { unitAbove: youngestName } : {}) /* #4123 */, ...(cake ? { engine: "layercake" } : { offerCake: true /* #3086: the cake takes faults */, pinchFor }), ...(fold ? { folded: true } : {}) /* #5244 */ }); // TASKS.csv #271; #1309; #2905
     if (faultWarnings.length) setNotices((p) => [...p, ...faultWarnings]);
     // TASKS.csv #5243 — outcrop bedding stations are not orientations of the stack (yet: #5245); the run says so instead of ignoring them silently
     if (!cake) { const outcropBed = outcropBeddingRows(surfaceStructures).length; if (outcropBed) setNotices((p) => [...p, notice("{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.", { n: outcropBed })]); }
