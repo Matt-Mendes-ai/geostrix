@@ -5860,7 +5860,6 @@
   " The map's contacts were sampled every {s} m, not every {s0} m, to keep about {n} points: GemPy's memory grows with the square of the points ({n0} at {s0} m).": " Les contacts de la carte ont été échantillonnés tous les {s} m, et non tous les {s0} m, pour garder environ {n} points : la mémoire de GemPy croît avec le carré du nombre de points ({n0} à {s0} m).",
   "Not run: {why}": "Non exécuté : {why}",
   " (assumed: the computer's memory could not be read)": " (supposé : la mémoire de l'ordinateur n'a pas pu être lue)",
-  " Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).": " Trop peu de pointés dans un bloc pour : {list}; là, le toit vient des pointés de tous les blocs (non décalé).",
   " Faults left out (no dip, points in a line): {list}.": " Failles exclues (sans pendage, points alignés) : {list}.",
   ", more than a 16 GB computer can give it: the run may fail or stall the computer": ", plus qu'un ordinateur de 16 Go ne peut lui donner : le calcul peut échouer ou bloquer l'ordinateur",
   "by this computer's last {n} GemPy run(s)": "d'après les {n} derniers calculs GemPy sur cet ordinateur",
@@ -16862,5 +16861,7 @@
   "default dip {d}/{dir}": "pendage par défaut {d}/{dir}",
   " Not offset, with no evidence on one side: {list}.": " Non décalée, sans indice d'un côté : {list}.",
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " Failles {list} : {b} blocs, chacun son propre modèle en couches ({picks} pointés).",
-  " Ending at their extent: {list}.": " Se terminent à leur étendue : {list}."
+  " Ending at their extent: {list}.": " Se terminent à leur étendue : {list}.",
+  " Too few picks in a block, so from all the picks (not offset): {list}.": " Trop peu de pointés dans un bloc, donc de tous les pointés (non décalé) : {list}.",
+  " Moved from the next block by the fault's step (too few picks): {list}.": " Déplacé depuis le bloc voisin du rejet de la faille (trop peu de pointés) : {list}."
 }

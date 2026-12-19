@@ -640,7 +640,8 @@ export function createModellingRuns(ctx, mcRef) {
       const bl = rp.blocks; // #3086 — the fault blocks
       const blocks = bl ? tr(" Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).", { list: bl.faults.join(", "), b: bl.blocks, picks: bl.picks.join(" / ") })
         + (rp.faultTips?.length ? tr(" Ending at their extent: {list}.", { list: rp.faultTips.join(", ") }) : "") // #5264 — a rerun of an older finite fault changes here
-        + (bl.fromAll.length ? tr(" Too few picks in a block for: {list}; there the top comes from all the blocks' picks (not offset).", { list: [...new Set(bl.fromAll.map((f) => f.unit))].join(", ") }) : "") : "";
+        + (bl.fromAll.some((f) => !f.from) ? tr(" Too few picks in a block, so from all the picks (not offset): {list}.", { list: [...new Set(bl.fromAll.filter((f) => !f.from).map((f) => f.unit))].join(", ") }) : "")
+        + (bl.fromAll.some((f) => f.from) ? tr(" Moved from the next block by the fault's step (too few picks): {list}.", { list: [...new Set(bl.fromAll.filter((f) => f.from).map((f) => f.unit))].map((u) => `${u} (${bl.fromAll.filter((f) => f.from && f.unit === u).map((f) => Math.abs(f.stepM)).join(", ")} m)`).join("; ") }) : "") : ""; // #5265
       const links = rp.faultLinksIgnored?.length ? tr(" Not offset, with no evidence on one side: {list}.", { list: rp.faultLinksIgnored.map((l) => `${l.fault} → ${l.faults.join(", ")}`).join("; ") }) : ""; // #4830; #5264: a fault the layer-cake cuts is two planes
       const leftOut = links + (rp.faultsConflicting?.length ? tr(" Fault readings disagree, not used: {list}.", { list: rp.faultsConflicting.join(", ") }) : "") // #4835
         + (rp.faultsLeftOut?.length ? tr(" Faults left out (no dip, points in a line): {list}.", { list: rp.faultsLeftOut.join(", ") }) : "");

@@ -568,6 +568,40 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     fromAll.push({ unit: specs[k].meshName, block: b, picks: own.length });
     return list;
   };
+  // TASKS.csv #5265 (found in #5264) — a cake's anchor in a block with too few picks of it came from all the blocks' picks, one throw off (45 m
+  // on study #5256's north-east block). It comes instead from the neighbouring block across one fault (the one with the most picks of it),
+  // those picks moved by the step measured at the sparse block's own picks of the cake's tops near that fault: each pick minus the
+  // neighbour's top there (fitted through the neighbour's picks of it), the median. With no such pick, all the picks as before. The anchor
+  // only: the tops above and below it are thicknesses, the same across a fault.
+  const sideOf = (k, b) => { const on = offsetBy[k]; return (key) => { for (let f = 0; f < on.length; f++) if (on[f] && key[f] !== b[f]) return false; return true; }; };
+  const anchorIn = (c, b, obs) => {
+    const a = c.a;
+    if (!multi) return obs;
+    const own = obs.filter((_, i) => sideOf(a, b)(pickKey[a][i]));
+    if (own.length === obs.length || own.length >= MIN_BLOCK_PICKS) return inBlock(a, b, obs);
+    const near = Math.max(2 * spacing, 200);
+    let best = null;
+    for (let f = 0; f < planes.length; f++) {
+      if (!offsetBy[a][f]) continue;
+      const nb = b.slice(0, f) + (b[f] === "+" ? "-" : "+") + b.slice(f + 1), inNbA = sideOf(a, nb);
+      const nbOwn = obs.filter((_, i) => inNbA(pickKey[a][i]));
+      if (nbOwn.length < MIN_BLOCK_PICKS || (best && nbOwn.length <= best.nbOwn.length)) continue;
+      const h = halfOf(planes[f], b), steps = [];
+      for (let k = c.s; k <= c.e; k++) {
+        if (!offsetBy[k][f]) continue;
+        const P = tops[k].all, inB = sideOf(k, b), inNb = sideOf(k, nb);
+        const mine = P.filter((p, i) => inB(pickKey[k][i]) && Math.abs((p.x - h.c[0]) * h.n[0] + (p.y - h.c[1]) * h.n[1] + (p.z - h.c[2]) * h.n[2]) <= near);
+        const theirs = mine.length ? P.filter((_, i) => inNb(pickKey[k][i])) : [];
+        if (theirs.length < MIN_BLOCK_PICKS) continue;
+        const fk = fieldThrough(theirs.map((p) => ({ x: p.x, y: p.y, v: p.z })));
+        for (const p of mine) steps.push(p.z - fk(p.x, p.y));
+      }
+      if (steps.length) best = { nb, nbOwn, step: median(steps) };
+    }
+    if (!best) return inBlock(a, b, obs);
+    fromAll.push({ unit: specs[a].meshName, block: b, picks: own.length, from: best.nb, stepM: Math.round(best.step * 10) / 10 });
+    return [...own, ...best.nbOwn.map((o) => ({ ...o, v: o.v + best.step }))];
+  };
   // top j modelled at top k's picks P, each in its own fault block; raw: before the hold under the top above (#5201)
   const modelledAt = (P, k, j, raw = false) => {
     const pick = (T) => (raw ? T.raw : T)[j];
@@ -623,7 +657,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   for (const c of cakes) {
     // the anchor: a field through its picks (a cake under an unconformity: the unconformity itself, then the package's best-sampled top)
     const a = c.a, obsA = tops[a].all.map((p) => ({ x: p.x, y: p.y, v: p.z }));
-    for (const b of blockKeys) fields.get(b)[a] = { top: fieldThrough(inBlock(a, b, obsA)) };
+    for (const b of blockKeys) fields.get(b)[a] = { top: fieldThrough(anchorIn(c, b, obsA)) }; // #5265
     rows.push([a - 0.5, { unit: specs[a].meshName, thickness: null, packageTop: true }]);
     onProgress?.(++built, n + 1);
     // #5201 — each top above the anchor: the unit under it as a thickness over the MODELLED top below, at the top's own picks
