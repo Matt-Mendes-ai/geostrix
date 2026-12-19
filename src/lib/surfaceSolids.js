@@ -9,8 +9,8 @@
 //    the LOWEST surface in the stack order (top -> bottom) that lies above it; above every top it is "not modelled"
 //    (null label, left out like GemPy's "above tops"). Where a surface has no triangle over a column (beyond its
 //    footprint) it is absent there, and the unit above continues down. If surfaces cross, the later one in the list
-//    wins below both (it truncates the earlier one). Each column takes a surface's HIGHEST crossing (a folded or
-//    overturned sheet is read by its upper limb - stated, not hidden).
+//    wins below both (it truncates the earlier one). Each column takes a surface's HIGHEST crossing, except where a top
+//    folds back (TASKS.csv #5242, below).
 //  * SOLID surfaces (closed shells) - a cell is inside when a vertical ray from it crosses the shell an odd number of
 //    times above it. Solids are applied after the stack, later ones over earlier ones (a vein shell inside a host).
 //  * ground(x, y) (optional, the terrain): cells above it are outside the model (id 0).
@@ -38,6 +38,7 @@
 // Column centres are nudged by an irrational fraction of a cell so a ray never runs exactly along a mesh edge or
 // through a vertex (meshes built on a lattice put vertices on round coordinates, the same ones cell centres use).
 import { t as tr } from "./i18n.js"; // TASKS.csv #898
+import { orientMesh } from "./meshValidate.js"; // TASKS.csv #5242
 const JX = 1.3e-6 * Math.SQRT2, JY = 1.7e-6 * Math.PI;
 
 // For each column (i, j): every z where the vertical line at its centre crosses the mesh. Returns a visitor
@@ -57,7 +58,7 @@ function columnHits(mesh, x0, y0, dx, dy, nx, ny, cb) {
         const y = y0 + (j + 0.5 + JY) * dy;
         const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det, w = 1 - u - v;
         if (u < 0 || v < 0 || w < 0) continue;
-        cb(i * ny + j, u * az + v * bz + w * cz);
+        cb(i * ny + j, u * az + v * bz + w * cz, det > 0 ? 1 : -1); // #5242: the sign of the triangle's upward normal
       }
     }
   }
@@ -145,6 +146,37 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
     if (f < EXTEND_MIN_COVER) { notExtended.push(tops[s].name); continue; }
     topZ[s] = extendColumns(topZ[s], nx, ny, 5, 3 * Math.sqrt((f * ncol) / Math.PI));
   }
+  // TASKS.csv #5242 — a top that folds back (an overturned limb) crosses a column three times. Read by its highest crossing, every
+  // block under it took the older unit, also between the overturned and the lower limb, where the rock is the younger unit again
+  // (folded synthetic stack: 16.6 % of the blocks unlike the truth). With the top's triangles turned to face one way (orientMesh), each
+  // crossing knows which side is the younger one: the side most columns that cross it once have above it. A cell is under the
+  // top when the nearest crossing above it has the younger side up, or, with none above (an upper limb eroded or cut at the
+  // ground), when the nearest one below has it down. A top that never folds back or turns over, or that cannot be turned to face
+  // one way, keeps the rule above (null here).
+  const folds = tops.map((m) => {
+    if (m.role === "base") return null;
+    const o = orientMesh(m.positions, m.indices);
+    if (o.conflicts) return null;
+    const lists = new Map();
+    columnHits({ positions: m.positions, indices: o.indices }, xmin, ymin, dx, dy, nx, ny, (col, h, s) => { let l = lists.get(col); if (!l) lists.set(col, (l = [])); l.push([h, s]); });
+    let vote = 0;
+    for (const l of lists.values()) if (l.length === 1) vote += l[0][1];
+    if (!vote) return null;
+    const up = vote > 0 ? 1 : -1, byCol = new Map(), irregular = new Set();
+    for (const [col, l] of lists) {
+      l.sort((a, b) => a[0] - b[0]);
+      if (l.length > 1 || l[0][1] !== up) irregular.add(col);
+      byCol.set(col, { h: l.map((e) => e[0]), youngUp: l.map((e) => e[1] === up) });
+    }
+    return irregular.size ? { byCol, irregular } : null;
+  });
+  const under = (s, col, z) => { // the cell is under top s: in its unit or an older one
+    const c = folds[s] && folds[s].byCol.get(col);
+    if (!c) { const h = topZ[s][col]; return h === h && h > z; }
+    let k = 0;
+    while (k < c.h.length && c.h[k] <= z) k++;
+    return k < c.h.length ? c.youngUp[k] : !c.youngUp[k - 1];
+  };
   // every crossing per column of each solid, sorted
   const solidHits = solids.map((m) => {
     const lists = new Map();
@@ -176,7 +208,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
         if (g === g && z > g) { ids[at] = 0; continue; } // above the terrain: outside the model
         let id = 1; // above every top (not modelled)
         let sa = -1;
-        for (let s = tops.length - 1; s >= 0; s--) { const h = topZ[s][col]; if (h === h && h > z) { sa = s; break; } }
+        for (let s = tops.length - 1; s >= 0; s--) if (under(s, col, z)) { sa = s; break; } // #5242
         if (sa >= 0 && !isBase[sa]) id = uid[sa];
         else if (anyBase) {
           // #830 — under a lower contact (or under nothing): another unit's top at or below that base, else the unit whose
@@ -218,7 +250,20 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
       for (let t = 0; t < tops.length; t++) { const ht = drawnZ[t][col]; if (t !== s && !isBase[t] && unitOf[t] === unitOf[s] && ht === ht && hb > ht + tol) { bad = true; break; } }
     }
     let higher = Infinity;
-    for (let s = 0; s < tops.length && !cross; s++) {
+    // #5242 — where a top folds back its highest crossing is not where it lies: there the tops cross when a cell is under an older
+    // top and not under a younger one (counted from each block's centre). Elsewhere, as before.
+    if (folds.some((f) => f && f.irregular.has(col))) {
+      const drawn = tops.map((_, s) => !isBase[s] && drawnZ[s][col] === drawnZ[s][col]);
+      for (let k = 0; k < nz && !cross; k++) {
+        const z = zmin + (k + 0.5) * dz;
+        let younger = false; // a younger top this cell is not under
+        for (let s = 0; s < tops.length && !cross; s++) {
+          if (!drawn[s]) continue;
+          if (!under(s, col, z)) younger = true;
+          else if (younger) cross = true;
+        }
+      }
+    } else for (let s = 0; s < tops.length && !cross; s++) {
       if (isBase[s]) continue;
       const h = drawnZ[s][col];
       if (h !== h) continue;
@@ -231,6 +276,19 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
   const counts = {};
   for (let at = 0; at < ids.length; at++) { const l = ids[at] ? labels[ids[at] - 1] : undefined; if (l) counts[l] = (counts[l] || 0) + 1; }
   return { block: { extent: [xmin, xmax, ymin, ymax, zmin, zmax], resolution: [nx, ny, nz], ids, labels }, counts, notExtended, coverage, cellVolume: dx * dy * dz, inverted };
+}
+
+// TASKS.csv #5242 — the floor (z) of the model box one stack run solved in, when every surface given comes from that run; else null.
+// Its tops reach down to that floor, so a block box that stops higher (the lowest top less a quarter of the stack's height: -92 m
+// against the run's -229 m on the folded synthetic stack) leaves out what the run modelled under it.
+export function runBoxFloor(surfaces) {
+  const runs = new Set(), floors = new Set();
+  for (const s of surfaces || []) {
+    const p = s?.params, e = p?.extent, o = p?.extentOrigin;
+    if (!p?.runId || !Array.isArray(e) || !Array.isArray(o) || !Number.isFinite(e[4]) || !Number.isFinite(o[2])) return null;
+    runs.add(p.runId); floors.add(e[4] + o[2]);
+  }
+  return runs.size === 1 && floors.size === 1 ? [...floors][0] : null;
 }
 
 // A cell size giving about `target` cells in the box, rounded to 1 / 2 / 2.5 / 5 x 10^n metres
