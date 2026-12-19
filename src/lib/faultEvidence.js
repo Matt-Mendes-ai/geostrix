@@ -79,13 +79,16 @@ export function fitPlane(points) {
 // TASKS.csv #5263 (study #5256) — the oriented core fault picks that belong to a mapped trace with no dip of its own: a pick whose plane,
 // carried up to the ground, passes within nearM of the trace and strikes with it (within strikeTol), from no more than maxM away -> their
 // mean attitude (the poles summed) { dip, dipDir, n }, or null. line: [[x, y], ...]; picks: [{ x, y, z, dip, azimuth }]; ground(x, y) -> z
-// (NaN off the terrain: the pick's own level is used, the plan distance)
+// (NaN off the terrain: the pick's own level is used, the plan distance). #5268 (study #5266): a neighbouring fault with the same strike that
+// dips the other way also passes both tests, and the two sets of poles cancel to a nearly flat plane; so the picks are split by the side
+// they dip to, and the side whose planes pass nearest the trace (median distance; more picks on a tie) is the one used
 export function tracePickAttitude(line, picks, { ground = () => NaN, nearM = 150, strikeTol = 30, maxM = 2000 } = {}) {
   if (!line?.length || !picks?.length) return null;
   const pts = line.length >= 2 ? thinLine(line, 100) : line;
   const p0 = line[0], p1 = line[line.length - 1], traceStrike = deg(Math.atan2(p1[0] - p0[0], p1[1] - p0[1]));
   const strikeOff = (a, b) => { const d = Math.abs(((a - b) % 180) + 180) % 180; return Math.min(d, 180 - d); };
-  let nx = 0, ny = 0, nz = 0, n = 0;
+  const perp = [Math.cos(traceStrike * Math.PI / 180), -Math.sin(traceStrike * Math.PI / 180)]; // square to the trace (strike + 90)
+  const sides = [[], []];
   for (const p of picks) {
     const dip = Number(p.dip), az = Number(p.azimuth);
     if (!finite(p.x, p.y, p.z, dip, az) || !(dip > 0) || dip > 90) continue;
@@ -99,11 +102,16 @@ export function tracePickAttitude(line, picks, { ground = () => NaN, nearM = 150
       plan = Math.min(plan, Math.hypot(q[0] - p.x, q[1] - p.y));
     }
     if (best > nearM || plan > maxM) continue;
-    nx += nrm[0]; ny += nrm[1]; nz += nrm[2]; n++;
+    sides[nrm[0] * perp[0] + nrm[1] * perp[1] >= 0 ? 0 : 1].push({ nrm, best });
   }
-  if (!n) return null;
+  const mid = (a) => { const s = a.map((q) => q.best).sort((x, y) => x - y); return s[(s.length - 1) >> 1]; };
+  const use = !sides[1].length ? sides[0] : !sides[0].length ? sides[1]
+    : mid(sides[0]) < mid(sides[1]) || (mid(sides[0]) === mid(sides[1]) && sides[0].length >= sides[1].length) ? sides[0] : sides[1];
+  if (!use.length) return null;
+  let nx = 0, ny = 0, nz = 0;
+  for (const { nrm } of use) { nx += nrm[0]; ny += nrm[1]; nz += nrm[2]; }
   const L = Math.hypot(nx, ny, nz);
-  return { dip: deg(Math.acos(Math.min(1, nz / L))), dipDir: norm360(deg(Math.atan2(nx, ny))), n };
+  return { dip: deg(Math.acos(Math.min(1, nz / L))), dipDir: norm360(deg(Math.atan2(nx, ny))), n: use.length };
 }
 
 // a mapped fault's dip: the map's own (a dip attribute), else the nearest outcrop fault within 500 m (its side too), else the core fault
