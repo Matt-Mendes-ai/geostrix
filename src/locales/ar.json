@@ -14212,7 +14212,7 @@
   "Soils over basalt and granite, or in B and C horizons, have different backgrounds: judge each on its own. Group by medium, any sample-file column, or map unit.": "التربة فوق البازلت والغرانيت، أو في الأفقين B وC، لها خلفيات مختلفة: احكم على كل منها على حدة. جمّع حسب الوسط، أو حسب أي عمود في ملف العينات، أو حسب وحدة الخريطة.",
   "{symbol} reads as a major element: the plots and rules use the values themselves, and the log rules are behind the tick. A major is often read by its cut-offs too (Grade stats, Above cut-off).": "يُقرأ {symbol} عنصراً رئيسياً: الرسوم والقواعد تستخدم القيم نفسها، والقواعد اللوغاريتمية خلف خانة الاختيار. ويُقرأ العنصر الرئيسي غالباً بحدود القطع أيضاً (إحصاءات المحتوى، فوق حد القطع).",
   "Geologists disagree on the right rule. The threshold you save is a decision, stored with its date and rule for review.": "يختلف الجيولوجيون حول القاعدة الصحيحة. العتبة التي تحفظها قرار، يُخزَّن مع تاريخه وقاعدته لتمكن مراجعته.",
-  "Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. You can install the add-on any time.": "حمّل الثقوب أولًا: يحتاج geoML إلى ثقب له فوهة وسجل صخري أو تحاليل؛ وهذا المشروع لا يضم أيًا منها. يمكنك تثبيت الإضافة في أي وقت.",
+  "Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. The add-on installs any time.": "حمّل الثقوب أولًا: يحتاج geoML إلى ثقب له فوهة وسجل صخري أو تحاليل؛ وهذا المشروع لا يضم أيًا منها. يمكنك تثبيت الإضافة في أي وقت.",
   "This processor lacks AVX, which the add-on needs. GeoStrix's own modelling tools work without it.": "هذا المعالج بلا AVX التي تحتاجها الإضافة. أدوات النمذجة الخاصة بـ GeoStrix تعمل بدونها.",
   "Trains on a point every {s} m in the unit and its contacts, plus a thinned sample of other rock. It helped thin units but not a thick one: check unseen holes.": "يتدرب بنقطة كل {s} م في الوحدة وتماساتها مع عينة مخففة من الصخر الآخر. ساعد الوحدات الرقيقة لا وحدة سميكة: راجع الثقوب غير المرئية.",
   "{c} contacts need {n} inducing points; an up-to-date add-on keeps {cap} along the holes, so the model will be coarse. Check its fit to the logs.": "يتطلب {c} تماسًا {n} نقطة استقراء؛ وتحتفظ الإضافة المحدَّثة بـ {cap} على طول الثقوب، لذا سيكون النموذج خشنًا. تحقق من مطابقته للسجلات.",
@@ -15067,7 +15067,7 @@
   "IP phase uncertainty (%)": "عدم يقين طور IP (٪)",
   "{names} (IP phase, mrad)": "{names} (طور IP، ميلي راديان)",
   "zone {z}": "النطاق {z}",
-  ", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\" beside your other models. Everything runs on this computer.": "، Ítalo Gonçalves). تظهر النتائج في العرض ثلاثي الأبعاد باسم «geoML — …» بجانب نماذجك الأخرى. كل شيء يعمل على هذا الحاسوب.",
+  ", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\". Everything runs on this computer.": "، Ítalo Gonçalves). تظهر النتائج في العرض ثلاثي الأبعاد باسم «geoML — …». كل شيء يعمل على هذا الحاسوب.",
   "Time grows with holes and quality: start with Fast. {v}": "يزداد الوقت مع الثقوب والجودة: ابدأ بالسريع. {v}",
   "Add-on {v} still works; {v2} is available.": "الإضافة {v} ما زالت تعمل؛ الإصدار {v2} متاح.",
   "Update to {v}…": "التحديث إلى {v}…",
@@ -16845,5 +16845,9 @@
   "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "نُسب {n} تماس لوحدة أحدث تحت وحدة أقدم (جناح مقلوب أو مكرر) إلى السطح العلوي للوحدة الأقدم.",
   "Incrop lines": "خطوط التكشف",
   "How far the surfaces pass from the logged contacts": "المسافة النموذجية بين الأسطح والتماسات المسجّلة",
-  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "لم تُستخدم {n} من قياسات التطبق في المكاشف: يأخذ العمود الطبقي اتجاهاته من البنى المسجلة في الثقوب."
+  "{n} outcrop bedding measurement(s) were not used: the stack takes its orientations from structures logged in the holes.": "لم تُستخدم {n} من قياسات التطبق في المكاشف: يأخذ العمود الطبقي اتجاهاته من البنى المسجلة في الثقوب.",
+  "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "طبقات مطوية: تتكرر الوحدات في {r} من {h} ثقوب ويميل التطبق في الاتجاهين. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",
+  "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "طبقات مطوية: تتكرر الوحدات في {r} من {h} ثقوب و{n} من قياسات التطبق مقلوبة. نمط متوافق، سطح واحد لكل وحدة، يمثلها.",
+  "Folded layers: a top folding back is expected.": "طبقات مطوية: انثناء السطح العلوي على نفسه متوقع.",
+  "Repeats; bedding dips both ways.": "تتكرر؛ ويميل التطبق في الاتجاهين."
 }

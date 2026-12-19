@@ -15,6 +15,9 @@ import { noJob, isProjectGone } from "../lib/projectJobs.js"; // TASKS.csv #3953
 import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote } from "../lib/geomlAddon.js";
 import { gradeStops, labStopsAt, sequentialStops } from "../lib/inversion.js";
 import { trendToGeoml } from "../lib/trend.js"; // TASKS.csv #650
+import { beddingBothWays, beddingPlanes } from "../lib/foldedLayers.js"; // TASKS.csv #5244
+import { outcropBeddingRows } from "../lib/viewer/outcropBedding.js"; // TASKS.csv #5244
+import { isOverturnedValue } from "../lib/layers.js"; // TASKS.csv #5244
 import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
@@ -43,7 +46,7 @@ const PROB_STOPS = labStopsAt([{ value: 0, color: "#f4f1de" }, { value: 0.5, col
 // method the same interval sat on a different path in training and in the checks (43 m apart at 50 m in a hole turning from 90 to 30 degrees)
 const GEOML_DESURVEY = "minimumCurvature";
 
-export default function PredictivePanel({ lithoGroups = [], modellingCodes = null /* #4019 */, visibleHoles, collars: allCollars, survey: allSurvey, litho: allLitho, assays: allAssays, assayElements, terrain, desurveyMethod, trend, setNotices, clipToTopo = true /* TASKS.csv #4017 - the Grade shell's "end the shell at the terrain" setting, read here */ }) {
+export default function PredictivePanel({ structure = null, surfaceStructures = null /* #5244 */, lithoGroups = [], modellingCodes = null /* #4019 */, visibleHoles, collars: allCollars, survey: allSurvey, litho: allLitho, assays: allAssays, assayElements, terrain, desurveyMethod, trend, setNotices, clipToTopo = true /* TASKS.csv #4017 - the Grade shell's "end the shell at the terrain" setting, read here */ }) {
   // TASKS.csv #1315 — Matt: "geoML is modelling unseen holes". Every hole in the project was sent, whatever the hole list said. Now only the ticked ones, unless asked.
   const [useHidden, setUseHidden] = useState(false);
   const hiddenCount = useMemo(() => allCollars.length - tickedHoles(allCollars, visibleHoles).length, [allCollars, visibleHoles]);
@@ -105,6 +108,8 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
   const [bandsOn, setBandsOn] = useState(false);
   const cutAtTopo = clipToTopo && (!!terrain || (collars || []).length >= 3); // the Grade shell's setting: the shell ends at the terrain, else the collar surface
   useEffect(() => setShapePick(""), [unit]); // a pick is for one unit: another goes back to the suggestion
+  // TASKS.csv #5244 — bedding that dips both ways (or is marked overturned): a unit cut twice in most holes is then folded layers, not bodies
+  const foldedBedding = useMemo(() => { const b = beddingBothWays(beddingPlanes(structure, outcropBeddingRows(surfaceStructures), isOverturnedValue)); return b.both || b.overturned >= 2; }, [structure, surfaceStructures]);
   useEffect(() => {
     if (!unit.size) { setSuggestion(null); return undefined; }
     let dead = false;
@@ -112,10 +117,10 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
       const { desurveyHole, pointOnTrace } = await import("../lib/desurvey.js");
       const iv = (litho || []).filter((r) => r.value != null && r.value !== "" && Number.isFinite(r.from) && Number.isFinite(r.to)).map((r) => ({ hole_id: String(r.hole_id), from: r.from, to: r.to, value: String(r.value) }));
       const c = interceptCheckPoints(unitIntercepts(iv, new Set([...unit].map(String))), collars, survey || [], desurveyHole, pointOnTrace, GEOML_DESURVEY);
-      if (!dead) setSuggestion(suggestShape(c.spans, c.points, collars.length));
+      if (!dead) setSuggestion(suggestShape(c.spans, c.points, collars.length, { foldedBedding }));
     }, 300);
     return () => { dead = true; clearTimeout(timer); };
-  }, [unit, litho, collars, survey]);
+  }, [unit, litho, collars, survey, foldedBedding]);
   const shape = shapePick || suggestion?.shape || "bodies";
   // TASKS.csv #4054 — the block size each run asks for: what was typed, else the quality's, halved for closed solids (bodies, grade shells); and what it makes of the model box
   const blockBox = useMemo(() => modelBox((collars || []).map((c) => ({ x: c.x, y: c.y, z: c.z, length: c.length }))), [collars]);
@@ -222,6 +227,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
     return s.reason === "horizon" ? tr("{n} of {total} holes cut it once, as a band about {t} m thick.", a)
       : s.reason === "partial" ? tr("Only {n} of {total} holes cut it.", a)
         : s.reason === "several" ? tr("Most holes cut it more than once.")
+          : s.reason === "folded" ? tr("Repeats; bedding dips both ways.") // #5244
           : s.reason === "collar" ? tr("It starts at the collar in most holes.")
             : s.reason === "uneven" ? tr("Its level changes by about {s} m between holes.", a)
               : tr("Only {n} of {total} holes cut it.", a);
@@ -385,7 +391,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
           <div style={h}>{tr("Install the add-on")}</div>
           {/* TASKS.csv #688 — what you get, what it costs and what the licence means, then ONE confirm step: the button
               used to start a 553 MB download on the click (wrong on a metered camp connection) */}
-          {modelableHoles === 0 && <div role="note" style={{ marginBottom: 6, color: "var(--color-warn-text)" }}>{tr("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. You can install the add-on any time.")}</div>}{/* #1845 */}
+          {modelableHoles === 0 && <div role="note" style={{ marginBottom: 6, color: "var(--color-warn-text)" }}>{tr("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. The add-on installs any time.")}</div>}{/* #1845 */}
           <div><strong>{tr("What you get:")}</strong>{" "}{tr("rock-unit and grade models with their uncertainty.")}</div>
           <div style={{ marginTop: 4 }}><strong>{tr("What it costs:")}</strong>{" "}{tr("a download{v} from GitHub, {v2} (with TensorFlow), about 2 GB of free memory while a model runs, and a processor with AVX (most since 2012).", { v: st.downloadBytes ? tr(" of about {v}", { v: fmtMB(st.downloadBytes) }) : "", v2: st.installedBytes ? tr("{v} on disk", { v: fmtMB(st.installedBytes) }) : tr("a few GB on disk") })}</div>
           <div style={{ marginTop: 4 }}><strong>{tr("Licence:")}</strong>{" "}{tr("free to use; it is GPL-3.0, which only matters if you redistribute it (")}<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">{tr("licence text")}</a>{tr("). GeoStrix itself stays MIT. You can remove it here (3D Modelling › geoML models) at any time.")}</div>
@@ -460,7 +466,7 @@ export default function PredictivePanel({ lithoGroups = [], modellingCodes = nul
           )}
             </>}
             steps={[
-              { key: "kind", label: tr("Model"), question: tr("A rock unit or a grade?"), hint: `${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\" beside your other models. Everything runs on this computer.")}`, body: (<>
+              { key: "kind", label: tr("Model"), question: tr("A rock unit or a grade?"), hint: `${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\". Everything runs on this computer.")}`, body: (<>
                 <StepChoices label={tr("Model")} columns={2} value={kind} onChange={setKind} options={[
                   { value: "rock", label: tr("Rock unit"), title: rockEmpty ? tr("Load drillholes with a lithology log first.") : undefined },
                   { value: "grade", label: tr("Grade"), title: gradeEmpty ? tr("Load assays (Geochem tab) first.") : undefined },

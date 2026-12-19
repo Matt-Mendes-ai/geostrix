@@ -53,7 +53,7 @@ test("wired: the toast says it once and names the steep surfaces; the run's noti
   assert.match(u, /const foldWhy = res\.violations\.some\(\(v\) => v\.kind === "inverted"\) \? " " \+ tr\(FOLD_EXPLAIN\) : "";/);
   assert.match(u, /\+ foldWhy \+ steepNote\)/);
   assert.match(r, /dipDeg != null && dipDeg >= STEEP_DIP_DEG \? \{ sampled: 0 \}/);
-  assert.match(r, /why: tr\(FOLD_EXPLAIN\)/);
+  assert.match(r, /why: tr\((stackOpts\.folded \? FOLD_EXPLAIN_FOLDED : )?FOLD_EXPLAIN\)/);
   assert.doesNotMatch(r, /usually interbeds of neighbouring units in a flat pile/);
   assert.match(r, /a unit that is not one layer \(a steep body or stacked sheets/);
   for (const k of [
