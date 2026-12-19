@@ -167,6 +167,29 @@ export function topsForCode(runs, code, mc, defaultRole, { underOverburden = fal
   return { tops, skipped };
 }
 
+// TASKS.csv #5239 — a folded pile: where a hole crosses an overturned limb or a fold repeat, a younger unit is logged under an older
+// one. That contact is the interface between the two, the same surface as their normal contact, so it is a pick of the OLDER unit's
+// top, not of the younger one's. pileRank(names, youngest first) gives each unit its place; a code outside the pile has none.
+export function pileRank(names) {
+  const at = new Map((names || []).map((n, i) => [n, i]));
+  return (c) => (at.has(c) ? at.get(c) : null);
+}
+
+// The runs of `code` that start right under an OLDER unit of the pile: not tops of `code` (they are picks of the older unit's top).
+export function runsUnderOlder(runs, code, rankOf) {
+  const me = rankOf(code);
+  if (me == null) return [];
+  return runs.filter((run) => run.code === code && run.above && run.above.code !== code && rankOf(run.above.code) != null && rankOf(run.above.code) > me);
+}
+
+// The runs of a YOUNGER unit of the pile right under `code`: each start is a pick of the top of `code`. isLayer (optional) leaves out a
+// code that is not a layer of the pile (an intrusion, a fault).
+export function invertedTops(runs, code, rankOf, { isLayer = null } = {}) {
+  const me = rankOf(code);
+  if (me == null) return [];
+  return runs.filter((run) => run.above && run.above.code === code && run.code !== code && rankOf(run.code) != null && rankOf(run.code) < me && (!isLayer || isLayer(run.code)));
+}
+
 // Optional starting point for alternating sequences: within each hole, top-down, every run of a chosen
 // base code gets base + n (DAC1, DAC2 ...). Only the intervals of `baseCodes` are touched; the numbering
 // is per hole, so a flow that pinches out makes the numbers disagree between holes — which is what the

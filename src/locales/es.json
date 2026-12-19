@@ -16840,5 +16840,7 @@
   "Hold": "Mantener",
   "Hold the last direction, or carry on its recent bend": "Mantener la última dirección o continuar su curvatura reciente",
   "Not applied yet: press Build.": "Aún sin aplicar: pulse Construir.",
-  ", thickness within {m} m": ", espesor con un error de hasta {m} m"
+  ", thickness within {m} m": ", espesor con un error de hasta {m} m",
+  "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: {n} contacto(s) con una unidad más joven debajo (un flanco invertido o repetido) añadidos a su techo.",
+  "{n} contact(s) with a younger unit under an older one (an overturned or repeated limb) were given to the older unit's top.": "{n} contacto(s) con una unidad más joven bajo una más antigua (un flanco invertido o repetido) se asignaron al techo de la unidad más antigua."
 }
