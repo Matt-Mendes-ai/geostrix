@@ -376,7 +376,7 @@ export default [
       { name: "Mark an unconformity here", what: "Units above and below are fitted as separate packages.", more: "Mark it where a younger sequence sits on an eroded older one." },
       { name: "Faults", what: "Faults that offset it? Add a fault… solves up to six faults in the same run.", choose: "Add only faults you can see offsetting contacts in the holes.", more: "Each fault runs through the whole model box. Offsets (a unit) and the units below it suits a cover laid down after the fault." },
       { name: "Include drawn cross-section contacts", what: "Under Fine-tune…: drawn section contacts tagged with a unit of the stack are used too." },
-      { name: "Build stack", what: "The button reads Build stack (n units); it needs at least two units.", more: "When only one contact is left, that contact is solved on its own." },
+      { name: "Build stack", what: "Build stack (n units) needs two units or more. A new run hides the last run's surfaces; its message has Undo.", more: "One contact left is solved alone." },
       { name: "Incrop lines", what: "Where a top meets the ground, a run adds an incrop line to Maps; export them from the Result as Shapefile, GeoPackage, DXF, KML or GeoJSON." },
     ],
     warnings: [

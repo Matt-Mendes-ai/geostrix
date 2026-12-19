@@ -70,6 +70,9 @@ export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicit
     for (const g of back) if (g?.mesh) { implicitGroupRef.current?.add(g.mesh); implicitMeshesRef.current[g.entry.id] = g.mesh; }
     const gone = new Set(remove);
     setImplicitSurfaces((p) => inOrder([...p.filter((s) => !gone.has(s.id)), ...back.filter((g) => g?.entry).map((g) => g.entry)], order));
+    // TASKS.csv #5253 — what a Strat. stack run hid comes back with its Undo and hides again with its Redo. Only a surface marked hiddenByRun needs
+    // it, and none is until a stack run (which loads lib/viewer/stackRerun.js) has hidden one: startup does not load it
+    if (cur.some((s) => s?.hiddenByRun)) import("../../lib/viewer/stackRerun.js").then((m) => m.followUndo({ cur, gone, back, setImplicitSurfaces, meshesRef: implicitMeshesRef }));
   }, [surfaceIds]);
   useEffect(() => () => { for (const g of grave.current.values()) disposeItem(g); grave.current.clear(); }, [viewerUiStateSeq]); // another project: the grave goes
 }
