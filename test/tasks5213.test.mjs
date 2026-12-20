@@ -39,9 +39,9 @@ test("a full project: each task opens its real tool by an existing route", () =>
   for (const x of Object.values(r)) assert.equal(x.ok, true, x.id);
 });
 
-test("logs and CRS: model needs rock logs; maps asks for the coordinate system only when it is unset", () => {
+test("logs and CRS: model mentions missing rock logs; maps asks for the coordinate system only when it is unset", () => {
   const noLogs = { ...FULL, layers: {} };
-  assert.equal(rows(noLogs).model.ok, false); assert.equal(rows(noLogs).model.status, "No logs");
+  assert.equal(rows(noLogs).model.ok, true, "the Model guide says what a model lacks; it also builds from assays alone"); assert.equal(rows(noLogs).model.status, "No logs"); assert.equal(rows(noLogs).model.btn, "Open");
   const noCrs = { ...FULL, project: { crsSet: false } };
   assert.equal(rows(noCrs).maps.status, "No CRS"); assert.deepEqual(rows(noCrs).maps.act, [["menu", "set-epsg"]]);
   assert.equal(rows({ ...FULL, project: { crsSet: false, localGrid: true } }).maps.ok, true);
@@ -83,4 +83,25 @@ test("lazy and wired: the UI is a lazy chunk; App has the button, the menu case 
 test("every new string has es, pt, fr and ar", () => {
   const keys = ["Tasks", "Task: {name}", "None yet", "No logs", "No assays", "No CRS", "{n} elements", "Import drilling", "View holes", "Make sections", "Build a model", "Analyse geochemistry", "Estimate grade", "Make maps", "Export"];
   for (const l of ["es", "pt", "fr", "ar"]) { const j = JSON.parse(read(`src/locales/${l}.json`)); for (const k of keys) assert.ok(j[k], `${l}: ${k}`); }
+});
+
+test("rock logs held as a columnar Table count without building rows", () => {
+  const t = { ...FULL, layers: { litho: { __table: 1, length: 5, keys: [], cols: {}, nested: null } } };
+  assert.equal(rows(t).model.status, "2 holes");
+  assert.equal(rows({ ...FULL, layers: { litho: { __table: 1, length: 0, keys: [], cols: {}, nested: null } } }).model.status, "No logs");
+});
+
+test("a module action sent after a tab switch waits for the switch (the 3D view resets its pane when its mode changes)", async () => {
+  const { runSteps, SETTLE_MS } = await import("../src/lib/startChecklistTasks.js");
+  const got = [];
+  globalThis.window = { dispatchEvent: (e) => { got.push(e.type + ":" + (e.detail?.action ?? e.detail)); return true; } };
+  globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+  runSteps([["module", "open-start-dialog"]]);
+  assert.deepEqual(got, ["geostrix-module-action:open-start-dialog"]); // no switch: at once
+  got.length = 0;
+  runSteps([["menu", "module-modelling"], ["module", "open-pane", { pane: "gradeEst" }]]);
+  assert.deepEqual(got, ["geostrix-menu-gesture:module-modelling"]);
+  await new Promise((r) => setTimeout(r, SETTLE_MS + 60));
+  assert.deepEqual(got, ["geostrix-menu-gesture:module-modelling", "geostrix-module-action:open-pane"]);
+  delete globalThis.window; delete globalThis.CustomEvent;
 });

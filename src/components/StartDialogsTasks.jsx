@@ -8,13 +8,15 @@ import { t as tr } from "../lib/i18n.js";
 import { taskRows, exportChoices, runSteps, runExport, objective, setObjective, clearObjective, onObjective } from "../lib/startChecklistTasks.js";
 
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
+const where = () => { const r = document.querySelector("[data-tasks-btn]")?.getBoundingClientRect(); if (!r) return { top: 96, right: 12 }; const top = r.bottom + 4; return r.left < window.innerWidth / 2 ? { top, left: Math.max(8, r.left) } : { top, right: Math.max(8, window.innerWidth - r.right) }; }; // under the button, on its side (right-to-left puts it at the left)
 const back = () => document.querySelector("[data-tasks-btn]")?.focus?.();
 
 export default function TasksHost({ seq }) {
   const store = useStore();
   const [open, setOpen] = useState(true), [obj, setObj] = useState(objective), [exp, setExp] = useState(false);
   const box = useRef(null), tab = useRef(store.activeTabId);
-  useEffect(() => { setOpen(true); setExp(false); }, [seq]);
+  const [at, setAt] = useState(where);
+  useEffect(() => { setOpen(true); setExp(false); setAt(where()); }, [seq]);
   useEffect(() => onObjective(setObj), []);
   useEffect(() => { if (tab.current !== store.activeTabId) { tab.current = store.activeTabId; clearObjective(); } }, [store.activeTabId]); // a task belongs to its project
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function TasksHost({ seq }) {
     <>
       {open && (
         <div ref={box} role="dialog" aria-label={tr("Tasks")} data-tasks="" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
-          className="ge-card" style={{ position: "fixed", left: 12, top: 96, zIndex: 56, width: "min(340px, calc(100vw - 24px))", padding: "8px 10px", borderRadius: 10, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", gap: 4 }}>
+          className="ge-card" style={{ position: "fixed", top: at.top, left: at.left, right: at.right, zIndex: 56, width: "min(340px, calc(100vw - 24px))", padding: "8px 10px", borderRadius: 10, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", gap: 4 }}>
           {rows.map((r) => (
             <div key={r.id} data-task={r.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ flex: 1 }}>{tr(r.label)}</span>
@@ -47,7 +49,7 @@ export default function TasksHost({ seq }) {
         </div>
       )}
       {!open && mine && (
-        <div role="status" data-task-chip="" className="ge-card" style={{ position: "fixed", left: 12, bottom: 40, zIndex: 55, display: "flex", alignItems: "center", gap: 8, padding: "4px 10px", borderRadius: 16, boxShadow: "var(--shadow-pop)" }}>
+        <div role="status" data-task-chip="" className="ge-card" style={{ position: "fixed", left: 12, bottom: 64, zIndex: 55, display: "flex", alignItems: "center", gap: 8, padding: "4px 10px", borderRadius: 16, boxShadow: "var(--shadow-pop)" }}>
           <span>{tr("Task: {name}", { name: tr(mine.label) })}</span>
           {!mine.ok && <span style={{ color: "var(--color-warn-text)" }}>{mine.status}</span>}
           <button data-btn-own="" type="button" style={link} onClick={() => runSteps(mine.act)}>{tr("Back")}</button>
