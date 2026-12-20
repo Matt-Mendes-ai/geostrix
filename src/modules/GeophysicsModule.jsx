@@ -85,9 +85,15 @@ import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 / #5214 — one shared path for a file that could not be read
 import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5214
 // a notice-shaped error's details behind More (describeError / readFailure)
+// #5289 — a tool's failure in the standard shape (lib/failedNotice.js): one sentence per kind, the raw message behind More
+const FAILED = { raster: () => tr("Couldn't import the raster."), terrain: () => tr("Couldn't import the terrain."), build: () => tr("Couldn't build the terrain."), fetch: () => tr("Couldn't fetch the terrain."), export: () => tr("Couldn't export the terrain."), omf: () => tr("Couldn't import the OMF."), sgrid: () => tr("Couldn't read the GOCAD SGrid."), model: () => tr("Couldn't import the model."), idw: () => tr("Gridding failed.") };
+const failNote = (kind, err) => ({ info: false, ...failedNotice(FAILED[kind](), err) });
+// the failed files of a drop (a list of { file, error }) as a notice: the names in a sentence, each raw message behind More; none: the message as it is
+const withFailures = (msg, bad, info) => { if (!bad.length) return { info, text: msg }; const n = readFailure(bad, { affected: null }); return { info: false, text: [msg, n.text].filter(Boolean).join(" "), more: n.more }; };
 const Detail = ({ n }) => (n?.more ? <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold> : null);
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
@@ -729,7 +735,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setRasterError({ info: true, text: `${msg} ${rasterPlacedNote(drape, !!terrain && raster.drapeMode !== "flat")}${unread ? ` ${tr("\"{file}\" not read.", { file: unread })}` : ""}` }); // unread: #4277; TASKS.csv #4105 (words offset): the tip about the Raster tab is gone
     } catch (err) {
       if (job.gone) { setRasterError(null); return; } // #3963 — its project is gone and the banner said so
-      setRasterError({ info: false, text: err.message });
+      setRasterError(failNote("raster", err));
     } finally { job.end(); } // #3963
   };
 
@@ -782,7 +788,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (dz && Math.abs(dz.median) > 100) msg += " " + tr("The {n} collars over it sit a median {d} m {dir} this terrain: check its units and vertical datum before relying on it.", { n: dz.n, d: Math.round(Math.abs(dz.median)).toLocaleString(), dir: dz.median > 0 ? tr("above") : tr("below") });
       setTerrainError({ info: !(dz && Math.abs(dz.median) > 100), text: msg });
     } catch (err) {
-      setTerrainError({ info: false, text: err.message });
+      setTerrainError(failNote("terrain", err));
     } finally {
       setTerrainBusy(false);
       job.end(); // TASKS.csv #3953
@@ -897,7 +903,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (ug.underground && !await askConfirm(tr("The collars look like underground collars ({upward} hole(s) drilled up, {stacked} stacked pair(s)): a surface through them follows mine levels, not ground.", { upward: ug.upward, stacked: ug.stacked }) + "\n\n" + tr("OK — build it anyway, named 'Surface through the collars'.") + "\n" + tr("Cancel — don't build it (import a DEM or fetch SRTM for the real ground)."))) return;
       await finishPointsTerrain({ points, lines: [], what: tr("{s} surface sample(s) and {c} collar(s) of this project", { s: samples, c: nc }), name: ug.underground ? "Surface through the collars" : zUse === "collars" ? "Terrain from collars" : zUse === "samples" ? "Terrain from samples" : "Terrain from samples and collars" /* the source in the name: #3381 */, sourceFile: "project surface samples and collars", reprojected: false, misfitAt: picked.points, benchNote, leftOutNote: [collarsOutNote(projectZPoints.collarsOut), ugCollars.ids.size ? `${undergroundCollarsText(ugCollars)} ${ugMode === "out" ? tr("They were left out of the terrain; 'Underground collars' can keep them.") : tr("They were kept in the terrain, as chosen under 'Underground collars'.")}` : ""].filter(Boolean).join(" ") /* #3551 */, spacingFit: true, reach: Number(reachText) > 0 ? Number(reachText) : "auto" /* #3338 */ }); // name: #2263; misfitAt, benchNote: #2589; leftOutNote: #2987; spacingFit: #3036
     } catch (err) {
-      setTerrainError({ info: false, text: err.message });
+      setTerrainError(failNote("build", err));
     } finally {
       setTerrainBusy(false);
     }
@@ -954,7 +960,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       }
       await finishPointsTerrain({ points, lines, what, name: file.name.replace(/\.[^.]+$/, ""), sourceFile: file.name, reprojected });
     } catch (err) {
-      setTerrainError({ info: false, text: err.message });
+      setTerrainError(failNote("build", err));
     } finally {
       setTerrainBusy(false);
     }
@@ -1095,7 +1101,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (res?.ok && masked) setTerrainError({ info: true, text: tr("{n} terrain nodes had no data (filled for display only) and are written as no-data ({v}).", { n: masked.toLocaleString(), v: terrainToGeoTIFFArrayBuffer.lastNoData }) + tiedExportNote(ex.tie) });
       else if (res?.ok && ex.tie) setTerrainError({ info: true, text: tiedExportNote(ex.tie).trim() });
     } catch (err) {
-      setTerrainError({ info: false, text: tr("Couldn't export terrain: {message}", { message: err.message }) });
+      setTerrainError(failNote("export", err));
     }
   };
 
@@ -1317,7 +1323,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       said({ ok: true, name: parsed.name, id: terrainId, grid: `${parsed.gridW} x ${parsed.gridH}`, ...(ai?.misfit || {}) }); // #3932
     } catch (err) {
       said({ ok: false, error: String(err?.message || "The terrain could not be fetched.") }); // #3932
-      if (!job.gone) setTerrainError(isCancelledError(err) ? { info: true, text: tr("Terrain fetch cancelled.") } /* #3976 — the bar's Cancel */ : { info: false, text: err.message }); // #3963 — a project closed mid-download: the banner says it
+      if (!job.gone) setTerrainError(isCancelledError(err) ? { info: true, text: tr("Terrain fetch cancelled.") } /* #3976 — the bar's Cancel */ : failNote("fetch", err)); // #3963 — a project closed mid-download: the banner says it
     } finally {
       setTerrainBusy(false);
       setSrtmProgress(null);
@@ -1475,7 +1481,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         imported++;
       } catch (err) {
         if (err.facesOnly) { solids.push(file); continue; } // TASKS.csv #1503 — 3DFACE / polyface only: a solid, for the 3D View's solid import
-        failed.push(`${file.name}: ${err.message}`);
+        failed.push({ file, error: err });
       }
     }
     // TASKS.csv #1503 (review #1497, Lawyers) — a face-only DXF (an inversion isosurface) dropped here went nowhere: the error
@@ -1485,8 +1491,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let msg = imported ? tr("Imported {imported} boundary file(s) ({v} total).", { imported, v: boundaries.length + imported }) : "";
     if (solids.length) msg += `${msg ? " " : ""}${tr("{names}: only faces (a solid, not strings) — handed to StrixViewer's solid import.", { names: solids.map((f) => f.name).join(", ") })}`;
     if (dxfNotes.length) msg += ` ${dxfNotes.join(" ")}.`; // #550
-    if (failed.length) msg += tr("{v}Failed: {failed}", { v: msg ? " " : "", failed: failed.join("; ") });
-    if (msg) (geoPane === "boundaries" ? setBoundaryError : setRasterError)({ info: (!!imported || !!solids.length) && !failed.length, text: msg }); // #1503 — visible on every pane
+    if (msg || failed.length) (geoPane === "boundaries" ? setBoundaryError : setRasterError)(withFailures(msg, failed, !!imported || !!solids.length)); // #1503 — visible on every pane
   };
 
   // TASKS.csv #126 — mineral claim/tenure layer, distinct from a generic boundary. QGIS-specialist and
@@ -1541,13 +1546,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           addClaim({ name: base, polylines: st ? st.map(pls) : pls });
         }
       } catch (err) {
-        failed.push(`${file.name}: ${err.message}`);
+        failed.push({ file, error: err });
       }
     }
     let msg = imported ? tr("Imported {imported} claim(s) ({v} total).", { imported, v: claims.length + imported }) : "";
     if (notes.length) msg += ` ${notes.join(" ")}.`; // #1035
-    if (failed.length) msg += tr("{v}Failed: {failed}", { v: msg ? " " : "", failed: failed.join("; ") });
-    if (msg) setClaimMsg({ info: !!imported && !failed.length, text: msg });
+    if (msg || failed.length) setClaimMsg(withFailures(msg, failed, !!imported));
   };
 
   // TASKS.csv — Open Mining Format (OMF) import. User request: "let's build a tool to import OMF
@@ -1609,7 +1613,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         requestModuleAction("import-dropped-files", { files: res.drillholeTables.map((d) => new File([d.text], d.name, { type: "text/csv" })), origin: "geophysics", notes: [tr("{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.", { name: file.name, n: res.drillholes, s: res.surveyStations ?? 0, tables: res.drillholeTables.map((d) => d.name).join(", ") })] }); // counts and the dip convention said: Main's ask, so a user can check them against ANALYST
       }
     } catch (err) {
-      setOmfError({ info: false, text: err.message });
+      setOmfError(failNote("omf", err));
     } finally {
       setOmfBusy(false);
       job.end(); // TASKS.csv #3953
@@ -1859,7 +1863,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         kept += mapped.length;
         collected.push(mapped);
       } catch (err) {
-        failed.push(`${f.name}: ${err.message}`);
+        failed.push({ file: f, error: err });
       }
     }
     let points = collected.flat(), clashNote = "";
@@ -1874,7 +1878,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (g && !geophysSurveys[src]?.method) updateGeophysSurvey(src, surveyMetaFor(g, points.filter((r) => r._src === src).map((r) => r.value))); // #3323
       }
     }
-    setXyzError({ info: !failed.length, text: [
+    setXyzError(withFailures([
       tr("Imported {kept} point(s) from {n} of {total} files ({read} readings in them).", { kept: kept.toLocaleString(), n: files.length - failed.length, total: files.length, read: read.toLocaleString() }),
       mineNote, // #2684
       ownColumns.length ? tr("Read on their own value column: {list}.", { list: ownColumns.map((o) => `${o.file} (${o.col})`).join(", ") }) : "", // #3319
@@ -1886,8 +1890,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       bases.length ? tr("Diurnal-corrected {files} of {n} files against their day's base ({used} readings; {left} left out: outside the base coverage, in a gap over a minute or without a time).", { files: dcFiles, n: files.length - failed.length, used: dcUsed.toLocaleString(), left: dcLeft.toLocaleString() }) : "",
       bases.length && noBase.length ? tr("No base for {v}: imported raw.", { v: noBase.join(", ") }) : "",
       !bases.length && timeCol && xyzPending.source !== "csv" && diurnalApplies(valueCol, dcHints) /* #4930 — a magnetic channel */ ? tr("Not diurnal-corrected: no base-station files were loaded.") : "",
-      failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "",
-    ].filter(Boolean).join(" ") });
+    ].filter(Boolean).join(" "), failed, true));
   };
   // TASKS.csv #1326 — a survey in its own grid, placed from the GPS file naming the same stations
   const placeLocalGrid = async (file) => {
@@ -2085,7 +2088,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setVoxelError({ info: made.length > 0 && !failed.length, text: made.length ? parts : tr("{name}: no block model made. {why}", { name: sg.name, why: parts || tr("The SGrid names no property.") }) });
     } catch (err) {
       if (job.gone) { setVoxelError(null); return; } // #3963 — its project is gone and the banner said so
-      setVoxelError({ info: false, text: tr("{name}: couldn't read the GOCAD SGrid ({message}).", { name: sg.name, message: err.message }) });
+      setVoxelError(failNote("sgrid", err));
     } finally { setVoxelBusy(false); job.end(); } // job: #3963
   };
   // TASKS.csv #4078 (SARIG Hillside) — a Res3DInv .inv: the last iteration's resistivity and its IP model as two block models on the file's own blocks
@@ -2208,7 +2211,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (failed.length && !infoNotes.length) throw new Error(tr("Not imported: {list}", { list: failed.join(" ") }));
       setVoxelError({ info: !failed.length, text: [...infoNotes, ...(failed.length ? [tr("Not imported: {list}", { list: failed.join(" ") })] : [])].join(" ") });
     } catch (err) {
-      setVoxelError({ info: false, text: err.message });
+      setVoxelError(failNote("model", err));
     } finally {
       setVoxelBusy(false);
       setVoxelProgress(null);
@@ -2417,7 +2420,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             result is visible without needing the full raster list/controls here too. */}
         {rasterError && (
           <div style={{ marginBottom: 12, padding: "8px 10px", background: rasterError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${rasterError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: rasterError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {rasterError.text}
+            {rasterError.text}<Detail n={rasterError} />
           </div>
         )}
         {/* TASKS.csv #617 — the point-survey file input lives OUTSIDE the pane: the empty-state "Import CSV…" and
@@ -2815,7 +2818,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                       const job = idwGridAsync(pts, { xmin, ymin, xmax, ymax, cellSize: idwCellSize, power: idwPower, maxDistance: blank }, { onProgress: (f) => { const pct = Math.floor(f * 100); if (pct !== lastPct) { lastPct = pct; setIdwBusy(tr("Gridding {n} points by inverse distance: {pct} %", { n: pts.length.toLocaleString(), pct })); } } });
                       idwCancel.current = job.cancel;
                       let res;
-                      try { res = await job.promise; } catch (err) { setIdwBusy(null); idwCancel.current = null; setError(tr("Inverse-distance gridding failed: {message}", { message: err.message })); return; }
+                      try { res = await job.promise; } catch (err) { setIdwBusy(null); idwCancel.current = null; setError(failNote("idw", err)); return; }
                       setIdwBusy(null); idwCancel.current = null;
                       if (res.cancelled) { if (!pj.gone) setError({ info: true, text: tr("Cancelled.") }); return; } // TASKS.csv #3963 — said once: the banner says it when the project's close stopped the job
                       raster = gridValuesToRasterInput(res.values, res.gridW, res.gridH, { xmin, ymax, cellSize: idwCellSize, name: gName, stretch: idwStretch });
@@ -2837,7 +2840,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                         setIdwBusy(tr("Gridding {n} stations by minimum curvature…", { n: pts.length.toLocaleString() }));
                         const job = gridSurveyAsync(pts, gOpts); // a worker: tens of seconds on a large survey
                         idwCancel.current = job.cancel;
-                        try { res = await job.promise; } catch (err) { setIdwBusy(null); idwCancel.current = null; setError(tr("Minimum curvature failed: {message}", { message: err.message })); return; }
+                        try { res = await job.promise; } catch (err) { setIdwBusy(null); idwCancel.current = null; setError(failNote("idw", err)); return; }
                         setIdwBusy(null); idwCancel.current = null;
                         if (res.cancelled) { if (!pj.gone) setError({ info: true, text: tr("Cancelled.") }); return; } // TASKS.csv #3963 — said once: the banner says it when the project's close stopped the job
                       }
@@ -3283,7 +3286,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         />
         {boundaryError && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: boundaryError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${boundaryError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: boundaryError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {boundaryError.text}
+            {boundaryError.text}<Detail n={boundaryError} />
           </div>
         )}
         {nonClaimBoundaries.map((b) => (
@@ -3393,7 +3396,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         />
         {claimMsg && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: claimMsg.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${claimMsg.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: claimMsg.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {claimMsg.text}
+            {claimMsg.text}<Detail n={claimMsg} />
           </div>
         )}
         {claims.length === 0 && (
@@ -3537,7 +3540,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         <input ref={geoh5Input} type="file" accept=".geoh5" style={{ display: "none" }} onChange={(e) => { importOmf(e.target.files[0]); e.target.value = ""; }} />
         {omfError && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: omfError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${omfError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: omfError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {omfError.text}
+            {omfError.text}<Detail n={omfError} />
           </div>
         )}
         {omfChoices?.choices.map((c) => {

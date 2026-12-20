@@ -16938,5 +16938,16 @@
   "Couldn't use the local grid.": "No se pudo usar la cuadrícula local.",
   "Couldn't export {name}.": "No se pudo exportar {name}.",
   "Nothing was imported.": "No se importó nada.",
-  "{k} polygon(s) could not be built.": "No se pudieron construir {k} polígono(s)."
+  "{k} polygon(s) could not be built.": "No se pudieron construir {k} polígono(s).",
+  "Couldn't import the raster.": "No se pudo importar el ráster.",
+  "Couldn't import the terrain.": "No se pudo importar el terreno.",
+  "Couldn't build the terrain.": "No se pudo construir el terreno.",
+  "Couldn't fetch the terrain.": "No se pudo obtener el terreno.",
+  "Couldn't export the terrain.": "No se pudo exportar el terreno.",
+  "Couldn't import the OMF.": "No se pudo importar el OMF.",
+  "Couldn't read the GOCAD SGrid.": "No se pudo leer el SGrid de GOCAD.",
+  "Couldn't import the model.": "No se pudo importar el modelo.",
+  "Gridding failed.": "Falló la interpolación a malla.",
+  "Couldn't fetch Macrostrat's lithologies.": "No se pudieron obtener las litologías de Macrostrat.",
+  "Couldn't fetch Macrostrat's legend.": "No se pudo obtener la leyenda de Macrostrat."
 }

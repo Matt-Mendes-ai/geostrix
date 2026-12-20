@@ -95,3 +95,10 @@ test("#5289 more of the sweep: Inversion, TEM, terrain folds count what changed;
   for (const f of ["src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(!/Could not (read|parse) \{name\}: \{message\}/.test(readSrc(f)), f);
   assert.ok(readSrc("src/components/DcipPanel.jsx").includes("msg.more"));
 });
+
+test("#5289 Maps-tab panes: terrain / raster / OMF / voxel failures, the Boundaries / Claims / point-survey file lists and the Macrostrat messages use failedNotice / readFailure with More; no bare err.message", () => {
+  const g = readSrc("src/modules/GeophysicsModule.jsx");
+  assert.ok(!/text: err\.message/.test(g) && !/failed\.push\(`/.test(g) && !g.includes("{v}Failed: {failed}") && !g.includes('tr("Problems: {failed}"'));
+  assert.ok(g.includes("failedNotice(FAILED[kind](), err)") && g.includes("withFailures(msg, failed,") && g.includes("<Detail n={claimMsg} />") && g.includes("<Detail n={boundaryError} />"));
+  for (const f of ["LayerInspector", "RasterLegend"]) { const s = readSrc(`src/components/${f}.jsx`); assert.ok(s.includes("failedNotice(") && s.includes("PaneMsg") && !s.includes('tr("Macrostrat: {message}"'), f); }
+});
