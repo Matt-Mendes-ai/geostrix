@@ -14144,10 +14144,10 @@
   "Underground collars, no terrain: the collar sits on a drill level, not the ground, {h} m from the target in plan. Type its RL, or load a terrain.": "فوهات تحت الأرض وبلا تضاريس: تقع الفوهة على مستوى حفر وليس على سطح الأرض، على بعد {h} م من الهدف في المسقط. اكتب ارتفاعه أو حمّل تضاريس.",
   "No terrain: the collar sits on the ground interpolated between the nearest collars, {h} m from the target in plan. Check that elevation, or load a terrain.": "بلا تضاريس: تقع الفوهة على الأرض المُستكمَلة بين أقرب الفوهات، على بعد {h} م من الهدف في المسقط. راجع هذا الارتفاع أو حمّل تضاريس.",
   "No terrain: the collar is placed at the typed Elev {z} m, {h} m from the target in plan. Check it against the ground.": "بلا تضاريس: توضع الفوهة عند الارتفاع المكتوب {z} م، على بعد {h} م من الهدف في المسقط. قارنه بسطح الأرض.",
-  "Dip {d}° is shallow: flatter than about {s}° a rig is hard to set up and the hole wanders. Use a dip you can drill, and solve the collar for it below.": "الميل {d}° ضحل: أفقياً أكثر من نحو {s}° يصعب نصب الحفّارة وينحرف الثقب. استخدم ميلاً قابلاً للحفر واحسب الفوهة له أدناه.",
+  "Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders. Use a dip you can drill.": "الميل {d}° ضحل (أقل من نحو {s}°): يصعب نصبه وينحرف الثقب. استخدم ميلاً قابلاً للحفر.",
   "Planned holes from a CSV: E, N, Elev, azimuth (grid), dip and length; name, type, notes, target and lift / drift are read if present.": "ثقوب مخططة من ملف CSV: E وN والارتفاع والسمت (الشبكة) والميل والطول؛ يُقرأ الاسم والنوع والملاحظات والهدف والصعود / الانحراف إن وُجدت.",
-  "You clicked a {model} over the ground: E / N and Elev are where the click's line meets the ground interpolated between the nearest collars. Check them, or load a terrain.": "نقرت على {model} فوق الأرض: E / N والارتفاع هما حيث يلتقي خط النقر بالأرض المُستكمَلة بين أقرب الفوهات. راجعها أو حمّل تضاريس.",
-  "You clicked hole {id}, under the ground: E / N and Elev are where the click's line meets the ground interpolated between the nearest collars. Check them, or load a terrain.": "نقرت على الثقب {id} تحت الأرض: E / N والارتفاع هما حيث يلتقي خط النقر بالأرض المُستكمَلة بين أقرب الفوهات. راجعها أو حمّل تضاريس.",
+  "Clicked a {model} over the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.": "نقرة على {model} فوق الأرض: E / N والارتفاع مستكمَلان من أقرب الفوهات. راجعها أو حمّل تضاريس.",
+  "Clicked hole {id}, under the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.": "نقرة على الثقب {id} تحت الأرض: E / N والارتفاع مستكمَلان من أقرب الفوهات. راجعها أو حمّل تضاريس.",
   "No terrain: E / N are the map cell you clicked; Elev is the ground interpolated between the nearest collars. Check it, or load a terrain.": "بلا تضاريس: E / N هما لخلية الخريطة التي نقرت عليها؛ والارتفاع هو الأرض المُستكمَلة بين أقرب الفوهات. راجعه أو حمّل تضاريس.",
   "No terrain: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.": "بلا تضاريس: E / N والارتفاع مُستكمَلان من أقرب الفوهات. راجعها أو حمّل تضاريس.",
   "No terrain, underground collars: Elev is on a drill level, not the ground (a flat plane gives {p} m). Type its RL, or load a terrain.": "بلا تضاريس وفوهات تحت الأرض: الارتفاع على مستوى حفر وليس على الأرض (مستوٍ أفقي يعطي {p} م). اكتب ارتفاعه أو حمّل تضاريس.",
@@ -16863,5 +16863,11 @@
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " الصدوع {list}: {b} كتل، لكل منها نموذجها الطبقي ({picks} نقاط).",
   " Ending at their extent: {list}.": " تنتهي عند امتدادها: {list}.",
   " Too few picks in a block, so from all the picks (not offset): {list}.": " نقاط قليلة في كتلة، لذا من كل النقاط (دون إزاحة): {list}.",
-  " Moved from the next block by the fault's step (too few picks): {list}.": " نُقلت من الكتلة المجاورة بمقدار رمية الصدع (نقاط قليلة): {list}."
+  " Moved from the next block by the fault's step (too few picks): {list}.": " نُقلت من الكتلة المجاورة بمقدار رمية الصدع (نقاط قليلة): {list}.",
+  "Kick-off (m)": "نقطة التفرع (م)",
+  "New hole at the kick-off": "ثقب جديد عند التفرع",
+  "Branch off": "تفريع",
+  "Kick off {from}-{to}, best {md} m": "التفرع {from}-{to}، الأفضل {md} م",
+  "No kick-off reaches it": "لا تفرع يصل إليه",
+  "Kick-off {md} m on {parent}": "التفرع عند {md} م على {parent}"
 }
