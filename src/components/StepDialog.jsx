@@ -70,7 +70,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
           <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{title}</div>
           <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
             {extra}
-            {help && <button type="button" className="gs-btn gs-btn--icon" aria-label={tr("Help")} aria-pressed={helpOpen} onClick={() => setHelpOpen((h) => !h)}>?</button>}
+            {help && <button type="button" data-dialog-help-btn="" className="gs-btn gs-btn--icon" aria-label={tr("Help")} aria-pressed={helpOpen} onClick={() => setHelpOpen((h) => !h)}>?</button>}
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
           </div>
         </div>

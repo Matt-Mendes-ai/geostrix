@@ -96,7 +96,7 @@ export default function BlockCalculatorModal({ onClose }) {
         </ul>
         <div style={{ marginTop: 4 }}>{tr("Replace k, p, q and s with your own factor, price, penalty and threshold: GeoStrix proposes no price, recovery or penalty.")}</div>
       </div>
-      <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 8 }} onClick={() => openHelp("block-calculator")}>{tr("Help: {name}", { name: heading })}</button>{/* TASKS.csv #3597 — the help page of this tool */}
+      <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 8 }} data-dialog-help-page="block-calculator" onClick={() => openHelp("block-calculator")}>{tr("Help: {name}", { name: heading })}</button>{/* TASKS.csv #3597 — the help page of this tool */}
     </details>
   );
   const steps = [
