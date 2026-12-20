@@ -3,10 +3,10 @@
 Two shared pieces, one pattern each. Convert a flow when you touch it; there is no need for a sweep in one change.
 
 ## An error: `describeError`
-`src/lib/notices.js`, already loaded (no startup cost).
+`src/lib/describeError.js` (its own file so it stays out of startup: import it from a lazy module).
 
 ```js
-import { describeError } from "../lib/notices.js";
+import { describeError } from "../lib/describeError.js";
 setNotices((p) => [...p, describeError({
   what: tr("Couldn't read {name}.", { name: file.name }),   // what happened (and, if it helps, `affected`: what it touched)
   next: tr("Check the file and try again."),                // how to go on, one short sentence

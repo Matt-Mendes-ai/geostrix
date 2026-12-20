@@ -8,7 +8,8 @@ import path from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
-import { describeError, noticeLevel, noticeText } from "../src/lib/notices.js";
+import { noticeLevel, noticeText } from "../src/lib/notices.js";
+import { describeError } from "../src/lib/describeError.js";
 import { detailsText } from "../src/lib/noticeDetails.js";
 import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 

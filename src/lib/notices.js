@@ -2,7 +2,6 @@
 // regex-guessed for aria-live, so a failed export looked exactly like "Loaded 37 holes" and vanished after
 // 5 s. A notice may now be { text, level: "error" | "info" }; plain strings still work (the ~150 existing
 // call sites), and for those the old wording test decides — explicit levels win.
-import { createElement, lazy, Suspense } from "react";
 import { t } from "./i18n.js"; // TASKS.csv #786
 
 const ERROR_RE = /couldn'?t|can'?t|cannot|failed|error|unable|invalid|unsupported|only \./i;
@@ -13,10 +12,6 @@ const ERROR_RE = /couldn'?t|can'?t|cannot|failed|error|unable|invalid|unsupporte
 export const noticeText = (n) => (typeof n === "string" ? n : n instanceof Error ? n.message : n?.text ?? "");
 export const noticeLevel = (n) => (n instanceof Error ? "error" : (n && typeof n === "object" && n.level) || (ERROR_RE.test(noticeText(n)) ? "error" : "info"));
 export const errorNotice = (text, more = null) => (more ? { text, level: "error", more } : { text, level: "error" }); // more: TASKS.csv #3986 — the details behind More
-// TASKS.csv #5214 — an error in the standard shape: what happened and what it touched, then how to go on (all one translated line, from translated parts), and the
-// details behind More: details { file, rows, ids, message } (formatted in noticeDetails.js, loaded only when a notice with details is drawn: startup +0).
-const Details = lazy(() => import("./noticeDetails.js"));
-export const describeError = ({ what, affected, next, details }) => errorNotice([what, affected, next].filter(Boolean).join(" "), details ? createElement(Suspense, { fallback: null }, createElement(Details, { details })) : null);
 export const infoNotice = (text) => ({ text, level: "info" });
 
 // TASKS.csv #4229 — the lines of a long notice: all of them when together they are no more than `max` words, else the first lines up to `keep` words
