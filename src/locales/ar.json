@@ -16938,5 +16938,16 @@
   "Couldn't use the local grid.": "تعذّر استخدام الشبكة المحلية.",
   "Couldn't export {name}.": "تعذّر تصدير {name}.",
   "Nothing was imported.": "لم يتم استيراد أي شيء.",
-  "{k} polygon(s) could not be built.": "تعذّر بناء {k} مضلع."
+  "{k} polygon(s) could not be built.": "تعذّر بناء {k} مضلع.",
+  "Couldn't import the raster.": "تعذّر استيراد الراستر.",
+  "Couldn't import the terrain.": "تعذّر استيراد التضاريس.",
+  "Couldn't build the terrain.": "تعذّر إنشاء التضاريس.",
+  "Couldn't fetch the terrain.": "تعذّر جلب التضاريس.",
+  "Couldn't export the terrain.": "تعذّر تصدير التضاريس.",
+  "Couldn't import the OMF.": "تعذّر استيراد OMF.",
+  "Couldn't read the GOCAD SGrid.": "تعذّرت قراءة SGrid من GOCAD.",
+  "Couldn't import the model.": "تعذّر استيراد النموذج.",
+  "Gridding failed.": "فشل إنشاء الشبكة.",
+  "Couldn't fetch Macrostrat's lithologies.": "تعذّر جلب صخور Macrostrat.",
+  "Couldn't fetch Macrostrat's legend.": "تعذّر جلب مفتاح Macrostrat."
 }

@@ -82,20 +82,23 @@ test("a dialog with no slots is as it was (no purpose, Advanced or Preview drawn
   assert.ok(src.includes("step.purpose &&") && src.includes("step.advanced &&") && src.includes("step.preview &&"));
 });
 
-test("pattern 1 — the assay-table read error is a describeError: what, what to do, the file and message behind More", () => {
-  const g = readSrc("src/modules/GeochemModule.jsx");
-  assert.ok(g.includes("describeError({") && g.includes('tr("Couldn\'t read {name}."') && g.includes('tr("{name} has no rows."'));
-  assert.ok(g.includes("n?.more && <MoreFold"), "the Geochem message list draws the details behind More");
-  assert.ok(!g.includes('tr("{name}: empty file."') && !g.includes('errorNotice(tr("{name}: {error}"'));
+test("#5289 sweep: StrixViewer read failures and the Geophysics terrain read are one shared readFailure; the DC / IP Fine-tune folds count what changed", () => {
+  for (const f of ["src/modules/viewer/importPipelineImpl.js", "src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(readSrc(f).includes('readFailure(') && readSrc(f).includes('lib/importErrors.js'), f);
+  assert.ok(!readSrc("src/lib/describeError.js").includes("fileProblem"), "one shared read-failure path");
+  for (const f of ["DcipPanel", "Dcip3dPanel", "Dcip3dArrayPanel"]) assert.ok(/data-fine-tune="[a-z0-9-]+" changes=\{/.test(readSrc(`src/components/${f}.jsx`)), f);
+  assert.ok(readSrc("src/components/AdvancedFold.jsx").includes("summary,") && readSrc("src/modules/GeophysicsModule.jsx").includes("<Detail n={terrainError} />"));
 });
 
-test("pattern 2 — Downhole compositing: its fine-tune choices are the Advanced slot with the changed count", () => {
-  const m = readSrc("src/components/CompositingModal.jsx");
-  assert.ok(m.includes("advanced: (<AdvancedFold changes={changedOf([") && m.includes('from "./AdvancedFold.jsx"') && !m.includes('<MoreFold summary={tr("Fine-tune…")}>'));
+test("#5289 more of the sweep: Inversion, TEM, terrain folds count what changed; every Geophysics read failure is readFailure (no bare 'Could not read/parse {name}: {message}')", () => {
+  for (const [f, k] of [["InversionPanel", "inversion"], ["TemInvertPanel", "tem-invert"]]) assert.ok(new RegExp(`<AdvancedFold summary=\\{tr\\("Fine-tune…"\\)\\} data-fine-tune="${k}" changes=`).test(readSrc(`src/components/${f}.jsx`)), f);
+  assert.ok(/data-fine-tune="terrain" changes=/.test(readSrc("src/modules/GeophysicsModule.jsx")));
+  for (const f of ["src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(!/Could not (read|parse) \{name\}: \{message\}/.test(readSrc(f)), f);
+  assert.ok(readSrc("src/components/DcipPanel.jsx").includes("msg.more"));
 });
 
-test("new words are in every language; the pieces are in the guide", () => {
-  assert.deepEqual(localeMissing(["Approximate", "{n} changed", "Message", "Couldn't read {name}.", "{name} has no rows.", "Check the file and try again.", "Advanced"]), []);
-  const guide = readFileSync(path.join(here, "..", "docs", "convert-dialogs-and-errors.md"), "utf8");
-  for (const k of ["describeError", "AdvancedFold", "changedOf", "purpose", "preview"]) assert.ok(guide.includes(k), k);
+test("#5289 Maps-tab panes: terrain / raster / OMF / voxel failures, the Boundaries / Claims / point-survey file lists and the Macrostrat messages use failedNotice / readFailure with More; no bare err.message", () => {
+  const g = readSrc("src/modules/GeophysicsModule.jsx");
+  assert.ok(!/text: err\.message/.test(g) && !/failed\.push\(`/.test(g) && !g.includes("{v}Failed: {failed}") && !g.includes('tr("Problems: {failed}"'));
+  assert.ok(g.includes("failedNotice(FAILED[kind](), err)") && g.includes("withFailures(msg, failed,") && g.includes("<Detail n={claimMsg} />") && g.includes("<Detail n={boundaryError} />"));
+  for (const f of ["LayerInspector", "RasterLegend"]) { const s = readSrc(`src/components/${f}.jsx`); assert.ok(s.includes("failedNotice(") && s.includes("PaneMsg") && !s.includes('tr("Macrostrat: {message}"'), f); }
 });

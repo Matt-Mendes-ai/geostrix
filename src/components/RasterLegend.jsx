@@ -2,6 +2,8 @@
 // the tiles it was drawn from (name, age, lithology, colour, original map), saved on the raster as `legend` (lib/macrostratFetch.js)
 // and shown under its row in Maps and in the 3D View's layer list. A drape added before this change has no legend yet: its provenance
 // holds the area, so a "Fetch the legend" button gets one. Collapsed by default: a legend of 40 units would bury the layer list.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx";
 import React, { useState } from "react";
 import { t as tr } from "../lib/i18n.js";
 
@@ -25,7 +27,7 @@ export default function RasterLegend({ raster: r, updateRaster, compact = false 
       const { fetchMacrostratLegend } = await import("../lib/macrostratFetch.js");
       const l = await fetchMacrostratLegend({ bboxLonLat: r.provenance.areaLonLat, onProgress: (d, n) => setBusy(tr("Fetching the legend… {d} of {n}", { d, n })) });
       updateRaster(r.id, { legend: l }); setOpen(true);
-    } catch (e) { setErr(tr("Macrostrat: {message}", { message: e.message })); }
+    } catch (e) { setErr(failedNotice(tr("Couldn't fetch Macrostrat's legend."), e)); }
     setBusy(null);
   };
   const link = { ...xs, border: "none", background: "transparent", color: "var(--color-primary)", cursor: "pointer", padding: 0, textAlign: "left" };
@@ -34,7 +36,7 @@ export default function RasterLegend({ raster: r, updateRaster, compact = false 
     return (
       <div style={wrap}>
         <button data-btn-own="" type="button" onClick={fetchLegend} disabled={!!busy} style={link}>{busy || tr("Fetch the legend (which colour is which map unit)")}</button>
-        {err && <div role="status" style={{ ...xs, color: "var(--color-danger-text)" }}>{err}</div>}
+        {err && <div role="status" style={{ ...xs, color: "var(--color-danger-text)" }}><PaneMsg msg={err} /></div>}
       </div>
     );
   }
@@ -57,7 +59,7 @@ export default function RasterLegend({ raster: r, updateRaster, compact = false 
             </div>
           ))}
           {stale && <div style={{ color: "var(--color-warn-text)" }}>{tr("This legend was read before GeoStrix cut it to the drape's area, so it can list units of the surrounding tiles that are not on the map.")}{" "}<button data-btn-own="" type="button" onClick={fetchLegend} disabled={!!busy} style={link}>{busy || tr("Fetch it again for the area only")}</button></div>}
-          {err && <div role="status" style={{ color: "var(--color-danger-text)" }}>{err}</div>}
+          {err && <div role="status" style={{ color: "var(--color-danger-text)" }}><PaneMsg msg={err} /></div>}
           {legend.lines?.length > 0 && <div style={{ color: "var(--color-text-secondary)" }}>{tr("Also drawn, as lines: {list}.", { list: legend.lines.map((l) => `${l.count} ${l.type}`).join(", ") })}</div>}
           <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>
             {tr(legend.inArea ? "The units inside the drape's area, read from the {n} tiles it was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places." : "The units in the {n} tiles the drape was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places.", { n: legend.tiles, z: legend.zoom })}

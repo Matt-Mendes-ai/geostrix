@@ -16938,5 +16938,16 @@
   "Couldn't use the local grid.": "Impossible d'utiliser la grille locale.",
   "Couldn't export {name}.": "Impossible d'exporter {name}.",
   "Nothing was imported.": "Rien n'a été importé.",
-  "{k} polygon(s) could not be built.": "{k} polygone(s) n'ont pas pu être construits."
+  "{k} polygon(s) could not be built.": "{k} polygone(s) n'ont pas pu être construits.",
+  "Couldn't import the raster.": "Impossible d'importer le raster.",
+  "Couldn't import the terrain.": "Impossible d'importer le terrain.",
+  "Couldn't build the terrain.": "Impossible de construire le terrain.",
+  "Couldn't fetch the terrain.": "Impossible de récupérer le terrain.",
+  "Couldn't export the terrain.": "Impossible d'exporter le terrain.",
+  "Couldn't import the OMF.": "Impossible d'importer l'OMF.",
+  "Couldn't read the GOCAD SGrid.": "Impossible de lire le SGrid GOCAD.",
+  "Couldn't import the model.": "Impossible d'importer le modèle.",
+  "Gridding failed.": "L'interpolation en grille a échoué.",
+  "Couldn't fetch Macrostrat's lithologies.": "Impossible de récupérer les lithologies de Macrostrat.",
+  "Couldn't fetch Macrostrat's legend.": "Impossible de récupérer la légende de Macrostrat."
 }

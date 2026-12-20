@@ -18,6 +18,8 @@ import { entriesInCodeOrder } from "../lib/legendCodeOrder.js"; // TASKS.csv #32
 import { openDataTable } from "../lib/dataTableRequests.js"; // TASKS.csv #3563
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx";
 
 // TASKS.csv #123 — QGIS-specialist audit finding: "Themes save whole-view state per-project; there's
 // no reusable style definition (color ramp + classification + symbol) that travels between projects
@@ -53,7 +55,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
       const hits = macrostratLithColours(codes, liths);
       hits.forEach((h) => onSetColor(h.value, h.color));
       setStyleNotice({ ok: true, text: tr("Coloured {n} of {total} codes like Macrostrat's lithologies (CC BY 4.0): {list}. The others keep their colours.", { n: hits.length, total: codes.length, list: hits.slice(0, 12).map((h) => `${h.value} → ${h.lith}`).join(", ") + (hits.length > 12 ? ", …" : "") }) });
-    } catch (e) { setStyleNotice({ ok: false, text: tr("Macrostrat: {message}", { message: e.message }) }); }
+    } catch (e) { setStyleNotice({ ok: false, ...failedNotice(tr("Couldn't fetch Macrostrat's lithologies."), e) }); }
   };
   const styleFileInput = useRef(null);
   const descFileInput = useRef(null); // TASKS.csv #1778
@@ -143,7 +145,7 @@ export default function LayerInspector({ layerKey, rows, meta, categoryFilter, n
                 </div>
                 {styleNotice && (
                   <div style={{ marginBottom: 10, padding: "6px 8px", background: styleNotice.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${styleNotice.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 5, fontSize: "var(--font-size-sm)", color: styleNotice.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.4 }}>
-                    {styleNotice.text}
+                    {styleNotice.more ? <PaneMsg msg={styleNotice} /> : styleNotice.text}
                   </div>
                 )}
                 {categories.map(([value, count]) => {

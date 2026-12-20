@@ -242,7 +242,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
             </div>
         </div>
       </div>),
-      advanced: (<AdvancedFold changes={changedOf([[tr("Min coverage (%)"), minCoverage, 0.5], [tr("Weight grades by"), weightBy, "length"], [tr("Short end piece"), shortEnd, "keep"], ...(shortEnd !== "keep" ? [[tr("when under (m)"), minEnd, 1]] : [])]) }>{/* TASKS.csv #5214 — was the Fine-tune fold */}
+      advanced: (<AdvancedFold changes={changedOf([["Min coverage (%)", minCoverage, 0.5], ["Weight grades by", weightBy, "length"], ["Short end piece", shortEnd, "keep"], ...(shortEnd !== "keep" ? [["when under (m)", minEnd, 1]] : [])]) }>{/* TASKS.csv #5214 — was the Fine-tune fold */}
           <div style={row}>
             <label style={fieldLabel} title={tr("Minimum fraction of a composite interval that must actually be covered by real assay data (vs. missing/lost core) for it to be reported.")}>{tr("Min coverage (%)")}<NumberInput step="1" min="0" max="100" value={Math.round(minCoverage * 100)} onChange={(v) => setMinCoverage(Math.max(0, Math.min(100, v ?? 0)) / 100)} style={inp} />
               {Math.round(minCoverage * 100) === 50 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("50 is the tool's starting value")}</span>}{/* #3579 */}

@@ -13,7 +13,7 @@ test("DC / IP line: 1 Line, 2 Place, 3 Fit -> Invert, 4 Result in numbers; the r
   assert.match(s, /<StepPane id="dcip" label=\{tr\("DC \/ IP line"\)\}/);
   for (const k of ['key: "line"', 'key: "place"', 'key: "fit"']) assert.ok(s.includes(k), k);
   assert.match(s, /action=\{file \? \{ label: running \? tr\("Inverting…"\) : tr\("Invert"\), onClick: run, disabled: running/);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="dcip">/);
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="dcip" changes=\{fineChanged\}>/);
   assert.match(s, /<MoreFold summary=\{tr\("Merge lines, 3D arrays…"\)\} data-more-dcip="" open=\{!file\}>/); // open before a line is read: they are ways in too
   assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(e.target.value)", "removeDcipLine(pick)", "setMapping((m)", "errKind: e.target.value", "keepLine()",
     "onStationFile(e.target.files[0])", "applyStations(stationFile", "setPt(sk", "setPt(xk", "setPt(yk", "positions: e.target.value", "scale: (v == null", "ground: (v == null", "cell: (v == null",
@@ -37,7 +37,7 @@ test("Mag / gravity inversion: 1 Data, 2 Field (magnetics), 3 Fit -> Invert, 4 R
   assert.match(s, /<StepPane id="inversion" label=\{tr\("Mag \/ gravity inversion"\)\}/);
   for (const k of ['key: "data"', 'key: "field"', 'key: "fit"']) assert.ok(s.includes(k), k);
   assert.match(s, /action=\{\{ label: tr\("Invert"\), onClick: runInversion, disabled: running \|\| planBusy \|\| !!invertBlocked/);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="inversion">/);
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="inversion" changes=/);
   assert.match(s, /<MoreFold summary=\{tr\("Forward models…"\)\} data-more-forward="" open=\{!allRows\.length\}>/); // a drill-only project's way in: the planned grid
   assert.deepEqual(missing(s, ["setSurvey(e.target.value)", "setMethod(k)", "setConfirmed(e.target.checked)", 'setZMode("sensor")', 'setZMode("ground")', 'setZMode("drape")', "setSensorHeight(", "setZDatum(",
     "setThin(", "computeIgrf", "setField((p)", "setUnc((p)", "setMesh((p)", "octree: { ...p.octree", "setBaseLevel(", "setMagModel(", "setRegStyle(", "setDh((p)", "setAdv((p)", "groundFromStations",
@@ -75,8 +75,8 @@ test("EM: one question, the four kinds each with its Help page", () => {
 test("Terrain: one question, Fetch the gold primary; the source CRS, crop, online source and detail in Fine-tune", () => {
   const s = read("modules/GeophysicsModule.jsx");
   assert.match(s, /<StepPane id="terrain" label=\{tr\("Terrain"\)\} steps=\{\[\{ key: "terrain", label: tr\("Terrain"\), question: tr\("Where does the ground come from\?"\)/);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="terrain">/);
-  const fine = s.slice(s.indexOf('data-fine-tune="terrain"'), s.indexOf("</MoreFold>} />", s.indexOf('data-fine-tune="terrain"')));
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="terrain" changes=/);
+  const fine = s.slice(s.indexOf('data-fine-tune="terrain"'), s.indexOf("</AdvancedFold>} />", s.indexOf('data-fine-tune="terrain"')));
   assert.deepEqual(missing(fine, ["setDemSourceEpsg(", "setDemCrop(", "setTerrainSource(", "setTerrainDetail("]), []);
   assert.deepEqual(missing(s, ["terrainInput.current.click()", "onClick={openSrtmPicker}", "pointsTerrainInput.current.click()", "lidarInput.current.click()", "terrainFromProject"]), []);
 });
