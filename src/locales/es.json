@@ -16869,12 +16869,11 @@
   "New hole at the kick-off": "Sondaje nuevo en el desvío",
   "Branch off": "Ramificar",
   "Kick off {from}-{to}, best {md} m": "Desvío {from}-{to}, mejor {md} m",
-  "No kick-off reaches it": "Ningún desvío lo alcanza",
+  "No kick-off fits": "Ningún desvío lo alcanza",
   "Kick-off {md} m on {parent}": "Desvío a {md} m en {parent}",
   "{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC": "{n} sondaje(s) no tienen azimut, inclinación ni levantamiento: se dibujan como verticales SUPUESTOS (un trazo discontinuo), marcados en Data QC",
   "Formation": "Formación",
   "Also {layer}: {col}": "También {layer}: {col}",
-  "Bend within the max": "Curva dentro del máximo",
   "Plan bend": "Planear curva",
-  "Clear bend": "Quitar curva"
+  "Unbend": "Quitar curva"
 }

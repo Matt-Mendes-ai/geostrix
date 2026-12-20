@@ -234,8 +234,8 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
                 <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4, lineHeight: 1.5 }}>{tr("Aim-off for the deviation:")}{" "}<b>{tr("Az {azimuth}°", { azimuth: devSolved.azimuth.toFixed(1) })}</b> / <b>{tr("Dip {dip}°", { dip: devSolved.dip.toFixed(1) })}</b>{tr(", target reached at {devSolved} m{v}.", { devSolved: devSolved.length.toFixed(1), v: devSolved.miss >= 1 ? tr(" (closest {miss} m — check the lift / drift)", { miss: devSolved.miss.toFixed(1) }) : "" })}</div>
               )}
               <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>{/* TASKS.csv #5232 phase 3: sections that respect the max bend (lib/sectionPlan.js, on demand) */}
-                <button type="button" className="gs-btn gs-btn--sm" style={{ flex: 1 }} title={tr("Bend within the max")} onClick={async () => { const p = (await import("../lib/sectionPlan.js")).planSections(hole); if (p?.sections.length) onUpdate(hole.id, { sections: p.sections, length: Math.round(p.length * 10) / 10 }); }}>{tr("Plan bend")}</button>
-                {hole.sections?.length > 0 && <button type="button" className="gs-btn gs-btn--sm" style={{ flex: 1 }} onClick={() => onUpdate(hole.id, { sections: null })}>{tr("Clear bend")}</button>}
+                <button type="button" className="gs-btn gs-btn--sm" style={{ flex: 1 }} onClick={async () => { const p = (await import("../lib/sectionPlan.js")).planSections(hole); if (p?.sections.length) onUpdate(hole.id, { sections: p.sections, length: Math.round(p.length * 10) / 10 }); }}>{tr("Plan bend")}</button>
+                {hole.sections?.length > 0 && <button type="button" className="gs-btn gs-btn--sm" style={{ flex: 1 }} onClick={() => onUpdate(hole.id, { sections: null })}>{tr("Unbend")}</button>}
               </div>
               <button onClick={applySolved} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Apply {v} orientation{v2}", { v: devSolved ? tr("aim-off") : tr("solved"), v2: past ? tr(", {past} m past the target", { past }) : "" })}
               </button>
@@ -260,7 +260,7 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
             <TargetField label={tr("Kick-off (m)")} value={kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2))} onChange={setKop} />
             <button type="button" className="gs-btn" disabled={!kit} title={tr("New hole at the kick-off")} onClick={() => { const d = kit.branchOff(hole, kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2)), { holes: plannedHoles, collars, survey, method: desurveyMethod }); addPlannedHole(d); }}>{tr("Branch off")}</button>
           </div>
-          {advice && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{advice.range ? tr("Kick off {from}-{to}, best {md} m", { from: Math.round(advice.range[0]), to: Math.round(advice.range[1]), md: Math.round(advice.best.md) }) : tr("No kick-off reaches it")}</div>}
+          {advice && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{advice.range ? tr("Kick off {from}-{to}, best {md} m", { from: Math.round(advice.range[0]), to: Math.round(advice.range[1]), md: Math.round(advice.best.md) }) : tr("No kick-off fits")}</div>}
           {drilledId && !comparison && (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("No trace for {drilledId}: check its collar azimuth and dip.", { drilledId })}</div>
           )}
