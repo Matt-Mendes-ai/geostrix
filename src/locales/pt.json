@@ -6379,7 +6379,6 @@
   "{dip}° inward-dipping": "com mergulho de {dip}° para dentro",
   "{dip}° outward-dipping": "com mergulho de {dip}° para fora",
   " {k} hole(s) inside polygons were filled (holes are not modelled).": " {k} buraco(s) dentro de polígonos foram preenchidos (buracos não são modelados).",
-  "{k} polygon(s) could not be built: {list}": "Não foi possível construir {k} polígono(s): {list}",
   "None of the chosen units has a polygon on this map.": "Nenhuma das unidades escolhidas tem polígonos neste mapa.",
   " {k} narrow outcrop(s) close before {d} m with these walls and end where they close ({a}–{b} m down).": " {k} afloramento(s) estreito(s) se fecham antes de {d} m com estas paredes e terminam onde se fecham ({a}–{b} m de profundidade).",
   " Walls that widen with depth can make neighbouring outcrops of a unit grow into each other: where they overlap, the unit's volume counts the overlap twice.": " Paredes que se alargam em profundidade podem fazer afloramentos vizinhos de uma unidade crescerem uns dentro dos outros: onde se sobrepõem, o volume da unidade conta a sobreposição duas vezes.",
@@ -16910,5 +16909,6 @@
   "Ticked columns are offered as domains.": "Colunas de texto: uma marcada fica em cada amostra e é oferecida como domínio em Estatísticas de teores e Composição.",
   "As last time in this project: {list}. Change any in the list below.": "Como da última vez neste projeto: {list}. Altere qualquer um deles na lista abaixo.",
   "Couldn't export {name}.": "Não foi possível exportar {name}.",
-  "Couldn't apply the time scale.": "Não foi possível aplicar a escala de tempo."
+  "Couldn't apply the time scale.": "Não foi possível aplicar a escala de tempo.",
+  "{k} polygon(s) could not be built.": "Não foi possível construir {k} polígono(s)."
 }

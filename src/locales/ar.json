@@ -6379,7 +6379,6 @@
   "{dip}° inward-dipping": "مائلة {dip}° إلى الداخل",
   "{dip}° outward-dipping": "مائلة {dip}° إلى الخارج",
   " {k} hole(s) inside polygons were filled (holes are not modelled).": " مُلئت {k} فجوة داخل المضلعات (لا تُنمذج الفجوات).",
-  "{k} polygon(s) could not be built: {list}": "تعذّر بناء {k} مضلع: {list}",
   "None of the chosen units has a polygon on this map.": "لا تملك أي من الوحدات المختارة مضلعًا في هذه الخريطة.",
   " {k} narrow outcrop(s) close before {d} m with these walls and end where they close ({a}–{b} m down).": " {k} مكشف ضيق يُغلق قبل {d} م بهذه الجدران وينتهي حيث يُغلق (على عمق {a}–{b} م).",
   " Walls that widen with depth can make neighbouring outcrops of a unit grow into each other: where they overlap, the unit's volume counts the overlap twice.": " قد تجعل الجدران المتسعة مع العمق مكاشف الوحدة المتجاورة تتداخل: حيث تتداخل، يُحسب التداخل مرتين في حجم الوحدة.",
@@ -16910,5 +16909,6 @@
   "Ticked columns are offered as domains.": "أعمدة نصية: يُحفظ العمود المحدَّد على كل عينة ويُعرض كمجال في إحصاءات المحتوى والتركيب.",
   "As last time in this project: {list}. Change any in the list below.": "كما في المرة السابقة في هذا المشروع: {list}. غيّر أيًّا منها في القائمة أدناه.",
   "Couldn't export {name}.": "تعذّر تصدير {name}.",
-  "Couldn't apply the time scale.": "تعذّر تطبيق المقياس الزمني."
+  "Couldn't apply the time scale.": "تعذّر تطبيق المقياس الزمني.",
+  "{k} polygon(s) could not be built.": "تعذّر بناء {k} مضلع."
 }

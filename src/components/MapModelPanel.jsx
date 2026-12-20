@@ -451,7 +451,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
             {tr("Build intrusion bodies")}
           </button>
           {bodyMsg && (bodyMsg.failed.length > 0 || bodyMsg.gapFilled) && <div style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginTop: 4, color: bodyMsg.failed.length ? "var(--color-danger-fg)" : "var(--color-text-muted)" }}>{/* #2569 — kept in the pane */}
-            {bodyMsg.failed.length > 0 && tr("{k} polygon(s) could not be built: {list}", { k: bodyMsg.failed.length, list: bodyMsg.failed.slice(0, 3).join(" ") })}
+            {bodyMsg.failed.length > 0 && bodyMsg.failedNote && <>{bodyMsg.failedNote.text}{bodyMsg.failedNote.more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{bodyMsg.failedNote.more}</div></details>}</>}{/* #5285 */}
             {bodyMsg.gapFilled?.k > 0 && <div style={{ color: "var(--color-text-muted)" }}>{tr("{k} of {n} outline point(s) fell in terrain gaps and took the nearest outline ground.", bodyMsg.gapFilled)}</div>}
             {bodyMsg.gapFilled?.inside > 0 && <div style={{ color: "var(--color-text-muted)" }}>{tr("{k} of {n} point(s) inside had no terrain and took the lowest outline ground.", { k: bodyMsg.gapFilled.inside, n: bodyMsg.gapFilled.of })}</div>}{/* #4843 */}
           </div>}

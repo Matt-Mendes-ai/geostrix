@@ -6379,7 +6379,6 @@
   "{dip}° inward-dipping": "pendant de {dip}° vers l'intérieur",
   "{dip}° outward-dipping": "pendant de {dip}° vers l'extérieur",
   " {k} hole(s) inside polygons were filled (holes are not modelled).": " {k} trou(s) à l'intérieur de polygones ont été comblés (les trous ne sont pas modélisés).",
-  "{k} polygon(s) could not be built: {list}": "{k} polygone(s) n'ont pas pu être construits : {list}",
   "None of the chosen units has a polygon on this map.": "Aucune des unités choisies n'a de polygone sur cette carte.",
   " {k} narrow outcrop(s) close before {d} m with these walls and end where they close ({a}–{b} m down).": " {k} affleurement(s) étroit(s) se referment avant {d} m avec ces parois et s'arrêtent là où ils se referment ({a}–{b} m de profondeur).",
   " Walls that widen with depth can make neighbouring outcrops of a unit grow into each other: where they overlap, the unit's volume counts the overlap twice.": " Des parois qui s'élargissent en profondeur peuvent faire croître les affleurements voisins d'une unité les uns dans les autres : là où ils se chevauchent, le volume de l'unité compte le chevauchement deux fois.",
@@ -16910,5 +16909,6 @@
   "Ticked columns are offered as domains.": "Colonnes de texte : une colonne cochée est gardée sur chaque échantillon et proposée comme domaine dans Statistiques des teneurs et Composites.",
   "As last time in this project: {list}. Change any in the list below.": "Comme la dernière fois dans ce projet : {list}. Modifiez-en un dans la liste ci-dessous.",
   "Couldn't export {name}.": "Impossible d'exporter {name}.",
-  "Couldn't apply the time scale.": "Impossible d'appliquer l'échelle des temps."
+  "Couldn't apply the time scale.": "Impossible d'appliquer l'échelle des temps.",
+  "{k} polygon(s) could not be built.": "{k} polygone(s) n'ont pas pu être construits."
 }
