@@ -1657,7 +1657,7 @@ export default function GeochemModule() {
               {notices.filter((n, i, a) => i === 0 || noticeText(n) !== noticeText(a[i - 1])).slice(-6).map((n, i, shown) => { /* #1223 — one repeated message, once */
                 const last = i === shown.length - 1 ? { fontWeight: 600 } : null;
                 return noticeLevel(n) === "error"
-                  ? <div key={i} style={{ marginBottom: 4, color: "var(--color-danger-fg)", display: "flex", gap: 5, alignItems: "flex-start", ...last }}><AlertTriangle size={12} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} /><span><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{tr("Error:")}{" "}</span>{noticeText(n)}</span></div>
+                  ? <div key={i} style={{ marginBottom: 4, color: "var(--color-danger-fg)", display: "flex", gap: 5, alignItems: "flex-start", ...last }}><AlertTriangle size={12} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} /><span><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{tr("Error:")}{" "}</span>{noticeText(n)}{n?.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold>}{/* TASKS.csv #5214 — the details behind More */}</span></div>
                   : <div key={i} style={{ marginBottom: 4, ...last }}>{noticeText(n)}</div>;
               })}
             </div>
