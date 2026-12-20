@@ -1,6 +1,6 @@
 {
   "name": "geostrix",
-  "version": "0.2.29",
+  "version": "0.2.30",
   "description": "Mineral exploration workspace: drillholes, geochemistry, geophysics and 3D modelling",
   "homepage": "https://geostrix.com",
   "author": "Matt Mendes",
@@ -118,9 +118,7 @@
       "owner": "Matt-Mendes-ai",
       "repo": "geostrix",
       "releaseType": "release",
-      "publisherName": [
-        "Open Source Developer Matheus Mendes de Albuquerque"
-      ]
+      "publisherName": ["Open Source Developer Matheus Mendes de Albuquerque"]
     },
     "win": {
       "target": [
