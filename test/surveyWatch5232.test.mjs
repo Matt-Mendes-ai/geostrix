@@ -11,7 +11,7 @@ globalThis.window = globalThis;
 globalThis.DataTransfer = class { constructor() { this.files = []; this.items = { add: (f) => this.files.push(f) }; } };
 globalThis.DragEvent = class { constructor(type, init) { this.type = type; Object.assign(this, init); } };
 let body = { dispatchEvent: (e) => { dropped.push(e); return true; } };
-globalThis.document = { querySelector: (sel) => (sel === ".ge-body" ? body : null) };
+globalThis.document = { querySelector: (sel) => (sel === ".ge-body canvas" && body ? { closest: (c) => (c === ".ge-body" ? body : null) } : null) };
 const W = await import("../src/lib/surveyWatch.js");
 
 test("#5232 phase 5: a watched file is dropped on the 3D view as a csv, and its name is marked for the queue's own path", () => {
@@ -56,4 +56,11 @@ test("#5232 phase 5: startup holds only a lazy import of the control; the drop p
   assert.ok(/watch-choose[\s\S]{0,400}openDirectory/.test(main), "the folder comes from the native chooser");
   assert.ok(/watch-resume[\s\S]{0,700}askRenderer/.test(main), "a remembered folder is confirmed in the window's own question (#3995)");
   assert.ok(/watchRefusal[\s\S]{0,500}inProtectedFolder/.test(main) && /allowNetworkPath\(dir\)/.test(main), "the Browser panel's refusals apply");
+});
+
+test("#5232 phase 5: the control looks for the preload's window.desktop, and shows when it has the watch calls", async () => {
+  assert.equal(W.available(), false);
+  window.desktop = { watchChoose: () => {} };
+  assert.equal(W.available(), true);
+  delete window.desktop;
 });

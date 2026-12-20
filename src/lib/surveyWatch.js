@@ -2,7 +2,7 @@
 // Loaded only when the As-drilled tab's watch control is used. A file the watcher hands on goes into the 3D view's own drop path as if the person had dropped it: the same
 // column detection and mapping as the survey import, a hole of the file replacing its earlier stations, and the import dialog only when the file is not certain.
 // The folder is remembered per project name on this computer (a folder path means nothing on another machine, so it is not saved in the project file).
-const api = () => (typeof window !== "undefined" ? window.electronAPI : null);
+const api = () => (typeof window !== "undefined" ? window.desktop : null);
 const KEY = "geostrix.surveyWatch";
 let state = { running: false, name: "", file: "", problem: null, at: 0, n: 0 };
 const subs = new Set();
@@ -20,7 +20,7 @@ export function remember(project, dir) {
 
 // the watched file as a drop on the 3D view; false when the view is not there
 export function dropOnView(name, data, mtimeMs) {
-  const body = document.querySelector(".ge-body");
+  const body = document.querySelector(".ge-body canvas")?.closest(".ge-body"); // the 3D view's own (App wraps every module in another .ge-body)
   if (!body) return false;
   const file = new File([data], name, { type: "text/csv", lastModified: mtimeMs || Date.now() });
   const dt = new DataTransfer(); dt.items.add(file);
