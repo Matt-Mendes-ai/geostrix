@@ -30,7 +30,7 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
       if (run.back) for (const a of [r.actual, r.estimate]) for (let i = 0; i < a.length; i++) a[i] = run.back(a[i]); // #1741 — a log10 run, back in data units
       setState({ result: { ...r, ...crossValStats(r.actual, r.estimate) } });
     } catch (e) {
-      if (!e.cancelled) setState({ error: describeError(runFailure(tr("The hole-out check failed."), e)) });
+      if (!e.cancelled) setState({ error: describeError(runFailure(tr("Hole-out check failed."), e)) });
     }
   };
   const r = state?.result;

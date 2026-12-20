@@ -14,7 +14,7 @@ test("#5287 dialogError: a reason as it is; a fault in the standard shape", () =
   const bug = dialogError("Calculation failed.", new TypeError("Cannot read properties of undefined (reading 'cells')"));
   assert.equal(typeof bug, "object");
   assert.equal(bug.level, "error");
-  assert.equal(bug.text, "Calculation failed. If it repeats, use Help → Report a problem.");
+  assert.equal(bug.text, "Calculation failed. Use Help → Report a problem.");
   assert.match(detailsText(bug.more.props.children.props.details), /Cannot read properties of undefined \(reading 'cells'\)/);
   const gone = dialogError("Calculation failed.", new Error("GeoStrix's Python engine isn't reachable (not started)"));
   assert.equal(gone.text, "Calculation failed. Click Py in the status bar.");

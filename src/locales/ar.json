@@ -16950,16 +16950,10 @@
   "Numeric model failed.": "فشل النموذج الرقمي.",
   "Updating \"{name}\" failed.": "فشل تحديث \"{name}\".",
   "Click Py in the status bar.": "انقر Py في شريط الحالة.",
-  "Restart GeoStrix and try again.": "أعد تشغيل GeoStrix وحاول مجددًا.",
-  "If it repeats, use Help → Report a problem.": "إذا تكرر، استخدم تعليمات ← الإبلاغ عن مشكلة.",
   "Try a coarser resolution.": "جرّب دقة أخشن.",
-  "The modelling tools didn't load. Restart GeoStrix and try again.": "لم تُحمَّل أدوات النمذجة. أعد تشغيل GeoStrix وحاول مجددًا.",
-  "The hole-out check failed.": "فشل التحقق بإخراج ثقب.",
   "log10": "log10",
   "Vertical reach": "المدى الرأسي",
   "High grades": "المحتويات العالية",
-  "Below ground": "تحت سطح الأرض",
-  "Modelled volume": "الحجم المنمذج",
   "Directional": "اتجاهي",
   "Calculation failed.": "فشل الحساب.",
   "Not added.": "لم يُضف.",
@@ -16967,5 +16961,10 @@
   "Domain clip": "القص بالنطاق",
   "Contact reach": "المدى من التماسات",
   "Pick averaging": "متوسط التحديدات",
-  "Pick reach": "مدى التحديدات"
+  "Pick reach": "مدى التحديدات",
+  "Restart GeoStrix.": "أعد تشغيل GeoStrix.",
+  "Use Help → Report a problem.": "استخدم مساعدة ← الإبلاغ عن مشكلة.",
+  "Modelling tools didn't load: restart GeoStrix.": "لم تُحمَّل أدوات النمذجة: أعد تشغيل GeoStrix.",
+  "Hole-out check failed.": "فشل التحقق بإخراج ثقب.",
+  "Budget": "الميزانية"
 }

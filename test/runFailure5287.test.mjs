@@ -30,7 +30,7 @@ test("#5287 a failure says what failed and how to go on; the raw words are behin
   assert.equal(n.text, "Stack model failed. Click Py in the status bar.");
   assert.match(moreOf(n), /^Message: GeoStrix's Python engine isn't reachable/);
   const b = describeError(runFailure("Vein model failed.", new TypeError("x.map is not a function")));
-  assert.equal(b.text, "Vein model failed. If it repeats, use Help → Report a problem.");
+  assert.equal(b.text, "Vein model failed. Use Help → Report a problem.");
   assert.equal(moreOf(b), "Message: x.map is not a function");
   // the run's own reason: in the line, and the names of what it was solving behind More
   const r = describeError(runFailure("Stack model failed.", "not enough points", { names: "Top of A, Top of B" }));
@@ -47,6 +47,6 @@ test("#5287 the runs use it: no 3D Modelling failure prints a bare message", () 
   for (const k of ["{label} failed: {error}", "Unit body failed: {v}", "Alteration halo failed: {v}", "Vein model failed: {v}", "Numeric model failed: {v}"]) assert.ok(!runs.includes(`"${k}"`), k);
   for (const k of ["{label} failed.", "Unit body failed.", "Alteration halo failed.", "Vein model failed.", "Numeric model failed."]) assert.ok(runs.includes(`runFailure(tr("${k}"`), k);
   assert.match(src("modules/viewer/domainUpdateRun.js"), /runFailure\(tr\("Updating \\"\{name\}\\" failed\."/);
-  assert.match(src("modules/viewer/useModelling.js"), /errorNotice\(tr\("The modelling tools didn't load\. Restart GeoStrix and try again\."\), String\(err\)\)/);
+  assert.match(src("modules/viewer/useModelling.js"), /errorNotice\(tr\("Modelling tools didn't load: restart GeoStrix\."\), String\(err\)\)/);
   assert.doesNotMatch(src("modules/viewer/useModelling.js"), /import[^;]*describeError/, "startup loads no describeError (#5214)");
 });

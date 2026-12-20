@@ -993,7 +993,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   );
   // TASKS.csv #5287 — the short labels of the Advanced fold's changed count (the controls keep their own); a cap counts when one is set
   // (typed, automatic for a skewed element, or per domain), a detection-floor rule when one is not 'keep'
-  const adv = { log: tr("log10"), cap: tr("Cap"), floor: tr("Floor"), qc: tr("QC samples"), plane: tr("Plane"), flat: tr("Vertical reach"), minHoles: tr("Min holes"), maxSamples: tr("Max samples/block"), maxPerHole: tr("Max samples/hole"), hgMin: tr("High grades"), below: tr("Below ground"), shell: tr("Modelled volume"), support: tr("Data support"), budget: tr("Block budget") };
+  const adv = { log: tr("log10"), cap: tr("Cap"), floor: tr("Floor"), qc: tr("QC samples"), plane: tr("Plane"), flat: tr("Vertical reach"), minHoles: tr("Min holes"), maxSamples: tr("Max samples/block"), maxPerHole: tr("Max samples/hole"), hgMin: tr("High grades"), below: tr("Ground"), shell: tr("Volume"), support: tr("Data support"), budget: tr("Budget") };
   const capOn = (Number.isFinite(capValue) && capValue > 0) || Object.values(capByDomain || {}).some((v) => Number(v) > 0), floorOn = Object.values(floorModes).some((f) => f?.mode && f.mode !== "keep");
   const changedOnce = (pairs) => [...new Set(changedOf(pairs))];
   const steps = [

@@ -28,7 +28,7 @@ export function failureKind(e, word) {
 export function runFailure(what, e, { names = null, also = null, word } = {}) {
   const message = messageOf(e, word), kind = failureKind(e, word);
   const nextNote = kind === "unreachable" ? tr("Click Py in the status bar.") : kind === "heavy" ? tr("Try a coarser resolution.")
-    : kind === "restart" ? tr("Restart GeoStrix and try again.") : kind === "bug" ? tr("If it repeats, use Help → Report a problem.") : null;
+    : kind === "restart" ? tr("Restart GeoStrix.") : kind === "bug" ? tr("Use Help → Report a problem.") : null;
   const reason = kind === "reason" && message ? (/[.!?]$/.test(message) ? message : `${message}.`) : null;
   return { what, affected: [reason, also].filter(Boolean).join(" ") || null, next: nextNote, details: { message: message ? (names ? `${names}: ${message}` : message) : null } };
 }

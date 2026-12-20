@@ -16950,16 +16950,10 @@
   "Numeric model failed.": "El modelo numérico falló.",
   "Updating \"{name}\" failed.": "La actualización de \"{name}\" falló.",
   "Click Py in the status bar.": "Haga clic en Py en la barra de estado.",
-  "Restart GeoStrix and try again.": "Reinicie GeoStrix y vuelva a intentarlo.",
-  "If it repeats, use Help → Report a problem.": "Si se repite, use Ayuda → Informar de un problema.",
   "Try a coarser resolution.": "Pruebe una resolución más gruesa.",
-  "The modelling tools didn't load. Restart GeoStrix and try again.": "Las herramientas de modelado no se cargaron. Reinicie GeoStrix y vuelva a intentarlo.",
-  "The hole-out check failed.": "La validación dejando un sondaje fuera falló.",
   "log10": "log10",
   "Vertical reach": "Alcance vertical",
   "High grades": "Leyes altas",
-  "Below ground": "Bajo el terreno",
-  "Modelled volume": "Volumen modelado",
   "Directional": "Direccional",
   "Calculation failed.": "El cálculo falló.",
   "Not added.": "No se agregó.",
@@ -16967,5 +16961,10 @@
   "Domain clip": "Recorte al dominio",
   "Contact reach": "Alcance desde los contactos",
   "Pick averaging": "Promedio de picks",
-  "Pick reach": "Alcance de los picks"
+  "Pick reach": "Alcance de los picks",
+  "Restart GeoStrix.": "Reinicie GeoStrix.",
+  "Use Help → Report a problem.": "Use Ayuda → Informar un problema.",
+  "Modelling tools didn't load: restart GeoStrix.": "Las herramientas de modelado no se cargaron: reinicie GeoStrix.",
+  "Hole-out check failed.": "La validación dejando un sondaje fuera falló.",
+  "Budget": "Límite"
 }

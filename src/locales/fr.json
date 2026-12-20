@@ -16950,16 +16950,10 @@
   "Numeric model failed.": "Le modèle numérique a échoué.",
   "Updating \"{name}\" failed.": "La mise à jour de « {name} » a échoué.",
   "Click Py in the status bar.": "Cliquez sur Py dans la barre d'état.",
-  "Restart GeoStrix and try again.": "Redémarrez GeoStrix et réessayez.",
-  "If it repeats, use Help → Report a problem.": "Si cela se répète, utilisez Aide → Signaler un problème.",
   "Try a coarser resolution.": "Essayez une résolution plus grossière.",
-  "The modelling tools didn't load. Restart GeoStrix and try again.": "Les outils de modélisation ne se sont pas chargés. Redémarrez GeoStrix et réessayez.",
-  "The hole-out check failed.": "La validation en retirant un sondage a échoué.",
   "log10": "log10",
   "Vertical reach": "Portée verticale",
   "High grades": "Hautes teneurs",
-  "Below ground": "Sous le sol",
-  "Modelled volume": "Volume modélisé",
   "Directional": "Directionnel",
   "Calculation failed.": "Le calcul a échoué.",
   "Not added.": "Non ajouté.",
@@ -16967,5 +16961,10 @@
   "Domain clip": "Découpe au domaine",
   "Contact reach": "Portée depuis les contacts",
   "Pick averaging": "Moyenne des pointés",
-  "Pick reach": "Portée des pointés"
+  "Pick reach": "Portée des pointés",
+  "Restart GeoStrix.": "Redémarrez GeoStrix.",
+  "Use Help → Report a problem.": "Utilisez Aide → Signaler un problème.",
+  "Modelling tools didn't load: restart GeoStrix.": "Les outils de modélisation ne se sont pas chargés : redémarrez GeoStrix.",
+  "Hole-out check failed.": "La validation en retirant un sondage a échoué.",
+  "Budget": "Budget"
 }

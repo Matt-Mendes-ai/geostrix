@@ -29,7 +29,7 @@ test("#5287 the variogram: its two Fine-tune folds count their changed choices; 
   assert.match(v, /if \(!e\?\.cancelled\) setError\(describeError\(runFailure\(tr\("Variogram calculation failed\."\), e\)\)\);/);
   assert.match(v, /<ErrorDetails error=\{error\} \/>/);
   const c = src("components/GradeEstimationCrossVal.jsx");
-  assert.match(c, /if \(!e\.cancelled\) setState\(\{ error: describeError\(runFailure\(tr\("The hole-out check failed\."\), e\)\) \}\);/);
+  assert.match(c, /if \(!e\.cancelled\) setState\(\{ error: describeError\(runFailure\(tr\("Hole-out check failed\."\), e\)\) \}\);/);
   assert.match(c, /<ErrorDetails error=\{state\.error\} \/>/);
 });
 
