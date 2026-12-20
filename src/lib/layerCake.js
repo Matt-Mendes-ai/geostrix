@@ -21,6 +21,7 @@
 import { thinPlate } from "./explicitSurface.js"; // the Explicit surface's spline, exact through its inputs
 import { median } from "./arrayStats.js"; // #1114 — the one median
 import { Delaunay } from "d3-delaunay";
+import { capPastPicks } from "./thicknessCap.js"; // #5282 — past the picks a thick unit eases back to its median
 
 // the grid over the box's plan: at most maxNodes a side (128: 0.7 s a grid; 200: 3.3 s, on a loaded machine), square cells, and no finer
 // than `minCell` (half the hole spacing, finer only where the holes need it: #5233)
@@ -241,7 +242,7 @@ export function presenceOf(obs, eps = 1e-6) {
 // unbent there (74 again) and tapers to the midpoint as a wedge.
 const eased = (q, fv) => { if (q <= 0) return 0; const r = 1 - q; return Math.max(0, fv) * (1 - r * r * r); };
 function thicknessField(obs) {
-  const f = fieldThrough(obs), w = presenceOf(obs);
+  const f = capPastPicks(obs, fieldThrough(obs)), w = presenceOf(obs); // #5282
   if (!w) return f;
   const t = (x, y) => { const q = 2 * w(x, y) - 1; return q <= 0 ? 0 : eased(q, f(x, y)); };
   t.spline = f; t.w = w; // #5237 — the slab's grid asks for the spline itself, signed, at every node (layerCake's topsAt)
