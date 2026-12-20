@@ -16960,5 +16960,7 @@
   "High grades": "Hautes teneurs",
   "Below ground": "Sous le sol",
   "Modelled volume": "Volume modélisé",
-  "Directional": "Directionnel"
+  "Directional": "Directionnel",
+  "Calculation failed.": "Le calcul a échoué.",
+  "Not added.": "Non ajouté."
 }

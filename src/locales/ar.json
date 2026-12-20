@@ -16960,5 +16960,7 @@
   "High grades": "المحتويات العالية",
   "Below ground": "تحت سطح الأرض",
   "Modelled volume": "الحجم المنمذج",
-  "Directional": "اتجاهي"
+  "Directional": "اتجاهي",
+  "Calculation failed.": "فشل الحساب.",
+  "Not added.": "لم يُضف."
 }

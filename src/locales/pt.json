@@ -16960,5 +16960,7 @@
   "High grades": "Teores altos",
   "Below ground": "Abaixo do terreno",
   "Modelled volume": "Volume modelado",
-  "Directional": "Direcional"
+  "Directional": "Direcional",
+  "Calculation failed.": "O cálculo falhou.",
+  "Not added.": "Não adicionado."
 }

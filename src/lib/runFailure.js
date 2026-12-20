@@ -4,6 +4,7 @@
 // message is the run's own reason (too few contacts, a refusal of the engine), and it stays in the line: it is what the user acts on.
 import { t as tr } from "./i18n.js";
 import { plainEngineError } from "./gempyLimits.js";
+import { describeError } from "./describeError.js"; // lazy-only (#5214)
 
 const messageOf = (e) => String(plainEngineError(e?.message ?? e ?? "")).replace(/\s+/g, " ").trim();
 export function failureKind(e) {
@@ -21,4 +22,10 @@ export function runFailure(what, e, { names = null, also = null } = {}) {
     : kind === "restart" ? tr("Restart GeoStrix and try again.") : kind === "bug" ? tr("If it repeats, use Help → Report a problem.") : null;
   const reason = kind === "reason" && message ? (/[.!?]$/.test(message) ? message : `${message}.`) : null;
   return { what, affected: [reason, also].filter(Boolean).join(" ") || null, next: nextNote, details: { message: message ? (names ? `${names}: ${message}` : message) : null } };
+}
+
+// TASKS.csv #5287 — a dialog's error: a message that is the dialog's own reason (a formula to enter, a name to give) as it is, since it says
+// what to do; anything else in the standard shape, what failed and how to go on, the raw words behind More (ErrorDetails draws either)
+export function dialogError(what, e) {
+  return failureKind(e) === "reason" && messageOf(e) ? messageOf(e) : describeError(runFailure(what, e));
 }

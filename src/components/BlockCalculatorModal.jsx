@@ -17,6 +17,7 @@ import { setMembersOf } from "../lib/estimateSet.js";
 import { budgetPause } from "../lib/compactTable.js";
 import { gradeStops } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
+import { dialogError } from "../lib/runFailure.js"; // TASKS.csv #5287
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #4125
 
 const keyOf = (m) => String(m.id ?? m.name);
@@ -54,7 +55,7 @@ export default function BlockCalculatorModal({ onClose }) {
     setError(null); setResult(null); setAdded(null); setRunning(true); setProgress(null);
     const ac = new AbortController(); acRef.current = ac;
     try { setResult(await blockCalc(picked.map((x) => ({ var: x.var, model: x.model })), decimalCommaFormula(formula) /* #4225 */, { pause: budgetPause(), signal: ac.signal, onProgress: setProgress /* #3521 */ })); }
-    catch (err) { if (!err.cancelled) setError(err.message); }
+    catch (err) { if (!err.cancelled) setError(dialogError(tr("Calculation failed."), err)); }
     finally { setRunning(false); acRef.current = null; }
   };
   const mean = result?.cells.length ? result.cells.reduce((a, c) => a + c.value, 0) / result.cells.length : NaN;
@@ -70,7 +71,7 @@ export default function BlockCalculatorModal({ onClose }) {
       for (const m of visibleOnLattice(voxelModels, rec.cells, { latticeOf: blockModelLattice, sameLattice })) updateVoxelModel?.(m.id, { visible: false }); // #3596: one model of a grid shown
       addVoxelModel({ ...rec, ...(rampLike || rampOf(rec.cells)) }); // #3522: the first input's colours when asked
       setAdded(rec.name);
-    } catch (err) { setError(err.message); }
+    } catch (err) { setError(dialogError(tr("Not added."), err)); }
   };
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
   // TASKS.csv #4073 (Matt: "similar for all pop up windows"; "too wordy … cut, don't just cap") — a StepDialog of three steps, one job each: Models (the
