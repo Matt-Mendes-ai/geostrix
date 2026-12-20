@@ -138,9 +138,19 @@ export function trackPlannedHole(hole, { collars, survey, method, plannedPts } =
 }
 
 // every planned hole in `holes` that has a track -> { [id]: track }. traceOf(hole): the planned hole's trace (the 3D view's plannedHoleTrace)
+// #5232 phase 4: a hole's track is kept (keyed on the hole object, which the store replaces only when that hole changes) while the collars, survey, method and trace function are the same ones,
+// so editing one hole's tolerance or max bend recomputes that hole alone, and the 3D view can keep every other hole's lines.
+const kept = new WeakMap();
 export function trackAll(holes, { collars, survey, method, traceOf }) {
   const out = {};
-  for (const h of holes) { const t = trackPlannedHole(h, { collars, survey, method, plannedPts: traceOf ? traceOf(h) : null }); if (t) out[h.id] = t; }
+  for (const h of holes) {
+    let k = kept.get(h);
+    if (!k || k.collars !== collars || k.survey !== survey || k.method !== method || k.traceOf !== traceOf) {
+      k = { collars, survey, method, traceOf, trk: trackPlannedHole(h, { collars, survey, method, plannedPts: traceOf ? traceOf(h) : null }) };
+      kept.set(h, k);
+    }
+    if (k.trk) out[h.id] = k.trk;
+  }
   return out;
 }
 
