@@ -949,8 +949,8 @@ ipcMain.handle("watch-resume", async (ev, { dir } = {}) => {
   const why = await watchRefusal(dir);
   if (why) return { ok: false, error: why };
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow;
-  const { response } = await dialog.showMessageBox(win, { type: "question", buttons: ["Watch", "Cancel"], defaultId: 0, cancelId: 1, noLink: true, title: "Watch a folder", message: `Watch ${dir} for new survey files?`, detail: "GeoStrix only reads from the folder. It never changes or removes anything in it." });
-  return response === 0 ? startSurveyWatch(ev, dir) : { ok: false };
+  const answer = await askRenderer(win, { title: "Watch a folder", message: `Watch ${dir} for new survey files?`, detail: "GeoStrix only reads from the folder. It never changes or removes anything in it.", buttons: [{ label: "Cancel", value: "cancel" }, { label: "Watch", value: "watch", primary: true }], cancelValue: "cancel" }); // #3995 — in the window's own dialog
+  return answer === "watch" ? startSurveyWatch(ev, dir) : { ok: false };
 });
 ipcMain.handle("watch-stop", () => { stopSurveyWatch(); return { ok: true }; });
 app.on("before-quit", stopSurveyWatch);

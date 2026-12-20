@@ -31,7 +31,7 @@ export default function SurveyWatch() {
         )}
       </div>
       {s.running && s.file && !s.problem && <div style={{ color: "var(--color-text-muted)" }}>{tr("Last: {file}", { file: s.file })}</div>}
-      {s.problem && <div style={{ color: "var(--color-danger, #c0392b)" }}>{s.problem === "refused" ? s.error : `${({ gone: tr("No folder"), big: tr("Too big"), locked: tr("Locked"), view: tr("No 3D view") })[s.problem] || tr("Unreadable")}${s.file ? `: ${s.file}` : ""}`}</div>}
+      {s.problem && <div style={{ color: "var(--color-danger-fg)" }}>{s.problem === "refused" ? s.error : `${({ gone: tr("No folder"), big: tr("Too big"), locked: tr("Locked"), view: tr("No 3D view") })[s.problem] || tr("Unreadable")}${s.file ? `: ${s.file}` : ""}`}</div>}
       </MoreFold>
     </div>
   );

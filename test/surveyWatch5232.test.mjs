@@ -54,6 +54,6 @@ test("#5232 phase 5: startup holds only a lazy import of the control; the drop p
   const main = read("../electron/main.js"), pre = read("../electron/preload.js");
   for (const ch of ["watch-choose", "watch-resume", "watch-stop"]) { assert.ok(main.includes(`ipcMain.handle("${ch}"`), ch); assert.ok(pre.includes(`"${ch}"`), `${ch} in preload`); }
   assert.ok(/watch-choose[\s\S]{0,400}openDirectory/.test(main), "the folder comes from the native chooser");
-  assert.ok(/watch-resume[\s\S]{0,700}showMessageBox/.test(main), "a remembered folder is confirmed in a native question");
+  assert.ok(/watch-resume[\s\S]{0,700}askRenderer/.test(main), "a remembered folder is confirmed in the window's own question (#3995)");
   assert.ok(/watchRefusal[\s\S]{0,500}inProtectedFolder/.test(main) && /allowNetworkPath\(dir\)/.test(main), "the Browser panel's refusals apply");
 });
