@@ -16888,5 +16888,8 @@
   "Unreadable": "Ilegible",
   "No 3D view": "Sin vista 3D",
   "Watch": "Vigilar carpeta",
-  " Carried across the fault that cuts it, by its step: {list}.": " Trasladada a través de la falla que la corta, según su salto: {list}."
+  " Carried across the fault that cuts it, by its step: {list}.": " Trasladada a través de la falla que la corta, según su salto: {list}.",
+  "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "Para menos láminas, aumente \"Una sola lámina si están a menos de\" en el panel Fallas.",
+  "Six faults at most (each sheet counts)": "Seis fallas como máximo (cada lámina cuenta)",
+  "Six faults at most; not added: {list}.": "Seis fallas como máximo; no agregadas: {list}."
 }

@@ -15,6 +15,7 @@ import { pileFromRuns, absentTops, orderFromHoles } from "../../lib/pileTops.js"
 import { holesOrderPlan } from "../../lib/holesOrder.js"; // TASKS.csv #3994 — Sort by the holes
 import { addAllCandidates } from "../../lib/stackAddAll.js"; // TASKS.csv #3999 — Add all
 import { usePaneIntent } from "../../lib/guide/usePaneIntent.js"; import { settingsIntent, stackIntent } from "../../lib/guide/paneIntent.js"; // TASKS.csv #4033
+import { stackFaultRoom } from "../../lib/stackFaultLimit.js"; import { notice } from "../../lib/notices.js"; // TASKS.csv #5281
 import { pBtn } from "../../lib/sidebarStyles.js";
 import { preferredElement } from "../../lib/preferredElement.js"; // TASKS.csv #2552
 import { mostlyBelowDetection } from "../../lib/floorShare.js"; // TASKS.csv #4208 / #4215 — elements that are mostly below detection
@@ -548,7 +549,8 @@ export default function ModellingPanes(props) {
     if (s.addAll) { requestStep("stack", "units"); /* #4070 — the step it is on */ setAddAllStart({ ...s.addAll }); setAddAllOpen(true); setTimeout(() => document.querySelector("[data-add-all]")?.scrollIntoView({ block: "nearest" }), 80); }
     if (s.faults) {
       const known = new Set((faultCandidates || []).map((c) => c.key));
-      const add = s.faults.filter((k) => known.has(k) && !stackFaults.includes(k)).slice(0, Math.max(0, 6 - stackFaults.length));
+      const want = s.faults.filter((k) => known.has(k) && !stackFaults.includes(k)), add = want.slice(0, stackFaultRoom(stackFaults)); // #5281 — six at most
+      if (want.length > add.length) setNotices((p) => [...p, notice("Six faults at most; not added: {list}.", { list: want.slice(add.length).map((k) => faultCandidates.find((c) => c.key === k)?.label || k).join(", ") })]);
       if (add.length) setStackFaults((p) => [...p, ...add.filter((k) => !p.includes(k))]);
       requestStep("stack", "faults"); // #4070 — the Faults step
       setTimeout(() => { const el = document.querySelector("[data-stack-faults]"); el?.scrollIntoView({ block: "center" }); el?.nextElementSibling?.focus?.(); }, 80);
