@@ -40,3 +40,21 @@ test("#5282 inside the data the thickness still passes through the picks", () =>
     assert.ok(Math.abs(t - th(h, k)) < 0.5, `unit ${specs[k].meshName} in ${h.id}: ${t.toFixed(2)} m, logged ${th(h, k).toFixed(2)} m`);
   }
 });
+
+test("#5282 the cap itself: unchanged inside and below the median, eased to the median far out, never above the thickest pick", async () => {
+  const { capPastPicks, pickSpacing, hullOf, hullDistance } = await import("../src/lib/thicknessCap.js");
+  const obs = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) obs.push({ x: 100 * i, y: 100 * j, v: 10 + i + j }); // median 12, thickest 14
+  assert.equal(pickSpacing(obs.map((o) => [o.x, o.y])), 100);
+  assert.deepEqual(hullOf([[0, 0], [100, 0], [200, 0]]), [[0, 0], [200, 0]]); // in a line: its ends
+  assert.equal(hullDistance(hullOf(obs.map((o) => [o.x, o.y])), 100, 100), 0);
+  assert.equal(hullDistance(hullOf(obs.map((o) => [o.x, o.y])), 500, 100), 300);
+  const up = capPastPicks(obs, (x) => 10 + x / 10), down = capPastPicks(obs, (x) => 20 - x / 10);
+  assert.equal(up(150, 100), 25); // inside the picks
+  assert.equal(up(240, 100), 34); // within half the spacing past them
+  assert.equal(up(400, 100), 14); // past it: capped at the thickest pick
+  assert.ok(Math.abs(up(2000, 100) - 12) < 1e-9); // far out: the median
+  assert.ok(Math.abs(down(-2000, 100) - 12) < 1e-9); // the thickening side of a thinning field: 220 there, eased to the median
+  assert.equal(down(4000, 100), -380); // below the median: as the field (a unit thinning out)
+  assert.equal(capPastPicks(obs.slice(0, 2), up), up); // too few picks: the field itself
+});
