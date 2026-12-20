@@ -310,6 +310,7 @@ export function faultPlane(fault, info = null) {
 // which side of every fault plane a point is on: one character per fault -> the fault block's key ("" with no faults)
 // TASKS.csv #5264 — a fault cut by another is two planes (halves, one each side of fault `by`, which comes before it): the half on the
 // point's side of `by`
+const NEAR_CUT_M = 10; // #5267 — evidence this close to the fault that cuts a fault belongs to neither half
 const halfOf = (f, key) => (f.halves ? f.halves[key[f.by] === "+" ? 1 : 0] : f);
 const blockKey = (planes, x, y, z) => { let k = ""; for (const f of planes) { const h = halfOf(f, k); k += (x - h.c[0]) * h.n[0] + (y - h.c[1]) * h.n[1] + (z - h.c[2]) * h.n[2] >= 0 ? "+" : "-"; } return k; };
 // TASKS.csv #5264 (study #5256) — a fault built with a finite extent (the Faults pane's "finite": the ellipse around its evidence plus a
@@ -477,8 +478,11 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     const ignored = links.filter((u) => {
       const B = builtOf.get(u), A = builtOf.get(f.meshName);
       if (!A || !B || cutBy.get(u).length !== 1 || cutBy.has(f.meshName) || A.pl.halves) return true;
-      const sideA = (p) => (p.x - A.pl.c[0]) * A.pl.n[0] + (p.y - A.pl.c[1]) * A.pl.n[1] + (p.z - A.pl.c[2]) * A.pl.n[2] >= 0;
-      const ev = (B.f.points || []).filter((p) => !p.sheet && [p.x, p.y, p.z].every(Number.isFinite)), neg = ev.filter((p) => !sideA(p)), pos = ev.filter(sideA);
+      // #5267 (study #5265): evidence within NEAR_CUT_M of the cutting fault (a trace drawn up to it, a pick at the junction) counts for
+      // neither side: on one side it pulled that half towards the other half's place
+      const nA = Math.hypot(...A.pl.n) || 1, offA = (p) => ((p.x - A.pl.c[0]) * A.pl.n[0] + (p.y - A.pl.c[1]) * A.pl.n[1] + (p.z - A.pl.c[2]) * A.pl.n[2]) / nA;
+      const ev = (B.f.points || []).filter((p) => !p.sheet && [p.x, p.y, p.z].every(Number.isFinite) && Math.abs(offA(p)) > NEAR_CUT_M);
+      const neg = ev.filter((p) => offA(p) < 0), pos = ev.filter((p) => offA(p) >= 0);
       if (!neg.length || !pos.length) return true;
       const half = (P) => ({ c: [0, 1, 2].map((a) => P.reduce((t, p) => t + [p.x, p.y, p.z][a], 0) / P.length), n: B.pl.n });
       B.pl = { ...B.pl, halves: [half(neg), half(pos)], byName: f.meshName };
