@@ -1,0 +1,49 @@
+// TASKS.csv #5213 (usability phase 2, Matt 2026-12-20) — task entry points. Eight goals, one list: each row says what the project holds and its one
+// button does a real thing the app already does, through the routes it already has (menu actions and module actions, as First steps' buttons do), so the
+// Basic / All tools mode is never touched. A need the project lacks turns the button into the recovery (Add data, the assay import, the coordinate
+// system). The goal chosen is the objective, kept across module changes in memory only (not in the project file) and dropped by a project switch.
+// Pure: StartDialogsTasks.jsx (a lazy chunk, loaded on first use) draws it.
+import { t as tr } from "./i18n.js";
+import { requestModuleAction } from "./menuRequests.js";
+
+export const TASKS = [
+  { id: "import", label: "Import drilling" }, { id: "view", label: "View holes" }, { id: "sections", label: "Make sections" }, { id: "model", label: "Build a model" },
+  { id: "geochem", label: "Analyse geochemistry" }, { id: "grade", label: "Estimate grade" }, { id: "maps", label: "Make maps" }, { id: "export", label: "Export" },
+];
+
+// the four exports the File menu already has (App.jsx handles each action)
+export const exportChoices = () => [["PDF", "export-pdf"], ["OMF", "export-omf"], ["KMZ", "export-kmz"], ["geoh5", "export-geoh5"]].map(([label, act]) => ({ label, act }));
+
+const n = (a) => Number(a?.length) || 0;
+const ADD = [["module", "open-start-dialog"]], ASSAYS = [["menu", "import-assays"]];
+
+// s: the store (collars, survey, layers, assays, assayElements, project) -> [{ id, label, status, ok, btn, act }]; act: steps for runSteps
+export function taskRows(s = {}) {
+  const holes = n(s.collars), logs = Array.isArray(s.layers?.litho) ? s.layers.litho.length : n(s.layers?.litho?.rows) || (s.layers?.litho ? 1 : 0), els = n(s.assayElements);
+  const crsUnset = s.project?.crsSet === false && !s.project?.localGrid;
+  const hs = holes ? tr(holes === 1 ? "{n} hole" : "{n} holes", { n: holes.toLocaleString() }) : tr("None yet");
+  const row = (id, ok, status, go, fix, btn = "Open") => ({ id, label: TASKS.find((t) => t.id === id).label, ok, status, btn: ok ? btn : "Add", act: ok ? go : fix });
+  return [
+    row("import", true, hs, ADD, ADD, "Add"),
+    row("view", holes > 0, hs, [["menu", "module-viewer"]], ADD),
+    row("sections", holes > 0, hs, [["menu", "section-guide"]], ADD, "Draw"),
+    row("model", holes > 0 && logs > 0, holes > 0 && !logs ? tr("No logs") : hs, [["menu", "module-viewer"], ["module", "guided-open", { tool: "start" }]], ADD),
+    row("geochem", els > 0, els ? tr("{n} elements", { n: els }) : tr("No assays"), [["menu", "module-geochem"]], ASSAYS),
+    row("grade", els > 0, els ? tr("{n} elements", { n: els }) : tr("No assays"), [["menu", "module-modelling"], ["module", "open-pane", { pane: "gradeEst" }]], ASSAYS),
+    row("maps", !crsUnset, crsUnset ? tr("No CRS") : s.project?.epsg ? `EPSG:${s.project.epsg}` : "", [["menu", "module-maps"]], [["menu", "set-epsg"]]),
+    row("export", holes > 0, hs, [], ADD),
+  ];
+}
+
+// the same window event First steps' buttons use: exactly what the menu item does, with a user gesture
+const menu = (action) => { try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: action })); } catch { /* no window */ } };
+export function runSteps(steps) { for (const [kind, a, p] of steps) { if (kind === "menu") menu(a); else requestModuleAction(a, p ?? null); } }
+export const runExport = (act) => menu(act);
+
+// ---- the objective: the task being worked on, across module changes ----
+let current = null; const subs = new Set();
+export const objective = () => current;
+export function setObjective(id) { const v = TASKS.some((t) => t.id === id) ? id : null; if (v === current) return; current = v; subs.forEach((f) => f(current)); }
+export const clearObjective = () => setObjective(null);
+export function onObjective(f) { subs.add(f); return () => subs.delete(f); }
+export const objectiveRow = (id, s) => taskRows(s).find((r) => r.id === id) || null;

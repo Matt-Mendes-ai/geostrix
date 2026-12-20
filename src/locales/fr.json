@@ -16891,5 +16891,17 @@
   " Carried across the fault that cuts it, by its step: {list}.": " Reportée à travers la faille qui la recoupe, selon son rejet : {list}.",
   "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "Pour moins de feuillets, augmentez « Un seul feuillet à moins de » dans le panneau Failles.",
   "Six faults at most (each sheet counts)": "Six failles au plus (chaque feuillet compte)",
-  "Six faults at most; not added: {list}.": "Six failles au plus ; non ajoutées : {list}."
+  "Six faults at most; not added: {list}.": "Six failles au plus ; non ajoutées : {list}.",
+  "Tasks": "Tâches",
+  "Task: {name}": "Tâche : {name}",
+  "None yet": "Aucun pour l’instant",
+  "No logs": "Aucun log",
+  "No assays": "Aucun dosage",
+  "No CRS": "Aucun SCR",
+  "Import drilling": "Importer les forages",
+  "View holes": "Voir les forages",
+  "Make sections": "Faire des coupes",
+  "Analyse geochemistry": "Analyser la géochimie",
+  "Estimate grade": "Estimer la teneur",
+  "Make maps": "Faire des cartes"
 }
