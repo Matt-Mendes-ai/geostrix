@@ -20,6 +20,10 @@ import { trendFromDirections, describeTrend, directionSpreadDeg, TREND_MIN_SPREA
 import { holeSpacingSummary } from "../lib/holeSpacing.js"; // TASKS.csv #2221
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
+import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
+import { describeError } from "../lib/describeError.js";
+import { runFailure } from "../lib/runFailure.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { cleanTrend, trendBasis } from "../lib/trend.js"; // TASKS.csv #2424 — the block-estimation trend's plane
@@ -109,7 +113,8 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   // TASKS.csv #3015 (WA iron review) — on near-vertical drilling the first variogram is the one down the holes (the nugget and the short
   // range); 'All pairs' mixed 2 m downhole pairs with pairs tens of metres apart between holes and read as 'no spatial structure'
   const vertical = useMemo(() => verticalShare(collars, survey) >= 0.9, [collars, survey]);
-  const [holeMode, setHoleMode] = useState(() => (verticalShare(collars, survey) >= 0.9 ? "downhole" : "all"));
+  const [holeModeUsual] = useState(() => (verticalShare(collars, survey) >= 0.9 ? "downhole" : "all")); // TASKS.csv #5287 — the usual, for the Advanced count
+  const [holeMode, setHoleMode] = useState(holeModeUsual);
   const [directional, setDirectional] = useState(false);
   const [trendMade, setTrendMade] = useState(null); // TASKS.csv #3385
   const [kept, setKept] = useState({ symbol: "", downhole: null, across: null, flatSent: false });
@@ -256,7 +261,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           nIntervals: intervals.length, unsampled: uns.params(filled), // #2417
         });
       } catch (e) {
-        if (!e?.cancelled) setError(e.message || tr("Variogram calculation failed.")); // #3009 — Cancel says nothing
+        if (!e?.cancelled) setError(describeError(runFailure(tr("Variogram calculation failed."), e))); // #3009 — Cancel says nothing; #5287
       }
       setRunning(false);
       done();
@@ -306,6 +311,10 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
 <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>{tr("Experimental variogram + fitted nugget / sill / range, from composited assays. {collars} holes, {assays} raw intervals loaded.", { collars: samplesFrom === "checked" ? checkedN : collars.length, assays: assays.length })}</div>
     </details>
   );
+  // TASKS.csv #5287 — the short labels of the Advanced fold's changed count (the controls keep their own)
+  const adv = { samples: tr("Samples from"), coverage: tr("Min coverage (%)"), transform: tr("Value transform"), drift: tr("Drift"), estimator: tr("Estimator"), capPct: tr("Cap percentile"), lagTol: tr("Lag tolerance"), pairs: tr("Pairs"), directional: tr("Directional"), inPlane: tr("Plane") };
+  const samplesUsual = modelArea === "checked" && checkedHoleIds?.size ? "checked" : "all";
+  const changedOnce = (pairs) => [...new Set(changedOf(pairs))];
   const steps = [
     { key: "data", label: tr("Data"), primary: { label: tr("Next: model") }, render: () => (
       <div style={col}>
@@ -332,7 +341,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
               </label>
             )}
         </div>
-        <MoreFold summary={tr("Fine-tune…")}>
+        <AdvancedFold changes={changedOnce([[adv.samples, samplesFrom, samplesUsual], [adv.coverage, minCoverage, 0.5]])}>
             {checkedHoleIds && checkedN > 0 && checkedN < collars.length && <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>{tr("Samples from")}{/* #2544 */}
               <select value={samplesFrom} onChange={(e) => { setSamplesFrom(e.target.value); setResult(null); }} aria-label={tr("Samples from")} style={{ fontSize: "var(--font-size-sm)", padding: "2px 6px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)" }}>
                 <option value="all">{tr("Every hole")}</option>
@@ -344,7 +353,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
             </label>
           </div>
           <UnsampledChoice u={uns} selStyle={{ ...inp, width: "auto", padding: "3px 6px" }} />{/* TASKS.csv #2417 / #2542 */}
-        </MoreFold>
+        </AdvancedFold>
       </div>) },
     { key: "model", label: tr("Model"), primary: { label: tr("Next: run") }, render: () => (
       <div style={col}>
@@ -358,7 +367,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
             <label style={fieldLabel} title={tr("Number of lag bins. lags x lag distance should be about half the field's extent — beyond that, pair counts collapse and the plot is noise.")}>{tr("Number of lags")}<NumberInput min="3" max="60" step="1" value={nLags} onChange={(n) => setNLags(Math.round(n))} style={inp} />
             </label>
         </div>
-        <MoreFold summary={tr("Fine-tune…")}>
+        <AdvancedFold changes={changedOnce([[adv.transform, transform, "none"], [adv.drift, drift, "none"], [adv.estimator, estimator, "matheron"], [adv.capPct, capPercentile, 98], [adv.lagTol, lagTolerance, 0.5], [adv.pairs, holeMode, holeModeUsual], [adv.directional, directional, false], [adv.inPlane, inPlane, false]])}>
           <div style={row}>
             <label style={fieldLabel} title={tr("The Matheron estimator squares differences, so a few very high grades can dominate every lag bin and hide real structure.")}>{tr("Value transform")}<select value={transform} onChange={(e) => setTransform(e.target.value)} style={inp}>
                 {Object.entries(VALUE_TRANSFORMS).map(([k, v]) => <option key={k} value={k}>{tr(v.label)}</option>)}
@@ -417,7 +426,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", flex: "1 1 200px" }}>{tr("Pairs within ± {w} m of the plane {p}.", { w: Number(planeHalf) > 0 ? Number(planeHalf) : compositeLength, p: pl.label })}</span>
               </div>); })()}
           </div>
-        </MoreFold>
+        </AdvancedFold>
       </div>) },
     { key: "run", label: tr("Run"), primary: { label: <><Play size={14} /> {running ? tr("Running…") : tr("Compute variogram")}</>, onClick: run, disabled: !canRun }, render: () => (
       <div style={col}>
@@ -426,7 +435,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           </div>
           {verticalShare(collars, survey) >= 0.5 && <button className="gs-btn" style={{ width: "100%" }} onClick={runBoth} disabled={running || !symbols.length || !uns.ready} title={tr("Computes the downhole variogram and then the in-plane one, and states the anisotropy between them. Needs a plane (the trend, or horizontal).")}>{tr("Compute both: downhole and in the plane")}</button>}{/* TASKS.csv #3500 */}
           {running && <button className="gs-btn gs-btn--sm" style={{ marginTop: 4 }} type="button" onClick={() => { vgClient.current.cancel(); setRunning(false); }}>{tr("Cancel")}</button>}{/* #3009 */}
-          {error && <div style={noteBox("#fbf0f0", "#e0a9a9")}>{error}</div>}
+          {error && <div style={noteBox("#fbf0f0", "#e0a9a9")}><ErrorDetails error={error} /></div>}
           {result && plot && (
             <>
               <CautionFold>

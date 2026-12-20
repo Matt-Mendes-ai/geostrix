@@ -37,6 +37,10 @@ import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #702
 import { LAYER_META } from "../lib/layers.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
+import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
+import { describeError } from "../lib/describeError.js";
+import { runFailure } from "../lib/runFailure.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { useStore } from "../lib/store.jsx";
 import { pointInPolygon } from "../lib/pointInPolygon.js"; // TASKS.csv #1570 // TASKS.csv #135 — project desurvey method
@@ -894,7 +898,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         setAdded(false); setAddedSupport(false); setAddedKv(false); // a fresh run invalidates every "Added ✓" state
       } catch (e) {
         if (e.weakFit) setWeakFitAsk(e.weakFit); // #3273 — asked below the Run button, not an error
-        else setError(e.cancelled ? tr("Estimation cancelled.") : (e.message || tr("Estimation failed.")));
+        else setError(e.cancelled ? tr("Estimation cancelled.") : describeError(runFailure(tr("Estimation failed."), e)));
       }
       abortRef.current = null; setProgress(null); setStage(null);
       setRunning(false);
@@ -988,6 +992,11 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 : tr("no declustering, no variogram (the method chosen uses none; ordinary kriging does), and no resource classification. Domains apply only if you select a domain layer and tick \"restrict the interpolation search\"; capping only if you enter a cap. Each is your assumption, not a property of the data.") /* #3286 (8) — said for the method chosen */}</div>
     </details>
   );
+  // TASKS.csv #5287 — the short labels of the Advanced fold's changed count (the controls keep their own); a cap counts when one is set
+  // (typed, automatic for a skewed element, or per domain), a detection-floor rule when one is not 'keep'
+  const adv = { log: tr("log10"), cap: tr("Cap"), floor: tr("Floor"), qc: tr("QC samples"), plane: tr("Plane"), flat: tr("Vertical reach"), minHoles: tr("Min holes"), maxSamples: tr("Max samples/block"), maxPerHole: tr("Max samples/hole"), hgMin: tr("High grades"), below: tr("Below ground"), shell: tr("Modelled volume"), support: tr("Data support"), budget: tr("Block budget") };
+  const capOn = (Number.isFinite(capValue) && capValue > 0) || Object.values(capByDomain || {}).some((v) => Number(v) > 0), floorOn = Object.values(floorModes).some((f) => f?.mode && f.mode !== "keep");
+  const changedOnce = (pairs) => [...new Set(changedOf(pairs))];
   const steps = [
     { key: "data", label: tr("Data"), primary: { label: tr("Next: search") }, render: () => (
       <div style={col}>
@@ -1076,13 +1085,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 )}
                 <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.5 }}>
                   {restrictToDomain
-                    ? tr("Each block takes the domain of its nearest composite and sees only composites of that domain (a nearest-neighbour domain model). Blocks whose nearest composite has no logged domain are left un-estimated.")
-                    : tr("Tick the box above to restrict the search too: a domain alone only keeps a composite from spanning two domains, and the search, {shape} through all the data, still smears grade across contacts and faults.", { shape: trend && searchRadius > 0 ? tr("the ellipsoid above") : tr("a plain sphere") }) /* TASKS.csv #3082 (3) — said of the search actually in use */}
+                    ? tr("Each block takes the domain of its nearest composite and sees only composites of that domain. Blocks whose nearest composite has no logged domain are left un-estimated.")
+                    : tr("Tick the box above to restrict the search too: a domain alone only keeps composites from spanning two domains; {shape} still searches all the data, across contacts and faults.", { shape: trend && searchRadius > 0 ? tr("the ellipsoid above") : tr("a plain sphere") }) /* TASKS.csv #3082 (3) — said of the search actually in use */}
                 </div>
               </>
             )}
           </div>
-        <MoreFold summary={tr("Fine-tune…")}>
+        <AdvancedFold changes={changedOnce([[adv.log, logValues, false], [adv.cap, capOn, false], [adv.floor, floorOn, false], [adv.qc, includeQAQC, false]])}>
           <div style={row}>
             {source && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", paddingBottom: 6 }} title={tr("Estimates in log10 and converts back: each block is a geometric mean, usual for susceptibility. Values at or below zero become half the smallest positive value.")}>
               <input type="checkbox" checked={logValues} onChange={(e) => setLogValues(e.target.checked)} />{tr("Interpolate log10 values")}
@@ -1118,7 +1127,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }} title={tr("QC samples (standards, blanks, duplicates, found by hole_id naming) are left out by default so they cannot bias the estimate or count a duplicate twice.")}>
               <input type="checkbox" checked={includeQAQC} onChange={(e) => setIncludeQAQC(e.target.checked)} />{tr("Include QC samples (standards/blanks/duplicates) in this estimate — {qaqcExcludedCount} detected", { qaqcExcludedCount })}</label>
           )}
-        </MoreFold>
+        </AdvancedFold>
       </div>) },
     { key: "search", label: tr("Search"), primary: { label: tr("Next: blocks") }, render: () => (
       <div style={col}>
@@ -1146,7 +1155,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 {vgFromSaved && <div style={{ flex: "1 1 100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr("From the Variogram tool: {how}.", { how: vgFrom })}{Number.isFinite(capValue) && capValue > 0 ? " " + tr("The model was fitted to uncapped values and this run caps at {cap}: kriging uses its ranges and nugget-to-sill ratio, but its kriging variance is on the uncapped scale.", { cap: capValue }) : ""}</div>}{/* #3273; #3789 — the cap or transform it was computed under */}
                 <div style={{ flex: "1 1 100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{trend /* #3273 — kriging takes the trend's anisotropy, said where the range is typed */
                   ? (() => { const sc = trendSearchScales(trend); return tr("With the trend \"{name}\", kriging reads distances in its frame: the range is along its major axis, {b} and {c} of it across.", { name: trend.name || tr("flat search"), b: `${Math.round(100 / sc.semiMajor)} %`, c: `${Math.round(100 / sc.minor)} %` }); })()
-                  : tr("One range in every direction (isotropic). For an anisotropic variogram, choose a structural trend for block estimation (3D Modelling → Model settings → Structural trends): the range then runs along its major axis, shorter across by its ratios.")}</div>
+                  : tr("One range in every direction (isotropic). For an anisotropic variogram, choose a structural trend (3D Modelling → Model settings → Structural trends): the range then runs along its major axis, shorter across by its ratios.")}</div>
               </div>
             )}
             <label style={fieldLabel} title={tr("A block with no sample within this distance is left un-estimated, so grade is not extrapolated far from the data. 0 = no limit.")}>{tr("Search radius (m, 0 = no limit)")}<NumberInput min="0" value={searchRadius} onChange={(n) => { searchTouched.current = true; setSearchRadius(n); }} style={inp} />
@@ -1157,7 +1166,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <label style={fieldLabel} title={tr("Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.")}>{tr("Min samples/block")}<NumberInput min="1" value={minSamples} onChange={(n) => setMinSamples(n)} style={inp} />
             </label>
         </div>
-        <MoreFold summary={tr("Fine-tune…")}>
+        <AdvancedFold changes={changedOnce([[adv.plane, planePref, true], [adv.flat, flatReach, ""], [adv.minHoles, minHoles, 2], [adv.minHoles, materialHoles, true], [adv.maxSamples, maxSamples, 16], [adv.maxPerHole, maxPerHole, 0], [adv.hgMin, hgMin, ""], [adv.hgMin, hgFactor, 0.5]])}>
             {flatProposal && !proposalApplied && ( /* TASKS.csv #2418 — offered, from these holes; never applied by itself */
               <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
                 {tr("These holes look flat-lying: {v}% of {n} holes are within 5° of vertical, drilled over {d} m of depth across {w} m (the holes {sp} m apart, sampled over a median {span} m). Suggested flat search: {r} m across, {h} m up and down, on {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), span: Math.round(flatProposal.spanM), sp: Math.round(flatProposal.spacingM), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight })}{" "}
@@ -1213,7 +1222,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <label style={fieldLabel} title={tr("The reach of a high-grade composite as a share of the search radius (0.5 = half of it).")}>{tr("Their reach (× radius)")}<NumberInput min="0.05" max="0.95" step="0.05" allowEmpty value={hgFactor === "" || hgFactor == null ? null : hgFactor} onChange={(n) => setHgFactor(n == null ? "" : String(n))} style={inp} aria-label={tr("Reach of a high-grade composite as a share of the search radius")} />
             </label>
           </div>
-        </MoreFold>
+        </AdvancedFold>
       </div>) },
     { key: "blocks", label: tr("Blocks"), primary: { label: tr("Next: run") }, render: () => (
       <div style={col}>
@@ -1250,7 +1259,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {gridMode === "origin" && !originOk && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Type all three origin coordinates; until then the grid fits the drilling.")}</div>}
           {areaString && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("The grid is the string's box within the drilling; blocks centred outside the string are dropped after the run. Every sample still informs the estimate.")}</div>}{/* #1570 */}
           {gridMode === "checked" && !checkedBounds && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("None of the checked holes carries assays: the grid fits the drilling.")}</div>}
-        <MoreFold summary={tr("Fine-tune…")}>
+        <AdvancedFold changes={changedOnce([[adv.below, belowGround, true], [adv.shell, shellId, ""], [adv.support, classifySupport, true], [adv.budget, blockBudget, MAX_BLOCKS]])}>
           {/* TASKS.csv #803 */}
           {groundAt && (
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={groundSource === "collars" ? tr("Ticked, a block whose centre is above the ground is left out: the padded grid can reach into the air. With no terrain, the ground is interpolated between collar elevations.") : tr("Ticked, a block whose centre is above the terrain is left out: the padded grid can reach into the air.")}>
@@ -1303,7 +1312,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               {BLOCK_MODEL_BUDGETS.map((b) => <option key={b} value={b}>{tr("{b} blocks ({v})", { b: b.toLocaleString(), v: tr(blockModelBudgetNote(b)) })}</option>)}
             </select>
           </label>
-        </MoreFold>
+        </AdvancedFold>
       </div>) },
     { key: "run", label: tr("Run"), primary: { label: <><Play size={14} /> {runLabel}</>, onClick: result && !running ? addToProject : run, disabled: running ? true : result ? false : !canRun }, render: () => (
       <div style={col}>
@@ -1364,7 +1373,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               <div style={{ marginTop: 4, color: "var(--color-text-secondary)" }}>{tr("Or read the variogram in the Variogram tool and send its model here with 'Use this model in Estimation'.")}</div>
             </div>
           )}
-          {error && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-icon-strong)" }}>{error}</div>}
+          {error && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-icon-strong)" }}><ErrorDetails error={error} /></div>}
 
           {result && resultSig != null && resultSig !== settingsSig && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("A setting has changed since this result was run: it is shown greyed. Run again to refresh it.")}</div>}{/* TASKS.csv #3082 (4) */}
           {result && (
