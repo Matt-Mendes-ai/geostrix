@@ -261,9 +261,6 @@ import { snapMeasurePoint } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole /* #2931 */, pointInDomain, SOLID_SURFACE_TYPES, surfaceMadeAt } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
-import { releaseHiddenGpu } from "../lib/viewer/gpuRelease.js"; // TASKS.csv #5277
-import { surfaceTriangles, budgetStep } from "../lib/surfaceBudget.js"; // TASKS.csv #5277
-import { setCrashContext } from "../lib/crashContext.js"; // TASKS.csv #5277
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
 const RastersTerrainSection = lazyPart(() => import("./viewer/RastersTerrainSection.jsx")); // TASKS.csv #3891; #4075 — startup size: only a project with a raster or a terrain draws it
 import { preloadWhenIdle } from "../lib/idlePreload.js"; // TASKS.csv #4075 — the parts above, fetched once the window is idle
@@ -3841,17 +3838,17 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     implicitSurfaces.forEach((s) => applySurfaceStyle(implicitMeshesRef.current[s.id], s));
     // TASKS.csv #795 — big meshes are drawn from a simplified copy; the meshes themselves are untouched
     syncDrawLods(implicitMeshesRef.current, implicitSurfaces, { pickLayer: PICK_ONLY_LAYER, onDone: () => { lastActivityRef.current = Date.now(); setLodSeq((n) => n + 1); } });
-    releaseHiddenGpu(implicitMeshesRef.current); // TASKS.csv #5277 — a hidden big mesh gives its GPU memory back
   }, [implicitSurfaces]);
   const [lodSeq, setLodSeq] = useState(0); // TASKS.csv #795 — re-render the surface details when a drawing copy is ready
-  // TASKS.csv #5277 — the triangles the surfaces hold and show go into the crash log's context, and past the budget the window says so once (until they are under it again)
+  // TASKS.csv #5277 — a hidden big mesh gives its GPU memory back, the triangles held and shown go to the crash log, and past the budget the window says so once (until they are
+  // under it again); src/lib/viewer/surfaceWatch.js loads on first use, so the startup chunk does not carry it
   const budgetArmed = useRef(true);
   useEffect(() => {
-    const t = surfaceTriangles(implicitSurfaces);
-    setCrashContext({ shownTriangles: t.shown, heldTriangles: t.held, surfaces: t.surfaces });
-    const step = budgetStep(t.shown, budgetArmed.current);
-    budgetArmed.current = step.armed;
-    if (step.warn) setNotices((p) => [...p, notice("{n} million triangles of surfaces are shown. Hide some if GeoStrix slows or stops.", { n: Math.round(t.shown / 1e6) })]);
+    import("../lib/viewer/surfaceWatch.js").then((m) => {
+      const r = m.watchSurfaces(implicitMeshesRef.current, implicitSurfaces, budgetArmed.current);
+      budgetArmed.current = r.armed;
+      if (r.warnShown) setNotices((p) => [...p, notice("{n} million triangles of surfaces are shown. Hide some if GeoStrix slows or stops.", { n: r.warnShown })]);
+    });
   }, [implicitSurfaces]);
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
   const confirmRemoveSurface = async (s) => (s.type === "explicit_surface"

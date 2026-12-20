@@ -12,6 +12,6 @@ function send() {
 export function setCrashContext(patch) {
   if (typeof window === "undefined" || !window.desktop?.crashContext) return;
   Object.assign(ctx, patch);
-  if (!timer) timer = setTimeout(send, 2000);
-  if (!ticker) ticker = setInterval(send, 20000);
+  if (!timer) { timer = setTimeout(send, 2000); timer.unref?.(); } // unref: a Node test must not wait on them
+  if (!ticker) { ticker = setInterval(send, 20000); ticker.unref?.(); }
 }

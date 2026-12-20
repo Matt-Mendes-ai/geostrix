@@ -93,8 +93,12 @@ test("wiring: the main process logs a dead renderer before it asks, takes the wi
   assert.match(main, /ipcMain\.on\("crash-context", \(e, c\) => \{ if \(mainWindow && e\.sender === mainWindow\.webContents\)/);
   assert.match(main, /ipcMain\.on\("record-crash"[\s\S]*appendCrashLine\(/, "the React-error path writes through the same function");
   assert.match(pre, /crashContext: \(ctx\) => ipcRenderer\.send\("crash-context", ctx\)/);
-  assert.match(view, /setCrashContext\(\{ shownTriangles: t\.shown, heldTriangles: t\.held, surfaces: t\.surfaces \}\)/);
-  assert.match(store, /setCrashContext\(\{ tabs: workspaceTabs\.length \}\)/);
+  assert.match(view, /import\("\.\.\/lib\/viewer\/surfaceWatch\.js"\)\.then\(\(m\) => \{\s*const r = m\.watchSurfaces\(implicitMeshesRef\.current, implicitSurfaces, budgetArmed\.current\)/);
+  assert.doesNotMatch(view, /^import .*(gpuRelease|surfaceBudget|crashContext)/m, "off the startup chunk (ViewerModule is in it)");
+  assert.match(read("src/lib/viewer/surfaceWatch.js"), /releaseHiddenGpu\(meshes\);[\s\S]*setCrashContext\(/);
+  assert.match(store, /import\("\.\/crashContext\.js"\)\.then\(\(m\) => m\.setCrashContext\(\{ tabs: workspaceTabs\.length \}\)\)/);
+  assert.doesNotMatch(store, /^import .*crashContext/m, "off the startup chunk");
+  assert.match(store, /typeof window !== "undefined" && window\.desktop\?\.crashContext\) import\(/, "the store renders in Node tests: no bare window");
 });
 
 test("wiring: the pierce-point copy of every visible surface (36 bytes of heap per triangle) is built only while the Planned drillholes pane is open, and let go when it closes", () => {
@@ -102,5 +106,19 @@ test("wiring: the pierce-point copy of every visible surface (36 bytes of heap p
   assert.match(view, /const pierceSurfaces = useMemo\(\(\) => toolPane !== "plan" \? NO_SURFACES : implicitSurfaces/);
   assert.match(view, /\[implicitSurfaces, toolPane\]\);/);
   assert.match(view, /if \(toolPane !== "plan"\) worldMeshCache\.current = new WeakMap\(\)/);
-  assert.match(view, /releaseHiddenGpu\(implicitMeshesRef\.current\)/);
+});
+
+test("watchSurfaces releases under pressure, reports the triangles to the crash context and warns once past the budget", async () => {
+  const { watchSurfaces } = await import("../src/lib/viewer/surfaceWatch.js");
+  const sent = [];
+  globalThis.window = { desktop: { crashContext: (c) => sent.push(c) } };
+  try {
+    const big = mesh(4000000, false), shown = mesh(3000000, true);
+    const surfaces = [{ id: "a", faceCount: 4000000, visible: false }, { id: "b", faceCount: 25000000, visible: true }];
+    let r = watchSurfaces({ a: big, b: shown }, surfaces, true);
+    assert.equal(big.log.disposed, 1, "7M resident is over the 6M budget");
+    assert.equal(r.warnShown, 25); assert.equal(r.armed, false);
+    r = watchSurfaces({ a: big, b: shown }, surfaces, r.armed);
+    assert.equal(r.warnShown, null, "once");
+  } finally { delete globalThis.window; }
 });
