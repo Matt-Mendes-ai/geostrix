@@ -95,5 +95,5 @@ test("Strat. stack: the steps, and every setting and tool it had before is still
     "{leftOutNote}", "clusterNote(true)", "data-stack-faults"];
   const missing = reach.filter((k) => !b.includes(k));
   assert.deepEqual(missing, []);
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="stack">/);
+  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} data-fine-tune="stack">/); // #5287
 });

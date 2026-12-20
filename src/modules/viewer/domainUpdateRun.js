@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
 import { t as tr } from "../../lib/i18n.js";
 import { notice, errorNotice } from "../../lib/notices.js";
+import { describeError, runFailure } from "../../lib/describeError.js"; // runFailure: TASKS.csv #5287
 import { desurveyHole } from "../../lib/desurvey.js";
 import { compositeDownhole, gradeUnitLabel } from "../../lib/geochem.js";
 import { excludeQAQC } from "../../lib/qaqc.js";
@@ -78,7 +79,7 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
         envelope: { clean: { keepPoints: atCut, keepHoles: 1 }, targetTriangles: ENVELOPE_TARGET_TRIANGLES, smooth: { iterations: 10 }, gradePoints: [...newNear, ...oldNear].map(full), cutoff },
       },
     }, { onProgress, signal });
-  } catch (e) { if (!e?.cancelled) say(errorNotice(tr("Updating \"{name}\" failed: {v}", { name: surf.name, v: e?.message || e }))); return null; }
+  } catch (e) { if (!e?.cancelled) say(describeError(runFailure(tr("Updating \"{name}\" failed.", { name: surf.name }), e))); return null; }
   if (job && !(await landed(job))) return null; // TASKS.csv #3953 — its project closed: nothing lands; in another tab: when that tab is shown
   const post = g.post, rep = post?.update;
   if (!post || !rep || !post.faces?.length) { say(errorNotice(tr("Updating \"{name}\" gave no surface.", { name: surf.name }))); return null; }

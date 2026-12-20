@@ -10,6 +10,8 @@ import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
 import { crossValRows, crossValStats } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
+import ErrorDetails from "./ErrorDetails.jsx";
 import { version as APP_VERSION } from "../../package.json";
 
 const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
@@ -28,7 +30,7 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
       if (run.back) for (const a of [r.actual, r.estimate]) for (let i = 0; i < a.length; i++) a[i] = run.back(a[i]); // #1741 — a log10 run, back in data units
       setState({ result: { ...r, ...crossValStats(r.actual, r.estimate) } });
     } catch (e) {
-      if (!e.cancelled) setState({ error: e.message || String(e) });
+      if (!e.cancelled) setState({ error: describeError(runFailure(tr("Hole-out check failed."), e)) });
     }
   };
   const r = state?.result;
@@ -66,7 +68,7 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
         {state?.progress != null && <span>{Math.round(100 * state.progress)} %</span>}
         {r && <span data-hole-out-line="">{line}</span>}
         {r?.n > 0 && <button type="button" className="gs-btn gs-btn--sm" onClick={exportCsv}><Download size={12} />{" "}{tr("CSV")}</button>}
-        {state?.error && <span style={{ color: "var(--color-warn-text)" }}>{state.error}</span>}
+        {state?.error && <span style={{ color: "var(--color-warn-text)" }}><ErrorDetails error={state.error} /></span>}
       </div>
       {plot}
     </div>

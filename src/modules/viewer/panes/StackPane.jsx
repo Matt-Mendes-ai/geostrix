@@ -3,7 +3,7 @@
 // So the panes can be converted to steps (StepPane) in parallel without every change landing in one file. The `toolPane === "stack"` test inside
 // is ModellingPanes' own, kept as it was.
 import { ChevronDown, ChevronUp, Layers, Layers3, X } from "../../../components/icons.js";
-import MoreFold from "../../../components/MoreFold.jsx";
+import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287
 import StepPane, { StepChoices, StepNumbers } from "../../../components/StepPane.jsx";
 import LayerExportSelect from "../../../components/LayerExportSelect.jsx"; // TASKS.csv #5246
 import FoldTrendOffer from "./FoldTrendOffer.jsx"; // TASKS.csv #5251
@@ -115,7 +115,7 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
           );
         })}
                 </>) },
-                { key: "faults", label: tr("Faults"), question: tr("Faults that offset it?"), hint: tr("Each fault is solved with the stack: contacts either side become offset blocks, not one surface ramped across it. Faults come from Structure planes, one per type and name.") /* #360 */, body: (<>
+                { key: "faults", label: tr("Faults"), question: tr("Faults that offset it?"), hint: tr("Each fault is solved with the stack: contacts either side become offset blocks. Faults come from Structure planes, one per type and name.") /* #360 */, body: (<>
                   <div data-stack-faults="" />{/* #4033: the Guide's door lands here and focuses the list below */}
         <select value="" disabled={faultsFull} title={faultsFull ? tr("For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.") : undefined} onChange={(e) => { const k = e.target.value; if (k && !stackFaults.includes(k) && !faultsFull) setStackFaults((p) => [...p, k]); }} style={{ ...smallSel, width: "100%", marginTop: 3 }} aria-label={tr("Add a fault that offsets the stack")}>
           <option value="">{faultsFull ? tr("Six faults at most (each sheet counts)") /* #5281 */ : faultCandidates.length ? tr("Add a fault…") : tr("No structure picks with dip / dip direction")}</option>
@@ -156,12 +156,12 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
           </div>
           );
         })}
-        {stackFaults.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{tr("Each fault runs through the whole model box (GemPy cannot end a fault where its picks stop). By default a fault offsets every unit and no other fault.")}</div>}
+        {stackFaults.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{tr("Each fault runs through the whole model box. By default a fault offsets every unit and no other fault.")}</div>}
                 </>) },
                 { key: "method", label: tr("Method"), question: tr("How do the units lie?"), body: (<>{/* TASKS.csv #2905 — GemPy, or a layer-cake for a flat-lying pile (Matt's decision 2026-11-12) */}
                   <StepChoices label={tr("Stack method")} value={stackMethod} onChange={setStackMethod} columns={2} options={[
                     { value: "gempy", label: tr("Folded or steep"), title: tr("GemPy (implicit) — folded or steep ground") },
-                    { value: "layercake", label: tr("Flat-lying"), title: `${tr("Layer-cake (flat-lying) — tops as elevation grids, kept in order")} ${tr("Layer-cake: the first top is an elevation grid through its picks, and each lower top is the one above minus the unit's thickness, so tops never cross. An unconformity starts a new layer-cake. A fault in the stack splits it into fault blocks, each a layer-cake of its own.")}` },
+                    { value: "layercake", label: tr("Flat-lying"), title: `${tr("Layer-cake (flat-lying) — tops as elevation grids, kept in order")} ${tr("Layer-cake: the first top is a grid through its picks; each lower top is the one above minus the unit's thickness, so tops never cross. An unconformity starts a new layer-cake. A fault in the stack splits it into fault blocks, each a layer-cake of its own.")}` },
                   ]} />
                   {!cake && packages && <div style={{ fontSize: "var(--font-size-sm)", marginTop: 6 }} title={tr("Packages: units between unconformities stay parallel and each package truncates those below; a unit missing inside a package cannot pinch out. Surfaces flatten past their contacts: compare the predicted map with yours.")}>{tr("Packages between unconformities")}</div>}
                   {!cake && !packages && (<>
@@ -182,12 +182,12 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
                 sr.left ? { label: tr("Contacts left out"), value: `${sr.left.toLocaleString()} / ${sr.of.toLocaleString()}`, level: "some" } : null,
                 incrop ? { label: tr("Incrop lines"), value: <LayerExportSelect layer={incrop} project={storeProject} setNotices={setNotices} /> } : null,
               ]} /><FoldTrendOffer {...{ stackUnits, structuralTrends, setStructuralTrends, setStereonetOpen, setNotices }} /></> }}
-              fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="stack">
+              fineTune={<AdvancedFold changes={changedOf([[tr("Drawn contacts"), includeSectionContacts, true]])} data-fine-tune="stack">{/* #5287: counted when left out */}
         {/* TASKS.csv #810 — the stack reads the same option; it had no checkbox, so drawn contacts were dropped unseen */}
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 8, cursor: "pointer" }} title={tr("Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points")}>
           <input type="checkbox" checked={includeSectionContacts} onChange={(e) => setIncludeSectionContacts(e.target.checked)} />{tr("Include drawn cross-section contacts{v}", { v: sections?.some((s) => s.contacts?.length) ? ` (${sections.reduce((n, s) => n + (s.contacts?.length || 0), 0)} drawn)` : "" })}
         </label>
-              </MoreFold>} />
+              </AdvancedFold>} />
           );
         })()}
         </>)}

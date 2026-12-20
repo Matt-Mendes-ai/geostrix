@@ -47,7 +47,8 @@ import { assayIndicatorInGaps } from "../../lib/assayInGaps.js"; // TASKS.csv #2
 import { excludeQAQC } from "../../lib/qaqc.js";
 import { belowDetection, MOSTLY_BELOW } from "../../lib/floorShare.js";
 import { belowCutoffText } from "../../lib/belowDetectionText.js"; // TASKS.csv #4215 — a shell at the detection limit
-import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034
+import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034; describeError: #5214
+import { describeError, runFailure } from "../../lib/describeError.js"; // TASKS.csv #5287 (lazy-only since #5214): a run's failure, what failed, how to go on, the raw words behind More
 import { outcropBeddingRows } from "../../lib/viewer/outcropBedding.js"; // TASKS.csv #5243
 import { checkStackInputs, sameFieldOf, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
 import { inputCheckNotice, singularCause } from "../../lib/gempyInputWords.js"; // TASKS.csv #3986
@@ -343,7 +344,7 @@ export function createModellingRuns(ctx, mcRef) {
         `${r.label}:`,
         r.duplicates ? tr(" {duplicates} pick(s) repeated at the same spot ({duplicateExamples}{v}) — GemPy honours every copy, which only slows and stiffens the solve;", { duplicates: r.duplicates, duplicateExamples: r.duplicateExamples.join(", "), v: r.duplicates > 3 ? "…" : "" }) : "",
         r.close ? tr(" {n} pair(s) of picks under 0.5 m apart down the hole ({examples}{v}): close structures (veinlets of one interval) or a near-repeat; GemPy honours each, stiffening the solve;", { n: r.close, examples: r.closeExamples.join(", "), v: r.close > 3 ? "…" : "" }) : "", // #2048
-        r.conflicts ? tr(" {conflicts} pair(s) of picks nearly on top of each other but far apart in elevation ({conflictExamples}{v}), forcing a near-vertical surface: a unit that is not one layer (a steep body or stacked sheets: model it as a closed body in Modelling codes, or as Veins / dykes), a mis-picked or mislabelled contact, a repeat by a fold or fault, or interbeds of neighbouring units in a flat pile (one surface through each hole's first top: the Strat. stack's Layer-cake method, or the Explicit surface's 'Add the logged tops');" /* #3777 — the steep reading first, and not 'usually' interbeds: the run's own repeat notice (#2234) says which it is */, { conflicts: r.conflicts, conflictExamples: r.conflictExamples.join("; "), v: r.conflicts > 3 ? "…" : "" }) : "",
+        r.conflicts ? tr(" {conflicts} pair(s) of picks nearly on top of each other but far apart in elevation ({conflictExamples}{v}), forcing a near-vertical surface: a unit that is not one layer (a steep body or stacked sheets: model it as a closed body in Modelling codes, or as Veins / dykes), a mis-picked contact, a repeat by a fold or fault, or interbeds of neighbouring units in a flat pile (one surface through each hole's first top: the Strat. stack's Layer-cake method, or the Explicit surface's 'Add the logged tops');" /* #3777 — the steep reading first, and not 'usually' interbeds: the run's own repeat notice (#2234) says which it is */, { conflicts: r.conflicts, conflictExamples: r.conflictExamples.join("; "), v: r.conflicts > 3 ? "…" : "" }) : "",
         r.orientations && r.estimated ? tr(" the dip estimated from the contacts (no structure pick used) differs by over 45° from the plane through nearby contacts ({orientationExamples}): a fold, a change of dip or two contact populations. Not a pick to fix: a structural trend from a unit's tops (Model settings) or real structure picks guide the surface better;", { orientationExamples: r.orientationExamples.join(", ") }) /* #2539 */
           : r.orientations ? tr(" {orientations} of {orientationsTotal} orientation(s) differ by more than 45° from the plane through the contacts around them ({orientationExamples}{v}) — GemPy bends the surface between the two;", { orientations: r.orientations, orientationsTotal: r.orientationsTotal, orientationExamples: r.orientationExamples.join(", "), v: r.orientations > 3 ? "…" : "" }) : "",
       ].join("")).join(" ").replace(/;(?=\s|$)/g, ".") }));
@@ -520,7 +521,7 @@ export function createModellingRuns(ctx, mcRef) {
       const flat = thin && stackOpts.offerCake ? (await import("../../lib/layerCake.js")).stackIsFlat(specs) : null;
       if (flat?.flat) {
         setImplicitBusy(false);
-        if (await askConfirm(tr("The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top as an elevation grid from the thicknesses, in order, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)", { d: flat.steepest.toFixed(1), t: Math.round(thin.thick * 10) / 10, dz: cm[2] }))) {
+        if (await askConfirm(tr("The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top from the thicknesses, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)", { d: flat.steepest.toFixed(1), t: Math.round(thin.thick * 10) / 10, dz: cm[2] }))) {
           return runSurfaceStack(rawSpecs, { ...stackOpts, engine: "layercake", offerCake: false });
         }
         setImplicitBusy(true);
@@ -620,7 +621,7 @@ export function createModellingRuns(ctx, mcRef) {
       setTaskProgress?.(null);
       // #3986 — a singular matrix: one short line with the likely cause; the stack's names and the engine's words behind More
       if (!res.cancelled) setNotices((p) => [...p, isSingularError(res.error) ? withCode(errorNotice(tr("GemPy could not solve this model (singular matrix): {cause}", { cause: singularCause(inputCheck.risks) }), `${stackNames}: ${plainEngineError(res.error)}`), "singular", { kind: inputCheck.risks?.[0]?.kind || null, unit: unitOfLabel(inputCheck.risks?.[0]?.label), other: unitOfLabel(inputCheck.risks?.[0]?.other) }) // code: #4034
-        : errorNotice(tr("{label} failed: {error}", { label, error: plainEngineError(res.error) }), specs.length > 1 ? stackNames : null)]); // plainEngineError: #3162
+        : describeError(runFailure(tr("{label} failed.", { label }), res.error, { names: specs.length > 1 ? stackNames : null, word: plainEngineError /* #3162 */ }))]); // #5287
       return;
     }
     // TASKS.csv #466 — the model came back after a switch to another project (tab change, Open, New). Its
@@ -1997,7 +1998,7 @@ export function createModellingRuns(ctx, mcRef) {
       const rep = stackRepeats(layers.litho || [], kOf, specs.length);
       if (!fold && rep.holes >= 3 && rep.repeating >= rep.holes / 2) { // #5244: not asked of folded layers
         const units = rep.byUnit.map((c, k) => [c, k]).filter(([c]) => c > 0).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([c, k]) => tr("{unit} in {n}", { unit: specs[k].meshName, n: c })).join(", ");
-        if (!await askConfirm(tr("In {r} of {h} holes logging two or more of these units, a unit returns after another (up to {m} times in one hole: {units}). Surfaces will cut through alternating units; the Vein / dyke tool or a closed body (Modelling codes) models them. Run the stack anyway?", { r: rep.repeating, h: rep.holes, m: rep.maxRuns, units }))) {
+        if (!await askConfirm(tr("In {r} of {h} holes logging two or more of these units, a unit returns after another (up to {m} times in one hole: {units}). Surfaces will cut through alternating units; Veins / dykes or Modelling codes model them. Run the stack anyway?", { r: rep.repeating, h: rep.holes, m: rep.maxRuns, units }))) {
           setNotices((p) => [...p, notice("Stack run cancelled before solving: in {r} of {h} holes a unit comes back after another ({units}).", { r: rep.repeating, h: rep.holes, units })]);
           return;
         }
@@ -2501,7 +2502,7 @@ export function createModellingRuns(ctx, mcRef) {
         if (seam) { const km = (a) => +((a.max - a.min) / 1000).toFixed(1); jobNotices((p) => [...p, notice(seam.why === "median" ? "\"{label}\": {code} is logged in thin runs (median {med} m, {max} m at most) over {w} × {h} km, so one cubic cell would be {cube} m, thicker than the median run. The grid uses {dx} × {dx} × {dz} m cells instead: the height from the logged runs, the plan from the {s} m hole spacing. Between holes the search is still a sphere. To flatten it along the layer: Model settings › Structural trends › New trend; in 'Set the plane from…' pick 'Tops of a logged unit (best-fit plane)' › {code}; then under 'Used by' choose that trend for 'Geology models (implicit surfaces, stacks)' (the GemPy implicit and stack runs follow it too). A seam may fit better as paired hangingwall / footwall surfaces: Veins / dykes." : "\"{label}\": {code} is logged in thin runs (median {med} m, {max} m at most) over {w} × {h} km, so one cubic cell would be {cube} m, thicker than any run. The grid uses {dx} × {dx} × {dz} m cells instead: the height from the logged runs, the plan from the {s} m hole spacing. Between holes the search is still a sphere. To flatten it along the layer: Model settings › Structural trends › New trend; in 'Set the plane from…' pick 'Tops of a logged unit (best-fit plane)' › {code}; then under 'Used by' choose that trend for 'Geology models (implicit surfaces, stacks)' (the GemPy implicit and stack runs follow it too). A seam may fit better as paired hangingwall / footwall surfaces: Veins / dykes.", { label, code: altValue, /* #2749: the steps named */ med: +autoB.medianRunM.toFixed(1), max: +autoB.maxRunM.toFixed(1), w: km(xr), h: km(yr), cube: +cubicWouldBe.toFixed(1), dx: seam.dxy, dz: seam.dz, s: Math.round(autoB.spacing) })]); } // #2384 — said before the run
         if (past) {
           const km = (a) => +((a.max - a.min) / 1000).toFixed(1);
-          const msg = tr("\"{label}\": to fit the grid limit, the {cs} m cells would become {cell} m, larger than the thickest logged run of {code} ({max} m), so the body will most likely not appear, or appear where {code} was not logged. The runs span {w} × {h} km: model a smaller area first (Model settings › Model area with one cluster's holes checked, a domain, or an intercept set).", { label, cs: +cs.toFixed(1), cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, code: altValue, max: +past.maxRunM.toFixed(1), w: km(xr), h: km(yr) });
+          const msg = tr("\"{label}\": to fit the grid limit, the {cs} m cells would become {cell} m, larger than the thickest logged run of {code} ({max} m), so the body will most likely not appear, or appear where {code} was not logged. The runs span {w} × {h} km: model a smaller area first (Model settings › Model area, a domain, or an intercept set).", { label, cs: +cs.toFixed(1), cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, code: altValue, max: +past.maxRunM.toFixed(1), w: km(xr), h: km(yr) });
           if (!(await askConfirm(`${msg}
 
 ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg); stop.stopped = true; throw stop; }
@@ -2620,7 +2621,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         }
         if (haloMisses) setNotices((p) => [...p, errorNotice(tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from: the indicator reached {iso} away from the logs, so the envelope is mostly not where {code} was logged.", { label, n: contain.inside, m: contain.above, code: altValue, iso }))]); // #1740
         else if (contain) setNotices((p) => [...p, withheld
-          ? errorNotice(tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from, so it is NOT that unit; its volume and tonnage are withheld. The indicator reached {iso} away from the logs ({cell} m cells, {r} m search). A smaller cell and a short search follow the logs; a larger search invents rock between holes.", { label, n: contain.inside, m: contain.above, code: altValue, iso, cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, r: Math.round(radius) }))
+          ? errorNotice(tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from, so it is NOT that unit; its volume and tonnage are withheld. The indicator reached {iso} away from the logs ({cell} m cells, {r} m search): try a smaller cell and a shorter search.", { label, n: contain.inside, m: contain.above, code: altValue, iso, cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, r: Math.round(radius) }))
           : notice("\"{label}\" contains {n} of the {m} sample points of {code} it was built from{v}.", { label, n: contain.inside, m: contain.above, code: altValue, v: contain.inside < contain.above ? tr(" ({k} outside: logged intervals the body does not reach)", { k: contain.above - contain.inside }) : "" })]); // #1683
         if (bodies.count > 1) setNotices((p) => [...p, bodyOpts.largest
           ? notice("\"{label}\": threshold {iso}. Kept the largest of {n} separate bodies, {p} % of the triangles; the other {m} were left out.", { label, iso, n: bodies.count, p: Math.round(bodies.largestShare * 100), m: bodies.count - 1 })
@@ -2630,7 +2631,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         if (closure === "artificial") setNotices((p) => [...p, notice(isCode ? "\"{label}\" closes partly against the search-radius boundary rather than a logged interval of another code, so its extent there reflects the {v} m search radius, not the data." : "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.", { label, v: Math.round(radius) })]);
         fitBox(new THREE.Box3().setFromObject(mesh));
       } catch (e) {
-        if (!isProjectGone(e)) setNotices((p) => [...p, e?.cancelled ? notice(isCode ? "Unit body cancelled." : "Alteration halo cancelled.") : e?.stopped ? infoNotice(tr("Unit body not built: {v}", { v: e.message })) /* #2047 */ : errorNotice(isCode ? tr("Unit body failed: {v}", { v: e.message || e }) : tr("Alteration halo failed: {v}", { v: e.message || e }))]);
+        if (!isProjectGone(e)) setNotices((p) => [...p, e?.cancelled ? notice(isCode ? "Unit body cancelled." : "Alteration halo cancelled.") : e?.stopped ? infoNotice(tr("Unit body not built: {v}", { v: e.message })) /* #2047 */ : describeError(isCode ? runFailure(tr("Unit body failed."), e) : runFailure(tr("Alteration halo failed."), e))]); // #5287
       }
       ownTask(label).clear(); // #2379 — only this tool's entry
       setAlterationBusy(false);
@@ -2861,7 +2862,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // #1415 — when the attitude was the problem, say whether the core had any vein measurements to offer
         const none = e?.attitude && logged && !logged.n ? ` ${tr("No oriented-core vein measurements within {tol} m.", { tol: logged.tolM })}`
           : e?.attitude && logged?.n && !loggedUsable ? ` ${tr("The core measurements disagree.")}` : ""; // #5002
-        setNotices((p) => [...p, errorNotice(tr("Vein model failed: {v}", { v: e.message || e }) + none)]);
+        setNotices((p) => [...p, describeError(runFailure(tr("Vein model failed."), e, { also: none.trim() || null }))]); // #5287
       } finally { // #2050 — also after the early stop below
         ownTask(label).clear(); // #2379 — only this tool's entry
         setVeinBusy(false);
@@ -3091,7 +3092,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const fit = fitOf(blockBudget, cs);
           const fitMax = fitOf(maxBudget, cs);
           setNumericBudgetHint?.({ needed: blocksNeeded, budget: blockBudget, cell: cs, fit, fitMax, maxBudget }); // maxBudget: #3581
-          throw new Error(tr("At {cs} m cells this extent needs {blocksNeeded} blocks — over the {blockBudget}-block budget. {fit} m cells fit this budget{v}. Change the cell size or the block budget in the Grade shell pane.", { cs, blocksNeeded: blocksNeeded.toLocaleString(), blockBudget: blockBudget.toLocaleString(), fit, v: blockBudget < maxBudget ? tr("; with the largest budget ({MAX_BLOCK_BUDGET}) {fitMax} m cells fit", { MAX_BLOCK_BUDGET: maxBudget.toLocaleString(), fitMax }) : "" }));
+          throw new Error(tr("At {cs} m cells this extent needs {blocksNeeded} blocks — over the {blockBudget}-block budget. {fit} m cells fit this budget{v}. Change either in the Grade shell pane.", { cs, blocksNeeded: blocksNeeded.toLocaleString(), blockBudget: blockBudget.toLocaleString(), fit, v: blockBudget < maxBudget ? tr("; with the largest budget ({MAX_BLOCK_BUDGET}) {fitMax} m cells fit", { MAX_BLOCK_BUDGET: maxBudget.toLocaleString(), fitMax }) : "" }));
         }
         setNumericBudgetHint?.(null);
         const ac = new AbortController(); // TASKS.csv #520 — worker + status-bar progress and Cancel
@@ -3212,7 +3213,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const isolated = hi >= numericCutoff && !numericCloseShell;
           const advice = " " + (isolated ? tr("The cells at or above the cut-off have no estimated neighbours to close a surface against: tick \"Close shell artificially at the search-radius boundary\" (its volume is then an assumption), widen the search{v}.", { v: mh > 1 ? tr(", or lower Min holes from {k} to 1", { k: mh }) : "" })
             : mh > 1
-            ? tr("Try Min holes 1 (one hole's grade, flagged in the result) or a wider search: with Min holes {k} a cell needs {k} holes within {r} m, so blocks around high composites of widely spaced holes go unestimated.", { k: mh, r })
+            ? tr("Try Min holes 1 (one hole's grade, flagged in the result) or a wider search: with Min holes {k} a cell needs {k} holes within {r} m, so blocks around widely spaced high composites go unestimated.", { k: mh, r })
             : cellRefit ? tr("Try a lower cut-off or a larger search radius.") : tr("Try a lower cut-off, a larger search radius, or a smaller cell size."));
           throw new Error((isolated ? tr("No {symbol} shell at {numericCutoff} {unit}: the grid has no surface to extract.", { symbol, numericCutoff, unit: unitL }) : tr("The interpolated {symbol} grid never crosses {numericCutoff} {unit} — no shell to extract.", { symbol, numericCutoff, unit: unitL })) + facts + advice);
         }
@@ -3457,7 +3458,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         else if (closure === "artificial") setNotices((p) => [...p, notice(!(numericSearchRadius > 0) ? "\"{label}\" was closed ARTIFICIALLY at the edge of the grid ({closingVertices} of its vertices sit on that wall, not on a grade boundary). With no search radius its volume depends on how far the grid reaches past the drilling, not only on the data. Treat it as a visualization of where grades might extend, not a measured volume." /* #1423 — no radius: the wall is the grid edge */ : "\"{label}\" was closed ARTIFICIALLY at the search-radius boundary ({closingVertices} of its vertices sit on that wall, not on a grade boundary). Its volume depends on your search radius, not only on the data — doubling the radius can multiply the volume by up to eight (less where the shell's top and base are real grade boundaries, as in a flat body). Treat it as a visualization of where grades might extend, not a measured volume.", { label, closingVertices: mc.closingVertices.toLocaleString() })]);
         fitBox(new THREE.Box3().setFromObject(mesh));
       } catch (e) {
-        if (!isProjectGone(e)) setNotices((p) => [...p, e?.cancelled ? notice("Numeric model cancelled.") : e?.prompt ? { text: e.message, level: "info" } /* #3607 (1) */ : errorNotice(tr("Numeric model failed: {v}", { v: e.message || e }))]);
+        if (!isProjectGone(e)) setNotices((p) => [...p, e?.cancelled ? notice("Numeric model cancelled.") : e?.prompt ? { text: e.message, level: "info" } /* #3607 (1) */ : describeError(runFailure(tr("Numeric model failed."), e))]); // #5287
       }
       ownTask(taskLabel).clear(); // #2379 — only this tool's entry
       setNumericBusy(false);

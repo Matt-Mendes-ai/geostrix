@@ -12,7 +12,7 @@ import { pBtn, smallSel } from "../../../lib/sidebarStyles.js";
 import { octreeCellM } from "../../../lib/viewer/contactFit.js";
 import TrendHelper from "../TrendHelper.jsx";
 import StepPane from "../../../components/StepPane.jsx"; // TASKS.csv #4070
-import MoreFold from "../../../components/MoreFold.jsx";
+import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
 import { lazy, Suspense } from "react";
 
 const ModelAreaRange = lazy(() => import("../../../components/ModelAreaRange.jsx")); // TASKS.csv #2536
@@ -116,7 +116,7 @@ export default function SettingsPane({ TrendsPanel, activeInterceptSet, activeIn
         </Suspense>
             </>) },
           ]}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="settings">
+          fineTune={<AdvancedFold changes={changedOf([[tr("Intercept set"), activeInterceptSetId, ""], [tr("Domain clip"), clipToDomainBoundary, false], [tr("Ground"), clipToTopo, true], [tr("Contact reach"), limitToContacts ? contactReachM : -1, 0], [tr("Contact orientations"), orientTypesSel, null], [tr("Surface stiffness"), rangeMultiplier, 0], [tr("Pick averaging"), thinPicks ? thinWindowM : 0, 50], [tr("Pick reach"), orientationReachM, 0], [tr("Smooth clustered contacts"), smoothClusters, false], [tr("Search ellipsoid"), searchEllipsoid.enabled, false]])} data-fine-tune="settings">
         {/* TASKS.csv #52 (c) — named intercept sets. Sits with the Domain selector because it is the
             same kind of control: both narrow WHICH picks feed every tool below, one spatially and one
             by hand. */}
@@ -230,7 +230,7 @@ export default function SettingsPane({ TrendsPanel, activeInterceptSet, activeIn
             </label>
           </div>
         )}
-          </MoreFold>} />
+          </AdvancedFold>} />
         </>)}
   </>);
 }

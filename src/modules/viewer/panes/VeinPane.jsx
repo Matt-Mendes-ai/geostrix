@@ -8,7 +8,7 @@ import { traceLines, tracedEvidence } from "../../../lib/traceFit.js"; // TASKS.
 import { terrainGroundAt } from "../../../lib/viewer/geomath.js";
 import TraceFitBlock, { traceFailureWord } from "../TraceFitBlock.jsx";
 import { buildVeinFromLine } from "../veinLine.js";
-import MoreFold from "../../../components/MoreFold.jsx";
+import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
 import StepPane, { StepNumbers } from "../../../components/StepPane.jsx";
 import { veinResult } from "../../../lib/paneSteps.js";
 import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #3926
@@ -35,7 +35,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
           return (
             <StepPane id="vein" label={tr("Vein / dyke modelling")}
               steps={[
-                { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from its logged intervals as a midplane with a true thickness, so the hangingwall and footwall never cross. Runs in-app, no Python engine."), body: (<>
+                { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from its logged intervals as a midplane with a true thickness, so its walls never cross. Runs in-app."), body: (<>
         {vein_units.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("No Veins log or cross-cutting code yet.") /* #4224 (7) */}</div>}{/* #2226 */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <select aria-label={tr("Vein or dyke")} value={veinTarget} onChange={(e) => { setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: "" })); setLineMsg(""); }} style={{ width: 0, flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>
@@ -72,7 +72,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
                 { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") },
                 { label: tr("Contact misfit (RMS)"), value: m(vr.rmsM) },
               ]} />) }}
-              fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="vein">
+              fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), veinCellSize, 0], [tr("Search"), veinSearchRadius, 0], [tr("Dip"), `${veinDip}|${veinDipDir}`, "|"]])} data-fine-tune="vein">
         {vein_units.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("The list holds the Veins log and every lithology code whose role is cross-cutting in Modelling codes. A unit that is missing: set its role there.")}</div> /* TASKS.csv #3779 (8) — how a unit gets into the list */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <label style={{ ...miniField }} title={tr("Grid spacing across the vein plane. 0 = auto (about 1/12 of the search radius).")}>{tr("Cell size (m)")}<NumberInput min={0} value={veinCellSize} onChange={(v) => setVeinCellSize(v)} style={{ ...smallSel, width: "100%" }} />
@@ -87,7 +87,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
           </label>
         </div>
         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("0 = auto (from your intercept spacing). Blank dip / dip direction = fitted (or from oriented core when that disagrees). Adds a hangingwall and a footwall, and a closed solid for volume when the two do not cross. Between holes the shape is interpolated: a pinch-out or swell no hole cut will not show.")}</div>
-              </MoreFold>} />
+              </AdvancedFold>} />
           );
         })()}
         </>)}

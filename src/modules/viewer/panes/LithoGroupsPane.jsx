@@ -21,7 +21,7 @@ export default function LithoGroupsPane({ addLithoGroup, askPrompt, emptyPaneHin
         <StepPane id="groups" label={tr("Lithology groups")}
           top={<>{!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}{/* TASKS.csv #3606 — said first, as Implicit surface does */}</>}
           steps={[
-            { key: "groups", label: tr("Groups"), question: tr("Which codes belong together?"), hint: tr("Lump codes logged differently for the same real unit (e.g. andesite + basalt) into one modelled unit. Raw intervals keep their own colours in 3D."), body: (<>
+            { key: "groups", label: tr("Groups"), question: tr("Which codes belong together?"), hint: tr("Lump codes logged differently for the same real unit (e.g. andesite + basalt) into one modelled unit; raw intervals keep their colours."), body: (<>
         {lithoGroups.length === 0 && (
           <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("No groups yet.")}</div>
         )}

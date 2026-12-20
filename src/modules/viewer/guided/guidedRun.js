@@ -4,6 +4,7 @@
 // bar, as for the card. Nothing is chosen here: every value and verdict is the tool's (guidedTools.js), so an AI app gets exactly the card's answers and refusals.
 //   getApi(): the api GuidedTool is given (ViewerModule.jsx), read afresh each time: a setting takes a render to arrive; getCtx(): the tool's ctx, from the store as GuidedTool builds it
 import { autoSurface, QUICK_RESOLUTION, runReasons } from "../../../lib/auto/autoSurface.js"; // runReasons: #4206
+import { detailsText } from "../../../lib/noticeDetails.js"; // TASKS.csv #5287
 import { roleForLithology } from "../../../lib/layers.js";
 import { toolById, BODIES, COVER, GRADE, ROCK_LAYERS, BODY_ROLES, unitsByHoles, VEINS, ALTERATION } from "./guidedTools.js"; // VEINS, ALTERATION: #3932 batch 3
 
@@ -28,7 +29,9 @@ export { toolById, GRADE, ROCK_LAYERS, unitsByHoles, VEINS, ALTERATION };
 // -> { ok: true, built: [names], ids, reasons: [text], notes: [text] } | { ok: false, error }
 // the run's own warnings, word for word (data support, closed at the search radius, extrapolation, one hole): the messages it added under the sidebar that say how far to trust it
 const PROTECTIVE = /ARTIFICIALLY|data support|extrapolat|not a resource|NOT a statistical|one hole alone|Part of this shell|beyond the drilling|dilute/i;
-const noticeText = (n) => (typeof n === "string" ? n : n?.message ?? n?.text ?? "");
+// #5287: a describeError notice's details too (the engine's words; its More is a lazy element carrying them, #5214)
+const detailsOf = (n) => (typeof n?.more === "string" ? n.more : n?.more?.props?.children?.props?.details ? detailsText(n.more.props.children.props.details) : "");
+const noticeText = (n) => (typeof n === "string" ? n : n?.message ?? [n?.text, detailsOf(n)].filter(Boolean).join(" "));
 export async function runGuided({ tool, value, mode, ctx, getApi, getNotices = () => [], sleep = realSleep, settingsWaitMs = SETTINGS_WAIT_MS, quietMs = QUIET_MS, runWaitMs = RUN_WAIT_MS }) {
   if (!tool) return fail("Unknown model tool.");
   const feed = tool.feed(ctx);

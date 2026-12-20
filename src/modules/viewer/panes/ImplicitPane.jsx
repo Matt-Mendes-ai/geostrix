@@ -4,7 +4,7 @@
 // is ModellingPanes' own, kept as it was.
 import { ChevronDown, ChevronRight, Layers3, Mountain } from "../../../components/icons.js";
 import InfoButton from "../../../components/InfoButton.jsx";
-import MoreFold from "../../../components/MoreFold.jsx";
+import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
 import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #3926
 import StepPane, { StepNumbers } from "../../../components/StepPane.jsx";
 import { activateOnKey } from "../../../lib/a11y.js";
@@ -23,7 +23,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
-                { key: "unit", label: tr("Unit"), question: tr("Which unit's top?"), hint: tr("Models one unit's top contact from litho intervals with GemPy (Python engine), oriented by structure picks or, without them, by the contacts' own shape."), body: (<>
+                { key: "unit", label: tr("Unit"), question: tr("Which unit's top?"), hint: tr("Models one unit's top contact from litho intervals with GemPy (Python engine), oriented by structure picks or else by the contacts' own shape."), body: (<>
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <select aria-label={tr("Unit to model")} value={implicitTarget} onChange={(e) => setImplicitTarget(e.target.value)} style={{ width: 0, flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>
             <option value="">{tr("Choose a unit…")}</option>
@@ -63,7 +63,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
                 { label: tr("Worst miss"), value: m(ir.worstMissM) },
                 ir.left ? { label: tr("Contacts left out"), value: `${ir.left.toLocaleString()} / ${ir.of.toLocaleString()}`, level: "some" } : null,
               ]} /> }}
-              fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="implicit">
+              fineTune={<AdvancedFold changes={changedOf([[tr("Drawn contacts"), includeSectionContacts, true]])} data-fine-tune="implicit">
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 8, cursor: "pointer" }} title={tr("Also feed drawn cross-section contacts (Draw upper contact, in the section pop-out) tagged as this unit's upper contact into the run as extra interface points")}>
           <input type="checkbox" checked={includeSectionContacts} onChange={(e) => setIncludeSectionContacts(e.target.checked)} />{tr("Include drawn cross-section contacts{v}", { v: sections?.some((s) => s.contacts?.length) ? ` (${sections.reduce((n, s) => n + (s.contacts?.length || 0), 0)} drawn)` : "" })}
         </label>
@@ -107,7 +107,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
             })()}
           </div>
         )}
-              </MoreFold>} />
+              </AdvancedFold>} />
           );
         })()}
 
