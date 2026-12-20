@@ -13,7 +13,7 @@ test("DC / IP line: 1 Line, 2 Place, 3 Fit -> Invert, 4 Result in numbers; the r
   assert.match(s, /<StepPane id="dcip" label=\{tr\("DC \/ IP line"\)\}/);
   for (const k of ['key: "line"', 'key: "place"', 'key: "fit"']) assert.ok(s.includes(k), k);
   assert.match(s, /action=\{file \? \{ label: running \? tr\("Inverting…"\) : tr\("Invert"\), onClick: run, disabled: running/);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="dcip" changes=\{fineChanged\}>/);
+  assert.match(s, /<AdvancedFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="dcip" changes=\{fineChanged\}>/);
   assert.match(s, /<MoreFold summary=\{tr\("Merge lines, 3D arrays…"\)\} data-more-dcip="" open=\{!file\}>/); // open before a line is read: they are ways in too
   assert.deepEqual(missing(s, ["onFiles(e.target.files)", "onUbcFiles(e.target.files)", "loadSaved(e.target.value)", "removeDcipLine(pick)", "setMapping((m)", "errKind: e.target.value", "keepLine()",
     "onStationFile(e.target.files[0])", "applyStations(stationFile", "setPt(sk", "setPt(xk", "setPt(yk", "positions: e.target.value", "scale: (v == null", "ground: (v == null", "cell: (v == null",

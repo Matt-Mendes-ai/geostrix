@@ -17,7 +17,7 @@ import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the filled-in settings behind folds
-import { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
@@ -174,7 +174,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
           </div>
           {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}
-          <MoreFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), 0.02], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|false"]])} style={{ marginTop: 6, marginBottom: 0 }}>
+          <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), 0.02], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|false"]])} style={{ marginTop: 6, marginBottom: 0 }}>
             <div style={row}><span style={lbl}>{tr("Uncertainty")}</span><NumberInput allowEmpty min={0} value={o.pct} placeholder="%" onChange={(v) => set("pct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.floor} placeholder={tr("floor Ω·m")} onChange={(v) => set("floor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty floor (ohm·m)")} /></div>
             {parsed.rhoErr && <label style={{ ...row, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.fileErr} onChange={(e) => set("fileErr", e.target.checked)} />{tr("Each reading's uncertainty is at least its own error from the file (median {p} % of the value)", { p: relErr != null ? relErr.toFixed(1) : "?" })}</label>}
             {hasIp && o.useIp && (<>
@@ -188,7 +188,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             </>)}
             <div style={row} title={tr("Cells below the deepest one whose support (0-1) reaches this are left out of the block models: below it the values are extrapolated, not data.")}><span style={lbl}>{tr("Support cut-off")}</span><NumberInput allowEmpty min={0} max={1} step={0.005} value={o.cutoff} onChange={(v) => set("cutoff", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Support cut-off")} /></div>
             <VoxelChoice o={o} setO={setO} lbl={lbl} row={row} />{/* #1978 */}
-          </MoreFold>
+          </AdvancedFold>
           {plan && (
             <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>
               {tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {

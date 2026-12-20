@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 const missingFrom = (src, list) => list.filter((k) => !src.includes(k));
 // the source of the one Fine-tune… fold (its opening tag to its </MoreFold>)
-const fineTune = (src, key) => { const a = src.indexOf(`data-fine-tune="${key}"`); assert.ok(a > 0, `a Fine-tune… fold ${key}`); return src.slice(a, src.indexOf("</MoreFold>", a)); };
+const fineTune = (src, key) => { const a = src.indexOf(`data-fine-tune="${key}"`); assert.ok(a > 0, `a Fine-tune… fold ${key}`); return src.slice(a, a + src.slice(a).search(/<\/(MoreFold|AdvancedFold)>/)); };
 const before = (src, a, b) => src.indexOf(a) >= 0 && src.indexOf(a) < src.indexOf(b);
 
 test("#4089 TEM 1D inversion: system, offset, height, waveform, stations and the gold Invert first; the rest behind Fine-tune…", () => {

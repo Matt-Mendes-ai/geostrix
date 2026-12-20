@@ -7,6 +7,8 @@ import { t as tr } from "../lib/i18n.js";
 // pairs: [label (the English key: it is the label already on screen, so it is translated here), value, usual] -> the translated labels whose value is not the usual one
 export const changedOf = (pairs) => pairs.filter(([, v, d]) => v !== d).map(([l]) => tr(l));
 
-export default function AdvancedFold({ changes = [], children, ...rest }) {
-  return <MoreFold data-advanced-fold="" data-advanced-changed={changes.length} summary={tr("Advanced")} changes={changes} {...rest}>{children}</MoreFold>;
+// summary: a heading in place of "Advanced" (the panes keep "Fine-tune…"); the closed fold adds " · N changed: A, B" to it
+export default function AdvancedFold({ changes = [], summary, children, ...rest }) {
+  const n = changes.length;
+  return <MoreFold data-advanced-fold="" data-advanced-changed={n} {...rest} summary={`${summary || tr("Advanced")}${n ? ` · ${tr("{n} changed", { n })}: ${changes.join(", ")}` : ""}`}>{children}</MoreFold>;
 }
