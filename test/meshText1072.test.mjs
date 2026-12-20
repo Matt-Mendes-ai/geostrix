@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { exportSurfaceOBJ, exportSurfaceDXF, sceneVertsToWorld, provenanceLines } from "../src/lib/meshExport.js";
 import { sanitizeLayerName } from "../src/lib/dxf.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // the writers as they were before #1072 (verbatim apart from the names)
 const sanitizeName = (name) => String(name || "surface").replace(/[^a-zA-Z0-9_.-]+/g, "_").slice(0, 64) || "surface";
@@ -57,9 +58,10 @@ test("#1072 OBJ and DXF text identical to the previous writers (with chunk bound
 
 test("#1072 the DXF of ~500k triangles is written in seconds", () => {
   const g = grid(500); // 500,000 triangles
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const b = exportSurfaceDXF("big", g, origin, null, {}, { bytes: true });
   const ms = performance.now() - t0;
   assert.ok(b.length > 50e6);
-  assert.ok(ms < 8000, `${ms.toFixed(0)} ms`); // the old writer: ~12 s at this size (24 s at 1M, review #1016)
+  assert.ok(ms < lg.limit(8000), `${ms.toFixed(0)} ms`); // the old writer: ~12 s at this size (24 s at 1M, review #1016)
 });

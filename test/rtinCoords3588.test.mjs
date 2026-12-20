@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rtinCoords } from "../src/lib/terrainMesh.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 function reference(size) {
   const tile = size - 1, n = tile * tile * 2 - 2, coords = new Uint16Array(n * 4);
@@ -23,7 +24,8 @@ test("the corners equal the walk from the root for every size from 3 to 257", ()
 });
 test("1025 square: 2.1 M triangles in well under the old 900 ms (bound 2 s: it catches a return to the id walk, not jitter)", () => {
   rtinCoords(129);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t = performance.now(), c = rtinCoords(1025), ms = performance.now() - t;
   assert.equal(c.length, (1024 * 1024 * 2 - 2) * 4);
-  assert.ok(ms < 2000, `${ms.toFixed(0)} ms`);
+  assert.ok(ms < lg.limit(2000), `${ms.toFixed(0)} ms`);
 });

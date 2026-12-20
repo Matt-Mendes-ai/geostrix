@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { linePath, mergedPath, pathsByColour, dotsPath, segmentFinder } from "../src/lib/levelPlanDraw.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const X = (x) => 10 + x * 2, Y = (y) => 500 - y * 2; // a plan frame: 2 units per metre, N up
 
@@ -34,11 +35,12 @@ test("the review's size: 75,000 interval lines merge into one path per colour fa
   const colours = Array.from({ length: 40 }, (_, i) => `#${(i * 99991).toString(16).padStart(6, "0").slice(0, 6)}`), items = [];
   for (let h = 0; h < 6300; h++) for (let k = 0; k < 12; k++) items.push({ color: colours[(h + k) % 40], lines: [[[h % 80 * 250, Math.floor(h / 80) * 200 + k], [h % 80 * 250 + 0.3, Math.floor(h / 80) * 200 + k + 2]]] });
   const sx = (x) => x * 0.03, sy = (y) => 560 - y * 0.03;
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   let t = performance.now();
   const paths = pathsByColour(items, sx, sy);
   const ms = performance.now() - t;
   assert.equal(paths.length, 40);
-  assert.ok(ms < 2500, `${ms.toFixed(0)} ms (a pathological slowdown, not a budget: the live open is timed in the notes)`);
+  assert.ok(ms < lg.limit(2500), `${ms.toFixed(0)} ms (a pathological slowdown, not a budget: the live open is timed in the notes)`);
   const find = segmentFinder(items, sx, sy);
   find(0, 0); // builds the grid
   t = performance.now();

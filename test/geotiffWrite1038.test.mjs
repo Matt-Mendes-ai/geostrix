@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { writeArrayBuffer, fromArrayBuffer } from "geotiff";
 import { writeGeoTiff } from "../src/lib/geotiffWrite.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const meta = (w, h, extra = {}) => ({ width: w, height: h, ModelPixelScale: [25, 25, 0], ModelTiepoint: [0, 0, 0, 500000, 6000000, 0], GTModelTypeGeoKey: 1, GTRasterTypeGeoKey: 1, ProjectedCSTypeGeoKey: 32610, ...extra });
 const fill = (T, n, f) => { const a = new T(n); for (let i = 0; i < n; i++) a[i] = f(i); return a; };
@@ -23,10 +24,11 @@ test("#1038 byte-identical to geotiff.js: 1 / 3 / 10 float bands, RGB bytes, 16-
 
 test("#1038 GeoTIFF reads back with the real size and values; a 1000 x 1000 x 10 stack writes in well under a second", async () => {
   const w = 1000, h = 1000, S = 10, v = fill(Float32Array, w * h * S, (i) => i % 1013);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const buf = writeGeoTiff(v, meta(w, h, { SamplesPerPixel: S, PlanarConfiguration: 1, BitsPerSample: Array(S).fill(32), SampleFormat: Array(S).fill(3) }));
   const ms = performance.now() - t0;
-  assert.ok(ms < 1500, `${ms.toFixed(0)} ms`); // geotiff.js: ~14 s (review #1016)
+  assert.ok(ms < lg.limit(1500), `${ms.toFixed(0)} ms`); // geotiff.js: ~14 s (review #1016)
   const img = await (await fromArrayBuffer(buf)).getImage();
   assert.equal(img.getWidth(), w); assert.equal(img.getHeight(), h); assert.equal(img.getSamplesPerPixel(), S);
   const r = await img.readRasters({ window: [998, 999, 1000, 1000], interleave: true });

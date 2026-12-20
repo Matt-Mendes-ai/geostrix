@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { surveyChecksKey, surveyChecksFor, pointDefaultsFor } from "../src/lib/surveyChecksClient.js";
 import { surveyChecks, surveyChecksInput, pointDefaults, packSurvey } from "../src/lib/surveyChecks.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const grid = (step = 100) => { const r = []; for (let j = 0; j < 20; j++) for (let i = 0; i < 20; i++) r.push({ x: i * step, y: j * step, z: 0, value: j * 20 + i }); return r; };
 const shrunk = (rows) => rows.map((r, k) => (k === 0 || k === rows.length - 1 ? r : { ...r, x: r.x / 10, y: r.y / 10 }));
@@ -58,9 +59,10 @@ test("#4658 the same survey again is a cache hit: the same array, or the same st
 
 test("#4658 the fingerprint is quick: 250,000 stations well under a second the first time (about 30 ms on a quiet machine), nothing the second", () => {
   const rows = Array.from({ length: 250000 }, (_, i) => ({ x: 500000 + (i % 500) * 2.5, y: 6e6 + Math.floor(i / 500) * 2.5, z: 1200 + (i % 7), value: i * 0.01, line: `L${Math.floor(i / 500)}` }));
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   let t0 = performance.now(); const k = surveyChecksKey("big", rows, null, null); const first = performance.now() - t0;
   t0 = performance.now(); assert.equal(surveyChecksKey("big", rows, null, null), k); const second = performance.now() - t0;
-  assert.ok(first < 800, `${first.toFixed(0)} ms`); assert.ok(second < 20, `${second.toFixed(1)} ms`); // loose: the full suite runs files in parallel
+  assert.ok(first < lg.limit(800), `${first.toFixed(0)} ms`); assert.ok(second < lg.limit(20), `${second.toFixed(1)} ms`); // loose: the full suite runs files in parallel
 });
 
 test("#4658 both panes build their keys with surveyChecksKey over the rows (and the terrain and collars where checked)", () => {

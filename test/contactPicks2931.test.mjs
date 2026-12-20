@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { boundaryIntercepts } from "../src/lib/viewer/boundaryIntercepts.js";
 import { findOnTrace, interceptId, traceAtOf, traceOfHole } from "../src/lib/viewer/modelHelpers.js";
+import { scaledWithin } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — the budgets scale with the machine's load measured beside the run
 import { intervalEndIndex, intervalStartIndex, upperContactOf } from "../src/lib/viewer/intervals.js";
 
 const sceneToApi = (p) => ({ x: p.x, y: -p.z, z: p.y });
@@ -70,12 +71,19 @@ test("traceOfHole is the first trace of the hole, rebuilt for a new list; traceA
 });
 
 test("the review's size (6,390 holes, about 150,000 intervals) in well under a second", () => {
+  // TASKS.csv #5291 — about 400 ms alone, so a fixed 1,500 ms failed in full gates while other sessions loaded the machine. The budget is 1,500 ms times how much slower the
+  // machine is right now (a fixed CPU loop timed beside the run, never below 1), best of three; the traces.find loop (about 10 s, 25 times slower) is far over it.
   const { traces, layers } = project(6390, 24);
-  const t0 = performance.now();
-  const got = boundaryIntercepts(layers, traces, ORIGIN, sceneToApi);
-  const ms = performance.now() - t0;
-  assert.ok(got.length > 50000, String(got.length));
-  assert.ok(ms < 1500, `${ms.toFixed(0)} ms (the traces.find loop took about 10 s on this machine)`);
+  let n = 0;
+  const r = scaledWithin({ bases: { ms: 1500 }, op: () => {
+    const t0 = performance.now();
+    const got = boundaryIntercepts(layers, traces, ORIGIN, sceneToApi);
+    const ms = performance.now() - t0;
+    n = got.length;
+    return { ms };
+  } });
+  assert.ok(n > 50000, String(n));
+  assert.ok(r.ok, `${r.text} (the traces.find loop took about 10 s on this machine)`);
 });
 
 test("wiring: the hook calls the lib; the model runs and the domain / ellipsoid filters use traceOfHole", () => {

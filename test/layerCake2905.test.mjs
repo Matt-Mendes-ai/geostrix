@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { layerCake, cakeGrid, gridAt, topsByHole, contactDipDeg, stackIsFlat } from "../src/lib/layerCake.js";
 import { checkAgainstLogs, unitVolumes, unitAt } from "../src/lib/modelCheck.js";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // a gently dipping pile of thin strands on a 1 x 1 km block, 12 x 12 holes, as the review's (5-6.5 m strands under 18 m cells):
 // top of A at 450 - 0.01 x (0.6 deg), then A 6 m, B 5 m (absent in the west quarter), C 6.5 m, D below
@@ -28,11 +29,12 @@ const EXT = [0, 1060, 0, 1060, 380, 470], RES = [36, 36, 5]; // 18 m vertical ce
 
 test("a thin flat pile: tops in order everywhere, through the picks, and the block puts the logged metres where they were logged", () => {
   const specs = pile();
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const r = layerCake(specs, EXT, RES, { evalPts: holes.flatMap((h) => { const zA = topA(h.x, h.y); return [[h.x, h.y, zA - 3, "A"], [h.x, h.y, zA - (h.x < 250 ? 6 + 3 : 6 + 5 + 3), "C"]]; }).map(([x, y, z]) => [x, y, z]) });
   const ms = performance.now() - t0;
   assert.ok(!r.error, r.error);
-  assert.ok(ms < 3000, `${ms.toFixed(0)} ms (GemPy took 9.5 minutes on the review's block)`);
+  assert.ok(ms < lg.limit(3000), `${ms.toFixed(0)} ms (GemPy took 9.5 minutes on the review's block)`);
   // never crossing: every node of every top at or under the one above (the grid's nodes come first; since #5238 a top that moves with a
   // unit's end has more vertices after them, on that line)
   for (let k = 1; k < 4; k++) for (let i = 0; i < r.grid.nx * r.grid.ny; i++) assert.ok(r.surfaces[k].vertices[i][2] <= r.surfaces[k - 1].vertices[i][2] + 1e-6);

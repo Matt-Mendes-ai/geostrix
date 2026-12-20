@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { medianSiteSpacing, drilledSiteSpacing } from "../src/lib/evidenceSources.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const grid = (g, n = 40) => { const c = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c.push({ hole_id: `H${i}_${j}`, x: i * g, y: j * g }); return c; };
 
@@ -27,10 +28,11 @@ test("#2949 collars on a pad still count once (#1451); one pad has no spacing; t
 
 test("#2949 kept per collars array; the drilled one leaves proposed collars out (#2097)", () => {
   const c = grid(23, 80); // 6,400 collars
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now(); const a = drilledSiteSpacing(c); const first = performance.now() - t0;
   const t1 = performance.now(); const b = drilledSiteSpacing(c); const again = performance.now() - t1;
   assert.equal(a, b); assert.ok(Math.abs(a - 23) < 0.01);
-  assert.ok(again < 50, `the second call is a look-up (${again} ms; first ${first} ms)`);
+  assert.ok(again < lg.limit(50), `the second call is a look-up (${again} ms; first ${first} ms)`);
   const withProposed = [...grid(100, 10), ...grid(5, 10).map((p) => ({ ...p, x: p.x + 2000, attrs: { status: "proposed" } }))];
   assert.equal(drilledSiteSpacing(withProposed), 100);
 });

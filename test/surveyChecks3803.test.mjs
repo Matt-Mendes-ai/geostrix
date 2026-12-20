@@ -8,6 +8,7 @@ import { medianNearestSpacing, thinStationIndices, suggestThinSpacing } from "..
 import { suggestBlankingDistance } from "../src/lib/idw.js";
 import { buildVoxelLookup } from "../src/lib/voxelSample.js";
 import { surveyChecks, packSurvey } from "../src/lib/surveyChecks.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // a seeded random cloud
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -57,11 +58,12 @@ test("the voxel lookup finds the cell that holds a point (half-open boxes)", () 
 test("a 250,000-point cloud is checked in well under a second (it took about 10 s)", () => {
   const rows = []; for (let i = 0; i < 250000; i++) { const line = i % 25, k = Math.floor(i / 25); rows.push({ x: 500000 + line * 100 + (k % 50) * 0.5, y: 6200000 + Math.floor(k / 50) * 0.5, z: 980 - (k % 230), line: String(line) }); }
   const terrain = { bbox: [499000, 6199000, 504000, 6204000], gridW: 50, gridH: 50, elevations: new Float32Array(2500).fill(1000), noDataMask: null };
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const r = surveyChecks(packSurvey(rows), terrain, []);
   const ms = performance.now() - t0;
   assert.equal(r.spacing, 0.5); assert.equal(r.downhole.isDownhole, true); assert.ok(r.thinSuggestion.stations <= 20000);
-  assert.ok(ms < 4000, `${Math.round(ms)} ms`); // generous for a shared CI machine; it runs in a worker in the app
+  assert.ok(ms < lg.limit(4000), `${Math.round(ms)} ms`); // generous for a shared CI machine; it runs in a worker in the app
 });
 test("wired: the pane reads the checks from the worker, says it is checking, and does not offer Invert for points that are not stations", () => {
   const s = fs.readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8");

@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { compactTable, expandTable } from "../src/lib/compactTable.js";
 import { rowsOf, colOf, valuesOf, cellOf } from "../src/lib/rowTable.js"; import { tableOf, tableFromRows } from "../src/lib/rowTableBuild.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const EL = ["Au", "Ag", "Cu", "Pb", "Zn", "As", "Sb", "Bi", "Mo", "S"];
 const assays = (n, els = EL) => Array.from({ length: n }, (_, i) => ({ hole_id: `RH${i % 997}`, from: i * 2, to: i * 2 + 2, sample_id: `S${i}`, values: Object.fromEntries(els.map((e, k) => [e, ((i * (k + 3)) % 997) / 100])), ...(i % 9 === 0 ? { qualifiers: { Au: "<" } } : {}) }));
@@ -74,6 +75,7 @@ test("after an open (rows decoded from the file) the table is a decode of the sa
 
 test("(2) cost at 200,000 assays x 10 elements: a one-cell edit and its Undo against a full rebuild", () => {
   const rows = assays(200000);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   let t0 = performance.now(); const full = tableFromRows(rows); const tFull = performance.now() - t0;
   const t = tableOf(rows);
   const edited = rows.slice(); edited[123456] = { ...rows[123456], values: { ...rows[123456].values, Cu: 7.25 } };
@@ -84,5 +86,5 @@ test("(2) cost at 200,000 assays x 10 elements: a one-cell edit and its Undo aga
   assert.equal(full.length, 200000);
   console.log(`full build ${tFull.toFixed(0)} ms; one-cell edit ${tEdit.toFixed(1)} ms; undo ${tUndo.toFixed(2)} ms`);
   assert.ok(tEdit < tFull / 5, `edit ${tEdit.toFixed(0)} ms vs a rebuild ${tFull.toFixed(0)} ms`);
-  assert.ok(tUndo < 5);
+  assert.ok(tUndo < lg.limit(5), `undo ${tUndo.toFixed(2)} ms`);
 });

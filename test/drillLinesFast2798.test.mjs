@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { drillLineGeometry } from "../src/modules/viewer/drillLines.js";
 import { median, quantileLinear } from "../src/lib/arrayStats.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 test("median and quantiles: finite values only, ascending, the two middle values averaged", () => {
   assert.equal(median([3, 1, NaN, "x", 2, Infinity]), 2);
@@ -19,10 +20,11 @@ test("fences on a regular grid: the bearing and spacing; 20,000 collars without 
   const az = (30 * Math.PI) / 180, u = [Math.sin(az), Math.cos(az)], v = [Math.cos(az), -Math.sin(az)];
   for (let f = 0; f < 100; f++) for (let k = 0; k < 200; k++) pts.push({ x: 500000 + u[0] * k * 40 + v[0] * f * 200, y: 6700000 + u[1] * k * 40 + v[1] * f * 200 });
   drillLineGeometry(pts.slice(0, 2000)); // warm
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t = performance.now();
   const g = drillLineGeometry(pts);
   const ms = performance.now() - t;
   assert.ok(Math.abs(g.azimuth - 30) <= 1, String(g.azimuth));
   assert.ok(Math.abs(g.spacing - 200) <= 10, String(g.spacing));
-  assert.ok(ms < 1500, `took ${ms.toFixed(0)} ms (about 0.13 s on the dev machine; the bound catches an O(n²) slip)`);
+  assert.ok(ms < lg.limit(1500), `took ${ms.toFixed(0)} ms (about 0.13 s on the dev machine; the bound catches an O(n²) slip)`);
 });

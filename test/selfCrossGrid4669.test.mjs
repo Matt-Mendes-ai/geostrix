@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loopSelfIntersects, linkPlanOutlines } from "../src/lib/wireframe.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // the check as it was (#860), pair by pair
 function bruteForce(q) {
@@ -22,12 +23,13 @@ const ring = (n, r, wobble = 0, cx = 1000, cy = 5000) => Array.from({ length: n 
 
 test("a 100,000-point outline is checked in seconds, not minutes", () => {
   const q = ring(100000, 50);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t = performance.now();
   assert.equal(loopSelfIntersects(q), false);
   const crossed = q.slice(); [crossed[500], crossed[60000]] = [crossed[60000], crossed[500]]; // two far vertices swapped: it crosses itself
   assert.equal(loopSelfIntersects(crossed), true);
   const ms = performance.now() - t;
-  assert.ok(ms < 15000, `${Math.round(ms)} ms`); // pair by pair it took minutes
+  assert.ok(ms < lg.limit(15000), `${Math.round(ms)} ms`); // pair by pair it took minutes
 });
 
 test("the same answer as the pair-by-pair check, outline by outline", () => {

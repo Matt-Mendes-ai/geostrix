@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as THREE from "three";
 import { parseHoleIds, withHighlight, savedHighlight } from "../src/lib/holeHighlight.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const ctx2d = () => ({ font: "", fillStyle: "", textBaseline: "", measureText: (t) => ({ width: String(t).length * 16 }), fillRect() {}, fillText() {}, beginPath() {}, arc() {}, fill() {} });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: ctx2d }) };
@@ -147,10 +148,11 @@ test("5,000 holes: highlighting 20 builds only their overlay (no trace or batch 
   assert.equal(ids.length, 20);
   const kids = Object.fromEntries(Object.entries(s.groups).map(([k, g]) => [k, g.children.slice()]));
   const posV = s.chunk.geometry.attributes.position.version, matV = s.litho.instanceMatrix.version;
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   let o = syncHighlight(s.root, s.groups, s.traces, ids, { dim: true });
   const ms = performance.now() - t0;
-  assert.ok(ms < 1500, `highlight took ${ms.toFixed(0)} ms`);
+  assert.ok(ms < lg.limit(1500), `highlight took ${ms.toFixed(0)} ms`);
   for (const [k, g] of Object.entries(s.groups)) assert.deepEqual(g.children, kids[k], `${k}: same objects`);
   assert.equal(s.chunk.geometry.attributes.position.version, posV); assert.equal(s.litho.instanceMatrix.version, matV);
   assert.equal(o.userData.count, 20);
