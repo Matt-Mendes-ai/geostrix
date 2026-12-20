@@ -646,7 +646,7 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
       const nb = b.slice(0, f) + (b[f] === "+" ? "-" : "+") + b.slice(f + 1), inNbA = sideOf(a, nb);
       const nbOwn = obs.filter((_, i) => inNbA(pickKey[a][i]));
       if (nbOwn.length < MIN_BLOCK_PICKS || (best && nbOwn.length <= best.nbOwn.length)) continue;
-      const h = halfOf(planes[f], b), steps = [];
+      const h = halfOf(planes[f], b), steps = [], dists = [];
       for (let k = c.s; k <= c.e; k++) {
         if (!offsetBy[k][f]) continue;
         const P = tops[k].all, inB = sideOf(k, b), inNb = sideOf(k, nb);
@@ -654,12 +654,20 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
         const theirs = mine.length ? P.filter((_, i) => inNb(pickKey[k][i])) : [];
         if (theirs.length < MIN_BLOCK_PICKS) continue;
         const fk = fieldThrough(theirs.map((p) => ({ x: p.x, y: p.y, v: p.z })));
-        for (const p of mine) steps.push(p.z - fk(p.x, p.y));
+        for (const p of mine) {
+          steps.push(p.z - fk(p.x, p.y));
+          let d = Infinity;
+          for (const q of theirs) d = Math.min(d, Math.hypot(q.x - p.x, q.y - p.y));
+          dists.push(d);
+        }
       }
-      if (steps.length) best = { nb, nbOwn, step: median(steps) };
+      if (steps.length) best = { nb, nbOwn, step: median(steps), dist: median(dists) };
     }
     if (!best) return inBlock(a, b, obs);
-    fromAll.push({ unit: specs[a].meshName, block: b, picks: own.length, from: best.nb, stepM: Math.round(best.step * 10) / 10 });
+    // TASKS.csv #5283 (found in #5282) — distM: how far (in plan, the median) the sparse block's picks are from the neighbour's nearest pick
+    // of the same top. The neighbour's top is read there, and 300 m past its picks on a folded pile its relief read as throw (-139 m for a
+    // true -80 m); no geometry rule did better, so the notice says the distance and the user judges the step.
+    fromAll.push({ unit: specs[a].meshName, block: b, picks: own.length, from: best.nb, stepM: Math.round(best.step * 10) / 10, distM: Math.round(best.dist) });
     return [...own, ...best.nbOwn.map((o) => ({ ...o, v: o.v + best.step }))];
   };
   // top j modelled at top k's picks P, each in its own fault block; raw: before the hold under the top above (#5201)

@@ -16891,5 +16891,6 @@
   " Carried across the fault that cuts it, by its step: {list}.": " Reportée à travers la faille qui la recoupe, selon son rejet : {list}.",
   "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "Pour moins de feuillets, augmentez « Un seul feuillet à moins de » dans le panneau Failles.",
   "Six faults at most (each sheet counts)": "Six failles au plus (chaque feuillet compte)",
-  "Six faults at most; not added: {list}.": "Six failles au plus ; non ajoutées : {list}."
+  "Six faults at most; not added: {list}.": "Six failles au plus ; non ajoutées : {list}.",
+  "{step} m, measured {dist} m from the next block's picks": "{step} m, mesuré à {dist} m des pointés du bloc voisin"
 }
