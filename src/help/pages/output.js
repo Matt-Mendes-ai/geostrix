@@ -13,6 +13,8 @@ export default [
     instead: [{ text: "Layout pages, settings", to: "Save Project", page: "save-recovery" }],
     strip: ["Open Macpass", "Export tables", "Read provenance.txt", "Export OMF", "Read the message"],
     summary: "Drillhole tables (CSV), OMF, GeoPackage, Shapefile, DXF, GOCAD, KMZ, .geoh5 and PDF: each holds what its row in the table says.",
+    when: "When the work continues in another program, or a colleague needs the data rather than a picture.", needs: "The project open, with the layers to send. Which format fits depends on the program: see the table.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A file the other program reads. Check how its rows and coordinates came out before you rely on it.",
     more: "A generated surface goes out from its own row under Generated surfaces (open it with the arrow, then Export mesh): OBJ, DXF, glTF, VTK, OMF or TSurf; each file carries a stamp naming the tool, its version and the settings used. Block models have their own export (OMF for Leapfrog, Micromine and Datamine; the UBC mesh and model for UBC and SimPEG). Every table writes a downward dip as negative (negative = down) and azimuths as grid bearings: if the other program reads positive-down, flip the sign there. OMF and .geoh5 hold numbers only, with no coordinate system.",
     notFor: [],
     fields: [

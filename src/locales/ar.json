@@ -16967,5 +16967,9 @@
   "Modelling tools didn't load: restart GeoStrix.": "لم تُحمَّل أدوات النمذجة: أعد تشغيل GeoStrix.",
   "Unit body failed.": "فشل جسم الوحدة.",
   "Vertical reach": "المدى الرأسي",
-  "Try a coarser resolution.": "جرّب دقة أخشن."
+  "Try a coarser resolution.": "جرّب دقة أخشن.",
+  "When to use it": "متى تستخدمها",
+  "Step {i} of {n}": "الخطوة {i} من {n}",
+  "Guide me": "أرشدني",
+  "First drilling project": "أول مشروع حفر"
 }

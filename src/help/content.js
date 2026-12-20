@@ -81,6 +81,7 @@ function pageText(p) {
   if (t) return t;
   const body = [
     ...(p.notFor || []),
+    p.when, p.needs, p.result, // TASKS.csv #5215 — when to use it, what it needs, what you get
     p.diagram?.alt, p.more, // #3899
     p.line, p.where, p.picture?.alt, ...[].concat(p.figure || []).map((f) => f.alt) /* #3978, #4556 */, ...(p.cautions || []), ...(p.instead || []).flatMap((x) => [x.text, x.to]), ...(p.strip || []), ...(p.fields || []).map((f) => f.gist), // #3973
     ...(p.fields || []).flatMap((f) => [f.name, f.what, f.choose, f.more]),

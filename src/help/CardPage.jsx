@@ -160,6 +160,7 @@ export default function CardPage({ page, onOpen, pageExists, backButton, More, r
         <summary style={foldHead}>{tr("More")}</summary>
         <p {...EN} style={{ margin: "6px 0 0" }}>{page.summary}</p>
         {page.more && <p {...EN} style={{ margin: "6px 0 0" }}>{page.more}</p>}
+        {[["when", "When to use it"], ["needs", "Needs"], ["result", "You get"]].map(([k, h]) => page[k] && <React.Fragment key={k}><div style={sub}>{tr(h)}</div><p {...EN} style={{ margin: 0 }}>{page[k]}</p></React.Fragment>)}{/* TASKS.csv #5215 */}
         {page.notFor?.length > 0 && (<>
           <div style={sub}>{tr("What it is not")}</div>
           <ul style={{ margin: 0, paddingInlineStart: 16 }}>{page.notFor.map((s, i) => <li key={i} {...EN} style={{ marginBottom: 4 }}>{s}</li>)}</ul>

@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { X } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
+import { pathForTask, startLearn, GUIDE_ME } from "../lib/learn/paths.js"; // TASKS.csv #5215
 import { taskRows, exportChoices, runSteps, runExport, objective, setObjective, clearObjective, onObjective } from "../lib/startChecklistTasks.js";
 
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
@@ -52,6 +53,7 @@ export default function TasksHost({ seq }) {
         <div role="status" data-task-chip="" className="ge-card" style={{ position: "fixed", left: 12, bottom: 64, zIndex: 55, display: "flex", alignItems: "center", gap: 8, padding: "4px 10px", borderRadius: 16, boxShadow: "var(--shadow-pop)" }}>
           <span>{tr("Task: {name}", { name: tr(mine.label) })}</span>
           {!mine.ok && <span style={{ color: "var(--color-warn-text)" }}>{mine.status}</span>}
+          {pathForTask(mine.id) && <button data-btn-own="" data-task-guide="" type="button" style={link} onClick={() => startLearn(pathForTask(mine.id).id)}>{tr(GUIDE_ME)}</button>}
           <button data-btn-own="" type="button" style={link} onClick={() => runSteps(mine.act)}>{tr("Back")}</button>
           <button data-btn-own="" type="button" aria-label={tr("Close")} style={{ ...link, textDecoration: "none" }} onClick={clearObjective}><X size={14} aria-hidden="true" /></button>
         </div>

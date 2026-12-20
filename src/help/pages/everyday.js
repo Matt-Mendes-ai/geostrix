@@ -16,6 +16,8 @@ export default [
         strip: ["Open Macpass", "Drag, then scroll", "Press Top"],
     tutorial: "view-and-logs",
     summary: "Turn, pan and zoom the 3D view, frame the holes, look from the top or from a side.",
+    when: "Whenever you want to see the holes in space: a first look, a check of the collar positions, or the view you will send to Layout.", needs: "Collars loaded. With a survey a hole follows its drilled path; without one it is a straight line from the collar's azimuth, dip and length.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "The holes in 3D, which you can turn, pan, zoom and colour by a layer.",
     more: "Middle-drag or Shift+left-drag also pan. With the view focused (click it once), + and - zoom and Home fits. T, B, N, S, E and W jump to the top, the bottom, or level from that side (N looks from the north side, towards the south); they keep the target and the distance, and do nothing while you type. F1 > Keyboard shortcuts lists every key. The Figure button (All tools) draws a title, legend and scale bar over the view for a screenshot; Snapshot (Output) puts the view, as framed, on the Layout page as an image. The ground grid can be resized, respaced and coloured, with two wall grids for a reference box. Ctrl+= and Ctrl+- change the window's text size, not the zoom.",
     notFor: [],
     fields: [

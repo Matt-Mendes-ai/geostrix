@@ -18,6 +18,8 @@ export default [
     keys: ["Plan map / Cross-section / Hole log / Intercepts table", "Add", "Scale 1 :", "Export PDF / Export PNG"],
     strip: ["Open Macpass", "Layout tab", "Plan map", "Export PDF"],
     summary: "Puts report figures together: pages with a drill plan (a collar plan), a 3D view, a section or a strip log (a drillhole log), with a title block, scale bar, north arrow and legend, printed as a PDF or a PNG.",
+    when: "When a figure has to leave GeoStrix: a report, a sheet to print or a PDF to send.", needs: "A view to place: a section, a 3D view, a plan or a strip log. The title block, scale bar, north arrow and legend are made for you.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A page with the view, legend, north arrow, scale bar and title block, ready for File > Export PDF.",
     more: "A viewport is a frame on the page that shows the 3D view; a theme is a view saved in StrixViewer; a snapshot is a picture of a section or strip log at its scale. Each page has its own paper and orientation. A section or strip log sent from its window goes on the open page when it fits, else on a page of its own; a snapshot taken again keeps its scale. Pages the app makes print the data owner's credit.",
     notFor: [
       "It is not a GIS: a drill plan is a picture of the collars with a scale bar tied to it. Export layers to a GIS for true map work.",

@@ -306,6 +306,7 @@ export default function App() {
   // TASKS.csv #3888 — the start dialogs: at launch only with no project (nothing loaded, no recovery copy offered, no project file opened at
   // launch, which arrives a moment after mount) and the personal box not ticked (lib/startFlow.js); New project and the empty view's button too
   const [findSeq, setFindSeq] = useState(0); // TASKS.csv #5214 — how many times Find a tool was asked for
+  const [learnSeq, setLearnSeq] = useState(0); // TASKS.csv #5215 — how many times a Guide me was asked for
   const [tasksSeq, setTasksSeq] = useState(0); // TASKS.csv #5213 — how many times the Tasks list was asked for; 0: never loaded
   const [startDialog, setStartDialog] = useState(null); // { reason } while it shows
   const startLive = useRef(null);
@@ -513,6 +514,7 @@ export default function App() {
       // TASKS.csv #565 — these used to do nothing (import-*) or only switch tab (cross-section)
       else if (action === "cross-section") { setActive("viewer"); requestModuleAction("draw-section"); }
       else if (action === "find") setFindSeq((n) => n + 1); // TASKS.csv #5214 — View > Find a tool…
+      else if (action === "learn") setLearnSeq((n) => n + 1); // TASKS.csv #5215 — Guide me (the path rides on requestModuleAction("learn-start"))
       else if (action === "tasks") setTasksSeq((n) => n + 1); // TASKS.csv #5213 — View > Tasks…
       else if (action === "section-guide") { setActive("viewer"); requestModuleAction("section-guide"); } // TASKS.csv #5209
       else if (action === "import-csv") {
@@ -779,7 +781,7 @@ export default function App() {
       <TitleCards />
       <ConfirmHost />{/* TASKS.csv #3957 */}
       <CollarZGate />
-      {(tasksSeq > 0 || findSeq > 0) && <Suspense fallback={null}><StartDialogsHost tasks={tasksSeq} find={findSeq} tab={active} /></Suspense>}{/* TASKS.csv #5213 / #5214 */}
+      {(tasksSeq > 0 || findSeq > 0 || learnSeq > 0) && <Suspense fallback={null}><StartDialogsHost tasks={tasksSeq} find={findSeq} learn={learnSeq} tab={active} /></Suspense>}{/* TASKS.csv #5213 / #5214 */}
       {startDialog && <Suspense fallback={null}><StartDialogs reason={startDialog.reason} onClose={() => setStartDialog(null)} goTo={setActive} onOpenProject={doOpen} /></Suspense>}{/* TASKS.csv #3888 */}
       {sampleAsk && <Suspense fallback={null}><SampleDownloadModal id={sampleAsk} onClose={() => setSampleAsk(null)} onReady={(which) => { setSampleAsk(null); markSampleDownloaded(which); requestSampleProject(which); setActive(which === "perk" ? "surface" : "viewer"); }} /></Suspense>}{/* #3100 */}
       {reportProblem && <Suspense fallback={null}><ReportProblemModal screenshot={reportProblem.screenshot} crashed={reportProblem.crashed} onClose={() => setReportProblem(null)} /></Suspense>}

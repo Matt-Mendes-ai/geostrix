@@ -3,6 +3,7 @@
 import React, { Suspense } from "react";
 const Tasks = React.lazy(() => import("./StartDialogsTasks.jsx"));
 const Find = React.lazy(() => import("./StartDialogsFind.jsx"));
-export default function StartDialogsHost({ tasks, find, tab }) {
-  return <Suspense fallback={null}>{tasks > 0 && <Tasks seq={tasks} />}{find > 0 && <Find seq={find} tab={tab} />}</Suspense>;
+const Learn = React.lazy(() => import("./LearnHost.jsx")); // TASKS.csv #5215 — the guide bar of a learning path (Guide me)
+export default function StartDialogsHost({ tasks, find, tab, learn }) {
+  return <Suspense fallback={null}>{tasks > 0 && <Tasks seq={tasks} />}{find > 0 && <Find seq={find} tab={tab} />}{learn > 0 && <Learn seq={learn} />}</Suspense>;
 }
