@@ -13310,7 +13310,7 @@
   "Your map uses UTM zone {zone} North ({name}, EPSG:{code}).": "Votre carte utilise la zone UTM {zone} Nord ({name}, EPSG:{code}).",
   "Your map uses UTM zone {zone} South ({name}, EPSG:{code}).": "Votre carte utilise la zone UTM {zone} Sud ({name}, EPSG:{code}).",
   "GeoStrix will make the ground once your drill holes say where the project is.": "GeoStrix créera le terrain dès que vos sondages diront où se trouve le projet.",
-  "GeoStrix can't make the ground yet: the project has no coordinate system. Add a terrain later with Add data.": "GeoStrix ne peut pas encore créer le terrain : le projet n'a pas de système de coordonnées. Ajoutez un terrain plus tard avec Ajouter des données.",
+  "GeoStrix can't make the ground: the project has no coordinate system. Add a terrain later.": "GeoStrix ne peut pas encore créer le terrain : le projet n'a pas de système de coordonnées. Ajoutez un terrain plus tard avec Ajouter des données.",
   "{n} outcrop readings": "{n} mesures d'affleurement",
   "Drill holes (collars)": "Sondages (collets)",
   "where each hole starts": "où commence chaque sondage",
@@ -13386,7 +13386,7 @@
   "Check my data: your data looks fine.": "Vérifier mes données : vos données semblent correctes.",
   "Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).": "Ici GeoStrix lit des tableaux (CSV, Excel .xlsx), des cartes (un shapefile zippé, GeoPackage, KML, DXF), des grilles (GeoTIFF, GXF), du lidar (LAS) et des formes 3D (OBJ, GOCAD).",
   "A table in another format: save it as CSV or .xlsx and drop it again. A survey grid as text goes in Geophysics > Point survey.": "Un tableau dans un autre format : enregistrez-le en CSV ou .xlsx et déposez-le à nouveau. Un levé en texte va dans Géophysique > Levé ponctuel.",
-  "A picture or a document: Layout puts pictures on a page; a scanned map can be placed with Georeference on the Maps tab.": "Une image ou un document : la mise en page place des images sur une page ; une carte numérisée peut être placée avec Géoréférencer dans l'onglet Cartes.",
+  "A picture: Layout puts pictures on a page; a scanned map goes through Georeference on Maps.": "Une image ou un document : la mise en page place des images sur une page ; une carte numérisée peut être placée avec Géoréférencer dans l'onglet Cartes.",
   "A saved project: open it with Open, not here.": "Un projet enregistré : ouvrez-le avec Ouvrir, pas ici.",
   "Geophysics data: try the Geophysics tab, which reads more survey formats.": "Données géophysiques : essayez l'onglet Géophysique, qui lit plus de formats de levé.",
   "If it is geophysics, try the Geophysics tab; if it is a table, save it as CSV.": "Si c'est de la géophysique, essayez l'onglet Géophysique ; si c'est un tableau, enregistrez-le en CSV.",
@@ -16904,5 +16904,9 @@
   "Analyse geochemistry": "Analyser la géochimie",
   "Estimate grade": "Estimer la teneur",
   "Make maps": "Faire des cartes",
-  "{step} m, measured {dist} m from the next block's picks": "{step} m, mesuré à {dist} m des pointés du bloc voisin"
+  "{step} m, measured {dist} m from the next block's picks": "{step} m, mesuré à {dist} m des pointés du bloc voisin",
+  "Find a tool": "Chercher un outil",
+  "No match": "Aucun résultat",
+  "No holes": "Aucun sondage",
+  "Not available": "Indisponible"
 }

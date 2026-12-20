@@ -16,14 +16,15 @@ export const TASKS = [
 export const exportChoices = () => [["PDF", "export-pdf"], ["OMF", "export-omf"], ["KMZ", "export-kmz"], ["geoh5", "export-geoh5"]].map(([label, act]) => ({ label, act }));
 
 const n = (a) => Number(a?.length) || 0;
-const ADD = [["module", "open-start-dialog"]], ASSAYS = [["menu", "import-assays"]];
+export const noAssays = () => tr("No assays"), noHoles = () => tr("No holes"); // the words the Tasks list and Find a tool share
+export const ADD = [["module", "open-start-dialog"]], ASSAYS = [["menu", "import-assays"]];
 
 // s: the store (collars, survey, layers, assays, assayElements, project) -> [{ id, label, status, ok, btn, act }]; act: steps for runSteps
 export function taskRows(s = {}) {
   const holes = n(s.collars), logs = lengthOf(s.layers?.litho), els = n(s.assayElements);
   const crsUnset = s.project?.crsSet === false && !s.project?.localGrid;
   const hs = holes ? tr(holes === 1 ? "{n} hole" : "{n} holes", { n: holes.toLocaleString() }) : tr("None yet");
-  const asy = els ? tr("{n} elements", { n: els }) : tr("No assays");
+  const asy = els ? tr("{n} elements", { n: els }) : noAssays();
   const row = (id, ok, status, go, fix, btn = "Open") => ({ id, label: TASKS.find((t) => t.id === id).label, ok, status, btn: ok ? btn : "Add", act: ok ? go : fix });
   return [
     row("import", true, hs, ADD, ADD, "Add"),

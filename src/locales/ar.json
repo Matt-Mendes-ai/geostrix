@@ -13310,7 +13310,7 @@
   "Your map uses UTM zone {zone} North ({name}, EPSG:{code}).": "تستخدم خريطتك منطقة UTM رقم {zone} شمال ({name}، EPSG:{code}).",
   "Your map uses UTM zone {zone} South ({name}, EPSG:{code}).": "تستخدم خريطتك منطقة UTM رقم {zone} جنوب ({name}، EPSG:{code}).",
   "GeoStrix will make the ground once your drill holes say where the project is.": "سينشئ GeoStrix التضاريس عندما تحدد ثقوب الحفر موقع المشروع.",
-  "GeoStrix can't make the ground yet: the project has no coordinate system. Add a terrain later with Add data.": "لا يستطيع GeoStrix إنشاء التضاريس بعد: لا يوجد للمشروع نظام إحداثيات. أضف تضاريس لاحقًا من «إضافة بيانات».",
+  "GeoStrix can't make the ground: the project has no coordinate system. Add a terrain later.": "لا يستطيع GeoStrix إنشاء التضاريس بعد: لا يوجد للمشروع نظام إحداثيات. أضف تضاريس لاحقًا من «إضافة بيانات».",
   "{n} outcrop readings": "{n} قراءات من المكاشف",
   "Drill holes (collars)": "ثقوب الحفر (الفوهات)",
   "where each hole starts": "حيث يبدأ كل ثقب",
@@ -13386,7 +13386,7 @@
   "Check my data: your data looks fine.": "فحص بياناتي: تبدو بياناتك سليمة.",
   "Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).": "هنا يقرأ GeoStrix الجداول (CSV، Excel .xlsx)، والخرائط (ملف shapefile مضغوط، GeoPackage، KML، DXF)، والشبكات (GeoTIFF، GXF)، والليدار (LAS)، والأشكال ثلاثية الأبعاد (OBJ، GOCAD).",
   "A table in another format: save it as CSV or .xlsx and drop it again. A survey grid as text goes in Geophysics > Point survey.": "جدول بصيغة أخرى: احفظه بصيغة CSV أو ‎.xlsx وأفلته مجددًا. مسح نقطي بصيغة نصية يذهب إلى الجيوفيزياء > مسح نقطي.",
-  "A picture or a document: Layout puts pictures on a page; a scanned map can be placed with Georeference on the Maps tab.": "صورة أو مستند: يضع التخطيط الصور على صفحة؛ ويمكن وضع خريطة ممسوحة باستخدام «الإسناد الجغرافي» في تبويب الخرائط.",
+  "A picture: Layout puts pictures on a page; a scanned map goes through Georeference on Maps.": "صورة أو مستند: يضع التخطيط الصور على صفحة؛ ويمكن وضع خريطة ممسوحة باستخدام «الإسناد الجغرافي» في تبويب الخرائط.",
   "A saved project: open it with Open, not here.": "مشروع محفوظ: افتحه بزر «فتح»، لا هنا.",
   "Geophysics data: try the Geophysics tab, which reads more survey formats.": "بيانات جيوفيزيائية: جرّب تبويب الجيوفيزياء، فهو يقرأ صيغ مسح أكثر.",
   "If it is geophysics, try the Geophysics tab; if it is a table, save it as CSV.": "إذا كانت جيوفيزياء فجرّب تبويب الجيوفيزياء؛ وإذا كانت جدولًا فاحفظها بصيغة CSV.",
@@ -16904,5 +16904,9 @@
   "Analyse geochemistry": "تحليل الجيوكيمياء",
   "Estimate grade": "تقدير العيار",
   "Make maps": "إنشاء خرائط",
-  "{step} m, measured {dist} m from the next block's picks": "{step} م، مقيسة على بعد {dist} م من نقاط الكتلة المجاورة"
+  "{step} m, measured {dist} m from the next block's picks": "{step} م، مقيسة على بعد {dist} م من نقاط الكتلة المجاورة",
+  "Find a tool": "البحث عن أداة",
+  "No match": "لا نتائج",
+  "No holes": "لا ثقوب",
+  "Not available": "غير متاح"
 }

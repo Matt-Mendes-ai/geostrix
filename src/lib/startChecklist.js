@@ -52,7 +52,7 @@ export function crsWords(epsg, name) {
 export function groundStrip({ choice, collars = 0, terrain = false, epsg = null }) {
   if (choice !== "make" || terrain) return null;
   if (!collars) return { state: "waiting", text: tr("GeoStrix will make the ground once your drill holes say where the project is.") };
-  if (!epsg) return { state: "nocrs", text: tr("GeoStrix can't make the ground yet: the project has no coordinate system. Add a terrain later with Add data.") };
+  if (!epsg) return { state: "nocrs", text: tr("GeoStrix can't make the ground: the project has no coordinate system. Add a terrain later.") };
   return { state: "ready" };
 }
 
@@ -109,7 +109,7 @@ export function whatIsThis(name) {
   const reads = tr("Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).");
   let where;
   if (/\.(txt|tsv|asc|xls|ods)$/i.test(n)) where = tr("A table in another format: save it as CSV or .xlsx and drop it again. A survey grid as text goes in Geophysics > Point survey.");
-  else if (/\.(png|jpe?g|bmp|gif|webp|pdf)$/i.test(n)) where = tr("A picture or a document: Layout puts pictures on a page; a scanned map can be placed with Georeference on the Maps tab.");
+  else if (/\.(png|jpe?g|bmp|gif|webp|pdf)$/i.test(n)) where = tr("A picture: Layout puts pictures on a page; a scanned map goes through Georeference on Maps.");
   else if (/\.(geostrix|json)$/i.test(n) || /\.geostrix\.json$/i.test(n)) where = tr("A saved project: open it with Open, not here.");
   else if (/\.(gdb|grd|ers|nc|hdr|img)$/i.test(n)) where = tr("Geophysics data: try the Geophysics tab, which reads more survey formats.");
   else where = tr("If it is geophysics, try the Geophysics tab; if it is a table, save it as CSV.");
