@@ -248,7 +248,7 @@ export function makeImportPipeline(ctx, h) {
       const mapping0 = azColFor(target, headers, data, ll ? ll.mapping : guessMapping(target, headers)); // #426; #2015
       const codeGuess = codeColumnGuess(target, headers, data, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889 — no name matched: the file's one code column, said as a guess
       const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
-      setImportModal({ ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "" });
+      setImportModal({ ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol, companionLayer(target, headers, data, mapping)?.column]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "" });
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
     }, chosenLayer);
   };
@@ -356,7 +356,7 @@ export function makeImportPipeline(ctx, h) {
     const mapping0 = azColFor(target, headers, rows, ll ? ll.mapping : guessMapping(target, headers)); // #426; #2015
     const codeGuess = codeColumnGuess(target, headers, rows, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889
     const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
-    setImportModal({ dbSource, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...dialogExtraFields(target, headers, rows, mapping, [perRowEpsgCol]) /* #3525 */, ...azRefFor(target, headers, rows), fileName: sourceName, headers, rowCount: rows.length, sampleRows: rows.slice(0, 5), allRows: rows, target, mapping, ...guardGuess(target, mapping, headers, rows, sourceName), ...dipConventionFields(rows, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, ...(ll ? { sourceEpsg: ll.sourceEpsg } : {}) });
+    setImportModal({ dbSource, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...dialogExtraFields(target, headers, rows, mapping, [perRowEpsgCol, companionLayer(target, headers, rows, mapping)?.column]) /* #3525 */, ...azRefFor(target, headers, rows), fileName: sourceName, headers, rowCount: rows.length, sampleRows: rows.slice(0, 5), allRows: rows, target, mapping, ...guardGuess(target, mapping, headers, rows, sourceName), ...dipConventionFields(rows, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, ...(ll ? { sourceEpsg: ll.sourceEpsg } : {}) });
     setDbModalOpen(false);
   };
 
@@ -392,7 +392,7 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #2341 — the file's columns this import did not read, named in the notice ("Add one under Extra fields to keep it")
   const leftOutText = (data, rows, extra = []) => {
     const hdrs = data.headers?.length ? data.headers : Object.keys(rows?.[0] || {});
-    const left = columnsLeftOut(hdrs, rows, [...Object.values(data.mapping || {}), ...(data.customFields || []).map((f) => f.column), data.perRowEpsgCol, data.rowFilter?.col, ...extra]);
+    const left = columnsLeftOut(hdrs, rows, [...Object.values(data.mapping || {}), ...(data.customFields || []).map((f) => f.column), data.perRowEpsgCol, data.rowFilter?.col, data.noCompanion ? null : companionLayer(data.target, hdrs, rows, data.mapping)?.column /* #5278 — read as the second layer */, ...extra]);
     return left.length ? " " + tr("{n} column(s) of the file were not imported: {cols}. Add one under Extra fields in the import dialog to keep it.", { n: left.length, cols: left.slice(0, 8).join(", ") + (left.length > 8 ? ", …" : "") }) : "";
   };
   // TASKS.csv #3307 (Matt, 2026-11-13) — a Mineralization table logged as an amount per mineral (py_sum, sph_sum … or MN_CPY_pct …, no code column):
@@ -1065,7 +1065,7 @@ export function makeImportPipeline(ctx, h) {
       const keep = batchRowsRef.current;
       const replaced = replaceRowsByHole(importStateRef.current.layers?.[target], rows, keep); // #582: replaced / appended
       setLayers((p) => ({ ...p, [target]: replaceRowsByHole(p[target], keepBatch(rows), keep, { identical: false }).rows })); // #2799 — rows only
-      { const show = sampleLithOnly.shows(target); setLayerVisible((p) => ({ ...p, [target]: show })); } // #4039 — a lithology-led sample's other layers load hidden; asked now, the updater runs after the queue has ended
+      { const show = sampleLithOnly.shows(target) && !(target === "formation" && (data.companion || (importStateRef.current.layers?.litho || []).length)) /* #5278 — beside a lithology log it starts hidden (a sleeve over it) */; setLayerVisible((p) => ({ ...p, [target]: show })); } // #4039 — a lithology-led sample's other layers load hidden; asked now, the updater runs after the queue has ended
       // TASKS.csv #2493 — the rows the import left out, kept with the project for Data QC (lib/importLeftOut.js); this file's entry replaced
       recordImportLeftOut?.(target, fileName, dropped, allRows.length);
       const dictAdded = !numeric && fillCodeDictionary ? fillCodeDictionary(target, rows) : 0; // TASKS.csv #2163 — codes with no meaning yet take the description logged beside them
@@ -1180,7 +1180,10 @@ export function makeImportPipeline(ctx, h) {
       modalData = { ...importModal, allRows: t.rows };
       setNotices((p) => [...p, `${importModal.fileName}:${units === "ft" ? " depths/lengths" + (importModal.mapping.z ? tr(" and elevations") : "") + " converted from feet to metres (x 0.3048)." : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: importStateRef.current.project?.epsg ?? project?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
     }
-    await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
+    const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
+    // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
+    const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
+    if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
     const asked = (queueLogRef?.current || []).filter((e) => e.outcome === "asked").pop(); if (asked) asked.outcome = "imported"; // #3071
     setImportModal(null);
     processImportQueue();
@@ -1309,12 +1312,12 @@ export function makeImportPipeline(ctx, h) {
       if (confident) {
         // TASKS.csv #1501 — a log's other columns as extra fields, and a Geotech table's Recovery % as that layer too (collars keep
         // theirs as attrs, #1504; a survey has no others worth keeping)
-        const comp = companionLayer(target, headers);
+        const comp = companionLayer(target, headers, data, mapping);
         const extras = target === "collars" ? [] : target === "survey" ? surveyMethodFields(headers, data) /* #2187 */ : queueExtraFields(target, headers, data, mapping, modalData, [modalData.perRowEpsgCol, comp?.column].filter(Boolean)); // #3544 (C2): the dialog's preset less these, not a second scan
         askCrsForCollars(modalData).then(() => new Promise((r) => setTimeout(r, 0)) /* #3544 (C1): the commit in its own task, not the parse's */).then(async () => {
           logQueue(fileShown(file), "imported"); // #3071
           await commitImportData({ ...modalData, customFields: extras, unseen: true }); // #615; unseen: #715 — no dialog, so its defaults are assumptions
-          if (comp) await commitImportData({ ...modalData, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true });
+          if (comp) await commitImportData({ ...modalData, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
           const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
           if (said.length) setNotices((p) => [...p, `${fileShown(file)}: ${said.join("; ")}.`]);
           processImportQueue();

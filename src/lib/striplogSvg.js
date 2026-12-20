@@ -14,7 +14,7 @@
 // litho/alteration/vein/geotech — the always-available columns — and skips the assay track (which
 // StripLog's interactive version needs a user-picked element for anyway, not meaningful to default
 // per-hole in an unattended batch run).
-import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForWeathering, rqdColor } from "./layers.js"; // weathering: #2162
+import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForWeathering, colorForFormation, rqdColor } from "./layers.js"; // weathering: #2162; formation: #5278
 import { headerLines, sigText } from "./stripHeader.js"; // TASKS.csv #2481
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3586 — g/t for Au / Ag / Pt / Pd stored in ppm
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
@@ -169,6 +169,7 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   const breccia = (layers.breccia || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #608
   const structzone = (layers.structzone || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #604
   const weath = (layers.weath || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #2162
+  const formation = (layers.formation || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #5278
   const geotech = (layers.geotech || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from);
   const recovery = (layers.recovery || []).filter((r) => r.hole_id === holeId && Number.isFinite(Number(r.from)) && Number.isFinite(Number(r.to))).sort((a, b) => a.from - b.from); // #3024 — core recovery on atlas logs
   const mnlgy = (layers.mnlgy || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); // #684
@@ -181,6 +182,7 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
     { label: "Bx", rows: breccia, kind: "fill", colorFn: colorOf("breccia", colorForBreccia), nameFn: nameOf("breccia") }, // #608
     ...(structzone.length ? [{ label: "SZ", rows: structzone, kind: "fill", colorFn: colorOf("structzone", colorForStructZone), nameFn: nameOf("structzone") }] : []), // #604
     ...(weath.length ? [{ label: "Wx", rows: weath, kind: "fill", colorFn: colorOf("weath", colorForWeathering), nameFn: nameOf("weath") }] : []), // #2162
+    ...(formation.length ? [{ label: "Fm", rows: formation, kind: "fill", colorFn: colorOf("formation", colorForFormation), nameFn: nameOf("formation", LAYER_META.formation.nameFn) }] : []), // #5278
     { label: "Min.", rows: mnlgy, kind: "fill", colorFn: colorOf("mnlgy", LAYER_META.mnlgy.colorFn), nameFn: nameOf("mnlgy") }, // #684 — intervals as blocks, from = to as a line
     { label: "RQD%", rows: geotech, kind: "bar", max: 100 },
     { label: "Rec.%", rows: recovery, kind: "bar", max: 100 }, // #3024 — a hole without recovery gets no track (the filter below)

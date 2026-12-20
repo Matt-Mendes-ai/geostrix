@@ -60,7 +60,7 @@ const fin = Number.isFinite;
 const sig3 = (v) => String(Number(Number(v).toPrecision(3)));
 const vis = (on) => (on ? "" : "<visibility>0</visibility>");
 // the order the 3D View's sidebar lists the built-in drillhole layers in (ViewerModule ALL_LAYER_KEYS)
-export const DRILLHOLE_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "mnlgy", "geotech", "recovery", "sg", "magsusc", "structure", "litho_gc", "alt_gc", "geophys_pts"];
+export const DRILLHOLE_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "mnlgy", "geotech", "recovery", "sg", "magsusc", "structure", "litho_gc", "alt_gc", "geophys_pts"];
 
 // rows -> Map(hole -> rows sorted by from)
 function byHole(rows) {

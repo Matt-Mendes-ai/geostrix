@@ -85,6 +85,7 @@ export default [
       { name: "Azimuths in this file are measured from", gist: "true, grid or magnetic", what: "True, grid or magnetic north; GeoStrix converts them to the project's grid north.", more: "How to choose: Take it from the survey's documentation; give the survey date for magnetic azimuths. Magnetic azimuths are corrected by the declination at the survey date, and every azimuth by the grid convergence at its hole." },
       { name: "Units", what: "Metres or feet for the depths and lengths; feet are converted to metres." },
       { name: "Extra fields (optional)", what: "Other columns kept on each row and shown by Identify.", more: "How to choose: Keep what later checks need, such as a density's method or a log's recovery." },
+      { name: "Also Formation", what: "A Lithology file with a Formation column also fills the Formation layer (and the reverse).", more: "Untick it to import one layer only. Formation starts hidden in 3D; the strip log and sections show it." },
     ],
     warnings: [
       { says: "3 column(s) of the file were not imported: method, low_recovery, comment. Add one under Extra fields in the import dialog to keep it.", do: "Add the ones you need under Extra fields and import again." },

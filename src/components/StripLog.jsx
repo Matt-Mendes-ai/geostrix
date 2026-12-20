@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, patternForUnit } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
 import StripLogPatterns from "./StripLogPatterns.jsx"; // TASKS.csv #4320
 import { X, Download } from "./icons.js";
-import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForStructure, colorForWeathering } from "../lib/layers.js"; // weathering: #2162
+import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForStructure, colorForWeathering, colorForFormation } from "../lib/layers.js"; // weathering: #2162; formation: #5278
 import { logFrac, valueRange, recoveryMax, alphaTick, holeStructures } from "../lib/stripTracks.js"; // TASKS.csv #1400
 import { valueIn } from "../lib/geochem.js";
 import { saveFile } from "../lib/desktop.js";
@@ -98,6 +98,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const vein = useMemo(() => (layers.vein || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.vein, holeId]);
   const breccia = useMemo(() => (layers.breccia || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.breccia, holeId]); // #608
   const weath = useMemo(() => (layers.weath || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.weath, holeId]); // #2162
+  const formation = useMemo(() => (layers.formation || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.formation, holeId]); // #5278
   const structzone = useMemo(() => (layers.structzone || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.structzone, holeId]); // #604
   const mnlgy = useMemo(() => (layers.mnlgy || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.mnlgy, holeId]); // #684
   const geotech = useMemo(() => (layers.geotech || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from), [layers.geotech, holeId]);
@@ -155,7 +156,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const rlNote = rlTrust === "assumed" ? tr("filled at import, not in the collar file") : rlTrust === "suspect" ? tr("in the collar file, but probably a missing value") : "";
   const maxDepth = Math.max(
     collar?.length || 0,
-    arrMax(litho.map((r) => r.to)), arrMax(alt.map((r) => r.to)), arrMax(vein.map((r) => r.to)), arrMax(geotech.map((r) => r.to)), arrMax(recovery.map((r) => r.to)), arrMax(structs.map((s) => s.depth)), arrMax(breccia.map((r) => r.to)), arrMax(weath.map((r) => r.to)), arrMax(structzone.map((r) => r.to)), arrMax(mnlgy.map((r) => r.to)),
+    arrMax(litho.map((r) => r.to)), arrMax(alt.map((r) => r.to)), arrMax(vein.map((r) => r.to)), arrMax(geotech.map((r) => r.to)), arrMax(recovery.map((r) => r.to)), arrMax(structs.map((s) => s.depth)), arrMax(breccia.map((r) => r.to)), arrMax(weath.map((r) => r.to)), arrMax(formation.map((r) => r.to)), arrMax(structzone.map((r) => r.to)), arrMax(mnlgy.map((r) => r.to)),
     arrMax(holeAssays.map((a) => a.to)),
     1);
 
@@ -213,6 +214,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     ...(alt.length ? [{ key: "alt", label: "Alt.", rows: alt, kind: "fill", colorFn: (v) => fill("alt", colorForAlteration, v), nameFn: labelFor ? (v) => labelFor("alt", v) : null }] : []),
     ...(vein.length ? [{ key: "vein", label: "Vein", rows: vein, kind: "tick", colorFn: (v) => fill("vein", colorForVein, v), nameFn: nameOf("vein") }] : []), // #1289 — renamed categories on every track
     ...(weath.length ? [{ key: "weath", label: "Wx", title: "Weathering", rows: weath, kind: "fill", colorFn: (v) => fill("weath", colorForWeathering, v), nameFn: nameOf("weath") }] : []), // #2162
+    ...(formation.length ? [{ key: "formation", label: "Fm", title: "Formation", rows: formation, kind: "fill", colorFn: (v) => fill("formation", colorForFormation, v), nameFn: labelFor ? nameOf("formation") : LAYER_META.formation.nameFn }] : []), // #5278
     ...(breccia.length ? [{ key: "breccia", label: "Bx", title: "Breccia", rows: breccia, kind: "fill", colorFn: (v) => fill("breccia", colorForBreccia, v), nameFn: nameOf("breccia") }] : []), // #608 — only in projects with breccia logs
     ...(structzone.length ? [{ key: "structzone", label: "SZ", title: "Structural zones", rows: structzone, kind: "fill", colorFn: (v) => fill("structzone", colorForStructZone, v), nameFn: nameOf("structzone") }] : []), // #604
     // TASKS.csv #684 — the mineralisation log: an interval row is a block over its depths (Woodjam: up to 69 m), a

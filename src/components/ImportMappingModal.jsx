@@ -7,7 +7,7 @@ import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2811 — 'Local mine grid (no CRS)' in the 3D View's import
 import { X } from "./icons.js";
 import { LAYER_META } from "../lib/layers.js";
-import { TARGET_SCHEMAS, guessMapping } from "../lib/layersImport.js"; // TASKS.csv #3590
+import { TARGET_SCHEMAS, guessMapping, formationCompanion } from "../lib/layersImport.js"; // TASKS.csv #3590; formationCompanion: #5278
 import { alterationStyleFromName, blankShare, isSurfaceSampleTable } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182; isSurfaceSampleTable: #4261
 import { qcColumns } from "../lib/assayQcColumns.js"; // TASKS.csv #4261 — a sample id column
 import { AZIMUTH_REFS, azimuthToGridOffset } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
@@ -67,6 +67,7 @@ const MAP_FILE = /\.(shp|zip|gpkg|kml|kmz|geojson|json|gpx)$/i; // TASKS.csv #40
 export default function ImportMappingModal({ modal, onChange, onCancel, onCommit, projectEpsg, replaceInfo = null }) { // replaceInfo: #1649
   const { project: storeProject, layers: storeLayers, goToModule, collars: storeCollars } = useStore(); // #2492; layers: #2893; goToModule: #2848; collars: #2659
   // TASKS.csv #2659 — every id an existing collar at its own position: a per-hole table, whose columns join onto those holes
+  const companion = useMemo(() => formationCompanion(modal.target, modal.headers || [], modal.allRows || modal.sampleRows || [], modal.mapping), [modal.target, modal.headers, modal.allRows, modal.sampleRows, modal.mapping]); // TASKS.csv #5278 — the file's other column (Formation beside Lithology) as that layer too
   const perHole = useMemo(() => (modal.target === "collars" ? perHoleJoinOf(modal.allRows || modal.sampleRows || [], modal.mapping, storeCollars) : null), [modal.target, modal.allRows, modal.sampleRows, modal.mapping, storeCollars]);
   const crsUnset = storeProject?.crsSet === false; // TASKS.csv #615
   // TASKS.csv #3302 (from #3209) — true-north azimuths (a gyro survey, or the file says so): the grid convergence at the project's collars, said
@@ -244,6 +245,9 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                     : tr("{col} is blank on {pct} % of the rows ({n} of {m}): those rows have no code and are skipped.", { col: modal.mapping.value, pct: blankPct(b.blank, b.total), n: b.blank.toLocaleString(), m: b.total.toLocaleString() })}
                   <label style={{ display: "inline-flex", gap: 4, alignItems: "center", marginInlineStart: 8 }}><input type="checkbox" checked={!!modal.keepBlankCodes} onChange={(e) => onChange({ ...modal, keepBlankCodes: e.target.checked })} />{tr("Keep them as (no code)")}</label>
                 </div>); })()}
+              {f.key === "value" && companion && ( /* TASKS.csv #5278 */
+                <label style={{ flexBasis: "100%", marginInlineStart: 220, display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)" }}><input type="checkbox" checked={!modal.noCompanion} onChange={(e) => onChange({ ...modal, noCompanion: !e.target.checked })} />{tr("Also {layer}: {col}", { layer: tr(LAYER_META[companion.as]?.label || companion.as), col: companion.column })}</label>
+              )}
               {fieldNeedsNumber(f) && modal.mapping[f.key] && columnHasNoNumbers(modal.sampleRows, modal.mapping[f.key]) && <div role="alert" style={{ flexBasis: "100%", marginInlineStart: 220, fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("\"{col}\" has no numbers in the preview rows: {field} needs a number.", { col: modal.mapping[f.key], field: tr(f.label) })}</div>}
             </div>
           ))}

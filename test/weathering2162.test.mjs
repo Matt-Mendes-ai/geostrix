@@ -31,6 +31,6 @@ test("#2162 wired into the viewer, strip logs, QC, legends and the domain lists"
   const v = viewerSource();
   assert.match(v, /buildIntervalTube\("weath"\)/); assert.match(v, /weath: byHoleIf\("weath", layers\.weath\)/);
   for (const f of ["src/lib/dataQC.js", "src/lib/domainLayers.js", "src/lib/legendGroups.js", "src/lib/striplogSvg.js", "src/components/StripLog.jsx", "src/components/CompositingModal.jsx", "src/components/GradeStatistics.jsx", "src/components/EvidenceOverlayPane.jsx", "src/components/SectionEditModal.jsx", "src/components/BestIntercepts.jsx"]) {
-    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /"weath"|layers\.weath/, f);
+    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /"weath"|layers\.weath|CODED_INTERVAL_KEYS/, f); // CODED_INTERVAL_KEYS: #5278 — the shared list of the coded logs
   }
 });

@@ -8,7 +8,7 @@ import { useStore } from "../lib/store.jsx";
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #1099
 import { version as APP_VERSION } from "../../package.json";
 import { excludeQAQC, labAssays } from "../lib/qaqc.js";
-import { LAYER_META, UNIT_NAMES } from "../lib/layers.js";
+import { LAYER_META, UNIT_NAMES, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 
 // TASKS.csv #136 — univariate grade statistics per domain: a prerequisite step before any estimation
@@ -18,7 +18,7 @@ import { saveFile } from "../lib/desktop.js";
 
 // TASKS.csv #1515 / #1678 — interval layers only: magsusc and structure are point readings (no from / to), and as domains they gave
 // "(unclassified) 1537 / 0.15 1 / 0.515 1"
-const DOMAIN_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech"]; // weath: #2162
+const DOMAIN_LAYER_KEYS = [...CODED_INTERVAL_KEYS, "geotech"]; // the coded logs (weath: #2162; formation: #5278) and the geotech classes
 import MetalAtRiskTable from "./MetalAtRiskTable.jsx"; // TASKS.csv #3746
 import { metalShareAbove } from "../lib/metalAtRisk.js"; // TASKS.csv #3746
 import { arrMin, arrMax, sortedWeighted, quantileSorted } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); sortedWeighted: #2910

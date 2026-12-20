@@ -344,7 +344,7 @@ export function populations(samples, { valueOf, censoredOf = () => false, zeroOf
 
 // TASKS.csv #2196 — drill assays: an interval's length, and the domain it sits in (the code of a logged layer at its middle depth)
 export const intervalLength = (a) => { const f = Number(a.from), t = Number(a.to); return Number.isFinite(f) && Number.isFinite(t) && t > f ? t - f : null; };
-export const DRILL_DOMAINS = [{ value: "none", label: "All assays" }, { value: "litho", label: "Lithology" }, { value: "alt", label: "Alteration" }, { value: "weath", label: "Weathering" }];
+export const DRILL_DOMAINS = [{ value: "none", label: "All assays" }, { value: "litho", label: "Lithology" }, { value: "alt", label: "Alteration" }, { value: "weath", label: "Weathering" }, { value: "formation", label: "Formation" } /* #5278 */];
 export function drillDomainKeyFn(domain, layers) {
   if (!domain || domain === "none") return () => "All";
   const index = codeIndex(layers?.[domain]); // #2510 — the shared rule (largest overlap), as the diagram filter and Grade stats use

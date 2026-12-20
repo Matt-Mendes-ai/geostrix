@@ -16863,5 +16863,7 @@
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " Falhas {list}: {b} blocos, cada um seu próprio modelo em camadas ({picks} picks).",
   " Ending at their extent: {list}.": " Terminam na sua extensão: {list}.",
   " Too few picks in a block, so from all the picks (not offset): {list}.": " Poucos picks num bloco, então de todos os picks (sem deslocar): {list}.",
-  " Moved from the next block by the fault's step (too few picks): {list}.": " Movido do bloco vizinho pelo rejeito da falha (poucos picks): {list}."
+  " Moved from the next block by the fault's step (too few picks): {list}.": " Movido do bloco vizinho pelo rejeito da falha (poucos picks): {list}.",
+  "Formation": "Formação",
+  "Also {layer}: {col}": "Também {layer}: {col}"
 }

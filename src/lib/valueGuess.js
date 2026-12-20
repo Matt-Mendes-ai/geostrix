@@ -3,7 +3,7 @@
 // code column (34 codes), matched no alias, and the 43 percentages could only be added one Add click at a time. Pure: no UI.
 
 // the code-log layers (a Value of codes, not numbers)
-const CODE_TARGETS = new Set(["litho", "alt", "vein", "weath", "breccia", "structzone", "mnlgy"]);
+const CODE_TARGETS = new Set(["litho", "alt", "vein", "weath", "formation", "breccia", "structzone", "mnlgy"]);
 // TASKS.csv #3204 — the numeric layers: their one number column left (not an id, not mapped) is the guess, said as one (Galore Creek's MS_READING
 // and CALC-SG were refused with Import disabled)
 const NUMBER_TARGETS = new Set(["geotech", "recovery", "sg", "magsusc"]);

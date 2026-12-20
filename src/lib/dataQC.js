@@ -739,6 +739,7 @@ const INTERVAL_CHECKS = [
   ["vein", "Vein", { gaps: false }],
   ["breccia", "Breccia", { gaps: false }], // #608
   ["weath", "Weathering", { gaps: false }], // #2162: logged over the profile only
+  ["formation", "Formation"], // #5278: checked as Lithology is
   ["structzone", "Structural zones", { gaps: false }], // #604: zones are logged where they occur
   ["geotech", "Geotech", { range: PLAUSIBLE_RANGE.geotech }], // range: #1531
   ["recovery", "Recovery %", { range: PLAUSIBLE_RANGE.recovery }],

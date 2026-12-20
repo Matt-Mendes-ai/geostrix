@@ -64,7 +64,7 @@ const sceneCaches = new WeakMap();
 const buildTokens = new WeakMap(), SLICE_MS = 40;
 const NO_HOLES = new Map();
 // the drillhole layers this build fills from `layers` (custom layers are keyed by their id)
-export const BUILT_ROW_KEYS = ["litho", "alt", "vein", "breccia", "structzone", "weath", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc", "structure"];
+export const BUILT_ROW_KEYS = ["litho", "alt", "vein", "breccia", "structzone", "weath", "formation", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc", "structure"];
 // two arrays holding the same objects in the same order (a signature, a hole's survey rows)
 export const sameRefs = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 
@@ -447,7 +447,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     litho: byHoleIf("litho", layers.litho), alt: byHoleIf("alt", layers.alt), vein: byHoleIf("vein", layers.vein),
     geotech: byHoleIf("geotech", layers.geotech), litho_gc: byHoleIf("litho_gc", layers.litho_gc), alt_gc: byHoleIf("alt_gc", layers.alt_gc),
     mnlgy: byHoleIf("mnlgy", layers.mnlgy), magsusc: byHoleIf("magsusc", layers.magsusc), structure: byHoleIf("structure", layers.structure),
-    recovery: byHoleIf("recovery", layers.recovery), sg: byHoleIf("sg", layers.sg), breccia: byHoleIf("breccia", layers.breccia), weath: byHoleIf("weath", layers.weath), structzone: byHoleIf("structzone", layers.structzone), // #608, #2162, #604
+    recovery: byHoleIf("recovery", layers.recovery), sg: byHoleIf("sg", layers.sg), breccia: byHoleIf("breccia", layers.breccia), weath: byHoleIf("weath", layers.weath), formation: byHoleIf("formation", layers.formation), structzone: byHoleIf("structzone", layers.structzone), // #608, #2162, #604
   };
   // TASKS.csv #3424 step 2 — a layer held as a Table is grouped by row INDEX (tableReaders.js indicesByHole, via tableOps), never by building its rows
   const tableOfLayer = (l) => { const r = rowsRefOf(l); return isTable(r) ? r : null; };
@@ -661,6 +661,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     buildIntervalTube("breccia"); // #608
     buildIntervalTube("structzone"); // #604
     buildIntervalTube("weath"); // #2162
+    buildIntervalTube("formation"); // #5278
     buildIntervalTube("geotech");
     buildIntervalTube("recovery");
     buildIntervalTube("sg");

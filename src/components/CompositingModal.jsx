@@ -25,7 +25,7 @@ import { useVirtualRows } from "../lib/useVirtualRows.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
-import { LAYER_META, UNIT_NAMES } from "../lib/layers.js";
+import { LAYER_META, UNIT_NAMES, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { rememberCompositing, compositingToSave } from "../lib/lastCompositing.js"; // TASKS.csv #2224 — these settings, offered by Estimation and the grade shell
@@ -42,7 +42,7 @@ const RESULT_ROW_H = 26; // TASKS.csv #222 — composited-interval count can gen
 // averaging, and a reported coverage fraction so a composite built from mostly-missing core can be
 // filtered out rather than silently treated as a full real sample); this is the control panel + results
 // table + CSV export around it, matching the BestIntercepts.jsx pattern already established.
-const DOMAIN_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech"]; // weath: #2162
+const DOMAIN_LAYER_KEYS = [...CODED_INTERVAL_KEYS, "geotech"]; // the coded logs (weath: #2162; formation: #5278) and the geotech classes
 
 export default function CompositingModal({ assays: assaysIn, assayElements, layers, onClose }) {
   const assays = useMemo(() => labAssays(assaysIn), [assaysIn]), pxrfLeft = (assaysIn || []).length - assays.length; // #1673 — lab grades only

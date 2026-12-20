@@ -17,7 +17,7 @@ export default function MultiStripLogModal({ holeId, collars, layers, assays, as
   const [syms, setSyms] = useState([]);
   const withData = useMemo(() => {
     const has = new Set();
-    for (const k of ["litho", "alt", "vein", "breccia", "structzone", "weath", "geotech", "recovery", "sg", "mnlgy", "magsusc"]) for (const r of layers?.[k] || []) has.add(r.hole_id);
+    for (const k of ["litho", "alt", "vein", "breccia", "structzone", "weath", "formation", "geotech", "recovery", "sg", "mnlgy", "magsusc"]) for (const r of layers?.[k] || []) has.add(r.hole_id);
     for (const a of assays || []) has.add(a.hole_id);
     return (collars || []).filter((c) => has.has(c.hole_id)).map((c) => c.hole_id);
   }, [collars, layers, assays]);

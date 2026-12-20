@@ -35,7 +35,7 @@ test("collars, surveys, mag-susc logs and a custom layer are left as they were; 
 
 test("wired: the file dialog, the queued dialog and the database dialog all open with them", () => {
   const p = read("../src/modules/viewer/importPipelineImpl.js");
-  assert.match(p, /dialogExtraFields\(target, headers, data, mapping, \[perRowEpsgCol\]\) \/\* #3525 \*\//);
+  assert.match(p, /dialogExtraFields\(target, headers, data, mapping, \[perRowEpsgCol, companionLayer\(target, headers, data, mapping\)\?\.column\]\) \/\* #3525 \*\//);
   assert.match(p, /dialogExtraFields\(target, headers, data, mapping, \[guessColumn\(headers, EPSG_COL_ALIASES\)\]\) \/\* #3525 \*\//);
-  assert.match(p, /setImportModal\(\{ dbSource, \.\.\.\(codeGuess \? \{ valueGuess: codeGuess \} : \{\}\), \.\.\.dialogExtraFields\(target, headers, rows, mapping, \[perRowEpsgCol\]\)/);
+  assert.match(p, /setImportModal\(\{ dbSource, \.\.\.\(codeGuess \? \{ valueGuess: codeGuess \} : \{\}\), \.\.\.dialogExtraFields\(target, headers, rows, mapping, \[perRowEpsgCol, companionLayer\(target, headers, rows, mapping\)\?\.column\]\)/);
 });

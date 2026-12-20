@@ -77,6 +77,7 @@ import { supportShadeFactors } from "../lib/explicitSupport.js"; // TASKS.csv #9
 import { buildPickIndex, queryPickIndex } from "../lib/pickIndex.js"; // TASKS.csv #304 — object-level BVH for hover/click picking
 import { useMenuKeys } from "../lib/useMenuKeys.js"; // TASKS.csv #730
 import { layerStamp, isStaleStamp } from "../lib/layerStamp.js"; // TASKS.csv #2388
+import { unitSourceRows } from "../lib/unitSource.js"; // TASKS.csv #5278
 const ModelResultBlock = lazyPart(() => import("../components/ModelResultBlock.jsx")); // TASKS.csv #3988; on use (#4264)
 const GeomlResultBlock = lazyPart(() => import("../components/GeomlResultBlock.jsx")); import { useGeomlResultScope } from "./viewer/useGeomlResultScope.js"; // TASKS.csv #4028 — a geoML run lands in a Result block
 import { outlineLinkCandidates, outlineOptionText, linkableOutline, linkDisabledReason } from "../lib/viewer/outlineLink.js"; // TASKS.csv #2235
@@ -373,11 +374,11 @@ function captureHiRes(renderer, cssW, cssH, draw, outW = cssW, outH = cssH, long
   }
 }
 
-const DEFAULT_LAYER_VISIBLE = { litho: true, alt: false, vein: false, breccia: false, weath: false, structzone: false, geotech: false, recovery: false, sg: false, mnlgy: false, magsusc: false, structure: false, litho_gc: false, alt_gc: false, geophys_pts: true, surface_samples: true };
+const DEFAULT_LAYER_VISIBLE = { litho: true, alt: false, vein: false, breccia: false, weath: false, formation: false /* #5278 */, structzone: false, geotech: false, recovery: false, sg: false, mnlgy: false, magsusc: false, structure: false, litho_gc: false, alt_gc: false, geophys_pts: true, surface_samples: true };
 // TASKS.csv #76 — every sidebar layer key that can be sorted into a named group, same set the
 // generic upload loop + geophys_pts special case used to enumerate separately.
 // TASKS.csv #137 added recovery/sg — same interval-kind layers as geotech, just different fields.
-const ALL_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "mnlgy", "geotech", "recovery", "sg", "magsusc", "structure", "litho_gc", "alt_gc", "geophys_pts"];
+const ALL_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "mnlgy", "geotech", "recovery", "sg", "magsusc", "structure", "litho_gc", "alt_gc", "geophys_pts"];
 // TASKS.csv #308 (1) — the default grid colour used to be #30394a, a near-black slate at full opacity
 // on a light background. Measured 11.60:1 contrast against white, against ~2.8:1 for a mid lithology
 // colour, i.e. the reference grid had roughly 4x the contrast of the data it exists to reference, and
@@ -434,7 +435,7 @@ const DEFAULT_BG_COLOR = colors.viewBg; // TASKS.csv #3966: white (was #f4f5f7; 
 // TASKS.csv #1528 (review #1497, Lawyers) — the layers whose opacity is one number for every member (default: the layer's
 // own), so an Opacity change is applied in place; mineralization (0.85 intervals, 1 for points) and structures (discs + opaque
 // pins) still rebuild. One Opacity tick on Geotech froze Lawyers 19.9 s rebuilding every drillhole.
-const FAST_OPACITY_KEYS = new Set(["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "magsusc"]);
+const FAST_OPACITY_KEYS = new Set(["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "magsusc"]);
 const isFastOpacityKey = (k) => FAST_OPACITY_KEYS.has(k) || k.startsWith("custom:");
 function applyGroupOpacity(group, op) {
   const transparent = op < 1;
@@ -1106,8 +1107,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [lastLithBlock, setLastLithBlockRaw] = useState(null);
   useEffect(() => setLastLithBlockRaw(null), [viewerUiStateSeq]); // TASKS.csv #4036 - the last model belongs to its project: a New / Open / tab switch drops it
   // TASKS.csv #2388 — the last model and the generated surfaces keep a stamp of the lithology log they read (lib/layerStamp.js): stale when it changes
-  const setLastLithBlock = (lb) => setLastLithBlockRaw(lb && { ...lb, lithoStamp: layerStamp(layers.litho) }); // `layers` of the render the run started from
-  const lithoNow = useMemo(() => layerStamp(layers.litho), [layers.litho]);
+  const setLastLithBlock = (lb) => setLastLithBlockRaw(lb && { ...lb, lithoStamp: layerStamp(unitSourceRows(layers, unitField)) }); // unitField: #5278 — the layer the units came from; // `layers` of the render the run started from
   const [surfaceSolidsOpen, setSurfaceSolidsOpen] = useState(false); // TASKS.csv #802
   // TASKS.csv #318 — a mapped surface contact (plus nearby outcrop measurements) to feed the next
   // single-unit implicit run: { layerId, contactKey, units, classes, radius, tolerance, ... } | null.
@@ -1293,6 +1293,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // TASKS.csv #4004 — the Maps plan draws and edits the same box: it sends the change here, and reads the azimuth from fenceShare
   useModuleAction(["fence-area"], (a, area) => setFenceArea(area || null));
   const { unitLayers, unitField, setUnitField, unitFields } = useUnitSource(layers, customLayers); // #2378, #2529 — which Lithology field is the unit
+  const unitStampRows = unitSourceRows(layers, unitField), lithoNow = useMemo(() => layerStamp(unitStampRows), [unitStampRows]); // TASKS.csv #5278 — the stamp of the layer the units are read from (Lithology, or Formation ...)
   // TASKS.csv #3266 — the interval angles with a beta (a fault-zone layer, the Veins layer) oriented as the structure picks are: they join the
   // structure picks the modelling tools, the Structures menu, the Stereonet and the Downhole plot read (lib/layerPickOrientation.js)
   const layerPicks = useMemo(() => orientedLayerPicks({ structure: layers.structure, customLayers, veins: layers.vein, collars, survey, method: desurveyMethod }), [layers.structure, customLayers, layers.vein, collars, survey, desurveyMethod]); // method: #4725
@@ -5484,7 +5485,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // TASKS.csv #137 — SG has no fixed domain (as RQD% / recovery% do): its project min / max, as the scene build's.
     const sgVals = (layers.sg || []).filter((r) => holeIds.has(r.hole_id) && isRowVisible("sg", r)).map((r) => r.value).filter((v) => typeof v === "number" && !isNaN(v));
     const sgRange = minMax(sgVals);
-    ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc"].forEach((key) => {
+    ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc"].forEach((key) => {
       if (scope.layerKeys != null ? !scope.layerKeys.includes(key) : !layerVisible[key] && !scope.also?.includes(key)) return; // also: #3248
       const meta = LAYER_META[key];
       const bf = meta.numeric ? fieldColourer(numericSymbology[key], layers[key]) : null; // #3704 — a density coloured by its method in the 3D view is drawn so on the section
