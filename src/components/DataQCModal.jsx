@@ -123,7 +123,7 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
       <div style={{ ...small, marginTop: 6 }}><b>{tr("Dogleg over")}</b>{" "}{tr("Bends sharper than this are listed, one row per hole. Deviated holes bend 3–7° per 30 m; under 2° is not counted; 20° per 30 m (over 5°) is an error.")}</div>
       {terrain && <div style={{ ...small, marginTop: 6 }}><b>{tr("Collar vs terrain over")}</b>{" "}{tr("Collars further than this from the loaded terrain are flagged (an auto-fetched terrain: ≈ 15 m or more; LiDAR: a few metres){v}", { v: terrainNodeM(terrain) ? tr(". This terrain's nodes are ≈ {v} m apart.", { v: Math.round(terrainNodeM(terrain)) }) : "" /* #3807 — [dx, dy] read too */ })}</div>}
       <div style={{ ...small, marginTop: 6 }}><b>{tr("Export CSV")}</b>{" "}{tr("Save every issue (severity, category, hole, message) as a CSV, with the project, CRS, desurvey method and thresholds in its header")}</div>
-      <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start", marginTop: 8 }} onClick={() => openHelp("data-qc")}>{tr("Help: {name}", { name: heading })}</button>{/* TASKS.csv #3528 — the help page of this dialog */}
+      <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start", marginTop: 8 }} data-dialog-help-page="data-qc" onClick={() => openHelp("data-qc")}>{tr("Help: {name}", { name: heading })}</button>{/* TASKS.csv #3528 — the help page of this dialog */}
     </details>
   );
   const rerun = { label: tr("Re-run"), onClick: check, disabled: !!progress };

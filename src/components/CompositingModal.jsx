@@ -184,7 +184,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
             {/* TASKS.csv #3724 (j) — the dialog says which holes it takes: every hole with a lab assay, whatever is checked in the 3D View */}
 <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 2 }}>{tr("Takes every hole with lab assays: {h} hole(s), {n} assay interval(s), whatever is checked in StrixViewer.", { h: new Set(assays.map((a) => a.hole_id)).size.toLocaleString(), n: assays.length.toLocaleString() })}</div>
             </div>
-      <button data-btn-own="" type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => openHelp("downhole-compositing")} aria-label={tr("Help: {name}", { name: tr("Downhole compositing") })} title={tr("Help for this tool (F1, works offline)")}>{tr("Help")}</button>{/* TASKS.csv #3578 — the help page of this dialog */}
+      <button data-btn-own="" type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} data-dialog-help-page="downhole-compositing" onClick={() => openHelp("downhole-compositing")} aria-label={tr("Help: {name}", { name: tr("Downhole compositing") })} title={tr("Help for this tool (F1, works offline)")}>{tr("Help")}</button>{/* TASKS.csv #3578 — the help page of this dialog */}
     </details>
   );
   const steps = [
