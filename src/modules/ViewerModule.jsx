@@ -4753,7 +4753,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #5232 — the tracking of planned holes that have a target radius or a linked drilled hole: the projected trace (dashed) and the ring at the target, in 3D and on sections.
   // lib/dirTrack.js loads only when some hole asks for it; with none, nothing is imported and nothing is held.
   const [planTracks, setPlanTracks] = useState({});
-  const planTracksRef = useRef({}), trackKit = useRef(null);
+  const planTracksRef = useRef({}), trackKit = useRef(null), plannedKeptRef = useRef({});
   planTracksRef.current = planTracks;
   useEffect(() => { // #5232 phase 2: a daughter follows its parent (lib/daughter.js, on demand: only when some hole has a parent)
     if (!plannedHoles.some((h) => h.parentId)) return undefined;
@@ -4777,7 +4777,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const obj = plannedMeshesRef.current[id];
         group.remove(obj);
         obj.traverse((child) => { child.geometry?.dispose(); child.material?.dispose(); });
-        delete plannedMeshesRef.current[id];
+        delete plannedMeshesRef.current[id]; delete plannedKeptRef.current[id];
       }
     });
     const { x: ox, y: oy, z: oz } = originRef.current;
@@ -4788,6 +4788,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const fat = width > 1 ? plannedFatRef.current : null;
     plannedHoles.forEach((hole) => {
       const prev = plannedMeshesRef.current[hole.id];
+      const trk = planTracks[hole.id], key = [hole, trk, width, fat, ox, oy, oz, PLANNED_COLOR], was = plannedKeptRef.current[hole.id]; // #5232 phase 4: a hole that did not change (nor its track, width, origin or colour) keeps its lines
+      if (prev && was && key.every((v, k) => v === was[k])) return;
+      plannedKeptRef.current[hole.id] = key;
       if (prev) { group.remove(prev); prev.traverse((child) => { child.geometry?.dispose(); child.material?.dispose(); }); delete plannedMeshesRef.current[hole.id]; }
       if (hole.x == null || hole.y == null || hole.z == null || !isFinite(hole.x) || !isFinite(hole.y) || !isFinite(hole.z)) return;
 
@@ -4816,7 +4819,6 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       holeGroup.add(toeMarker);
 
       // TASKS.csv #5232 — the target ring (a circle of the target radius across the hole) and the drilled hole's projection ahead, dashed, in the status colour
-      const trk = planTracks[hole.id];
       if (trk) trackKit.current.trackObjects({ Line: THREE.Line, BufferGeometry: THREE.BufferGeometry, LineBasicMaterial: THREE.LineBasicMaterial, LineDashedMaterial: THREE.LineDashedMaterial }, trk, PLANNED_COLOR, (p) => new THREE.Vector3(p.x - ox, p.z - oz, -(p.y - oy))).forEach((o) => holeGroup.add(o));
 
       holeGroup.visible = hole.visible !== false;
