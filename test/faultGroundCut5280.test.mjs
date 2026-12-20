@@ -89,12 +89,17 @@ test("#5280 the box's faces are cut along their line too: nothing outside the bo
   assert.ok(Math.abs(area(c) - 3750) < 25, "a triangle cut at a box face keeps the exact part inside it: " + area(c));
 });
 
-test("#5280 speed: a 120 x 120 cell sheet cut in well under a quarter second", () => {
-  const t = Date.now();
-  const r = faultPlaneMeshes({ spec, extent: "box", box, ground, groundStepM: 25, normal });
-  const ms = Date.now() - t;
+// TASKS.csv #5284 / #5280 — the limit is measured, not fixed: a fixed 250 ms failed once in a full gate on a loaded machine. A small fixed loop (about 20 ms idle) is timed
+// beside the cut, so a busy machine stretches both; the best of three cuts must stay under 250 ms or 15 times the loop, whichever is more. A cut that went quadratic is
+// hundreds of times slower and still fails.
+test("#5280 speed: a 120 x 120 cell sheet is cut in well under a quarter second (scaled by the machine's own speed)", () => {
+  const loop = () => { const t = performance.now(); let s = 0; for (let i = 0; i < 2e5; i++) s += Math.sqrt(i) * Math.sin(i); return performance.now() - t + (s === Infinity ? 1 : 0); };
+  const cuts = [], loops = [];
+  let r;
+  for (let k = 0; k < 3; k++) { loops.push(loop()); const t = performance.now(); r = faultPlaneMeshes({ spec, extent: "box", box, ground, groundStepM: 25, normal }); cuts.push(performance.now() - t); }
+  const ms = Math.min(...cuts), limit = Math.max(250, 15 * Math.min(...loops));
   assert.ok(r.sheets[0].indices.length > 5000);
-  assert.ok(ms < 250, `${ms} ms`);
+  assert.ok(ms < limit, `best of three cuts ${ms.toFixed(0)} ms (limit ${limit.toFixed(0)} ms: the reference loop took ${Math.min(...loops).toFixed(1)} ms)`);
 });
 
 test("#5280 the solve inputs are untouched: the stack's fault surfaces were already cut at the ground, and the Faults pane's callers pass the terrain's step", () => {
