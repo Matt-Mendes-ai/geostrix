@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld("desktop", {
   // TASKS.csv #598 — Help > Report a problem
   problemReportInfo: () => ipcRenderer.invoke("problem-report-info"),
   recordCrash: (rec) => ipcRenderer.send("record-crash", rec), // TASKS.csv #829
+  crashContext: (ctx) => ipcRenderer.send("crash-context", ctx), // TASKS.csv #5277 — numbers for the log line a dead renderer leaves
   captureWindow: () => ipcRenderer.invoke("capture-window"),
   saveProblemReport: (bytes, name) => ipcRenderer.invoke("save-problem-report", { bytes, name }),
   emailSupport: (subject, body) => ipcRenderer.invoke("email-support", { subject, body }),

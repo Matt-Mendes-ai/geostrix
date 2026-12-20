@@ -16863,5 +16863,6 @@
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " الصدوع {list}: {b} كتل، لكل منها نموذجها الطبقي ({picks} نقاط).",
   " Ending at their extent: {list}.": " تنتهي عند امتدادها: {list}.",
   " Too few picks in a block, so from all the picks (not offset): {list}.": " نقاط قليلة في كتلة، لذا من كل النقاط (دون إزاحة): {list}.",
-  " Moved from the next block by the fault's step (too few picks): {list}.": " نُقلت من الكتلة المجاورة بمقدار رمية الصدع (نقاط قليلة): {list}."
+  " Moved from the next block by the fault's step (too few picks): {list}.": " نُقلت من الكتلة المجاورة بمقدار رمية الصدع (نقاط قليلة): {list}.",
+  "{n} million triangles of surfaces are shown. Hide some if GeoStrix slows or stops.": "يتم عرض {n} مليون مثلث من الأسطح. أخفِ بعضها إذا أصبح GeoStrix بطيئًا أو توقف."
 }

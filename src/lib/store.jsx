@@ -45,6 +45,7 @@ import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
 import { applyHolePatches } from "./drillPlanner/plannedPatches.js"; // TASKS.csv #5170
+import { setCrashContext } from "./crashContext.js"; // TASKS.csv #5277 — the open tabs, said to the main process for the crash log
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -1301,6 +1302,7 @@ export function StoreProvider({ children }) {
   // to already be initialized by the time those useCallback calls run or React throws a temporal-dead-
   // zone ReferenceError. See each function's own comment further down for what these are for.
   const [workspaceTabs, setWorkspaceTabs] = useState([{ id: "tab_initial", name: "Untitled project", payload: null, dirty: false }]);
+  useEffect(() => { setCrashContext({ tabs: workspaceTabs.length }); }, [workspaceTabs.length]); // #5277
   const [activeTabId, setActiveTabId] = useState("tab_initial");
   // TASKS.csv #466 — which project a long job (GemPy 80-120 s, SimPEG minutes) belongs to. The tab id alone
   // is not enough: File > Open / New replace the project INSIDE the same tab, so a counter bumps too.
