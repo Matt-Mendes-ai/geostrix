@@ -16903,5 +16903,6 @@
   "Make sections": "Hacer secciones",
   "Analyse geochemistry": "Analizar geoquímica",
   "Estimate grade": "Estimar la ley",
-  "Make maps": "Hacer mapas"
+  "Make maps": "Hacer mapas",
+  "{step} m, measured {dist} m from the next block's picks": "{step} m, medido a {dist} m de los picks del bloque siguiente"
 }

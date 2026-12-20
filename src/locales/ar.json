@@ -16903,5 +16903,6 @@
   "Make sections": "إنشاء مقاطع",
   "Analyse geochemistry": "تحليل الجيوكيمياء",
   "Estimate grade": "تقدير العيار",
-  "Make maps": "إنشاء خرائط"
+  "Make maps": "إنشاء خرائط",
+  "{step} m, measured {dist} m from the next block's picks": "{step} م، مقيسة على بعد {dist} م من نقاط الكتلة المجاورة"
 }
