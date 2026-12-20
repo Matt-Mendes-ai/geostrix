@@ -14144,10 +14144,10 @@
   "Underground collars, no terrain: the collar sits on a drill level, not the ground, {h} m from the target in plan. Type its RL, or load a terrain.": "Colares subterrâneos, sem topografia: o colar fica em um nível de perfuração, não no terreno, a {h} m do alvo em planta. Digite sua cota ou carregue uma topografia.",
   "No terrain: the collar sits on the ground interpolated between the nearest collars, {h} m from the target in plan. Check that elevation, or load a terrain.": "Sem topografia: o colar fica no terreno interpolado entre os colares mais próximos, a {h} m do alvo em planta. Confira essa cota ou carregue uma topografia.",
   "No terrain: the collar is placed at the typed Elev {z} m, {h} m from the target in plan. Check it against the ground.": "Sem topografia: o colar é colocado na cota digitada, {z} m, a {h} m do alvo em planta. Compare com o terreno.",
-  "Dip {d}° is shallow: flatter than about {s}° a rig is hard to set up and the hole wanders. Use a dip you can drill, and solve the collar for it below.": "O mergulho de {d}° é raso: mais plano que cerca de {s}° a sonda é difícil de montar e o furo desvia. Use um mergulho perfurável e resolva o colar para ele abaixo.",
+  "Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders. Use a dip you can drill.": "O mergulho de {d}° é raso (menos de cerca de {s}°): difícil de montar e o furo desvia. Use um mergulho perfurável.",
   "Planned holes from a CSV: E, N, Elev, azimuth (grid), dip and length; name, type, notes, target and lift / drift are read if present.": "Furos planejados a partir de um CSV: E, N, cota, azimute (grade), mergulho e comprimento; nome, tipo, notas, alvo e subida / deriva são lidos se existirem.",
-  "You clicked a {model} over the ground: E / N and Elev are where the click's line meets the ground interpolated between the nearest collars. Check them, or load a terrain.": "Você clicou em um {model} sobre o terreno: E / N e a cota são onde a linha do clique encontra o terreno interpolado entre os colares mais próximos. Confira ou carregue uma topografia.",
-  "You clicked hole {id}, under the ground: E / N and Elev are where the click's line meets the ground interpolated between the nearest collars. Check them, or load a terrain.": "Você clicou no furo {id}, sob o terreno: E / N e a cota são onde a linha do clique encontra o terreno interpolado entre os colares mais próximos. Confira ou carregue uma topografia.",
+  "Clicked a {model} over the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.": "Clique em um {model} sobre o terreno: E / N e a cota vêm dos colares mais próximos. Confira ou carregue uma topografia.",
+  "Clicked hole {id}, under the ground: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.": "Clique no furo {id}, sob o terreno: E / N e a cota vêm dos colares mais próximos. Confira ou carregue uma topografia.",
   "No terrain: E / N are the map cell you clicked; Elev is the ground interpolated between the nearest collars. Check it, or load a terrain.": "Sem topografia: E / N são os da célula do mapa em que você clicou; a cota é o terreno interpolado entre os colares mais próximos. Confira ou carregue uma topografia.",
   "No terrain: E / N and Elev are interpolated from the nearest collars. Check them, or load a terrain.": "Sem topografia: E / N e a cota são interpolados dos colares mais próximos. Confira ou carregue uma topografia.",
   "No terrain, underground collars: Elev is on a drill level, not the ground (a flat plane gives {p} m). Type its RL, or load a terrain.": "Sem topografia e com colares subterrâneos: a cota está em um nível de perfuração, não no terreno (um plano horizontal daria {p} m). Digite sua cota ou carregue uma topografia.",
@@ -16863,5 +16863,11 @@
   " Faults {list}: {b} blocks, each its own layer-cake ({picks} picks).": " Falhas {list}: {b} blocos, cada um seu próprio modelo em camadas ({picks} picks).",
   " Ending at their extent: {list}.": " Terminam na sua extensão: {list}.",
   " Too few picks in a block, so from all the picks (not offset): {list}.": " Poucos picks num bloco, então de todos os picks (sem deslocar): {list}.",
-  " Moved from the next block by the fault's step (too few picks): {list}.": " Movido do bloco vizinho pelo rejeito da falha (poucos picks): {list}."
+  " Moved from the next block by the fault's step (too few picks): {list}.": " Movido do bloco vizinho pelo rejeito da falha (poucos picks): {list}.",
+  "Kick-off (m)": "Desvio (m)",
+  "New hole at the kick-off": "Furo novo no desvio",
+  "Branch off": "Ramificar",
+  "Kick off {from}-{to}, best {md} m": "Desvio {from}-{to}, melhor {md} m",
+  "No kick-off reaches it": "Nenhum desvio o alcança",
+  "Kick-off {md} m on {parent}": "Desvio a {md} m em {parent}"
 }

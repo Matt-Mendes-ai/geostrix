@@ -74,7 +74,7 @@ function TrackLine({ track, hold, onHold }) {
 const TRACK_COLOR_FALLBACK = "var(--color-text)";
 
 export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, collars, survey }) {
-  const { desurveyMethod } = useStore(); // TASKS.csv #135 — the as-drilled trace must match the 3D view
+  const { desurveyMethod, plannedHoles, addPlannedHole } = useStore(); // TASKS.csv #135 — the as-drilled trace must match the 3D view
   const [tab, setTab] = useState(null); // null | "target" | "actual"
   // TASKS.csv #5232 — tracking the linked drilled hole against the target radius and max bend (lib/dirTrack.js, loaded on demand: nothing in the startup bundle)
   const [track, setTrack] = useState(null);
@@ -84,6 +84,15 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
     import("../lib/dirTrack.js").then((m) => { if (live) setTrack(m.trackPlannedHole(hole, { collars, survey, method: desurveyMethod, plannedPts })); });
     return () => { live = false; };
   }, [hole, collars, survey, desurveyMethod, plannedPts]);
+
+  // TASKS.csv #5232 phase 2 — Branch off: a daughter hole from the kick-off depth (lib/daughter.js, on demand); the advice is where one bend still reaches the target
+  const [kit, setKit] = useState(null), [advice, setAdvice] = useState(null), [kop, setKop] = useState(null);
+  useEffect(() => {
+    if (tab !== "actual") return undefined;
+    let live = true;
+    import("../lib/daughter.js").then((m) => { if (live) { setKit(m); setAdvice(m.adviseFor(hole, { collars, survey, method: desurveyMethod })); } });
+    return () => { live = false; };
+  }, [tab, hole, collars, survey, desurveyMethod]);
 
   const target = hole.target || null;
   const targetComplete = target && Number.isFinite(target.x) && Number.isFinite(target.y) && Number.isFinite(target.z);
@@ -243,6 +252,11 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
           <CollarPicker ids={traceable.ids} value={drilledId} onChange={(id) => onUpdate(hole.id, { asDrilledHoleId: id || null })} first={tr("— not drilled yet —")} ariaLabel={tr("As-drilled hole")} style={{ ...inputStyle, marginBottom: 6, cursor: "pointer" }} />
           {traceable.left > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("{n} collar(s) with no survey or direction are not listed.", { n: traceable.left })}</div>}
           {drilledId && track && track.state !== "plan" && <TrackLine track={track} hold={!!hole.trackHold} onHold={(v) => onUpdate(hole.id, { trackHold: v })} />}{/* TASKS.csv #5232 */}
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 6, marginBottom: 6 }}>{/* TASKS.csv #5232 phase 2 */}
+            <TargetField label={tr("Kick-off (m)")} value={kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2))} onChange={setKop} />
+            <button type="button" className="gs-btn" disabled={!kit} title={tr("New hole at the kick-off")} onClick={() => { const d = kit.branchOff(hole, kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2)), { holes: plannedHoles, collars, survey, method: desurveyMethod }); addPlannedHole(d); }}>{tr("Branch off")}</button>
+          </div>
+          {advice && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{advice.range ? tr("Kick off {from}-{to}, best {md} m", { from: Math.round(advice.range[0]), to: Math.round(advice.range[1]), md: Math.round(advice.best.md) }) : tr("No kick-off reaches it")}</div>}
           {drilledId && !comparison && (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("No trace for {drilledId}: check its collar azimuth and dip.", { drilledId })}</div>
           )}

@@ -1,3 +1,4 @@
+import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
 import { interceptsDisabledText, noCollarsNotice } from "../lib/noCollars.js"; // TASKS.csv #1810, #1841
@@ -556,7 +557,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     collars, setCollars, survey, setSurvey, layers, setLayers, replaceLayer, renameHole, deleteHole /* #3681 */, assays, assayElements,
     desurveyMethod, // TASKS.csv #135 — project-wide desurvey method; every trace built here must use it
     surfaceSamples, surfaceElements, codeDictionary, // #2816
-    designLines, /* TASKS.csv #1342 */ designStrings, /* TASKS.csv #1876 */ plannedHoles, addPlannedHole, updatePlannedHole, removePlannedHole,
+    designLines, /* TASKS.csv #1342 */ designStrings, /* TASKS.csv #1876 */ plannedHoles, addPlannedHole, updatePlannedHole, updatePlannedHoles, removePlannedHole,
     generatedSurfaces, setGeneratedSurfaces, modelDomains, setModelDomains, // TASKS.csv #52 — persisted implicit surfaces + domains
     surfaceIds, setSurfaceIds, undoCheckpoint, // TASKS.csv #3494 — the ids of the model surfaces in the undo history
     getProjectToken, isSameProject, startProjectJob, // TASKS.csv #466; startProjectJob: #3953
@@ -4736,6 +4737,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const [planTracks, setPlanTracks] = useState({});
   const planTracksRef = useRef({}), trackKit = useRef(null);
   planTracksRef.current = planTracks;
+  useEffect(() => { // #5232 phase 2: a daughter follows its parent (lib/daughter.js, on demand: only when some hole has a parent)
+    if (!plannedHoles.some((h) => h.parentId)) return undefined;
+    let live = true;
+    import("../lib/daughter.js").then((m) => { if (!live) return; const patches = m.refreshDaughters(plannedHoles, { collars, survey, method: desurveyMethod }); if (patches.length) updatePlannedHoles(patches); });
+    return () => { live = false; };
+  }, [plannedHoles, collars, survey, desurveyMethod, updatePlannedHoles]);
   useEffect(() => {
     const want = plannedHoles.filter((h) => h.target && (h.tol > 0 || h.asDrilledHoleId));
     if (!want.length) { setPlanTracks((p) => (Object.keys(p).length ? {} : p)); return undefined; }
@@ -6941,8 +6948,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <PlannedHoleAddForm presetTarget={planTarget} noTerrain={!terrain} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} /* #1835 */ onAdd={addPlannedHole} pickMode={pickHoleMode} onStartPick={() => setPickHoleMode((v) => !v)} pickedPoint={pickedHolePoint} surfaces={pierceSurfaces} /* #3962 */ collars={collars} epsg={project?.epsg} survey={survey}
           resultBody={<>
             <div style={{ marginTop: 2 }}>
-              {plannedHoles.map((hole) => (
-                <PlannedHoleRow key={hole.id} hole={hole} onUpdate={updatePlannedHole} onRemove={removePlannedHole} collars={collars} survey={survey} />
+              {daughtersOrder(plannedHoles).map((hole) => (
+                <PlannedHoleRow key={hole.id} hole={hole} parent={hole.parentId ? plannedHoles.find((h) => h.id === hole.parentId) : null} onUpdate={updatePlannedHole} onRemove={removePlannedHole} collars={collars} survey={survey} />
               ))}
             </div>
             {plannedHoles.length > 0 && <PlannedWidthField />}{/* #4165 */}
