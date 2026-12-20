@@ -7343,7 +7343,6 @@
   "KML export failed: {message}": "Falló la exportación KML: {message}",
   "Export KML (Google Earth)…": "Exportar KML (Google Earth)…",
   "Export CSV…": "Exportar CSV…",
-  "Export failed: {message}": "Falló la exportación: {message}",
   "Export structure set \"{name}\"": "Exportar el conjunto de estructuras \"{name}\"",
   "Export: dip, dip direction and strike (right-hand rule) in grid and true north": "Exportar: buzamiento, dirección de buzamiento y rumbo (regla de la mano derecha) en norte de cuadrícula y verdadero",
   "Export…": "Exportar…",
@@ -12944,7 +12943,6 @@
   "One page per section ({sections}): its name only, no drawing": "Una página por sección ({sections}): solo su nombre, sin dibujo",
   "No section drawing was added: only its name.": "No se agregó ningún dibujo de sección: solo su nombre.",
   "{n} hole(s) with an unlogged stretch between the cover and the first rock ({a}–{b} m) were left out: missing log is not cover ({ids}).": "Se dejaron fuera {n} sondaje(s) con un tramo sin registrar entre la cobertura y la primera roca ({a}–{b} m): un registro faltante no es cobertura ({ids}).",
-  "{name} could not be read as a workbook: {why}": "No se pudo leer {name} como libro de Excel: {why}",
   "{name} has no sheet with a header row and data.": "{name} no tiene ninguna hoja con una fila de encabezado y datos.",
   "{name} is an old Excel workbook (.xls), which GeoStrix does not read. Save it as .xlsx or .csv from Excel and import that.": "{name} es un libro de Excel antiguo (.xls), que GeoStrix no lee. Guárdelo como .xlsx o .csv desde Excel e impórtelo.",
   "{name} is not a text table ({kind}). Measurements are read from a .csv or .xlsx table, or a MapInfo point table.": "{name} no es una tabla de texto ({kind}). Las mediciones se leen de una tabla .csv o .xlsx, o de una tabla de puntos de MapInfo.",
@@ -16910,5 +16908,7 @@
   "Try again.": "Vuelva a intentarlo.",
   "Check the control points.": "Revise los puntos de control.",
   "Ticked columns are offered as domains.": "Columnas de texto: una marcada se guarda en cada muestra y se ofrece como dominio en Estadísticas de leyes y Composición.",
-  "As last time in this project: {list}. Change any in the list below.": "Como la última vez en este proyecto: {list}. Cambie cualquiera de ellos en la lista de abajo."
+  "As last time in this project: {list}. Change any in the list below.": "Como la última vez en este proyecto: {list}. Cambie cualquiera de ellos en la lista de abajo.",
+  "Couldn't export {name}.": "No se pudo exportar {name}.",
+  "Couldn't apply the time scale.": "No se pudo aplicar la escala de tiempo."
 }

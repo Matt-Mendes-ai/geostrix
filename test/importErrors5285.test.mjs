@@ -1,4 +1,4 @@
-// TASKS.csv #5285 (usability phase 3 sweep, side 3) — the Import errors and dialog in the standard shape (#5214 step 3, docs/convert-dialogs-and-errors.md):
+// TASKS.csv #5285 (usability phase 3 sweep, side 3) — the Import and Surface Geology errors in the standard shape (#5214 step 3, docs/convert-dialogs-and-errors.md):
 // what happened, what was affected, what to do, and the file / raw message behind More. Never a bare "file: e.message".
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -52,9 +52,24 @@ test("#5285 the new words are in every language", () => {
   assert.deepEqual(localeMissing(["Nothing was imported.", "Couldn't use the local grid.", "Check the control points.", "Couldn't read {name}.", "Check the file and try again."]), []);
 });
 
+test("#5285 Surface Geology: a map file that cannot be read is said once in the standard shape, the messages behind More", () => {
+  const s = readSrc("src/components/SurfaceMappingPanel.jsx");
+  for (const bad of ["failed.push(`${f.name}: ${err.message}`)", "failed.push(`${g.name}.TAB: ${err.message}`)", "failed.push(`${g.name}.MIF: ${err.message}`)", "failed.push(`${b}.shp: ${err.message}`)", 'tr("Export failed: {message}"', 'tr("Macrostrat: {message}"', 'tr("{name} could not be read as a workbook: {why}"']) assert.ok(!s.includes(bad), bad);
+  assert.ok(s.includes("else { const n = readFailure([{ file: tabFile, error: err }])"), "a MapInfo point table that cannot be parsed");
+  assert.ok((s.match(/readErrs\.push\(/g) || []).length === 4 && s.includes("readFailure(readErrs, { affected: null })"), "other files may have gone in: no 'nothing was imported'");
+  assert.ok(s.includes("{m.more && <details data-more-fold="), "the message box draws the details behind More");
+  assert.ok(s.includes("{ guide: true }") && s.includes("if (err.guide) setStructMsg"), "our own 'select the .MID too' guidance stays in the line");
+  assert.deepEqual(localeMissing(["Couldn't export {name}.", "Couldn't apply the time scale.", "More"]), []);
+});
+
 test("#5285 Import dialog: the QC columns (Assay import) are the Columns step's Advanced slot and count what was mapped when closed", () => {
   const a = readSrc("src/components/AssayImportModal.jsx");
   assert.ok(a.includes('import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"') && a.includes("advanced: qcAdvanced || undefined") && a.includes("<AdvancedFold changes={changedOf(qcRows.map("));
   assert.ok(!a.includes("open={QC_COLUMN_KEYS.some"), "no hidden fold that opens by itself");
   assert.ok(a.includes('tr("QC columns (optional)")'), "the Help page names it");
+});
+
+test("#5285 Surface Geology dialog: the Geology map's Source CRS is an Advanced slot that says when it was set", () => {
+  const s = readSrc("src/components/SurfaceMappingPanel.jsx");
+  assert.ok(s.includes('<AdvancedFold changes={changedOf([[tr("Source CRS"), String(mapSourceEpsg || ""), ""]])} data-fine-tune="geomap">') && !s.includes('<MoreFold summary={tr("Fine-tune…")}'));
 });

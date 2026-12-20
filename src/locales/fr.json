@@ -7343,7 +7343,6 @@
   "KML export failed: {message}": "Échec de l'export KML : {message}",
   "Export KML (Google Earth)…": "Exporter en KML (Google Earth)…",
   "Export CSV…": "Exporter en CSV…",
-  "Export failed: {message}": "Échec de l'export : {message}",
   "Export structure set \"{name}\"": "Exporter le jeu de structures « {name} »",
   "Export: dip, dip direction and strike (right-hand rule) in grid and true north": "Exporter : pendage, direction de pendage et direction (règle de la main droite) en nord du quadrillage et nord vrai",
   "Export…": "Exporter…",
@@ -12944,7 +12943,6 @@
   "One page per section ({sections}): its name only, no drawing": "Une page par coupe ({sections}) : son nom seulement, sans dessin",
   "No section drawing was added: only its name.": "Aucun dessin de coupe n'a été ajouté : seulement son nom.",
   "{n} hole(s) with an unlogged stretch between the cover and the first rock ({a}–{b} m) were left out: missing log is not cover ({ids}).": "{n} sondage(s) avec un tronçon non décrit entre le mort-terrain et la première roche ({a}–{b} m) ont été laissés de côté : un log manquant n'est pas du mort-terrain ({ids}).",
-  "{name} could not be read as a workbook: {why}": "{name} n'a pas pu être lu comme classeur : {why}",
   "{name} has no sheet with a header row and data.": "{name} n'a aucune feuille avec une ligne d'en-tête et des données.",
   "{name} is an old Excel workbook (.xls), which GeoStrix does not read. Save it as .xlsx or .csv from Excel and import that.": "{name} est un ancien classeur Excel (.xls), que GeoStrix ne lit pas. Enregistrez-le en .xlsx ou en .csv depuis Excel et importez-le.",
   "{name} is not a text table ({kind}). Measurements are read from a .csv or .xlsx table, or a MapInfo point table.": "{name} n'est pas un tableau texte ({kind}). Les mesures sont lues dans un tableau .csv ou .xlsx, ou dans une table de points MapInfo.",
@@ -16910,5 +16908,7 @@
   "Try again.": "Réessayez.",
   "Check the control points.": "Vérifiez les points de contrôle.",
   "Ticked columns are offered as domains.": "Colonnes de texte : une colonne cochée est gardée sur chaque échantillon et proposée comme domaine dans Statistiques des teneurs et Composites.",
-  "As last time in this project: {list}. Change any in the list below.": "Comme la dernière fois dans ce projet : {list}. Modifiez-en un dans la liste ci-dessous."
+  "As last time in this project: {list}. Change any in the list below.": "Comme la dernière fois dans ce projet : {list}. Modifiez-en un dans la liste ci-dessous.",
+  "Couldn't export {name}.": "Impossible d'exporter {name}.",
+  "Couldn't apply the time scale.": "Impossible d'appliquer l'échelle des temps."
 }

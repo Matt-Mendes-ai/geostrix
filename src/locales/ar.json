@@ -7343,7 +7343,6 @@
   "KML export failed: {message}": "فشل تصدير KML: {message}",
   "Export KML (Google Earth)…": "تصدير KML (Google Earth)…",
   "Export CSV…": "تصدير CSV…",
-  "Export failed: {message}": "فشل التصدير: {message}",
   "Export structure set \"{name}\"": "تصدير مجموعة البنى \"{name}\"",
   "Export: dip, dip direction and strike (right-hand rule) in grid and true north": "تصدير: الميل واتجاه الميل والمضرب (قاعدة اليد اليمنى) بالشمال الشبكي والحقيقي",
   "Export…": "تصدير…",
@@ -12944,7 +12943,6 @@
   "One page per section ({sections}): its name only, no drawing": "صفحة لكل مقطع ({sections}): اسمه فقط، بلا رسم",
   "No section drawing was added: only its name.": "لم يُضف أي رسم للمقطع: الاسم فقط.",
   "{n} hole(s) with an unlogged stretch between the cover and the first rock ({a}–{b} m) were left out: missing log is not cover ({ids}).": "تم استبعاد {n} ثقب(ثقوب) حفر فيها مقطع غير مسجّل بين الغطاء وأول صخرة ({a}–{b} م): السجل المفقود ليس غطاءً ({ids}).",
-  "{name} could not be read as a workbook: {why}": "تعذّرت قراءة {name} كمصنّف: {why}",
   "{name} has no sheet with a header row and data.": "لا تحتوي {name} على أي ورقة فيها صف عناوين وبيانات.",
   "{name} is an old Excel workbook (.xls), which GeoStrix does not read. Save it as .xlsx or .csv from Excel and import that.": "{name} مصنّف Excel قديم (.xls) لا يقرؤه GeoStrix. احفظه بصيغة .xlsx أو .csv من Excel ثم استورده.",
   "{name} is not a text table ({kind}). Measurements are read from a .csv or .xlsx table, or a MapInfo point table.": "{name} ليس جدولًا نصيًا ({kind}). تُقرأ القياسات من جدول .csv أو .xlsx أو من جدول نقاط MapInfo.",
@@ -16910,5 +16908,7 @@
   "Try again.": "حاول مرة أخرى.",
   "Check the control points.": "تحقق من نقاط التحكم.",
   "Ticked columns are offered as domains.": "أعمدة نصية: يُحفظ العمود المحدَّد على كل عينة ويُعرض كمجال في إحصاءات المحتوى والتركيب.",
-  "As last time in this project: {list}. Change any in the list below.": "كما في المرة السابقة في هذا المشروع: {list}. غيّر أيًّا منها في القائمة أدناه."
+  "As last time in this project: {list}. Change any in the list below.": "كما في المرة السابقة في هذا المشروع: {list}. غيّر أيًّا منها في القائمة أدناه.",
+  "Couldn't export {name}.": "تعذّر تصدير {name}.",
+  "Couldn't apply the time scale.": "تعذّر تطبيق المقياس الزمني."
 }
