@@ -1,4 +1,3 @@
-import { QC_COLUMN_KEYS } from "../lib/assayQcColumns.js"; // TASKS.csv #1184
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "./icons.js";
 import { percentColumnsReadingPpm, ppmColumnsReadingPpb } from "../lib/percentAsPpm.js"; // TASKS.csv #3197; ppb: #3294
@@ -6,7 +5,8 @@ import AssayImportPercentNote from "./AssayImportPercentNote.jsx"; // TASKS.csv 
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { isElementColumn, inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, unitAssumed, repeatColumns, numberedRepeatCandidates, oxideOfHeader, keepsOxide, importStoreUnit, oxidesOver100, LOI } from "../lib/geochem.js"; // LOI: #2887; // importStoreUnit, oxidesOver100: #2490 // numberedRepeatCandidates: #2350 // repeatColumns: #2194; oxide basis: #2487
 import { scanAssayColumns, negativeSummary, zeroCount, blankCount } from "../lib/assayColumnScan.js"; // TASKS.csv #2164
-import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
+import StepDialog from "./StepDialog.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5285 — the QC columns are the Columns step's Advanced slot (#5214) // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { pointReadings } from "../lib/pxrfPoints.js"; // TASKS.csv #1653
@@ -143,8 +143,24 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
       <span style={{ flex: 1 }}>{tr(n === 1 ? "One thing needs a look before you import." : "{n} things need a look before you import.", { n })}</span>
       {where.map(([i, , name]) => <button key={i} type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(i)}>{name}</button>)}</div>;
   };
+  // TASKS.csv #1184 — the columns QAQC runs on, where they can be seen and changed. #5285: the step's Advanced slot (#5214), closed it counts the columns mapped: "Advanced · 2 changed: …"
+  const qcRows = modal.qc ? [["sample_id", tr("Sample ID")], ["sample_type", tr("Sample type")], ["parent_id", tr("Parent sample")], ["qc_code", tr("CRM / standard name")], ["certificate", tr("Lab certificate") /* #2764 */]] : [];
+  const qcAdvanced = modal.qc && (
+    <AdvancedFold changes={changedOf(qcRows.map(([key, lbl]) => [lbl, modal.qc[key] || "", ""]))}>
+      <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 6 }}>{tr("QC columns (optional)")}</div>
+      {qcRows.map(([key, lbl]) => (
+        <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+          <div style={{ width: 120, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{lbl}</div>
+          <select value={modal.qc[key] || ""} aria-label={lbl} onChange={(e) => onChange({ ...modal, qc: { ...modal.qc, [key]: e.target.value } })} style={{ ...sel, flex: 1 }}>
+            <option value="">{tr("— none —")}</option>
+            {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+          </select>
+        </div>
+      ))}
+    </AdvancedFold>
+  );
   const flow = [
-    { key: "columns", label: tr("Columns"), primary: importPrimary, hint: waitHint, render: () => (
+    { key: "columns", label: tr("Columns"), primary: importPrimary, hint: waitHint, advanced: qcAdvanced || undefined, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr(modal.elements.length === 1 ? "{v} · 1 element recognized" : "{v} · {elements} elements recognized", { /* #2201 */ v: modal.format === "long" ? tr("Long format (row per analyte)") : tr("Wide format (column per element)"), elements: modal.elements.length })}</div>
         {(() => { const none = modal.format === "long" ? [] : modal.elements.filter((e) => e.n === 0); return none.length ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 2 }}>{tr("Empty on every row, so left unticked: {list} ({n} columns).", { list: none.map((e) => e.symbol).join(", "), n: none.length })}</div> : null; })()}{/* TASKS.csv #1679 */}
@@ -170,27 +186,12 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               {pts.candidate && <>{" "}{tr("{col} looks like a To depth for each reading:", { col: pts.candidate })}{" "}<button type="button" onClick={() => setMapping("to", pts.candidate)} className="gs-btn gs-btn--sm" style={{ padding: "1px 8px", cursor: "pointer" }}>{tr("Use {col} as To", { col: pts.candidate })}</button></>}
             </div>
           )}
-          {/* TASKS.csv #1184 — the columns QAQC runs on, where they can be seen and changed */}
-          {modal.qc && (
-            <details style={{ marginBottom: 10 }} open={QC_COLUMN_KEYS.some((k) => modal.qc[k])}>
-              <summary style={{ cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 6 }}>{tr("QC columns (optional)")}</summary>
-              {[["sample_id", tr("Sample ID")], ["sample_type", tr("Sample type")], ["parent_id", tr("Parent sample")], ["qc_code", tr("CRM / standard name")], ["certificate", tr("Lab certificate") /* #2764 */]].map(([key, lbl]) => (
-                <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-                  <div style={{ width: 120, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{lbl}</div>
-                  <select value={modal.qc[key] || ""} aria-label={lbl} onChange={(e) => onChange({ ...modal, qc: { ...modal.qc, [key]: e.target.value } })} style={{ ...sel, flex: 1 }}>
-                    <option value="">{tr("— none —")}</option>
-                    {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
-                  </select>
-                </div>
-              ))}
-            </details>
-          )}
 
           {/* TASKS.csv #3728 — text columns kept with each sample, offered as domains in Grade statistics and Compositing */}
           {extraOffer.length > 0 && (
             <details style={{ marginBottom: 10 }} open>
               <summary style={{ cursor: "pointer", fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 6 }}>{tr("Extra fields (kept with each sample)")}</summary>
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 4 }}>{tr("Ticked columns are kept with each sample and offered as domains.")}</div>
+              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45, marginBottom: 4 }}>{tr("Ticked columns are offered as domains.")}</div>
               {extraOffer.map((c) => (
                 <label key={c.col} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 2 }}>
                   <input type="checkbox" checked={extraTicked.includes(c.col)} aria-label={tr("Keep {col} with each sample", { col: c.col })} onChange={() => onChange({ ...modal, extraCols: extraTicked.includes(c.col) ? extraTicked.filter((x) => x !== c.col) : extraOffer.map((o) => o.col).filter((x) => x === c.col || extraTicked.includes(x)) })} />
@@ -229,7 +230,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
             <div key={`ppb${e.symbol}`} role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "4px 0" }}>{tr("{symbol}: \"{header}\" does not say its unit, and its values (median {median}, up to {max}) read as ppb, not ppm: ppb is chosen. Check it against the lab certificate.", { symbol: e.symbol, header: e.header, median: +e.unitFromValues.median.toFixed(2), max: e.unitFromValues.max.toLocaleString() })}</div>
           ))}
           {lastTime.length > 0 && ( /* TASKS.csv #3217 — the project's own choices for these headers, said */
-            <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "4px 0", lineHeight: 1.45 }}>{tr("As last time in this project: {list}. Change any of them in the list below.", { list: lastTime.slice(0, 12).map((e) => `${e.symbol} ${e.header} (${e.unit})`).join(", ") + (lastTime.length > 12 ? ", …" : "") })}</div>
+            <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "4px 0", lineHeight: 1.45 }}>{tr("As last time in this project: {list}. Change any in the list below.", { list: lastTime.slice(0, 12).map((e) => `${e.symbol} ${e.header} (${e.unit})`).join(", ") + (lastTime.length > 12 ? ", …" : "") })}</div>
           )}
           {/* TASKS.csv #3197 — a per-cent column holding ppm: said while the unit menu is in reach, ppm offered, nothing converted until chosen */}
           {modal.format === "wide" && modal.elements.some((e) => e.partialOf) && ( /* TASKS.csv #3242 — partial digests kept apart from their element */

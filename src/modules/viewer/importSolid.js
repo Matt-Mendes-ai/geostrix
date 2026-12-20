@@ -7,7 +7,8 @@ import { solidBounds, SOLID_FACE_WARN } from "../../lib/solidImportMeta.js"; // 
 import { tieOf } from "../../lib/localGridTie.js"; // TASKS.csv #3186
 import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
-import { errorNotice, infoNotice, notice } from "../../lib/notices.js";
+import { infoNotice, notice } from "../../lib/notices.js";
+import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
 import { t as tr } from "../../lib/i18n.js";
 
 // TASKS.csv #414 — imported solids, one tone per layer (grey-blue family: never the generated-surface gold).
@@ -124,6 +125,6 @@ export async function importSolidFile(c, file, extras = []) {
       import("../../lib/solidCheckNote.js").then(({ solidCheckNote }) => { const t = solidCheckNote(solid.parts, (k) => (layered ? `${label} — ${solid.parts[k].layer}` : label)); if (t) setNotices((p) => [...p, infoNotice(t)]); }).catch(() => {}); // #2801 — on demand
     } catch (e) {
       clearProgress();
-      setNotices((p) => [...p, errorNotice(tr("{name}: couldn't import as a solid ({v}).", { name: file.name, v: e.message || e }))]); // #739
+      setNotices((p) => [...p, readFailure([{ file, error: e }])]); // #739; #5285
     } finally { job?.end(); }
 }

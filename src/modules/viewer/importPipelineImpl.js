@@ -13,7 +13,8 @@ import { dbImportRecord, upsertDbImport } from "../../lib/dbImports.js"; // TASK
 import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
-import { errorNotice, notice, appendNotice } from "../../lib/notices.js"; // TASKS.csv #739 — caught errors show as errors whatever their wording
+import { errorNotice, notice, appendNotice } from "../../lib/notices.js";
+import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import * as THREE from "three";
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
 import { guessEpsgFromPrjWkt } from "../../lib/reprojectMore.js"; // TASKS.csv #3590
@@ -64,6 +65,7 @@ import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCusto
 import { unreadableFormatAdvice } from "../../lib/unreadableFormats.js"; // TASKS.csv #603
 import { looksLikeTextTable } from "../../lib/textTableSniff.js"; // TASKS.csv #3737
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
+import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 import { layerOverlapOf } from "../../lib/viewer/layerOverlap.js"; // #1649
 import { requestModuleAction } from "../../lib/menuRequests.js"; // TASKS.csv #917; useModuleAction: #2019
 import { densityNote } from "../../lib/densityNote.js"; // TASKS.csv #3529
@@ -217,7 +219,7 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, notice("{name}: {features} added to Map layers (left panel; remove or hide it there), {crsNote}{v2}. Lines and polygons are map data, not drillhole tables.", { name: file.name, features: featureCountText(layer.features.length, layer.geomType) /* #1116 */, crsNote: layer.crsNote, v2: live.terrain ? tr(", draped on the terrain") : "" })]);
   };
   // one wording for a file the parser could not read (#4097: three places, one string)
-  const unreadNotice = (file, err) => notice("{name}: couldn't read {v}.", { name: fileShown(file), v: err ? "file (" + err + ")" : tr("— no rows found") });
+  const unreadNotice = (file, err) => (err ? readFailure([{ file: fileShown(file), error: err }], { affected: null }) : errorNotice(tr("{name} has no rows.", { name: fileShown(file) }))); // #5285
   const isMapGeometry = (meta) => meta?.vector && meta.vector.geomType && meta.vector.geomType !== "point";
   // TASKS.csv #4097 — a point map file with no hole column (a survey's station shapefile, found live in #4056): its dialog offered Geophysics >
   // Point survey, which reads no shapefile, so nothing happened. It goes to Map layers as points, as Geological Mapping imports it.
@@ -282,7 +284,7 @@ export function makeImportPipeline(ctx, h) {
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         addRaster({ ...raster, elevation: drape.z });
         setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [notice("\"{file}\" not read.", { file: unread })] : [])]); // unread: #4277
-      } catch (err) { setNotices((p) => [...p, errorNotice(`${file.name}: ${err.message}`)]); } // #739
+      } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
       return;
     }
     // TASKS.csv #1992 — a GOCAD PLine (.pl): one boundary layer per PLine object, its vertices' own elevations kept
@@ -296,7 +298,7 @@ export function makeImportPipeline(ctx, h) {
         for (const o of plines) addBoundary({ name: o.name, polylines: o.lines, closedFlags: o.lines.map(() => false), useVertexZ: true, elevation: defaultElevation });
         const crs = gocadCrsText(plines[0].crs);
         setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: plines.length, lines: plines.reduce((s, o) => s + o.lines.length, 0), v: crs ? tr(" (the file names \"{crs}\")", { crs }) : "", w: "" })]);
-      } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: couldn't read GOCAD ({message}).", { name: file.name, message: err.message }))]); }
+      } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); }
       return;
     }
     // TASKS.csv #4620 — a Surpac DTM picked in the Browser panel: its string file (named on its first line) is read from the same folder
@@ -315,7 +317,7 @@ export function makeImportPipeline(ctx, h) {
         if (!r?.specs.length) throw new Error(tr("no Surpac lines")); // not a Surpac file, or single points only
         for (const sp of r.specs) addBoundary({ ...sp, elevation: defaultElevation });
         setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: r.specs.length, lines: r.segments, v: "", w: r.spots ? " " + tr("{n} single point(s) skipped.", { n: r.spots }) : "" })]);
-      } catch (err) { setNotices((p) => [...p, errorNotice(`${file.name}: ${err.message}`)]); } // #739
+      } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
       return;
     }
     if (/\.dxf$/.test(name)) {
@@ -328,7 +330,7 @@ export function makeImportPipeline(ctx, h) {
         setNotices((p) => [...p, notice("Imported \"{name}\" as {specs} boundary layer(s) ({v} string(s)){v2} — edit or remove them under Geophysics → Boundaries. DXF coordinates are assumed to already be in the project's EPSG.{v3}{v4}", { name: file.name, specs: specs.length, v: specs.reduce((t, sp) => t + sp.polylines.length, 0), v2: n3d ? tr(", {n3d} with real 3D elevations", { n3d }) : "", v3: specs[0]?.dxfZerosDropped ? tr(" Every string had elevation 0, so the file was read as a 2D plan (no elevation).") : "", v4: dxfSkippedText(specs[0]?.dxfSkipped) ? ` ${dxfSkippedText(specs[0].dxfSkipped)[0].toUpperCase()}${dxfSkippedText(specs[0].dxfSkipped).slice(1)}.` : "" })]); // #550
       } catch (err) {
         if (err.facesOnly) { importSolidFile(file); return; } // #408 — 3DFACE / polyface only: import as a solid
-        setNotices((p) => [...p, errorNotice(tr("{name}: couldn't read DXF ({message}).", { name: file.name, message: err.message }))]);
+        setNotices((p) => [...p, readFailure([{ file, error: err }])]);
       }
       return;
     }
@@ -1158,7 +1160,7 @@ export function makeImportPipeline(ctx, h) {
       let grid = null;
       if (gridOn) {
         try { grid = fitSimilarity(parseControlPoints(importModal.localGridText)); }
-        catch (e) { setNotices((p) => [...p, errorNotice(tr("{fileName}: local grid — {message} Nothing was imported.", { fileName: importModal.fileName, message: e.message }))]); return; } // #739
+        catch (e) { setNotices((p) => [...p, describeError({ what: tr("Couldn't use the local grid."), affected: tr("Nothing was imported."), next: tr("Check the control points."), details: { file: importModal.fileName, message: e.message } })]); return; } // #739
         if (importModal.sourceEpsg && !isMineSource(importModal.sourceEpsg) /* #2811 — the mine grid is no CRS; the transform maps from it */ && Number(importModal.sourceEpsg) !== Number(project?.epsg)) {
           setNotices((p) => [...p, notice("{fileName}: a local-grid transform gives project coordinates directly — clear Source CRS (it is set to EPSG:{sourceEpsg}). Nothing was imported.", { fileName: importModal.fileName, sourceEpsg: importModal.sourceEpsg })]);
           return;
@@ -1367,7 +1369,7 @@ export function makeImportPipeline(ctx, h) {
         missing.length ? (fromFolder ? tr("Not found beside the .vo in its folder, so not read: {list}.", { list: missing.join(", ") }) : tr("Not in the drop, so not read: {list}. Drop the .vo together with the files its PROP_FILE lines name.", { list: missing.join(", ") })) : "",
         failed.length ? tr("Could not read: {list}.", { list: failed.join("; ") }) : ""].filter(Boolean).join(" ");
       setNotices((p) => [...p, made.length ? parts : errorNotice(tr("{name}: no block model made. {why}", { name: vo.name, why: parts || tr("The Voxet names no property.") }))]);
-    } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: couldn't read the GOCAD Voxet ({message}).", { name: vo.name, message: err.message }))]); }
+    } catch (err) { setNotices((p) => [...p, readFailure([{ file: vo, error: err }])]); }
     return used;
   };
   const handleDrop = async (e) => {
@@ -1476,7 +1478,7 @@ export function makeImportPipeline(ctx, h) {
           setNotices((p) => [...p, notice("{name}: {sheets} sheet(s) with data — {v}. Each is imported like a CSV.", { name: f.name, sheets: sheets.length, v: sheets.map((s) => `${s.sheet} (${s.rows})`).join(", ") })]);
           sheets.forEach((s) => expanded.push(sheetFile(s))); // #4162 — the key is the name, the workbook and sheet are what is shown
           { const m = sheets.find((x) => x.merged)?.merged; const mn = m ? mergedNote(m) : ""; if (mn) setNotices((p) => [...p, `${f.name}: ${mn}`]); } // TASKS.csv #4146 — the hole sheets read as one table, the QAQC / statistics sheets left out
-        } catch (err) { setNotices((p) => [...p, errorNotice(tr("{name}: could not read the workbook ({message}).", { name: f.name, message: err.message }))]); }
+        } catch (err) { setNotices((p) => [...p, readFailure([{ file: f, error: err }])]); }
       }
       files = expanded;
       if (!files.length) return;
@@ -1625,7 +1627,7 @@ export function makeImportPipeline(ctx, h) {
       return true;
     } catch (err) {
       sampleLithOnly.end(); // #4039
-      setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, describeError({ what: tr("Couldn't load the sample project."), next: tr("Try again."), details: { message: err.message } })]);
       return false;
     } finally {
       setSampleLoading(false);
