@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { scaledWithin } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — the budgets scale with the machine's load measured beside the run
 import { planWorldRect, planLayerLegend, planLayerDrawing, visibleMapLayers } from "../src/lib/planLayers.js";
 import { planSheet } from "../src/lib/layoutSheets.js";
 import { pxPerMetre } from "../src/lib/pagePxScale.js";
@@ -98,18 +99,22 @@ test("performance: 60,000 polygons of 14 vertices in 40 classes draw in well und
     features.push({ parts: [ring], attributes: { unit: `u${i % 40}` } });
   }
   const categories = Array.from({ length: 40 }, (_, i) => ({ value: `u${i}`, color: `#${(i * 6000 + 100000).toString(16).slice(-6).padStart(6, "0")}`, visible: true }));
-  const big = { id: "big", name: "Geology", geomType: "polygon", visible: true, styleField: "unit", categories, features };
   const frame = { ...el, scale: 20000 }; // 800 px at 1:20,000 = about 846 m: the field's corner
-  const t0 = performance.now();
-  const L = planLayerLegend({ mapLayers: [big], boundaries: [], rect: planWorldRect(frame) });
-  const dr = planLayerDrawing({ mapLayers: [big], boundaries: [], ids: { mapIds: L.mapIds, boundaryIds: [] }, el: frame });
-  const first = performance.now() - t0, t1 = performance.now();
-  planLayerDrawing({ mapLayers: [big], boundaries: [], ids: { mapIds: L.mapIds, boundaryIds: [] }, el: { ...frame, centre: { x: 1200, y: 2100 } } }); // a drag: the boxes are cached
-  const again = performance.now() - t1;
-  console.log(`  #5247 60,000 polygons: legend + drawing ${first.toFixed(0)} ms (first, boxes measured), redraw ${again.toFixed(0)} ms, ${dr.length} paths, ${dr.reduce((n, d) => n + d.d.length, 0)} chars`);
+  // TASKS.csv #5291 — about 200 ms / 140 ms alone, 3.5-3.7 s in a loaded gate. The budgets (1,500 and 800 ms) are multiplied by how much slower the machine is right now (a fixed
+  // CPU loop timed beside the run, never below 1), best of three; each try gets a fresh features array, so its boxes are measured again (the cache is per array).
+  let dr = null;
+  const r = scaledWithin({ bases: { first: 1500, again: 800 }, op: () => {
+    const big = { id: "big", name: "Geology", geomType: "polygon", visible: true, styleField: "unit", categories, features: features.slice() };
+    const t0 = performance.now();
+    const L = planLayerLegend({ mapLayers: [big], boundaries: [], rect: planWorldRect(frame) });
+    dr = planLayerDrawing({ mapLayers: [big], boundaries: [], ids: { mapIds: L.mapIds, boundaryIds: [] }, el: frame });
+    const first = performance.now() - t0, t1 = performance.now();
+    planLayerDrawing({ mapLayers: [big], boundaries: [], ids: { mapIds: L.mapIds, boundaryIds: [] }, el: { ...frame, centre: { x: 1200, y: 2100 } } }); // a drag: the boxes are cached
+    return { first, again: performance.now() - t1 };
+  } });
+  console.log(`  #5247 60,000 polygons: ${r.text}, ${dr.length} paths, ${dr.reduce((n, d) => n + d.d.length, 0)} chars`);
   assert.ok(dr.length <= 80, `${dr.length} paths`);
-  assert.ok(first < 1500, `first ${first} ms`);
-  assert.ok(again < 800, `redraw ${again} ms`);
+  assert.ok(r.ok, `legend + drawing (first, boxes measured) and redraw: ${r.text}`);
 });
 
 test("planSheet remembers what it drew: the plan element carries the layer ids, and the legend is the layers' then the holes'", () => {

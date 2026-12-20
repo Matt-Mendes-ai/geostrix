@@ -45,20 +45,22 @@ test("#1975 on the 54 MB Lawyers project: identical text; an autosave after one 
   // makes a run slower, so the fastest run is the cost of the work itself), both in this run; a single sample of each failed in 3 of 4 full-suite gates (3.9-11 s) and passed alone every time.
   const live = fieldsFromPayload(JSON.parse(readFileSync(LAWYERS, "utf8")), "lawyers");
   const time = (fn) => { const t = performance.now(); const r = fn(); return [performance.now() - t, r]; };
-  const plainRuns = [], plainTexts = [];
-  for (let k = 0; k < 3; k++) { const [ms, text] = time(() => JSON.stringify(payloadFromFields(live))); plainRuns.push(ms); plainTexts.push(text); }
-  const tPlain = [...plainRuns].sort((a, b) => a - b)[1], plain = plainTexts[0];
-  const [tFirst, first] = time(() => projectJson(live));
-  assert.equal(first, plain);
-  const secondRuns = [];
-  for (let k = 0; k < 5; k++) { // a different one-field change each time (the cache keeps the unchanged fields' text, not the changed one)
-    const live2 = { ...live, plannedHoles: [...(live.plannedHoles || []), { id: `p${k}`, name: "P", x: 1 + k, y: 2, z: 3, azimuth: 0, dip: -60, length: 100 }] };
-    const [ms, second] = time(() => projectJson(live2));
-    secondRuns.push(ms);
-    if (k === 0) assert.equal(second, JSON.stringify(payloadFromFields(live2)));
+  // TASKS.csv #5291 — still failed in loaded gates (15.3 s for the test): the plain runs were timed first, the changed-field runs a few seconds later, so a load that came or went between
+  // them moved one side only. Now each round times the plain stringify and the changed-field autosave back to back, both sides take their fastest of the rounds, and a round set that
+  // misses the ratio is measured again (up to three sets): a busy moment can only make a run slower, so the fastest run of each is the cost of the work itself.
+  const [tFirst, first] = time(() => projectJson(live)); // primes the per-field cache
+  let plain = null, tPlain = Infinity, tSecond = Infinity, runs = [], sets = 0;
+  for (; sets < 3 && !(tSecond < tPlain / 4); ) {
+    sets++; tPlain = Infinity; tSecond = Infinity; runs = [];
+    for (let k = 0; k < 5; k++) { // a different one-field change each time (the cache keeps the unchanged fields' text, not the changed one)
+      const [pms, text] = time(() => JSON.stringify(payloadFromFields(live)));
+      const live2 = { ...live, plannedHoles: [...(live.plannedHoles || []), { id: `p${sets}_${k}`, name: "P", x: 1 + k, y: 2, z: 3, azimuth: 0, dip: -60, length: 100 }] };
+      const [sms, second] = time(() => projectJson(live2));
+      if (plain === null) { plain = text; assert.equal(first, plain); assert.equal(second, JSON.stringify(payloadFromFields(live2))); }
+      tPlain = Math.min(tPlain, pms); tSecond = Math.min(tSecond, sms); runs.push(sms);
+    }
   }
-  const tSecond = Math.min(...secondRuns);
-  console.log(`  plain ${tPlain.toFixed(0)} ms (median of 3), first cached ${tFirst.toFixed(0)} ms, after one small change ${tSecond.toFixed(0)} ms (fastest of 5: ${secondRuns.map((x) => x.toFixed(0)).join(", ")}; ${(plain.length / 1e6).toFixed(1)} MB)`);
+  console.log(`  plain ${tPlain.toFixed(0)} ms (fastest of 5), first cached ${tFirst.toFixed(0)} ms, after one small change ${tSecond.toFixed(0)} ms (fastest of 5: ${runs.map((x) => x.toFixed(0)).join(", ")}; ${sets} set${sets === 1 ? "" : "s"}; ${(plain.length / 1e6).toFixed(1)} MB)`);
   assert.ok(tSecond < tPlain / 4, `${tSecond} vs ${tPlain}`);
 });
 
