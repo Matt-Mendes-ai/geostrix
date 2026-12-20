@@ -16834,7 +16834,7 @@
   "Too far off the hole's direction": "Longe demais da direção do furo",
   "Passed the target by {miss} m": "Passou do alvo por {miss} m",
   "Hold": "Manter",
-  "Hold the last direction, or carry on its recent bend": "Manter a última direção ou continuar a curva recente",
+  "Hold the last direction, or its recent bend": "Manter a última direção ou continuar a curva recente",
   "Not applied yet: press Build.": "Ainda não aplicado: clique em Construir.",
   ", thickness within {m} m": ", espessura com erro de até {m} m",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: {n} contato(s) com uma unidade mais jovem abaixo (um flanco invertido ou repetido) adicionados ao seu topo.",
@@ -16873,5 +16873,8 @@
   "Kick-off {md} m on {parent}": "Desvio a {md} m em {parent}",
   "{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC": "{n} furo(s) não têm azimute, mergulho nem levantamento: desenhados como verticais PRESUMIDOS (um traço tracejado), marcados no Data QC",
   "Formation": "Formação",
-  "Also {layer}: {col}": "Também {layer}: {col}"
+  "Also {layer}: {col}": "Também {layer}: {col}",
+  "Bend within the max": "Curva dentro do máximo",
+  "Plan bend": "Planejar curva",
+  "Clear bend": "Remover curva"
 }

@@ -16834,7 +16834,7 @@
   "Too far off the hole's direction": "بعيد جدًا عن اتجاه الحفرة",
   "Passed the target by {miss} m": "تجاوز الهدف بمقدار {miss} م",
   "Hold": "تثبيت",
-  "Hold the last direction, or carry on its recent bend": "تثبيت آخر اتجاه أو متابعة انحنائه الأخير",
+  "Hold the last direction, or its recent bend": "تثبيت آخر اتجاه أو متابعة انحنائه الأخير",
   "Not applied yet: press Build.": "لم يُطبَّق بعد: اضغط بناء.",
   ", thickness within {m} m": "، السماكة بفارق لا يتجاوز {m} م",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: أُضيف {n} تماس مع وحدة أحدث أسفلها (جناح مقلوب أو مكرر) إلى سطحها العلوي.",
@@ -16873,5 +16873,8 @@
   "Kick-off {md} m on {parent}": "التفرع عند {md} م على {parent}",
   "{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC": "لا سمت ولا ميل ولا مسح لـ{n} ثقب: تُرسم كثقوب رأسية مفترضة (خط متقطع)، وتُعلَّم في فحص البيانات",
   "Formation": "تكوين",
-  "Also {layer}: {col}": "{layer} أيضاً: {col}"
+  "Also {layer}: {col}": "{layer} أيضاً: {col}",
+  "Bend within the max": "انحناء ضمن الحد الأقصى",
+  "Plan bend": "تخطيط الانحناء",
+  "Clear bend": "إزالة الانحناء"
 }

@@ -16834,7 +16834,7 @@
   "Too far off the hole's direction": "Demasiado lejos de la dirección del sondaje",
   "Passed the target by {miss} m": "Pasó el objetivo por {miss} m",
   "Hold": "Mantener",
-  "Hold the last direction, or carry on its recent bend": "Mantener la última dirección o continuar su curvatura reciente",
+  "Hold the last direction, or its recent bend": "Mantener la última dirección o continuar su curvatura reciente",
   "Not applied yet: press Build.": "Aún sin aplicar: pulse Construir.",
   ", thickness within {m} m": ", espesor con un error de hasta {m} m",
   "{unitName}: {n} contact(s) with a younger unit under it (an overturned or repeated limb) added to its top.": "{unitName}: {n} contacto(s) con una unidad más joven debajo (un flanco invertido o repetido) añadidos a su techo.",
@@ -16873,5 +16873,8 @@
   "Kick-off {md} m on {parent}": "Desvío a {md} m en {parent}",
   "{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC": "{n} sondaje(s) no tienen azimut, inclinación ni levantamiento: se dibujan como verticales SUPUESTOS (un trazo discontinuo), marcados en Data QC",
   "Formation": "Formación",
-  "Also {layer}: {col}": "También {layer}: {col}"
+  "Also {layer}: {col}": "También {layer}: {col}",
+  "Bend within the max": "Curva dentro del máximo",
+  "Plan bend": "Planear curva",
+  "Clear bend": "Quitar curva"
 }
