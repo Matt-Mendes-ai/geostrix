@@ -539,7 +539,26 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   const multi = blockKeys.length > 1;
   // the fields, top down, per block: a cake's first top through its picks; each lower top as a thickness under the one above
   const fields = new Map(blockKeys.map((b) => [b, new Array(n)]));
-  const blockOr0 = (b) => (fields.has(b) ? b : blockKeys[0]); // a place in a block with no picks at all: the first block's cake
+  // a place in a block with no picks at all: the cake of the block with picks that differs from it at the fewest faults, a tipped fault's
+  // side first (past its tip it offsets nothing), else the first such block. TASKS.csv #5276 (study #5256) — it took the first block's cake:
+  // a sliver cut out by a tipped fault's plane extended past its tip read one throw of another fault off (45-52 m at a junction of three)
+  const emptyTo = new Map();
+  const blockOr0 = (b) => {
+    if (fields.has(b)) return b;
+    let to = emptyTo.get(b);
+    if (to === undefined) {
+      let best = Infinity;
+      to = blockKeys[0];
+      for (const k of blockKeys) {
+        if (!fields.has(k)) continue;
+        let d = 0;
+        for (let f = 0; f < k.length; f++) if (k[f] !== b[f]) d += planes[f]?.tip ? 1 : 1.001;
+        if (d < best) { best = d; to = k; }
+      }
+      emptyTo.set(b, to);
+    }
+    return to;
+  };
   const fromAll = []; // #3086 — [{ unit, block, picks }] where a block had too few picks of a top
   // TASKS.csv #5201 (user-sourced, from #5157) — the cakes: package 0's tops; under an unconformity (#1309) the unconformity alone, then the
   // package's other tops. Each cake hangs from its anchor (cakeAnchor: the best-sampled top), gridded through its picks: the tops above it are
