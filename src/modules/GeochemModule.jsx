@@ -27,7 +27,7 @@ import { MapPin as GMapPin, Triangle as GTriangle, Shapes as GShapes, BarChart3 
 import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, TerminalSquare, Sigma, FileCheck, X, AlertTriangle, Globe, Database, Radar } from "../components/icons.js"; // Radar: #1999
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
 const McdAnomalyPanel = React.lazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
-import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
+import { noticeText, noticeLevel, describeError, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
 import { addCalculatedElement, CALC_PRESETS, presetUnitsFor, oxideTotalPreset, treoPreset, mixedUnitReads, staleCalculated, recalculateElement, freeCalcName } from "../lib/calcElement.js"; // mixedUnitReads: #3219 // TASKS.csv #401; presetUnitsFor: #2619; oxideTotalPreset: #2914
 import { majorOxides, MIN_MAJORS, anhydrousRows, sourceRow } from "../lib/oxideTotals.js"; // anhydrousRows / sourceRow: #2942 // TASKS.csv #2914 — the 'Oxide total' preset sums QAQC > Totals' majors
@@ -147,6 +147,8 @@ function headerCounts({ n, qc, e, calc }) {
   return `${a} · ${b}`;
 }
 
+// TASKS.csv #5214 — the pattern for an import error (lib/notices.js describeError): what happened, how to go on, the file and the raw message behind More
+const tableProblem = (file, kind, e) => describeError({ what: kind === "read" ? tr("Couldn't read {name}.", { name: file.name }) : tr("{name} has no rows.", { name: file.name }), next: tr("Check the file and try again."), details: { file: file.name, message: kind === "read" ? (e?.message || String(e)) : null } });
 export default function GeochemModule() {
   const store = useStore();
   const setTaskProgress = useSetTaskProgress(); // #2164
@@ -508,14 +510,14 @@ export default function GeochemModule() {
     // TASKS.csv #2164 — a big file says it is being read (110 MB took 6-30 s with nothing on screen)
     const readLabel = file.size >= 20e6 ? tr("Reading {name}…", { name: file.name }) : null;
     if (readLabel) setTaskProgress({ label: readLabel, indeterminate: true });
-    return readSampleTable(file).finally(() => { if (readLabel) setTaskProgress((cur) => (cur?.label === readLabel ? null : cur)); }).catch((e) => { setNotices((p) => [...p, errorNotice(tr("{name}: {error}", { name: file.name, error: e?.message || String(e) }))]); return { rows: [], headers: [], note: "", failed: true }; }).then((t) => {
+    return readSampleTable(file).finally(() => { if (readLabel) setTaskProgress((cur) => (cur?.label === readLabel ? null : cur)); }).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); return { rows: [], headers: [], note: "", failed: true }; }).then((t) => {
         if (t.failed) return; // TASKS.csv #444 — shared reader: comma decimals + encoding fallback; #611 big files held as columns
         const res = { data: t.rows, meta: { fields: t.headers }, note: t.note };
         // TASKS.csv #284 — comma-decimal (European-locale) assay values parse as strings, which
         // Number()s to NaN and silently drops the sample. Same shared fix as the collar/interval
         // import path (src/lib/numberLocale.js) — and the note is surfaced, not swallowed.
         const data = res.data, note = res.note ? ` ${res.note.trim()}` : "";
-        if (!data.length) { setNotices((p) => [...p, errorNotice(tr("{name}: empty file.", { name: file.name }))]); return; }
+        if (!data.length) { setNotices((p) => [...p, tableProblem(file, "rows")]); return; }
         if (note) setNotices((p) => [...p, `${file.name}:${note}`]);
         openTable(file, t.headers, data, isPxrf, preset); // #611 — a columnar row has no own keys (was Object.keys(data[0]))
     });
@@ -995,7 +997,7 @@ export default function GeochemModule() {
       repeatedInFile ? tr("{n} interval(s) repeat in this file (often field or lab duplicates): all are kept; Data QC and Best Intercepts flag them as overlaps.", { n: repeatedInFile }) : null,
       // TASKS.csv #2391 — intervals of this file that overlap another of the same hole, and the column that probably marks the out-of-date ones
       (() => { if (format !== "wide") return null; const o = overlapSummary(allRows, { hole: mapping.hole_id, from: mapping.from, to: mapping.to }, modal.headers || Object.keys(allRows[0] || {})); if (!overlapWorthSaying(o)) return null;
-        return o.col ? tr("{n} of the file's {total} interval(s) overlap another of the same hole, in {holes} hole(s); {pct}% of them have {col} = {value}, which may mark the out-of-date rows: the dialog's row filter can leave them out.", { n: o.n.toLocaleString(), total: o.total.toLocaleString(), holes: o.holes, pct: Math.round(o.share * 100), col: o.col, value: o.value || "(blank)" })
+        return o.col ? tr("{n} of the file's {total} interval(s) overlap another in the same hole ({holes} hole(s)); {pct}% have {col} = {value}, which may mark out-of-date rows: the row filter can leave them out.", { n: o.n.toLocaleString(), total: o.total.toLocaleString(), holes: o.holes, pct: Math.round(o.share * 100), col: o.col, value: o.value || "(blank)" })
           : tr("{n} of the file's {total} interval(s) overlap another of the same hole, in {holes} hole(s); no column of the file marks them.", { n: o.n.toLocaleString(), total: o.total.toLocaleString(), holes: o.holes }); })(),
       // TASKS.csv #2498 — what the import met on the way: below-detection cells and their limits, per-cent values over 100, numeric columns
       // it did not read, sample types that are not drill intervals
@@ -1011,7 +1013,7 @@ export default function GeochemModule() {
           ...((ab) => (ab.length ? [tr("'>' values stored at the limit: {list}.", { list: list(ab, 8, (a) => `${a.symbol} ${a.n.toLocaleString()}`) })] : []))(f.above.filter((a) => !flagged.has(a.symbol))),
           f.over100.length ? tr("Values over 100 % (a total or a unit to check in the file): {list}.", { list: list(f.over100, 6, (o) => tr("{symbol} {n} (up to {max} %, {where})", { symbol: o.symbol, n: o.n.toLocaleString(), max: o.max, where: o.where })) }) : null,
           // TASKS.csv #3729 — a round maximum held by many results: an upper reporting limit whose '>' was lost
-          f.ceilings.length ? tr("Results on a round maximum, probably an upper reporting limit whose '>' was lost (their true grade is higher): {list}. Grade statistics can mark them as over the limit ('>').", { list: list(f.ceilings, 8, (c) => tr("{symbol} {n} at {max} {unit}", { symbol: c.symbol, n: c.n.toLocaleString(), max: c.ceiling.toLocaleString(), unit: c.unit })) }) : null,
+          f.ceilings.length ? tr("Results on a round maximum, probably an upper limit whose '>' was lost (the true grade is higher): {list}. Grade statistics can mark them '>'.", { list: list(f.ceilings, 8, (c) => tr("{symbol} {n} at {max} {unit}", { symbol: c.symbol, n: c.n.toLocaleString(), max: c.ceiling.toLocaleString(), unit: c.unit })) }) : null,
           f.notImported.length ? tr("Not imported (numeric, not an element): {cols}. To add one as an assay (AuEq, TREO), import the file again and add it under \"Other numeric columns in this file\".", { cols: f.notImported.join(", ") }) : null, // where to add them: #3923
           // TASKS.csv #3728 — the text columns: kept with each sample, or named as left out
           extraCols.length ? tr("Kept with each sample: {cols} (Grade statistics and Compositing offer them as domains).", { cols: extraCols.join(", ") }) : null,
@@ -1035,10 +1037,10 @@ export default function GeochemModule() {
   // already uses (see that branch's own TASKS.csv #210 comment for why the dedupe matters) — surface
   // sample lab exports have the same "more than one candidate column per element" problem.
   const handleSurfaceFile = (file) => {
-    readSampleTable(file).catch((e) => { setNotices((p) => [...p, errorNotice(tr("{name}: {error}", { name: file.name, error: e?.message || String(e) }))]); return null; }).then((t) => { // #2016
+    readSampleTable(file).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); return null; }).then((t) => { // #2016
         if (!t) return; // TASKS.csv #444 — shared reader: comma decimals + encoding fallback; #611 big files held as columns
         const note = t.note ? ` ${t.note.trim()}` : ""; // TASKS.csv #284
-        if (!t.rows.length) { setNotices((p) => [...p, errorNotice(tr("{name}: empty file.", { name: file.name }))]); return; }
+        if (!t.rows.length) { setNotices((p) => [...p, tableProblem(file, "rows")]); return; }
         if (note) setNotices((p) => [...p, `${file.name}:${note}`]);
         openSurfaceRows(file, t.headers, t.rows); // #611 — a columnar row has no own keys: the headers come from the reader
     });

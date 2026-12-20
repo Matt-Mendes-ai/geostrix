@@ -7,6 +7,8 @@
 //     action it goes to the next step. The last step is the check / Result: its primary is the thing the dialog is for (Place, Import, Run);
 //   - a Help-card slot: the header's "?" opens it, so the long explanations live there. Pass the card's content as a <details open> with a <summary> title: the word count reads a <details> body as folded (#3939);
 //   - a hint (one short sentence saying what is missing, or what to do) and an error, both shown under the step.
+// TASKS.csv #5214 — optional slots on a step, drawn in the standard order: purpose (one line), the inputs (render), advanced <AdvancedFold changes={…}>…</AdvancedFold> ("Advanced · N changed"),
+// preview { node, stale?, onCancel? } (tagged Approximate; Cancel while it is stale), then the hint / error and the named primary. A step with none of them is drawn as before.
 // The parts are exported too, with the shared styles, so a dialog that cannot be steps yet looks like the same family.
 // steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, attrs? }, secondary?: { label, onClick, disabled? } (#4169: a plain button beside the primary), hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
 // (it needs to know it); panelStyle: extra panel styles merged last (a resizable dialog); help: node | null (a <details open>); error: string | null; title: the dialog's name; extra: header controls before the Help button.
@@ -81,7 +83,18 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
         )}
         {!one && <StepBar steps={steps} at={i} onAt={onAt} label={title} reachAll={reachAll} />}
         <div style={S.body} data-step-body={step.key}>
+          {step.purpose && <div data-step-purpose="" style={{ ...S.note, flexBasis: "100%" }}>{step.purpose}</div>}
           {step.render()}
+          {step.advanced && <div style={{ flexBasis: "100%" }}>{step.advanced}</div>}
+          {step.preview && (
+            <div data-step-preview="" style={{ flexBasis: "100%", display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", ...S.note }}>
+                <span>{tr("Approximate")}</span>
+                {step.preview.stale && <button type="button" data-preview-cancel="" className="gs-btn gs-btn--sm" onClick={step.preview.onCancel}>{tr("Cancel")}</button>}
+              </div>
+              {step.preview.node}
+            </div>
+          )}
         </div>
         {(reserveHint || step.hint || error) && (
           <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint ? 36 : undefined }}>

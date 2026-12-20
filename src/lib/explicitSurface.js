@@ -427,7 +427,7 @@ function fitSurface(points, { margin = null, marginBasis = "short", resolution =
   // #856 — "along one line" is a shape test: the narrow side under 2 % of the long side (it was 0.1 %, which let a 500 x 4 m
   // strip of picks through and the spline swung 1,056 m across it)
   if (F.fence && !(lmin > 4e-4 * tr2)) throw new Error(tr("Pick the contact on holes of another section, or draw it on a second section: these picks lie in the plane of one drill section, so they cannot show how it runs across the section."));
-  if (!(lmin > 4e-4 * tr2) || used.length < 3) throw new Error(tr("Add picks or a line on another section: all the points lie along one line (for example a single section), so the surface is not defined to either side. For a steep dyke or fault picked in one plane, set Shape to Over its own plane."));
+  if (!(lmin > 4e-4 * tr2) || used.length < 3) throw new Error(tr("Add picks or a line on another section: all the points lie along one line, so the surface is not defined to either side. For a steep dyke or fault picked in one plane, set Shape to Over its own plane."));
   const U = uvw.map((q) => q[0]), V = uvw.map((q) => q[1]), W = uvw.map((q) => q[2]);
   // #881 — with a trend the spline is fitted in the stretched coordinates (and evaluated through them): still exact at
   // every input, smoother along the trend

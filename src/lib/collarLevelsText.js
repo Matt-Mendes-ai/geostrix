@@ -21,7 +21,7 @@ export function collarLevelsText(collars, survey) {
   const ugText = ug.ids.size ? `${undergroundCollarsText(ug)} ${tr("They are left out of the ground between the collars.")}` : null;
   const b = collarBenches(surfaceCollars(collars, survey));
   const u = b.untrusted || [];
-  const untrustedText = u.length ? tr("{n} collar(s) left out of the ground between the collars, their elevation not being ground (assumed at import, or suspect: 0 m among collars far from 0, or a stray): {list}.", { n: u.length, list: u.slice(0, 8).map((c) => `${c.hole_id ?? "?"} (${Number.isFinite(c.z) ? Math.round(c.z * 10) / 10 : "?"} m)`).join(", ") + (u.length > 8 ? ", …" : "") }) : null;
+  const untrustedText = u.length ? tr("{n} collar(s) left out of the ground between the collars, their elevation not being ground (assumed at import, or suspect): {list}.", { n: u.length, list: u.slice(0, 8).map((c) => `${c.hole_id ?? "?"} (${Number.isFinite(c.z) ? Math.round(c.z * 10) / 10 : "?"} m)`).join(", ") + (u.length > 8 ? ", …" : "") }) : null;
   const n = b.higher.length;
   if (!n) return [ugText, untrustedText].filter(Boolean).join(" ") || null;
   const args = { n, plan: b.planM, rl: b.rlM };

@@ -250,8 +250,8 @@ export function PaneNotice({ notices, compact = false }) {
         {cut && <button type="button" className="gs-btn gs-btn--quiet gs-btn--sm" style={{ padding: "0 6px" }} onClick={() => setOpen(true)} aria-expanded={false} title={t("More")}>…</button>}
       </>) : (
       <span style={{ flex: 1, minWidth: 0, maxHeight: all ? 260 : undefined, overflowY: all ? "auto" : undefined }}>
-        {all ? notices.slice(from).map((m, i) => <div key={i} style={{ marginBottom: 3 }}>{noticeText(m)}{m?.more && <details style={{ marginTop: 2 }}><summary style={{ cursor: "pointer" }}>{t("More")}</summary>{m.more}</details>}</div>) : noticeText(n)}
-        {!all && n?.more && <details style={{ marginTop: 3 }}><summary style={{ cursor: "pointer" }}>{t("More")}</summary><div style={{ maxHeight: 200, overflowY: "auto" }}>{n.more}</div></details>}{/* TASKS.csv #3986 — a notice's details */}
+        {all ? notices.slice(from).map((m, i) => <div key={i} style={{ marginBottom: 3 }}>{noticeText(m)}{m?.more && <details style={{ marginTop: 2 }}><summary style={{ cursor: "pointer" }}>{t("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{m.more}</div></details>}</div>) : noticeText(n)}
+        {!all && n?.more && <details style={{ marginTop: 3 }}><summary style={{ cursor: "pointer" }}>{t("More")}</summary><div style={{ maxHeight: 200, overflowY: "auto", whiteSpace: "pre-line" }}>{n.more}</div></details>}{/* TASKS.csv #3986 — a notice's details */}
         {count > 1 && <span role="button" tabIndex={0} onClick={() => setAll((a) => !a)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAll((a) => !a); } }} style={{ display: "block", marginTop: 3, color: "var(--color-accent)", cursor: "pointer" }}>{all ? t("Show the last one") : t("Show all {n} messages since this pane opened", { n: count })}</span>}
       </span>)}
       <button data-btn-own="" type="button" className="ge-pane-close" onClick={() => setFrom(notices.length)} aria-label={t("Dismiss message")} title={t("Dismiss")}><X size={12} /></button>
