@@ -11,7 +11,9 @@ export const VERTICAL_RANGE = 0.5;
 const rad = Math.PI / 180, deg = 180 / Math.PI;
 const n360 = (a) => ((a % 360) + 360) % 360;
 const r1 = (v) => Math.round(v * 10) / 10;
-const az1 = (v) => n360(r1(n360(v))); // an azimuth to 0.1 degree: 359.96 reads 0, never 360
+// an azimuth to 0.1 degree: 359.96 reads 0, never 360. Rounded last (#5269): n360 after the rounding adds and removes 360, which brings
+// back float noise (14.8 read 14.800000000000011 in the trend's name)
+const az1 = (v) => { const a = r1(n360(v)); return a >= 360 ? 0 : a; };
 
 // planes: [{ dip, dipDir }] (degrees) -> { trend, plunge, n } of the fold axis when the poles form a girdle (the stereonet's own test), else null
 export function foldAxis(planes) {
