@@ -28,7 +28,7 @@ const num = (v) => { const n = typeof v === "number" ? v : v === "" || v == null
 // of every custom layer (its value column when that is numeric, then the extra numeric columns), by layer name
 // TASKS.csv #2915 (review #2876, WA iron) — builtinFields ({ labelOf }) adds the numeric extra fields of the built-in interval logs
 // (Lithology's Met_CLA_pct: a clay % on every strand interval was offered nowhere but SQL), keyed log:<layer>:<field>
-const BUILTIN_FIELD_LOGS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech", "mnlgy"];
+const BUILTIN_FIELD_LOGS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "mnlgy"];
 // TASKS.csv #3116 — a log's valid range and despike ({ range: [lo, hi], despikeM }: project.logValidRange[key] for a built-in log, the layer's
 // validRange / despikeM for an imported one) as the choice carries them, and the words its label adds so no tool reads filtered readings
 // unsaid: "Mag. susc. (range 0–5,000, despiked 1 m)"

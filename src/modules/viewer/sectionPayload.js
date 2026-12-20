@@ -199,7 +199,7 @@ export function makeSectionPayload(c) {
     // pixel — deliberately excludes geotech/mag.susc./assay values (their color encodes a continuous
     // number, and assay point labels embed the sample's own grade, so deduping those would produce
     // either a meaningless single swatch or one row per sample rather than a bounded category list).
-    const legendPrefixes = ["litho", "alt", "vein", "breccia", "weath", "structzone", "litho_gc", "alt_gc"].map((k) => `${LAYER_META[k].label}: `);
+    const legendPrefixes = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "litho_gc", "alt_gc"].map((k) => `${LAYER_META[k].label}: `);
     const legendSeen = new Set();
     const legendItems = [];
     intervals.forEach((r) => {

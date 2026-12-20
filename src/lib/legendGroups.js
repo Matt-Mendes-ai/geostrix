@@ -51,7 +51,7 @@ export function assayColorFor(value, idx, style) {
 }
 
 // the categorical layers a legend lists, in order (ViewerModule's CATEGORY_LAYER_KEYS)
-export const LEGEND_CATEGORY_KEYS = ["litho", "alt", "vein", "breccia", "weath" /* #2162 */, "structzone", "litho_gc", "alt_gc", "mnlgy", "structure"];
+export const LEGEND_CATEGORY_KEYS = ["litho", "alt", "vein", "breccia", "weath" /* #2162 */, "formation" /* #5278 */, "structzone", "litho_gc", "alt_gc", "mnlgy", "structure"];
 
 // TASKS.csv #3396 — under 0.001 in short scientific notation ('1.2e-5'): a mag susc class read '0.000010 – 0.000012', the zeros counted by eye
 // TASKS.csv #3382 — and everything else at three significant figures with thousands separators, as the drill plan's key ('460.0-6590 ppm'

@@ -16,7 +16,7 @@ const num = (v) => (typeof v === "number" ? v : v === "" || v == null ? NaN : Nu
 // fields, then (TASKS.csv #2991, WA iron review) the numeric extra fields of the built-in coded logs (a strand log's Met_CLA_pct) and the
 // CODED logs themselves (a strand, a lithology, a custom coded layer), for the thickness, depth and RL maps a bedded deposit is drawn
 // with. labelOf(key): a built-in layer's name.
-const BUILT_IN_CODED = ["litho", "alt", "vein", "breccia", "weath", "structzone"];
+const BUILT_IN_CODED = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone"];
 // logValidRange: TASKS.csv #3116 — the built-in logs' range / despike (project.logValidRange), carried by the choice; `label` says so
 export function holeValueSources({ assayElements = [], layers = {}, customLayers = [], labelOf = (k) => k, logValidRange = null } = {}) {
   const out = (assayElements || []).map((e) => ({ id: `a:${e.symbol}`, symbol: e.symbol, unit: e.unit || "", kind: "assay" }));

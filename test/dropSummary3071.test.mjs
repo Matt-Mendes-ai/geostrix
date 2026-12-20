@@ -16,7 +16,7 @@ test("every way a queued file can go is logged", () => {
   assert.match(impl, /askCrsForCollars\(modalData\)\.then\(\(\) => new Promise\(\(r\) => setTimeout\(r, 0\)\) \/\* #3544 \(C1\)[^\n]*\*\/\)\.then\(async \(\) => \{\n\s*logQueue\(fileShown\(file\), "imported"\);/);
   assert.match(impl, /logQueue\(fileShown\(file\), "asked"\); \/\/ #3071 — the dialog's Import or Cancel says which\n\s*setImportModal\(/);
   // the dialog's Import marks it imported, its Cancel (the hook's own, #2660) cancelled
-  assert.match(impl, /await commitImportData\(modalData\);[^\n]*\n\s*const asked = \(queueLogRef\?\.current \|\| \[\]\)\.filter\(\(e\) => e\.outcome === "asked"\)\.pop\(\); if \(asked\) asked\.outcome = "imported";/);
+  assert.match(impl, /await commitImportData\(modalData\);[^\n]*\n(?:[^\n]*\n)*?\s*const asked = \(queueLogRef\?\.current \|\| \[\]\)\.filter\(\(e\) => e\.outcome === "asked"\)\.pop\(\); if \(asked\) asked\.outcome = "imported";/);
   assert.match(hook, /const asked = \(queueLogRef\.current \|\| \[\]\)\.filter\(\(e\) => e\.outcome === "asked"\)\.pop\(\); if \(asked\) asked\.outcome = "cancelled";/);
 });
 

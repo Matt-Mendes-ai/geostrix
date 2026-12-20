@@ -438,6 +438,20 @@ export const WEATH_COLORS = {
   COV: "#e3cf8a", CVR: "#e3cf8a", TPT: "#e3cf8a", TRNP: "#e3cf8a", ALL: "#e3cf8a", LAT: "#7a2e1a", FERR: "#7a2e1a", DUR: "#8c4a2a", CLAY: "#d9b98c", MOT: "#c9a27a",
 };
 export function colorForWeathering(v) { return WEATH_COLORS[String(v || "").toUpperCase().replace(/[\s_-]+/g, "")] || categoricalSafeColor("weath", v); }
+// TASKS.csv #5278 (Matt, 2026-12-19: "a layer for formation ... just like lithology") — formation names are free text ("Kleanza", "Hazelton Group"), so no
+// table of known ones: a stable colour of its own per name (recolourable in the legend like any layer). Its meanings (the code dictionary's 'formation' entries)
+// are set by the store, as the lithology's are.
+export function colorForFormation(v) { return categoricalSafeColor("formation", v); }
+let formationNames = null; // lower-cased code -> the short name the legend shows
+export function setFormationMeanings(dict) {
+  const n = new Map();
+  for (const [k, e] of Object.entries(dict || {})) { const s = shortMeaning(e); if (s) n.set(String(k).trim().toLowerCase(), s); }
+  formationNames = n.size ? n : null;
+}
+export const formationMeaning = (u) => { const d = formationNames?.get(String(u ?? "").trim().toLowerCase()); return d ? `${u} — ${d}` : null; };
+// TASKS.csv #5278 — the coded interval logs (a code per interval, one colour per code): the one list the places that treat them alike read, so a new one joins
+// them all at once. Lithology first; test/formation5278.test.mjs fails on a literal list of them that leaves Formation out.
+export const CODED_INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone"];
 
 // TASKS.csv #3332 — CPY and PY were two near golds (#d4af37 / #d4c060, CIE76 dE 15) and PO and SPH two browns (dE 22): CPY now orange-brass, PY pale
 // brass, PO bronze-pink; every pair here is at least dE 34 apart
@@ -847,6 +861,7 @@ export const LAYER_META = {
   vein:     { label: "Veins",          kind: "interval", radius: 1.0, opacity: 0.9,  colorFn: colorForVein, numeric: false },
   breccia:  { label: "Breccia",        kind: "interval", radius: 1.6, opacity: 0.85, colorFn: colorForBreccia, numeric: false }, // TASKS.csv #608
   weath:    { label: "Weathering",     kind: "interval", radius: 3.0, opacity: 0.5,  colorFn: colorForWeathering, numeric: false }, // TASKS.csv #2162 — weathering / oxidation / regolith
+  formation: { label: "Formation",     kind: "interval", radius: 2.8, opacity: 0.5,  colorFn: colorForFormation, nameFn: (u) => formationMeaning(u) || u, numeric: false }, // TASKS.csv #5278 — stratigraphy beside lithology; off in 3D until asked for
   geotech:  { label: "Geotech (RQD%)", kind: "interval", radius: 4.6, opacity: 0.35, colorFn: null, numeric: true },
   // TASKS.csv #137 — Micromine-specialist audit finding: recovery% and SG are routinely logged as
   // intervals feeding tonnage/density calculations for resource estimates, alongside RQD/lithology —

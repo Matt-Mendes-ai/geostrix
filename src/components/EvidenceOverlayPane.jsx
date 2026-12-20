@@ -38,7 +38,7 @@ import { computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2653 �
 import { holeTotals } from "../lib/accumulation.js"; // TASKS.csv #2653 — #2419's per-hole totals
 import { LAYER_META, roleForLithology } from "../lib/layers.js"; // TASKS.csv #1728; roleForLithology: #3346
 import { assayedSpans, assayedTraceParts } from "../lib/assayedTraces.js"; // TASKS.csv #3345
-const CODED_LAYERS = ["litho", "alt", "vein", "breccia", "weath", "mnlgy", "structzone", "litho_gc", "alt_gc"]; // TASKS.csv #1455 — the coded logs offered as "distance to"
+const CODED_LAYERS = ["litho", "alt", "vein", "breccia", "weath", "formation", "mnlgy", "structzone", "litho_gc", "alt_gc"]; // TASKS.csv #1455 — the coded logs offered as "distance to"
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js"; // TASKS.csv #1209
 import { modelListName } from "../lib/modelListName.js"; // TASKS.csv #1839
 

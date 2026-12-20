@@ -53,7 +53,7 @@ function curveOf(name, lines) {
 // built-in logs, the custom interval layers, the assays) is one set of cells with its own FROM / TO ('FROM', 'TO'; then 'FROM (1)', 'TO (1)' ...), its value
 // named after the layer and its other fields by their own names; the point logs (mineralization, mag. susc., structures, custom point layers) are vertices with
 // their DEPTH. lib/geoh5.js reads these back (its drillhole reader pairs the FROM / TO sets).
-const INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc"];
+const INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc"];
 const POINT_KEYS = ["mnlgy", "magsusc", "structure"];
 const SKIP_FIELDS = new Set(["hole_id", "from", "to", "depth", "value", "values", "codes", "all_codes", "color", "colour", "tip", "id", "x", "y", "z"]);
 const plain = (v) => typeof v === "number" || typeof v === "string" || typeof v === "boolean";

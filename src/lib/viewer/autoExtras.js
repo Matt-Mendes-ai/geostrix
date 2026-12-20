@@ -4,6 +4,7 @@
 // dialog's custom fields, which Identify lists), and a Geotech table with a Recovery % column fills the Recovery % layer too.
 
 import { isNullText } from "../nullText.js"; // TASKS.csv #4163
+import { formationCompanion } from "../layersImport.js"; // TASKS.csv #5278
 const RESERVED = new Set(["hole_id", "from", "to", "depth", "value", "extra", "values", "id", "tip", "color", "dip", "azimuth", "alpha", "beta", "type", "x", "y", "z"]);
 const FREE_TEXT = /desc|comment|note|remark|observ/i;
 
@@ -61,7 +62,10 @@ export function dialogExtraFields(target, headers, rows, mapping, exclude = []) 
 }
 
 // A second layer the same file fills: a Geotech (RQD %) table's recovery percentage column -> Recovery %. -> { target, column } or null
-export function companionLayer(target, headers) {
+// TASKS.csv #5278 — and a Lithology table's Formation column -> Formation (a Formation table's Lithology column -> Lithology), when the file has values in it:
+// pass the rows and the mapping for that
+export function companionLayer(target, headers, rows = null, mapping = {}) {
+  if (target === "litho" || target === "formation") { const c = formationCompanion(target, headers, rows, mapping); return c ? { target: c.as, column: c.column } : null; }
   if (target !== "geotech") return null;
   const col = (headers || []).find((h) => /recover/i.test(h) && /%|pct|percent/i.test(h));
   return col ? { target: "recovery", column: col } : null;

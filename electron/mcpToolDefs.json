@@ -46,7 +46,7 @@
   },
   {
     "name": "list_layers",
-    "description": "Read-only. The logs of the project (lithology, alteration, veins, structure, geotechnical ...): for each, how many intervals it holds and its most common codes with their meaning where the project has one.",
+    "description": "Read-only. The logs of the project (lithology, formation, alteration, veins, structure, geotechnical ...): for each, how many intervals it holds and its most common codes with their meaning where the project has one.",
     "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
   },
   {

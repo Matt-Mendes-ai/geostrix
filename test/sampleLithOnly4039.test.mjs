@@ -51,7 +51,7 @@ test("every bundled sample table with a litho.csv is lithology-led, and the ones
 test("the pipeline asks the rule at commit time, not inside a state updater (which runs after the queue has ended)", () => {
   assert.match(impl, /if \(hasLithology\(files\.map\(\(f\) => f\.name\)\)\) sampleLithOnly\.begin\(\);/);
   assert.match(impl, /if \(!file\) sampleLithOnly\.end\(\);/);
-  assert.match(impl, /\{ const show = sampleLithOnly\.shows\(target\); setLayerVisible\(\(p\) => \(\{ \.\.\.p, \[target\]: show \}\)\); \}/);
+  assert.match(impl, /\{ const show = sampleLithOnly\.shows\(target\) && !\(target === "formation" && \(data\.companion \|\| \(importStateRef\.current\.layers\?\.litho \|\| \[\]\)\.length\)\) \/\* #5278 — beside a lithology log it starts hidden \(a sleeve over it\) \*\/; setLayerVisible\(\(p\) => \(\{ \.\.\.p, \[target\]: show \}\)\); \}/);
   assert.match(impl, /\{ const show = sampleLithOnly\.shows\("structure"\); setLayerVisible\(\(p\) => \(\{ \.\.\.p, structure: show \}\)\); \}/);
   assert.match(impl, /\{ const show = sampleLithOnly\.shows\("custom"\); setCustomVisible\(\(p\) => \(\{ \.\.\.p, \[id\]: show \}\)\); \}/);
   assert.equal((impl.match(/const showCustom = sampleLithOnly\.shows\("custom"\);/g) || []).length, 2, "the per-mineral and the downhole-log layers");

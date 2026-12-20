@@ -35,10 +35,10 @@ test("stale only when the model has a stamp and it differs", () => {
 
 test("wiring: runs stamp their surfaces; the last model is stamped; the line and the surface rows are marked", () => {
   const r = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(r, /lithoStamp: layerStamp\(importStateRef\.current\.layers\?\.litho \?\? layers\.litho\),/); // #3265 — the whole log, as the badge compares with
+  assert.match(r, /lithoStamp: layerStamp\(unitSourceRows\(importStateRef\.current\.layers \?\? layers, unitField\) \?\? layers\.litho\),/); // #3265 — the whole log, as the badge compares with
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /const setLastLithBlock = \(lb\) => setLastLithBlockRaw\(lb && \{ \.\.\.lb, lithoStamp: layerStamp\(layers\.litho\) \}\);/);
-  assert.match(v, /const lithoNow = useMemo\(\(\) => layerStamp\(layers\.litho\), \[layers\.litho\]\);/);
+  assert.match(v, /const setLastLithBlock = \(lb\) => setLastLithBlockRaw\(lb && \{ \.\.\.lb, lithoStamp: layerStamp\(unitSourceRows\(layers, unitField\)\) \}\);/); // unitSourceRows: #5278 — the layer the units came from
+  assert.match(v, /lithoNow = useMemo\(\(\) => layerStamp\(unitStampRows\), \[unitStampRows\]\);/);
   assert.match(v, /stale=\{!!lastLithBlock && isStaleStamp\(lastLithBlock\.lithoStamp, lithoNow\)\}/); // #3988 — the Result block dims the last-model line itself
   assert.match(fs.readFileSync(new URL("../src/components/ModelResultBlock.jsx", import.meta.url), "utf8"), /opacity: stale \? 0\.55 : 1/);
   assert.match(v, /\{isStaleStamp\(s\.params\?\.lithoStamp, lithoNow\) && <span[^\n]*>\{tr\("source changed"\)\}<\/span>\}/);

@@ -38,7 +38,8 @@ export function unitSourceFields(rows, { maxDistinct = 300, sample = 6000 } = {}
 // TASKS.csv #2529 (review #2486, WA lithium) — another coded interval layer as the unit: the Weathering layer (top of fresh rock, logged in
 // 795 holes, could only be built by re-importing weathering as the Lithology value) or a custom layer of codes. Keys: "@weath",
 // "@custom:<id>" (a field name never starts with "@"). -> [{ name, label, distinct, rows }]
-const BUILTIN_UNIT_LAYERS = [["weath", "Weathering"], ["alt", "Alteration"], ["breccia", "Breccia"]];
+// TASKS.csv #5278 — the Formation layer first: the stratigraphic unit is the usual source for a stack
+const BUILTIN_UNIT_LAYERS = [["formation", "Formation"], ["weath", "Weathering"], ["alt", "Alteration"], ["breccia", "Breccia"]];
 const BUILTIN_KEYS = new Set(BUILTIN_UNIT_LAYERS.map(([k]) => `@${k}`));
 export function unitSourceLayers(layers, customLayers = []) {
   const out = [];
@@ -61,6 +62,10 @@ export function unitSourceLayers(layers, customLayers = []) {
   for (const c of customLayers || []) { const r = rowsRefOf(c), k = isTable(r) ? tableOps.unitCodes(r) : codes(r); if (k) out.push({ name: `@custom:${c.id}`, label: c.name, ...k }); } // a Table: #3424
   return out;
 }
+
+// TASKS.csv #5278 — the rows a model's units were read from, for the 'source changed' stamp: the chosen built-in layer's (Formation, Weathering ...), else the Lithology log
+// (a field of its rows, a custom layer's rows (not stamped) and no choice at all)
+export const unitSourceRows = (layers, field) => (BUILTIN_KEYS.has(field) ? layers?.[field.slice(1)] : layers?.litho);
 
 // layers with the Lithology value taken from `field` (the rock code kept as `rock`); rows with no value in that field are left out, as
 // an import leaves out a blank code. No field: the layers themselves. "@weath" / "@custom:<id>": that layer's rows are the units (#2529).

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"; // useRef: #3016
 import { Download } from "./icons.js";
-import { colorForLithology, colorForAlteration, colorForVein, colorForWeathering } from "../lib/layers.js";
+import { colorForLithology, colorForAlteration, colorForVein, colorForWeathering, colorForFormation } from "../lib/layers.js";
 import { customCodeColour } from "../lib/customColour.js"; // TASKS.csv #1745 — a custom layer's codes in its own colours
 import { useStore } from "../lib/store.jsx"; // #1745 — the other interval logs
 import { buildFencePanel, panelPointAtDepth, correlationBands, stackCollarLabels, lineFromSection, holesInCorridor, initialFenceSelection, FENCE_MANY, dropOffLineSelection, FENCE_LABEL_SLOTS, FENCE_VE, suggestFenceVe } from "../lib/fence.js"; // stackCollarLabels: #1375; section / corridor / initial: #1552
@@ -108,12 +108,13 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     ...((storeLayers.alt || []).length ? [{ key: "alt", label: tr("Alteration") }] : []),
     ...((storeLayers.vein || []).length ? [{ key: "vein", label: tr("Veins") }] : []),
     ...((storeLayers.weath || []).length ? [{ key: "weath", label: tr("Weathering") }] : []),
+    ...((storeLayers.formation || []).length ? [{ key: "formation", label: tr("Formation") }] : []), // #5278
     ...customLayers.filter((c) => (c.rows || []).some((r) => r.value != null && r.value !== "" && !Number.isFinite(Number(r.value)))).map((c) => ({ key: `custom:${c.id}`, label: c.name, layer: c })),
-  ], [storeLayers.alt, storeLayers.vein, storeLayers.weath, customLayers]);
+  ], [storeLayers.alt, storeLayers.vein, storeLayers.weath, storeLayers.formation, customLayers]);
   const [show, setShow] = useState("litho");
   const showSrc = showSources.find((x) => x.key === show) || showSources[0];
   const shownRows = show === "litho" || !showSrc || showSrc.key === "litho" ? litho : showSrc.layer ? showSrc.layer.rows || [] : storeLayers[showSrc.key] || [];
-  const colorOf = (v) => (showSrc?.key === "alt" ? colorForAlteration(v) : showSrc?.key === "vein" ? colorForVein(v) : showSrc?.key === "weath" ? colorForWeathering(v) : showSrc?.layer ? customCodeColour(showSrc.layer, "value", v) : colorForLithology(v));
+  const colorOf = (v) => (showSrc?.key === "alt" ? colorForAlteration(v) : showSrc?.key === "vein" ? colorForVein(v) : showSrc?.key === "weath" ? colorForWeathering(v) : showSrc?.key === "formation" ? colorForFormation(v) : showSrc?.layer ? customCodeColour(showSrc.layer, "value", v) : colorForLithology(v));
 
   // TASKS.csv #2786 — a numeric track beside each column: an assay element or a numeric log, one scale for the panel (lib/fenceTrack.js)
   const trackSources = useMemo(() => numericTrackSources({ layers: storeLayers, customLayers, assays, assayElements, displayUnits: fenceProject?.displayUnits }, tr), [storeLayers, customLayers, assays, assayElements, fenceProject?.displayUnits]);

@@ -210,7 +210,7 @@ export function highestOnSpot(points, tol = 0.5) {
 
 // TASKS.csv #3248 — the logged layers hidden in the 3D View that have rows (a model layer such as Strat unit), offered greyed by the plan's
 // 'Colour holes by': picking one builds the plan with it, the 3D View unchanged. -> [{ key, label }]
-const PLAN_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc"];
+const PLAN_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc"];
 export function hiddenPlanLayers(ctx, meta) {
   const out = [];
   for (const k of PLAN_LAYER_KEYS) if (!ctx.layerVisible?.[k] && (ctx.layers?.[k] || []).length) out.push({ key: k, label: meta[k]?.label || k });

@@ -3,6 +3,7 @@
 // (exactly what the old useCallback closures saw), and mcRef is the hook's live ref (#599).
 import * as THREE from "three";
 import { layerStamp } from "../../lib/layerStamp.js"; // TASKS.csv #2388
+import { unitSourceRows } from "../../lib/unitSource.js"; // TASKS.csv #5278
 import { assayStamp } from "../../lib/assayStamp.js"; // TASKS.csv #3686
 import { rowsByHole, holeRowsOfCodes, firstFromByHole } from "../../lib/rowsByHole.js"; // TASKS.csv #2906; holeRowsOfCodes / firstFromByHole: #3387
 import { isNotRecorded } from "../../lib/notRecorded.js"; // TASKS.csv #3267
@@ -787,7 +788,7 @@ export function createModellingRuns(ctx, mcRef) {
         relation, resolution, blockCellM: blockCellsM(extent, resolution).map((v) => Math.round(v * 10) / 10), // #2624 — per axis, from the box's shape
         ...(stackOpts.unitAbove && spec.type !== "fault" ? { unitAbove: stackOpts.unitAbove } : {}), // #4123 — the stack's youngest unit (no top of its own) lies above this contact
         ...(unitField ? { unitsFrom: unitField } : {}), // #2378 — the Lithology field the units were read from
-        lithoStamp: layerStamp(importStateRef.current.layers?.litho ?? layers.litho), // #2388 — the log: 'source changed' when it is replaced or edited. #3265 — the project's whole log, as the badge compares with: `layers` here is the Model area's rows (and the unit field's values, #2378), whose stamp never matched
+        lithoStamp: layerStamp(unitSourceRows(importStateRef.current.layers ?? layers, unitField) ?? layers.litho), /* unitSourceRows: #5278 — the layer the units came from */ // #2388 — the log: 'source changed' when it is replaced or edited. #3265 — the project's whole log, as the badge compares with: `layers` here is the Model area's rows (and the unit field's values, #2378), whose stamp never matched
         surfaceDetail: cakeRun ? null : res.surfaceDetail ?? 4, ...(res.cake ? { cakeGridCellM: Math.round(res.cake.grid.cell * 10) / 10 } : {}), // #766; #2905 — GemPy's octree level for the mesh (4 = its floor)
         gempyRange: res.rangeUsed ?? null, gempyRangeDefault: res.rangeDefault ?? null, engineDtype: res.precision ?? "float64", // engineDtype: #767 (an older engine solved in float64)
         gempyRangeMultiplier: rangeMultiplier || null, gempyCO: res.cO ?? null,

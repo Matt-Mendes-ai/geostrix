@@ -10,7 +10,7 @@ import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #4168
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3698
 import { assayAttrNames, assayAttrValue } from "./assayExtraFields.js"; // TASKS.csv #3755
 
-const INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc", "structure"];
+const INTERVAL_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc", "structure"];
 const HIDDEN = new Set(["_src", "tip", "color", "colour", "values", "attrs", "codes", "all_codes", "modelled", "modelColor", "numeric"]);
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 

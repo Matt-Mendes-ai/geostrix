@@ -7,7 +7,7 @@ const fin = (v) => v !== null && v !== "" && Number.isFinite(Number(v));
 // TASKS.csv #2349 (review #2325, WA uranium) — the codes are counted once their case is folded ('Strat unit' had 33 spellings, 25 codes:
 // Dcb 665 / DCB 363 / DCb 4 ... and was dropped as over 30), and each code is spelled as most often; `builtin` ({ layers, labelOf }) adds
 // the built-in logs' extra fields (Lithology's Strat, Oxidation, Lith2 were never offered): their 'value' is already a domain
-const BUILTIN_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone"];
+const BUILTIN_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone"];
 // TASKS.csv #2915 (review #2876, WA iron) — a field of more than 30 codes was dropped without a word ('Material type (dominant)', 42 codes,
 // absent from Grade stats and Compositing). With { groupTop: 12 } it is offered as its 12 commonest codes (by logged length) and the rest as
 // OTHER_CODES, flagged grouped: { kept, of } so the list can say so. Still a code field: codes repeat (no more distinct values than half the

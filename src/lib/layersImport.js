@@ -69,6 +69,8 @@ export const TARGET_SCHEMAS = {
   vein: { label: "Veins", fields: intervalFields(["vein1_comp", "vein_type1", "vein1_type", "vein_comp", "vein1_code", "vein_code", "vein2_code", "veins", "assemblage", "type", "vein_type", "type_code"]) }, // type_code: 40958Z "Vein type"; vein1_code / veins: #2153
   // TASKS.csv #2162 — WA weathering (5,096 files), oxidation (2,237) and regolith (3,217) logs: one layer, whichever word the file uses
   weath: { label: "Weathering", fields: intervalFields(["weathering", "weath", "weath_code", "weathering_code", "weath1", "weath_code1", "oxidation", "oxid", "oxidation_state", "ox_state", "oxide_zone", "redox", "regolith", "regol", "regolith_code", "regolith_unit", "reg_code"], null, false, ["description", "comments", "comment", "notes", "desc"]) },
+  // TASKS.csv #5278 (Matt, 2026-12-19: "a layer for formation. That would work just like lithology") — the stratigraphic unit as its own layer beside Lithology; 'unit' and 'litho_unit' stay Lithology's
+  formation: { label: "Formation", fields: intervalFields(["formation", "formation_name", "formation_code", "fm", "fm_code", "fm_name", "strat_unit", "strat_code", "strat", "stratigraphic_unit", "stratigraphy", "group_unit"], null, false, ["description", "comments", "comment", "notes", "desc"]) },
   breccia: { label: "Breccia", fields: intervalFields(["breccia_type", "brecc_type", "brx_type", "bx_type", "bx_class", "breccia", "assemblage", "genesis", "type"]) }, // TASKS.csv #608; bx_class: #1345
   // TASKS.csv #604 — structure logged as zones (from / to + code + intensity + alpha), Matt 2026-10-21: "keep it as
   // intervals, as a layer of structural zones". Intensity stays text (Copley "4", Woodjam "M"); alpha is the zone's
@@ -354,6 +356,19 @@ function collarNoElevation(headers) {
   const has = (s) => headers.some((h) => normHeader(h).includes(s) || String(h).toLowerCase().includes(s));
   return !!(holeIdColumn(headers) && m.x && m.y && !m.z && !has("from"));
 }
+const LITHO_COLUMN = /^(geol_)?(maj(or)?_)?(lith(ology)?|rock|lith_?code)\d*(_code)?\d*$/; // #2153
+const FORMATION_COLUMN = /^(formation|fm|strat|stratigraphy|stratigraphic)(_?(name|code|unit))?\d*$|^group_unit$/; // #5278
+// TASKS.csv #5278 — a Lithology import whose file also has a Formation column (or the other way round) offers it as the second layer: { column, rows, as } (rows with a value), or null.
+// Never a column already mapped, and a column with no value in any row is not offered.
+export function formationCompanion(target, headers, rows, mapping = {}) {
+  if (target !== "litho" && target !== "formation") return null;
+  const re = target === "litho" ? FORMATION_COLUMN : LITHO_COLUMN, mapped = new Set(Object.values(mapping || {}).filter(Boolean));
+  const column = (headers || []).find((h) => !mapped.has(h) && re.test(normHeader(h).split(".").pop()));
+  if (!column) return null;
+  let n = 0;
+  for (const r of rows || []) { const v = r?.[column]; if (v != null && String(v).trim() !== "") n++; }
+  return n ? { column, rows: n, as: target === "litho" ? "formation" : "litho" } : null;
+}
 export function guessTarget(headers) {
   // #600 (40958Z): the normalised forms too ("Mag Avg" -> mag_avg, "Specific Gravity" -> specific_gravity)
   const lower = [...new Set(headers.flatMap((h) => [h.toLowerCase(), normHeader(h)]))];
@@ -424,7 +439,9 @@ export function guessTarget(headers) {
   if (has("from") && any(/^alt\d*_code$|^alt_assemblage$/)) return "alt";
   // TASKS.csv #2153 (WA drillhole review) — a geology log's primary lithology column (Lithology1, Lith1, Rock1, GEOL_Rock1, LithCode, Maj Lithcode)
   // makes it a lithology log before its other columns are read: Alt1_Mineral / Min1_Type sent WAMEX geology_1 / geology_4 to Mineralization
-  if (has("from") && any(/^(geol_)?(maj(or)?_)?(lith(ology)?|rock|lith_?code)\d*(_code)?\d*$/)) return "litho";
+  if (has("from") && any(LITHO_COLUMN)) return "litho";
+  // TASKS.csv #5278 — a stratigraphic log (Formation, Fm_Code, Strat_Unit ...), after the lithology rule: a geology log with both is a lithology log whose Formation column is offered as the second layer
+  if (has("from") && any(FORMATION_COLUMN)) return "formation";
   // #2162 — a weathering / oxidation / regolith log
   if (has("from") && any(/^(weath(ering)?|oxid(ation)?|ox_?state|oxide_?zone|redox|regol(ith)?|reg)(_?(code|state|type|zone|class|unit|grade))?\d*$/)) return "weath";
   // #2153 — an alteration log named by its mineral or style (Alt1_Mineral, Alt1_Style, AltN1), not by a code
@@ -475,7 +492,7 @@ export function guessTarget(headers) {
 // otherwise the header-based guess stands. Assays are recognised separately (looksLikeAssay).
 const NAME_HINTS = [
   [/collar|coordinates|\bheaders?\b/, "collars"], [/survey/, "survey"], [/litholog|\blitho/, "litho"],
-  [/\bweathering|\boxidation|\bregolith/, "weath"] /* #2162 */, [/alteration|\balt\b/, "alt"], [/mineral/, "mnlgy"], [/\bveins?\b(?!\s*min)/, "vein"], /* "Vein Min" is a mineral list (40958Z) */ [/breccia|\bbrx\b|\bbx\b/, "breccia"], [/geotech|\brqd\b/, "geotech"],
+  [/\bformations?\b|\bstrat(igraphy|igraphic)?\b/, "formation"] /* #5278 */, [/\bweathering|\boxidation|\bregolith/, "weath"] /* #2162 */, [/alteration|\balt\b/, "alt"], [/mineral/, "mnlgy"], [/\bveins?\b(?!\s*min)/, "vein"], /* "Vein Min" is a mineral list (40958Z) */ [/breccia|\bbrx\b|\bbx\b/, "breccia"], [/geotech|\brqd\b/, "geotech"],
   [/recovery/, "recovery"], [/specific.?gravity|\bsg\b|density/, "sg"], [/mag.?sus|magnetic/, "magsusc"], [/struct\w*\s+(interval|zone)/, "structzone"] /* #604 */, [/struct/, "structure"],
 ];
 export function targetFromName(name) {

@@ -11,7 +11,7 @@ import { importLeftOutList } from "./importLeftOut.js";
 import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #4729
 
 export const SHORT_M = 1;
-const LOG_KEYS = ["litho", "alt", "vein", "breccia", "weath", "structzone", "mnlgy", "structure", "geotech", "recovery", "litho_gc", "alt_gc", "magsusc"]; // any of these is a log (#3530); density is not: it is a measurement
+const LOG_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "mnlgy", "structure", "geotech", "recovery", "litho_gc", "alt_gc", "magsusc"]; // any of these is a log (#3530); density is not: it is a measurement
 const METHOD_FIELD = /^(sg_?)?method$/i, GAP_M = 0.05; // GAP_M: 5 cm: a gap smaller than a sample's rounding is not unsampled core
 const SHORT_LAYERS = ["litho"]; // lithology logs run the whole hole; alteration is often logged only where present, so "short" there is noise
 const list = (ids) => ids.join(", "); // TASKS.csv #5205 — every hole: the CSV writes this message as it is, so a list cut to six and ", …" could never be read in full

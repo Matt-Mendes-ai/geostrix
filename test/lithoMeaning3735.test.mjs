@@ -34,5 +34,5 @@ test("import: lith_name is guessed as the Description of a lithology import; the
   const f = TARGET_SCHEMAS.litho.fields.find((x) => x.key === "description");
   assert.ok(["lith_name", "lithology_name", "rock_name"].every((a) => f.aliases.includes(a)));
   const { readFileSync } = await import("node:fs");
-  assert.match(readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8"), /useMemo\(\(\) => setLithologyMeanings\(codeDictionary\?\.litho\), \[codeDictionary\]\);/);
+  assert.match(readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8"), /useMemo\(\(\) => \{ setLithologyMeanings\(codeDictionary\?\.litho\); setFormationMeanings\(codeDictionary\?\.formation\); \}, \[codeDictionary\]\);/);
 });

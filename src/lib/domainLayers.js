@@ -6,7 +6,7 @@
 import { caseVariantGroups } from "./lithoGroups.js"; // #2427
 import { isTable, countWhere } from "./layerColumns.js"; // TASKS.csv #3140
 import { rowsRefOf } from "./tableFields.js"; // TASKS.csv #3140 step 2
-const BUILT_IN = ["litho", "alt", "vein", "breccia", "weath", "structzone", "geotech"]; // weath: #2162
+const BUILT_IN = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech"]; // weath: #2162
 
 export function isNumericLayer(rows) {
   if (isTable(rows)) { // TASKS.csv #3140: a big log held as columns
