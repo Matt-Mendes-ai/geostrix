@@ -1791,9 +1791,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const addBatchBases = async (fileList) => {
     const files = Array.from(fileList || []); if (!files.length) return;
     const parsed = [], failed = [];
-    for (const f of files) { try { parsed.push(parseBaseStation(await f.text(), { name: f.name })); } catch (err) { failed.push(err.message); } }
+    for (const f of files) { try { parsed.push(parseBaseStation(await f.text(), { name: f.name })); } catch (err) { failed.push({ file: f, error: err }); } }
     setXyzPending((p) => (p?.batch ? { ...p, batch: { ...p.batch, bases: [...p.batch.bases.filter((b) => !parsed.some((n) => n.name === b.name)), ...parsed] } } : p));
-    if (failed.length) setXyzError({ info: false, text: tr("Not used: {v}", { v: failed.join("; ") }) });
+    if (failed.length) setXyzError({ info: false, ...readFailure(failed, { affected: null }) });
   };
   const confirmBatchXYZ = async () => {
     const { xCol, yCol, zCol, valueCol, batch } = xyzPending;
@@ -2072,20 +2072,20 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           const { fx, fy, fz } = planCoarsenFactors(mesh.nx, mesh.ny, mesh.nz, effectiveMaxCells);
           if (fx > 1 || fy > 1 || fz > 1) { ({ mesh, values } = coarsenUBCModel(mesh, values, fx, fy, fz, { log: wantsLogMean(values, prop.name) })); coarse = { fx, fy, fz }; }
           const cells = ubcMeshToCells(mesh, Array.from(values));
-          if (!cells.length) { failed.push(tr("{name}: no value other than no-data", { name: prop.name })); continue; }
+          if (!cells.length) { failed.push({ file: { name: prop.name }, error: tr("No value other than no-data.") }); continue; }
           const { min, max } = cellValueRange(cells);
           if (!(await landed(job))) { setVoxelError(null); return; } // TASKS.csv #3963 — each model into the project it started in (a cut-off import is said by the banner)
           addVoxelModel({ name: `${h.name || sg.name.replace(/\.sg$/i, "")} — ${prop.name}${prop.unit ? ` (${prop.unit})` : ""}`, source: "gocad", cells, min, max, property: prop.name, ...(prop.unit ? { unit: prop.unit } : {}),
             params: { tool: "GOCAD SGrid import", file: sg.name, sgridNodes: h.n, alignment: h.align, lattice: L.header.n, blockM: L.step.map((s) => +s.toFixed(3)), reachM: +L.reach.toFixed(3), ...(coarse ? { coarsened: [coarse.fx, coarse.fy, coarse.fz] } : {}) } });
           made.push(`${prop.name} (${cells.length.toLocaleString()} blocks)`);
-        } catch (err) { failed.push(err.message); }
+        } catch (err) { failed.push({ file: sg, error: err }); }
       }
       const [nx, ny, nz] = L.header.n, [dx, dy, dz] = L.step.map((s) => +s.toFixed(1));
       const parts = [made.length ? tr("Imported the GOCAD SGrid \"{name}\" as {n} block model(s): {list}, {nx} × {ny} × {nz} blocks of {dx} × {dy} × {dz} m (from {nu} × {nv} × {nw} nodes, {on}; {what} within {reach} m).", { name: h.name || sg.name, n: made.length, list: made.join(", "), nu: h.n[0], nv: h.n[1], nw: h.n[2], on: h.align === "CELLS" ? tr("values on the cells") : tr("values on the nodes"), nx, ny, nz, dx, dy, dz, what: h.align === "CELLS" ? tr("cell centre") : tr("node"), reach: +L.reach.toFixed(1) }) : "",
         coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to stay within the block budget.", coarse) : "",
         missing.length ? tr("Not chosen with it, so not read: {list}. Choose the .sg together with the files its PROP_FILE lines name.", { list: missing.join(", ") }) : "",
-        failed.length ? tr("Could not read: {list}.", { list: failed.join("; ") }) : ""].filter(Boolean).join(" ");
-      setVoxelError({ info: made.length > 0 && !failed.length, text: made.length ? parts : tr("{name}: no block model made. {why}", { name: sg.name, why: parts || tr("The SGrid names no property.") }) });
+      ].filter(Boolean).join(" ");
+      setVoxelError(withFailures(made.length ? parts : tr("{name}: no block model made. {why}", { name: sg.name, why: parts || tr("The SGrid names no property.") }), failed, made.length > 0));
     } catch (err) {
       if (job.gone) { setVoxelError(null); return; } // #3963 — its project is gone and the banner said so
       setVoxelError(failNote("sgrid", err));
@@ -2130,9 +2130,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // TASKS.csv #4078 — a Res3DInv .inv carries its own blocks and model: read first, the rest paired as UBC mesh + models below
       const invFiles = [], invNotes = [], invFailed = [];
       for (const f of files) { if (/\.inv$/i.test(f.name)) { try { if (isRes3dinvText(await f.slice(0, 4096).text())) invFiles.push(f); } catch { /* unreadable: left to the pairing */ } } }
-      for (const f of invFiles) { try { const n = await importRes3dinv(f, job); if (n === null) return; invNotes.push(n); } catch (e) { invFailed.push(tr("{file}: {message}", { file: f.name, message: e.message })); } }
+      for (const f of invFiles) { try { const n = await importRes3dinv(f, job); if (n === null) return; invNotes.push(n); } catch (e) { invFailed.push({ file: f, error: e }); } }
       if (invFiles.length && invFiles.length === files.length) {
-        setVoxelError({ info: !invFailed.length, text: [...invNotes, ...(invFailed.length ? [tr("Not imported: {list}", { list: invFailed.join(" ") })] : [])].join(" ") });
+        setVoxelError(withFailures(invNotes.join(" "), invFailed, true));
         return;
       }
       if (invFiles.length) files.splice(0, files.length, ...files.filter((f) => !invFiles.includes(f)));
@@ -2205,11 +2205,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (!(await landed(job))) return; // TASKS.csv #3953 — each model into the project it started in (the finally clears the busy state)
       addVoxelModel({ name: modelName, source: "ubc", cells, min, max, ...(guessed ? { property: guessed } : {}), ...(coarsenedFrom ? { params: { coarsenedFrom } } : {}) /* #1095 */, ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true /* #1780: log-stepped range sliders */, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
       infoNotes.push(farNote(cells) + (guessed ? tr("Read as {p} from the file name.", { p: tr(guessed) }) + " " : "") + tr("Imported \"{name}\" — {nx}×{ny}×{nz} mesh, {cells} cell(s) with data.{v}{v2}{coarsenNote}", { name: modelName, nx: mesh.nx, ny: mesh.ny, nz: mesh.nz, cells: cells.length.toLocaleString(), v: air.count ? tr(" {count} cells at {v} (the value this model uses for air above the ground) were treated as air (no data).", { count: air.count.toLocaleString(), v: Number(air.value).toPrecision(3) }) : "", v2: logColours ? tr(" Log colours: {min} to {max}.", { min: min.toPrecision(2), max: max.toPrecision(2), v: Math.round(Math.log10(max / min)) }) : "", coarsenNote }) + (oneCellY ? " " + tr("One cell thick: DC / IP reads it as a section too.") : ""));
-      } catch (e) { failed.push(tr("{file}: {message}", { file: modelFile.name, message: e.message })); setVoxelProgress(null); }
+      } catch (e) { failed.push({ file: modelFile, error: e }); setVoxelProgress(null); }
       }
       // #3806 — the models that came in and, by name, the ones that did not
-      if (failed.length && !infoNotes.length) throw new Error(tr("Not imported: {list}", { list: failed.join(" ") }));
-      setVoxelError({ info: !failed.length, text: [...infoNotes, ...(failed.length ? [tr("Not imported: {list}", { list: failed.join(" ") })] : [])].join(" ") });
+      setVoxelError(withFailures(infoNotes.join(" "), failed, true));
     } catch (err) {
       setVoxelError(failNote("model", err));
     } finally {

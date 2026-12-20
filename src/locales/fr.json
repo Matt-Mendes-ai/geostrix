@@ -16949,5 +16949,6 @@
   "Couldn't import the model.": "Impossible d'importer le modèle.",
   "Gridding failed.": "L'interpolation en grille a échoué.",
   "Couldn't fetch Macrostrat's lithologies.": "Impossible de récupérer les lithologies de Macrostrat.",
-  "Couldn't fetch Macrostrat's legend.": "Impossible de récupérer la légende de Macrostrat."
+  "Couldn't fetch Macrostrat's legend.": "Impossible de récupérer la légende de Macrostrat.",
+  "No value other than no-data.": "Aucune valeur autre que « sans données »."
 }
