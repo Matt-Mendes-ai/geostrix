@@ -461,6 +461,10 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
   // offsetting another fault cannot be modelled with fixed planes: that link is ignored and said (report.faultLinksIgnored).
   // TASKS.csv #5264 — it is now: the fault it offsets is two planes, each through that fault's own evidence on one side of it, with its
   // orientation (report.faultsSplit); ignored only where that fault has no evidence on one side, or is cut by more than one, or cuts one itself
+  // TASKS.csv #5275 (found in #5267) — with no evidence on one side, that side's plane is the other's moved by the cutting fault's step
+  // (report.faultsSplit[].movedM): the tops' rise across it, each pick within 2 spacings of it less the other side's top there (fitted
+  // through that side's picks in the same block of the other faults), the median. Vertical, as the tops step; the sign from the down side.
+  // No step to measure (no tops on one side): ignored as before.
   const unitNames = new Set(specs.map((s) => s.meshName)), allFaults = new Set((faults || []).map((f) => f.meshName));
   const solved = [];
   for (const f of faults || []) {
@@ -471,6 +475,29 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
     solved.push({ f, pl: { ...pl, targets: Array.isArray(f.offsets) ? new Set(f.offsets) : null, ...(tip ? { tip } : {}) } });
   }
   const builtOf = new Map(solved.map((x) => [x.f.meshName, x]));
+  // #5275 — fault A's step, the tops' rise from its - side to its + side (offA: a point's signed distance from A); null with none measured
+  const stepAcross = (A, offA) => {
+    const near = Math.max(2 * spacing, 200), others = solved.filter((x) => x !== A).map((x) => x.pl), steps = [];
+    const blockOf = (p) => others.map((pl) => ((p.x - pl.c[0]) * pl.n[0] + (p.y - pl.c[1]) * pl.n[1] + (p.z - pl.c[2]) * pl.n[2] >= 0 ? "+" : "-")).join("");
+    specs.forEach((sp, k) => {
+      if (A.pl.targets && !A.pl.targets.has(sp.meshName)) return;
+      const by = new Map(); // block of the other faults -> [the picks on A's - side, on its + side]
+      for (const p of tops[k].all) {
+        if (![p.x, p.y, p.z].every(Number.isFinite)) continue;
+        const b = blockOf(p);
+        if (!by.has(b)) by.set(b, [[], []]);
+        by.get(b)[offA(p) >= 0 ? 1 : 0].push(p);
+      }
+      for (const sides of by.values()) for (const [from, to, sign] of [[0, 1, 1], [1, 0, -1]]) {
+        if (sides[from].length < MIN_BLOCK_PICKS) continue;
+        const mine = sides[to].filter((p) => Math.abs(offA(p)) <= near);
+        if (!mine.length) continue;
+        const fz = fieldThrough(sides[from].map((p) => ({ x: p.x, y: p.y, v: p.z })));
+        for (const p of mine) steps.push(sign * (p.z - fz(p.x, p.y)));
+      }
+    });
+    return steps.length ? median(steps) : null;
+  };
   const cutBy = new Map(); // fault -> [the faults that offset it]
   for (const { f } of solved) for (const u of Array.isArray(f.offsets) ? f.offsets : []) if (allFaults.has(u) && !unitNames.has(u)) cutBy.set(u, [...(cutBy.get(u) || []), f.meshName]);
   for (const f of faults || []) {
@@ -483,10 +510,19 @@ export function layerCake(specs, extent, resolution, { maxNodes = 128, evalPts =
       const nA = Math.hypot(...A.pl.n) || 1, offA = (p) => ((p.x - A.pl.c[0]) * A.pl.n[0] + (p.y - A.pl.c[1]) * A.pl.n[1] + (p.z - A.pl.c[2]) * A.pl.n[2]) / nA;
       const ev = (B.f.points || []).filter((p) => !p.sheet && [p.x, p.y, p.z].every(Number.isFinite) && Math.abs(offA(p)) > NEAR_CUT_M);
       const neg = ev.filter((p) => offA(p) < 0), pos = ev.filter((p) => offA(p) >= 0);
-      if (!neg.length || !pos.length) return true;
+      if (!neg.length && !pos.length) return true;
       const half = (P) => ({ c: [0, 1, 2].map((a) => P.reduce((t, p) => t + [p.x, p.y, p.z][a], 0) / P.length), n: B.pl.n });
-      B.pl = { ...B.pl, halves: [half(neg), half(pos)], byName: f.meshName };
-      (report.faultsSplit ||= []).push({ fault: u, by: f.meshName });
+      let halves = null, movedM = null;
+      if (neg.length && pos.length) halves = [half(neg), half(pos)];
+      else { // #5275
+        const s = stepAcross(A, offA);
+        if (s == null) return true;
+        const h = half(neg.length ? neg : pos), dz = neg.length ? s : -s, m = { c: [h.c[0], h.c[1], h.c[2] + dz], n: h.n };
+        halves = neg.length ? [h, m] : [m, h];
+        movedM = Math.round(dz * 10) / 10;
+      }
+      B.pl = { ...B.pl, halves, byName: f.meshName };
+      (report.faultsSplit ||= []).push({ fault: u, by: f.meshName, ...(movedM != null ? { movedM } : {}) });
       return false;
     });
     if (ignored.length) (report.faultLinksIgnored ||= []).push({ fault: f.meshName, faults: ignored });
