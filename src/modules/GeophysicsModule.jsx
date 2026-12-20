@@ -85,9 +85,9 @@ import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
-import { fileProblem } from "../lib/describeError.js"; // TASKS.csv #5214
+import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 / #5214 — one shared path for a file that could not be read
 import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5214
-// a notice-shaped error's details behind More (describeError / fileProblem)
+// a notice-shaped error's details behind More (describeError / readFailure)
 const Detail = ({ n }) => (n?.more ? <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold> : null);
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
@@ -699,7 +699,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const others = cols.valueCandidates.filter((c) => c !== cols.value);
         const colNote = tr(" Columns: X = {x}, Y = {y}, Z = {v}, value = {value}{v2}.", { x: cols.x, y: cols.y, v: cols.z || "(none)", value: cols.value, v2: others.length ? tr(" (also looked like measurements: {others} — import again and pick one to use it instead)", { others: others.join(", ") }) : "" });
         setError({ info: true, text: tr("Imported {good} point(s) from \"{name}\"{v}.{colNote}{zNote}{reprojectNote}{readNote}{dhNote}", { dhNote, good: good.length.toLocaleString(), name: file.name, v: bad.length ? tr("; skipped {bad} row(s) missing x/y or a value", { bad: bad.length }) : "", colNote, zNote, reprojectNote, readNote }) });
-    }).catch((err) => setError({ info: false, ...fileProblem(file, "read", err) }));
+    }).catch((err) => setError({ info: false, ...readFailure([{ file: file, error: err }]) }));
   };
 
   // Default drape elevation: average collar elevation if holes are loaded (drapes usually make most
@@ -1003,7 +1003,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted) { setEpsg(adopted); epsg = adopted; } }
       setLidarPending({ file, info, epsg });
     } catch (err) {
-      setTerrainError({ info: false, ...fileProblem(file, "read", err) }); // #5214
+      setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
     }
   };
   const confirmLidar = async ({ wantTerrain, wantCloud, target, cloudClasses, colourBy }) => {
@@ -1073,7 +1073,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setTerrainError({ info: true, text: msg.join(" ") });
     } catch (err) {
       setTaskProgress?.(null);
-      setTerrainError({ info: false, ...fileProblem(file, "read", err) }); // #5214
+      setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
     } finally {
       setLidarBusy(false);
       job.end(); // TASKS.csv #3953
@@ -1665,7 +1665,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     } catch (err) {
       setTaskProgress?.(null);
       setXyzPending((q) => (q ? { ...q, streaming: false } : q));
-      setXyzError({ info: false, ...fileProblem({ name: p.fileName }, "read", err) });
+      setXyzError({ info: false, ...readFailure([{ file: { name: p.fileName }, error: err }]) });
     }
   };
   const cleaningDefaults = (columns) => { const sqCol = guessQualityColumn(columns); return { sqCol, minQuality: sqCol ? 50 : 0, despike: false }; };
@@ -1715,7 +1715,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         ...xyzChannels(columns, headerless), // #4241
       });
     } catch (err) {
-      setXyzError({ info: false, ...fileProblem(file, "read", err) });
+      setXyzError({ info: false, ...readFailure([{ file: file, error: err }]) });
     }
   };
   // TASKS.csv #1329 — several files: one set of columns for all, read one at a time so nothing holds every raw row at once. GPS files in the selection go with the surveys named like them.
@@ -1736,7 +1736,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         ...(big ? { stream: { file: dat, kind: "gdf", layout, columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } } : {}) });
       if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
     } catch (err) {
-      setXyzError({ info: false, ...fileProblem({ name: dat?.name || dfn?.name }, "read", err) });
+      setXyzError({ info: false, ...readFailure([{ file: { name: dat?.name || dfn?.name }, error: err }]) });
     }
   };
   // TASKS.csv #1992 — a GOCAD VSet (.vs): its points (Z as elevation, ZPOSITIVE Depth turned round) and their PROPERTIES as columns, into
@@ -1753,7 +1753,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const g = guessXyzChannels(columns.filter((c) => c !== "set"), rows);
       setXyzPending({ fileName: file.name, columns, rows, source: "csv", xCol: "X", yCol: "Y", zCol: "Z", valueCol: props.includes(g.value) ? g.value : props[0] || "Z", lineCol: "", ...cleaningDefaults(columns) });
     } catch (err) {
-      setXyzError({ info: false, ...fileProblem(file, "read", err) });
+      setXyzError({ info: false, ...readFailure([{ file: file, error: err }]) });
     }
   };
   const importXYZFiles = async (fileList) => {
@@ -1780,7 +1780,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // TASKS.csv #3737 — every file of the drop gets its own line, not only the first
       const bad = [{ name: files[0].name, message: err.message }];
       for (const f of files.slice(1)) { try { parseXYZ(await f.text()); } catch (e2) { bad.push({ name: f.name, message: e2.message }); } }
-      setXyzError({ info: false, ...fileProblem({ name: bad.map((x) => x.name).join(", ") }, "read", { message: bad.map((x) => `${x.name}: ${x.message}`).join("\n") }) }); // #5214
+      setXyzError({ info: false, ...readFailure(bad.map((x) => ({ file: x.name, error: x.message }))) }); // #5214
     }
   };
   // TASKS.csv #1585 — base-station files for the whole batch: each rover file is corrected against the bases of its own day
@@ -1900,7 +1900,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzPending((p) => ({ ...p, grid: { name: file.name, placer, pairs, epsg: sf.epsg } }));
       setXyzError({ info: true, text: tr("{fileName} will be placed from {name}: {stations} stations on {lines} lines. Readings follow their own line between stations.", { fileName, name: file.name, stations: placer.stations, lines: placer.lines }) });
     } catch (err) {
-      setXyzError({ info: false, ...fileProblem(file, "read", err) });
+      setXyzError({ info: false, ...readFailure([{ file: file, error: err }]) });
     }
   };
   const confirmImportXYZ = async (streamedRows = null, streamNote = "") => {
@@ -2242,7 +2242,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (!t.rows.length) { setVoxelError({ info: false, text: tr("{name}: no rows.", { name: file.name }) }); return; }
         setBmPending({ file, fileName: file.name, rows: t.rows, headers: t.headers, numeric: numericColumns(t.headers, t.rows), guess: guessBlockModelMapping(t.headers, t.rows), note: t.note });
       })
-      .catch((err) => setVoxelError({ info: false, ...fileProblem(file, "read", err) }));
+      .catch((err) => setVoxelError({ info: false, ...readFailure([{ file: file, error: err }]) }));
   };
   // TASKS.csv #410 — one block model per chosen attribute; over the cell budget, volume-weighted merge.
   // TASKS.csv #1671 (review #1646, Kodiak) — the cells are built and merged in a worker (lib/blockModelCsv.worker.js reads the file again):
