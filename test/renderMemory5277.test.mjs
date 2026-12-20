@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { releaseHiddenGpu, GPU_RELEASE_MIN_TRIANGLES } from "../src/lib/viewer/gpuRelease.js";
+import { releaseHiddenGpu, GPU_RELEASE_MIN_TRIANGLES, RESIDENT_BUDGET } from "../src/lib/viewer/gpuRelease.js";
 import { surfaceTriangles, budgetStep, SHOWN_TRIANGLE_WARN } from "../src/lib/surfaceBudget.js";
 
 const require = createRequire(import.meta.url);
@@ -16,22 +16,30 @@ const mesh = (tris, visible = true, lod = false) => {
   return { log, visible, userData: lod ? { lod: { child: { geometry: { dispose: () => log.lodDisposed++ } } } } : {}, geometry: { index: { count: tris * 3 }, attributes: { position: { count: tris } }, dispose: () => log.disposed++ } };
 };
 
-test("a hidden big mesh gives its GPU copy back once; a shown or small one keeps it", () => {
-  const big = mesh(400000, false), small = mesh(1000, false), shown = mesh(400000, true);
-  assert.equal(releaseHiddenGpu({ a: big, b: small, c: shown }), 1);
-  assert.deepEqual([big.log.disposed, small.log.disposed, shown.log.disposed], [1, 0, 0]);
-  assert.equal(releaseHiddenGpu({ a: big, b: small, c: shown }), 0, "already released: not again");
-  assert.equal(big.log.disposed, 1);
+test("under the budget nothing is released: a few big meshes toggled by hand never pay the re-upload", () => {
+  const a = mesh(2000000, false), b = mesh(1500000, false), c = mesh(1000000, true);
+  assert.equal(releaseHiddenGpu({ a, b, c }), 0);
+  assert.deepEqual([a.log.disposed, b.log.disposed], [0, 0]);
 });
 
-test("shown again, a mesh is released again the next time it is hidden; its drawing copy goes with it", () => {
+test("over the budget the biggest hidden meshes are released, once, until the resident triangles are under it", () => {
+  const big = mesh(4000000, false), mid = mesh(2000000, false), small = mesh(1000, false), shown = mesh(1500000, true), meshes = { mid, big, small, shown };
+  assert.equal(releaseHiddenGpu(meshes, 6000000), 1, "7.5M resident: the 4M one alone brings it to 3.5M");
+  assert.deepEqual([big.log.disposed, mid.log.disposed, small.log.disposed, shown.log.disposed], [1, 0, 0, 0]);
+  assert.equal(releaseHiddenGpu(meshes, 6000000), 0, "under it now, and nothing is released twice");
+  assert.equal(releaseHiddenGpu(meshes, 1000000), 1, "a tighter budget releases the next one");
+  assert.deepEqual([mid.log.disposed, small.log.disposed], [1, 0], "a small mesh is never worth the re-upload");
+});
+
+test("shown again, a mesh counts as resident and is released again the next time it is hidden over the budget; its drawing copy goes with it", () => {
   const m = mesh(400000, false, true), meshes = { m };
-  releaseHiddenGpu(meshes);
-  m.visible = true; releaseHiddenGpu(meshes);
+  releaseHiddenGpu(meshes, 100000);
+  m.visible = true; releaseHiddenGpu(meshes, 100000);
   assert.equal(m.userData.gpuReleased, undefined);
-  m.visible = false; releaseHiddenGpu(meshes);
+  m.visible = false; releaseHiddenGpu(meshes, 100000);
   assert.deepEqual([m.log.disposed, m.log.lodDisposed], [2, 2]);
   assert.ok(GPU_RELEASE_MIN_TRIANGLES >= 10000 && GPU_RELEASE_MIN_TRIANGLES <= 150000, "under the drawing copy's 150,000 and over a trivial mesh");
+  assert.ok(RESIDENT_BUDGET >= 4000000 && RESIDENT_BUDGET <= 10000000);
 });
 
 test("an object without a geometry is skipped", () => {

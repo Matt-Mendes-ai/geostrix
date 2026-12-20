@@ -182,7 +182,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     f.generatedSurfaces = live.generatedSurfaces.map((s) => {
       const v = s.vertices;
       if (!v || v.length < 3) return s;
-      const out = new Array(v.length);
+      const out = ArrayBuffer.isView(v) ? new Float64Array(v.length) : new Array(v.length); // #5277 — a big surface stays typed
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < v.length; i += 3) {
         const [x, y] = xy(v[i], v[i + 1]);

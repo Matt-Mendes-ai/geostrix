@@ -188,7 +188,7 @@ const ModellingCodesPane = React.lazy(() => import("../components/ModellingCodes
 import { resolveLayerStyle, cleanLayerStyle } from "../lib/layerStyle.js"; // TASKS.csv #635
 import { assayClassRange } from "../lib/assayClasses.js"; // TASKS.csv #2519
 import { LAYER_META, colorForLithology, rqdColor, magColor, distinctValues, minMax, colorForVoxelValue, makeVoxelColorResolverRGB, roleForLithology, groupMcodeRole, isCrossCuttingRole, colorForMedium, veinSourceUnits } from "../lib/layers.js";
-import { sceneVertsToWorldFlat } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
+import { sceneVertsToWorldFlat, TYPED_MIN_VERTICES } from "../lib/meshFlat.js"; // TASKS.csv #600 — the exporters (meshExport.js) load on first export
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 const SculptPanel = lazyModal(() => import("../components/SculptPanel.jsx")); // TASKS.csv #476 // TASKS.csv #145
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
@@ -4398,7 +4398,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(scene, 3));
-      geo.setIndex(Array.from(idx));
+      geo.setIndex(idx instanceof Uint32Array ? new THREE.BufferAttribute(idx, 1) : Array.from(idx)); // #5277 — a typed index is the store's own, shared (no 8-byte-an-element copy)
       // Normals are recomputed rather than saved — exact for a triangle soup, and it keeps the mesh's
       // share of the project file to positions + indices only (store.jsx's size note).
       geo.computeVertexNormals();
@@ -4469,7 +4469,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       if (geo && (!cached || cached.uuid !== geo.uuid)) {
         // #491 — the flat typed-array walk: same numbers as sceneVertsToWorld + the 1 cm rounding, without a
         // [x, y, z] array per vertex (a 1M-face import spent ~260 ms here on the UI thread).
-        const { vertices: flat, indices } = sceneVertsToWorldFlat(geo, o, r2);
+        const { vertices: flat, indices } = sceneVertsToWorldFlat(geo, o, r2, geo.attributes.position.count >= TYPED_MIN_VERTICES /* #5277 — big ones typed, outside the V8 heap */);
         cached = { uuid: geo.uuid, vertices: flat, indices };
         surfaceGeomCacheRef.current[s.id] = cached;
       }
