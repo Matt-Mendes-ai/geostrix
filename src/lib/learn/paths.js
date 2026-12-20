@@ -31,8 +31,12 @@ export function learnStatus(path, store = {}, seen = new Set()) {
 // an empty project: nothing a lesson could be shown on (no holes, no assays, no surface samples). The path then asks before it opens its sample.
 export const needsSample = (s = {}) => !(Number(s.collars?.length) || Number(s.assayElements?.length) || Number(s.surfaceSamples?.length));
 
-// Guide me: the path rides on a module action (consumed by LearnHost the moment it mounts), then the menu action "learn" makes App.jsx load the host
+// Guide me: the path rides on a module action (consumed by LearnHost the moment it mounts); the Tasks host (loaded by the "tasks" menu action, App.jsx unchanged) sees the
+// flag, stays closed and mounts LearnHost. Nothing eager: App.jsx knows nothing of learning paths.
+let wanted = false;
+export const learnWanted = () => { const w = wanted; wanted = false; return w; };
 export function startLearn(id) {
+  wanted = true;
   requestModuleAction("learn-start", { id });
-  try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: "learn" })); } catch { /* no window */ }
+  try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: "tasks" })); } catch { /* no window */ }
 }

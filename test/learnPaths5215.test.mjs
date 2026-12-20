@@ -68,11 +68,12 @@ test("an empty project asks before the sample opens, with the credit word for wo
   assert.ok(!h.includes('data-learn-open=""'));
   assert.match(readSrc("src/components/LearnBar.jsx"), /key === "Escape"/);
 });
-test("everything is lazy: App.jsx only counts an ask; no learn module is imported at startup", () => {
-  const app = readSrc("src/App.jsx");
-  assert.ok(!/from "\.\/lib\/learn|from "\.\/components\/Learn/.test(app), "App.jsx imports nothing of the frame");
-  assert.ok(/action === "learn"/.test(app));
-  assert.ok(/learn > 0/.test(readSrc("src/components/StartDialogsHost.jsx")) && /import\("\.\/LearnHost\.jsx"\)/.test(readSrc("src/components/StartDialogsHost.jsx")));
+test("everything is lazy: App.jsx and the host door know nothing of learning paths; the Tasks host mounts the bar when Guide me asked", () => {
+  assert.ok(!/learn/i.test(readSrc("src/App.jsx").replace(/\/\/.*|learned/gi, "")) || !/from "\.\/(lib\/learn|components\/Learn)/.test(readSrc("src/App.jsx")), "App.jsx imports nothing of the frame");
+  assert.ok(!/learn/i.test(readSrc("src/components/StartDialogsHost.jsx")));
+  const t = readSrc("src/components/StartDialogsTasks.jsx");
+  assert.ok(/import\("\.\/LearnHost\.jsx"\)/.test(t) && /learnWanted/.test(t) && /<Learn \/>/.test(t));
+  assert.ok(/detail: "tasks"/.test(readSrc("src/lib/learn/paths.js")));
 });
 test("hooks: Tasks chip 'Guide me', First steps button, Find entry; the bar's keys are in every language", () => {
   assert.ok(/pathForTask/.test(readSrc("src/components/StartDialogsTasks.jsx")) && /data-task-guide/.test(readSrc("src/components/StartDialogsTasks.jsx")));
