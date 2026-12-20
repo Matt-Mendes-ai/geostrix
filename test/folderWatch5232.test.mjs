@@ -37,16 +37,31 @@ test("#5232 phase 5: a new csv is handed on once, with its bytes, after it has s
   w.stop();
 });
 
+// TASKS.csv #5284 — this one used real sleeps of 20 ms against a 40 ms stable rule, so a loaded machine that stalled the writer for 40 ms let the watcher see a quiet file and
+// hand it on mid-growth. Now the clock is ours: Date.now is a counter the test moves, and the test waits for the watcher's own looks (counted at its stat call) instead of for time.
+// The watcher's 1.5 s poll and 2 s stable rule are untouched; only the numbers here are small. The wait loop below counts turns, not milliseconds, so a slow machine is slow, not wrong.
 test("#5232 phase 5: a file that is still growing waits; it is handed on once, whole", async () => {
-  const dir = tmp(); const { w, files } = mk(dir); await w.start();
-  const f = path.join(dir, "grow.csv"); fs.writeFileSync(f, "hole_id,depth,dip,azimuth\n");
-  for (let i = 0; i < 4; i++) { await sleep(20); fs.appendFileSync(f, `D1,${i * 30},-60,90\n`); }
-  assert.equal(files().length, 0, "handed on while growing");
-  assert.ok(await until(() => files().length >= 1));
-  await sleep(150);
-  assert.equal(files().length, 1);
-  assert.equal(Buffer.from(files()[0].data).toString("utf8").trim().split("\n").length, 5);
-  w.stop();
+  const dir = tmp(); const name = "grow.csv"; const f = path.join(dir, name);
+  let looks = 0; const real = fs.promises.stat;
+  const fsx = { ...fs, promises: { ...fs.promises, stat: async (p, ...a) => { if (path.basename(String(p)) === name) looks++; return real(p, ...a); } } };
+  const { w, files } = mk(dir, { fs: fsx });
+  const realNow = Date.now; let clock = 1_000_000; Date.now = () => clock;
+  try {
+    await w.start();
+    // two looks that began after the last change: one may have been in flight while the file changed, the second certainly saw it
+    const afterTwoLooks = async () => { const n = looks + 2; for (let i = 0; i < 6000 && looks < n; i++) await sleep(5); assert.ok(looks >= n, "the watcher did not look"); };
+    fs.writeFileSync(f, "hole_id,depth,dip,azimuth\n"); await afterTwoLooks();
+    for (let i = 0; i < 4; i++) { clock += 30; fs.appendFileSync(f, `D1,${i * 30},-60,90\n`); await afterTwoLooks(); }
+    assert.equal(files().length, 0, "handed on while growing (the clock moved 120, the file changed every 30)");
+    clock += 30; await afterTwoLooks();
+    assert.equal(files().length, 0, "handed on before it had been still for the stable time");
+    clock += 20; await afterTwoLooks(); // 50 since the last change: past the 40
+    for (let i = 0; i < 6000 && files().length < 1; i++) await sleep(5);
+    assert.equal(files().length, 1);
+    clock += 500; await afterTwoLooks(); await afterTwoLooks();
+    assert.equal(files().length, 1, "handed on twice");
+    assert.equal(Buffer.from(files()[0].data).toString("utf8").trim().split("\n").length, 5);
+  } finally { Date.now = realNow; w.stop(); }
 });
 
 test("#5232 phase 5: a file rewritten later (a rig's cumulative survey) is handed on again", async () => {
