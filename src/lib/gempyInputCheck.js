@@ -7,6 +7,8 @@
 // What it cannot fix (points all on one line with no orientation, two surfaces within a few metres) is kept as the likely cause, said in one
 // line if the solve fails. Pure: specs are { label, meshName, fault, points: [{ x, y, z }], orientations: [{ x, y, z, dip, azimuth }] }.
 
+import { sameBlockFaults } from "./faultSides.js"; // TASKS.csv #5270
+
 const keyOf = (p, tol) => `${Math.floor(p.x / tol)}|${Math.floor(p.y / tol)}|${Math.floor(p.z / tol)}`;
 function* around(p, tol) {
   const i = Math.floor(p.x / tol), j = Math.floor(p.y / tol), k = Math.floor(p.z / tol);
@@ -144,6 +146,17 @@ export function checkStackInputs(specs, { tol = 0.5, needOrientation = true, sam
     const g = grid(5); surf[a].points.forEach((p) => g.add(p));
     const hit = surf[b].points.find((p) => g.hit(p));
     if (hit) { risks.push({ kind: "close", label: surf[b].label, other: surf[a].label, m: 5 }); break; }
+  }
+  // TASKS.csv #5270 — a field whose picks lie in too few blocks of the faults that offset it (their columns dependent; lib/faultSides.js).
+  // Under Erode the stack has already narrowed each fault's offsets (#5261), so this is left for a shared field (Conformable, a package)
+  const faults = out.filter((s) => s.fault);
+  if (faults.length) {
+    const fields = [];
+    for (const s of surf) { const g = fields.find((x) => sameField(x[0], s)); if (g) g.push(s); else fields.push([s]); }
+    for (const g of fields) {
+      const same = sameBlockFaults(faults, g);
+      if (same.length) { risks.push({ kind: "faultBlocks", label: g[0].label, faults: same.map((n) => faults.find((f) => f.meshName === n)?.label || n) }); break; }
+    }
   }
   return { specs: out, fixes, risks };
 }
