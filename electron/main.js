@@ -26,6 +26,7 @@ const fs = require("fs");
 const dns = require("dns");
 const { spawn } = require("child_process");
 const { guardedFetch, validTileIndex } = require("./netGuard.js"); // TASKS.csv #350
+const { goneRecord, cleanContext } = require("./crashRecord.js"); // TASKS.csv #5277 — the log line for a dead renderer
 const sampleSources = require("./sampleSources.js"); // TASKS.csv #3100 — the BC samples, downloaded on request
 const FEATURES = require("./features.json"); // TASKS.csv #3897 — built features that are switched off (Mine Design); the app reads the same file
 // TASKS.csv #1983 — a Windows zone the bundled ICU cannot map (British Columbia's) left every time an hour behind: Node's TZ here,
@@ -438,6 +439,10 @@ function createMainWindow() {
   // word and no way back. Say so and offer a reload; the autosave (at most a minute old) offers the work back on reload.
   mainWindow.webContents.on("render-process-gone", (_e, details) => {
     if (!details || details.reason === "clean-exit") return;
+    try { // TASKS.csv #5277 — kept in the crash log (the problem report includes it): why, every process's memory, and what the window held
+      const os = require("os");
+      appendCrashLine(goneRecord({ details, metrics: app.getAppMetrics(), ctx: rendererContext, version: app.getVersion(), sys: { freeBytes: os.freemem(), totalBytes: os.totalmem() } }));
+    } catch { /* best effort */ }
     mcpLost("crashed"); // #3992
     // TASKS.csv #3995 — NATIVE ON PURPOSE: the renderer is gone, so nothing in-app can show this question
     const choice = dialog.showMessageBoxSync(mainWindow, {
@@ -518,15 +523,21 @@ const tailOf = (file, maxBytes = 64 * 1024) => {
 // the next launch: one JSON line each in userData/screen-crashes.log, every field clipped, the file trimmed to its last
 // 128 KB once it passes 256 KB. Fixed path; the renderer only supplies the text.
 const crashLogPath = () => path.join(app.getPath("userData"), "screen-crashes.log");
-ipcMain.on("record-crash", (_e, rec) => {
+function appendCrashLine(obj) {
   try {
-    const clip = (v, n) => String(v ?? "").slice(0, n);
-    const line = JSON.stringify({ at: new Date().toISOString(), app: app.getVersion(), scope: clip(rec?.scope, 40), window: clip(rec?.window, 60), message: clip(rec?.message, 2000), stack: clip(rec?.stack, 8000) }) + "\n";
+    const line = JSON.stringify(obj) + "\n";
     const f = crashLogPath();
     try { if (fs.statSync(f).size > 256 * 1024) fs.writeFileSync(f, tailOf(f, 128 * 1024) || ""); } catch { /* no file yet */ }
     fs.appendFileSync(f, line);
   } catch { /* best effort: never let recording a crash cause another */ }
+}
+ipcMain.on("record-crash", (_e, rec) => {
+  const clip = (v, n) => String(v ?? "").slice(0, n);
+  appendCrashLine({ at: new Date().toISOString(), app: app.getVersion(), scope: clip(rec?.scope, 40), window: clip(rec?.window, 60), message: clip(rec?.message, 2000), stack: clip(rec?.stack, 8000) });
 });
+// TASKS.csv #5277 — what the window last said it was holding (tabs, triangles, JS heap: numbers only, src/lib/crashContext.js), for the line a dead renderer leaves in the log
+let rendererContext = null;
+ipcMain.on("crash-context", (e, c) => { if (mainWindow && e.sender === mainWindow.webContents) rendererContext = { ...cleanContext(c), at: Date.now() }; });
 ipcMain.handle("problem-report-info", async () => {
   const os = require("os");
   let gpu = null;

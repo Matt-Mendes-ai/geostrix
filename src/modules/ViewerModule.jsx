@@ -213,6 +213,7 @@ const SurfaceTonnage = lazyModal(() => import("./viewer/SurfaceTonnage.jsx")); /
 // TASKS.csv #1136 — off the startup chunk: the Targeting tab's planned-hole parts, the measure readout and the numeric
 // symbology editor load the first time they are shown
 const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx").then((m) => ({ default: m[name] })));
+const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
 const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
 import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
 const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.LayerQuickPanel }))); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
@@ -260,6 +261,9 @@ import { snapMeasurePoint } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole /* #2931 */, pointInDomain, SOLID_SURFACE_TYPES, surfaceMadeAt } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
+import { releaseHiddenGpu } from "../lib/viewer/gpuRelease.js"; // TASKS.csv #5277
+import { surfaceTriangles, budgetStep } from "../lib/surfaceBudget.js"; // TASKS.csv #5277
+import { setCrashContext } from "../lib/crashContext.js"; // TASKS.csv #5277
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
 const RastersTerrainSection = lazyPart(() => import("./viewer/RastersTerrainSection.jsx")); // TASKS.csv #3891; #4075 — startup size: only a project with a raster or a terrain draws it
 import { preloadWhenIdle } from "../lib/idlePreload.js"; // TASKS.csv #4075 — the parts above, fetched once the window is idle
@@ -3837,8 +3841,18 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     implicitSurfaces.forEach((s) => applySurfaceStyle(implicitMeshesRef.current[s.id], s));
     // TASKS.csv #795 — big meshes are drawn from a simplified copy; the meshes themselves are untouched
     syncDrawLods(implicitMeshesRef.current, implicitSurfaces, { pickLayer: PICK_ONLY_LAYER, onDone: () => { lastActivityRef.current = Date.now(); setLodSeq((n) => n + 1); } });
+    releaseHiddenGpu(implicitMeshesRef.current); // TASKS.csv #5277 — a hidden big mesh gives its GPU memory back
   }, [implicitSurfaces]);
   const [lodSeq, setLodSeq] = useState(0); // TASKS.csv #795 — re-render the surface details when a drawing copy is ready
+  // TASKS.csv #5277 — the triangles the surfaces hold and show go into the crash log's context, and past the budget the window says so once (until they are under it again)
+  const budgetArmed = useRef(true);
+  useEffect(() => {
+    const t = surfaceTriangles(implicitSurfaces);
+    setCrashContext({ shownTriangles: t.shown, heldTriangles: t.held, surfaces: t.surfaces });
+    const step = budgetStep(t.shown, budgetArmed.current);
+    budgetArmed.current = step.armed;
+    if (step.warn) setNotices((p) => [...p, notice("{n} million triangles of surfaces are shown. Hide some if GeoStrix slows or stops.", { n: Math.round(t.shown / 1e6) })]);
+  }, [implicitSurfaces]);
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
   const confirmRemoveSurface = async (s) => (s.type === "explicit_surface"
     ? await confirmDestructive(tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }), { undoable: true })
@@ -4053,8 +4067,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // about to happen) and KML / GPX for phones and handheld GPS; see rigExport.js.
   // TASKS.csv #1009 — the visible modelled surfaces in world coordinates for the planned holes' pierce points; one object
   // per geometry (and its version), so the mesh query surfacePierces builds for it is reused until the surface changes
+  // TASKS.csv #5277 — only while the Planned drillholes pane is open (its checks, probable grade and the CSV are the only readers): the copy is 36 bytes of V8 heap per triangle, built for EVERY visible
+  // surface on every change of the surface list, and kept for as long as the geometry lived (showing 30 big DXF meshes held about 1 GB of it); leaving the pane lets the copies go
   const worldMeshCache = useRef(new WeakMap());
-  const pierceSurfaces = useMemo(() => implicitSurfaces.filter((sf) => sf.visible !== false).map((sf) => {
+  const pierceSurfaces = useMemo(() => toolPane !== "plan" ? NO_SURFACES : implicitSurfaces.filter((sf) => sf.visible !== false).map((sf) => {
     const g = implicitMeshesRef.current[sf.id]?.geometry;
     if (!g?.attributes?.position) return null;
     const ver = g.attributes.position.version;
@@ -4065,7 +4081,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       worldMeshCache.current.set(g, w);
     }
     return w;
-  }).filter(Boolean), [implicitSurfaces]);
+  }).filter(Boolean), [implicitSurfaces, toolPane]);
+  useEffect(() => { if (toolPane !== "plan") worldMeshCache.current = new WeakMap(); }, [toolPane]); // #5277
   const exportPiercePoints = useCallback(async () => {
     const { piercePoints: surfacePierces, piercePointRows } = await import("../lib/piercePoints.js"); // TASKS.csv #1009; on use: #3996
     const rows = piercePointRows(plannedHoles.map((hole) => ({ hole, pierces: surfacePierces(plannedHoleTrace(hole), pierceSurfaces) }))).map((r) => ({ ...r, crs: crsCell(project) })); /* #1053 — the CRS of x / y, as a column (#1064) */
