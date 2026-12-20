@@ -47,7 +47,7 @@ import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { readGeoPackageNear, GPKG_IN_PLACE_BYTES } from "../lib/gpkgInPlace.js"; // TASKS.csv #1716
 import { canReadGpkgInPlace, tabSiblingShapefile } from "../lib/desktop.js"; // tabSiblingShapefile: #1349
 import CoveringLayers from "./CoveringLayers.jsx"; // TASKS.csv #1823
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5285
 import StepPane, { requestStep } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
 import { graduatedStyle, graduatedCategories, parseBreaks, isMostlyNumeric } from "../lib/mapGraduated.js"; // TASKS.csv #1600
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
@@ -63,6 +63,8 @@ import LineWidthSelect from "./LineWidthSelect.jsx"; // TASKS.csv #5230
 import LayerExportSelect from "./LayerExportSelect.jsx"; // TASKS.csv #5246
 import { INCROP_TOOL } from "../lib/incropLines.js";
 import { noticeLevel, noticeText } from "../lib/notices.js";
+import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
+import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -149,7 +151,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         res = await saveFile({ quiet: "success", suggestedName: `${base}.gpkg`, filters: [{ name: "GeoPackage", extensions: ["gpkg"] }], content: bytes });
       }
       if (res && !res.ok && res.error) throw new Error(res.error);
-    } catch (err) { setStructMsg({ ok: false, text: tr("Export failed: {message}", { message: err.message }) }); }
+    } catch (err) { const n = describeError({ what: tr("Couldn't export {name}.", { name: s.name }), next: tr("Try again."), details: { message: err.message } }); setStructMsg({ ok: false, text: n.text, more: n.more }); } // #5285
   };
 
   const [importReview, setImportReview] = useState(null); // #1325 — { rows, resolve }
@@ -166,7 +168,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     // common case (a .gpkg and its exported style, named differently like Matt's sample pair).
     const soleQml = qmlFiles.length === 1 ? qmlByBase[base(qmlFiles[0]).toLowerCase()] : null;
     const done = [];
-    const failed = [];
+    const failed = [], readErrs = []; // readErrs (#5285): [{ file, error }], said together in the standard shape with the messages behind More
     const looseShp = {};
     files.forEach((f) => { const m = lower(f).match(/\.(shp|dbf|prj|cpg)$/); if (m) (looseShp[base(f)] ||= {})[m[1]] = f; }); // #415 .cpg
     let projectEpsg = projectTargetEpsg(project), empty = projectIsEmpty; // projectTargetEpsg: #2287 // #607 — the first layer of an empty project may set its CRS
@@ -262,7 +264,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           }
         }
       } catch (err) {
-        failed.push(`${f.name}: ${err.message}`);
+        readErrs.push({ file: f.name, error: err });
       }
     }
     // TASKS.csv #818 — MapInfo TAB (.TAB + .MAP + .ID [+ .DAT]), grouped by base name ignoring case (ARIS sets mix .TAB / .tab)
@@ -296,7 +298,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         if (!g.dat) failed.push(tr("{name}: no .DAT selected — imported without attributes, so it can't be styled by unit", { name: g.name }));
         layers.forEach((l) => addParsed({ features: l.features, geomType: l.geomType, name: layers.length > 1 ? l.name : null, epsg: l.epsg, skippedCount: l.skippedCount }, g.name));
       } catch (err) {
-        failed.push(`${g.name}.TAB: ${err.message}`);
+        readErrs.push({ file: `${g.name}.TAB`, error: err });
       }
     }
     // TASKS.csv #945 — MapInfo interchange (.MIF [+ .MID]), grouped by base name ignoring case, as the TAB above
@@ -311,7 +313,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         if (!g.mid) failed.push(tr("{name}: no .MID selected — imported without attributes, so it can't be styled by unit", { name: g.name }));
         layers.forEach((l) => addParsed({ features: l.features, geomType: l.geomType, name: layers.length > 1 ? l.name : null, epsg: l.epsg, skippedCount: l.skippedCount }, g.name));
       } catch (err) {
-        failed.push(`${g.name}.MIF: ${err.message}`);
+        readErrs.push({ file: `${g.name}.MIF`, error: err });
       }
     }
     for (const [b, parts] of Object.entries(looseShp)) {
@@ -325,7 +327,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         if (!parts.dbf) failed.push(tr("{name}.shp: no matching .dbf selected — imported without attributes, so it can't be styled by unit", { name: b }));
         addParsed({ ...p, name: null, epsg: guessEpsgFromPrjWkt(p.prjWkt) }, b);
       } catch (err) {
-        failed.push(`${b}.shp: ${err.message}`);
+        readErrs.push({ file: `${b}.shp`, error: err });
       }
     }
     // TASKS.csv #1325 — sort what was read; ask only when some of it does not belong on this map
@@ -378,7 +380,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     // #1325 — past a few layers the list is a wall of text: each layer's own note is under Map layers
     const summary = done.length > 6 ? tr("Imported {n} layers.", { n: layersAdded }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : done.length ? tr("Imported {done}.", { done: done.join("; ") }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : "";
     const tablesNote = tableOnly.length ? tr("{n} attribute table(s) have no map objects, so they were not added: {names}. Import them from the tab their data belongs to.", { n: tableOnly.length, names: tableOnly.join(", ") }) : "";
-    setMapMsg({ ok: !failed.length, text: [summary, tablesNote, failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : ""].filter(Boolean).join(" ") });
+    const readMsg = readErrs.length ? readFailure(readErrs, { affected: null }) : null;
+    setMapMsg({ ok: !failed.length && !readMsg, text: [summary, tablesNote, failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "", readMsg?.text].filter(Boolean).join(" "), more: readMsg?.more });
   };
 
   const applyQmlToLayer = async (file) => {
@@ -469,22 +472,22 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         const bytes = async (f) => (f ? new Uint8Array(await f.arrayBuffer()) : null);
         let layers;
         if (isMif) {
-          if (!part("mid")) throw new Error(tr("Select the .MIF together with its .MID file (the measurements are in the .MID)."));
+          if (!part("mid")) throw Object.assign(new Error(tr("Select the .MIF together with its .MID file (the measurements are in the .MID).")), { guide: true });
           const { parseMapInfoMif } = await import("../lib/mapinfoMif.js");
           ({ layers } = parseMapInfoMif({ mif: await bytes(tabFile), mid: await bytes(part("mid")), name: tabFile.name.replace(/\.[^.]+$/, "") }));
         } else {
-          if (!part("map") || !part("id")) throw new Error(tr("Select the .TAB together with its .MAP, .ID and .DAT files."));
+          if (!part("map") || !part("id")) throw Object.assign(new Error(tr("Select the .TAB together with its .MAP, .ID and .DAT files.")), { guide: true });
           const { parseMapInfoTab } = await import("../lib/mapinfoTab.js");
           ({ layers } = parseMapInfoTab({ tab: await bytes(tabFile), map: await bytes(part("map")), id: await bytes(part("id")), dat: await bytes(part("dat")), name: tabFile.name.replace(/\.[^.]+$/, "") }));
         }
         const pts = layers.find((l) => l.geomType === "point" && !l.isText);
-        if (!pts) throw new Error(tr("{name} has no point features to read as measurements.", { name: tabFile.name }));
+        if (!pts) throw Object.assign(new Error(tr("{name} has no point features to read as measurements.", { name: tabFile.name })), { guide: true });
         const rows = pts.features.map((f) => ({ ...f.attributes, Easting: f.geometry[0][0], Northing: f.geometry[0][1] }));
         const headers = [...new Set(rows.flatMap((r) => Object.keys(r)))];
         const cols = guessStructureColumns(headers);
         cols.x = "Easting"; cols.y = "Northing"; // the geometry itself, whatever columns the table also carries
         setPendingStruct({ name: tabFile.name.replace(/\.[^.]+$/, ""), rows, headers, cols, sourceEpsg: String(pts.epsg || projectTargetEpsg(project) || "") /* #4160 — not the placeholder */ });
-      } catch (err) { setStructMsg({ ok: false, text: err.message }); }
+      } catch (err) { if (err.guide) setStructMsg({ ok: false, text: err.message }); else { const n = readFailure([{ file: tabFile, error: err }]); setStructMsg({ ok: false, text: n.text, more: n.more }); } } // #5285
       return;
     }
     const file = all[0];
@@ -498,7 +501,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const kind = binaryKind(new Uint8Array(buf, 0, Math.min(buf.byteLength, 4096)), file.name);
     let wb = null;
     if (kind === "xlsx") {
-      try { wb = await readStructureWorkbook(file); } catch (err) { setStructMsg({ ok: false, text: tr("{name} could not be read as a workbook: {why}", { name: file.name, why: err?.message || String(err) }) }); return; }
+      try { wb = await readStructureWorkbook(file); } catch (err) { const n = readFailure([{ file, error: err }]); setStructMsg({ ok: false, text: n.text, more: n.more }); return; } // #5285
       if (!wb.rows.length) { setStructMsg({ ok: false, text: tr("{name} has no sheet with a header row and data.", { name: file.name }) }); return; }
       setStructMsg({ ok: true, text: `${file.name}: ${wb.note || ""}`.trim() });
     } else if (kind) {
@@ -665,7 +668,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 7 };
   const lbl = { color: "var(--color-text-faint)", width: 58, flexShrink: 0 };
   const msgBox = (m) => m && (
-    <div style={{ marginTop: 8, padding: "8px 10px", background: m.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${m.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: m.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>{m.text}</div>
+    <div style={{ marginTop: 8, padding: "8px 10px", background: m.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${m.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: m.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>{m.text}{m.more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{m.more}</div></details>}</div>
   );
   const select = { ...numInput, flex: 1, minWidth: 0 };
 
@@ -839,7 +842,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
                           const byValue = new Map(hits.map((h) => [h.value, h.color]));
                           updateMapLayer(l.id, (cur) => ({ categories: cur.categories.map((x) => (byValue.has(x.value) ? { ...x, color: byValue.get(x.value) } : x)) }));
                           setMapMsg({ ok: true, text: tr("\"{name}\": {n} of {total} units coloured by the time scale (Macrostrat, CC BY 4.0); the others keep their colours.", { name: l.name, n: hits.length, total: l.categories.length }) });
-                        } catch (e) { setMapMsg({ ok: false, text: tr("Macrostrat: {message}", { message: e.message }) }); } // #2415; offline since #2690
+                        } catch (e) { const n = describeError({ what: tr("Couldn't apply the time scale."), details: { message: e.message } }); setMapMsg({ ok: false, text: n.text, more: n.more }); } // #2415; offline since #2690
                       }}>{tr("Time-scale colours")}</button>{/* TASKS.csv #2690: bundled, so no '(online)' (#2415) */}
                     {l.categories.map((c, ci) => (
                       <div key={String(c.value)} style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -862,13 +865,13 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       })}
       {part === "maps" && <CoveringLayers />}{/* TASKS.csv #1823 — in the Geology map pane; the tab's home has 'On the map' (#1597) */}
         </>) }}
-        fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="geomap">
+        fineTune={<AdvancedFold changes={changedOf([[tr("Source CRS"), String(mapSourceEpsg || ""), ""]])} data-fine-tune="geomap">{/* #5285 — closed, a Source CRS that was set is still counted (#5214) */}
       <SourceCrsField
         value={mapSourceEpsg} onChange={(c) => setMapSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
         defaultText={project?.crsSet === false ? tr("From the file (.prj / GeoPackage), else the project CRS (not chosen yet)") /* #2262 */ : tr("From the file (.prj / GeoPackage), else the project CRS ({v})", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
         title={tr("Leave it on the file's own CRS. Change it when a shapefile has no .prj or a wrong one.")}
       />
-        </MoreFold>} />
+        </AdvancedFold>} />
       {msgBox(mapMsg)}
       </>)}
       {part !== "maps" && (<>

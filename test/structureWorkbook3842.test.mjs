@@ -69,7 +69,7 @@ test("#3842 wired: the import takes .xlsx, names other binary files, and the sam
   assert.match(p, /wb = await readStructureWorkbook\(file\)/);
   assert.match(p, /const sampleStructs = useMemo\(\(\) => structureRowsFromSamples\(surfaceSamples\), \[surfaceSamples\]\);/);
   assert.match(p, /\{sampleStructs && !pendingStruct && \(/);
-  hasKeys(["{name} could not be read as a workbook: {why}", "{name} has no sheet with a header row and data.", "{name} is an old Excel workbook (.xls), which GeoStrix does not read. Save it as .xlsx or .csv from Excel and import that.",
+  hasKeys(["Couldn't read {name}.", /* #5285: the workbook read error is a readFailure, the message behind More */ "{name} has no sheet with a header row and data.", "{name} is an old Excel workbook (.xls), which GeoStrix does not read. Save it as .xlsx or .csv from Excel and import that.",
     "{name} is not a text table ({kind}). Measurements are read from a .csv or .xlsx table, or a MapInfo point table.", "Formats: .csv, .xlsx, MapInfo .tab / .mif",
     "Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.", "Add the {n} sample(s) with a strike and dip as structures"]);
 });

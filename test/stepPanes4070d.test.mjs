@@ -107,7 +107,7 @@ test("Geology map and Outcrop structures: File, Layers (the cards as the last st
   for (const k of ['key: "file"', 'key: "columns"', 'label: tr("Layers")', 'label: tr("Sets")']) assert.ok(s.includes(k), k);
   assert.match(s, /label: busy \? tr\("Importing…"\) : tr\("Import map layer…"\), onClick: \(\) => mapInput\.current\.click\(\), disabled: busy/);
   assert.match(s, /action=\{\{ label: tr\("Import"\), onClick: commitStructs, disabled: !pendingStruct, step: 1 \}\}/);
-  assert.match(s, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="geomap">/);
+  assert.match(s, /<AdvancedFold changes=\{changedOf\(\[\[tr\("Source CRS"\), String\(mapSourceEpsg \|\| ""\), ""\]\]\)\} data-fine-tune="geomap">/);
   assert.match(s, /requestStep\("structs", "columns"\)/);
   assert.match(s, /requestStep\("structs", "file"\)/, "Cancel goes back to the file step");
   reachable(s, ["importMaps(", "readStructCsv(", "applyQmlToLayer(", "makeSubcrop(", "outlineSubcrop", "setSubDepth(", "<SourceCrsField", "<AzimuthRefPicker", "<CoveringLayers", "exportStructSet(", "changeStyleField(", "setOpenLegend(", "setTyping(", "setPendingStruct(",

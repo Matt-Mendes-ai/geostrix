@@ -10,6 +10,7 @@ import { MAX_CELLS } from "../../lib/voxel.js";
 import { clampCellBudget } from "../../lib/estimationMeta.js";
 import { requestProjectCrs } from "../../lib/projectCrsRequest.js";
 import { notice, errorNotice, infoNotice } from "../../lib/notices.js";
+import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 
@@ -30,7 +31,7 @@ export async function importOmfFile(file, env) {
   let res;
   try {
     res = await read(await file.arrayBuffer(), clampCellBudget(cellBudget) || MAX_CELLS, {});
-  } catch (err) { say(errorNotice(tr("{name}: couldn't read the OMF ({message}).", { name: file.name, message: err?.message || String(err) }))); return { added: 0 }; }
+  } catch (err) { say(readFailure([{ file, error: err }])); return { added: 0 }; }
   const blocks = res.voxelModels.reduce((n, m) => n + (m.cells?.length || 0), 0);
   if (blocks > BIG_BLOCKS && !(await confirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory while open, which can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) })))) {
     say(notice(tr("\"{name}\" was not imported.", { name: file.name }))); return { added: 0 };

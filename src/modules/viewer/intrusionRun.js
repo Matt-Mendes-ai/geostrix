@@ -9,7 +9,8 @@ import { validateSolid } from "../../lib/meshValidate.js"; // TASKS.csv #938
 import { featureCategoryValue, pointInRings } from "../../lib/mapLayers.js";
 import { colorForLithology } from "../../lib/layers.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
-import { notice, errorNotice, appendNotice } from "../../lib/notices.js";
+import { notice, appendNotice } from "../../lib/notices.js";
+import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5285 (#5214) — lazy flows only
 import { t as tr } from "../../lib/i18n.js";
 
 // p: { layer, field, units, depthM, wallDip, flare }; scene: { implicitGroupRef, implicitMeshesRef, originRef,
@@ -20,7 +21,7 @@ export function buildIntrusionBodies(p, { implicitGroupRef, implicitMeshesRef, o
   const tb = terrain.bbox, inTerrain = (x, y) => x >= tb[0] && x <= tb[2] && y >= tb[1] && y <= tb[3]; // #2569 — a gap inside the box is filled, beyond it refused
   const o = originRef.current, stamp = Date.now(), added = [], lines = [];
   let holes = 0;
-  const failed = [], pinched = [], gapFilled = { k: 0, n: 0, inside: 0, of: 0 } /* inside / of: #4843 */, thick = [], logLines = []; // logLines: #2663 // thick: #2642 — each sheet's thickness across the dip // depths reached by narrowing bodies that close before the chosen depth
+  const failed = [], whys = [], pinched = [], gapFilled = { k: 0, n: 0, inside: 0, of: 0 } /* inside / of: #4843 */, thick = [], logLines = []; // logLines: #2663 // thick: #2642 — each sheet's thickness across the dip // depths reached by narrowing bodies that close before the chosen depth
   // TASKS.csv #938 — do two bodies cross? Widening walls make neighbouring outcrops of a unit grow into each other at
   // depth; merged into one mesh, the overlap made it self-crossing (96 crossing pairs in the review's case): inside tests
   // said "outside" between them and "Restrict to a modelled volume" refused the whole unit. Box test first, then a mesh test.
@@ -50,7 +51,7 @@ export function buildIntrusionBodies(p, { implicitGroupRef, implicitMeshesRef, o
           if (b.filledInside) { gapFilled.inside += b.filledInside; gapFilled.of += b.insidePoints; } // TASKS.csv #4843 — gaps inside the outline
           if (b.wallDipDeg) dipRanges.push(b.wallDipDeg);
           bodies.push({ b, box: boxOf(b) });
-        } catch (e) { failed.push(`${unit}: ${e.message}`); }
+        } catch (e) { failed.push(`${unit}: ${e.message}`); whys.push(e.message); }
       });
     }
     if (!bodies.length) return;
@@ -121,9 +122,11 @@ ${p.sheet ? tr("{v} Mm³, {d} m below the outcrop, a sheet dipping {dip}° towar
     : notice("Against the logs: {lines} An intercept outside the body says its walls, its depth or the outline do not fit the drilling there.", { lines: logLines.join(" ") })); // #2819 — a plug or stock
   if (gapFilled.k) msgs.push(notice("{k} of {n} outline point(s) fell in terrain gaps and took the nearest outline ground.", { k: gapFilled.k, n: gapFilled.n })); // #2569
   if (gapFilled.inside) msgs.push(notice("{k} of {n} point(s) inside had no terrain and took the lowest outline ground.", { k: gapFilled.inside, n: gapFilled.of })); // #4843
-  if (failed.length) msgs.push(errorNotice(tr("{k} polygon(s) could not be built: {list}", { k: failed.length, list: [...new Set(failed)].slice(0, 3).join(" ") })));
+  // TASKS.csv #5285 — what happened, then the reason(s) the outline gives (they say what to do: load a terrain, use a steeper dip), each unit with its message behind More
+  const failedNote = failed.length ? describeError({ what: tr("{k} polygon(s) could not be built.", { k: failed.length }), next: [...new Set(whys)].slice(0, 2).join(" "), details: { message: [...new Set(failed)].join("\n") } }) : null;
+  if (failedNote) msgs.push(failedNote);
   if (!added.length && !failed.length) msgs.push(notice("None of the chosen units has a polygon on this map."));
   setNotices((q) => [...q, ...msgs]);
   // #2569 — what happened, for the pane to keep under its button (the notice fades)
-  return { added: added.length, failed: [...new Set(failed)], gapFilled: gapFilled.k || gapFilled.inside ? gapFilled : null };
+  return { added: added.length, failed: [...new Set(failed)], failedNote, gapFilled: gapFilled.k || gapFilled.inside ? gapFilled : null };
 }
