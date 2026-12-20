@@ -16842,6 +16842,7 @@
   "Incrop lines": "Linhas de afloramento",
   "How far the surfaces pass from the logged contacts": "Distância típica entre as superfícies e os contatos descritos",
   "{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.": "{n} medição(ões) de acamamento de afloramento foram usadas só para detectar dobras e seu eixo, não nas superfícies.",
+  "Folded layers: bedding dips both ways about one fold axis. Conformable, one surface per unit, models them.": "Camadas dobradas: o acamamento mergulha nos dois sentidos em torno de um eixo de dobra. Concordante, uma superfície por unidade, as modela.",
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "Camadas dobradas: as unidades se repetem em {r} de {h} furos e o acamamento mergulha nos dois sentidos. Concordante, uma superfície por unidade, as modela.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "Camadas dobradas: as unidades se repetem em {r} de {h} furos e {n} medições de acamamento estão invertidas. Concordante, uma superfície por unidade, as modela.",
   "Folded layers: a top folding back is expected.": "Camadas dobradas: é esperado que um topo se dobre sobre si mesmo.",

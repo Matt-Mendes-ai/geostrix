@@ -1839,7 +1839,9 @@ export function createModellingRuns(ctx, mcRef) {
     // TASKS.csv #5251 — with a bedding girdle, a fold trend is on offer in the Strat. stack pane (lib/foldTrend.js); never applied unasked.
     // #5252: handed to the run, which sets it once its solve lands (a layer-cake clears it)
     const offerKey = `stack:${[...unitNamesAll].sort().join("|")}`;
-    if (fold) setNotices((p) => [...p, fold.by === "dips" ? notice("Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes })
+    // #5271: a strong girdle alone (few holes repeat) is said without the repeats
+    if (fold) setNotices((p) => [...p, fold.by === "girdle" ? notice("Folded layers: bedding dips both ways about one fold axis. Conformable, one surface per unit, models them.")
+      : fold.by === "dips" ? notice("Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes })
       : notice("Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.", { r: fold.repeating, h: fold.holes, n: fold.overturned })]);
     const coverAt = unitNames.findIndex((_, i) => i !== ovbAt), coverT = coverAt >= 0 ? targets[coverAt] : null;
     const coverCC = coverT ? collarCover(codedRuns(layers.litho, coverT.kind === "mcode" ? modellingCodes : null, typeof coverT === "object" ? mcodeGroupOf : null), typeof coverT === "object" ? coverT.name : coverT) : null;
