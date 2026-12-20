@@ -826,7 +826,7 @@ export function makeImportPipeline(ctx, h) {
       // list after the survey arrives. While files of this drop are still queued, the check waits for the end of the queue (deferredAssumed -> reportDeferredAssumed)
       const moreToCome = !!batchRowsRef.current && importQueueRef.current.length > 0;
       if (moreToCome) assumedVertical.forEach((c) => deferredAssumed.add(c.hole_id));
-      if (assumedVertical.length && !moreToCome) parts.push(tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick of the hole's length), flagged in Data QC", { n: assumedVertical.length }));
+      if (assumedVertical.length && !moreToCome) parts.push(tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC", { n: assumedVertical.length }));
       if (!surveyedHoles.size && assumedVertical.length < applied.length && !moreToCome) parts.push(tr("no survey loaded, so each hole is drawn straight from its collar azimuth, dip and length")); // #1504
       { // TASKS.csv #2169 — said in the notice, with how each was placed
         const zc = zFill.counts, how = [];
@@ -1251,7 +1251,7 @@ export function makeImportPipeline(ctx, h) {
     setTimeout(() => {
       const live = importStateRef.current, surveyed = new Set((live.survey || []).map((sv) => sv.hole_id)), byId = new Map((live.collars || []).map((c) => [c.hole_id, c]));
       const still = ids.filter((id) => byId.has(id) && !surveyed.has(id) && holeAttitudeAssumed(byId.get(id), []));
-      if (still.length) setNotices((p) => [...p, tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick of the hole's length), flagged in Data QC", { n: still.length })]);
+      if (still.length) setNotices((p) => [...p, tr("{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC", { n: still.length })]);
     }, 150);
   };
   const processImportQueue = () => { // #3159 split: a plain function here; the hook keeps the useCallback
