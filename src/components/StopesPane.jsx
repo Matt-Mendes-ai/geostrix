@@ -2,6 +2,8 @@
 // minimum mining width, a dilution skin, each patch a stope outline and a solid with its diluted tonnes and grade. The underground
 // counterpart of the pit shell for a high-grade body. Maths in lib/stopeOutlines.js. Outlines, not a stope optimizer: no
 // geotechnical, access or sequencing check. Every number is the user's (#264).
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Download, Layers3 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
@@ -124,7 +126,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
       job.current = runStopeOutlinesAsync(model, { cutoff: cutV, levelH: v("levelH"), zMin: v("zMin"), zMax: v("zMax"), minWidth: v("minWidth") || 0, minLength: v("minLength") || 0, skin: v("skin") || 0, density: v("density"), dipDeg: dipTyped ? v("dip") : null, dipDirDeg: dipTyped ? v("dipDir") : null /* #1953 */, pillar: pit ? v("pillar") || 0 : 0 /* #1964 */, crown: v("crown") || 0 /* #2438 */ }, ceilingAt, (level, levels) => setBusy({ level, levels }), groundIn, alsoChosen /* #3084 */);
       r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
-    } catch (e) { kept = null; setRes(null); setMsg(tr("The outlines failed: {error}", { error: e?.message || String(e) })); return; } // #1884 — never a silent stale result
+    } catch (e) { kept = null; setRes(null); setMsg(failedNotice(tr("The outlines failed."), e)); return; } // #1884 — never a silent stale result
     finally { job.current = null; setBusy(null); pj.end(); } // pj: TASKS.csv #3953
     if (r?.cancelled) { setMsg(tr("Cancelled: nothing was outlined.")); return; }
     if (!r) { setMsg(tr("Nothing to outline: the model has no blocks with sizes.")); return; }
@@ -302,7 +304,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         </details>}
           </MoreFold>} />
       </>)}
-      {msg && <div style={warn}>{msg}</div>}
+      <PaneMsg msg={msg} style={warn} />
       <StopesInProject stopes={stopes} saved={generatedSurfaces} onAdd={onAdd} strings={designStrings} onShow={onShow} onRemoveMany={onRemoveMany} setDesignStrings={setDesignStrings} onRemoved={(ids) => { if (kept?.addedIds?.some((id) => ids.includes(id))) { kept = { ...kept, addedIds: kept.addedIds.filter((id) => !ids.includes(id)) }; setRes(kept); } }} />
     </div>
   );

@@ -1,0 +1,71 @@
+// TASKS.csv #5288 (usability phase 3 sweep, after #5214) — Maps, Targeting and Mine Design: a run, read or export that threw no longer shows `e.message` alone. It shows
+// what happened, how to go on, and the raw message (with the file, rows or sample ids) behind More (lib/failedNotice.js on describeError). A pane that keeps its message in
+// a local `msg` draws it through PaneMsg (the notice's More fold). Source pins, as the other dialog tests do: the converted files hold no bare `.message`, and use failedNotice.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { buildSync } from "esbuild";
+import { failedNotice } from "../src/lib/failedNotice.js";
+import { noticeLevel, noticeText } from "../src/lib/notices.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = (p) => fs.readFileSync(path.join(here, "..", p), "utf8");
+
+test("failedNotice: what happened, one shared way on, the raw message behind More, always an error", () => {
+  const n = failedNotice("The pit run failed.", new Error("worker stopped at level 4"));
+  assert.equal(noticeLevel(n), "error");
+  assert.equal(noticeText(n), "The pit run failed. Check the input and try again.");
+  assert.equal(n.more, "Message: worker stopped at level 4");
+  const f = failedNotice("Couldn't read a.dxf.", new Error("bad group code"), { file: "a.dxf", rows: [3, 8] });
+  assert.ok(f.more.includes("File: a.dxf") && f.more.includes("Rows: 3, 8") && f.more.includes("Message: bad group code"));
+  assert.ok(noticeText(failedNotice("x.", "a thrown string")).startsWith("x. "), "a thrown string");
+  assert.equal(failedNotice("x.", new Error("")).more, undefined, "no message, no More");
+  assert.equal(failedNotice("x.", undefined).more, undefined);
+  assert.equal(noticeText(failedNotice("x.", new Error("m"), { affected: "Nothing was added." })), "x. Nothing was added. Check the input and try again.");
+});
+
+test("PaneMsg: a string is drawn as it was; a failed notice shows its line and a closed More", async () => {
+  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-panemsg5288-"));
+  mkdirSync(dir, { recursive: true });
+  try {
+    const abs = JSON.stringify(path.join(here, "..", "src/components/PaneMsg.jsx").replace(/\\/g, "/"));
+    writeFileSync(path.join(dir, "e.jsx"), `import PaneMsg from ${abs}; export { PaneMsg };`);
+    const out = path.join(dir, "e.mjs");
+    writeFileSync(out, buildSync({ entryPoints: [path.join(dir, "e.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", packages: "external" }).outputFiles[0].text);
+    const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
+    const { PaneMsg } = await import(pathToFileURL(out).href);
+    const draw = (msg) => renderToStaticMarkup(React.createElement(PaneMsg, { msg, style: { color: "red" } }));
+    assert.equal(draw(null), "");
+    assert.match(draw("Nothing to outline."), /^<div style="color:red">Nothing to outline\.<\/div>$/);
+    const h = draw(failedNotice("The pit run failed.", new Error("boom")));
+    assert.ok(h.includes("The pit run failed. Check the input and try again.") && h.includes("data-more-fold") && h.includes("Message: boom") && !/<details[^>]* open/.test(h));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// the files of each module and how many catch sites of each now use failedNotice
+const MODULES = {
+  "Mine Design": {
+    "src/components/PitShellPane.jsx": 1, "src/components/PitDesignPane.jsx": 1, "src/components/DumpPane.jsx": 1, "src/components/StopesPane.jsx": 1,
+    "src/components/DesignStringsPane.jsx": 3, "src/components/NestedPitsPane.jsx": 1, "src/components/MineGridPanel.jsx": 1,
+  },
+};
+// a `.message` that stays is a code the thrown error carries (e.message === "no-floors"), not text shown
+const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l));
+
+for (const [mod, files] of Object.entries(MODULES)) {
+  test(`#5288 ${mod}: no caught error is shown as its bare message; each says what happened and how to go on`, () => {
+    for (const [file, n] of Object.entries(files)) {
+      const s = src(file);
+      assert.deepEqual(bare(s), [], `${file} still shows a bare .message`);
+      assert.equal((s.match(/failedNotice\(/g) || []).length, n, `${file}: failedNotice sites`);
+      assert.ok(/import \{ failedNotice \} from "\.\.\/lib\/failedNotice\.js"/.test(s), `${file} imports it`);
+    }
+  });
+}
+
+test("#5288 Mine Design: the panes draw a message notice through PaneMsg", () => {
+  for (const f of Object.keys(MODULES["Mine Design"])) assert.ok(/PaneMsg/.test(src(f)), `${f} uses PaneMsg`);
+});

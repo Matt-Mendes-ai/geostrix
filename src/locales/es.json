@@ -8594,7 +8594,6 @@
   "Slope of the {k} wall": "Talud de la pared {k}",
   "The wall on each side of the pit: blank takes the overall slope. From a geotechnical study, not a guess.": "La pared de cada lado del rajo: en blanco toma el talud global. De un estudio geotécnico, no una suposición.",
   "By wall: {list} (a wall a little off a sector's centre grades towards its neighbours).": "Por pared: {list} (una pared algo desviada del centro de su sector se gradúa hacia sus vecinas).",
-  "The outlines failed: {error}": "Los contornos fallaron: {error}",
   "From RL must be below To RL.": "La cota inicial debe estar por debajo de la cota final.",
   "Stope outline: blocks at or above the cut-off, no thinner than {w} m ({n} column(s)), with a {k} m skin ({m} column(s)); not a mine design": "Contorno de caserón: bloques en o sobre la ley de corte, no más angosto que {w} m ({n} columna(s)), con una piel de {k} m ({m} columna(s)); no es un diseño minero",
   "Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).": "Ancho {w} m → {n} columna(s) ({m} m); piel {s} m → {k} columna(s) ({t} m).",
@@ -16914,5 +16913,15 @@
   "Message": "Mensaje",
   "Couldn't read {name}.": "No se pudo leer {name}.",
   "{name} has no rows.": "{name} no tiene filas.",
-  "Check the file and try again.": "Revise el archivo y vuelva a intentarlo."
+  "Check the file and try again.": "Revise el archivo y vuelva a intentarlo.",
+  "The outlines failed.": "Los contornos fallaron.",
+  "The pit run failed.": "Falló el cálculo del rajo.",
+  "The design failed.": "El diseño falló.",
+  "The series failed.": "La serie falló.",
+  "The dump failed.": "Falló la escombrera.",
+  "Couldn't extrude the string.": "No se pudo extruir la cadena.",
+  "Couldn't loft the strings.": "No se pudo unir las cadenas en un sólido.",
+  "Couldn't read {f}.": "No se pudo leer {f}.",
+  "Couldn't fit the grid tie.": "No se pudo ajustar el amarre de la grilla.",
+  "Check the input and try again.": "Revise los datos y vuelva a intentarlo."
 }

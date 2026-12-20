@@ -8594,7 +8594,6 @@
   "Slope of the {k} wall": "Pente de la paroi {k}",
   "The wall on each side of the pit: blank takes the overall slope. From a geotechnical study, not a guess.": "La paroi de chaque côté de la fosse : vide prend la pente globale. D'une étude géotechnique, pas d'une supposition.",
   "By wall: {list} (a wall a little off a sector's centre grades towards its neighbours).": "Par paroi : {list} (une paroi un peu écartée du centre de son secteur tend vers ses voisines).",
-  "The outlines failed: {error}": "Les contours ont échoué : {error}",
   "From RL must be below To RL.": "La cote de départ doit être sous la cote d'arrivée.",
   "Stope outline: blocks at or above the cut-off, no thinner than {w} m ({n} column(s)), with a {k} m skin ({m} column(s)); not a mine design": "Contour de chantier : blocs à la teneur de coupure ou au-dessus, pas plus étroit que {w} m ({n} colonne(s)), avec une peau de {k} m ({m} colonne(s)) ; pas un plan minier",
   "Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).": "Largeur {w} m → {n} colonne(s) ({m} m) ; peau {s} m → {k} colonne(s) ({t} m).",
@@ -16914,5 +16913,15 @@
   "Message": "Message",
   "Couldn't read {name}.": "Impossible de lire {name}.",
   "{name} has no rows.": "{name} n'a aucune ligne.",
-  "Check the file and try again.": "Vérifiez le fichier et réessayez."
+  "Check the file and try again.": "Vérifiez le fichier et réessayez.",
+  "The outlines failed.": "Les contours ont échoué.",
+  "The pit run failed.": "Échec du calcul de la fosse.",
+  "The design failed.": "Le dessin a échoué.",
+  "The series failed.": "La série a échoué.",
+  "The dump failed.": "Le haldage a échoué.",
+  "Couldn't extrude the string.": "Impossible d'extruder la chaîne.",
+  "Couldn't loft the strings.": "Impossible de relier les chaînes en un solide.",
+  "Couldn't read {f}.": "Impossible de lire {f}.",
+  "Couldn't fit the grid tie.": "Impossible d'ajuster le calage de la grille.",
+  "Check the input and try again.": "Vérifiez les données et réessayez."
 }

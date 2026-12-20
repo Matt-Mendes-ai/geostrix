@@ -4,6 +4,8 @@
 // joined, split; DXF and CSV out, DXF in. SOLIDS from them: a closed string extruded between two elevations, or closed strings on
 // levels lofted into one body, with volume and what a block model holds inside. Geometry in lib/designStrings.js and
 // lib/stringSolids.js. Every number is the user's.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { PenTool, Download, Upload, X, Trash2, Plus, Box, Maximize2 } from "./icons.js";
@@ -324,13 +326,13 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
     const z0 = num0(solid.zBottom), z1 = num0(solid.zTop);
     if (!string?.closed || string.vertices.length < 3 || z0 == null || z1 == null) return;
     try { const r = extrudeString(string.vertices, Math.min(z0, z1), Math.max(z0, z1)); if (!r) { setMsg(tr("The string could not be extruded: it needs three or more points and a height.")); return; } finishSolid(tr("{name} extruded {a} to {b} m", { name: string.name, a: Math.min(z0, z1), b: Math.max(z0, z1) }), r, "extrude", z0 > z1 ? tr("Bottom and top were swapped. ") : ""); } // swap note: #1908
-    catch (e) { setMsg(e.message || String(e)); }
+    catch (e) { setMsg(failedNotice(tr("Couldn't extrude the string."), e)); }
   };
   const doLoft = () => {
     const picked = designStrings.filter((s) => solid.loft.includes(s.id) && s.closed && s.vertices.length > 2);
     if (picked.length < 2) return;
     try { const r = loftStrings(picked); if (!r || r.failed) { setMsg(r?.failed === "same-level" ? tr("Two of the strings are on the same elevation ({levels} m): a loft needs one closed string per level. Loft a branching body one branch at a time.", { levels: [...new Set((r.levels || []).map((z) => Math.round(z)))].join(", ") }) : tr("The strings could not be lofted.")); return; } finishSolid(tr("Loft of {list}", { list: picked.map((s) => s.name).join(", ") }), r, "loft"); if (r.warnings?.length) setMsg((m) => `${m || ""} ${r.warnings.join(" ")}`); }
-    catch (e) { setMsg(e.message || String(e)); }
+    catch (e) { setMsg(failedNotice(tr("Couldn't loft the strings."), e)); }
   };
 
   // ---------- files ----------
@@ -349,7 +351,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
       const skippedN = Object.values(skipped || {}).reduce((a, b) => a + b, 0);
       const flatText = !flat ? "" : z != null ? tr("; {k} string(s) with no Z put at {z} m (the drawing plane)", { k: flat, z }) : groundAt ? tr("; {k} string(s) with no Z draped on the ground ({src})", { k: flat, src: terrain ? tr("the terrain") : tr("interpolated between the collars") }) : tr("; {k} string(s) with no Z put at 0 m: no terrain, collars or plane", { k: flat });
       setMsg(tr("{n} string(s) from {f}, taken as {crs}{z}{sk}.", { n: strings.length, f: file.name, crs: crsCell(project) !== "not set" ? crsCell(project) : tr("the project's coordinates (no CRS set)") /* #2281 — crsCell's 'not set' is truthy */, z: flatText, sk: skippedN ? tr("; {k} other entities skipped", { k: skippedN }) : "" }));
-    } catch (e) { setMsg(e.message || String(e)); }
+    } catch (e) { setMsg(failedNotice(tr("Couldn't read {f}.", { f: file.name }), e, { file: file.name })); }
   };
   const closedStrings = designStrings.filter((s) => s.closed && s.vertices.length > 2);
 
@@ -486,7 +488,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
         <div style={note}>{tr("A solid joins the generated surfaces (3D Modelling) with its volume, its tonnes at a density, and a block model's mean grade inside it.")}</div>{/* #1936 */}
       </>)}
 
-      {msg && <div style={warn}>{msg}</div>}
+      <PaneMsg msg={msg} style={warn} />
       <div style={{ display: "flex", gap: 4, marginTop: 8, flexWrap: "wrap" }}>
         <button onClick={() => fileRef.current?.click()} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0 }} title={tr("Polylines of a DXF as strings, taken as the project's coordinates")}><Upload size={13} /> {tr("Import DXF")}</button>
         {designStrings.some((s) => s.vertices.length > 1) && <button onClick={exportDxf} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0 }}><Download size={13} /> DXF</button>}

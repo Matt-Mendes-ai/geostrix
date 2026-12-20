@@ -2,6 +2,8 @@
 // the project CRS, lib/localGridTie.js) is fitted from 2+ control points, or from collars that carry both pairs of coordinates (GBMG_East /
 // GBMG_North beside MGA: every collar a control point, scale / rotation / RMS shown). A file with no CRS whose coordinates lie on that grid
 // is then read on it (lib/mineGrid.js readsAsMineGrid). project.localGrid (no CRS, #2180 / #2288) is not touched.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { tieFromControlPoints } from "../lib/localGridTie.js";
@@ -29,7 +31,7 @@ export default function MineGridPanel() {
       if (!src.trim()) return null;
       const tie = tieFromControlPoints(src, project.epsg);
       return { tie: mode === "collars" ? { ...tie, from: "collars", fields: [eField, nField], controlText: "", residuals: [] } : tie };
-    } catch (e) { return { error: e.message }; }
+    } catch (e) { return { error: failedNotice(tr("Couldn't fit the grid tie."), e) }; }
   }, [mode, eField, nField, text, collars, project.epsg]);
   const save = () => {
     if (!fit?.tie) return;
@@ -58,7 +60,7 @@ export default function MineGridPanel() {
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} spellCheck={false} placeholder={"9500 10700 413601.6 6251524.7\n10500 10700 414564.2 6251794.3"} aria-label={tr("Mine grid control points")} style={{ ...smallSel, width: "100%", boxSizing: "border-box", marginTop: 4, fontFamily: "monospace" }} />
         </>
       )}
-      {fit?.error && <div style={{ ...note, color: "var(--color-warn-text)", marginTop: 4 }}>{fit.error}</div>}
+      {fit?.error && <PaneMsg msg={fit.error} style={{ ...note, color: "var(--color-warn-text)", marginTop: 4 }} />}
       {fit?.tie && (
         <div style={{ ...note, color: "var(--color-text-secondary)", marginTop: 6 }}>
           {tr("Rotation {rot}°, scale {scale}", { rot: fit.tie.rotationDeg.toFixed(4), scale: fit.tie.scale.toFixed(6) })}{" · "}{tr("{rms} m RMS over {n} point(s)", { rms: fit.tie.rmsM.toFixed(3), n: fit.tie.n })}

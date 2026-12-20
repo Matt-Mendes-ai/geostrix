@@ -8594,7 +8594,6 @@
   "Slope of the {k} wall": "ميل الجدار {k}",
   "The wall on each side of the pit: blank takes the overall slope. From a geotechnical study, not a guess.": "الجدار على كل جانب من الحفرة: الفارغ يأخذ الميل الكلي. من دراسة جيوتقنية لا تخمين.",
   "By wall: {list} (a wall a little off a sector's centre grades towards its neighbours).": "حسب الجدار: {list} (الجدار المنحرف قليلًا عن مركز قطاعه يتدرج نحو جيرانه).",
-  "The outlines failed: {error}": "فشلت المخططات: {error}",
   "From RL must be below To RL.": "يجب أن يكون المنسوب الأدنى تحت المنسوب الأعلى.",
   "Stope outline: blocks at or above the cut-off, no thinner than {w} m ({n} column(s)), with a {k} m skin ({m} column(s)); not a mine design": "مخطط المحجر: كتل عند حد القطع أو فوقه، لا أضيق من {w} م ({n} عمود)، مع قشرة {k} م ({m} عمود)؛ ليس تصميم منجم",
   "Width {w} m → {n} column(s) ({m} m); skin {s} m → {k} column(s) ({t} m).": "العرض {w} م → {n} عمود ({m} م)؛ القشرة {s} م → {k} عمود ({t} م).",
@@ -16914,5 +16913,15 @@
   "Message": "الرسالة",
   "Couldn't read {name}.": "تعذرت قراءة {name}.",
   "{name} has no rows.": "{name} لا يحتوي على صفوف.",
-  "Check the file and try again.": "تحقق من الملف وحاول مرة أخرى."
+  "Check the file and try again.": "تحقق من الملف وحاول مرة أخرى.",
+  "The outlines failed.": "فشلت المخططات.",
+  "The pit run failed.": "فشل حساب الحفرة.",
+  "The design failed.": "فشل التصميم.",
+  "The series failed.": "فشلت السلسلة.",
+  "The dump failed.": "فشل تكوين الكومة.",
+  "Couldn't extrude the string.": "تعذر بثق السلسلة.",
+  "Couldn't loft the strings.": "تعذر ربط السلاسل في مجسم.",
+  "Couldn't read {f}.": "تعذرت قراءة {f}.",
+  "Couldn't fit the grid tie.": "تعذر ضبط ربط الشبكة.",
+  "Check the input and try again.": "تحقق من البيانات وحاول مرة أخرى."
 }
