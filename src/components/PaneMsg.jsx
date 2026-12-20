@@ -6,5 +6,5 @@ import NoticeLine from "../modules/viewer/NoticeLine.jsx";
 export default function PaneMsg({ msg, style, ...rest }) {
   if (!msg) return null;
   if (typeof msg === "string") return <div style={style} {...rest}>{msg}</div>;
-  return <div style={style} role="alert" data-pane-error="" {...rest}><NoticeLine text={msg.text} error={msg.level === "error"} more={msg.more} /></div>;
+  return <div style={style} className="pane-msg" role="alert" data-pane-error="" {...rest}><NoticeLine text={msg.text} error={msg.level === "error"} more={msg.more} /></div>;
 }
