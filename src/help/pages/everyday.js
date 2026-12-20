@@ -138,7 +138,7 @@ export default [
     fields: [
       { name: "Also composite:", what: "Other elements composited on the same windows, in one table. (Data step.)", more: "How to choose: The elements you report or estimate together. A window with a value for another element but none for the first is in the table, not in the layer Keep as a layer makes; the message counts them." },
       { name: "Composite length (m)", gist: "commonest sample length", what: "Each composite's length; the window names the commonest sample length.", more: "How to choose: That length, or a multiple that fits your bench or block size." },
-      { name: "Min coverage (%)", gist: "share needing assays", what: "The share of a composite that must hold real assay data for it to be reported. (Under Fine-tune… on Rules.)", more: "How to choose: Lower it if no composites meet the criteria." },
+      { name: "Min coverage (%)", gist: "share needing assays", what: "The share of a composite that must hold real assay data for it to be reported. (Under Advanced on Rules.)", more: "How to choose: Lower it if no composites meet the criteria." },
       { name: "Honour domain", what: "A domain layer whose boundaries a composite never crosses.", more: "How to choose: The domain you will estimate by; none runs collar to end." },
       { name: "High-grade cap", what: "A top cut: cuts a raw sample back to this grade before averaging.", more: "How to choose: From the probability plot (Grade statistics), not another deposit's number." },
       { name: "Weight grades by", what: "Length, or length × density (shown when the project has densities).", more: "How to choose: Length × density where density varies a lot (massive sulphide). A sample with no density takes the others' mean; the composite's limits do not change, only its grade. The result says the weighting and how many composites had no density." },
@@ -160,7 +160,7 @@ export default [
       steps: [
         "Open the Macpass sample, then press Geochem > All tools > Report > Compositing.",
         "On Data, pick Zn, then press Next: rules.",
-        "On Rules, leave Composite length (m) at the commonest sample length it names. Open Fine-tune… and set Short end piece to Add to the composite above.",
+        "On Rules, leave Composite length (m) at the commonest sample length it names. Open Advanced and set Short end piece to Add to the composite above.",
         "Press Next: result and read the table: hole, from, to, length, grade, coverage and density.",
         "Press Keep as a layer in the project to carry the composites on.",
       ],

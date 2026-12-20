@@ -19,6 +19,7 @@ import { useFocusTrap } from "../lib/useFocusTrap.js";
 import { overlay } from "../lib/modalStyles.js";
 import { activateOnKey } from "../lib/a11y.js";
 import { t as tr } from "../lib/i18n.js";
+import MoreFold from "./MoreFold.jsx"; // TASKS.csv #5286 — an error given as a notice keeps its details behind More
 
 export const stepDialogStyles = {
   body: { padding: 16, overflow: "auto", display: "flex", gap: 16, flex: 1, flexWrap: "wrap", minHeight: 360 },
@@ -99,7 +100,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
         {(reserveHint || step.hint || error) && (
           <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint ? 36 : undefined }}>
             {step.hint && <div role="status" style={S.warn}>{step.hint}</div>}
-            {error && <div role="alert" style={S.error}>{error}</div>}
+            {error && <div role="alert" style={S.error}>{typeof error === "string" ? error : error.text}{error.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{error.more}</div></MoreFold>}</div>}
           </div>
         )}
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)" }}>

@@ -71,6 +71,8 @@ import { collarAzimuthLabels } from "../lib/azimuthNorthText.js"; // TASKS.csv #
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import LayoutStartCard from "../components/LayoutStartCard.jsx"; // TASKS.csv #3939 — the first screen, pictures first
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
+import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5286
+import { describeError } from "../lib/describeError.js"; // TASKS.csv #5286 (its own file: lazy flows only)
 import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
 import StepPane, { StepNumbers } from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the viewport's side panel as steps
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #947
@@ -242,7 +244,7 @@ export default function LayoutModule() {
   const [printing, setPrinting] = useState(null);
   const [exportNote, setExportNote] = useState(null); // { text, error } shown in the page bar (notices are per module, not in the store)
   const printRootRef = useRef(null);
-  useEffect(() => { if (!exportNote) return undefined; const t = setTimeout(() => setExportNote(null), 12000); return () => clearTimeout(t); }, [exportNote]);
+  useEffect(() => { if (!exportNote || exportNote.error) return undefined; const t = setTimeout(() => setExportNote(null), 12000); return () => clearTimeout(t); }, [exportNote]);
   // TASKS.csv #923 — one export per request: the store keeps the last request, and this module remounts on every visit
   // to the Layout tab, so "if (layoutPrintRequest)" re-ran the last PDF / PNG export (save dialog and all) each time
   useEffect(() => { (async () => { // TASKS.csv #3957 — the export questions are in-app dialogs now: awaited
@@ -350,7 +352,7 @@ export default function LayoutModule() {
         let res; try { res = await savePDF(name, { ...pdfOptions(layoutPages[0]?.format), preferCSSPageSize: true }); } finally { document.title = oldTitle; }
         if (res?.ok) setExportNote({ text: tr("Exported {n} page(s) to {path}.", { n: layoutPages.length, path: res.filePath || name }) + printFailedText(done), error: false });
         else setExportNote(null); // TASKS.csv #5227: nothing left 'Preparing' after a cancel or a failure (the save notice says why)
-      } catch (e) { setExportNote({ text: e.message || String(e), error: true }); }
+      } catch (e) { const n = failure(tr("Couldn't export the layout."), e); setExportNote({ text: n.text, message: e?.message || String(e), error: true }); }
       finally { if (!cancelled) { setPrinting(null); setPrintSrcs({}); /* #2303 — the print images are for this export only */ } }
     })();
     return () => { cancelled = true; };
@@ -1148,7 +1150,7 @@ export default function LayoutModule() {
         const t = parseTemplateFile(text, f.name.replace(/\.(geostrix-layout\.)?json$/i, ""));
         addLayoutTemplate(t.name, t.elements, t.format);
         setTemplateMsg(t.dropped ? tr("Imported the template \"{name}\" ({n} element(s)); {d} element(s) it could not use were left out.", { name: t.name, n: t.elements.length, d: t.dropped }) : tr("Imported the template \"{name}\" ({n} element(s)).", { name: t.name, n: t.elements.length }));
-      } catch (err) { setTemplateMsg(err.message); }
+      } catch (err) { setTemplateMsg(failure(tr("Couldn't import the template."), err, f.name)); }
     });
   };
   const onLogoFile = (e) => {
@@ -1372,7 +1374,7 @@ export default function LayoutModule() {
       if (existing) return els.map((el) => el === existing ? { ...el, meters, pxPerMeter } : el);
       return [...els, { id: `scale_${Date.now()}`, type: "scale", boundTo: sel.id, x: sel.x, y: sel.y + (sel.h || 0) + 14, meters, pxPerMeter }];
     });
-    setSyncNotice(tr("Scale bar assigned ({meters} m): it follows this view's scale; edit the number any time and the bar resizes to match.", { meters: meters.toLocaleString() }));
+    setSyncNotice(tr("Scale bar assigned ({meters} m): it follows this view's scale.", { meters: meters.toLocaleString() }));
   };
 
   // "The legend should be able to load the lithologies present in the view attached to it" — a legend
@@ -1694,7 +1696,7 @@ export default function LayoutModule() {
                 {!collarsSrc && !samplesSrc && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{keptText}</div>}
                 {sel.fitFails && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Too wide: drop a column.")}</div>}{/* TASKS.csv #4302 */}
               </>);
-              const fine = (<MoreFold summary={tr("Fine-tune…")} data-fine-tune="table"><FrameControls sel={sel} updateSelected={updateSelected} /></MoreFold>);
+              const fine = (<AdvancedFold data-fine-tune="table" changes={changedOf([[tr("Frame"), frameChanged(sel, 0), false]])}><FrameControls sel={sel} updateSelected={updateSelected} /></AdvancedFold>);
               const samplesStep = samplesSrc && ( /* TASKS.csv #1869 — the element, a threshold, the rows */
                 <div style={{ display: "flex", gap: 6 }}>
                   <label style={lab}>{tr("Element")}<select value={sel.symbol || ""} onChange={(e) => updateSelected({ symbol: e.target.value })} style={inp}>{(surfaceElements || []).map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol}</option>)}</select></label>
@@ -2064,8 +2066,9 @@ export default function LayoutModule() {
                   dd.labels.skipped > 0 && { label: tr("No room for a label"), value: dd.labels.skipped.toLocaleString(), level: "some", title: tr("Named on the sheet.") },
                 ]} />
               </>);
+              const keyEdited = !!(sel.keyEdits && (sel.keyEdits.title || sel.keyEdits.note || Object.values(sel.keyEdits.rows || {}).some(Boolean)));
               const fine = (
-                <MoreFold summary={tr("Fine-tune…")} data-fine-tune="drillplan">
+                <AdvancedFold data-fine-tune="drillplan" changes={changedOf([[tr("Grid"), sel.gridM != null, false], [tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Text size"), sel.fontPt || 7, 7], [tr("Key lines"), keyEdited, false]])}>
                   <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }}>{tr("Typed scale 1 :")}<NumberInput min="1" step="100" value={Math.round(sel.scale) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1) updateSelected({ scale: v }); })} style={{ ...inp, marginBottom: 0, flex: 1, minWidth: 0 }} /></label>
                   <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }} title={tr("The coordinate grid's spacing in metres. Blank: about five lines across the frame; 0: no grid.")}>{tr("Grid (m)")}<NumberInput allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} style={{ width: 80 }} aria-label={tr("Grid spacing (m)")} /></label>{/* #2301 */}
                   <div style={{ display: "flex", gap: 6 }}>
@@ -2095,7 +2098,7 @@ export default function LayoutModule() {
                     );
                   })()}
                   <FrameControls sel={sel} updateSelected={updateSelected} />
-                </MoreFold>
+                </AdvancedFold>
               );
               return (
                 <StepPane key={sel.id} id="layout-drillplan" helpPage="layout" label={tr("Drill plan")} fineTune={fine}
@@ -2169,7 +2172,7 @@ export default function LayoutModule() {
             <div style={{ display: "flex", gap: 6, alignItems: "center", borderTop: "1px solid var(--color-border)", marginTop: 4, paddingTop: 6 }}>
               <button type="button" onClick={() => templateInput.current?.click()} className="gs-btn gs-btn--sm"><Upload size={12} /> {tr("Import template…")}</button>
             </div>
-            {templateMsg && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", padding: "4px 7px", lineHeight: 1.4 }}>{templateMsg}</div>}
+            {templateMsg && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", padding: "4px 7px", lineHeight: 1.4 }}>{typeof templateMsg === "string" ? templateMsg : templateMsg.text}{templateMsg.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{templateMsg.more}</div></MoreFold>}</div>}
           </div>
         )}
 
@@ -2315,7 +2318,7 @@ export default function LayoutModule() {
           >
             <LayoutGrid size={12} />{" "}{tr("Atlas…")}</button>
           {exportNote && ( /* TASKS.csv #908 */
-            <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={exportNote.text}>
+            <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={[exportNote.text, exportNote.message].filter(Boolean).join("\n")}>
               {exportNote.text}
               <X size={12} role="button" tabIndex={0} aria-label={tr("Dismiss message")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setExportNote(null)} onKeyDown={activateOnKey} />
             </span>
@@ -2641,7 +2644,7 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
         )}
       </label>
       <StepNumbers rows={[
-        { label: tr("Scale"), value: sectionScaleText(sel), title: sel.mapsView ? tr("A Maps view as it was when sent, north up: send it again from Maps to change it. Resizing it changes its scale.") /* #3194 */ : sel.planMap ? tr("A Geochem plan map as it was when sent: make a new one from Geochem > Plan map to change it. Resizing it changes its scale.") : tr("A drawing of the section as it was when taken: take a new snapshot from the cross-section window to change it. The scale runs along the section; resizing changes it.") },
+        { label: tr("Scale"), value: sectionScaleText(sel), title: sel.mapsView ? tr("A Maps view as it was when sent, north up: send it again from Maps to change it.") /* #3194 */ : sel.planMap ? tr("A Geochem plan map as it was when sent: make a new one from Geochem > Plan map to change it.") : tr("A drawing of the section as it was when taken: take a new snapshot from the cross-section window to change it.") },
         showPt && { label: tr("Smallest text prints at"), value: tr("{pt} pt", { pt }), level: off ? "some" : undefined, title: off ? tr("The snapshot was drawn for about 7 pt at its own width.") : undefined },
       ]} />
       {showPt && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
@@ -2772,7 +2775,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
     </div>
   );
   const fine = (
-    <MoreFold summary={tr("Fine-tune…")} data-fine-tune="viewport">
+    <AdvancedFold data-fine-tune="viewport" changes={changedOf([[tr("Scale text"), !!sel.scaleCaption, false], [tr("Grid"), !!sel.utmGrid, false], [tr("Rotation"), sel.rotation || 0, 0], [tr("Frame"), frameChanged(sel, 1), false]])}>
       <label style={{ display: "flex", alignItems: "center", gap: 6, ...lab, fontSize: "var(--font-size-sm)", color: scaleText ? "var(--color-text)" : "var(--color-text-muted)", marginBottom: 6, cursor: "pointer" }}
         title={scaleText ? tr("Print this frame's scale ({s}) in its lower-right corner: for a page with maps at several scales, where one {scale} cannot name them all.", { s: scaleText }) : tr("Capture the view first: the scale comes from the capture.")}>
         <input type="checkbox" disabled={!scaleText} checked={!!sel.scaleCaption && !!scaleText} onChange={(e) => updateSelected({ scaleCaption: e.target.checked })} />{tr("Print its scale in the frame")}
@@ -2815,7 +2818,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
       {/* TASKS.csv #67 — cameraAzimuthDeg is computed in ViewerModule.jsx (see that comment for the worked-through, numerically-checked derivation of the CSS rotation angle). */}
       <button onClick={onSyncNorth} disabled={sel.cameraAzimuthDeg == null} title={tr("The page's north arrow takes this view's direction.")} className="gs-btn gs-btn--block" style={{ opacity: sel.cameraAzimuthDeg == null ? 0.5 : 1 }}>
         <Compass size={14} />{" "}{tr("Sync north arrow")}</button>
-    </MoreFold>
+    </AdvancedFold>
   );
   return (
     <div style={{ marginTop: 4 }}>
@@ -3384,6 +3387,10 @@ function ColorRow({ label, value, onChange }) {
 // building a second UI. frameWidth defaults to 0 here (no border) rather than viewport's own 1,
 // since a fresh text/title/legend element never had a border before this — a default width of 0
 // means nothing changes for existing elements until the user explicitly turns one on.
+// TASKS.csv #5286 — has the frame been changed from its usual (the table's is no frame, the viewport's is 1 mm), for the Advanced fold's "changed" list
+// TASKS.csv #5286 — a failure of a step: what could not be done, "Try again." and the raw message behind More
+const failure = (what, e, file = null) => describeError({ what, next: tr("Try again."), details: { file, message: e?.message || String(e) } });
+const frameChanged = (sel, usualWidth) => (sel.frameWidth ?? usualWidth) !== usualWidth || (sel.frameStyle || "solid") !== "solid" || (sel.frameColor || INK) !== INK;
 function FrameControls({ sel, updateSelected }) {
   return (
     <div style={{ marginBottom: 8 }}>

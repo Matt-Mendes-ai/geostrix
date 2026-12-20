@@ -13,7 +13,7 @@ const missing = (text, list) => list.filter((k) => !text.includes(k));
 test("Layout viewport: View and Scale steps with Refresh as the one primary, a Result in numbers, the rest in Fine-tune", () => {
   assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-viewport" helpPage="layout" label=\{tr\("Viewport"\)\}/);
   for (const k of ['key: "view"', 'key: "scale"']) assert.ok(layout.includes(k), k);
-  assert.match(layout, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="viewport">/);
+  assert.match(layout, /<AdvancedFold data-fine-tune="viewport" changes=/); // #5286: the Advanced fold
   assert.deepEqual(missing(layout, ["onCentre", "onEnter", "onFit", "onFitAll", "onLiveView", "onSyncNorth", "onSyncScaleBar",
     'aria-label={tr("Fixed plot scale denominator")}', 'aria-label={tr("Plot scale")}', 'aria-label={tr("Grid spacing (m)")}']), []);
 });
@@ -21,7 +21,7 @@ test("Layout viewport: View and Scale steps with Refresh as the one primary, a R
 test("Layout drill plan: Frame, Holes and Colour steps, with the hole counts as numbers", () => {
   assert.match(layout, /<StepPane key=\{sel\.id\} id="layout-drillplan" helpPage="layout" label=\{tr\("Drill plan"\)\}/);
   for (const k of ['key: "frame"', 'key: "holes"', 'key: "colour"']) assert.ok(layout.includes(k), k);
-  assert.match(layout, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="drillplan">/);
+  assert.match(layout, /<AdvancedFold data-fine-tune="drillplan" changes=/); // #5286
   assert.deepEqual(missing(layout, [tr1("Fit the holes"), tr1("Turn the frame"), tr1("Turn the frame and the page"), tr1("Fill the page"), tr1("Holes containing"),
     tr1("Holes in the frame"), tr1("With a leader"), tr1("No room for a label"), tr1("Coloured by?")]), []);
 });

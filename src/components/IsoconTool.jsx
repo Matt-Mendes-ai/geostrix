@@ -4,6 +4,7 @@ import { useVirtualRows } from "../lib/useVirtualRows.js"; // TASKS.csv #1186, #
 import StepDialog from "./StepDialog.jsx";
 import { StepNumbers } from "./StepPane.jsx";
 import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5286
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { valueIn, elementOptionLabel, isLoiHeader } from "../lib/geochem.js"; // elementOptionLabel: #2914; isLoiHeader: #2924
 import { saveFile } from "../lib/desktop.js";
@@ -110,6 +111,7 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
   // immobile element both groups have (one set of samples for the whole mass balance), each mean with its n
   const valueOf = (a, sym) => valueIn(a, sym, "ppm", elementUnits);
   const [commonOnly, setCommonOnly] = useState(true);
+  const commonLabel = tr("Only samples with every immobile element"); // one string: the checkbox and the Advanced fold's "changed" list (#5286)
   const groupRows = (idSet) => rows.filter((r) => idSet.has(r.id)).map((r) => r.a);
   const imm = useMemo(() => sharedImmobile(groupRows(precursorIds), groupRows(alteredIds), [...immobile], valueOf), [precursorIds, alteredIds, immobile, assays, elementUnits]);
   const means = (idSet) => {
@@ -233,9 +235,9 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
               ))}
             </div>
           </div>
-      <MoreFold summary={tr("Fine-tune…")} data-fine-tune="isocon">
-        <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: "var(--font-size-sm)", paddingTop: 6 }}><input type="checkbox" checked={commonOnly} onChange={(e) => setCommonOnly(e.target.checked)} />{tr("Only samples with every immobile element")}</label>
-      </MoreFold>
+      <AdvancedFold data-fine-tune="isocon" changes={changedOf([[commonLabel, commonOnly, true]])}>
+        <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: "var(--font-size-sm)", paddingTop: 6 }}><input type="checkbox" checked={commonOnly} onChange={(e) => setCommonOnly(e.target.checked)} />{commonLabel}</label>
+      </AdvancedFold>
     </div>
   );
   const resultStep = () => (
