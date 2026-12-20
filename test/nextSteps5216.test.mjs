@@ -138,6 +138,15 @@ test("the Next row: one line with the evidence, the Tasks row's own button, Not 
   assert.doesNotMatch(src, /autoFocus|\.focus\(|setTimeout|animation|role="alert"|aria-live/, "no focus taken, no motion, no announcement");
 });
 
+test("mounted at the top of the Tasks list, above the eight rows, quiet while a guide bar is open; the chip and the rows are unchanged", () => {
+  const host = read("src/components/StartDialogsTasks.jsx");
+  assert.match(host, /import NextRow from "\.\/StartDialogsNext\.jsx"/);
+  assert.ok(host.indexOf("<NextRow ") > 0 && host.indexOf("<NextRow ") < host.indexOf("{rows.map("), "the suggestion is the first thing in the list");
+  assert.match(host, /guideOpen=\{guideBarOpen\(\)\}/);
+  assert.match(host, /document\.querySelector\("\[data-learn\]"\)/, "the guide bar is the one voice while it is open");
+  assert.match(host, /data-task-chip=""/, "the phase 2 chip stays as it was");
+});
+
 test("the answer follows the project: import, Undo, Redo, a project switch (every check reads the store's references only)", () => {
   const A = base(), B = base({ collars: holes(4), survey: [{}] });
   assert.equal(nextStep(A).id, "empty");

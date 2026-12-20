@@ -17,10 +17,10 @@ let version = 0;
 nextPrefs.subscribe(() => { version++; });
 const watch = (f) => nextPrefs.subscribe(f);
 
-export default function NextRow({ store, objective, onDone }) {
+export default function NextRow({ store, objective, guideOpen = false, onDone }) {
   useSyncExternalStore(watch, () => version, () => version);
   const key = store.getProjectToken?.().key ?? store.activeTabId ?? "";
-  const r = useMemo(() => nextSteps(store, { objective, hidden: nextPrefs.hidden(key), off: nextPrefs.off() }), [store, objective, key, version]);
+  const r = useMemo(() => nextSteps(store, { objective, guideOpen, hidden: nextPrefs.hidden(key), off: nextPrefs.off() }), [store, objective, guideOpen, key, version]);
   const step = r.step;
   if (!step && !r.hidden.length) return null;
   const w = step?.why();
