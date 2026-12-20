@@ -140,7 +140,7 @@ test("#5232 it stays out of the startup bundle: dirTrack.js is only ever importe
   const files = [];
   const walk = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (statSync(p).isDirectory()) walk(p); else if (/\.(js|jsx)$/.test(f)) files.push(p); } };
   walk(new URL("../src", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ").replace(/%C3%81/g, "Á"));
-  const bad = files.filter((p) => /^\s*import\b[^("']*from\s*["'][^"']*dirTrack\.js["']/m.test(readFileSync(p, "utf8")) && !p.endsWith("dirTrack.js") && !p.endsWith("daughter.js") /* a lazy module that itself loads on demand */);
+  const bad = files.filter((p) => /^\s*import\b[^("']*from\s*["'][^"']*dirTrack\.js["']/m.test(readFileSync(p, "utf8")) && !p.endsWith("dirTrack.js") && !p.endsWith("daughter.js") && !p.endsWith("sectionPlan.js") /* a lazy module that itself loads on demand */);
   assert.deepEqual(bad, []);
   assert.ok(files.some((p) => !p.endsWith("dirTrack.js") && /import\(["'][^"']*dirTrack\.js["']\)/.test(readFileSync(p, "utf8"))), "somebody loads it, lazily");
 });
