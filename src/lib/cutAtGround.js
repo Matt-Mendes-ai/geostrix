@@ -15,14 +15,16 @@ export function terrainStepM(terrain) {
 export const cellsFor = (spanM, stepM, min = 40, max = 120) => (stepM > 0 && spanM > 0 ? Math.max(min, Math.min(max, Math.ceil(spanM / stepM))) : min);
 
 // mesh: { positions: flat xyz, indices: flat }; ground(x, y) -> z or NaN (no ground there: that part is kept). -> the same shape, only the vertices still used.
-// A null ground changes nothing. tolM: how far above the ground still counts as on it (0: exact).
-export function cutMeshAtGround(mesh, ground, { tolM = 0 } = {}) {
-  if (!ground || !mesh?.indices?.length) return mesh;
+// A null ground changes nothing. tolM: how far above the ground still counts as on it (0: exact). box { x0, x1, y0, y1, z0, z1 }: also cut at the model box's
+// faces (#5280 follow-up: the box's bottom edge was every cell whose centre is outside it, a sawtooth), in the same pass, so the two cuts share their crossings.
+export function cutMeshAtGround(mesh, ground, { tolM = 0, box = null } = {}) {
+  if ((!ground && !box) || !mesh?.indices?.length) return mesh;
   const p = mesh.positions, verts = [];
   for (let i = 0; i < p.length; i += 3) verts.push({ x: p[i], y: p[i + 1], z: p[i + 2] });
   const faces = [];
   for (let i = 0; i < mesh.indices.length; i += 3) faces.push([mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]]);
-  const above = (v) => { const g = ground(v.x, v.y); return Number.isFinite(g) && v.z > g + tolM; };
+  const outBox = box ? (v) => v.x < box.x0 || v.x > box.x1 || v.y < box.y0 || v.y > box.y1 || v.z < box.z0 || v.z > box.z1 : null;
+  const above = (v) => (outBox && outBox(v)) || (ground && (() => { const g = ground(v.x, v.y); return Number.isFinite(g) && v.z > g + tolM; })());
   const c = clipMesh(verts, faces, above);
   if (!c.split && !c.removed) return mesh;
   const remap = new Int32Array(c.verts.length).fill(-1), positions = [], indices = [];

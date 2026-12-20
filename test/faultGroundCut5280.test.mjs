@@ -72,6 +72,23 @@ test("#5280 cutMeshAtGround: the cut keeps a triangle's part below the ground ex
   assert.equal(off.indices.length, 3, "no ground there: kept whole");
 });
 
+// the follow-up: the model box's own faces are cut the same way (it was every cell whose centre is outside the box: a sawtooth along the bottom edge)
+const outsideBox = (m, b = box) => { let worst = 0; for (let i = 0; i < m.positions.length; i += 3) { const [x, y, z] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]]; worst = Math.max(worst, b.x0 - x, x - b.x1, b.y0 - y, y - b.y1, b.z0 - z, z - b.z1); } return worst; };
+test("#5280 the box's faces are cut along their line too: nothing outside the box, the bottom edge on the plane z = z0", () => {
+  const b = { x0: 0, x1: SIZE, y0: 0, y1: SIZE, z0: -150, z1: 900 }; // the sheet (dips 60 degrees) runs out through the bottom of this box
+  const r = faultPlaneMeshes({ spec, extent: "box", box: b, ground, groundStepM: step, normal });
+  const m = r.sheets[0];
+  assert.ok(outsideBox(m, b) < 0.02,  `a vertex ${outsideBox(m, b).toFixed(3)} m outside the box`);
+  let onBottom = 0; for (let i = 0; i < m.positions.length; i += 3) if (Math.abs(m.positions[i + 2] - b.z0) < 0.02) onBottom++;
+  assert.ok(onBottom > 20, `only ${onBottom} vertices on the box bottom`);
+  // and a cell-sized sawtooth is gone: the area is the area of the plane inside the box and below the ground, to 2 %
+  const n = 600, cell = SIZE / n; let truth = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.5) * cell, y = (j + 0.5) * cell, z = 200 - (normal[0] / normal[2]) * (x - 1500), g = ground(x, y); if (z <= g && z >= b.z0 && z <= b.z1) truth += (cell * cell) / normal[2]; }
+  assert.ok(Math.abs(area(m) - truth) / truth < 0.02, `area ${area(m).toFixed(0)} against ${truth.toFixed(0)}`);
+  const c = cutMeshAtGround({ positions: [0, 0, 0, 100, 0, 0, 0, 100, 0], indices: [0, 1, 2] }, null, { box: { x0: 0, x1: 50, y0: -1, y1: 101, z0: -1, z1: 1 } });
+  assert.ok(Math.abs(area(c) - 3750) < 25, "a triangle cut at a box face keeps the exact part inside it: " + area(c));
+});
+
 test("#5280 speed: a 120 x 120 cell sheet cut in well under a quarter second", () => {
   const t = Date.now();
   const r = faultPlaneMeshes({ spec, extent: "box", box, ground, groundStepM: 25, normal });
