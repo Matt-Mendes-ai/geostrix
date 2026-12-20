@@ -16888,5 +16888,8 @@
   "Unreadable": "Illisible",
   "No 3D view": "Pas de vue 3D",
   "Watch": "Surveiller un dossier",
-  " Carried across the fault that cuts it, by its step: {list}.": " Reportée à travers la faille qui la recoupe, selon son rejet : {list}."
+  " Carried across the fault that cuts it, by its step: {list}.": " Reportée à travers la faille qui la recoupe, selon son rejet : {list}.",
+  "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "Pour moins de feuillets, augmentez « Un seul feuillet à moins de » dans le panneau Failles.",
+  "Six faults at most (each sheet counts)": "Six failles au plus (chaque feuillet compte)",
+  "Six faults at most; not added: {list}.": "Six failles au plus ; non ajoutées : {list}."
 }

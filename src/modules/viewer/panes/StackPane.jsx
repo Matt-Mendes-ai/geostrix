@@ -20,6 +20,7 @@ import SortByHoles from "../SortByHoles.jsx";
 import { Fragment } from "react";
 
 import { packageStarts } from "../../../lib/viewer/stackPackages.js"; // TASKS.csv #4831
+import { stackFaultRoom } from "../../../lib/stackFaultLimit.js"; // TASKS.csv #5281
 export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
   return (<>
 {toolPane === "stack" && (<>
@@ -29,6 +30,7 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
           const sr = stackResult(implicitSurfaces), cake = stackMethod === "layercake", packages = stackBreaks.some((b) => stackUnits.slice(0, -1).includes(b));
           const m = (x) => (x == null ? "—" : `${x} m`);
           const incrop = latestIncrop(mapLayers); // #5246 — the incrop lines of the last run, out as a file
+          const faultsFull = stackFaultRoom(stackFaults) === 0; // #5281 — six at most (GemPy); a seventh was silently ignored
           return (
             <StepPane id="stack" label={tr("Stratigraphic stack")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
@@ -115,8 +117,8 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
                 </>) },
                 { key: "faults", label: tr("Faults"), question: tr("Faults that offset it?"), hint: tr("Each fault is solved with the stack: contacts either side become offset blocks, not one surface ramped across it. Faults come from Structure planes, one per type and name.") /* #360 */, body: (<>
                   <div data-stack-faults="" />{/* #4033: the Guide's door lands here and focuses the list below */}
-        <select value="" onChange={(e) => { const k = e.target.value; if (k && !stackFaults.includes(k) && stackFaults.length < 6) setStackFaults((p) => [...p, k]); }} style={{ ...smallSel, width: "100%", marginTop: 3 }} aria-label={tr("Add a fault that offsets the stack")}>
-          <option value="">{faultCandidates.length ? tr("Add a fault…") : tr("No structure picks with dip / dip direction")}</option>
+        <select value="" disabled={faultsFull} title={faultsFull ? tr("For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.") : undefined} onChange={(e) => { const k = e.target.value; if (k && !stackFaults.includes(k) && !faultsFull) setStackFaults((p) => [...p, k]); }} style={{ ...smallSel, width: "100%", marginTop: 3 }} aria-label={tr("Add a fault that offsets the stack")}>
+          <option value="">{faultsFull ? tr("Six faults at most (each sheet counts)") /* #5281 */ : faultCandidates.length ? tr("Add a fault…") : tr("No structure picks with dip / dip direction")}</option>
           {/* TASKS.csv #1225 — bedding and fractures are not faults: apart, for a geologist who knows a code the name does not show */}
           {[[true, tr("Named as faults")], [false, tr("Other structure types")]].map(([like, label]) => {
             const list = faultCandidates.filter((c) => !stackFaults.includes(c.key) && !!c.faultLike === like);

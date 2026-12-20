@@ -16888,5 +16888,8 @@
   "Unreadable": "غير مقروء",
   "No 3D view": "لا عرض ثلاثي الأبعاد",
   "Watch": "مراقبة مجلد",
-  " Carried across the fault that cuts it, by its step: {list}.": " نُقلت عبر الصدع الذي يقطعها بمقدار إزاحته: {list}."
+  " Carried across the fault that cuts it, by its step: {list}.": " نُقلت عبر الصدع الذي يقطعها بمقدار إزاحته: {list}.",
+  "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "لعدد أقل من الصفائح، زِد «صفيحة واحدة إذا كانت أقرب من» في لوحة الصدوع.",
+  "Six faults at most (each sheet counts)": "ستة صدوع على الأكثر (كل صفيحة تُحسب)",
+  "Six faults at most; not added: {list}.": "ستة صدوع على الأكثر؛ لم تُضف: {list}."
 }
