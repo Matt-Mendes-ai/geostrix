@@ -1,3 +1,5 @@
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import AreaChooser, { useFetchArea } from "./AreaChooser.jsx"; // TASKS.csv #3954
 import { Loader2 } from "./icons.js";
@@ -67,7 +69,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
       if (pick) setSelectedName(pick.name);
       return true;
     } catch (err) {
-      setCapsError(err.message);
+      setCapsError(failedNotice(tr("Couldn't read the service's layer list."), err));
       return false;
     } finally {
       setLoadingCaps(false);
@@ -119,7 +121,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
         }
       }
     } catch (err) {
-      if (!job.gone) setResult({ ok: false, text: err.message }); // #3963 — a project closed mid-download: the banner says it
+      if (!job.gone) setResult({ ok: false, notice: failedNotice(tr("Couldn't fetch the layer."), err) }); // #3963 — a project closed mid-download: the banner says it
     } finally {
       setBusy(false);
       setWmsProgress(null);
@@ -174,7 +176,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           />
           {loadingCaps && <Loader2 size={14} className="spin" style={{ alignSelf: "center" }} />}
         </div>
-        {capsError && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-solid)" }}>{capsError}</div>}
+        {capsError && <PaneMsg msg={capsError} style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-solid)" }} />}
       </div>
     ) },
     { key: "layer", label: tr("Layer"), primary: { label: tr("Next: details"), disabled: !selectedLayer }, hint: layers ? "" : tr("Fetch layers first."), render: () => (
@@ -223,7 +225,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           </label>
         )}
 
-        {result && <div style={{ fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : result.warn ? "var(--color-warn-text)" : "var(--color-danger-solid)" }}>{result.text}</div>}
+        {result && (result.notice ? <PaneMsg msg={result.notice} style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-solid)" }} /> : <div style={{ fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : result.warn ? "var(--color-warn-text)" : "var(--color-danger-solid)" }}>{result.text}</div>)}
       </div>
     ) },
   ];

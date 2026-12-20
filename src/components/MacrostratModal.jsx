@@ -3,6 +3,8 @@
 // shown here, kept in the layer's name and provenance. Nothing is requested until a button is pressed.
 // TASKS.csv #2314 (Matt: "I wanna be able to select an area of the map to fetch macrostrat geology") — the area is the project's by
 // default, or one drawn on the map with the picker the WMS and terrain fetches use; all three buttons use it.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useState } from "react";
 import { isCancelledError } from "../lib/desktop.js"; // TASKS.csv #3976
 import { Loader2 } from "./icons.js";
@@ -56,7 +58,7 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
         provenance: { tool: "Macrostrat map units (vector tiles), drawn as an image", source: MACROSTRAT_MVT_URL("{z}", "{x}", "{y}"), /* #3952 */ zoom: r.zoom, areaLonLat: bboxLonLat, credit: MACROSTRAT_CREDIT, fetched: new Date().toISOString().slice(0, 10), ...(r.scaleNote ? { scaleNote: r.scaleNote } : {}) /* #3974 */ } });
       setMsg({ ok: !r.failedTiles && !legendErr, text: tr("Added \"Macrostrat geology (CC BY 4.0)\" as a raster drape: {w} × {h} px, ≈ {m} m pixels, {n} tiles at zoom {z}. Its eye in GeoTIFF / GXF turns it off.", { w: r.width, h: r.height, m: Math.round(r.pixelM), n: r.tiles, z: r.zoom }) + (r.failedTiles ? " " + tr("{n} of {total} requests failed and are left transparent.", { n: r.failedTiles, total: r.tiles }) : "")
         + " " + (legend ? tr("Its legend lists {n} map units: open it under the layer, in Maps or in StrixViewer's layer list.", { n: legend.units.length }) : tr("Its legend could not be fetched ({message}): use \"Fetch the legend\" under the layer.", { message: legendErr })) + (r.scaleNote ? " " + r.scaleNote : "") /* #3974 */ });
-    } catch (e) { if (!job.gone) setMsg(isCancelledError(e) ? { ok: true, text: tr("Macrostrat fetch cancelled.") } /* #3976 */ : { ok: false, text: tr("Macrostrat: {message}", { message: e.message }) }); } // job.gone: #3963 — the project closed and the banner said so
+    } catch (e) { if (!job.gone) setMsg(isCancelledError(e) ? { ok: true, text: tr("Macrostrat fetch cancelled.") } /* #3976 */ : { ok: false, notice: failedNotice(tr("Macrostrat failed."), e) }); } // job.gone: #3963 — the project closed and the banner said so
     setBusy(null); bar.end(); job.end(); // job: TASKS.csv #3953; bar: #3976
   };
   // TASKS.csv #2012 — the units as a geology map layer (polygons with a unit field), so Surface Geology > Model it can use them
@@ -70,12 +72,12 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
       if (!(await landed(job))) { setBusy(null); bar.end(); return; } // TASKS.csv #3953 — into the project it started in
       addMapLayer(r.layer);
       setMsg({ ok: !r.failedTiles, text: tr("Added \"Macrostrat geology (CC BY 4.0)\" as a map layer: {p} polygons of {u} units, {n} tiles at zoom {z}. Find it under Geological Mapping > Geology map; it drapes on the terrain in 3D.", { p: r.polygons, u: r.units, n: r.tiles, z: r.zoom }) + (r.failedTiles ? " " + tr("{n} of {total} tiles could not be read: their polygons are missing.", { n: r.failedTiles, total: r.tiles }) : "") + (r.scaleNote ? " " + r.scaleNote : "") /* #3974 */ });
-    } catch (e) { if (!job.gone) setMsg(isCancelledError(e) ? { ok: true, text: tr("Macrostrat fetch cancelled.") } /* #3976 */ : { ok: false, text: tr("Macrostrat: {message}", { message: e.message }) }); } // job.gone: #3963 — the project closed and the banner said so
+    } catch (e) { if (!job.gone) setMsg(isCancelledError(e) ? { ok: true, text: tr("Macrostrat fetch cancelled.") } /* #3976 */ : { ok: false, notice: failedNotice(tr("Macrostrat failed."), e) }); } // job.gone: #3963 — the project closed and the banner said so
     setBusy(null); bar.end(); job.end(); // job: TASKS.csv #3953; bar: #3976
   };
   const listUnits = async () => {
     setMsg(null); setBusy(tr("Asking Macrostrat for the units at the project centre…"));
-    try { setUnits(await fetchMacrostratUnits(centre[0], centre[1])); } catch (e) { setMsg({ ok: false, text: tr("Macrostrat: {message}", { message: e.message }) }); }
+    try { setUnits(await fetchMacrostratUnits(centre[0], centre[1])); } catch (e) { setMsg({ ok: false, notice: failedNotice(tr("Macrostrat failed."), e) }); }
     setBusy(null);
   };
   // TASKS.csv #4073 (Matt: "similar for all pop up windows") — one step on the shared shell (a one-question dialog: which area): the picture, the scale
@@ -108,7 +110,7 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
             <button className="gs-btn" type="button" disabled={!centre || !!busy} onClick={listUnits}>{unitsLabel}</button>
           </div>
           {busy && <div role="status" style={{ ...note, display: "flex", alignItems: "center", gap: 6 }}><Loader2 size={14} className="spin" />{busy}</div>}
-          {msg && <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" }}>{msg.text}</div>}
+          {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={note} /> : <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" }}>{msg.text}</div>)}
           {units && (units.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }} aria-label={unitsLabel}>
               {units.map((u, i) => (

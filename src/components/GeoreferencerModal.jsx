@@ -1,3 +1,5 @@
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #488
 import { Upload, Trash2 } from "./icons.js";
@@ -55,7 +57,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
         const t = await decodeTiffImage(file);
         setImg({ bitmap: t.canvas, width: t.width, height: t.height });
         setPoints([]);
-      } catch (err) { setError(err.message); }
+      } catch (err) { setError(failedNotice(tr("Couldn't read the image."), err)); }
       return;
     }
     const url = URL.createObjectURL(file);
@@ -132,7 +134,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
       octx.putImageData(new ImageData(result.data, result.outW, result.outH), 0, 0);
       onImport({ name: fileStem ? `${fileStem} (georeferenced)` : "Georeferenced scan", bbox: result.bbox, dataUrl: outCanvas.toDataURL("image/png") }); // #1628
     } catch (err) {
-      setError(err.message);
+      setError(failedNotice(tr("Couldn't georeference the image."), err));
     } finally {
       setBusy(false);
     }
@@ -236,7 +238,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
       </div>
     ) },
   ];
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={error} width="min(1100px, 96vw)" />;
+  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={error ? <PaneMsg msg={error} /> : null} width="min(1100px, 96vw)" />;
 }
 
 const { label, note, warn: warnBox } = stepDialogStyles;

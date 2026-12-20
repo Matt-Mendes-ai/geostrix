@@ -56,17 +56,21 @@ const MODULES = {
     "src/components/PredictivePanel.jsx": 2, "src/components/PlannedHoleParts.jsx": 1, "src/components/SurveyPlannerPanel.jsx": 1,
     "src/components/UndrilledZonesPane.jsx": 1, "src/components/CatchmentsPanel.jsx": 1,
   },
+  "Maps": {
+    "src/modules/RasterModule.jsx": 11, "src/modules/CartographyModule.jsx": 1, "src/components/MapsPlanView.jsx": 1, "src/components/AddWebLayerModal.jsx": 2,
+    "src/components/GeoreferencerModal.jsx": 2, "src/components/MacrostratModal.jsx": 3,
+  },
 };
-const NO_PANE = new Set(["src/components/PredictivePanel.jsx"]);
+const NO_PANE = new Set(["src/components/PredictivePanel.jsx", "src/components/MapsPlanView.jsx"]);
 // a `.message` that stays is a code the thrown error carries (e.message === "no-floors"), not text shown
-const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(?:e|err|error|ex)\??\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l));
+const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(?:e|err|error|ex)\??\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l) && !/\b(?:said|reply)\(|legendErr = e\.message/.test(l)); // an AI app's reply keeps the raw message; Macrostrat's legend note is a partial success that already says what to do
 
 for (const [mod, files] of Object.entries(MODULES)) {
   test(`#5288 ${mod}: no caught error is shown as its bare message; each says what happened and how to go on`, () => {
     for (const [file, n] of Object.entries(files)) {
       const s = src(file);
       assert.deepEqual(bare(s), [], `${file} still shows a bare .message`);
-      assert.equal((s.match(/failedNotice\(/g) || []).length, n, `${file}: failedNotice sites`);
+      assert.equal((s.match(/failed(?:Notice|Err)\(/g) || []).length, n, `${file}: failedNotice sites`);
       assert.ok(/import \{ failedNotice \} from "\.\.\/lib\/failedNotice\.js"/.test(s), `${file} imports it`);
     }
   });

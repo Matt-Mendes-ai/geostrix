@@ -18,6 +18,7 @@ import { mapGroundRows } from "../lib/mapGround.js"; // TASKS.csv #4236
 import { sampleCodeColours } from "../lib/sampleCodeColours.js"; // TASKS.csv #4244
 import { categoryColor, LAYER_META } from "../lib/layers.js"; // TASKS.csv #2572 — the logs' colour for a logged code
 import { roleWithCodes } from "../lib/collarSubcrop.js"; // TASKS.csv #3381 — a logged code's role (Modelling codes first)
+import UnitPolygonNote from "./UnitPolygonNote.jsx"; // TASKS.csv #5288
 import { closesRing } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #2682 — one rule for the click and the 3D view's hover highlight
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
@@ -144,7 +145,7 @@ export default function UnitPolygonPane({ drawing, onStart, onUndo, onCancel, on
                 <Trash2 size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove polygon {v}", { v: i + 1 })} onClick={() => remove(i)} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} />
               </div>
             ))}
-            <div style={{ ...note, marginTop: 4 }}>{tr("Show, hide or remove the whole layer under Map layers; export it from its right-click menu in StrixViewer's layer list (Map layers).") /* #3381 — the Map layers cards have no export */}</div>
+            <UnitPolygonNote style={{ ...note, marginTop: 4 }} />{/* #3381 — the Map layers cards have no export */}
           </div>
           ) }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="unitpoly">

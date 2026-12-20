@@ -3,6 +3,7 @@
 // A light 2D canvas, north up: the terrain's hillshade, the rasters at their extents (opacity, transparent colour #1623), the map
 // layers, boundaries, collars and surface samples; wheel to zoom, drag to pan, Fit, the cursor's E / N and a scale bar. Pictures are
 // decoded once and map layers drawn once per style into a cached bitmap, so a pan redraws bitmaps; the 3D scene is not touched.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fontSizes, uiFontPx, colors } from "../lib/theme.js"; // TASKS.csv #3900 T2; colors: #3966
 import { useTextSize } from "../lib/useTextSize.js";
@@ -38,7 +39,7 @@ import PlanModelsList from "./PlanModelsList.jsx"; // TASKS.csv #3829 — the bl
 import { planGridStep, planGridLines, gridLabel, measureLine, distanceText } from "../lib/planGrid.js"; // TASKS.csv #2128
 import { trueNorthBearingInGridDeg } from "../lib/inversion.js"; // TASKS.csv #2128 — the convergence at the measured line
 import { usePlanZoom, viewForBox } from "../lib/planZoom.js"; // TASKS.csv #2657
-import { errorNotice } from "../lib/notices.js"; // TASKS.csv #3491
+
 import { usePlanRecapture, recaptureFields } from "../lib/planRecapture.js"; // TASKS.csv #3491 — Layout asks for a fresh capture at a placed snapshot's size
 import { usePlanGt, showGtOnPlan, gtRadius, gtLegend } from "../lib/planGt.js"; // TASKS.csv #2755
 import { topRasterValueAt } from "../lib/planRasterValue.js"; // TASKS.csv #2853 — the value under the cursor
@@ -236,7 +237,7 @@ export default function MapsPlanView() {
       mapLayoutPagesElements((els) => els.map((e) => (e.id === spec.elementId ? { ...e, ...fields } : e)));
       ok = true;
     } catch (err) {
-      setNotices?.((p) => [...p, errorNotice(tr("Could not draw the map again for Layout: {message}", { message: err.message }))]);
+      setNotices?.((p) => [...p, failedNotice(tr("Couldn't redraw the map for Layout."), err)]);
     } finally {
       setRecapture(null); setCaptureDpr(null);
       if (hadGrid) setShowGrid(true);

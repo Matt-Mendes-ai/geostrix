@@ -1,3 +1,5 @@
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "../components/PaneMsg.jsx"; // TASKS.csv #5288
 import { Ribbon, RibbonGroup, RibbonButton, firstSentence } from "../components/Ribbon.jsx"; // TASKS.csv #458; firstSentence: #4087
 import { defaultDrapeElevation, rasterDrapeElevation, drapeElevationNote, rasterPlacedNote } from "../lib/drapeElevation.js"; // rasterPlacedNote: #4278 // TASKS.csv #1856; rasterDrapeElevation: #1505
 import { ensureProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615
@@ -106,6 +108,9 @@ function SpectrumPanel({ spectrum, onSplit }) {
 }
 
 const GRAVITY_UNIT_RE = /^(mgal|µgal|μgal|ugal)$/i; // TASKS.csv #2947 — gridFilters.js GRAVITY_UNITS (that module loads on first use, so the form keeps its own copy)
+// TASKS.csv #5288 — a failed run in the pane's own { info, text } shape: what happened and how to go on in the text, the raw message (and file) behind More
+const failedErr = (what, err, details) => { const n = failedNotice(what, err, details); return { info: false, text: n.text, more: n.more }; };
+
 export default function RasterModule({ embedded = false } = {}) {
   const { assays = [], assayElements = [], rasters, addRaster, updateRaster, removeRaster, moveRaster /* #2853 */, terrain, project, collars, survey = [] /* #2126 */, boundaries, setLayers, projectIsEmpty, setEpsg, surfaceSamples = [], voxelModels = [], updateGeophysSurvey, geophysSurveys = {}, layers = {} /* #2868 — the survey stations */, startProjectJob /* #3953 */ } = useStore(); // voxelModels: #1856 // projectIsEmpty/setEpsg: #607; updateGeophysSurvey: #1985
   const setTaskProgress = useSetTaskProgress(); // TASKS.csv #3976 — the fetch's bar in the status bar
@@ -144,7 +149,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const source = `IGRF-14 for ${filt.date} at ${lat.toFixed(3)}, ${lon.toFixed(3)}, ${Math.round(zM)} m (grid centre)`;
       setFilt((p) => ({ ...p, inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2), igrfSource: source }));
       setError({ info: true, text: tr("Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Check them against your survey report — the contractor's values win.", { date: filt.date, total: f.total.toFixed(0), inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2) }) });
-    } catch (e) { setError({ info: false, text: e.message }); }
+    } catch (e) { setError(failedErr(tr("Couldn't compute the IGRF field."), e)); }
   };
   // TASKS.csv #2560 — a filter's product is drawn as its parent is (lib/eulerPlace.js filteredPlacement)
   const placeOf = (r, kind, params = {}) => { const { drapeMode, elevation } = filteredPlacement(r, kind, params); return { drapeMode, elevation }; };
@@ -153,7 +158,7 @@ export default function RasterModule({ embedded = false } = {}) {
   const filtState = filt, doneState = done, setErrorState = (e) => setError(e); // setError is declared further down: asked for when the run happens, not here
   const runFilter = async (r, ov = null) => {
     const filt = ov ? ov.filt : filtState;
-    const setError = ov ? (e) => { ov.out = { ...(ov.out || {}), error: typeof e === "string" ? e : e?.text }; setErrorState(e); } : setErrorState;
+    const setError = ov ? (e) => { ov.out = { ...(ov.out || {}), error: typeof e === "string" ? e : e?.more ? `${e.text} (${e.more.replace(/\n/g, "; ")})` : e?.text }; setErrorState(e); } : setErrorState;
     const done = ov ? (text, info = true) => { ov.out = { ...(ov.out || {}), note: text }; doneState(text, info); } : doneState;
     if (filterBlockedBy(filt.kind, rasterMethodOf(r, geophysSurveys))) return; // #2557 — the button is disabled too
     if (!ov && unknownNeedsTick(r)) return; // #2835 — an imported grid of unknown method: the method or the tick first (the AI app's call is checked by filterPlan)
@@ -244,7 +249,7 @@ export default function RasterModule({ embedded = false } = {}) {
       if (ov) ov.out = { ...(ov.out || {}), id: newId, name: nr.name, units: ou.units, filter: filt.kind, warning: out.warning || null }; // #4093 // drawn as its parent, an upward continuation h higher: #2560
       done(tr("Added \"{name}\" (colours span the 2nd–98th percentile: {v}).{v2}", { name: nr.name, v: nr.colourRange.map(sig3).join(" to "), v2: out.warning ? " " + out.warning : "" }) + (place.raisedM ? " " + tr("It is drawn flat at {z} m, {h} m above the grid it was continued from.", { z: Math.round(place.elevation).toLocaleString(), h: place.raisedM }) : ""), !out.warning);
     } catch (err) {
-      setError({ info: false, text: tr("Filter failed: {message}", { message: err.message }) });
+      setError(failedErr(tr("The filter failed."), err));
     } finally { setFiltering(false); job.end(); } // job: TASKS.csv #3953
   };
   // TASKS.csv #808 — matched filter: the deep or the shallow component as a new raster
@@ -260,7 +265,7 @@ export default function RasterModule({ embedded = false } = {}) {
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
       addRaster({ ...nr, ...placeOf(r, `matched-${which}`) }); // #2560
       done(tr("Added \"{name}\".", { name: nr.name }));
-    } catch (err) { setError({ info: false, text: tr("Filter failed: {message}", { message: err.message }) }); }
+    } catch (err) { setError(failedErr(tr("The filter failed."), err)); }
     finally { job.end(); } // TASKS.csv #3953
   };
   // TASKS.csv #375 — radiometric ternary image from three grids with kept values
@@ -276,7 +281,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const f = (r) => `${sig3(r[0])}–${sig3(r[1])}`;
       setError({ info: true, text: tr("Added the ternary image ({covered} nodes). Stretches (2nd–98th percentile): K {v}, eTh {v2}, eU {v3}. Red = K, green = eTh, blue = eU; white = high in all three.", { covered: covered.toLocaleString(), v: f(ranges[0]), v2: f(ranges[1]), v3: f(ranges[2]) }) });
       setTern((p) => ({ ...p, open: false }));
-    } catch (err) { setError({ info: false, text: tr("Ternary image failed: {message}", { message: err.message }) }); }
+    } catch (err) { setError(failedErr(tr("The ternary image failed."), err)); }
   };
   const gridAsSurvey = (r) => {
     const { rows, stride, spacing } = gridToSurveyRows(r);
@@ -478,7 +483,7 @@ export default function RasterModule({ embedded = false } = {}) {
       setError({ info: src === "naip" ? !r.partial : Number.isFinite(r.areaCloud) && r.areaCloud <= 0.1, /* #4992: unknown cloud is not clear */ text: (parts.length > 1 ? tr("Fetched and imported {n} pictures of \"{name}\" ({gridW} × {gridH} px each at most).", { n: parts.length, name: r.name.replace(/, part 1 of \d+$/, ""), gridW: arrMax(parts.map((p) => p.gridW)), gridH: arrMax(parts.map((p) => p.gridH)) }) : tr("Fetched and imported \"{name}\" ({gridW} × {gridH} px).", { name: r.name, gridW: r.gridW, gridH: r.gridH })) + r.note + tieNote });
     } catch (err) {
       said({ ok: false, error: String(err?.message || "The image could not be fetched.") }); // #3932
-      if (!job.gone) setError(isCancelledError(err) ? { info: true, text: tr("Imagery fetch cancelled.") } /* #3976 — the bar's Cancel */ : { info: false, text: err.message }); // #3963 — a project closed mid-download: the banner says it
+      if (!job.gone) setError(isCancelledError(err) ? { info: true, text: tr("Imagery fetch cancelled.") } /* #3976 — the bar's Cancel */ : failedErr(tr("Couldn't fetch the imagery."), err)); // #3963 — a project closed mid-download: the banner says it
     } finally {
       setSatBusy(false);
       setSatProgress(null);
@@ -528,7 +533,7 @@ export default function RasterModule({ embedded = false } = {}) {
       if (!(await landed(job))) return;
       setError({ info: true, text: await placeSceneColour(pic) });
     } catch (err) {
-      if (!job.gone) setError(isCancelledError(err) ? { info: true, text: tr("Imagery fetch cancelled.") } : { info: false, text: err.message });
+      if (!job.gone) setError(isCancelledError(err) ? { info: true, text: tr("Imagery fetch cancelled.") } : failedErr(tr("Couldn't fetch the imagery."), err));
     } finally { setSceneColourBusy(null); bar.end(); job.end(); }
   };
   showSceneColourRef.current = showSceneColour; fillIgrfRef.current = fillIgrf; runFilterRef.current = runFilter; // #4166 — re-run on the render after the CRS is set
@@ -562,8 +567,8 @@ export default function RasterModule({ embedded = false } = {}) {
       const out = imageToWorld({ ...px, bbox: r.bbox }, ex.tie);
       const res = await saveGeoTIFF(`${safeFileName(r.name)}.tif`, imageToGeoTIFF({ ...out, epsg: epsgX }));
       if (res?.ok) setError({ info: true, text: pictureExportNote(r, out.width, out.height, epsgX) + tiedExportNote(ex.tie) });
-      else if (res && !res.ok && res.error) setError({ info: false, text: res.error });
-    } catch (e) { setError({ info: false, text: e.message }); }
+      else if (res && !res.ok && res.error) setError(failedErr(tr("Couldn't export the GeoTIFF."), res.error));
+    } catch (e) { setError(failedErr(tr("Couldn't export the GeoTIFF."), e)); }
   };
   // TASKS.csv #2129 — the collars' elevation range, for 'it looks like an elevation model'
   const collarZRange = (cs) => { let a = Infinity, b = -Infinity; for (const c of cs || []) if (Number.isFinite(c?.z)) { if (c.z < a) a = c.z; if (c.z > b) b = c.z; } return Number.isFinite(a) ? [a, b] : null; };
@@ -580,7 +585,7 @@ export default function RasterModule({ embedded = false } = {}) {
         for (const { file, world, xml, prj, gi } of set.images) await importRaster(file, world, xml, prj, out, gi);
         if (!out.length) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
-        setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" ") });
+        setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" "), more: out.filter((o) => o.more).map((o) => `${o.file}: ${o.more.replace(/\n/g, "; ")}`).join("\n") || undefined }); // #5288 — each failed file's message
       })();
       return;
     }
@@ -598,7 +603,7 @@ export default function RasterModule({ embedded = false } = {}) {
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
       addRaster({ ...nr, drapeMode: r.drapeMode, elevation: r.elevation });
       setError({ info: true, text: tr("Added \"{name}\": {kept} of {total} cells inside \"{boundary}\" have a value ({cells} cells in all, cropped to the boundary). \"{source}\" is unchanged.", { name: nr.name, kept: c.kept.toLocaleString(), total: c.total.toLocaleString(), boundary: b.name, cells: (c.nx * c.ny).toLocaleString(), source: r.name }) });
-    } catch (err) { setError({ info: false, text: err.message }); }
+    } catch (err) { setError(failedErr(tr("Couldn't crop the raster."), err)); }
     finally { job.end(); } // TASKS.csv #3953
   };
   const importRaster = async (file, world = null, xml = null, prj = null, collect = null, gi = null) => { // gi: a Geosoft .grd.gi (#4277) // collect (#4253 (10)): several files dropped together push their notices here instead of each replacing the last; world: a world file selected with it (TASKS.csv #1855); xml: a Geosoft .xml (#2830); prj: #2857
@@ -623,7 +628,7 @@ export default function RasterModule({ embedded = false } = {}) {
       requestStep("rasters", "rasters"); // TASKS.csv #4087 — the new raster's card
     } catch (err) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
-      report({ info: false, text: err.message });
+      report(failedErr(tr("Couldn't read the file."), err, { file: file.name }));
     } finally {
       setBusy(false); job.end(); // job: #3963
     }
@@ -638,7 +643,7 @@ export default function RasterModule({ embedded = false } = {}) {
   // TASKS.csv #4087 — a long note (an import's runs to ~100 words) as its first sentence, the whole text one click away; an error stays whole
   const noteOf = (e) => {
     const first = firstSentence(e.text, 24);
-    if (!e.info) return { text: e.text, level: "error" };
+    if (!e.info) return e.more ? <PaneMsg msg={{ text: e.text, level: "error", more: e.more }} /> : { text: e.text, level: "error" }; // #5288 — the raw message behind More
     if (e.whole || first === String(e.text || "").trim()) return { text: e.text, level: "info" }; // whole: the import assumed a CRS, said in full (#4158 (6))
     return (
       <details data-step-note="" style={{ padding: "6px 9px", borderRadius: 6, fontSize: "var(--font-size-sm)", lineHeight: 1.45, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", color: "var(--color-text-secondary)" }}>
