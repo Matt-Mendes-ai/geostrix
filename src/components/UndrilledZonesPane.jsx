@@ -1,5 +1,7 @@
 // TASKS.csv #1139 — the Targeting pane for undrilled zones: the parts of a modelled unit (a closed solid) farther than a
 // chosen distance from every drillhole, as a closed solid in the 3D view with the volumes. Maths in lib/undrilledZones.js.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
@@ -129,7 +131,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     j.promise.then((r) => {
       if (job.current !== j || r?.cancelled) return;
       setResult({ ...r, unitName, coverM: Number(coverM), insideOnly, holes: t, groundFrom: terrain ? "terrain" : onCollars ? "collars" : null, underground: ug?.underground ? ug : null, inputs /* #1732 */ });
-    }).catch((e) => { if (job.current === j) setMsg({ ok: false, text: e.message }); })
+    }).catch((e) => { if (job.current === j) setMsg({ ok: false, notice: failedNotice(tr("The undrilled zones run failed."), e) }); })
       .finally(() => { if (job.current === j) { job.current = null; setBusy(false); } });
   };
 
@@ -226,7 +228,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
             <label style={{ display: "flex", gap: 5, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={withPlanned} onChange={(e) => setWithPlanned(e.target.checked)} disabled={!plannedHoles.length} />
               {tr("Count planned holes as drilled ({n})", { n: plannedHoles.length })}</label>
           </MoreFold>} />
-        {msg && <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+        {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={note} /> : <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>)}
       </div>
     </>
   );

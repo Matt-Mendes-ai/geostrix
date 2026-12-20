@@ -1,5 +1,7 @@
 // TASKS.csv #1136 — the Targeting tab's planned-hole form, rows and checks, moved out of ViewerModule (loaded when the
 // Targeting tab first shows them, not at startup)
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff, Trash2 } from "./icons.js";
 import { activateOnKey, iconAction } from "../lib/a11y.js";
@@ -164,7 +166,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       const how = (r.usedFallback ? " " + tr("Every hole takes the form's Az {a}° / Dip {d}° (the file has no azimuth or dip column).", { a: Math.round(holes[0]?.azimuth * 10) / 10, d: holes[0]?.dip }) : "") + (r.verticalBlankAz ? " " + tr("{n} vertical row(s) with a blank azimuth read as azimuth 0.", { n: r.verticalBlankAz }) : "") + (r.zFromGround ? " " + (groundAt ? tr("{n} row(s) with a blank Elev took the terrain under the hole.", { n: r.zFromGround }) : tr("{n} row(s) with a blank Elev took the ground interpolated between the nearest collars (no terrain).", { n: r.zFromGround })) : ""); // #2963
       const up = r.lonePositive?.length && !r.allDipsPositive ? " " + tr("{n} hole(s) with a positive dip among negative ones were added as upward holes: {list}. Check them.", { n: r.lonePositive.length, list: r.lonePositive.slice(0, 6).join(", ") + (r.lonePositive.length > 6 ? ", …" : "") }) : ""; // #3348 (3)
       setImportMsg({ warn: !holes.length || left.length > 0 || r.skipped.length > 0 || !!up, text: tr("Added {n} planned hole(s) from {f}.", { n: holes.length, f: file.name }) + northNote + how + up + sk });
-    } catch (e) { setImportMsg({ warn: true, text: tr("Could not read {f}: {error}", { f: file.name, error: e?.message || String(e) }) }); }
+    } catch (e) { setImportMsg({ warn: true, notice: failedNotice(tr("Couldn't read {f}.", { f: file.name }), e, { file: file.name }) }); }
   };
   useEffect(() => {
     if (!presetTarget || presetTarget === lastPreset.current || appliedPresets.has(presetTarget)) return;
@@ -386,7 +388,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
         <input ref={importRef} type="file" accept=".csv,.txt,.tsv" style={{ display: "none" }} onChange={(e) => { importCsv(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" onClick={() => importRef.current?.click()} className="gs-btn gs-btn--sm" style={{ flex: 1 }} title={tr("Planned holes from a CSV: E, N, Elev, azimuth (grid), dip and length; name, type, notes, target and lift / drift are read if present.")}>{tr("Import CSV…")}</button>
       </div>
-      {importMsg && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: importMsg.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4, marginBottom: 5 }}>{importMsg.text}</div>}
+      {importMsg && (importMsg.notice ? <PaneMsg msg={importMsg.notice} style={{ fontSize: "var(--font-size-xs)", lineHeight: 1.4, marginBottom: 5 }} /> : <div role="status" style={{ fontSize: "var(--font-size-xs)", color: importMsg.warn ? "var(--color-warn-text)" : "var(--color-text-secondary)", lineHeight: 1.4, marginBottom: 5 }}>{importMsg.text}</div>)}
       {/* TASKS.csv #2449 — a line or grid of holes from the E / N above, with the Az / Dip / Length above */}
       <PlannedHolePattern start={{ x: draft.x, y: draft.y, z: elevKind(zSource) === "ground" ? "" : draft.z }} startSource={elevKind(zSource) === "collar" ? `${zSource} (the pattern's start Elev)` : undefined} orient={!isNaN(Number(draft.azimuth)) && draft.azimuth !== "" && !isNaN(Number(draft.dip)) && draft.dip !== "" && Number(draft.length) > 0 && azOffset && gridAz != null ? { azimuth: azRef === "grid" ? Number(draft.azimuth) : gridAz, dip: Number(draft.dip), length: Number(draft.length) } : null}
         ground={underground ? null : groundFill} groundLabel={groundAt ? "the terrain under the hole" : (x, y) => collarFillSource(fillAt(x, y))} onAdd={onAdd} btn={miniBtn} />{/* #3335 — the collar ground as judged; each hole's own words */}

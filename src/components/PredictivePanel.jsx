@@ -6,6 +6,7 @@ import { enclosedBodies, interceptsInsideBodies, suggestShape, modelBox, bodiesE
 import GeomlBlockSize from "./GeomlBlockSize.jsx"; // TASKS.csv #4054 — the Block size boxes
 import { resolveBlockM, blockSizePlan } from "../lib/geomlBlockSize.js";
 import { useGeomlBlockSize } from "../lib/useGeomlBlockSize.js";
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeRun, getRun, getRunHistory, beginRun, updateRun, endRun, cancelRun, quietFor, formatElapsed } from "../lib/geomlRun.js"; // TASKS.csv #1142
 import { newResult, setResult } from "../lib/geomlResult.js"; // TASKS.csv #4028 - a run lands in a Result, and the Add buttons put it in the project
@@ -215,7 +216,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       setNotices((p) => [...p, notice("geoML — {label}: {note} ({secs} s).", { label, note, secs })]);
     } catch (e) {
       if (e.busyJobId) setBusyJob(e.busyJobId); // #691 — a model left running earlier: offer to cancel it
-      if (!isProjectGone(e) && !pj.gone) setNotices((p) => [...p, errorNotice(tr("geoML — {label}: {message}", { label, message: e.message }))]); // #739; its project closed: the store said so (TASKS.csv #3953)
+      if (!isProjectGone(e) && !pj.gone) setNotices((p) => [...p, failedNotice(tr("geoML — {label} failed.", { label }), e)]); // #739, #5288; its project closed: the store said so (TASKS.csv #3953)
     } finally { endRun(record); setTaskProgress(null); refresh(); pj.end(); } // pj: TASKS.csv #3953
   };
 
@@ -449,7 +450,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
             top={<>
             {busyJob && (
               <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6 }}>{tr("An earlier model is still running in the add-on.")}{" "}
-                <button type="button" onClick={() => cancelJob(busyJob).then((r) => { setBusyJob(null); setNotices((p) => [...p, r?.cancelled === false ? notice("geoML: it had already ended.") : notice("geoML: the earlier model was cancelled.")]); }, (e) => setNotices((p) => [...p, errorNotice(tr("geoML: could not cancel it ({message}).", { message: e.message }))]))} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Cancel it")}</button>
+                <button type="button" onClick={() => cancelJob(busyJob).then((r) => { setBusyJob(null); setNotices((p) => [...p, r?.cancelled === false ? notice("geoML: it had already ended.") : notice("geoML: the earlier model was cancelled.")]); }, (e) => setNotices((p) => [...p, failedNotice(tr("geoML: couldn't cancel it."), e)]))} className="gs-btn gs-btn--sm" style={{ padding: "1px 7px" }}>{tr("Cancel it")}</button>
               </div>
             )}
           {job && (

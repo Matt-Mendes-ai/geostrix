@@ -1199,10 +1199,8 @@
   "Tangential": "Tangencial",
   "Whole interval along the LOWER station's direction. Oldest and least accurate — only pick it to reproduce legacy coordinates computed this way.": "Todo el intervalo en la dirección de la estación INFERIOR. El más antiguo y menos preciso — elíjalo solo para reproducir coordenadas antiguas calculadas así.",
   "geoML — {label}: {note} ({secs} s).": "geoML — {label}: {note} ({secs} s).",
-  "geoML — {label}: {message}": "geoML — {label}: {message}",
   "geoML grade model: no {element} samples to model after QA/QC rows were left out.": "Modelo de leyes geoML: no quedan muestras de {element} para modelar después de excluir las filas de QA/QC.",
   "geoML: the earlier model was cancelled.": "geoML: se canceló el modelo anterior.",
-  "geoML: could not cancel it ({message}).": "geoML: no se pudo cancelar ({message}).",
   "Couldn't load the sample assays: {message}": "No se pudieron cargar los ensayes de ejemplo: {message}",
   "{name}: empty file.": "{name}: archivo vacío.",
   "Not a lab certificate (no \"<id> - Finalized\" title with SAMPLE / DESCRIPTION rows), skipped: {skipped}.": "No es un certificado de laboratorio (no tiene título \"<id> - Finalized\" con filas SAMPLE / DESCRIPTION), se omitió: {skipped}.",
@@ -6730,7 +6728,6 @@
   "Percentile": "Percentil",
   "Productivity": "Productividad",
   "Rank": "Puesto",
-  "Routing failed: {m}": "Falló el cálculo de flujo: {m}",
   "Routing the terrain…": "Calculando el flujo sobre el terreno…",
   "Sample type": "Tipo de muestra",
   "Show catchments on the map": "Mostrar las cuencas en el mapa",
@@ -11524,7 +11521,6 @@
   "{f} lacks the column(s) {cols} (E / N / Elev, azimuth, dip, length are needed). Nothing was added.": "A {f} le faltan la(s) columna(s) {cols} (se necesitan E / N / Cota, azimut, inclinación, largo). No se agregó nada.",
   "{n} row(s) skipped (lines {list}): a missing or bad value.": "{n} fila(s) omitida(s) (líneas {list}): un valor faltante o inválido.",
   "Added {n} planned hole(s) from {f}.": "Se agregaron {n} sondaje(s) planificado(s) desde {f}.",
-  "Could not read {f}: {error}": "No se pudo leer {f}: {error}",
   "IGRF-14 covers {first} to {last}; {date} is outside it.": "El IGRF-14 cubre de {first} a {last}; {date} queda fuera.",
   "Drillholes: {sym} grade × thickness or metres above a cut-off, per hole…": "Sondajes: ley × espesor o metros sobre una ley de corte de {sym}, por sondaje…",
   "Drillholes: metres at or above {c} {u} {sym} in each hole": "Sondajes: metros en o sobre {c} {u} {sym} en cada sondaje",
@@ -16923,5 +16919,9 @@
   "Couldn't loft the strings.": "No se pudo unir las cadenas en un sólido.",
   "Couldn't read {f}.": "No se pudo leer {f}.",
   "Couldn't fit the grid tie.": "No se pudo ajustar el amarre de la grilla.",
-  "Check the input and try again.": "Revise los datos y vuelva a intentarlo."
+  "Check the input and try again.": "Revise los datos y vuelva a intentarlo.",
+  "geoML — {label} failed.": "geoML — {label}: falló.",
+  "geoML: couldn't cancel it.": "geoML: no se pudo cancelar.",
+  "Couldn't route the terrain.": "No se pudo calcular el flujo sobre el terreno.",
+  "The undrilled zones run failed.": "Falló el cálculo de zonas sin perforar."
 }

@@ -4,6 +4,8 @@
 // TASKS.csv #4070 (Geochem panes) — on the shared step shell (StepDialog): Sites (the sample type, the element, snapping, the stream size), Anomaly (the
 // background, the anomaly rule, the catchment geology) and Ranking (the table; Show catchments on the map, the gold primary, with the other layers and the
 // exports beside it). Without terrain it is one step that says so. How productivity is worked and what a follow-up reach is moved into the Help card.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { Download } from "./icons.js";
@@ -44,7 +46,7 @@ export default function CatchmentsPanel({ onClose }) {
     let alive = true;
     setStatus("routing");
     const t0 = performance.now();
-    routeTerrainAsync(terrain).then((r) => { if (alive) { setRoute(r); setStatus({ ms: Math.round(performance.now() - t0) }); } }).catch((e) => alive && setStatus({ failed: e.message }));
+    routeTerrainAsync(terrain).then((r) => { if (alive) { setRoute(r); setStatus({ ms: Math.round(performance.now() - t0) }); } }).catch((e) => alive && setStatus({ failed: failedNotice(tr("Couldn't route the terrain."), e) }));
     return () => { alive = false; };
   }, [terrain]);
   const a = useMemo(() => (route && opts.symbol && media.length ? analyseCatchments(surfaceSamples, route, terrain, opts, { units, thresholds: geochemThresholds, mapLayers }) : null), [route, media, surfaceSamples, terrain, opts, units, geochemThresholds, mapLayers]);
@@ -122,7 +124,7 @@ export default function CatchmentsPanel({ onClose }) {
     ) }];
     return <StepDialog title={heading} onClose={onClose} steps={one} at={0} onAt={() => {}} help={help} width="min(560px, 94vw)" overlayProps={backdropProps(onClose)} />;
   }
-  const routed = status === "routing" ? tr("Routing the terrain…") : status?.failed ? tr("Routing failed: {m}", { m: status.failed }) : route ? tr("Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.", { w: route.w, h: route.h, dx: Math.round(route.dx), dy: Math.round(route.dy), ms: status?.ms ?? "—", f: route.filledCells.toLocaleString() }) : "";
+  const routed = status === "routing" ? tr("Routing the terrain…") : status?.failed ? <PaneMsg msg={status.failed} /> : route ? tr("Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.", { w: route.w, h: route.h, dx: Math.round(route.dx), dy: Math.round(route.dy), ms: status?.ms ?? "—", f: route.filledCells.toLocaleString() }) : "";
   const noRoute = !route ? (status?.failed ? routed : tr("Routing the terrain…")) : "";
   const steps = [
     { key: "sites", label: tr("Sites"), primary: { label: tr("Next: anomaly"), disabled: !route || !media.length }, hint: noRoute, render: () => (

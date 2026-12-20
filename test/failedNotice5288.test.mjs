@@ -46,14 +46,20 @@ test("PaneMsg: a string is drawn as it was; a failed notice shows its line and a
 });
 
 // the files of each module and how many catch sites of each now use failedNotice
+// (a file that keeps its message in a pane draws it with PaneMsg; one that pushes onto the notices needs none)
 const MODULES = {
   "Mine Design": {
     "src/components/PitShellPane.jsx": 1, "src/components/PitDesignPane.jsx": 1, "src/components/DumpPane.jsx": 1, "src/components/StopesPane.jsx": 1,
     "src/components/DesignStringsPane.jsx": 3, "src/components/NestedPitsPane.jsx": 1, "src/components/MineGridPanel.jsx": 1,
   },
+  "Targeting": {
+    "src/components/PredictivePanel.jsx": 2, "src/components/PlannedHoleParts.jsx": 1, "src/components/SurveyPlannerPanel.jsx": 1,
+    "src/components/UndrilledZonesPane.jsx": 1, "src/components/CatchmentsPanel.jsx": 1,
+  },
 };
+const NO_PANE = new Set(["src/components/PredictivePanel.jsx"]);
 // a `.message` that stays is a code the thrown error carries (e.message === "no-floors"), not text shown
-const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l));
+const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(?:e|err|error|ex)\??\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l));
 
 for (const [mod, files] of Object.entries(MODULES)) {
   test(`#5288 ${mod}: no caught error is shown as its bare message; each says what happened and how to go on`, () => {
@@ -66,6 +72,6 @@ for (const [mod, files] of Object.entries(MODULES)) {
   });
 }
 
-test("#5288 Mine Design: the panes draw a message notice through PaneMsg", () => {
-  for (const f of Object.keys(MODULES["Mine Design"])) assert.ok(/PaneMsg/.test(src(f)), `${f} uses PaneMsg`);
+test("#5288: a pane that keeps its message draws a failed notice through PaneMsg", () => {
+  for (const files of Object.values(MODULES)) for (const f of Object.keys(files)) if (!NO_PANE.has(f)) assert.ok(/PaneMsg/.test(src(f)), `${f} uses PaneMsg`);
 });
