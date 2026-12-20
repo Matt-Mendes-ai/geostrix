@@ -517,7 +517,7 @@ export default function ModellingPanes(props) {
     if (toolPane !== "stack" || stackUnits.length < 2) { setFaultHints(null); return undefined; }
     let dead = false;
     const timer = setTimeout(async () => {
-      const [{ faultSuggestions, stackHoleRuns, foldedBeddingOf }, { desurveyHole, pointOnTrace }] = await Promise.all([import("../../lib/faultSuggest.js"), import("../../lib/desurvey.js")]);
+      const [{ faultSuggestions, stackHoleRuns, foldedBeddingOf, foldAxisOf }, { desurveyHole, pointOnTrace }] = await Promise.all([import("../../lib/faultSuggest.js"), import("../../lib/desurvey.js")]);
       const kOf = new Map();
       stackUnits.forEach((u, k) => stackCodesOf(u).forEach((c) => { if (!kOf.has(c)) kOf.set(c, k); }));
       const rows = modelArea === "checked" ? (layers.litho || []).filter((r) => visibleHoles?.[r.hole_id] !== false) : layers.litho || [];
@@ -526,7 +526,7 @@ export default function ModellingPanes(props) {
       const holes = stackHoleRuns(rows, kOf, collars, (id) => { try { return desurveyHole(byId.get(id), surveyBy.get(id) || [], desurveyMethod); } catch { return []; } }, pointOnTrace);
       let pk = 0;
       const packageOf = stackUnits.map((u) => { const p = pk; if (stackBreaks.includes(u)) pk++; return p; }); // an unconformity below u
-      const r = faultSuggestions({ holes, n: stackUnits.length, packageOf, foldedBedding: foldedBeddingOf(layers.structure, surfaceStructures, isOverturnedValue) });
+      const r = faultSuggestions({ holes, n: stackUnits.length, packageOf, foldedBedding: foldedBeddingOf(layers.structure, surfaceStructures, isOverturnedValue), foldAxis: foldAxisOf(layers.structure, surfaceStructures, isOverturnedValue) /* #5272 */ });
       if (!dead) setFaultHints(r);
     }, 400);
     return () => { dead = true; clearTimeout(timer); };
