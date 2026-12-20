@@ -12,14 +12,6 @@ const ERROR_RE = /couldn'?t|can'?t|cannot|failed|error|unable|invalid|unsupporte
 export const noticeText = (n) => (typeof n === "string" ? n : n instanceof Error ? n.message : n?.text ?? "");
 export const noticeLevel = (n) => (n instanceof Error ? "error" : (n && typeof n === "object" && n.level) || (ERROR_RE.test(noticeText(n)) ? "error" : "info"));
 export const errorNotice = (text, more = null) => (more ? { text, level: "error", more } : { text, level: "error" }); // more: TASKS.csv #3986 — the details behind More
-// TASKS.csv #5214 — an error in the standard shape: what happened and what it touched, then how to go on (all one translated line, from translated parts), and the
-// details behind More: details { file, rows, ids, message } with their labels (a long list is cut: "1, 2, 3 … +N").
-const cut = (a, k = 10) => (a.length > k ? `${a.slice(0, k).join(", ")} … +${a.length - k}` : a.join(", "));
-export const describeError = ({ what, affected, next, details }) => {
-  const d = details || {}, list = (l, a) => (a?.length ? `${t(l)}: ${cut(a)}` : null);
-  const more = [d.file ? `${t("File")}: ${d.file}` : null, list("Rows", d.rows), list("Samples", d.ids), d.message ? `${t("Message")}: ${d.message}` : null].filter(Boolean).join("\n");
-  return errorNotice([what, affected, next].filter(Boolean).join(" "), more || null);
-};
 export const infoNotice = (text) => ({ text, level: "info" });
 
 // TASKS.csv #4229 — the lines of a long notice: all of them when together they are no more than `max` words, else the first lines up to `keep` words
