@@ -23,7 +23,7 @@ import { useStore } from "../lib/store.jsx";
 import { version as APP_VERSION } from "../../package.json";
 import { useVirtualRows } from "../lib/useVirtualRows.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { LAYER_META, UNIT_NAMES, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
@@ -241,7 +241,8 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
               <CapAuditHint assays={compAssays} symbol={symbol} unit={unit} unitLabel={unitL} /* #2192: g/t beside the g/t field */ elementUnits={elementUnits} capValue={capStored} toShown={sh} /* #3475 */ onSetCap={(v) => setCapStored(fromDisplay(Number(sh(v).toPrecision(4)), unit, shownUnit))} />
             </div>
         </div>
-        <MoreFold summary={tr("Fine-tune…")}>
+      </div>),
+      advanced: (<AdvancedFold changes={changedOf([[tr("Min coverage (%)"), minCoverage, 0.5], [tr("Weight grades by"), weightBy, "length"], [tr("Short end piece"), shortEnd, "keep"], ...(shortEnd !== "keep" ? [[tr("when under (m)"), minEnd, 1]] : [])]) }>{/* TASKS.csv #5214 — was the Fine-tune fold */}
           <div style={row}>
             <label style={fieldLabel} title={tr("Minimum fraction of a composite interval that must actually be covered by real assay data (vs. missing/lost core) for it to be reported.")}>{tr("Min coverage (%)")}<NumberInput step="1" min="0" max="100" value={Math.round(minCoverage * 100)} onChange={(v) => setMinCoverage(Math.max(0, Math.min(100, v ?? 0)) / 100)} style={inp} />
               {Math.round(minCoverage * 100) === 50 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("50 is the tool's starting value")}</span>}{/* #3579 */}
@@ -261,8 +262,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
             </label>
             {shortEnd !== "keep" && <label style={fieldLabel}>{tr("when under (m)")}<NumberInput min="0" value={minEnd} onChange={(v) => setMinEnd(Math.max(0, v ?? 0))} style={{ ...inp, width: 80 }} /></label>}
           </div>
-        </MoreFold>
-      </div>) },
+        </AdvancedFold>) },
     { key: "result", label: tr("Result"), primary: { label: <><Download size={14} /> {tr("Export composites (CSV)")}</>, onClick: exportCSV, disabled: results.length === 0 }, render: () => (
       <div style={col}>
           {symbols.length === 0 ? (

@@ -131,7 +131,7 @@ export function gxfRows(text, name) {
     const digitRatio = gridCharCount > 0 ? gridDigitCount / gridCharCount : 0;
     if (gridCharCount > 1000 && digitRatio < 0.3) {
       throw new Error(
-        tr("Import this grid as a GeoTIFF (.tif) if you have one, or re-export it from Oasis montaj as an uncompressed, plain-text .gxf: its #GRID section is not plain-text numbers (only {v}% digits in {gridCharCount} characters read), most likely a compressed Geosoft encoding this reader does not support, not a truncated file.", { v: (digitRatio * 100).toFixed(1), gridCharCount: gridCharCount.toLocaleString() })
+        tr("Import this grid as a GeoTIFF (.tif), or re-export it from Oasis montaj as an uncompressed, plain-text .gxf: its #GRID section is not plain-text numbers (only {v}% digits in {gridCharCount} characters read), most likely a compressed Geosoft encoding this reader does not support.", { v: (digitRatio * 100).toFixed(1), gridCharCount: gridCharCount.toLocaleString() })
       );
     }
     throw new Error(tr("This GXF's #GRID section has fewer values ({filled}) than #POINTS×#ROWS ({total}) declares — the file may be truncated.", { filled, total }));

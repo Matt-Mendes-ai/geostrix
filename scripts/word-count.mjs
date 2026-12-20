@@ -145,7 +145,7 @@ function behindFold(p) {
     if (n.type === "JSXElement") {
       const nm = n.openingElement.name, name = nm.type === "JSXIdentifier" ? nm.name : "";
       if (name === "summary") return false;
-      if ((name === "MoreFold" || name === "CautionFold" || name === "details") && !viaAttr) return true; // CautionFold: #4073
+      if ((name === "MoreFold" || name === "AdvancedFold" || name === "CautionFold" || name === "details") && !viaAttr) return true; // CautionFold: #4073
       if (name === "SectionToolbarGroup" && !viaAttr) return true; // TASKS.csv #4070 — the Section window's folded toolbar groups
       viaAttr = false;
     }
