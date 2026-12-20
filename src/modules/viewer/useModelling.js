@@ -43,7 +43,7 @@ export function useModelling(ctx) {
     try {
       create = createRunsCache.fn || (createRunsCache.fn = (await import("./modellingRuns.js")).createModellingRuns);
     } catch (err) {
-      ctxRef.current.setNotices((p) => [...p, errorNotice(tr("The modelling tools could not be loaded: {v}", { v: err?.message || err }))]);
+      ctxRef.current.setNotices((p) => [...p, errorNotice(`${tr("The modelling tools didn't load.")} ${tr("Restart GeoStrix and try again.")}`, String(err?.message || err))]); // #5287: the standard shape; errorNotice, since describeError is lazy-only (#5214) and this is the chunk that failed
       return undefined;
     }
     return create(ctxRef.current, mcRef)[name](...args);
