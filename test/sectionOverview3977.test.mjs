@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { overviewPlan, overviewSeries, overviewSvg, overviewView, sectionInModel, snapOffset, shadeGrid, withOverviewInset, insetSize, niceMetres, sectionOverview, figureWidth } from "../src/lib/sectionOverview.js";
 import { stepSection } from "../src/lib/sectionDigitise.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const SEC = { ax: 500000, ay: 6000200, bx: 500800, by: 6000200, corridor: 12 }; // runs east: its normal points north
@@ -36,13 +37,14 @@ test("#3977 framed on the section (padded by its length, at least 300 m), square
 
 test("#3977 cheap at 600 holes: built and drawn in well under a frame budget, a few tens of kB", () => {
   const traces = grid(600);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   let t = performance.now();
   const m = overviewPlan({ traces, sections: SECTIONS, id: "s1", section: SEC });
   const build = performance.now() - t;
   t = performance.now();
   const svg = overviewSvg(m, SEC, 280, 210);
   const draw = performance.now() - t;
-  assert.ok(build < 150 && draw < 150, `build ${build.toFixed(1)} ms, draw ${draw.toFixed(1)} ms`);
+  assert.ok(build < lg.limit(150) && draw < lg.limit(150), `build ${build.toFixed(1)} ms, draw ${draw.toFixed(1)} ms`);
   assert.ok(JSON.stringify(m).length < 80000 && svg.length < 100000, "small enough to send with each section");
   assert.equal((svg.match(/<path /g) || []).length <= 8, true, "one path per kind, not one per hole");
 });

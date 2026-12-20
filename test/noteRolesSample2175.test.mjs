@@ -6,11 +6,12 @@ import { lithologyNoteRoles } from "../src/lib/layers.js";
 test("a big log: roles unchanged, and the pass stays well under the old second", () => {
   const rows = [];
   for (let i = 0; i < 300000; i++) rows.push({ hole_id: `H${(i / 100) | 0}`, from: i, to: i + 1, value: ["DYK", "NCR", "AND"][i % 3], notes: ["mafic dyke", "lost core interval", "fine andesite"][i % 3] + ` ${i}` });
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t = performance.now();
   const m = lithologyNoteRoles(rows);
   const ms = performance.now() - t;
   assert.equal(m.get("dyk"), "dyke"); assert.equal(m.get("ncr"), "no recovery"); assert.equal(m.has("and"), false);
-  assert.ok(ms < 500, `${Math.round(ms)} ms`);
+  assert.ok(ms < lg.limit(500), `${Math.round(ms)} ms`);
 });
 
 test("the majority still decides within the sample", () => {
@@ -21,6 +22,7 @@ test("the majority still decides within the sample", () => {
 });
 
 import { veinSourceUnits } from "../src/lib/layers.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 test("the vein list's distinct codes are computed once per rows array (ViewerModule calls it on every render)", () => {
   const litho = Array.from({ length: 200000 }, (_, i) => ({ value: ["AND", "Dyke"][i % 2] }));
   const layers = { litho, vein: [] };

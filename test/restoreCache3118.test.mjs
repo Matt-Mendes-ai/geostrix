@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { compactTable, expandTable } from "../src/lib/compactTable.js";
 import { compactPointRows, expandPointRows } from "../src/lib/compactRows.js";
 import { projectParts, joinParts, fieldsFromPayload, emptyFields } from "../src/lib/projectFields.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const assayRows = (n) => Array.from({ length: n }, (_, k) => ({ hole_id: `H${k % 97}`, from: k % 50, to: (k % 50) + 1, values: { Fe: 30 + (k % 350) / 10, SiO2: (k % 600) / 10 }, source: "assay" }));
 
@@ -28,9 +29,10 @@ test("the first autosave after a restore writes the same text, without encoding 
   live.layers = { ...live.layers, litho: Array.from({ length: 20000 }, (_, k) => ({ hole_id: `H${k % 97}`, from: k % 50, to: (k % 50) + 1, value: ["BIF", "SHL", "CAN"][k % 3] })) };
   const text = joinParts(projectParts(live));
   const restored = fieldsFromPayload(JSON.parse(text), live.project?.name);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const a = performance.now();
   const again = joinParts(projectParts({ ...restored, collars: restored.collars.slice() }));
   const ms = performance.now() - a;
   assert.equal(again, text);
-  assert.ok(ms < 400, `${Math.round(ms)} ms`); // was a full encode of both tables
+  assert.ok(ms < lg.limit(400), `${Math.round(ms)} ms`); // was a full encode of both tables
 });

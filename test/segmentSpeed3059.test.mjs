@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolvedSegments, lengthWeightedPercentile, capAudit } from "../src/lib/geochem.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const units = { Au: "ppm" };
 const seg = (s) => [s.from, s.to, s.value, s.lt];
@@ -54,9 +55,10 @@ test("147,000 samples: a cold percentile per element stays well under the old co
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   const a = [];
   for (let h = 0; h < 6390; h++) for (let i = 0; i < 23; i++) a.push({ hole_id: `H${h}`, from: i * 2, to: i * 2 + 2, values: { Fe: 20 + 40 * rnd(), Au: Math.exp(3 * rnd() - 3) } });
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   lengthWeightedPercentile(a, "Au", "ppm", units, 99);
   lengthWeightedPercentile(a, "Fe", "%", { Fe: "%" }, 99);
   const ms = performance.now() - t0;
-  assert.ok(ms < 4000, `${ms.toFixed(0)} ms for two elements (about 0.4 s on the dev machine; 1.2 s before #3059). The bound catches a return to a quadratic walk, not jitter`);
+  assert.ok(ms < lg.limit(4000), `${ms.toFixed(0)} ms for two elements (about 0.4 s on the dev machine; 1.2 s before #3059). The bound catches a return to a quadratic walk, not jitter`);
 });

@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { holeSpacingSummary, sitesAndNearest } from "../src/lib/holeSpacing.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 function oldCore(collars, padM) {
   const sites = [];
@@ -31,7 +32,8 @@ test("identical to the all-pairs loop on random fields with pads", () => {
 
 test("6,400 collars in patches over a 21 km field: well under the old 8 s", () => {
   const big = []; for (let p = 0; p < 40; p++) { const cx = rnd() * 21000, cy = rnd() * 15000; for (let k = 0; k < 160; k++) big.push({ x: 500000 + cx + (k % 13) * 40, y: 7000000 + cy + Math.floor(k / 13) * 40 }); }
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now(); const s = holeSpacingSummary(big); const ms = performance.now() - t0;
   assert.ok(s && s.sites > 1000);
-  assert.ok(ms < 2500, `${ms.toFixed(0)} ms`);
+  assert.ok(ms < lg.limit(2500), `${ms.toFixed(0)} ms`);
 });

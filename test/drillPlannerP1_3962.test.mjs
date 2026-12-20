@@ -157,14 +157,16 @@ test("the same hole gives the same prediction (seeded); P(hit) and the bands are
   for (const k of ["length", "gt", "totalM"]) assert.ok(a[k][0] <= a[k][1] && a[k][1] <= a[k][2], k);
   a.band.md.forEach((_, j) => assert.ok(a.band.p10[j] <= a.band.p50[j] && a.band.p50[j] <= a.band.p90[j]));
   // design.md 2.2: 50 holes x 200 realizations under 5 s on a budget laptop; here with 3 m composites, 150 m holes
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = Date.now();
   for (let k = 0; k < 50; k++) predictHole(model, plannedTrace(hole((k % 7) * 30, (k % 5) * 35, k * 29, -60, 150)), rules, { step: 2 });
   const ms = Date.now() - t0;
-  assert.ok(ms < 15000, `${ms} ms for 50 holes`);
+  assert.ok(ms < lg.limit(15000), `${ms} ms for 50 holes`);
 });
 
 import { estimateSources, freshSource, predictionRecord, predictionState, holeGeometryKey, suggestedCutoff, modelStamp } from "../src/lib/drillPlanner/predictionInputs.js";
 import { readFileSync } from "node:fs";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 test("the settings come from Grade estimation's runs, newest first; an element with none gets Grade estimation's opening defaults", () => {
   const vm = [

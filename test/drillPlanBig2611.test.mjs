@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeLabels, emptiestCorner } from "../src/lib/drillPlan.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 test("a label is not placed on another hole's collar", () => {
   const pts = [{ id: "A1", x: 100, y: 100 }];
@@ -15,10 +16,11 @@ test("a label is not placed on another hole's collar", () => {
 test("2,248 holes: placed in well under a second", () => {
   const pts = Array.from({ length: 2248 }, (_, i) => ({ id: `C${i}`, x: (i * 37) % 1400, y: Math.floor((i * 37) / 1400) * 15 }));
   const avoid = pts.map((p) => ({ x0: p.x - 4, y0: p.y - 4, x1: p.x + 4, y1: p.y + 4 }));
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const r = placeLabels(pts, { fontPx: 9, w: 1470, h: 880, avoid });
   const ms = performance.now() - t0;
-  assert.ok(ms < 1500, `${ms} ms`);
+  assert.ok(ms < lg.limit(1500), `${ms} ms`);
   assert.equal(r.placed.length + r.skipped, 2248);
 });
 

@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hasTable, layerLength, layerData, rowAt, rowsOf, forEachRow, fieldNames, fieldColumn, holeRanges, holeRows, tableFromRows } from "../src/lib/layerRows.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // a binned log, deliberately out of order (hole B first, depths shuffled), one bin without a max, a coded field with a gap
 const rows = [
@@ -64,9 +65,10 @@ test("rows that do not fit a table stay rows (null): no hole id, an object in a 
 test("a 400,000-bin log: the table round-trips and is built in well under a few seconds", () => {
   const big = [];
   for (let h = 0; h < 2000; h++) for (let i = 0; i < 200; i++) big.push({ hole_id: `H${h}`, from: i * 0.5, to: i * 0.5 + 0.5, value: (h * 7 + i) % 97 / 10, n: 5 });
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now(), t = tableFromRows(big), ms = performance.now() - t0;
   assert.equal(t.n, 400000); assert.equal(t.holes.length, 2000);
-  assert.ok(ms < 8000, `${Math.round(ms)} ms`);
+  assert.ok(ms < lg.limit(8000), `${Math.round(ms)} ms`);
   const L = { table: t };
   for (const i of [0, 199, 200, 123457, 399999]) assert.deepEqual(rowAt(L, i), big[i], `row ${i}`);
   assert.deepEqual(holeRanges(t).get("H1999"), [399800, 400000]);

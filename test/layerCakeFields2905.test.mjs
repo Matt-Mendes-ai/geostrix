@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { layerCake, fieldThrough } from "../src/lib/layerCake.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // an uneven pile on 30 x 30 holes 20 m apart (900 picks a top: the local field), tops that wobble by metres between neighbours
 const holes = [];
@@ -28,13 +29,14 @@ test("every top passes through its own picks, past 600 picks too: 10 cm above an
     if (thickB(h) > 0.3) ev.push([h.x, h.y, zB - 0.1, 3]); // in B where it has a thickness
     ev.push([h.x, h.y, zC - 0.1, 4]); // in C
   }
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const r = layerCake(specs, [0, 620, 0, 620, 280, 310], [31, 31, 15], { evalPts: ev.map(([x, y, z]) => [x, y, z]) });
   const ms = performance.now() - t0;
   assert.ok(!r.error, r.error);
   const wrong = ev.filter((e, i) => r.evaluated[i] !== e[3]).length;
   assert.equal(wrong, 0, `${wrong} of ${ev.length} points off their unit`);
-  assert.ok(ms < 5000, `${ms.toFixed(0)} ms`);
+  assert.ok(ms < lg.limit(5000), `${ms.toFixed(0)} ms`);
   const tB = r.report.units.find((u) => u.unit === "B" && u.thickness);
   assert.ok(tB.thickness.zeroHoles >= 200, "B absent in the west quarter: zero thickness there");
 });

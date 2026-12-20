@@ -9,6 +9,7 @@ import { piecesOf, WORKER_MIN_FACES } from "../src/lib/meshPiecesClient.js";
 import { computeMeshVolume } from "../src/lib/volumetrics.js";
 import { provenanceLines } from "../src/lib/meshExport.js";
 import { reconcileSurfaces } from "../src/modules/viewer/surfaceUndo.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 // a 10 m box at the origin (outward triangles) and a sheet 50 m away, made-up
@@ -65,8 +66,9 @@ test("#3991 labelled once per geometry (cached); a big mesh goes to a worker, a 
   // 300,000 triangles labelled in well under a second (the worker's job, timed here on the main thread)
   const n = 300000, idx = new Uint32Array(n * 3);
   for (let t = 0; t < n; t++) { idx[3 * t] = t; idx[3 * t + 1] = t + 1; idx[3 * t + 2] = t + 2; }
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now(), big = labelPieces(idx, n + 2), ms = performance.now() - t0;
-  assert.equal(big.count, 1); assert.ok(ms < 1500, `${ms.toFixed(0)} ms`);
+  assert.equal(big.count, 1); assert.ok(ms < lg.limit(1500), `${ms.toFixed(0)} ms`);
 });
 
 test("#3991 one Undo step: the old surface out (to the grave), its pieces in, in one update; Undo puts the old one back and takes them away", () => {

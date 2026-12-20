@@ -114,11 +114,12 @@ test("a budget laptop's time: about 400 candidates and a 10-hole program", () =>
   const model = fitGradeModel(composites);
   const pads = padsFromCollars(collars);
   const { candidates } = candidateHoles(pads, { azimuths: [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330], dips: [-50, -65], maxLength: 200 });
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = Date.now();
   const r = selectProgram(model, candidates.slice(0, 400), RULES, { rule: "balanced", minSpacing: 12, drilled: drilledOf(composites), limits: { maxHoles: 10, perPad: 2 } });
   const ms = Date.now() - t0;
   assert.ok(r.chosen.length === 10, `${r.chosen.length}`);
-  assert.ok(ms < 30000, `${ms} ms for ${Math.min(400, candidates.length)} candidates`); // design.md 2.2: under 10 s on a budget laptop; CI has headroom
+  assert.ok(ms < lg.limit(30000), `${ms} ms for ${Math.min(400, candidates.length)} candidates`); // design.md 2.2: under 10 s on a budget laptop; CI has headroom
   console.log(`program: ${Math.min(400, candidates.length)} candidates, ${r.counts.scored} scored, ${r.counts.twins} twins, 10 holes in ${ms} ms`);
 });
 
@@ -160,6 +161,7 @@ test("the Drill program card and the section's wiring: cautions in view, the pan
 });
 
 import { scoreCandidates } from "../src/lib/drillPlanner/program.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 test("speed: the first pass split over workers (scoreCandidates on shares) gives exactly the same program as one worker", () => {
   const { composites, collars } = field(10);
   const model = fitGradeModel(composites);

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { experimentalVariogram } from "../src/lib/variogram.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 function fixture(seed, holes, maxLen) {
   let s = seed; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -71,11 +72,12 @@ test("empty input, one point, and every hole a single sample: no pairs, no error
 
 test("8,000 one-sample holes set up in linear time (was about 1 to 4 s for zero pairs)", () => {
   const big = Array.from({ length: 8000 }, (_, i) => ({ hole_id: i, x: i, y: 0, z: 0, value: i }));
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const r = experimentalVariogram(big, { holeMode: "downhole" });
   const ms = performance.now() - t0;
   assert.equal(r.nPairsUsed, 0);
-  assert.ok(ms < 800, `${ms.toFixed(0)} ms`); // 62 ms measured after the change on a loaded machine; generous for CI
+  assert.ok(ms < lg.limit(800), `${ms.toFixed(0)} ms`); // 62 ms measured after the change on a loaded machine; generous for CI
   const src = readFileSync(new URL("../src/lib/variogram.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /arr\.slice\(0, i\)\.reduce/, "no per-hole prefix sum");
 });

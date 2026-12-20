@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { syncGeophysPts, rowsSignature, symbolRadius, geophysTipText } from "../src/lib/viewer/geophysPts.js";
 import { makeSurveyColorer } from "../src/lib/geophysSurveys.js";
 import { colorFrom } from "../src/lib/viewer/pickStandIn.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const proto = new THREE.SphereGeometry(1, 8, 6);
 const style = { color: null, opacity: 1, size: 1, shape: "sphere" };
@@ -102,14 +103,15 @@ test("rowsSignature: the same row objects in a new array match; one changed obje
 
 test("245,066 points: built in well under the 2.8 s one cloud took; an unchanged sync in a fraction of that", () => {
   const big = cloud(245066, "IP.xyz", (i) => (i % 997) / 10), g = new THREE.Group();
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   let t0 = performance.now();
   syncGeophysPts(g, big, base());
   const build = performance.now() - t0;
   t0 = performance.now();
   syncGeophysPts(g, [...big], base({ surveys: { "IP.xyz": { units: "mV/V" } } }));
   const again = performance.now() - t0;
-  assert.ok(build < 2500, `build ${Math.round(build)} ms`);
-  assert.ok(again < 400, `unchanged ${Math.round(again)} ms`);
+  assert.ok(build < lg.limit(2500), `build ${Math.round(build)} ms`);
+  assert.ok(again < lg.limit(400), `unchanged ${Math.round(again)} ms`);
 });
 
 test("wired: the 3D View's build syncs per survey and keeps the surveys for the tooltip", () => {

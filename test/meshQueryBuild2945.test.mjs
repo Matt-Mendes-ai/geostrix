@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildMeshQuery, closestPointOnMesh, isPointInsideMesh } from "../src/lib/meshQuery.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // an irregular closed-ish shell: a jittered sphere (a closed mesh, for the inside test)
 function sphere(n, r = 50) {
@@ -65,9 +66,10 @@ test("a large mesh builds quickly (the landing stall's main part)", () => {
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { P[k++] = i * 5; P[k++] = 400 + 10 * Math.sin(i / 7) * Math.cos(j / 9); P[k++] = -j * 5; }
   k = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; I[k++] = a; I[k++] = a + 1; I[k++] = a + n + 1; I[k++] = a + 1; I[k++] = a + n + 2; I[k++] = a + n + 1; }
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const q = buildMeshQuery(P, I);
   const ms = performance.now() - t0;
   assert.equal(q.triCount, 180000);
-  assert.ok(ms < 1500, `${ms.toFixed(0)} ms for 180,000 triangles (about 1.5 s before)`);
+  assert.ok(ms < lg.limit(1500), `${ms.toFixed(0)} ms for 180,000 triangles (about 1.5 s before)`);
 });

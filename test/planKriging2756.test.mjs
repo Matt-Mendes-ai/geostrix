@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { planVariogram, planGridOK } from "../src/lib/planKriging.js";
 import { planGrid, planSpacing } from "../src/lib/accumulation.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 let seed = 2756; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const truth = (x, y) => 5 + 4 * Math.sin(x / 160) * Math.cos(y / 190);
@@ -27,6 +28,7 @@ test("kriging covers exactly inverse distance's nodes, honours the holes, and is
   const sp = planSpacing(holes), cell = 10, radius = Math.round(sp * 2.5);
   const vgGT = planVariogram(holes, "gt", sp).fit, vgTh = planVariogram(holes, "thicknessM", sp).fit;
   const idw = planGrid(holes, { cell, radius, pad: radius / 2 });
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const ok = planGridOK(holes, { cell, radius, pad: radius / 2, vgGT, vgTh });
   const ms = performance.now() - t0;
@@ -43,7 +45,7 @@ test("kriging covers exactly inverse distance's nodes, honours the holes, and is
   const rI = Math.sqrt(errI / n), rK = Math.sqrt(errK / n);
   assert.ok(rK < rI, `kriging RMSE ${rK.toFixed(3)} vs inverse distance ${rI.toFixed(3)}`);
   assert.equal(ok.method, "ok"); assert.deepEqual(ok.kriged, { gt: true, thickness: true });
-  assert.ok(ms < 4000, `${Math.round(ms)} ms for ${ok.estimated} nodes`);
+  assert.ok(ms < lg.limit(4000), `${Math.round(ms)} ms for ${ok.estimated} nodes`);
   if (process.env.SHOW) console.log({ rmseIdw: rI.toFixed(3), rmseOk: rK.toFixed(3), ms: Math.round(ms), nodes: ok.estimated, vgGT });
 });
 

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { drillSiteSpacing } from "../src/lib/drillSpacing.js";
 import { collarsLookUnderground } from "../src/lib/pitShell.js";
 import { gridPlacement } from "../src/lib/viewer/gridGroup.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 let seed = 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -34,6 +35,7 @@ test("stacked collars are still found with the numeric grid key, including negat
 test("20,000 collars: spacing, underground and grid placement without an O(n²) slip (about 0.23 s; was 0.9 s)", () => {
   const cs = collars(20000), sv = cs.flatMap((c) => Array.from({ length: 15 }, (_, k) => ({ hole_id: c.hole_id, depth: k * 20, dip: 60 })));
   { const w = collars(2000); drillSiteSpacing(w); collarsLookUnderground(w, []); gridPlacement(w, []); } // warm the code first: a cold call measures the compiler
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t = performance.now();
   const sp = drillSiteSpacing(cs);
   const ug = collarsLookUnderground(cs, sv);
@@ -42,5 +44,5 @@ test("20,000 collars: spacing, underground and grid placement without an O(n²) 
   assert.ok(sp.spacing > 20 && sp.spacing < 60 && sp.sites > 19900, JSON.stringify(sp));
   assert.equal(ug.underground, false);
   assert.ok(g && g.origin && Number.isFinite(g.lift));
-  assert.ok(ms < 1500, `took ${ms.toFixed(0)} ms (about 0.23 s on the dev machine, 0.9 s before #2798; the bound catches an O(n²) slip, not jitter)`);
+  assert.ok(ms < lg.limit(1500), `took ${ms.toFixed(0)} ms (about 0.23 s on the dev machine, 0.9 s before #2798; the bound catches an O(n²) slip, not jitter)`);
 });

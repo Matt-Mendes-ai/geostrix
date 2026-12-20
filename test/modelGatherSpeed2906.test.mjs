@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { medianCollarSpacing } from "../src/lib/viewer/geomathModelling.js"; // TASKS.csv #3590
 import { rowsByHole } from "../src/lib/rowsByHole.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 // the previous all-pairs version, for comparison
 function bruteSpacing(list) {
@@ -40,8 +41,9 @@ test("the same median spacing as the all-pairs loop: random fields, fans at one 
 
 test("6,292 collars (the WA iron field) in well under a second, and the second call is the cached answer", () => {
   const list = []; for (let i = 0; i < 6292; i++) list.push({ x: (i % 80) * 50 + rnd() * 5, y: Math.floor(i / 80) * 50 + rnd() * 5 });
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now(); const a = medianCollarSpacing(list); const ms = performance.now() - t0;
-  assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
+  assert.ok(ms < lg.limit(1000), `${ms.toFixed(0)} ms`);
   assert.ok(a > 40 && a < 60, String(a));
   const t1 = performance.now(); assert.equal(medianCollarSpacing(list), a); assert.ok(performance.now() - t1 < 5);
 });

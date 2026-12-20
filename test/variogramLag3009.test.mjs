@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { suggestBetweenHoleLag, suggestLagDistance, nearestAmong } from "../src/lib/variogram.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 let seed = 21; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const brute = (queries, pts, accept) => queries.map((a) => { let best = Infinity; for (const b of pts) { const d2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 + (b.z - a.z) ** 2; if (d2 < best && accept(a, b, d2)) best = d2; } return best; }).filter((v) => v < Infinity).map(Math.sqrt);
@@ -21,8 +22,9 @@ test("nearestAmong: the same distances as the full scan (between holes and any o
 
 test("147,000 composites in 40 m patterns: both suggestions well under the 2.9 s the scan took", () => {
   const pts = []; for (let p = 0; p < 40; p++) { const cx = rnd() * 21000, cy = rnd() * 15000; for (let k = 0; k < 160; k++) for (let j = 0; j < 23; j++) pts.push({ x: cx + (k % 13) * 40, y: cy + Math.floor(k / 13) * 40, z: 440 - j * 2 - 1, hole_id: `H${p}_${k}`, value: 1 }); }
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   let t0 = performance.now(); const between = suggestBetweenHoleLag(pts); const tb = performance.now() - t0;
   t0 = performance.now(); const down = suggestLagDistance(pts); const td = performance.now() - t0;
   assert.ok(Math.abs(between - 40) < 1e-6, String(between)); assert.ok(Math.abs(down - 2) < 1e-6, String(down));
-  assert.ok(tb < 1500 && td < 1500, `${tb.toFixed(0)} / ${td.toFixed(0)} ms`);
+  assert.ok(tb < lg.limit(1500) && td < lg.limit(1500), `${tb.toFixed(0)} / ${td.toFixed(0)} ms`);
 });

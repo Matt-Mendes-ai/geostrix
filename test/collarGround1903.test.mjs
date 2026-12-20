@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { idwGround as collarGround } from "../src/lib/pitShell.js"; // #2584: the interpolation itself; collarGround adds the bench check (test/collarBenches2584)
 import { stringsFromDxf } from "../src/lib/designStrings.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 function brute(pts) {
   return (x, y) => {
@@ -36,12 +37,13 @@ test("the four nearest collars by bucket equal the four nearest by sorting, insi
 test("40,000 ground samples over 446 collars take well under a second", () => {
   const pts = Array.from({ length: 446 }, () => ({ x: 600000 + rnd() * 6000, y: 6350000 + rnd() * 7000, z: 1500 + rnd() * 400 }));
   const g = collarGround(pts);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   let s = 0;
   for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) s += g(602000 + i * 1.5, 6353000 + j * 1.5);
   const ms = performance.now() - t0;
   assert.ok(Number.isFinite(s));
-  assert.ok(ms < 1000, `${ms} ms`);
+  assert.ok(ms < lg.limit(1000), `${ms} ms`);
 });
 
 test("a 2D DXF polyline takes the ground function and is flagged flat; a lone polyline on a layer keeps the layer's name (#1906, #1914)", () => {

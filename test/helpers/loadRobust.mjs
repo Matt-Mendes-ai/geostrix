@@ -51,3 +51,11 @@ export function scaledWithin({ bases, op, attempts = 3 }) {
   const text = Object.keys(bases).map((k) => `${k} ${best.results[k].toFixed(0)} ms (limit ${best.limits[k].toFixed(0)})`).join(", ") + `; the machine is x${best.factor.toFixed(1)} slower than idle; ${made} ${made === 1 ? "try" : "tries"}`;
   return { ok: best.worst <= 1, results: best.results, limits: best.limits, factor: best.factor, tries: made, text };
 }
+
+// TASKS.csv #5291 — for a test whose operation is timed once, inline, and whose budget is a fixed number: `const lg = loadGuard();` before the timing, then `ms < lg.limit(400)`
+// where it said `ms < 400`. limit(base) is base times the machine's slowness (loadFactor) measured before the run and again when the limit is asked for (after the run), whichever is
+// larger, so a load that arrives or goes during the run is seen. Never below the base.
+export function loadGuard() {
+  const before = loadFactor(3);
+  return { limit: (base) => base * Math.max(before, loadFactor(3)) };
+}

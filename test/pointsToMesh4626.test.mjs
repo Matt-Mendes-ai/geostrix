@@ -6,6 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pointsToMeshDistance, triangleTree, distSqPointTriangle } from "../src/lib/surfaceSpread.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 const rng = (seed) => () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 // an N x N grid of spacing h over an undulating surface (two triangles a cell)
@@ -32,22 +33,24 @@ test("#4626 distant contacts on a fine mesh: the same distances as every triangl
     ...Array.from({ length: 30 }, () => [1500 + r() * 2000, -800 + r() * 2000, -500 + r() * 1500]), // kilometres off to the side
     [300, 300, -2000], [-5000, -5000, 0], [0, 0, 0], [600, 600, 0], [5, 5, 0], // below, far corner, on corners and on an edge
   ];
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const got = pointsToMeshDistance(pts, verts, faces);
   const ms = performance.now() - t0;
   assert.deepEqual(got, brute(pts, verts, faces), "identical, point for point");
-  assert.ok(ms < 1500, `${ms.toFixed(0)} ms for ${pts.length} points on ${faces.length} triangles`);
+  assert.ok(ms < lg.limit(1500), `${ms.toFixed(0)} ms for ${pts.length} points on ${faces.length} triangles`);
 });
 
 test("#4626 a small mesh at increasing distances (10 m to 50 km, straight off and diagonally): exact, and no slower far away", () => {
   const { verts, faces } = mesh(21, 5); // 100 m, 800 triangles
   const pts = [];
   for (const d of [10, 100, 1000, 10000, 50000]) pts.push([50, 50, d], [100 + d, 50, 0], [100 + d, 100 + d, d], [-d, -d, -d]);
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now();
   const got = pointsToMeshDistance(pts, verts, faces);
   const ms = performance.now() - t0;
   assert.deepEqual(got, brute(pts, verts, faces));
-  assert.ok(ms < 200, `${ms.toFixed(0)} ms for 20 points up to 50 km away`);
+  assert.ok(ms < lg.limit(200), `${ms.toFixed(0)} ms for 20 points up to 50 km away`);
 });
 
 test("#4626 maxDist: Infinity past it, the exact distance within it, as before", () => {

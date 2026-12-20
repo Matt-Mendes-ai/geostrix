@@ -36,8 +36,9 @@ test("the top-composite check: the same supported / unsupported answer and the f
 test("7,350 top composites against 300,000 flat cells: well under the 3.3 s it took", () => {
   const cells = []; for (let i = 0; i < 250; i++) for (let j = 0; j < 60; j++) for (let k = 0; k < 20; k++) cells.push({ x: i * 25, y: j * 25, z: k * 2 });
   const comps = Array.from({ length: 147000 }, (_, q) => ({ x: rnd() * 6250, y: rnd() * 1500, z: rnd() * 40, value: rnd() * 60, hole_id: `H${q}` }));
+  const lg = loadGuard(); // #5291: the budget scales with the machine's load
   const t0 = performance.now(); const r = topCompositesWithoutBlocks(comps, cells, 25); const ms = performance.now() - t0;
-  assert.equal(r.checked, 7350); assert.ok(ms < 2500, `${ms.toFixed(0)} ms`);
+  assert.equal(r.checked, 7350); assert.ok(ms < lg.limit(2500), `${ms.toFixed(0)} ms`);
 });
 
 test("points as columns: the same objects back (numbers, null, absent fields, strings)", () => {
@@ -57,6 +58,7 @@ test("wired: the client sends columns, the worker unpacks them; the run reuses t
 import { estimateBlockModel } from "../src/lib/estimation.js";
 import { estimateCheck, swath } from "../src/lib/estimateCheck.js";
 import { belowDrilling } from "../src/lib/belowDrilling.js";
+import { loadGuard } from "./helpers/loadRobust.mjs"; // TASKS.csv #5291 — fixed millisecond budgets scale with the machine's load
 
 test("the estimate / NN join: the merge on the estimator's own order gives the same check as the Map join (shuffled copies)", () => {
   const pts = [];
