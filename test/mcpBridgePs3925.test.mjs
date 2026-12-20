@@ -18,6 +18,15 @@ const win32 = process.platform === "win32";
 const TEXT = "Évora — 日本 ü ç ñ ✓"; // what a tool answer carries, past ASCII
 
 const rpc = (id, method, params = {}) => JSON.stringify({ jsonrpc: "2.0", id, method, params });
+// TASKS.csv #5274 — a fixed 8 s limit failed whenever other work loaded the machine (10-22 s in the full gate; the file takes 13-17 s alone): most of the time is
+// powershell.exe itself starting. So the limit is measured: a bare PowerShell start (-NoProfile -Command exit), timed just before each bridge start, scales it,
+// with the old 8 s as the floor. A bridge that adds seconds of its own work (the #3925 kind of slowness) still fails on an idle machine: 1 s + 7 s of its own is over 8 s.
+async function coldStartSecs() {
+  const t = Date.now(), c = spawn("powershell.exe", ["-NoProfile", "-Command", "exit"], { stdio: "ignore", windowsHide: true });
+  await new Promise((res) => { c.on("exit", res); c.on("error", res); });
+  return (Date.now() - t) / 1000;
+}
+const limitSecs = (cold) => Math.max(8, 3 * cold + 4);
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "gx mcp ps ")); // a space in the path, as under 'Program Files'
 // the entry mcp-config gives (command, args, env), run as an AI app runs it
 function startBridge(userDataDir) {
@@ -41,13 +50,14 @@ function fakeHost(dir) {
 test("#3925 the PowerShell bridge, started as an AI app starts it, finishes initialize in a few seconds and relays a tool's UTF-8 text byte for byte", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   const dir = tempDir(), host = fakeHost(dir);
   assert.ok((await host.setEnabled(true, false)).ok);
+  const cold = await coldStartSecs(), limit = limitSecs(cold);
   const b = startBridge(dir);
   b.child.stdin.write(`${rpc(1, "initialize", { protocolVersion: "2024-11-05", clientInfo: { name: "Test Client" }, capabilities: {} })}\n`);
-  const first = await b.waitLines(1);
+  const first = await b.waitLines(1, (limit + 10) * 1000);
   const secs = (Date.now() - b.t0) / 1000;
   const init = JSON.parse(first[0]);
   assert.equal(init.id, 1); assert.ok(init.result?.serverInfo, first[0]);
-  assert.ok(secs < 8, `initialize answered in ${secs.toFixed(1)} s`);
+  assert.ok(secs < limit, `initialize answered in ${secs.toFixed(1)} s (limit ${limit.toFixed(1)} s: a bare PowerShell start took ${cold.toFixed(1)} s)`);
   // a notification (no answer), then a tool call; the input ends right after it: the answer must still come back
   b.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n${rpc(2, "tools/call", { name: "project_summary", arguments: {} })}\n`);
   b.child.stdin.end();
@@ -67,9 +77,10 @@ test("#3925 GeoStrix not running: no endpoint, or one left by a GeoStrix that is
   for (const stale of [false, true]) {
     const dir = tempDir();
     if (stale) { fs.mkdirSync(path.join(dir, "mcp")); fs.writeFileSync(path.join(dir, "mcp", "endpoint.json"), JSON.stringify({ pipe: "\\\\.\\pipe\\geostrix-mcp-000000000000", token: "x".repeat(64), pid: 999999 })); }
+    const cold = await coldStartSecs(), limit = limitSecs(cold);
     const b = startBridge(dir);
     b.child.stdin.write(`${rpc(7, "initialize", { clientInfo: { name: "Test Client" } })}\n${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n${rpc("a", "tools/list")}\n${rpc("c", "tools/call", { name: "project_summary", arguments: {} })}\n`);
-    const got = await b.waitLines(3);
+    const got = await b.waitLines(3, (limit + 10) * 1000);
     const secs = (Date.now() - b.t0) / 1000;
     b.child.stdin.end();
     const code = await b.exited;
@@ -77,7 +88,7 @@ test("#3925 GeoStrix not running: no endpoint, or one left by a GeoStrix that is
     assert.deepEqual(msgs.map((m) => m.id), [7, "a", "c"], stale ? "stale endpoint" : "no endpoint");
     assert.ok(msgs[0].result?.serverInfo); assert.ok(msgs[1].result?.tools?.length > 0);
     assert.equal(msgs[2].error.code, -32000); assert.match(msgs[2].error.message, /^GeoStrix is not running, or AI App Access is switched off\./);
-    assert.ok(secs < 8, `answered in ${secs.toFixed(1)} s`);
+    assert.ok(secs < limit, `answered in ${secs.toFixed(1)} s (limit ${limit.toFixed(1)} s: a bare PowerShell start took ${cold.toFixed(1)} s)`);
     assert.equal(code, 0);
     fs.rmSync(dir, { recursive: true, force: true });
   }
