@@ -9,6 +9,8 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #1644
 import { utmGridReady } from "../lib/layoutGeometry.js"; // TASKS.csv #1644
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { describeError } from "../lib/notices.js"; // TASKS.csv #5286
+import MoreFold from "./MoreFold.jsx"; // TASKS.csv #5286 — a failed run keeps the message behind More
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3710 — g/t for Au / Ag, as the strip-log window's own list
 import { useVirtualRows } from "../lib/useVirtualRows.js"; // TASKS.csv #3180 — the hole list's rows drawn as they scroll into view
 
@@ -122,7 +124,8 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
       setRanOn(selectedIds); // #3180
       setResult({ ok: !failed.length && !noLog, text: tr("Generated {n} page(s).", { n: pages.length }) + (mode === "section" ? " " + tr("No section drawing was added: only its name.") : "") + smallText + room + (failed.length ? ` ${tr("The strip log could not be drawn for {n} hole(s), added without it: {holes}.", { n: failed.length, holes: failed.slice(0, 8).join(", ") + (failed.length > 8 ? "…" : "") })}` : "") + (noLog ? ` ${tr(noLog === 1 ? "{n} page has no strip log: that hole has no logs and no density, and no assay track was chosen." : "{n} pages have no strip log: those holes have no logs and no density, and no assay track was chosen.", { n: noLog })}` : "") }); // noLog: #3710
     } catch (err) {
-      setResult({ ok: false, text: err.message });
+      const n = describeError({ what: tr("Couldn't generate the pages."), next: tr("Try again."), details: { message: err?.message || String(err) } });
+      setResult({ ok: false, text: n.text, more: n.more });
     } finally {
       setBusy(false); setProgress(null);
     }
@@ -141,7 +144,7 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
   );
   const generateStep = { label: busy ? (progress ? tr("Generating {done}/{total}…", { done: progress.done, total: progress.total }) : tr("Generating…")) : tr(selectedCount === 1 ? "Generate {selectedCount} page" : "Generate {selectedCount} pages", { selectedCount }), onClick: generate, disabled: busy || !selectedCount || ranOn === selectedIds /* #3180 — the same selection was just generated */ };
   const runBody = (<>
-          {result && <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><div style={{ flex: 1, fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : "var(--color-danger-solid)" }}>{result.text}</div>{ranOn && <button onClick={onClose} className="gs-btn" style={{ flex: "none" }}>{tr("Close")}</button>}</div>}{/* Close: #3180 */}
+          {result && <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><div style={{ flex: 1, fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : "var(--color-danger-solid)" }}>{result.text}{result.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{result.more}</div></MoreFold>}</div>{ranOn && <button onClick={onClose} className="gs-btn" style={{ flex: "none" }}>{tr("Close")}</button>}</div>}{/* Close: #3180 */}
           {!busy && lastMsPerPage && lastMsPerPage * selectedCount >= 30000 && <div style={{ fontSize: "var(--font-size-xs)", opacity: 0.75 }}>{tr("About {m} min for {n} pages, at the last run's {s} s a page on this computer.", { m: Math.max(1, Math.round((lastMsPerPage * selectedCount) / 60000)), n: selectedCount, s: (lastMsPerPage / 1000).toFixed(1) })}</div>}{/* #2607 */}
   </>);
   const flow = [
