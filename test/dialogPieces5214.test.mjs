@@ -99,3 +99,10 @@ test("new words are in every language; the pieces are in the guide", () => {
   const guide = readFileSync(path.join(here, "..", "docs", "convert-dialogs-and-errors.md"), "utf8");
   for (const k of ["describeError", "AdvancedFold", "changedOf", "purpose", "preview"]) assert.ok(guide.includes(k), k);
 });
+
+test("#5289 sweep: StrixViewer read failures and the Geophysics terrain read are fileProblem; the DC / IP Fine-tune folds count what changed", () => {
+  for (const f of ["src/modules/viewer/importPipelineImpl.js", "src/modules/viewer/omfImport.js", "src/modules/viewer/importSolid.js", "src/modules/GeophysicsModule.jsx"]) assert.ok(readSrc(f).includes('fileProblem(') && readSrc(f).includes('lib/describeError.js'), f);
+  assert.ok(!/errorNotice\(`\$\{file\.name\}: \$\{err\.message\}`\)/.test(readSrc("src/modules/viewer/importPipelineImpl.js")));
+  for (const f of ["DcipPanel", "Dcip3dPanel", "Dcip3dArrayPanel"]) assert.ok(/data-fine-tune="[a-z0-9-]+" changes=\{/.test(readSrc(`src/components/${f}.jsx`)), f);
+  assert.ok(readSrc("src/components/MoreFold.jsx").includes("changes?.length") && readSrc("src/modules/GeophysicsModule.jsx").includes("terrainError.more"));
+});
