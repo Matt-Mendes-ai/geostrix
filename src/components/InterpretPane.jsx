@@ -21,6 +21,7 @@ import { t as tr } from "../lib/i18n.js";
 import { planElevation, planElevationText } from "../lib/drapeElevation.js"; // TASKS.csv #2269
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { lineLevel } from "../lib/interpretation.js"; // TASKS.csv #3972
+import UnitPolygonNote from "./UnitPolygonNote.jsx"; // TASKS.csv #5288
 import { piercePoints } from "../lib/levelPlan.js"; // TASKS.csv #3972 — the holes crossing the level
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
@@ -184,7 +185,7 @@ export default function InterpretPane({ drawing, onStart, onUndo, onCancel, onDo
                 <Trash2 size={13} role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove line \"{name}\"", { name: f.attributes.name })} onClick={() => remove(i)} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} />
               </div>
             ))}
-            <div style={{ ...note, marginTop: 4 }}>{tr("Show, hide or remove the whole layer under Map layers; export it from its right-click menu in StrixViewer's layer list (Map layers).") /* #3381 — the Map layers cards have no export */}</div>
+            <UnitPolygonNote style={{ ...note, marginTop: 4 }} />{/* #3381 — the Map layers cards have no export */}
           </div>
           ) }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="interpret">

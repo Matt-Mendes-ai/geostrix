@@ -58,6 +58,7 @@ const DRILL_KINDS = new Set(["grade", "pxrf", "pick", "numeric", "zone"]); // TA
 import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #1567
 import { solidFootprintEvidence } from "../lib/evidence.js"; // TASKS.csv #1567
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+const circularText = () => tr("Circular: the same samples are evidence and occurrences, so the weights will flatter the evidence."); // TASKS.csv #5288 — one string, said where it is shown
 export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids = [], solidMesh = null, checkedHoleIds = null }) { // onPlanTo: #1456; solids, solidMesh: #1567; checkedHoleIds: #3344
   const { rasters = [], mapLayers = [], surfaceSamples = [], surfaceElements = [], terrain, collars = [], survey = [], assays = [], assayElements = [], layers: projectLayers, customLayers = [], voxelModels = [], project, addRaster, updateRaster, updateVoxelModel, evidenceOverlay, setEvidenceOverlay, geophysSurveys = {} } = useStore();
   const lead = useLeadCommodity();
@@ -598,7 +599,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const box = [grid.x0 - grid.dx / 2, grid.yTop + grid.dy / 2 - grid.ny * grid.dy, grid.x0 - grid.dx / 2 + grid.nx * grid.dx, grid.yTop + grid.dy / 2];
     const cv = coveringLayers(box, rasters.filter((r) => !earlier.includes(r)), voxelModels); // the hidden scores do not cover it (#1731)
     const text = place.kind === "collars" ? tr("Added \"{name}\" to the map on the ground interpolated between the collars (the project has no terrain). Its values export as GeoTIFF from the Raster module.", { name }) /* #2447 */ : place.kind === "above" ? tr("Added \"{name}\" to the map, flat at elevation {z} m above the block models (no terrain or holes). Change it under Maps; values export as GeoTIFF from Raster.", { name, z: place.elevation }) /* #1837 */ : floorZ != null ? tr("Added \"{name}\" to the map, flat at elevation {z} m below the deepest hole (no terrain). Change it under Maps; values export as GeoTIFF from Raster.", { name, z: floorZ }) : tr("Added \"{name}\" to the map (its values export as GeoTIFF from the Raster module).", { name });
-    const full = text + (which === "posterior" && result.circular ? " " + tr("Circular: the same samples are evidence and occurrences, so the weights will flatter the evidence.") : "") /* #1836 */ + (which === "posterior" || which === "posteriorSd" ? " " + tr("Its colours run from 0 (pale) to {top}, the highest value (dark red).", { top: +top.toPrecision(3) }) : " " + tr("Its colours run from 0 (pale) to 1 (dark red).")) + (earlier.length ? " " + tr(earlier.length === 1 ? "The earlier score map is hidden." : "The {n} earlier score maps are hidden.", { n: earlier.length }) : ""); // #1731
+    const full = text + (which === "posterior" && result.circular ? " " + circularText() : "") /* #1836 */ + (which === "posterior" || which === "posteriorSd" ? " " + tr("Its colours run from 0 (pale) to {top}, the highest value (dark red).", { top: +top.toPrecision(3) }) : " " + tr("Its colours run from 0 (pale) to 1 (dark red).")) + (earlier.length ? " " + tr(earlier.length === 1 ? "The earlier score map is hidden." : "The {n} earlier score maps are hidden.", { n: earlier.length }) : ""); // #1731
     setMsg(full); setCover(cv.rasters.length + cv.models.length ? { ...cv, forMsg: full } : null);
   };
   const toTif = async (which) => { const tx = await import("../lib/tiedExport.js"); const ex = await tx.exportCrs(project); if (!ex) return; /* #1021; #2322 — a tied local grid: resampled through its tie */ const score = which === "posterior" ? result.wofe.post.prob : result.fuzzy; saveGeoTIFF(`${which === "posterior" ? "wofe_posterior" : "fuzzy_overlay"}.tif`, gridToGeoTIFF({ ...tx.gridBandsToWorld({ ...grid, bands: [{ values: score }] }, ex.tie), epsg: ex.epsg })); };
@@ -748,7 +749,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
               </select>}
             </div>
           )}
-          {training.source !== "none" && <div style={note}>{tr(trainingPoints.length === 1 ? "{n} occurrence point." : "{n} occurrence points.", { n: trainingPoints.length }) /* #1734 */}{training.source === "collars" && pxrfAssays.length ? " " + tr("Lab assays only: the {n} pXRF readings are not occurrences.", { n: pxrfAssays.length.toLocaleString() }) : ""}{circular ? " " + tr("Circular: the same samples are evidence and occurrences, so the weights will flatter the evidence.") : ""}</div>}{/* pXRF: #1723 */}
+          {training.source !== "none" && <div style={note}>{tr(trainingPoints.length === 1 ? "{n} occurrence point." : "{n} occurrence points.", { n: trainingPoints.length }) /* #1734 */}{training.source === "collars" && pxrfAssays.length ? " " + tr("Lab assays only: the {n} pXRF readings are not occurrences.", { n: pxrfAssays.length.toLocaleString() }) : ""}{circular ? " " + circularText() : ""}</div>}{/* pXRF: #1723 */}
         </div>
             </>) },
           ]}
@@ -772,7 +773,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
                 <TopPlaces score={result.wofe.post.prob} grid={grid} onPlanTo={onPlanTo} note={note} pBtn={pBtn} posterior cardPts={result.cardPts} cardCols={result.cardCols} level={result.level} levelUsed={result.levelUsed} /* #1456; #2326; #3333; #3822 */ />
             </>)}
             {result.wofe && (<>
-                {result.circular && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{tr("Circular: the same samples are evidence and occurrences, so the weights will flatter the evidence.")}</div>}{/* #1836 */}
+                {result.circular && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{circularText()}</div>}{/* #1836 */}
                 {result.wofe.mostAreHits && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{tr("Use a stricter rule (a higher cut-off or more metres): {p} % of the drilled cells are occurrences, so the posterior cannot rank them.", { p: Math.round((100 * result.wofe.ND) / result.wofe.N) })}</div>}{/* #2964 */}
                 {result.wofe.ND < 10 && <div style={{ color: "var(--color-warn-text)", marginTop: 2 }}>{tr("Fewer than 10 occurrence cells: the weights, the posterior and the prediction-area figures are not interpretable — read them as a sketch.")}</div>}{/* #1452 */}
             </>)}

@@ -554,3 +554,6 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 
 /* TASKS.csv #5206 — a printed figure: labels 10 pt, notes 9 pt, the least a figure prints at (kept last: the screen rules above are the ones before the first print block) */
 @media print { :root { --fig-label-size: 10pt; --fig-note-size: 9pt; } }
+/* TASKS.csv #5288 — a failed notice in a narrow tool pane: the text on its own line, the More fold under it (NoticeLine puts them side by side) */
+.pane-msg > div { flex-wrap: wrap; }
+.pane-msg > div > details { flex-basis: 100%; }

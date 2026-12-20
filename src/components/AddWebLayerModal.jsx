@@ -1,3 +1,5 @@
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import AreaChooser, { useFetchArea } from "./AreaChooser.jsx"; // TASKS.csv #3954
 import { Loader2 } from "./icons.js";
@@ -67,7 +69,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
       if (pick) setSelectedName(pick.name);
       return true;
     } catch (err) {
-      setCapsError(err.message);
+      setCapsError(failedNotice(tr("Couldn't read the service's layer list."), err));
       return false;
     } finally {
       setLoadingCaps(false);
@@ -119,7 +121,7 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
         }
       }
     } catch (err) {
-      if (!job.gone) setResult({ ok: false, text: err.message }); // #3963 — a project closed mid-download: the banner says it
+      if (!job.gone) setResult({ ok: false, notice: failedNotice(tr("Couldn't fetch the layer."), err) }); // #3963 — a project closed mid-download: the banner says it
     } finally {
       setBusy(false);
       setWmsProgress(null);
@@ -174,7 +176,6 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           />
           {loadingCaps && <Loader2 size={14} className="spin" style={{ alignSelf: "center" }} />}
         </div>
-        {capsError && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-solid)" }}>{capsError}</div>}
       </div>
     ) },
     { key: "layer", label: tr("Layer"), primary: { label: tr("Next: details"), disabled: !selectedLayer }, hint: layers ? "" : tr("Fetch layers first."), render: () => (
@@ -223,14 +224,16 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           </label>
         )}
 
-        {result && <div style={{ fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : result.warn ? "var(--color-warn-text)" : "var(--color-danger-solid)" }}>{result.text}</div>}
+        {result && !result.notice && <div style={{ fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : result.warn ? "var(--color-warn-text)" : "var(--color-danger-solid)" }}>{result.text}</div>}
       </div>
     ) },
   ];
+  // TASKS.csv #5288 — a failed run is said in the dialog's error slot, with what was typed kept
+  const dialogError = capsError ? <PaneMsg msg={capsError} /> : result?.notice ? <PaneMsg msg={result.notice} /> : null;
   return (
     <>
       {/* a click on the dimmed view around it closes it, as before */}
-      <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(560px, 94vw)" overlayProps={{ onClick: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
+      <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={dialogError} width="min(560px, 94vw)" overlayProps={{ onClick: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
       {areaPickerOpen && (
         <BasemapView
           mode="draw"

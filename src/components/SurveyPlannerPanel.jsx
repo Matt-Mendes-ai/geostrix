@@ -1,6 +1,8 @@
 // TASKS.csv #844 — the survey planner: a soil grid over an area, or stream-sediment sites above confluences from the
 // terrain, numbered with the program's own QC slots, drawn on the map and exported for the crew (GPX, KML, CSV and a
 // printable field sheet). Maths in lib/surveyPlan.js; stream routing shared with the Catchments panel (#845).
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState } from "react";
 import { Download } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
@@ -44,7 +46,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
   const [igrfReady, setIgrfReady] = useState(false);
   useEffect(() => { if (mode === "soil") loadIgrf().then(() => setIgrfReady(true)).catch(() => {}); }, [mode]);
   useEffect(() => { try { localStorage.setItem(LS, JSON.stringify({ mode, grid, streams, num, qc })); } catch { /* private window */ } }, [mode, grid, streams, num, qc]);
-  useEffect(() => { if (mode !== "streams" || !terrain || route) return; routeTerrainAsync(terrain).then(setRoute).catch((e) => setRouteErr(e.message)); }, [mode, terrain, route]);
+  useEffect(() => { if (mode !== "streams" || !terrain || route) return; routeTerrainAsync(terrain).then(setRoute).catch((e) => setRouteErr(failedNotice(tr("Couldn't route the terrain."), e))); }, [mode, terrain, route]);
 
   // the area: a boundary's first ring, the terrain or the samples' extent, or typed corners (project CRS)
   const areas = useMemo(() => {
@@ -154,7 +156,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
             </div>
           ) : (
             <div style={rowS}>
-              {!terrain ? <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Stream sites come from the terrain: load or fetch terrain over the area first, or build one offline from points or contours (Maps > Terrain).")}</div> : !route ? <div style={note}>{routeErr ? tr("Routing failed: {m}", { m: routeErr }) : tr("Routing the terrain…")}</div> : null}
+              {!terrain ? <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Stream sites come from the terrain: load or fetch terrain over the area first, or build one offline from points or contours (Maps > Terrain).")}</div> : !route ? <div style={note}>{routeErr ? null : tr("Routing the terrain…")}</div> : null}
               <span style={ctl}>{tr("Strahler orders")}</span>
               {[1, 2, 3, 4].map((o) => <label key={o} style={{ ...ctl, display: "flex", alignItems: "center", gap: 3 }}><input type="checkbox" checked={streams.orders.includes(o)} onChange={(e) => setStreams((s) => ({ ...s, orders: e.target.checked ? [...s.orders, o].sort() : s.orders.filter((x) => x !== o) }))} />{o}</label>)}
               <label style={ctl}>{tr("Catchment from (km²)")}<NumberInput min={0.01} step={0.1} value={streams.minAreaKm2} onChange={(v) => setStreams((s) => ({ ...s, minAreaKm2: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
@@ -205,7 +207,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
           )}
     </>) },
   ];
-  return <StepDialog title={tr("Survey planner")} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(1000px, 96vw)" overlayProps={backdropProps(onClose)} />;
+  return <StepDialog title={tr("Survey planner")} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={mode === "streams" && routeErr ? <PaneMsg msg={routeErr} /> : null} width="min(1000px, 96vw)" overlayProps={backdropProps(onClose)} />;
 }
 
 const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };

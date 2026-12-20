@@ -14,7 +14,7 @@ const keys = (s) => [...s.matchAll(/\{ key: "([a-z]+)", label: /g)].map((m) => m
 const D = {
   AddWebLayerModal: { steps: ["service", "layer", "import"], fragment: true,
     reach: ['aria-label={tr("Common services")}', "presetService(p, service)", "wantRef.current = p.layer || null", "setService(s)", "onChange={(e) => setUrl(e.target.value)}", 'if (e.key === "Enter") fetchAndNext()',
-      "onClick: fetchAndNext", "selectLayer(e.target.value)", "selectedLayer?.abstract", "capsError &&", "<AreaChooser options={options} area={area}", "onDraw={() => setAreaPickerOpen(true)}", "setWmsDetail(e.target.value)",
+      "onClick: fetchAndNext", "selectLayer(e.target.value)", "selectedLayer?.abstract", "error={dialogError}", "<AreaChooser options={options} area={area}", "onDraw={() => setAreaPickerOpen(true)}", "setWmsDetail(e.target.value)",
       "{wmsPlan &&", "setClipToArea(e.target.checked)", "setWfsAs(e.target.value)", "onClick: doImport", "result.text", "<BasemapView", "area.setDrawn(bbox)", "if (e.target === e.currentTarget) onClose();"],
     seen: ["Choosing a service only fills the URL. Nothing goes online until you press Fetch layers.", "Licence: {v}. Credit the publisher in figures you share.", "Use services whose terms allow saving their images."] },
   MacrostratModal: { steps: ["area"], fragment: true,
@@ -23,7 +23,7 @@ const D = {
     seen: ["Regional geology (1:250,000 to 1:1,000,000), not property-scale mapping.", "CC BY 4.0: credit Macrostrat."] },
   GeoreferencerModal: { steps: ["image", "points", "import"],
     reach: ["fileInput.current.click()", 'accept=".png,.jpg,.jpeg,.tif,.tiff"', "loadImage(f)", "onAdd={addPoint}", "onMove={(id, px, py) => updatePoint(id, { px, py })}", "<SourceCrsField", "setCpEpsg(", "mineGrid={mineChoice", "mineSourceSentence(", "collarControlXY(c,", "mineCollarXY(c)",
-      "updatePoint(p.id, { x:", "updatePoint(p.id, { y:", "removePoint(p.id)", "r.error.toFixed(2)", "onClick: doImport", "error={error}"],
+      "updatePoint(p.id, { x:", "updatePoint(p.id, { y:", "removePoint(p.id)", "r.error.toFixed(2)", "onClick: doImport", "error={error ? <PaneMsg msg={error} /> : null}"],
     seen: ["One or more points has a much larger error than the rest", 'tr("Reprojected EPSG:{cpEpsg} → EPSG:{projectEpsg} before the fit."', "{crsError && <div style={warnBox}>{crsError}</div>}",
       "Need at least 3 points with valid coordinates to fit a transform."] },
   SurfaceImportModal: { steps: ["columns", "crs", "elements"],

@@ -15,7 +15,8 @@ test("#2289 the Project CRS main area and the raster / boundary help", () => {
 });
 test("#2290 A layer: no move into the placeholder", () => {
   const c = read("src/modules/CartographyModule.jsx");
-  assert.match(c, /if \(project\?\.crsSet === false\) throw new Error\(tr\("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into/);
+  assert.match(c, /if \(project\?\.crsSet === false\) throw new Error\(noCrsText\(\)\)/); // one string since #5288
+  assert.match(c, /const noCrsText = \(\) => tr\("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into/);
   assert.ok(c.indexOf("{project.crsSet === false ? ( /* TASKS.csv #2290") > 0);
 });
 test("#2292 Spectral index is gated like Satellite", () => {

@@ -2,6 +2,8 @@
 // elevation), the sides fall at the angle of repose until they meet the ground, and the solid between is the capacity: loose m3
 // and the tonnes at an in-situ density over a swell factor, set against a pit shell's waste. Maths in lib/dumpDesign.js. Every
 // number is the user's (#264): no crest, angle, density or swell is assumed.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import { Mountain, Box } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
@@ -78,7 +80,7 @@ export default function DumpPane({ surfaces = [], onAdd, onToggle, onRemove, onC
       const result = { ...r, tonnes, name, seconds: Math.round((performance.now() - t0) / 100) / 10, pitWaste: pit ? Number(pit.params.wasteTonnes) : null, pitName: pit?.name || null, stringArea: centre?.area ?? null };
       kept = { inputs: { ...f }, result }; setRes(result); setMsg(null);
       if (editingId) { onRemove?.(editingId); setEditingId(null); } // #2285 — the edited dump is replaced by this run
-    } catch (e) { setMsg(e.message || String(e)); }
+    } catch (e) { setMsg(failedNotice(tr("The dump failed."), e)); }
     finally { busy.current = false; }
   };
   const field = (k, label, extra = {}) => <label style={row}>{label}<NumberInput allowEmpty value={f[k]} onChange={asEvent(set(k))} style={num} {...extra} /></label>;
@@ -125,7 +127,7 @@ export default function DumpPane({ surfaces = [], onAdd, onToggle, onRemove, onC
         <StepPane id="dump" label={tr("Dump / stockpile")}
           steps={[{ key: "shape", label: tr("Shape"), body: shapeStep }]}
           action={{ label: tr("Make the dump"), onClick: make, disabled: missing, icon: <Box size={14} />, attrs: { "data-dump-make": "" } }}
-          message={msg ? { text: msg, level: "warn" } : null}
+          message={!msg ? null : typeof msg === "string" ? { text: msg, level: "warn" } : <PaneMsg msg={msg} />}
           result={{ key: res?.name ?? null, body: resultBody }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="dump">
             {field("density", tr("In-situ density (t/m³)"), { min: 0, placeholder: tr("optional") })}
@@ -134,7 +136,7 @@ export default function DumpPane({ surfaces = [], onAdd, onToggle, onRemove, onC
             {pit && Number(pit.params?.inputs?.wasteDensity) > 0 && f.density === "" && <div style={note}><button className="gs-btn gs-btn--sm" onClick={() => setF((p) => ({ ...p, density: String(pit.params.inputs.wasteDensity) }))}>{tr("Use the pit's waste density, {v}", { v: pit.params.inputs.wasteDensity })}</button></div>}{/* TASKS.csv #2437 */}
           </MoreFold>} />
       )}
-      {!footprints.length && msg && <div style={warn}>{msg}</div>}
+      {!footprints.length && <PaneMsg msg={msg} style={warn} />}
       <DumpRunList dumps={dumps} editingId={editingId} onToggle={onToggle} onEdit={editDump} onRemove={onRemove ? removeDump : null} onZoomTo={onZoomTo} />{/* #2285 */}
     </div>
   );

@@ -9,6 +9,7 @@ test("the occurrences' medium, the element family on a source change, the circul
   assert.match(p, /aria-label=\{tr\("Sample medium of the occurrences"\)\}/);
   assert.match(p, /list = source === "collars" \? labElements : source === "samples" \? surfaceElements : null/);
   assert.match(p, /out\.circular = circular;/);
-  assert.match(p, /\{result\.circular && <div style=\{\{ color: "var\(--color-warn-text\)", marginTop: 2 \}\}>\{tr\("Circular: the same samples are evidence and occurrences/);
-  assert.match(p, /which === "posterior" && result\.circular \? " " \+ tr\("Circular:/);
+  assert.match(p, /\{result\.circular && <div style=\{\{ color: "var\(--color-warn-text\)", marginTop: 2 \}\}>\{circularText\(\)\}/);
+  assert.match(p, /const circularText = \(\) => tr\("Circular: the same samples are evidence and occurrences/); // one string since #5288
+  assert.match(p, /which === "posterior" && result\.circular \? " " \+ circularText\(\)/);
 });

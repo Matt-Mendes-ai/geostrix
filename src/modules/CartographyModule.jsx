@@ -12,6 +12,8 @@
 // Every importer still reprojects INTO the project CRS on import (its Source CRS box); #488 moves those boxes
 // onto the same picker.
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #528
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "../components/PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState } from "react";
 import { Globe2, Layers, FileSpreadsheet, Loader2, CheckCircle2 } from "../components/icons.js";
 import { useStore } from "../lib/store.jsx";
@@ -39,6 +41,7 @@ const LocalGridPanel = React.lazy(() => import("../components/LocalGridPanel.jsx
 const MineGridPanel = React.lazy(() => import("../components/MineGridPanel.jsx")); // TASKS.csv #2586 — on demand
 
 const btn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", padding: "8px 10px", marginTop: 8, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", fontSize: "var(--font-size-base)", cursor: "pointer", fontFamily: "inherit" };
+const noCrsText = () => tr("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into. Choose it under Project CRS first."); // TASKS.csv #5288 — one string, said where it is shown
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginTop: 8 };
 const box = (ok) => ({ marginTop: 10, padding: "8px 10px", borderRadius: 6, fontSize: "var(--font-size-base)", lineHeight: 1.5, background: ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${ok ? "var(--color-border)" : "var(--color-danger-border)"}`, color: ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" });
 const selectStyle = { width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 7px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
@@ -60,7 +63,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   useEffect(() => { setMsg(null); }, [pane]); // #1473 — the Maps ribbon picks the pane (forcePane): one pane's result stayed on the next
-  const run = async (fn) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg({ ok: false, text: e.message || String(e) }); } finally { setBusy(false); } };
+  const run = async (fn) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg({ ok: false, notice: failedNotice(tr("The action failed."), e) }); } finally { setBusy(false); } };
 
   // ---- what's loaded (and where) ----
   const inventory = useMemo(() => {
@@ -120,7 +123,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const [objFrom, setObjFrom] = useState(null);
   const obj = inventory.find((i) => i.key === objKey);
   const moveObject = () => run(async () => {
-    if (project?.crsSet === false) throw new Error(tr("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into. Choose it under Project CRS first.")); // #2290
+    if (project?.crsSet === false) throw new Error(noCrsText()); // #2290
     const fromMine = isMineSource(objFrom); // TASKS.csv #2826 — the layer's coordinates are the project's mine grid's
     // TASKS.csv #3503 — where the layer's middle was, and where the same transform puts it (the numbers it moves by, as the move does)
     const before = layerCentre(obj.kind, obj.id, store);
@@ -333,7 +336,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
             <StepPane id="layer" label={tr("Reproject a layer")} steps={[{ key: "layer", label: tr("Reproject a layer"), question: tr("Which layer, really in which CRS?"), body: (<>
             <div style={note}>{tr("Imported in the wrong CRS? Pick it and the CRS it is really in: it moves into {v}.", { v: nameOf(project.epsg) })}</div>
             {project.crsSet === false ? ( /* TASKS.csv #2290 — a local-grid boundary was moved 10,700 km into the placeholder */
-              <div style={box(true)}>{tr("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into. Choose it under Project CRS first.")}</div>
+              <div style={box(true)}>{noCrsText()}</div>
             ) : inventory.length ? (
               <>
                 <select value={objKey} onChange={(e) => setObjKey(e.target.value)} style={{ ...selectStyle, marginTop: 10 }} aria-label={tr("Layer to reproject")}>
@@ -422,7 +425,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
           </>
         )}
 
-        {msg && <div role="status" style={box(msg.ok)}>{msg.text}</div>}
+        {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={box(false)} /> : <div role="status" style={box(msg.ok)}>{msg.text}</div>)}
       </div>
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />
 

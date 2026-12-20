@@ -1,6 +1,9 @@
 // TASKS.csv #1341 — the Mine Design tab's pit shell: a block model and your own economics in, the pit that makes the most
 // undiscounted money out, as a surface in the 3D view with what it holds. Every number is the user's: no default price, cost or
 // density (a default would read as a fact, as #264). Maths in lib/pitShell.js; framing from #836.
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
+import { undergroundCollarsText } from "../lib/mineDesignText.js"; // TASKS.csv #5288
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
 import { nearUnsampledMayBeStale } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
 import React, { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -269,7 +272,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       setRes(null); kept = null;
       if (r.failed || r.empty) {
         setMsg(r.empty ? tr("At these inputs no block pays for the rock over it, so there is no pit. Cut-off grade {c} {unit}.", { c: Number(r.cutoff.toPrecision(3)), unit: `${unitWithElement(unit, element) /* #2111; #2995 */}${oxideSuffix(r.cutoff, unit, element)}` /* #2594 */ })
-          : r.failed === "underground" ? tr("The collars look like underground drill positions ({upward} hole(s) drilled upward, {stacked} pair(s) of collars stacked over each other): no ground surface is known, so no pit is cut from them. Load a terrain (Maps > Terrain) for the real surface.", { upward: r.underground?.upward ?? 0, stacked: r.underground?.stacked ?? 0 }) /* #2276 */
+          : r.failed === "underground" ? undergroundCollarsText(r) /* #2276 */
           : r.failed === "by-grid" || r.failed === "pen-grid" || r.failed === "also-grid" ? tr("\"{by}\" is not on the same grid as \"{model}\": no block centre matches. Estimate it with the same cell size over the same area (the same holes or area box) and run again.", { by: (r.failed === "by-grid" ? byModel : (r.failed === "pen-grid" ? penRows.map(penModelOf) : alsoChosen)[r.which])?.name || "?", model: model.name } /* #4879 */) // #1917
           : r.failed === "by-units" ? tr("The by-product model's grade unit cannot be priced.")
           : r.failed === "also-units" ? tr("The grade unit of \"{m}\" cannot be priced: clear its price to report it only.", { m: alsoChosen[r.which]?.name || "" }) /* #3311 */
@@ -315,7 +318,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       if (pitId) { kept = { ...kept, pitId }; setRes(kept); } // #1613 — the result knows its pit
       if (pitId && firstOfModel && onZoomTo) setTimeout(() => onZoomTo(pitId), 600); // #2996 — the first pit of a model is put in view once
     } catch (e) {
-      setMsg(tr("The pit run failed: {v}", { v: e.message || e }));
+      setMsg(failedNotice(tr("The pit run failed."), e));
     } finally {
       setBusy(null); job.current = null;
       pj.end(); // TASKS.csv #3953
@@ -546,7 +549,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           ))}
         </div>
       )}
-      {msg && <div style={warn}>{msg}</div>}
+      <PaneMsg msg={msg} style={warn} />
     </div>
   );
 }

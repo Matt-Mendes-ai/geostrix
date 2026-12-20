@@ -6,6 +6,9 @@
 // user's (#264: no price, rate or discount is assumed).
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
 import { nearUnsampledMayBeStale } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
+import { undergroundCollarsText } from "../lib/mineDesignText.js"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import { Layers, Download, Eye, EyeOff } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
@@ -113,13 +116,13 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
-      if (r.failed === "underground") { setMsg(tr("The collars look like underground drill positions ({upward} hole(s) drilled upward, {stacked} pair(s) of collars stacked over each other): no ground surface is known, so no pit is cut from them. Load a terrain (Maps > Terrain) for the real surface.", { upward: r.underground?.upward ?? 0, stacked: r.underground?.stacked ?? 0 })); return; } // #2276
+      if (r.failed === "underground") { setMsg(undergroundCollarsText(r)); return; } // #2276
       if (r.failed || r.empty) { setMsg(r.empty ? tr("At these inputs no block pays for the rock over it at the largest factor, so there is no pit.") : tr("The series failed: {v}", { v: r.failed === "slope" ? `${r.slopeDeg}°, ${+r.cell[0].toFixed(1)} × ${+r.cell[1].toFixed(1)} m` : r.failed })); return; }
       const seconds = Math.round((performance.now() - t0) / 100) / 10;
       if (kept?.seriesId && onRemove) surfaces.filter((s) => s.params?.seriesId === kept.seriesId).forEach((s) => onRemove(s.id)); // #1931 — the earlier series' shells go
       kept = { ...r, alsoLabels: alsoPairs.map(({ g }) => { const l = g.label || g.blockModel, u = g.unit ? gradeUnitText(g.unit, g.element || l) : ""; return u ? `${l} (${u})` : l; }) /* #3084; the unit: #3326 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, seconds, pitId: lastPit.id, factorsText: f.factors, rateText: f.rate, discountText: f.discount, unit, priceLabel, price: inputs.price, seriesId: `series_${Date.now()}`, shown: {} };
       setRes(kept);
-    } catch (e) { setMsg(tr("The series failed: {v}", { v: e.message || e })); }
+    } catch (e) { setMsg(failedNotice(tr("The series failed."), e)); }
     finally { setBusy(null); job.current = null; pj.end(); } // pj: TASKS.csv #3953
   };
   const cancel = () => job.current?.cancel();
@@ -249,7 +252,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
       </>)}
       {lastPit && <UndergroundOreNote model={model} cutoff={lastPit.params?.cutoffGrade} />}{/* #2277 */}
       {lastPit && <TopCutNote model={model} />}{/* #3794 */}
-      {msg && <div style={warn}>{msg}</div>}
+      <PaneMsg msg={msg} style={warn} />
     </div>
   );
 }

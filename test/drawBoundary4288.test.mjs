@@ -16,5 +16,5 @@ test("#4288 the plan draws a boundary and saves it as a closed ring", () => {
   assert.ok(p.includes("`Drawn boundary ${boundaries.length + 1}`"), "the default name is project data: English");
   // found live: the store has no setNotices ('F is not a function' on Save): the area is said on the plan itself
   assert.ok(p.includes('setDrawNote(tr("Added \\"{name}\\" to Boundaries: {ha} ha."'));
-  assert.ok(p.includes("setNotices?.((p) => [...p, errorNotice("), "the #3491 error path no longer throws either");
+  assert.ok(p.includes("setNotices?.((p) => [...p, failedNotice("), "the #3491 error path no longer throws either (a failedNotice since #5288)");
 });

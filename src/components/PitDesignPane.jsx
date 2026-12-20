@@ -4,6 +4,9 @@
 // (#264): no bench, berm or face angle is assumed.
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
 import { nearUnsampledMayBeStale } from "../lib/unsampledFlags.js"; // TASKS.csv #3065
+import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
+import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
+import { undergroundCollarsText } from "../lib/mineDesignText.js"; // TASKS.csv #5288
 import React, { useMemo, useRef, useState } from "react";
 import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
 import { metalAmountText, elementOfModel, gradeWithElement, gradeUnitText /* #3328 */, pitSettingsCells /* #3799 */ } from "../lib/pitShell.js"; // TASKS.csv #2434
@@ -134,7 +137,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
       if (r.failed === "area-empty") { setMsg(tr("No column of the shell lies inside \"{name}\": move or enlarge the area, or pick another.", { name: area?.name || "?" })); return; } // #1916
-      if (r.failed === "underground") { setMsg(tr("The collars look like underground drill positions ({upward} hole(s) drilled upward, {stacked} pair(s) of collars stacked over each other): no ground surface is known, so no pit is cut from them. Load a terrain (Maps > Terrain) for the real surface.", { upward: r.underground?.upward ?? 0, stacked: r.underground?.stacked ?? 0 })); return; } // #2276
+      if (r.failed === "underground") { setMsg(undergroundCollarsText(r)); return; } // #2276
       if (r.failed) { setMsg(tr("The design failed: {v}", { v: r.failed })); return; }
       if (!r.benches.length) { setMsg(tr("No bench fits: the shell is shallower than one bench height.")); return; }
       if (r.benches.length === 1 && !r.daylights && r.faceRun < r.cell) { setMsg(tr("One bench only: a face run of {r} m is narrower than the {c} m design grid, so the walls could not be drawn. Use a flatter face, a taller bench or a berm.", { r: r.faceRun.toFixed(2), c: r.cell.toFixed(1) })); return; } // #1902
@@ -155,7 +158,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
     } catch (e) {
       setMsg(e.message === "no-floors" ? tr("No mined column was found under the ground: the shell may sit above the terrain loaded now.")
         : e.message === "area-empty" ? tr("No column of the shell lies inside \"{name}\": move or enlarge the area, or pick another.", { name: area?.name || "?" }) // #1928
-        : tr("The design failed: {v}", { v: e.message || e }));
+        : failedNotice(tr("The design failed."), e));
     } finally { setBusy(false); job.current = null; pj.end(); } // pj: TASKS.csv #3953
   };
   const cancel = () => job.current?.cancel();
@@ -342,7 +345,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
       )}
       {pit && <UndergroundOreNote model={model} cutoff={pit.params?.cutoffGrade} />}{/* #2277 */}
       {pit && <TopCutNote model={model} />}{/* #3794 */}
-      {msg && <div style={warn}>{msg}</div>}
+      <PaneMsg msg={msg} style={warn} />
     </div>
   );
 }
