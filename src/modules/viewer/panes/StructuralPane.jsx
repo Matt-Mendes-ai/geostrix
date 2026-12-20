@@ -30,7 +30,7 @@ export default function StructuralPane({ implicitSurfaces, emptyPaneHint, gempyT
           return (
             <StepPane id="structural" label={tr("Structural modelling")}
               steps={[
-                { key: "type", label: tr("Type"), question: tr("Which structure type?"), hint: tr("Models a surface from one structure-plane type (e.g. a fault or shear) using each pick's own position and dip/azimuth — no separate contact layer needed."), body: (<>
+                { key: "type", label: tr("Type"), question: tr("Which structure type?"), hint: tr("Models a surface from one structure-plane type (e.g. a fault or shear) using each pick's position and dip/azimuth."), body: (<>
         {!struct_types.length && <AlphaOnlyHint layers={layers} fallback={emptyPaneHint(tr("No structure picks loaded — import downhole structure planes on the StrixViewer tab (Add layer › Structure planes), or load the sample project."))} />}{/* #1686 */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <select aria-label={tr("Structure type")} value={structuralTarget} onChange={(e) => setStructuralTarget(e.target.value)} style={{ width: 0, flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)" }}>

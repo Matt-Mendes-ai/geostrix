@@ -115,7 +115,7 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
           );
         })}
                 </>) },
-                { key: "faults", label: tr("Faults"), question: tr("Faults that offset it?"), hint: tr("Each fault is solved with the stack: contacts either side become offset blocks, not one surface ramped across it. Faults come from Structure planes, one per type and name.") /* #360 */, body: (<>
+                { key: "faults", label: tr("Faults"), question: tr("Faults that offset it?"), hint: tr("Each fault is solved with the stack: contacts either side become offset blocks. Faults come from Structure planes, one per type and name.") /* #360 */, body: (<>
                   <div data-stack-faults="" />{/* #4033: the Guide's door lands here and focuses the list below */}
         <select value="" disabled={faultsFull} title={faultsFull ? tr("For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.") : undefined} onChange={(e) => { const k = e.target.value; if (k && !stackFaults.includes(k) && !faultsFull) setStackFaults((p) => [...p, k]); }} style={{ ...smallSel, width: "100%", marginTop: 3 }} aria-label={tr("Add a fault that offsets the stack")}>
           <option value="">{faultsFull ? tr("Six faults at most (each sheet counts)") /* #5281 */ : faultCandidates.length ? tr("Add a fault…") : tr("No structure picks with dip / dip direction")}</option>
@@ -156,7 +156,7 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
           </div>
           );
         })}
-        {stackFaults.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{tr("Each fault runs through the whole model box (GemPy cannot end a fault where its picks stop). By default a fault offsets every unit and no other fault.")}</div>}
+        {stackFaults.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 3, lineHeight: 1.4 }}>{tr("Each fault runs through the whole model box. By default a fault offsets every unit and no other fault.")}</div>}
                 </>) },
                 { key: "method", label: tr("Method"), question: tr("How do the units lie?"), body: (<>{/* TASKS.csv #2905 — GemPy, or a layer-cake for a flat-lying pile (Matt's decision 2026-11-12) */}
                   <StepChoices label={tr("Stack method")} value={stackMethod} onChange={setStackMethod} columns={2} options={[

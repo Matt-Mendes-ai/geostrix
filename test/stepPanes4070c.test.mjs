@@ -45,7 +45,7 @@ test("Vein / dyke: one step, Build vein as the action, the numbers in Result; th
   assert.match(b, /paneHeader\("Vein \/ dyke modelling", Waves, "model", true/);
   assert.match(b, /<StepPane id="vein" label=\{tr\("Vein \/ dyke modelling"\)\}/);
   assert.ok(b.includes('key: "vein"'));
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="vein">/);
+  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="vein">/); // #5287: with its changed count
   reachable(b, ["runVeinModel(veinTarget)", "setVeinTarget(", "setVeinCellSize(", "setVeinSearchRadius(", "setVeinDip(", "setVeinDipDir(", "veinResult(implicitSurfaces)", 'tr("Cell size (m)")', 'tr("Search (m)")', 'tr("Dip (°)")', 'tr("Dip dir (°)")',
     "The list holds the Veins log", "No Veins log or cross-cutting code yet." /* #4224 (7): reworded, shortened */]);
 });
@@ -54,7 +54,7 @@ test("Alteration: one step (the layer and its intensity floor, the code), Build 
   const b = block("alteration");
   assert.match(b, /<StepPane id="alteration" label=\{tr\("Alteration modelling"\)\}/);
   assert.ok(b.includes('key: "code"'));
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="alteration">/);
+  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="alteration">/); // #5287: with its changed count
   reachable(b, ["runAlterationModel(alterationTarget", "setAltSource(", "setAlterationTarget(", "setAlterationCellSize(", "setAlterationSearchRadius(", "altSourceCodes.map", "altGroups.map", "altVocabFields", "altNumericFields",
     'tr("Alteration layer")', 'tr("Intensity field")', 'tr("Only where")', "alterationResult(implicitSurfaces)", "unloggedZero"]);
 });
@@ -63,7 +63,7 @@ test("Implicit surface: one step (the unit), Run as the action, the surfaces of 
   const b = block("implicit");
   assert.match(b, /<StepPane id="implicit" label=\{tr\("Implicit surface"\)\}/);
   assert.ok(b.includes('key: "unit"'));
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="implicit">/);
+  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="implicit">/); // #5287: with its changed count
   reachable(b, ["runImplicitModel(implicitTarget)", "setImplicitTarget(", "setIncludeSectionContacts(", "setSensOpen(", "setSensSigmaPos", "setSensSigmaDeg", "setSensN(", "setSensBudget(", "Build with sensitivity spread",
     "ensemble:", "{leftOutNote}", "clusterNote(true)", "runResult(implicitSurfaces)", "optgroup label={tr(\"Modelling codes\")}"]);
 });

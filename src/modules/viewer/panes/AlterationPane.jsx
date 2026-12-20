@@ -3,7 +3,7 @@
 // So the panes can be converted to steps (StepPane) in parallel without every change landing in one file. The `toolPane === "alteration"` test inside
 // is ModellingPanes' own, kept as it was.
 import { Droplets, Layers3 } from "../../../components/icons.js";
-import MoreFold from "../../../components/MoreFold.jsx";
+import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
 import StepPane, { StepNumbers } from "../../../components/StepPane.jsx";
 import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #3926
 import { t as tr } from "../../../lib/i18n.js";
@@ -90,7 +90,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
                 { label: tr("Envelope"), value: ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
                 ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Far from the logs") : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${Number(ar.volumeM3).toLocaleString()} m³` } : null, /* #4205 */
               ]} /> }}
-              fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="alteration">
+              fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), alterationCellSize, 0], [tr("Search"), alterationSearchRadius, 0]])} data-fine-tune="alteration">
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <label style={{ ...miniField }} title={tr("Grid cell size for the indicator interpolation. 0 = auto (about 1/8 of the search radius).")}>{tr("Cell size (m)")}<NumberInput min={0} value={alterationCellSize} onChange={(v) => setAlterationCellSize(v)} style={{ ...smallSel, width: "100%" }} />
           </label>
@@ -98,7 +98,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
           </label>
         </div>
         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 }}>{tr("0 = auto, from the hole spacing.")}</div>
-              </MoreFold>} />
+              </AdvancedFold>} />
           );
         })()}
 
