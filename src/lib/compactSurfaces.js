@@ -13,8 +13,9 @@
 // edits), so the repeated snapshot / dirty-check / autosave calls re-encode nothing.
 
 import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #1114
+import { TYPED_MIN_VERTICES } from "./meshFlat.js"; // TASKS.csv #5277
 
-export const COMPACT_MIN_VERTICES = 2000;
+export const COMPACT_MIN_VERTICES = TYPED_MIN_VERTICES;
 
 
 // zigzag varints of successive differences (plain arithmetic, not bit ops: values can pass 2^31)
@@ -30,8 +31,8 @@ function packDeltas(values, count, get) {
   }
   return bytesToB64(buf.subarray(0, o));
 }
-function unpackDeltas(b64, count) {
-  const bytes = b64ToBytes(b64), out = new Array(count);
+function unpackDeltas(b64, count, Out = Array) { // Out: Float64Array / Uint32Array from #5277 (the surface stays outside the V8 heap); the numbers are the same
+  const bytes = b64ToBytes(b64), out = Out === Array ? new Array(count) : new Out(count);
   let o = 0, prev = 0;
   for (let i = 0; i < count; i++) {
     let z = 0, mul = 1, b;
@@ -58,13 +59,13 @@ export function compactSurfaces(list) {
   return (list || []).map((s) => {
     const v = s.vertices, ix = s.indices;
     if (!Array.isArray(v) && !ArrayBuffer.isView(v)) return s;
-    if (v.length / 3 < COMPACT_MIN_VERTICES || !ix?.length) return s;
+    if (v.length / 3 < COMPACT_MIN_VERTICES || !ix?.length) return ArrayBuffer.isView(v) || ArrayBuffer.isView(ix) ? { ...s, vertices: Array.from(v), indices: Array.from(ix || []) } : s; // typed arrays never reach JSON
     let c = cache.get(v);
     if (!c || c.indices !== ix) {
       c = { indices: ix, compactMesh: encode(v, ix) };
       cache.set(v, c);
     }
-    if (!c.compactMesh) return s;
+    if (!c.compactMesh) return ArrayBuffer.isView(v) ? { ...s, vertices: Array.from(v), indices: Array.from(ix) } : s; // JSON of a typed array is an object: this is the plain-JSON fallback
     const { vertices: _v, indices: _i, ...rest } = s;
     return { ...rest, compactMesh: c.compactMesh };
   });
@@ -74,10 +75,10 @@ export function expandSurfaces(list) {
   return (list || []).map((s) => {
     if (!s?.compactMesh) return s;
     const { compactMesh: m, ...rest } = s;
-    const n = m.n, flat = unpackDeltas(m.dv, n * 3); // component-major centimetres
-    const vertices = new Array(n * 3);
+    const n = m.n, flat = unpackDeltas(m.dv, n * 3, Float64Array); // component-major centimetres
+    const vertices = new Float64Array(n * 3); // #5277 — typed: 24 bytes a vertex outside the V8 heap (plain arrays were 8 bytes an element inside it)
     for (let k = 0; k < n * 3; k++) vertices[(k % n) * 3 + Math.floor(k / n)] = flat[k] / 100;
-    const indices = unpackDeltas(m.di, m.ni);
+    const indices = unpackDeltas(m.di, m.ni, Uint32Array);
     cache.set(vertices, { indices, compactMesh: m }); // saving it again unchanged re-encodes nothing
     return { ...rest, vertices, indices };
   });

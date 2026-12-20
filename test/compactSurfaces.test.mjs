@@ -22,8 +22,9 @@ test("#483 a large surface round-trips exactly through the compact form; small o
   assert.ok(small.vertices.length / 3 < COMPACT_MIN_VERTICES && big.vertices.length / 3 >= COMPACT_MIN_VERTICES);
   const fromFile = JSON.parse(JSON.stringify(saved));
   const back = expandSurfaces(fromFile);
-  assert.deepEqual(back[0].vertices, big.vertices); // exact, to the centimetre, at 150 km extent
-  assert.deepEqual(back[0].indices, big.indices);
+  assert.ok(back[0].vertices instanceof Float64Array && back[0].indices instanceof Uint32Array, "#5277: a big surface loads as typed arrays");
+  assert.deepEqual(Array.from(back[0].vertices), big.vertices); // exact, to the centimetre, at 150 km extent
+  assert.deepEqual(Array.from(back[0].indices), big.indices);
   assert.equal(back[0].opacity, 0.6);
   assert.deepEqual(back[1], small);
   // the same arrays again (a metadata edit re-spreads the surface): served from the cache, same object
@@ -42,6 +43,6 @@ test("#483 project save -> load keeps generated surfaces, and the file is severa
   const plain = JSON.stringify(m);
   assert.ok(text.length < plain.length / 2.5, `${text.length} vs ${plain.length}`);
   const loaded = fieldsFromPayload(JSON.parse(text), "p");
-  assert.deepEqual(loaded.generatedSurfaces[0].vertices, m.vertices);
-  assert.deepEqual(loaded.generatedSurfaces[0].indices, m.indices);
+  assert.deepEqual(Array.from(loaded.generatedSurfaces[0].vertices), m.vertices); // #5277: typed on load
+  assert.deepEqual(Array.from(loaded.generatedSurfaces[0].indices), m.indices);
 });
