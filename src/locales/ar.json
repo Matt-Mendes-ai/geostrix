@@ -16873,5 +16873,6 @@
   "Kick-off {md} m on {parent}": "التفرع عند {md} م على {parent}",
   "{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC": "لا سمت ولا ميل ولا مسح لـ{n} ثقب: تُرسم كثقوب رأسية مفترضة (خط متقطع)، وتُعلَّم في فحص البيانات",
   "Formation": "تكوين",
-  "Also {layer}: {col}": "{layer} أيضاً: {col}"
+  "Also {layer}: {col}": "{layer} أيضاً: {col}",
+  " Carried across the fault that cuts it, by its step: {list}.": " نُقلت عبر الصدع الذي يقطعها بمقدار إزاحته: {list}."
 }

@@ -16873,5 +16873,6 @@
   "Kick-off {md} m on {parent}": "Desvío a {md} m en {parent}",
   "{n} hole(s) have no azimuth, dip or survey: drawn as ASSUMED vertical (a dashed stick), flagged in Data QC": "{n} sondaje(s) no tienen azimut, inclinación ni levantamiento: se dibujan como verticales SUPUESTOS (un trazo discontinuo), marcados en Data QC",
   "Formation": "Formación",
-  "Also {layer}: {col}": "También {layer}: {col}"
+  "Also {layer}: {col}": "También {layer}: {col}",
+  " Carried across the fault that cuts it, by its step: {list}.": " Trasladada a través de la falla que la corta, según su salto: {list}."
 }
