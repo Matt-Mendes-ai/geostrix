@@ -16842,6 +16842,7 @@
   "Incrop lines": "Lignes d'affleurement",
   "How far the surfaces pass from the logged contacts": "Distance typique entre les surfaces et les contacts décrits",
   "{n} outcrop bedding measurement(s) were used only to find folds and their axis, not in the surfaces.": "{n} mesure(s) de stratification d'affleurement ont servi seulement à détecter les plis et leur axe, pas dans les surfaces.",
+  "Folded layers: bedding dips both ways about one fold axis. Conformable, one surface per unit, models them.": "Couches plissées : la stratification pend dans les deux sens autour d'un axe de pli. Concordant, une surface par unité, les modélise.",
   "Folded layers: units repeat down {r} of {h} holes and bedding dips both ways. Conformable, one surface per unit, models them.": "Couches plissées : les unités se répètent dans {r} sondages sur {h} et la stratification pend dans les deux sens. Concordant, une surface par unité, les modélise.",
   "Folded layers: units repeat down {r} of {h} holes and {n} bedding picks are overturned. Conformable, one surface per unit, models them.": "Couches plissées : les unités se répètent dans {r} sondages sur {h} et {n} mesures de stratification sont renversées. Concordant, une surface par unité, les modélise.",
   "Folded layers: a top folding back is expected.": "Couches plissées : un toit qui se replie est attendu.",

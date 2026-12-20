@@ -3,6 +3,8 @@
 // asked whether to run at all. Repeats down the holes WITH bedding that dips both ways (two limbs), or with bedding marked overturned, are
 // a fold: the layers are still layers, and one surface per unit (Conformable) models them.
 
+import { foldAxis } from "./foldTrend.js"; // TASKS.csv #5271
+
 // Bedding dips both ways: the horizontal dip directions of the beds dipping at least `minDip` are split about their main axis (the
 // direction-free mean of the dip azimuths); each side needs `minEach` measurements and `minShare` of those that take a side. Beds within
 // `sideDeg` of square to the axis take no side. planes: [{ dip, dipDir, overturned? }] (degrees; dipDir clockwise from north).
@@ -33,11 +35,36 @@ export function beddingPlanes(structure, outcropRows, isOverturned = () => false
   ];
 }
 
+// TASKS.csv #5271 — a strong girdle is a fold on its own (an open fold drilled mostly vertical repeats in few holes): the poles form a girdle
+// (foldAxis), bedding dips both ways with at least `minSteep` beds dipping 15 degrees or more, and the hinge is filled. Rotated about the fold
+// axis, the poles take an arc of the girdle; the largest empty stretch inside that arc is at most `maxGap` of it. Fault blocks tilted one way
+// and the other are two clusters with nothing between them (0.6-0.8 of the arc on synthetic blocks; an open fold 0.05-0.2).
+const rad = Math.PI / 180;
+export function strongGirdle(planes, { minSteep = 20, maxGap = 0.4, bed = beddingBothWays(planes) } = {}) {
+  if (!bed.both || bed.steep < minSteep) return false;
+  const ax = foldAxis(planes);
+  if (!ax) return false;
+  const ct = Math.cos(ax.trend * rad), st = Math.sin(ax.trend * rad), cp = Math.cos(ax.plunge * rad), sp = Math.sin(ax.plunge * rad);
+  const a = [cp * st, cp * ct, -sp], u = [ct, -st, 0]; // the axis (east, north, up) and the horizontal across it
+  const v = [a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]];
+  const ang = [];
+  for (const p of planes || []) {
+    const dip = Number(p?.dip) * rad, dd = Number(p?.dipDir) * rad;
+    if (!Number.isFinite(dip) || !Number.isFinite(dd)) continue;
+    const n = [Math.sin(dip) * Math.sin(dd), Math.sin(dip) * Math.cos(dd), Math.cos(dip)];
+    const t = Math.atan2(n[0] * v[0] + n[1] * v[1] + n[2] * v[2], n[0] * u[0] + n[1] * u[1] + n[2] * u[2]) / rad;
+    ang.push(((t % 180) + 180) % 180); // a pole is a line: half the circle
+  }
+  ang.sort((x, y) => x - y);
+  const gaps = ang.map((t, i) => (i + 1 < ang.length ? ang[i + 1] - t : ang[0] + 180 - t)).sort((x, y) => y - x);
+  return gaps.length > 2 && gaps[1] <= maxGap * (180 - gaps[0]);
+}
+
 // repeats: stackRepeats' { holes, repeating } (holes logging 2+ stack units; holes where one comes back after another).
-// -> { folded, by: "dips" | "overturned" | null, ...beddingBothWays }
+// -> { folded, by: "dips" | "overturned" | "girdle" | null, ...beddingBothWays }
 export function foldedLayers(repeats, planes, opts) {
   const bed = beddingBothWays(planes, opts);
   const repeated = (repeats?.repeating || 0) >= 2 && repeats.repeating >= 0.2 * (repeats.holes || 0);
-  const by = !repeated ? null : bed.both ? "dips" : bed.overturned >= 2 ? "overturned" : null;
+  const by = repeated && bed.both ? "dips" : repeated && bed.overturned >= 2 ? "overturned" : strongGirdle(planes, { bed }) ? "girdle" : null; // #5271
   return { folded: !!by, by, ...bed };
 }
