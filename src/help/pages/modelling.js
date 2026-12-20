@@ -516,7 +516,7 @@ export default [
       { name: "Evidence", gist: "tick what to use", what: "Which evidence? Oriented fault picks, Logged fault intervals, Outcrop fault measurements, Mapped fault lines, Drawn fault lines, Section fault strings, each with its count and the fault it belongs to (Fault 1, New fault or Leave out).", more: "Use a line… adds one line; each line starts left out until you give it its fault." },
       { name: "Faults", gist: "one name per fault; a dip if needed", what: "Which faults? Each fault's points and orientations; name it, or give it a dip.", choose: "Give a Dip and Dip direction when a fault's points lie on one line." },
       { name: "Shape", gist: "how far each fault runs", what: "How far does each run? Through the model box, Finite: evidence plus a margin, or Until another fault.", choose: "Finite unless you know the fault crosses the area.", more: "Sheeted planes (flat, parallel sheets) by default, or One curved surface (GemPy) for a folded fault." },
-      { name: "Build", what: "The button reads Build or Build n faults.", more: "Sheeted planes give one sheet per group of points (Fault 1 · sheet 1, …), each with its typical and worst miss." },
+      { name: "Build", what: "The button reads Build or Build n faults.", more: "Sheeted planes give one sheet per group of points (Fault 1 · sheet 1, …), each with its typical and worst miss. With a terrain, each sheet is cut at the ground." },
       { name: "Check", what: "Counts the points the built surface misses by more than the distance you set." },
       { name: "Use in the stack", what: "Offsets the units across the fault in Strat. stack, where a fault runs through the whole box." },
     ],

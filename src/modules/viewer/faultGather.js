@@ -11,6 +11,7 @@ import { buildMeshQuery, closestPointOnMesh } from "../../lib/meshQuery.js";
 import { orientedFault } from "../../lib/explicitTrim.js";
 import { sheetedPlanes, foldTest, planeMesh, sheetRegion, normalOf, attitudeOf } from "../../lib/sheetedPlanes.js";
 import { arrMin, arrMax } from "../../lib/arrayStats.js";
+import { cutMeshAtGround, cellsFor } from "../../lib/cutAtGround.js"; // TASKS.csv #5280
 
 // a depth on a hole, in world coordinates; null off the hole (no clamping to its ends)
 function onHole(traces, holeId, md) {
@@ -96,24 +97,26 @@ export function faultBox({ traces = [], points = [], extra = [], padM = 500 } = 
 /**
  * TASKS.csv #4013 (Matt: "it should be straight planes ... sheeted planes") — one fault's evidence as flat, parallel sheets
  * (lib/sheetedPlanes.js), each a mesh cut to the extent: "finite" -> the ellipse around the sheet's points plus the margin; "box" -> the
- * box; "until" -> the box, on the side of `other` (world positions / indices) its points are on. Always cut at the ground when there is one.
+ * box; "until" -> the box, on the side of `other` (world positions / indices) its points are on. Always cut at the ground when there is one: along the ground line
+ * inside each triangle (#5280; it was every cell whose centre is above it, so a box-wide sheet stood up to a cell, 50-100 m, above the relief), on cells about
+ * groundStepM (the terrain's node spacing) so the line follows the relief.
  * spec: faultSpec's { points, orientations } (world); normal: the geologist's plane normal, or null; ground(x, y) -> z or NaN.
  * -> { ok, why?, sheets: [{ positions, indices, dip, dipDir, fit: { points, typicalMissM, worstMissM }, fold, inputs }], empty, unassigned, dropped }
  */
-export function faultPlaneMeshes({ spec, extent = "box", marginM = 200, other = null, box = null, ground = null, gapM = 25, tolDeg = 20, normal = null }) {
+export function faultPlaneMeshes({ spec, extent = "box", marginM = 200, other = null, box = null, ground = null, groundStepM = null, gapM = 25, tolDeg = 20, normal = null }) {
   const obs = [...spec.points.map((p) => ({ x: p.x, y: p.y, z: p.z })), ...spec.orientations.map((q) => ({ x: q.x, y: q.y, z: q.z, normal: normalOf(q.dip, q.azimuth) }))];
   const r = sheetedPlanes(obs, { gapM, tolDeg, normal });
   if (!r.ok) return { ok: false, why: r.why, sheets: [] };
   const r2 = (v) => Math.round(v * 100) / 100;
-  const below = ground ? (p) => { const g = ground(p.x, p.y); return !Number.isFinite(g) || p.z <= g + 1; } : null;
   const inBox = box ? (p) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1 && p.z >= box.z0 && p.z <= box.z1 : null;
   const out = [];
   for (const set of r.sets) for (const sh of set.sheets) {
     const all = sh.ids.map((i) => obs[i]), pts = all.filter((p) => !p.normal), use = pts.length ? pts : all;
     const side = extent === "until" ? keepInsideWorld({ extent, plane: { centroid: sh.centroid, normal: sh.normal }, other }) : null;
     const region = sheetRegion(sh, use, extent === "finite" ? "finite" : "box", { marginM, box });
-    const keep = (p) => (extent === "finite" || !inBox || inBox(p)) && (!below || below(p)) && (!side || side(p));
-    const mesh = planeMesh(sh.normal, sh.centroid, region, keep);
+    const keep = (p) => (extent === "finite" || !inBox || inBox(p)) && (!side || side(p));
+    const fine = ground && groundStepM > 0 ? region.kind === "ellipse" ? { rings: cellsFor(Math.max(region.a, region.b), groundStepM, 10, 60), sectors: cellsFor(2 * Math.PI * Math.max(region.a, region.b), groundStepM, 48, 160) } : { cells: cellsFor(Math.max(region.u1 - region.u0, region.v1 - region.v0), groundStepM) } : {};
+    const mesh = cutMeshAtGround(planeMesh(sh.normal, sh.centroid, region, keep, fine), ground);
     const miss = use.map((p) => Math.abs((p.x - sh.centroid.x) * sh.normal[0] + (p.y - sh.centroid.y) * sh.normal[1] + (p.z - sh.centroid.z) * sh.normal[2])).sort((a, b) => a - b);
     const att = attitudeOf(sh.normal);
     const measured = all.filter((p) => p.normal).map((p) => { const a = attitudeOf(p.normal); return [p.x, p.y, p.z, r2(a.dip), r2(a.dipDir)]; });
@@ -134,7 +137,7 @@ export function faultPlaneMeshes({ spec, extent = "box", marginM = 200, other = 
  * polynomial height, cut as the sheeted planes are: "finite" -> the ellipse around the evidence plus the margin; "box" -> the model box; "until" -> the box, on the side of `other`
  * (world positions / indices) the evidence is on; always at the ground when there is one. points: the fault's evidence (world). -> { positions, indices } (flat), empty when nothing is inside
  */
-export function polynomialSurfaceMesh({ surface, points, extent = "box", marginM = 200, other = null, box = null, ground = null, cells = 48 }) {
+export function polynomialSurfaceMesh({ surface, points, extent = "box", marginM = 200, other = null, box = null, ground = null, groundStepM = null, cells = 48 }) {
   const loc = points.map((p) => surface.localOf(p));
   const lo = (i) => arrMin(loc.map((q) => q[i])), hi = (i) => arrMax(loc.map((q) => q[i]));
   let u0 = lo(0) - marginM, u1 = hi(0) + marginM, v0 = lo(1) - Math.max(marginM, (hi(0) - lo(0)) / 4), v1 = hi(1) + Math.max(marginM, (hi(0) - lo(0)) / 4);
@@ -142,21 +145,21 @@ export function polynomialSurfaceMesh({ surface, points, extent = "box", marginM
     const corners = []; for (const x of [box.x0, box.x1]) for (const y of [box.y0, box.y1]) for (const z of [box.z0, box.z1]) corners.push(surface.localOf({ x, y, z }));
     u0 = arrMin(corners.map((q) => q[0])); u1 = arrMax(corners.map((q) => q[0])); v0 = arrMin(corners.map((q) => q[1])); v1 = arrMax(corners.map((q) => q[1]));
   }
+  if (ground && groundStepM > 0) cells = cellsFor(Math.max(u1 - u0, v1 - v0), groundStepM, cells, 120); // #5280 — cells about the terrain's own, so the cut follows the relief
   const plane = { normal: surface.frame.n, centroid: surface.centre };
   const verts = [], tris = [];
   for (let j = 0; j <= cells; j++) for (let i = 0; i <= cells; i++) verts.push(surface.pointAt(u0 + ((u1 - u0) * i) / cells, v0 + ((v1 - v0) * j) / cells));
   const id = (i, j) => j * (cells + 1) + i;
   for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) tris.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)], [id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
-  const below = ground ? (p) => { const g = ground(p.x, p.y); return !Number.isFinite(g) || p.z <= g + 1; } : null;
   const inBox = box && extent !== "finite" ? (p) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1 && p.z >= box.z0 && p.z <= box.z1 : null;
   const side = extent === "until" ? keepInsideWorld({ extent, plane, other }) : null;
   const inside = extent === "finite" ? keepInsideWorld({ extent, points, plane, marginM }) : null;
-  const keep = (p) => (!inBox || inBox(p)) && (!below || below(p)) && (!side || side(p)) && (!inside || inside(p));
+  const keep = (p) => (!inBox || inBox(p)) && (!side || side(p)) && (!inside || inside(p));
   const map = new Map(), positions = [], indices = [];
   for (const t of tris) {
     const c = { x: (verts[t[0]].x + verts[t[1]].x + verts[t[2]].x) / 3, y: (verts[t[0]].y + verts[t[1]].y + verts[t[2]].y) / 3, z: (verts[t[0]].z + verts[t[1]].z + verts[t[2]].z) / 3 };
     if (!keep(c)) continue;
     for (const i of t) { if (!map.has(i)) { map.set(i, positions.length / 3); positions.push(verts[i].x, verts[i].y, verts[i].z); } indices.push(map.get(i)); }
   }
-  return { positions, indices };
+  return cutMeshAtGround({ positions, indices }, ground); // #5280 — at the ground line, not by cell
 }

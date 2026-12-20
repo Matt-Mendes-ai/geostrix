@@ -7,6 +7,7 @@ import { faultBox, downDipReach, faultPlaneMeshes, polynomialSurfaceMesh } from 
 import { fitTraceSurface } from "../../lib/traceFit.js"; // TASKS.csv #4103
 import { normalOf } from "../../lib/sheetedPlanes.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
+import { terrainStepM } from "../../lib/cutAtGround.js"; // TASKS.csv #5280
 import { colorForStructure } from "../../lib/layers.js";
 
 const rad = (d) => (d * Math.PI) / 180;
@@ -31,7 +32,7 @@ export function planeOf(spec) {
 export function buildFaultPlanes({ faults, extent, marginM, gapM, other = null, dips = {}, terrain = null, traces = [], addSurface, msgs = [] }) {
   const made = [];
   if (extent === "until" && !other) return { made };
-  const ok = faults.filter((f) => f.spec?.ok), ground = terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null;
+  const ok = faults.filter((f) => f.spec?.ok), ground = terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null, groundStepM = terrainStepM(terrain); // groundStepM: #5280 — cells as fine as the terrain's, cut at the ground line
   const extra = ok.filter((f) => !f.items.some((it) => it.holes)).map((f) => downDipReach(f.spec.points, planeOf(f.spec), extent === "finite" ? marginM : 0)).filter(Boolean);
   const box = faultBox({ traces, points: ok.flatMap((f) => f.spec.points), extra });
   for (const f of faults) {
@@ -41,7 +42,7 @@ export function buildFaultPlanes({ faults, extent, marginM, gapM, other = null, 
     const order = Math.max(1, ...f.items.filter((it) => it.kind === "traced").map((it) => it.fit?.order || 1));
     if (order > 1) {
       const surf = fitTraceSurface(f.spec.points, order, { vertices: f.items.reduce((n, it) => n + (it.fit?.vertices || it.points.length), 0) });
-      const mesh = surf.ok ? polynomialSurfaceMesh({ surface: surf, points: f.spec.points, extent, marginM, other: other ? { positions: other.vertices || other.positions, indices: other.indices } : null, box, ground }) : null;
+      const mesh = surf.ok ? polynomialSurfaceMesh({ surface: surf, points: f.spec.points, extent, marginM, other: other ? { positions: other.vertices || other.positions, indices: other.indices } : null, box, ground, groundStepM }) : null;
       if (mesh?.indices.length) {
         const kinds = {}; for (const it of f.items) kinds[it.kind] = (kinds[it.kind] || 0) + 1;
         const name = `Fault: ${f.name}`, c = surf.centre, mid = surf.normalAt(c.x, c.y, c.z);
@@ -57,7 +58,7 @@ export function buildFaultPlanes({ faults, extent, marginM, gapM, other = null, 
       msgs.push(tr("{name}: no order {n} surface fits here; the plane was built.", { name: f.name, n: order }));
     }
     const d = dips[f.i], given = f.spec.said.some((x) => x.key === "user-dip") && Number.isFinite(d?.dip) && Number.isFinite(d?.dipDir) ? normalOf(d.dip, d.dipDir) : null;
-    const res = faultPlaneMeshes({ spec: f.spec, extent, marginM, other: other ? { positions: other.vertices || other.positions, indices: other.indices } : null, box, ground, gapM, normal: given });
+    const res = faultPlaneMeshes({ spec: f.spec, extent, marginM, other: other ? { positions: other.vertices || other.positions, indices: other.indices } : null, box, ground, groundStepM, gapM, normal: given });
     if (!res.ok || !res.sheets.length) { msgs.push(tr("{name}: nothing inside its extent.", { name: f.name })); continue; }
     const kinds = {}; for (const it of f.items) kinds[it.kind] = (kinds[it.kind] || 0) + 1;
     const n = res.sheets.length;
