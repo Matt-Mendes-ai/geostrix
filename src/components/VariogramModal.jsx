@@ -22,8 +22,7 @@ import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
-import { describeError } from "../lib/describeError.js";
-import { runFailure } from "../lib/runFailure.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { cleanTrend, trendBasis } from "../lib/trend.js"; // TASKS.csv #2424 — the block-estimation trend's plane

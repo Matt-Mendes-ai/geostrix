@@ -4,8 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { failureKind, runFailure } from "../src/lib/runFailure.js";
-import { describeError } from "../src/lib/describeError.js";
+import { describeError, failureKind, runFailure } from "../src/lib/describeError.js";
+import { plainEngineError } from "../src/lib/gempyLimits.js";
 import { detailsText } from "../src/lib/noticeDetails.js";
 const moreOf = (n) => detailsText(n.more.props.children.props.details); // #5214: the More text is formatted lazily
 
@@ -37,7 +37,7 @@ test("#5287 a failure says what failed and how to go on; the raw words are behin
   assert.equal(r.text, "Stack model failed. not enough points.");
   assert.equal(moreOf(r), "Message: Top of A, Top of B: not enough points");
   // the engine's list-length refusal in words (#3162), and more said after the reason
-  const l = describeError(runFailure("Stack model failed.", "surfaces: List should have at most 16 items after validation, not 17", { also: "Check the stack." }));
+  const l = describeError(runFailure("Stack model failed.", "surfaces: List should have at most 16 items after validation, not 17", { also: "Check the stack.", word: plainEngineError }));
   assert.equal(l.text, "Stack model failed. The modelling engine takes at most 16 units in one model, and this one has 17. Check the stack.");
 });
 
@@ -47,6 +47,6 @@ test("#5287 the runs use it: no 3D Modelling failure prints a bare message", () 
   for (const k of ["{label} failed: {error}", "Unit body failed: {v}", "Alteration halo failed: {v}", "Vein model failed: {v}", "Numeric model failed: {v}"]) assert.ok(!runs.includes(`"${k}"`), k);
   for (const k of ["{label} failed.", "Unit body failed.", "Alteration halo failed.", "Vein model failed.", "Numeric model failed."]) assert.ok(runs.includes(`runFailure(tr("${k}"`), k);
   assert.match(src("modules/viewer/domainUpdateRun.js"), /runFailure\(tr\("Updating \\"\{name\}\\" failed\."/);
-  assert.match(src("modules/viewer/useModelling.js"), /errorNotice\(`\$\{tr\("The modelling tools didn't load\."\)\} \$\{tr\("Restart GeoStrix and try again\."\)\}`, String\(err\?\.message \|\| err\)\)/);
+  assert.match(src("modules/viewer/useModelling.js"), /errorNotice\(tr\("The modelling tools didn't load\. Restart GeoStrix and try again\."\), String\(err\)\)/);
   assert.doesNotMatch(src("modules/viewer/useModelling.js"), /import[^;]*describeError/, "startup loads no describeError (#5214)");
 });

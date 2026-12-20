@@ -10,8 +10,7 @@ import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
 import { crossValRows, crossValStats } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
-import { describeError } from "../lib/describeError.js";
-import { runFailure } from "../lib/runFailure.js"; // TASKS.csv #5287
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
 import ErrorDetails from "./ErrorDetails.jsx";
 import { version as APP_VERSION } from "../../package.json";
 

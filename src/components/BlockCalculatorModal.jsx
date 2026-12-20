@@ -17,7 +17,7 @@ import { setMembersOf } from "../lib/estimateSet.js";
 import { budgetPause } from "../lib/compactTable.js";
 import { gradeStops } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
-import { dialogError } from "../lib/runFailure.js"; // TASKS.csv #5287
+import { dialogError } from "../lib/describeError.js"; // TASKS.csv #5287
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #4125
 
 const keyOf = (m) => String(m.id ?? m.name);

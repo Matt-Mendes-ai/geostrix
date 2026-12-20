@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { dialogError } from "../src/lib/runFailure.js";
+import { dialogError } from "../src/lib/describeError.js";
 import { detailsText } from "../src/lib/noticeDetails.js";
 
 const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");

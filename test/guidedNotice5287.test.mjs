@@ -4,8 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runGuided } from "../src/modules/viewer/guided/guidedRun.js";
-import { describeError } from "../src/lib/describeError.js";
-import { runFailure } from "../src/lib/runFailure.js";
+import { describeError, runFailure } from "../src/lib/describeError.js";
 
 const quick = { sleep: () => Promise.resolve(), settingsWaitMs: 100, quietMs: 50, runWaitMs: 2000 };
 

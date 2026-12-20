@@ -48,8 +48,7 @@ import { excludeQAQC } from "../../lib/qaqc.js";
 import { belowDetection, MOSTLY_BELOW } from "../../lib/floorShare.js";
 import { belowCutoffText } from "../../lib/belowDetectionText.js"; // TASKS.csv #4215 — a shell at the detection limit
 import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034; describeError: #5214
-import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5287 (lazy-only since #5214)
-import { runFailure } from "../../lib/runFailure.js"; // TASKS.csv #5287 — a run's failure: what failed, how to go on, the raw words behind More
+import { describeError, runFailure } from "../../lib/describeError.js"; // TASKS.csv #5287 (lazy-only since #5214): a run's failure, what failed, how to go on, the raw words behind More
 import { outcropBeddingRows } from "../../lib/viewer/outcropBedding.js"; // TASKS.csv #5243
 import { checkStackInputs, sameFieldOf, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
 import { inputCheckNotice, singularCause } from "../../lib/gempyInputWords.js"; // TASKS.csv #3986
@@ -622,7 +621,7 @@ export function createModellingRuns(ctx, mcRef) {
       setTaskProgress?.(null);
       // #3986 — a singular matrix: one short line with the likely cause; the stack's names and the engine's words behind More
       if (!res.cancelled) setNotices((p) => [...p, isSingularError(res.error) ? withCode(errorNotice(tr("GemPy could not solve this model (singular matrix): {cause}", { cause: singularCause(inputCheck.risks) }), `${stackNames}: ${plainEngineError(res.error)}`), "singular", { kind: inputCheck.risks?.[0]?.kind || null, unit: unitOfLabel(inputCheck.risks?.[0]?.label), other: unitOfLabel(inputCheck.risks?.[0]?.other) }) // code: #4034
-        : describeError(runFailure(tr("{label} failed.", { label }), res.error, { names: specs.length > 1 ? stackNames : null }))]); // #5287 (plainEngineError, #3162, in runFailure)
+        : describeError(runFailure(tr("{label} failed.", { label }), res.error, { names: specs.length > 1 ? stackNames : null, word: plainEngineError /* #3162 */ }))]); // #5287
       return;
     }
     // TASKS.csv #466 — the model came back after a switch to another project (tab change, Open, New). Its

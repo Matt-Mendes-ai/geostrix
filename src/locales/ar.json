@@ -16953,7 +16953,7 @@
   "Restart GeoStrix and try again.": "أعد تشغيل GeoStrix وحاول مجددًا.",
   "If it repeats, use Help → Report a problem.": "إذا تكرر، استخدم تعليمات ← الإبلاغ عن مشكلة.",
   "Try a coarser resolution.": "جرّب دقة أخشن.",
-  "The modelling tools didn't load.": "لم تُحمَّل أدوات النمذجة.",
+  "The modelling tools didn't load. Restart GeoStrix and try again.": "لم تُحمَّل أدوات النمذجة. أعد تشغيل GeoStrix وحاول مجددًا.",
   "The hole-out check failed.": "فشل التحقق بإخراج ثقب.",
   "log10": "log10",
   "Vertical reach": "المدى الرأسي",

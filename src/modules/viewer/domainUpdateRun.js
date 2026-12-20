@@ -5,8 +5,7 @@ import * as THREE from "three";
 import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
 import { t as tr } from "../../lib/i18n.js";
 import { notice, errorNotice } from "../../lib/notices.js";
-import { describeError } from "../../lib/describeError.js";
-import { runFailure } from "../../lib/runFailure.js"; // TASKS.csv #5287
+import { describeError, runFailure } from "../../lib/describeError.js"; // runFailure: TASKS.csv #5287
 import { desurveyHole } from "../../lib/desurvey.js";
 import { compositeDownhole, gradeUnitLabel } from "../../lib/geochem.js";
 import { excludeQAQC } from "../../lib/qaqc.js";

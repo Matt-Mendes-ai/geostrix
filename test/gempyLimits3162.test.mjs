@@ -30,8 +30,7 @@ test("the engine's list-length refusal in words where a run fails; other text un
   assert.equal(plainEngineError("Cancelled."), "Cancelled.");
   assert.equal(plainEngineError(undefined), undefined);
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(m, /describeError\(runFailure\(tr\("\{label\} failed\.", \{ label \}\), res\.error, \{ names: specs\.length > 1 \? stackNames : null \}\)\)/); // #3986: the stack's names behind More; #5287: runFailure words the engine's refusal (plainEngineError)
-  assert.match(readFileSync(new URL("../src/lib/runFailure.js", import.meta.url), "utf8"), /String\(plainEngineError\(e\?\.message \?\? e \?\? ""\)\)/);
+  assert.match(m, /describeError\(runFailure\(tr\("\{label\} failed\.", \{ label \}\), res\.error, \{ names: specs\.length > 1 \? stackNames : null, word: plainEngineError \/\* #3162 \*\/ \}\)\)/); // #3986: the stack's names behind More; #5287: runFailure words the engine's refusal (plainEngineError)
   // kept out of the startup bundle (#3159): desktop.js is eager
   assert.doesNotMatch(readFileSync(new URL("../src/lib/desktop.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), /gempyLimits/);
 });

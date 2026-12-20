@@ -16953,7 +16953,7 @@
   "Restart GeoStrix and try again.": "Reinicie GeoStrix y vuelva a intentarlo.",
   "If it repeats, use Help → Report a problem.": "Si se repite, use Ayuda → Informar de un problema.",
   "Try a coarser resolution.": "Pruebe una resolución más gruesa.",
-  "The modelling tools didn't load.": "Las herramientas de modelado no se cargaron.",
+  "The modelling tools didn't load. Restart GeoStrix and try again.": "Las herramientas de modelado no se cargaron. Reinicie GeoStrix y vuelva a intentarlo.",
   "The hole-out check failed.": "La validación dejando un sondaje fuera falló.",
   "log10": "log10",
   "Vertical reach": "Alcance vertical",
