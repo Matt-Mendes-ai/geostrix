@@ -16949,5 +16949,6 @@
   "Couldn't import the model.": "تعذّر استيراد النموذج.",
   "Gridding failed.": "فشل إنشاء الشبكة.",
   "Couldn't fetch Macrostrat's lithologies.": "تعذّر جلب صخور Macrostrat.",
-  "Couldn't fetch Macrostrat's legend.": "تعذّر جلب مفتاح Macrostrat."
+  "Couldn't fetch Macrostrat's legend.": "تعذّر جلب مفتاح Macrostrat.",
+  "No value other than no-data.": "لا توجد قيمة سوى «بلا بيانات»."
 }

@@ -102,3 +102,9 @@ test("#5289 Maps-tab panes: terrain / raster / OMF / voxel failures, the Boundar
   assert.ok(g.includes("failedNotice(FAILED[kind](), err)") && g.includes("withFailures(msg, failed,") && g.includes("<Detail n={claimMsg} />") && g.includes("<Detail n={boundaryError} />"));
   for (const f of ["LayerInspector", "RasterLegend"]) { const s = readSrc(`src/components/${f}.jsx`); assert.ok(s.includes("failedNotice(") && s.includes("PaneMsg") && !s.includes('tr("Macrostrat: {message}"'), f); }
 });
+
+test("#5289 last Geophysics file lists: base stations, .inv models, SGrid and UBC model lists go through readFailure / withFailures (no 'Not used' / 'Not imported' / 'Could not read' joins)", () => {
+  const g = readSrc("src/modules/GeophysicsModule.jsx");
+  for (const s of ['tr("Not used: {v}"', 'tr("Not imported: {list}"', 'tr("Could not read: {list}."', 'invFailed.push(tr(']) assert.ok(!g.includes(s), s);
+  assert.ok(g.includes("readFailure(failed, { affected: null })") && g.includes("withFailures(invNotes.join(\" \"), invFailed, true)") && g.includes("withFailures(infoNotes.join(\" \"), failed, true)"));
+});

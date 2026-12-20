@@ -14,8 +14,8 @@ const geo = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", impor
 test("#3806: every file that reads as a mesh is a mesh; a model takes the mesh of its own name; failures are named, the rest import", () => {
   assert.match(geo, /const meshFiles = \[\];/);
   assert.match(geo, /meshFiles\.find\(\(m\) => baseOf\(m\.name\) === baseOf\(mf\.name\)\) \|\| \(distinctMeshes\.length === 1 \? meshFiles\[0\] : null\)/);
-  assert.match(geo, /failed\.push\(tr\("\{file\}: \{message\}", \{ file: modelFile\.name, message: e\.message \}\)\)/);
-  assert.match(geo, /tr\("Not imported: \{list\}", \{ list: failed\.join\(" "\) \}\)/);
+  assert.match(geo, /failed\.push\(\{ file: modelFile, error: e \}\)/); // #5289: named by readFailure
+  assert.match(geo, /withFailures\(infoNotes\.join\(" "\), failed, true\)/);
 });
 test("#3807: the node spacing read from a number or [dx, dy]; the collars' side said when it is one-sided", () => {
   assert.equal(terrainNodeM({ source: { nodeM: [6.3, 6.2] } }), 6.3);
