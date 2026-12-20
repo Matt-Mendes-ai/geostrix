@@ -212,25 +212,42 @@ test("#4318 on Windows, real PowerShell in Constrained Language mode and a refus
 // SqlClient connection of its own (statements GeoStrix's guard keeps out of the SQL box), then read the way GeoStrix reads it.
 const LOCALDB = "(localdb)\\MSSQLLocalDB";
 // SqlLocalDB.exe is not on PATH after its installer: also look in the SQL Server tools folders (found in the live check)
+let localDbExe = null;
 const hasLocalDb = (() => {
   if (!win) return false;
-  const works = (exe) => { try { execFileSync(exe, ["info"], { stdio: "pipe", windowsHide: true }); return true; } catch { return false; } };
+  const works = (exe) => { try { execFileSync(exe, ["info"], { stdio: "pipe", windowsHide: true }); localDbExe = exe; return true; } catch { return false; } };
   if (works("sqllocaldb")) return true;
   const root = join(process.env.ProgramFiles || "C:/Program Files", "Microsoft SQL Server");
   try { return readdirSync(root).some((v) => works(join(root, v, "Tools", "Binn", "SqlLocalDB.exe"))); } catch { return false; }
 })();
+// TASKS.csv #5279 — the file took 137 s alone and failed at 174 s in a loaded full gate: LocalDB's own start (it stops itself when idle) and every PowerShell
+// round trip are what load slows, not the work under test. So the instance is started first, one trivial round trip is timed, and the waits below (the admin
+// calls' time limit and connect timeout) are that many times longer than on an idle machine, at most 4 times; a hang still fails, at the longer wait.
+let slow = 1;
 function adminExec(database, sql) {
-  const ps = `$c = New-Object System.Data.SqlClient.SqlConnection('Data Source=${LOCALDB};Integrated Security=True;Initial Catalog=${database};Connect Timeout=60'); $c.Open(); $m = $c.CreateCommand(); $m.CommandText = [Console]::In.ReadToEnd(); [void]$m.ExecuteNonQuery(); $c.Close()`;
-  execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", ps], { input: sql, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], timeout: 120000 });
+  const ps = `$c = New-Object System.Data.SqlClient.SqlConnection('Data Source=${LOCALDB};Integrated Security=True;Initial Catalog=${database};Connect Timeout=${60 * slow}'); $c.Open(); $m = $c.CreateCommand(); $m.CommandText = [Console]::In.ReadToEnd(); [void]$m.ExecuteNonQuery(); $c.Close()`;
+  execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", ps], { input: sql, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], timeout: 120000 * slow });
 }
-test("#4318 LocalDB: Windows login, tables and a view listed, a SELECT on the view, the import's reader in pages", { skip: !hasLocalDb && "no SQL Server Express LocalDB on this computer (sqllocaldb)", timeout: 300000 }, async () => {
+function warmLocalDb() {
+  try { execFileSync(localDbExe, ["start", "MSSQLLocalDB"], { stdio: "pipe", windowsHide: true, timeout: 300000 }); } catch { /* already running, or the first adminExec says why */ }
+  const t = Date.now();
+  adminExec("master", "SELECT 1"); // the first connection also loads SqlClient and wakes the instance
+  slow = Math.min(4, Math.max(1, (Date.now() - t) / 1000 / 6)); // an idle machine does it in about 5 s
+  return slow;
+}
+// the worker's first start (a C# compile, then the instance's first connection) has its own 90 s limit in the product: once more if only that limit was hit
+async function connect(config) {
+  try { return await makeMssqlClient(config); } catch (e) { if (!/did not answer in time/.test(e.message)) throw e; return makeMssqlClient(config); }
+}
+test("#4318 LocalDB: Windows login, tables and a view listed, a SELECT on the view, the import's reader in pages", { skip: !hasLocalDb && "no SQL Server Express LocalDB on this computer (sqllocaldb)", timeout: 600000 }, async () => {
+  warmLocalDb();
   const db = `geostrix_test_${process.pid}`;
   adminExec("master", `IF DB_ID('${db}') IS NOT NULL DROP DATABASE [${db}]; CREATE DATABASE [${db}];`);
   try {
     adminExec(db, `CREATE TABLE dbo.collar (hole_id nvarchar(20) PRIMARY KEY, easting float, northing float, rl float, depth float);
       INSERT INTO dbo.collar VALUES (N'SYN-01', 500000, 6250000, 1200.5, 150), (N'SYN-02', 500100, 6250050, 1190, 220.25), (N'SYN-03', 500200, 6250100, 1185, 90);`);
     adminExec(db, "CREATE VIEW dbo.vw_collar_deep AS SELECT hole_id, depth, CAST('2024-05-06T07:08:09' AS datetime2) AS logged FROM dbo.collar WHERE depth > 100");
-    const c = await makeMssqlClient({ host: LOCALDB, database: db });
+    const c = await connect({ host: LOCALDB, database: db });
     const entry = { client: c, safeConfig: { engine: "mssql" } };
     try {
       const info = await c.query("SELECT DB_NAME() AS db, SUSER_SNAME() AS usr");
