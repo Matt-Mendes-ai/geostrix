@@ -5,7 +5,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import { X } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
-import { pathForTask, startLearn, learnWanted, GUIDE_ME } from "../lib/learn/paths.js"; // TASKS.csv #5215
+import { pathForTask, startLearn, learnWanted, learnDone, GUIDE_ME } from "../lib/learn/paths.js"; // TASKS.csv #5215
 import { taskRows, exportChoices, runSteps, runExport, objective, setObjective, clearObjective, onObjective } from "../lib/startChecklistTasks.js";
 
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
@@ -20,7 +20,7 @@ export default function TasksHost({ seq }) {
   const [open, setOpen] = useState(!asked), [obj, setObj] = useState(objective), [exp, setExp] = useState(false), [learn, setLearn] = useState(asked);
   const box = useRef(null), tab = useRef(store.activeTabId);
   const [at, setAt] = useState(where);
-  useEffect(() => { if (!init.current) { init.current = true; return; } if (learnWanted()) setLearn(true); else setOpen(true); setExp(false); setAt(where()); }, [seq]);
+  useEffect(() => { if (!init.current) { init.current = true; learnDone(); return; } if (learnWanted()) { learnDone(); setLearn(true); } else setOpen(true); setExp(false); setAt(where()); }, [seq]);
   useEffect(() => onObjective(setObj), []);
   useEffect(() => { if (tab.current !== store.activeTabId) { tab.current = store.activeTabId; clearObjective(); } }, [store.activeTabId]); // a task belongs to its project
   useEffect(() => {

@@ -34,7 +34,8 @@ export const needsSample = (s = {}) => !(Number(s.collars?.length) || Number(s.a
 // Guide me: the path rides on a module action (consumed by LearnHost the moment it mounts); the Tasks host (loaded by the "tasks" menu action, App.jsx unchanged) sees the
 // flag, stays closed and mounts LearnHost. Nothing eager: App.jsx knows nothing of learning paths.
 let wanted = false;
-export const learnWanted = () => { const w = wanted; wanted = false; return w; };
+export const learnWanted = () => wanted; // peeked at mount (never consumed there: a double render must see the same answer), cleared once the host has acted
+export const learnDone = () => { wanted = false; };
 export function startLearn(id) {
   wanted = true;
   requestModuleAction("learn-start", { id });
