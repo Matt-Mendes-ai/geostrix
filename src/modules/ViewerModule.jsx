@@ -4788,9 +4788,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const fat = width > 1 ? plannedFatRef.current : null;
     plannedHoles.forEach((hole) => {
       const prev = plannedMeshesRef.current[hole.id];
-      const was = plannedKeptRef.current[hole.id], trk = planTracks[hole.id]; // #5232 phase 4: a hole that did not change (nor its track, width, origin or colour) keeps its lines
-      if (prev && was && was.hole === hole && was.trk === trk && was.width === width && was.fat === fat && was.ox === ox && was.oy === oy && was.oz === oz && was.color === PLANNED_COLOR) return;
-      plannedKeptRef.current[hole.id] = { hole, trk, width, fat, ox, oy, oz, color: PLANNED_COLOR };
+      const trk = planTracks[hole.id], key = [hole, trk, width, fat, ox, oy, oz, PLANNED_COLOR], was = plannedKeptRef.current[hole.id]; // #5232 phase 4: a hole that did not change (nor its track, width, origin or colour) keeps its lines
+      if (prev && was && key.every((v, k) => v === was[k])) return;
+      plannedKeptRef.current[hole.id] = key;
       if (prev) { group.remove(prev); prev.traverse((child) => { child.geometry?.dispose(); child.material?.dispose(); }); delete plannedMeshesRef.current[hole.id]; }
       if (hole.x == null || hole.y == null || hole.z == null || !isFinite(hole.x) || !isFinite(hole.y) || !isFinite(hole.z)) return;
 
