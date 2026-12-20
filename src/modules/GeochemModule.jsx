@@ -150,6 +150,8 @@ function headerCounts({ n, qc, e, calc }) {
 
 // TASKS.csv #5214 — the pattern for an import error (lib/notices.js describeError): what happened, how to go on, the file and the raw message behind More
 const tableProblem = (file, kind, e) => describeError({ what: kind === "read" ? tr("Couldn't read {name}.", { name: file.name }) : tr("{name} has no rows.", { name: file.name }), next: tr("Check the file and try again."), details: { file: file.name, message: kind === "read" ? (e?.message || String(e)) : null } });
+// TASKS.csv #5286 — any other failure of a step: what could not be done, then "Try again." and the raw message behind More
+const failure = (what, e) => describeError({ what, next: tr("Try again."), details: { message: e?.message || String(e) } });
 export default function GeochemModule() {
   const store = useStore();
   const setTaskProgress = useSetTaskProgress(); // #2164
@@ -230,7 +232,7 @@ export default function GeochemModule() {
       for (const e of staleCalcs) { const r = recalculateElement(rows, assayElements.map((x) => done.get(x.symbol) || x), e); rows = r.assays; done.set(e.symbol, r.element); }
       setAssays(rows); setAssayElements((prev) => prev.map((x) => done.get(x.symbol) || x));
       setNotices((p) => [...p, notice("Recalculated {list} on the assays as they are now.", { list: staleCalcs.map((e) => e.symbol).join(", ") })]);
-    } catch (err) { setNotices((p) => [...p, errorNotice(String(err?.message || err))]); }
+    } catch (err) { setNotices((p) => [...p, failure(tr("Couldn't recalculate {list}.", { list: staleCalcs.map((e) => e.symbol).join(", ") }), err)]); }
   };
   const headCounts = useMemo(() => { const qc = keptMemo([assays], "qcCount", () => { let k = 0; for (const a of assays) if (classifyQAQCRow(a) !== "regular") k++; return k; }); const calc = assayElements.filter((e) => e.calculated).length; return { n: assays.length - qc, qc, e: assayElements.length - calc, calc }; }, [assays, assayElements]);
   const sourceOut = useMemo(() => sourceLeftOut(assays, sourceAll, plotSource, diagSurface), [assays, sourceAll, plotSource, diagSurface]); // #5109
@@ -473,7 +475,7 @@ export default function GeochemModule() {
       // element cell here means "below detection", not "not assayed" (the dialog still lets the user choose)
       handleFile(file, false, { blankMode: "bdl", blankNote: tr("This bundled sample's README says below-detection results (\"<0.001\" in the source) were left blank, so \"Below detection\" is selected.") });
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample assays: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, failure(tr("Couldn't load the sample assays."), err)]);
     } finally {
       setSampleLoading(false);
     }
@@ -995,7 +997,7 @@ export default function GeochemModule() {
       blankBdl.size ? tr("Empty cells read as below detection: {list}; stored at half the limit and flagged '<'.", { list: [...blankBdl].map(([sym, n]) => { const L = blankLimits.get(sym); return tr(L.basis === "lt" ? "{symbol} {n} at <{limit} (the lab's most common '<' limit in the file)" : "{symbol} {n} at <{limit} (the lowest value reported — no '<' limit in the file)", { symbol: sym, n, limit: L.limit }); }).join("; ") }) : null, // #502
       blankNoLimit.size ? tr("No detection limit could be found for {list} (no '<' values and no reported values), so their empty cells stay not assayed.", { list: [...blankNoLimit].join(", ") }) : null,
       // #510 — same-interval rows in ONE file are kept, not merged: usually field / lab duplicates
-      repeatedInFile ? tr("{n} interval(s) repeat in this file (often field or lab duplicates): all are kept; Data QC and Best Intercepts flag them as overlaps.", { n: repeatedInFile }) : null,
+      repeatedInFile ? tr("{n} interval(s) repeat in this file: all are kept; Data QC and Best Intercepts flag them as overlaps.", { n: repeatedInFile }) : null,
       // TASKS.csv #2391 — intervals of this file that overlap another of the same hole, and the column that probably marks the out-of-date ones
       (() => { if (format !== "wide") return null; const o = overlapSummary(allRows, { hole: mapping.hole_id, from: mapping.from, to: mapping.to }, modal.headers || Object.keys(allRows[0] || {})); if (!overlapWorthSaying(o)) return null;
         return o.col ? tr("{n} of the file's {total} interval(s) overlap another in the same hole ({holes} hole(s)); {pct}% have {col} = {value}, which may mark out-of-date rows: the row filter can leave them out.", { n: o.n.toLocaleString(), total: o.total.toLocaleString(), holes: o.holes, pct: Math.round(o.share * 100), col: o.col, value: o.value || "(blank)" })
@@ -1064,7 +1066,7 @@ export default function GeochemModule() {
         j.addDuplicates ? tr("{n} sample ID(s) appear more than once in it: the first row of each was used.", { n: j.addDuplicates.toLocaleString() }) : "",
       ].filter(Boolean).join(" ");
       openSurfaceRows(m.file, j.headers, j.rows, { prev: m, joinNote: { warn: j.matched === 0, text } });
-    }).catch((e) => warn(tr("{name} could not be read: {error}", { name: file.name, error: e?.message || String(e) })));
+    }).catch((e) => { setNotices((p) => [...p, tableProblem(file, "read", e)]); }); // #5286 — the same read error as the table's own
   };
   // the surface-sample import dialog for a table already read: from a file, or rows from a database (#975)
   const openSurfaceRows = (file, headers, data, keep = null) => { // keep: #1670 — { prev: the dialog before a join, joinNote }
@@ -1853,7 +1855,7 @@ export default function GeochemModule() {
           <div style={{ maxWidth: 680 }}>
             {spiderPresent && spiderPresent.length < SPIDER_MIN ? (
               <div role="status" style={{ padding: 12, border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{/* TASKS.csv #2030 */}
-                {spiderPresent.length ? tr("Only {list} of this diagram's {n} elements were analysed: a pattern needs at least {min} of them, so none is drawn (a partial digestion often leaves out most REE).", { list: spiderPresent.join(", "), n: diagram.order.length, min: SPIDER_MIN }) : tr("None of this diagram's elements was analysed.")}
+                {spiderPresent.length ? tr("Only {list} of this diagram's {n} elements were analysed: a pattern needs at least {min} of them, so none is drawn.", { list: spiderPresent.join(", "), n: diagram.order.length, min: SPIDER_MIN }) : tr("None of this diagram's elements was analysed.")}
               </div>
             ) : <GeochemPlot diagramId={diagramId} diagramOverride={diagramId === "xy" || diagramId === "ternary" /* #3051 */ ? diagram : null} samples={plotted} elementUnits={elementUnits} colorBy={colorBy} svgRef={svgRef} altBoxes={alterationBoxes?.boxes || PROVISIONAL_ALTERATION_BOXES} describe={describeSample} />} {/* plotted / describe: #619; the spider check: #2030 */}
             <div style={{ fontSize: "var(--font-size-xs)", color: "#65717e", marginTop: 8 }}>

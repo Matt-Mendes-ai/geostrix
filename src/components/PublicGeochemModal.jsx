@@ -16,7 +16,10 @@ import { CATALOGUE_CHECKED, projectBoxXY, searchCatalogue, coversArea, areaUrl, 
 import { fetchServiceSamples } from "../lib/publicGeochemServices.js"; // TASKS.csv #1155
 import BasemapView from "./BasemapView.jsx";
 import { t as tr } from "../lib/i18n.js";
+import { describeError } from "../lib/notices.js"; // TASKS.csv #5286
 
+// TASKS.csv #5286 — a failed load: what, how to go on, the service's message behind More
+const loadFailed = (e) => describeError({ what: tr("Couldn't load these samples."), next: tr("Try again."), details: { message: e?.message || String(e) } });
 const MAX_DEG = 5; // an area larger than this in either direction is refused (a project, not a province)
 const BC_MAX_PAGES = 6;
 
@@ -131,7 +134,7 @@ export default function PublicGeochemModal({ onLoaded, onClose }) {
         const first = c.combos.find((k) => k.fraction === "coarse" && k.depth === "top" && k.digestion === "aqua regia") || c.combos[0];
         setNgsa({ text: r.text, ...c, pick: first });
       }
-    } catch (e) { setError(e.message || String(e)); } finally { setBusy(null); }
+    } catch (e) { setError(loadFailed(e)); } finally { setBusy(null); }
   };
   const importCdogs = async () => {
     const cand = cdogs.cands[cdogs.pick];
@@ -146,7 +149,7 @@ export default function PublicGeochemModal({ onLoaded, onClose }) {
       const t = parseCdogsWorkbook(sheet?.rows || [], cdogs.index.packages[String(cand.pkg)][2], area, cand);
       if (!t.rows.length) { setError(tr("None of this survey's samples lie in the area (only its overall extent overlaps it).")); return; }
       onLoaded({ checked: CATALOGUE_CHECKED, headers: t.headers, rows: t.rows, entry, notes: [tr("Survey: {name} ({year}); {pkg}, {lab}.", { name: cand.name, year: cand.year || "?", pkg: cand.pkgName, lab: cand.lab }), ...t.notes.map((n) => tr(n.key, { n: n.n }))] });
-    } catch (e) { setError(e.message || String(e)); } finally { setBusy(null); }
+    } catch (e) { setError(loadFailed(e)); } finally { setBusy(null); }
   };
   const importNgsa = () => {
     const t = parseNgsa(ngsa.text, ngsa.pick);

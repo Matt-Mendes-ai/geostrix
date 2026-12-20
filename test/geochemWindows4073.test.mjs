@@ -32,7 +32,7 @@ test("Level surveys: Surveys, Ties and Result, Write as the one primary, the met
 test("Grade statistics: Data, Distribution, Cap and Cut-offs, Export as the one primary, Log scale and Length-weight in Fine-tune", () => {
   assert.match(stats, /<StepDialog title=\{tr\("Grade statistics"\)\}/);
   for (const k of ['key: "data"', 'key: "distribution"', 'key: "cap"', 'key: "cutoffs"']) assert.ok(stats.includes(k), k);
-  assert.match(stats, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="grade-stats">/);
+  assert.match(stats, /<AdvancedFold data-fine-tune="grade-stats" changes=/); // #5286: the Advanced fold, with what changed
   assert.match(stats, /label: tr\("Export statistics \(CSV\)"\), onClick: exportCSV/);
   assert.deepEqual(missing(stats, ["setSource(", "setSymbolRaw(", "setDisplayUnit(symbol", "setDomainKey(e.target.value)", "setLogScale(e.target.checked)", "setLengthWeighted(e.target.checked)",
     "setIncludeQAQC(e.target.checked)", "setCapTest(", "setCutText(", "setAlsoSyms(", "addCutoff(", "markOverLimit", "setDrawAll(true)", "<Histogram", "<BoxPlots", "<ProbPlot", "<MetalAtRiskTable"]), []);
@@ -67,7 +67,7 @@ test("Grid a per-hole value: What, Where, How on a StepPane, Grid to raster the 
 test("Isocon: Groups, Immobile and Result, Export as the result's primary, 'only samples with every immobile element' in Fine-tune", () => {
   assert.match(iso, /<StepDialog title=\{tr\("Isocon \/ mass-change calculator"\)\}/);
   for (const k of ['key: "groups"', 'key: "immobile"', 'key: "result"']) assert.ok(iso.includes(k), k);
-  assert.match(iso, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="isocon">/);
+  assert.match(iso, /<AdvancedFold data-fine-tune="isocon" changes=/); // #5286
   assert.match(iso, /label: tr\("Export mass-balance table \(CSV\)"\), onClick: exportCSV/);
   assert.deepEqual(missing(iso, ["setFlt(", "addMatches(setPrecursorIds)", "addMatches(setAlteredIds)", "setPrecursorIds(new Set())", "setAlteredIds(new Set())", "setFilterText(", "toggle(immobile, setImmobile, s)", "setCommonOnly(", "<IntervalList"]), []);
 });

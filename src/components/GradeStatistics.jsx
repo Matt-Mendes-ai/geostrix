@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 import StepDialog from "./StepDialog.jsx";
-import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5286
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { valueIn, resolvedSegments, signedReadings, histogramWantsLog, gradeUnitLabel, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914 // gradeUnitLabel: #1680 // resolvedSegments: #1099; signedReadings: #5147; histogramWantsLog: #1524
 import { useStore } from "../lib/store.jsx";
@@ -117,6 +117,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const [domainKey, setDomainKey] = useState("");
   const [logChoice, setLogChoice] = useState(null); // #1524 — { key, on }: a tick for this source and element; otherwise the data decides
   const [lengthWeighted, setLengthWeighted] = useState(true); // TASKS.csv #267
+  const logLabel = tr("Log scale"), weightLabel = tr("Length-weight"); // one string each: the checkboxes and the Advanced fold's "changed" list (#5286)
   // TASKS.csv #219 — QC samples (standards/blanks/duplicates) default OUT of grade statistics, same
   // as Best Intercepts/Compositing — a standard's own repeat-insertion grade shouldn't skew a domain's
   // mean/stdev/CV.
@@ -458,17 +459,17 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
               {ceilDone && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>{tr("{n} result(s) of {symbol} marked '>' at {max}. Undo puts them back.", { n: fmtNum(ceilDone.n), symbol: ceilDone.symbol, max: `${fmtNum(ceilDone.max)} ${dispLabel}` })}</div>}
         </>
       )}
-      <MoreFold summary={tr("Fine-tune…")} data-fine-tune="grade-stats">
+      <AdvancedFold data-fine-tune="grade-stats" changes={changedOf([[logLabel, logScale, false], ...(source === "assays" ? [[weightLabel, lengthWeighted, true]] : [])])}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 6 }}>
             <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
-              <input type="checkbox" checked={logScale} onChange={(e) => setLogScale(e.target.checked)} />{" "}{tr("Log scale")}</label>{/* #2912 */}
+              <input type="checkbox" checked={logScale} onChange={(e) => setLogScale(e.target.checked)} />{" "}{logLabel}</label>{/* #2912 */}
             {/* TASKS.csv #267 */}
             {source === "assays" && (
               <label style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }} title={tr("Weights every statistic by interval length.")}>
-                <input type="checkbox" checked={lengthWeighted} onChange={(e) => setLengthWeighted(e.target.checked)} />{" "}{tr("Length-weight")}</label>
+                <input type="checkbox" checked={lengthWeighted} onChange={(e) => setLengthWeighted(e.target.checked)} />{" "}{weightLabel}</label>
             )}
         </div>
-      </MoreFold>
+      </AdvancedFold>
     </div>
   );
   const capStep = () => (!overallStats ? noValues : (
