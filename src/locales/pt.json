@@ -16891,5 +16891,17 @@
   " Carried across the fault that cuts it, by its step: {list}.": " Transladada através da falha que a corta, pelo seu rejeito: {list}.",
   "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "Para menos lâminas, aumente \"Uma só lâmina se estiverem a menos de\" no painel Falhas.",
   "Six faults at most (each sheet counts)": "No máximo seis falhas (cada lâmina conta)",
-  "Six faults at most; not added: {list}.": "No máximo seis falhas; não adicionadas: {list}."
+  "Six faults at most; not added: {list}.": "No máximo seis falhas; não adicionadas: {list}.",
+  "Tasks": "Tarefas",
+  "Task: {name}": "Tarefa: {name}",
+  "None yet": "Nenhum ainda",
+  "No logs": "Sem registros",
+  "No assays": "Sem ensaios",
+  "No CRS": "Sem SRC",
+  "Import drilling": "Importar furos",
+  "View holes": "Ver furos",
+  "Make sections": "Fazer seções",
+  "Analyse geochemistry": "Analisar geoquímica",
+  "Estimate grade": "Estimar o teor",
+  "Make maps": "Fazer mapas"
 }

@@ -22,9 +22,8 @@ test("#3918 screen 3: after Done a small card (not a dialog) with the data check
   assert.match(d, /const \{ runDataQCSliced \} = await import\("\.\.\/lib\/dataQC\.js"\);/);
   assert.match(d, /setCard\(\{ qc: r \? qcLine\(r\.summary\) : null, qcOpen: /); // qcOpen: #4178
   assert.match(d, /onClick=\{\(\) => \{ goTo\?\.\("viewer"\); requestModuleAction\("open-data-qc"\); \}\}>\{tr\("Open"\)\}/); // #4178
-  assert.match(d, /Model: the green Model button, one step at a time\./); // #3939: three icon lines
-  assert.match(d, /Sheet: Layout > Sheets, in one click\./); // #3939
-  assert.match(d, /onClick=\{\(\) => \{ goTo\?\.\("layout"\); onClose\?\.\(\); \}\}/);
+  assert.match(d, /data-start-tasks=""/); // #5213: the Model and Sheet lines became one Tasks line (Build a model and Make maps / Export are its rows)
+  assert.doesNotMatch(d, /Model: the green Model button|Sheet: Layout > Sheets/);
   assert.doesNotMatch(d.slice(d.indexOf("if (card) return"), d.indexOf("return (\n    <div data-start-dialog")), /aria-modal/);
 });
 

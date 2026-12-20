@@ -16891,5 +16891,17 @@
   " Carried across the fault that cuts it, by its step: {list}.": " نُقلت عبر الصدع الذي يقطعها بمقدار إزاحته: {list}.",
   "For fewer sheets, raise \"One sheet when closer than\" in the Faults pane.": "لعدد أقل من الصفائح، زِد «صفيحة واحدة إذا كانت أقرب من» في لوحة الصدوع.",
   "Six faults at most (each sheet counts)": "ستة صدوع على الأكثر (كل صفيحة تُحسب)",
-  "Six faults at most; not added: {list}.": "ستة صدوع على الأكثر؛ لم تُضف: {list}."
+  "Six faults at most; not added: {list}.": "ستة صدوع على الأكثر؛ لم تُضف: {list}.",
+  "Tasks": "المهام",
+  "Task: {name}": "المهمة: {name}",
+  "None yet": "لا شيء بعد",
+  "No logs": "لا سجلات",
+  "No assays": "لا تحاليل",
+  "No CRS": "لا نظام إحداثيات",
+  "Import drilling": "استيراد الثقوب",
+  "View holes": "عرض الثقوب",
+  "Make sections": "إنشاء مقاطع",
+  "Analyse geochemistry": "تحليل الجيوكيمياء",
+  "Estimate grade": "تقدير العيار",
+  "Make maps": "إنشاء خرائط"
 }

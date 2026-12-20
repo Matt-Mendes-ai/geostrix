@@ -24,7 +24,7 @@ test("#2271 — a disc: labels, the class by name, the recorded elevation; no in
 
 test("#2272 — the ribbon tells the toggle it has one level; the CSS hides it", () => {
   assert.match(src("../src/components/Ribbon.jsx"), /const levels = el\.querySelector\("\.ge-adv"\) \? "2" : "1";/);
-  assert.match(src("../src/styles/app.css"), /\.ge-ribbon\[data-levels="1"\] \+ \.ge-ui-mode \{ visibility: hidden; \}/);
+  assert.match(src("../src/styles/app.css"), /\.ge-ribbon\[data-levels="1"\] \+ \.ge-tasks-btn \+ \.ge-ui-mode \{ visibility: hidden; \}/);
 });
 
 test("#2273 — a flat sample with a terrain loaded is not said to have 'no terrain'", () => {

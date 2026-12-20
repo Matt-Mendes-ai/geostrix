@@ -308,7 +308,10 @@ input, select { font-family: inherit; }
 .ge-ui-mode button { border: none; background: transparent; padding: 3px 8px; font: inherit; font-size: var(--font-size-sm); color: var(--color-text-secondary); cursor: pointer; }
 .ge-ui-mode button[aria-pressed="true"] { background: var(--color-bg-subtle); color: var(--color-text); font-weight: 600; }
 /* TASKS.csv #2272 — no Simple / Advanced toggle beside a ribbon with one level of tools (Ribbon.jsx sets data-levels) */
-.ge-ribbon[data-levels="1"] + .ge-ui-mode { visibility: hidden; }
+.ge-ribbon[data-levels="1"] + .ge-tasks-btn + .ge-ui-mode { visibility: hidden; }
+/* TASKS.csv #5213 — the Tasks button, left of the mode switch */
+.ge-tasks-btn { align-self: center; flex: 0 0 auto; margin: 0 0 0 10px; padding: 3px 10px; font: inherit; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 6px; cursor: pointer; }
+.ge-tasks-btn:hover { background: var(--color-bg-subtle); }
 /* TASKS.csv #786 — interface language picker, at the end of the status bar */
 .ge-lang { align-self: center; flex: 0 0 auto; margin: 0 0 0 4px; padding: 1px 3px; font: inherit; font-size: var(--font-size-sm); color: var(--color-text-secondary); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 6px; cursor: pointer; }
 .ge-textsize { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; margin-inline-start: 4px; font-weight: 600; color: var(--color-text-secondary); } /* #3900 — "Aa" and its list */
