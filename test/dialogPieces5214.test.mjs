@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "nod
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { describeError, noticeLevel, noticeText } from "../src/lib/notices.js";
+import { detailsText } from "../src/lib/noticeDetails.js";
 import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -38,14 +39,16 @@ test("describeError: what + affected + next in the text, the details behind More
   const n = describeError({ what: "Couldn't read a.csv.", affected: "No rows were added.", next: "Check the file and try again.", details: { file: "a.csv", rows: [4, 9, 31], ids: ["S1", "S2"], message: "bad quote at 4" } });
   assert.equal(noticeLevel(n), "error");
   assert.equal(noticeText(n), "Couldn't read a.csv. No rows were added. Check the file and try again.");
-  for (const s of ["a.csv", "4, 9, 31", "S1, S2", "bad quote at 4"]) assert.ok(n.more.includes(s), s);
+  const more = detailsText({ file: "a.csv", rows: [4, 9, 31], ids: ["S1", "S2"], message: "bad quote at 4" });
+  assert.ok(n.more, "the details ride on the notice, formatted lazily");
+  for (const s of ["a.csv", "4, 9, 31", "S1, S2", "bad quote at 4"]) assert.ok(more.includes(s), s);
   assert.deepEqual(Object.keys(describeError({ what: "x." })).sort(), ["level", "text"], "no details, no More");
   assert.equal(noticeText(describeError({ what: "x.", next: "y." })), "x. y.");
 });
 
 test("describeError: a long row list is cut, not dumped", () => {
-  const n = describeError({ what: "x.", details: { rows: Array.from({ length: 200 }, (_, i) => i + 1) } });
-  assert.ok(n.more.includes("1, 2, 3") && !n.more.includes("150") && /\+\d+/.test(n.more) && n.more.length < 120);
+  const more = detailsText({ rows: Array.from({ length: 200 }, (_, i) => i + 1) });
+  assert.ok(more.includes("1, 2, 3") && !more.includes("150") && /\+\d+/.test(more) && more.length < 120);
 });
 
 test("AdvancedFold: closed it says how many choices differ from the usual and which", () => {
