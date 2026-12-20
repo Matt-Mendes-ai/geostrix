@@ -63,5 +63,5 @@ test("the run record keeps the offsets sent and the ones dropped, so a replay ma
 
 test("one short line per fault names the fault as shown and the tops it no longer offsets", () => {
   const src = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(src, /notice\("\{fault\} does not offset \{tops\}: under 3 picks on one side\.", \{ fault: f\.meshName, tops: f\.offsetsDropped\.join\(", "\) \}\)/);
+  assert.match(src, /notice\("\{fault\} does not offset \{tops\}: under 3 picks on one side\.", \{ fault: f\.meshName, tops: sd\.oneSided\.join\(", "\) \}\)/); // #5270: the one-sided tops of offsetsDropped
 });

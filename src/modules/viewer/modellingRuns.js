@@ -1950,8 +1950,11 @@ export function createModellingRuns(ctx, mcRef) {
       const groups = breakAt.size ? [...new Set(specs.map((s) => s.package))].map((k) => specs.filter((s) => s.package === k)) : specs.map((s) => [s]);
       const sides = stackOffsetsBySides(faultSpecs, groups);
       const dropped = faultSpecs.filter((f) => sides[f.meshName]);
-      for (const f of dropped) { f.offsets = sides[f.meshName].offsets; f.offsetsDropped = sides[f.meshName].oneSided; } // the run record keeps both, so a replay matches
-      if (dropped.length) setNotices((p) => [...p, ...dropped.map((f) => notice("{fault} does not offset {tops}: under 3 picks on one side.", { fault: f.meshName, tops: f.offsetsDropped.join(", ") }))]);
+      // #5270: and a series whose picks the fault splits as the faults before it do (its column adds nothing: singular), in the same list
+      for (const f of dropped) { f.offsets = sides[f.meshName].offsets; f.offsetsDropped = [...sides[f.meshName].oneSided, ...(sides[f.meshName].sameBlocks || [])]; } // the run record keeps both, so a replay matches
+      if (dropped.length) setNotices((p) => [...p, ...dropped.flatMap((f) => { const sd = sides[f.meshName]; return [
+        ...(sd.oneSided.length ? [notice("{fault} does not offset {tops}: under 3 picks on one side.", { fault: f.meshName, tops: sd.oneSided.join(", ") })] : []),
+        ...(sd.sameBlocks?.length ? [notice("{fault} does not offset {tops}: no blocks of its own there.", { fault: f.meshName, tops: sd.sameBlocks.join(", ") })] : [])]; })]);
     }
     // TASKS.csv #1543 (review #1497, Lawyers) — what the picks say about a fault is known now: said before the solve too (it came 173 s
     // later), and a fault whose picks are no more aligned than random planes is asked about once, so minutes of GemPy can be saved

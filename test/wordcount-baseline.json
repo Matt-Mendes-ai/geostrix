@@ -7,7 +7,7 @@
     "infoPopups": 577,
     "notices": 15126,
     "interface.other": 79765,
-    "interface.all": 108340,
+    "interface.all": 108343,
     "help.page.data": 309,
     "help.page.everyday": 333,
     "help.page.geophysics": 872,
@@ -27,6 +27,6 @@
     "interface.area.Modelling": 11791,
     "interface.area.Targeting, Maps, Geological Mapping": 12976,
     "interface.area.Geochem": 4734,
-    "interface.area.Everything else (shared dialogs and library messages)": 17483
+    "interface.area.Everything else (shared dialogs and library messages)": 17492
   }
 }

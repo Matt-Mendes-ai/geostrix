@@ -22,6 +22,7 @@ export function singularCause(risks) {
   const r = (risks || [])[0];
   if (r?.kind === "close") return tr("points of {a} and {b} lie within a few metres of each other; leave one out or check their contacts", { a: r.other, b: r.label });
   if (r?.kind === "onALine") return tr("the points of {a} lie on one line and give no plane; add an orientation or points off that line", { a: r.label });
+  if (r?.kind === "faultBlocks") return tr("the picks of {a} lie in too few blocks of {faults}; leave one out", { a: r.label, faults: r.faults.join(", ") }); // TASKS.csv #5270
   if (r?.kind === "noOrientation") return tr("{a} has no orientation; add a dip measurement near it", { a: r.label });
   return tr("two inputs GemPy cannot separate, often faults with close traces at the default dip: drop some or set their dips");
 }
