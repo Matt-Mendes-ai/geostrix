@@ -56,6 +56,12 @@ contextBridge.exposeInMainWorld("desktop", {
   dbDisconnect: (id) => ipcRenderer.invoke("db-disconnect", { id }),
   dbLiveQuery: (id, sql, opts = {}) => ipcRenderer.invoke("db-live-query", { id, sql, importStep: opts.importStep === true }), // #665
   dbLiveListTables: (id) => ipcRenderer.invoke("db-live-list-tables", { id }),
+  // TASKS.csv #5232 phase 5 — the survey folder watch (read-only): choose a folder, resume a remembered one (the person confirms it), stop; files and state arrive as events
+  watchChoose: () => ipcRenderer.invoke("watch-choose"),
+  watchResume: (dir) => ipcRenderer.invoke("watch-resume", { dir }),
+  watchStop: () => ipcRenderer.invoke("watch-stop"),
+  onWatchFile: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on("watch-file", h); return () => ipcRenderer.removeListener("watch-file", h); },
+  onWatchState: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on("watch-state", h); return () => ipcRenderer.removeListener("watch-state", h); },
   fsListDir: (dirPath) => ipcRenderer.invoke("fs-list-dir", { dirPath }),
   fsListDrives: () => ipcRenderer.invoke("fs-list-drives"),
   fsReadFile: (filePath) => ipcRenderer.invoke("fs-read-file", { filePath }),

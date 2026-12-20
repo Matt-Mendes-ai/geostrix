@@ -71,6 +71,7 @@ function TrackLine({ track, hold, onHold }) {
     </div>
   );
 }
+const SurveyWatch = React.lazy(() => import("./PlannedHoleSurveyWatch.jsx")); // #5232 phase 5: the folder watch, loaded when the tab is shown
 const TRACK_COLOR_FALLBACK = "var(--color-text)";
 
 export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, collars, survey }) {
@@ -260,7 +261,8 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
             <TargetField label={tr("Kick-off (m)")} value={kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2))} onChange={setKop} />
             <button type="button" className="gs-btn" disabled={!kit} title={tr("New hole at the kick-off")} onClick={() => { const d = kit.branchOff(hole, kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2)), { holes: plannedHoles, collars, survey, method: desurveyMethod }); addPlannedHole(d); }}>{tr("Branch off")}</button>
           </div>
-          {advice && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{advice.range ? tr("Kick off {from}-{to}, best {md} m", { from: Math.round(advice.range[0]), to: Math.round(advice.range[1]), md: Math.round(advice.best.md) }) : tr("No kick-off fits")}</div>}
+          {advice && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{advice.range ? tr("Kick off {from}-{to}, best {md} m", { from: Math.round(advice.range[0]), to: Math.round(advice.range[1]), md: Math.round(advice.best.md) }) : tr("No kick-off")}</div>}
+          <React.Suspense fallback={null}><SurveyWatch /></React.Suspense>{/* #5232 phase 5 */}
           {drilledId && !comparison && (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("No trace for {drilledId}: check its collar azimuth and dip.", { drilledId })}</div>
           )}
