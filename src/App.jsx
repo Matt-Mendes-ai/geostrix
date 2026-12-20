@@ -233,7 +233,7 @@ export default function App() {
     return () => clearInterval(iv);
   }, [helpAt]);
   useEffect(() => onShortcutsOpen((tab) => setShortcutsTab(tab)), []); // TASKS.csv #3534 — the Help panel's shortcuts and About buttons
-  // F1: the page of the tool pane that is open (its "?"), else the contents
+  // F1: the open dialog's help, else the open tool pane's page, else the tab's page, else the contents (lib/helpTarget.js, #5214)
   useEffect(() => {
     const onKey = (e) => { if (e.key !== "F1") return; e.preventDefault(); import("./lib/helpTarget.js").then((m) => m.runF1(activeRef.current)); }; // TASKS.csv #5214 — the open dialog, then the pane, then the tab's page, then the contents
     window.addEventListener("keydown", onKey);
