@@ -5,9 +5,9 @@
 //   setNotices((p) => [...p, failedNotice(tr("Couldn't read {f}.", { f }), e, { file: f })]);
 // Never call it at module scope (tr() would freeze the first language). It is loaded by the tools, not at startup.
 import { t as tr } from "./i18n.js";
-import { describeError } from "./notices.js";
+import { describeError } from "./describeError.js"; // its own file, used only by the lazy tools (startup +0)
 
-export const failedNotice = (what, err, { file, rows, ids, affected } = {}) => describeError({
-  what, affected, next: tr("Check the input and try again."),
-  details: { file, rows, ids, message: String(err?.message ?? err ?? "").trim() || null },
-});
+export const failedNotice = (what, err, { file, rows, ids, affected } = {}) => {
+  const message = String(err?.message ?? err ?? "").trim() || null;
+  return describeError({ what, affected, next: tr("Check the input and try again."), details: file || rows?.length || ids?.length || message ? { file, rows, ids, message } : null });
+};

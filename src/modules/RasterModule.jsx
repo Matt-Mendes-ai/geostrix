@@ -109,7 +109,7 @@ function SpectrumPanel({ spectrum, onSplit }) {
 
 const GRAVITY_UNIT_RE = /^(mgal|µgal|μgal|ugal)$/i; // TASKS.csv #2947 — gridFilters.js GRAVITY_UNITS (that module loads on first use, so the form keeps its own copy)
 // TASKS.csv #5288 — a failed run in the pane's own { info, text } shape: what happened and how to go on in the text, the raw message (and file) behind More
-const failedErr = (what, err, details) => { const n = failedNotice(what, err, details); return { info: false, text: n.text, more: n.more }; };
+const failedErr = (what, err, details) => { const n = failedNotice(what, err, details); return { info: false, text: n.text, more: n.more, raw: String(err?.message ?? err ?? "").trim() }; };
 
 export default function RasterModule({ embedded = false } = {}) {
   const { assays = [], assayElements = [], rasters, addRaster, updateRaster, removeRaster, moveRaster /* #2853 */, terrain, project, collars, survey = [] /* #2126 */, boundaries, setLayers, projectIsEmpty, setEpsg, surfaceSamples = [], voxelModels = [], updateGeophysSurvey, geophysSurveys = {}, layers = {} /* #2868 — the survey stations */, startProjectJob /* #3953 */ } = useStore(); // voxelModels: #1856 // projectIsEmpty/setEpsg: #607; updateGeophysSurvey: #1985
@@ -158,7 +158,7 @@ export default function RasterModule({ embedded = false } = {}) {
   const filtState = filt, doneState = done, setErrorState = (e) => setError(e); // setError is declared further down: asked for when the run happens, not here
   const runFilter = async (r, ov = null) => {
     const filt = ov ? ov.filt : filtState;
-    const setError = ov ? (e) => { ov.out = { ...(ov.out || {}), error: typeof e === "string" ? e : e?.more ? `${e.text} (${e.more.replace(/\n/g, "; ")})` : e?.text }; setErrorState(e); } : setErrorState;
+    const setError = ov ? (e) => { ov.out = { ...(ov.out || {}), error: typeof e === "string" ? e : e?.raw ? `${e.text} (${e.raw})` : e?.text }; setErrorState(e); } : setErrorState;
     const done = ov ? (text, info = true) => { ov.out = { ...(ov.out || {}), note: text }; doneState(text, info); } : doneState;
     if (filterBlockedBy(filt.kind, rasterMethodOf(r, geophysSurveys))) return; // #2557 — the button is disabled too
     if (!ov && unknownNeedsTick(r)) return; // #2835 — an imported grid of unknown method: the method or the tick first (the AI app's call is checked by filterPlan)
@@ -585,7 +585,7 @@ export default function RasterModule({ embedded = false } = {}) {
         for (const { file, world, xml, prj, gi } of set.images) await importRaster(file, world, xml, prj, out, gi);
         if (!out.length) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
-        setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" "), more: out.filter((o) => o.more).map((o) => `${o.file}: ${o.more.replace(/\n/g, "; ")}`).join("\n") || undefined }); // #5288 — each failed file's message
+        setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" "), more: out.filter((o) => o.raw).map((o) => `${o.file}: ${o.raw}`).join("\n") || undefined }); // #5288 — each failed file's message
       })();
       return;
     }

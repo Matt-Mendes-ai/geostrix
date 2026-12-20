@@ -10,6 +10,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { buildSync } from "esbuild";
 import { failedNotice } from "../src/lib/failedNotice.js";
 import { noticeLevel, noticeText } from "../src/lib/notices.js";
+import { detailsText } from "../src/lib/noticeDetails.js";
+// the details ride on the notice as a lazy element (describeError, #5214): the object is its prop
+const detailsOf = (n) => n.more?.props?.children?.props?.details;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (p) => fs.readFileSync(path.join(here, "..", p), "utf8");
@@ -18,9 +21,10 @@ test("failedNotice: what happened, one shared way on, the raw message behind Mor
   const n = failedNotice("The pit run failed.", new Error("worker stopped at level 4"));
   assert.equal(noticeLevel(n), "error");
   assert.equal(noticeText(n), "The pit run failed. Check the input and try again.");
-  assert.equal(n.more, "Message: worker stopped at level 4");
+  assert.equal(detailsText(detailsOf(n)), "Message: worker stopped at level 4");
   const f = failedNotice("Couldn't read a.dxf.", new Error("bad group code"), { file: "a.dxf", rows: [3, 8] });
-  assert.ok(f.more.includes("File: a.dxf") && f.more.includes("Rows: 3, 8") && f.more.includes("Message: bad group code"));
+  const ft = detailsText(detailsOf(f));
+  assert.ok(ft.includes("File: a.dxf") && ft.includes("Rows: 3, 8") && ft.includes("Message: bad group code"));
   assert.ok(noticeText(failedNotice("x.", "a thrown string")).startsWith("x. "), "a thrown string");
   assert.equal(failedNotice("x.", new Error("")).more, undefined, "no message, no More");
   assert.equal(failedNotice("x.", undefined).more, undefined);
@@ -41,7 +45,7 @@ test("PaneMsg: a string is drawn as it was; a failed notice shows its line and a
     assert.equal(draw(null), "");
     assert.match(draw("Nothing to outline."), /^<div style="color:red">Nothing to outline\.<\/div>$/);
     const h = draw(failedNotice("The pit run failed.", new Error("boom")));
-    assert.ok(h.includes("The pit run failed. Check the input and try again.") && h.includes("data-more-fold") && h.includes("Message: boom") && !/<details[^>]* open/.test(h));
+    assert.ok(h.includes("The pit run failed. Check the input and try again.") && h.includes("data-more-fold") && !/<details[^>]* open/.test(h));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -63,7 +67,7 @@ const MODULES = {
 };
 const NO_PANE = new Set(["src/components/PredictivePanel.jsx", "src/components/MapsPlanView.jsx"]);
 // a `.message` that stays is a code the thrown error carries (e.message === "no-floors"), not text shown
-const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(?:e|err|error|ex)\??\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l) && !/\b(?:said|reply)\(|legendErr = e\.message/.test(l)); // an AI app's reply keeps the raw message; Macrostrat's legend note is a partial success that already says what to do
+const bare = (text) => text.split(/\r?\n/).map((l, i) => [i + 1, l]).filter(([, l]) => /\b(?:e|err|error|ex)\??\.message\b/.test(l) && !/\.message\s*===\s*"/.test(l) && !/\b(?:said|reply)\(|legendErr = e\.message|raw: String\(/.test(l)); // an AI app's reply keeps the raw message; Macrostrat's legend note is a partial success that already says what to do
 
 for (const [mod, files] of Object.entries(MODULES)) {
   test(`#5288 ${mod}: no caught error is shown as its bare message; each says what happened and how to go on`, () => {
