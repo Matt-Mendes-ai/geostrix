@@ -13992,7 +13992,7 @@
   "Model the last unit's top on its own (Implicit surface, or an Explicit surface from its logged tops): with nothing under it, no package starts there.": "نمذج قمة الوحدة الأخيرة وحدها (سطح ضمني، أو سطح صريح من قممها المسجلة): لا شيء تحتها، فلا تبدأ أي حزمة هناك.",
   "Each fault is solved with the stack: contacts either side become offset blocks, not one surface ramped across it. Faults come from Structure planes, one per type and name.": "يُحل كل صدع مع العمود: تصبح التماسات على جانبيه كتلًا مزاحة لا سطحًا واحدًا ممتدًا عبره. تأتي الصدوع من «المستويات البنيوية»، واحد لكل نوع واسم.",
   "Each fault runs through the whole model box (GemPy cannot end a fault where its picks stop). By default a fault offsets every unit and no other fault.": "يمتد كل صدع عبر صندوق النموذج كله (لا يستطيع GemPy إنهاءه حيث تتوقف قياساته). افتراضيًا يزيح الصدع كل الوحدات ولا يزيح صدعًا آخر.",
-  "Layer-cake: the first top is an elevation grid through its picks, and each lower top is the one above minus the unit's thickness, so tops never cross. An unconformity starts a new layer-cake. A fault in the stack splits it into fault blocks, each a layer-cake of its own.": "الطبقات المسطحة: السطح العلوي الأول شبكة ارتفاع تمر بالتحديدات، وكل سطح أدنى هو الذي فوقه ناقص سمك الوحدة، فلا تتقاطع الأسطح أبداً. عدم التوافق يبدأ تتابعاً جديداً. يقسم الصدع في التتابع إلى كتل صدعية، لكل منها طبقاتها المكدسة الخاصة.",
+  "Layer-cake: the first top is a grid through its picks; each lower top is the one above minus the unit's thickness, so tops never cross. An unconformity starts a new layer-cake. A fault in the stack splits it into fault blocks, each a layer-cake of its own.": "الطبقات المسطحة: السطح العلوي الأول شبكة تمر بالتحديدات؛ وكل سطح أدنى هو الذي فوقه ناقص سمك الوحدة، فلا تتقاطع الأسطح أبداً. عدم التوافق يبدأ تتابعاً جديداً. يقسم الصدع في التتابع إلى كتل صدعية، لكل منها طبقاتها المكدسة الخاصة.",
   "Packages: units between unconformities stay parallel and each package truncates those below; a unit missing inside a package cannot pinch out. Surfaces flatten past their contacts: compare the predicted map with yours.": "الحزم: تبقى الوحدات بين حالات عدم التوافق متوازية وتقطع كل حزمة ما تحتها؛ ولا يمكن لوحدة غائبة داخل حزمة أن تتلاشى. تتسطح الأسطح خارج تماساتها: قارن الخريطة المتوقعة بخريطتك.",
   "Erode: each younger unit truncates everything below, and a unit missing in a hole pinches out there. Conformable: one shared field, so surfaces stay parallel and every unit keeps a thickness.": "حتّ: كل وحدة أحدث تقطع كل ما تحتها، والوحدة الغائبة في ثقب تتلاشى هناك. متوافق: حقل مشترك واحد، فتبقى الأسطح متوازية وتحتفظ كل وحدة بسماكة.",
   "Erosional: each unit truncates the ones beneath it. Right for an unconformity; wrong for a conformable volcanic pile, where it cuts contacts that should drape.": "حتّي: تقطع كل وحدة ما تحتها. صحيح لعدم التوافق؛ وخاطئ لعمود بركاني متوافق، حيث يقطع تماسات ينبغي أن تنسدل.",
@@ -16962,5 +16962,6 @@
   "Modelled volume": "الحجم المنمذج",
   "Directional": "اتجاهي",
   "Calculation failed.": "فشل الحساب.",
-  "Not added.": "لم يُضف."
+  "Not added.": "لم يُضف.",
+  "Drawn contacts": "التماسات المرسومة"
 }

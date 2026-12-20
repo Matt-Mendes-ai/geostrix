@@ -38,3 +38,9 @@ test("#5287 ErrorDetails draws a string as it is and a notice's details behind M
   assert.match(e, /if \(typeof error === "string"\) return error;/);
   assert.match(e, /error\.more && <MoreFold/);
 });
+
+test("#5287 the Strat. stack pane: its Fine-tune fold counts the drawn contacts when they are left out (on by default, #810)", () => {
+  const s = src("modules/viewer/panes/StackPane.jsx");
+  assert.match(s, /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} data-fine-tune="stack">/);
+  assert.ok(src("modules/ViewerModule.jsx").includes("const [includeSectionContacts, setIncludeSectionContacts] = useState(true);"), "the usual is the default");
+});
