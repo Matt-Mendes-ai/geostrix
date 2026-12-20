@@ -13310,7 +13310,7 @@
   "Your map uses UTM zone {zone} North ({name}, EPSG:{code}).": "Seu mapa usa a zona UTM {zone} Norte ({name}, EPSG:{code}).",
   "Your map uses UTM zone {zone} South ({name}, EPSG:{code}).": "Seu mapa usa a zona UTM {zone} Sul ({name}, EPSG:{code}).",
   "GeoStrix will make the ground once your drill holes say where the project is.": "O GeoStrix vai criar o terreno quando seus furos indicarem onde está o projeto.",
-  "GeoStrix can't make the ground yet: the project has no coordinate system. Add a terrain later with Add data.": "O GeoStrix ainda não pode criar o terreno: o projeto não tem sistema de coordenadas. Adicione um terreno depois com Adicionar dados.",
+  "GeoStrix can't make the ground: the project has no coordinate system. Add a terrain later.": "O GeoStrix ainda não pode criar o terreno: o projeto não tem sistema de coordenadas. Adicione um terreno depois com Adicionar dados.",
   "{n} outcrop readings": "{n} medidas de afloramento",
   "Drill holes (collars)": "Furos (bocas)",
   "where each hole starts": "onde cada furo começa",
@@ -13386,7 +13386,7 @@
   "Check my data: your data looks fine.": "Verificar meus dados: seus dados parecem bons.",
   "Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).": "Aqui o GeoStrix lê tabelas (CSV, Excel .xlsx), mapas (um shapefile compactado, GeoPackage, KML, DXF), grades (GeoTIFF, GXF), lidar (LAS) e formas 3D (OBJ, GOCAD).",
   "A table in another format: save it as CSV or .xlsx and drop it again. A survey grid as text goes in Geophysics > Point survey.": "Uma tabela em outro formato: salve-a como CSV ou .xlsx e solte-a de novo. Um levantamento em texto vai em Geofísica > Levantamento de pontos.",
-  "A picture or a document: Layout puts pictures on a page; a scanned map can be placed with Georeference on the Maps tab.": "Uma imagem ou um documento: o Layout coloca imagens numa página; um mapa escaneado pode ser posicionado com Georreferenciar na aba Mapas.",
+  "A picture: Layout puts pictures on a page; a scanned map goes through Georeference on Maps.": "Uma imagem ou um documento: o Layout coloca imagens numa página; um mapa escaneado pode ser posicionado com Georreferenciar na aba Mapas.",
   "A saved project: open it with Open, not here.": "Um projeto salvo: abra-o com Abrir, não aqui.",
   "Geophysics data: try the Geophysics tab, which reads more survey formats.": "Dados geofísicos: tente a aba Geofísica, que lê mais formatos de levantamento.",
   "If it is geophysics, try the Geophysics tab; if it is a table, save it as CSV.": "Se for geofísica, tente a aba Geofísica; se for uma tabela, salve-a como CSV.",
@@ -16904,5 +16904,9 @@
   "Analyse geochemistry": "Analisar geoquímica",
   "Estimate grade": "Estimar o teor",
   "Make maps": "Fazer mapas",
-  "{step} m, measured {dist} m from the next block's picks": "{step} m, medido a {dist} m dos picks do bloco vizinho"
+  "{step} m, measured {dist} m from the next block's picks": "{step} m, medido a {dist} m dos picks do bloco vizinho",
+  "Find a tool": "Procurar uma ferramenta",
+  "No match": "Sem resultados",
+  "No holes": "Sem furos",
+  "Not available": "Indisponível"
 }

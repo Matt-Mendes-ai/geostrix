@@ -65,6 +65,7 @@ const HelpPane = React.lazy(() => import("./components/HelpPane.jsx")); // TASKS
 const ReportProblemModal = React.lazy(() => import("./components/ReportProblemModal.jsx")); // TASKS.csv #598
 const LicensesModal = React.lazy(() => import("./components/LicensesModal.jsx")); // TASKS.csv #639
 const AiAccessModal = React.lazy(() => import("./components/AiAccessModal.jsx")); // TASKS.csv #3190
+const FindTool = React.lazy(() => import("./components/StartDialogsFind.jsx")); // TASKS.csv #5214 — Find a tool, loaded on first use
 const TasksHost = React.lazy(() => import("./components/StartDialogsTasks.jsx")); // TASKS.csv #5213 — the Tasks list and its chip, loaded on first use
 const StartDialogs = React.lazy(() => import("./components/StartDialogs.jsx")); // TASKS.csv #3888 — "Let's begin a project!", loaded only when it shows
 let startLaunchChecked = false; // TASKS.csv #3888 — once per window: <App> re-mounts on a language change
@@ -235,7 +236,7 @@ export default function App() {
   useEffect(() => onShortcutsOpen((tab) => setShortcutsTab(tab)), []); // TASKS.csv #3534 — the Help panel's shortcuts and About buttons
   // F1: the open dialog's help, else the open tool pane's page, else the tab's page, else the contents (lib/helpTarget.js, #5214)
   useEffect(() => {
-    const onKey = (e) => { if (e.key !== "F1") return; e.preventDefault(); import("./lib/helpTarget.js").then((m) => m.runF1(activeRef.current)); }; // TASKS.csv #5214 — the open dialog, then the pane, then the tab's page, then the contents
+    const onKey = (e) => { if (!isDesktop && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setFindSeq((n) => n + 1); return; } /* the desktop menu owns Ctrl+K */ if (e.key !== "F1") return; e.preventDefault(); import("./lib/helpTarget.js").then((m) => m.runF1(activeRef.current)); }; // TASKS.csv #5214 — the open dialog, then the pane, then the tab's page, then the contents
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -305,6 +306,7 @@ export default function App() {
   }, [checkAutosave]);
   // TASKS.csv #3888 — the start dialogs: at launch only with no project (nothing loaded, no recovery copy offered, no project file opened at
   // launch, which arrives a moment after mount) and the personal box not ticked (lib/startFlow.js); New project and the empty view's button too
+  const [findSeq, setFindSeq] = useState(0); // TASKS.csv #5214 — how many times Find a tool was asked for
   const [tasksSeq, setTasksSeq] = useState(0); // TASKS.csv #5213 — how many times the Tasks list was asked for; 0: never loaded
   const [startDialog, setStartDialog] = useState(null); // { reason } while it shows
   const startLive = useRef(null);
@@ -511,6 +513,7 @@ export default function App() {
       else if (action === "set-epsg") { setActive("maps"); requestModuleAction("maps-crs"); } // #485 / #749 — the CRS lives in the Maps tab
       // TASKS.csv #565 — these used to do nothing (import-*) or only switch tab (cross-section)
       else if (action === "cross-section") { setActive("viewer"); requestModuleAction("draw-section"); }
+      else if (action === "find") setFindSeq((n) => n + 1); // TASKS.csv #5214 — View > Find a tool…
       else if (action === "tasks") setTasksSeq((n) => n + 1); // TASKS.csv #5213 — View > Tasks…
       else if (action === "section-guide") { setActive("viewer"); requestModuleAction("section-guide"); } // TASKS.csv #5209
       else if (action === "import-csv") {
@@ -728,6 +731,7 @@ export default function App() {
         <div className="ge-ribbon" ref={setRibbonEl} />
         {/* TASKS.csv #748 — Simple shows each tab's basic tools; Advanced shows every tool. At the ribbon's right end: the
             same place on every tab, and the top bar has no room left at 1,424 px. */}
+        <button data-btn-own="" data-find-btn="" type="button" className="ge-tasks-btn ge-find-btn" onClick={() => setFindSeq((n) => n + 1)}>{tr("Find")}</button>{/* TASKS.csv #5214 */}
         <button data-btn-own="" data-tasks-btn="" type="button" className="ge-tasks-btn" onClick={() => setTasksSeq((n) => n + 1)}>{tr("Tasks")}</button>{/* TASKS.csv #5213 */}
         <div className="ge-ui-mode" role="group" aria-label={tr("Interface mode")} title={tr("Basic tools shows each tab's main tools; All tools shows every tool. Remembered on this computer.")}>
           {/* TASKS.csv #3903 — the words only: the values and the stored key (geostrix.uiMode: simple / advanced) are unchanged */}
@@ -777,6 +781,7 @@ export default function App() {
       <TitleCards />
       <ConfirmHost />{/* TASKS.csv #3957 */}
       <CollarZGate />
+      {findSeq > 0 && <Suspense fallback={null}><FindTool seq={findSeq} tab={active} /></Suspense>}{/* TASKS.csv #5214 */}
       {tasksSeq > 0 && <Suspense fallback={null}><TasksHost seq={tasksSeq} /></Suspense>}{/* TASKS.csv #5213 */}
       {startDialog && <Suspense fallback={null}><StartDialogs reason={startDialog.reason} onClose={() => setStartDialog(null)} goTo={setActive} onOpenProject={doOpen} /></Suspense>}{/* TASKS.csv #3888 */}
       {sampleAsk && <Suspense fallback={null}><SampleDownloadModal id={sampleAsk} onClose={() => setSampleAsk(null)} onReady={(which) => { setSampleAsk(null); markSampleDownloaded(which); requestSampleProject(which); setActive(which === "perk" ? "surface" : "viewer"); }} /></Suspense>}{/* #3100 */}
