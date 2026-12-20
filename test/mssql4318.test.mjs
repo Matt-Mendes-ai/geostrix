@@ -225,8 +225,8 @@ const hasLocalDb = (() => {
 // calls' time limit and connect timeout) are that many times longer than on an idle machine, at most 4 times; a hang still fails, at the longer wait.
 let slow = 1;
 function adminExec(database, sql) {
-  const ps = `$c = New-Object System.Data.SqlClient.SqlConnection('Data Source=${LOCALDB};Integrated Security=True;Initial Catalog=${database};Connect Timeout=${60 * slow}'); $c.Open(); $m = $c.CreateCommand(); $m.CommandText = [Console]::In.ReadToEnd(); [void]$m.ExecuteNonQuery(); $c.Close()`;
-  execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", ps], { input: sql, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], timeout: 120000 * slow });
+  const ps = `$c = New-Object System.Data.SqlClient.SqlConnection('Data Source=${LOCALDB};Integrated Security=True;Initial Catalog=${database};Connect Timeout=${Math.ceil(60 * slow)}'); $c.Open(); $m = $c.CreateCommand(); $m.CommandText = [Console]::In.ReadToEnd(); [void]$m.ExecuteNonQuery(); $c.Close()`;
+  execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", ps], { input: sql, windowsHide: true, stdio: ["pipe", "pipe", "pipe"], timeout: Math.ceil(120000 * slow) });
 }
 function warmLocalDb() {
   try { execFileSync(localDbExe, ["start", "MSSQLLocalDB"], { stdio: "pipe", windowsHide: true, timeout: 300000 }); } catch { /* already running, or the first adminExec says why */ }
