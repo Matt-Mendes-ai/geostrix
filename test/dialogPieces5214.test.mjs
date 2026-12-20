@@ -104,5 +104,12 @@ test("#5289 sweep: StrixViewer read failures and the Geophysics terrain read are
   for (const f of ["src/modules/viewer/importPipelineImpl.js", "src/modules/viewer/omfImport.js", "src/modules/viewer/importSolid.js", "src/modules/GeophysicsModule.jsx"]) assert.ok(readSrc(f).includes('fileProblem(') && readSrc(f).includes('lib/describeError.js'), f);
   assert.ok(!/errorNotice\(`\$\{file\.name\}: \$\{err\.message\}`\)/.test(readSrc("src/modules/viewer/importPipelineImpl.js")));
   for (const f of ["DcipPanel", "Dcip3dPanel", "Dcip3dArrayPanel"]) assert.ok(/data-fine-tune="[a-z0-9-]+" changes=\{/.test(readSrc(`src/components/${f}.jsx`)), f);
-  assert.ok(readSrc("src/components/AdvancedFold.jsx").includes("summary,") && readSrc("src/modules/GeophysicsModule.jsx").includes("terrainError.more"));
+  assert.ok(readSrc("src/components/AdvancedFold.jsx").includes("summary,") && readSrc("src/modules/GeophysicsModule.jsx").includes("<Detail n={terrainError} />"));
+});
+
+test("#5289 more of the sweep: Inversion, TEM, terrain folds count what changed; every Geophysics read failure is fileProblem (no bare 'Could not read/parse {name}: {message}')", () => {
+  for (const [f, k] of [["InversionPanel", "inversion"], ["TemInvertPanel", "tem-invert"]]) assert.ok(new RegExp(`<AdvancedFold summary=\\{tr\\("Fine-tune…"\\)\\} data-fine-tune="${k}" changes=`).test(readSrc(`src/components/${f}.jsx`)), f);
+  assert.ok(/data-fine-tune="terrain" changes=/.test(readSrc("src/modules/GeophysicsModule.jsx")));
+  for (const f of ["src/modules/GeophysicsModule.jsx", "src/components/DcipPanel.jsx"]) assert.ok(!/Could not (read|parse) \{name\}: \{message\}/.test(readSrc(f)), f);
+  assert.ok(readSrc("src/components/DcipPanel.jsx").includes("msg.more"));
 });

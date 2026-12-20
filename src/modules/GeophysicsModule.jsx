@@ -53,7 +53,7 @@ import InfoButton from "../components/InfoButton.jsx";
 import { fetchSRTMTerrain, collarGroundMisfit, findBetterUtmZone, planTerrainFetch, MISFIT_ZONE_M } from "../lib/srtmFetch.js"; // planTerrainFetch: #3251; MISFIT_ZONE_M: #3918 (shared with the start dialog)
 import { fetchCopernicusTerrain } from "../lib/copernicusDem.js"; // TASKS.csv #814
 import { terrainColour } from "../lib/terrainColour.js"; // TASKS.csv #3947
-import { savedTerrainSource, TERRAIN_SOURCE_KEY } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
+import { savedTerrainSource, TERRAIN_SOURCE_KEY, DEFAULT_TERRAIN_SOURCE } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
 import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg, isGeographicCrs } from "../lib/reproject.js";
 import { geosoftHeaderEpsg, xyLookLikeDegrees } from "../lib/stationDegrees.js"; // TASKS.csv #2832
 import { omfToProjectObjectsAsync } from "../lib/omfImport.js"; // TASKS.csv #637; #1280
@@ -86,6 +86,9 @@ import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
 import { fileProblem } from "../lib/describeError.js"; // TASKS.csv #5214
+import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5214
+// a notice-shaped error's details behind More (describeError / fileProblem)
+const Detail = ({ n }) => (n?.more ? <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold> : null);
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
 import InversionPanel from "../components/InversionPanel.jsx"; // TASKS.csv #321 — SimPEG
@@ -696,7 +699,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const others = cols.valueCandidates.filter((c) => c !== cols.value);
         const colNote = tr(" Columns: X = {x}, Y = {y}, Z = {v}, value = {value}{v2}.", { x: cols.x, y: cols.y, v: cols.z || "(none)", value: cols.value, v2: others.length ? tr(" (also looked like measurements: {others} — import again and pick one to use it instead)", { others: others.join(", ") }) : "" });
         setError({ info: true, text: tr("Imported {good} point(s) from \"{name}\"{v}.{colNote}{zNote}{reprojectNote}{readNote}{dhNote}", { dhNote, good: good.length.toLocaleString(), name: file.name, v: bad.length ? tr("; skipped {bad} row(s) missing x/y or a value", { bad: bad.length }) : "", colNote, zNote, reprojectNote, readNote }) });
-    }).catch((err) => setError(tr("Could not parse {name}: {message}", { name: file.name, message: err.message })));
+    }).catch((err) => setError({ info: false, ...fileProblem(file, "read", err) }));
   };
 
   // Default drape elevation: average collar elevation if holes are loaded (drapes usually make most
@@ -1662,7 +1665,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     } catch (err) {
       setTaskProgress?.(null);
       setXyzPending((q) => (q ? { ...q, streaming: false } : q));
-      setXyzError({ info: false, text: tr("Could not read {name}: {message}", { name: p.fileName, message: err.message }) });
+      setXyzError({ info: false, ...fileProblem({ name: p.fileName }, "read", err) });
     }
   };
   const cleaningDefaults = (columns) => { const sqCol = guessQualityColumn(columns); return { sqCol, minQuality: sqCol ? 50 : 0, despike: false }; };
@@ -1712,7 +1715,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         ...xyzChannels(columns, headerless), // #4241
       });
     } catch (err) {
-      setXyzError({ info: false, text: tr("Could not parse {name}: {message}", { name: file.name, message: err.message }) });
+      setXyzError({ info: false, ...fileProblem(file, "read", err) });
     }
   };
   // TASKS.csv #1329 — several files: one set of columns for all, read one at a time so nothing holds every raw row at once. GPS files in the selection go with the surveys named like them.
@@ -1733,7 +1736,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         ...(big ? { stream: { file: dat, kind: "gdf", layout, columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } } : {}) });
       if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
     } catch (err) {
-      setXyzError({ info: false, text: tr("Could not parse {name}: {message}", { name: dat?.name || dfn?.name, message: err.message }) });
+      setXyzError({ info: false, ...fileProblem({ name: dat?.name || dfn?.name }, "read", err) });
     }
   };
   // TASKS.csv #1992 — a GOCAD VSet (.vs): its points (Z as elevation, ZPOSITIVE Depth turned round) and their PROPERTIES as columns, into
@@ -1750,7 +1753,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const g = guessXyzChannels(columns.filter((c) => c !== "set"), rows);
       setXyzPending({ fileName: file.name, columns, rows, source: "csv", xCol: "X", yCol: "Y", zCol: "Z", valueCol: props.includes(g.value) ? g.value : props[0] || "Z", lineCol: "", ...cleaningDefaults(columns) });
     } catch (err) {
-      setXyzError({ info: false, text: tr("Could not parse {name}: {message}", { name: file.name, message: err.message }) });
+      setXyzError({ info: false, ...fileProblem(file, "read", err) });
     }
   };
   const importXYZFiles = async (fileList) => {
@@ -1775,9 +1778,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           dates: Object.fromEntries(await Promise.all(files.map(async (f) => [f.name, roverDate(await f.slice(0, 16384).text(), f.name)]))) /* #4938 — each file's day, once, for the preview and the import */ } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
     } catch (err) {
       // TASKS.csv #3737 — every file of the drop gets its own line, not only the first
-      const lines = [tr("Could not parse {name}: {message}", { name: files[0].name, message: err.message })];
-      for (const f of files.slice(1)) { try { parseXYZ(await f.text()); } catch (e2) { lines.push(tr("Could not parse {name}: {message}", { name: f.name, message: e2.message })); } }
-      setXyzError({ info: false, text: lines.join(" ") });
+      const bad = [{ name: files[0].name, message: err.message }];
+      for (const f of files.slice(1)) { try { parseXYZ(await f.text()); } catch (e2) { bad.push({ name: f.name, message: e2.message }); } }
+      setXyzError({ info: false, ...fileProblem({ name: bad.map((x) => x.name).join(", ") }, "read", { message: bad.map((x) => `${x.name}: ${x.message}`).join("\n") }) }); // #5214
     }
   };
   // TASKS.csv #1585 — base-station files for the whole batch: each rover file is corrected against the bases of its own day
@@ -1897,7 +1900,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzPending((p) => ({ ...p, grid: { name: file.name, placer, pairs, epsg: sf.epsg } }));
       setXyzError({ info: true, text: tr("{fileName} will be placed from {name}: {stations} stations on {lines} lines. Readings follow their own line between stations.", { fileName, name: file.name, stations: placer.stations, lines: placer.lines }) });
     } catch (err) {
-      setXyzError({ info: false, text: tr("Could not read {name}: {message}", { name: file.name, message: err.message }) });
+      setXyzError({ info: false, ...fileProblem(file, "read", err) });
     }
   };
   const confirmImportXYZ = async (streamedRows = null, streamNote = "") => {
@@ -2239,7 +2242,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (!t.rows.length) { setVoxelError({ info: false, text: tr("{name}: no rows.", { name: file.name }) }); return; }
         setBmPending({ file, fileName: file.name, rows: t.rows, headers: t.headers, numeric: numericColumns(t.headers, t.rows), guess: guessBlockModelMapping(t.headers, t.rows), note: t.note });
       })
-      .catch((err) => setVoxelError({ info: false, text: tr("Could not parse {name}: {message}", { name: file.name, message: err.message }) }));
+      .catch((err) => setVoxelError({ info: false, ...fileProblem(file, "read", err) }));
   };
   // TASKS.csv #410 — one block model per chosen attribute; over the cell budget, volume-weighted merge.
   // TASKS.csv #1671 (review #1646, Kodiak) — the cells are built and merged in a worker (lib/blockModelCsv.worker.js reads the file again):
@@ -2445,7 +2448,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           message={xyzError || error ? <>{/* #4070: under the step bar, so a long import or grid note does not push the steps down */}
         {xyzError && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: xyzError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${xyzError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: xyzError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5, overflowWrap: "anywhere" /* #4253 (6) */ }}>
-            {xyzError.text}
+            {xyzError.text}<Detail n={xyzError} />
           </div>
         )}
 
@@ -2454,7 +2457,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           const info = typeof error === "object" && error.info;
           return (
             <div style={{ marginTop: 8, padding: "8px 10px", background: info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-              {typeof error === "object" ? error.text : error}
+              {typeof error === "object" ? error.text : error}{typeof error === "object" && <Detail n={error} />}
             </div>
           );
         })()}
@@ -3065,7 +3068,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         />
         {terrainError && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: terrainError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${terrainError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: terrainError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {terrainError.text}{terrainError.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{terrainError.more}</div></MoreFold>}{/* TASKS.csv #5214 — a notice-shaped error: its details behind More */}
+            {terrainError.text}<Detail n={terrainError} />{/* TASKS.csv #5214 — a notice-shaped error: its details behind More */}
           </div>
         )}
         {terrain && (
@@ -3213,7 +3216,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </div>
         )}
         </>) }]}
-          fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="terrain">
+          fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="terrain" changes={changedOf([["DEM source CRS", demSourceEpsg, ""], ["Crop to the drillholes +", `${demCrop}|${demCropBuffer}`, "true|2000"], ["Online source", terrainSource, DEFAULT_TERRAIN_SOURCE], ["Smooth GEM-15's steps on flat ground", gemSmooth, false], ["Terrain detail", terrainDetail, 200]])}>
         {/* TASKS.csv #419 — for a DEM with no CRS tag or a wrong one */}
         <SourceCrsField
           label={tr("DEM source CRS")} value={demSourceEpsg} onChange={(c) => setDemSourceEpsg(c === "" ? "" : String(c))} mineGrid={mineSourceOf(project) /* #2684 */}
@@ -3256,7 +3259,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </select>
         </div>
         {terrainDetail > 200 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("Finer ground for the next fetch or import: about {mb} MB in memory, {mb2} MB in the project file, up to a second to build.", { mb: terrainDetail > 1500 ? 40 : terrainDetail > 600 ? 9 : 2, mb2: terrainDetail > 1500 ? 22 : terrainDetail > 600 ? 6 : 1.5 })}</div>}
-          </MoreFold>} />
+          </AdvancedFold>} />
 
         </>)}
         {geoPane === "boundaries" && (<>
@@ -3602,7 +3605,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         />
         {voxelError && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: voxelError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${voxelError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: voxelError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {voxelError.text}
+            {voxelError.text}<Detail n={voxelError} />
           </div>
         )}
         {voxelModels.length > 0 && (

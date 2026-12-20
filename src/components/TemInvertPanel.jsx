@@ -4,6 +4,7 @@
 // keeps the stations already finished, 'every Nth station' for a first look, and the result: conductivity against depth along the line, a
 // station's data against its model's response, the models in 3D.
 import React, { useMemo, useRef, useState } from "react";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { channelMatrix, noiseGroupFor, stdKindGuess } from "../lib/temLines.js";
 import { WAVEFORM_PRESETS, waveformFrom, parseWaveformTable, parseFilters, timeZeroGuess, unitGuess, heightColumn, rxColumn, tiltColumns, buildTemRequest, widthsProblem, airHeight, modelsCsv, mergePartials, partialResult, layerThicknesses, parsePriorTable, fileSystemGuess, isBUnit } from "../lib/temInvert.js"; // fileSystemGuess, isBUnit: TASKS.csv #4132
 import { modelPoints } from "../lib/fdem.js";
@@ -16,7 +17,6 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #4132 — the project 
 import { terrainElevationAt } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the settings with a filled-in answer
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -342,7 +342,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
         <button className="gs-btn gs-btn--primary gs-btn--block" /* #4070: the Inversion step's gold primary */ style={{ justifyContent: "center" }} type="button" disabled={!ready} onClick={run} title={ready ? undefined : tr("Type the gate times first")}>{tr("Invert the stations (Python engine)")}</button>
       )}
       {/* TASKS.csv #4089 — every other setting has its answer filled in from the file or the system: behind Fine-tune…, below the gold button */}
-      <MoreFold summary={tr("Fine-tune…")} data-fine-tune="tem-invert" style={{ marginTop: 6, fontSize: "var(--font-size-sm)" }}>
+      <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="tem-invert" changes={changedOf((() => { const f = fresh(); return [["Receiver above the transmitter (m)", `${st.rzCol}|${st.rz}`, `${f.rzCol}|${f.rz}`], ["Receiver low-pass filters (kHz)", st.filters, f.filters], ["Gate times start at", st.timeZero, f.timeZero], ["Data unit", st.unit ?? "", f.unit ?? ""], ["Weigh by the file's STD columns", !!st.useStd, !!f.useStd], ["Uncertainty (%)", st.errRel ?? "", f.errRel ?? ""], ["Layers", `${st.layers.n}|${st.layers.first}|${st.layers.bottom}`, `${f.layers.n}|${f.layers.first}|${f.layers.bottom}`], ["Tie to the neighbouring soundings", st.lateral ?? 0, f.lateral ?? 0]]; })())} style={{ marginTop: 6, fontSize: "var(--font-size-sm)" }}>
         {st.geom !== "loop" && <div style={rowS}><span>{tr("Receiver above the transmitter (m)")}</span>
           <span style={{ display: "flex", gap: 4 }}>
             {rxc && st.heightsCol && <select value={st.rzCol} onChange={(e) => set({ rzCol: e.target.value })} style={{ ...smallSel, maxWidth: 120 }} aria-label={tr("Where the receiver's height comes from")}>
@@ -413,7 +413,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
           </div>}
           <div style={note}>{tr("Starts from the file's height, held by your uncertainty; each one solved adds 40 % run time. Trades off with shallow conductivity: default ±1 m.")}</div>
         </details>
-      </MoreFold>
+      </AdvancedFold>
       {msg && <div role={msg.info ? "status" : "alert"} style={{ ...note, color: msg.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", margin: "4px 0 8px" }}>{msg.text}</div>}
       {R && lineStations.length > 0 && (<>
         <Section stations={lineStations} result={R} bottom={bottomDraw} sel={sel} onPick={(j) => set({ sel: j })} fadeSd={R.sdLog ? Number(st.fadeSd) || 0 : 0} />

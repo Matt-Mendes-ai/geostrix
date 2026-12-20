@@ -17,6 +17,7 @@ import { useKeptState, scopeOf, keptIn } from "../lib/keptState.js"; // TASKS.cs
 import { ChevronDown, ChevronRight, Activity, Square, Compass, Play, Gauge } from "./icons.js";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the inversion as steps
 import MoreFold from "./MoreFold.jsx";
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import InfoButton from "./InfoButton.jsx";
 import { activateOnKey } from "../lib/a11y.js";
@@ -700,7 +701,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   ]} />}
                 <InResultArea slot={resultSlot}><FitView last={lastResult} method={method} mapSize={resultSlot ? 260 : 78} /></InResultArea>
               </>) } : null}
-              fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="inversion">
+              fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, "mean"], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${adv.lower}|${adv.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
@@ -799,7 +800,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     </>}
                   <div style={row} title={tr("Hides cells the data barely see; their values reflect the regularization. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Hide cells below support")} /></div>
                 </>}
-              </MoreFold>} />
+              </AdvancedFold>} />
             );
           })()}
               {running && (
