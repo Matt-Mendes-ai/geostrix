@@ -16967,5 +16967,9 @@
   "Modelling tools didn't load: restart GeoStrix.": "As ferramentas de modelagem não carregaram: reinicie o GeoStrix.",
   "Unit body failed.": "O corpo da unidade falhou.",
   "Vertical reach": "Alcance vertical",
-  "Try a coarser resolution.": "Tente uma resolução mais grossa."
+  "Try a coarser resolution.": "Tente uma resolução mais grossa.",
+  "When to use it": "Quando usar",
+  "Step {i} of {n}": "Passo {i} de {n}",
+  "Guide me": "Guie-me",
+  "First drilling project": "Primeiro projeto de sondagem"
 }

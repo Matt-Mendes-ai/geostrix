@@ -19,6 +19,8 @@ export default [
     strip: ["Open WA lode gold", "Draw section", "Set Buffer", "Snapshot"],
     tutorial: "sections-and-layout",
     summary: "Every section opens in this window, with the nearby holes, logs, models and surfaces drawn on it.",
+    when: "To read the geology or the grades along one line through the holes, for a report or to check a model against the drilling.", needs: "Holes with a trace: a collar and a length or a survey. Logs and assays add what the section shows.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A window with the holes near the line drawn on a vertical plane, the width of the section named, ready to send to Layout.",
     more: "StrixViewer > Sections > Draw section (Ctrl+Shift+C): click two points on the plan. A section from By coordinates or Fence series opens here too, and is kept in the Cross-sections list. Buffer ± sets which holes are drawn on it, and each hole outside it is drawn dashed.",
     notFor: [],
     fields: [

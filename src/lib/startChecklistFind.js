@@ -7,6 +7,7 @@ import { t as tr } from "./i18n.js";
 import { RIBBON_COMMANDS } from "./commandList.js";
 import { TASKS, taskRows, runSteps, setObjective, SETTLE_MS, ADD, ASSAYS, noAssays, noHoles } from "./startChecklistTasks.js";
 import { HIDDEN_TABS } from "./features.js";
+import { LEARN_PATHS, startLearn } from "./learn/paths.js"; // TASKS.csv #5215
 
 export const TAB_NAME = { viewer: "StrixViewer", maps: "Maps", layout: "Layout", surface: "Geological Mapping", modelling: "3D Modelling", geochem: "Geochem", geophysics: "Geophysics", targeting: "Targeting", minedesign: "Mine Design" };
 export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
@@ -14,7 +15,8 @@ export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 export function allCommands() {
   const tasks = TASKS.map((t) => ({ id: `task:${t.id}`, name: t.label, kind: "task", tab: null, taskId: t.id, adv: false }));
   const tools = RIBBON_COMMANDS.filter(([n, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(n)).map(([name, tab, f]) => ({ id: `${tab}:${name}`, name, kind: "tool", tab, adv: f === "a" }));
-  return [...tasks, ...tools];
+  const guides = LEARN_PATHS.map((p) => ({ id: `learn:${p.id}`, name: p.title, kind: "guide", tab: null, learnId: p.id, adv: false })); // TASKS.csv #5215 — the guided examples
+  return [...tasks, ...guides, ...tools];
 }
 
 // ---- what a tool needs (only what it is known to enforce: nothing else is ever blocked)
@@ -123,6 +125,7 @@ function ribbonButton(name) {
 export function runCommand(cmd, store) {
   const need = statusOf(cmd, store);
   if (need) { runSteps(need.fix); return Promise.resolve({ ok: false, reason: need.reason }); }
+  if (cmd.kind === "guide") { startLearn(cmd.learnId); return Promise.resolve({ ok: true }); }
   if (cmd.kind === "task") { const r = taskRows(store).find((x) => x.id === cmd.taskId); setObjective(cmd.taskId); runSteps(r.act); return Promise.resolve({ ok: true }); }
   gesture(`module-${cmd.tab}`);
   return new Promise((resolve) => { // the tab's ribbon appears after the switch (a lazy tab a moment later): wait for the tool's own button, up to 4 s

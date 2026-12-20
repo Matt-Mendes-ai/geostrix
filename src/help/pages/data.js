@@ -15,6 +15,8 @@ export default [
     strip: ["Open Macpass", "All tools", "Data QC", "Open Geochem"],
     tutorial: "open-a-sample",
     summary: "Try the tools on the Macpass sample first, then bring in your own files.",
+    when: "Use it the first time, or whenever you want to see what GeoStrix does before you use your own files.", needs: "Nothing for the sample: Macpass comes with GeoStrix. For your own project, collars with easting, northing and elevation are the minimum; surveys, logs and assays add to them.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A drilled project on screen: the holes, coloured by a layer, with each file on the tab it belongs to.",
     more: "Macpass (Yukon) has 559 holes, 32,546 assay intervals and 32,498 bulk densities, and no logs. It is used with the permission of its owner, Fireweed Metals Corp. The owner's credit stays on the status bar while the sample is open and prints where a Layout page has the {credits} text.",
     notFor: [],
     fields: [],
@@ -254,6 +256,8 @@ export default [
     keys: ["Show", "Dogleg over", "Density (t/m³)"],
     strip: ["Open Macpass", "All tools", "Data QC", "Show"],
     summary: "Checks the collars, surveys, assays and every log for problems that distort a model, worst first. It fixes nothing: correct the files and import again.",
+    when: "After each import, and before a section, a model or an estimate: a bad collar or survey distorts all of them.", needs: "Collars at least. Surveys, logs and assays are each checked once they are loaded.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A list of errors, warnings and notes, worst first, each naming the hole or sample it concerns. Nothing in your files is changed.",
     more: "It also says what the project lacks, such as no log of any kind. A warning is a question: a bend can be a real deflection, a gap can be core that was not cut. The limits are on the dialog's second step, Limits.",
     notFor: [],
     fields: [

@@ -283,6 +283,7 @@ function ToolPage({ p, L, headingTag = "h2", part }) {
             ))}
           </Fold>
         )}
+        {(p.when || p.needs || p.result) && <Fold name="learn" summary={tr("When to use it")}>{[["when", "When to use it"], ["needs", "Needs"], ["result", "You get"]].map(([k, h]) => p[k] && <p key={k} {...EN}><b>{tr(h)}:</b> {p[k]}</p>)}</Fold>}{/* TASKS.csv #5215 */}
         {p.notFor?.length > 0 && <Fold name="notfor" summary={tr("What it is not")}><ul {...EN}>{p.notFor.map((s, i) => <li key={i}>{s}</li>)}</ul></Fold>}
         {strip.length > 0 && steps.length > 0 && <Fold name="howto" summary={howHead}><ol className="walk">{steps.map((s, i) => <li key={i} {...A(s)}>{T(s)}</li>)}</ol></Fold>}
         </>}

@@ -8,10 +8,12 @@ import { requestModuleAction } from "../lib/menuRequests.js";
 import { MACPASS_CREDIT } from "../lib/sampleCredits.js";
 import { DIAGRAMS } from "./diagrams/index.jsx";
 import { FIRST_STEPS, FIRST_STEPS_NEXT } from "./guide.js";
+import { startLearn, GUIDE_ME } from "../lib/learn/paths.js"; // TASKS.csv #5215
 
 const menu = (action) => { try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: action })); } catch { /* no window */ } };
 export function runGuideAction(act) {
   if (act === "start") requestModuleAction("open-start-dialog");
+  else if (act.startsWith("learn:")) startLearn(act.slice(6)); // TASKS.csv #5215 — Guide me
   else if (act === "guided") { menu("module-viewer"); requestModuleAction("guided-open", { tool: "start" }); }
   else menu(act);
 }
@@ -33,6 +35,7 @@ export default function FirstSteps() {
         <span aria-hidden="true" style={{ display: "flex", gap: 4 }}>{FIRST_STEPS.map((_, k) => <span key={k} style={{ width: 7, height: 7, borderRadius: "50%", background: k === i ? "var(--color-accent)" : "var(--color-border)" }} />)}</span>
         <button className="gs-btn" type="button" disabled={i === n - 1} onClick={() => setI(i + 1)}>{tr("Next")}</button>
       </div>
+      <button className="gs-btn" type="button" style={{ marginTop: 10 }} data-guide-act="learn:first" onClick={() => runGuideAction("learn:first")}>{tr(GUIDE_ME)}</button>{/* TASKS.csv #5215 — path 1 walks these six steps in the app */}
       {/* TASKS.csv #4332 — the model guide is what comes after the six steps, not a seventh */}
       <div data-guide-next="" style={{ marginTop: 14, paddingTop: 8, borderTop: "1px solid var(--color-border-subtle)" }}>
         <p style={{ margin: "0 0 6px", lineHeight: 1.45 }}>{tr(FIRST_STEPS_NEXT.text)}</p>
