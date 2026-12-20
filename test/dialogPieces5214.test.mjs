@@ -84,7 +84,7 @@ test("a dialog with no slots is as it was (no purpose, Advanced or Preview drawn
 
 test("pattern 1 — the assay-table read error is a describeError: what, what to do, the file and message behind More", () => {
   const g = readSrc("src/modules/GeochemModule.jsx");
-  assert.ok(g.includes("describeError({") && g.includes('tr("Couldn\'t read {name}."') && g.includes('tr("{name} has no rows."'));
+  assert.ok(g.includes("fileProblem(file, \"read\", e)") && g.includes("fileProblem(file, \"rows\")") && readSrc("src/lib/describeError.js").includes('tr("Couldn\'t read {name}."') && readSrc("src/lib/describeError.js").includes('tr("{name} has no rows."'));
   assert.ok(g.includes("n?.more && <MoreFold"), "the Geochem message list draws the details behind More");
   assert.ok(!g.includes('tr("{name}: empty file."') && !g.includes('errorNotice(tr("{name}: {error}"'));
 });

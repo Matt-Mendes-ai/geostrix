@@ -26,12 +26,11 @@ setNotices((p) => [...p, describeError({
 { key: "rules", label: tr("Rules"),
   purpose: tr("Composite the assays to one length."),            // one line, optional
   render: () => <div>…the choices that matter…</div>,
-  advanced: { changes: changedOf([[tr("Min coverage (%)"), minCoverage, 0.5], …]), // [label, value, usual]
-              node: <div>…the choices most people leave alone…</div> },
+  advanced: (<AdvancedFold changes={changedOf([["Min coverage (%)", minCoverage, 0.5], …])}>…the choices most people leave alone…</AdvancedFold>), // [English label key, value, usual]
   preview: { node: <Chart/>, stale: recomputing, onCancel: cancelJob },  // drawn under "Approximate"; Cancel only while stale
   hint: tr("Pick an element."), primary: { label: tr("Export composites (CSV)") } }
 ```
-- **Advanced** (`AdvancedFold`, `changedOf` from `components/AdvancedFold.jsx`): closed, it reads "Advanced · 2 changed: Weight, Short end piece", so a choice that changes the result is never hidden. Replace the dialog's own "Fine-tune…" / More fold with it. The usual values come from the state's defaults (pass them as the third item).
+- **Advanced** (`AdvancedFold`, `changedOf` from `components/AdvancedFold.jsx`; pass the English key of each label, `changedOf` translates it, so no words are added): closed, it reads "Advanced · 2 changed: Weight, Short end piece", so a choice that changes the result is never hidden. Replace the dialog's own "Fine-tune…" / More fold with it. The usual values come from the state's defaults (pass them as the third item).
 - **Preview**: only where a preview is real (section width, thresholds, block size, ramps, contours, ellipsoids). It is always tagged "Approximate" (it is a quick estimate, not the run). Set `stale` while a recompute is pending and give `onCancel` so the job stops.
 - The primary is named for what it does ("Export composites (CSV)", "Run"), never "OK".
 - A step with no slots draws as before, so converting is opt-in per step. Pin it in the dialog's test: the slot text is in the step's own source (see `test/compositingSteps4073.test.mjs`), and the order is pinned once in `test/dialogPieces5214.test.mjs`.
@@ -39,3 +38,10 @@ setNotices((p) => [...p, describeError({
 ## Done in #5214 as the pattern
 - Error: the assay-table read errors in `GeochemModule.jsx` (couldn't read, no rows).
 - Dialog: `CompositingModal.jsx` (Advanced slot with the changed count).
+
+## A pane's Fine-tune fold (StepPane panes)
+Keep the "Fine-tune…" fold; add `changes` so the closed fold says what differs from the usual (`Fine-tune… · 2 changed: A, B`):
+```jsx
+<MoreFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={changedOf([["Support cut-off", cutoff, 0.02], ["3D voxels", `${a}|${b}`, "true|false"]])}>
+```
+`changedOf` pairs are `[English label key, current value, usual value]`; compare as strings or numbers, and combine a few related fields into one pair.

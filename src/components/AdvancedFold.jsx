@@ -4,15 +4,9 @@ import React from "react";
 import MoreFold from "./MoreFold.jsx";
 import { t as tr } from "../lib/i18n.js";
 
-// pairs: [label, value, usual] -> the labels whose value is not the usual one
-export const changedOf = (pairs) => pairs.filter(([, v, d]) => v !== d).map(([l]) => l);
+// pairs: [label (the English key: it is the label already on screen, so it is translated here), value, usual] -> the translated labels whose value is not the usual one
+export const changedOf = (pairs) => pairs.filter(([, v, d]) => v !== d).map(([l]) => tr(l));
 
 export default function AdvancedFold({ changes = [], children, ...rest }) {
-  const n = changes.length;
-  return (
-    <MoreFold data-advanced-fold="" data-advanced-changed={n} {...rest}
-      summary={n ? `${tr("Advanced")} · ${tr("{n} changed", { n })}: ${changes.join(", ")}` : tr("Advanced")}>
-      {children}
-    </MoreFold>
-  );
+  return <MoreFold data-advanced-fold="" data-advanced-changed={changes.length} summary={tr("Advanced")} changes={changes} {...rest}>{children}</MoreFold>;
 }

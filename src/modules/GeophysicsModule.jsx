@@ -85,6 +85,7 @@ import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
+import { fileProblem } from "../lib/describeError.js"; // TASKS.csv #5214
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
 import InversionPanel from "../components/InversionPanel.jsx"; // TASKS.csv #321 — SimPEG
@@ -999,7 +1000,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted) { setEpsg(adopted); epsg = adopted; } }
       setLidarPending({ file, info, epsg });
     } catch (err) {
-      setTerrainError({ info: false, text: tr("Could not read {name}: {message}", { name: file.name, message: err.message }) });
+      setTerrainError({ info: false, ...fileProblem(file, "read", err) }); // #5214
     }
   };
   const confirmLidar = async ({ wantTerrain, wantCloud, target, cloudClasses, colourBy }) => {
@@ -1069,7 +1070,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setTerrainError({ info: true, text: msg.join(" ") });
     } catch (err) {
       setTaskProgress?.(null);
-      setTerrainError({ info: false, text: tr("Could not read {name}: {message}", { name: file.name, message: err.message }) });
+      setTerrainError({ info: false, ...fileProblem(file, "read", err) }); // #5214
     } finally {
       setLidarBusy(false);
       job.end(); // TASKS.csv #3953
@@ -3064,7 +3065,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         />
         {terrainError && (
           <div style={{ marginTop: 8, padding: "8px 10px", background: terrainError.info ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${terrainError.info ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: terrainError.info ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>
-            {terrainError.text}
+            {terrainError.text}{terrainError.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{terrainError.more}</div></MoreFold>}{/* TASKS.csv #5214 — a notice-shaped error: its details behind More */}
           </div>
         )}
         {terrain && (

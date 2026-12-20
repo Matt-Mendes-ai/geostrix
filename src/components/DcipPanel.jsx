@@ -3,6 +3,7 @@
 // line by its start / end coordinates, state the data uncertainty (never assumed), invert. Results: a
 // section view here, and block models (resistivity, chargeability) along the line in the 3D view.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214 — the closed Fine-tune fold says how many choices differ from the usual
 import { tableRefusal } from "../lib/tableRefusal.js"; // TASKS.csv #3320
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174
@@ -572,7 +573,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           })()}
           {running && <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
   </>);
-  const fineTune = file ? (<MoreFold summary={tr("Fine-tune…")} data-fine-tune="dcip">
+  const fineChanged = changedOf([["Positions are", line.positions || "horizontal", "horizontal"], ["Chaining scale", String(line.scale || ""), ""], ["Apparent resistivity computed for", opts.geomFactor || "flat", "flat"], ["Hide cells below support", Number(opts.supportCutoff), 0.02], ["Depth of investigation", !!opts.doi, false], ["3D voxels", `${opts.voxObserved !== false}|${!!opts.voxExtrapolated}`, "true|false"]]); // #5214
+  const fineTune = file ? (<MoreFold summary={tr("Fine-tune…")} data-fine-tune="dcip" changes={fineChanged}>
           <div style={row} title={tr("How the file's electrode distances were measured. Chained along a slope they exceed the horizontal (cos 30° = 0.87); converted with the stations or terrain.")}><span style={lbl}>{tr("Positions are")}</span>
             <select value={line.positions || "horizontal"} onChange={(e) => setLine((l) => ({ ...l, positions: e.target.value }))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Electrode position convention")}>
               <option value="horizontal">{tr("horizontal distances")}</option>
