@@ -110,7 +110,7 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
             <button className="gs-btn" type="button" disabled={!centre || !!busy} onClick={listUnits}>{unitsLabel}</button>
           </div>
           {busy && <div role="status" style={{ ...note, display: "flex", alignItems: "center", gap: 6 }}><Loader2 size={14} className="spin" />{busy}</div>}
-          {msg && (msg.notice ? <PaneMsg msg={msg.notice} style={note} /> : <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" }}>{msg.text}</div>)}
+          {msg && !msg.notice && <div role="status" style={{ ...note, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)" }}>{msg.text}</div>}
           {units && (units.length ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }} aria-label={unitsLabel}>
               {units.map((u, i) => (
@@ -133,7 +133,7 @@ export default function MacrostratModal({ onClose, addRaster, addMapLayer = null
   return (
     <>
       {/* a click on the dimmed map around it closes it, as before */}
-      <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} help={help} width="min(520px, 94vw)" overlayProps={{ onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
+      <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} help={help} error={msg?.notice ? <PaneMsg msg={msg.notice} /> : null} width="min(520px, 94vw)" overlayProps={{ onMouseDown: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
       {picking && (
         <BasemapView
           mode="draw"

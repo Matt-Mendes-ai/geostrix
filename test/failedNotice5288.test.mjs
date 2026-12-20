@@ -79,3 +79,17 @@ for (const [mod, files] of Object.entries(MODULES)) {
 test("#5288: a pane that keeps its message draws a failed notice through PaneMsg", () => {
   for (const files of Object.values(MODULES)) for (const f of Object.keys(files)) if (!NO_PANE.has(f)) assert.ok(/PaneMsg/.test(src(f)), `${f} uses PaneMsg`);
 });
+
+// the dialogs: a failed run is shown in StepDialog's error slot (under the step, over the primary), not in the middle of a step's inputs, and what was typed is kept
+const DIALOG_ERRORS = {
+  "src/components/AddWebLayerModal.jsx": [/<StepDialog [^\n]*error=\{dialogError\}/, /const dialogError = capsError \? <PaneMsg msg=\{capsError\} \/> : result\?\.notice \? <PaneMsg msg=\{result\.notice\} \/> : null;/],
+  "src/components/MacrostratModal.jsx": [/<StepDialog [^\n]*error=\{msg\?\.notice \? <PaneMsg msg=\{msg\.notice\} \/> : null\}/],
+  "src/components/CatchmentsPanel.jsx": [/<StepDialog [^\n]*steps=\{steps\}[^\n]*error=\{routeError\}/],
+  "src/components/SurveyPlannerPanel.jsx": [/<StepDialog [^\n]*error=\{mode === "streams" && routeErr \? <PaneMsg msg=\{routeErr\} \/> : null\}/],
+};
+test("#5288 dialogs: a failed run goes to the StepDialog error slot", () => {
+  for (const [file, res] of Object.entries(DIALOG_ERRORS)) for (const re of res) assert.ok(re.test(src(file)), `${file}: ${re}`);
+  assert.ok(!/\{capsError && /.test(src("src/components/AddWebLayerModal.jsx")), "the layer-list error is not drawn inside the step as well");
+  assert.ok(!/<PaneMsg msg=\{routeErr\} \/> : tr\("Routing the terrain/.test(src("src/components/SurveyPlannerPanel.jsx")), "the routing error is not drawn inside the step as well");
+  assert.ok(!/const routed = [^\n]*<PaneMsg/.test(src("src/components/CatchmentsPanel.jsx")), "the routing error is not drawn as the hint as well");
+});

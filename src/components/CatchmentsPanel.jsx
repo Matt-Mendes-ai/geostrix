@@ -124,8 +124,9 @@ export default function CatchmentsPanel({ onClose }) {
     ) }];
     return <StepDialog title={heading} onClose={onClose} steps={one} at={0} onAt={() => {}} help={help} width="min(560px, 94vw)" overlayProps={backdropProps(onClose)} />;
   }
-  const routed = status === "routing" ? tr("Routing the terrain…") : status?.failed ? <PaneMsg msg={status.failed} /> : route ? tr("Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.", { w: route.w, h: route.h, dx: Math.round(route.dx), dy: Math.round(route.dy), ms: status?.ms ?? "—", f: route.filledCells.toLocaleString() }) : "";
-  const noRoute = !route ? (status?.failed ? routed : tr("Routing the terrain…")) : "";
+  const routed = status === "routing" ? tr("Routing the terrain…") : route ? tr("Terrain {w} × {h} cells of {dx} × {dy} m, routed in {ms} ms; {f} cells filled.", { w: route.w, h: route.h, dx: Math.round(route.dx), dy: Math.round(route.dy), ms: status?.ms ?? "—", f: route.filledCells.toLocaleString() }) : "";
+  const noRoute = !route && !status?.failed ? tr("Routing the terrain…") : "";
+  const routeError = status?.failed ? <PaneMsg msg={status.failed} /> : null; // #5288 — in the dialog's error slot
   const steps = [
     { key: "sites", label: tr("Sites"), primary: { label: tr("Next: anomaly"), disabled: !route || !media.length }, hint: noRoute, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -191,7 +192,7 @@ export default function CatchmentsPanel({ onClose }) {
       </div>
     ) },
   ];
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(1100px, 96vw)" overlayProps={backdropProps(onClose)} />;
+  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={routeError} width="min(1100px, 96vw)" overlayProps={backdropProps(onClose)} />;
 }
 
 const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };

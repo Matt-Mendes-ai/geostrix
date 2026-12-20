@@ -176,7 +176,6 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           />
           {loadingCaps && <Loader2 size={14} className="spin" style={{ alignSelf: "center" }} />}
         </div>
-        {capsError && <PaneMsg msg={capsError} style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-solid)" }} />}
       </div>
     ) },
     { key: "layer", label: tr("Layer"), primary: { label: tr("Next: details"), disabled: !selectedLayer }, hint: layers ? "" : tr("Fetch layers first."), render: () => (
@@ -225,14 +224,16 @@ export default function AddWebLayerModal({ onClose, addRaster, addBoundary, addM
           </label>
         )}
 
-        {result && (result.notice ? <PaneMsg msg={result.notice} style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-solid)" }} /> : <div style={{ fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : result.warn ? "var(--color-warn-text)" : "var(--color-danger-solid)" }}>{result.text}</div>)}
+        {result && !result.notice && <div style={{ fontSize: "var(--font-size-base)", color: result.ok ? "#2f8f5b" : result.warn ? "var(--color-warn-text)" : "var(--color-danger-solid)" }}>{result.text}</div>}
       </div>
     ) },
   ];
+  // TASKS.csv #5288 — a failed run is said in the dialog's error slot, with what was typed kept
+  const dialogError = capsError ? <PaneMsg msg={capsError} /> : result?.notice ? <PaneMsg msg={result.notice} /> : null;
   return (
     <>
       {/* a click on the dimmed view around it closes it, as before */}
-      <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(560px, 94vw)" overlayProps={{ onClick: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
+      <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={dialogError} width="min(560px, 94vw)" overlayProps={{ onClick: (e) => { if (e.target === e.currentTarget) onClose(); } }} />
       {areaPickerOpen && (
         <BasemapView
           mode="draw"
