@@ -1481,7 +1481,7 @@ export function makeImportPipeline(ctx, h) {
       files = expanded;
       if (!files.length) return;
     }
-    if (files.length === 1) { openImportModal(files[0]); return; }
+    if (files.length === 1 && !window.gsWatched?.delete(files[0].name)) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.
     if (importActiveRef.current) { setNotices((p) => [...p, notice("Already importing a previous drop — please wait for it to finish before dropping more files.")]); return; }

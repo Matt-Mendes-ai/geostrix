@@ -913,6 +913,48 @@ ipcMain.handle("open-file", async (ev, { filters }) => {
   return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]) };
 });
 
+// ---------- survey folder watch (TASKS.csv #5232 phase 5) ----------
+// One folder at a time, read-only (electron/folderWatch.js). The folder is either picked here in a native dialog, or a folder the project remembers that the person confirms in a native
+// question naming it (a page cannot start a watch on a path of its own choosing). Same refusals as the Browser panel: \\?\ paths, GeoStrix's and other programs' settings folders, and a
+// network share not yet approved. A file that is ready goes to the window that started the watch; nothing is ever written to the folder.
+const { createFolderWatch } = require("./folderWatch.js");
+let surveyWatch = null, surveyWatchSender = null;
+async function watchRefusal(dir) {
+  if (!dir || typeof dir !== "string") return "No folder.";
+  if (isNamespacedPath(dir)) return "GeoStrix does not open \\\\?\\ or \\\\.\\ paths: use the drive letter or \\\\server\\share.";
+  if (await inProtectedFolder(dir)) return "This folder holds GeoStrix's or other programs' settings and cannot be watched.";
+  if (!(await allowNetworkPath(dir))) return "Network location not opened.";
+  return "";
+}
+function stopSurveyWatch() { if (surveyWatch) { surveyWatch.stop(); surveyWatch = null; } surveyWatchSender = null; }
+async function startSurveyWatch(ev, dir) {
+  stopSurveyWatch();
+  const sender = ev.sender;
+  const send = (ch, d) => { if (!sender.isDestroyed()) sender.send(ch, d); };
+  const w = createFolderWatch({ dir, onFile: (f) => send("watch-file", { name: f.name, size: f.size, mtimeMs: f.mtimeMs, data: f.data }), onState: (st) => send("watch-state", { name: path.basename(dir), running: st.running, problem: st.problem || null, file: st.name || null, error: st.error || null }) });
+  const r = await w.start();
+  if (!r.ok) return r;
+  surveyWatch = w; surveyWatchSender = sender;
+  sender.once("destroyed", () => { if (surveyWatchSender === sender) stopSurveyWatch(); });
+  return { ok: true, dir, name: path.basename(dir) };
+}
+ipcMain.handle("watch-choose", async (ev) => {
+  const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow;
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, { properties: ["openDirectory"], title: "Folder to watch for survey files" });
+  if (canceled || !filePaths.length) return { ok: false };
+  const why = await watchRefusal(filePaths[0]);
+  return why ? { ok: false, error: why } : startSurveyWatch(ev, filePaths[0]);
+});
+ipcMain.handle("watch-resume", async (ev, { dir } = {}) => {
+  const why = await watchRefusal(dir);
+  if (why) return { ok: false, error: why };
+  const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow;
+  const { response } = await dialog.showMessageBox(win, { type: "question", buttons: ["Watch", "Cancel"], defaultId: 0, cancelId: 1, noLink: true, title: "Watch a folder", message: `Watch ${dir} for new survey files?`, detail: "GeoStrix only reads from the folder. It never changes or removes anything in it." });
+  return response === 0 ? startSurveyWatch(ev, dir) : { ok: false };
+});
+ipcMain.handle("watch-stop", () => { stopSurveyWatch(); return { ok: true }; });
+app.on("before-quit", stopSurveyWatch);
+
 // ---------- autosave / crash recovery (TASKS.csv #33) ----------
 // A silent (no save-dialog) write of the full project payload to a fixed path in Electron's userData
 // dir, refreshed periodically by store.jsx while the user works. Deliberately separate from the
