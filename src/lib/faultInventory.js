@@ -13,11 +13,16 @@ export const FAULT_CODE = /^(fl|flt|fz|fltz|fltbx|gge|gouge|shz|sz)$|fault|gouge
 
 export const isFaultCode = (v) => { const s = String(v ?? "").trim(); return !!s && (FAULT_CODE.test(s) || roleForLithology(s) === "fault"); };
 
-// line features of the ordinary map layers whose attributes mention a fault (interpretation lines are counted on their own)
+// TASKS.csv #5273 — a layer GeoStrix made from a model (incrop lines: their unit field names a modelled fault) is no mapped evidence: it
+// would feed the model's output back in. Known by its provenance (lib/incropLines.js INCROP_TOOL; not imported, that module loads on demand).
+export const modelMadeLayer = (l) => l?.provenance?.tool === "Incrop lines";
+
+// line features of the ordinary map layers whose attributes mention a fault (interpretation lines are counted on their own; #5273: not
+// the layers GeoStrix made)
 export function mappedFaultFeatures(mapLayers) {
   const out = [];
   for (const l of mapLayers || []) {
-    if (l?.interpretation || !Array.isArray(l?.features)) continue;
+    if (l?.interpretation || !Array.isArray(l?.features) || modelMadeLayer(l)) continue;
     for (const f of l.features) if ((f.parts?.length || f.geometry) && Object.values(f.attributes || {}).some((v) => FAULT_TEXT.test(String(v)))) out.push({ layer: l, feature: f });
   }
   return out;

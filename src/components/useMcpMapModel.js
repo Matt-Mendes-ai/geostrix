@@ -8,6 +8,7 @@ import { useRef } from "react";
 import { useModuleAction } from "../lib/menuRequests.js";
 import { GEMPY_MAX_SURFACES } from "../lib/gempyLimits.js";
 import { requestStep } from "../lib/stepRequest.js"; // TASKS.csv #4070
+import { modelMadeLayer } from "../lib/faultInventory.js"; // TASKS.csv #5273
 
 const fail = (error) => ({ ok: false, error });
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,7 +66,7 @@ export async function mapModelAction(g, p, { sleep = realSleep, runMs = 9 * 6000
   // the faults: the line layer with the most fault lines, unless named (or 'none'); more than GemPy takes: the pane's own "Pick for me"
   const wantF = p?.faults == null ? "auto" : lower(p.faults);
   let layerF = null;
-  if (wantF === "auto") layerF = [...s.lines].map((l) => [l, faultFeaturesOf(l)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  if (wantF === "auto") layerF = [...s.lines].filter((l) => !modelMadeLayer(l)).map((l) => [l, faultFeaturesOf(l)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   else if (wantF !== "none") {
     layerF = s.lines.find((l) => lower(l.name) === wantF) || null;
     if (!layerF) return fail(`No line layer '${clean(p.faults).slice(0, 60)}' for the faults. The line layers: ${s.lines.map((l) => l.name).slice(0, 12).join(", ") || "none"}. Say 'none' to leave faults out, or 'auto'.`);
