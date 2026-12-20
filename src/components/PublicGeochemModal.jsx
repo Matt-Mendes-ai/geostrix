@@ -16,7 +16,7 @@ import { CATALOGUE_CHECKED, projectBoxXY, searchCatalogue, coversArea, areaUrl, 
 import { fetchServiceSamples } from "../lib/publicGeochemServices.js"; // TASKS.csv #1155
 import BasemapView from "./BasemapView.jsx";
 import { t as tr } from "../lib/i18n.js";
-import { describeError } from "../lib/notices.js"; // TASKS.csv #5286
+import { describeError } from "../lib/describeError.js"; // TASKS.csv #5286 (its own file: lazy flows only)
 
 // TASKS.csv #5286 — a failed load: what, how to go on, the service's message behind More
 const loadFailed = (e) => describeError({ what: tr("Couldn't load these samples."), next: tr("Try again."), details: { message: e?.message || String(e) } });

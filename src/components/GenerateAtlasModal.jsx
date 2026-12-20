@@ -9,7 +9,7 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #1644
 import { utmGridReady } from "../lib/layoutGeometry.js"; // TASKS.csv #1644
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
-import { describeError } from "../lib/notices.js"; // TASKS.csv #5286
+import { describeError } from "../lib/describeError.js"; // TASKS.csv #5286 (its own file: lazy flows only)
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #5286 — a failed run keeps the message behind More
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3710 — g/t for Au / Ag, as the strip-log window's own list
 import { useVirtualRows } from "../lib/useVirtualRows.js"; // TASKS.csv #3180 — the hole list's rows drawn as they scroll into view

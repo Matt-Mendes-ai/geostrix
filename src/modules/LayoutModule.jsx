@@ -72,7 +72,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the 
 import LayoutStartCard from "../components/LayoutStartCard.jsx"; // TASKS.csv #3939 — the first screen, pictures first
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #3939
 import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TASKS.csv #5286
-import { describeError } from "../lib/notices.js"; // TASKS.csv #5286
+import { describeError } from "../lib/describeError.js"; // TASKS.csv #5286 (its own file: lazy flows only)
 import DataCreditField from "../components/DataCreditField.jsx"; // TASKS.csv #4155
 import StepPane, { StepNumbers } from "../components/StepPane.jsx"; // TASKS.csv #4070 part 4 — the viewport's side panel as steps
 import { crsName } from "../lib/reproject.js"; // TASKS.csv #947
@@ -352,7 +352,7 @@ export default function LayoutModule() {
         let res; try { res = await savePDF(name, { ...pdfOptions(layoutPages[0]?.format), preferCSSPageSize: true }); } finally { document.title = oldTitle; }
         if (res?.ok) setExportNote({ text: tr("Exported {n} page(s) to {path}.", { n: layoutPages.length, path: res.filePath || name }) + printFailedText(done), error: false });
         else setExportNote(null); // TASKS.csv #5227: nothing left 'Preparing' after a cancel or a failure (the save notice says why)
-      } catch (e) { const n = failure(tr("Couldn't export the layout."), e); setExportNote({ text: n.text, more: n.more, error: true }); }
+      } catch (e) { const n = failure(tr("Couldn't export the layout."), e); setExportNote({ text: n.text, message: e?.message || String(e), error: true }); }
       finally { if (!cancelled) { setPrinting(null); setPrintSrcs({}); /* #2303 — the print images are for this export only */ } }
     })();
     return () => { cancelled = true; };
@@ -2318,7 +2318,7 @@ export default function LayoutModule() {
           >
             <LayoutGrid size={12} />{" "}{tr("Atlas…")}</button>
           {exportNote && ( /* TASKS.csv #908 */
-            <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={[exportNote.text, exportNote.more].filter(Boolean).join("\n")}>
+            <span role={exportNote.error ? "alert" : "status"} style={{ marginLeft: 10, marginBottom: 2, fontSize: "var(--font-size-sm)", color: exportNote.error ? "var(--color-danger-fg)" : "var(--color-accent-dark)", display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={[exportNote.text, exportNote.message].filter(Boolean).join("\n")}>
               {exportNote.text}
               <X size={12} role="button" tabIndex={0} aria-label={tr("Dismiss message")} style={{ cursor: "pointer", flexShrink: 0 }} onClick={() => setExportNote(null)} onKeyDown={activateOnKey} />
             </span>

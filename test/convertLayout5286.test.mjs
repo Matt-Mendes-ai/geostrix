@@ -10,10 +10,10 @@ const atlas = readSrc("src/components/GenerateAtlasModal.jsx");
 
 test("a failed export says what and how to go on, keeps the message behind More, and stays until dismissed", () => {
   assert.ok(!/setExportNote\(\{ text: e\.message \|\| String\(e\), error: true \}\)/.test(layout));
-  assert.match(layout, /catch \(e\) \{ const n = failure\(tr\("Couldn't export the layout\."\), e\); setExportNote\(\{ text: n\.text, more: n\.more, error: true \}\); \}/);
+  assert.match(layout, /catch \(e\) \{ const n = failure\(tr\("Couldn't export the layout\."\), e\); setExportNote\(\{ text: n\.text, message: e\?\.message \|\| String\(e\), error: true \}\); \}/);
   assert.match(layout, /const failure = \(what, e, file = null\) => describeError\(\{ what, next: tr\("Try again\."\), details: \{ file, message: e\?\.message \|\| String\(e\) \} \}\);/);
   assert.match(layout, /if \(!exportNote \|\| exportNote\.error\) return undefined;/); // an error is not timed out
-  assert.match(layout, /title=\{\[exportNote\.text, exportNote\.more\]\.filter\(Boolean\)\.join\("\\n"\)\}/);
+  assert.match(layout, /title=\{\[exportNote\.text, exportNote\.message\]\.filter\(Boolean\)\.join\("\\n"\)\}/);
 });
 
 test("a template that cannot be imported: what, check the file, the file and the message behind More", () => {
