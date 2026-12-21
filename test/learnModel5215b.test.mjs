@@ -38,7 +38,7 @@ test("path 2: the Model guide's seven steps, WA lode gold, each with a real tool
   const ids = new Set(TUTORIALS.map((t) => t.id));
   for (const s of model.steps) { assert.ok(pageById(s.help), `${s.id}: ${s.help}`); assert.ok(ids.has(s.tutorial), `${s.id}: ${s.tutorial}`); assert.ok(Array.isArray(s.act) || s.act?.tool, `${s.id}: act`); assert.ok(s.done === null || typeof s.done === "function", `${s.id}: done`); }
   assert.equal(model.sample.id, "wa_gold"); assert.ok(SAMPLE_RANK.includes("wa_gold")); assert.equal(creditOf(model.sample.id), WA_CREDIT);
-  assert.match(readSrc("scripts/manual/tutorials.js"), /import \{[^}]*WA_CREDIT[^}]*\} from "\.\.\/\.\.\/src\/lib\/sampleCreditsWa\.js"/, "one credit line for the app and the manual");
+  assert.match(readSrc("scripts/manual/tutorials.js"), /import \{[^}]*WA_CREDIT[^}]*\} from "\.\.\/\.\.\/src\/lib\/learn\/credits\.js"/, "one credit line for the app and the manual");
 });
 test("every learning path's Help pages say when to use it, what it needs and what you get", () => {
   for (const p of LEARN_PATHS) for (const s of p.steps) for (const k of ["when", "needs", "result"]) assert.ok(String(pageById(s.help)?.[k] || "").length > 20, `${p.id}/${s.id}: ${s.help}.${k}`);
@@ -66,8 +66,15 @@ test("the layer-stack Block Diagram: contacts sit on their surfaces inside the b
 });
 test("new words are keys in every language", () => assert.deepEqual(localeMissing(["Geological model", "Measured contact", "Inferred"]), []));
 test("path files load nothing heavy at startup: credits and the guide reader come with the lazy host", () => {
-  for (const f of ["src/lib/learn/paths.js", "src/lib/learn/first.js", "src/lib/learn/model.js"]) assert.ok(!/from "\.\.?\/(\.\.\/)?(guide|sampleCredits)/.test(readSrc(f)), `${f} imports nothing heavy`);
+  for (const f of ["src/lib/learn/paths.js", "src/lib/learn/first.js", "src/lib/learn/geochem.js", "src/lib/learn/model.js"]) assert.ok(!/from "\.\.?\/(\.\.\/)?(guide|sampleCredits|credits)/.test(readSrc(f)), `${f} imports nothing heavy`);
   assert.match(readSrc("src/components/LearnHost.jsx"), /lib\/learn\/lazy\.js/);
   assert.equal(typeof READ.guide, "function", "lazy.js installs the guide's reader");
   assert.equal(learnStatus(model, { layers: {} }, new Set()).steps[0].state, "next", "an empty project: the first step is next");
+});
+test("Open on a step whose tool changes nothing in the store still moves the bar: onOpen always sets state after marking the step seen", () => {
+  const src = readSrc("src/components/LearnHost.jsx"), open = src.match(/onOpen=\{\(\) => \{([^}]*(?:\}[^}]*)?)\}\}/);
+  assert.ok(open, "onOpen found");
+  const body = open[1], i = body.indexOf("pass()"), j = body.indexOf("setSt(", i);
+  assert.ok(i >= 0 && j > i, "setSt runs after pass(), unconditionally (a ref write alone renders nothing)");
+  assert.ok(!/if \(st\.ask\) setSt/.test(body), "not only in the ask state");
 });

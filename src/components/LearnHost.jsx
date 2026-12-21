@@ -32,7 +32,7 @@ export default function LearnHost() {
   return (
     <div ref={box}>
       <LearnBar path={path} credit={creditOf(path.sample.id)} status={status} at={at} ask={st.ask} onGo={go} onBack={() => go(at - 1)} onNext={() => { pass(); go(at + 1); }} onClose={() => setSt(null)} onHelp={() => openHelp(step.help)}
-        onOpen={() => { if (st.ask) setSt({ ...st, ask: false }); pass(); runStep(path.steps[st.ask ? 0 : at], store); }}
+        onOpen={() => { pass(); setSt({ ...st, ask: false }); runStep(path.steps[st.ask ? 0 : at], store); }}
         onSample={() => { gesture(`sample:${path.sample.id}`); setSt({ ...st, ask: false }); }} />
     </div>
   );
