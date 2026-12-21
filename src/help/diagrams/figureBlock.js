@@ -36,21 +36,16 @@ export const BLOCK_OUTLINE = [[18, 46], [116, 22], [206, 46], [206, 88], [108, 1
 export const BLOCK_H = 42; // the front and side faces' height
 export const topPoint = (u, v) => [18 + 0.9 * u + 0.98 * v, 46 + 0.24 * u - 0.24 * v];
 export const HOLE_LEAN = 0.35; // every hole's lean toward the back, per unit of depth
-export function drillHole({ u, v, len }) {
-  const vEnd = v + HOLE_LEAN * len;
-  const at = (f) => { const [x, y] = topPoint(u, v + HOLE_LEAN * len * f); return [x, y + len * f]; }; // f 0 at the collar, 1 at the end of the trace
-  return { u, v, len, vEnd, collar: topPoint(u, v), end: at(1), at };
-}
-export const drillHoles = (list) => list.map(drillHole);
+export const drillHole = ({ u, v, len }) => ({ u, v, len, at: (f) => { const [x, y] = topPoint(u, v + HOLE_LEAN * len * f); return [x, y + len * f]; } }); // at(f): f 0 at the collar, 1 at the end of the trace
 // the holes each picture draws: drop = the 3D View's, plot = the assay card's (clear of the ternary inset at the right), section = the Layout card's (across its section sheet),
 // support = Help N1 (through the body's lens), lands = Help N3 (collars inside the layer's outline)
-export const BLOCK_SETS = {
-  drop: [{ u: 20, v: 34, len: 36 }, { u: 48, v: 28, len: 30 }, { u: 76, v: 36, len: 34 }],
-  plot: [{ u: 24, v: 34, len: 34 }, { u: 56, v: 30, len: 30 }],
-  section: [{ u: 39, v: 31, len: 34 }, { u: 69, v: 44, len: 32 }],
-  support: [{ u: 29, v: 12, len: 36 }, { u: 52, v: 12, len: 38 }, { u: 70, v: 12, len: 38 }, { u: 88, v: 88, len: 28 }],
-  lands: [{ u: 51, v: 72, len: 30 }, { u: 73, v: 73, len: 26 }, { u: 80, v: 84, len: 22 }],
-};
+// (separate exports, so the Help-only sets stay out of the startup chunk that draws the drop boxes)
+export const DROP_HOLES = [{ u: 20, v: 34, len: 36 }, { u: 48, v: 28, len: 30 }, { u: 76, v: 36, len: 34 }];
+export const PLOT_HOLES = [{ u: 24, v: 34, len: 34 }, { u: 56, v: 30, len: 30 }];
+export const SECTION_HOLES = [{ u: 39, v: 31, len: 34 }, { u: 69, v: 44, len: 32 }];
+export const SUPPORT_HOLES = [{ u: 29, v: 12, len: 36 }, { u: 52, v: 12, len: 38 }, { u: 70, v: 12, len: 38 }, { u: 88, v: 88, len: 28 }];
+export const LANDS_HOLES = [{ u: 51, v: 72, len: 30 }, { u: 73, v: 73, len: 26 }, { u: 80, v: 84, len: 22 }];
+export const BLOCK_SETS = { drop: DROP_HOLES, plot: PLOT_HOLES, section: SECTION_HOLES, support: SUPPORT_HOLES, lands: LANDS_HOLES };
 // a point inside a polygon, at least `margin` from every edge (the pictures' own units)
 export function insidePolygon([px, py], poly, margin = 0) {
   let inside = false, nearest = Infinity;

@@ -5,7 +5,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { BLOCK_TOP, BLOCK_OUTLINE, BLOCK_H, BLOCK_SETS, drillHoles, topPoint, insidePolygon } from "../src/help/diagrams/figureBlock.js";
+import { BLOCK_TOP, BLOCK_OUTLINE, BLOCK_H, BLOCK_SETS, HOLE_LEAN, drillHole, topPoint, insidePolygon } from "../src/help/diagrams/figureBlock.js";
+// a hole with its collar, end and where it ends in v
+const drillHoles = (list) => list.map((s) => { const h = drillHole(s); return { ...h, collar: h.at(0), end: h.at(1), vEnd: s.v + HOLE_LEAN * s.len }; });
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 const SETS = Object.entries(BLOCK_SETS);
@@ -55,8 +57,8 @@ test("#5294 the pictures draw from that geometry (no second set of collars, no p
   const d = read("../src/components/DropDiagram.jsx"), p = read("../src/help/diagrams/pictures.jsx");
   assert.ok(!/holesOnFace|collarsOnTop|const COLLARS/.test(d + p), "the old per-picture face holes and top collars are gone");
   assert.match(d, /export const drillHolesOn = /);
-  assert.match(d, /holes: \(id\) => <Block id=\{id\} after=\{drillHolesOn\("drop"\)\} \/>/);
-  assert.match(p, /drillHolesOn\("support"\)/); assert.match(p, /drillHolesOn\("lands"/);
+  assert.match(d, /holes: \(id\) => <Block id=\{id\} after=\{drillHolesOn\(DROP_HOLES\)\} \/>/);
+  assert.match(p, /drillHolesOn\(SUPPORT_HOLES\)/); assert.match(p, /drillHolesOn\(LANDS_HOLES\)/);
 });
 
 test("#5293 'Your data' on the 3D View's sample card starts open, below the samples; the Escape and Open handlers are untouched", () => {
