@@ -45,6 +45,10 @@ test("the sample carries its credit with the project (like Macpass's, #3496), so
   assert.ok(/S\.credit[^\n]*setProjectDataCredit|setProjectDataCredit[^\n]*S\.credit/.test(readSrc("src/lib/sampleRegional.js")), "loadRegionalSample keeps the sample's credit on the project");
   assert.equal(REGIONAL_SAMPLES.fi_lapland.credit, undefined, "only this sample's credit is added here");
 });
+test("found live: the sample opener hands loadRegionalSample the store's setProjectDataCredit (it passes a subset of the store, so the credit never reached the project)", () => {
+  const s = readSrc("src/modules/viewer/sampleExtras.js"), i = s.indexOf("loadRegionalSample(which");
+  assert.ok(i > 0 && s.slice(i, i + 700).includes("setProjectDataCredit: store.setProjectDataCredit"));
+});
 test("learnStatus: done is read from the project (CRS, terrain, map layers, holes, a plan page, the credit); the rest are done once passed", () => {
   const empty = learnStatus(p, { project: { crsSet: false } }, new Set());
   assert.equal(empty.at, 0); assert.equal(empty.steps[0].state, "next");
