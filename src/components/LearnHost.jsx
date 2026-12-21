@@ -9,6 +9,7 @@ import { openHelp } from "../lib/help.js";
 import { learnPath, learnStatus, needsSample } from "../lib/learn/paths.js";
 import { runSteps } from "../lib/startChecklistTasks.js";
 import { runCommand } from "../lib/startChecklistFind.js";
+import { creditOf } from "../lib/learn/lazy.js";
 
 const gesture = (a) => { try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: a })); } catch { /* no window */ } };
 export function runStep(step, store) {
@@ -20,7 +21,7 @@ export default function LearnHost() {
   const store = useStore();
   const [st, setSt] = useState(null); // { id, pin (a step the user chose, else the first not done), ask }
   const seen = useRef(new Set()), tab = useRef(store.activeTabId), box = useRef(null);
-  useModuleAction(["learn-start"], (a, p) => { const path = learnPath(p?.id); if (path) { seen.current = new Set(); setSt({ id: path.id, pin: null, ask: needsSample(store) }); } });
+  useModuleAction(["learn-start"], (a, p) => { const path = learnPath(p?.id); if (path) { seen.current = new Set(); setSt({ id: path.id, pin: null, ask: needsSample(store, path) }); } });
   useEffect(() => { if (tab.current !== store.activeTabId) { tab.current = store.activeTabId; setSt(null); } }, [store.activeTabId]); // a guide belongs to its project
   useEffect(() => { if (st) box.current?.querySelector("[data-learn]")?.focus?.(); }, [st?.id]);
   const path = st && learnPath(st.id);
@@ -30,8 +31,8 @@ export default function LearnHost() {
   const go = (i) => setSt({ ...st, pin: Math.max(0, Math.min(path.steps.length - 1, i)) });
   return (
     <div ref={box}>
-      <LearnBar path={path} status={status} at={at} ask={st.ask} onGo={go} onBack={() => go(at - 1)} onNext={() => { pass(); go(at + 1); }} onClose={() => setSt(null)} onHelp={() => openHelp(step.help)}
-        onOpen={() => { if (st.ask) setSt({ ...st, ask: false }); pass(); runStep(path.steps[st.ask ? 0 : at], store); }}
+      <LearnBar path={path} credit={creditOf(path.sample.id)} status={status} at={at} ask={st.ask} onGo={go} onBack={() => go(at - 1)} onNext={() => { pass(); go(at + 1); }} onClose={() => setSt(null)} onHelp={() => openHelp(step.help)}
+        onOpen={() => { pass(); setSt({ ...st, ask: false }); runStep(path.steps[st.ask ? 0 : at], store); }}
         onSample={() => { gesture(`sample:${path.sample.id}`); setSt({ ...st, ask: false }); }} />
     </div>
   );

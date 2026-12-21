@@ -13,6 +13,7 @@ import { SAMPLE_RANK } from "../src/lib/sampleCards.js";
 import { RIBBON_COMMANDS } from "../src/lib/commandList.js";
 import { TUTORIALS } from "../scripts/manual/tutorials.js";
 import { WA_CREDIT } from "../src/lib/learn/credits.js";
+import { creditOf } from "../src/lib/learn/lazy.js";
 import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -45,7 +46,7 @@ test("path 3 is plain data on WA lode gold: six steps named by the tools' own la
   assert.deepEqual(geo.task, ["geochem"]); assert.equal(pathForTask("geochem"), geo); assert.equal(pathForTask("import")?.id, "first");
 });
 test("the sample is WA lode gold, bundled and open (CC BY 4.0), with its credit word for word; no BC sample anywhere in the path or its tutorials", () => {
-  assert.equal(geo.sample.id, "wa_gold"); assert.ok(SAMPLE_RANK.includes("wa_gold")); assert.equal(geo.sample.credit, WA_CREDIT);
+  assert.equal(geo.sample.id, "wa_gold"); assert.ok(SAMPLE_RANK.includes("wa_gold")); assert.equal(creditOf(geo.sample.id), WA_CREDIT);
   assert.match(WA_CREDIT, /Creative Commons Attribution 4\.0/); assert.match(WA_CREDIT, /WAMEX/);
   const t = readSrc("scripts/manual/tutorials.js");
   assert.ok(/import \{ WA_CREDIT \} from "\.\.\/\.\.\/src\/lib\/learn\/credits\.js"/.test(t) && !/const WA_CREDIT =/.test(t), "the manual and the bar share one credit line");
@@ -68,7 +69,7 @@ const bar = (p = {}) => renderToStaticMarkup(React.createElement(LearnBar, { pat
 test("the bar draws the path: step 2 of 6 is QAQC; an empty project asks before the sample opens, with the credit word for word", () => {
   const h = bar();
   assert.match(h, /data-learn="geochem"/); assert.match(h, /Step 2 of 6/); assert.match(h, /QAQC/); assert.ok(h.includes('data-learn-open=""'));
-  const ask = bar({ ask: true });
+  const ask = bar({ ask: true, credit: WA_CREDIT });
   assert.match(ask, /data-learn-ask=""/); assert.ok(ask.includes('data-learn-sample=""')); assert.ok(ask.replace(/&#x27;/g, "'").replace(/&amp;/g, "&").includes(WA_CREDIT.replace(/&/g, "&")), "the credit is shown word for word");
   assert.ok(!ask.includes('data-learn-open=""'));
 });

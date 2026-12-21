@@ -17019,5 +17019,8 @@
   "No model": "لا نموذج",
   "Save another table format as CSV or .xlsx and drop it again. A text survey: Geophysics > Point survey.": "احفظ صيغة جدول أخرى بصيغة CSV أو ‎.xlsx وأفلتها مجددًا. مسح نصي: الجيوفيزياء > مسح نقطي.",
   "Geophysics: try the Geophysics tab. A table: save it as CSV.": "جيوفيزياء: جرّب تبويب الجيوفيزياء. جدول: احفظه بصيغة CSV.",
-  "The holes checked in the 3D view.": "الثقوب المحدّدة في العرض ثلاثي الأبعاد."
+  "The holes checked in the 3D view.": "الثقوب المحدّدة في العرض ثلاثي الأبعاد.",
+  "Measured contact": "Measured contact",
+  "Geological model": "Geological model",
+  "Inferred": "Inferred"
 }

@@ -9,6 +9,9 @@ export default [
     // TASKS.csv #4036 — the card of the guide behind the green Model button (#4015): seven steps from the data to a checked model
     // TASKS.csv #4512 / #4513 / #4511 (manual review) — the steps as on screen, the menu named, the mechanics folded; its picture says which tool makes what
     line: "Seven steps from your data to a checked model, one question at a time.",
+    when: "Use it when you want a 3D model of the rocks and do not know which tool comes first.",
+    needs: "Rock logs in three or more holes, or a geological map, or assays alone for a grade model.",
+    result: "A checked model, built one step at a time: surfaces, volumes or a grade shell.",
     picture: { diagram: "whichModel", alt: "Three kinds of model in section: a surface through the contacts, a closed volume around the logged or assayed intervals, a block model of cells, with the tools that make each." },
     shot: [{ src: "3d-modelling/model-menu.webp", alt: "The Model menu on the StrixViewer ribbon, with Start here ringed." }, { src: "3d-modelling/guide-card.webp", alt: "The Start here guide on WA lode gold, with its step buttons ringed." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     cautions: ["Nothing runs or is added until you click.", "A model is not a resource estimate."],
@@ -50,6 +53,9 @@ export default [
     // TASKS.csv #3980 — the card (#3967's plan, section 8, batch C2); the summary and the rest are in its folds
     // TASKS.csv #4388 / #4389 / #4514 (manual review) — the pane's steps (Area, Detail, Trend) first, the rest as under Fine-tune…; walk-through on WA lode gold
     line: "Read by every modelling run: holes, detail and trend.",
+    when: "Before the first build, or when a result is too coarse or too slow.",
+    needs: "Collars; three placed holes for a quick check.",
+    result: "The area, detail and trend every later run reads. Nothing is built here.",
     picture: { diagram: "modelArea", alt: "In section: a dashed box around four holes is the model area, a grid of cells is the resolution, a fine line along the contact is the surface detail, and the two holes outside are not used." },
     cautions: ["They change how contacts are drawn, not how many."],
     keys: ["Model area", "Resolution", "Contact orientations"],
@@ -310,6 +316,9 @@ export default [
     // TASKS.csv #3980 — the card (#3967's plan, section 8, batch C2); #4519 / #4520 (manual review) — choose, build, read the result in view,
     // the sensitivity spread and the messages folded; its own figure of where the top contacts come from
     line: "Models one unit's top contact from the logs, and checks it.",
+    when: "To model one rock's top on its own, or to try a contact before stacking.",
+    needs: "A lithology log with that rock's top in three or more holes.",
+    result: "One surface and how far it passes from the logged contacts.",
     picture: { diagram: "implicitTop", alt: "In section: a dot where the unit starts below a younger one in each hole, a line through the dots between the holes, dashed past them, and a hole collared in the unit with no top." },
     cautions: ["The sensitivity spread is not a probability or a confidence."],
     instead: [{ text: "A volume", to: "Stratigraphic stack", page: "stratigraphic-stack" }, { text: "A rock at the top of most holes", to: "Model > Cover and weathering", page: "cover-weathering" }],
@@ -358,7 +367,11 @@ export default [
     // TASKS.csv #3980 — the card; #4390 / #4521 / #4522 (manual review) — units in order, how they lie, build; Erode and Conformable drawn side
     // by side; the pane checks the order against the holes, so the page no longer says it is unchecked
     line: "Models several units' tops in one run, so they cannot cross.",
+    when: "When the logs show several rocks that lie in an order.",
+    needs: "Contacts logged in three or more holes for each rock.",
+    result: "One surface per rock top, none crossing, with how far each passes from the logged contacts.",
     picture: { diagram: "erodeConformable", alt: "The same four holes in two sections: with Erode the middle unit pinches out between holes; with Conformable it is kept as a thin band where it was not logged." },
+    figure: { diagram: "layerStackBlock", alt: "A block of rock with two layer tops dipping to the right and four drillholes through it: a filled dot where each hole crosses a top, dashed lines for the tops between the holes." },
     cautions: ["The pane suggests the holes' order; check it on your sections."],
     instead: [{ text: "One unit", to: "Implicit surface", page: "implicit-surface" }, { text: "A rock at the top of most holes", to: "Model > Cover and weathering", page: "cover-weathering" }],
     keys: ["Units", "Method", "Unit relationship"],
@@ -503,6 +516,9 @@ export default [
     // TASKS.csv #4392 / #4393 / #4526 (manual review) — the pane's own steps (Evidence, Faults, Shape, Build, Check, Use in the stack) and a
     // walk-through that uses its builder; its own figure of the three extents
     line: "Builds fault surfaces from your picks, logs, map lines and drawn lines.",
+    when: "When picks, logs or map lines show faults that offset the rocks.",
+    needs: "Fault picks, logged fault zones or fault lines.",
+    result: "Fault surfaces you can use in the stack.",
     picture: { diagram: "faultExtents", alt: "One fault in section with four evidence points, three ways: through the model box (extrapolated past the points), finite (the points plus a margin), and until another fault." },
     cautions: ["From a few points a guess; beyond them, extrapolated, not observed."],
     keys: ["Evidence", "Faults", "Shape"],
@@ -801,6 +817,9 @@ export default [
     // TASKS.csv #3973 — the card (#3967's plan, section 8); #4394 / #4396 (manual review) — the pane's three steps (Element, Cut-off, Shape) in
     // view; the shell kinds, the domain update and the budget folded; the budget's costs and the default cap as the app gives them
     line: "A wireframe round the assays at or above a cut-off.",
+    when: "When assays, not rock logs, define the body you want.",
+    needs: "Assays for one element.",
+    result: "A wireframe round everything at or above the cut-off.",
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
     shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     figure: { help: "cutoff", alt: "A grade histogram cut at the cut-off; the blocks at or above it form the shell." }, // N5: #3978

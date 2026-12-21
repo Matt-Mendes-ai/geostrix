@@ -12,6 +12,7 @@ import { pageById } from "../src/help/content.js";
 import { SAMPLE_RANK } from "../src/lib/sampleCards.js";
 import { TUTORIALS } from "../scripts/manual/tutorials.js";
 import { MACPASS_CREDIT } from "../src/lib/sampleCredits.js";
+import { creditOf } from "../src/lib/learn/lazy.js";
 import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -36,7 +37,7 @@ test("path 1 is plain data: the First steps screens as steps, each with a real a
     assert.ok(Array.isArray(s.act) || (s.act && s.act.tool) || s.act === null, `${s.id}: act`);
   }
   assert.deepEqual(first.task, ["import", "view", "sections"]);
-  assert.equal(first.sample.id, "yk_macpass"); assert.ok(SAMPLE_RANK.includes("yk_macpass")); assert.equal(first.sample.credit, MACPASS_CREDIT);
+  assert.equal(first.sample.id, "yk_macpass"); assert.ok(SAMPLE_RANK.includes("yk_macpass")); assert.equal(creditOf(first.sample.id), MACPASS_CREDIT);
   assert.equal(pathForTask("sections"), first); assert.equal(pathForTask("export"), null);
 });
 test("learnStatus: done is read from the project; a step with no check is done once passed; one step is next", () => {
@@ -52,7 +53,7 @@ test("needsSample: a project with no holes, assays or surface samples is empty",
   assert.equal(needsSample({}), true); assert.equal(needsSample({ collars: [], assayElements: [] }), true);
   assert.equal(needsSample({ collars: [{}] }), false); assert.equal(needsSample({ assayElements: ["Au"] }), false); assert.equal(needsSample({ surfaceSamples: [{}] }), false);
 });
-const bar = (p = {}) => renderToStaticMarkup(React.createElement(LearnBar, { path: first, status: learnStatus(first, { collars: [{}] }, new Set()), at: 1, onOpen() {}, onBack() {}, onNext() {}, onClose() {}, onHelp() {}, onSample() {}, ...p }));
+const bar = (p = {}) => renderToStaticMarkup(React.createElement(LearnBar, { path: first, credit: MACPASS_CREDIT, status: learnStatus(first, { collars: [{}] }, new Set()), at: 1, onOpen() {}, onBack() {}, onNext() {}, onClose() {}, onHelp() {}, onSample() {}, ...p }));
 test("the bar: step n of m, the step's name, Open / Help / Back / Next / Close, keyboard-operable, dismissable, with the dots' state in words", () => {
   const h = bar();
   assert.match(h, /data-learn="first"/); assert.match(h, /Step 2 of 6/); assert.match(h, /Check it/);

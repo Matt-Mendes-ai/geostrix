@@ -17019,5 +17019,8 @@
   "No model": "Sem modelo",
   "Save another table format as CSV or .xlsx and drop it again. A text survey: Geophysics > Point survey.": "Salve outro formato de tabela como CSV ou .xlsx e solte-o de novo. Um levantamento em texto: Geofísica > Levantamento de pontos.",
   "Geophysics: try the Geophysics tab. A table: save it as CSV.": "Geofísica: tente a aba Geofísica. Uma tabela: salve-a como CSV.",
-  "The holes checked in the 3D view.": "Os furos marcados na visão 3D."
+  "The holes checked in the 3D view.": "Os furos marcados na visão 3D.",
+  "Measured contact": "Measured contact",
+  "Geological model": "Geological model",
+  "Inferred": "Inferred"
 }

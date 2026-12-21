@@ -9,7 +9,9 @@ export default {
   id: "first",                       // the Guide me request carries it: startLearn("first")
   title: "First drilling project",   // English key, a locale key in es / pt / fr / ar
   task: ["import", "view", "sections"],  // Tasks goals (startChecklistTasks.js TASKS) whose chip offers "Guide me"
-  sample: { id: "yk_macpass", credit: MACPASS_CREDIT }, // a SAMPLE_RANK id the lesson is taught on, and its credit word for word. Never a BC sample.
+  sample: { id: "yk_macpass" },      // a SAMPLE_RANK id the lesson is taught on. Never a BC sample. Its credit line, word for word, goes in lazy.js (CREDITS)
+  needs: (store) => bool,            // optional: when true the bar asks before opening the sample (default: no holes, assays or surface samples; the model lesson asks when there are no rock logs)
+  none: "No logs",                   // optional: the ask's one line (default "No data yet.")
   steps: [
     { id: "add",
       label: "Add data",            // English key, 1 to 3 words: reuse a tool's own label (no new words)
@@ -21,7 +23,7 @@ export default {
 };
 ```
 
-`learnStatus(path, store, seen)` gives each step `done` / `next` / `waiting` (the first not done is next); `needsSample(store)` is true for a project with no holes, assays or surface samples, and the bar then asks before opening the sample.
+`learnStatus(path, store, seen)` gives each step `done` / `next` / `waiting` (the first not done is next); `needsSample(store, path)` is true for a project with no holes, assays or surface samples, and the bar then asks before opening the sample.
 
 ## Rules
 
@@ -33,3 +35,7 @@ export default {
 - **Resource estimation is an exercise.** Its path ends with the fixed card "An exercise, not a resource", and every choice is shown as default, suggested (with the reason) or yours.
 - **Figures** come from one geometry in `src/lib` and `figureStyle` tokens, shared by Help, the app and the manual (`MANUAL_FIGURES`, new ones at the end); Atlas by default, Block Diagram where depth or orientation matters.
 - **Tests per path:** the labels and ids exist, the Help page and tutorial exist, the Help page has when / needs / result, `learnStatus` on an empty and a filled project, and the bar draws (see `test/learnPaths5215.test.mjs`).
+
+## Startup rule (B2)
+
+`paths.js` and every path file are listed by Find and the Tasks chip, so they load early: **a path file imports nothing heavy** (no guide, no credit text). What a path needs from the project it reads through `READ` (`read.js`), which `lazy.js` fills when the lazy host loads (path 2 reads the Model guide's own status that way, so the lesson and the guide never disagree); credit lines live in `lazy.js` (`CREDITS`). A test fails if a path file imports `guide` or `sampleCredits`. Credit text that only the manual needs goes in a file of its own (`credits.js`): a lazy chunk that imports from a startup module keeps all of that module's exports in startup.
