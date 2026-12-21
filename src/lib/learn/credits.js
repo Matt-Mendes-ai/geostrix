@@ -1,0 +1,3 @@
+// TASKS.csv #5215 B3 — the credit lines a learning path's sample carries, word for word (a credit is a statement, not translated). Lazy: only the paths and the manual read it.
+// The manual's tutorials import the same constant (scripts/manual/tutorials.js), so the bar and the manual can never say different things about the WA lode gold sample.
+export const WA_CREDIT = "Drillhole data from the WAMEX database, © State of Western Australia (Department of Energy, Mines, Industry Regulation and Safety) 2024, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; the department does not endorse GeoStrix.";
