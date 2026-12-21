@@ -2,9 +2,11 @@
 //   { kind: "fit", points, modelType, searchTrend }            -> the normal-score model (fitGradeModel)
 //   { kind: "predict", model, holes: [{ id, trace, inside? }], rules, opts } -> { [id]: prediction }, with progress per hole (inside: the hole's target intervals, #5117)
 //   { kind: "program", model, candidates, rules, opts }        -> selectProgram's suggested program (#3962 P2)
+//   { kind: "decide", mode, a, b, candidates, opts }              -> the deciding holes (#5303, decidingHole.js): the candidates that best tell two interpretations apart, or (entropy) the most uncertain ground
 //   { kind: "score", model, candidates, rules, opts }          -> scoreCandidates: the first pass for a share of the candidates (speed)
 import { fitGradeModel, predictForHole } from "./holePrediction.js";
 import { selectProgram, scoreCandidates } from "./program.js"; // #3962 P2
+import { decide } from "./decidingHole.js"; // #5303 — the deciding hole joins the worker chunk (never the startup)
 
 self.onmessage = (e) => {
   const d = e.data || {};
@@ -16,6 +18,7 @@ self.onmessage = (e) => {
       self.postMessage({ type: "done", result: out });
       return;
     }
+    if (d.kind === "decide") { self.postMessage({ type: "done", result: decide(d) }); return; } // #5303
     if (d.kind === "score") { self.postMessage({ type: "done", result: scoreCandidates(d.model, d.candidates, d.rules, { ...d.opts, onProgress: (f) => self.postMessage({ type: "progress", fraction: f }) }) }); return; }
     if (d.kind === "program") { self.postMessage({ type: "done", result: selectProgram(d.model, d.candidates, d.rules, { ...d.opts, onProgress: (f) => self.postMessage({ type: "progress", fraction: f }) }) }); return; }
     self.postMessage({ type: "error", message: `unknown job ${d.kind}` });
