@@ -14,17 +14,23 @@ export function groundOrEdge(terrain) {
   return (x, y) => terrainGroundAt(terrain, Math.min(b[2], Math.max(b[0], x)), Math.min(b[3], Math.max(b[1], y)));
 }
 
+// TASKS.csv #5295 — every cut of a stack run on a terrain (its faults, #5292; its unit tops and its block) takes the nearest edge's ground past the
+// terrain, where a top or the block stood up to the box top (air drawn as rock, and counted in the volumes). modelGround's { kind, bbox, at } -> the same
+// with no edge. A collar surface still stops at its collars, and #2410's fallback ground (no edge already) is kept.
+export function groundPastEdge(ground) {
+  const b = ground?.bbox;
+  if (ground?.kind !== "terrain" || !b || !b.every(Number.isFinite)) return ground;
+  return { ...ground, bbox: [-Infinity, -Infinity, Infinity, Infinity], at: (x, y) => ground.at(Math.min(b[2], Math.max(b[0], x)), Math.min(b[3], Math.max(b[1], y))) };
+}
+
 // TASKS.csv #5292 — a stack run's ground cut (#358 / #568), as a test the run's clipMesh calls with a SCENE vertex (x = E - ox, y = elevation - oz,
-// z = -(N - oy)). ground: modelGround's { kind, bbox, at }; edge: past the bbox use its nearest edge (a fault on a terrain), else nothing is cut there (a
-// unit top, as before; a collar surface is never extended past its collars). memo: the ground per E / N, shared by the run's surfaces (#2905).
-export function sceneAboveGround(ground, o, { edge = false, memo = new Map() } = {}) {
-  const [txmin, tymin, txmax, tymax] = ground.bbox, extend = edge && ground.kind === "terrain";
+// z = -(N - oy)). ground: modelGround's { kind, bbox, at } (past its bbox nothing is cut; groundPastEdge has none). memo: the ground per E / N, shared
+// by the run's surfaces (#2905).
+export function sceneAboveGround(ground, o, { memo = new Map() } = {}) {
+  const [txmin, tymin, txmax, tymax] = ground.bbox;
   return (v) => {
-    let wx = v.x + o.x, wy = -v.z + o.y;
-    if (wx < txmin || wx > txmax || wy < tymin || wy > tymax) {
-      if (!extend) return false;
-      wx = Math.min(txmax, Math.max(txmin, wx)); wy = Math.min(tymax, Math.max(tymin, wy));
-    }
+    const wx = v.x + o.x, wy = -v.z + o.y;
+    if (wx < txmin || wx > txmax || wy < tymin || wy > tymax) return false;
     const k = `${wx}|${wy}`;
     let g = memo.get(k);
     if (g === undefined) memo.set(k, (g = ground.at(wx, wy)));
