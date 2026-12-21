@@ -132,7 +132,7 @@ test("the cache is pruned oldest-first when it is over its cap", async () => {
 test("open original hands the file to the person's own viewer, by id and relative path only", async () => {
   const root = fs.realpathSync(tmp()), h = harness({ pick: root }), f = put(root, "d/a.jpg", jpegHeader(10, 10));
   await h.call("photo-pick-folder", { id: "r1" });
-  assert.equal((await h.call("photo-open-original", { id: "r1", rel: "d/a.jpg" })).ok, true); assert.deepEqual(h.opened, [fs.realpathSync(f)]);
+  assert.equal((await h.call("photo-open-original", { id: "r1", rel: "d/a.jpg" })).ok, true); assert.deepEqual(h.opened.map((p) => fs.realpathSync.native(p)), [fs.realpathSync.native(f)]); // .native on both: a CI temp folder can be an 8.3 short name (RUNNER~1)
   assert.equal((await h.call("photo-open-original", { id: "r1", rel: "../a.jpg" })).ok, false);
   assert.equal((await h.call("photo-open-original", { id: "r1", rel: "x.exe" })).ok, false);
 });
