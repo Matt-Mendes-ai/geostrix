@@ -73,9 +73,13 @@ export function fillFrame({ format = null, credit = "", elements = [], selectedI
 export const northInBand = (el, frame) => el?.type === "north" && (Number(el.x) || 0) + NORTH_W > frame.x && (Number(el.x) || 0) < frame.x + frame.w && (Number(el.y) || 0) < frame.y + EASTING_BAND && (Number(el.y) || 0) + NORTH_H > frame.y;
 
 const titleEl = (text, frame) => ({ id: "title", type: "title", x: M, y: 30, text, w: frame ? frame.page.w - 2 * M : 600 }); // #4268 — the page's width (was 600 px)
-const legendEl = (items, frame, idSuffix) => {
+// TASKS.csv #5300 — a Plan map's key is held to this share of the page's width inside its margins (at least 260 px): a map layer with 100-character class names gave the key
+// 760 px of A4 landscape's 1,043 and the plan 110, its caption running off the sheet's left edge. A long label wraps in the key's box, and its rows take a second column.
+export const PLAN_KEY_SHARE = 0.36;
+const planKeyW = (items, pageW) => Math.min(legendBoxSize(items).w, Math.max(260, Math.round(PLAN_KEY_SHARE * (pageW - 2 * M))));
+const legendEl = (items, frame, idSuffix, maxW = Infinity) => {
   if (!items?.length) return null;
-  const box = legendBoxSize(items), x = frame.page.w - M - box.w, y = Math.max(TOP + 40, frame.y); // under the north arrow
+  const box = { ...legendBoxSize(items), w: Math.min(legendBoxSize(items).w, maxW) }, x = frame.page.w - M - box.w, y = Math.max(TOP + 40, frame.y); // under the north arrow
   // #5247 — a sized box keeps 40 px for its head over its rows (legendFit.js legendBoxFit): with the map layers' group headings the key lost its last rows to the bare legendBoxSize height
   const h = Math.max(box.h, 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0));
   return { id: `legend_${idSuffix}`, type: "legend", items, x, y, w: box.w, h: Math.min(h, frame.s.scale.y - 12 - y) };
@@ -87,11 +91,11 @@ const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, 
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
 export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
   const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
-  const title = "{project}: drill plan", legendW = legendItems.length ? legendBoxSize(legendItems).w : 0, frame = frameOf(format, legendW, credit, title);
+  const title = "{project}: drill plan", legendW = legendItems.length ? planKeyW(legendItems, pagePx(format).w) : 0, frame = frameOf(format, legendW, credit, title); // #5300 — the key at most its share
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
   if (!fit) return null;
   const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: frame.x, y: frame.y, w: Math.round(frame.w), h: Math.round(frame.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) };
-  const els = [titleEl(title, frame), plan, ...furniture(frame), legendEl(legendItems, frame, stamp)].filter(Boolean);
+  const els = [titleEl(title, frame), plan, ...furniture(frame), legendEl(legendItems, frame, stamp, legendW || Infinity)].filter(Boolean);
   return { elements: tieStarterFurniture(els, plan) };
 }
 
