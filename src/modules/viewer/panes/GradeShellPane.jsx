@@ -29,9 +29,23 @@ import { ENVELOPE_RANGES } from "../../../lib/viewer/shellEnvelope.js";
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
 import DomainUpdateSection from "../DomainUpdateSection.jsx";
 import ShellCapNote from "../ShellCapNote.jsx";
+import { useMemo, useRef, useState } from "react";
+import { ShellCutPreview, makeDraft } from "../useShellCutPreview.js";
+import { parseDecimal } from "../../../lib/parseDecimal.js"; // TASKS.csv #5290 — the cut-off's live preview
 
 export default function GradeShellPane({ addVoxelModel, assayElements, assays, clipToTopo, collars, customLayersAll, desurveyMethod, geochemThresholds, implicitGroupRef, implicitMeshesRef, implicitSurfaces, layers, miniField, modelArea, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSources, numericSymbol, numericUseComposites, numericVariogram, originRef, paneHeader, proposeShellCutoff, ramGB, runNumericModel, setClipToTopo, setImplicitSurfaces, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setShellEnvIso, setShellMode, setShellPlaneSearch, shellAreaAssays, shellBudgetOk, shellCapAuto, shellBelow, shellCutoffAuto, shellEnvIso, shellMode, shellPlaneSearch, shellSampleSpacing, shellSearchSet, shellSearchTyped, shellStep, shellSymbols, storeProject, survey, terrain, toolPane, trendFor, visibleHoles }) {
   const { getProjectToken } = useStore(); // TASKS.csv #4659 — the anisotropy remembered for the open project
+  // TASKS.csv #5290 — while the Cut-off step is open, a ghost shell at the cut-off being typed (an assay element only; a log or a numeric field has none)
+  const [stepOn, setStepOn] = useState(null);
+  const draft = useRef(null); if (!draft.current) draft.current = makeDraft(); // the cut-off being typed (NumberInput onDraft): the preview's only, not pane state
+  const pvSym = numericSymbol || shellSymbols[0] || "";
+  const pvElementUnits = useMemo(() => Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), [assayElements]);
+  const shellPreview = {
+    enabled: toolPane === "shell" && stepOn === "cutoff" && !numericBusy && shellSymbols.includes(pvSym) && !findNumericSource(numericSymbol, { layers, customLayers: customLayersAll }),
+    symbol: pvSym, unit: pvElementUnits[pvSym] || "ppm", elementUnits: pvElementUnits, assays: shellAreaAssays, includeQAQC: numericIncludeQAQC, collars, survey, desurveyMethod,
+    useComposites: numericUseComposites, compositeLength: numericCompositeLength, minCoverage: numericMinCoverage, capValue: numericCapValue,
+    searchRadius: numericSearchRadius, cellSize: numericCellSize, padding: numericPadding, method: numericMethod, cutoff: numericCutoff, draft: draft.current, groupRef: implicitGroupRef, originRef,
+  };
   return (<>
 {toolPane === "shell" && (<>
         {paneHeader("Grade shell", Gem, "model", true /* #4070 — the run's messages as one line, the whole text one click away */)}
@@ -66,7 +80,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
             setNotices((p) => [...p, tr("Added \"{name}\" as a block model ({n} blocks).", { name: r.model.name, n: r.cells.toLocaleString() })]);
           };
           return (
-            <StepPane id="shell" label={tr("Grade shell")}
+            <StepPane id="shell" label={tr("Grade shell")} onStep={setStepOn}
               top={<div role="note" title={tr("An interpolated envelope to visualize and target mineralization, with no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC; do not report it publicly as one.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6 }}><strong>{tr("Not a resource estimate.")}</strong>{/* TASKS.csv #269 — framing, not features; one line now (#4070), the rest in its tooltip and Help */}</div>}
               steps={[
                 { key: "element", label: tr("Element"), question: tr("Which element?"), body: (<>
@@ -81,7 +95,8 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
                   {numSrc && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4 }} title={numSrc.logScale ? tr("{label}: {n} readings, values as logged. Interpolated as log10 values (a geometric mean between readings); the cut-off is in the same units as the readings.", { label: numSrc.label, n: numSrc.n.toLocaleString() }) : tr("{label}: {n} readings, values as logged; the cut-off is in the same units.", { label: numSrc.label, n: numSrc.n.toLocaleString() })}>{tr("{n} readings", { n: numSrc.n.toLocaleString() })}</div>}{/* #1741 */}
                 </>) },
                 { key: "cutoff", label: tr("Cut-off"), question: tr("Shell above what grade?"), hint: shellCutoffAuto && shellCutoffAuto.symbol === sym && numericCutoff === shellCutoffAuto.value ? (shellCutoffAuto.floor ? tr("Cut-off {v}: the 90th percentile of the {symbol} values above the detection floor, since {pct}% of the {n} values are the half-limit {floor}. Type your own.", { v: shellCutoffAuto.value, pct: Math.round(shellCutoffAuto.floor.share * 100), n: shellCutoffAuto.n.toLocaleString(), floor: shellCutoffAuto.floor.value, symbol: sym }) /* #3788 */ : shellCutoffAuto.onOpen ? tr("Cut-off {v}: the 90th percentile of the {n} {symbol} values in the holes the shell uses, proposed for the element it opened on. Type your own.", { v: shellCutoffAuto.value, n: shellCutoffAuto.n.toLocaleString(), symbol: sym }) : tr("Cut-off {v}: the 90th percentile of the {n} {symbol} values, proposed when {symbol} was chosen. Type your own.", { v: shellCutoffAuto.value, n: shellCutoffAuto.n.toLocaleString(), symbol: sym })) : undefined /* #3025 (6); onOpen: #3272 */, body: (<>
-                  <label style={{ ...miniField, display: "block", marginBottom: 6 }} title={tr("Iso-value: the shell encloses every interpolated cell at or above this grade.{v}", { v: PRECIOUS_METALS.has(sym) && unit === "ppm" ? tr(" Displayed as g/t; stored as ppm — numerically identical for a solid (1 g/t = 1 ppm).") : "" })}>{tr("Cut-off ({unit})", { unit: cutUnit })}
+                  <label onInput={(e) => { const r = parseDecimal(e.target.value); draft.current.set(r.ok && !r.empty ? r.value : null); } /* #5290: the cut-off being typed, for the preview only (NumberInput commits on Enter / leaving) */} onBlur={() => draft.current.set(null)}
+                    style={{ ...miniField, display: "block", marginBottom: 6 }} title={tr("Iso-value: the shell encloses every interpolated cell at or above this grade.{v}", { v: PRECIOUS_METALS.has(sym) && unit === "ppm" ? tr(" Displayed as g/t; stored as ppm — numerically identical for a solid (1 g/t = 1 ppm).") : "" })}>{tr("Cut-off ({unit})", { unit: cutUnit })}
                   <NumberInput allowEmpty min={numSrc ? null : 0 /* #4226 (6) — an assay grade's cut-off is not negative; a log may be */} value={Number.isFinite(numericCutoff) ? numericCutoff : null} onChange={(v) => setNumericCutoff(v == null ? NaN : v)} style={{ ...smallSel, width: "100%" }} />
                 </label>
                   {quick && <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>{[["P75", quick.p75], ["P90", quick.p90], ["P95", quick.p95]].map(([k, v]) => (
@@ -96,6 +111,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
                   {offers.map((o) => <button key={o.key} type="button" onClick={() => setNumericCutoff(o.value)} className="gs-btn gs-btn--sm" style={{ cursor: "pointer", padding: "1px 6px" }} title={tr("{rule}{pop}, decided {date}. Click to use it as the shell level.", { rule: o.rule, pop: o.population ? ` (${o.population})` : "", date: o.decided })}>{o.population ? `${o.population.split(": ").pop()} ` : ""}{+Number(o.value).toPrecision(4)}</button>)}
                 </div>) : null; })()}
               <ShellCapNote assays={shellAreaAssays /* #3272 — the holes the run uses */} symbol={sym} unit={unit} assayElements={assayElements} includeQAQC={numericIncludeQAQC} isAssay={!numSrc && symbols.includes(sym)} capValue={numericCapValue} setCapValue={setNumericCapValue} autoRef={shellCapAuto /* #3272 */} cutoff={numericCutoff /* #3781 */} />{/* #2222 */}
+                <ShellCutPreview {...shellPreview} />{/* #5290 */}
                 </>) },
                 { key: "shape", label: tr("Shape"), question: tr("What shape?"), body: (<>
                   {gt || flatOn ? <div style={{ fontSize: "var(--font-size-sm)" }}>{gt ? tr("Along the trend \"{name}\" (Model settings)", { name: gt.name }) : tr("A flat search (Fine-tune)")}</div>
