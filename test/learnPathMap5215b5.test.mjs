@@ -11,6 +11,7 @@ import { RIBBON_COMMANDS } from "../src/lib/commandList.js";
 import { TUTORIALS } from "../scripts/manual/tutorials.js";
 import { ROUYN_CREDIT } from "../src/lib/sampleCreditsQc.js";
 import { REGIONAL_SAMPLES } from "../src/lib/sampleRegional.js";
+import { creditOf } from "../src/lib/learn/lazy.js"; // also installs READ.credits, the credit rule the Data credit step reads
 import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
 const p = learnPath("map");
@@ -34,7 +35,7 @@ test("every ribbon button a step opens exists on its tab (Find's route), and the
 });
 test("the sample is Rouyn-Noranda with its credit word for word: SIGEOM CC BY, the Canadian DEM, 'the coordinates are indicative'; no BC sample", () => {
   assert.equal(p.sample.id, "qc_rouyn_noranda"); assert.ok(SAMPLE_RANK.includes("qc_rouyn_noranda"));
-  assert.equal(p.sample.credit, ROUYN_CREDIT);
+  assert.equal(p.sample.credit, undefined, "a path file carries no credit (the frame's rule): lazy.js creditOf does"); assert.equal(creditOf("qc_rouyn_noranda"), ROUYN_CREDIT);
   for (const w of ["SIGEOM", "Creative Commons Attribution 4.0", "the coordinates are indicative", "Canadian Digital Elevation Model", "Open Government Licence", "endorses GeoStrix"]) assert.ok(ROUYN_CREDIT.includes(w), w);
   assert.ok(!/harry|silvertip|perk.?rocky|woodjam/i.test(JSON.stringify(p) + readSrc("src/lib/learn/map.js")), "no BC sample (their terms do not let GeoStrix redistribute them, #3100)");
   // the manual's tutorial credit is the same words, from the same place
@@ -68,4 +69,11 @@ test("Help carries when / needs / result for the pages this path opens", () => {
 test("the other paths' hooks still hold: Make maps and Export offer Guide me, and path 1's Export is not a Tasks row of its own", () => {
   assert.equal(pathForTask("sections"), learnPath("first")); assert.equal(pathForTask("import"), learnPath("first"));
   assert.ok(LEARN_PATHS.map((x) => x.id).includes("map"));
+});
+test("Export PDF has no project state to read: it is done once passed (Open or Next), like path 1's no-state steps", () => {
+  const store = { project: { crsSet: true, epsg: 26917, dataCredit: ROUYN_CREDIT }, terrain: { name: "T" }, mapLayers: [{ id: "g" }], collars: [{ hole_id: "FD-1" }], layoutPages: [{ id: "pg", elements: [{ type: "drillplan" }, { type: "legend" }] }] };
+  const last = p.steps.at(-1); assert.equal(last.id, "export"); assert.equal(last.done, null);
+  const before = learnStatus(p, store, new Set()); assert.equal(before.steps.at(-1).state, "next"); assert.equal(before.allDone, false);
+  const after = learnStatus(p, store, new Set(["export"])); assert.equal(after.steps.at(-1).state, "done"); assert.equal(after.allDone, true);
+  const host = readSrc("src/components/LearnHost.jsx"); assert.ok(/onOpen=\{\(\) => \{[^}]*pass\(\)/.test(host), "Open passes the step, so the last step can tick");
 });

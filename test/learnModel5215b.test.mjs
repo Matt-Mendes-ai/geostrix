@@ -66,7 +66,7 @@ test("the layer-stack Block Diagram: contacts sit on their surfaces inside the b
 });
 test("new words are keys in every language", () => assert.deepEqual(localeMissing(["Geological model", "Measured contact", "Inferred"]), []));
 test("path files load nothing heavy at startup: credits and the guide reader come with the lazy host", () => {
-  for (const f of ["src/lib/learn/paths.js", "src/lib/learn/first.js", "src/lib/learn/geochem.js", "src/lib/learn/model.js"]) assert.ok(!/from "\.\.?\/(\.\.\/)?(guide|sampleCredits|credits)/.test(readSrc(f)), `${f} imports nothing heavy`);
+  for (const f of ["src/lib/learn/paths.js", "src/lib/learn/first.js", "src/lib/learn/geochem.js", "src/lib/learn/model.js", "src/lib/learn/map.js"]) assert.ok(!/from "\.\.?\/(\.\.\/)?(guide|sampleCredits|credits)/.test(readSrc(f)), `${f} imports nothing heavy`);
   assert.match(readSrc("src/components/LearnHost.jsx"), /lib\/learn\/lazy\.js/);
   assert.equal(typeof READ.guide, "function", "lazy.js installs the guide's reader");
   assert.equal(learnStatus(model, { layers: {} }, new Set()).steps[0].state, "next", "an empty project: the first step is next");
