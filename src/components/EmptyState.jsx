@@ -74,7 +74,7 @@ const card = {
 };
 // TASKS.csv #4094 — the wide card holds a table that scrolls inside it, with its gold button always in view: its action area takes what is left (#5293: with Your data open the card itself scrolls only if the table is already at its least)
 const wideCard = { maxWidth: 900, width: "100%", display: "flex", flexDirection: "column" };
-const wideActions = { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0 };
+const wideActions = { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: "calc(var(--font-size-base) * 15)" }; // #5293: never below the filters, three table rows and the button, so the open Your data fold below scrolls the card instead of overlapping them
 const primaryBtn = {
   padding: "8px 12px", fontSize: "var(--font-size-base)", fontFamily: "inherit", // the colours are the primary role's (#4070 part 5)
 };

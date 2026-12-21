@@ -63,6 +63,7 @@ test("#5293 'Your data' on the 3D View's sample card starts open, below the samp
   const e = read("../src/components/EmptyState.jsx");
   assert.match(e, /\{wide && children && <MoreFold summary=\{tr\("Your data"\)\} open /);
   assert.ok(e.indexOf("{wide && children && <MoreFold") > e.indexOf('className="ge-empty-actions"'), "it stays under the samples and their button");
+  assert.ok(!/const wideActions = [^\n]*minHeight: 0/.test(e), "the table's block keeps a floor (filters, three rows, the button), so an open fold scrolls the card instead of overlapping them");
   const s = read("../src/modules/viewer/SampleList.jsx");
   assert.match(s, /data-sample-open=""/);
 });
