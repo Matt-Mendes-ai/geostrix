@@ -59,7 +59,7 @@ test("#3888 the checklist fills itself in from the project; 'I'm not using drill
   const rows = Object.fromEntries(startChecklist(s).map((r) => [r.key, r]));
   assert.equal(rows.collars.detail, "3 holes");
   assert.equal(rows.survey.done, false);
-  assert.equal(rows.survey.detail, "None yet: the holes are drawn straight for now.");
+  assert.equal(rows.survey.detail, "None yet: holes are drawn straight.");
   assert.equal(rows.litho.detail, "2 rock codes");
   assert.equal(rows.assays.detail, "Au, Cu");
   assert.equal(rows.structure.detail, "2 measurements");

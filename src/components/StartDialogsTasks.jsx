@@ -6,11 +6,13 @@ import { X } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js";
 import { pathForTask, startLearn, learnWanted, learnDone, GUIDE_ME } from "../lib/learn/paths.js"; // TASKS.csv #5215
+import NextRow from "./StartDialogsNext.jsx"; // TASKS.csv #5216 — the one next-step suggestion, at the top of the list
 import { taskRows, exportChoices, runSteps, runExport, objective, setObjective, clearObjective, onObjective } from "../lib/startChecklistTasks.js";
 
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
 const where = () => { const r = document.querySelector("[data-tasks-btn]")?.getBoundingClientRect(); if (!r) return { top: 96, right: 12 }; const top = r.bottom + 4; return r.left < window.innerWidth / 2 ? { top, left: Math.max(8, r.left) } : { top, right: Math.max(8, window.innerWidth - r.right) }; }; // under the button, on its side (right-to-left puts it at the left)
 const back = () => document.querySelector("[data-tasks-btn]")?.focus?.();
+const guideBarOpen = () => !!document.querySelector("[data-learn]"); // #5216 — one voice: while a guide bar is open it is the suggestion, so the Next row stays quiet
 
 const Learn = React.lazy(() => import("./LearnHost.jsx")); // TASKS.csv #5215 — the guide bar of a learning path, mounted when Guide me asked
 
@@ -39,6 +41,7 @@ export default function TasksHost({ seq }) {
       {open && (
         <div ref={box} role="dialog" aria-label={tr("Tasks")} data-tasks="" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
           className="ge-card" style={{ position: "fixed", top: at.top, left: at.left, right: at.right, zIndex: 56, width: "min(340px, calc(100vw - 24px))", padding: "8px 10px", borderRadius: 10, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", gap: 4 }}>
+          <NextRow store={store} objective={obj} guideOpen={guideBarOpen()} onDone={() => setOpen(false)} />
           {rows.map((r) => (
             <div key={r.id} data-task={r.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ flex: 1 }}>{tr(r.label)}</span>
