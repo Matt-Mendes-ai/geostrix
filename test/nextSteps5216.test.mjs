@@ -147,6 +147,12 @@ test("mounted at the top of the Tasks list, above the eight rows, quiet while a 
   assert.match(host, /data-task-chip=""/, "the phase 2 chip stays as it was");
 });
 
+test("an open Tasks list focuses the first Tasks row, as before phase 5: Enter does what it did; the suggestion is one Tab away", () => {
+  const host = read("src/components/StartDialogsTasks.jsx");
+  assert.match(host, /querySelector\("\[data-task\] button"\)\?\.focus\(\)/, "the first row's button gets the focus");
+  assert.doesNotMatch(host, /querySelector\("button"\)\?\.focus\(\)/, "not the first button in the box (that is now the suggestion's)");
+});
+
 test("the answer follows the project: import, Undo, Redo, a project switch (every check reads the store's references only)", () => {
   const A = base(), B = base({ collars: holes(4), survey: [{}] });
   assert.equal(nextStep(A).id, "empty");
