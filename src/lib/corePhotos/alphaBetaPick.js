@@ -7,8 +7,14 @@ import { surveyAzimuthDipAt } from "../desurvey.js";
 const fin = (v) => v !== null && v !== "" && v !== undefined && Number.isFinite(Number(v));
 const cm = (d) => Math.round(d * 100) / 100;
 
-// a position along the picture (0 = the photo's top depth, 1 = its bottom depth) -> depth in metres
-export const depthAt = (frac, photo) => cm(photo.from + Math.min(1, Math.max(0, frac)) * (photo.to - photo.from));
+// a position on the picture -> depth in metres. A core-box photo holds `rows` rows of core, each running left to right, the first row on top: row i covers
+// from + i*(to-from)/rows to from + (i+1)*(to-from)/rows. frac: 0-1 along the row; yfrac: 0-1 down the picture (picks the row). rows = 1: linear across the picture.
+export const rowsOf = (rows) => { const n = Math.floor(Number(rows)); return Number.isFinite(n) && n >= 1 ? Math.min(n, 30) : 1; };
+export const rowAt = (yfrac, rows = 1) => Math.min(rowsOf(rows) - 1, Math.max(0, Math.floor(Math.min(1, Math.max(0, Number(yfrac) || 0)) * rowsOf(rows))));
+export const depthAt = (frac, photo, rows = 1, yfrac = 0) => {
+  const n = rowsOf(rows), f = Math.min(1, Math.max(0, frac));
+  return cm(photo.from + ((rowAt(yfrac, n) + f) / n) * (photo.to - photo.from));
+};
 
 // the project's reference line: the one most of its alpha / beta picks use, bottom of hole when it has none
 export const defaultRef = (structure) => { const b = betaReferenceCounts(structure || []); return b.top > b.bottom ? "top" : "bottom"; };

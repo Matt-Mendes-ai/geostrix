@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { depthAt, photoPick, picksOfPhoto, defaultRef } from "../src/lib/corePhotos/alphaBetaPick.js";
+import { depthAt, rowAt, rowsOf, photoPick, picksOfPhoto, defaultRef } from "../src/lib/corePhotos/alphaBetaPick.js";
 import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../src/lib/coreOrientation.js";
 import { surveyAzimuthDipAt } from "../src/lib/desurvey.js";
 import { isDerivedPick } from "../src/lib/layersImport.js";
@@ -16,6 +16,26 @@ const survey = [{ hole_id: "SYN-1", depth: 0, azimuth: 90, dip: 60 }, { hole_id:
 test("depth runs linearly from the photo's top depth to its bottom depth, clamped, to the centimetre", () => {
   assert.equal(depthAt(0, photo), 10); assert.equal(depthAt(1, photo), 15); assert.equal(depthAt(0.5, photo), 12.5);
   assert.equal(depthAt(-0.2, photo), 10); assert.equal(depthAt(1.7, photo), 15); assert.equal(depthAt(0.3333, photo), 11.67);
+});
+
+test("a tray photo of several rows: the pointer's height picks the row, depth runs left to right inside it (#5297, Main)", () => {
+  const p5 = { ...photo, from: 10, to: 35 }; // 5 rows of 5 m
+  assert.equal(depthAt(0, p5, 5, 0.01), 10); assert.equal(depthAt(1, p5, 5, 0.01), 15); // row 1, whole width
+  assert.equal(depthAt(0, p5, 5, 0.21), 15); assert.equal(depthAt(0.5, p5, 5, 0.5), 22.5); // row 3: 20-25, middle
+  assert.equal(depthAt(1, p5, 5, 0.99), 35); assert.equal(depthAt(0.2, p5, 5, 0.99), 31);
+  assert.equal(depthAt(0.5, photo, 1, 0.9), 12.5, "one row: the height does not matter");
+  assert.equal(depthAt(0.5, photo), 12.5, "rows default to 1");
+  assert.equal([0, 0.19, 0.2, 0.41, 0.999, 1, 1.4, -1].map((y) => rowAt(y, 5)).join(), "0,0,1,2,4,4,4,0");
+  assert.deepEqual([undefined, null, 0, "x", 2.9, 99, 3].map(rowsOf), [1, 1, 1, 1, 2, 30, 3]);
+  for (const rows of [1, 2, 3, 5, 8]) for (let i = 0; i < rows; i++) { // every row's ends are the next row's start: no gap, no overlap
+    const a = depthAt(1, photo, rows, (i + 0.5) / rows), b = i + 1 < rows ? depthAt(0, photo, rows, (i + 1.5) / rows) : photo.to;
+    assert.ok(Math.abs(a - b) < 0.011, `${rows} rows, row ${i}`);
+  }
+});
+
+test("the folder's Rows setting is stored beside Rotate, and the cursor says ≈ until it is set", () => {
+  const v = src("src/components/CorePhotoViewer.jsx");
+  assert.match(v, /data-photo-rows/); assert.match(v, /rows: rowsOf\(v\)/); assert.match(v, /rowsSet \? "" : "≈ "/); assert.match(v, /depthAt\(g\.f, cur, rows, yf\)/);
 });
 
 test("a pick is the importer's alpha / beta row: oriented by orientFromAlphaBeta on the surveyed attitude, bottom and top lines differ", () => {
