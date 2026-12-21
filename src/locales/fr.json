@@ -17110,5 +17110,15 @@
   "No table": "Aucun tableau",
   "No rows": "Aucune ligne",
   "Core and RC chip photos": "Photos de carottes et de cuttings RC",
-  "Read in place, never copied.": "Lues sur place, jamais copiées."
+  "Read in place, never copied.": "Lues sur place, jamais copiées.",
+  "Alpha / beta": "Alpha / beta",
+  "Alpha": "Alpha",
+  "Beta": "Beta",
+  "Dip {dip}° / {dir}°": "Dip {dip}° / {dir}°",
+  "Depth outside the photo": "Depth outside the photo",
+  "Alpha is 0–90": "Alpha is 0–90",
+  "Beta is 0–360": "Beta is 0–360",
+  "No dip: {reason}": "No dip: {reason}",
+  "no collar/survey for this hole": "no collar/survey for this hole",
+  "hole too close to vertical for an orientation line": "hole too close to vertical for an orientation line"
 }

@@ -17110,5 +17110,15 @@
   "No table": "Sem tabela",
   "No rows": "Sem linhas",
   "Core and RC chip photos": "Fotos de testemunhos e chips de RC",
-  "Read in place, never copied.": "Lidas no lugar; nunca copiadas."
+  "Read in place, never copied.": "Lidas no lugar; nunca copiadas.",
+  "Alpha / beta": "Alpha / beta",
+  "Alpha": "Alpha",
+  "Beta": "Beta",
+  "Dip {dip}° / {dir}°": "Dip {dip}° / {dir}°",
+  "Depth outside the photo": "Depth outside the photo",
+  "Alpha is 0–90": "Alpha is 0–90",
+  "Beta is 0–360": "Beta is 0–360",
+  "No dip: {reason}": "No dip: {reason}",
+  "no collar/survey for this hole": "no collar/survey for this hole",
+  "hole too close to vertical for an orientation line": "hole too close to vertical for an orientation line"
 }

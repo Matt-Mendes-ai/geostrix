@@ -13,6 +13,8 @@ import { photoOpenOriginal } from "../lib/corePhotos/bridge.js";
 import { loadThumb, peekThumb } from "../lib/corePhotos/thumbs.js";
 import { useRootAccess, grantFolder, locateFolder } from "../lib/corePhotos/rootAccess.js";
 import { photosOfHole } from "../lib/corePhotos/records.js";
+import AlphaBetaPanel from "./CorePhotoAlphaBeta.jsx"; // #5297
+import { depthAt, rowAt, rowsOf } from "../lib/corePhotos/alphaBetaPick.js";
 
 const num = (n) => String(Math.round(n * 100) / 100);
 
@@ -53,12 +55,15 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
   const [at, setAt] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [pic, setPic] = useState(null); // { url } | { error } | null while loading
+  const [depth, setDepth] = useState(""); // #5297 — the depth the alpha / beta entry uses: a click on the picture sets it, typing wins
+  const [hover, setHover] = useState(null); // { x (px in the frame), depth } while the pointer is over the picture
+  const imgRef = React.useRef(null), frameRef = React.useRef(null);
   const all = useMemo(() => photosOfHole(cp.items, hole), [cp.items, hole]);
   const labels = useMemo(() => [...new Set(all.map((i) => i.label || "").filter(Boolean))], [all]);
   const list = useMemo(() => all.filter((i) => !label || (i.label || "") === label), [all, label]);
   const cur = list[Math.min(at, Math.max(0, list.length - 1))] || null;
   const root = cur ? cp.roots.find((r) => r.id === cur.root) : null;
-  const rotate = root?.rotate || 0;
+  const rotate = root?.rotate || 0, rows = rowsOf(root?.rows), rowsSet = Number.isFinite(root?.rows); // #5297 — rows of core in the photo (a setting of the folder, beside Rotate)
   const open = !!cur && !!root && state(root.id) === "ok";
   useEscapeKey(onClose);
   useFocusTrap();
@@ -66,6 +71,7 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
     if (!initial) return; const i = list.findIndex((p) => p.root === initial.root && p.rel === initial.rel); if (i >= 0) setAt(i);
   }, []);  
   const started = React.useRef(false);
+  useEffect(() => { setDepth(""); setHover(null); }, [cur?.root, cur?.rel]);
   useEffect(() => { if (!started.current) { started.current = true; return; } setAt(0); }, [hole, label]); // not on the first run: the photo clicked in the strip log stays
   useEffect(() => {
     if (!open) { setPic(null); return undefined; }
@@ -75,10 +81,15 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
     return () => { live = false; };
   }, [open, cur?.root, cur?.rel, rotate]);  
   const step = (d) => setAt((i) => Math.max(0, Math.min(list.length - 1, i + d)));
+  const setRows = (v) => { if (!root) return; setProjectCorePhotos((c) => ({ ...c, roots: c.roots.map((r) => (r.id === root.id ? { ...r, rows: rowsOf(v) } : r)) })); };
   const turn = () => { if (!root) return; setProjectCorePhotos((c) => ({ ...c, roots: c.roots.map((r) => (r.id === root.id ? { ...r, rotate: ((r.rotate || 0) + 90) % 360 } : r)) })); };
   const original = async () => { const r = await photoOpenOriginal({ id: cur.root, rel: cur.rel }); if (!r?.ok) setPic({ error: r?.error || tr("Not opened") }); };
   const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 6px", color: "var(--color-text)", fontSize: "var(--font-size-base)" };
   const name = cur ? cur.rel.split("/").pop() : "";
+  // #5297 — depth runs left to right along the picture (turn it with Rotate 90° until it does): linear from the photo's top depth to its bottom depth
+  const frac = (e) => { const r = imgRef.current?.getBoundingClientRect(); return r && r.width > 0 ? { f: (e.clientX - r.left) / r.width, r } : null; };
+  const move = (e) => { const g = frac(e), fr = frameRef.current?.getBoundingClientRect(); if (!g || !fr || g.f < 0 || g.f > 1) { setHover(null); return; } const yf = (e.clientY - g.r.top) / g.r.height; if (yf < 0 || yf > 1) { setHover(null); return; } setHover({ x: e.clientX - fr.left, depth: depthAt(g.f, cur, rows, yf), row: rowAt(yf, rows) }); };
+  const pickDepth = (e) => { const g = frac(e); if (g && g.f >= 0 && g.f <= 1) setDepth(String(depthAt(g.f, cur, rows, (e.clientY - g.r.top) / g.r.height))); };
   const title = tr("Core photos"), addWord = tr("Add photos…");
   return (
     <div style={{ ...overlay, zIndex: 70 }} onKeyDown={(e) => { if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return; if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); } }}>
@@ -113,6 +124,7 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
                 <button type="button" className="gs-btn gs-btn--sm" disabled={at >= list.length - 1} onClick={() => step(1)}>{tr("Next")}</button>
                 <span data-photo-caption="">{hole} · {num(cur.from)}–{num(cur.to)} m{cur.label ? ` · ${cur.label}` : ""} · {name} · {at + 1}/{list.length}</span>
                 <span style={{ flex: 1 }} />
+                <label style={{ display: "flex", gap: 4, alignItems: "center" }}>{tr("Rows")}<input data-photo-rows="" type="number" min="1" max="30" value={rows} onChange={(e) => setRows(e.target.value)} disabled={!root} style={{ width: 48 }} /></label>
                 <button type="button" className="gs-btn gs-btn--sm" onClick={turn} disabled={!root}>{tr("Rotate 90°")}</button>
                 <button type="button" className="gs-btn gs-btn--sm" aria-pressed={zoom} onClick={() => setZoom((z) => !z)}>{zoom ? tr("Fit") : tr("Zoom in")}</button>
                 <button type="button" className="gs-btn gs-btn--sm" onClick={original} disabled={!open}>{tr("Open original")}</button>
@@ -122,9 +134,14 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
                   : !open ? <div style={{ padding: 16 }}>{tr("Folder closed")}</div>
                   : !pic ? <div style={{ padding: 16 }} role="status">{tr("Loading…")}</div>
                   : pic.error ? <div data-photo-missing="" style={{ padding: 16, maxWidth: 420, textAlign: "center" }} role="alert">{tr("Not shown: {reason}", { reason: pic.error })}<div style={{ marginTop: 6, fontFamily: "monospace", fontSize: "var(--font-size-sm)" }}>{cur.rel}</div></div>
-                  : <img src={pic.url} alt={`${hole} ${num(cur.from)}–${num(cur.to)} m`} style={zoom ? { display: "block", maxWidth: "none" } : { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />}
+                  : <div ref={frameRef} style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", maxWidth: zoom ? "none" : "100%", maxHeight: "100%" }} onPointerMove={move} onPointerLeave={() => setHover(null)} onClick={pickDepth}>
+                    {hover && <div data-photo-cursor="" style={{ position: "absolute", top: `${(hover.row / rows) * 100}%`, height: `${100 / rows}%`, left: hover.x, width: 0, borderInlineStart: "1px solid var(--color-accent)", pointerEvents: "none" }}><span style={{ position: "absolute", top: 2, left: 4, background: "var(--color-bg)", padding: "0 4px", borderRadius: 3, fontSize: "var(--font-size-sm)", whiteSpace: "nowrap" }}>{rowsSet ? "" : "≈ "}{hover.depth} m</span></div>}
+                    <img ref={imgRef} src={pic.url} alt={`${hole} ${num(cur.from)}–${num(cur.to)} m`} style={zoom ? { display: "block", maxWidth: "none" } : { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /></div>}
               </div>
             </div>
+            <aside data-photo-panel="" aria-label={tr("Alpha / beta")} style={{ width: 210, overflow: "auto", borderInlineStart: "1px solid var(--color-border)" }}>{/* #5297 — the right-hand slot: tools of the photo plug in here */}
+              <AlphaBetaPanel photo={cur} depth={depth} setDepth={setDepth} />
+            </aside>
           </div>
         )}
       </div>

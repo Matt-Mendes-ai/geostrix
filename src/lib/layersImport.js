@@ -215,7 +215,7 @@ export function replaceRowsByHole(prev, incoming, keepRows = null, { identical =
 }
 // TASKS.csv #1234 — a structure pick worked out in the app (with its calibration provenance, #429) is not "the earlier file" a new file
 // replaces. Wraps the keep set replaceRowsByHole takes.
-export const isDerivedPick = (r) => r?._src === "Core orientation calculator";
+export const isDerivedPick = (r) => r?._src === "Core orientation calculator" || r?._src === "Core photo"; // #5297 — a pick read beside a core photo is not a file's row either
 export const keepDerivedPicks = (keep) => ({ has: (r) => !!keep?.has(r) || isDerivedPick(r) });
 const holeList = (hs) => `${hs.length} hole(s) (${hs.slice(0, 6).join(", ")}${hs.length > 6 ? ", …" : ""})`;
 // the import notice's sentence about what happened to holes that were already loaded
