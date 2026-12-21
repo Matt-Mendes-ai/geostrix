@@ -3,11 +3,11 @@
   "surfaces": {
     "help.seenFirst": 12755,
     "help.seenFirstWithoutMineDesign": 4491,
-    "tooltips": 12889,
+    "tooltips": 12896,
     "infoPopups": 577,
-    "notices": 15127,
-    "interface.other": 79787,
-    "interface.all": 108378,
+    "notices": 15131,
+    "interface.other": 79877,
+    "interface.all": 108481,
     "help.page.data": 309,
     "help.page.everyday": 333,
     "help.page.geophysics": 872,
@@ -22,11 +22,11 @@
     "help.page.tonnage": 164,
     "help.page.view": 302,
     "interface.area.Mine Design (hidden)": 5829,
-    "interface.area.Basic path": 15116,
+    "interface.area.Basic path": 15117,
     "interface.area.Geophysics": 11845,
     "interface.area.Modelling": 11816,
     "interface.area.Targeting, Maps, Geological Mapping": 12976,
     "interface.area.Geochem": 4734,
-    "interface.area.Everything else (shared dialogs and library messages)": 17492
+    "interface.area.Everything else (shared dialogs and library messages)": 17694
   }
 }

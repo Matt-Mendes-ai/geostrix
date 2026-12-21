@@ -138,7 +138,7 @@ const COVERED = {
   "Draw section": "section from two clicks: sectionFromCentre / the section test", "By coordinates": "section test", "Fence series": "fence test", "Section image": "needs a picture file: live",
   "Level plan": "level plan test", Identify: "reads the clicked object", Measure: "reads two clicks", Interpret: "interpretation layer test", "Data table": "reads the loaded tables",
   "Data QC": "data QC test", "Contact picks": "live (the picks are computed in the 3D view)", "Best intercepts": "best intercepts test", Database: "needs a server: live",
-  "Reload data": "needs a server: live", SQL: "sqlRun tests", Snapshot: "adds a Layout viewport: live", Export: "writes a file: live",
+  "Reload data": "needs a server: live", "Core photos": "needs a photo folder: core photo tests (names, door, wiring) and live", SQL: "sqlRun tests", Snapshot: "adds a Layout viewport: live", Export: "writes a file: live",
   "3D Geology map": 0, "Geology map": "KML / shapefile test", "Outcrop structures": "structure plot test", Stereonet: "structure plot test", "Unit polygons": "KML polygon test", "Rock chips": "KML point test", "Model it": "opens 3D Modelling's Model from map",
 };
 test("#4107 every ribbon tool of the StrixViewer and Geological Mapping tabs is in the registry above (a new tool needs a row, and a check or a reason)", () => {

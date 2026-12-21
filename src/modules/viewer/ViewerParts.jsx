@@ -4,7 +4,7 @@
 import { openDataTable } from "../../lib/dataTableRequests.js"; // TASKS.csv #3563
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { windowRange } from "../../lib/listWindow.js"; // TASKS.csv #3893
-import { Bookmark, BookmarkPlus, ChevronDown, ChevronUp, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, ListFilter, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, Trash2, Upload, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette, Highlighter } from "../../components/icons.js";
+import { Bookmark, BookmarkPlus, Camera, ChevronDown, ChevronUp, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, ListFilter, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, Trash2, Upload, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette, Highlighter } from "../../components/icons.js";
 import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES } from "../../components/Ribbon.jsx";
 import { AddDataIcon, ModelIcon, GridIcon, FigureIcon, ThemesIcon, Slice3dIcon, DrawSectionIcon, FenceIcon, SectionImageIcon, LevelPlanIcon, IdentifyIcon, MeasureIcon, BestInterceptsIcon, GeologyIcon, SnapshotIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #3958
 import HoverToolInfo from "../../components/HoverToolInfo.jsx";
@@ -66,6 +66,7 @@ export function ViewToolbar({
       <RibbonGroup label="Data">
         <input ref={addDataRef} type="file" multiple hidden onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; if (files.length) requestModuleAction("import-dropped-files", { files }); }} />
         <RibbonButton icon={AddDataIcon} label="Add data" tone="data" title="Add collars, surveys, logs, assays, maps, grids, terrain or models, read the same way as a file dropped on the view." onClick={() => addDataRef.current?.click()} />
+        <RibbonButton advanced icon={Camera} label="Core photos" tone="data" title="Core and RC chip photos" onClick={() => requestModuleAction("core-photos-open", {})} />
       </RibbonGroup>
       {/* TASKS.csv #3908 (Matt, 2026-11-18) — the guided modelling tools, in StrixViewer: one Basic button, a small menu (guided/GuidedTool.jsx,
           loaded on first use). The ids are guided/guidedTools.js's; the labels stay here so the menu costs the startup chunk nothing. */}
