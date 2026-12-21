@@ -108,6 +108,7 @@ export const RIBBON_COMMANDS = [
   ["KML", "targeting", "a"],
   ["GPX", "targeting", "a"],
   ["Add data", "viewer"],
+  ["Core photos", "viewer", "a"],
   ["Model", "viewer"],
   ["Grid", "viewer", "a"],
   ["Figure", "viewer", "a"],

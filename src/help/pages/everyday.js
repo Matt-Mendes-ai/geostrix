@@ -111,6 +111,7 @@ export default [
     fields: [
       { name: "Fit", what: "Scales the depths drawn to fit the window.", more: "How to choose: Press it after setting a depth range." },
       { name: "Sampled", what: "Draws only the sampled depths.", more: "How to choose: To skip the unsampled core in a long hole." },
+      { name: "Photos track", what: "Draws the hole's core or chip-tray photos beside the depth axis; a click opens the photo.", more: "How to choose: Add the photos first: right-click a hole > Core photos, or the Core photos button on the Advanced ribbon. GeoStrix reads the hole and depths from the file names (you confirm the pattern) or from a table, and leaves the pictures where they are. JPEG and PNG only: convert HEIC or TIFF first." },
       { name: "Add to Layout", what: "Puts the log as drawn here on the Layout page, with its colour tracks as a legend." },
     ],
     warnings: [],

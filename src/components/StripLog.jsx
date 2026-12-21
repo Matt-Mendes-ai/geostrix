@@ -15,6 +15,9 @@ import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1698 — the custom layers
 import { filterLogRows } from "../lib/numericSources.js"; // TASKS.csv #3288
+import StripLogPhotos from "./StripLogPhotos.jsx"; // TASKS.csv #5296 — the Photos track
+import CorePhotoViewer, { PhotoAccessBar } from "./CorePhotoViewer.jsx";
+import { photosOfHole } from "../lib/corePhotos/records.js";
 import { customColour } from "../lib/customColour.js"; // #1698 — the 3D view's colour of a custom code
 import { codeMeaning } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #2821 — a code's meaning in this project (#2816's rule)
 import { numericLayerFields } from "../lib/evidenceSources.js"; // #1698 — the numeric fields of a custom layer
@@ -202,6 +205,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     if (r) { setRangeFrom(String(r.from)); setRangeTo(String(r.to)); setPxPerMeter(fitPxPerMetre(r.to - r.from, h)); } else setPxPerMeter(fitPxPerMetre(maxDepth, h));
   }, []);
 
+  const photoRows = useMemo(() => photosOfHole(stripProject?.corePhotos?.items, holeId), [stripProject?.corePhotos?.items, holeId]); // #5296
   const allTracks = [
     // TASKS.csv #3557 (Fireweed rehearsal) — a project with no lithology log drew a blank "Litho" column on every hole; as for Alt. / Vein / Rec.% (#3141) it is drawn when the project has the log
     ...(litho.length || (layers.litho || []).length ? [{ key: "litho", label: "Litho", rows: litho, kind: "fill", colorFn: (v) => fill("litho", LAYER_META.litho.colorFn, v), nameFn: (v) => (labelFor ? labelFor("litho", v) : UNIT_NAMES[v] || v) }] : []),
@@ -223,6 +227,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     ...(structs.length ? [{ key: "structure", label: "Struct.", title: "Structure picks: each a tick at its alpha to the core axis (horizontal = 90°), a short mark at the edge without one", rows: structs, kind: "struct", colorFn: (v) => fill("structure", colorForStructure, v), nameFn: nameOf("structure") }] : []), // #1400
     ...(geotech.length ? [{ key: "geotech", label: "RQD%", rows: geotech, kind: "bar", max: 100 }] : []), // #1698 — only when the hole has RQD rows
     ...customTrackDefs, // #1698
+    ...(photoRows.length ? [{ key: "photos", label: "Photos", title: "Core photos", rows: photoRows, kind: "photo" }] : []), // TASKS.csv #5296 — only when this hole has photos
     ...(recovery.length ? [{ key: "recovery", label: "Rec.%", title: "Recovery %", rows: recovery, kind: "bar", max: recoveryMax(recovery), scaleLabel: true, colorOf: () => "#5aa469" }] : []), // #1400 — beside RQD, over 100 % kept
     ...(shownSymbols.length ? shownSymbols : [""]).map((sym) => ({ key: `assay_${sym}`, sym, label: sym ? `${sym} (${gradeUnitLabel(sym, elementUnits[sym])})` /* #3586 */ : "Assay", rows: holeAssays, kind: "assaybar" })),
     ...shownSymbols.filter((sym) => pxrfRange[sym] > 0).map((sym) => ({ key: `pxrf_${sym}`, sym, label: `${sym} pXRF`, rows: pxrfAssays, kind: "pxrfdots" })), // #1695
@@ -255,6 +260,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   };
   // TASKS.csv #1048 — hole, collar, attitude, depth, scale and a key of the codes in each colour track, drawn into the file
   const [pngNote, setPngNote] = useState("");
+  const [photoOpen, setPhotoOpen] = useState(null), [photoPending, setPhotoPending] = useState(false); // #5296 — the viewer, and photos still loading (the exports wait for them)
   const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */,
     tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct").map((t) => { // struct: #1400
       const seen = [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
@@ -370,9 +376,9 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           {sampled && <button type="button" onClick={showSampled} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the sampled depths ({from}–{to} m) only, fitted", { from: +sampled.from.toFixed(1), to: +sampled.to.toFixed(1) })}>{tr("Sampled")}</button>}
           {ranged && <button type="button" onClick={wholeHole} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the whole hole, fitted")}>{tr("Whole hole")}</button>}
           <div style={{ flex: 1 }} />
-          <button onClick={exportSVG} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("SVG")}</button>
-          <button onClick={exportPNG} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("PNG")}</button>
-          {onAddToLayout && <button onClick={addToLayout} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("The log as drawn here, on the Layout page, with its colour tracks as a legend")}>{tr("Add to Layout")}</button>}
+          <button onClick={exportSVG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("SVG")}</button>
+          <button onClick={exportPNG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("PNG")}</button>
+          {onAddToLayout && <button onClick={addToLayout} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("The log as drawn here, on the Layout page, with its colour tracks as a legend")}>{tr("Add to Layout")}</button>}
         </div>
         {patternsOn && litho.length > 0 && ( /* TASKS.csv #1995 — each code's pattern, and a way to change it (saved with the project's legend) */
             <StripLogPatterns style={{ padding: "4px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-sm)", color: "#55606e" }} allCodes={lithoCodes} override={patternOverride} onChange={(v, p) => onPatternChange?.(v, p)} rows={[...new Set(litho.map((r) => r.value))].map((v) => ({ /* TASKS.csv #4320 — the whole chart, searchable, and the user's own patterns */
@@ -381,6 +387,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
         )}
         {pngNote && <div role="status" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "#7a4a1f", background: "#fdf4e6", borderBottom: "1px solid #edd9b7" }}>{pngNote}</div>}
 
+        {photoRows.length > 0 && <div style={{ padding: "6px 16px 0" }}><PhotoAccessBar roots={(stripProject?.corePhotos?.roots || []).filter((r) => photoRows.some((p) => p.root === r.id))} /></div>}{/* #5296 */}
         <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
           {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples and no logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
           {!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
@@ -401,6 +408,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                 <g key={t.key}>
                   {(() => { const hl = headerLines(t.label, TRACK_W - 8), hs = headerSize(hl.reduce((p, l) => (l.length > p.length ? l : p))) /* the longer line sets the size */; return <text x={x0 + TRACK_W / 2} y={PAD_TOP - 14 - (hl.length - 1) * (hs + 1)} fontSize={hs} fontWeight="600" textAnchor="middle" fill="#1a2028">{hl.map((l, k) => <tspan key={k} x={x0 + TRACK_W / 2} dy={k ? hs + 1 : 0}>{l}</tspan>)}<title>{t.title || t.label}</title></text>; })() /* two lines: #2481 */}{/* #3141 — sized to its track (a 14-letter custom name ran under the next header) */}
                   <rect x={x0} y={sy(d0)} width={TRACK_W - 6} height={sy(d1) - sy(d0)} fill="none" stroke="#dde1e6" />
+                  {t.kind === "photo" && <StripLogPhotos x0={x0} w={TRACK_W - 6} sy={sy} rows={t.rows} roots={stripProject?.corePhotos?.roots || []} scrollRef={scrollRef} onOpen={setPhotoOpen} onPending={setPhotoPending} />}
                   {t.kind === "bar" && t.scaleLabel && t.max > 0 && <text x={x0 + TRACK_W / 2} y={PAD_TOP - 5} /* #4291 — above the header strip a split page copies (lib/stripLogPages.js HEAD_PX) */ fontSize="10" textAnchor="middle" fill="#65717e">{barCaption(t)}</text> /* TASKS.csv #3558 — the scale where the track starts, not only 3,000 px down */}
                   {t.kind === "fill" && (() => { // #1254 — rows on the same depths side by side, with their percent where the log gives one
                     const { rows, lanes } = t.key === "mnlgy" ? fillLanes(t.rows) : { rows: t.rows, lanes: 1 };
@@ -496,6 +504,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           <button onClick={onClose} className="gs-btn" style={{ flex: 1 }}>{tr("Close")}</button>
         </div>
       </div>
+      {photoOpen && <CorePhotoViewer holeId={holeId} initial={photoOpen} onClose={() => setPhotoOpen(null)} />}{/* TASKS.csv #5296 */}
     </div>
   );
 }

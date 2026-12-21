@@ -1532,6 +1532,9 @@ ipcMain.handle("fs-read-file", async (_e, { filePath }) => {
   }
 });
 
+// TASKS.csv #5296 — core and RC photos: a narrow door (a granted folder, an id and a relative path; electron/corePhotos.js), with the same refusals as fs-read-file above
+require("./corePhotos.js").register({ ipcMain, dialog, shell, getWindow: () => mainWindow, cacheDir: () => path.join(app.getPath("userData"), "photo-cache"), guards: { inProtectedFolder, isNamespacedPath, allowNetworkPath } });
+
 // TASKS.csv #1716 — a big GeoPackage the user chose (its path comes from the File itself, through preload's webUtils, never a typed
 // path) opened read-only here with Node's SQLite: the table list first, then only the rows near the project through each R-tree.
 const gpkgReader = require("./gpkgReader.js");
